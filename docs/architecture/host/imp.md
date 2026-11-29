@@ -68,12 +68,13 @@ The host's `configuration.nix` sets the kept size beside the sandboxes it covers
 memory in the whole budget and in the huge page pool, where the sandboxes run, and keeps none in the
 budget past the pool, so the elastic agent imps can use all of that part.
 
-impd runs every imp of fixed memory on huge pages, and restores and wakes it through a page handler
+impd boots every imp of fixed memory on huge pages, and restores and wakes it through a page handler
 ([imp's huge pages](https://github.com/zgeoff/impz/blob/main/docs/architecture/lifecycle/huge-pages.md)).
 A guest on huge pages takes one fault on the host where a guest on base pages takes 512, which is
-most of a template restore's time on this nested host. An elastic imp runs on base pages: the dev
-imps, the harness imps, the agent image check's imp, the preview service's imps and impd's image
-builders are elastic.
+most of a template restore's time on this nested host. The one exception is a fixed-memory imp whose
+snapshot is on base pages, which wakes there when the budget past the pool has room. An elastic imp
+runs on base pages: the dev imps, the harness imps, the agent image check's imp, the preview
+service's imps and impd's image builders are elastic.
 
 The host reserves a fixed huge page pool early in boot, and the kernel makes no huge page past it.
 `configuration.nix` sets the pool's size apart from impd's memory budget, and the budget is larger
