@@ -168,9 +168,9 @@ daemon's config lives on the PC, and it reads a change only at a restart.
 
 ## Reaching impd
 
-nixie calls impd's API at `imps.geoff.cloud` over HTTPS. A pod has no tailnet identity of its own,
-so the call leaves through the host's node as `tag:cloud`, on the tailnet grant to impd's node for
-HTTPS that the policy names as nixie's route to impd. That grant keeps the route open when the
+nixie calls impd's API at `dash.impz.geoff.cloud` over HTTPS. A pod has no tailnet identity of its
+own, so the call leaves through the host's node as `tag:cloud`, on the tailnet grant to impd's node
+for HTTPS that the policy names as nixie's route to impd. That grant keeps the route open when the
 health probe's grant changes, and [the tailnet](../network/tailnet.md#identities) explains how the
 two grants combine. impd delivers each tool call from an imp back over nixie's own connection, so
 the pod opens no inbound port for its tools.

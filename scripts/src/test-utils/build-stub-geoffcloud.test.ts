@@ -17,11 +17,11 @@ test('it prints impd’s address once for each socket type, address first, as ge
     createExitCode: 0,
   });
 
-  const result = await host.runRemote('getent ahosts imps.geoff.cloud');
+  const result = await host.runRemote('getent ahosts dash.impz.geoff.cloud');
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: '100.88.1.2 STREAM imps.geoff.cloud\n100.88.1.2 DGRAM',
+    stdout: '100.88.1.2 STREAM dash.impz.geoff.cloud\n100.88.1.2 DGRAM',
     stderr: '',
   });
 });

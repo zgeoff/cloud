@@ -288,12 +288,16 @@ in
     image = "ghcr.io/zgeoff/imp-host:7.12.0@sha256:08a748373ae37794a8ab51322ddadcd09768cb038f73457598ede85e1f82f6cb";
     # the module's default ("imp") is taken in the tailnet
     settings.IMP_TAILSCALE_HOSTNAME = topology.tailnet.nodes.imp.hostname;
-    # HTTPS on the tailnet only (imp#16): imps at <name>.imps.geoff.cloud, impd's API at
-    # imps.geoff.cloud, a wildcard certificate by DNS-01. impd writes DNS-only A records
-    # for both names at the tailnet IP of imp's own node. The token lives in dnsApiTokenFile (root-only, re-read on change, so
+    # HTTPS on the tailnet only (imp#16): impd's API and dashboard at dash.impz.geoff.cloud, each
+    # imp at <name>.impz.geoff.cloud, under a wildcard certificate for *.impz.geoff.cloud by
+    # DNS-01. impd writes DNS-only A records for the API host and the wildcard at the tailnet IP
+    # of imp's own node, and never touches the bare impz.geoff.cloud, which stays the tunnel's
+    # CNAME for the public MCP route below. impd refuses to start while an imp is named dash.
+    # The token lives in dnsApiTokenFile (root-only, re-read on change, so
     # a rotation needs no restart) and the ACME email in environmentFile, both installed by
     # scripts/install-imp-dns-token.sh. environmentFile must not also set IMP_DNS_API_TOKEN.
     settings.IMP_DOMAIN = topology.imp.domain;
+    settings.IMP_API_HOST = topology.imp.apiHost;
     dnsApiTokenFile = "/var/lib/imp-host/secrets/dns-api-token";
     settings.IMP_DNS_PROVIDER = "cloudflare";
     # image eviction, in percent of tank/imp (docs/architecture/host/imp.md). tank/imp sees the

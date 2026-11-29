@@ -3,7 +3,7 @@ import { podLabels } from '../shared/pod-labels.ts';
 import { buildProbeValues } from './build-probe-values.ts';
 import { impHealthProbeTarget } from './imp-health-probe-target.ts';
 
-const impHealthURL = `https://${topology.imp.domain}/health`;
+const impHealthURL = `https://${topology.imp.apiHost}/health`;
 
 export const impHealthProbeValues = buildProbeValues({
   modules: {

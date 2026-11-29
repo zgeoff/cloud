@@ -113,7 +113,7 @@ the journal to Loki, so a secret never travels in an SSH command line ([secrets]
 ## Names
 
 MagicDNS names every node, so the host is `geoffcloud` on the tailnet, and impd's node is
-`imp-geoffcloud`. impd's HTTPS names under `imps.geoff.cloud` are public DNS records that point at
+`imp-geoffcloud`. impd's HTTPS names under `impz.geoff.cloud` are public DNS records that point at
 that node's tailnet address, so they resolve anywhere and answer only on the tailnet
 ([imp on the host](../host/imp.md#dns-and-certificates)). nixie's name, `nixie.geoff.cloud`, follows
 the same pattern at the host's own tailnet address.

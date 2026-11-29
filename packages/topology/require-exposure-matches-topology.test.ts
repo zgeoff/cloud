@@ -75,7 +75,7 @@ test('it accepts registry ports that equal their constants', () => {
         },
         podman: { bridge: 'podman0', bridgeAddress: '10.88.0.1', subnet: '10.88.0.0/16' },
         atc: { daemonPort: 8415, gatewayPort: 8414 },
-        imp: { domain: 'imps.geoff.cloud', apiPort: 7070 },
+        imp: { domain: 'impz.geoff.cloud', apiHost: 'dash.impz.geoff.cloud', apiPort: 7070 },
         onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
         pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
         boxxy: {
@@ -157,7 +157,7 @@ test('it names every registry port that differs from its constant, and a missing
         },
         podman: { bridge: 'podman0', bridgeAddress: '10.88.0.1', subnet: '10.88.0.0/16' },
         atc: { daemonPort: 8415, gatewayPort: 8414 },
-        imp: { domain: 'imps.geoff.cloud', apiPort: 7070 },
+        imp: { domain: 'impz.geoff.cloud', apiHost: 'dash.impz.geoff.cloud', apiPort: 7070 },
         onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
         pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
         boxxy: {

@@ -80,7 +80,8 @@ test.each([
             for: '5m',
             labels: { severity: 'critical' },
             annotations: {
-              summary: 'https://imps.geoff.cloud/health fails from the cluster over the tailnet.',
+              summary:
+                'https://dash.impz.geoff.cloud/health fails from the cluster over the tailnet.',
             },
           },
           {
@@ -199,7 +200,8 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
           for: '5m',
           labels: { severity: 'critical' },
           annotations: {
-            summary: 'https://imps.geoff.cloud/health fails from the cluster over the tailnet.',
+            summary:
+              'https://dash.impz.geoff.cloud/health fails from the cluster over the tailnet.',
           },
         },
         {
@@ -331,7 +333,8 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
           for: '5m',
           labels: { severity: 'critical' },
           annotations: {
-            summary: 'https://imps.geoff.cloud/health fails from the cluster over the tailnet.',
+            summary:
+              'https://dash.impz.geoff.cloud/health fails from the cluster over the tailnet.',
           },
         },
         {
@@ -434,7 +437,8 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
           for: '5m',
           labels: { severity: 'critical' },
           annotations: {
-            summary: 'https://imps.geoff.cloud/health fails from the cluster over the tailnet.',
+            summary:
+              'https://dash.impz.geoff.cloud/health fails from the cluster over the tailnet.',
           },
         },
         {

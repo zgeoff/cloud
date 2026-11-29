@@ -61,7 +61,7 @@ export const topologySchema = z.strictObject({
   atc: z.strictObject({ daemonPort: portSchema, gatewayPort: portSchema }),
 
   // impd's tailnet HTTPS domain, and its API port on loopback and between impd nodes
-  imp: z.strictObject({ domain: z.hostname(), apiPort: portSchema }),
+  imp: z.strictObject({ domain: z.hostname(), apiHost: z.hostname(), apiPort: portSchema }),
 
   // the Connect Service's pinned ClusterIP and port, which the host's relay dials
   onePasswordConnect: z.strictObject({ clusterIP: z.ipv4(), port: portSchema }),

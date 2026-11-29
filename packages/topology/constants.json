@@ -45,7 +45,8 @@
     "gatewayPort": 8414
   },
   "imp": {
-    "domain": "imps.geoff.cloud",
+    "domain": "impz.geoff.cloud",
+    "apiHost": "dash.impz.geoff.cloud",
     "apiPort": 7070
   },
   "onePasswordConnect": {

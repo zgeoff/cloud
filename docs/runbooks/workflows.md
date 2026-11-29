@@ -1,10 +1,12 @@
 # Workflows
 
-Common tasks on geoff.cloud. Each change lands through a squash PR to `main`; run live changes from
-a clean checkout of `main`.
+Common tasks on geoff.cloud. Each change lands through a squash PR to `main`. Run a live change from
+a clean checkout of `main`, except the drift baseline check, which starts from the revision at the
+tag `deployed/prod`.
 
-**CAUTION:** No live change without a preview first. A change that costs money, deletes data or
-cannot be undone needs the owner's approval of its exact effect.
+**CAUTION:** Preview every Pulumi change before you apply it. The token installs and the atc daemon
+restart have no preview, so state their exact effect to the owner first. A change that costs money,
+deletes data or cannot be undone needs the owner's approval of its exact effect.
 
 ## Change infrastructure
 
@@ -203,14 +205,14 @@ that changes an input of the checks, a release bump included, so a break shows b
 merge does not wait for it. The switch counts it only as the next paragraph says. A Renovate pull
 request starts no run; the nightly run checks its bump.
 
-A run builds nothing, and passes, in two cases. A green scheduled or dispatched run on `main` covers
-every later commit that changes no input of the checks, which the `nixos` gate of
+A run builds nothing, and passes, in three cases. A green scheduled or dispatched run on `main`
+covers every later commit that changes no input of the checks, which the `nixos` gate of
 [`gates.yml`](../../.github/gates.yml) lists. The green `nixos` check of the merged pull request
 that produced a commit also covers it, when no input of the gate differs between the pull request's
 head and the commit. One gap is accepted: an input change on `main` that was reverted before the
-merge. A run also skips the build when an earlier run built and passed the same derivations with the
-same workflow and build scripts, wherever that run ran; the skipped run's summary links it. A
-dispatch with `-f force=true` always builds.
+merge. In the third case, the run skips the build when an earlier run built and passed the same
+derivations with the same workflow and build scripts, wherever that run ran; the skipped run's
+summary links it. A dispatch with `-f force=true` always builds.
 
 A newer run on the same ref cancels the older one, on `main` as on a branch or pull request. On
 `main`, the newer run checks the newest commit, which is the one a switch takes. A newer run on a
@@ -273,12 +275,37 @@ body lists them:
 
 3. [Switch the host](#switch-the-host). The switch restarts impd.
 4. Check: `ssh root@geoffcloud podman exec imp-host impz info` shows the new version,
-   `https://imps.geoff.cloud/health` answers 200 from the tailnet, and the `imp` dashboard in
+   `https://dash.impz.geoff.cloud/health` answers 200 from the tailnet, and the `imp` dashboard in
    Grafana shows impd's logs.
 5. Rebuild the agent image on the new imp-base, as [the agent image runbook](./agent-image.md)
    describes.
 
 A merged bump that waits a day for the switch fires the `HostBehindLatestBuild` alert.
+
+### Move impd's API host
+
+Move the API host from `imps.geoff.cloud` to `dash.impz.geoff.cloud` and change nixie's config
+together, because each side breaks the other until both land. Do it in one approved window, in this
+order:
+
+1. Run `impz ls` and check that no imp is named `dash`, because impd 7.12.0 refuses to start while
+   one is. Copy impd's database as in step 2 above, and review the held Pulumi plan.
+2. [Switch the host](#switch-the-host). Expect the switch's nixie check to fail after the
+   activation, because nixie still calls the old name. The switch then skips its image folder and
+   huge page checks and the move of `deployed/host`.
+3. When `https://dash.impz.geoff.cloud/health` answers 200 from the tailnet, dispatch the held
+   `Deploy prod` run with `bun run ops:deploy-prod -- <full commit of main's tip>`. The guard holds
+   the run because the new URL replaces the fixed-name `nixie-backup-config`. The apply rolls nixie
+   to the new URL and runs the sandbox images job against it.
+4. Check that nixie's `/health/ready` reports every part ready. Then run the two checks the switch
+   skipped, `bash scripts/check-impd-image-dirs.sh geoffcloud` and
+   `bash scripts/check-hugetlb-pool.sh geoffcloud`, and move the tag with
+   `git push --force origin <switched commit>:refs/tags/deployed/host`.
+
+If you apply first, the sandbox images job calls a name that is not serving yet and blocks nixie's
+rollout. To undo before the apply, restore the old host and its database copy
+([the restore runbook](./restore-geoff-cloud.md)). After the apply, also revert this change on
+`main` and apply again, so nixie returns to the old URL.
 
 The move from imp 5.0.0 on Docker to imp 6.0.0 on Podman takes more steps, which
 [the Podman switch runbook](./imp-podman-switch.md) lists.

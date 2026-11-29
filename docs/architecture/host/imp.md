@@ -20,8 +20,8 @@ release, because a mismatched pair would run one release's daemon under another 
 
 impd serves its API on the host's loopback and on its own tailnet node, `imp-geoffcloud`, tagged
 `tag:imp`. The cloud daemon and the health probe use the loopback, so neither needs a tailnet grant
-to impd. The tailnet node serves impd's API and each imp over HTTPS at `imps.geoff.cloud` and
-`<name>.imps.geoff.cloud` ([the tailnet](../network/tailnet.md)).
+to impd. The tailnet node serves impd's API and each imp over HTTPS at `dash.impz.geoff.cloud` and
+`<name>.impz.geoff.cloud` ([the tailnet](../network/tailnet.md)).
 
 imp-host runs on Podman's default network, whose bridge and subnet the host's configuration pins
 from the shared topology. imp-host filters inbound traffic only from its imps' interfaces. From
@@ -68,12 +68,13 @@ The host's `configuration.nix` sets the kept size beside the sandboxes it covers
 memory in the whole budget and in the huge page pool, where the sandboxes run, and keeps none in the
 budget past the pool, so the elastic agent imps can use all of that part.
 
-impd runs every imp of fixed memory on huge pages, and restores and wakes it through a page handler
+impd boots every imp of fixed memory on huge pages, and restores and wakes it through a page handler
 ([imp's huge pages](https://github.com/zgeoff/impz/blob/main/docs/architecture/lifecycle/huge-pages.md)).
 A guest on huge pages takes one fault on the host where a guest on base pages takes 512, which is
-most of a template restore's time on this nested host. An elastic imp runs on base pages: the dev
-imps, the harness imps, the agent image check's imp, the preview service's imps and impd's image
-builders are elastic.
+most of a template restore's time on this nested host. The one exception is a fixed-memory imp whose
+snapshot is on base pages, which wakes there when the budget past the pool has room. An elastic imp
+runs on base pages: the dev imps, the harness imps, the agent image check's imp, the preview
+service's imps and impd's image builders are elastic.
 
 The host reserves a fixed huge page pool early in boot, and the kernel makes no huge page past it.
 `configuration.nix` sets the pool's size apart from impd's memory budget, and the budget is larger
@@ -113,18 +114,19 @@ evicted image again before it creates a sandbox on it, so an image that misses i
 
 ## DNS and certificates
 
-impd owns the DNS records for its hostnames. It writes DNS-only records for `imps.geoff.cloud` and
-`*.imps.geoff.cloud` at the tailnet address of its own node, `imp-geoffcloud`, so the names resolve
-publicly but answer only on the tailnet, and it gets a wildcard certificate through Cloudflare's
-DNS-01 challenge with a token scoped to that job. Pulumi never declares these records or the
-challenge record, because impd rewrites them at run time and an apply would undo its work. impd
-rereads the token file when it changes, so a rotation needs no restart.
+impd owns the DNS records for its hostnames. It writes DNS-only records for `dash.impz.geoff.cloud`
+and `*.impz.geoff.cloud` at the tailnet address of its own node, `imp-geoffcloud`, so the names
+resolve publicly but answer only on the tailnet, and it gets a wildcard certificate for
+`*.impz.geoff.cloud` through Cloudflare's DNS-01 challenge with a token scoped to that job. Pulumi
+never declares these records or the challenge record, because impd rewrites them at run time and an
+apply would undo its work. impd rereads the token file when it changes, so a rotation needs no
+restart.
 
 impd also opens a public MCP listener for `impz.geoff.cloud`, imp's MCP and OAuth route for hosted
-assistants, which names that host as its OAuth issuer and serves MCP at `/mcp`. The public name is
-`impz`, and the tailnet names sit under `imps`. imp-host publishes it on the host's loopback only,
-and the `cloudflared-impz` service on the host carries the route's name through a Cloudflare tunnel,
-whose proxied record Pulumi declares
+assistants, which names that host as its OAuth issuer and serves MCP at `/mcp`. The bare name is the
+tunnel's alone, and impd never writes a record for it, while the tailnet names sit under it.
+imp-host publishes it on the host's loopback only, and the `cloudflared-impz` service on the host
+carries the route's name through a Cloudflare tunnel, whose proxied record Pulumi declares
 ([the impd tunnel](../network/public-ingress.md#the-impd-tunnel)).
 
 A service client signs in on the same route with a secret and no person present, through OAuth's

@@ -157,12 +157,12 @@ checkout of `main`.
    [restore imps from restic](./restore-geoff-cloud.md#1-restore-imps-from-restic) describes.
 8. Log imp's CLI on this machine in to the new impd. impd's record of the CLI's saved token was in
    its database, so each `impz` call from this machine fails with `unauthorized` until then. Wait
-   until `https://imps.geoff.cloud/health` returns 200, then mint a `manage` token with no imp
+   until `https://dash.impz.geoff.cloud/health` returns 200, then mint a `manage` token with no imp
    patterns in imp-host, and pass it to `impz login` on stdin:
 
    ```bash
    ssh root@geoffcloud podman exec imp-host impz token new operator --scope manage < /dev/null \
-     | impz login https://imps.geoff.cloud
+     | impz login https://dash.impz.geoff.cloud
    ```
 
    Expect `impz token whoami` to print `operator`.
