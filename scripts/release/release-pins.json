@@ -23,7 +23,7 @@
   "imp-host": {
     "version": "7.12.0",
     "digest": "sha256:08a748373ae37794a8ab51322ddadcd09768cb038f73457598ede85e1f82f6cb",
-    "commit": "5bd1e4f7"
+    "commit": "6a4a523b"
   },
   "imp-base": {
     "version": "7.12.0",
