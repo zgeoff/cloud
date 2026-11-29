@@ -3,7 +3,7 @@ config:
   geoff-cloud:cluster: managed
   geoff-cloud:hostOnTailnet: 'true'
   geoff-cloud:atcGateway:
-    image: ghcr.io/zgeoff/atc-gateway:8.0.0@sha256:03c5e83f0d3cefbfb7c541e81c1953b93ee4d9bfac68ab5bf27c8d92c62cec08
+    image: ghcr.io/zgeoff/atc-gateway:9.0.2@sha256:988bde3adf5e79be5ca4f58edde447648c9530d1c4fbfb9492d326676e1553cf
     backupImage: ghcr.io/zgeoff/atc-gateway-backup:2.24.0-r2@sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377
     publicURL: https://atc.geoff.cloud
     daemons:
