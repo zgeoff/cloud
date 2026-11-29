@@ -599,9 +599,14 @@ in
         guestATC = "/usr/local/bin/atc";
         # harness imps boot elastic, off the huge page pool, so the agents leave the pool to nixie's
         # sandboxes. When the host supports them, impd asks for transparent huge pages at an elastic
-        # imp's cold boot, and drops that hint at a wake. An imp keeps the memory it was created with
+        # imp's cold boot, and drops that hint at a wake. An imp keeps the memory it was created with.
+        # impd refuses a max past the ordinary-page budget, but below it a boot or wake reserves the
+        # same memory whatever the max, and each grow needs the governor's room, so the extra GiB
+        # costs the host only while an agent uses it. At a
+        # 2048 MiB max, a 2.6 GiB working set swapped and took 91-99 s to read back; at 3072 MiB
+        # it took 0.2 s
         memoryMib = 1024;
-        maxMemoryMib = 2048;
+        maxMemoryMib = 3072;
         # a change to an agent's profiles in this file is the owner's, so a session made before
         # the change moves to the new profiles at its next revive or restore, with no rebind by
         # hand. atc still refuses when the change withdraws a grant the imp holds.
