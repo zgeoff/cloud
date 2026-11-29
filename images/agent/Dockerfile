@@ -86,8 +86,8 @@ ENV DISABLE_UPDATES=1
 # own binary in. The sum is atc-linux-x64's line in the release's SHA256SUMS:
 #   gh release download "@zgeoff/atc@$VERSION" -R zgeoff/atc -p SHA256SUMS -p atc-linux-x64
 #   sha256sum -c --ignore-missing SHA256SUMS
-ARG ATC_VERSION=9.0.1
-ARG ATC_SHA256=3fffbf9832f6afd818bccb8f180c86d39c04dd438b870c862c67362cd09f82ea
+ARG ATC_VERSION=9.0.2
+ARG ATC_SHA256=7974c102a7695ffaf28cf869ec9d287c685d24f9958f0c0498e34d1d3e65c9e3
 RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/atc \
       "https://github.com/zgeoff/atc/releases/download/%40zgeoff/atc%40${ATC_VERSION}/atc-linux-x64" \
  && echo "${ATC_SHA256}  /usr/local/bin/atc" | sha256sum -c - \
