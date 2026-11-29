@@ -107,8 +107,8 @@ docs/
   SSH's stdin, as `scripts/install-atc-gateway-credentials.ts` does, or read it from a root-only
   file on the host.
 - impd owns the DNS records `dash.impz.geoff.cloud`, `*.impz.geoff.cloud` and
-  `_acme-challenge.impz.geoff.cloud`. Pulumi never declares them, and neither impd nor Pulumi
-  touches the bare `impz.geoff.cloud`, which Pulumi declares as the tunnel's CNAME.
+  `_acme-challenge.impz.geoff.cloud`. Pulumi never declares them. The bare `impz.geoff.cloud` is the
+  tunnel's CNAME, and only Pulumi writes it: impd never writes a record for it.
 
 ## Host switches
 

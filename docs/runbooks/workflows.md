@@ -280,6 +280,31 @@ body lists them:
 
 A merged bump that waits a day for the switch fires the `HostBehindLatestBuild` alert.
 
+### Move impd's API host
+
+The move from `imps.geoff.cloud` to `dash.impz.geoff.cloud` changes the host and nixie's config
+together, and each side breaks the other until both land. Do it in one approved window, in this
+order:
+
+1. Run `impz ls` and check that no imp is named `dash`, because impd 7.12.0 refuses to start while
+   one is. Copy impd's database as in step 2 above, and review the held Pulumi plan.
+2. [Switch the host](#switch-the-host). nixie still calls the old name, so the switch's nixie check
+   fails after the activation. That also skips its image folder and huge page checks and the move of
+   `deployed/host`.
+3. When `https://dash.impz.geoff.cloud/health` answers 200 from the tailnet, dispatch the held
+   `Deploy prod` run with `bun run ops:deploy-prod -- <full commit of main's tip>`. The guard holds
+   the run because the new URL replaces the fixed-name `nixie-backup-config`. The apply rolls nixie
+   to the new URL and runs the sandbox images job against it.
+4. Check that nixie's `/health/ready` reports every part ready. Then run the two checks the switch
+   skipped, `bash scripts/check-impd-image-dirs.sh geoffcloud` and
+   `bash scripts/check-hugetlb-pool.sh geoffcloud`, and move the tag with
+   `git push --force origin <switched commit>:refs/tags/deployed/host`.
+
+Applying first fails the other way: the sandbox images job calls a name that is not serving yet and
+blocks nixie's rollout. To undo before the apply, restore the old host and its database copy
+([the restore runbook](./restore-geoff-cloud.md)). After the apply, also revert this change on
+`main` and apply again, so nixie returns to the old URL.
+
 The move from imp 5.0.0 on Docker to imp 6.0.0 on Podman takes more steps, which
 [the Podman switch runbook](./imp-podman-switch.md) lists.
 
