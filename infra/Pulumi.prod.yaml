@@ -3,7 +3,7 @@ config:
   geoff-cloud:cluster: managed
   geoff-cloud:hostOnTailnet: 'true'
   geoff-cloud:atcGateway:
-    image: ghcr.io/zgeoff/atc-gateway:8.0.0@sha256:03c5e83f0d3cefbfb7c541e81c1953b93ee4d9bfac68ab5bf27c8d92c62cec08
+    image: ghcr.io/zgeoff/atc-gateway:9.0.2@sha256:988bde3adf5e79be5ca4f58edde447648c9530d1c4fbfb9492d326676e1553cf
     backupImage: ghcr.io/zgeoff/atc-gateway-backup:2.24.0-r2@sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377
     publicURL: https://atc.geoff.cloud
     daemons:
@@ -21,9 +21,9 @@ config:
       wringer-ro: 103b0b349a550d29ba54f9f0a4d16efc66c661f9f073198e0ff9675d3d45ef30
   geoff-cloud:discordAlerts: 'true'
   geoff-cloud:nixie:
-    image: ghcr.io/zgeoff/nixie:0.131.0@sha256:35260cc0e017bbf4c0720b27f00a714f3a16ae0f46928a25827aa071ec383dd6
-    webImage: ghcr.io/zgeoff/nixie-web:0.131.0@sha256:cc4ed636dd080ade245a7f23b16f022770de7700d3a15e1813e0a82841bd2d1a
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.131.0@sha256:3caa4e106a7d1ae9ec0b471672f96327562c3e7e3ed39be882ba7071bf919de5
+    image: ghcr.io/zgeoff/nixie:0.131.1@sha256:198f360555a86b505edd82fae26ba50edd6eb501f34a00aa1d6a358c8946f004
+    webImage: ghcr.io/zgeoff/nixie-web:0.131.1@sha256:38699e5bc36f0c867981279799b3ea9e100fbfe2f69a361db43b35acdaf2de72
+    backupImage: ghcr.io/zgeoff/nixie-backup:0.131.1@sha256:b1ca024e44d7b8b7fbd53c66661717fbbcd1859cffae7f8e68ae8e1d3388fc21
     hostname: nixie.geoff.cloud
   geoff-cloud:files:
     image: ghcr.io/zgeoff/cloud-files:14e4a70e35d5ef66b443efeb4de4ff9668d46783@sha256:012c1f1f7a08bf6f1c792b4f883396dc1b0592e3f3405d59278c7c1622af0171
@@ -53,7 +53,7 @@ config:
     serviceClientDigests:
       wringer-ro: bd9b7496b91be8979ea3f37cb5cdf55b3a35bc22b154846f671bb4e31cea3689
   geoff-cloud:boxxy:
-    image: ghcr.io/zgeoff/cloud-boxxy:a5301c9a248f5c8b9b3b5305462902b003f87407@sha256:8d7cf4bd730431c1b7c69d3be90078a7adae7da4372b343d9edb7cb858819d22
+    image: ghcr.io/zgeoff/cloud-boxxy:7a8aae640e5144f05cea21940ff2ed7993eda570@sha256:5dbe6202e6e6c62632360f847827a49f234e3dc6e695d1665ded33ec636bbdf6
     runner: geoffcloud
     atc:
       trustedFolders: {}

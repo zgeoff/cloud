@@ -13,8 +13,8 @@
     "tag": "9.0.2"
   },
   "atc-gateway-image": {
-    "version": "8.0.0",
-    "digest": "sha256:03c5e83f0d3cefbfb7c541e81c1953b93ee4d9bfac68ab5bf27c8d92c62cec08"
+    "version": "9.0.2",
+    "digest": "sha256:988bde3adf5e79be5ca4f58edde447648c9530d1c4fbfb9492d326676e1553cf"
   },
   "atc-gateway-backup-image": {
     "tag": "2.24.0-r2",
@@ -30,19 +30,19 @@
     "digest": "sha256:da04791b4d6985d08fdb6cbfe7b522267928fa2b3fe75445c7d53897e30d02b4"
   },
   "nixie": {
-    "version": "0.131.0",
-    "digest": "sha256:35260cc0e017bbf4c0720b27f00a714f3a16ae0f46928a25827aa071ec383dd6"
+    "version": "0.131.1",
+    "digest": "sha256:198f360555a86b505edd82fae26ba50edd6eb501f34a00aa1d6a358c8946f004"
   },
   "nixie-web": {
-    "version": "0.131.0",
-    "digest": "sha256:cc4ed636dd080ade245a7f23b16f022770de7700d3a15e1813e0a82841bd2d1a"
+    "version": "0.131.1",
+    "digest": "sha256:38699e5bc36f0c867981279799b3ea9e100fbfe2f69a361db43b35acdaf2de72"
   },
   "nixie-backup": {
-    "version": "0.131.0",
-    "digest": "sha256:3caa4e106a7d1ae9ec0b471672f96327562c3e7e3ed39be882ba7071bf919de5"
+    "version": "0.131.1",
+    "digest": "sha256:b1ca024e44d7b8b7fbd53c66661717fbbcd1859cffae7f8e68ae8e1d3388fc21"
   },
   "nixie-contract": {
-    "version": "0.131.0"
+    "version": "0.131.1"
   },
   "pepys-host": {
     "version": "0.4.6",
