@@ -53,7 +53,7 @@ config:
     serviceClientDigests:
       wringer-ro: bd9b7496b91be8979ea3f37cb5cdf55b3a35bc22b154846f671bb4e31cea3689
   geoff-cloud:boxxy:
-    image: ghcr.io/zgeoff/cloud-boxxy:a5301c9a248f5c8b9b3b5305462902b003f87407@sha256:8d7cf4bd730431c1b7c69d3be90078a7adae7da4372b343d9edb7cb858819d22
+    image: ghcr.io/zgeoff/cloud-boxxy:7a8aae640e5144f05cea21940ff2ed7993eda570@sha256:5dbe6202e6e6c62632360f847827a49f234e3dc6e695d1665ded33ec636bbdf6
     runner: geoffcloud
     atc:
       trustedFolders: {}
