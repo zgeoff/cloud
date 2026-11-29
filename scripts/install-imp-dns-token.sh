@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install imp's Cloudflare DNS token and ACME contact email on geoffcloud, for HTTPS on
-# imps.geoff.cloud (imp #16). The token goes to its own file (services.imp.dnsApiTokenFile,
+# impz.geoff.cloud (imp #16). The token goes to its own file (services.imp.dnsApiTokenFile,
 # imp #135); the email goes to the imp-host env file. Run it yourself; it never prints
 # either value. The email stays out of the public repo, so it lives here too.
 # Also the rotation path: impd re-reads the token file, so a new token needs no restart.

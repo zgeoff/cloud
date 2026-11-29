@@ -248,7 +248,7 @@ unless its PR states why it must be public, and the route is then a tunnel rule 
 catch-all and a proxied record for its hostname, reviewed in the same preview. The hostname needs a
 public entry in the [exposure registry](./firewalls.md#the-exposure-registry) that names its auth
 layer, and the Pulumi program refuses a route to any other hostname. impd's tailnet names under
-`imps.geoff.cloud` never pass through a tunnel
+`impz.geoff.cloud`, such as `dash.impz.geoff.cloud`, never pass through a tunnel
 ([imp on the host](../host/imp.md#dns-and-certificates)).
 
 The host's TLS front, Caddy with one `front-route` entry per hostname, is a module that geoffcloud

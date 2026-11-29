@@ -106,8 +106,9 @@ docs/
   to the host, including the `kubectl` arguments and inline scripts it runs. Send the secret on
   SSH's stdin, as `scripts/install-atc-gateway-credentials.ts` does, or read it from a root-only
   file on the host.
-- impd owns the DNS records `imps.geoff.cloud`, `*.imps.geoff.cloud` and
-  `_acme-challenge.imps.geoff.cloud`. Pulumi never declares them.
+- impd owns the DNS records `dash.impz.geoff.cloud`, `*.impz.geoff.cloud` and
+  `_acme-challenge.impz.geoff.cloud`. Pulumi never declares them, and neither impd nor Pulumi
+  touches the bare `impz.geoff.cloud`, which Pulumi declares as the tunnel's CNAME.
 
 ## Host switches
 

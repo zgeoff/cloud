@@ -11,7 +11,7 @@ export function buildNixieImpConfig(topology: Readonly<Topology>): NixieImpConfi
 
   return {
     // impd's API on its own tailnet node; the pod reaches it through the host's node (tag:cloud)
-    url: `https://${topology.imp.domain}`,
+    url: `https://${topology.imp.apiHost}`,
 
     // impd's own IMP_HOST_ADDRESSES, which imp's module reads from the host's interfaces: public
     // egress needs them, and nixie's web fetch tool refuses them

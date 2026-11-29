@@ -129,7 +129,7 @@ const impHealthRule: AlertRule = {
   for: '5m',
   labels: { severity: 'critical' },
   annotations: {
-    summary: `https://${topology.imp.domain}/health fails from the cluster over the tailnet.`,
+    summary: `https://${topology.imp.apiHost}/health fails from the cluster over the tailnet.`,
   },
 };
 

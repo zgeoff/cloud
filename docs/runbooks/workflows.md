@@ -273,7 +273,7 @@ body lists them:
 
 3. [Switch the host](#switch-the-host). The switch restarts impd.
 4. Check: `ssh root@geoffcloud podman exec imp-host impz info` shows the new version,
-   `https://imps.geoff.cloud/health` answers 200 from the tailnet, and the `imp` dashboard in
+   `https://dash.impz.geoff.cloud/health` answers 200 from the tailnet, and the `imp` dashboard in
    Grafana shows impd's logs.
 5. Rebuild the agent image on the new imp-base, as [the agent image runbook](./agent-image.md)
    describes.

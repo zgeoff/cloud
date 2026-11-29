@@ -300,7 +300,7 @@ Run these checks from a device on the tailnet, a phone among them, after the set
    comment from the App's bot, `<app_slug>[bot]`, that starts with
    `**Preview:** http://geoffcloud:8417/<owner>/<repo>/<number>`.
 2. Open the link on the phone. Expect the page "Preview booting", which reloads, and then a redirect
-   to `https://pv-<hash>-<number>.imps.geoff.cloud/` that shows the app with its invented data.
+   to `https://pv-<hash>-<number>.impz.geoff.cloud/` that shows the app with its invented data.
 3. Push a commit to the pull request. Expect the comment to name the new commit, and the link to
    boot again on its next open.
 4. Put the preview to sleep, then open the link again:

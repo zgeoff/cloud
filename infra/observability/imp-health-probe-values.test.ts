@@ -25,7 +25,7 @@ test("it probes imp's /health over verified TLS every 30s from the pod its egres
     serviceMonitor: {
       enabled: true,
       defaults: { module: 'imp_health', interval: '30s', scrapeTimeout: '10s' },
-      targets: [{ name: 'imp-health', url: 'https://imps.geoff.cloud/health' }],
+      targets: [{ name: 'imp-health', url: 'https://dash.impz.geoff.cloud/health' }],
     },
   });
 });

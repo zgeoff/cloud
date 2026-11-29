@@ -71,7 +71,7 @@ export function buildNixieSandboxImagesJob(
               image: inputs.image,
               command: ['bun', `${scriptDirectory}/${nixieSandboxImagesScriptKey}`],
               env: [
-                { name: 'IMPD_URL', value: `https://${topology.imp.domain}` },
+                { name: 'IMPD_URL', value: `https://${topology.imp.apiHost}` },
                 { name: 'NIXIE_SECRETS_FILE', value: `/etc/nixie/secrets/${nixieSecretsFileKey}` },
                 { name: 'SOPS_AGE_KEY_FILE', value: `/etc/nixie/secrets/${nixieAgeKeyKey}` },
 

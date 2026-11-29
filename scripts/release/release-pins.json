@@ -21,8 +21,8 @@
     "digest": "sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377"
   },
   "imp-host": {
-    "version": "7.11.0",
-    "digest": "sha256:f2977796205e7cbbc6f01e3a16b76167c9e5bff88ddf876e0a0958df983f0250",
+    "version": "7.12.0",
+    "digest": "sha256:08a748373ae37794a8ab51322ddadcd09768cb038f73457598ede85e1f82f6cb",
     "commit": "5bd1e4f7"
   },
   "imp-base": {
