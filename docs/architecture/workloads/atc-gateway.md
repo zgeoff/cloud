@@ -114,7 +114,7 @@ config lives on the PC, outside this repo
 
 nixie's `spawn` scope needs atc 8.0.0 or later on the gateway and each daemon. The token sits in
 1Password as `nixie-atc-token`, in vaults `cloud` and `cloud-deploy`, and in nixie's secrets file as
-`atc_token`, so a rotation changes all three
+`atc_token` under `connector_credentials`, so a rotation changes all three
 ([nixie's coding sessions](./nixie.md#coding-sessions)).
 
 A read-only client outside the cluster signs in with a secret instead, through the OAuth

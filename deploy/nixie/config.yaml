@@ -488,7 +488,7 @@ code: {}
 # section is here, and the empty section keeps nixie's defaults, such as a Gmail poll every 2m
 google: {}
 
-# coding sessions through the atc gateway as service:nixie, with the sops file's atc_token; each
+# coding sessions through the atc gateway as service:nixie, with connector_credentials.atc_token in the sops file; each
 # daemon grants these targets itself (docs/architecture/workloads/nixie.md#coding-sessions), and a
 # start that names no target runs in an imp sandbox from the PC, the safer default
 coding:
