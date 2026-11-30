@@ -53,6 +53,7 @@ scripts/           repo tooling, run through the root package.json scripts
   e2e/             journeys that drive real containers from outside
 docs/
   architecture/    what is built
+  design/          designs not built yet
   runbooks/        operator and contributor procedures
   reference/       generated reference
 ```
