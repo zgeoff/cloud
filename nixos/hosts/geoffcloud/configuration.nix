@@ -288,6 +288,8 @@ in
     image = "ghcr.io/zgeoff/imp-host:7.13.0@sha256:48a934aacd8e1e3dd144fe032df9b2d9174c86a2b0967f64452a3ee4e8f5dfac";
     # the module's default ("imp") is taken in the tailnet
     settings.IMP_TAILSCALE_HOSTNAME = topology.tailnet.nodes.imp.hostname;
+    # the git mirror's git daemon port, which imps reach in imp-host's network
+    settings.IMP_HOST_TCP_PORTS = toString topology.gitMirror.port;
     # HTTPS on the tailnet only (imp#16): impd's API and dashboard at dash.impz.geoff.cloud, each
     # imp at <name>.impz.geoff.cloud, under a wildcard certificate for *.impz.geoff.cloud by
     # DNS-01. impd writes DNS-only A records for the API host and the wildcard at the tailnet IP
@@ -747,6 +749,14 @@ in
         "service:nixie".targets = [ "geoffcloud" ];
       };
     };
+
+  # bare mirrors of the public repos a coding session clones, which git daemon serves to imps on a
+  # /32 on imp-host's loopback (docs/architecture/workloads/git-mirror.md); the atc daemon's group
+  # reaches the service's socket
+  services.git-mirror = {
+    enable = true;
+    socketGroup = "atc";
+  };
 
   # The preview service (docs/architecture/workloads/preview.md, docs/runbooks/preview.md). Its
   # secrets sit on host-secrets, staged by the runbook; until they exist, the unit is skipped.
