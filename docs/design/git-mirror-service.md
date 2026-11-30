@@ -6,9 +6,9 @@ A coding session on geoffcloud clones its workspace from GitHub inside a new imp
 the ref lookup and that clone took a median 7.4 s of a 9.4 s spawn. The host runs a mirror service
 that keeps a bare mirror of each public GitHub repo a session uses, and serves it to imps over
 `git daemon`. The atc daemon asks the service for a clone URL in place of its ref lookup, and falls
-back to GitHub whenever the service says no. A prototype on the host did the same work in about 2.9
-s: a host fetch of 0.8 s, a blobless clone of 0.5 s and a checkout of 1.6 s. Once the owner approves
-this design, build each part below from it.
+back to GitHub whenever the service answers `ok: false`. A prototype on the host did the same work
+in about 2.9 s: a host fetch of 0.8 s, a blobless clone of 0.5 s and a checkout of 1.6 s. Once the
+owner approves this design, build each part below from it.
 
 For the contract and the daemon's side, including the fallback, see atc's
 [clone source design](https://github.com/zgeoff/atc/pull/1453).
@@ -65,7 +65,7 @@ IMP_HOST_TCP_PORTS=9418   # comma-separated; empty by default
 - Add a kind to the exposure registry for a port in imp-host's network whose only callers are imps.
   The registry's Nix check matches the ports of that kind's entries against `IMP_HOST_TCP_PORTS`,
   both ways, and the `git daemon` entry against the unit's address and port. The `git daemon` port
-  is the kind's first entry. The RPC port is a loopback listener and gets no entry.
+  is the kind's first entry. Give the RPC port no entry, because it listens on loopback alone.
 
 ### The service
 
@@ -151,9 +151,9 @@ stands for itself and wins over a pinned commit. Otherwise a pinned commit wins 
 
 ### The servers
 
-- The service's oRPC endpoint listens on the host's `127.0.0.1` alone. An output chain in
-  `inet cloud_host` lets only root and the atc daemon's user connect to it, matched on the socket's
-  user. Imps reach only imp-host's network.
+- The service's oRPC endpoint listens on the host's `127.0.0.1` alone. Add an output chain to
+  `inet cloud_host` that accepts connections to it only from root and the atc daemon's user, matched
+  on the socket's user. Imps reach only imp-host's network.
 - The service runs as its own user, the only one with write access to `dir`. It writes directories
   with mode 0755 and files readable by all, so the `git daemon` user can read them.
 - `git daemon` listens on the topology address alone, serves `dir` as its base path, serves only a
