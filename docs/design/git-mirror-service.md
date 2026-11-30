@@ -15,7 +15,7 @@ For the contract and the daemon's side, including the fallback, see atc's
 
 ```mermaid
 flowchart LR
-  daemon[atc daemon] -->|"oRPC fetch on 127.0.0.1"| service[mirror service]
+  daemon[atc daemon] -->|"oRPC fetch on a Unix socket"| service[mirror service]
   github[GitHub] -->|"isolated anonymous fetch"| mirrors[(bare mirrors)]
   service --> mirrors
   mirrors -->|"git daemon on imp-host's network"| imp[imp]
@@ -53,7 +53,7 @@ IMP_HOST_TCP_PORTS=9418   # comma-separated; empty by default
 ```json
 // packages/topology, constants.json. …existing keys
 "gitMirror": {
-  "rpcPort": 7095,              // the service's oRPC endpoint, on the host's 127.0.0.1
+  "socket": "/run/git-mirror/rpc.sock", // the service's oRPC endpoint
   "address": "169.254.77.1",    // a /32 on imp-host's loopback, which every imp reaches
   "port": 9418,                 // git daemon, on that address
   "dir": "/var/lib/git-mirror"  // the mountpoint of tank/git-mirror
@@ -65,12 +65,12 @@ IMP_HOST_TCP_PORTS=9418   # comma-separated; empty by default
 - Add a kind to the exposure registry for a port in imp-host's network whose only callers are imps.
   The registry's Nix check matches the ports of that kind's entries against `IMP_HOST_TCP_PORTS`,
   both ways, and the `git daemon` entry against the unit's address and port. The `git daemon` port
-  is the kind's first entry. Give the RPC port no entry, because it listens on loopback alone.
+  is the kind's first entry. The service's socket gets no entry, because it is no port.
 
 ### The service
 
-The service implements `cloneMirrorContract` from `@atcx/contract`, over oRPC's RPC protocol at
-`http://127.0.0.1:<rpcPort>/rpc`.
+The service implements `cloneMirrorContract` from `@atcx/contract`, over oRPC's RPC protocol on the
+Unix socket in topology.
 
 ```ts
 // request: { url: 'https://github.com/example-org/widgets', ref: 'main', sha?: '68f947421…' }
@@ -97,16 +97,16 @@ The service resolves the ref by the rules of atc's `resolveRemoteRef`. A ref tha
 stands for itself and wins over a pinned commit. Otherwise a pinned commit wins over the ref, with
 `branch: null` when the ref is gone. A URL that differs only in case names the same mirror.
 
-| Case                                                            | Answer                                                                                 |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| the URL fails the pattern                                       | `ok: false`                                                                            |
-| the repo has no mirror yet                                      | `ok: false`, and a background clone starts, unless the upkeep rules below hold it back |
-| the fetch, with any wait for another fetch, passes 8 s          | `ok: false`, and the fetch runs on to its end                                          |
-| the fetch fails with a missing repo or an auth demand           | `ok: false`, and the service removes the mirror                                        |
-| the fetch fails any other way, such as a network error or a 5xx | `ok: false`                                                                            |
-| the mirror lacks the pinned commit, or the commit the ref names | `ok: false`                                                                            |
-| the ref is missing and the request pins no commit               | `ok: false`                                                                            |
-| the fetch succeeds and the mirror holds the commit              | `ok: true`                                                                             |
+| Case                                                              | Answer                                                                                 |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| the URL fails the pattern                                         | `ok: false`                                                                            |
+| the repo has no mirror yet                                        | `ok: false`, and a background clone starts, unless the upkeep rules below hold it back |
+| the fetch, with any wait for another fetch, passes 8 s            | `ok: false`, and the fetch runs on to its end                                          |
+| the fetch fails with a missing repo, an auth demand or a redirect | `ok: false`, and the service removes the mirror                                        |
+| the fetch fails any other way, such as a network error or a 5xx   | `ok: false`                                                                            |
+| the mirror lacks the pinned commit, or the commit the ref names   | `ok: false`                                                                            |
+| the ref is missing and the request pins no commit                 | `ok: false`                                                                            |
+| the fetch succeeds and the mirror holds the commit                | `ok: true`                                                                             |
 
 - The service answers within 8 s, inside the atc client's 10 s.
 - The service logs each `ok: false` reason with the repo's path.
@@ -118,10 +118,13 @@ stands for itself and wins over a pinned commit. Otherwise a pinned commit wins 
 - Every fetch and clone runs with an allowlisted environment: `PATH`, an empty temporary `HOME`,
   `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_TERMINAL_PROMPT=0`. It passes
   `-c credential.helper= -c core.askPass= -c core.hooksPath=/dev/null` and `--template=`, and allows
-  the https protocol alone. A repo that needs auth fails, so a mirror never holds a repo that an imp
-  couldn't fetch anonymously.
+  the https protocol alone, with `http.followRedirects=false`. A repo that needs auth fails, so a
+  mirror never holds a repo that an imp couldn't fetch anonymously.
 - The mirror holds `refs/heads/*` and `refs/tags/*` alone, and each fetch prunes refs the upstream
   deleted.
+- The service runs every git command with an argument list, never through a shell. It passes `ref`
+  and `sha` only after the checks of atc's `resolveRemoteRef` and `COMMIT_ID_PATTERN`, and never
+  inside a refspec or as an option.
 - One fetch runs per mirror at a time. A request that finds a fetch running waits for it and uses
   its result.
 - `git daemon` may serve a mirror while a fetch writes into it, because git writes the objects
@@ -136,11 +139,15 @@ stands for itself and wins over a pinned commit. Otherwise a pinned commit wins 
   mirror past 2 GiB, the service removes the mirror and skips that repo for 7 days.
 - The service starts no background clone while the mirrors under `dir` total 10 GiB or more, and
   logs each clone the cap stops.
-- After a fetch prunes a ref, the service expires the mirror's unreachable objects within 24 hours,
-  under the mirror's lock. It removes only objects unreachable for more than 1 hour, so a
-  `git daemon` read that started before the prune never loses one.
+- The mirror keeps no reflog. The service records when a fetch prunes or moves a ref. Between 1 and
+  24 hours later, under the mirror's lock, it repacks without the unreachable objects and prunes
+  with no grace period. The hour lets a `git daemon` read that started before the prune finish.
 - Every hour, the service checks each mirror's repo with an isolated anonymous `git ls-remote`, and
-  removes the mirror when the repo is missing or demands auth.
+  removes the mirror when the repo is missing, demands auth or redirects. It writes the time of each
+  passing check into the mirror's state.
+- The service records the GitHub repo ID from GitHub's anonymous API when it clones a mirror, and
+  checks it once a day. It removes the mirror when the ID differs, so a new repo at a moved repo's
+  old path never inherits its objects.
 - The service removes a mirror that no request has used for 30 days, under the mirror's lock.
 - The service sets `uploadpack.allowFilter=true` on each mirror. No mirror holds
   `objects/info/alternates`, and nothing under `dir` is a symlink.
@@ -151,18 +158,24 @@ stands for itself and wins over a pinned commit. Otherwise a pinned commit wins 
 
 ### The servers
 
-- The service's oRPC endpoint listens on the host's `127.0.0.1` alone. Add an output chain to
-  `inet cloud_host` that accepts connections to it only from root and the atc daemon's user, matched
-  on the socket's user. Imps reach only imp-host's network.
-- The service runs as its own user, the only one with write access to `dir`. It writes directories
-  with mode 0755 and files readable by all, so the `git daemon` user can read them.
+- The service's oRPC endpoint is the Unix socket in topology, in a directory that only the service's
+  user and the atc daemon's group can enter. No other process can bind the socket or connect to it.
+  Imps reach only imp-host's network.
+- The service runs as its own user, the only one with write access to `dir`, in a sandbox that lets
+  it write only `dir`, its state and its socket's directory, with no capabilities and no new
+  privileges. The hourly and daily checks and the cleanup run in the same sandbox. It writes
+  directories with mode 0755 and files readable by all, so the `git daemon` user can read them.
 - `git daemon` listens on the topology address alone, serves `dir` as its base path, serves only a
   directory that holds `git-daemon-export-ok`, and enables neither `receive-pack` nor
   `upload-archive`.
 - `git daemon` runs as a user with no write access to `dir`, in a sandbox that shows it `dir`
-  read-only and no other host data. It trusts `dir` through `safe.directory`.
-- The `git daemon` unit adds the address to imp-host's loopback before it starts, and restarts
-  whenever imp-host's container does.
+  read-only and no other host data. It trusts `dir` through `safe.directory`, and holds no
+  capabilities.
+- `git daemon` runs an access hook that refuses a mirror whose last passing check is more than 1
+  hour old, so a repo that goes private stops being served within the hour even when the service is
+  down.
+- The `git daemon` unit adds the address to imp-host's loopback in a privileged step before the
+  daemon starts, and restarts whenever imp-host's container does.
 - `IMP_HOST_TCP_PORTS` lists only ports that a service on imp-host's network holds, each with an
   entry in the exposure registry. Today the `git daemon` port is the only one.
 
@@ -177,7 +190,9 @@ stands for itself and wins over a pinned commit. Otherwise a pinned commit wins 
 - **`git://` on imp-host's network, with no auth.** The isolated anonymous fetch and the hourly
   check keep each mirror to a repo that is public, so an imp learns nothing it couldn't fetch from
   GitHub. The owner accepts these risks:
-  - a repo that goes private stays readable for up to 1 hour;
+  - a repo that goes private stays readable for up to 1 hour, and a clone already under way
+    finishes;
+  - a repo that moves, and whose old path a new public repo takes, stays readable for up to 1 day;
   - the objects of a pruned ref stay for up to 24 hours, and each was public when the service
     fetched it;
   - while `git daemon` is down, another process on imp-host's network that listens on its port is
@@ -191,7 +206,7 @@ stands for itself and wins over a pinned commit. Otherwise a pinned commit wins 
 - Where the service's code lives in this repo, and how Nix packages it.
 - How the `git daemon` unit enters imp-host's network: a container that shares it, or a unit that
   enters its namespace.
-- How the service measures a mirror's size, and how it expires unreachable objects.
+- How the service measures a mirror's size.
 - The names of internal functions, files and users, and the wording of each log line.
 
 ## Out of scope
