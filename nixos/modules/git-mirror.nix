@@ -100,6 +100,8 @@ let
     '';
   };
 
+  datasetPool = builtins.head (lib.splitString "/" cfg.dataset.name);
+
   metricsFile = "${cfg.stateDirectory}/git_mirror.prom";
   copyMetrics = pkgs.writeShellScript "git-mirror-metrics" ''
     ${pkgs.coreutils}/bin/cat ${metricsFile} > ${cfg.textfileDir}/git_mirror.prom
@@ -254,8 +256,13 @@ in
     systemd.services.git-mirror-dataset = lib.mkIf cfg.dataset.enable {
       description = "the git mirror's ZFS dataset";
       wantedBy = [ "multi-user.target" ];
+      # with no pool the unit stays inactive on a failed dependency, as the other pool units do
+      requires = [ "zfs-import-${datasetPool}.service" ];
       wants = [ "zfs-import.target" ];
-      after = [ "zfs-import.target" ];
+      after = [
+        "zfs-import.target"
+        "zfs-import-${datasetPool}.service"
+      ];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
@@ -326,7 +333,12 @@ in
     # copies the metrics file there
     systemd.services.git-mirror-metrics = {
       description = "the git mirror's textfile metrics";
-      unitConfig.ConditionPathIsDirectory = cfg.textfileDir;
+      # the service writes its metrics file on its first answer or upkeep pass, so until then there
+      # is nothing to copy
+      unitConfig = {
+        ConditionPathIsDirectory = cfg.textfileDir;
+        ConditionPathExists = metricsFile;
+      };
       serviceConfig = {
         Type = "oneshot";
         ExecStart = copyMetrics;

@@ -33,7 +33,13 @@ export async function runBackgroundClone(
   const renameMirror = job.renameMirror ?? rename;
   const publication: Publication = { renaming: null };
 
-  signal.addEventListener('abort', () => expired.resolve(), { once: true });
+  signal.addEventListener(
+    'abort',
+    () => {
+      expired.resolve();
+    },
+    { once: true },
+  );
 
   // the deadline check and the start of the rename run in one synchronous step, so either the
   // rename starts before the deadline and the cleanup waits for it, or it never starts
