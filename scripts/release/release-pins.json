@@ -30,19 +30,19 @@
     "digest": "sha256:016110486c41b1f8afb764fd5c4022e04470a996b0cdabfe5d22d7b4e916061f"
   },
   "nixie": {
-    "version": "0.134.0",
-    "digest": "sha256:250e0ba2d6610a5e2f7458d1d9503a77e18e5be6b833a31e2f8d12cdb39a35f9"
+    "version": "0.135.0",
+    "digest": "sha256:5b204af43a792e2aff4c835db350b7d4db92c16c03a764a5541ca95c3f768edb"
   },
   "nixie-web": {
-    "version": "0.134.0",
-    "digest": "sha256:6bc28f983d1515a5c1d6578909a6d5cd2f3437038a50d3521d71057356e0c583"
+    "version": "0.135.0",
+    "digest": "sha256:face420e06c102917c8e8c04a135828b452657b07468f470bf516f84382db9ba"
   },
   "nixie-backup": {
-    "version": "0.134.0",
-    "digest": "sha256:b93a2935f2227e45e99beaceee24add5ef85833156f52ca3f09d17aaac099edb"
+    "version": "0.135.0",
+    "digest": "sha256:ef3c295dca12301885e44071a48a51f10694b761bf93c100896f1e3fb93cb446"
   },
   "nixie-contract": {
-    "version": "0.134.0"
+    "version": "0.135.0"
   },
   "pepys-host": {
     "version": "0.4.6",
