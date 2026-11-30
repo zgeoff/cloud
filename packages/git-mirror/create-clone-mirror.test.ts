@@ -830,3 +830,47 @@ test('#answer removes the mirror when the fetch finds the daily repo ID check ov
 
   expect([answer.ok, mirror]).toStrictEqual([false, null]);
 });
+
+test('#answer leaves the visibility check time alone when the daily repo ID check falls due right after the fetch finds it current', async () => {
+  const ctx = await setupTest();
+
+  const checkFile = join(ctx.directory, 'github.com/example-org/widgets/public-check');
+
+  await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+  await ctx.mirror.waitForBackgroundClone();
+
+  const before = await readFile(checkFile, 'utf8');
+
+  ctx.advanceClock(86_399_000);
+
+  let idCheckRead = false;
+
+  const mirror = createCloneMirror({
+    ...ctx.context,
+    now: () => {
+      const nowMs = ctx.context.now();
+
+      if (idCheckRead) {
+        idCheckRead = false;
+
+        ctx.advanceClock(1000);
+      }
+
+      return nowMs;
+    },
+    state: {
+      ...ctx.context.state,
+      findRepoID: (path) => {
+        idCheckRead = true;
+
+        return ctx.context.state.findRepoID(path);
+      },
+    },
+  });
+
+  await mirror.answer({ url: ctx.url, ref: 'main' });
+
+  const after = await readFile(checkFile, 'utf8');
+
+  expect(after).toBe(before);
+});

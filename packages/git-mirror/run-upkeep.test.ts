@@ -278,3 +278,25 @@ test('#runUpkeep leaves the visibility check time alone while the daily repo ID 
 
   expect(after).toBe(before);
 });
+
+test('#runUpkeep leaves the visibility check time alone when the daily repo ID check falls due while the visibility check runs', async () => {
+  const ctx = await setupTest();
+  const before = await readFile(join(ctx.mirrorPath, 'public-check'), 'utf8');
+
+  ctx.advanceClock(86_399_000);
+
+  await runUpkeep({
+    ...ctx.context,
+    runGit: (args, options) => {
+      if (args.includes('ls-remote')) {
+        ctx.advanceClock(1000);
+      }
+
+      return ctx.context.runGit(args, options);
+    },
+  });
+
+  const after = await readFile(join(ctx.mirrorPath, 'public-check'), 'utf8');
+
+  expect(after).toBe(before);
+});

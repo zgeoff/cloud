@@ -71,13 +71,13 @@ export async function runMirrorFetch(
 
   const standing = await runRepoIDCheck(context, repo);
 
-  if (standing === 'removed') {
+  if (standing.kind === 'removed') {
     return { kind: 'gone' };
   }
 
   // an overdue repo ID check leaves the time as it is, so the mirror stops being served
-  if (standing === 'current') {
-    await writePublicCheck(mirrorPath, context.now());
+  if (standing.kind === 'current') {
+    await writePublicCheck(mirrorPath, { nowMs: context.now(), repoIDDueAtMs: standing.dueAtMs });
   }
 
   return { kind: 'fetched', refs: after };

@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { measureDirectorySize } from './measure-directory-size.ts';
 import { readRepoID } from './read-repo-id.ts';
 import { sumSizes } from './remove-mirror.ts';
+import { REPO_ID_INTERVAL_MS } from './run-repo-id-check.ts';
 import type { MirrorContext, RepoName } from './types.ts';
 import { writePublicCheck } from './write-public-check.ts';
 
@@ -129,11 +130,17 @@ async function cloneIntoPlace(
       return;
     }
 
+    const checkedAtMs = context.now();
+
     // each step ends the job once the limit has passed, because the clone's slot is gone by then
     const steps: readonly (() => Promise<unknown>)[] = [
       () => writeFile(join(staging, 'git-daemon-export-ok'), '', { mode: 0o644 }),
-      () => writePublicCheck(staging, context.now()),
-      () => context.state.writeRepoID(repo.path, identity.id, context.now()),
+      () =>
+        writePublicCheck(staging, {
+          nowMs: checkedAtMs,
+          repoIDDueAtMs: checkedAtMs + REPO_ID_INTERVAL_MS,
+        }),
+      () => context.state.writeRepoID(repo.path, identity.id, checkedAtMs),
       () => context.state.writeUse(repo.path, context.now()),
       () => mkdir(dirname(mirrorPath), { recursive: true, mode: 0o755 }),
     ];
