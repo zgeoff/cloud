@@ -4,8 +4,8 @@
     "sum": "7974c102a7695ffaf28cf869ec9d287c685d24f9958f0c0498e34d1d3e65c9e3"
   },
   "atc-daemon": {
-    "version": "9.0.2",
-    "sum": "7974c102a7695ffaf28cf869ec9d287c685d24f9958f0c0498e34d1d3e65c9e3"
+    "version": "9.2.0",
+    "sum": "9e22261f76c83fa70cb11eebb962f3cab2c4971b396df27611558f0ecf1bfab6"
   },
   "atc-gateway": {
     "version": "9.0.2",
