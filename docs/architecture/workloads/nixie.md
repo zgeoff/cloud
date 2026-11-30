@@ -111,9 +111,9 @@ The file is `deploy/nixie/secrets.sops.yaml`, encrypted with sops to two age rec
 key, which the pod holds, and the recovery key, which stays in 1Password and off the host. The repo
 holds only the public halves, in the sops config beside the file. The file holds the deployment key
 that wraps every record key, nixie's impd token, the token nixie opens a pull request in the
-definitions repo with for each skill it writes, the atc gateway's service token under `atc_token`,
-and the owner's name under `settings`, which the configuration names as `deployment:owner_name` so
-the name stays out of this public repo.
+definitions repo with for each skill it writes, the atc gateway's service token as `atc_token` under
+`connector_credentials`, and the owner's name under `settings`, which the configuration names as
+`deployment:owner_name` so the name stays out of this public repo.
 
 Pulumi puts the encrypted file and the host's age identity into one Secret, and only the nixie
 container mounts it. The Job that adds nixie's sandbox images reads a copy of that Secret
