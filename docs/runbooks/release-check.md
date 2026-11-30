@@ -196,6 +196,10 @@ found, and the bump job fails at its first step.
 
 ## Run it now
 
+For a new nixie release, wait until nixie's Release workflow on the release commit has finished and
+`npm view @heynixie/contract@<version>` prints the version. The release notes list the image digests
+before npm has the contract package, and a bump started then fails on the missing version.
+
 ```bash
 gh workflow run release-check.yml --ref main
 gh run list --workflow release-check.yml --limit 3
