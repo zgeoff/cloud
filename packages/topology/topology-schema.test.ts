@@ -1,3 +1,4 @@
+/* oxlint-disable zgeoff/no-abbreviated-names -- the git mirror design names the topology key dir */
 import { expect, test } from 'bun:test';
 import { topologySchema } from './topology-schema.ts';
 
@@ -43,6 +44,12 @@ test('it accepts a complete topology as given', () => {
       workerPort: 8091,
       doorPort: 8092,
       brokerHost: 'boxxy.imp.internal',
+    },
+    gitMirror: {
+      socket: '/run/git-mirror/rpc.sock',
+      address: '169.254.77.1',
+      port: 9418,
+      dir: '/var/lib/git-mirror',
     },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   };
@@ -93,6 +100,12 @@ test('it rejects a key that the schema does not name', () => {
       doorPort: 8092,
       brokerHost: 'boxxy.imp.internal',
     },
+    gitMirror: {
+      socket: '/run/git-mirror/rpc.sock',
+      address: '169.254.77.1',
+      port: 9418,
+      dir: '/var/lib/git-mirror',
+    },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
@@ -141,6 +154,12 @@ test('it rejects a port outside 1 to 65535', () => {
       workerPort: 8091,
       doorPort: 8092,
       brokerHost: 'boxxy.imp.internal',
+    },
+    gitMirror: {
+      socket: '/run/git-mirror/rpc.sock',
+      address: '169.254.77.1',
+      port: 9418,
+      dir: '/var/lib/git-mirror',
     },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
@@ -191,6 +210,12 @@ test('it rejects a tag without the tag: prefix', () => {
       doorPort: 8092,
       brokerHost: 'boxxy.imp.internal',
     },
+    gitMirror: {
+      socket: '/run/git-mirror/rpc.sock',
+      address: '169.254.77.1',
+      port: 9418,
+      dir: '/var/lib/git-mirror',
+    },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
@@ -240,6 +265,12 @@ test('it rejects a CIDR without its prefix length', () => {
       doorPort: 8092,
       brokerHost: 'boxxy.imp.internal',
     },
+    gitMirror: {
+      socket: '/run/git-mirror/rpc.sock',
+      address: '169.254.77.1',
+      port: 9418,
+      dir: '/var/lib/git-mirror',
+    },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
@@ -288,6 +319,12 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
       workerPort: 8091,
       doorPort: 8092,
       brokerHost: 'boxxy.imp.internal',
+    },
+    gitMirror: {
+      socket: '/run/git-mirror/rpc.sock',
+      address: '169.254.77.1',
+      port: 9418,
+      dir: '/var/lib/git-mirror',
     },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });

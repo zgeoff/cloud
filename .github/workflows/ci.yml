@@ -189,6 +189,10 @@ jobs:
         if: needs.decide.outputs.reused != 'true'
         run: bun run test:files
 
+      - name: Test Git Mirror
+        if: needs.decide.outputs.reused != 'true'
+        run: bun run test:git-mirror
+
       - name: Test E2E
         if: needs.decide.outputs.reused != 'true'
         run: bun run test:e2e
@@ -634,6 +638,10 @@ jobs:
       - name: Test Files
         if: ${{ github.event.repository.private && steps.decide.outputs.reused != 'true' }}
         run: bun run test:files
+
+      - name: Test Git Mirror
+        if: ${{ github.event.repository.private && steps.decide.outputs.reused != 'true' }}
+        run: bun run test:git-mirror
 
       - name: Test E2E
         if: ${{ github.event.repository.private && steps.decide.outputs.reused != 'true' }}

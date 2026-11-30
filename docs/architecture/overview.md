@@ -101,6 +101,9 @@ flowchart TB
   host's loopback.
 - **The preview service** is a NixOS service on the host for the same reason: it runs each pull
   request's preview in an imp, behind a tailnet link ([previews](./workloads/preview.md)).
+- **The git mirror** is a NixOS service on the host too: it keeps bare mirrors of the public repos a
+  coding session clones, and `git daemon` serves them to imps on a fixed address in imp-host's
+  network ([the git mirror](./workloads/git-mirror.md)).
 
 The host's tailnet node carries every pod's tailnet traffic, so a pod reaches the tailnet with the
 host's identity. The tailnet policy therefore grants the host only the ports its workloads dial

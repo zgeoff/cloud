@@ -75,6 +75,14 @@ test('it accepts one entry of each kind as given', () => {
         auth: 'a bearer token',
       },
       {
+        name: 'mirror',
+        kind: 'imp-host-port',
+        port: 9418,
+        address: '169.254.77.1',
+        scope: 'imps',
+        reason: 'the mirror',
+      },
+      {
         name: 'worker',
         kind: 'worker-url',
         script: 'health-check',
@@ -334,4 +342,31 @@ test.each([
   const result = exposureSchema.safeParse({ entries: [entry] });
 
   expect(result.error?.issues).toPartiallyContain({ path: ['entries', 0, field] });
+});
+
+test('it rejects an imp-host port of another scope than imps', () => {
+  const result = exposureSchema.safeParse({
+    entries: [
+      {
+        name: 'mirror',
+        kind: 'imp-host-port',
+        port: 9418,
+        address: '169.254.77.1',
+        scope: 'public',
+        reason: 'the mirror',
+      },
+    ],
+  });
+
+  expect(result.error?.issues).toPartiallyContain({ path: ['entries', 0, 'scope'] });
+});
+
+test('it rejects an imp-host port without an address', () => {
+  const result = exposureSchema.safeParse({
+    entries: [
+      { name: 'mirror', kind: 'imp-host-port', port: 9418, scope: 'imps', reason: 'the mirror' },
+    ],
+  });
+
+  expect(result.error?.issues).toPartiallyContain({ path: ['entries', 0, 'address'] });
 });
