@@ -117,10 +117,10 @@ stands for itself and wins over a pinned commit. Otherwise a pinned commit wins 
 ### The host fetch
 
 - Every fetch and clone runs with an allowlisted environment: `PATH`, an empty temporary `HOME`,
-  `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_TERMINAL_PROMPT=0`. It passes
-  `-c credential.helper= -c core.askPass= -c core.hooksPath=/dev/null` and `--template=`, and allows
-  the https protocol alone, with `http.followRedirects=false`. A repo that needs auth fails, so a
-  mirror never holds a repo that an imp couldn't fetch anonymously.
+  `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_TERMINAL_PROMPT=0`. The service
+  passes `-c credential.helper= -c core.askPass= -c core.hooksPath=/dev/null` and `--template=`, and
+  allows the https protocol alone, with `http.followRedirects=false`. A repo that needs auth fails,
+  so a mirror never holds a repo that an imp couldn't fetch anonymously.
 - The mirror holds `refs/heads/*` and `refs/tags/*` alone, and each fetch prunes refs the upstream
   deleted.
 - The service runs every git command with an argument list, never through a shell. It passes `ref`
@@ -134,22 +134,22 @@ stands for itself and wins over a pinned commit. Otherwise a pinned commit wins 
 ### The mirror's upkeep
 
 - A background clone makes a bare repo in a staging directory under `dir`, sets the fetch refspecs,
-  and fetches. When it succeeds, the service renames it into place, then writes
+  and fetches. When the fetch succeeds, the service renames the repo into place, then writes
   `git-daemon-export-ok` into it. The service removes leftover staging directories at startup.
 - One background clone runs at a time, for up to 10 minutes. When a clone, or a later fetch, takes a
   mirror past 2 GiB, the service removes the mirror and skips that repo for 7 days.
 - The service starts no background clone while the mirrors under `dir` total 10 GiB or more, and
-  logs each clone the cap stops.
-- The mirror keeps no reflog. The service removes an object no sooner than 1 hour, and no later than
-  24 hours, after a fetch makes it unreachable, under the mirror's lock. The hour lets a
-  `git daemon` read that started before the fetch finish.
+  logs each clone it skips.
+- The mirror keeps no reflog. Under the mirror's lock, the service removes an object no sooner than
+  1 hour, and no later than 24 hours, after a fetch makes it unreachable. A `git daemon` read that
+  started before the fetch has that hour to finish.
 - Every 30 minutes, the service checks each mirror's repo with an isolated anonymous
   `git ls-remote`, and removes the mirror when the repo is missing, demands auth or redirects. It
   writes the time of each passing check into a file inside the mirror's directory, which
   `git daemon` can read and never serves.
 - The service records the GitHub repo ID from GitHub's anonymous API when it clones a mirror, and
   checks it once a day. It removes the mirror when the ID differs, so a new repo at a moved repo's
-  old path never inherits its objects.
+  old path never inherits the old repo's objects.
 - The service removes a mirror that no request has used for 30 days, under the mirror's lock.
 - The service sets `uploadpack.allowFilter=true` on each mirror. No mirror holds
   `objects/info/alternates`, and nothing under `dir` is a symlink.
@@ -163,15 +163,16 @@ stands for itself and wins over a pinned commit. Otherwise a pinned commit wins 
 - The service's oRPC endpoint is the Unix socket in topology, in a directory that only the service's
   user and the atc daemon's group can enter. No other process can bind the socket or connect to it.
   Imps reach only imp-host's network.
-- The service runs as its own user, the only one with write access to `dir`, in a sandbox that lets
-  it write only `dir`, its state and its socket's directory, with no capabilities and no new
-  privileges. The visibility and repo ID checks and the cleanup run in the same sandbox. It writes
-  directories with mode 0755 and files readable by all, so the `git daemon` user can read them.
+- The service runs as its own user, the only one with write access to `dir`. Its sandbox grants
+  write access to only `dir`, its state and its socket's directory, with no capabilities and no new
+  privileges. The visibility and repo ID checks and the cleanup run in the same sandbox. The service
+  writes directories with mode 0755 and files readable by all, so the `git daemon` user can read
+  them.
 - `git daemon` listens on the topology address alone, serves `dir` as its base path, serves only a
   directory that holds `git-daemon-export-ok`, and enables neither `receive-pack` nor
   `upload-archive`.
-- `git daemon` runs as a user with no write access to `dir`, in a sandbox that shows it `dir`
-  read-only and no other host data. It trusts `dir` through `safe.directory`, and holds no
+- `git daemon` runs as a user with no write access to `dir`, in a sandbox that mounts `dir`
+  read-only and hides all other host data. It trusts `dir` through `safe.directory`, and holds no
   capabilities.
 - `git daemon` runs an access hook that refuses a mirror whose last passing check is more than 1
   hour old, so a repo that goes private stops being served within the hour even when the service is
