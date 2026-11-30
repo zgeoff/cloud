@@ -72,7 +72,10 @@ stack.
 ### Change stack config
 
 Stack config lives in `infra/Pulumi.prod.yaml`, under the namespace `geoff-cloud`. Set a key from
-`infra/`, through `op run` so Pulumi can decrypt the stack:
+`infra/`, through `op run` so Pulumi can decrypt the stack. `op run` also resolves each `op://`
+reference in your shell's environment that the env file doesn't set. Before you run it, unset any
+such variable that the cloud token cannot read, such as another repo's `*_TOKEN_REF`, or `op run`
+fails on that vault:
 
 ```sh
 cd infra
