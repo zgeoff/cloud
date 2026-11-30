@@ -1,11 +1,9 @@
 # The git mirror
 
-A coding session on geoffcloud clones its workspace from GitHub inside a new imp. Over 17 spawns,
-the ref lookup and that clone took a median 7.4 s of a 9.4 s spawn. The host keeps a bare mirror of
-each public GitHub repo a session uses and serves it to imps over `git daemon`, so the clone comes
-from the host. The atc daemon asks the mirror service for a clone URL in place of its ref lookup,
-and clones from GitHub as before whenever the service answers `ok: false`. A host fetch, a blobless
-clone and a checkout took about 2.9 s in a trial on the host.
+The host keeps a bare mirror of each public GitHub repo that a coding session on geoffcloud uses,
+and serves it to imps over `git daemon`, so a new imp clones its workspace from the host. The atc
+daemon asks the mirror service for a clone URL in place of a ref lookup on GitHub. When the service
+answers `ok: false`, the atc daemon clones from GitHub.
 [atc's clone source design](https://github.com/zgeoff/atc/pull/1453) covers the contract and the
 daemon's side, including the fallback.
 
@@ -15,7 +13,7 @@ flowchart LR
   github[GitHub] -->|"isolated anonymous fetch"| mirrors[(bare mirrors)]
   service --> mirrors
   mirrors -->|"git daemon in imp-host's network"| imp[imp]
-  daemon -.->|"on ok: false, clone as today"| github
+  daemon -.->|"on ok: false, clone from GitHub"| github
 ```
 
 ## The parts
@@ -86,11 +84,12 @@ argument list and never runs through a shell, and runs in a process group of its
 limit ends the command and every helper that it started.
 
 The mirror holds `refs/heads/*` and `refs/tags/*`, and each fetch prunes refs that the upstream
-deleted. A fetch updates its refs all or none. One fetch runs per mirror at a time, and a request
-that finds a fetch running waits for it and uses its result. The service resolves the commit in the
-mirror, so a ref or a pin that names a tag gets the tag's commit, and one that names a tree or a
-blob gets `ok: false`. `git daemon` may serve a mirror while a fetch writes into it, because git
-writes the objects before it moves a ref.
+deleted. A fetch updates its refs all or none. The service looks up a mirror and fetches it in one
+step under the mirror's lock. A request that arrives while that step runs joins it and uses its
+result, so requests for one mirror share one lookup and one fetch. The service resolves the commit
+in the mirror, so a ref or a pin that names a tag gets the tag's commit, and one that names a tree
+or a blob gets `ok: false`. `git daemon` may serve a mirror while a fetch writes into it, because
+git writes the objects before it moves a ref.
 
 ## The mirror's upkeep
 
@@ -101,8 +100,10 @@ writes the objects before it moves a ref.
   recorded repo ID, and gives a mirror without its export marker the marker back. The clone sets
   HEAD from the default branch that GitHub's API gives.
 - One background clone runs at a time, for up to 10 minutes, which cover the repo lookup, the fetch
-  and the publication. When a clone, or a later fetch, takes a mirror past 2 GiB, the service
-  removes the mirror and skips that repo for 7 days.
+  and the publication. A rename into place that starts before the limit finishes, and the cleanup of
+  the staging directory waits for it. Once the limit passes, no rename starts. When a clone, or a
+  later fetch, takes a mirror past 2 GiB, the service removes the mirror and skips that repo for 7
+  days.
 - The service starts no background clone while the mirrors total 10 GiB or more, and logs each clone
   it skips.
 - The mirror keeps no reflog. When a fetch makes a tip unreachable, the service keeps it under a
@@ -121,8 +122,9 @@ writes the objects before it moves a ref.
 - The service records the GitHub repo ID from GitHub's anonymous API when it clones a mirror, and
   checks it once a day. It removes the mirror when the ID differs or none is recorded, so a new repo
   at a moved repo's old path never inherits the old repo's objects. Each fetch and each upkeep pass
-  makes that check first when it is a day old, and writes `public-check` only when the check is
-  current, so a mirror whose check cannot run stops being served within the hour.
+  makes that check first when it is a day old. It writes `public-check` only while the check is
+  current, judged at the time it writes, so a mirror whose check cannot run stops being served
+  within the hour.
 - The service removes a mirror that no request has used for 30 days, under the mirror's lock.
 - The service sets `uploadpack.allowFilter=true` and hides `refs/held` on each mirror. No mirror
   holds `objects/info/alternates`, and nothing in the directory is a symlink.
