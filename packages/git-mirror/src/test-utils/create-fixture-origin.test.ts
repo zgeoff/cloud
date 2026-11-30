@@ -1,0 +1,43 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createFixtureOrigin } from './create-fixture-origin.ts';
+
+async function setupTest() {
+  const root = await mkdtemp(join(tmpdir(), 'git-mirror-fixture-test-'));
+  const origin = await createFixtureOrigin(root, 'example-org/widgets');
+
+  onTestFinished(async () => {
+    await origin.remove();
+
+    await rm(root, { recursive: true, force: true });
+  });
+
+  return { origin };
+}
+
+test('#createFixtureOrigin commits to a branch of the bare repo and returns the commit', async () => {
+  const ctx = await setupTest();
+  const sha = await ctx.origin.commit('main', 'one.txt');
+
+  const refs =
+    await Bun.$`git -C ${ctx.origin.path} for-each-ref --format=${'%(refname) %(objectname)'}`.text();
+
+  expect(refs).toBe(`refs/heads/main ${sha}\n`);
+});
+
+test('#createFixtureOrigin rewinds and removes a branch', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.origin.commit('main', 'one.txt');
+
+  await ctx.origin.commit('main', 'two.txt');
+  await ctx.origin.rewindBranch('main', first);
+  await ctx.origin.commit('other', 'three.txt');
+  await ctx.origin.removeBranch('other');
+
+  const refs =
+    await Bun.$`git -C ${ctx.origin.path} for-each-ref --format=${'%(refname) %(objectname)'}`.text();
+
+  expect(refs).toBe(`refs/heads/main ${first}\n`);
+});

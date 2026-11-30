@@ -1,0 +1,29 @@
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { parseRepoURL } from './parse-repo-url.ts';
+import type { RepoName } from './types.ts';
+
+// the mirrors under github.com/<owner>/<repo>.git; a symlink is no mirror
+export async function listMirrors(directory: string): Promise<RepoName[]> {
+  const owners = await readdir(join(directory, 'github.com'), { withFileTypes: true }).catch(
+    () => [],
+  );
+
+  const perOwner = await Promise.all(
+    owners
+      .filter((owner) => owner.isDirectory())
+      .map(async (owner) => {
+        const repos = await readdir(join(directory, 'github.com', owner.name), {
+          withFileTypes: true,
+        });
+
+        return repos
+          .filter((repo) => repo.isDirectory() && repo.name.endsWith('.git'))
+          .map((repo) =>
+            parseRepoURL(`https://github.com/${owner.name}/${repo.name.slice(0, -'.git'.length)}`),
+          );
+      }),
+  );
+
+  return perOwner.flat().filter((repo) => repo !== null);
+}

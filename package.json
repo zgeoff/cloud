@@ -35,6 +35,7 @@
     "test:health-check": "cd workers/health-check && bun test --randomize",
     "test:preview": "cd packages/preview && bun test --randomize",
     "test:files": "cd packages/files && bun test --randomize",
+    "test:git-mirror": "cd packages/git-mirror && bun test --randomize",
     "test:e2e": "rig e2e",
     "test:related": "bun scripts/run-related-tests.ts",
     "test:related-root": "rig related",

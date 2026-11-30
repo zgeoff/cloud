@@ -1,0 +1,172 @@
+import { expect, test } from 'bun:test';
+import { readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { runUpkeep } from './run-upkeep.ts';
+import { createTestMirror } from './src/test-utils/create-test-mirror.ts';
+
+async function setupTest() {
+  const testMirror = await createTestMirror();
+  const origin = await testMirror.createOrigin('example-org/widgets');
+  const sha = await origin.commit('main', 'one.txt');
+
+  const url = 'https://github.com/example-org/widgets';
+
+  await testMirror.mirror.answer({ url, ref: 'main' });
+  await testMirror.mirror.waitForBackgroundClone();
+
+  return {
+    ...testMirror,
+    origin,
+    sha,
+    url,
+    mirrorPath: join(testMirror.directory, 'github.com/example-org/widgets.git'),
+  };
+}
+
+test('#runUpkeep writes the time of a passing visibility check into the mirror', async () => {
+  const ctx = await setupTest();
+
+  ctx.advanceClock(30 * 60 * 1000);
+
+  await runUpkeep(ctx.context);
+
+  const check = await readFile(join(ctx.mirrorPath, 'public-check'), 'utf8');
+
+  expect(check).toBe(`${Math.floor(ctx.context.now() / 1000)}\n`);
+});
+
+test('#runUpkeep removes a mirror whose repo is gone', async () => {
+  const ctx = await setupTest();
+
+  await ctx.origin.remove();
+
+  await runUpkeep(ctx.context);
+
+  const mirror = await stat(ctx.mirrorPath).catch(() => null);
+
+  expect(mirror).toBeNull();
+});
+
+test('#runUpkeep leaves the check time alone when the check fails for another reason', async () => {
+  const ctx = await setupTest();
+  const before = await readFile(join(ctx.mirrorPath, 'public-check'), 'utf8');
+
+  await ctx.context.runGit([
+    '-C',
+    ctx.mirrorPath,
+    'config',
+    'remote.origin.url',
+    'https://127.0.0.1:1/example-org/widgets',
+  ]);
+
+  ctx.advanceClock(3_600_000);
+
+  await runUpkeep(ctx.context);
+
+  const after = await readFile(join(ctx.mirrorPath, 'public-check'), 'utf8');
+
+  expect(after).toBe(before);
+});
+
+test('#runUpkeep removes a mirror whose path a different GitHub repo now holds', async () => {
+  const ctx = await setupTest();
+
+  ctx.api.setRepo('example-org/widgets', { id: 2, defaultBranch: 'main' });
+  ctx.advanceClock(86_400_000);
+
+  await runUpkeep(ctx.context);
+
+  const mirror = await stat(ctx.mirrorPath).catch(() => null);
+
+  expect(mirror).toBeNull();
+});
+
+test('#runUpkeep keeps a mirror whose repo ID is the one it recorded, and checks again a day later', async () => {
+  const ctx = await setupTest();
+
+  ctx.advanceClock(86_400_000);
+
+  await runUpkeep(ctx.context);
+
+  expect(ctx.context.state.findRepoID('github.com/example-org/widgets.git')).toStrictEqual({
+    id: 1,
+    checkedAtMs: ctx.context.now(),
+  });
+});
+
+test('#runUpkeep does not ask GitHub for the repo ID again within a day', async () => {
+  const ctx = await setupTest();
+
+  ctx.api.setRepo('example-org/widgets', { id: 2, defaultBranch: 'main' });
+  ctx.advanceClock(3_600_000);
+
+  await runUpkeep(ctx.context);
+
+  const mirror = await stat(ctx.mirrorPath);
+
+  expect(mirror.isDirectory()).toBe(true);
+});
+
+test('#runUpkeep removes a mirror when GitHub serves no public repo at its path', async () => {
+  const ctx = await setupTest();
+
+  ctx.api.removeRepo('example-org/widgets');
+  ctx.advanceClock(86_400_000);
+
+  await runUpkeep(ctx.context);
+
+  const mirror = await stat(ctx.mirrorPath).catch(() => null);
+
+  expect(mirror).toBeNull();
+});
+
+test('#runUpkeep removes a mirror that no request used for 30 days', async () => {
+  const ctx = await setupTest();
+
+  ctx.advanceClock(30 * 86_400_000 + 1);
+
+  await runUpkeep(ctx.context);
+
+  const mirror = await stat(ctx.mirrorPath).catch(() => null);
+
+  expect(mirror).toBeNull();
+});
+
+test('#runUpkeep keeps a mirror that a request used within 30 days', async () => {
+  const ctx = await setupTest();
+
+  ctx.advanceClock(29 * 86_400_000);
+
+  await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+
+  ctx.advanceClock(2 * 86_400_000);
+
+  await runUpkeep(ctx.context);
+
+  const mirror = await stat(ctx.mirrorPath);
+
+  expect(mirror.isDirectory()).toBe(true);
+});
+
+test('#runUpkeep keeps an unreachable commit for an hour, and removes it after the hold', async () => {
+  const ctx = await setupTest();
+  const second = await ctx.origin.commit('main', 'two.txt');
+
+  await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+  await ctx.origin.rewindBranch('main', ctx.sha);
+  await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+
+  ctx.advanceClock(3_600_000 - 1);
+
+  await runUpkeep(ctx.context);
+
+  const withinHour = await ctx.context.runGit(['-C', ctx.mirrorPath, 'cat-file', '-e', second]);
+
+  ctx.advanceClock(1);
+
+  await runUpkeep(ctx.context);
+
+  const afterHour = await ctx.context.runGit(['-C', ctx.mirrorPath, 'cat-file', '-e', second]);
+
+  expect([withinHour.exitCode, afterHour.exitCode]).toStrictEqual([0, 1]);
+});

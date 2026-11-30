@@ -42,6 +42,8 @@ sdk/onidel/        the provider's generated TypeScript SDK: never edit it by han
 packages/topology/ the constants that the host, infra, the scripts and the images share, such as
                    ports, CIDRs, tailnet addresses and tags: change one here, never at a reader
 packages/preview/  the preview service: one tailnet link per pull request, running in its own imp
+packages/git-mirror/ the git mirror service: bare mirrors of the public repos a coding session
+                   clones, and the oRPC endpoint that names each clone source
 packages/files/    the file drop at files.geoff.cloud: token-gated uploads, public reads by an
                    unguessable ID, and expiry
 workers/           Cloudflare Workers: the external health check

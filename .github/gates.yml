@@ -70,7 +70,7 @@ gates:
   # The NixOS checks, which boot VMs and take minutes. A green run on main covers each later
   # commit until one of these paths changes (scripts/find-nixos-check-run.sh). The inputs are the
   # flake, which holds the impd database tools the restore rehearsals run; the shared constants it
-  # reads; the preview service's source, which the host's package copies, and bun.lock, from which
+  # reads; the preview and git mirror services' sources, which the host's packages copy, and bun.lock, from which
   # that package fetches the service's dependencies; the drift check's Onidel provider, project and
   # stack files and scripts, which the host's drift check copies; the shell test helpers that
   # nixos/checks/test-utils/build-shell-lib-source.nix selects, and no other file beside them, with
@@ -85,6 +85,7 @@ gates:
       - nixos/**
       - packages/topology/**
       - packages/preview/**
+      - packages/git-mirror/**
       - bun.lock
       - provider/**
       - infra/Pulumi.yaml
