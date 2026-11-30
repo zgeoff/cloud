@@ -14,7 +14,9 @@ async function setupTest() {
     await rm(root, { recursive: true, force: true });
   });
 
-  return { origin };
+  // git hands GIT_DIR to a hook that a push from a worktree runs, and GIT_DIR beats -C, so the
+  // reads run with PATH alone
+  return { origin, gitEnvironment: { PATH: process.env['PATH'] ?? '' } };
 }
 
 test('#createFixtureOrigin commits to a branch of the bare repo and returns the commit', async () => {
@@ -22,7 +24,9 @@ test('#createFixtureOrigin commits to a branch of the bare repo and returns the 
   const sha = await ctx.origin.commit('main', 'one.txt');
 
   const refs =
-    await Bun.$`git -C ${ctx.origin.path} for-each-ref --format=${'%(refname) %(objectname)'}`.text();
+    await Bun.$`git -C ${ctx.origin.path} for-each-ref --format=${'%(refname) %(objectname)'}`
+      .env(ctx.gitEnvironment)
+      .text();
 
   expect(refs).toBe(`refs/heads/main ${sha}\n`);
 });
@@ -37,7 +41,9 @@ test('#createFixtureOrigin rewinds and removes a branch', async () => {
   await ctx.origin.removeBranch('other');
 
   const refs =
-    await Bun.$`git -C ${ctx.origin.path} for-each-ref --format=${'%(refname) %(objectname)'}`.text();
+    await Bun.$`git -C ${ctx.origin.path} for-each-ref --format=${'%(refname) %(objectname)'}`
+      .env(ctx.gitEnvironment)
+      .text();
 
   expect(refs).toBe(`refs/heads/main ${first}\n`);
 });
@@ -51,7 +57,9 @@ test('#createFixtureOrigin tags a tag, and a tree', async () => {
   await ctx.origin.tagTree('tree');
 
   const types =
-    await Bun.$`git -C ${ctx.origin.path} for-each-ref --format=${'%(refname) %(objecttype) %(*objecttype)'} refs/tags`.text();
+    await Bun.$`git -C ${ctx.origin.path} for-each-ref --format=${'%(refname) %(objecttype) %(*objecttype)'} refs/tags`
+      .env(ctx.gitEnvironment)
+      .text();
 
   expect(types).toBe(
     'refs/tags/tree tree \nrefs/tags/v1 tag commit\nrefs/tags/v1-again tag commit\n',
