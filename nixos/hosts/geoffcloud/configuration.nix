@@ -599,6 +599,11 @@ in
         # release, each new imp takes a copy of the daemon's binary (packages/atc.nix)
         image = "agent";
         guestATC = "/usr/local/bin/atc";
+        # a session on a repo that has a mirror clones its workspace from the git mirror
+        # (docs/architecture/workloads/git-mirror.md); the atc group reaches the socket
+        cloneMirror = {
+          socket = topology.gitMirror.socket;
+        };
         # harness imps boot elastic, off the huge page pool, so the agents leave the pool to nixie's
         # sandboxes. When the host supports them, impd asks for transparent huge pages at an elastic
         # imp's cold boot, and drops that hint at a wake. An imp keeps the memory it was created with.
