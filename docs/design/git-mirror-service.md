@@ -109,7 +109,8 @@ stands for itself and wins over a pinned commit. Otherwise a pinned commit wins 
 | the fetch succeeds and the mirror holds the commit                | `ok: true`                                                                             |
 
 - The service answers within 8 s, inside the atc client's 10 s.
-- The service logs each `ok: false` reason with the repo's path.
+- The service logs each `ok: false` reason with the repo's path. Each reason is fixed text, plus the
+  repo's path at most.
 - The service writes node exporter textfile metrics for its answers by outcome and for the total
   size of `dir`.
 
@@ -139,12 +140,13 @@ stands for itself and wins over a pinned commit. Otherwise a pinned commit wins 
   mirror past 2 GiB, the service removes the mirror and skips that repo for 7 days.
 - The service starts no background clone while the mirrors under `dir` total 10 GiB or more, and
   logs each clone the cap stops.
-- The mirror keeps no reflog. The service records when a fetch prunes or moves a ref. Between 1 and
-  24 hours later, under the mirror's lock, it repacks without the unreachable objects and prunes
-  with no grace period. The hour lets a `git daemon` read that started before the prune finish.
-- Every hour, the service checks each mirror's repo with an isolated anonymous `git ls-remote`, and
-  removes the mirror when the repo is missing, demands auth or redirects. It writes the time of each
-  passing check into the mirror's state.
+- The mirror keeps no reflog. The service removes an object no sooner than 1 hour, and no later than
+  24 hours, after a fetch makes it unreachable, under the mirror's lock. The hour lets a
+  `git daemon` read that started before the fetch finish.
+- Every 30 minutes, the service checks each mirror's repo with an isolated anonymous
+  `git ls-remote`, and removes the mirror when the repo is missing, demands auth or redirects. It
+  writes the time of each passing check into a file inside the mirror's directory, which
+  `git daemon` can read and never serves.
 - The service records the GitHub repo ID from GitHub's anonymous API when it clones a mirror, and
   checks it once a day. It removes the mirror when the ID differs, so a new repo at a moved repo's
   old path never inherits its objects.
@@ -163,7 +165,7 @@ stands for itself and wins over a pinned commit. Otherwise a pinned commit wins 
   Imps reach only imp-host's network.
 - The service runs as its own user, the only one with write access to `dir`, in a sandbox that lets
   it write only `dir`, its state and its socket's directory, with no capabilities and no new
-  privileges. The hourly and daily checks and the cleanup run in the same sandbox. It writes
+  privileges. The visibility and repo ID checks and the cleanup run in the same sandbox. It writes
   directories with mode 0755 and files readable by all, so the `git daemon` user can read them.
 - `git daemon` listens on the topology address alone, serves `dir` as its base path, serves only a
   directory that holds `git-daemon-export-ok`, and enables neither `receive-pack` nor
@@ -187,7 +189,7 @@ stands for itself and wins over a pinned commit. Otherwise a pinned commit wins 
 - **One fixed address on imp-host's loopback.** Each imp has its own gateway, so a URL built on a
   gateway would differ per imp, and imps have no shared name for the host. In a test, an imp cloned
   from a listener on a /32 on imp-host's loopback in 142 ms.
-- **`git://` on imp-host's network, with no auth.** The isolated anonymous fetch and the hourly
+- **`git://` on imp-host's network, with no auth.** The isolated anonymous fetch and the visibility
   check keep each mirror to a repo that is public, so an imp learns nothing it couldn't fetch from
   GitHub. The owner accepts these risks:
   - a repo that goes private stays readable for up to 1 hour, and a clone already under way
@@ -206,7 +208,8 @@ stands for itself and wins over a pinned commit. Otherwise a pinned commit wins 
 - Where the service's code lives in this repo, and how Nix packages it.
 - How the `git daemon` unit enters imp-host's network: a container that shares it, or a unit that
   enters its namespace.
-- How the service measures a mirror's size.
+- How the service measures a mirror's size, and how it keeps to the bounds on removing unreachable
+  objects.
 - The names of internal functions, files and users, and the wording of each log line.
 
 ## Out of scope
