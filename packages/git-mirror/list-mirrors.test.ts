@@ -12,26 +12,29 @@ async function setupTest() {
   return { directory };
 }
 
-test('#listMirrors names each mirror by its folder, and skips one whose name ends in .git', async () => {
+test('#listMirrors names each mirror by its .git folder, and skips a folder with no .git suffix or a repo name that ends in .git', async () => {
   const ctx = await setupTest();
 
   await mkdir(join(ctx.directory, 'github.com/example-org/widgets.git'), { recursive: true });
   await mkdir(join(ctx.directory, 'github.com/example-org/gadgets'), { recursive: true });
+  await mkdir(join(ctx.directory, 'github.com/example-org/tools.git.git'), { recursive: true });
 
   const mirrors = await listMirrors(ctx.directory);
 
-  expect(mirrors.map((mirror) => mirror.path)).toStrictEqual(['github.com/example-org/gadgets']);
+  expect(mirrors).toStrictEqual([
+    { owner: 'example-org', repo: 'widgets', path: 'github.com/example-org/widgets.git' },
+  ]);
 });
 
 test('#listMirrors skips a symlink, and a folder that is not named in lower case', async () => {
   const ctx = await setupTest();
 
-  await mkdir(join(ctx.directory, 'github.com/example-org/Mixed'), { recursive: true });
+  await mkdir(join(ctx.directory, 'github.com/example-org/Mixed.git'), { recursive: true });
   await mkdir(join(ctx.directory, 'elsewhere'), { recursive: true });
 
   await symlink(
     join(ctx.directory, 'elsewhere'),
-    join(ctx.directory, 'github.com/example-org/linked'),
+    join(ctx.directory, 'github.com/example-org/linked.git'),
   );
 
   const mirrors = await listMirrors(ctx.directory);

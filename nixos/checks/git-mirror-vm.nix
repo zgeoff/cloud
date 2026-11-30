@@ -80,7 +80,7 @@ pkgs.testers.runNixOSTest {
 
     def make_mirror(name, exported, checked_ago_seconds):
         """a bare mirror with one commit, as the service leaves it"""
-        path = f"{directory}/github.com/example-org/{name}"
+        path = f"{directory}/github.com/example-org/{name}.git"
         machine.succeed(f"runuser -u git-mirror -- mkdir -p {directory}/github.com/example-org")
         machine.succeed(
             f"runuser -u git-mirror -- sh -c '"
@@ -126,7 +126,7 @@ pkgs.testers.runNixOSTest {
     with subtest("it serves an exported mirror whose public check is fresh"):
         make_mirror("fresh", True, 10)
 
-        status, out = in_imp_host(f"git ls-remote {url}/fresh")
+        status, out = in_imp_host(f"git ls-remote {url}/fresh.git")
         assert status == 0, out
         assert "refs/heads/main" in out, out
 
@@ -134,7 +134,7 @@ pkgs.testers.runNixOSTest {
     with subtest("it refuses a mirror that holds no git-daemon-export-ok"):
         make_mirror("unexported", False, 10)
 
-        status, out = in_imp_host(f"git ls-remote {url}/unexported 2>&1")
+        status, out = in_imp_host(f"git ls-remote {url}/unexported.git 2>&1")
         assert status != 0, out
         assert "refs/heads/main" not in out, out
 
@@ -144,22 +144,21 @@ pkgs.testers.runNixOSTest {
         make_mirror("unchecked", True, None)
 
         for name in ["stale", "unchecked"]:
-            status, out = in_imp_host(f"git ls-remote {url}/{name} 2>&1")
+            status, out = in_imp_host(f"git ls-remote {url}/{name}.git 2>&1")
             assert status != 0, f"{name}: {out}"
             assert "refs/heads/main" not in out, f"{name}: {out}"
 
         make_mirror("edge", True, 3599)
-        status, out = in_imp_host(f"git ls-remote {url}/edge")
+        status, out = in_imp_host(f"git ls-remote {url}/edge.git")
         assert status == 0, out
 
 
-    with subtest("it serves a mirror by its exact name alone, with no .git suffix to add or drop"):
-        status, out = in_imp_host(f"git ls-remote {url}/fresh.git 2>&1")
-        assert status != 0, out
-        assert "refs/heads/main" not in out, out
-        status, out = in_imp_host(f"git ls-remote {url}/fresh/.git 2>&1")
-        assert status != 0, out
-        assert "refs/heads/main" not in out, out
+    with subtest("it lets an imp clone a mirror by its <repo>.git path"):
+        status, out = in_imp_host(f"git clone -q {url}/fresh.git /root/fresh-clone")
+        assert status == 0, out
+        status, out = in_imp_host("git -C /root/fresh-clone rev-parse --abbrev-ref HEAD")
+        assert status == 0, out
+        assert out.strip() == "main", out
 
 
     with subtest("it serves nothing outside the base path, and only upload-pack"):
@@ -173,9 +172,9 @@ pkgs.testers.runNixOSTest {
             "git init -q /root/client && "
             "git -C /root/client -c user.name=client -c user.email=c@example.org commit -q --allow-empty -m client"
         )
-        path = "${directory}/github.com/example-org/fresh"
+        path = "${directory}/github.com/example-org/fresh.git"
 
-        status, out = in_imp_host(f"git -C /root/client push {url}/fresh HEAD:refs/heads/x")
+        status, out = in_imp_host(f"git -C /root/client push {url}/fresh.git HEAD:refs/heads/x")
         assert status != 0, out
         assert "access denied or repository not exported" in out, out
         machine.succeed(f"runuser -u git-mirror -- git -C {path} for-each-ref --format=\'%(refname)\' | grep -x refs/heads/main")
@@ -187,17 +186,17 @@ pkgs.testers.runNixOSTest {
         machine.succeed(f"runuser -u git-mirror -- git -C {path} config daemon.receivepack true")
         machine.succeed(f"runuser -u git-mirror -- git -C {path} config daemon.uploadarch true")
 
-        status, out = in_imp_host(f"git -C /root/client push {url}/override HEAD:refs/heads/x")
+        status, out = in_imp_host(f"git -C /root/client push {url}/override.git HEAD:refs/heads/x")
         assert status != 0, out
         machine.fail(f"runuser -u git-mirror -- git -C {path} rev-parse --verify refs/heads/x")
         machine.succeed("journalctl -u git-mirror-daemon.service | grep -F \"'receive-pack': service not enabled\"")
 
-        status, out = in_imp_host(f"git archive --remote={url}/override HEAD -o /root/archive.tar")
+        status, out = in_imp_host(f"git archive --remote={url}/override.git HEAD -o /root/archive.tar")
         assert status != 0, out
         machine.fail("test -s /root/archive.tar")
         machine.succeed("journalctl -u git-mirror-daemon.service | grep -F \"'upload-archive': service not enabled\"")
 
-        status, out = in_imp_host(f"git ls-remote {url}/override")
+        status, out = in_imp_host(f"git ls-remote {url}/override.git")
         assert status == 0, out
 
 
@@ -300,7 +299,7 @@ pkgs.testers.runNixOSTest {
 
         assert impd_pid() != before, "imp-host kept its process"
 
-        status, out = in_imp_host(f"git ls-remote {url}/fresh")
+        status, out = in_imp_host(f"git ls-remote {url}/fresh.git")
         assert status == 0, out
         assert "refs/heads/main" in out, out
   '';

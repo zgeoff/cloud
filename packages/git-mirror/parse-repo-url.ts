@@ -8,6 +8,8 @@ const REPO_URL_PATTERN =
 const OWNER_PATTERN = /^[\dA-Za-z-]{1,39}$/u;
 const REPO_PATTERN = /^[\w.-]{1,100}$/u;
 
+export const MIRROR_SUFFIX = '.git';
+
 export function parseRepoURL(url: string): RepoName | null {
   const groups = REPO_URL_PATTERN.exec(url)?.groups;
 
@@ -21,9 +23,9 @@ export function parseRepoURL(url: string): RepoName | null {
   return buildRepoName(groups['owner'] ?? '', groups['repo'] ?? '');
 }
 
-// The mirror's name from an owner and a repo, as they stand without any `.git` suffix. A repo name
-// that still ends in `.git` has no mirror: git daemon would serve that folder for the name without
-// the suffix too.
+// The mirror's name from an owner and a repo, as they stand without any `.git` suffix. The mirror's
+// folder adds the suffix. A repo name that still ends in `.git` has no mirror: git daemon resolves
+// a request for `<name>` to `<name>.git`, so that mirror would answer for another repo's name.
 export function buildRepoName(owner: string, repo: string): RepoName | null {
   if (
     !OWNER_PATTERN.test(owner) ||
@@ -41,6 +43,6 @@ export function buildRepoName(owner: string, repo: string): RepoName | null {
   return {
     owner: ownerName,
     repo: repoName,
-    path: `github.com/${ownerName}/${repoName}`,
+    path: `github.com/${ownerName}/${repoName}${MIRROR_SUFFIX}`,
   };
 }

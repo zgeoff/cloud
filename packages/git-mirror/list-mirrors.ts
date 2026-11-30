@@ -1,9 +1,9 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { buildRepoName } from './parse-repo-url.ts';
+import { MIRROR_SUFFIX, buildRepoName } from './parse-repo-url.ts';
 import type { RepoName } from './types.ts';
 
-// the mirrors under github.com/<owner>/<repo>; a symlink is no mirror, and neither is a folder
+// the mirrors under github.com/<owner>/<repo>.git; a symlink is no mirror, and neither is a folder
 // whose name is not the lower-case name that the service gives a mirror
 export async function listMirrors(directory: string): Promise<RepoName[]> {
   const owners = await readdir(join(directory, 'github.com'), { withFileTypes: true }).catch(
@@ -19,9 +19,9 @@ export async function listMirrors(directory: string): Promise<RepoName[]> {
         }).catch(() => []);
 
         return repos
-          .filter((repo) => repo.isDirectory())
+          .filter((repo) => repo.isDirectory() && repo.name.endsWith(MIRROR_SUFFIX))
           .map((repo) => {
-            const name = buildRepoName(owner.name, repo.name);
+            const name = buildRepoName(owner.name, repo.name.slice(0, -MIRROR_SUFFIX.length));
 
             return name?.path === `github.com/${owner.name}/${repo.name}` ? name : null;
           });

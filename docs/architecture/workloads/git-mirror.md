@@ -49,8 +49,9 @@ each start of imp-host makes a new namespace, so both units stop and start with 
 A URL matches `https://github.com/<owner>/<repo>`, with an optional `.git`, where `<owner>` matches
 `[A-Za-z0-9-]{1,39}` and `<repo>` matches `[A-Za-z0-9._-]{1,100}` and is neither `.` nor `..` and
 does not end in `.git`. A URL that differs only in case names the same mirror. The mirror's path
-under the directory is `github.com/<owner>/<repo>`, in lower case. A URL that does not match, a
-private repo and a host other than github.com get `ok: false`, and atc clones them from GitHub.
+under the directory is `github.com/<owner>/<repo>.git`, in lower case, and the clone URL the service
+answers ends in that path. A URL that does not match, a private repo and a host other than
+github.com get `ok: false`, and atc clones them from GitHub.
 
 ## What the service answers
 
@@ -154,11 +155,11 @@ setting anywhere else. An access hook refuses a mirror whose `public-check` is m
 the age limit in the hook's script, so a repo that goes private stops being served within that limit
 even when the service is down.
 
-The daemon's unit does not pass `--strict-paths`: git then matches each directory argument exactly,
-so every mirror would need naming when the daemon starts, and the mirrors come and go while it runs.
-A mirror's folder has no `.git` suffix, so git has no second name that resolves to it: `<name>.git`
-and `<name>/.git` reach nothing. The whitelist of the directory, with the export marker, holds the
-boundary.
+The daemon runs without `--strict-paths`, because git then requires a fixed list of directories and
+serves each one only by its exact path, while the mirrors come and go as the daemon runs. Without
+it, git also tries the `.git` suffix, so a request for `github.com/<owner>/<repo>` reaches the same
+`<repo>.git` mirror, under the same export marker and access hook. The whitelist of the directory,
+with the export marker and the access hook, holds the boundary.
 
 ## Risks the design accepts
 

@@ -411,8 +411,7 @@ in
           "--log-destination=stderr"
           # the whitelist of served directories, a prefix match. --strict-paths is no option: git
           # then matches each argument exactly, so every mirror would need naming at start, and the
-          # mirrors come and go while the daemon runs. A mirror's folder has no .git suffix, so git
-          # has no second name to resolve to it
+          # mirrors come and go while the daemon runs
           cfg.directory
         ];
         User = "git-mirror-daemon";

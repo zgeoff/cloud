@@ -13,8 +13,8 @@ async function setupTest() {
   return {
     ...testMirror,
     sha,
-    repo: { owner: 'example-org', repo: 'widgets', path: 'github.com/example-org/widgets' },
-    mirrorPath: join(testMirror.directory, 'github.com/example-org/widgets'),
+    repo: { owner: 'example-org', repo: 'widgets', path: 'github.com/example-org/widgets.git' },
+    mirrorPath: join(testMirror.directory, 'github.com/example-org/widgets.git'),
     readStagingFolders: async () => {
       const names = await readdir(testMirror.directory);
 
@@ -42,7 +42,7 @@ test('#runBackgroundClone finishes a rename that began before the deadline, and 
 
   await waitFor(() => {
     expect(ctx.logs).toContain(
-      'git-mirror: the background clone ran past its limit: github.com/example-org/widgets',
+      'git-mirror: the background clone ran past its limit: github.com/example-org/widgets.git',
     );
   });
 

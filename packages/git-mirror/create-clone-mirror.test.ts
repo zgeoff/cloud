@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
 import { createCloneMirror } from './create-clone-mirror.ts';
@@ -32,7 +32,7 @@ test('#answer says ok: false and clones in the background for a repo with no mir
   await ctx.mirror.waitForBackgroundClone();
 
   const exported = await stat(
-    join(ctx.directory, 'github.com/example-org/widgets/git-daemon-export-ok'),
+    join(ctx.directory, 'github.com/example-org/widgets.git/git-daemon-export-ok'),
   );
 
   expect([answer, exported.isFile()]).toStrictEqual([
@@ -51,10 +51,21 @@ test('#answer gives a clone URL on git daemon, the commit and the branch once th
 
   expect(answer).toStrictEqual({
     ok: true,
-    url: 'git://169.254.77.1:9418/github.com/example-org/widgets',
+    url: 'git://169.254.77.1:9418/github.com/example-org/widgets.git',
     sha: ctx.sha,
     branch: 'main',
   });
+});
+
+test('#answer keeps the mirror at github.com/<owner>/<repo>.git in lower case, for a URL with or without .git', async () => {
+  const ctx = await setupTest();
+
+  await ctx.mirror.answer({ url: 'https://github.com/Example-Org/Widgets.git', ref: 'main' });
+  await ctx.mirror.waitForBackgroundClone();
+
+  const entries = await readdir(join(ctx.directory, 'github.com/example-org'));
+
+  expect(entries).toStrictEqual(['widgets.git']);
 });
 
 test('#answer names the same mirror for a URL that differs in case or by the .git suffix', async () => {
@@ -180,7 +191,7 @@ test('#answer removes the mirror and says ok: false when the origin is gone', as
 
   const answer = await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
 
-  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets')).catch(
+  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets.git')).catch(
     () => null,
   );
 
@@ -196,7 +207,7 @@ test('#answer keeps the mirror when the fetch fails for another reason', async (
 
   await ctx.context.runGit([
     '-C',
-    join(ctx.directory, 'github.com/example-org/widgets'),
+    join(ctx.directory, 'github.com/example-org/widgets.git'),
     'config',
     'remote.origin.url',
     'https://127.0.0.1:1/example-org/widgets',
@@ -204,7 +215,7 @@ test('#answer keeps the mirror when the fetch fails for another reason', async (
 
   const answer = await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
 
-  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets')).catch(
+  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets.git')).catch(
     () => null,
   );
 
@@ -221,7 +232,7 @@ test('#answer says ok: false when the fetch passes the answer limit, and the fet
   await ctx.mirror.waitForBackgroundClone();
 
   const release = Promise.withResolvers<void>();
-  const held = ctx.context.lock.run('github.com/example-org/widgets', () => release.promise);
+  const held = ctx.context.lock.run('github.com/example-org/widgets.git', () => release.promise);
 
   const second = await ctx.origin.commit('main', 'two.txt');
   const answer = await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
@@ -261,7 +272,7 @@ test('#answer writes the public check time, the export marker and a filter setti
   await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
   await ctx.mirror.waitForBackgroundClone();
 
-  const mirrorPath = join(ctx.directory, 'github.com/example-org/widgets');
+  const mirrorPath = join(ctx.directory, 'github.com/example-org/widgets.git');
 
   const check = await readFile(join(mirrorPath, 'public-check'), 'utf8');
   const filter = await ctx.context.runGit(['-C', mirrorPath, 'config', 'uploadpack.allowFilter']);
@@ -286,7 +297,7 @@ test('#answer holds the tip of a branch that the origin rewound, for the hold ti
   await ctx.origin.rewindBranch('main', ctx.sha);
   await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
 
-  const mirrorPath = join(ctx.directory, 'github.com/example-org/widgets');
+  const mirrorPath = join(ctx.directory, 'github.com/example-org/widgets.git');
 
   const held = await ctx.context.runGit(['-C', mirrorPath, 'cat-file', '-e', second]);
 
@@ -311,7 +322,7 @@ test('#answer holds no tip of a branch that only moved forward', async () => {
 
   const holds = await ctx.context.runGit([
     '-C',
-    join(ctx.directory, 'github.com/example-org/widgets'),
+    join(ctx.directory, 'github.com/example-org/widgets.git'),
     'for-each-ref',
     'refs/held',
   ]);
@@ -327,9 +338,12 @@ test('#answer removes a mirror that a fetch takes past its size limit, and skips
 
   const answer = await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
 
-  const skipped = ctx.context.state.isSkipped('github.com/example-org/widgets', ctx.context.now());
+  const skipped = ctx.context.state.isSkipped(
+    'github.com/example-org/widgets.git',
+    ctx.context.now(),
+  );
 
-  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets')).catch(
+  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets.git')).catch(
     () => null,
   );
 
@@ -342,7 +356,7 @@ test('#answer makes no mirror of a clone past the size limit, and skips the repo
   await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
   await ctx.mirror.waitForBackgroundClone();
 
-  const path = 'github.com/example-org/widgets';
+  const path = 'github.com/example-org/widgets.git';
 
   const mirror = await stat(join(ctx.directory, path)).catch(() => null);
 
@@ -359,15 +373,15 @@ test('#answer starts no background clone while the mirrors total the limit, and 
   await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
   await ctx.mirror.waitForBackgroundClone();
 
-  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets')).catch(
+  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets.git')).catch(
     () => null,
   );
 
   expect([mirror, ctx.logs]).toStrictEqual([
     null,
     [
-      'git-mirror: no background clone, the mirrors are full: github.com/example-org/widgets',
-      'git-mirror: answered ok: false, no mirror yet; cloning in the background: github.com/example-org/widgets',
+      'git-mirror: no background clone, the mirrors are full: github.com/example-org/widgets.git',
+      'git-mirror: answered ok: false, no mirror yet; cloning in the background: github.com/example-org/widgets.git',
     ],
   ]);
 });
@@ -384,7 +398,7 @@ test('#answer ends a background clone at the clone limit even while the repo loo
 
   const elapsedMs = performance.now() - startedMs;
 
-  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets')).catch(
+  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets.git')).catch(
     () => null,
   );
 
@@ -392,7 +406,7 @@ test('#answer ends a background clone at the clone limit even while the repo loo
   expect(elapsedMs).toBeWithin(0, 2000);
 
   expect(ctx.logs).toContain(
-    'git-mirror: the background clone ran past its limit: github.com/example-org/widgets',
+    'git-mirror: the background clone ran past its limit: github.com/example-org/widgets.git',
   );
 });
 
@@ -405,7 +419,7 @@ test('#answer runs one background clone at a time', async () => {
   await ctx.mirror.waitForBackgroundClone();
 
   expect(ctx.logs).toContain(
-    'git-mirror: no background clone, another one is running: github.com/example-org/gadgets',
+    'git-mirror: no background clone, another one is running: github.com/example-org/gadgets.git',
   );
 });
 
@@ -417,7 +431,7 @@ test('#answer makes no mirror of a repo that GitHub does not serve', async () =>
   await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
   await ctx.mirror.waitForBackgroundClone();
 
-  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets')).catch(
+  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets.git')).catch(
     () => null,
   );
 
@@ -559,7 +573,7 @@ test('#answer logs the repo path of a refused request, and nothing else of its U
 
   expect(ctx.logs).toStrictEqual([
     'git-mirror: answered ok: false, the URL is not a github.com repo URL',
-    'git-mirror: answered ok: false, no mirror yet; cloning in the background: github.com/example-org/widgets',
+    'git-mirror: answered ok: false, no mirror yet; cloning in the background: github.com/example-org/widgets.git',
   ]);
 });
 
@@ -571,7 +585,7 @@ test('#answer names the commit of a tag object, whether a ref or a pin gives its
   await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
   await ctx.mirror.waitForBackgroundClone();
 
-  const mirrorPath = join(ctx.directory, 'github.com/example-org/widgets');
+  const mirrorPath = join(ctx.directory, 'github.com/example-org/widgets.git');
 
   const tagObject = await ctx.context.runGit(['-C', mirrorPath, 'rev-parse', 'refs/tags/v1']);
 
@@ -624,7 +638,7 @@ test('#answer holds the tip that a failed fetch moved a branch away from', async
 
   const holds = await ctx.context.runGit([
     '-C',
-    join(ctx.directory, 'github.com/example-org/widgets'),
+    join(ctx.directory, 'github.com/example-org/widgets.git'),
     'for-each-ref',
     '--format=%(objectname)',
     'refs/held',
@@ -653,13 +667,13 @@ test('#answer removes a mirror that a fetch grew past the size limit even when t
 
   const answer = await failing.answer({ url: ctx.url, ref: 'main' });
 
-  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets')).catch(
+  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets.git')).catch(
     () => null,
   );
 
   expect([
     answer.ok,
-    ctx.context.state.isSkipped('github.com/example-org/widgets', ctx.context.now()),
+    ctx.context.state.isSkipped('github.com/example-org/widgets.git', ctx.context.now()),
     mirror,
   ]).toStrictEqual([false, true, null]);
 });
@@ -785,7 +799,7 @@ test('#answer publishes no mirror from a background clone that passes its limit 
 
   await publication;
 
-  const published = await stat(join(ctx.directory, 'github.com/example-org/widgets')).catch(
+  const published = await stat(join(ctx.directory, 'github.com/example-org/widgets.git')).catch(
     () => null,
   );
 
@@ -795,7 +809,7 @@ test('#answer publishes no mirror from a background clone that passes its limit 
 test('#answer leaves the visibility check time alone when the fetch finds the daily repo ID check overdue and GitHub does not answer', async () => {
   const ctx = await setupTest();
 
-  const checkFile = join(ctx.directory, 'github.com/example-org/widgets/public-check');
+  const checkFile = join(ctx.directory, 'github.com/example-org/widgets.git/public-check');
 
   await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
   await ctx.mirror.waitForBackgroundClone();
@@ -824,7 +838,7 @@ test('#answer removes the mirror when the fetch finds the daily repo ID check ov
 
   const answer = await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
 
-  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets')).catch(
+  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets.git')).catch(
     () => null,
   );
 
@@ -834,7 +848,7 @@ test('#answer removes the mirror when the fetch finds the daily repo ID check ov
 test('#answer leaves the visibility check time alone when the daily repo ID check falls due right after the fetch finds it current', async () => {
   const ctx = await setupTest();
 
-  const checkFile = join(ctx.directory, 'github.com/example-org/widgets/public-check');
+  const checkFile = join(ctx.directory, 'github.com/example-org/widgets.git/public-check');
 
   await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
   await ctx.mirror.waitForBackgroundClone();

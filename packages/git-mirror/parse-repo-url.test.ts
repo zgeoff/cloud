@@ -4,15 +4,15 @@ import { parseRepoURL } from './parse-repo-url.ts';
 test.each([
   [
     'https://github.com/example-org/widgets',
-    { owner: 'example-org', repo: 'widgets', path: 'github.com/example-org/widgets' },
+    { owner: 'example-org', repo: 'widgets', path: 'github.com/example-org/widgets.git' },
   ],
   [
-    'https://github.com/example-org/widgets',
-    { owner: 'example-org', repo: 'widgets', path: 'github.com/example-org/widgets' },
+    'https://github.com/example-org/widgets.git',
+    { owner: 'example-org', repo: 'widgets', path: 'github.com/example-org/widgets.git' },
   ],
   [
     'https://GitHub.com/Example-Org/Widgets.Core',
-    { owner: 'example-org', repo: 'widgets.core', path: 'github.com/example-org/widgets.core' },
+    { owner: 'example-org', repo: 'widgets.core', path: 'github.com/example-org/widgets.core.git' },
   ],
 ])('#parseRepoURL names the mirror of %s', (url, expected) => {
   expect(parseRepoURL(url)).toStrictEqual(expected);
