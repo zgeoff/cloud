@@ -1,14 +1,16 @@
 # The git mirror
 
 The host keeps a bare mirror of each public GitHub repo that a coding session on geoffcloud uses,
-and serves it to imps over `git daemon`, so a new imp clones its workspace from the host. The atc
-daemon asks the mirror service for a clone URL in place of a ref lookup on GitHub. When the service
-answers `ok: false`, the atc daemon clones from GitHub. For the contract and the daemon's side,
-including the fallback, see [atc's clone source design](https://github.com/zgeoff/atc/pull/1453).
-The daemon finds the service through `cloneMirror.socket` on the `geoffcloud` target. The host
-config takes that path from the topology's git-mirror socket, never a literal, so the host, the
-daemon and the service share one path. Keep the `atc-daemon` NixOS check asserting that the
-config.json the daemon reads holds that value.
+and serves it to imps over `git daemon`, so a new imp clones its workspace from the host. For a
+workspace source that carries no credential, the atc daemon asks the mirror service for a clone URL
+in place of a ref lookup on GitHub. A source with a credential never reaches the mirror: the daemon
+clones it on the host and uploads the workspace. When the service answers `ok: false`, the atc
+daemon clones from GitHub. For the contract and the daemon's side, including the fallback, see
+[atc's clone source design](https://github.com/zgeoff/atc/pull/1453). The daemon finds the service
+through `cloneMirror.socket` on the `geoffcloud` target. The host config takes that path from the
+topology's git-mirror socket, never a literal, so the host, the daemon and the service share one
+path. Keep the `atc-daemon` NixOS check asserting that the config.json the daemon reads holds that
+value.
 
 ```mermaid
 flowchart LR
