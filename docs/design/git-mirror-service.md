@@ -7,7 +7,8 @@ the ref lookup and that clone took a median 7.4 s of a 9.4 s spawn. The host run
 that keeps a bare mirror of each public GitHub repo a session uses, and serves it to imps over
 `git daemon`. The atc daemon asks the service for a clone URL in place of its ref lookup, and falls
 back to GitHub whenever the service says no. A prototype on the host did the same work in about 2.9
-s: a host fetch of 0.8 s, a blobless clone of 0.5 s and a checkout of 1.6 s.
+s: a host fetch of 0.8 s, a blobless clone of 0.5 s and a checkout of 1.6 s. Once the owner approves
+the design, the builder of each part below starts from it.
 
 atc's [clone source design](https://github.com/zgeoff/atc/pull/1453) owns the contract and the
 daemon's side, including the fallback.
@@ -62,9 +63,9 @@ IMP_HOST_TCP_PORTS=9418   # comma-separated; empty by default
 - Every reader of these values imports them from topology: the service, the `git daemon` unit,
   impd's `IMP_HOST_TCP_PORTS` and the atc target.
 - The exposure registry gets a kind for a port in imp-host's network, whose only callers are imps.
-  Its Nix check matches each entry of that kind against `IMP_HOST_TCP_PORTS`, both ways, and against
-  the `git daemon` unit's address and port. The `git daemon` port is its first entry. The RPC port
-  is a loopback listener and gets no entry.
+  Its Nix check matches the ports of that kind's entries against `IMP_HOST_TCP_PORTS`, both ways,
+  and the `git daemon` entry against the unit's address and port. The `git daemon` port is its first
+  entry. The RPC port is a loopback listener and gets no entry.
 
 ### The service
 
@@ -96,16 +97,16 @@ The service resolves the ref by the rules of atc's `resolveRemoteRef`: a ref tha
 stands for itself and wins over a pinned commit, and otherwise a pinned commit wins over the ref,
 with `branch: null` when the ref is gone. A URL that differs only in case names the same mirror.
 
-| Case                                                            | Answer                                                    |
-| --------------------------------------------------------------- | --------------------------------------------------------- |
-| the URL fails the pattern                                       | `ok: false`                                               |
-| the repo has no mirror yet                                      | `ok: false`, and a background clone starts when none runs |
-| the fetch, with any wait for another fetch, passes 8 s          | `ok: false`, and the fetch runs on to its end             |
-| the fetch fails with a missing repo or an auth demand           | `ok: false`, and the service removes the mirror           |
-| the fetch fails any other way, such as a network error or a 5xx | `ok: false`                                               |
-| the mirror lacks the pinned commit, or the commit the ref names | `ok: false`                                               |
-| the ref is missing and the request pins no commit               | `ok: false`                                               |
-| the fetch succeeds and the mirror holds the commit              | `ok: true`                                                |
+| Case                                                            | Answer                                                                                 |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| the URL fails the pattern                                       | `ok: false`                                                                            |
+| the repo has no mirror yet                                      | `ok: false`, and a background clone starts, unless the upkeep rules below hold it back |
+| the fetch, with any wait for another fetch, passes 8 s          | `ok: false`, and the fetch runs on to its end                                          |
+| the fetch fails with a missing repo or an auth demand           | `ok: false`, and the service removes the mirror                                        |
+| the fetch fails any other way, such as a network error or a 5xx | `ok: false`                                                                            |
+| the mirror lacks the pinned commit, or the commit the ref names | `ok: false`                                                                            |
+| the ref is missing and the request pins no commit               | `ok: false`                                                                            |
+| the fetch succeeds and the mirror holds the commit              | `ok: true`                                                                             |
 
 - The service answers within 8 s, inside the atc client's 10 s.
 - The service logs each `ok: false` reason with the repo's path.
@@ -162,7 +163,8 @@ with `branch: null` when the ref is gone. A URL that differs only in case names 
   read-only and no other host data. It trusts `dir` through `safe.directory`.
 - The `git daemon` unit adds the address to imp-host's loopback before it starts, and restarts
   whenever imp-host's container does.
-- `IMP_HOST_TCP_PORTS` lists only ports that the `git daemon` unit holds.
+- `IMP_HOST_TCP_PORTS` lists only ports that a service on imp-host's network holds, each with an
+  entry in the exposure registry. Today the `git daemon` port is the only one.
 
 ## Decisions
 
@@ -183,9 +185,6 @@ with `branch: null` when the ref is gone. A URL that differs only in case names 
   - every imp reaches the `git daemon` port, image builders and nixie's imps included.
 - **impd opens a list of host ports.** impd stays unaware of git, and the next host service needs no
   impd change.
-- **Keep a mirror in place of a forked cache imp.** A fork of a stopped imp that holds the repo took
-  about 1.1 s, and the checkout after it read every file cold, for about 3 to 3.5 s in total and a
-  cache imp per repo.
 
 ## Builder decides
 
@@ -199,4 +198,4 @@ with `branch: null` when the ref is gone. A URL that differs only in case names 
 
 - Private repos, and repos on a host other than github.com. atc clones them from GitHub as it does
   today.
-- The auth-binding step of a spawn, which has its own work.
+- The auth-binding step of a spawn.
