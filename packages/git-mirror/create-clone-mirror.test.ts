@@ -424,7 +424,7 @@ test('#answer makes no mirror of a repo that GitHub does not serve', async () =>
   expect(mirror).toBeNull();
 });
 
-test('#answer runs one fetch for requests that arrive while a fetch runs, and gives each the result', async () => {
+test('#answer runs one fetch for requests that arrive while a fetch runs, even when their mirror lookup ends after it, and gives each the result', async () => {
   const ctx = await setupTest();
 
   await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
@@ -432,46 +432,53 @@ test('#answer runs one fetch for requests that arrive while a fetch runs, and gi
 
   const second = await ctx.origin.commit('main', 'two.txt');
 
-  const gate = Promise.withResolvers<void>();
+  const fetchGate = Promise.withResolvers<void>();
+  const lookupGate = Promise.withResolvers<void>();
   const fetchStarts: string[] = [];
-  let usesWritten = 0;
+  let lookups = 0;
 
-  const gated = createCloneMirror({
-    ...ctx.context,
-    runGit: async (args, options) => {
-      if (args.includes('fetch')) {
-        fetchStarts.push(args.join(' '));
+  const gated = createCloneMirror(
+    {
+      ...ctx.context,
+      runGit: async (args, options) => {
+        if (args.includes('--atomic')) {
+          fetchStarts.push(args.join(' '));
 
-        await gate.promise;
-      }
+          await fetchGate.promise;
+        }
 
-      return ctx.context.runGit(args, options);
-    },
-    state: {
-      ...ctx.context.state,
-      writeUse: async (path, nowMs) => {
-        await ctx.context.state.writeUse(path, nowMs);
-
-        usesWritten += 1;
+        return ctx.context.runGit(args, options);
       },
     },
-  });
+    async (path) => {
+      lookups += 1;
 
-  const answers = Promise.all(
-    Array.from({ length: 4 }, () => gated.answer({ url: ctx.url, ref: 'main' })),
+      if (lookups > 1) {
+        await lookupGate.promise;
+      }
+
+      return (await stat(path).catch(() => null)) !== null;
+    },
   );
 
+  const first = gated.answer({ url: ctx.url, ref: 'main' });
+  const later = Array.from({ length: 3 }, () => gated.answer({ url: ctx.url, ref: 'main' }));
+
   await waitFor(() => {
-    expect(usesWritten).toBe(4);
+    expect(fetchStarts).toHaveLength(1);
   });
 
-  gate.resolve();
+  fetchGate.resolve();
 
-  const results = await answers;
+  const firstAnswer = await first;
+
+  lookupGate.resolve();
+
+  const laterAnswers = await Promise.all(later);
 
   expect([
     fetchStarts.length,
-    results.map((answer) => (answer.ok ? answer.sha : null)),
+    [firstAnswer, ...laterAnswers].map((answer) => (answer.ok ? answer.sha : null)),
   ]).toStrictEqual([1, Array.from({ length: 4 }, () => second)]);
 });
 

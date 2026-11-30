@@ -33,13 +33,24 @@ interface Decision {
     | { readonly ok: false; readonly reason: string };
 }
 
+// One lookup of a mirror and the fetch that follows it, under the mirror's lock. found settles
+// before the fetch ends, so each request can write its use while the fetch runs.
+interface Flight {
+  readonly found: Promise<boolean>;
+  readonly fetched: Promise<MirrorFetchResult>;
+}
+
 const TIMED_OUT = Symbol('timed out');
 
-export function createCloneMirror(context: MirrorContext): CloneMirror {
+export function createCloneMirror(
+  context: MirrorContext,
+  probeMirror: (path: string) => Promise<boolean> = probeDirectory,
+): CloneMirror {
   let activeClone: Promise<void> | null = null;
 
-  // the fetch that runs for each mirror: a request that finds one waits for it and uses its result
-  const fetches = new Map<string, Promise<MirrorFetchResult>>();
+  // the lookup and fetch that run for each mirror: a request that finds one waits for it and uses
+  // its result, so requests for one mirror share one lookup and one fetch
+  const flights = new Map<string, Flight>();
 
   const startClone = (repo: RepoName): void => {
     const limits = context.config.limits;
@@ -63,26 +74,39 @@ export function createCloneMirror(context: MirrorContext): CloneMirror {
     }
   };
 
-  const runFetch = async (repo: RepoName): Promise<MirrorFetchResult> => {
+  const runFlight = async (
+    repo: RepoName,
+    found: PromiseWithResolvers<boolean>,
+  ): Promise<MirrorFetchResult> => {
     try {
-      return await context.lock.run(repo.path, () => runMirrorFetch(context, repo));
+      return await context.lock.run(repo.path, async () => {
+        const exists = await probeMirror(join(context.config.directory, repo.path));
+
+        found.resolve(exists);
+
+        return exists ? runMirrorFetch(context, repo) : { kind: 'failed' };
+      });
     } catch {
       return { kind: 'failed' };
     } finally {
-      fetches.delete(repo.path);
+      found.resolve(false);
+      flights.delete(repo.path);
     }
   };
 
-  const joinFetch = (repo: RepoName): Promise<MirrorFetchResult> => {
-    const running = fetches.get(repo.path);
+  // joins or starts the mirror's flight before any await, so no request can slip in between a
+  // lookup and the fetch that follows it
+  const joinFlight = (repo: RepoName): Flight => {
+    const running = flights.get(repo.path);
 
     if (running !== undefined) {
       return running;
     }
 
-    const started = runFetch(repo);
+    const found = Promise.withResolvers<boolean>();
+    const started: Flight = { found: found.promise, fetched: runFlight(repo, found) };
 
-    fetches.set(repo.path, started);
+    flights.set(repo.path, started);
 
     return started;
   };
@@ -97,9 +121,9 @@ export function createCloneMirror(context: MirrorContext): CloneMirror {
       };
     }
 
-    const existing = await stat(join(context.config.directory, repo.path)).catch(() => null);
+    const flight = joinFlight(repo);
 
-    if (existing === null) {
+    if (!(await flight.found)) {
       startClone(repo);
 
       return {
@@ -109,12 +133,9 @@ export function createCloneMirror(context: MirrorContext): CloneMirror {
       };
     }
 
-    // a fetch that runs now serves this request even when it ends while the use is written
-    const running = fetches.get(repo.path);
-
     await context.state.writeUse(repo.path, context.now());
 
-    const fetched = await (running ?? joinFetch(repo));
+    const fetched = await flight.fetched;
 
     return answerFromMirror(context, repo, request, fetched);
   };
@@ -156,6 +177,12 @@ export function createCloneMirror(context: MirrorContext): CloneMirror {
       await activeClone;
     },
   };
+}
+
+async function probeDirectory(path: string): Promise<boolean> {
+  const found = await stat(path).catch(() => null);
+
+  return found !== null;
 }
 
 async function answerFromMirror(
