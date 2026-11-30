@@ -8,10 +8,10 @@ that keeps a bare mirror of each public GitHub repo a session uses, and serves i
 `git daemon`. The atc daemon asks the service for a clone URL in place of its ref lookup, and falls
 back to GitHub whenever the service says no. A prototype on the host did the same work in about 2.9
 s: a host fetch of 0.8 s, a blobless clone of 0.5 s and a checkout of 1.6 s. Once the owner approves
-the design, the builder of each part below starts from it.
+this design, build each part below from it.
 
-atc's [clone source design](https://github.com/zgeoff/atc/pull/1453) owns the contract and the
-daemon's side, including the fallback.
+For the contract and the daemon's side, including the fallback, see atc's
+[clone source design](https://github.com/zgeoff/atc/pull/1453).
 
 ```mermaid
 flowchart LR
@@ -30,12 +30,12 @@ flowchart LR
 | 2     | cloud | the mirror service, its `git daemon` unit, its address, the topology constants and `IMP_HOST_TCP_PORTS` |
 | 3     | cloud | `cloneMirror` on the geoffcloud atc target                                                              |
 
-- Part 2 starts once atc publishes `@atcx/contract` with its `./clone-mirror` subpath, and an impz
-  release holds part 1. It bumps the imp pin to that release.
-- Part 2 is done when the host runs it and an imp clones from the mirror. Its switch changes imp, so
-  copy impd's database first.
-- Part 3 starts once atc ships the `cloneMirror` target option. Sessions clone from GitHub until it
-  lands.
+- Start part 2 once atc publishes `@atcx/contract` with its `./clone-mirror` subpath, and an impz
+  release holds part 1. In part 2, bump the imp pin to that release.
+- Part 2 is done when the host runs the service and an imp clones from the mirror. Its switch
+  changes imp, so copy impd's database first.
+- Start part 3 once atc ships the `cloneMirror` target option. Until it lands, sessions clone from
+  GitHub.
 
 ## Contracts
 
@@ -60,12 +60,12 @@ IMP_HOST_TCP_PORTS=9418   # comma-separated; empty by default
 }
 ```
 
-- Every reader of these values imports them from topology: the service, the `git daemon` unit,
+- Import these values from topology in every reader of them: the service, the `git daemon` unit,
   impd's `IMP_HOST_TCP_PORTS` and the atc target.
-- The exposure registry gets a kind for a port in imp-host's network, whose only callers are imps.
-  Its Nix check matches the ports of that kind's entries against `IMP_HOST_TCP_PORTS`, both ways,
-  and the `git daemon` entry against the unit's address and port. The `git daemon` port is its first
-  entry. The RPC port is a loopback listener and gets no entry.
+- Add a kind to the exposure registry for a port in imp-host's network whose only callers are imps.
+  The registry's Nix check matches the ports of that kind's entries against `IMP_HOST_TCP_PORTS`,
+  both ways, and the `git daemon` entry against the unit's address and port. The `git daemon` port
+  is the kind's first entry. The RPC port is a loopback listener and gets no entry.
 
 ### The service
 
@@ -93,9 +93,9 @@ The service implements `cloneMirrorContract` from `@atcx/contract`, over oRPC's 
 
 ### What the service answers
 
-The service resolves the ref by the rules of atc's `resolveRemoteRef`: a ref that is a commit ID
-stands for itself and wins over a pinned commit, and otherwise a pinned commit wins over the ref,
-with `branch: null` when the ref is gone. A URL that differs only in case names the same mirror.
+The service resolves the ref by the rules of atc's `resolveRemoteRef`. A ref that is a commit ID
+stands for itself and wins over a pinned commit. Otherwise a pinned commit wins over the ref, with
+`branch: null` when the ref is gone. A URL that differs only in case names the same mirror.
 
 | Case                                                            | Answer                                                                                 |
 | --------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -110,8 +110,8 @@ with `branch: null` when the ref is gone. A URL that differs only in case names 
 
 - The service answers within 8 s, inside the atc client's 10 s.
 - The service logs each `ok: false` reason with the repo's path.
-- The service writes node exporter textfile metrics: its answers by outcome, and the total size of
-  `dir`.
+- The service writes node exporter textfile metrics for its answers by outcome and for the total
+  size of `dir`.
 
 ### The host fetch
 
@@ -132,8 +132,8 @@ with `branch: null` when the ref is gone. A URL that differs only in case names 
 - A background clone makes a bare repo in a staging directory under `dir`, sets the fetch refspecs,
   and fetches. When it succeeds, the service renames it into place, then writes
   `git-daemon-export-ok` into it. The service removes leftover staging directories at startup.
-- One background clone runs at a time, for up to 10 minutes. A clone, or a later fetch, that takes a
-  mirror past 2 GiB removes it, and the service then skips that repo for 7 days.
+- One background clone runs at a time, for up to 10 minutes. When a clone, or a later fetch, takes a
+  mirror past 2 GiB, the service removes the mirror and skips that repo for 7 days.
 - The service starts no background clone while the mirrors under `dir` total 10 GiB or more, and
   logs each clone the cap stops.
 - After a fetch prunes a ref, the service expires the mirror's unreachable objects within 24 hours,
@@ -176,7 +176,7 @@ with `branch: null` when the ref is gone. A URL that differs only in case names 
   from a listener on a /32 on imp-host's loopback in 142 ms.
 - **`git://` on imp-host's network, with no auth.** The isolated anonymous fetch and the hourly
   check keep each mirror to a repo that is public, so an imp learns nothing it couldn't fetch from
-  GitHub. The owner accepts these windows:
+  GitHub. The owner accepts these risks:
   - a repo that goes private stays readable for up to 1 hour;
   - the objects of a pruned ref stay for up to 24 hours, and each was public when the service
     fetched it;
