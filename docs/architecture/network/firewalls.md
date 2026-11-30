@@ -102,6 +102,7 @@ so a port or a hostname cannot go public without an entry that records why. The 
 | ------------------ | ------------------------------------------------------------------------ | --------------------------------------------------------------------- |
 | host port          | the host's public ports and admissions, edge rules, nixie's ingress port | the `exposure` NixOS check, against the evaluated host config         |
 | tunnel hostname    | the tunnel's routes                                                      | the Pulumi program, which refuses a hostname not listed public        |
+| imp-host port      | impd's `IMP_HOST_TCP_PORTS`; no host rule                                | the `exposure` NixOS check, against impd's setting and the unit       |
 | front route        | the host's TLS front, its DNS records; no entry uses it now              | the `exposure` NixOS check, against the evaluated host config         |
 | tailnet hostname   | pepys's tailnet route                                                    | the Pulumi program, which refuses a pepys tailnet hostname not listed |
 | tailnet capability | nothing                                                                  | nothing                                                               |
@@ -117,8 +118,12 @@ port forwarding, so it needs a public entry as well, unless imp publishes it on 
 alone: that port needs a host-scope entry for the loopback interface instead. Each route of the
 host's TLS front needs a public front-route entry with the same hostname, upstream and paths, in
 either direction, so the front cannot pass a path that the registry does not list. A port range or a
-hand-written input rule cannot be matched with an entry, so the check fails on either. A tailnet
-capability entry and a Worker URL entry each record a decision that no code reads.
+hand-written input rule cannot be matched with an entry, so the check fails on either. An imp-host
+port entry records a port that a service in imp-host's network holds and only imps reach. Each port
+in impd's `IMP_HOST_TCP_PORTS` needs an entry, each entry needs its port listed there, and the
+`git-mirror` entry names the address and port that the `git daemon` unit listens on, in either
+direction. A tailnet capability entry and a Worker URL entry each record a decision that no code
+reads.
 
 Each public route, which is a public entry of any kind but a host port, names its auth layer: the
 part that authenticates each call it carries, such as the workload's own OAuth server or a webhook's
