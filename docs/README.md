@@ -41,6 +41,11 @@ call, the path of a change, the topology and the data.
   - [Observability](./architecture/workloads/observability.md): metrics, logs, probes, alerts and
     the check from the edge.
 
+## Design
+
+- [Git mirror service](./design/git-mirror-service.md): the host's mirror of public GitHub repos,
+  which imps clone their workspace from.
+
 ## Reference
 
 - [Exposure](./reference/exposure.md): every public route and port, generated from the exposure

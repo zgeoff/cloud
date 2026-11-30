@@ -1,0 +1,202 @@
+# Serve imps their workspace from a git mirror on the host
+
+- **Status:** draft
+
+A coding session on geoffcloud clones its workspace from GitHub inside a new imp. Over 17 spawns,
+the ref lookup and that clone took a median 7.4 s of a 9.4 s spawn. The host runs a mirror service
+that keeps a bare mirror of each public GitHub repo a session uses, and serves it to imps over
+`git daemon`. The atc daemon asks the service for a clone URL in place of its ref lookup, and falls
+back to GitHub whenever the service says no. A prototype on the host did the same work in about 2.9
+s: a host fetch of 0.8 s, a blobless clone of 0.5 s and a checkout of 1.6 s.
+
+atc's [clone source design](https://github.com/zgeoff/atc/pull/1453) owns the contract and the
+daemon's side, including the fallback.
+
+```mermaid
+flowchart LR
+  daemon[atc daemon] -->|"oRPC fetch on 127.0.0.1"| service[mirror service]
+  github[GitHub] -->|"isolated anonymous fetch"| mirrors[(bare mirrors)]
+  service --> mirrors
+  mirrors -->|"git daemon on imp-host's network"| imp[imp]
+  daemon -.->|"on ok: false, clone as today"| github
+```
+
+## Parts
+
+| Order | Repo  | Part                                                                                                    |
+| ----- | ----- | ------------------------------------------------------------------------------------------------------- |
+| 1     | impz  | `IMP_HOST_TCP_PORTS`: imp-host's network setup accepts the listed ports from imps                       |
+| 2     | cloud | the mirror service, its `git daemon` unit, its address, the topology constants and `IMP_HOST_TCP_PORTS` |
+| 3     | cloud | `cloneMirror` on the geoffcloud atc target                                                              |
+
+- Part 2 starts once atc publishes `@atcx/contract` with its `./clone-mirror` subpath, and an impz
+  release holds part 1. It bumps the imp pin to that release.
+- Part 2 is done when the host runs it and an imp clones from the mirror. Its switch changes imp, so
+  copy impd's database first.
+- Part 3 starts once atc ships the `cloneMirror` target option. Sessions clone from GitHub until it
+  lands.
+
+## Contracts
+
+### impd's host ports
+
+```sh
+IMP_HOST_TCP_PORTS=9418   # comma-separated; empty by default
+```
+
+- impz's network setup accepts each listed port from `imp*` interfaces, and drops it on every other
+  interface, for IPv4 and IPv6.
+
+### Topology
+
+```json
+// packages/topology, constants.json. …existing keys
+"gitMirror": {
+  "rpcPort": 7095,              // the service's oRPC endpoint, on the host's 127.0.0.1
+  "address": "169.254.77.1",    // a /32 on imp-host's loopback, which every imp reaches
+  "port": 9418,                 // git daemon, on that address
+  "dir": "/var/lib/git-mirror"  // the mountpoint of tank/git-mirror
+}
+```
+
+- Every reader of these values imports them from topology: the service, the `git daemon` unit,
+  impd's `IMP_HOST_TCP_PORTS` and the atc target.
+- The exposure registry gets a kind for a port in imp-host's network, whose only callers are imps.
+  Its Nix check matches each entry of that kind against `IMP_HOST_TCP_PORTS`, both ways, and against
+  the `git daemon` unit's address and port. The `git daemon` port is its first entry. The RPC port
+  is a loopback listener and gets no entry.
+
+### The service
+
+The service implements `cloneMirrorContract` from `@atcx/contract`, over oRPC's RPC protocol at
+`http://127.0.0.1:<rpcPort>/rpc`.
+
+```ts
+// request: { url: 'https://github.com/example-org/widgets', ref: 'main', sha?: '68f947421…' }
+// → { ok: true, url: 'git://169.254.77.1:9418/github.com/example-org/widgets.git',
+//     sha: '68f947421…', branch: 'main' }
+// → { ok: false, reason: 'no mirror yet; cloning in the background' }
+```
+
+- `url` in the answer is `git://<address>:<port>/<path>`, where `<path>` is the mirror's path under
+  `dir`.
+
+## Constraints
+
+### Which repos the service mirrors
+
+- The URL matches `https://github.com/<owner>/<repo>`, with an optional `.git`, where `<owner>`
+  matches `[A-Za-z0-9-]{1,39}` and `<repo>` matches `[A-Za-z0-9._-]{1,100}` and is neither `.` nor
+  `..`.
+- The mirror's path is `github.com/<owner>/<repo>.git`, in lower case.
+
+### What the service answers
+
+The service resolves the ref by the rules of atc's `resolveRemoteRef`: a ref that is a commit ID
+stands for itself and wins over a pinned commit, and otherwise a pinned commit wins over the ref,
+with `branch: null` when the ref is gone. A URL that differs only in case names the same mirror.
+
+| Case                                                            | Answer                                                    |
+| --------------------------------------------------------------- | --------------------------------------------------------- |
+| the URL fails the pattern                                       | `ok: false`                                               |
+| the repo has no mirror yet                                      | `ok: false`, and a background clone starts when none runs |
+| the fetch, with any wait for another fetch, passes 8 s          | `ok: false`, and the fetch runs on to its end             |
+| the fetch fails with a missing repo or an auth demand           | `ok: false`, and the service removes the mirror           |
+| the fetch fails any other way, such as a network error or a 5xx | `ok: false`                                               |
+| the mirror lacks the pinned commit, or the commit the ref names | `ok: false`                                               |
+| the ref is missing and the request pins no commit               | `ok: false`                                               |
+| the fetch succeeds and the mirror holds the commit              | `ok: true`                                                |
+
+- The service answers within 8 s, inside the atc client's 10 s.
+- The service logs each `ok: false` reason with the repo's path.
+- The service writes node exporter textfile metrics: its answers by outcome, and the total size of
+  `dir`.
+
+### The host fetch
+
+- Every fetch and clone runs with an allowlisted environment: `PATH`, an empty temporary `HOME`,
+  `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_TERMINAL_PROMPT=0`. It passes
+  `-c credential.helper= -c core.askPass= -c core.hooksPath=/dev/null` and `--template=`, and allows
+  the https protocol alone. A repo that needs auth fails, so a mirror never holds a repo that an imp
+  couldn't fetch anonymously.
+- The mirror holds `refs/heads/*` and `refs/tags/*` alone, and each fetch prunes refs the upstream
+  deleted.
+- One fetch runs per mirror at a time. A request that finds a fetch running waits for it and uses
+  its result.
+- `git daemon` may serve a mirror while a fetch writes into it, because git writes the objects
+  before it moves a ref.
+
+### The mirror's upkeep
+
+- A background clone makes a bare repo in a staging directory under `dir`, sets the fetch refspecs,
+  and fetches. When it succeeds, the service renames it into place, then writes
+  `git-daemon-export-ok` into it. The service removes leftover staging directories at startup.
+- One background clone runs at a time, for up to 10 minutes. A clone, or a later fetch, that takes a
+  mirror past 2 GiB removes it, and the service then skips that repo for 7 days.
+- The service starts no background clone while the mirrors under `dir` total 10 GiB or more, and
+  logs each clone the cap stops.
+- After a fetch prunes a ref, the service expires the mirror's unreachable objects within 24 hours,
+  under the mirror's lock. It removes only objects unreachable for more than 1 hour, so a
+  `git daemon` read that started before the prune never loses one.
+- Every hour, the service checks each mirror's repo with an isolated anonymous `git ls-remote`, and
+  removes the mirror when the repo is missing or demands auth.
+- The service removes a mirror that no request has used for 30 days, under the mirror's lock.
+- The service sets `uploadpack.allowFilter=true` on each mirror. No mirror holds
+  `objects/info/alternates`, and nothing under `dir` is a symlink.
+- The service keeps its own state, such as each mirror's last use and the skipped repos, outside
+  `dir`.
+- `dir` is the ZFS dataset `tank/git-mirror`, unencrypted, with a 12 GiB quota. It stays out of
+  every backup, and Onidel never snapshots `tank`: the service refetches what it loses.
+
+### The servers
+
+- The service's oRPC endpoint listens on the host's `127.0.0.1` alone. An output chain in
+  `inet cloud_host` lets only root and the atc daemon's user connect to it, matched on the socket's
+  user. Imps reach only imp-host's network.
+- The service runs as its own user, the only one with write access to `dir`. It writes directories
+  with mode 0755 and files readable by all, so the `git daemon` user can read them.
+- `git daemon` listens on the topology address alone, serves `dir` as its base path, serves only a
+  directory that holds `git-daemon-export-ok`, and enables neither `receive-pack` nor
+  `upload-archive`.
+- `git daemon` runs as a user with no write access to `dir`, in a sandbox that shows it `dir`
+  read-only and no other host data. It trusts `dir` through `safe.directory`.
+- The `git daemon` unit adds the address to imp-host's loopback before it starts, and restarts
+  whenever imp-host's container does.
+- `IMP_HOST_TCP_PORTS` lists only ports that the `git daemon` unit holds.
+
+## Decisions
+
+- **The mirror lives on the host, outside impd and atc.** impd stays unaware of git, and atc keeps
+  only the contract and its client. The storage, the upkeep and the server belong to the host that
+  runs the imps.
+- **One fixed address on imp-host's loopback.** Each imp has its own gateway, so a URL built on a
+  gateway would differ per imp, and imps have no shared name for the host. In a test, an imp cloned
+  from a listener on a /32 on imp-host's loopback in 142 ms.
+- **`git://` on imp-host's network, with no auth.** The isolated anonymous fetch and the hourly
+  check keep each mirror to a repo that is public, so an imp learns nothing it couldn't fetch from
+  GitHub. The owner accepts these windows:
+  - a repo that goes private stays readable for up to 1 hour;
+  - the objects of a pruned ref stay for up to 24 hours, and each was public when the service
+    fetched it;
+  - while `git daemon` is down, another process on imp-host's network that listens on its port is
+    reachable from imps;
+  - every imp reaches the `git daemon` port, image builders and nixie's imps included.
+- **impd opens a list of host ports.** impd stays unaware of git, and the next host service needs no
+  impd change.
+- **Keep a mirror in place of a forked cache imp.** A fork of a stopped imp that holds the repo took
+  about 1.1 s, and the checkout after it read every file cold, for about 3 to 3.5 s in total and a
+  cache imp per repo.
+
+## Builder decides
+
+- Where the service's code lives in this repo, and how Nix packages it.
+- How the `git daemon` unit enters imp-host's network: a container that shares it, or a unit that
+  enters its namespace.
+- How the service measures a mirror's size, and how it expires unreachable objects.
+- The names of internal functions, files and users, and the wording of each log line.
+
+## Out of scope
+
+- Private repos, and repos on a host other than github.com. atc clones them from GitHub as it does
+  today.
+- The auth-binding step of a spawn, which has its own work.
