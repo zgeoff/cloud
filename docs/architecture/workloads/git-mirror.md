@@ -46,10 +46,10 @@ each start of imp-host makes a new namespace, so both units stop and start with 
 ## Which repos the service mirrors
 
 A URL matches `https://github.com/<owner>/<repo>`, with an optional `.git`, where `<owner>` matches
-`[A-Za-z0-9-]{1,39}` and `<repo>` matches `[A-Za-z0-9._-]{1,100}` and is neither `.` nor `..`. A URL
-that differs only in case names the same mirror. The mirror's path under the directory is
-`github.com/<owner>/<repo>.git`, in lower case. A URL that does not match, a private repo and a host
-other than github.com get `ok: false`, and atc clones them from GitHub.
+`[A-Za-z0-9-]{1,39}` and `<repo>` matches `[A-Za-z0-9._-]{1,100}` and is neither `.` nor `..` and
+does not end in `.git`. A URL that differs only in case names the same mirror. The mirror's path
+under the directory is `github.com/<owner>/<repo>`, in lower case. A URL that does not match, a
+private repo and a host other than github.com get `ok: false`, and atc clones them from GitHub.
 
 ## What the service answers
 
@@ -120,7 +120,9 @@ writes the objects before it moves a ref.
   `git daemon` can read and never serves.
 - The service records the GitHub repo ID from GitHub's anonymous API when it clones a mirror, and
   checks it once a day. It removes the mirror when the ID differs or none is recorded, so a new repo
-  at a moved repo's old path never inherits the old repo's objects.
+  at a moved repo's old path never inherits the old repo's objects. Each fetch and each upkeep pass
+  makes that check first when it is a day old, and writes `public-check` only when the check is
+  current, so a mirror whose check cannot run stops being served within the hour.
 - The service removes a mirror that no request has used for 30 days, under the mirror's lock.
 - The service sets `uploadpack.allowFilter=true` and hides `refs/held` on each mirror. No mirror
   holds `objects/info/alternates`, and nothing in the directory is a symlink.
@@ -146,11 +148,11 @@ setting anywhere else. An access hook refuses a mirror whose `public-check` is m
 1 hour old, so a repo that goes private stops being served within the hour even when the service is
 down.
 
-The daemon's unit does not pass `--strict-paths`: git refuses that flag without a directory
-argument, and then matches each argument exactly, so every mirror would need naming when the daemon
-starts, and the mirrors come and go while it runs. A path without the `.git` suffix therefore
-reaches the same exported mirror, and no other repo. The whitelist of the directory, with the export
-marker, holds the boundary.
+The daemon's unit does not pass `--strict-paths`: git then matches each directory argument exactly,
+so every mirror would need naming when the daemon starts, and the mirrors come and go while it runs.
+A mirror's folder has no `.git` suffix, so git has no second name that resolves to it: `<name>.git`
+and `<name>/.git` reach nothing. The whitelist of the directory, with the export marker, holds the
+boundary.
 
 ## Risks the design accepts
 

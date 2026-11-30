@@ -3,6 +3,7 @@ import { pickFetchOutcome } from './pick-fetch-outcome.ts';
 import { readMirrorRefs } from './read-mirror-refs.ts';
 import { refreshMirrorSize } from './refresh-mirror-size.ts';
 import { removeMirror } from './remove-mirror.ts';
+import { runRepoIDCheck } from './run-repo-id-check.ts';
 import type { MirrorContext, MirrorRef, RepoName } from './types.ts';
 import { writePublicCheck } from './write-public-check.ts';
 import { writeUnreachableHolds } from './write-unreachable-holds.ts';
@@ -68,7 +69,16 @@ export async function runMirrorFetch(
     return { kind: 'failed' };
   }
 
-  await writePublicCheck(mirrorPath, context.now());
+  const standing = await runRepoIDCheck(context, repo);
+
+  if (standing === 'removed') {
+    return { kind: 'gone' };
+  }
+
+  // an overdue repo ID check leaves the time as it is, so the mirror stops being served
+  if (standing === 'current') {
+    await writePublicCheck(mirrorPath, context.now());
+  }
 
   return { kind: 'fetched', refs: after };
 }

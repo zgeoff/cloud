@@ -83,18 +83,27 @@ async function cloneIntoPlace(
 
     const existing = await stat(mirrorPath).catch(() => null);
 
-    if (existing !== null || signal.aborted) {
+    if (existing !== null) {
       return;
     }
 
-    await writeFile(join(staging, 'git-daemon-export-ok'), '', { mode: 0o644 });
-    await writePublicCheck(staging, context.now());
+    // each step ends the job once the limit has passed, because the clone's slot is gone by then
+    const steps: readonly (() => Promise<unknown>)[] = [
+      () => writeFile(join(staging, 'git-daemon-export-ok'), '', { mode: 0o644 }),
+      () => writePublicCheck(staging, context.now()),
+      () => context.state.writeRepoID(repo.path, identity.id, context.now()),
+      () => context.state.writeUse(repo.path, context.now()),
+      () => mkdir(dirname(mirrorPath), { recursive: true, mode: 0o755 }),
+      () => rename(staging, mirrorPath),
+    ];
 
-    await context.state.writeRepoID(repo.path, identity.id, context.now());
-    await context.state.writeUse(repo.path, context.now());
+    for (const step of steps) {
+      if (signal.aborted) {
+        return;
+      }
 
-    await mkdir(dirname(mirrorPath), { recursive: true, mode: 0o755 });
-    await rename(staging, mirrorPath);
+      await step();
+    }
 
     context.sizes.set(repo.path, size);
 

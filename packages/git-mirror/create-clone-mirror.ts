@@ -109,9 +109,12 @@ export function createCloneMirror(context: MirrorContext): CloneMirror {
       };
     }
 
+    // a fetch that runs now serves this request even when it ends while the use is written
+    const running = fetches.get(repo.path);
+
     await context.state.writeUse(repo.path, context.now());
 
-    const fetched = await joinFetch(repo);
+    const fetched = await (running ?? joinFetch(repo));
 
     return answerFromMirror(context, repo, request, fetched);
   };

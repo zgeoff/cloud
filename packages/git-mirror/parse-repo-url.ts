@@ -21,9 +21,17 @@ export function parseRepoURL(url: string): RepoName | null {
   return buildRepoName(groups['owner'] ?? '', groups['repo'] ?? '');
 }
 
-// The mirror's name from an owner and a repo, as they stand without any `.git` suffix.
+// The mirror's name from an owner and a repo, as they stand without any `.git` suffix. A repo name
+// that still ends in `.git` has no mirror: git daemon would serve that folder for the name without
+// the suffix too.
 export function buildRepoName(owner: string, repo: string): RepoName | null {
-  if (!OWNER_PATTERN.test(owner) || !REPO_PATTERN.test(repo) || repo === '.' || repo === '..') {
+  if (
+    !OWNER_PATTERN.test(owner) ||
+    !REPO_PATTERN.test(repo) ||
+    repo === '.' ||
+    repo === '..' ||
+    repo.toLowerCase().endsWith('.git')
+  ) {
     return null;
   }
 
@@ -33,6 +41,6 @@ export function buildRepoName(owner: string, repo: string): RepoName | null {
   return {
     owner: ownerName,
     repo: repoName,
-    path: `github.com/${ownerName}/${repoName}.git`,
+    path: `github.com/${ownerName}/${repoName}`,
   };
 }

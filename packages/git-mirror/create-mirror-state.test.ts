@@ -16,17 +16,17 @@ test('#createMirrorState reads back what an earlier run wrote', async () => {
   const ctx = await setupTest();
   const first = await createMirrorState(ctx.stateDirectory);
 
-  await first.writeUse('github.com/a/b.git', 1000);
-  await first.writeSkip('github.com/a/c.git', 5000);
-  await first.writeRepoID('github.com/a/b.git', 42, 2000);
+  await first.writeUse('github.com/a/b', 1000);
+  await first.writeSkip('github.com/a/c', 5000);
+  await first.writeRepoID('github.com/a/b', 42, 2000);
 
   const second = await createMirrorState(ctx.stateDirectory);
 
   expect([
-    second.findLastUsedMs('github.com/a/b.git'),
-    second.isSkipped('github.com/a/c.git', 4999),
-    second.isSkipped('github.com/a/c.git', 5000),
-    second.findRepoID('github.com/a/b.git'),
+    second.findLastUsedMs('github.com/a/b'),
+    second.isSkipped('github.com/a/c', 4999),
+    second.isSkipped('github.com/a/c', 5000),
+    second.findRepoID('github.com/a/b'),
   ]).toStrictEqual([1000, true, false, { id: 42, checkedAtMs: 2000 }]);
 });
 
@@ -34,23 +34,23 @@ test('#createMirrorState forgets the use and the repo ID of a removed mirror, an
   const ctx = await setupTest();
   const state = await createMirrorState(ctx.stateDirectory);
 
-  await state.writeUse('github.com/a/b.git', 1000);
-  await state.writeRepoID('github.com/a/b.git', 42, 2000);
-  await state.writeSkip('github.com/a/b.git', 9000);
-  await state.removeMirror('github.com/a/b.git');
+  await state.writeUse('github.com/a/b', 1000);
+  await state.writeRepoID('github.com/a/b', 42, 2000);
+  await state.writeSkip('github.com/a/b', 9000);
+  await state.removeMirror('github.com/a/b');
 
   const reread = await createMirrorState(ctx.stateDirectory);
 
   expect([
-    reread.findLastUsedMs('github.com/a/b.git'),
-    reread.findRepoID('github.com/a/b.git'),
-    reread.isSkipped('github.com/a/b.git', 1),
+    reread.findLastUsedMs('github.com/a/b'),
+    reread.findRepoID('github.com/a/b'),
+    reread.isSkipped('github.com/a/b', 1),
   ]).toStrictEqual([undefined, undefined, true]);
 });
 
 test.each([
   ['a schema mismatch', '{"lastUsedMs": 3}'],
-  ['a JSON syntax error', '{"lastUsedMs":{"github.com/a/b.git":1'],
+  ['a JSON syntax error', '{"lastUsedMs":{"github.com/a/b":1'],
 ])('#createMirrorState starts empty from a state file with %s', async (_title, text) => {
   const ctx = await setupTest();
 
@@ -58,5 +58,5 @@ test.each([
 
   const state = await createMirrorState(ctx.stateDirectory);
 
-  expect(state.findLastUsedMs('github.com/a/b.git')).toBeUndefined();
+  expect(state.findLastUsedMs('github.com/a/b')).toBeUndefined();
 });

@@ -410,8 +410,9 @@ in
           "--access-hook=${lib.getExe accessHook}"
           "--log-destination=stderr"
           # the whitelist of served directories, a prefix match. --strict-paths is no option: git
-          # refuses it without a directory argument, and then matches each argument exactly, so it
-          # would need every mirror named at start, and the mirrors come and go while the daemon runs
+          # then matches each argument exactly, so every mirror would need naming at start, and the
+          # mirrors come and go while the daemon runs. A mirror's folder has no .git suffix, so git
+          # has no second name to resolve to it
           cfg.directory
         ];
         User = "git-mirror-daemon";

@@ -27,7 +27,7 @@ test('#runStartup measures each mirror under the directory', async () => {
 
   await runStartup(ctx.context);
 
-  expect([...ctx.context.sizes.keys()]).toStrictEqual(['github.com/example-org/widgets.git']);
+  expect([...ctx.context.sizes.keys()]).toStrictEqual(['github.com/example-org/widgets']);
 });
 
 test('#runStartup gives a mirror back the export marker that a stop kept from publishing', async () => {
@@ -38,7 +38,7 @@ test('#runStartup gives a mirror back the export marker that a stop kept from pu
   await ctx.mirror.answer({ url: 'https://github.com/example-org/widgets', ref: 'main' });
   await ctx.mirror.waitForBackgroundClone();
 
-  const mirrorPath = join(ctx.directory, 'github.com/example-org/widgets.git');
+  const mirrorPath = join(ctx.directory, 'github.com/example-org/widgets');
 
   await rm(join(mirrorPath, 'git-daemon-export-ok'));
   await runStartup(ctx.context);
@@ -56,9 +56,9 @@ test('#runStartup removes a mirror with no recorded repo ID', async () => {
   await ctx.mirror.answer({ url: 'https://github.com/example-org/widgets', ref: 'main' });
   await ctx.mirror.waitForBackgroundClone();
 
-  const mirrorPath = join(ctx.directory, 'github.com/example-org/widgets.git');
+  const mirrorPath = join(ctx.directory, 'github.com/example-org/widgets');
 
-  await ctx.context.state.removeMirror('github.com/example-org/widgets.git');
+  await ctx.context.state.removeMirror('github.com/example-org/widgets');
 
   await runStartup(ctx.context);
 

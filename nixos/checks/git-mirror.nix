@@ -314,7 +314,7 @@ let
 
         HOME="$PWD" ${pkgs.bun}/bin/bun --no-install run load.ts > out 2> err
 
-        assert_equal "$(cat out)" "fetch function github.com/a/b.git"
+        assert_equal "$(cat out)" "fetch function github.com/a/b"
         assert_equal "$(cat err)" ""
         test -d "$src/node_modules/@atcx/contract/node_modules/@orpc/contract"
       '';

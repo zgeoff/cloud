@@ -41,7 +41,7 @@ test('#serveCloneMirror answers the contract over oRPC on the Unix socket', asyn
 
   expect(answer).toStrictEqual({
     ok: true,
-    url: 'git://169.254.77.1:9418/github.com/example-org/widgets.git',
+    url: 'git://169.254.77.1:9418/github.com/example-org/widgets',
     sha: ctx.sha,
     branch: 'main',
   });

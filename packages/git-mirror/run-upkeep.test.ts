@@ -21,7 +21,7 @@ async function setupTest() {
     origin,
     sha,
     url,
-    mirrorPath: join(testMirror.directory, 'github.com/example-org/widgets.git'),
+    mirrorPath: join(testMirror.directory, 'github.com/example-org/widgets'),
   };
 }
 
@@ -90,7 +90,7 @@ test('#runUpkeep keeps a mirror whose repo ID is the one it recorded, and checks
 
   await runUpkeep(ctx.context);
 
-  expect(ctx.context.state.findRepoID('github.com/example-org/widgets.git')).toStrictEqual({
+  expect(ctx.context.state.findRepoID('github.com/example-org/widgets')).toStrictEqual({
     id: 1,
     checkedAtMs: ctx.context.now(),
   });
@@ -159,7 +159,7 @@ test('#runUpkeep checks the other mirrors while one mirror waits on its lock, an
   await ctx.mirror.waitForBackgroundClone();
 
   const release = Promise.withResolvers<void>();
-  const held = ctx.context.lock.run('github.com/example-org/widgets.git', () => release.promise);
+  const held = ctx.context.lock.run('github.com/example-org/widgets', () => release.promise);
 
   ctx.advanceClock(1_800_000);
 
@@ -168,7 +168,7 @@ test('#runUpkeep checks the other mirrors while one mirror waits on its lock, an
 
   await waitFor(async () => {
     const check = await readFile(
-      join(ctx.directory, 'github.com/example-org/gadgets.git/public-check'),
+      join(ctx.directory, 'github.com/example-org/gadgets/public-check'),
       'utf8',
     );
 
@@ -216,7 +216,7 @@ test('#runUpkeep collects again on the next pass when a collection failed after 
 test('#runUpkeep measures the mirror again, so the cached size follows the disk', async () => {
   const ctx = await setupTest();
 
-  const path = 'github.com/example-org/widgets.git';
+  const path = 'github.com/example-org/widgets';
 
   ctx.context.sizes.set(path, 10 ** 9);
 
@@ -230,7 +230,7 @@ test('#runUpkeep measures the mirror again, so the cached size follows the disk'
 test('#runUpkeep removes a mirror that has no recorded repo ID instead of taking the ID of whatever repo holds the path', async () => {
   const ctx = await setupTest();
 
-  await ctx.context.state.removeMirror('github.com/example-org/widgets.git');
+  await ctx.context.state.removeMirror('github.com/example-org/widgets');
 
   ctx.api.setRepo('example-org/widgets', { id: 2, defaultBranch: 'main' });
 
@@ -262,4 +262,19 @@ test('#runUpkeep keeps an unreachable commit for an hour, and removes it after t
   const afterHour = await ctx.context.runGit(['-C', ctx.mirrorPath, 'cat-file', '-e', second]);
 
   expect([withinHour.exitCode, afterHour.exitCode]).toStrictEqual([0, 1]);
+});
+
+test('#runUpkeep leaves the visibility check time alone while the daily repo ID check is overdue and GitHub does not answer', async () => {
+  const ctx = await setupTest();
+  const before = await readFile(join(ctx.mirrorPath, 'public-check'), 'utf8');
+
+  await ctx.api.stop();
+
+  ctx.advanceClock(86_400_000);
+
+  await runUpkeep(ctx.context);
+
+  const after = await readFile(join(ctx.mirrorPath, 'public-check'), 'utf8');
+
+  expect(after).toBe(before);
 });
