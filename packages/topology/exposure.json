@@ -151,6 +151,15 @@
       "reason": "impd's public MCP listener, which imp-host publishes on the host's loopback only, so only the host's own cloudflared reaches it"
     },
     {
+      "name": "git-mirror",
+      "kind": "imp-host-port",
+      "scope": "imps",
+      "port": 9418,
+      "address": "169.254.77.1",
+      "reason": "git daemon serves each imp a mirror of the public repos a coding session clones, from a /32 on imp-host's loopback; impd's IMP_HOST_TCP_PORTS opens the port to imps alone",
+      "ticket": "GEO-2934"
+    },
+    {
       "name": "k3s-api",
       "kind": "host-port",
       "protocol": "tcp",
