@@ -5,8 +5,10 @@ and serves it to imps over `git daemon`, so a new imp clones its workspace from 
 daemon asks the mirror service for a clone URL in place of a ref lookup on GitHub. When the service
 answers `ok: false`, the atc daemon clones from GitHub. For the contract and the daemon's side,
 including the fallback, see [atc's clone source design](https://github.com/zgeoff/atc/pull/1453).
-The host config sets `cloneMirror.socket` on the `geoffcloud` target, from the topology's socket,
-and the `atc-daemon` NixOS check holds that value in the config.json the daemon reads.
+The daemon finds the service through `cloneMirror.socket` on the `geoffcloud` target. The host
+config takes that path from the topology's git-mirror socket, never a literal, so the host, the
+daemon and the service share one path. Keep the `atc-daemon` NixOS check asserting that the
+config.json the daemon reads holds that value.
 
 ```mermaid
 flowchart LR
