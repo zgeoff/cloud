@@ -144,7 +144,7 @@ let
       '';
     }
     {
-      title = "it stops and starts the address step and git daemon with imp-host, and starts git daemon only on the address step";
+      title = "it stops and starts git-mirror-netns and git daemon with imp-host, and starts git daemon only on git-mirror-netns";
       script = ''
         jq -S . > expected <<'EOF'
         ${builtins.toJSON {

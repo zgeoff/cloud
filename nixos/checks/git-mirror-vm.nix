@@ -108,7 +108,7 @@ pkgs.testers.runNixOSTest {
         assert virt == "kvm", f"the VM runs under {virt!r}: QEMU fell back from KVM"
 
 
-    with subtest("it starts the service, the address step and git daemon, and puts the address on imp-host's loopback"):
+    with subtest("it starts the service, git-mirror-netns and git daemon, and puts the address on imp-host's loopback"):
         machine.wait_for_unit("git-mirror.service", timeout=60)
         # the service repairs the mirrors it finds while it starts, and makes the socket after that
         machine.wait_for_file(socket, timeout=60)
@@ -291,7 +291,7 @@ pkgs.testers.runNixOSTest {
         assert "git_mirror_directory_bytes" in metrics, metrics
 
 
-    with subtest("it restarts the address step and git daemon with imp-host, on the new namespace"):
+    with subtest("it restarts git-mirror-netns and git daemon with imp-host, on the new namespace"):
         before = impd_pid()
         machine.succeed("systemctl restart imp-host.service")
         machine.wait_for_unit("git-mirror-netns.service", timeout=60)
