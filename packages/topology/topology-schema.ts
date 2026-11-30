@@ -87,7 +87,8 @@ export const topologySchema = z.strictObject({
     socket: z.string().startsWith('/'),
     address: z.ipv4(),
     port: portSchema,
-    directory: z.string().startsWith('/'),
+    // oxlint-disable-next-line zgeoff/no-abbreviated-names -- the git mirror design names this key dir
+    dir: z.string().startsWith('/'),
   }),
   nodeExporter: z.strictObject({ textfileDir: z.string().startsWith('/') }),
 });

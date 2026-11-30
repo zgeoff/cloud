@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { waitFor } from '@zgeoff/testing';
+import { measureDirectorySize } from './measure-directory-size.ts';
 import { runUpkeep } from './run-upkeep.ts';
 import { createTestMirror } from './src/test-utils/create-test-mirror.ts';
 
@@ -146,6 +148,97 @@ test('#runUpkeep keeps a mirror that a request used within 30 days', async () =>
   const mirror = await stat(ctx.mirrorPath);
 
   expect(mirror.isDirectory()).toBe(true);
+});
+
+test('#runUpkeep checks the other mirrors while one mirror waits on its lock, and queues no second upkeep for it', async () => {
+  const ctx = await setupTest();
+  const gadgets = await ctx.createOrigin('example-org/gadgets');
+
+  await gadgets.commit('main', 'a.txt');
+  await ctx.mirror.answer({ url: 'https://github.com/example-org/gadgets', ref: 'main' });
+  await ctx.mirror.waitForBackgroundClone();
+
+  const release = Promise.withResolvers<void>();
+  const held = ctx.context.lock.run('github.com/example-org/widgets.git', () => release.promise);
+
+  ctx.advanceClock(1_800_000);
+
+  const firstPass = runUpkeep(ctx.context);
+  const expectedCheck = `${Math.floor(ctx.context.now() / 1000)}\n`;
+
+  await waitFor(async () => {
+    const check = await readFile(
+      join(ctx.directory, 'github.com/example-org/gadgets.git/public-check'),
+      'utf8',
+    );
+
+    expect(check).toBe(expectedCheck);
+  });
+
+  await runUpkeep(ctx.context);
+
+  release.resolve();
+
+  await Promise.all([held, firstPass]);
+
+  const widgetsCheck = await readFile(join(ctx.mirrorPath, 'public-check'), 'utf8');
+
+  expect(widgetsCheck).toBe(expectedCheck);
+});
+
+test('#runUpkeep collects again on the next pass when a collection failed after the last hold ended', async () => {
+  const ctx = await setupTest();
+  const second = await ctx.origin.commit('main', 'two.txt');
+
+  await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+  await ctx.origin.rewindBranch('main', ctx.sha);
+  await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+
+  ctx.advanceClock(3_600_000);
+
+  await runUpkeep({
+    ...ctx.context,
+    runGit: (args, options) =>
+      args.includes('gc')
+        ? Promise.resolve({ exitCode: 1, stdout: '', stderr: 'fatal: boom', timedOut: false })
+        : ctx.context.runGit(args, options),
+  });
+
+  const afterFailure = await ctx.context.runGit(['-C', ctx.mirrorPath, 'cat-file', '-e', second]);
+
+  await runUpkeep(ctx.context);
+
+  const afterRetry = await ctx.context.runGit(['-C', ctx.mirrorPath, 'cat-file', '-e', second]);
+
+  expect([afterFailure.exitCode, afterRetry.exitCode]).toStrictEqual([0, 1]);
+});
+
+test('#runUpkeep measures the mirror again, so the cached size follows the disk', async () => {
+  const ctx = await setupTest();
+
+  const path = 'github.com/example-org/widgets.git';
+
+  ctx.context.sizes.set(path, 10 ** 9);
+
+  await runUpkeep(ctx.context);
+
+  const onDisk = await measureDirectorySize(ctx.mirrorPath);
+
+  expect(ctx.context.sizes.get(path)).toBe(onDisk);
+});
+
+test('#runUpkeep removes a mirror that has no recorded repo ID instead of taking the ID of whatever repo holds the path', async () => {
+  const ctx = await setupTest();
+
+  await ctx.context.state.removeMirror('github.com/example-org/widgets.git');
+
+  ctx.api.setRepo('example-org/widgets', { id: 2, defaultBranch: 'main' });
+
+  await runUpkeep(ctx.context);
+
+  const mirror = await stat(ctx.mirrorPath).catch(() => null);
+
+  expect(mirror).toBeNull();
 });
 
 test('#runUpkeep keeps an unreachable commit for an hour, and removes it after the hold', async () => {

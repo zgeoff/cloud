@@ -50,6 +50,7 @@ export interface GitRunOptions {
   readonly cwd?: string;
   readonly network?: boolean;
   readonly timeoutMs?: number;
+  readonly signal?: AbortSignal;
 }
 
 export interface MirrorRef {
@@ -67,6 +68,9 @@ export interface MirrorContext {
   readonly state: MirrorState;
   readonly metrics: Metrics;
   readonly sizes: Map<string, number>;
+
+  // the mirrors whose upkeep is under way
+  readonly upkeeps: Set<string>;
   readonly now: () => number;
   readonly log: (line: string) => void;
 }

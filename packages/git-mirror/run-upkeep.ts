@@ -3,22 +3,39 @@ import { expireHolds } from './expire-holds.ts';
 import { listMirrors } from './list-mirrors.ts';
 import { pickFailureKind } from './pick-failure-kind.ts';
 import { readRepoID } from './read-repo-id.ts';
+import { refreshMirrorSize } from './refresh-mirror-size.ts';
 import { removeMirror } from './remove-mirror.ts';
 import type { MirrorContext, RepoName } from './types.ts';
 import { writePublicCheck } from './write-public-check.ts';
 
-// One pass over the mirrors, each under its lock: removes one that no request has used for 30
-// days, checks that its repo is still public, checks its GitHub repo ID once a day, and ends the
-// holds that have run out.
+const UPKEEP_CONCURRENCY = 4;
+
+// One pass over the mirrors, a few at a time, each under its lock: removes one that no request has
+// used for 30 days, checks that its repo is still public and its GitHub repo ID once a day, and
+// ends the holds that have run out. A mirror whose earlier upkeep is still under way is skipped.
 export async function runUpkeep(context: MirrorContext): Promise<void> {
   const mirrors = await listMirrors(context.config.directory);
 
-  for (const repo of mirrors) {
-    await context.lock
-      .run(repo.path, () => runMirrorUpkeep(context, repo))
-      .catch(() => {
-        context.log(`git-mirror: the upkeep failed: ${repo.path}`);
-      });
+  const queue = mirrors.filter((repo) => !context.upkeeps.has(repo.path));
+
+  const worker = async (): Promise<void> => {
+    for (let repo = queue.shift(); repo !== undefined; repo = queue.shift()) {
+      await runLockedUpkeep(context, repo);
+    }
+  };
+
+  await Promise.all(Array.from({ length: UPKEEP_CONCURRENCY }, worker));
+}
+
+async function runLockedUpkeep(context: MirrorContext, repo: RepoName): Promise<void> {
+  context.upkeeps.add(repo.path);
+
+  try {
+    await context.lock.run(repo.path, () => runMirrorUpkeep(context, repo));
+  } catch {
+    context.log(`git-mirror: the upkeep failed: ${repo.path}`);
+  } finally {
+    context.upkeeps.delete(repo.path);
   }
 }
 
@@ -51,6 +68,7 @@ async function runMirrorUpkeep(context: MirrorContext, repo: RepoName): Promise<
 
   if (kept) {
     await expireHolds(context, mirrorPath);
+    await refreshMirrorSize(context, repo);
   }
 }
 
@@ -76,8 +94,8 @@ async function checkRepoID(context: MirrorContext, repo: RepoName): Promise<bool
     return false;
   }
 
-  if (recorded !== undefined && recorded.id !== identity.id) {
-    await removeMirror(context, repo, 'a different GitHub repo now has the path');
+  if (recorded === undefined || recorded.id !== identity.id) {
+    await removeMirror(context, repo, 'the repo ID is not the one the mirror was made from');
 
     return false;
   }

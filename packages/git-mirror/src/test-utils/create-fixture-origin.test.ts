@@ -41,3 +41,19 @@ test('#createFixtureOrigin rewinds and removes a branch', async () => {
 
   expect(refs).toBe(`refs/heads/main ${first}\n`);
 });
+
+test('#createFixtureOrigin tags a tag, and a tree', async () => {
+  const ctx = await setupTest();
+
+  await ctx.origin.commit('main', 'one.txt');
+  await ctx.origin.tag('v1');
+  await ctx.origin.tagTag('v1-again', 'v1');
+  await ctx.origin.tagTree('tree');
+
+  const types =
+    await Bun.$`git -C ${ctx.origin.path} for-each-ref --format=${'%(refname) %(objecttype) %(*objecttype)'} refs/tags`.text();
+
+  expect(types).toBe(
+    'refs/tags/tree tree \nrefs/tags/v1 tag commit\nrefs/tags/v1-again tag commit\n',
+  );
+});

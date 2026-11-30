@@ -10,10 +10,16 @@ interface GitRunnerOptions {
 }
 
 // Every command runs with an argument list and the allowlisted environment, never through a shell.
+// A command runs in a process group of its own, and a time limit or an abort kills the whole group:
+// a helper that keeps the output pipes open would otherwise outlive the command it belongs to.
 export function makeGitRunner(options: GitRunnerOptions): RunGit {
   const environment = buildGitEnvironment(options);
 
   return async (args: readonly string[], runOptions: GitRunOptions = {}): Promise<GitResult> => {
+    if (runOptions.signal?.aborted === true) {
+      return { exitCode: 137, stdout: '', stderr: '', timedOut: true };
+    }
+
     const fullArgs =
       runOptions.network === true
         ? [...buildNetworkArguments(options.remoteRewrite), ...args]
@@ -24,9 +30,21 @@ export function makeGitRunner(options: GitRunnerOptions): RunGit {
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',
-      killSignal: 'SIGKILL',
-      ...(runOptions.timeoutMs === undefined ? {} : { timeout: runOptions.timeoutMs }),
+      detached: true,
     });
+
+    let timedOut = false;
+
+    const stop = (): void => {
+      timedOut = true;
+
+      killGroup(child.pid);
+    };
+
+    const timer =
+      runOptions.timeoutMs === undefined ? undefined : setTimeout(stop, runOptions.timeoutMs);
+
+    runOptions.signal?.addEventListener('abort', stop, { once: true });
 
     const [stdout, stderr, exitCode] = await Promise.all([
       new Response(child.stdout).text(),
@@ -34,6 +52,17 @@ export function makeGitRunner(options: GitRunnerOptions): RunGit {
       child.exited,
     ]);
 
-    return { exitCode, stdout, stderr, timedOut: child.signalCode !== null };
+    clearTimeout(timer);
+    runOptions.signal?.removeEventListener('abort', stop);
+
+    return { exitCode, stdout, stderr, timedOut };
   };
+}
+
+function killGroup(processID: number): void {
+  try {
+    process.kill(-processID, 'SIGKILL');
+  } catch {
+    // the group is gone already
+  }
 }

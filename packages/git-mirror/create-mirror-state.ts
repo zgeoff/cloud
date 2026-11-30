@@ -70,9 +70,18 @@ type State = z.infer<typeof stateSchema>;
 async function readState(file: string): Promise<State> {
   const text = await readFile(file, 'utf8').catch(() => null);
 
-  const parsed = text === null ? null : stateSchema.safeParse(JSON.parse(text));
+  const parsed = text === null ? null : stateSchema.safeParse(parseJSON(text));
 
   return parsed?.success === true
     ? parsed.data
     : { lastUsedMs: {}, skippedUntilMs: {}, repoIDs: {} };
+}
+
+// text that is no JSON, such as a file cut short, reads as no state
+function parseJSON(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }

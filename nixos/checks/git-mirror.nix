@@ -55,7 +55,6 @@ let
             LockPersonality = true;
             NoNewPrivileges = true;
             PrivateDevices = true;
-            PrivateTmp = true;
             ProcSubset = "pid";
             ProtectClock = true;
             ProtectControlGroups = true;
@@ -111,28 +110,29 @@ let
       script = ''
         hook=$(printf '%s' ${lib.escapeShellArg daemonExecStart} | sed -n 's|.*--access-hook=\([^ ]*\) .*|\1|p')
 
-        assert_equal ${lib.escapeShellArg daemonExecStart} "${pkgs.git}/bin/git daemon --listen=169.254.77.1 --port=9418 --base-path=/var/lib/git-mirror --disable=receive-pack --disable=upload-archive --access-hook=$hook --log-destination=stderr /var/lib/git-mirror"
+        assert_equal ${lib.escapeShellArg daemonExecStart} "${pkgs.git}/bin/git daemon --listen=169.254.77.1 --port=9418 --base-path=/var/lib/git-mirror --disable=receive-pack --disable=upload-archive --forbid-override=receive-pack --forbid-override=upload-archive --access-hook=$hook --log-destination=stderr /var/lib/git-mirror"
 
         jq -S . > expected <<'EOF'
         ${builtins.toJSON {
           AmbientCapabilities = "";
-          BindReadOnlyPaths = [ "/var/lib/git-mirror" ];
           CapabilityBoundingSet = "";
           Group = "git-mirror-daemon";
           MemoryDenyWriteExecute = true;
           NetworkNamespacePath = "/run/git-mirror-netns/imp-host";
           NoNewPrivileges = true;
           ProtectSystem = "strict";
-          TemporaryFileSystem = [ "/var:ro" ];
           User = "git-mirror-daemon";
         }}
         EOF
-        ${lib.getExe pkgs.jq} -S 'with_entries(select(.key | IN("AmbientCapabilities", "BindReadOnlyPaths", "CapabilityBoundingSet", "Group", "MemoryDenyWriteExecute", "NetworkNamespacePath", "NoNewPrivileges", "ProtectSystem", "TemporaryFileSystem", "User")))' <<'EOF' > actual
+        ${lib.getExe pkgs.jq} -S 'with_entries(select(.key | IN("AmbientCapabilities", "CapabilityBoundingSet", "Group", "MemoryDenyWriteExecute", "NetworkNamespacePath", "NoNewPrivileges", "ProtectSystem", "User")))' <<'EOF' > actual
         ${builtins.toJSON units.git-mirror-daemon.serviceConfig}
         EOF
         diff -u expected actual
 
         assert_equal ${lib.escapeShellArg (builtins.toJSON units.git-mirror-daemon.environment.GIT_CONFIG_NOSYSTEM)} '"1"'
+
+        assert_equal ${lib.escapeShellArg (builtins.toJSON (lib.elem "/var/lib/git-mirror" units.git-mirror-daemon.serviceConfig.BindReadOnlyPaths))} true
+        assert_equal ${lib.escapeShellArg (builtins.toJSON units.git-mirror-daemon.serviceConfig.RootDirectory)} '"/run/confinement/%n"'
       '';
     }
     {
@@ -276,9 +276,12 @@ let
         ./measure-directory-size.ts
         ./parse-repo-url.ts
         ./pick-failure-kind.ts
+        ./pick-fetch-outcome.ts
         ./pick-wanted-commit.ts
+        ./read-commit.ts
         ./read-mirror-refs.ts
         ./read-repo-id.ts
+        ./refresh-mirror-size.ts
         ./remove-mirror.ts
         ./run-background-clone.ts
         ./run-mirror-fetch.ts

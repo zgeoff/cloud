@@ -85,6 +85,7 @@ export async function createTestMirror(limits: Partial<Limits> = {}): Promise<Te
     state: await createMirrorState(stateDirectory),
     metrics: createMetrics(join(stateDirectory, 'git_mirror.prom')),
     sizes: new Map<string, number>(),
+    upkeeps: new Set<string>(),
     now: () => nowMs,
     log: (line) => {
       logs.push(line);

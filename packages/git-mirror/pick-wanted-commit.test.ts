@@ -10,7 +10,7 @@ function setupTest() {
 
 test('#pickWantedCommit lets a ref that is a commit ID stand for itself over a pinned commit', () => {
   expect(pickWantedCommit({ ref: 'f'.repeat(40), sha: 'e'.repeat(40) }, setupTest())).toStrictEqual(
-    { ok: true, sha: 'f'.repeat(40), branch: null, needsCheck: true },
+    { ok: true, sha: 'f'.repeat(40), branch: null },
   );
 });
 
@@ -19,7 +19,6 @@ test('#pickWantedCommit lets a pinned commit win over the ref and keeps the ref 
     ok: true,
     sha: 'e'.repeat(40),
     branch: 'main',
-    needsCheck: true,
   });
 });
 
@@ -28,7 +27,6 @@ test('#pickWantedCommit gives a null branch to a pinned commit whose ref is gone
     ok: true,
     sha: 'e'.repeat(40),
     branch: null,
-    needsCheck: true,
   });
 });
 
@@ -45,8 +43,8 @@ test('#pickWantedCommit names the commit of a branch, and of a tag with a null b
     pickWantedCommit({ ref: 'main' }, setupTest()),
     pickWantedCommit({ ref: 'refs/tags/v1' }, setupTest()),
   ]).toStrictEqual([
-    { ok: true, sha: 'a'.repeat(40), branch: 'main', needsCheck: false },
-    { ok: true, sha: 'c'.repeat(40), branch: null, needsCheck: false },
+    { ok: true, sha: 'a'.repeat(40), branch: 'main' },
+    { ok: true, sha: 'c'.repeat(40), branch: null },
   ]);
 });
 

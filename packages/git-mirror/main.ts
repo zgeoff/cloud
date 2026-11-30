@@ -1,5 +1,4 @@
-import { mkdir, mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createCloneMirror } from './create-clone-mirror.ts';
 import { createKeyedLock } from './create-keyed-lock.ts';
@@ -17,7 +16,12 @@ const config = loadGitMirrorConfig(process.env);
 await mkdir(config.stateDirectory, { recursive: true });
 await mkdir(config.directory, { recursive: true, mode: 0o755 });
 
-const homeDirectory = await mkdtemp(join(tmpdir(), 'git-mirror-home-'));
+// git's home: empty on each start, under the state directory, the one place besides the mirrors
+// that the service may write
+const homeDirectory = join(config.stateDirectory, 'git-home');
+
+await rm(homeDirectory, { recursive: true, force: true });
+await mkdir(homeDirectory, { recursive: true });
 
 const context = {
   config,
@@ -30,6 +34,7 @@ const context = {
   state: await createMirrorState(config.stateDirectory),
   metrics: createMetrics(config.metricsFile),
   sizes: new Map<string, number>(),
+  upkeeps: new Set<string>(),
   now: Date.now,
   log: (line: string) => {
     console.log(line);
@@ -40,19 +45,11 @@ await runStartup(context);
 
 const server = await serveCloneMirror(config.socketPath, createCloneMirror(context));
 
-let upkeepRunning = false;
-
 async function runOneUpkeep(): Promise<void> {
-  if (upkeepRunning) {
-    return;
-  }
-
-  upkeepRunning = true;
-
   try {
     await runUpkeep(context);
-  } finally {
-    upkeepRunning = false;
+  } catch {
+    context.log('git-mirror: the upkeep pass failed');
   }
 }
 

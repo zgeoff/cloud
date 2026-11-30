@@ -9,8 +9,9 @@
 #   the /32 to the namespace's loopback. It stops and starts with imp-host, because each start of
 #   imp-host makes a new namespace;
 # - git-mirror-daemon: `git daemon`, which joins that namespace through NetworkNamespacePath and
-#   runs as a user with no write access, with no capabilities, `dir` read-only and an access hook
-#   that refuses a mirror whose last passing public check is over an hour old.
+#   runs as a user with no write access, with no capabilities, in a root that holds its closure
+#   and `dir` read-only, and an access hook that refuses a mirror whose last passing public check
+#   is over an hour old.
 #
 # The dataset is unencrypted, with a quota, and sits in no backup: the service refetches what it
 # loses.
@@ -145,7 +146,7 @@ in
 
     directory = lib.mkOption {
       type = lib.types.str;
-      default = topology.gitMirror.directory;
+      default = topology.gitMirror.dir;
       description = "The mountpoint of the mirrors' dataset.";
     };
 
@@ -296,9 +297,10 @@ in
         NoNewPrivileges = true;
         CapabilityBoundingSet = "";
         AmbientCapabilities = "";
+        # ProtectSystem makes /tmp and /var/tmp read-only, and no PrivateTmp gives the service a
+        # writable one: the mirrors, the state and the socket's directory are its only writable paths
         ProtectSystem = "strict";
         ProtectHome = true;
-        PrivateTmp = true;
         PrivateDevices = true;
         ProtectKernelTunables = true;
         ProtectKernelModules = true;
@@ -375,6 +377,14 @@ in
 
     systemd.services.git-mirror-daemon = {
       description = "git daemon for the git mirror, in imp-host's network";
+      # a root of its own that holds the unit's closure from the Nix store and the mirrors, bound
+      # in read-only: no other file of the host, such as /etc/machine-id, is there to read
+      confinement = {
+        enable = true;
+        binSh = null;
+        # the git config that the environment names, which no command line of the unit mentions
+        packages = [ daemonGitConfig ];
+      };
       wantedBy = [
         "multi-user.target"
         cfg.impHostUnit
@@ -394,9 +404,14 @@ in
           "--listen=${cfg.address} --port=${toString cfg.port}"
           "--base-path=${cfg.directory}"
           "--disable=receive-pack --disable=upload-archive"
+          # a mirror's own config can set daemon.receivepack or daemon.uploadarch, which would
+          # switch a service back on without this
+          "--forbid-override=receive-pack --forbid-override=upload-archive"
           "--access-hook=${lib.getExe accessHook}"
           "--log-destination=stderr"
-          # the whitelist of served directories: --strict-paths would need each mirror listed
+          # the whitelist of served directories, a prefix match. --strict-paths is no option: git
+          # refuses it without a directory argument, and then matches each argument exactly, so it
+          # would need every mirror named at start, and the mirrors come and go while the daemon runs
           cfg.directory
         ];
         User = "git-mirror-daemon";
@@ -409,9 +424,7 @@ in
         AmbientCapabilities = "";
         ProtectSystem = "strict";
         ProtectHome = true;
-        PrivateTmp = true;
         PrivateDevices = true;
-        TemporaryFileSystem = [ "/var:ro" ];
         BindReadOnlyPaths = [ cfg.directory ];
         ProtectKernelTunables = true;
         ProtectKernelModules = true;

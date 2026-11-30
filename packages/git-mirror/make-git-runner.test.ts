@@ -95,3 +95,37 @@ test('#makeGitRunner kills a command that passes its time limit', async () => {
 
   expect(result.timedOut).toBe(true);
 });
+
+test('#makeGitRunner returns at the time limit when a helper of the command keeps the output pipes open', async () => {
+  const ctx = await setupTest();
+
+  const runGit = makeGitRunner({
+    gitBinary: 'sh',
+    pathValue: '/usr/bin:/bin',
+    homeDirectory: ctx.homeDirectory,
+  });
+
+  const startedMs = performance.now();
+
+  const result = await runGit(['-c', 'sleep 30 & exec sleep 30'], { timeoutMs: 100 });
+
+  expect(result.timedOut).toBe(true);
+  expect(performance.now() - startedMs).toBeWithin(0, 2000);
+});
+
+test('#makeGitRunner kills a command when its signal aborts, and starts none under an aborted signal', async () => {
+  const ctx = await setupTest();
+
+  const runGit = makeGitRunner({
+    gitBinary: 'sleep',
+    pathValue: '/usr/bin:/bin',
+    homeDirectory: ctx.homeDirectory,
+  });
+
+  const running = runGit(['30'], { signal: AbortSignal.timeout(100) });
+
+  const refused = await runGit(['30'], { signal: AbortSignal.abort() });
+  const aborted = await running;
+
+  expect([aborted.timedOut, refused.timedOut]).toStrictEqual([true, true]);
+});

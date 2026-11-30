@@ -1,9 +1,11 @@
 # services.git-mirror on a booted VM, run as the host runs it, with a stand-in for imp-host: a unit
 # named imp-host.service that holds a fresh network namespace, which git-mirror-netns binds to a
 # path and gives the /32. Mirrors are made by hand, as the service makes them, because the VM has
-# no GitHub. The cases check that git daemon cannot write the mirrors' directory, serves only an
-# exported mirror, holds no capabilities, refuses a mirror whose last public check is over an hour
-# old, and that only the service's user and the atc daemon's group reach the socket.
+# no GitHub. The cases check that git daemon cannot write the mirrors' directory, sees no other file
+# of the host, serves only an exported mirror and only upload-pack, even when a mirror's config asks
+# for more, holds no capabilities, refuses a mirror whose last public check is over an hour old, that
+# the service cannot write /tmp, and that only the service's user and the atc daemon's group reach
+# the socket.
 # It needs KVM: run `bun run test:nixos git-mirror-vm`.
 { nixpkgs }:
 let
@@ -11,7 +13,7 @@ let
   topology = import ../topology.nix;
   address = topology.gitMirror.address;
   port = toString topology.gitMirror.port;
-  directory = topology.gitMirror.directory;
+  directory = topology.gitMirror.dir;
   socket = topology.gitMirror.socket;
   textfileDir = "/var/lib/textfile";
 in
@@ -61,6 +63,8 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     directory = "${directory}"
+    # the daemon's root holds the Nix store paths of its closure and no host binary
+    coreutils = "${pkgs.coreutils}/bin"
     socket = "${socket}"
     url = "git://${address}:${port}/github.com/example-org"
 
@@ -106,6 +110,8 @@ pkgs.testers.runNixOSTest {
 
     with subtest("it starts the service, the address step and git daemon, and puts the address on imp-host's loopback"):
         machine.wait_for_unit("git-mirror.service", timeout=60)
+        # the service repairs the mirrors it finds while it starts, and makes the socket after that
+        machine.wait_for_file(socket, timeout=60)
         machine.wait_for_unit("git-mirror-netns.service", timeout=60)
         machine.wait_for_unit("git-mirror-daemon.service", timeout=60)
 
@@ -153,21 +159,45 @@ pkgs.testers.runNixOSTest {
         status, out = in_imp_host("git ls-remote git://${address}:${port}/../etc 2>&1")
         assert status != 0, out
 
-        path = "${directory}/github.com/example-org/fresh.git"
-        status, out = in_imp_host(
-            f"git -C /tmp -c protocol.version=0 push {url}/fresh.git HEAD:refs/heads/x 2>&1"
+        # a client repo with one commit, and the mirror's refs before the pushes
+        machine.succeed(
+            "git init -q /root/client && "
+            "git -C /root/client -c user.name=client -c user.email=c@example.org commit -q --allow-empty -m client"
         )
+        path = "${directory}/github.com/example-org/fresh.git"
+
+        status, out = in_imp_host(f"git -C /root/client push {url}/fresh.git HEAD:refs/heads/x")
         assert status != 0, out
+        assert "access denied or repository not exported" in out, out
         machine.succeed(f"runuser -u git-mirror -- git -C {path} for-each-ref --format=\'%(refname)\' | grep -x refs/heads/main")
         machine.fail(f"runuser -u git-mirror -- git -C {path} rev-parse --verify refs/heads/x")
 
 
+    with subtest("it keeps a mirror's own config from switching receive-pack or upload-archive back on"):
+        path = make_mirror("override", True, 10)
+        machine.succeed(f"runuser -u git-mirror -- git -C {path} config daemon.receivepack true")
+        machine.succeed(f"runuser -u git-mirror -- git -C {path} config daemon.uploadarch true")
+
+        status, out = in_imp_host(f"git -C /root/client push {url}/override.git HEAD:refs/heads/x")
+        assert status != 0, out
+        machine.fail(f"runuser -u git-mirror -- git -C {path} rev-parse --verify refs/heads/x")
+        machine.succeed("journalctl -u git-mirror-daemon.service | grep -F \"'receive-pack': service not enabled\"")
+
+        status, out = in_imp_host(f"git archive --remote={url}/override.git HEAD -o /root/archive.tar")
+        assert status != 0, out
+        machine.fail("test -s /root/archive.tar")
+        machine.succeed("journalctl -u git-mirror-daemon.service | grep -F \"'upload-archive': service not enabled\"")
+
+        status, out = in_imp_host(f"git ls-remote {url}/override.git")
+        assert status == 0, out
+
+
     with subtest("it keeps git daemon from writing the mirrors' directory"):
         pid = machine.succeed("systemctl show -P MainPID git-mirror-daemon.service").strip()
-        user = machine.succeed(f"ps -o user= -p {pid}").strip()
+        user = machine.succeed(f"stat -c %U /proc/{pid}").strip()
         assert user == "git-mirror-daemon", user
 
-        status, out = machine.execute(f"nsenter -t {pid} -m -- touch ${directory}/probe 2>&1")
+        status, out = machine.execute(f"nsenter -t {pid} -m -- {coreutils}/touch ${directory}/probe 2>&1")
         assert status != 0, out
         assert "Read-only file system" in out, out
         machine.fail("test -e ${directory}/probe")
@@ -177,12 +207,36 @@ pkgs.testers.runNixOSTest {
         assert "Permission denied" in out, out
 
 
-    with subtest("it hides the rest of the host's data from git daemon"):
+    with subtest("it shows git daemon the Nix store and the mirrors and no other file of the host"):
         pid = machine.succeed("systemctl show -P MainPID git-mirror-daemon.service").strip()
 
-        status, out = machine.execute(f"nsenter -t {pid} -m -- ls /var/lib 2>&1")
+        status, out = machine.execute(f"nsenter -t {pid} -m -- {coreutils}/ls /var/lib 2>&1")
         assert status == 0, out
         assert out.split() == ["git-mirror"], out
+
+        for empty_directory in ["/etc", "/root", "/tmp", "/usr", "/home"]:
+            status, out = machine.execute(f"nsenter -t {pid} -m -- {coreutils}/ls -A {empty_directory} 2>&1")
+            assert out.strip() == "" or "No such file or directory" in out, f"git daemon sees {empty_directory}: {out}"
+
+        # systemd's own os-release copy and its sockets are all there is in /run
+        status, out = machine.execute(f"nsenter -t {pid} -m -- {coreutils}/ls -A /run 2>&1")
+        assert set(out.split()) <= {"host", "systemd"}, out
+
+        for host_file in ["/etc/machine-id", "/etc/passwd", "/var/lib/dhcpcd"]:
+            status, out = machine.execute(f"nsenter -t {pid} -m -- {coreutils}/test -e {host_file}")
+            assert status != 0, f"git daemon sees {host_file}"
+
+
+    with subtest("it keeps the service from writing outside the mirrors, its state and its socket directory"):
+        pid = machine.succeed("systemctl show -P MainPID git-mirror.service").strip()
+
+        for probe in ["/tmp/probe", "/var/tmp/probe", "/var/lib/probe", "/etc/probe"]:
+            status, out = machine.execute(f"nsenter -t {pid} -m -- touch {probe} 2>&1")
+            assert status != 0, f"the service writes {probe}: {out}"
+            assert "Read-only file system" in out, f"{probe}: {out}"
+
+        machine.succeed(f"nsenter -t {pid} -m -- touch ${directory}/probe")
+        machine.succeed(f"nsenter -t {pid} -m -- rm ${directory}/probe")
 
 
     with subtest("it holds no capabilities in the service and in git daemon"):

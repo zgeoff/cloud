@@ -30,3 +30,15 @@ test('#startStubGitHubAPI answers 404 for a repo it was not given or no longer h
 
   expect(response.status).toBe(404);
 });
+
+test('#startStubGitHubAPI holds each answer back for the delay it was given', async () => {
+  const ctx = setupTest();
+
+  ctx.api.setDelay(150);
+
+  const startedMs = performance.now();
+
+  await fetch(`${ctx.api.url}/repos/example-org/widgets`);
+
+  expect(performance.now() - startedMs).toBeGreaterThanOrEqual(140);
+});

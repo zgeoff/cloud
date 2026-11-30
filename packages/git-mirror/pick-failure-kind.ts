@@ -7,7 +7,8 @@ const GONE_PATTERNS = [
   /terminal prompts disabled/iu,
   /authentication failed/iu,
   /does not appear to be a git repository/iu,
-  /redirect/iu,
+  /unable to update url base from redirection/iu,
+  /\bredirecting to /iu,
 ];
 
 export function pickFailureKind(stderr: string): 'gone' | 'unreachable' {

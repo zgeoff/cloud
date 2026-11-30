@@ -7,6 +7,12 @@ export interface FixtureOrigin {
   readonly path: string;
   readonly commit: (branch: string, fileName: string) => Promise<string>;
   readonly tag: (name: string) => Promise<void>;
+
+  // a tag of the annotated tag `target`
+  readonly tagTag: (name: string, target: string) => Promise<void>;
+
+  // a lightweight tag on the tree of the last commit
+  readonly tagTree: (name: string) => Promise<void>;
   readonly removeBranch: (branch: string) => Promise<void>;
   readonly rewindBranch: (branch: string, sha: string) => Promise<void>;
   readonly remove: () => Promise<void>;
@@ -40,6 +46,14 @@ export async function createFixtureOrigin(root: string, fullName: string): Promi
     },
     tag: async (name) => {
       await runFixtureGit(work, ['tag', '-a', '-m', name, name]);
+      await runFixtureGit(work, ['push', 'origin', name]);
+    },
+    tagTag: async (name, target) => {
+      await runFixtureGit(work, ['tag', '-a', '-m', name, name, target]);
+      await runFixtureGit(work, ['push', 'origin', name]);
+    },
+    tagTree: async (name) => {
+      await runFixtureGit(work, ['tag', name, 'HEAD^{tree}']);
       await runFixtureGit(work, ['push', 'origin', name]);
     },
     removeBranch: async (branch) => {

@@ -1,6 +1,8 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { waitFor } from '@zgeoff/testing';
+import { createCloneMirror } from './create-clone-mirror.ts';
 import { createTestMirror } from './src/test-utils/create-test-mirror.ts';
 import type { Limits } from './types.ts';
 
@@ -368,9 +370,33 @@ test('#answer starts no background clone while the mirrors total the limit, and 
     null,
     [
       'git-mirror: no background clone, the mirrors are full: github.com/example-org/widgets.git',
-      'git-mirror: answered ok: false, no mirror yet; cloning in the background: https://github.com/example-org/widgets',
+      'git-mirror: answered ok: false, no mirror yet; cloning in the background: github.com/example-org/widgets.git',
     ],
   ]);
+});
+
+test('#answer ends a background clone at the clone limit even while the repo lookup is slow, and frees the clone slot', async () => {
+  const ctx = await setupTest({ cloneLimitMs: 100 });
+
+  ctx.api.setDelay(3000);
+
+  const startedMs = performance.now();
+
+  await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+  await ctx.mirror.waitForBackgroundClone();
+
+  const elapsedMs = performance.now() - startedMs;
+
+  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets.git')).catch(
+    () => null,
+  );
+
+  expect(mirror).toBeNull();
+  expect(elapsedMs).toBeWithin(0, 2000);
+
+  expect(ctx.logs).toContain(
+    'git-mirror: the background clone ran past its limit: github.com/example-org/widgets.git',
+  );
 });
 
 test('#answer runs one background clone at a time', async () => {
@@ -399,6 +425,239 @@ test('#answer makes no mirror of a repo that GitHub does not serve', async () =>
   );
 
   expect(mirror).toBeNull();
+});
+
+test('#answer runs one fetch for requests that arrive while a fetch runs, and gives each the result', async () => {
+  const ctx = await setupTest();
+
+  await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+  await ctx.mirror.waitForBackgroundClone();
+
+  const second = await ctx.origin.commit('main', 'two.txt');
+
+  const gate = Promise.withResolvers<void>();
+  const fetchStarts: string[] = [];
+  let usesWritten = 0;
+
+  const gated = createCloneMirror({
+    ...ctx.context,
+    runGit: async (args, options) => {
+      if (args.includes('fetch')) {
+        fetchStarts.push(args.join(' '));
+
+        await gate.promise;
+      }
+
+      return ctx.context.runGit(args, options);
+    },
+    state: {
+      ...ctx.context.state,
+      writeUse: async (path, nowMs) => {
+        await ctx.context.state.writeUse(path, nowMs);
+
+        usesWritten += 1;
+      },
+    },
+  });
+
+  const answers = Promise.all(
+    Array.from({ length: 4 }, () => gated.answer({ url: ctx.url, ref: 'main' })),
+  );
+
+  await waitFor(() => {
+    expect(usesWritten).toBe(4);
+  });
+
+  gate.resolve();
+
+  const results = await answers;
+
+  expect([
+    fetchStarts.length,
+    results.map((answer) => (answer.ok ? answer.sha : null)),
+  ]).toStrictEqual([1, Array.from({ length: 4 }, () => second)]);
+});
+
+test('#answer answers within the answer limit when the use record is slow', async () => {
+  const ctx = await setupTest({ answerLimitMs: 20 });
+
+  await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+  await ctx.mirror.waitForBackgroundClone();
+
+  const gate = Promise.withResolvers<void>();
+
+  onTestFinished(() => {
+    gate.resolve();
+  });
+
+  const slow = createCloneMirror({
+    ...ctx.context,
+    state: {
+      ...ctx.context.state,
+      writeUse: async (path, nowMs) => {
+        await gate.promise;
+
+        await ctx.context.state.writeUse(path, nowMs);
+      },
+    },
+  });
+
+  const startedMs = performance.now();
+
+  const answer = await slow.answer({ url: ctx.url, ref: 'main' });
+
+  const elapsedMs = performance.now() - startedMs;
+
+  expect(answer).toStrictEqual({ ok: false, reason: 'the fetch took too long' });
+  expect(elapsedMs).toBeWithin(0, 200);
+});
+
+test('#answer answers within the answer limit when the metrics write is slow', async () => {
+  const ctx = await setupTest({ answerLimitMs: 20 });
+
+  await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+  await ctx.mirror.waitForBackgroundClone();
+
+  const gate = Promise.withResolvers<void>();
+
+  onTestFinished(() => {
+    gate.resolve();
+  });
+
+  const slow = createCloneMirror({
+    ...ctx.context,
+    metrics: {
+      ...ctx.context.metrics,
+      writeAnswer: async (outcome) => {
+        await gate.promise;
+
+        await ctx.context.metrics.writeAnswer(outcome);
+      },
+    },
+  });
+
+  const startedMs = performance.now();
+
+  await slow.answer({ url: ctx.url, ref: 'main' });
+
+  expect(performance.now() - startedMs).toBeWithin(0, 200);
+});
+
+test('#answer logs the repo path of a refused request, and nothing else of its URL', async () => {
+  const ctx = await setupTest();
+
+  await ctx.mirror.answer({
+    url: 'https://user:secret@github.com/example-org/widgets?x=1\nforged line',
+    ref: 'main',
+  });
+
+  await ctx.mirror.answer({ url: 'https://github.com/example-org/widgets', ref: 'missing' });
+
+  expect(ctx.logs).toStrictEqual([
+    'git-mirror: answered ok: false, the URL is not a github.com repo URL',
+    'git-mirror: answered ok: false, no mirror yet; cloning in the background: github.com/example-org/widgets.git',
+  ]);
+});
+
+test('#answer names the commit of a tag object, whether a ref or a pin gives its ID', async () => {
+  const ctx = await setupTest();
+
+  await ctx.origin.tag('v1');
+  await ctx.origin.tagTag('v1-again', 'v1');
+  await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+  await ctx.mirror.waitForBackgroundClone();
+
+  const mirrorPath = join(ctx.directory, 'github.com/example-org/widgets.git');
+
+  const tagObject = await ctx.context.runGit(['-C', mirrorPath, 'rev-parse', 'refs/tags/v1']);
+
+  const answers = await Promise.all([
+    ctx.mirror.answer({ url: ctx.url, ref: tagObject.stdout.trim() }),
+    ctx.mirror.answer({ url: ctx.url, ref: 'main', sha: tagObject.stdout.trim() }),
+    ctx.mirror.answer({ url: ctx.url, ref: 'v1-again' }),
+  ]);
+
+  expect(answers).toMatchObject([
+    { ok: true, sha: ctx.sha },
+    { ok: true, sha: ctx.sha },
+    { ok: true, sha: ctx.sha },
+  ]);
+});
+
+test('#answer says ok: false for a tag that names a tree', async () => {
+  const ctx = await setupTest();
+
+  await ctx.origin.tagTree('tree');
+  await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+  await ctx.mirror.waitForBackgroundClone();
+
+  const answer = await ctx.mirror.answer({ url: ctx.url, ref: 'tree' });
+
+  expect(answer).toStrictEqual({ ok: false, reason: 'the mirror lacks the commit' });
+});
+
+test('#answer holds the tip that a failed fetch moved a branch away from', async () => {
+  const ctx = await setupTest();
+
+  await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+  await ctx.mirror.waitForBackgroundClone();
+
+  const second = await ctx.origin.commit('main', 'two.txt');
+
+  await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+  await ctx.origin.rewindBranch('main', ctx.sha);
+
+  const failing = createCloneMirror({
+    ...ctx.context,
+    runGit: async (args, options) => {
+      const result = await ctx.context.runGit(args, options);
+
+      return args.includes('fetch') ? { ...result, exitCode: 128, stderr: 'fatal: boom' } : result;
+    },
+  });
+
+  const answer = await failing.answer({ url: ctx.url, ref: 'main' });
+
+  const holds = await ctx.context.runGit([
+    '-C',
+    join(ctx.directory, 'github.com/example-org/widgets.git'),
+    'for-each-ref',
+    '--format=%(objectname)',
+    'refs/held',
+  ]);
+
+  expect([answer, holds.stdout]).toStrictEqual([
+    { ok: false, reason: 'the fetch failed' },
+    `${second}\n`,
+  ]);
+});
+
+test('#answer removes a mirror that a fetch grew past the size limit even when the fetch failed', async () => {
+  const ctx = await setupTest({ mirrorLimitBytes: 1 });
+
+  await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+  await ctx.mirror.waitForBackgroundClone();
+
+  const failing = createCloneMirror({
+    ...ctx.context,
+    runGit: async (args, options) => {
+      const result = await ctx.context.runGit(args, options);
+
+      return args.includes('fetch') ? { ...result, exitCode: 128, stderr: 'fatal: boom' } : result;
+    },
+  });
+
+  const answer = await failing.answer({ url: ctx.url, ref: 'main' });
+
+  const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets.git')).catch(
+    () => null,
+  );
+
+  expect([
+    answer.ok,
+    ctx.context.state.isSkipped('github.com/example-org/widgets.git', ctx.context.now()),
+    mirror,
+  ]).toStrictEqual([false, true, null]);
 });
 
 test('#answer counts each answer by outcome in the textfile metrics', async () => {

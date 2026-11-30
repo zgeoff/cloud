@@ -3,9 +3,11 @@ import { join } from 'node:path';
 import type { CloneMirrorFetchInput, CloneMirrorFetchOutput } from '@atcx/contract/clone-mirror';
 import { parseRepoURL } from './parse-repo-url.ts';
 import { pickWantedCommit } from './pick-wanted-commit.ts';
+import { readCommit } from './read-commit.ts';
 import { sumSizes } from './remove-mirror.ts';
 import { runBackgroundClone } from './run-background-clone.ts';
 import { runMirrorFetch } from './run-mirror-fetch.ts';
+import type { MirrorFetchResult } from './run-mirror-fetch.ts';
 import { toRefMap } from './to-ref-map.ts';
 import type { MirrorContext, RepoName } from './types.ts';
 
@@ -16,21 +18,28 @@ export interface CloneMirror {
   readonly waitForBackgroundClone: () => Promise<void>;
 }
 
-type Decision =
-  | {
-      readonly outcome: 'ok';
-      readonly source: {
+interface Decision {
+  readonly outcome: string;
+
+  // the mirror's path, when the request named a repo the service mirrors
+  readonly path?: string | undefined;
+  readonly result:
+    | {
+        readonly ok: true;
         readonly url: string;
         readonly sha: string;
         readonly branch: string | null;
-      };
-    }
-  | { readonly outcome: string; readonly reason: string };
+      }
+    | { readonly ok: false; readonly reason: string };
+}
 
 const TIMED_OUT = Symbol('timed out');
 
 export function createCloneMirror(context: MirrorContext): CloneMirror {
   let activeClone: Promise<void> | null = null;
+
+  // the fetch that runs for each mirror: a request that finds one waits for it and uses its result
+  const fetches = new Map<string, Promise<MirrorFetchResult>>();
 
   const startClone = (repo: RepoName): void => {
     const limits = context.config.limits;
@@ -54,11 +63,38 @@ export function createCloneMirror(context: MirrorContext): CloneMirror {
     }
   };
 
+  const runFetch = async (repo: RepoName): Promise<MirrorFetchResult> => {
+    try {
+      return await context.lock.run(repo.path, () => runMirrorFetch(context, repo));
+    } catch {
+      return { kind: 'failed' };
+    } finally {
+      fetches.delete(repo.path);
+    }
+  };
+
+  const joinFetch = (repo: RepoName): Promise<MirrorFetchResult> => {
+    const running = fetches.get(repo.path);
+
+    if (running !== undefined) {
+      return running;
+    }
+
+    const started = runFetch(repo);
+
+    fetches.set(repo.path, started);
+
+    return started;
+  };
+
   const decide = async (request: CloneMirrorFetchInput): Promise<Decision> => {
     const repo = parseRepoURL(request.url);
 
     if (repo === null) {
-      return { outcome: 'invalid_url', reason: 'the URL is not a github.com repo URL' };
+      return {
+        outcome: 'invalid_url',
+        result: { ok: false, reason: 'the URL is not a github.com repo URL' },
+      };
     }
 
     const existing = await stat(join(context.config.directory, repo.path)).catch(() => null);
@@ -66,33 +102,52 @@ export function createCloneMirror(context: MirrorContext): CloneMirror {
     if (existing === null) {
       startClone(repo);
 
-      return { outcome: 'no_mirror', reason: 'no mirror yet; cloning in the background' };
+      return {
+        outcome: 'no_mirror',
+        path: repo.path,
+        result: { ok: false, reason: 'no mirror yet; cloning in the background' },
+      };
     }
 
     await context.state.writeUse(repo.path, context.now());
 
-    const work = runUnderLock(context, repo, request);
+    const fetched = await joinFetch(repo);
 
-    const decision = await raceDeadline(work, context.config.limits.answerLimitMs);
-
-    return decision === TIMED_OUT
-      ? { outcome: 'timeout', reason: 'the fetch took too long' }
-      : decision;
+    return answerFromMirror(context, repo, request, fetched);
   };
 
   return {
+    // The limit covers the whole request: the path lookup, the use record, the fetch and the
+    // metrics write all run inside it.
     answer: async (request) => {
-      const decision = await decide(request);
+      const deadline = startDeadline(context.config.limits.answerLimitMs);
 
-      await context.metrics.writeAnswer(decision.outcome);
+      try {
+        const decided = await Promise.race([decide(request), deadline.expired]);
 
-      if ('source' in decision) {
-        return { ok: true, ...decision.source };
+        const decision: Decision =
+          decided === TIMED_OUT
+            ? {
+                outcome: 'timeout',
+                path: parseRepoURL(request.url)?.path,
+                result: { ok: false, reason: 'the fetch took too long' },
+              }
+            : decided;
+
+        await Promise.race([context.metrics.writeAnswer(decision.outcome), deadline.expired]);
+
+        if (decision.result.ok) {
+          return decision.result;
+        }
+
+        const where = decision.path === undefined ? '' : `: ${decision.path}`;
+
+        context.log(`git-mirror: answered ok: false, ${decision.result.reason}${where}`);
+
+        return { ok: false, reason: decision.result.reason };
+      } finally {
+        deadline.stop();
       }
-
-      context.log(`git-mirror: answered ok: false, ${decision.reason}: ${request.url}`);
-
-      return { ok: false, reason: decision.reason };
     },
     waitForBackgroundClone: async () => {
       await activeClone;
@@ -100,79 +155,67 @@ export function createCloneMirror(context: MirrorContext): CloneMirror {
   };
 }
 
-async function runUnderLock(
-  context: MirrorContext,
-  repo: RepoName,
-  request: CloneMirrorFetchInput,
-): Promise<Decision> {
-  try {
-    return await context.lock.run(repo.path, () => answerFromMirror(context, repo, request));
-  } catch {
-    return { outcome: 'fetch_failed', reason: 'the fetch failed' };
-  }
-}
-
 async function answerFromMirror(
   context: MirrorContext,
   repo: RepoName,
   request: CloneMirrorFetchInput,
+  fetched: MirrorFetchResult,
 ): Promise<Decision> {
-  const fetched = await runMirrorFetch(context, repo);
+  const refused = (outcome: string, reason: string): Decision => ({
+    outcome,
+    path: repo.path,
+    result: { ok: false, reason },
+  });
 
   if (fetched.kind === 'gone') {
-    return { outcome: 'repo_gone', reason: 'the repo is missing, demands auth or redirects' };
+    return refused('repo_gone', 'the repo is missing, demands auth or redirects');
   }
 
   if (fetched.kind === 'oversize') {
-    return { outcome: 'oversize', reason: 'the mirror passed its size limit' };
+    return refused('oversize', 'the mirror passed its size limit');
   }
 
   if (fetched.kind === 'failed') {
-    return { outcome: 'fetch_failed', reason: 'the fetch failed' };
+    return refused('fetch_failed', 'the fetch failed');
   }
 
   const wanted = pickWantedCommit(request, toRefMap(fetched.refs));
 
   if (!wanted.ok) {
-    return { outcome: wanted.code, reason: wanted.reason };
+    return refused(wanted.code, wanted.reason);
   }
 
-  const holdsCommit = wanted.needsCheck ? await probeCommit(context, repo, wanted.sha) : true;
+  const commit = await readCommit(context, repo, wanted.sha);
 
-  if (!holdsCommit) {
-    return { outcome: 'missing_commit', reason: 'the mirror lacks the commit' };
+  if (commit === null) {
+    return refused('missing_commit', 'the mirror lacks the commit');
   }
 
   const url = `git://${context.config.address}:${context.config.port}/${repo.path}`;
 
-  return { outcome: 'ok', source: { url, sha: wanted.sha, branch: wanted.branch } };
+  return {
+    outcome: 'ok',
+    path: repo.path,
+    result: { ok: true, url, sha: commit, branch: wanted.branch },
+  };
 }
 
-async function probeCommit(context: MirrorContext, repo: RepoName, sha: string): Promise<boolean> {
-  const checked = await context.runGit([
-    '-C',
-    join(context.config.directory, repo.path),
-    'cat-file',
-    '-e',
-    `${sha}^{commit}`,
-  ]);
-
-  return checked.exitCode === 0;
+interface Deadline {
+  readonly expired: Promise<typeof TIMED_OUT>;
+  readonly stop: () => void;
 }
 
-async function raceDeadline<Result>(
-  work: Promise<Result>,
-  limitMs: number,
-): Promise<Result | typeof TIMED_OUT> {
+function startDeadline(limitMs: number): Deadline {
   const timer = Promise.withResolvers<typeof TIMED_OUT>();
 
   const handle = setTimeout(() => {
     timer.resolve(TIMED_OUT);
   }, limitMs);
 
-  try {
-    return await Promise.race([work, timer.promise]);
-  } finally {
-    clearTimeout(handle);
-  }
+  return {
+    expired: timer.promise,
+    stop: () => {
+      clearTimeout(handle);
+    },
+  };
 }

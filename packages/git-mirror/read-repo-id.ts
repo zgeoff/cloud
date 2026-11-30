@@ -9,10 +9,16 @@ type RepoIDResult =
 const repoSchema = z.object({ id: z.number(), default_branch: z.string() });
 
 // GitHub's anonymous API: a repo it does not serve without a login reads as missing.
-export async function readRepoID(apiURL: string, repo: RepoName): Promise<RepoIDResult> {
+export async function readRepoID(
+  apiURL: string,
+  repo: RepoName,
+  signal?: AbortSignal,
+): Promise<RepoIDResult> {
+  const limit = AbortSignal.timeout(10_000);
+
   const response = await fetch(`${apiURL}/repos/${repo.owner}/${repo.repo}`, {
     headers: { accept: 'application/vnd.github+json', 'user-agent': 'geoffcloud-git-mirror' },
-    signal: AbortSignal.timeout(10_000),
+    signal: signal === undefined ? limit : AbortSignal.any([limit, signal]),
   }).catch(() => null);
 
   if (response === null) {

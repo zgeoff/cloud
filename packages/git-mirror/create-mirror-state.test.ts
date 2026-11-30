@@ -48,10 +48,13 @@ test('#createMirrorState forgets the use and the repo ID of a removed mirror, an
   ]).toStrictEqual([undefined, undefined, true]);
 });
 
-test('#createMirrorState starts empty from a state file that does not parse', async () => {
+test.each([
+  ['a schema mismatch', '{"lastUsedMs": 3}'],
+  ['a JSON syntax error', '{"lastUsedMs":{"github.com/a/b.git":1'],
+])('#createMirrorState starts empty from a state file with %s', async (_title, text) => {
   const ctx = await setupTest();
 
-  await writeFile(join(ctx.stateDirectory, 'state.json'), '{"lastUsedMs": 3}');
+  await writeFile(join(ctx.stateDirectory, 'state.json'), text);
 
   const state = await createMirrorState(ctx.stateDirectory);
 
