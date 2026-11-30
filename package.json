@@ -160,7 +160,7 @@
     "@zgeoff/format-codemod": "0.4.0",
     "@zgeoff/oxlint-config": "0.11.4",
     "@zgeoff/rig": "0.3.3",
-    "@zgeoff/std": "0.4.5",
+    "@zgeoff/std": "0.8.0",
     "@zgeoff/testing": "0.5.1",
     "bats": "catalog:",
     "bats-assert": "catalog:",
