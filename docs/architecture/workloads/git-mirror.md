@@ -27,7 +27,8 @@ in the topology's `gitMirror` constants. The dataset sits in no backup, and Onid
 last use and the skipped repos, in `/var/lib/git-mirror-state`, outside the mirrors' directory. The
 service's limits live in
 [`load-git-mirror-config.ts`](../../../packages/git-mirror/load-git-mirror-config.ts), and this doc
-names each limit by its field there, such as `answerLimitMs`.
+names each by its field there, such as `answerLimitMs`. Two limits live elsewhere: `main.ts` sets
+the upkeep interval, and the access hook's script sets the age limit of a visibility check.
 
 | Unit                 | Does                                                                                                                                     |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -104,19 +105,20 @@ git writes the objects before it moves a ref.
   recorded repo ID, and gives a mirror without its export marker the marker back. The clone sets
   HEAD from the default branch that GitHub's API gives.
 - One background clone runs at a time, for up to `cloneLimitMs`, which covers the repo lookup, the
-  fetch and the publication. A rename into place that starts before the limit finishes, and the
-  cleanup of the staging directory waits for it. Once the limit passes, no rename starts. When a
-  clone, or a later fetch, takes a mirror past `mirrorLimitBytes`, the service removes the mirror
-  and skips that repo for `skipDurationMs`.
+  fetch and the start of the publication. Once the limit passes, no rename into place starts. A
+  rename that started before the limit finishes after it, and the cleanup of the staging directory
+  waits for it. When a clone, or a later fetch, takes a mirror past `mirrorLimitBytes`, the service
+  removes the mirror and skips that repo for `skipDurationMs`.
 - The service starts no background clone while the mirrors total `totalLimitBytes` or more, and logs
   each clone it skips.
 - The mirror keeps no reflog. When a fetch makes a tip unreachable, the service keeps it under a
   hidden `refs/held/` ref for `holdMs`, a failed fetch included, and the upkeep pass that follows
   removes the ref and collects the objects under the mirror's lock. A `collection-pending` file in
   the mirror stays until a collection succeeds, so a failed collection runs again on the next pass.
-  So an object stays at least `holdMs`, and at most `holdMs` plus one upkeep interval, after a fetch
-  makes it unreachable, and a `git daemon` read that started before the fetch has `holdMs` to
-  finish.
+  So an object stays at least `holdMs` after a fetch makes it unreachable, and a `git daemon` read
+  that started before the fetch has `holdMs` to finish. When each collection succeeds, the object
+  goes within `holdMs` plus one upkeep interval. A failed collection keeps it until a later pass
+  succeeds.
 - Once per upkeep interval, which `main.ts` sets, the service goes through the mirrors four at a
   time, so a mirror that waits on a long fetch holds up its own upkeep and no other, and a mirror
   with an upkeep still under way keeps it and gets no second one. It checks each mirror's repo with
@@ -170,8 +172,8 @@ an imp learns nothing it could not fetch from GitHub. These risks remain:
   under way finishes;
 - a repo that moves, and whose old path a new public repo takes, stays readable until the next daily
   repo ID check;
-- the objects of a pruned ref stay up to `holdMs` plus one upkeep interval, and each was public when
-  the service fetched it;
+- the objects of a pruned ref stay up to `holdMs` plus one upkeep interval, or longer while their
+  collection keeps failing, and each was public when the service fetched it;
 - while `git daemon` is down, another process on imp-host's network that listens on its port is
   reachable from imps;
 - every imp reaches the `git daemon` port, image builders and nixie's imps included.
