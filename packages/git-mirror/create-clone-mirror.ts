@@ -68,7 +68,9 @@ export function createCloneMirror(
 
   const runAndClear = async (repo: RepoName): Promise<void> => {
     try {
-      await runBackgroundClone(context, repo);
+      await runBackgroundClone(context, repo, {
+        deadline: AbortSignal.timeout(context.config.limits.cloneLimitMs),
+      });
     } finally {
       activeClone = null;
     }

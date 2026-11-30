@@ -8,18 +8,49 @@ import { writePublicCheck } from './write-public-check.ts';
 
 export const STAGING_PREFIX = '.staging-';
 
+export interface CloneJob {
+  // aborts at the clone limit
+  readonly deadline: AbortSignal;
+  readonly renameMirror?: (from: string, to: string) => Promise<void>;
+}
+
+interface Publication {
+  renaming: Promise<void> | null;
+}
+
 // Makes a bare repo in a staging directory, fetches, and only then renames it into place, with the
 // export marker, the public check and the repo ID already in it. The clone limit covers the whole
 // job and ends every git process it started. It never throws: a failed clone leaves no mirror.
-export async function runBackgroundClone(context: MirrorContext, repo: RepoName): Promise<void> {
+export async function runBackgroundClone(
+  context: MirrorContext,
+  repo: RepoName,
+  job: CloneJob,
+): Promise<void> {
   const staging = join(context.config.directory, `${STAGING_PREFIX}${crypto.randomUUID()}`);
-  const signal = AbortSignal.timeout(context.config.limits.cloneLimitMs);
+  const signal = job.deadline;
   const expired = Promise.withResolvers<void>();
+  const renameMirror = job.renameMirror ?? rename;
+  const publication: Publication = { renaming: null };
 
   signal.addEventListener('abort', () => expired.resolve(), { once: true });
 
+  // the deadline check and the start of the rename run in one synchronous step, so either the
+  // rename starts before the deadline and the cleanup waits for it, or it never starts
+  const startRename = (to: string): Promise<void> | null => {
+    if (signal.aborted) {
+      return null;
+    }
+
+    publication.renaming = renameMirror(staging, to);
+
+    return publication.renaming;
+  };
+
   try {
-    await Promise.race([cloneIntoPlace(context, repo, staging, signal), expired.promise]);
+    await Promise.race([
+      cloneIntoPlace(context, repo, { staging, signal, startRename }),
+      expired.promise,
+    ]);
 
     if (signal.aborted) {
       context.log(`git-mirror: the background clone ran past its limit: ${repo.path}`);
@@ -27,16 +58,27 @@ export async function runBackgroundClone(context: MirrorContext, repo: RepoName)
   } catch {
     context.log(`git-mirror: the background clone failed: ${repo.path}`);
   } finally {
+    await Promise.allSettled([publication.renaming]);
+
     await rm(staging, { recursive: true, force: true });
   }
+}
+
+interface CloneTarget {
+  readonly staging: string;
+  readonly signal: AbortSignal;
+
+  // starts the rename into place, or returns null once the deadline has fired
+  readonly startRename: (to: string) => Promise<void> | null;
 }
 
 async function cloneIntoPlace(
   context: MirrorContext,
   repo: RepoName,
-  staging: string,
-  signal: AbortSignal,
+  target: CloneTarget,
 ): Promise<void> {
+  const staging = target.staging;
+  const signal = target.signal;
   const limits = context.config.limits;
 
   const identity = await readRepoID(context.config.githubAPIURL, repo, signal);
@@ -94,7 +136,6 @@ async function cloneIntoPlace(
       () => context.state.writeRepoID(repo.path, identity.id, context.now()),
       () => context.state.writeUse(repo.path, context.now()),
       () => mkdir(dirname(mirrorPath), { recursive: true, mode: 0o755 }),
-      () => rename(staging, mirrorPath),
     ];
 
     for (const step of steps) {
@@ -104,6 +145,14 @@ async function cloneIntoPlace(
 
       await step();
     }
+
+    const renaming = target.startRename(mirrorPath);
+
+    if (renaming === null) {
+      return;
+    }
+
+    await renaming;
 
     context.sizes.set(repo.path, size);
 
