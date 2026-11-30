@@ -19,6 +19,7 @@ let
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
   collectFailedAssertions = import ./test-utils/collect-failed-assertions.nix;
 
+  topology = import ../topology.nix;
   atc = pkgs.callPackage ../packages/atc.nix { };
   # the first of a service's ExecStartPre: the script that links config.json
   linkScriptOf = service: builtins.head service.serviceConfig.ExecStartPre;
@@ -502,7 +503,7 @@ let
         '';
     }
     {
-      title = "it links geoffcloud a config.json whose target names the agent image and its atc, boots each imp elastic at 1024 MiB up to 3072 MiB, and rebinds a session whose profiles changed, whose claude and boxxy sign in through the broker profiles, whose pepys-telemetry profile alone turns on telemetry and sets no variable, whose entries set no OpenTelemetry variable, whose boxxy loads the hook plug-in, the boxxy profile and the codex sign-in and commits as the owner, whose codex signs in through the ChatGPT subscription and selects the pepys-telemetry profile, whose claude, boxxy and boxxy-review turn the Artifact tool off in settings and env, whose boxxy-review loads the plug-in and takes the read-only clone token as its one GitHub profile, whose boxxy and nixie service clients may use the target, and which gets the verify upload address and the op:// reference of the upload token";
+      title = "it links geoffcloud a config.json whose target names the agent image and its atc, boots each imp elastic at 1024 MiB up to 3072 MiB, and rebinds a session whose profiles changed, whose claude and boxxy sign in through the broker profiles, whose pepys-telemetry profile alone turns on telemetry and sets no variable, whose entries set no OpenTelemetry variable, whose boxxy loads the hook plug-in, the boxxy profile and the codex sign-in and commits as the owner, whose codex signs in through the ChatGPT subscription and selects the pepys-telemetry profile, whose claude, boxxy and boxxy-review turn the Artifact tool off in settings and env, whose boxxy-review loads the plug-in and takes the read-only clone token as its one GitHub profile, whose boxxy and nixie service clients may use the target, which clones its workspaces from the git mirror's socket, and which gets the verify upload address and the op:// reference of the upload token";
       script = ''
         jq -S . > expected <<'EOF'
         {
@@ -602,6 +603,7 @@ let
           },
           "targets": {
             "geoffcloud": {
+              "cloneMirror": { "socket": "${topology.gitMirror.socket}" },
               "guestATC": "/usr/local/bin/atc",
               "image": "agent",
               "impPrefix": "harness-",
