@@ -21,10 +21,13 @@ flowchart LR
 The mirror service, `git daemon` and the address step run on the host, beside imp-host
 ([`modules/git-mirror.nix`](../../../nixos/modules/git-mirror.nix)). The service's code is
 [`packages/git-mirror`](../../../packages/git-mirror/). The mirrors live on the ZFS dataset
-`tank/git-mirror`, unencrypted, with a 12 GiB quota, mounted at the directory in the topology's
-`gitMirror` constants. The dataset sits in no backup, and Onidel never snapshots `tank`: the service
-refetches what it loses. The service keeps its own state, such as each mirror's last use and the
-skipped repos, in `/var/lib/git-mirror-state`, outside the mirrors' directory.
+`tank/git-mirror`, unencrypted, with the quota that `git-mirror.nix` sets, mounted at the directory
+in the topology's `gitMirror` constants. The dataset sits in no backup, and Onidel never snapshots
+`tank`: the service refetches what it loses. The service keeps its own state, such as each mirror's
+last use and the skipped repos, in `/var/lib/git-mirror-state`, outside the mirrors' directory. The
+service's limits live in
+[`load-git-mirror-config.ts`](../../../packages/git-mirror/load-git-mirror-config.ts), and this doc
+names each limit by its field there, such as `answerLimitMs`.
 
 | Unit                 | Does                                                                                                                                     |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -57,20 +60,20 @@ stands for itself and wins over a pinned commit. Otherwise a pinned commit wins 
 inside a refspec: it reads the mirror's refs and looks the ref up in them, and checks a commit ID
 against the full-commit-ID pattern before it asks git for the commit.
 
-| Case                                                              | Answer                                                                                 |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| the URL fails the pattern                                         | `ok: false`                                                                            |
-| the repo has no mirror yet                                        | `ok: false`, and a background clone starts, unless the upkeep rules below hold it back |
-| the fetch, with any wait for another fetch, passes 8 s            | `ok: false`, and the fetch runs on to its end                                          |
-| the fetch fails with a missing repo, an auth demand or a redirect | `ok: false`, and the service removes the mirror                                        |
-| the fetch fails any other way, such as a network error or a 5xx   | `ok: false`                                                                            |
-| the mirror lacks the pinned commit, or the commit the ref names   | `ok: false`                                                                            |
-| the ref is missing and the request pins no commit                 | `ok: false`                                                                            |
-| the fetch succeeds and the mirror holds the commit                | `ok: true`, with `git://<address>:<port>/<mirror path>`                                |
+| Case                                                               | Answer                                                                                 |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| the URL fails the pattern                                          | `ok: false`                                                                            |
+| the repo has no mirror yet                                         | `ok: false`, and a background clone starts, unless the upkeep rules below hold it back |
+| the fetch, with any wait for another fetch, passes `answerLimitMs` | `ok: false`, and the fetch runs on to its end                                          |
+| the fetch fails with a missing repo, an auth demand or a redirect  | `ok: false`, and the service removes the mirror                                        |
+| the fetch fails any other way, such as a network error or a 5xx    | `ok: false`                                                                            |
+| the mirror lacks the pinned commit, or the commit the ref names    | `ok: false`                                                                            |
+| the ref is missing and the request pins no commit                  | `ok: false`                                                                            |
+| the fetch succeeds and the mirror holds the commit                 | `ok: true`, with `git://<address>:<port>/<mirror path>`                                |
 
-The answer stays inside the atc client's 10 s limit. The service logs each `ok: false` reason with
-the repo's path, and writes node-exporter textfile metrics for its answers by outcome and for the
-total size of the directory.
+`answerLimitMs` sits inside the atc client's own time limit, so the client always gets the answer.
+The service logs each `ok: false` reason with the repo's path, and writes node-exporter textfile
+metrics for its answers by outcome and for the total size of the directory.
 
 ## The host fetch
 
@@ -99,33 +102,34 @@ git writes the objects before it moves a ref.
   into place. At startup the service removes leftover staging directories and any mirror with no
   recorded repo ID, and gives a mirror without its export marker the marker back. The clone sets
   HEAD from the default branch that GitHub's API gives.
-- One background clone runs at a time, for up to 10 minutes, which cover the repo lookup, the fetch
-  and the publication. A rename into place that starts before the limit finishes, and the cleanup of
-  the staging directory waits for it. Once the limit passes, no rename starts. When a clone, or a
-  later fetch, takes a mirror past 2 GiB, the service removes the mirror and skips that repo for 7
-  days.
-- The service starts no background clone while the mirrors total 10 GiB or more, and logs each clone
-  it skips.
+- One background clone runs at a time, for up to `cloneLimitMs`, which covers the repo lookup, the
+  fetch and the publication. A rename into place that starts before the limit finishes, and the
+  cleanup of the staging directory waits for it. Once the limit passes, no rename starts. When a
+  clone, or a later fetch, takes a mirror past `mirrorLimitBytes`, the service removes the mirror
+  and skips that repo for `skipDurationMs`.
+- The service starts no background clone while the mirrors total `totalLimitBytes` or more, and logs
+  each clone it skips.
 - The mirror keeps no reflog. When a fetch makes a tip unreachable, the service keeps it under a
-  hidden `refs/held/` ref for an hour, a failed fetch included, and the upkeep pass that follows
+  hidden `refs/held/` ref for `holdMs`, a failed fetch included, and the upkeep pass that follows
   removes the ref and collects the objects under the mirror's lock. A `collection-pending` file in
   the mirror stays until a collection succeeds, so a failed collection runs again on the next pass.
-  So an object stays no less than 1 hour and no more than about an hour and a half after a fetch
-  makes it unreachable, and a `git daemon` read that started before the fetch has that hour to
+  So an object stays at least `holdMs`, and at most `holdMs` plus one upkeep interval, after a fetch
+  makes it unreachable, and a `git daemon` read that started before the fetch has `holdMs` to
   finish.
-- Every 30 minutes, the service goes through the mirrors four at a time, so a mirror that waits on a
-  long fetch holds up its own upkeep and no other, and a mirror with an upkeep still under way keeps
-  it and gets no second one. It checks each mirror's repo with an isolated anonymous
-  `git ls-remote`, and removes the mirror when the repo is missing, demands auth or redirects. It
-  writes the time of each passing check into `public-check` in the mirror's directory, which
-  `git daemon` can read and never serves.
+- Once per upkeep interval, which `main.ts` sets, the service goes through the mirrors four at a
+  time, so a mirror that waits on a long fetch holds up its own upkeep and no other, and a mirror
+  with an upkeep still under way keeps it and gets no second one. It checks each mirror's repo with
+  an isolated anonymous `git ls-remote`, and removes the mirror when the repo is missing, demands
+  auth or redirects. It writes the time of each passing check into `public-check` in the mirror's
+  directory, which `git daemon` can read and never serves.
 - The service records the GitHub repo ID from GitHub's anonymous API when it clones a mirror, and
   checks it once a day. It removes the mirror when the ID differs or none is recorded, so a new repo
   at a moved repo's old path never inherits the old repo's objects. Each fetch and each upkeep pass
   makes that check first when it is a day old. It writes `public-check` only while the check is
   current, judged at the time it writes, so a mirror whose check cannot run stops being served
-  within the hour.
-- The service removes a mirror that no request has used for 30 days, under the mirror's lock.
+  within the access hook's age limit.
+- The service removes a mirror that no request has used for `unusedLimitMs`, under the mirror's
+  lock.
 - The service sets `uploadpack.allowFilter=true` and hides `refs/held` on each mirror. No mirror
   holds `objects/info/alternates`, and nothing in the directory is a symlink.
 
@@ -146,9 +150,9 @@ whitelist. It serves only a mirror that holds `git-daemon-export-ok`, and enable
 runs as a user with no write access, in a root of its own that holds the Nix store paths of its
 closure and the directory, bound in read-only, and holds no capabilities. It trusts the mirrors'
 ownership through `safe.directory` in a global git config of its own, because git ignores that
-setting anywhere else. An access hook refuses a mirror whose `public-check` is missing or more than
-1 hour old, so a repo that goes private stops being served within the hour even when the service is
-down.
+setting anywhere else. An access hook refuses a mirror whose `public-check` is missing or older than
+the age limit in the hook's script, so a repo that goes private stops being served within that limit
+even when the service is down.
 
 The daemon's unit does not pass `--strict-paths`: git then matches each directory argument exactly,
 so every mirror would need naming when the daemon starts, and the mirrors come and go while it runs.
@@ -161,10 +165,12 @@ boundary.
 The isolated anonymous fetch and the visibility check keep each mirror to a repo that is public, so
 an imp learns nothing it could not fetch from GitHub. These risks remain:
 
-- a repo that goes private stays readable for up to 1 hour, and a clone already under way finishes;
-- a repo that moves, and whose old path a new public repo takes, stays readable for up to 1 day;
-- the objects of a pruned ref stay for up to about an hour and a half, and each was public when the
-  service fetched it;
+- a repo that goes private stays readable up to the access hook's age limit, and a clone already
+  under way finishes;
+- a repo that moves, and whose old path a new public repo takes, stays readable until the next daily
+  repo ID check;
+- the objects of a pruned ref stay up to `holdMs` plus one upkeep interval, and each was public when
+  the service fetched it;
 - while `git daemon` is down, another process on imp-host's network that listens on its port is
   reachable from imps;
 - every imp reaches the `git daemon` port, image builders and nixie's imps included.

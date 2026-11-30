@@ -118,12 +118,13 @@ port forwarding, so it needs a public entry as well, unless imp publishes it on 
 alone: that port needs a host-scope entry for the loopback interface instead. Each route of the
 host's TLS front needs a public front-route entry with the same hostname, upstream and paths, in
 either direction, so the front cannot pass a path that the registry does not list. A port range or a
-hand-written input rule cannot be matched with an entry, so the check fails on either. An imp-host
-port entry records a port that a service in imp-host's network holds and only imps reach. Each port
-in impd's `IMP_HOST_TCP_PORTS` needs an entry, each entry needs its port listed there, and the
-`git-mirror` entry names the address and port that the `git daemon` unit listens on, in either
-direction. A tailnet capability entry and a Worker URL entry each record a decision that no code
-reads.
+hand-written input rule cannot be matched with an entry, so the check fails on either.
+
+An imp-host port entry records a port that a service in imp-host's network holds and only imps
+reach. Each port in impd's `IMP_HOST_TCP_PORTS` needs an entry, each entry needs its port listed
+there, and the `git-mirror` entry names the address and port that the `git daemon` unit listens on,
+in either direction. A tailnet capability entry and a Worker URL entry each record a decision that
+no code reads.
 
 Each public route, which is a public entry of any kind but a host port, names its auth layer: the
 part that authenticates each call it carries, such as the workload's own OAuth server or a webhook's
