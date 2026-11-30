@@ -2,7 +2,7 @@
 
 Write the Go tests in `provider/` with testify, as the Departures of
 [project-testing](../SKILL.md#departures) say. These rules give each rule of
-[Go testing](../../testing/references/go.md) its testify form, and name the provider's stand-ins.
+the `testing` skill's "Go testing" reference its testify form, and name the provider's stand-ins.
 
 - [Shape](#shape)
 - [Assertions](#assertions)

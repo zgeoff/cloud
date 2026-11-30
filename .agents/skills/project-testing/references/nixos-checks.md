@@ -1,6 +1,6 @@
 # NixOS checks
 
-These rules add to [NixOS testing](../../testing/references/nixos.md) for the checks in
+These rules add to the `testing` skill's "NixOS testing" reference for the checks in
 [`nixos/checks/`](../../../../nixos/checks/). Register a new check as an attribute of
 `checks.x86_64-linux` in [`nixos/flake.nix`](../../../../nixos/flake.nix), and build it with
 `bun run test:nixos <check>`.
