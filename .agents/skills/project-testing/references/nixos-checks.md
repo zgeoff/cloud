@@ -1,9 +1,9 @@
 # NixOS checks
 
-These rules add to [NixOS testing](../../testing/references/nixos.md) for the checks in
-[`nixos/checks/`](../../../../nixos/checks/). Register a new check as an attribute of
-`checks.x86_64-linux` in [`nixos/flake.nix`](../../../../nixos/flake.nix), and build it with
-`bun run test:nixos <check>`.
+Follow the `testing` skill's "NixOS testing" reference for the checks in
+[`nixos/checks/`](../../../../nixos/checks/), with these additions. Register a new check as an
+attribute of `checks.x86_64-linux` in [`nixos/flake.nix`](../../../../nixos/flake.nix), and build it
+with `bun run test:nixos <check>`.
 
 - [Module checks](#module-checks)
 - [Restore rehearsals](#restore-rehearsals)

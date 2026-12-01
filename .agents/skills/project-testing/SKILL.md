@@ -28,8 +28,8 @@ metadata:
 ## Departures
 
 - Assert a Go test with testify's `assert` and `require`.
-  [Go assertions](../testing/references/go.md#assertions) asks for gotest.tools or go-cmp. Every
-  provider test uses testify, and a second library would split the suite.
+  The `testing` skill's "Go testing" reference, in its "Assertions" section, asks for gotest.tools
+  or go-cmp. Every provider test uses testify, and a second library would split the suite.
 
 ## Suites in CI
 
