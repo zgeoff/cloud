@@ -11,7 +11,7 @@
 
 # imp-base, pinned to the multi-arch index digest. Check a bump with:
 #   gh attestation verify oci://ghcr.io/zgeoff/imp-base:X.Y.Z --repo zgeoff/impz
-FROM ghcr.io/zgeoff/imp-base:7.13.0@sha256:016110486c41b1f8afb764fd5c4022e04470a996b0cdabfe5d22d7b4e916061f
+FROM ghcr.io/zgeoff/imp-base:7.13.1@sha256:f7136d2e7a25a2f87fdf806fa5bdd3caf8e5c59ac853cb53938e388aeaaf72fe
 
 ARG DEBIAN_FRONTEND=noninteractive
 
