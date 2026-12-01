@@ -9,7 +9,7 @@
 #   bash scripts/run-bats.sh alert-rules
 #   CASE='ConfigMap' bash scripts/run-bats.sh alert-rules
 
-# the first case pulls Helm's image and the chart on a cold cache
+# the first case pulls Helm's image on a cold cache
 export BATS_TEST_TIMEOUT=180
 
 setup_file() {
@@ -63,10 +63,8 @@ setup_test() {
     await Bun.write(tree + '/values.json', JSON.stringify(buildAlloyValues('alloy-config-1a2b3c4d')));
   ")
   run_in_case "$tree" docker pull -q "$helm_image" > /dev/null
-  run_helm "$tree" pull "$(jq -r .chart "$tree/chart.json")" \
-    --repo "$(jq -r .repositoryOpts.repo "$tree/chart.json")" \
-    --version "$(jq -r .version "$tree/chart.json")" -d /work/chart
-  (cd "$tree/chart" && echo "$chart_digest  $(jq -r '.chart + "-" + .version' "$tree/chart.json").tgz" | sha256sum -c --quiet)
+  cp "$repo/infra/observability/$(jq -r .chart "$tree/chart.json" | sed 's#^\./observability/##')" "$tree/chart/"
+  (cd "$tree/chart" && echo "$chart_digest  $(basename "$(jq -r .chart "$tree/chart.json")")" | sha256sum -c --quiet)
 }
 
 @test "it renders no configmap and mounts alloys config from the configmap the values name" {
