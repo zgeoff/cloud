@@ -21,7 +21,7 @@
         "@types/bun": "1.4.4",
         "@zgeoff/agent-hooks": "0.3.11",
         "@zgeoff/bun-test-extended": "0.2.4",
-        "@zgeoff/chex": "0.8.3",
+        "@zgeoff/chex": "0.8.5",
         "@zgeoff/cloud-preview": "workspace:*",
         "@zgeoff/cloud-topology": "workspace:*",
         "@zgeoff/diet": "0.3.9",
@@ -812,7 +812,7 @@
 
     "@zgeoff/bun-test-extended": ["@zgeoff/bun-test-extended@0.2.4", "", { "dependencies": { "jest-extended": "7.0.0", "jest-matcher-utils": "30.5.2" } }, "sha512-pjHhfUFSQVOG97CPobmUJ3v1xbigRe5DOD+7VDoe5IIYvAOMkctmkHznj4EKKnZSpQp0b3/jqvYuzIFrpeaZMw=="],
 
-    "@zgeoff/chex": ["@zgeoff/chex@0.8.3", "", { "dependencies": { "@zgeoff/std": "0.8.1", "oxc-parser": "0.160.0", "ts-pattern": "5.9.2" }, "bin": { "chex": "src/cli.ts" } }, "sha512-gqaaBtzObuI1blcXwdEGwORFa9uYmpyV1EilnK/IIIY1S1QazKnYqQjBi1B85Eizq/BA0QKjh1JB/OuKTza0Pg=="],
+    "@zgeoff/chex": ["@zgeoff/chex@0.8.5", "", { "dependencies": { "@zgeoff/std": "0.8.1", "oxc-parser": "0.160.0", "ts-pattern": "5.9.2" }, "bin": { "chex": "src/cli.ts" } }, "sha512-BcvbZiWPG5T85H+511qW3HM7IL9+K4pYSuurHMDtPa5aCFH/aKDaVTuTR4xgHE68G4clYDsEsE7CAE1yU1tIkQ=="],
 
     "@zgeoff/cloud-files": ["@zgeoff/cloud-files@workspace:packages/files"],
 
