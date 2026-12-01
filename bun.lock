@@ -19,7 +19,7 @@
         "@stylistic/eslint-plugin": "5.10.0",
         "@tsconfig/strictest": "2.0.9",
         "@types/bun": "1.4.4",
-        "@zgeoff/agent-hooks": "0.3.9",
+        "@zgeoff/agent-hooks": "0.3.11",
         "@zgeoff/bun-test-extended": "0.2.4",
         "@zgeoff/chex": "0.8.3",
         "@zgeoff/cloud-preview": "workspace:*",
@@ -27,7 +27,7 @@
         "@zgeoff/diet": "0.3.9",
         "@zgeoff/format-codemod": "0.4.0",
         "@zgeoff/oxlint-config": "0.11.4",
-        "@zgeoff/rig": "0.3.8",
+        "@zgeoff/rig": "0.3.10",
         "@zgeoff/std": "0.8.1",
         "@zgeoff/testing": "0.5.4",
         "bats": "catalog:",
@@ -808,7 +808,7 @@
 
     "@wringer/core": ["@wringer/core@0.4.1", "", { "dependencies": { "@zgeoff/std": "0.4.5", "ts-pattern": "5.9.2", "xstate": "5.33.3" }, "peerDependencies": { "zod": "^4.0.0" } }, "sha512-00JH8Es3p920wLRSU9ljfScZB+5zu5RiCgTfqBBgKHJnoLBSv1iDr9AOuUi3vByx+ZTFo1IhVxU8rk61UED1nA=="],
 
-    "@zgeoff/agent-hooks": ["@zgeoff/agent-hooks@0.3.9", "", { "bin": { "agent-hooks": "dist/cli.js" } }, "sha512-WXlNADUa/kDl44evt+3u7pKA5lS7Ntnf0xxzOggfmknGwAMpK3pPpwch4bI5aeFQvUid60zKKTwQ2QHDOW47UQ=="],
+    "@zgeoff/agent-hooks": ["@zgeoff/agent-hooks@0.3.11", "", { "bin": { "agent-hooks": "dist/cli.js" } }, "sha512-2lsVceV5v/SWvsxQTu62iQZ5a0yPwdZWd9eMBX4Fv4HBhpKO/tp/96LWFJB6m8fJTN1jnilnVA71/lt3Pwmr+A=="],
 
     "@zgeoff/bun-test-extended": ["@zgeoff/bun-test-extended@0.2.4", "", { "dependencies": { "jest-extended": "7.0.0", "jest-matcher-utils": "30.5.2" } }, "sha512-pjHhfUFSQVOG97CPobmUJ3v1xbigRe5DOD+7VDoe5IIYvAOMkctmkHznj4EKKnZSpQp0b3/jqvYuzIFrpeaZMw=="],
 
@@ -838,7 +838,7 @@
 
     "@zgeoff/pulumi-onidel": ["@zgeoff/pulumi-onidel@workspace:sdk/onidel"],
 
-    "@zgeoff/rig": ["@zgeoff/rig@0.3.8", "", { "dependencies": { "@zgeoff/diet": "0.3.8", "@zgeoff/std": "0.8.1", "gunshi": "1.0.0-rc.1", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "bin": { "rig": "src/cli.ts" } }, "sha512-6ir93TJHGRIN+HX5CcKgqmPnvphksQtJ0MdgpEmQm3ileEBIi8SnZije6HLJeN7CUL/g2bgGt6s9NVYup0M8CA=="],
+    "@zgeoff/rig": ["@zgeoff/rig@0.3.10", "", { "dependencies": { "@zgeoff/diet": "0.3.9", "@zgeoff/std": "0.8.1", "gunshi": "1.0.0-rc.1", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "bin": { "rig": "src/cli.ts" } }, "sha512-4yygmCZ90DK1zcfYTgalRda/Jh49wv7JZqwSDz5fQHcjVVedZi274BV3LlkomApFsgBHSZb4SjmTyrlb0Llu0A=="],
 
     "@zgeoff/std": ["@zgeoff/std@0.8.1", "", {}, "sha512-jYoyelGYoiI1CbAwNFRd1mnq3gljYa2vHXlsFXVw60v+hSzEjeeXQUWxQnawKdUgKMVOYwDRuvXHn+stZr3lXQ=="],
 
@@ -1476,13 +1476,9 @@
 
     "@wringer/core/xstate": ["xstate@5.33.3", "", {}, "sha512-AnDRjS/GyKHmbA1PyhVCYBqYsA7EGe3KGgeD0ht3NFsXzoz7leX/HQDFX9QlHFJ/ltLHPsgChJYwPzRvB/0b4g=="],
 
-    "@zgeoff/chex/@zgeoff/std": ["@zgeoff/std@0.8.1", "", {}, "sha512-jYoyelGYoiI1CbAwNFRd1mnq3gljYa2vHXlsFXVw60v+hSzEjeeXQUWxQnawKdUgKMVOYwDRuvXHn+stZr3lXQ=="],
-
     "@zgeoff/format-codemod/oxc-parser": ["oxc-parser@0.159.0", "", { "dependencies": { "@oxc-project/types": "^0.159.0" }, "optionalDependencies": { "@oxc-parser/binding-android-arm-eabi": "0.159.0", "@oxc-parser/binding-android-arm64": "0.159.0", "@oxc-parser/binding-darwin-arm64": "0.159.0", "@oxc-parser/binding-darwin-x64": "0.159.0", "@oxc-parser/binding-freebsd-x64": "0.159.0", "@oxc-parser/binding-linux-arm-gnueabihf": "0.159.0", "@oxc-parser/binding-linux-arm-musleabihf": "0.159.0", "@oxc-parser/binding-linux-arm64-gnu": "0.159.0", "@oxc-parser/binding-linux-arm64-musl": "0.159.0", "@oxc-parser/binding-linux-ppc64-gnu": "0.159.0", "@oxc-parser/binding-linux-riscv64-gnu": "0.159.0", "@oxc-parser/binding-linux-riscv64-musl": "0.159.0", "@oxc-parser/binding-linux-s390x-gnu": "0.159.0", "@oxc-parser/binding-linux-x64-gnu": "0.159.0", "@oxc-parser/binding-linux-x64-musl": "0.159.0", "@oxc-parser/binding-openharmony-arm64": "0.159.0", "@oxc-parser/binding-win32-arm64-msvc": "0.159.0", "@oxc-parser/binding-win32-ia32-msvc": "0.159.0", "@oxc-parser/binding-win32-x64-msvc": "0.159.0" } }, "sha512-Z1OaHU1EeTtobDHlYOAijfCTZr13PpWs/ZvwbJHaz5zOHfV6fLSmYZwB6klE8cggz51syi8HmLikHju0orJr4g=="],
 
     "@zgeoff/mcp-auth/@zgeoff/std": ["@zgeoff/std@0.4.5", "", {}, "sha512-Z2rD5v0OVXRZTa3Jh2I8zmx9znzvnAa/bC5Ai0NidPh+pfJGfDLmQIVZhshbGXPu/S/9SFdP/chDw+N5Pk/lzg=="],
-
-    "@zgeoff/rig/@zgeoff/diet": ["@zgeoff/diet@0.3.8", "", { "bin": { "diet": "diet.sh" } }, "sha512-XBU1HuIW90lezvkN9v3wXBEtOqWDwfdl9FSdjdUBFUkDESJb5DLQZSFktKV7ZjzNOyqtK3kqLdYo1/KrzRYidg=="],
 
     "better-call/rou3": ["rou3@0.9.2", "", {}, "sha512-3SOzvaAg8rkHrXtRjpCvCvbyO5to9oOO27Z/XqHEYXfMRVSw/qMIVdmaOk9W2lcRLtR6dlqTjo9hDeJk70QBYQ=="],
 
