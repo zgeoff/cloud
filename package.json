@@ -15,7 +15,7 @@
       "workers/*"
     ],
     "catalog": {
-      "@impz/client": "7.7.0",
+      "@impz/client": "7.16.1",
       "@impz/testing": "7.7.0",
       "bats": "1.13.0",
       "bats-assert": "2.2.4",
