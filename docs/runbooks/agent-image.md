@@ -36,6 +36,7 @@ creates `~/.codex`).
 | `/usr/local/bin/noslop`               | the start script that runs noslop on the default Bun      |
 | `/usr/local/bin/bun`                  | the shim that runs the Bun a checkout pins                |
 | `/usr/local/bin/chromium`             | the Chrome start script that `BUN_CHROME_PATH` names      |
+| `/usr/bin/sqlite3`                    | the SQLite CLI, which tests of exported databases run     |
 | `/etc/imp/services.d/overcommit.json` | the boot service that sets `vm.overcommit_memory=1`       |
 | `/etc/imp/services.d/swap.json`       | the boot service that runs `/usr/local/sbin/setup-swap`   |
 | `/etc/claude-code/managed-settings.d` | the SessionStart package install, and auto memory off     |
