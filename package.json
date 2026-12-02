@@ -137,7 +137,7 @@
     "test:fixtures": "rig fixtures"
   },
   "dependencies": {
-    "@boxxy/server": "0.3.11",
+    "@boxxy/server": "0.3.12",
     "@pepys/kit": "0.1.1"
   },
   "devDependencies": {
