@@ -103,8 +103,8 @@ RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/atc \
 # The sums are the two assets' lines in the release's SHA256SUMS:
 #   gh release download "@boxxy/cli@$VERSION" -R zgeoff/boxxy
 #   sha256sum -c SHA256SUMS
-ARG BOXXY_CLI_VERSION=0.3.11
-ARG BOXXY_CLI_SHA256=8bde47c78061692b21816f384bbd5c608c53b1f6461f7e4e4029c1bcdcb09f2b
+ARG BOXXY_CLI_VERSION=0.3.13
+ARG BOXXY_CLI_SHA256=4fe4fa4a3afa520d13956c23307a2fdf634fec486f699f60a902b14cc863f543
 ARG BOXXY_HOOK_PLUGIN_SHA256=ab8f281102a71182e1465fb8c5a254b012adfc7766737da88acf3dd5adcd4153
 RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/boxxy \
       "https://github.com/zgeoff/boxxy/releases/download/%40boxxy/cli%40${BOXXY_CLI_VERSION}/boxxy-linux-x64" \
