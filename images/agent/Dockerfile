@@ -27,6 +27,7 @@ ARG UBUNTU_SNAPSHOT=20261106T120000Z
 ARG GIT_VERSION=1:2.53.0-1ubuntu1.1
 ARG BASH_VERSION=5.3-2ubuntu1
 ARG JQ_VERSION=1.8.1-4ubuntu2
+ARG SQLITE3_VERSION=3.46.1-9ubuntu0.3
 ARG BUILD_ESSENTIAL_VERSION=12.12ubuntu2.26.04.2
 ARG PKG_CONFIG_VERSION=2.5.1-4
 ARG PYTHON3_VERSION=3.14.3-0ubuntu2
@@ -37,10 +38,12 @@ ARG XZ_UTILS_VERSION=5.8.3-1ubuntu0.1
 ARG DOCKER_COMPOSE_VERSION=5.7.0-1~ubuntu.26.04~resolute
 
 # build-essential: native npm modules and Python wheels without a binary build
-# need a compiler. docker-compose-plugin: dev stacks use compose.
+# need a compiler. sqlite3: the CLI that tests of exported databases run, as GitHub's runners
+# ship it. docker-compose-plugin: dev stacks use compose.
 COPY sbin/install-ubuntu-packages /tmp/install-ubuntu-packages
 RUN /tmp/install-ubuntu-packages "https://snapshot.ubuntu.com/ubuntu/$UBUNTU_SNAPSHOT/" \
       "git=$GIT_VERSION" "bash=$BASH_VERSION" "jq=$JQ_VERSION" \
+      "sqlite3=$SQLITE3_VERSION" \
       "build-essential=$BUILD_ESSENTIAL_VERSION" "pkg-config=$PKG_CONFIG_VERSION" \
       "python3=$PYTHON3_VERSION" "python3-venv=$PYTHON3_VERSION" \
       "python3-pip=$PYTHON3_PIP_VERSION" "python-is-python3=$PYTHON_IS_PYTHON3_VERSION" \

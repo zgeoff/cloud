@@ -115,6 +115,8 @@ check_tool git "${git_upstream%%-*}" git --version
 check_package jq "$JQ_VERSION"
 # Ubuntu's jq 1.7.1 calls itself jq-1.7, so the deb pin above is the version check
 check_tool jq "jq-" jq --version
+check_package sqlite3 "$SQLITE3_VERSION"
+check_tool sqlite3 "" sqlite3 --version
 check_package bash "$BASH_VERSION"
 check_tool bash "${BASH_VERSION%%-*}" bash --version
 check_tool node "v$NODE_VERSION" node --version
