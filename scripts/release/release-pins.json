@@ -49,8 +49,8 @@
     "sum": "9e69f84d1a8b6e74273cae9a22e56478dc8aa6bf342d8d5974d211e82b88f85f"
   },
   "boxxy-cli": {
-    "version": "0.3.11",
-    "sum": "8bde47c78061692b21816f384bbd5c608c53b1f6461f7e4e4029c1bcdcb09f2b",
+    "version": "0.3.13",
+    "sum": "4fe4fa4a3afa520d13956c23307a2fdf634fec486f699f60a902b14cc863f543",
     "pluginSum": "ab8f281102a71182e1465fb8c5a254b012adfc7766737da88acf3dd5adcd4153"
   },
   "auto-mode": {
