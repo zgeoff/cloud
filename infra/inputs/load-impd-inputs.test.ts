@@ -33,7 +33,6 @@ test("it reads each secret's value from its variable, trimmed, with the model cr
     resolveOutput(values['boxxy-github-token']),
     resolveOutput(values['pepys-telemetry']),
     resolveOutput(values['op-connect']),
-    resolveOutput(values['preview-model']),
     resolveOutput(values['preview-model-counted']),
     resolveOutput(values['github-imp-agents']),
     resolveOutput(values['linear-imp-agents']),
@@ -45,7 +44,6 @@ test("it reads each secret's value from its variable, trimmed, with the model cr
     'ghs_boxxy0token0for0tests',
     'pepys-telemetry-token-for-tests',
     'connect-token-for-tests',
-    'sk-ant-model-credential-for-tests',
     'sk-ant-model-credential-for-tests',
     'ghp_agents0token0for0tests',
     'lin_api_agents_token_for_tests',
@@ -70,7 +68,7 @@ test('it marks the token and each value secret', async () => {
     [inputs.impd.token, ...Object.values(inputs.impd.secretValues)].map((value) => isSecret(value)),
   );
 
-  expect(secrecy).toStrictEqual([true, true, true, true, true, true, true, true, true]);
+  expect(secrecy).toStrictEqual([true, true, true, true, true, true, true, true]);
 });
 
 test('it throws a clear error when impd is on and IMPD_TOKEN is unset', () => {

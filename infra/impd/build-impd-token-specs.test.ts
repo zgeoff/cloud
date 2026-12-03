@@ -60,7 +60,6 @@ test("it declares each token with impd's scope, imps and image ref prefix, and a
       imps: ['pv-*'],
       grantable: [
         'gh',
-        { name: 'preview-model', generation: 'generation-of-preview-model' },
         { name: 'preview-model-counted', generation: 'generation-of-preview-model-counted' },
       ],
     },

@@ -70,7 +70,7 @@ export function buildImpdTokenSpecs(getRef: (name: ImpdSecretName) => SecretRef)
       name: 'preview',
       scope: 'manage',
       imps: ['pv-*'],
-      grantable: ['gh', getRef('preview-model'), getRef('preview-model-counted')],
+      grantable: ['gh', getRef('preview-model-counted')],
     },
     { name: 'agent-image-build', scope: 'manage' },
   ];

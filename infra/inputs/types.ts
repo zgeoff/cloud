@@ -335,7 +335,6 @@ export type ImpdSecretName =
   | 'boxxy-github-token'
   | 'pepys-telemetry'
   | 'op-connect'
-  | 'preview-model'
   | 'preview-model-counted'
   | 'github-imp-agents'
   | 'linear-imp-agents';

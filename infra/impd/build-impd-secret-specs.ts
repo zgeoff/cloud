@@ -41,7 +41,6 @@ export function buildImpdSecretSpecs(
         upstream: relayURL('onepassword-connect-relay'),
       }),
     ],
-    ['preview-model', buildBearerBinding('api.anthropic.com', {})],
     [
       'preview-model-counted',
       buildBearerBinding('api.anthropic.com', { upstream: relayURL('preview-model-route') }),
