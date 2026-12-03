@@ -9,11 +9,11 @@ public route.
 
 ## One file, owned whole
 
-Pulumi's Tailscale `Acl` resource replaces the live policy file with the one the program builds.
-That makes the policy reviewable as code, and it makes every apply destructive for a rule someone
-added in the admin console. The owner therefore reviews the diff of any preview that changes the
-policy before it applies, and a test pins the whole policy object, so a change to it is always a
-visible change to the test as well.
+Pulumi's Tailscale `Acl` resource replaces the live policy file with the one the program builds in
+[`tailnet-policy.ts`](../../../infra/tailnet/tailnet-policy.ts). That makes the policy reviewable as
+code, and it makes every apply destructive for a rule someone added in the admin console. The owner
+therefore reviews the diff of any preview that changes the policy before it applies, and a test pins
+the whole policy object, so a change to it is always a visible change to the test as well.
 
 ## Identities
 
