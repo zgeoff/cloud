@@ -26,11 +26,11 @@ relay dials the ingest Service. The session holds neither token. For each hop, r
 | impd, static secret `pepys-telemetry`           | the same token, which the broker adds only to requests for `pepys.imp.internal` |
 | the atc daemon's `pepys-telemetry` auth profile | the secret's name                                                               |
 
-Because the secret has `--identity`, the broker adds the identity token as well. The auth profile
-holds `telemetry.logs`, so atc points the log export of each session that selects the profile at
-`https://pepys.imp.internal`: Claude Code through four OpenTelemetry variables, and Codex through
-the `[otel]` section of its `config.toml`. `geoffcloud`'s NixOS configuration defines the profile
-and gives it to each agent, so no step here creates it. No agent entry or profile in that
+Because the secret has its identity setting on, the broker adds the identity token as well. The auth
+profile holds `telemetry.logs`, so atc points the log export of each session that selects the
+profile at `https://pepys.imp.internal`: Claude Code through four OpenTelemetry variables, and Codex
+through the `[otel]` section of its `config.toml`. `geoffcloud`'s NixOS configuration defines the
+profile and gives it to each agent, so no step here creates it. No agent entry or profile in that
 configuration sets `CLAUDE_CODE_ENABLE_TELEMETRY`, `OTEL_LOGS_EXPORTER`,
 `OTEL_EXPORTER_OTLP_PROTOCOL` or `OTEL_EXPORTER_OTLP_ENDPOINT`, because atc refuses an entry that
 sets one beside the profile.
