@@ -1,11 +1,8 @@
-import { buildContractImpName } from './build-contract-imp-name.ts';
 import { buildImpName } from './build-imp-name.ts';
-import { hasSDKPinChange } from './has-sdk-pin-change.ts';
 import { makeSlotLock } from './make-slot-lock.ts';
 import type { PullRequestEvent } from './parse-pull-request-event.ts';
 import { parsePullRequestEvent } from './parse-pull-request-event.ts';
 import { renderPreviewComment } from './render-preview-comment.ts';
-import { startContractRun } from './start-contract-run.ts';
 import type { PreviewDeps } from './types.ts';
 import { verifyWebhookSignature } from './verify-webhook-signature.ts';
 
@@ -43,10 +40,6 @@ export function makeWebhookHandler(deps: PreviewDeps): (request: Request) => Pro
 async function applyPullRequestEvent(deps: PreviewDeps, event: PullRequestEvent): Promise<void> {
   if (shouldPreview(deps, event)) {
     await (event.action === 'close' ? removePreview(deps, event) : updatePreviewHead(deps, event));
-  }
-
-  if (shouldCheckContract(deps, event)) {
-    await claimContractRun(deps, event);
   }
 }
 
@@ -131,41 +124,4 @@ async function updatePreviewHead(deps: PreviewDeps, event: PullRequestEvent): Pr
 
 function isEndedPush(deps: PreviewDeps, event: PullRequestEvent): boolean {
   return event.action === 'update' && deps.store.findPreview(event)?.phase === 'ended';
-}
-
-function shouldCheckContract(deps: PreviewDeps, event: PullRequestEvent): boolean {
-  const repos = deps.settings.contract?.repos;
-
-  // the suite runs with the broker's model credential, so a fork's code never runs it
-  if (repos === undefined || event.action === 'close' || event.fromFork) {
-    return false;
-  }
-
-  const owner = event.repo.split('/')[0] ?? '';
-
-  return repos.has(event.repo) || repos.has(`${owner}/*`);
-}
-
-async function claimContractRun(deps: PreviewDeps, event: PullRequestEvent): Promise<void> {
-  const files = await deps.github.readPullRequestFiles(event.repo, event.number);
-
-  if (!hasSDKPinChange(files)) {
-    return;
-  }
-
-  const key = { repo: event.repo, headSHA: event.headSHA };
-
-  const claimed = deps.store.claimContractRun({
-    ...key,
-    number: event.number,
-    imp: buildContractImpName(event.repo, event.headSHA),
-  });
-
-  // a later delivery for the same commit, such as a reopen or GitHub's redelivery, finds the run
-  // claimed and starts nothing
-  if (claimed) {
-    deps.log(`${event.repo}#${event.number}: an SDK contract run for ${event.headSHA}`);
-
-    startContractRun(deps, key);
-  }
 }

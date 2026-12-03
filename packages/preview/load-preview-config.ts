@@ -3,7 +3,7 @@ import { createPrivateKey } from 'node:crypto';
 import { join } from 'node:path';
 import type { GitHubApp } from './build-github-client.ts';
 import { spendPricesSchema } from './counting-proxy-config-schema.ts';
-import type { ContractSettings, PreviewSettings, SpendPrices, SpendSettings } from './types.ts';
+import type { PreviewSettings, SpendPrices, SpendSettings } from './types.ts';
 
 interface Listener {
   readonly hostname: string;
@@ -64,7 +64,6 @@ export async function loadPreviewConfig(
       buildTimeoutMs: requireInteger(env, 'PREVIEW_BUILD_TIMEOUT_SECONDS', '1800') * 1000,
       healthTimeoutMs: requireInteger(env, 'PREVIEW_HEALTH_TIMEOUT_SECONDS', '600') * 1000,
       healthPollMs: 2000,
-      contract: parseContractSettings(env),
     },
     linkListener: parseListener(requireValue(env, 'PREVIEW_LINK_LISTEN')),
     webhookListener: parseListener(requireValue(env, 'PREVIEW_WEBHOOK_LISTEN')),
@@ -143,25 +142,6 @@ function parseImpMemory(env: Readonly<Record<string, string | undefined>>) {
   }
 
   return { impMemoryMib, impMaxMemoryMib };
-}
-
-function parseContractSettings(
-  env: Readonly<Record<string, string | undefined>>,
-): ContractSettings | null {
-  const repos = parseRepos(env['PREVIEW_CONTRACT_REPOS'] ?? '', 'PREVIEW_CONTRACT_REPOS');
-
-  if (repos.size === 0) {
-    return null;
-  }
-
-  return {
-    repos,
-
-    // a run without the model secret would only fail
-    modelSecret: requireValue(env, 'PREVIEW_CONTRACT_MODEL_SECRET'),
-    timeoutMs: requireInteger(env, 'PREVIEW_CONTRACT_TIMEOUT_MINUTES', '10') * 60_000,
-    idleMs: requireInteger(env, 'PREVIEW_CONTRACT_IDLE_MINUTES', '5') * 60_000,
-  };
 }
 
 function parseListener(address: string): Listener {

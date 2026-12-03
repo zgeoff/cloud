@@ -258,42 +258,6 @@ in
       };
     };
 
-    contractRepos = lib.mkOption {
-      type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9_.-]+/([A-Za-z0-9_.-]+|\\*)");
-      default = [ ];
-      example = [ "acme/greenhouse" ];
-      description = ''
-        The repositories whose pull requests run the Agent SDK contract suite, in an imp with the
-        model secret's grant, when they change the SDK's pin, as owner/name or owner/*. Each one
-        needs the service's webhook. Empty turns the run off.
-      '';
-    };
-
-    contractModelSecret = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "preview-model";
-      description = ''
-        The impd secret, for the model API's host, that each contract run's imp is granted. The
-        service's impd token must list it with --grantable.
-      '';
-    };
-
-    contractTimeoutMinutes = lib.mkOption {
-      type = lib.types.ints.positive;
-      default = 10;
-      description = "How long one contract run may take before it fails.";
-    };
-
-    contractIdleMinutes = lib.mkOption {
-      type = lib.types.ints.positive;
-      default = 5;
-      description = ''
-        How long a running preview goes unused before a contract run that finds every slot taken
-        puts it to sleep to take its slot.
-      '';
-    };
-
     webhookSecretFile = lib.mkOption {
       type = lib.types.str;
       description = "A root-only file holding the webhook secret of the GitHub App.";
@@ -317,10 +281,6 @@ in
 
   config = lib.mkIf cfg.enable {
     assertions = [
-      {
-        assertion = cfg.contractRepos == [ ] || cfg.contractModelSecret != null;
-        message = "services.preview.contractModelSecret must name the model secret when contractRepos lists a repository.";
-      }
       {
         assertion = !cfg.spendCap.enable || cfg.impModelSecret != null;
         message = "services.preview.spendCap needs impModelSecret, whose upstream reaches the model route listener.";
@@ -424,12 +384,6 @@ in
           lib.filterAttrs (_: rates: rates != null) cfg.spendCap.prices
         );
         PREVIEW_SPEND_LIMIT_DOLLARS = toString cfg.spendCap.limitDollars;
-      }
-      // lib.optionalAttrs (cfg.contractRepos != [ ]) {
-        PREVIEW_CONTRACT_REPOS = lib.concatStringsSep "," cfg.contractRepos;
-        PREVIEW_CONTRACT_MODEL_SECRET = toString cfg.contractModelSecret;
-        PREVIEW_CONTRACT_TIMEOUT_MINUTES = toString cfg.contractTimeoutMinutes;
-        PREVIEW_CONTRACT_IDLE_MINUTES = toString cfg.contractIdleMinutes;
       };
       serviceConfig = {
         ExecStart = "${cfg.package}/bin/preview-service";

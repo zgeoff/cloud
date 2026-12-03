@@ -28,18 +28,6 @@ test('it keeps a running preview used within the idle timeout', () => {
   expect(planIdleSleeps(imps, 1_800_000, new Date('2026-10-15T09:00:00Z'))).toStrictEqual([]);
 });
 
-test("it never sleeps a contract run's imp, which the wake proxy never sees in use", () => {
-  const imps = [
-    buildMockImpActivity({
-      name: 'pv-sdk-0123456789abcdef',
-      state: 'running',
-      lastUsedAt: new Date('2026-10-15T07:00:00Z'),
-    }),
-  ];
-
-  expect(planIdleSleeps(imps, 1_800_000, new Date('2026-10-15T09:00:00Z'))).toStrictEqual([]);
-});
-
 test('it leaves a preview that already sleeps alone', () => {
   const imps = [
     buildMockImpActivity({

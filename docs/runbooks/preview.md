@@ -25,26 +25,28 @@ host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
    it, add a fine-grained token with Contents read-only on the opted-in repositories and no other
    permission: `op read op://cloud/<github_item>/credential | host_imp secret add gh --kind github`.
 
-2. Add the model secret that each preview imp and each SDK contract run's imp is granted,
-   `preview-model`, from the model credential that nixie uses:
+2. Add the model secret that each preview imp is granted, `preview-model-counted`, from the model
+   credential that nixie uses. Its upstream is the service's model route listener, which counts each
+   preview's spend as [the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes:
 
    ```bash
-   op read op://cloud/nixie-model-credential/credential | host_imp secret add preview-model \
-     --kind custom --hosts api.anthropic.com --header authorization --scheme bearer
+   op read op://cloud/nixie-model-credential/credential | host_imp secret add preview-model-counted \
+     --kind custom --hosts api.anthropic.com --header authorization --scheme bearer \
+     --upstream http://10.88.0.1:18082
    ```
 
-   Expect `host_imp secret ls` to list `preview-model` with the host `api.anthropic.com`. After a
-   model credential rotation, run the same command with `--replace`.
+   Expect `host_imp secret ls` to list `preview-model-counted` with the host `api.anthropic.com`.
+   After a model credential rotation, run the same command with `--replace`.
 
 3. Mint the service's impd token, which manages only the imps named `pv-*` and grants only `gh` and
-   `preview-model`, and write it to the host's encrypted secrets dataset without printing it:
+   `preview-model-counted`, and write it to the host's encrypted secrets dataset without printing
+   it:
 
    ```bash
-   ssh root@geoffcloud 'install -d -m 0700 /var/lib/tank-cloud/host-secrets/preview && podman exec imp-host impz token new preview --scope manage --imps "pv-*" --grantable gh,preview-model | (umask 077 && cat > /var/lib/tank-cloud/host-secrets/preview/imp-token) && test -s /var/lib/tank-cloud/host-secrets/preview/imp-token && echo ok' < /dev/null
+   ssh root@geoffcloud 'install -d -m 0700 /var/lib/tank-cloud/host-secrets/preview && podman exec imp-host impz token new preview --scope manage --imps "pv-*" --grantable gh,preview-model-counted | (umask 077 && cat > /var/lib/tank-cloud/host-secrets/preview/imp-token) && test -s /var/lib/tank-cloud/host-secrets/preview/imp-token && echo ok' < /dev/null
    ```
 
-   Expect `ok`. A token minted before the contract run grants `gh` alone. Let it grant both secrets
-   with `host_imp token set preview --grantable gh,preview-model < /dev/null`.
+   Expect `ok`.
 
 4. Make the webhook secret, store it in the 1Password item `preview-webhook-secret` of the `cloud`
    vault, and send it to the host on SSH's standard input. Skip the `op item create` line when the
@@ -66,10 +68,9 @@ host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
    - Webhook: active, with the URL `https://preview-webhook.geoff.cloud/webhook`, which the stack
      exports as `previewWebhookURL`, and the secret from step 4. Copy the secret from the 1Password
      item into the form.
-   - Repository permissions: Contents read-only, Pull requests read and write, and Commit statuses
-     read and write. GitHub adds Metadata read-only itself. The service reads `preview/compose.yaml`
-     and each pull request's changed files, writes one comment per pull request, and sets the
-     `sdk-contract` status.
+   - Repository permissions: Contents read-only, and Pull requests read and write. GitHub adds
+     Metadata read-only itself. The service reads `preview/compose.yaml` and writes one comment per
+     pull request.
    - Subscribe to events: Pull request, and no other event.
    - Where can this GitHub App be installed: Only on this account.
 
@@ -122,36 +123,16 @@ host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
 ## Cap each preview's model spend
 
 The spend cap puts a counting proxy on each preview's model route, as
-[the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes. It needs a nixie
-release that ships `counting-proxy-linux-x64`, which the host pins by its sha256.
+[the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes. The host config sets
+`services.preview.impModelSecret` to `preview-model-counted`, and turns on
+`services.preview.spendCap` with the model, its prices, the limit and the `counting-proxy-linux-x64`
+package of a nixie release, pinned by its sha256. After the switch in step 7 of
+[Set the service up](#set-the-service-up), expect the unit's log to hold
+`previews: model routes on 10.88.0.1:18082`, with the limit after it.
 
-1. Add the counted model secret, whose upstream is the service's model route listener:
-
-   ```bash
-   op read op://cloud/nixie-model-credential/credential | host_imp secret add preview-model-counted \
-     --kind custom --hosts api.anthropic.com --header authorization --scheme bearer \
-     --upstream http://10.88.0.1:18082
-   ```
-
-   Expect `host_imp secret ls` to list `preview-model-counted`. The SDK contract run keeps
-   `preview-model`, because its suite runs no preview code.
-
-2. Let the service's token grant it:
-   `host_imp token set preview --grantable gh,preview-model,preview-model-counted < /dev/null`.
-
-3. In the host config, set `services.preview.impModelSecret` to `preview-model-counted` and turn on
-   `services.preview.spendCap` with the pinned package, the model, its prices and the limit. Switch
-   the host as step 7 of [Set the service up](#set-the-service-up) does, and expect the unit's log
-   to hold `previews: model routes on 10.88.0.1:18082`, with the limit after it.
-
-4. Remove each preview imp that booted before the switch:
-   `host_imp rm pv-<hash>-<number> < /dev/null` for each `pv-` name that
-   `host_imp ls --json < /dev/null` lists. A link open only wakes a ready imp, so its stack keeps
-   running without the route and with the uncounted grant until it boots again. A boot swaps the
-   grant itself.
-
-5. Open a preview of a repository whose stack takes the route, and ask its app for a model reply.
-   Expect `journalctl -u preview` to hold the proxy's `proxy.started` line under the imp's name.
+To check the cap, open a preview of a repository whose stack takes the route, and ask its app for a
+model reply. Expect `journalctl -u preview` to hold the proxy's `proxy.started` line under the imp's
+name.
 
 A preview past its limit gets a 403 from its proxy on every later model call until its pull request
 closes. Raise `limitDollars` and switch the host to let it go on; the count keeps what it spent.
@@ -201,97 +182,6 @@ services:
 Seed only data written for the preview, never a copy of production data. Each boot starts the stack
 on empty volumes, so the seed runs once per build. A preview of a push builds the new commit's
 `preview/compose.yaml`, so a pull request can change its own preview.
-
-## Run the SDK contract suite on a pull request
-
-The preview service runs a repository's SDK contract suite on each pull request that changes the
-version of `@anthropic-ai/claude-agent-sdk` in its `package.json` or `bun.lock`. To have a
-repository take part, list it in the host's `services.preview.contractRepos` and install the preview
-GitHub App on it. The service starts an imp for each run, and the imp runs
-`NIXIE_SDK_CONTRACT=1 bun test evals/sdk-contract` at the pull request's head commit, so the
-repository needs that folder and a `bun.lock`.
-[The SDK contract run](../architecture/workloads/preview.md#the-sdk-contract-run) describes each
-step of a run.
-
-### Check a run live
-
-Do these steps after [Set the service up](#set-the-service-up) and a host switch. Run the
-[`host_imp`](#previews) helper from a machine on the tailnet.
-
-1. Open a pull request that changes the SDK's version, in a repository that
-   `services.preview.contractRepos` lists. Expect the head commit's `sdk-contract` status to read
-   `Running the SDK contract suite` within a minute, and `host_imp ls` to show one
-   `pv-sdk-<run_hash>` imp, where `<run_hash>` is a hash of the repository and the commit.
-2. Wait for the run to end, about 5 minutes. Expect the status to turn success or failure with the
-   suite's counts, such as `18 pass, 0 fail`, and `host_imp ls` to show no `pv-sdk-` imp.
-3. Open a pull request that leaves the SDK's version alone. Expect its head commit to get no
-   `sdk-contract` status.
-
-The service compares the whole pull request with its base branch, so each push to a pull request
-that changes the SDK's version starts a run on the new head.
-
-### Move the run's Bun release
-
-Move the run's Bun release when a run's status reads
-`The repository pins Bun <repo_version>, but the run installs Bun <service_version>`. The run reads
-the repository's pin from `.bun-version` and from the `packageManager` field of `package.json`, and
-stops before `bun install` when either pin differs from the release the service installs. The
-service installs one release for every repository in `services.preview.contractRepos`, so a
-repository that keeps the old pin fails its next run after the move.
-
-1. Set `version` in [`bun-release.ts`](../../packages/preview/bun-release.ts) to `<repo_version>`.
-2. Set `sha256` in the same file to the sha256 of the npm tarball that the run downloads, from this
-   command's output:
-
-   ```bash
-   curl -fsSL https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-<repo_version>.tgz | sha256sum
-   ```
-
-3. Check the pin against the registry. Expect no `check-preview-bun:` line. CI runs the same check.
-
-   ```bash
-   bun run check:preview-bun
-   ```
-
-4. Merge the change.
-5. Switch the host with [`bun run ops:switch-host`](./ops.md#bun-run-opsswitch-host).
-6. Push a commit to the pull request whose run stopped. Expect its new head's `sdk-contract` status
-   to report the suite's counts, such as `18 pass, 0 fail`.
-
-### Read a run that waits or fails
-
-A run waits while every preview slot is taken: `services.preview.slots` sets the number of imps the
-service aims to run at once. The service never puts a run's imp to sleep, so a preview that opens
-during a run starts beside it, past that number. A waiting run's status reads
-`Waiting for a free preview slot`, and the service tries the run again each minute. On each try, the
-service puts to sleep a preview that nobody used for `services.preview.contractIdleMinutes`, and
-starts the run in its slot. For what counts as a preview's use, see
-[Slots and sleep](../architecture/workloads/preview.md#slots-and-sleep).
-
-The service's journal holds the tail of each run's output, and the line
-`asleep to free a slot for the SDK contract run` for each preview that a run put to sleep. Read it
-with:
-
-```bash
-ssh root@geoffcloud journalctl -u preview -n 100 --no-pager
-```
-
-When the status reads `The run's imp did not start`, read impd's refusal at the end of the status. A
-refused grant means the service's imp token lacks `preview-model` in its `--grantable` list: set the
-list with step 3 of [Set the service up](#set-the-service-up), adding `preview-model-counted` when
-the spend cap is on.
-
-When the status reports an exit code and no counts, the run failed before the suite printed its
-counts. Read the run's output in the journal for the step that failed, such as the `git fetch` of
-the head commit, or a `bun.lock` that `bun install --frozen-lockfile` refuses.
-
-When a journal line ends `(the App needs statuses=write)`, the preview GitHub App lacks Commit
-statuses write, which GitHub needs for every status the service sets. Add that permission on the
-App's Permissions page, as in step 5 of [Set the service up](#set-the-service-up), then accept the
-new permission on the installation's page. The service never retries a final status that GitHub
-refuses this way: it removes the run's imp and ends the run. The run's last journal line holds the
-run's result, then `the status was not posted`, then GitHub's refusal, and the commit's
-`sdk-contract` status stays as it was.
 
 ## Check a preview live
 

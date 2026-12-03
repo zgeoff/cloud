@@ -10,7 +10,6 @@ import { makeLinkHandler } from './make-link-handler.ts';
 import { makeSlotLock } from './make-slot-lock.ts';
 import { makeSpendHandler } from './make-spend-handler.ts';
 import { makeWebhookHandler } from './make-webhook-handler.ts';
-import { runContractRetries } from './run-contract-retries.ts';
 import { runEgressUpdate } from './run-egress-update.ts';
 import { runIdleSweep } from './run-idle-sweep.ts';
 import type { PreviewDeps } from './types.ts';
@@ -20,9 +19,6 @@ export function startPreviewService(config: PreviewConfig): { readonly stop: () 
 
   // a boot runs only inside the process that started it, so none survives a restart
   const interrupted = store.updateInterruptedBoots();
-
-  // so does a contract run, which the first retry starts over
-  const requeued = store.updateInterruptedContractRuns();
 
   const spendProxies =
     config.spend === null
@@ -41,7 +37,6 @@ export function startPreviewService(config: PreviewConfig): { readonly stop: () 
     github: buildGitHubClient('https://api.github.com', config.githubApp, systemClock.now),
     webhookSecret: config.webhookSecret,
     pendingBoots: new Set(),
-    pendingRuns: new Set(),
     withSlotLock: makeSlotLock(),
     now: systemClock.now,
     sleep: systemClock.sleep,
@@ -60,10 +55,9 @@ export function startPreviewService(config: PreviewConfig): { readonly stop: () 
   const sweep = setInterval(() => {
     void runIdleSweep(deps);
     void spendProxies?.removeIdle();
-    runContractRetries(deps);
   }, config.sweepIntervalMs);
 
-  deps.log(`previews: the last stop failed ${interrupted} boots and requeued ${requeued} runs`);
+  deps.log(`previews: the last stop failed ${interrupted} boots`);
 
   deps.log(
     `previews: links on ${config.linkListener.hostname}:${config.linkListener.port}, webhook on ${config.webhookListener.hostname}:${config.webhookListener.port}`,
@@ -78,7 +72,7 @@ export function startPreviewService(config: PreviewConfig): { readonly stop: () 
       const spend = await spendServer;
 
       await Promise.all([linkServer.stop(), webhookServer.stop(), spend?.stop()]);
-      await Promise.allSettled([...deps.pendingBoots, ...deps.pendingRuns]);
+      await Promise.allSettled(deps.pendingBoots);
       await spendProxies?.removeAll();
 
       store.close();

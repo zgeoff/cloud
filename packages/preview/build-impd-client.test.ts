@@ -266,18 +266,6 @@ test('#runCommand returns the output of both streams in the order impd sent them
   expect(result).toStrictEqual({ code: 1, output: 'pulling seed\nseed: exited 1\n' });
 });
 
-test('#runCommand starts no command once its signal has aborted', async () => {
-  const ctx = setupTest();
-
-  await ctx.impd.seedImp({ name: 'pv-0a1b2c3d-7' });
-
-  const result = ctx.client.runCommand('pv-0a1b2c3d-7', ['true'], { signal: AbortSignal.abort() });
-
-  await expect(result).toReject();
-
-  expect(ctx.impd.calls).toStrictEqual([]);
-});
-
 test('#runCommand rejects with impd error code for an imp impd does not know', () => {
   const ctx = setupTest();
 

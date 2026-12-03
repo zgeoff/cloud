@@ -808,9 +808,6 @@ in
         };
       };
     };
-    # nixie's pull requests that change the Agent SDK's pin run its SDK contract suite
-    contractRepos = [ "zgeoff/nixie" ];
-    contractModelSecret = "preview-model";
     # the imp-base release that images/agent/Dockerfile builds on; the imp release pin moves both
     impRegistryImage = "ghcr.io/zgeoff/imp-base:8.14.0@sha256:8cc69a5e922bbe98c492bd726c1b63e17957d64ce0438eba7821f723b41ef552";
     webhookSecretFile = "/var/lib/tank-cloud/host-secrets/preview/webhook-secret";
