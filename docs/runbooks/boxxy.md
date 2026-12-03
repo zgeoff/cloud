@@ -89,7 +89,7 @@ items, with their copies, before the PR that adds the lines merges.
    Secret and CronJob, and changes nothing else. Without the `BOXXY_RESTIC_*` and `BOXXY_R2_*`
    variables, the server deploys with no backup.
 
-4. Merge the PR. `Deploy prod` applies it, since every step is a create.
+4. Merge the PR. the `deploy` job applies it, since every step is a create.
 5. Check that the pod is up and its listeners started:
 
    ```bash
@@ -132,8 +132,8 @@ section and does not start.
    the Secret `boxxy-door-tunnel-token`. Expect it to replace the ConfigMap `boxxy-config` and
    update the StatefulSet, and to change nothing else.
 
-2. Merge it. The guard of `Deploy prod` holds the plan, because the plan creates a tunnel's routes,
-   a DNS record and an Access application. Read the held plan and dispatch it, as
+2. Merge it. The guard of the `deploy` job holds the plan, because the plan creates a tunnel's
+   routes, a DNS record and an Access application. Read the held plan and apply it, as
    [the prod apply runbook](./prod-apply.md#answer-a-held-run) says.
 3. Check the route from any machine:
 
@@ -187,7 +187,7 @@ configuration's `serviceTokensFile` and does not start.
 3. Run `bun run preview`. Expect it to create the ConfigMap `boxxy-service-tokens`, or to replace it
    when the field held a client already. Expect it to replace the ConfigMap `boxxy-config` the first
    time, and to update the StatefulSet.
-4. Merge it. `Deploy prod` applies it once CI passes on `main`, and the pod `boxxy-0` rolls.
+4. Merge it. the `deploy` job applies it once CI passes on `main`, and the pod `boxxy-0` rolls.
 5. Check the server's start log:
 
    ```bash
@@ -446,8 +446,8 @@ notice sent without sending it.
 
 5. Run `bun run preview`. Expect it to replace the Secret `boxxy-tokens` and the gateway's
    `atc-gateway-service-tokens` Secret, and to update the StatefulSet and the gateway's Deployment.
-6. Merge it. `Deploy prod` rolls `boxxy-0` and the gateway. Until a session registers, each notice
-   waits, and `boxxy runner status` shows `no-notice-session` as the last notice error.
+6. Merge it. the `deploy` job rolls `boxxy-0` and the gateway. Until a session registers, each
+   notice waits, and `boxxy runner status` shows `no-notice-session` as the last notice error.
 7. In the notice session, register the session's own gateway ID, once. The owner listener has no
    route, so [reach the owner listener](#reach-the-owner-listener) first:
 
@@ -471,18 +471,18 @@ no restart of the server. A rename keeps the session's ID, so it needs no new re
    `deploy/boxxy/server.ts`. The `boxxy image` workflow publishes the new commit's image. A rules
    change needs no image: it is a pull request to the rules repository.
 2. In a PR, set `boxxy.image` in `infra/Pulumi.prod.yaml` to the new tag and digest.
-3. Merge it. `Deploy prod` rolls `boxxy-0`; the server is down for the restart.
+3. Merge it. the `deploy` job rolls `boxxy-0`; the server is down for the restart.
 
 ## Rotate a token
 
 1. Mint a new value with `openssl rand -hex 32` (for the atc token, `atcs_` and that value, as
    [the service token](#the-service-token-at-the-atc-gateway) says), and put it in the item in
    `cloud` and in its `cloud-deploy` copy.
-2. [Apply by hand](./workflows.md#apply-by-hand) from `main`. The `Deploy prod` job applies only a
-   new commit, so it never runs for a change in 1Password alone. Both drift checks and the preview
-   show the Secret `boxxy-tokens` replaced, and for the worker token impd's secret `boxxy` updated.
-   A new atc token also replaces the gateway's `atc-gateway-service-tokens` Secret. Expect nothing
-   else.
+2. [Apply by hand](./workflows.md#apply-by-hand) from `main`. The `deploy` job of the `Main`
+   workflow applies only a new commit, so it never runs for a change in 1Password alone. Both drift
+   checks and the preview show the Secret `boxxy-tokens` replaced, and for the worker token impd's
+   secret `boxxy` updated. A new atc token also replaces the gateway's `atc-gateway-service-tokens`
+   Secret. Expect nothing else.
 3. The new Secret rolls `boxxy-0`, and the old token stops working once the new pod is ready. The
    gateway's new Secret rolls the gateway.
 

@@ -298,8 +298,8 @@ secrets file.
    Expect
    `["connector_credentials","definitions_export_app_key","deployment_key","impd_token","settings"]`.
 
-3. Commit the file through a PR. Once CI passes on `main`, the `Deploy prod` workflow applies it
-   ([prod apply](./prod-apply.md)).
+3. Commit the file through a PR. Once CI passes on `main`, the `deploy` job of the `Main` workflow
+   applies it ([prod apply](./prod-apply.md)).
 
 When the pod's age identity changes, put its public half in `deploy/nixie/.sops.yaml`, then run
 `sops_nixie updatekeys -y secrets.sops.yaml`.
@@ -328,16 +328,16 @@ When the pod's age identity changes, put its public half in `deploy/nixie/.sops.
    When the release changes `apps/model-gateway` in nixie, also pin the gateway in
    `nixos/packages/model-gateway.nix` to the same release, in the same PR. Before you merge it, copy
    the gateway's store, as [roll the gateway back](./model-gateway.md#roll-the-gateway-back)
-   describes. Once the PR merges, the `Deploy prod` workflow applies the new image with no step 2 by
-   hand, so switch the host with `bun run ops:switch-host` as soon as that run ends. Until the
-   switch, nixie refuses the older gateway's status and stays paused with the cause `spending`, and
-   the switch clears the pause. When the PR also changes `deploy/nixie/config.yaml`, the guard holds
-   the run ([prod apply](./prod-apply.md#answer-a-held-run)). Switch the host first, then dispatch
-   the held run, so nixie never runs against the older gateway.
+   describes. Once the PR merges, the `deploy` job of the `Main` workflow applies the new image with
+   no step 2 by hand, so switch the host with `bun run ops:switch-host` as soon as that run ends.
+   Until the switch, nixie refuses the older gateway's status and stays paused with the cause
+   `spending`, and the switch clears the pause. When the PR also changes `deploy/nixie/config.yaml`,
+   the guard holds the run ([prod apply](./prod-apply.md#answer-a-held-run)). Switch the host first,
+   then apply the held plan, so nixie never runs against the older gateway.
 
-2. Wait for the `Deploy prod` run that the merge starts, and read it as
-   [prod apply](./prod-apply.md) describes. To apply by hand instead, follow the steps for an apply
-   by hand in `AGENTS.md`. Preview and apply with these commands:
+2. Wait for the `Main` run that the merge starts, and read it as [prod apply](./prod-apply.md)
+   describes. To apply by hand instead, follow the steps for an apply by hand in `AGENTS.md`.
+   Preview and apply with these commands:
 
    ```bash
    bun run preview -- --refresh
@@ -396,7 +396,7 @@ record the claim before you start, so that you can show the same volume came bac
    Expect the class `local-path-retain`, the reclaim policy `Retain` on the volume of
    `data-nixie-0`, and `nixie.db` and `keys.db` in the list.
 
-4. Dispatch the held run, as step 2 of [Answer a held run](./prod-apply.md#answer-a-held-run)
+4. Apply the held plan, as step 2 of [Answer a held run](./prod-apply.md#answer-a-held-run)
    describes, and watch it finish.
 5. Run the three commands of step 3 again. Expect the same claim UID and volume, and `nixie.db` and
    `keys.db` at least as large as before.
@@ -405,16 +405,16 @@ record the claim before you start, so that you can show the same volume came bac
    schema version as before the replace.
 
 If the run fails after the delete, the claim and its volume stay, and nixie has no pod. Fix the
-cause and dispatch again. The new StatefulSet mounts the same claim.
+cause and apply again. The new StatefulSet mounts the same claim.
 
 ## Check a deploy
 
-The `Deploy prod` workflow runs nixie's API check and nixie's own prod doctor after each apply. Read
-their failures with [the prod apply runbook](./prod-apply.md). Two more checks prove a deploy end to
-end. Run both after each deploy or upgrade of nixie, from a repo checkout on a tailnet device that
-reaches `root@geoffcloud` over SSH. Neither writes to nixie's conversation. The stream check revokes
-the device session it enrols, and the sandbox check removes the imp it creates. CI never runs them,
-because they need the live host.
+The `deploy` job of the `Main` workflow runs nixie's API check and nixie's own prod doctor after
+each apply. Read their failures with [the prod apply runbook](./prod-apply.md). Two more checks
+prove a deploy end to end. Run both after each deploy or upgrade of nixie, from a repo checkout on a
+tailnet device that reaches `root@geoffcloud` over SSH. Neither writes to nixie's conversation. The
+stream check revokes the device session it enrols, and the sandbox check removes the imp it creates.
+CI never runs them, because they need the live host.
 
 **CAUTION:** A check that stops early can leave its session or its imp behind. The stream check
 prints the ID of a session it could not revoke: revoke it from nixie's device list. The sandbox
@@ -581,7 +581,7 @@ device enrolled after the set is lost. Back up first if the current data still m
 
    Expect `cronjob.batch/nixie-backup patched`, then no output from the second command. When it
    prints a Job, a backup run is still running: run the second command again until it prints
-   nothing. A `Deploy prod` run can set `suspend` back to `false`, so start none until step 4.
+   nothing. A `Main` run can set `suspend` back to `false`, so start none until step 4.
 
 3. Restore with `deploy/nixie/restore-job.yaml`, whose `nixie restore` checks both databases before
    it replaces either. The Job runs the stopped StatefulSet's nixie image in place of `NIXIE_IMAGE`.

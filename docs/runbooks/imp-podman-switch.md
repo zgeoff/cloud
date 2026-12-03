@@ -23,9 +23,9 @@ Check each of these before you start:
 - The nixie that runs in the cluster accepts impd 6. The switch script reads the impd majors that
   the running nixie release's imp adapter accepts, and refuses the switch when 6 is not among them
   ([Switch the host](./workflows.md#switch-the-host)). nixie 0.49.2 accepts impd 6.
-- A green `NixOS checks` run on `main` covers the merge commit. Dispatch one with
-  `bun run ops:nixos-checks` when the nightly run has not.
-- No `Deploy prod` run is in progress, and the last one on the merge commit passed.
+- A green push or scheduled `Main` run on `main` covers the merge commit. Dispatch one with
+  `bun run ops:main-run -- --tests nixos-checks` when none has.
+- No `Main` run is in progress, and the last one on the merge commit passed.
 - The owner approved the window. Every awake imp sleeps for the switch, and each wakes on its next
   request.
 
@@ -145,8 +145,8 @@ reaches `root@geoffcloud` over SSH. A failure in any of them is a reason to
    Expect `COPY-INFO` with `integrity ok`, `impVersion 6.0.2` and an `image` line for
    `imp-host:6.0.2`, then an error that ends
    `usage: restore-impd-db /root/imp-db-backups/<copy> <generation>`. Do not run a restore: it is
-   one-way and needs the owner's approval. The restore rehearsal in `NixOS checks` restores a copy
-   into imp 6.0.2 under Podman.
+   one-way and needs the owner's approval. The restore rehearsal in the `nixos-checks` job restores
+   a copy into imp 6.0.2 under Podman.
 
 5. Check the atc daemon's impd token through the credential installer, from a machine where `op`
    reads the `cloud` vault:
@@ -197,7 +197,7 @@ and `boxxy` too, which removes both workloads until the next apply that sets the
 volumes use `local-path-retain`, so their data stays on the host. Get the owner's approval first.
 Without it, skip this step and apply nothing until impd runs the newer imp again. The guard holds
 its run, because the plan deletes each `impz` resource. Read the plan, expect the `impz` deletes,
-and the pepys and boxxy deletes when the pull request unsets them, and dispatch it as
+and the pepys and boxxy deletes when the pull request unsets them, and apply it as
 [Answer a held run](./prod-apply.md#answer-a-held-run) says. Each secret and token stays in impd,
 because the program declares them with `retainOnDelete`.
 
@@ -249,7 +249,7 @@ because the program declares them with `retainOnDelete`.
    Then set the grantable list of each token from the record again, `atc-cloud` and `preview`
    included, and grant each secret again as steps 3 and 4 of that section do.
 
-5. Revert the bump's pull request on `main` with a pull request of its own. `Deploy prod` then
+5. Revert the bump's pull request on `main` with a pull request of its own. the `deploy` job then
    applies the egress-deny NetworkPolicy and nixie's imp config for `docker0` again, and the next
    host switch from `main` keeps imp 5.0.0.
 
@@ -282,7 +282,7 @@ of `atc-cloud` and `preview`, and every other grant and token needs the secret n
    upstream and the imps they are granted to. For each of those imps, record the methods and paths
    of its grants with `impz grants <imp_name> --filters`.
 
-2. Let `Deploy prod` apply the change of the address. Expect its plan to update `op-connect`,
+2. Let the `deploy` job apply the change of the address. Expect its plan to update `op-connect`,
    `preview-model-counted`, `atc-cloud` and `preview`, and `boxxy` and `pepys-telemetry` when impd
    holds them, because their upstreams sit on the same bridge.
 

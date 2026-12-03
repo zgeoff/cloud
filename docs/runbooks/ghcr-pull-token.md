@@ -26,9 +26,9 @@ never pass it to `kubectl create secret docker-registry` or to `crictl pull --cr
 
 ## Rotate the token
 
-**CAUTION:** An apply changes the live estate. Check that no `Deploy prod` run is in progress first
-(`gh run list --workflow deploy-prod.yml --status in_progress`), because two applies at once race on
-the stack.
+**CAUTION:** An apply changes the live estate. Check that no `Main` run is in progress first
+(`gh run list --workflow main.yml --event push --status in_progress`), because two applies at once
+race on the stack.
 
 1. In GitHub's [personal access tokens (classic)](https://github.com/settings/tokens), generate a
    token with the scope `read:packages` only and an expiry date. Keep the old token until the last

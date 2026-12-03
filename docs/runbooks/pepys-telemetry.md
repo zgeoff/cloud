@@ -222,7 +222,7 @@ document only for a machine whose user the owner trusts with that.
    rules against sample documents. The check against impd's own keys runs in the preview, once the
    program has read them from impd, and fails it.
 
-4. Merge the pull request. The `Deploy prod` run of the merge replaces the ConfigMap
+4. Merge the pull request. The `Main` run of the merge replaces the ConfigMap
    `pepys-forwarder-issuers` and rolls ingest, with no hold.
 5. Check that ingest rolled:
 

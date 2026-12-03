@@ -41,7 +41,8 @@ bun run test:scripts
 ```
 
 CI runs these plus the type-aware lint, gitleaks, the Go checks and the Docker-based linters. The
-NixOS checks run nightly and gate the host switch.
+NixOS checks run on `main` after a merge that changes their inputs, and nightly. They gate the host
+switch.
 
 ## Layout
 

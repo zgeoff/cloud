@@ -8,9 +8,9 @@ it, so that when one of those changes, you edit only [`scripts/ops.sh`](../../sc
 
 A verb runs the command it wraps unchanged and passes its exit code through. Every check the wrapped
 script makes still runs. No script checks the preconditions listed under each verb, so check them
-yourself. While a `Deploy prod` run is queued or in progress, `up` and `cancel-prod-lock` exit 1 and
-name each such run, since either verb would fight that run for the prod stack. The check counts each
-run that GitHub shows in a status before completion: in progress, queued, waiting, pending or
+yourself. While a `Main` run of a push is queued or in progress, `up` and `cancel-prod-lock` exit 1
+and name each such run, since either verb would fight that run for the prod stack. The check counts
+each run that GitHub shows in a status before completion: in progress, queued, waiting, pending or
 requested. A verb exits 2 on a usage error, such as a wrong number of arguments or a malformed one.
 
 **CAUTION:** Every verb but a dry run acts on the live estate or on GitHub. Read the preconditions
@@ -24,7 +24,7 @@ bun run ops:cancel-prod-lock -- --dry-run --yes
 ```
 
 ```text
-check: no Deploy prod run of zgeoff/cloud is queued or in progress
+check: no Main run of a push of zgeoff/cloud is queued or in progress
 run in <checkout>/infra: op run --env-file=../.env -- pulumi cancel --stack prod --yes
 ```
 
@@ -45,11 +45,11 @@ bun run ops:switch-host -- --stop-ordinary-page-imps  # switch in the hugetlb po
 
 - Wraps `bash scripts/switch-geoffcloud.sh`, which reaches the host in `GEOFFCLOUD_HOST`, or
   `root@geoffcloud`.
-- Before the switch, the script checks for a clean `main` that matches `origin/main`, a green
-  `NixOS checks` run that covers the commit, the atc daemon and gateway majors, the impd majors
-  nixie accepts, the secret kinds impd stores against those the atc daemon accepts, and a k3s
-  restart. After the switch, it checks nixie's readiness, impd's image folders and the hugetlb pool.
-  Look up a refusal in [Switch the host](./workflows.md#switch-the-host).
+- Before the switch, the script checks for a clean `main` that matches `origin/main`, a green `Main`
+  run that covers the commit, the atc daemon and gateway majors, the impd majors nixie accepts, the
+  secret kinds impd stores against those the atc daemon accepts, and a k3s restart. After the
+  switch, it checks nixie's readiness, impd's image folders and the hugetlb pool. Look up a refusal
+  in [Switch the host](./workflows.md#switch-the-host).
 - After every check passes, the script pushes the tag `deployed/host` on `origin` to the switched
   commit, so you need push access to `zgeoff/cloud`.
 - Before a switch that changes imp, copy impd's database with
@@ -58,35 +58,23 @@ bun run ops:switch-host -- --stop-ordinary-page-imps  # switch in the hugetlb po
 - Pass `--stop-ordinary-page-imps` only in the hugetlb pool's window that the owner approved: it
   stops each imp on 4 KiB pages, which ends its processes and sessions and keeps its disk.
 
-## `bun run ops:deploy-prod`
+## `bun run ops:main-run`
 
-Dispatches the `Deploy prod` workflow on `main` for a held run.
-
-```bash
-bun run ops:deploy-prod -- <full commit of main's tip>
-```
-
-- Wraps `gh workflow run deploy-prod.yml -R zgeoff/cloud --ref main -f revision=<commit>`.
-- The verb refuses a commit that is not 40 lowercase hex characters. The workflow refuses a revision
-  that is not `main`'s tip or that has no green CI run.
-- Read the held plan in full first. For a held run, see [the prod apply job](./prod-apply.md).
-
-## `bun run ops:nixos-checks`
-
-Dispatches the `NixOS checks` workflow, on `main` by default.
+Dispatches the `Main` workflow, on `main` by default.
 
 ```bash
-bun run ops:nixos-checks                    # on main, before a host switch
-bun run ops:nixos-checks -- <branch>        # on a pushed branch
-bun run ops:nixos-checks -- --force         # on main, building even a covered commit
+bun run ops:main-run                                  # on main, before a host switch
+bun run ops:main-run -- <branch>                      # on a pushed branch
+bun run ops:main-run -- --tests 'nixos-checks images' # only the named slow tests
 ```
 
-- Wraps `gh workflow run nixos-checks.yml -R zgeoff/cloud --ref <branch>`, with `-f force=true` for
-  `--force`.
-- A run skips the build when an earlier run covers the commit or built the same derivations. See
+- Wraps `gh workflow run main.yml -R zgeoff/cloud --ref <branch>`, with `-f tests=<names>` for
+  `--tests`.
+- A dispatch with no `--tests` runs every slow test but the `daily` ones. A dispatch deploys nothing
+  and stores no image: its jobs run on a push only.
+- A host switch reads only a green push or scheduled run on `main`. A dispatch checks the change and
+  gates nothing. See
   [Check the host before a switch](./workflows.md#check-the-host-before-a-switch).
-- A host switch reads only a green run on `main`. A run on a branch checks the change and gates
-  nothing.
 
 ## `bun run ops:preview`
 
@@ -109,7 +97,7 @@ bun run ops:up -- --yes
 ```
 
 - Wraps `bun run up` from the checkout's root, with the flags you pass after `--`.
-- The verb refuses while a `Deploy prod` run is queued or in progress.
+- The verb refuses while a `Main` run of a push is queued or in progress.
 - Follow the bracket in [AGENTS.md](../../AGENTS.md#pulumi-applies): a drift check from the
   `deployed/prod` tag, a preview from a clean `main` that shows only the reviewed changes, the
   apply, a second drift check, then the tag move.
@@ -149,7 +137,7 @@ Never put a secret in the command. Send the secret on stdin, as the second examp
 ## `bun run ops:cancel-prod-lock`
 
 Clears a stale lock on the prod stack's Pulumi state, which an apply or a refresh leaves when it
-dies before it finishes. A preview takes no lock. A `Deploy prod` run that is cancelled or times out
+dies before it finishes. A preview takes no lock. A `deploy` job that is cancelled or times out
 during its refresh or apply clears its own lock. Use this verb for a lock that a run's runner left
 when it died, or that a command run by hand left.
 
@@ -159,7 +147,7 @@ bun run ops:cancel-prod-lock -- --yes
 
 - Wraps `pulumi cancel --stack prod` under `op run --env-file=../.env`, from `infra/`, with the
   flags you pass after `--`.
-- The verb refuses while a `Deploy prod` run is queued or in progress.
+- The verb refuses while a `Main` run of a push is queued or in progress.
 - The scheduled drift check on the host only previews, so it never holds the Pulumi lock.
 
 **CAUTION:** `pulumi cancel` ends the update that holds the lock, and a live update stops half

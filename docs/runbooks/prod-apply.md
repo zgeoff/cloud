@@ -1,12 +1,12 @@
 # The prod apply job
 
-The `Deploy prod` workflow applies each merged change to a Pulumi input once CI passes on `main`,
-unless its guard holds the plan for a person.
+The `deploy` job of the `Main` workflow applies each merged change to a Pulumi input once CI passes
+on `main`, unless its guard holds the plan for a person.
 [Infrastructure as code](../architecture/infrastructure-as-code.md#the-apply-job) describes how it
 decides, what the guard holds, and why. Use this runbook to set the job up, read a run, and answer a
 held one.
 
-**CAUTION:** An apply changes the live estate. Read every held plan in full before you dispatch it.
+**CAUTION:** An apply changes the live estate. Read every held plan in full before you apply it.
 
 ## What holds what
 
@@ -14,9 +14,9 @@ held one.
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | the 1Password vault `cloud-deploy`            | a copy of each item `.env` references, under the same item and field names                                     |
 | a 1Password service account                   | read access to `cloud-deploy` only                                                                             |
-| the GitHub environment `prod`                 | the branch policy `main`; the secret `OP_SERVICE_ACCOUNT_TOKEN`, the account's token                           |
-| the `prod` environment's variables            | `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE`, the federated identity's two values                            |
-| a Tailscale federated identity (made by hand) | scope Auth Keys (write), tag `tag:cloud-deploy`, trusted for the `prod` environment                            |
+| the GitHub environment `release`              | the branch policy `main`; the secret `OP_SERVICE_ACCOUNT_TOKEN`, the account's token                           |
+| the `release` environment's variables         | `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE`, the federated identity's two values                            |
+| a Tailscale federated identity (made by hand) | scope Auth Keys (write), tag `tag:cloud-deploy`, trusted for the `release` environment                         |
 | the tailnet policy (Pulumi)                   | the tag `tag:cloud-deploy`, owned by admins and itself; its grants, to k3s's API, Grafana and impd             |
 | the tag `deployed/prod`                       | the last revision applied, lightweight, set once by hand in step 5, then moved only by the job after it passes |
 
@@ -34,17 +34,17 @@ Do these once, in order. Steps 1 to 3 need no change to the repo.
    Put nothing else in the vault.
 
 2. Create a service account with read access to `cloud-deploy` and no other vault. In GitHub, create
-   the environment `prod` under the repo's settings. Limit its deployment branches to `main`, and
+   the environment `release` under the repo's settings. Limit its deployment branches to `main`, and
    add the account's token as the environment secret `OP_SERVICE_ACCOUNT_TOKEN`. Never paste the
    token into a terminal command line.
 3. Apply the tailnet policy that adds `tag:cloud-deploy`, by hand, as
    [workflows](./workflows.md#apply-by-hand) describes. Have the owner review its policy diff first.
 4. In the Tailscale admin console's
    [trust credentials](https://console.tailscale.com/admin/settings/trust-credentials), add a
-   credential of type OpenID Connect: issuer GitHub, subject `repo:<owner>/<repo>:environment:prod`
-   for this repo, scope Auth Keys (write) only, tag `tag:cloud-deploy` only. Add its client ID and
-   audience to the `prod` environment as the variables `TS_DEPLOY_CLIENT_ID` and
-   `TS_DEPLOY_AUDIENCE`.
+   credential of type OpenID Connect: issuer GitHub, subject
+   `repo:<owner>/<repo>:environment:release` for this repo, scope Auth Keys (write) only, tag
+   `tag:cloud-deploy` only. Add its client ID and audience to the `release` environment as the
+   variables `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE`.
 5. [Set `deployed/prod`](#set-deployedprod-once) at the last revision applied by hand.
 
 The next push to `main` that changes a Pulumi input runs the whole job. Until step 5, every run
@@ -76,13 +76,12 @@ moves the tag, and so does each [apply by hand](./workflows.md#apply-by-hand).
 ## Read a run
 
 ```bash
-gh run list --workflow deploy-prod.yml --limit 5
+gh run list --workflow main.yml --event push --limit 5
 gh run view <run_id> --log
 ```
 
 Each run's name holds the commit it decides on. Read the commit there, not in the run's head commit:
-GitHub sets a CI-started run's head commit to main's tip when the run starts, so a run for one merge
-shows the next merge's commit when the two land minutes apart.
+a push run's head commit is the merge it ran for.
 
 A run that applied ends its summary with `deployed/prod moved to <revision>.`, and its log shows
 both drift checks. Link the run on the PR or issue as the record of the apply. A run whose decision
@@ -144,8 +143,8 @@ The step `Apply` shows `run-sandbox-image-job: started job.batch/<job_name>`, th
 the update of `kubernetes:apps/v1:StatefulSet nixie`. When the Job fails, the step logs
 `run-sandbox-image-job: job.batch/<job_name> failed (<reason>), so nixie's sandbox images are not all in impd and nixie does not roll`,
 the apply fails with nixie still on its old release, and the run posts `The prod apply failed`. Fix
-the cause given in the Job's log, as [nixie's runbook](./nixie.md#failures) describes, then dispatch
-the run again.
+the cause given in the Job's log, as [nixie's runbook](./nixie.md#failures) describes, then the run
+again.
 
 A run whose apply job ended cancelled before its first step found the queue full: GitHub keeps at
 most 100 waiting runs and cancels any more. It still posts `The prod apply failed` to Discord. Check
@@ -163,9 +162,9 @@ Clear that lock with `bun run ops:cancel-prod-lock`, after you check its precond
 ## Answer a held run
 
 A held run ends green after the step `Decide the outcome`, which prints
-`The guard held the apply. To apply this plan, dispatch Deploy prod on main with revision <revision>.`
-as a notice. Discord shows `The prod apply is held for a manual dispatch`, and the run's summary
-lists each reason. The next push's run starts once the held run ends.
+`The guard held the apply. To apply this plan, apply revision <revision> by hand: docs/runbooks/workflows.md#apply-by-hand.`
+as a notice. Discord shows `The prod apply is held for a manual apply`, and the run's summary lists
+each reason. The next push's run starts once the held run ends.
 
 1. Read the held plan. Run a preview from a clean checkout of the held revision to see each change
    in full:
@@ -175,27 +174,17 @@ lists each reason. The next push's run starts once the held run ends.
    bun run preview -- --refresh --diff
    ```
 
-2. To apply it, dispatch the workflow on `main` with main's tip, which must be the held revision.
-   The dispatch refuses a revision that has no green CI run of a push to `main`:
-
-   ```bash
-   gh workflow run deploy-prod.yml --ref main -f revision="$(git rev-parse origin/main)"
-   ```
-
-   The dispatched run previews again and applies whatever it plans, with no guard. If `main` moved
-   on, answer the newest held run instead: its plan holds every change since the tag. A push to
-   `main` while your dispatch waits joins the same queue without replacing it, and its run decides
-   and guards on its own commit once its turn comes.
+2. To apply it, [apply it by hand](./workflows.md#apply-by-hand) from a clean checkout of the held
+   revision. The next push's run decides and guards on its own commit, and its plan holds every
+   change since the tag, so apply before it or after it, and never while a `deploy` job runs.
 
 3. To drop the change, revert it in a PR. The revert's own run then finds nothing to hold.
 
-Never dispatch a held plan that replaces imp's `tag:imp` key, which the apply writes into the
-`cloud` vault. The job's account cannot write that vault, so the dispatched apply fails partway and
-the vault keeps the old value. [Apply it by hand](./workflows.md#apply-by-hand), from a 1Password
-session that writes the `cloud` vault.
+Apply a held plan that replaces imp's `tag:imp` key from a 1Password session that writes the `cloud`
+vault, because the job's account cannot write it.
 
-A dispatched apply of a held plan that creates or replaces the token of Grafana's MCP account skips
-the copy into the `agents` vault. A replace deletes the old token first, so the MCP server fails to
+A by-hand apply of a held plan that creates or replaces the token of Grafana's MCP account skips the
+copy into the `agents` vault. A replace deletes the old token first, so the MCP server fails to
 connect until you copy the new token, as [Rotate a credential](./workflows.md#rotate-a-credential)
 describes.
 

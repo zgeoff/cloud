@@ -120,12 +120,27 @@ checks boot a VM that stands in for the host and rehearse the restore script aga
 impd, so the script's failure paths run before it ever runs on the real host. They need KVM.
 
 The checks gate the host switch rather than the merge, because no merge changes the host: only the
-switch script does, and an operator runs it by hand. CI builds the checks on `main` every night and
-on a dispatch. It also builds them on each pull request that changes an input of the checks, so a
-break shows before the merge. The merge never waits for that run. A Renovate pull request starts
-none, and the nightly run checks its bump. The switch script refuses a commit unless a green
-scheduled or dispatched run on `main` covers it: the run checked that commit, or an ancestor with no
-input of the checks changed since.
+switch script does, and an operator runs it by hand. CI builds the checks in the `Main` workflow, on
+each push to `main` that changes an input of the checks, every night and on a dispatch. A pull
+request starts none, so a break shows after the merge, which never waits for that run. The switch
+script refuses a commit unless a green push or scheduled run on `main` covers it: the run checked
+that commit, or an ancestor with no input of the checks changed since.
+
+A push run skips the checks when no input of them changed, so a quiet day costs no VM boot.
+[The switch runbook](../../runbooks/workflows.md#switch-the-host) gives the commands.
+
+## Checks
+
+The flake holds NixOS checks for its own modules and for the impd database restore. The restore
+checks boot a VM that stands in for the host and rehearse the restore script against a stand-in
+impd, so the script's failure paths run before it ever runs on the real host. They need KVM.
+
+The checks gate the host switch rather than the merge, because no merge changes the host: only the
+switch script does, and an operator runs it by hand. CI builds the checks in the `Main` workflow, on
+each push to `main` that changes an input of the checks, every night and on a dispatch. A pull
+request starts none, so a break shows after the merge, which never waits for that run. The switch
+script refuses a commit unless a green push or scheduled run on `main` covers it: the run checked
+that commit, or an ancestor with no input of the checks changed since.
 
 A run skips the build when an earlier green run covers the commit, or when an earlier run built and
 passed the same derivations, because Nix builds a derivation to the same result wherever it runs. So

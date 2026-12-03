@@ -5,7 +5,7 @@ noslop releases and opens one bump pull request per dependency. The workflow liv
 nothing in the release repositories refers to cloud. It runs on a schedule and on dispatch. Its
 check job compares each dependency's newest release with the pins on `main`, and its bump job runs
 only when a pin is older. The `release bump merge` workflow then merges a bump that may merge on its
-own once its checks pass. A merged nixie bump changes the stack config, so the `Deploy prod`
+own once its checks pass. A merged nixie bump changes the stack config, so the the `deploy` job
 workflow applies it to prod with no person involved, unless its guard holds the plan
 ([the prod apply job](./prod-apply.md)). The same holds for the later pull request that pins the
 atc-gateway images an atc bump publishes ([The atc-gateway images](#the-atc-gateway-images)), unless
@@ -96,19 +96,19 @@ the release check never reads it. Instead, the `atc-gateway images` workflow run
 3. As the release check app, it opens or updates `release-check/atc-gateway-images`, which pins
    those digests and the pin table.
 4. The merge workflow merges it by the rules in
-   [When a bump merges on its own](#when-a-bump-merges-on-its-own), and the `Deploy prod` workflow
-   applies it.
+   [When a bump merges on its own](#when-a-bump-merges-on-its-own), and the `deploy` job of the
+   `Main` workflow applies it.
 
 Two runs can finish out of order. A run whose tags differ from those in `main`'s pin file leaves the
 branch alone, and the run for the newer push pins them.
 
 The gateway image's tag is the atc release, so its pull request takes the release check's labels. A
 pull request that moves only the backup image's tag moves no release version, so it waits for a
-review. A manual run on `main` with `push: true` publishes and opens the pull request too, which
+review. Re-running the failed jobs of that push run publishes and opens the pull request too, which
 repairs a run that failed after its push:
 
 ```bash
-gh workflow run atc-gateway-images.yml --ref main -f push=true
+gh run rerun <run_id> --failed
 ```
 
 ## When a bump merges on its own
@@ -129,11 +129,11 @@ never holds the merge: nixie adds its own images to impd at start. Delivery take
 cue to pin the new images once the release reports ready, as
 [Pin nixie's sandbox images](./nixie.md#pin-nixies-sandbox-images) describes.
 
-The merge workflow runs each time CI or the NixOS checks finish on a `release-check/` branch, and
-each time such a pull request gets the `auto-merge` label. The NixOS checks run on a bump that
-changes their inputs and can finish after CI, so each finish starts a decision. The label event
-matters when a bump run fails after its push: the pull request loses the label, its checks can all
-finish before the next run puts the label back, and no later check finishes to start a merge.
+The merge workflow runs each time the `PR` workflow finishes on a `release-check/` branch, and each
+time such a pull request gets the `auto-merge` label. The label event matters when a bump run fails
+after its push: the pull request loses the label, its checks can all finish before the next run puts
+the label back, and no later check finishes to start a merge. A bump gets its NixOS checks only
+after the merge, in the `Main` run of its push.
 
 The workflow merges a pull request labelled `auto-merge` only when the release check app opened it
 and wrote every commit on it, it changes no file outside its dependency's pins (with the lock files
@@ -147,8 +147,8 @@ event. The merge uses the app's token, so the push to `main` starts its workflow
 ## Review a bump
 
 1. Read the release notes the pull request links, and every release between the pin and the bump.
-2. Merge it once its checks pass. For a nixie bump, read the `Deploy prod` run it starts, and answer
-   it if its guard holds the plan, as [the prod apply job](./prod-apply.md) describes.
+2. Merge it once its checks pass. For a nixie bump, read the `Main` run it starts, and answer it if
+   its guard holds the plan, as [the prod apply job](./prod-apply.md) describes.
 
 A later release replaces the branch, the title, the body and the labels of the open pull request,
 and takes its `auto-merge` label and auto-merge off before the push. A pull request that waits for

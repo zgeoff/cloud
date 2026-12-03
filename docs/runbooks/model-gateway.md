@@ -220,14 +220,13 @@ minute. Run this when no task works, and never send a test turn to production ni
    }
    ```
 
-3. Merge the PR that sets `spendStop`. The PR changes `deploy/nixie/config.yaml`, so its
-   `Deploy prod` run holds for your answer. Read the held plan, as
+3. Merge the PR that sets `spendStop`. The PR changes `deploy/nixie/config.yaml`, so its `Main` run
+   holds for your answer. Read the held plan, as
    [Answer a held run](./prod-apply.md#answer-a-held-run) describes: expect nixie's ConfigMap and
    Secret replaced and the StatefulSet updated, and nothing else.
-4. Dispatch the run, and watch `nixie-0`:
+4. [Apply the held plan by hand](./workflows.md#apply-by-hand), and watch `nixie-0`:
 
    ```bash
-   bun run ops:deploy-prod -- <full commit of main's tip>
    ssh root@geoffcloud k3s kubectl -n nixie get pod nixie-0 -w < /dev/null
    ```
 
@@ -244,8 +243,8 @@ minute. Run this when no task works, and never send a test turn to production ni
 ## Roll back the spending stop
 
 - **When nixie lost model access but did not pause,** revert the PR that set `spendStop`, merge it,
-  and dispatch its held run. Without `spendStop`, nixie keeps each sandbox it has and never grants
-  it again, so restore the grants that the rebind drops:
+  and apply its held plan. Without `spendStop`, nixie keeps each sandbox it has and never grants it
+  again, so restore the grants that the rebind drops:
   1. Before the rollout, save each sandbox's model grants:
 
      ```bash
@@ -312,10 +311,10 @@ route's table. A profile with no route gets a 404 on every call.
 2. Before the merge, add the profile's model secret, as
    [nixie's runbook](./nixie.md#add-nixies-model-secrets-to-impd) describes.
 3. After the merge, switch the host with `bun run ops:switch-host`, so the gateway has the route,
-   then dispatch the held `Deploy prod` run for the config. The same apply adds the profile's secret
-   to the grantable list of nixie's token, which the Pulumi program derives from the config. The new
-   config restarts the unit, and a reply still open past its stop wait sets the lost mark, so switch
-   while no task works.
+   then apply the held plan for the config. The same apply adds the profile's secret to the
+   grantable list of nixie's token, which the Pulumi program derives from the config. The new config
+   restarts the unit, and a reply still open past its stop wait sets the lost mark, so switch while
+   no task works.
 
 **CAUTION:** A successful reply whose usage the gateway can neither read nor bound with an estimate
 sets the lost mark, which stops every model call of nixie. Before you add a model from a new
@@ -367,9 +366,9 @@ the switch.
    Expect a table row for the name. nixie derives the name from the profile `gpt-6-luna`, the scheme
    `bearer` and the host `chatgpt.com`.
 
-4. Merge the PR that adds the route and the profile, then switch the host and dispatch the held
-   `Deploy prod` run, as step 3 of [Add a model profile](#add-a-model-profile) does. The apply
-   points nixie's token at the new name.
+4. Merge the PR that adds the route and the profile, then switch the host and apply the held plan,
+   as step 3 of [Add a model profile](#add-a-model-profile) does. The apply points nixie's token at
+   the new name.
 
 5. Read the login's status on the control listener:
 

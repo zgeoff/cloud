@@ -28,9 +28,9 @@ path of the public route checks, read
 The route is on while [stack config](./workflows.md#change-stack-config) `pepys.apiHostname` names a
 host: the key `apiHostname` in the `geoff-cloud:pepys` object of `infra/Pulumi.prod.yaml`.
 
-**CAUTION:** These steps add a public route. The `Deploy prod` run of the change holds at the tunnel
-route change, and you answer the held run in step 4. Get the owner's approval before you answer it,
-as [the prod apply job](./prod-apply.md) describes.
+**CAUTION:** These steps add a public route. The `Main` run of the change holds at the tunnel route
+change, and you answer the held run in step 4. Get the owner's approval before you answer it, as
+[the prod apply job](./prod-apply.md) describes.
 
 **CAUTION:** Add the key only beside a `cloud-pepys` image of pepys 0.3.1 or later. The Pulumi
 program accepts an image of pepys 0.3.0, but the API in that image stops when it starts.
@@ -51,7 +51,7 @@ program accepts an image of pepys 0.3.0, but the API in that image stops when it
    [the shared tunnel](../architecture/network/public-ingress.md#the-shared-tunnel).
 
 3. Merge the pull request.
-4. Answer the held `Deploy prod` run once its plan matches the preview, as
+4. Answer the held `Main` run once its plan matches the preview, as
    [Answer a held run](./prod-apply.md#answer-a-held-run) says.
 5. Check that the API serves `/mcp` behind its token:
 
@@ -140,7 +140,7 @@ Before you start, turn on the public route, and check that the image holds pepys
 
 3. Run `bun run preview`. Expect it to create the ConfigMap `pepys-service-tokens`, or to replace it
    when the field held a client already, and to update the StatefulSet `pepys-host`.
-4. Merge the pull request. `Deploy prod` applies it once CI passes on `main`, and the pod
+4. Merge the pull request. the `deploy` job applies it once CI passes on `main`, and the pod
    `pepys-host-0` rolls. A replaced ConfigMap gets a new name, so the replace does not hold the run.
 5. Check the API's start log:
 
@@ -214,7 +214,7 @@ in step 6.
    | `needs stack config "nixie": the route goes through nixie's Traefik`           | [Deploy nixie](./nixie.md) first.             |
 
 4. Merge the pull request.
-5. Wait for the `Deploy prod` run of the merge. Expect it to hold: the plan adds a DNS record.
+5. Wait for the `Main` run of the merge. Expect it to hold: the plan adds a DNS record.
 6. Answer the held run once its plan matches the preview, as
    [Answer a held run](./prod-apply.md#answer-a-held-run) says.
 7. [Check the tailnet route](#check-the-tailnet-route).
@@ -277,7 +277,7 @@ Service inside the cluster.
    `pepys-api-tailnet`, and the Secret `pepys-api-tailnet-tls`. Expect it to update the network
    policy `pepys-host` and nixie's Traefik release.
 3. Merge the pull request.
-4. Wait for the `Deploy prod` run of the merge. Expect it to hold: the plan deletes resources.
+4. Wait for the `Main` run of the merge. Expect it to hold: the plan deletes resources.
 5. Answer the held run once its plan matches the preview, as
    [Answer a held run](./prod-apply.md#answer-a-held-run) says.
 6. Check that the Ingress is gone:

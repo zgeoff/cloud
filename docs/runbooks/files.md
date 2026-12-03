@@ -28,8 +28,8 @@ session: `CLOUD_FILES_URL`, the service's `/api/files` address, and `CLOUD_FILES
 
 ## Deploy the first time
 
-**CAUTION:** The first apply adds a public route. Its `Deploy prod` run holds on the tunnel route
-change until the owner approves it; see [the prod apply job](./prod-apply.md).
+**CAUTION:** The first apply adds a public route. Its `Main` run holds on the tunnel route change
+until the owner approves it; see [the prod apply job](./prod-apply.md).
 
 1. Merge the service. The `files image` workflow publishes `ghcr.io/zgeoff/cloud-files:<commit>`
    from `main`. Take the digest from its run summary.
@@ -66,7 +66,7 @@ change until the owner approves it; see [the prod apply job](./prod-apply.md).
    StatefulSet and backup CronJob, the shared tunnel's rule for `files.geoff.cloud` and its proxied
    record, and changes nothing else.
 
-4. Merge the PR, and approve the held `Deploy prod` run once its plan matches the preview.
+4. Merge the PR, and approve the held `Main` run once its plan matches the preview.
 5. Check that the pod is up:
 
    ```bash
@@ -117,13 +117,13 @@ Expect a JSON body with the file's `url`. `expires` takes `7d` (the default), `3
        nixie: <digest>
    ```
 
-3. Merge it. `Deploy prod` replaces the hash Secret `files-tokens` and rolls `files-0`.
+3. Merge it. the `deploy` job replaces the hash Secret `files-tokens` and rolls `files-0`.
 
 ## Upgrade the service
 
 1. Merge the change. The `files image` workflow publishes the new commit's image.
 2. In a PR, set `files.image` in `infra/Pulumi.prod.yaml` to the new tag and digest.
-3. Merge it. `Deploy prod` rolls `files-0`; the service is down for the restart.
+3. Merge it. the `deploy` job rolls `files-0`; the service is down for the restart.
 
 ## Revoke a token
 
@@ -132,9 +132,10 @@ it, then remove the item from the repo's vault. To revoke the owner token:
 
 1. Mint a new value with `openssl rand -hex 32`, and put it in the item in `cloud` and in its copy
    in `cloud-deploy`.
-2. [Apply by hand](./workflows.md#apply-by-hand) from `main`. The `Deploy prod` job applies only a
-   new commit, so it never runs for a change in 1Password alone. Expect both drift checks and the
-   preview to show only one change: Pulumi replaces the hash Secret `files-tokens`.
+2. [Apply by hand](./workflows.md#apply-by-hand) from `main`. The `deploy` job of the `Main`
+   workflow applies only a new commit, so it never runs for a change in 1Password alone. Expect both
+   drift checks and the preview to show only one change: Pulumi replaces the hash Secret
+   `files-tokens`.
 3. The new Secret rolls `files-0`, and the old token stops working once the new pod is ready.
    Existing uploads stay.
 

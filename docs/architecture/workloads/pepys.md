@@ -77,11 +77,9 @@ loads it from there, so the API's `/tmp` must allow exec. An emptyDir does; Dock
 not, unless it is mounted with `exec`.
 
 `bun run test:pepys-image` builds the image from a stand-in context and runs its suite: each program
-starts as nonroot from a 0555 file, and that user reads the modules, which root owns. CI runs it on
-a pull request that changes the image, with the deployment's type check.
-
-The [pepys image workflow](../../../.github/workflows/pepys-image.yml) runs the same checks on a
-push to `main`, then writes the context and publishes the image as
+starts as nonroot from a 0555 file, and that user reads the modules, which root owns. The `images`
+job of the [`Main` workflow](../../../.github/workflows/main.yml) runs the same checks on each push
+to `main`, then writes the context and publishes the image as
 `ghcr.io/zgeoff/cloud-pepys:<release>-<commit>`. The stack config's `pepys.image` pins its digest.
 
 ## Routes

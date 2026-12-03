@@ -33,7 +33,8 @@ suite for a branch that changes a shell file. The jobs are in `lefthook.yml`. pr
 rest of the baseline that `lefthook.yml` extends from `@zgeoff/chex`: the docs checks that
 `check:docs` runs, and the local-path, test-timeout, dependency-gate and uncommitted-file checks.
 Its commit check skips, because cloud keeps its own commitlint config. CI runs the docs checks
-again, and adds the type-aware lint, the dead-code check and the NixOS checks.
+again, and adds the type-aware lint and the dead-code check. The NixOS checks run on `main` after a
+merge.
 
 Install the Pulumi CLI at the version `infra/package.json` pins for `@pulumi/pulumi`, the one Pulumi
 pin in the repo. CI installs that version for the SDK check, and `check:sdk` warns when the local
