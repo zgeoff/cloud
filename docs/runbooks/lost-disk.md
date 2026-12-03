@@ -42,7 +42,7 @@ nix-env -p /nix/var/nix/profiles/system --switch-generation <generation>
 
 `scripts/switch-geoffcloud.sh` cannot help here, because it queries the cluster before it builds and
 stops while k3s is down. A snapshot holds only the generations from before it was taken, so it often
-holds no matching generation. Reinstall then, as the next bullet does.
+holds no matching generation. Reinstall then, as the "From nothing" bullet below says.
 
 - **From a snapshot:** `op run --env-file=.env -- bun run onidel:snapshot pre-<change>` takes one
   before a risky change. Restore it from the Onidel panel.

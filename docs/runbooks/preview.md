@@ -123,22 +123,16 @@ host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
 ## Cap each preview's model spend
 
 The spend cap puts a counting proxy on each preview's model route, as
-[the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes. It needs a nixie
-release that ships `counting-proxy-linux-x64`, which the host pins by its sha256.
+[the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes. The host config sets
+`services.preview.impModelSecret` to `preview-model-counted`, and turns on
+`services.preview.spendCap` with the model, its prices, the limit and the `counting-proxy-linux-x64`
+package of a nixie release, pinned by its sha256. After the switch in step 7 of
+[Set the service up](#set-the-service-up), expect the unit's log to hold
+`previews: model routes on 10.88.0.1:18082`, with the limit after it.
 
-1. In the host config, set `services.preview.impModelSecret` to `preview-model-counted` and turn on
-   `services.preview.spendCap` with the pinned package, the model, its prices and the limit. Switch
-   the host as step 7 of [Set the service up](#set-the-service-up) does, and expect the unit's log
-   to hold `previews: model routes on 10.88.0.1:18082`, with the limit after it.
-
-2. Remove each preview imp that booted before the switch:
-   `host_imp rm pv-<hash>-<number> < /dev/null` for each `pv-` name that
-   `host_imp ls --json < /dev/null` lists. A link open only wakes a ready imp, so its stack keeps
-   running without the route and with the uncounted grant until it boots again. A boot swaps the
-   grant itself.
-
-3. Open a preview of a repository whose stack takes the route, and ask its app for a model reply.
-   Expect `journalctl -u preview` to hold the proxy's `proxy.started` line under the imp's name.
+To check the cap, open a preview of a repository whose stack takes the route, and ask its app for a
+model reply. Expect `journalctl -u preview` to hold the proxy's `proxy.started` line under the imp's
+name.
 
 A preview past its limit gets a 403 from its proxy on every later model call until its pull request
 closes. Raise `limitDollars` and switch the host to let it go on; the count keeps what it spent.

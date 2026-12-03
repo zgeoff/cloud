@@ -4,8 +4,8 @@ A preview is one pull request's code running in its own imp, so the owner and th
 change live without touching production. The preview service, a NixOS service on the host, posts one
 comment on each pull request of an opted-in repository with a tailnet link. Opening the link boots
 the pull request's head commit from its `preview/` folder, or wakes the imp that already runs it,
-and closing the pull request destroys the imp. The service knows nothing about any project: a
-repository opts in with a Compose file, a seed step that loads invented data, and a health path.
+and closing the pull request destroys the imp. The service knows nothing about any project: each
+repository supplies its own Compose file, a seed step that loads invented data, and a health path.
 [imp on the host](../host/imp.md) covers impd, which runs each preview's imp, and
 [the preview runbook](../../runbooks/preview.md) gives the steps to set the service up, opt a
 repository in and check it live.
@@ -70,7 +70,7 @@ stateDiagram-v2
   booting --> waiting: an older head fails after a push
   failed --> booting: retry
   failed --> waiting: a push moves the head
-  ready --> booting: link opened after a push
+  ready --> booting: link opened after a push, or a woken stack misses its health path
   waiting --> ended: closed
   booting --> ended: closed
   ready --> ended: closed
