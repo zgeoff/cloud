@@ -20,7 +20,7 @@ models:
     # harness, the loop that runs its turns, with no default: agent-sdk, or codex for gpt-6-luna
     # below.
     #
-    # the conversation's profile, also selectable for a task
+    # the task role's profile, also selectable for a task
     fable-5-2:
       base_url: https://api.anthropic.com
       credential: deployment:anthropic
@@ -28,10 +28,10 @@ models:
       model: claude-fable-5-2
       effort: medium
       harness: agent-sdk
-      # compact a long conversation at 400k tokens instead of near the full 1M window
+      # compact a long task at 400k tokens instead of near the full 1M window
       context_tokens: 400000
-      # keep the cached prompt for an hour, for the conversation and for a task on this model; a
-      # profile without cache_ttl keeps the 5m default
+      # keep the cached prompt for an hour, for a task on this model; a profile without cache_ttl
+      # keeps the 5m default
       cache_ttl: 1h
     # selectable for a task, compacted at 400k tokens with a 1-hour cache
     opus-5-5:
@@ -270,7 +270,10 @@ models:
       model: gpt-6-luna
       effort: medium
   roles:
-    conversation: fable-5-2
+    # the conversation runs outside Claude, so the checker must name a Claude profile
+    conversation: muse-spark-1-3
+    task: fable-5-2
+    call: haiku-5-5
     checker: sonnet-5-5-high
     # the profile that runs a worker.run, whose cost the gateway's count of its sandbox holds
     # against its dollar limit. The worker run limits keep nixie's defaults (10 minutes, $2)
