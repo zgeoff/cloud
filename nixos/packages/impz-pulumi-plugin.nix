@@ -1,10 +1,8 @@
-# imp's Pulumi provider plugin for the host's scheduled drift check (modules/drift-check.nix). The
-# engine starts the provider that the state records for impd's secrets and tokens, and it starts a
-# pulumi-resource-impz on the unit's PATH before it downloads one. The release's binary is a
-# compiled Bun program linked against glibc, so it cannot start on NixOS as it ships: the build
-# points its interpreter at the store's glibc loader. The binary keeps its program in its own file,
-# so the build changes nothing else, and strips nothing. The pin matches infra's @impz/pulumi, which
-# checks/drift-check.nix asserts.
+# imp's Pulumi provider plugin for the host's drift check (modules/drift-check.nix), which puts it
+# on the unit's PATH so the engine starts it in place of a download. The release ships a glibc-
+# linked binary that NixOS cannot start. A compiled Bun program reads its JavaScript from the end of
+# its own file, so the build sets only the interpreter, and neither strips nor rewrites anything
+# else.
 {
   lib,
   stdenv,
