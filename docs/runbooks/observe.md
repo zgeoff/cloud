@@ -82,3 +82,16 @@ alert reaches the owner's Discord. Each `op run` below fills `ALERT_WEBHOOK_URL`
 
 To turn it off again, run `op run --env-file=../.env -- pulumi config rm --stack prod discordAlerts`
 in `infra/`, and land it the same way. The external health check uses the same webhook either way.
+
+To send a test alert, open the port forward to Alertmanager from [Metrics](#metrics-prometheus),
+then post one alert:
+
+```sh
+curl -fsS -H 'Content-Type: application/json' \
+  --data '[{"labels":{"alertname":"ManualTestAlert","severity":"warning","namespace":"observability"},"annotations":{"summary":"A test alert from the observe runbook."}}]' \
+  http://localhost:9093/api/v2/alerts
+```
+
+Expect a Discord post titled `[FIRING:1] ManualTestAlert in observability` about 30 seconds later.
+Give the alert any name but `Watchdog` or `InfoInhibitor`, because Alertmanager sends neither to
+Discord. Set `severity` to `critical` only when you also want the post to mention the owner.

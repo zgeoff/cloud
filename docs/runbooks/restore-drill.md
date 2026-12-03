@@ -1,11 +1,11 @@
 # Restore drill
 
 Run a restore drill to prove that geoff.cloud's backups restore on a machine other than geoffcloud,
-and to measure how long each restore takes. Run it on one scratch Onidel VM that only reads the
-backups, and destroy the VM at the end, pass or fail. The drill rehearses an impd database copy, and
-hq from its off-PC backup. To restore on the live host, follow
-[Restore geoff.cloud](./restore-geoff-cloud.md). A root-disk snapshot restore is described but
-**untested**: no drill has run one.
+and to measure how long each restore takes. Run it before any change to storage or backups. Run it
+on one scratch Onidel VM that only reads the backups, and destroy the VM at the end, pass or fail.
+The drill rehearses an impd database copy, and hq from its off-PC backup. To restore on the live
+host, follow [Restore geoff.cloud](./restore-geoff-cloud.md). A root-disk snapshot restore is
+described but **untested**: no drill has run one.
 
 **CAUTION:** Only read geoffcloud, its snapshots and the backup repositories, and never write to
 them. Use `--no-lock` on every restic command, because a lock is a write to the repository.
