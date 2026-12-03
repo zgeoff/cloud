@@ -667,8 +667,8 @@ let
               };
               gemini-4-hydrogen = openrouterRoute "google/gemini-4-hydrogen" "google-vertex/global" {
                 input = 1.5;
-                cache_write = 1.583333;
-                cache_write_1h = 1.583333;
+                cache_write = 1.5833333333333333;
+                cache_write_1h = 1.5833333333333333;
                 cached_input = 0.075;
                 output = 7.5;
               };
