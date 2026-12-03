@@ -31,18 +31,25 @@ export interface StreamReport {
 export async function readNixieStream(
   hold: Readonly<StreamHold>,
 ): Promise<RPCResult<StreamReport>> {
-  const opened = await startStream(hold);
+  const startedAt = performance.now();
+
+  const stopping = new AbortController();
+
+  // the hold's deadline runs from before the request, so a server that sends no headers ends it too
+  const timer = setTimeout(() => {
+    stopping.abort();
+  }, hold.holdMs);
+
+  const opened = await startStream(hold, stopping.signal);
 
   if (!opened.ok) {
+    clearTimeout(timer);
+
     return opened;
   }
 
-  const timer = setTimeout(() => {
-    opened.value.stop();
-  }, hold.holdMs);
-
   const report = await readEvents(opened.value, {
-    openedAt: performance.now(),
+    openedAt: startedAt,
     buffer: '',
     eventTimes: [],
     keepalives: 0,
@@ -60,13 +67,13 @@ export async function readNixieStream(
 interface StreamSource {
   readonly next: () => Promise<{ readonly done: boolean; readonly value?: string | undefined }>;
   readonly cancel: () => Promise<void>;
-  readonly stop: () => void;
   readonly isHeld: () => boolean;
 }
 
-async function startStream(hold: Readonly<StreamHold>): Promise<RPCResult<StreamSource>> {
-  const stopping = new AbortController();
-
+async function startStream(
+  hold: Readonly<StreamHold>,
+  stopping: AbortSignal,
+): Promise<RPCResult<StreamSource>> {
   // the request goes through the adapter, and the body is read here, because the check counts the
   // keepalive comments that oRPC's own stream reader drops
   const request = await encodeNixieRequest({
@@ -74,12 +81,16 @@ async function startStream(hold: Readonly<StreamHold>): Promise<RPCResult<Stream
     token: hold.token,
     procedure: 'live/follow',
     input: { afterSequence: hold.afterSequence, thread: 'conversation' },
-    signal: stopping.signal,
+    signal: stopping,
   });
 
-  const response = await fetch(request).catch(
-    (error: unknown) => new Error(`live/follow failed: ${String(error)}`),
-  );
+  const response = await fetch(request).catch((error: unknown) => {
+    const cause = stopping.aborted
+      ? `never opened: no response within ${hold.holdMs} ms`
+      : `failed: ${String(error)}`;
+
+    return new Error(`live/follow ${cause}`);
+  });
 
   if (response instanceof Error) {
     return { ok: false, error: response.message };
@@ -100,10 +111,7 @@ async function startStream(hold: Readonly<StreamHold>): Promise<RPCResult<Stream
     value: {
       next: () => reader.read(),
       cancel: () => reader.cancel(),
-      stop: () => {
-        stopping.abort();
-      },
-      isHeld: () => stopping.signal.aborted,
+      isHeld: () => stopping.aborted,
     },
   };
 }

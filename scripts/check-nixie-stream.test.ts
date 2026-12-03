@@ -217,6 +217,51 @@ test('it fails when nixie closes the stream before the hold ends', async () => {
   ]);
 });
 
+test('it fails when the stream sends no headers, and still revokes its session', async () => {
+  const stub = startStubNixieAPI({
+    url: 'https://nixie.test',
+    enrolCodes: ['ABCD-2345'],
+    sequences: [1],
+    keepaliveMs: 50,
+    closeAfterMs: null,
+  });
+
+  network.use(
+    http.post('https://nixie.test/rpc/live/follow', async (info) => {
+      const aborted = Promise.withResolvers<void>();
+
+      info.request.signal.addEventListener('abort', () => {
+        aborted.resolve();
+      });
+
+      await aborted.promise;
+
+      return new HttpResponse(null, { status: 499 });
+    }),
+  );
+
+  const printErr = mock<(text: string) => void>();
+
+  const exitCode = await checkNixieStream({
+    url: 'https://nixie.test',
+    holdMs: 300,
+    maxGapMs: 200,
+    minEvents: 3,
+    runRemote: () => Promise.resolve({ exitCode: 0, stdout: 'ABCD-2345\n', stderr: '' }),
+    printOut: mock<(text: string) => void>(),
+    printErr,
+  });
+
+  expect(exitCode).toBe(1);
+  expect(stub.sessions).toStrictEqual([{ sessionID: expect.toBeString(), revoked: true }]);
+
+  expect(printErr.mock.calls).toStrictEqual([
+    [
+      'check-nixie-stream: cannot open the stream: live/follow never opened: no response within 300 ms\n',
+    ],
+  ]);
+}, 3000);
+
 test('it fails when the stream never sends its opened event, and still revokes its session', async () => {
   const stub = startStubNixieAPI({
     url: 'https://nixie.test',
