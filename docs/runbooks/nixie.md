@@ -11,23 +11,23 @@ secret the file ever held. Never print a decrypted value, and never put one on a
 
 ## What holds what
 
-| Where                                                     | Holds                                                                                                                                                                                  |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| vault `cloud`, item `nixie-age-host`                      | the age identity that the pod holds; its public half is in `deploy/nixie/.sops.yaml`                                                                                                   |
-| vault `cloud`, item `nixie-age-recovery`                  | the age identity that stays off the host; restores need only it                                                                                                                        |
-| vault `cloud`, item `nixie-deployment-key`                | the deployment key, 32 random bytes in base64                                                                                                                                          |
-| vault `cloud`, item `nixie-model-credential`              | the Claude setup token behind every profile on `api.anthropic.com`; impd's model secrets hold copies of it                                                                             |
-| vault `cloud`, item `nixie-openrouter-credential`         | the OpenRouter key behind every profile on `openrouter.ai`; impd's model secrets hold copies of it                                                                                     |
-| vault `cloud`, item `nixie-definitions-deploy-key`        | git-sync's read-only deploy key for `zgeoff/nixie-definitions`                                                                                                                         |
-| vault `nixie`, item `nixie-definitions-export-token`      | the token nixie opens skill pull requests in `zgeoff/nixie-definitions` with                                                                                                           |
-| vault `nixie`, item `nixie-prod-read-token`               | the API token that nixie answers only read procedures for; `config.yaml` lists its SHA-256                                                                                             |
-| vault `nixie`, item `nixie-prod-kubeconfig`               | a kubeconfig for the `nixie-verify` account, whose token lasts 90 days                                                                                                                 |
-| vault `cloud`, item `nixie-restic`                        | the restic password of nixie's backup data repository                                                                                                                                  |
-| vault `cloud`, item `nixie-key-restic`                    | the restic password of nixie's backup key repository                                                                                                                                   |
-| vault `cloud`, item `r2-nixie-backup`                     | the R2 key, endpoint and bucket of both of nixie's backup repositories                                                                                                                 |
-| vaults `cloud` and `cloud-deploy`, item `nixie-atc-token` | nixie's service token at the atc gateway, also in the secrets file as `atc_token` under `connector_credentials`                                                                        |
-| `deploy/nixie/secrets.sops.yaml`                          | the deployment key, nixie's impd token, the definitions export token, the owner's settings, the model gateway's control token, the Kagi search key and the atc gateway's service token |
-| impd                                                      | the token `nixie`, one model secret per profile, sent to the model gateway, and nixie's sandbox images                                                                                 |
+| Where                                                     | Holds                                                                                                                                                                                              |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| vault `cloud`, item `nixie-age-host`                      | the age identity that the pod holds; its public half is in `deploy/nixie/.sops.yaml`                                                                                                               |
+| vault `cloud`, item `nixie-age-recovery`                  | the age identity that stays off the host; restores need only it                                                                                                                                    |
+| vault `cloud`, item `nixie-deployment-key`                | the deployment key, 32 random bytes in base64                                                                                                                                                      |
+| vault `cloud`, item `nixie-model-credential`              | the Claude setup token behind every profile on `api.anthropic.com`; impd's model secrets hold copies of it                                                                                         |
+| vault `cloud`, item `nixie-openrouter-credential`         | the OpenRouter key behind every profile on `openrouter.ai`; impd's model secrets hold copies of it                                                                                                 |
+| vault `cloud`, item `nixie-definitions-deploy-key`        | git-sync's read-only deploy key for `zgeoff/nixie-definitions`                                                                                                                                     |
+| vault `nixie`, item `nixie-definitions-export-token`      | the token nixie opens skill pull requests in `zgeoff/nixie-definitions` with                                                                                                                       |
+| vault `nixie`, item `nixie-prod-read-token`               | the API token that nixie answers only read procedures for; `config.yaml` lists its SHA-256                                                                                                         |
+| vault `nixie`, item `nixie-prod-kubeconfig`               | a kubeconfig for the `nixie-verify` account, whose token lasts 90 days                                                                                                                             |
+| vault `cloud`, item `nixie-restic`                        | the restic password of nixie's backup data repository                                                                                                                                              |
+| vault `cloud`, item `nixie-key-restic`                    | the restic password of nixie's backup key repository                                                                                                                                               |
+| vault `cloud`, item `r2-nixie-backup`                     | the R2 key, endpoint and bucket of both of nixie's backup repositories                                                                                                                             |
+| vaults `cloud` and `cloud-deploy`, item `nixie-atc-token` | nixie's service token at the atc gateway, also in the secrets file as `atc_token` under `connector_credentials`                                                                                    |
+| `deploy/nixie/secrets.sops.yaml`                          | the deployment key, nixie's impd token, the definitions export App's private key, the owner's settings, the model gateway's control token, the Kagi search key and the atc gateway's service token |
+| impd                                                      | the token `nixie`, one model secret per profile, sent to the model gateway, and nixie's sandbox images                                                                                             |
 
 ## Set up the helpers
 
@@ -331,7 +331,9 @@ When the pod's age identity changes, put its public half in `deploy/nixie/.sops.
    the run ([prod apply](./prod-apply.md#answer-a-held-run)). Switch the host first, then dispatch
    the held run, so nixie never runs against the older gateway.
 
-2. Preview, then apply:
+2. Wait for the `Deploy prod` run that the merge starts, and read it as
+   [prod apply](./prod-apply.md) describes. To apply by hand in its place, follow the steps for an
+   apply by hand in `AGENTS.md`. Its preview and apply are:
 
    ```bash
    bun run preview -- --refresh
