@@ -409,5 +409,7 @@ test("it makes only the backup CronJob among the kit's resources wait for the ba
     'urn:pulumi:test::geoff-cloud::kubernetes:core/v1:Secret::nixie-ghcr-pull',
   ]);
 
-  expect(statefulSet).toBeUndefined();
+  expect(statefulSet?.props).toStrictEqual({ metadata: { name: 'nixie' } });
+  expect(statefulSet?.opts.provider).toBe(provider);
+  expect(statefulSet?.opts.dependsOn).toStrictEqual([kitWait]);
 });

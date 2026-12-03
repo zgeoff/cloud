@@ -213,7 +213,7 @@ function createVerifyAccess(cluster: Provider, namespace: Output<string>): RoleB
 function makeBackupPullWaitTransform(pull: Secret): ResourceTransform {
   return (args) => {
     if (args.type !== 'kubernetes:batch/v1:CronJob' || args.name !== 'nixie-backup') {
-      return;
+      return { props: args.props, opts: args.opts };
     }
 
     const waits = args.opts.dependsOn ?? [];
