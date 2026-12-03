@@ -295,13 +295,14 @@ names another variable, or that would send the token to another host, with `bad_
 ## Add a trust document
 
 This is for an impd other than the cloud host's: the apply reads the cloud host's keys from its own
-impd, so a rotation there needs only a prod apply.
+impd, so after a rotation there, [apply by hand](./workflows.md#apply-by-hand) from `main`:
+`Deploy prod` applies only a new commit.
 
 1. Write the impd's document, as `impz identity jwks` prints it on that impd's host, to
    `deploy/boxxy/issuers/<issuer>.json`.
 2. Merge it in a PR. The preview shows the new `boxxy-issuers` ConfigMap, a new `boxxy-config`
-   ConfigMap that gains the `trustedIssuers` section, and an update of the StatefulSet. The pod
-   rolls, and session and hook calls from that impd's imps pass the caller proof.
+   ConfigMap whose `trustedIssuers` section names the new issuer, and an update of the StatefulSet.
+   The pod rolls, and session and hook calls from that impd's imps pass the caller proof.
 
 ## Send facts to pepys and read pull requests
 

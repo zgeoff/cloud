@@ -84,6 +84,17 @@ interface ClusterOutputs {
 }
 
 export function createCluster(cluster: Provider, inputs: ClusterInputs): ClusterOutputs {
+  // before every other check, so a stack with impd off names impd first
+  const pepysTrust =
+    inputs.pepys === undefined
+      ? undefined
+      : requireImpdTrustDocument('pepys', inputs.impdTrustDocument);
+
+  const boxxyTrust =
+    inputs.boxxy === undefined
+      ? undefined
+      : requireImpdTrustDocument('boxxy', inputs.impdTrustDocument);
+
   createK3sNamespacePatches(cluster);
   createK3sNamespaceEgressDenies(cluster);
 
@@ -111,13 +122,9 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
   const files = inputs.files === undefined ? undefined : createFiles(cluster, inputs.files);
 
   const pepys =
-    inputs.pepys === undefined
+    inputs.pepys === undefined || pepysTrust === undefined
       ? undefined
-      : createPepys(
-          cluster,
-          inputs.pepys,
-          requireImpdTrustDocument('pepys', inputs.impdTrustDocument),
-        );
+      : createPepys(cluster, inputs.pepys, pepysTrust);
 
   const pepysTailnetURL =
     pepys === undefined || nixie === undefined || pepysTailnetHostname === undefined
@@ -157,11 +164,11 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
         });
 
   const boxxy =
-    inputs.boxxy === undefined
+    inputs.boxxy === undefined || boxxyTrust === undefined
       ? undefined
       : createBoxxy(cluster, requirePepys(inputs.boxxy, pepys), requireGateway(gateway), {
           doorTunnelToken: inputs.boxxyDoorTunnelToken,
-          impdTrustDocument: requireImpdTrustDocument('boxxy', inputs.impdTrustDocument),
+          impdTrustDocument: boxxyTrust,
         });
 
   return {

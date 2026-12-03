@@ -164,11 +164,13 @@ breaks the pairing, the server refuses it and keeps the rules in force.
 Every session and hook call needs a proven caller: the server checks the imp identity token that the
 broker signs, against a trust document for each impd that signs. The trust documents are one
 `<issuer>.json` per impd. The program writes the cloud host's, `geoffcloud.json`, from impd's API at
-each apply, so a rotation of impd's keys needs only a prod apply. Documents of other impds go in
-`deploy/boxxy/issuers/`, as `impz identity jwks` prints them. Pulumi mounts every document at
-`/etc/boxxy-issuers` and writes that folder, with the broker host as the audience, into the
-configuration file. The program fails while stack config `geoff-cloud:impd` is not `'true'`, so the
-server never deploys without the cloud host's keys.
+each apply, so [apply by hand](../../runbooks/workflows.md#apply-by-hand) from `main` right after a
+rotation of impd's keys: `Deploy prod` applies only a new commit, and until the apply, both refuse
+tokens signed with a new key. Documents of other impds go in `deploy/boxxy/issuers/`, as
+`impz identity jwks` prints them. Pulumi mounts every document at `/etc/boxxy-issuers` and writes
+that folder, with the broker host as the audience, into the configuration file. The program fails
+while stack config `geoff-cloud:impd` is not `'true'`, so the server never deploys without the cloud
+host's keys.
 
 ## Backup and restore
 

@@ -370,6 +370,7 @@ test('it refuses boxxy without the atc gateway, which the server calls atc throu
           atcToken: output('atc-token-for-tests'),
         },
       },
+      impdTrustDocument: output('{"keys":[]}'),
       zoneID: output('zone'),
       kubeconfig: output('kubeconfig-for-tests'),
     }),
@@ -426,6 +427,7 @@ test("it refuses boxxy's pepys section without pepys in the cluster, which gets 
           pepysSigningSecret: output('signing-secret-for-tests'),
         },
       },
+      impdTrustDocument: output('{"keys":[]}'),
       zoneID: output('zone'),
       kubeconfig: output('kubeconfig-for-tests'),
     }),
@@ -747,6 +749,7 @@ test("it refuses pepys's tailnet hostname without nixie, whose Traefik carries t
           ingest: {},
         },
       },
+      impdTrustDocument: output('{"keys":[]}'),
       zoneID: output('zone'),
       kubeconfig: output('kubeconfig-for-tests'),
     }),
@@ -792,6 +795,7 @@ test("it refuses the forwarders' route without nixie, whose Traefik carries the 
           ingest: {},
         },
       },
+      impdTrustDocument: output('{"keys":[]}'),
       zoneID: output('zone'),
       kubeconfig: output('kubeconfig-for-tests'),
     }),
@@ -801,7 +805,7 @@ test("it refuses the forwarders' route without nixie, whose Traefik carries the 
   );
 });
 
-test('it refuses boxxy while impd is off, which holds the keys that boxxy trusts', async () => {
+test('it refuses boxxy while impd is off, before any other boxxy check', async () => {
   const stub = buildStubResourceMocks();
 
   await runtime.setMocks(stub.mocks, 'geoff-cloud', 'test');
@@ -814,20 +818,6 @@ test('it refuses boxxy while impd is off, which holds the keys that boxxy trusts
   expect(() =>
     createCluster(createClusterProvider('k3s', { kubeconfig: output('kubeconfig-for-tests') }), {
       onePasswordConnect: { credentials: output('{}') },
-      atcGateway: {
-        inputs: {
-          config: buildMockATCGatewayConfig(),
-          secrets: {
-            pullCredential: {
-              username: 'octo-puller',
-              token: output('ghp_fake0token0for0tests0only0000000000'),
-            },
-            tokens: { geoffcloud: output('daemon-token-for-tests') },
-            ownerEmail: output('owner@fixture.invalid'),
-          },
-        },
-        tunnelToken: output('tunnel-token-for-tests'),
-      },
       boxxy: {
         config: {
           image:
@@ -852,7 +842,7 @@ test('it refuses boxxy while impd is off, which holds the keys that boxxy trusts
   ).toThrow('stack config "impd" must be true while boxxy deploys');
 });
 
-test('it refuses pepys while impd is off, which holds the keys that ingest trusts', async () => {
+test('it refuses pepys while impd is off, before any other pepys check', async () => {
   const stub = buildStubResourceMocks();
 
   await runtime.setMocks(stub.mocks, 'geoff-cloud', 'test');
@@ -871,6 +861,7 @@ test('it refuses pepys while impd is off, which holds the keys that ingest trust
             'ghcr.io/zgeoff/cloud-pepys:0.3.1-3f9c1d2a7b10@sha256:4444444444444444444444444444444444444444444444444444444444444444',
           webhookHostname: 'pepys-webhook.geoff.cloud',
           apiHostname: 'pepys.geoff.cloud',
+          tailnetHostname: 'pepys.tailnet.invalid',
         },
         pullCredential: {
           username: 'octo-puller',

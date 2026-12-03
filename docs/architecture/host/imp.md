@@ -115,12 +115,13 @@ host-wide manage token, `cloud-prod-apply`, whose value sits in the 1Password it
   grantable list, the program names each secret it declares by its Pulumi reference, and any other
   secret, such as `gh` or `glm`, by its name.
 - The program declares each secret and token with an import of its name in impd, so it adopts the
-  one in impd. Add a missing one by hand before an apply. Each holder's copy of a token's value
-  comes from the mint in that holder's runbook. When impd lacks a token, mint it by hand with the
-  scope, imps and grantable list that `infra/impd/build-impd-token-specs.ts` declares. When impd
-  lacks a secret, add it by hand with the binding that `infra/impd/build-impd-secret-specs.ts`
-  declares, as [Add a declared secret by hand](#add-a-declared-secret-by-hand) shows. The next apply
-  adopts either.
+  one in impd. impd lacks one only after it loses state, as after a lost disk: add it back by hand
+  before the next apply, as the recovery runbook says. Each holder's copy of a token's value comes
+  from the mint in that holder's runbook. When impd lacks a token, mint it by hand with the scope,
+  imps and grantable list that `infra/impd/build-impd-token-specs.ts` declares. When impd lacks a
+  secret, add it by hand with the binding that `infra/impd/build-impd-secret-specs.ts` declares, as
+  [Add a declared secret by hand](#add-a-declared-secret-by-hand) shows. The next apply adopts
+  either.
 - nixie's grantable list is the list of names in `infra/impd/build-impd-token-specs.ts`, kept by
   hand. It holds impd's list as the program adopted it, which differs from the profiles in
   `deploy/nixie/config.yaml`. When you add a profile, add its secret to impd under the name in
@@ -131,9 +132,10 @@ host-wide manage token, `cloud-prod-apply`, whose value sits in the 1Password it
 - When a secret or token leaves the program, the apply leaves it in impd.
 - The program reads impd's identity trust document, `impz identity jwks`, through the same provider.
   It gives that document as `geoffcloud.json` to pepys ingest and the boxxy server, which verify the
-  tokens that impd signs for its imps, so a rotation of impd's keys needs only a prod apply. Pepys
-  and boxxy deploy only while stack config `geoff-cloud:impd` is `'true'`: the program fails at load
-  otherwise.
+  tokens that impd signs for its imps, so [Apply by hand](../../runbooks/workflows.md#apply-by-hand)
+  from `main` right after a rotation of impd's keys: `Deploy prod` applies only a new commit, and
+  until the apply, both refuse tokens signed with a new key. Pepys and boxxy deploy only while stack
+  config `geoff-cloud:impd` is `'true'`: the program fails at load otherwise.
 
 Pulumi can't change a token's scope or imps. It replaces the token by minting the new one before it
 removes the old one, and impd refuses a second token with the same name, so the apply fails. Change

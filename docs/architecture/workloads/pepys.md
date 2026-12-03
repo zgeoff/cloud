@@ -104,10 +104,11 @@ files of a ConfigMap, which mounts at `PEPYS_IMP_IDENTITY_ISSUERS`, and the audi
 config's `pepys.impIdentityAudience`, `pepys.imp.internal`. The program writes `geoffcloud.json`
 into it from impd's API, the public keys of the issuer `geoffcloud`, and adds the JSON files of
 `deploy/pepys/imp-issuers/` for other imp hosts. Pepys fails to deploy while stack config
-`geoff-cloud:impd` is not `'true'`. Ingest accepts an export whose identity token that issuer signed
-for that audience, and refuses every other export on that route. The forwarders' route has trust
-documents of its own, as [the forwarders' tailnet route](#the-forwarders-tailnet-route) says. An
-invalid document stops ingest at start.
+`geoff-cloud:impd` is not `'true'`. Ingest accepts an export whose identity token one of those
+issuers signed for that audience, and refuses every other export on that route. The forwarders'
+route has trust documents of its own, as
+[the forwarders' tailnet route](#the-forwarders-tailnet-route) says. An invalid document stops
+ingest at start.
 
 The boxxy route, `/boxxy/facts`, is `private`. It takes a batch of facts whose body the sender
 signed with `PEPYS_BOXXY_SIGNING_SECRET`, and ingest answers 401 to a batch with no signature or a

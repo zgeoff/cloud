@@ -195,9 +195,10 @@ that reads them against 5.0.0 fails. In a pull request, set `geoff-cloud:impd` t
 impd is back on. Rolling back with a working apply therefore needs the pull request to unset `pepys`
 and `boxxy` too, which undeploys both and deletes their data: get the owner's approval first.
 Without it, skip this step and apply nothing until impd runs the newer imp again. The guard holds
-its run, because the plan deletes each `impz` resource. Read the plan, expect only `impz` deletes,
-and dispatch it as [Answer a held run](./prod-apply.md#answer-a-held-run) says. Each secret and
-token stays in impd, because the program declares them with `retainOnDelete`.
+its run, because the plan deletes each `impz` resource. Read the plan, expect the `impz` deletes,
+and the pepys and boxxy deletes when the pull request unsets them, and dispatch it as
+[Answer a held run](./prod-apply.md#answer-a-held-run) says. Each secret and token stays in impd,
+because the program declares them with `retainOnDelete`.
 
 1. List the system generations, and find the one before the switch's, which runs imp 5.0.0:
 

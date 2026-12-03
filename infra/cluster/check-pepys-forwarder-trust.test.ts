@@ -6,7 +6,7 @@ import {
   requirePepysForwarderTrust,
 } from './check-pepys-forwarder-trust.ts';
 
-function setupTest() {
+test("it fails when impd's document holds a key that a forwarder's document holds", () => {
   const key = {
     kty: 'EC',
     crv: 'P-256',
@@ -17,41 +17,61 @@ function setupTest() {
     use: 'sig',
   };
 
-  const impd = JSON.stringify({ issuer: 'geoffcloud', keys: [key], retire: [] });
-
-  return {
-    impd,
-    sameKey: {
-      'orchard-pc.json': JSON.stringify({
-        issuer: 'orchard-pc',
-        keys: [{ ...key, kid: 'other' }],
-        retire: [],
-      }),
-    },
-    otherKey: {
-      'orchard-pc.json': JSON.stringify({
-        issuer: 'orchard-pc',
-        keys: [{ ...key, x: 'b3JjaGFyZC1rZXkteC1mb3J3YXJkZXI' }],
-        retire: [],
-      }),
-    },
+  const forwarders = {
+    'orchard-pc.json': JSON.stringify({
+      issuer: 'orchard-pc',
+      keys: [{ ...key, kid: 'other' }],
+      retire: [],
+    }),
   };
-}
 
-test("it fails when impd's document holds a key that a forwarder's document holds", () => {
-  const fixture = setupTest();
-
-  expect(() => requirePepysForwarderTrust(fixture.sameKey, {}, fixture.impd)).toThrow(
+  expect(() =>
+    requirePepysForwarderTrust(
+      forwarders,
+      {},
+      JSON.stringify({ issuer: 'geoffcloud', keys: [key], retire: [] }),
+    ),
+  ).toThrow(
     "deploy/pepys/forwarder-issuers/orchard-pc.json holds a key that an imp host's trust document holds",
   );
 });
 
 test("it returns the forwarders' documents through impd's output when no key repeats", async () => {
-  const fixture = setupTest();
+  const forwarders = {
+    'orchard-pc.json': JSON.stringify({
+      issuer: 'orchard-pc',
+      keys: [
+        {
+          kty: 'EC',
+          crv: 'P-256',
+          x: 'b3JjaGFyZC1rZXkteC1mb3J3YXJkZXI',
+          y: 'Rg0TemO3yFIBkShwuricjUqcf7im7HAlBY4yGnz8rfQ',
+          kid: 'orchard-key',
+          alg: 'ES256',
+          use: 'sig',
+        },
+      ],
+      retire: [],
+    }),
+  };
 
-  const documents = await resolveOutput(
-    checkPepysForwarderTrust(fixture.otherKey, {}, output(fixture.impd)),
-  );
+  const impd = JSON.stringify({
+    issuer: 'geoffcloud',
+    keys: [
+      {
+        kty: 'EC',
+        crv: 'P-256',
+        x: 'GTYDWbDqusa_95TjCkuzS-aL_iBGJnEFRH2MBAbKFJ8',
+        y: 'Rg0TemO3yFIBkShwuricjUqcf7im7HAlBY4yGnz8rfQ',
+        kid: 'geoffcloud-key',
+        alg: 'ES256',
+        use: 'sig',
+      },
+    ],
+    retire: [],
+  });
 
-  expect(documents).toStrictEqual(fixture.otherKey);
+  const documents = await resolveOutput(checkPepysForwarderTrust(forwarders, {}, output(impd)));
+
+  expect(documents).toStrictEqual(forwarders);
 });

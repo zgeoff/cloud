@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { output } from '@pulumi/pulumi';
+import { all, output } from '@pulumi/pulumi';
 import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { buildImpdTrustDocuments } from './build-impd-trust-documents.ts';
 
@@ -9,12 +9,12 @@ test("it holds impd's document under geoffcloud.json beside the folder's other d
     output('{"issuer":"geoffcloud"}'),
   );
 
-  expect(Object.keys(data).toSorted()).toStrictEqual(['geoffcloud.json', 'orchard-pc.json']);
-  expect(data['orchard-pc.json']).toBe('{"issuer":"orchard-pc"}');
+  const resolved = await resolveOutput(all(data));
 
-  const document = await resolveOutput(output(data['geoffcloud.json']));
-
-  expect(document).toBe('{"issuer":"geoffcloud"}');
+  expect(resolved).toStrictEqual({
+    'geoffcloud.json': '{"issuer":"geoffcloud"}',
+    'orchard-pc.json': '{"issuer":"orchard-pc"}',
+  });
 });
 
 test("it takes impd's document over a file of the same name in the folder", async () => {
@@ -23,7 +23,7 @@ test("it takes impd's document over a file of the same name in the folder", asyn
     output('{"issuer":"geoffcloud"}'),
   );
 
-  const document = await resolveOutput(output(data['geoffcloud.json']));
+  const resolved = await resolveOutput(all(data));
 
-  expect(document).toBe('{"issuer":"geoffcloud"}');
+  expect(resolved).toStrictEqual({ 'geoffcloud.json': '{"issuer":"geoffcloud"}' });
 });
