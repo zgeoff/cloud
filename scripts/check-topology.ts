@@ -71,9 +71,9 @@ const sources: readonly Source[] = [
     ],
   },
 
-  // the deploy workflow, whose tailnet tag an action input takes as a literal
+  // the Main workflow, whose tailnet tag an action input takes as a literal
   {
-    file: '.github/workflows/deploy-prod.yml',
+    file: '.github/workflows/main.yml',
     collectCopies: (workflow) =>
       collectTailscaleSteps(findJSONField(workflow, 'jobs')).map((step) => ({
         field: `jobs.${step.job}: tailscale/github-action's tags`,

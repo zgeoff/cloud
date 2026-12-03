@@ -21,7 +21,7 @@ test('it merges a green atc bump at its head', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
       { workflow: 'release bump merge', name: 'merge', status: 'COMPLETED', conclusion: 'SKIPPED' },
     ],
   });
@@ -51,7 +51,7 @@ test('it merges an imp bump that no nixos checks run covers', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
     ],
   });
 
@@ -74,7 +74,7 @@ test('it merges a nixie bump once CI passed', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
     ],
   });
 
@@ -101,7 +101,7 @@ test('it merges a gateway image bump once CI passed', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
     ],
   });
 
@@ -136,7 +136,7 @@ test('it holds a gateway image bump that changes the image pins file', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
     ],
   });
 
@@ -167,7 +167,7 @@ test('it merges an auto-mode bump that changes only the agent image', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
       { workflow: 'release bump merge', name: 'merge', status: 'COMPLETED', conclusion: 'NEUTRAL' },
     ],
   });
@@ -191,7 +191,7 @@ test('it holds a bump that does not update the pin table', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
     ],
   });
 
@@ -236,7 +236,7 @@ test('it holds a pull request that another author opened', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
     ],
   });
 
@@ -263,7 +263,7 @@ test('it holds a pull request from another repository', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
     ],
   });
 
@@ -293,7 +293,7 @@ test('it holds a pull request with a commit that another author pushed', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
     ],
   });
 
@@ -314,7 +314,7 @@ test('it holds a pull request without a commit', () => {
     files: ['images/agent/Dockerfile', 'scripts/release/release-pins.json'],
     commits: [],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
     ],
   });
 
@@ -340,7 +340,7 @@ test('it holds a pull request labelled needs-review beside auto-merge', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
     ],
   });
 
@@ -366,7 +366,7 @@ test('it holds a pull request without the auto-merge label', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
     ],
   });
 
@@ -392,7 +392,7 @@ test('it holds an auto-mode bump that changes a file outside the agent image', (
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
     ],
   });
 
@@ -418,7 +418,7 @@ test('it names every file outside the pins in sorted order', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
     ],
   });
 
@@ -445,8 +445,8 @@ test('it holds a pull request while a check is pending', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'IN_PROGRESS', conclusion: null },
-      { workflow: 'CI', name: 'auto-merge', status: 'QUEUED', conclusion: null },
+      { workflow: 'PR', name: 'pr / checks', status: 'IN_PROGRESS', conclusion: null },
+      { workflow: 'PR', name: 'auto-merge', status: 'QUEUED', conclusion: null },
     ],
   });
 
@@ -468,7 +468,7 @@ test('it holds a pull request whose check failed and names it', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'FAILURE' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'FAILURE' },
     ],
   });
 
@@ -494,7 +494,7 @@ test('it waits for checks before CI registers its check', () => {
 
   expect(
     decide({ branch: 'release-check/nixie', appLogin: 'app/cloud-release-check', pr }),
-  ).toStrictEqual({ action: 'hold', number: 7, reason: 'waiting for pr / checks (CI)' });
+  ).toStrictEqual({ action: 'hold', number: 7, reason: 'waiting for pr / checks (PR)' });
 });
 
 test('it waits for a required check that was skipped', () => {
@@ -510,16 +510,16 @@ test('it waits for a required check that was skipped', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SKIPPED' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SKIPPED' },
     ],
   });
 
   expect(
     decide({ branch: 'release-check/nixie', appLogin: 'app/cloud-release-check', pr }),
-  ).toStrictEqual({ action: 'hold', number: 7, reason: 'waiting for pr / checks (CI)' });
+  ).toStrictEqual({ action: 'hold', number: 7, reason: 'waiting for pr / checks (PR)' });
 });
 
-test('it holds a bump that changes nixos/ while the NixOS checks run after CI passed', () => {
+test('it holds a bump that changes nixos/ while nix-lint runs after the checks passed', () => {
   const pr = buildMockBumpPullRequest({
     number: 12,
     authorLogin: 'app/cloud-release-check',
@@ -537,18 +537,18 @@ test('it holds a bump that changes nixos/ while the NixOS checks run after CI pa
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
-      { workflow: 'NixOS checks', name: 'nixos', status: 'IN_PROGRESS', conclusion: null },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'nix-lint / nix-lint', status: 'IN_PROGRESS', conclusion: null },
       { workflow: 'release bump merge', name: 'merge', status: 'IN_PROGRESS', conclusion: null },
     ],
   });
 
   expect(
     decide({ branch: 'release-check/atc', appLogin: 'app/cloud-release-check', pr }),
-  ).toStrictEqual({ action: 'hold', number: 12, reason: 'waiting for nixos' });
+  ).toStrictEqual({ action: 'hold', number: 12, reason: 'waiting for nix-lint / nix-lint' });
 });
 
-test('it holds a bump that changes nixos/ while CI runs after the NixOS checks passed', () => {
+test('it holds a bump that changes nixos/ while the checks run after nix-lint passed', () => {
   const pr = buildMockBumpPullRequest({
     number: 12,
     authorLogin: 'app/cloud-release-check',
@@ -566,8 +566,8 @@ test('it holds a bump that changes nixos/ while CI runs after the NixOS checks p
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'IN_PROGRESS', conclusion: null },
-      { workflow: 'NixOS checks', name: 'nixos', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'IN_PROGRESS', conclusion: null },
+      { workflow: 'PR', name: 'nix-lint / nix-lint', status: 'COMPLETED', conclusion: 'SUCCESS' },
       { workflow: 'release bump merge', name: 'merge', status: 'IN_PROGRESS', conclusion: null },
     ],
   });
@@ -577,7 +577,7 @@ test('it holds a bump that changes nixos/ while CI runs after the NixOS checks p
   ).toStrictEqual({ action: 'hold', number: 12, reason: 'waiting for pr / checks' });
 });
 
-test('it merges a bump that changes nixos/ once both CI and the NixOS checks passed', () => {
+test('it merges a bump that changes nixos/ once both the checks and nix-lint passed', () => {
   const pr = buildMockBumpPullRequest({
     number: 12,
     authorLogin: 'app/cloud-release-check',
@@ -596,8 +596,8 @@ test('it merges a bump that changes nixos/ once both CI and the NixOS checks pas
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
-      { workflow: 'NixOS checks', name: 'nixos', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'nix-lint / nix-lint', status: 'COMPLETED', conclusion: 'SUCCESS' },
       { workflow: 'release bump merge', name: 'merge', status: 'IN_PROGRESS', conclusion: null },
     ],
   });
@@ -625,7 +625,7 @@ test('it merges a green bump while its own merge job runs', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
       { workflow: 'release bump merge', name: 'merge', status: 'IN_PROGRESS', conclusion: null },
     ],
   });
@@ -653,7 +653,7 @@ test('it merges a green bump whose earlier merge job failed', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
       { workflow: 'release bump merge', name: 'merge', status: 'COMPLETED', conclusion: 'FAILURE' },
     ],
   });
@@ -680,7 +680,7 @@ test('it holds a bump while a merge job of another workflow runs', () => {
       },
     ],
     checkRuns: [
-      { workflow: 'CI', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { workflow: 'PR', name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
       { workflow: 'example deploy', name: 'merge', status: 'IN_PROGRESS', conclusion: null },
     ],
   });

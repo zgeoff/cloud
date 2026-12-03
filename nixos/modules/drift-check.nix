@@ -5,7 +5,7 @@
 # once that file exists, so a switch before scripts/install-drift-check-credentials.sh installs
 # it skips the check instead of failing it.
 #
-# The check holds the prod lock, which Deploy prod also takes, so neither uses the state while the
+# The check holds the prod lock, which the `deploy` job also takes, so neither uses the state while the
 # other does (scripts/hold-prod-lock.sh). The dynamic user cannot read k3s's admin kubeconfig, so
 # root takes the lock before the check and releases it after, with scripts/hold-host-prod-lock.sh
 # in ExecStartPre and ExecStopPost. The take writes its status to the service's runtime directory,

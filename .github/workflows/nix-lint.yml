@@ -1,0 +1,70 @@
+name: Nix lint
+
+# The checks that run tools from nixos/flake.lock's nixpkgs in the pinned Nix image, together, so the
+# job pulls the image once: the shell, Nix, Python and Actions linters, the Onidel vendor hash and
+# the imp pin check. The image pin check shares the job because it reads private ghcr.io packages,
+# which needs read on packages, and the shared checks job holds contents: read alone.
+# pr.yml and main.yml call this workflow.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  nix-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    env:
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # the first of the linters fills the job's Nix store volume for the others
+      - name: Lint shell
+        run: bun run lint:sh
+
+      - name: Lint Nix
+        if: ${{ !cancelled() }}
+        run: bun run lint:nix
+
+      - name: Lint Python
+        if: ${{ !cancelled() }}
+        run: bun run lint:py
+
+      - name: Lint Actions
+        if: ${{ !cancelled() }}
+        run: bun run lint:actions
+
+      # builds the provider's vendored Go modules in the pinned Nix image, so a Go module change that
+      # leaves nixos/packages/onidel-provider.nix's vendorHash stale fails the pull request, a
+      # Renovate bump's included
+      - name: Onidel vendor hash
+        if: ${{ !cancelled() }}
+        run: bun run check:onidel-vendor
+
+      # the imp flake input and the imp-host image tag name the same release
+      - name: imp pin
+        if: ${{ !cancelled() }}
+        run: bun run check:imp-pin
+
+      # each release tag still names its pinned digest, and each upstream digest is still served
+      - name: Image pins
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bun run check:image-pins

@@ -1,0 +1,149 @@
+# The repo's CI settings: the package scripts that every pull request and every main run must pass,
+# how they run, and when each slow test in main.yml runs. @zgeoff/chex reads this file, so the
+# shared checks workflow, pick-tests and the lint rules read it the same way.
+#
+# The shared checks job holds a read-only token and runs the scripts in this order in one step, so a
+# script that needs a tool installs it for itself. The pull request's other job, nix-lint, runs the
+# checks that need the pinned Nix image or a token that reads packages.
+scripts:
+  - lint:full
+  - typecheck
+  - format:check
+  - deadcode
+  - check:pulumi-pins
+  - check:topology
+  - check:release-pins
+  - check:restore-job
+  # the Pulumi CLI, at infra's pin, that the preview test of the port-forward guard runs
+  - ci:install-pulumi-cli
+  # the unit tests, with the CLI that the script above installed on PATH, which the later steps of a
+  # job see and the scripts of one step do not
+  - test:ci
+  - test:health-check
+  # the Docker CLI's first run reads the Compose plugin's binary from the runner's cold disk, which
+  # has outlasted the preview suite's bound on its compose call; this run reads it first
+  - ci:load-docker-compose
+  - test:preview
+  - test:files
+  - test:git-mirror
+  - test:programs
+  - test:scripts
+  # the offline checks of the alert rules, the Alertmanager route and the charts, with pinned
+  # binaries that the script downloads and checks against their checksums
+  - check:alerts
+timeout-minutes: 15
+
+# One entry per slow-test job in main.yml. Each path is one the test reads, from the groups of the
+# path gates that this file replaces.
+slow-tests:
+  # The flake's checks, several of which boot a VM. The inputs are the flake, which holds the impd
+  # database tools the restore rehearsals run; the shared constants it reads; the preview and git
+  # mirror services' sources, which the host's packages copy, and bun.lock, from which that package
+  # fetches the service's dependencies; the drift check's Onidel provider, project and stack files
+  # and scripts, which the host's drift check copies; infra's package.json, whose @impz/pulumi pin
+  # the drift check's plugin must match; the shell test helpers that
+  # nixos/checks/test-utils/build-shell-lib-source.nix selects, and no other file beside them, with
+  # the Discord webhook and kubectl stand-ins that the drift-check-vm check runs; the scripts that
+  # run the checks, pin their image and open KVM to them; the scripts that tank-cloud-host-secrets
+  # runs in its VM; and the scripts that keep the store cache. The root package.json is no input,
+  # although its test:nixos script runs the checks: a change to it alone runs at the next change to
+  # an input, or on a dispatch.
+  nixos-checks:
+    run-when-changed:
+      - nixos/**
+      - packages/topology/**
+      - packages/preview/**
+      - packages/git-mirror/**
+      - bun.lock
+      - provider/**
+      - infra/Pulumi.yaml
+      - infra/Pulumi.prod.yaml
+      - infra/package.json
+      - scripts/run-host-drift-check.sh
+      - scripts/check-scheduled-drift.sh
+      - scripts/retry-transient-pulumi.sh
+      - scripts/alert-scheduled-drift.sh
+      - scripts/hold-prod-lock.sh
+      - scripts/hold-host-prod-lock.sh
+      - scripts/src/test-utils/shell/wait-for.sh
+      - scripts/src/test-utils/shell/start-stub-discord-webhook.sh
+      - scripts/src/test-utils/shell/create-stub-kubectl.sh
+      - scripts/run-nixos-checks.sh
+      - scripts/nix-image.sh
+      - scripts/open-kvm.sh
+      - scripts/install-imp-dns-token.sh
+      - scripts/host/write-atc-gateway-token.sh
+      - .bun-version
+      - scripts/write-nixos-checks-cache.sh
+      - scripts/remove-stale-nixos-checks-caches.sh
+
+  # The agent image build and check, and the programs' tests that stub the build.
+  test-agent-image:
+    run-when-changed:
+      - images/agent/**
+      - scripts/*agent-image*
+      - scripts/e2e/**
+      - scripts/run-bats.sh
+      - scripts/src/test-utils/bats/**
+      - .bun-version
+      - scripts/src/test-utils/shell/*-stub-apt-*
+
+  test-atc-gateway-fixture:
+    run-when-changed:
+      - images/atc-gateway/**
+      - scripts/fetch-atc-release.sh
+      - scripts/publish-atc-gateway-images.sh
+      - scripts/run-bats.sh
+      - scripts/src/test-utils/bats/**
+      - scripts/e2e/journey-atc-gateway-restore.bats
+      - infra/cluster/build-atc-gateway-spec.ts
+      - infra/cluster/create-atc-gateway-backup-job.ts
+      - infra/cluster/build-atc-gateway-backup-pod-spec.ts
+      - scripts/src/test-utils/shell/**
+
+  test-backup-fixtures:
+    run-when-changed:
+      - deploy/files/backup/**
+      - deploy/nixie/backup/**
+      - scripts/run-bats.sh
+      - scripts/src/test-utils/bats/**
+      - scripts/src/test-utils/shell/run-backup.sh
+      - scripts/src/test-utils/shell/run-backup-shell.sh
+      - scripts/src/test-utils/shell/normalize-restic-output.sh
+      - scripts/src/test-utils/shell/create-case-tree.sh
+      - scripts/src/test-utils/shell/create-stub-racing-restic.sh
+      - infra/Pulumi.prod.yaml
+      - .bun-version
+      - package.json
+
+  # The nixie config check: deploy/nixie/config.yaml as infra renders it, through the validation of
+  # the nixie image the stack config pins.
+  test-nixie-config:
+    run-when-changed:
+      - deploy/nixie/config.yaml
+      - deploy/nixie/config.bats
+      - infra/shared/render-nixie-config.ts
+      - infra/shared/build-nixie-imp-config.ts
+      - infra/cluster/create-nixie.ts
+      - infra/cluster/build-nixie-spec.ts
+      - packages/topology/**
+      - infra/Pulumi.prod.yaml
+      - scripts/run-bats.sh
+      - scripts/src/test-utils/bats/**
+      - scripts/src/test-utils/shell/create-case-tree.sh
+      - bun.lock
+      - .bun-version
+      - package.json
+
+  # The provider's Go tests with -race, which take minutes from a cold cache, and the SDK check,
+  # which builds the provider and regenerates sdk/onidel.
+  provider:
+    run-when-changed:
+      - provider/**
+      - sdk/**
+      - scripts/gen-sdk.sh
+      - scripts/check-sdk.sh
+      - scripts/install-pulumi-cli.sh
+
+  # Builds the images that ship, so every run that passed has them under its commit.
+  images: always

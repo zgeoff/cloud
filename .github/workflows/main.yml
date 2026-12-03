@@ -1,0 +1,788 @@
+name: Main
+
+# Runs on each push to main, once a day and on dispatch. pick-tests chooses the slow tests this run
+# needs from .github/ci.yml, checks and nix-lint rerun the pull request's checks, the slow tests run,
+# and deploy applies the commit to production once every one of them passed. A dispatch runs the
+# branch's own copy of this file, pushes no image and deploys nothing.
+#
+# A push waits behind the run in progress, and a third push replaces a waiting run, so a replaced
+# commit is tested by the next run that contains it.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Space-separated slow-test job names; empty runs every test but the daily ones
+        type: string
+        default: ''
+
+concurrency:
+  group:
+    ${{ github.event_name == 'push' && 'main-run-push' || format('main-run-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pick-tests:
+    permissions:
+      contents: read
+      actions: read
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@2ef947b6471234189f17ad87b34919ccad783562 # main
+    with:
+      only: ${{ inputs.tests }}
+
+  checks:
+    uses: zgeoff/tools/.github/workflows/checks.yml@2ef947b6471234189f17ad87b34919ccad783562 # main
+
+  nix-lint:
+    uses: ./.github/workflows/nix-lint.yml
+
+  # the flake's checks, several of which boot a VM; the host switch reads this job's result
+  # (scripts/find-nixos-check-run.sh)
+  nixos-checks:
+    needs: [pick-tests, checks, nix-lint]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['nixos-checks'] }}
+    runs-on: ubuntu-latest
+    # twice the checks' 60-minute test budget plus the job's median 0.13 minutes outside them,
+    # rounded up; the budget holds every measured run, the slowest at 58.4 minutes
+    timeout-minutes: 121
+    # actions: write removes main's older store caches
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: List the checks' derivations
+        env:
+          DERIVATIONS: ${{ runner.temp }}/nixos-check-derivations
+        run: bun run --silent test:nixos --derivations "$DERIVATIONS"
+
+      # the newest cache main saved; a branch reads main's caches, and never saves one
+      - name: Restore the store cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/nixos-checks-cache
+          key: nixos-checks-store-main-${{ github.run_id }}
+          restore-keys: nixos-checks-store-main-
+
+      # the runner has /dev/kvm, but QEMU, which runs as a nixbld user in the nixos/nix container,
+      # got "Permission denied" on it and fell back to emulation; this rule opens it to every user
+      - name: Open /dev/kvm to QEMU
+        run: bun run --silent ci:open-kvm
+
+      # the derivations the listing step evaluated, so the flake is not evaluated twice
+      - name: NixOS checks
+        env:
+          NIXOS_CHECKS_CACHE: ${{ runner.temp }}/nixos-checks-cache
+          DERIVATIONS: ${{ runner.temp }}/nixos-check-derivations
+        run: bun run test:nixos --from-derivations "$DERIVATIONS"
+
+      - name: Write the store cache
+        id: cache
+        if: ${{ github.event_name == 'push' }}
+        env:
+          DERIVATIONS: ${{ runner.temp }}/nixos-check-derivations
+          RESTORED: ${{ runner.temp }}/nixos-checks-cache
+          CACHE: ${{ runner.temp }}/nixos-checks-cache-new
+        run: bun run --silent ci:write-nixos-checks-cache "$DERIVATIONS" "$RESTORED" "$CACHE"
+
+      - name: Save the store cache
+        if: ${{ steps.cache.outputs.saved == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/nixos-checks-cache
+          key: nixos-checks-store-main-${{ github.run_id }}
+
+      - name: Remove main's older store caches
+        if: ${{ steps.cache.outputs.saved == 'true' }}
+        env:
+          KEPT: nixos-checks-store-main-${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+          GH_TELEMETRY: '0'
+          DO_NOT_TRACK: '1'
+          GH_NO_UPDATE_NOTIFIER: '1'
+        run: bun run --silent ci:remove-stale-nixos-checks-caches "$KEPT"
+
+  # builds the agent image and checks it; a push stores it as ghcr.io/zgeoff/cloud-agent-image:<commit>
+  test-agent-image:
+    needs: [pick-tests, checks, nix-lint]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-agent-image'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Test Agent Image
+        run: bun run test:agent-image
+
+      - name: Store the agent image
+        if: ${{ github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun run ci:publish-agent-image
+
+  test-atc-gateway-fixture:
+    needs: [pick-tests, checks, nix-lint]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-atc-gateway-fixture'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Test atc Gateway Fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun run test:atc-gateway-fixture
+
+  test-backup-fixtures:
+    needs: [pick-tests, checks, nix-lint]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-backup-fixtures'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # the backup images are private GHCR packages, which needs read on packages
+    permissions:
+      contents: read
+      packages: read
+    env:
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # docker pulls the backup images with the workflow token
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bun run login:ghcr
+
+      - name: Test Files Backup Fixture
+        run: bun run test:files-backup-fixture
+
+      - name: Test nixie Backup Fixture
+        run: bun run test:nixie-backup-fixture
+
+  # the rendered nixie config through the validation of the nixie image the stack config pins
+  test-nixie-config:
+    needs: [pick-tests, checks, nix-lint]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-nixie-config'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Test nixie Config
+        run: bun run test:nixie-config
+
+  # the provider's Go tests with -race, and the SDK check, which builds the provider and
+  # regenerates sdk/onidel
+  provider:
+    needs: [pick-tests, checks, nix-lint]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['provider'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # go.sum sits in provider/, not at the root, so the cache needs its path to find its key
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: provider/go.mod
+          # tools.sum holds the linters check.sh runs with go tool
+          cache-dependency-path: |
+            provider/go.sum
+            provider/tools.sum
+
+      # the Pulumi CLI at infra's @pulumi/pulumi pin, for the SDK check
+      - name: Setup Pulumi CLI
+        run: bun run ci:install-pulumi-cli
+
+      - name: Provider checks
+        run: bun run provider:check
+
+      - name: SDK check
+        run: bun run check:sdk
+
+  # Builds the files, pepys, boxxy and atc gateway images, runs each one's image test and, on a
+  # push, stores them under the commit. A dispatch or the schedule pushes nothing.
+  images:
+    needs: [pick-tests, checks, nix-lint]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['images'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # packages: write stores the images; packages: read looks up the gateway's pinned tags
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      gateway-published: ${{ steps.gateway.outputs.publish }}
+    env:
+      LEFTHOOK: 0
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Test Files Image
+        run: bun run test:files-image
+
+      - name: Write the files image context
+        if: ${{ github.event_name == 'push' }}
+        run: bun run ci:write-files-image-context context-files
+
+      - name: Store the files image
+        if: ${{ github.event_name == 'push' }}
+        run: bun run ci:publish-files-image context-files
+
+      - name: Test boxxy Image
+        run: bun run test:boxxy-image
+
+      - name: Write the boxxy image context
+        if: ${{ github.event_name == 'push' }}
+        run: bun run ci:write-boxxy-image-context context-boxxy
+
+      - name: Store the boxxy image
+        if: ${{ github.event_name == 'push' }}
+        run: bun run ci:publish-boxxy-image context-boxxy
+
+      - name: Install the pepys deployment
+        working-directory: deploy/pepys
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck the pepys deployment
+        run: bun run check:pepys-deployment
+
+      # compiles the API as the image does and runs it once, so a bundle that stops at start never
+      # ships
+      - name: Check the pepys API binary
+        run: bun run check:pepys-api-binary
+
+      - name: Test pepys Image
+        run: bun run test:pepys-image
+
+      # `pepys build` compiles each consumer with scriptc, which needs these two at the versions
+      # pepys's own CI pins
+      - name: Install zig
+        if: ${{ github.event_name == 'push' }}
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.16.0
+
+      - name: Install wasm-tools
+        if: ${{ github.event_name == 'push' }}
+        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        with:
+          tool: wasm-tools@1.262.0
+
+      - name: Export the zig and wasm-tools paths
+        if: ${{ github.event_name == 'push' }}
+        run: bun run --silent ci:export-pepys-tool-paths
+
+      - name: Write the pepys image context
+        if: ${{ github.event_name == 'push' }}
+        run: bun run ci:write-pepys-image-context context-pepys
+
+      - name: Store the pepys image
+        if: ${{ github.event_name == 'push' }}
+        run: bun run ci:publish-pepys-image context-pepys
+
+      # a push publishes the gateway images when images/atc-gateway/versions.env pins a tag that the
+      # registry lacks or the stack config does not pin yet
+      - name: Decide whether to store the gateway images
+        id: gateway
+        if: ${{ github.event_name == 'push' }}
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          PUSH_INPUT: 'false'
+        run: bun run --silent ci:decide-atc-gateway-publish
+
+      - name: Store the gateway images
+        if: ${{ steps.gateway.outputs.publish == 'true' }}
+        run: bun run ci:publish-atc-gateway-images
+
+  # opens the pull request that pins the gateway images' new digests in infra/Pulumi.prod.yaml, as
+  # the release check app, so CI runs on it; the release bump merge workflow merges it by its rules
+  # (docs/runbooks/release-check.md)
+  pin-atc-gateway-images:
+    needs: [images]
+    if: ${{ github.event_name == 'push' && needs.images.outputs.gateway-published == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # packages: read reads the pushed digests
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Mint the release check app token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_CHECK_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_CHECK_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # the full history of main, so the pull request step can compare its branch with the merge base
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      # commits as the app's bot user, so the release bump merge accepts the commit
+      - name: Set the git identity
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: bun run --silent ci:set-release-bot-identity "$SLUG"
+
+      # the bump writes the restore Jobs with infra/cluster/write-restore-jobs.ts, which imports zod
+      # and lays each file out with the repo's oxfmt
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # also signs docker in to ghcr.io, which the pin step reads the digests from
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun run login:ghcr
+
+      # LEFTHOOK=0 skips the hooks that the install's prepare script installed, for the bump commit
+      - name: Open or update the pull request that pins the digests
+        env:
+          LEFTHOOK: '0'
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TELEMETRY: '0'
+          DO_NOT_TRACK: '1'
+          GH_NO_UPDATE_NOTIFIER: '1'
+        run: bun run --silent ci:pin-atc-gateway-images
+
+  # Applies the tested commit to the prod stack with no person involved, unless the guard holds the
+  # plan. It runs only on a push, after every test job passed or skipped for its files, and applies
+  # the commit with the images the run stored; it builds nothing. docs/runbooks/prod-apply.md covers
+  # a held run.
+  deploy:
+    needs:
+      [
+        pick-tests,
+        checks,
+        nix-lint,
+        nixos-checks,
+        test-agent-image,
+        test-atc-gateway-fixture,
+        test-backup-fixtures,
+        test-nixie-config,
+        provider,
+        images,
+      ]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-latest
+    environment: release
+    # 45 minutes for the work, and up to 55 for the drift check to release the prod lock
+    timeout-minutes: 100
+    # One release at a time, and never cancel one in progress: a cancelled apply leaves the stack
+    # half changed. queue: max keeps every waiting run, so no run takes the place of another. Each
+    # run decides once it holds the group, so an older commit's run that starts after a newer
+    # commit's finds its commit already deployed, and the tag only moves forward. actionlint 1.7.12
+    # rejects the queue key, so .github/actionlint.yaml ignores that error.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+      queue: max
+    outputs:
+      outcome: ${{ steps.outcome.outputs.outcome }}
+      nixie-check: ${{ steps.nixie_check.outcome }}
+      nixie-doctor: ${{ steps.nixie_doctor.outcome }}
+    # contents: write moves the deployed/prod tag; id-token: write joins the tailnet through the
+    # federated identity
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      LEFTHOOK: 0
+      REVISION: ${{ github.sha }}
+      PULUMI_SKIP_UPDATE_CHECK: true
+    steps:
+      # the full history and tags are fetched after the job took the group, so the deployed/prod tag
+      # is the one the last apply left
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: ''
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Decide whether the commit needs an apply
+        id: decide
+        run: bun run --silent ci:decide-prod-apply
+
+      # the commit to apply, in program/: the Pulumi program, its provider and its SDK come from
+      # here, and nothing else does
+      - name: Check out the revision to apply
+        if: steps.decide.outputs.apply == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.decide.outputs.revision }}
+          path: program
+          persist-credentials: false
+
+      # the job's service account reads only the cloud-deploy vault
+      - name: Point .env at the deploy vault
+        if: steps.decide.outputs.apply == 'true'
+        run: bun run ci:write-deploy-env program/.env
+
+      # a release job restores no cache, so a branch can never write what it reads
+      - name: Setup Go
+        if: steps.decide.outputs.apply == 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: program/provider/go.mod
+          cache: false
+
+      # the CLI release that matches the program's @pulumi/pulumi
+      - name: Setup Pulumi
+        if: steps.decide.outputs.apply == 'true'
+        uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
+        with:
+          pulumi-version: 3.278.0
+
+      - name: Setup 1Password CLI
+        if: steps.decide.outputs.apply == 'true'
+        uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50 # v4.1.0
+        with:
+          version: 2.40.0
+
+      # an ephemeral node, tagged tag:cloud-deploy, that reaches only k3s's API and Grafana on
+      # geoffcloud, and HTTPS on imp's node (impd's API and the imps' routes)
+      - name: Join the tailnet
+        if: steps.decide.outputs.apply == 'true'
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ vars.TS_DEPLOY_CLIENT_ID }}
+          audience: ${{ vars.TS_DEPLOY_AUDIENCE }}
+          tags: tag:cloud-deploy
+
+      # a new node reaches its peers only once the tailnet has spread its key; any HTTP answer, a
+      # 401 included, shows the route is open
+      - name: Wait for the k3s API
+        if: steps.decide.outputs.apply == 'true'
+        run: bun run ci:wait-for-k3s-api
+
+      - name: Install
+        if: steps.decide.outputs.apply == 'true'
+        working-directory: program
+        run: bun install --frozen-lockfile
+
+      - name: Check out the deployed revision
+        if: steps.decide.outputs.apply == 'true'
+        env:
+          DEPLOYED: ${{ steps.decide.outputs.deployed }}
+        run: bun run ci:check-out-deployed-revision
+
+      # the prod lock, from the first Pulumi step to the last, so the scheduled drift check never
+      # reads the state while this job uses it. It waits up to 3300 s for a check to release it, and
+      # holds it for the job's 100 minutes at most, so a lock that a lost runner left runs out. The
+      # kubeconfig is the deploy vault's admin one, which kubectl on the runner reads.
+      - name: Take the prod lock
+        if: steps.decide.outputs.apply == 'true'
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig
+        run: bun run ci:hold-deploy-prod-lock take
+
+      # a failure here holds the apply rather than failing the run, so the plan still shows. Each
+      # Pulumi step reads GITHUB_TOKEN, which Pulumi sends when it downloads a plugin from GitHub,
+      # because GitHub limits the runners' shared address to 60 calls an hour without it. The drift
+      # checks, the preview and the refresh before the apply run again after an ACME server's 5xx, a
+      # Cloudflare API 5xx to a read or a failed plugin download (retry-transient-pulumi.sh); the
+      # apply never does.
+      - name: Check drift from the deployed revision
+        id: drift
+        if: steps.decide.outputs.apply == 'true'
+        continue-on-error: true
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          DEPLOYED_DIR: ${{ runner.temp }}/deployed
+        run:
+          bun run ci:retry-transient-pulumi -C "$DEPLOYED_DIR" bun run drift -- --suppress-outputs
+
+      # the digest stays on the runner: the guard prints each held step's op and URN, never a
+      # resource's state
+      - name: Preview and guard
+        id: guard
+        if: steps.decide.outputs.apply == 'true'
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          DRIFT: ${{ steps.drift.outcome }}
+          PROGRAM: program
+        run: bun run --silent ci:preview-and-guard-prod
+
+      # apply, or held for a person: a held run ends here, green, with a notice that names the
+      # revision to apply by hand
+      - name: Decide the outcome
+        id: outcome
+        if: steps.decide.outputs.apply == 'true'
+        env:
+          VERDICT: ${{ steps.guard.outputs.verdict }}
+        run: bun run --silent ci:decide-prod-outcome
+
+      # the refresh writes only what it reads into the state and changes no resource, so it runs
+      # apart from the apply, where a second try is safe
+      - name: Refresh before the apply
+        id: refresh
+        if: steps.outcome.outputs.outcome == 'apply'
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PROGRAM: program
+        run: bun run --silent ci:refresh-prod
+
+      - name: Apply
+        id: apply
+        if: steps.outcome.outputs.outcome == 'apply'
+        working-directory: program
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun run up -- --yes --skip-preview --suppress-outputs
+
+      - name: Check drift after the apply
+        if: steps.outcome.outputs.outcome == 'apply'
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun run ci:retry-transient-pulumi -C program bun run drift -- --suppress-outputs
+
+      # force=false refuses a move that is not forward along main
+      - name: Move deployed/prod
+        if: steps.outcome.outputs.outcome == 'apply'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ steps.decide.outputs.revision }}
+        run: bun run ci:move-deployed-prod "$REVISION"
+
+      # the applied commit's nixie adapter against the nixie this run deployed, through k3s's service
+      # proxy, with calls that read only and carry no session (run-nixie-api-check.ts). It runs
+      # inside the prod lock, so no later apply restarts nixie under it, and a failure fails the
+      # deploy-check job below, not this job, because the apply is done by now
+      - name: Check nixie's API
+        id: nixie_check
+        if: steps.outcome.outputs.outcome == 'apply'
+        continue-on-error: true
+        working-directory: program
+        env:
+          KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig
+        run: bun run ci:check-nixie-api
+
+      # nixie's own prod doctor, from the release the applied commit pins, as the nixie-verify
+      # account with a 10-minute token (run-nixie-doctor-check.ts). The install and doctor run in a
+      # container (images/nixie-doctor) that mounts only the checkout, the token's kubeconfig and
+      # kubectl. Like the step above, a failure fails the deploy-check job.
+      - name: Check nixie with its doctor
+        id: nixie_doctor
+        if: steps.outcome.outputs.outcome == 'apply'
+        continue-on-error: true
+        timeout-minutes: 25
+        working-directory: program
+        env:
+          KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig
+        run: bun run --silent ci:check-nixie-doctor
+
+      # a cancel or a timeout that stops the refresh or the apply leaves their lock on the prod
+      # stack's state, and the next run then fails on "the stack is currently locked"; the runner
+      # reports a job that its timeout ended as cancelled. The step never runs after a failure: a
+      # refresh that fails on the lock found another update holding it. A runner that dies runs no
+      # step at all, and `bun run ops:cancel-prod-lock` clears what it leaves.
+      - name: Cancel this run's Pulumi update
+        if: cancelled()
+        timeout-minutes: 5
+        env:
+          REFRESH_OUTCOME: ${{ steps.refresh.outcome }}
+          APPLY_OUTCOME: ${{ steps.apply.outcome }}
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig
+          PROGRAM: program
+        run: bun run --silent ci:cancel-deploy-prod-update
+
+      # whatever the run's outcome, a held, failed or cancelled run included; it releases only this
+      # run's hold, and does nothing when the job never took the lock
+      - name: Release the prod lock
+        if: always() && steps.decide.outputs.apply == 'true'
+        env:
+          RUN_ID: ${{ github.run_id }}
+          KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig
+        run: bun run ci:hold-deploy-prod-lock release
+
+  # the deploy's check stage, after a deploy that applied: it fails when nixie's API check or its
+  # prod doctor failed, so the run shows the check failing and the apply passing
+  deploy-check:
+    needs: [deploy]
+    if: needs.deploy.outputs.outcome == 'apply'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Require nixie's checks
+        env:
+          NIXIE_API_CHECK: ${{ needs.deploy.outputs.nixie-check }}
+          NIXIE_DOCTOR_CHECK: ${{ needs.deploy.outputs.nixie-doctor }}
+        run: bun run ci:require-nixie-check
+
+  # posts a held run, a failed one, a cancelled one and a failed check to Discord
+  deploy-alert:
+    needs: [deploy, deploy-check]
+    if: >-
+      always() && (needs.deploy.result == 'failure' || needs.deploy.result == 'cancelled' ||
+      needs.deploy.outputs.outcome == 'held' || needs.deploy-check.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    env:
+      OUTCOME: ${{ needs.deploy.outputs.outcome }}
+      CHECK_RESULT: ${{ needs.deploy-check.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Point .env at the deploy vault
+        run: bun run ci:write-deploy-env .env
+
+      - name: Setup 1Password CLI
+        uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50 # v4.1.0
+        with:
+          version: 2.40.0
+
+      - name: Alert on Discord
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+        run: bun run ci:alert-prod-apply .env

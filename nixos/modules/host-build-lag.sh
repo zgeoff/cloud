@@ -2,7 +2,7 @@
 # Compare what geoffcloud runs with the latest green main build, and write how long each part has
 # lagged behind it as node-exporter textfile metrics, atomically, to
 # $TEXTFILE_DIR/host_build_lag.prom. The latest green build is the commit of the newest green
-# scheduled or dispatched NixOS checks run on main, the runs that gate a host switch.
+# push or scheduled Main run on main, the runs that gate a host switch.
 #
 # - The system lags when the host's $CURRENT_SYSTEM resolves to a store path that no line of
 #   $STATE_DIR/switches names, or when that line's commit is older than the green one and a file
@@ -33,10 +33,10 @@ if [ -f "$STATE_DIR/switches" ]; then
 fi
 
 runs=$(curl "${curl_args[@]}" \
-  "$GITHUB_API_URL/repos/$REPO/actions/workflows/nixos-checks.yml/runs?branch=main&status=success&per_page=100")
-green=$(jq -r '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch")][0].head_sha // empty' <<< "$runs")
+  "$GITHUB_API_URL/repos/$REPO/actions/workflows/main.yml/runs?branch=main&status=success&per_page=100")
+green=$(jq -r '[.workflow_runs[] | select(.event == "push" or .event == "schedule")][0].head_sha // empty' <<< "$runs")
 if [ -z "$green" ]; then
-  echo "host-build-lag: no green NixOS checks run on main" >&2
+  echo "host-build-lag: no green Main run on main" >&2
   exit 1
 fi
 

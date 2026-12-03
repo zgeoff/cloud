@@ -48,7 +48,7 @@ let
 
   running = "1111111111111111111111111111111111111111";
   green = "2222222222222222222222222222222222222222";
-  runsPath = "/repos/example/cloud/actions/workflows/nixos-checks.yml/runs";
+  runsPath = "/repos/example/cloud/actions/workflows/main.yml/runs";
   runsRequest = "${runsPath}?branch=main&status=success&per_page=100";
   comparePath = "/repos/example/cloud/compare/${running}...${green}";
   configPath = "/raw/example/cloud/${green}/nixos/hosts/geoffcloud/configuration.nix";
@@ -58,7 +58,7 @@ let
     workflow_runs = [
       {
         head_sha = "3333333333333333333333333333333333333333";
-        event = "pull_request";
+        event = "workflow_dispatch";
       }
       {
         head_sha = green;
@@ -66,7 +66,7 @@ let
       }
       {
         head_sha = running;
-        event = "workflow_dispatch";
+        event = "push";
       }
     ];
   };
@@ -565,7 +565,7 @@ let
         assert_equal "$status" 1
         diff -u /dev/null stdout
         # the check's stderr
-        assert_equal "$(cat stderr)" "host-build-lag: no green NixOS checks run on main"
+        assert_equal "$(cat stderr)" "host-build-lag: no green Main run on main"
         # the textfile directory
         assert_equal "$(ls -A out)" ""
         # the state directory

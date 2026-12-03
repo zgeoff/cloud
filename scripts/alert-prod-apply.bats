@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # bats file_tags=suite:scripts
 # Test for alert-prod-apply.sh: it resolves the webhook from the env file's ALERT_WEBHOOK_URL
-# reference, prints only its ::add-mask:: line, and posts "held for a manual dispatch" for a run
+# reference, prints only its ::add-mask:: line, and posts "held for a manual apply" for a run
 # that ended held, that a check of nixie failed for a run whose check job failed, and "failed" for
 # every other run; it fails with curl's status when the
 # webhook refuses the post, with op's when the reference does not resolve, and before op runs for
@@ -77,7 +77,7 @@ EOF
 
   run -0 diff - "$tree/webhook-body" << 'EOF'
 {
-  "content": "The prod apply is held for a manual dispatch: https://github.com/zgeoff/cloud/actions/runs/7"
+  "content": "The prod apply is held for a manual apply: https://github.com/zgeoff/cloud/actions/runs/7"
 }
 EOF
 }

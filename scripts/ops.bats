@@ -2,7 +2,7 @@
 # bats file_tags=suite:scripts
 # Hermetic test for ops.sh: each verb runs the command it wraps, in its directory, with the
 # caller's arguments and stdin, and passes the exit code through; `up` and `cancel-prod-lock`
-# first refuse while a Deploy prod run has not completed; --dry-run runs nothing. It touches no
+# first refuse while a Main run of a push has not completed; --dry-run runs nothing. It touches no
 # host and no GitHub: ops.sh runs from a copy in the case tree, beside a stand-in for
 # switch-geoffcloud.sh, and gh, bun, op and ssh are stand-ins from scripts/src/test-utils/shell that log
 # their calls to one log. ssh runs a `bash -c` command in the case's host directory. Each case
@@ -67,80 +67,63 @@ setup_test() {
   run -0 diff - <(sed "s|$tree|<tree>|g" "$tree/calls") <<< '{"cwd":"<tree>/repo","argv":["switch-geoffcloud.sh","--allow-k3s-restart"]}'
 }
 
-@test "it deploy prod dispatches the workflow on main with the revision" {
+@test "it main run dispatches on main by default" {
   setup_test "$tree"
   # gh workflow run prints the new run's URL on stdout; gh help workflow run
   cat > "$tree/gh-responses" << 'JSON'
-{"argv": ["gh","workflow","run","deploy-prod.yml","-R","zgeoff/cloud","--ref","main","-f","revision=4f0c2a9e81b3d65c7a0e9f42b18d3c5e6a7f9b01"], "stdout": "https://github.com/zgeoff/cloud/actions/runs/41\n"}
+{"argv": ["gh","workflow","run","main.yml","-R","zgeoff/cloud","--ref","main"], "stdout": "https://github.com/zgeoff/cloud/actions/runs/44\n"}
 JSON
 
   run -0 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
-    bash repo/scripts/ops.sh deploy-prod 4f0c2a9e81b3d65c7a0e9f42b18d3c5e6a7f9b01
-
-  assert_output 'https://github.com/zgeoff/cloud/actions/runs/41'
-  refute_stderr
-
-  run -0 diff - "$tree/calls" <<< '["gh","workflow","run","deploy-prod.yml","-R","zgeoff/cloud","--ref","main","-f","revision=4f0c2a9e81b3d65c7a0e9f42b18d3c5e6a7f9b01"]'
-}
-
-@test "it deploy prod exits 2 without a call for a short commit" {
-  setup_test "$tree"
-
-  run -2 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
-    bash repo/scripts/ops.sh deploy-prod 4f0c2a9
-
-  refute_output
-  assert_stderr "usage: ops.sh deploy-prod <the full 40-character commit of main's tip>"
-
-  run -0 diff /dev/null "$tree/calls"
-}
-
-@test "it nixos checks dispatches on main by default" {
-  setup_test "$tree"
-  # gh workflow run prints the new run's URL on stdout; gh help workflow run
-  cat > "$tree/gh-responses" << 'JSON'
-{"argv": ["gh","workflow","run","nixos-checks.yml","-R","zgeoff/cloud","--ref","main"], "stdout": "https://github.com/zgeoff/cloud/actions/runs/44\n"}
-JSON
-
-  run -0 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
-    bash repo/scripts/ops.sh nixos-checks
+    bash repo/scripts/ops.sh main-run
 
   assert_output 'https://github.com/zgeoff/cloud/actions/runs/44'
   refute_stderr
 
-  run -0 diff - "$tree/calls" <<< '["gh","workflow","run","nixos-checks.yml","-R","zgeoff/cloud","--ref","main"]'
+  run -0 diff - "$tree/calls" <<< '["gh","workflow","run","main.yml","-R","zgeoff/cloud","--ref","main"]'
 }
 
-@test "it nixos checks dispatches on the branch it is given" {
+@test "it main run dispatches on the branch it is given" {
   setup_test "$tree"
-  # gh workflow run prints the new run's URL on stdout; gh help workflow run
   cat > "$tree/gh-responses" << 'JSON'
-{"argv": ["gh","workflow","run","nixos-checks.yml","-R","zgeoff/cloud","--ref","rename-backup-unit"], "stdout": "https://github.com/zgeoff/cloud/actions/runs/45\n"}
+{"argv": ["gh","workflow","run","main.yml","-R","zgeoff/cloud","--ref","rename-backup-unit"], "stdout": "https://github.com/zgeoff/cloud/actions/runs/45\n"}
 JSON
 
   run -0 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
-    bash repo/scripts/ops.sh nixos-checks rename-backup-unit
+    bash repo/scripts/ops.sh main-run rename-backup-unit
 
   assert_output 'https://github.com/zgeoff/cloud/actions/runs/45'
   refute_stderr
 
-  run -0 diff - "$tree/calls" <<< '["gh","workflow","run","nixos-checks.yml","-R","zgeoff/cloud","--ref","rename-backup-unit"]'
+  run -0 diff - "$tree/calls" <<< '["gh","workflow","run","main.yml","-R","zgeoff/cloud","--ref","rename-backup-unit"]'
 }
 
-@test "it nixos checks dispatches a forced build with force" {
+@test "it main run names the slow tests with tests" {
   setup_test "$tree"
   # gh workflow run passes a workflow input with -f; gh help workflow run
   cat > "$tree/gh-responses" << 'JSON'
-{"argv": ["gh","workflow","run","nixos-checks.yml","-R","zgeoff/cloud","--ref","main","-f","force=true"], "stdout": "https://github.com/zgeoff/cloud/actions/runs/46\n"}
+{"argv": ["gh","workflow","run","main.yml","-R","zgeoff/cloud","--ref","main","-f","tests=nixos-checks provider"], "stdout": "https://github.com/zgeoff/cloud/actions/runs/46\n"}
 JSON
 
   run -0 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
-    bash repo/scripts/ops.sh nixos-checks --force
+    bash repo/scripts/ops.sh main-run --tests 'nixos-checks provider'
 
   assert_output 'https://github.com/zgeoff/cloud/actions/runs/46'
   refute_stderr
 
-  run -0 diff - "$tree/calls" <<< '["gh","workflow","run","nixos-checks.yml","-R","zgeoff/cloud","--ref","main","-f","force=true"]'
+  run -0 diff - "$tree/calls" <<< '["gh","workflow","run","main.yml","-R","zgeoff/cloud","--ref","main","-f","tests=nixos-checks provider"]'
+}
+
+@test "it main run exits 2 without a call for an empty tests list" {
+  setup_test "$tree"
+
+  run -2 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
+    bash repo/scripts/ops.sh main-run --tests ''
+
+  refute_output
+  assert_stderr "usage: ops.sh main-run [--tests '<job names>'] [<branch>]"
+
+  run -0 diff /dev/null "$tree/calls"
 }
 
 @test "it preview runs the preview script from the repo root with its flags" {
@@ -165,11 +148,11 @@ OUT
   # gh run list --status --json prints an array of the named fields of the runs in that status,
   # an empty one when none is; gh help run list
   cat > "$tree/gh-responses" << 'JSON'
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","in_progress","-L","100","--json","status,url"], "stdout": "[{\"status\":\"in_progress\",\"url\":\"https://github.com/zgeoff/cloud/actions/runs/42\"}]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","queued","-L","100","--json","status,url"], "stdout": "[]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","waiting","-L","100","--json","status,url"], "stdout": "[{\"status\":\"waiting\",\"url\":\"https://github.com/zgeoff/cloud/actions/runs/46\"}]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","pending","-L","100","--json","status,url"], "stdout": "[]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","requested","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","in_progress","-L","100","--json","status,url"], "stdout": "[{\"status\":\"in_progress\",\"url\":\"https://github.com/zgeoff/cloud/actions/runs/42\"}]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","queued","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","waiting","-L","100","--json","status,url"], "stdout": "[{\"status\":\"waiting\",\"url\":\"https://github.com/zgeoff/cloud/actions/runs/46\"}]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","pending","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","requested","-L","100","--json","status,url"], "stdout": "[]\n"}
 JSON
 
   run -1 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
@@ -177,17 +160,17 @@ JSON
 
   refute_output
   assert_stderr - << 'ERR'
-ops: a Deploy prod run has not completed; wait for it, then run the verb again:
+ops: a Main run of a push has not completed; wait for it, then run the verb again:
   in_progress https://github.com/zgeoff/cloud/actions/runs/42
   waiting https://github.com/zgeoff/cloud/actions/runs/46
 ERR
 
   run -0 diff - "$tree/calls" << 'CALLS'
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","in_progress","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","queued","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","waiting","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","pending","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","requested","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","in_progress","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","queued","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","waiting","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","pending","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","requested","-L","100","--json","status,url"]
 CALLS
 }
 
@@ -195,11 +178,11 @@ CALLS
   setup_test "$tree"
   # gh run list --status --json prints an empty array when no run is in that status; gh help run list
   cat > "$tree/gh-responses" << 'JSON'
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","in_progress","-L","100","--json","status,url"], "stdout": "[]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","queued","-L","100","--json","status,url"], "stdout": "[]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","waiting","-L","100","--json","status,url"], "stdout": "[]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","pending","-L","100","--json","status,url"], "stdout": "[]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","requested","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","in_progress","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","queued","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","waiting","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","pending","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","requested","-L","100","--json","status,url"], "stdout": "[]\n"}
 JSON
   echo 0 > "$tree/answers/bun/1.status"
   echo 'Update succeeded' > "$tree/answers/bun/1.out"
@@ -211,11 +194,11 @@ JSON
   refute_stderr
 
   run -0 diff - <(sed "s|$tree|<tree>|g" "$tree/calls") << 'CALLS'
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","in_progress","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","queued","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","waiting","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","pending","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","requested","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","in_progress","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","queued","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","waiting","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","pending","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","requested","-L","100","--json","status,url"]
 {"cwd":"<tree>/repo","argv":["bun","run","up","--","--yes"]}
 CALLS
 }
@@ -224,7 +207,7 @@ CALLS
   setup_test "$tree"
   # gh exits 4 with this message when it holds no token; gh help exit-codes, gh help environment
   cat > "$tree/gh-responses" << 'JSON'
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","in_progress","-L","100","--json","status,url"], "stderr": "To get started with GitHub CLI, please run:  gh auth login\n", "exit": 4}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","in_progress","-L","100","--json","status,url"], "stderr": "To get started with GitHub CLI, please run:  gh auth login\n", "exit": 4}
 JSON
 
   run -4 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
@@ -233,7 +216,7 @@ JSON
   refute_output
   assert_stderr 'To get started with GitHub CLI, please run:  gh auth login'
 
-  run -0 diff - "$tree/calls" <<< '["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","in_progress","-L","100","--json","status,url"]'
+  run -0 diff - "$tree/calls" <<< '["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","in_progress","-L","100","--json","status,url"]'
 }
 
 @test "it switch agent image runs the switch script with the image" {
@@ -293,11 +276,11 @@ JSON
   setup_test "$tree"
   # gh run list --status --json prints an empty array when no run is in that status; gh help run list
   cat > "$tree/gh-responses" << 'JSON'
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","in_progress","-L","100","--json","status,url"], "stdout": "[]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","queued","-L","100","--json","status,url"], "stdout": "[]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","waiting","-L","100","--json","status,url"], "stdout": "[]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","pending","-L","100","--json","status,url"], "stdout": "[]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","requested","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","in_progress","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","queued","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","waiting","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","pending","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","requested","-L","100","--json","status,url"], "stdout": "[]\n"}
 JSON
   echo 0 > "$tree/answers/op/1.status"
   echo "The currently running update for 'prod' has been canceled!" > "$tree/answers/op/1.out"
@@ -309,11 +292,11 @@ JSON
   refute_stderr
 
   run -0 diff - <(sed "s|$tree|<tree>|g" "$tree/calls") << 'CALLS'
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","in_progress","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","queued","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","waiting","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","pending","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","requested","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","in_progress","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","queued","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","waiting","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","pending","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","requested","-L","100","--json","status,url"]
 {"cwd":"<tree>/repo/infra","argv":["op","run","--env-file=../.env","--","pulumi","cancel","--stack","prod","--yes"]}
 CALLS
 }
@@ -323,11 +306,11 @@ CALLS
   # gh run list --status --json prints an array of the named fields of the runs in that status,
   # an empty one when none is; gh help run list
   cat > "$tree/gh-responses" << 'JSON'
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","in_progress","-L","100","--json","status,url"], "stdout": "[]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","queued","-L","100","--json","status,url"], "stdout": "[{\"status\":\"queued\",\"url\":\"https://github.com/zgeoff/cloud/actions/runs/43\"}]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","waiting","-L","100","--json","status,url"], "stdout": "[]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","pending","-L","100","--json","status,url"], "stdout": "[]\n"}
-{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","requested","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","in_progress","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","queued","-L","100","--json","status,url"], "stdout": "[{\"status\":\"queued\",\"url\":\"https://github.com/zgeoff/cloud/actions/runs/43\"}]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","waiting","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","pending","-L","100","--json","status,url"], "stdout": "[]\n"}
+{"argv": ["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","requested","-L","100","--json","status,url"], "stdout": "[]\n"}
 JSON
 
   run -1 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
@@ -335,16 +318,16 @@ JSON
 
   refute_output
   assert_stderr - << 'ERR'
-ops: a Deploy prod run has not completed; wait for it, then run the verb again:
+ops: a Main run of a push has not completed; wait for it, then run the verb again:
   queued https://github.com/zgeoff/cloud/actions/runs/43
 ERR
 
   run -0 diff - "$tree/calls" << 'CALLS'
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","in_progress","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","queued","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","waiting","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","pending","-L","100","--json","status,url"]
-["gh","run","list","-R","zgeoff/cloud","--workflow","deploy-prod.yml","--status","requested","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","in_progress","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","queued","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","waiting","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","pending","-L","100","--json","status,url"]
+["gh","run","list","-R","zgeoff/cloud","--workflow","main.yml","--event","push","--status","requested","-L","100","--json","status,url"]
 CALLS
 }
 
@@ -358,7 +341,7 @@ CALLS
   # shellcheck disable=SC2001 # a regex mask, which ${variable//search/replace} cannot express
   output="$(sed "s|$tree|<tree>|g" <<< "$output")"
   assert_output - << 'OUT'
-check: no Deploy prod run of zgeoff/cloud is queued or in progress
+check: no Main run of a push of zgeoff/cloud is queued or in progress
 run in <tree>/repo/infra: op run --env-file=../.env -- pulumi cancel --stack prod --yes
 OUT
   run -0 diff /dev/null "$tree/calls"
@@ -371,7 +354,7 @@ OUT
     bash repo/scripts/ops.sh destroy
 
   refute_output
-  assert_stderr 'usage: ops.sh <verb> [--dry-run] [<argument>…], where <verb> is one of: switch-host deploy-prod nixos-checks preview up switch-agent-image host cancel-prod-lock store-nixie-verify-kubeconfig'
+  assert_stderr 'usage: ops.sh <verb> [--dry-run] [<argument>…], where <verb> is one of: switch-host main-run preview up switch-agent-image host cancel-prod-lock store-nixie-verify-kubeconfig'
 
   run -0 diff /dev/null "$tree/calls"
 }

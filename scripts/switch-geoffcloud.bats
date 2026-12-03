@@ -39,7 +39,6 @@ setup() {
   load 'src/test-utils/shell/create-stub-nixos-ssh.sh'
   load 'src/test-utils/shell/create-stub-racing-git.sh'
   load 'src/test-utils/shell/create-stub-gh.sh'
-  load 'src/test-utils/shell/gh-nixos-pr-calls.sh'
   load 'src/test-utils/shell/create-stub-remote-tools.sh'
   load 'src/test-utils/shell/require-remote-tool-stubs.sh'
   load 'nix-image.sh'
@@ -52,7 +51,7 @@ setup() {
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=test GIT_COMMITTER_NAME=test \
     GIT_AUTHOR_EMAIL=test@example.invalid GIT_COMMITTER_EMAIL=test@example.invalid
   # the call find-nixos-check-run.sh makes to list the green runs, which every switch makes first
-  gh_runs_call='["gh","api","-X","GET","repos/{owner}/{repo}/actions/workflows/nixos-checks.yml/runs","-f","branch=main","-f","per_page=100","--jq",".workflow_runs[] | select(.conclusion == \"success\" and (.event == \"schedule\" or .event == \"workflow_dispatch\")) | \"\\(.head_sha) \\(.html_url)\""]'
+  gh_runs_call='["gh","api","-X","GET","repos/{owner}/{repo}/actions/workflows/main.yml/runs","-f","branch=main","-f","per_page=100","--jq",".workflow_runs[] | select(.conclusion == \"success\" and (.event == \"push\" or .event == \"schedule\")) | \"\\(.head_sha) \\(.html_url)\""]'
   # the imp-host pin each case that switches commits, the impd that the nixie stand-in's client speaks
   imp_host_pin='    image = "ghcr.io/zgeoff/imp-host:3.4.0@sha256:7f3e9c1a5b2d4e6f8a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f";'
   # the call check-nixie-impd-major.sh makes for the running nixie's lock, and nixie's ready report
@@ -125,10 +124,11 @@ setup_test() {
     "$BATS_TEST_DIRNAME/check-atc-secret-kinds.sh" "$BATS_TEST_DIRNAME/check-impd-image-dirs.sh" \
     "$BATS_TEST_DIRNAME/check-hugetlb-pool.sh" "$BATS_TEST_DIRNAME/stop-ordinary-page-imps.sh" \
     "$tree/clone/scripts/"
-  # the gate filter that find-nixos-check-run.sh runs with the real bun, its modules and its manifest
-  cp "$BATS_TEST_DIRNAME"/{run-decide-gates,load-gate-manifest,is-gate-needed,exit-error,run-or-exit,run-process,with-exit-code}.ts \
-    "$tree/clone/scripts/"
-  cp "$BATS_TEST_DIRNAME/../.github/gates.yml" "$tree/clone/.github/"
+  # the plan that find-nixos-check-run.sh reads with the real bun and chex: the repo's own
+  # .github/ci.yml and package.json, with the repo's node_modules linked in
+  cp "$BATS_TEST_DIRNAME/../.github/ci.yml" "$tree/clone/.github/"
+  cp "$BATS_TEST_DIRNAME/../package.json" "$tree/clone/"
+  ln -s "$BATS_TEST_DIRNAME/../node_modules" "$tree/clone/node_modules"
   ln -s "$(command -v bun)" "$tree/bin/bun"
 }
 
@@ -848,13 +848,12 @@ EOF
   run -0 diff /dev/null "$tree/tmp-left"
 }
 
-@test "it never builds or switches a commit that no green nixos run covers" {
+@test "it never builds or switches a commit that no green Main run covers" {
   local commit
   setup_test "$tree"
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
   # no green run: the --jq filter prints nothing
   jq -c '{argv: .}' <<< "$gh_runs_call" >> "$tree/gh-responses"
-  gh_pulls_call "$commit" | jq -c '{argv: .}' >> "$tree/gh-responses"
 
   run -1 --separate-stderr env -C "$tree/clone" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
     TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" \
@@ -862,13 +861,12 @@ EOF
     bash scripts/switch-geoffcloud.sh
 
   assert_stderr - << EOF
-no green NixOS checks run covers ${commit:0:7}; start one with \`gh workflow run nixos-checks.yml --ref main\` and switch once it passes
+no green Main run covers ${commit:0:7}; wait for the run of its merge, or start one with \`bun run ops:main-run\` and switch once it passes
 EOF
   refute_output
 
   run -0 diff - "$tree/calls" << EOF
 $gh_runs_call
-$(gh_pulls_call "$commit")
 EOF
   ls -A "$tree/tmp" > "$tree/tmp-left"
   run -0 diff /dev/null "$tree/tmp-left"
@@ -889,7 +887,6 @@ EOF
   jq -c --arg runs "$checked https://github.com/zgeoff/cloud/actions/runs/1" '{argv: ., stdout: "\($runs)\n"}' \
     <<< "$gh_runs_call" >> "$tree/gh-responses"
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
-  gh_pulls_call "$commit" | jq -c '{argv: .}' >> "$tree/gh-responses"
 
   run -1 --separate-stderr env -C "$tree/clone" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
     TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" \
@@ -897,13 +894,12 @@ EOF
     bash scripts/switch-geoffcloud.sh
 
   assert_stderr - << EOF
-no green NixOS checks run covers ${commit:0:7}; start one with \`gh workflow run nixos-checks.yml --ref main\` and switch once it passes
+no green Main run covers ${commit:0:7}; wait for the run of its merge, or start one with \`bun run ops:main-run\` and switch once it passes
 EOF
   refute_output
 
   run -0 diff - "$tree/calls" << EOF
 $gh_runs_call
-$(gh_pulls_call "$commit")
 EOF
 }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The prod lock, which the scheduled drift check on the host and the Deploy prod job both take, so
+# The prod lock, which the scheduled drift check on the host and the `deploy` job both take, so
 # neither reads or writes the prod stack's state while the other does. It is the Lease
 # kube-system/cloud-prod-state in k3s, which both reach: the host as root, and the job over the
 # tailnet with the admin kubeconfig. kubectl reads the cluster from KUBECONFIG.

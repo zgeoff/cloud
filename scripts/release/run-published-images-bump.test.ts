@@ -110,7 +110,7 @@ test('it opens a gateway minor bump that merges on its own, at the digests the r
     ],
     [
       'gh pr create --repo zgeoff/cloud --base main --head release-check/atc-gateway-images --title chore(atc-gateway-images): bump atc-gateway-images to 7.2.0+3.1.0-r1 --body-file - --label update:minor,auto-merge',
-      `Pins the atc-gateway-images at [7.2.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%407.2.0) to the digests [its run](https://github.com/zgeoff/cloud/actions/runs/4417) published. The publish workflow opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the atc-gateway image (\`infra/Pulumi.prod.yaml\`) | 7.1.0 | 7.2.0 |\n| the atc-gateway backup image (\`infra/Pulumi.prod.yaml\`) | 3.1.0-r1 | unchanged |\n\nIt merges on its own once every check on its head passes.\n\nAfter the merge: The \`Deploy prod\` workflow applies the stack config once CI passes on main, unless its guard holds the plan (\`docs/runbooks/prod-apply.md\`). For an atc major release, switch the host after the gateway runs it (\`docs/runbooks/workflows.md\`).\n`,
+      `Pins the atc-gateway-images at [7.2.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%407.2.0) to the digests [its run](https://github.com/zgeoff/cloud/actions/runs/4417) published. The publish workflow opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the atc-gateway image (\`infra/Pulumi.prod.yaml\`) | 7.1.0 | 7.2.0 |\n| the atc-gateway backup image (\`infra/Pulumi.prod.yaml\`) | 3.1.0-r1 | unchanged |\n\nIt merges on its own once every check on its head passes.\n\nAfter the merge: The \`deploy\` job of the \`Main\` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (\`docs/runbooks/prod-apply.md\`). For an atc major release, switch the host after the gateway runs it (\`docs/runbooks/workflows.md\`).\n`,
     ],
   ]);
 });
@@ -149,7 +149,7 @@ test('it opens a gateway major bump that waits for review', async () => {
   );
 
   expect(stub.calls.at(-1)?.stdin).toBe(
-    `Pins the atc-gateway-images at [8.0.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%408.0.0) to the digests the publish workflow published. The publish workflow opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the atc-gateway image (\`infra/Pulumi.prod.yaml\`) | 7.1.0 | 8.0.0 |\n| the atc-gateway backup image (\`infra/Pulumi.prod.yaml\`) | 3.1.0-r1 | unchanged |\n\nIt waits for a review, because:\n\n- it is a major release.\n\nAfter the merge: The \`Deploy prod\` workflow applies the stack config once CI passes on main, unless its guard holds the plan (\`docs/runbooks/prod-apply.md\`). For an atc major release, switch the host after the gateway runs it (\`docs/runbooks/workflows.md\`).\n`,
+    `Pins the atc-gateway-images at [8.0.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%408.0.0) to the digests the publish workflow published. The publish workflow opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the atc-gateway image (\`infra/Pulumi.prod.yaml\`) | 7.1.0 | 8.0.0 |\n| the atc-gateway backup image (\`infra/Pulumi.prod.yaml\`) | 3.1.0-r1 | unchanged |\n\nIt waits for a review, because:\n\n- it is a major release.\n\nAfter the merge: The \`deploy\` job of the \`Main\` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (\`docs/runbooks/prod-apply.md\`). For an atc major release, switch the host after the gateway runs it (\`docs/runbooks/workflows.md\`).\n`,
   );
 });
 
@@ -239,7 +239,7 @@ test('it opens a backup image bump that waits for review, since no release versi
   );
 
   expect(stub.calls.at(-1)?.stdin).toBe(
-    `Pins the atc-gateway-images at [7.1.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%407.1.0) to the digests the publish workflow published. The publish workflow opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the atc-gateway image (\`infra/Pulumi.prod.yaml\`) | 7.1.0 | unchanged |\n| the atc-gateway backup image (\`infra/Pulumi.prod.yaml\`) | 3.1.0-r1 | 3.1.0-r2 |\n\nIt waits for a review, because:\n\n- it moves no release version, so no update type rates the change.\n\nAfter the merge: The \`Deploy prod\` workflow applies the stack config once CI passes on main, unless its guard holds the plan (\`docs/runbooks/prod-apply.md\`). For an atc major release, switch the host after the gateway runs it (\`docs/runbooks/workflows.md\`).\n`,
+    `Pins the atc-gateway-images at [7.1.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%407.1.0) to the digests the publish workflow published. The publish workflow opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the atc-gateway image (\`infra/Pulumi.prod.yaml\`) | 7.1.0 | unchanged |\n| the atc-gateway backup image (\`infra/Pulumi.prod.yaml\`) | 3.1.0-r1 | 3.1.0-r2 |\n\nIt waits for a review, because:\n\n- it moves no release version, so no update type rates the change.\n\nAfter the merge: The \`deploy\` job of the \`Main\` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (\`docs/runbooks/prod-apply.md\`). For an atc major release, switch the host after the gateway runs it (\`docs/runbooks/workflows.md\`).\n`,
   );
 });
 
