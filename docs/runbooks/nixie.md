@@ -320,10 +320,10 @@ When the pod's age identity changes, put its public half in `deploy/nixie/.sops.
 
    For an upgrade, set `image` and `webImage` in the stack config `nixie` to the new release's tag
    and digest, from its release notes, in one PR. In the same PR, set `@heynixie/contract` in
-   `package.json` to the same version and run `bun install`, so the type check fails on a procedure
-   that the deploy checks call and the release dropped or renamed. A procedure that the release
-   added and that cloud does not call needs no change. The release check's nixie bump makes both
-   changes ([Release check](./release-check.md)).
+   `package.json` and `@heynixie/pulumi-k8s` in `infra/package.json` to the same version and run
+   `bun install`, so the type check fails on a procedure that the deploy checks call and the release
+   dropped or renamed. A procedure that the release added and that cloud does not call needs no
+   change. The release check's nixie bump makes both changes ([Release check](./release-check.md)).
 
    When the release changes `apps/model-gateway` in nixie, also pin the gateway in
    `nixos/packages/model-gateway.nix` to the same release, in the same PR. Before you merge it, copy

@@ -706,7 +706,7 @@ test('it pins an atc release in the real pin files and keeps every other line', 
   );
 });
 
-test('it pins every nixie image and the contract package at the release, then writes the restore Job and locks the package', async () => {
+test('it pins every nixie image and the contract and kit packages at the release, then writes the restore Job and locks the package', async () => {
   const ctx = await setupTest();
 
   const stack = `config:
@@ -738,6 +738,8 @@ test('it pins every nixie image and the contract package at the release, then wr
     ...(await createRestoreJobFiles(stack)),
     'package.json':
       '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0",\n    "zod": "4.6.7"\n  }\n}\n',
+    'infra/package.json':
+      '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "zod": "4.6.7"\n  }\n}\n',
     'bun.lock':
       '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',
@@ -776,9 +778,13 @@ test('it pins every nixie image and the contract package at the release, then wr
   });
 
   const tree = await Promise.all(
-    ['infra/Pulumi.prod.yaml', 'deploy/nixie/restore-job.yaml', 'package.json', 'bun.lock'].map(
-      (path) => readFile(join(ctx.root, path), 'utf8'),
-    ),
+    [
+      'infra/Pulumi.prod.yaml',
+      'deploy/nixie/restore-job.yaml',
+      'package.json',
+      'infra/package.json',
+      'bun.lock',
+    ].map((path) => readFile(join(ctx.root, path), 'utf8')),
   );
 
   expect(applied).toBeUndefined();
@@ -787,6 +793,7 @@ test('it pins every nixie image and the contract package at the release, then wr
     pinned,
     expected['deploy/nixie/restore-job.yaml'],
     '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.2",\n    "zod": "4.6.7"\n  }\n}\n',
+    '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.2",\n    "zod": "4.6.7"\n  }\n}\n',
     '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.2", "", {}, "sha512-new"],\n  },\n}\n',
   ]);
 
@@ -831,6 +838,7 @@ test('it checks the bun lock through the given reader', async () => {
     'infra/Pulumi.prod.yaml': stack,
     ...(await createRestoreJobFiles(stack)),
     'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
       '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',
@@ -893,6 +901,7 @@ test('it puts the pins, the lock and the pin table back when the package fails t
     'infra/Pulumi.prod.yaml': stack,
     ...(await createRestoreJobFiles(stack)),
     'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
       '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',
@@ -959,6 +968,7 @@ test('it puts the pins, the restore Job and the pin table back when the restore 
     'infra/Pulumi.prod.yaml': stack.replace(/ {2}geoff-cloud:atcGateway:\n(?: {4}.*\n)+/u, ''),
     ...(await createRestoreJobFiles(stack)),
     'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
       '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',
@@ -1026,6 +1036,7 @@ test('it refuses a lock that resolves the contract package at another version', 
     'infra/Pulumi.prod.yaml': stack,
     ...(await createRestoreJobFiles(stack)),
     'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
       '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',

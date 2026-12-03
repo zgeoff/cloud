@@ -327,11 +327,16 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
       {
         id: 'nixie-contract',
-        title: 'the nixie contract package (`package.json`)',
+        title: 'the nixie contract and Pulumi kit packages (`package.json`, `infra/package.json`)',
         lines: [
           {
             file: 'package.json',
             pattern: String.raw`^ {4}"@heynixie\/contract": "(?<version>\d+\.\d+\.\d+)",?$`,
+            parts: { version },
+          },
+          {
+            file: 'infra/package.json',
+            pattern: String.raw`^ {4}"@heynixie\/pulumi-k8s": "(?<version>\d+\.\d+\.\d+)",?$`,
             parts: { version },
           },
         ],

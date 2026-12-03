@@ -48,12 +48,13 @@ Jobs it writes. CI's restore Job check fails a bump without them. The writer nee
 dependencies, so each workflow that bumps a backup image runs `bun install` first. When a lock
 fails, the bump puts back every file it wrote.
 
-The nixie bump moves nixie's contract package, `@heynixie/contract`, to the same release as the
-images, then runs `bun install --lockfile-only` and checks that `bun.lock` resolves the package at
-that release. The scripts' nixie calls type-check against the package, so CI on the bump pull
+The nixie bump moves nixie's contract package, `@heynixie/contract`, and the Pulumi kit that
+registers nixie's resources, `@heynixie/pulumi-k8s`, to the same release as the images. Then it runs
+`bun install --lockfile-only` and checks that `bun.lock` resolves the contract package at that
+release. The scripts' nixie calls type-check against the contract package, so CI on the bump pull
 request fails only when the release drops or changes a procedure that a script calls. The
-release-age gate in `bunfig.toml` excludes the package, so the lock resolves it on the day nixie
-publishes it, and Renovate leaves it to this bump, so the package never moves without the images.
+release-age gate in `bunfig.toml` excludes both packages, so the lock resolves them on the day nixie
+publishes them, and Renovate leaves them to this bump, so neither package moves without the images.
 
 The noslop bump writes the version to `ARG NOSLOP_VERSION` in the agent image's Dockerfile and to
 `images/agent/noslop/package.json`, then runs `bun install --lockfile-only` in
@@ -197,8 +198,9 @@ found, and the bump job fails at its first step.
 ## Run it now
 
 For a new nixie release, wait until nixie's Release workflow on the release commit has finished and
-`npm view @heynixie/contract@<version> version` prints the version. The release notes list the image
-digests before npm has the contract package, and the bump fails when npm still lacks it.
+`npm view @heynixie/contract@<version> version` and
+`npm view @heynixie/pulumi-k8s@<version> version` print the version. The release notes list the
+image digests before npm has the packages, and the bump fails when npm still lacks one.
 
 ```bash
 gh workflow run release-check.yml --ref main

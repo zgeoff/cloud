@@ -15,9 +15,9 @@ minimumReleaseAge = 604800
 # would otherwise trail the impd it talks to by a week.
 # @impz/pulumi, the provider of impd's secrets and tokens, releases with impd and pins its API.
 # @impz/testing, the real impd that the tests start, releases with @impz/client and pins its version.
-# @heynixie/contract releases with nixie, and the release check bumps it in the
-# same PR as the nixie image pin, so the scripts' nixie calls type-check against
-# the release they deploy.
+# @heynixie/contract and @heynixie/pulumi-k8s release with nixie, and the release
+# check bumps them in the same PR as the nixie image pin, so the scripts' nixie
+# calls type-check against the release they deploy.
 # @boxxy/server and the @boxxy packages it depends on release together, and the
 # boxxy image compiles the server from them; @atcx/contract and @pepys/kit are
 # the atc and pepys contracts those packages are built against, and @wringer/core
@@ -44,6 +44,7 @@ minimumReleaseAgeExcludes = [
   "@boxxy/verifier-wringer",
   "@boxxy/worker-atc",
   "@heynixie/contract",
+  "@heynixie/pulumi-k8s",
   "@impz/client",
   "@impz/pulumi",
   "@impz/testing",
