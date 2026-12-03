@@ -149,9 +149,9 @@ interface SandboxImagesShape {
   readonly kubeconfig: Output<string>;
 }
 
-// nixie adds its sandbox images at start and is unready until impd holds them, so the Job adds them
-// while the old nixie-0 still serves; a failed Job fails this Command, and Pulumi then leaves the
-// StatefulSet unchanged
+// Add the sandbox images before the roll: a new nixie pod reports ready while one is missing, yet
+// its conversation imp and task runners stay down until impd holds them all, so it could not run
+// a turn. A failed Job fails this Command, and Pulumi leaves the StatefulSet unchanged.
 function createSandboxImagesCommand(shape: SandboxImagesShape): Command {
   const payload = shape.secrets.metadata.name.apply((name) =>
     JSON.stringify(buildNixieSandboxImagesPayload({ image: shape.image, secret: name })),
