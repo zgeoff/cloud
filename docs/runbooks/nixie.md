@@ -408,8 +408,9 @@ cause and dispatch again. The new StatefulSet mounts the same claim.
 The `Deploy prod` workflow runs nixie's API check and nixie's own prod doctor after each apply, and
 [the prod apply runbook](./prod-apply.md) reads their failures. Two more checks prove a deploy end
 to end. Run both after each deploy or upgrade of nixie, from a repo checkout on a tailnet device
-that reaches `root@geoffcloud` over SSH. They create nothing in the cluster and write nothing to
-nixie's conversation, and CI never runs them, because they need the live host.
+that reaches `root@geoffcloud` over SSH. Neither writes to nixie's conversation. The stream check
+revokes the device session it enrols, and the sandbox check removes the imp it creates. CI never
+runs them, because they need the live host.
 
 **CAUTION:** A check that stops early can leave its session or its imp behind. The stream check
 prints the ID of a session it could not revoke: revoke it from nixie's device list. The sandbox
@@ -542,10 +543,10 @@ host_restic prune
 
 nixie stages a set at once after a forget, and the key repository keeps only the newest set's
 `keys.db`, so a forgotten item's key leaves the key repository at the job's next run. The data
-repository's snapshots tagged `nixie` each hold a whole `keys.db`, so a forgotten item stays in them
-until retention drops the last one taken before the forget.
-[Purge a forgotten item](./nixie-backup.md#purge-a-forgotten-item-from-old-snapshots) removes it
-sooner.
+repository's old snapshots tagged only `nixie`, from before the two repositories, each hold a whole
+`keys.db`, so a forgotten item stays in them until retention drops the last one taken before the
+forget. [Purge a forgotten item](./nixie-backup.md#purge-a-forgotten-item-from-old-snapshots)
+removes it sooner.
 
 ## Restore from a backup
 
