@@ -62,7 +62,7 @@ test('it holds the stream open, reads the same record count before and after, an
     ['conversation records before: 3\n'],
     [
       expect.toSatisfy((line: string) =>
-        /^stream held for 0\.\d s: opened, \d+ keepalives, longest wait 0\.\d s, 0 records, 0 changes\n$/u.test(
+        /^stream held for 0\.\d s: opened, \d+ events, \d+ keepalives, longest wait 0\.\d s, 0 records, 0 changes\n$/u.test(
           line,
         ),
       ),

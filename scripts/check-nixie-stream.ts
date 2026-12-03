@@ -193,7 +193,7 @@ async function printCount(
 function formatStream(report: StreamReport): string {
   const opened = report.opened ? 'opened' : 'never opened';
 
-  return `stream ${report.end} for ${formatSeconds(report.openMs)}: ${opened}, ${report.keepalives} keepalives, longest wait ${formatSeconds(report.longestGapMs)}, ${report.records} records, ${report.changes} changes`;
+  return `stream ${report.end} for ${formatSeconds(report.openMs)}: ${opened}, ${report.events} events, ${report.keepalives} keepalives, longest wait ${formatSeconds(report.longestGapMs)}, ${report.records} records, ${report.changes} changes`;
 }
 
 function formatSeconds(durationMs: number): string {
