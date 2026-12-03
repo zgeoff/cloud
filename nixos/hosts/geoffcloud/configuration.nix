@@ -837,7 +837,7 @@ in
       # a model outside Claude through OpenRouter's Messages endpoint, at /api/v1/messages, pinned to
       # one provider: the profile's provider_pin and the route's providerPin name the same endpoint.
       # Each price is the highest of the endpoints the pin matches, from
-      # https://openrouter.ai/api/v1/models/<model>/endpoints (read 18 Nov 2026); deploy/nixie/config.yaml
+      # https://openrouter.ai/api/v1/models/<model>/endpoints (read 3 Dec 2026); deploy/nixie/config.yaml
       # gives each profile the same pin, and says why. Each route keeps its own limits of 5 and 50
       # dollars beneath the provider openrouter's
       openrouter = model: providerPin: prices: {
@@ -958,14 +958,14 @@ in
         haiku-5-5 = anthropic "claude-haiku-5-5" haiku55;
         # no role uses it, but nixie's config still lists it, and with no prices there
         haiku-5-5-low = anthropic "claude-haiku-5-5" haiku55;
-        gemini-4-carbon = openrouter "google/gemini-4-carbon" "google-ai-studio" {
-          input = 2;
-          cache_write = 2.1875;
-          cache_write_1h = 2.1875;
-          cached_input = 0.1;
-          output = 10;
+        gemini-4-carbon = openrouter "google/gemini-4-carbon" "google-vertex/global" {
+          input = 4;
+          cache_write = 4.375;
+          cache_write_1h = 4.375;
+          cached_input = 0.2;
+          output = 20;
         };
-        gpt-6-2-sol = openrouter "openai/gpt-6.2-sol" "openai" {
+        gpt-6-2-sol = openrouter "openai/gpt-6.2-sol" "azure" {
           input = 2;
           cache_write = 2.5;
           cache_write_1h = 2.5;
@@ -981,40 +981,33 @@ in
           };
         };
         kimi-k3-1-pro = openrouter "moonshotai/kimi-k3.1-pro" "fireworks" {
-          input = 2;
-          cache_write = 2;
-          cache_write_1h = 2;
-          cached_input = 0.2;
-          output = 10;
+          input = 2.5;
+          cache_write = 2.5;
+          cache_write_1h = 2.5;
+          cached_input = 0.25;
+          output = 12.5;
         };
         glm-5-3 = openrouter "z-ai/glm-5.3" "tenstorrent/fp8" {
           input = 0.6;
           cache_write = 0.6;
           cache_write_1h = 0.6;
-          cached_input = 0.1;
+          cached_input = 0.14;
           output = 2.5;
         };
-        grok-4-7 = openrouter "x-ai/grok-4.7" "xai" {
-          input = 2.2;
-          cache_write = 2.2;
-          cache_write_1h = 2.2;
-          cached_input = 0.55;
-          output = 6.6;
+        grok-4-7 = openrouter "x-ai/grok-4.7" "xai/zdr" {
+          input = 2;
+          cache_write = 2;
+          cache_write_1h = 2;
+          cached_input = 0.5;
+          output = 6;
           long_prompt = {
             over_tokens = 200000;
-            input = 4.4;
-            cache_write = 4.4;
-            cache_write_1h = 4.4;
-            cached_input = 1.1;
-            output = 13.2;
+            input = 4;
+            cache_write = 4;
+            cache_write_1h = 4;
+            cached_input = 1;
+            output = 12;
           };
-        };
-        qwen4-max = openrouter "qwen/qwen4-max" "alibaba" {
-          input = 1.425;
-          cache_write = 1.78125;
-          cache_write_1h = 1.78125;
-          cached_input = 0.07125;
-          output = 4.275;
         };
         mistral-large-4 = openrouter "mistralai/mistral-large-4-0" "mistral/zdr" {
           input = 0.7;
@@ -1030,14 +1023,14 @@ in
           cached_input = 0.03;
           output = 1;
         };
-        deepseek-v4-1-flash = openrouter "deepseek/deepseek-v4.1-flash-1017" "nebius/fp8" {
-          input = 0.12;
-          cache_write = 0.12;
-          cache_write_1h = 0.12;
-          cached_input = 0.0024;
-          output = 0.48;
+        deepseek-v4-1-flash = openrouter "deepseek/deepseek-v4.1-flash-1017" "inference-net/fp8" {
+          input = 0.08;
+          cache_write = 0.08;
+          cache_write_1h = 0.08;
+          cached_input = 0.008;
+          output = 0.635;
         };
-        gpt-6-2-astra = openrouter "openai/gpt-6.2-astra" "openai" {
+        gpt-6-2-astra = openrouter "openai/gpt-6.2-astra" "azure" {
           input = 8;
           cache_write = 10;
           cache_write_1h = 10;
@@ -1052,40 +1045,33 @@ in
             output = 60;
           };
         };
-        gemini-4-hydrogen = openrouter "google/gemini-4-hydrogen" "google-ai-studio" {
+        gemini-4-hydrogen = openrouter "google/gemini-4-hydrogen" "google-vertex/global" {
           input = 1.5;
           cache_write = 1.583333;
           cache_write_1h = 1.583333;
           cached_input = 0.075;
           output = 7.5;
         };
-        muse-wonder = openrouter "meta/muse-wonder" "meta" {
+        muse-wonder = openrouter "meta/muse-wonder" "google-vertex/global" {
           input = 4;
           cache_write = 4;
           cache_write_1h = 4;
           cached_input = 0.2;
           output = 20;
         };
-        hy4 = openrouter "tencent/hy4" "tencent/fp4" {
-          input = 0.417;
-          cache_write = 0.417;
-          cache_write_1h = 0.417;
-          cached_input = 0.021;
-          output = 1.2505;
+        muse-spark-1-3 = openrouter "meta/muse-spark-1.3" "google-vertex/global" {
+          input = 1.25;
+          cache_write = 1.25;
+          cache_write_1h = 1.25;
+          cached_input = 0.15;
+          output = 4.25;
         };
-        pareto-26-10 = openrouter "unbiased/pareto-26.10" "unbiased" {
-          input = 0.8;
-          cache_write = 0.8;
-          cache_write_1h = 0.8;
-          cached_input = 0.03;
-          output = 3.2;
-        };
-        aion-3-5 = openrouter "aion-labs/aion-3.5" "aion-labs" {
-          input = 3;
-          cache_write = 3;
-          cache_write_1h = 3;
-          cached_input = 0.75;
-          output = 6;
+        hy4 = openrouter "tencent/hy4" "deepinfra/fp4" {
+          input = 0.834;
+          cache_write = 0.834;
+          cache_write_1h = 0.834;
+          cached_input = 0.042;
+          output = 2.501;
         };
         # the Codex tasks' plan route (docs/runbooks/model-gateway.md#add-the-chatgpt-plan-route):
         # the gateway holds the owner's ChatGPT plan login and sets its access token on each request,

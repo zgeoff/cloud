@@ -100,20 +100,28 @@ models:
     # item nixie-openrouter-credential, for the host openrouter.ai (docs/runbooks/nixie.md).
     # Each profile pins one provider endpoint with fallbacks off, so OpenRouter never bills another
     # provider's price: a standard tier, never a fast, priority or flex one, at full or fp8
-    # precision where the model has such an endpoint, with full recent uptime. The gateway route's
-    # providerPin names the same endpoint, and the route's prices are that endpoint's. For glm-5-3,
-    # kimi-k3-1-pro, mistral-large-4, inkling-2-small and deepseek-v4-1-flash, the pin is the
-    # fastest endpoint by measured output speed (3 streamed replies of 560 tokens each, 18 Nov 2026)
-    # among those within about 3x the cheapest one's price, with 1-day uptime of at least 99.5%. A
-    # pin also matches the endpoints under it, such as another region, and an open-weight model's
-    # priority endpoint (OpenRouter's provider selection guide), so each price is the highest of the
-    # endpoints the pin matches, from https://openrouter.ai/api/v1/models/<model>/endpoints (read 18
-    # Nov 2026). An endpoint that lists no cache write price bills cache writes as input, and a
-    # Gemini cache write costs the input price plus the listed storage price. The cap of 200,000
-    # tokens is the window the Claude CLI assumes for a model outside its catalog.
-    # gryphe/mythomax-l2-13b stays out: its 8,192-token window is below the 100,000-token floor of
-    # context_tokens, and it has no tool calls.
-    # Google AI Studio, at the same price as Vertex's global endpoint, which ran below full uptime
+    # precision where the model has such an endpoint, with full recent uptime. The OpenRouter
+    # account enforces Zero Data Retention, so OpenRouter routes only to the endpoints on
+    # https://openrouter.ai/api/v1/endpoints/zdr, and a pin that matches none fails every call.
+    # Each pin therefore matches only endpoints on that list (read 3 Dec 2026). The account allows
+    # its safety retention endpoints, such as Google Vertex, which keep prompts only for abuse checks
+    # and never train on them. A model with no endpoint on the list has no profile: qwen/qwen4-max,
+    # aion-labs/aion-3.5 and unbiased/pareto-26.10. The gateway route's providerPin names the same
+    # endpoint, and the route's prices are that endpoint's. For glm-5-3, kimi-k3-1-pro,
+    # mistral-large-4 and inkling-2-small, the pin is the fastest endpoint by measured output speed
+    # (3 streamed replies of 560 tokens each, 18 Nov 2026) among those within about 3x the cheapest
+    # one's price, with 1-day uptime of at least 99.5%. deepseek-v4-1-flash pins the fastest of those
+    # 18 Nov candidates still on the ZDR list. A pin also matches the endpoints under it, such as
+    # another region, and an open-weight model's priority endpoint (OpenRouter's provider selection
+    # guide), so each price is the highest of the endpoints the pin matches, from
+    # https://openrouter.ai/api/v1/models/<model>/endpoints (read 3 Dec 2026). A closed model's
+    # priority endpoint, such as google-vertex/global/priority, never matches its standard sibling's
+    # pin. An endpoint that lists no cache write price bills cache writes as input, and a Gemini
+    # cache write costs the input price plus the listed storage price. The cap of 200,000 tokens is
+    # the window the Claude CLI assumes for a model outside its catalog. gryphe/mythomax-l2-13b stays
+    # out: its 8,192-token window is below the 100,000-token floor of context_tokens, and it has no
+    # tool calls.
+    # Vertex's global endpoint, the model's one standard endpoint on the ZDR list
     gemini-4-carbon:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
@@ -122,7 +130,7 @@ models:
       effort: medium
       harness: agent-sdk
       outside_claude: true
-      provider_pin: google-ai-studio
+      provider_pin: google-vertex/global
       context_tokens: 200000
     gpt-6-2-sol:
       base_url: https://openrouter.ai
@@ -132,9 +140,10 @@ models:
       effort: medium
       harness: agent-sdk
       outside_claude: true
-      provider_pin: openai
+      provider_pin: azure
       context_tokens: 200000
-    # Fireworks, at Moonshot AI's own price: Moonshot AI serves the model only at mxfp4 precision
+    # Fireworks, whose pin also matches its US endpoint; Moonshot AI serves the model only at mxfp4
+    # precision and is not on the ZDR list
     kimi-k3-1-pro:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
@@ -163,17 +172,7 @@ models:
       effort: medium
       harness: agent-sdk
       outside_claude: true
-      provider_pin: xai
-      context_tokens: 200000
-    qwen4-max:
-      base_url: https://openrouter.ai
-      credential: deployment:openrouter
-      auth_header: bearer
-      model: qwen/qwen4-max
-      effort: medium
-      harness: agent-sdk
-      outside_claude: true
-      provider_pin: alibaba
+      provider_pin: xai/zdr
       context_tokens: 200000
     mistral-large-4:
       base_url: https://openrouter.ai
@@ -203,7 +202,7 @@ models:
       effort: medium
       harness: agent-sdk
       outside_claude: true
-      provider_pin: nebius/fp8
+      provider_pin: inference-net/fp8
       context_tokens: 200000
     gpt-6-2-astra:
       base_url: https://openrouter.ai
@@ -213,7 +212,7 @@ models:
       effort: medium
       harness: agent-sdk
       outside_claude: true
-      provider_pin: openai
+      provider_pin: azure
       context_tokens: 200000
     gemini-4-hydrogen:
       base_url: https://openrouter.ai
@@ -223,7 +222,7 @@ models:
       effort: medium
       harness: agent-sdk
       outside_claude: true
-      provider_pin: google-ai-studio
+      provider_pin: google-vertex/global
       context_tokens: 200000
     muse-wonder:
       base_url: https://openrouter.ai
@@ -233,9 +232,20 @@ models:
       effort: medium
       harness: agent-sdk
       outside_claude: true
-      provider_pin: meta
+      provider_pin: google-vertex/global
       context_tokens: 200000
-    # Tencent's fp4 endpoint is the model's only one
+    muse-spark-1-3:
+      base_url: https://openrouter.ai
+      credential: deployment:openrouter
+      auth_header: bearer
+      model: meta/muse-spark-1.3
+      effort: medium
+      harness: agent-sdk
+      outside_claude: true
+      provider_pin: google-vertex/global
+      context_tokens: 200000
+    # DeepInfra, at full uptime and the fp4 precision of Tencent's own endpoint, which is not on the
+    # ZDR list
     hy4:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
@@ -244,27 +254,7 @@ models:
       effort: medium
       harness: agent-sdk
       outside_claude: true
-      provider_pin: tencent/fp4
-      context_tokens: 200000
-    pareto-26-10:
-      base_url: https://openrouter.ai
-      credential: deployment:openrouter
-      auth_header: bearer
-      model: unbiased/pareto-26.10
-      effort: medium
-      harness: agent-sdk
-      outside_claude: true
-      provider_pin: unbiased
-      context_tokens: 200000
-    aion-3-5:
-      base_url: https://openrouter.ai
-      credential: deployment:openrouter
-      auth_header: bearer
-      model: aion-labs/aion-3.5
-      effort: medium
-      harness: agent-sdk
-      outside_claude: true
-      provider_pin: aion-labs
+      provider_pin: deepinfra/fp4
       context_tokens: 200000
     # Codex tasks on the owner's ChatGPT plan login, selectable for a task. Its requests go through
     # the model gateway's plan route of the same ID (services.model-gateway in
@@ -349,11 +339,6 @@ models:
       description:
         SpaceXAI's Grok 4.7, released September 2026, through OpenRouter. A flagship for coding and
         knowledge work, strong at long software tasks and checking its own work.
-    qwen4-max:
-      profile: qwen4-max
-      description:
-        Alibaba's Qwen4 Max, released November 2026, through OpenRouter. The flagship of the Qwen4
-        series, with reasoning on by default.
     mistral-large-4:
       profile: mistral-large-4
       description:
@@ -384,21 +369,16 @@ models:
       description:
         Meta's Muse Wonder, released October 2026, through OpenRouter. A frontier reasoning model
         for complex personal and professional tasks.
+    muse-spark-1-3:
+      profile: muse-spark-1-3
+      description:
+        Meta's Muse Spark 1.3, released September 2026, through OpenRouter. A multimodal reasoning
+        model for long-running agentic and coding work, at a fraction of Muse Wonder's price.
     hy4:
       profile: hy4
       description:
         Tencent's Hy4, released November 2026, through OpenRouter. Strong at agentic, long-horizon
         productivity tasks.
-    pareto-26-10:
-      profile: pareto-26-10
-      description:
-        Unbiased's Pareto 26.10, released October 2026, through OpenRouter. A composite model for
-        research, coding and agentic work.
-    aion-3-5:
-      profile: aion-3-5
-      description:
-        AionLabs' Aion 3.5, released September 2026, through OpenRouter. A roleplay and storytelling
-        system built on GLM, for fiction and character voices.
     gpt-6-luna:
       profile: gpt-6-luna
       description:
