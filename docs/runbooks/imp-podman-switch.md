@@ -184,6 +184,14 @@ timeout. An imp that does not sleep in time loses its memory, not its disk. Stop
 and sleep the awake imps first, as steps 2 and 3 of the switch do, with `podman` in place of
 `docker`.
 
+Before step 1, take impd's secrets and tokens out of the Pulumi program while impd still runs the
+newer imp. impd 5.0.0 lacks the API that the program's impd provider calls, so any preview or apply
+that reads them against 5.0.0 fails. In a pull request, set `geoff-cloud:impd` to `'false'` in
+`infra/Pulumi.prod.yaml`. The guard holds its run, because the plan deletes each `impz` resource.
+Read the plan, expect only `impz` deletes, and dispatch it as
+[Answer a held run](./prod-apply.md#answer-a-held-run) says. Each secret and token stays in impd,
+because the program declares them with `retainOnDelete`.
+
 1. List the system generations, and find the one before the switch's, which runs imp 5.0.0:
 
    ```bash
@@ -209,9 +217,8 @@ and sleep the awake imps first, as steps 2 and 3 of the switch do, with `podman`
 
    Expect `ghcr.io/zgeoff/imp-host:5.0.0@sha256:dd9f3ec3…` and `version 5.0.0`.
 
-4. Point the two upstream secrets back at `docker0` by hand. impd 5.0.0 predates the API that the
-   Pulumi program's impd provider calls, so the program can't do it. First record which imps hold
-   each secret and each token's grantable list, as step 1 of
+4. Point the four upstream secrets back at `docker0` by hand. First record which imps hold each
+   secret, the methods and paths of their grants, and each token's grantable list, as step 1 of
    [Rebind the upstream secrets](#rebind-the-upstream-secrets) does, with `docker` in place of
    `podman`. Then rebind each secret with its value on stdin:
 
@@ -222,16 +229,20 @@ and sleep the awake imps first, as steps 2 and 3 of the switch do, with `podman`
    op read op://cloud/nixie-model-credential/credential | ssh root@geoffcloud docker exec -i imp-host \
      impz secret add preview-model-counted --kind custom --hosts api.anthropic.com --header authorization \
      --scheme bearer --upstream http://172.17.0.1:18082 --replace --rebind
+   op read op://cloud/pepys-telemetry/credential | ssh root@geoffcloud docker exec -i imp-host \
+     impz secret add pepys-telemetry --kind custom --hosts pepys.imp.internal --header authorization \
+     --scheme bearer --upstream http://172.17.0.1:18083 --identity --replace --rebind
+   op read op://cloud/boxxy-worker-token/credential | ssh root@geoffcloud docker exec -i imp-host \
+     impz secret add boxxy --kind custom --hosts boxxy.imp.internal --header authorization \
+     --scheme bearer --upstream http://172.17.0.1:18084 --identity --replace --rebind
    ```
 
    Then set the grantable list of each token from the record again, `atc-cloud` and `preview`
    included, and grant each secret again as steps 3 and 4 of that section do.
 
-5. Revert the bump's pull request on `main` with a pull request of its own, and set
-   `geoff-cloud:impd` to `'false'` in `infra/Pulumi.prod.yaml` in the same pull request. The program
-   then stops managing impd's secrets and tokens and leaves each one in impd. `Deploy prod` applies
-   the egress-deny NetworkPolicy and nixie's imp config for `docker0` again, and the next host
-   switch from `main` keeps imp 5.0.0.
+5. Revert the bump's pull request on `main` with a pull request of its own. `Deploy prod` then
+   applies the egress-deny NetworkPolicy and nixie's imp config for `docker0` again, and the next
+   host switch from `main` keeps imp 5.0.0.
 
 impd's database needs no restore, because imp 6.0.2 ran no migration on it. When it does need one,
 restore the copy from step 1 of the switch with the 5.0.0 generation's own `restore-impd-db`, as
@@ -259,7 +270,7 @@ of `atc-cloud` and `preview`, and every other grant and token needs the secret n
 
    Expect `op-connect`, `preview-model-counted`, `boxxy` and `pepys-telemetry` with their old
    upstream and the imps they are granted to. For each of those imps, record the methods and paths
-   of its grants with `impz grants <imp_name>`.
+   of its grants with `impz grants <imp_name> --filters`.
 
 2. Let `Deploy prod` apply the change of the address. Expect its plan to update `op-connect`,
    `preview-model-counted`, `atc-cloud` and `preview`, and `boxxy` and `pepys-telemetry` when impd

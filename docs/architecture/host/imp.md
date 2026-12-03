@@ -136,8 +136,9 @@ one by hand:
 1. Remove the token with `impz token rm <token_name>`. Every holder of its value fails from here.
 2. Mint it again with the new scope or imps, and give each holder the new value, as that holder's
    runbook mints it.
-3. Merge the change to `infra/impd/build-impd-token-specs.ts`. The apply's refresh reads the new
-   token, and finds nothing to change.
+3. Merge the change to `infra/impd/build-impd-token-specs.ts`. The guard holds its run, because the
+   refresh found the token changed outside Pulumi. Read the plan, expect no replace of the token,
+   and dispatch it as [Answer a held run](../../runbooks/prod-apply.md#answer-a-held-run) says.
 
 ### Add a declared secret by hand
 
@@ -164,7 +165,7 @@ included. impd deletes every grant of the secret and gives it a new generation.
 The same apply adds the secret again to the grantable list of each token in the program that names
 it. Nothing outside the program gets it back. Before the apply, record which imps hold the secret
 with `impz secret ls --json`, and for each of those imps, the methods and paths of its grant with
-`impz grants <imp_name>`. After the apply:
+`impz grants <imp_name> --filters`. After the apply:
 
 1. Grant the secret again to each imp that held it, such as the atc daemon's harness imps, with
    `impz grant <imp_name> <secret_name>`. Pass `--methods` and `--paths` as the grant had them: a
