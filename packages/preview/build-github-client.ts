@@ -150,7 +150,6 @@ async function sendGitHubRequest(
 
     throw new GitHubRequestError(
       `GitHub ${method} ${request.path}: HTTP ${response.status}${refusal}`,
-      response.status,
     );
   }
 
