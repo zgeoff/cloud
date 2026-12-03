@@ -3,10 +3,7 @@ import { buildImpdTokenSpecs } from './build-impd-token-specs.ts';
 
 test("it declares each token with impd's scope, imps and image ref prefix, and a ref for each grantable secret the program owns", () => {
   expect(
-    buildImpdTokenSpecs(
-      (name) => ({ name, generation: `generation-of-${name}` }),
-      ['nixie-model-b295c81bbaa9d19ea38', 'nixie-model-6382d843c512c9dd4f7'],
-    ),
+    buildImpdTokenSpecs((name) => ({ name, generation: `generation-of-${name}` })),
   ).toStrictEqual([
     {
       name: 'atc-cloud',
@@ -28,7 +25,33 @@ test("it declares each token with impd's scope, imps and image ref prefix, and a
       name: 'nixie',
       scope: 'manage',
       imps: ['nixie-*'],
-      grantable: ['nixie-model-b295c81bbaa9d19ea38', 'nixie-model-6382d843c512c9dd4f7'],
+      grantable: [
+        'nixie-model-4503152aa265981b73d',
+        'nixie-model-a1ecfb57a151c21544e',
+        'nixie-model-738887a7679ecd3d512',
+        'nixie-model-f31b907d980f16fa5ea',
+        'nixie-model-1483c7280d10233e578',
+        'nixie-model-a90fb16369e20f1e269',
+        'nixie-model-1c2045af27b4382012d',
+        'nixie-model-f904cb3027115502b42',
+        'nixie-model-745b9fb059ffd8dc494',
+        'nixie-model-1f22c2567f153473def',
+        'nixie-model-8a0f95b67b29c338287',
+        'nixie-model-68ec85df7e7b05230e1',
+        'nixie-model-9de315bd8a5f6216427',
+        'nixie-model-c3cc787b9b271be6daa',
+        'nixie-model-b871453d6928a2b2cc3',
+        'nixie-model-01f779ee57610ac1c67',
+        'nixie-model-0b7efb130c730ba18dc',
+        'nixie-model-16fb703b2bea90b939d',
+        'nixie-model-fac6cf0bb4d2ba6fc39',
+        'nixie-model-266824830e99707afad',
+        'nixie-model-5d7cd83107f0ccd3eb5',
+        'nixie-model-709d52c40d5e7698da8',
+        'nixie-model-68083b79b69cb84ca02',
+        'nixie-model-aed2940e98589ec609c',
+        'nixie-model-ec71464646636f257fb',
+      ],
       imageRefPrefix: 'ghcr.io/zgeoff/nixie-',
     },
     {

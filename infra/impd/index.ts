@@ -1,13 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { Provider, Secret, Token } from '@impz/pulumi';
 import { exposure, topology } from '@zgeoff/cloud-topology';
 import type { ImpdInputs, ImpdSecretName } from '../inputs/index.ts';
 import { buildImpdResourceOptions } from './build-impd-resource-options.ts';
 import { buildImpdSecretSpecs } from './build-impd-secret-specs.ts';
 import { buildImpdTokenSpecs } from './build-impd-token-specs.ts';
-import { collectNixieModelSecretNames } from './collect-nixie-model-secret-names.ts';
-
-const nixieConfigURL = new URL('../../deploy/nixie/config.yaml', import.meta.url);
 
 interface ImpdResources {
   readonly secrets: readonly Secret[];
@@ -38,9 +34,7 @@ export function createImpd(inputs: ImpdInputs): ImpdResources {
     return secret.ref;
   };
 
-  const nixieModelSecretNames = collectNixieModelSecretNames(readFileSync(nixieConfigURL, 'utf8'));
-
-  const tokens = buildImpdTokenSpecs(getRef, nixieModelSecretNames).map(
+  const tokens = buildImpdTokenSpecs(getRef).map(
     (spec) => new Token(spec.name, spec, buildImpdResourceOptions(provider, spec.name)),
   );
 
