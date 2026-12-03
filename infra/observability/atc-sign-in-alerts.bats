@@ -123,4 +123,3 @@ EOF
 
   assert_output '  SUCCESS'
 }
-
