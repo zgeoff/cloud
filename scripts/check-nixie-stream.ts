@@ -1,6 +1,7 @@
 import type { NixieSession, RecordCount } from './count-nixie-records.ts';
 import { countNixieRecords } from './count-nixie-records.ts';
 import { findJSONField } from './find-json-field.ts';
+import { formatWaitSeconds } from './format-wait-seconds.ts';
 import type { NixieOutput } from './nixie-api/encode-nixie-request.ts';
 import type { StreamReport } from './read-nixie-stream.ts';
 import { readNixieStream } from './read-nixie-stream.ts';
@@ -17,7 +18,7 @@ export interface CheckNixieStreamOptions {
 
   readonly holdMs: number;
   readonly maxGapMs: number;
-  readonly minKeepalives: number;
+  readonly minEvents: number;
 
   // the line lands in the host's journal, so it never carries a secret
   readonly runRemote: (command: string) => Promise<RemoteResult>;
@@ -150,6 +151,7 @@ async function checkStream(
 
   const after = await printCount(options, session, 'after');
 
+  // the user may chat during the hold, so new records and a changed count are no failure
   if (after === undefined) {
     return false;
   }
@@ -160,10 +162,7 @@ async function checkStream(
     return false;
   }
 
-  const passed = printFailures(
-    options,
-    collectFailures({ options, stream: stream.value, before, after, pause }),
-  );
+  const passed = printFailures(options, collectFailures({ options, stream: stream.value, pause }));
 
   if (passed) {
     options.printOut('nixie is running\n');
@@ -195,7 +194,7 @@ async function printCount(
 function formatStream(report: StreamReport): string {
   const opened = report.opened ? 'opened' : 'never opened';
 
-  return `stream ${report.end} for ${formatSeconds(report.openMs)}: ${opened}, ${report.keepalives} keepalives, longest wait ${formatSeconds(report.longestGapMs)}, ${report.records} records, ${report.changes} changes`;
+  return `stream ${report.end} for ${formatSeconds(report.openMs)}: ${opened}, ${report.events} events, ${report.keepalives} keepalives, longest wait ${formatWaitSeconds(report.longestGapMs)}, ${report.records} records, ${report.changes} changes`;
 }
 
 function formatSeconds(durationMs: number): string {
@@ -262,8 +261,6 @@ function printFailures(
 interface Outcome {
   readonly options: Readonly<CheckNixieStreamOptions>;
   readonly stream: StreamReport;
-  readonly before: RecordCount;
-  readonly after: RecordCount;
   readonly pause: Pause | null;
 }
 
@@ -273,16 +270,10 @@ function collectFailures(outcome: Outcome): string[] {
     outcome.stream.opened ? null : 'the stream never sent its opened event',
     outcome.stream.longestGapMs <= outcome.options.maxGapMs
       ? null
-      : `the stream went more than ${formatSeconds(outcome.options.maxGapMs)} without a keepalive`,
-    outcome.stream.keepalives >= outcome.options.minKeepalives
+      : `the stream went more than ${formatSeconds(outcome.options.maxGapMs)} with no event`,
+    outcome.stream.events >= outcome.options.minEvents
       ? null
-      : `the stream carried ${outcome.stream.keepalives} keepalives, fewer than ${outcome.options.minKeepalives}`,
-    outcome.stream.records === 0
-      ? null
-      : `the stream carried ${outcome.stream.records} new records`,
-    outcome.after.records === outcome.before.records
-      ? null
-      : `the conversation went from ${outcome.before.records} to ${outcome.after.records} records`,
+      : `the stream carried ${outcome.stream.events} events, fewer than ${outcome.options.minEvents}`,
     outcome.pause === null
       ? null
       : `nixie is paused, cause ${outcome.pause.cause}, since ${outcome.pause.since}`,
@@ -336,11 +327,11 @@ if (import.meta.main) {
   process.exitCode = await checkNixieStream({
     url: process.argv[2] ?? 'https://nixie.geoff.cloud',
 
-    // nixie's contract sets these in liveStreamTiming: a keepalive every 5 s, and a web client that
-    // counts a stream with no byte for 15 s as dead
+    // nixie's contract sets these in liveStreamTiming: a keepalive after 5 s with no event, and a web
+    // client that counts a stream with no byte for 15 s as dead
     holdMs: 30_000,
     maxGapMs: 15_000,
-    minKeepalives: 5,
+    minEvents: 5,
     runRemote: runSSH,
     printOut: (text) => {
       process.stdout.write(text);

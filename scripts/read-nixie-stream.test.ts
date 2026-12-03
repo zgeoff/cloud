@@ -25,6 +25,7 @@ test('it holds the stream for the whole hold and times each keepalive', async ()
     value: {
       openMs: expect.toBeWithin(300, 400),
       keepalives: expect.toBeWithin(5, 8),
+      events: expect.toBeWithin(6, 9),
       longestGapMs: expect.toBeWithin(0, 100),
       opened: true,
       records: 0,
