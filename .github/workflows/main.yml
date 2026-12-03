@@ -120,7 +120,8 @@ jobs:
   remove-stale-store-caches:
     needs: [pick-tests, checks, nixos-checks]
     if: >-
-      ${{ github.event_name == 'push' && needs.nixos-checks.outputs.cache-saved == 'true' &&
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') && needs.nixos-checks.outputs.cache-saved == 'true' &&
       fromJSON(needs.pick-tests.outputs.runs)['remove-stale-store-caches'] }}
     runs-on: ubuntu-latest
     # the job holds a write token, so it runs only in the release environment, which admits main alone
