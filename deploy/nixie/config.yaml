@@ -270,8 +270,7 @@ models:
       model: gpt-6-luna
       effort: medium
   roles:
-    # the conversation runs outside Claude, so the checker must name a Claude profile
-    conversation: muse-spark-1-3
+    conversation: fable-5-2
     task: fable-5-2
     call: haiku-5-5
     checker: sonnet-5-5-high
