@@ -41,7 +41,6 @@ interface StubCommandAnswer {
   readonly code: number | null;
   readonly stdout?: string;
   readonly stderr?: string;
-  readonly hold?: boolean;
 }
 
 // the imp a redeemed ticket opens, or null for a socket the bearer token opened, which may open any
@@ -67,9 +66,6 @@ export interface StubImpd {
   readonly calls: string[];
   readonly commands: StubCommand[];
 
-  // the sockets of held commands, by imp: a held command never exits, and the destroy of its imp
-  // closes its socket without an exit, as the end of the guest ends the exec
-  readonly held: Map<string, ServerWebSocket<ExecSocketData>[]>;
   answerCommand: (command: StubCommand) => StubCommandAnswer;
 
   // live exec tickets, each to the imp it was issued for; a ticket redeems once
@@ -107,7 +103,6 @@ export function startStubImpd(options: StubImpdOptions = {}): StubImpd {
     now: options.now ?? (() => new Date()),
     calls: [],
     commands: [],
-    held: new Map(),
     answerCommand: () => ({ code: 0 }),
     tickets: new Map(),
     grantPaths: new Map(),
@@ -286,10 +281,6 @@ function buildProcedureResponse(
       stub.imps.delete(imp.name);
       stub.egressModes.delete(imp.name);
 
-      for (const socket of stub.held.get(imp.name) ?? []) {
-        socket.close();
-      }
-
       return buildRPCResult({});
     })
     .with('grants/list', () => buildRPCResult(imp.grants))
@@ -463,12 +454,6 @@ function runStubCommand(
 
   if (answer.stderr !== undefined) {
     socket.send(buildExecFrame(2, answer.stderr));
-  }
-
-  if (answer.hold === true) {
-    stub.held.set(imp.name, [...(stub.held.get(imp.name) ?? []), socket]);
-
-    return;
   }
 
   socket.send(

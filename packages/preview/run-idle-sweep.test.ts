@@ -49,7 +49,6 @@ async function setupTest<Impd extends { readonly url: string; readonly token: st
       healthTimeoutMs: 60_000,
       healthPollMs: 1000,
       buildTimeoutMs: 1_800_000,
-      contract: null,
     },
     spendProxies: null,
     store,
@@ -57,7 +56,6 @@ async function setupTest<Impd extends { readonly url: string; readonly token: st
     github: buildGitHubClient(githubAPIURL, stubApp, systemClock.now),
     webhookSecret: 'stub-webhook-secret',
     pendingBoots: new Set(),
-    pendingRuns: new Set(),
     withSlotLock: makeSlotLock(),
 
     now: clock.now,

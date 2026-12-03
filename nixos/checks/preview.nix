@@ -199,122 +199,6 @@ let
         '';
     }
     {
-      title = "it sets the repositories, model secret, time limit and idle time of the contract run once contractRepos lists a repository";
-      script =
-        let
-          system = buildModuleSystem ../modules/preview.nix {
-            services.preview = {
-              enable = true;
-              inherit package;
-              linkListen = "100.64.0.1:8417";
-              webhookListen = "100.64.0.1:8418";
-              baseURL = "http://cloudhost:8417";
-              repos = [ "acme/greenhouse" ];
-              impdURL = "http://127.0.0.1:7070";
-              impDomain = "imps.example.org";
-              impRegistryImage = "ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}";
-              contractRepos = [
-                "acme/greenhouse"
-                "nursery/*"
-              ];
-              contractModelSecret = "preview-model";
-              contractTimeoutMinutes = 15;
-              contractIdleMinutes = 7;
-              webhookSecretFile = "/run/fixture/webhook-secret";
-              githubAppClientIDFile = "/run/fixture/github-app-client-id";
-              githubAppKeyFile = "/run/fixture/github-app-key";
-              impTokenFile = "/run/fixture/imp-token";
-            };
-          };
-          environment = system.config.systemd.services.preview.environment;
-        in
-        ''
-          jq -S . > expected <<'EOF'
-          ${builtins.toJSON {
-            PREVIEW_CONTRACT_REPOS = "acme/greenhouse,nursery/*";
-            PREVIEW_CONTRACT_MODEL_SECRET = "preview-model";
-            PREVIEW_CONTRACT_TIMEOUT_MINUTES = "15";
-            PREVIEW_CONTRACT_IDLE_MINUTES = "7";
-          }}
-          EOF
-
-          jq -S . > actual <<'EOF'
-          ${builtins.toJSON {
-            inherit (environment)
-              PREVIEW_CONTRACT_REPOS
-              PREVIEW_CONTRACT_MODEL_SECRET
-              PREVIEW_CONTRACT_TIMEOUT_MINUTES
-              PREVIEW_CONTRACT_IDLE_MINUTES
-              ;
-          }}
-          EOF
-
-          diff -u expected actual
-          assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} '[]'
-        '';
-    }
-    {
-      title = "it leaves the settings of the contract run out when contractRepos is empty";
-      script =
-        let
-          system = buildModuleSystem ../modules/preview.nix {
-            services.preview = {
-              enable = true;
-              inherit package;
-              linkListen = "100.64.0.1:8417";
-              webhookListen = "100.64.0.1:8418";
-              baseURL = "http://cloudhost:8417";
-              repos = [ "acme/greenhouse" ];
-              impdURL = "http://127.0.0.1:7070";
-              impDomain = "imps.example.org";
-              impRegistryImage = "ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}";
-              contractModelSecret = "preview-model";
-              webhookSecretFile = "/run/fixture/webhook-secret";
-              githubAppClientIDFile = "/run/fixture/github-app-client-id";
-              githubAppKeyFile = "/run/fixture/github-app-key";
-              impTokenFile = "/run/fixture/imp-token";
-            };
-          };
-          names = builtins.attrNames system.config.systemd.services.preview.environment;
-        in
-        ''
-          assert_equal ${lib.escapeShellArg (builtins.toJSON (builtins.filter (lib.hasPrefix "PREVIEW_CONTRACT_") names))} '[]'
-        '';
-    }
-    {
-      title = "it refuses contractRepos without contractModelSecret";
-      script =
-        let
-          system = buildModuleSystem ../modules/preview.nix {
-            services.preview = {
-              enable = true;
-              inherit package;
-              linkListen = "100.64.0.1:8417";
-              webhookListen = "100.64.0.1:8418";
-              baseURL = "http://cloudhost:8417";
-              repos = [ "acme/greenhouse" ];
-              impdURL = "http://127.0.0.1:7070";
-              impDomain = "imps.example.org";
-              impRegistryImage = "ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}";
-              contractRepos = [ "acme/greenhouse" ];
-              webhookSecretFile = "/run/fixture/webhook-secret";
-              githubAppClientIDFile = "/run/fixture/github-app-client-id";
-              githubAppKeyFile = "/run/fixture/github-app-key";
-              impTokenFile = "/run/fixture/imp-token";
-            };
-          };
-        in
-        ''
-          assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} ${
-            lib.escapeShellArg (
-              builtins.toJSON [
-                "services.preview.contractModelSecret must name the model secret when contractRepos lists a repository."
-              ]
-            )
-          }
-        '';
-    }
-    {
       title = "it sets the counting proxy settings and admits the podman0 subnet to the model route listener once spendCap is on";
       script =
         let
@@ -1026,21 +910,15 @@ let
       script = ''
         cat > expected <<'EOF'
         ./apply-slot-evictions.ts
-        ./build-bun-pin-check.ts
-        ./build-contract-imp-name.ts
-        ./build-contract-status.ts
         ./build-forwarded-headers.ts
         ./build-github-client.ts
         ./build-imp-name.ts
         ./build-impd-client.ts
         ./build-spend-proxy-io.ts
-        ./bun-release.ts
-        ./contract-script.ts
         ./counting-proxy-config-schema.ts
         ./create-preview-store.ts
         ./create-spend-proxies.ts
         ./github-request-error.ts
-        ./has-sdk-pin-change.ts
         ./load-preview-config.ts
         ./main.ts
         ./make-link-handler.ts
@@ -1052,20 +930,15 @@ let
         ./parse-pull-request-event.ts
         ./pick-proxy-outcome.ts
         ./pick-spend-admission.ts
-        ./plan-contract-evictions.ts
         ./plan-idle-sleeps.ts
         ./plan-slot-evictions.ts
         ./proxy-machine.ts
         ./render-preview-comment.ts
         ./render-preview-page.ts
         ./render-spend-refusal.ts
-        ./run-contract-retries.ts
-        ./run-contract-run.ts
-        ./run-contract-suite.ts
         ./run-egress-update.ts
         ./run-idle-sweep.ts
         ./run-preview-boot.ts
-        ./start-contract-run.ts
         ./start-preview-service.ts
         ./types.ts
         ./verify-webhook-signature.ts

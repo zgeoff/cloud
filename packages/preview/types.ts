@@ -36,21 +36,6 @@ export interface PreviewSettings {
 
   readonly healthTimeoutMs: number;
   readonly healthPollMs: number;
-
-  readonly contract: ContractSettings | null;
-}
-
-export interface ContractSettings {
-  readonly repos: ReadonlySet<string>;
-
-  // the impd secret that carries the model credential, which the broker adds to each request the
-  // suite sends to the model's API
-  readonly modelSecret: string;
-
-  readonly timeoutMs: number;
-
-  // how long a running preview goes unused before a waiting run puts it to sleep to take its slot
-  readonly idleMs: number;
 }
 
 export interface SpendSettings {
@@ -98,9 +83,6 @@ export interface PreviewDeps extends Pick<Clock, 'now' | 'sleep'> {
 
   // the boots in flight, which a caller awaits to know the service is idle
   readonly pendingBoots: Set<Promise<void>>;
-
-  // the SDK contract runs in flight, apart from the boots, because the link waits on a boot alone
-  readonly pendingRuns: Set<Promise<void>>;
 
   readonly withSlotLock: <T>(run: () => Promise<T>) => Promise<T>;
   readonly log: (line: string) => void;

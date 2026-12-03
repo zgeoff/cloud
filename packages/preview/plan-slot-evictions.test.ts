@@ -67,32 +67,3 @@ test('it counts only running previews against the slots', () => {
 
   expect(planSlotEvictions(imps, 1, 'pv-0a1b2c3d-18')).toStrictEqual([]);
 });
-
-test("it never sleeps a contract run's imp, though it holds a slot", () => {
-  const imps = [
-    buildMockImpActivity({
-      name: 'pv-sdk-0123456789abcdef',
-      state: 'running',
-      lastUsedAt: new Date('2026-10-15T07:00:00Z'),
-    }),
-    buildMockImpActivity({
-      name: 'pv-0a1b2c3d-17',
-      state: 'running',
-      lastUsedAt: new Date('2026-10-15T08:00:00Z'),
-    }),
-  ];
-
-  expect(planSlotEvictions(imps, 2, 'pv-0a1b2c3d-18')).toStrictEqual(['pv-0a1b2c3d-17']);
-});
-
-test("it sleeps nothing when a contract run's imp holds the only slot", () => {
-  const imps = [
-    buildMockImpActivity({
-      name: 'pv-sdk-0123456789abcdef',
-      state: 'running',
-      lastUsedAt: new Date('2026-10-15T07:00:00Z'),
-    }),
-  ];
-
-  expect(planSlotEvictions(imps, 1, 'pv-0a1b2c3d-18')).toStrictEqual([]);
-});

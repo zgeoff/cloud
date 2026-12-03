@@ -57,7 +57,6 @@ async function setupTest<Impd extends { readonly url: string; readonly token: st
 
       // half an hour bounds the build, the first argument of its timeout
       buildTimeoutMs: 1_800_000,
-      contract: null,
     },
     spendProxies: null,
     store,
@@ -65,7 +64,6 @@ async function setupTest<Impd extends { readonly url: string; readonly token: st
     github: buildGitHubClient(githubAPIURL, stubApp, systemClock.now),
     webhookSecret: 'stub-webhook-secret',
     pendingBoots: new Set(),
-    pendingRuns: new Set(),
     withSlotLock: makeSlotLock(),
     now: clock.now,
     sleep: clock.sleep,
