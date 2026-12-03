@@ -55,7 +55,7 @@ export interface PinLine {
 }
 
 // runs after the pin's lines are written: a flake lock must lock the input at the pinned commit,
-// a bun lock, written in its own folder, must lock the package at the pinned version, and the
+// a bun lock, written in its own folder, must lock each package at the pinned version, and the
 // restore Jobs must name the pinned backup image, which CI's check:restore-job compares
 export type PinLock =
   | {
@@ -64,7 +64,11 @@ export type PinLock =
       readonly input: string;
       readonly lockFile: string;
     }
-  | { readonly kind: 'bun-lock'; readonly packageName: string; readonly lockFile: string }
+  | {
+      readonly kind: 'bun-lock';
+      readonly packageNames: readonly string[];
+      readonly lockFile: string;
+    }
   | { readonly kind: 'restore-jobs'; readonly lockFiles: readonly string[] };
 
 export interface Pin {
@@ -340,7 +344,11 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
             parts: { version },
           },
         ],
-        lock: { kind: 'bun-lock', packageName: '@heynixie/contract', lockFile: 'bun.lock' },
+        lock: {
+          kind: 'bun-lock',
+          packageNames: ['@heynixie/contract', '@heynixie/pulumi-k8s'],
+          lockFile: 'bun.lock',
+        },
       },
     ],
     rollout:
@@ -466,7 +474,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         ],
         lock: {
           kind: 'bun-lock',
-          packageName: '@noslop/cli',
+          packageNames: ['@noslop/cli'],
           lockFile: 'images/agent/noslop/bun.lock',
         },
       },
