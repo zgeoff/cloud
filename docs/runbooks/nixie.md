@@ -332,8 +332,8 @@ When the pod's age identity changes, put its public half in `deploy/nixie/.sops.
    the held run, so nixie never runs against the older gateway.
 
 2. Wait for the `Deploy prod` run that the merge starts, and read it as
-   [prod apply](./prod-apply.md) describes. To apply by hand in its place, follow the steps for an
-   apply by hand in `AGENTS.md`. Its preview and apply are:
+   [prod apply](./prod-apply.md) describes. To apply by hand instead, follow the steps for an apply
+   by hand in `AGENTS.md`. Preview and apply with these commands:
 
    ```bash
    bun run preview -- --refresh
@@ -543,10 +543,11 @@ host_restic prune
 
 nixie stages a set at once after a forget, and the key repository keeps only the newest set's
 `keys.db`, so a forgotten item's key leaves the key repository at the job's next run. The data
-repository's old snapshots tagged only `nixie`, from before the two repositories, each hold a whole
-`keys.db`, so a forgotten item stays in them until retention drops the last one taken before the
-forget. [Purge a forgotten item](./nixie-backup.md#purge-a-forgotten-item-from-old-snapshots)
-removes it sooner.
+repository's old snapshots tagged only `nixie` date from before the backup split into two
+repositories, and each holds a whole `keys.db`. A forgotten item stays in them until retention drops
+the last one taken before the forget.
+[Purge a forgotten item](./nixie-backup.md#purge-a-forgotten-item-from-old-snapshots) removes it
+sooner.
 
 ## Restore from a backup
 
@@ -582,8 +583,8 @@ device enrolled after the set is lost. Back up first if the current data still m
    It restores the newest set. Set the `fetch` container's `args: ["ls"]` to list both repositories'
    snapshots first, and `SNAPSHOT` to a data snapshot's ID to restore an older `nixie.db` beside the
    newest `keys.db`, which keeps every forget since. Name a snapshot tagged `set-<sequence>`. The
-   script refuses a snapshot tagged only `nixie`, which holds both databases from before the two
-   repositories, so this procedure cannot restore one:
+   script refuses a snapshot tagged only `nixie`, which holds both databases from before the backup
+   split into two repositories, so this procedure cannot restore one:
 
    ```bash
    image=$(ssh root@geoffcloud 'k3s kubectl -n nixie get statefulset nixie -o "jsonpath={.spec.template.spec.containers[?(@.name==\"nixie\")].image}"')
