@@ -24,8 +24,8 @@ metadata:
   `bun-checks.yml` has no input to set up Go, the Pulumi CLI or the backup and gateway images that
   the fixture suites run, and it can't skip a check whose files a change leaves alone.
 - Skip a job through its gate in [`gates.yml`](../../../.github/gates.yml), which the `decide` job
-  reads. Skip the `changes` job in the Path filters section of the `ci-design` skill, which calls
-  `paths-changed.yml`. One `decide` job decides every gate in one run. On a push to main, it
+  reads. Skip the `changes` job that calls `paths-changed.yml`, from the Path filters section of
+  the `ci-design` skill. One `decide` job decides every gate in one run. On a push to main, it
   compares the push with main's last green commit, so the checks that a cancelled run skipped still
   run.
 

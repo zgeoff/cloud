@@ -187,9 +187,9 @@ route on, check it or turn it off, follow
 
 A telemetry forwarder runs on the owner's PC, outside impz, and sends the PC's OpenTelemetry logs to
 ingest's sender route, `/forwarded/v1/logs`. Ingest checks only an identity token that the PC's own
-ES256 key signed. The route has no shared token, so it answers on the tailnet only. pepys's
-[forwarder architecture](https://github.com/zgeoff/pepys/blob/main/docs/architecture/plug-ins/telemetry-forwarder.md#identity-and-install)
-explains what a holder of the key can write.
+ES256 key signed. The route has no shared token, so it answers on the tailnet only. For what a
+holder of the key can write, see pepys's
+[forwarder architecture](https://github.com/zgeoff/pepys/blob/main/docs/architecture/plug-ins/telemetry-forwarder.md#identity-and-install).
 
 Stack config `pepys.forwarder` holds the route's `hostname`, `pepys-forwarder.geoff.cloud`, and the
 `audience` that a forwarder's token must name, `pepys.forwarder.internal`. The Pulumi program

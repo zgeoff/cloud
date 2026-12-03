@@ -1,17 +1,17 @@
 # Release check
 
 The `release check` workflow finds new atc, imp, nixie, pepys, boxxy CLI, Codex, auto-mode and
-noslop releases and opens one bump pull request per dependency, so nothing in the release
-repositories refers to cloud. It runs on a schedule and on dispatch. Its check job compares each
-dependency's newest release with the pins on `main`, and its bump job runs only when a pin is older.
-The `release bump merge` workflow then merges a bump that may merge on its own once its checks pass.
-A merged nixie bump changes the stack config, so the `Deploy prod` workflow applies it to prod with
-no person involved, unless its guard holds the plan ([the prod apply job](./prod-apply.md)). The
-same holds for the later pull request that pins the atc-gateway images an atc bump publishes
-([The atc-gateway images](#the-atc-gateway-images)), unless it moves only the backup image's tag. A
-person does the host switch and the agent image rebuild, and each pull request's body lists the
-steps left after its merge. An atc major release reaches the host's atc daemon only after the atc
-gateway runs that major, because the host switch refuses a skew
+noslop releases and opens one bump pull request per dependency. The workflow lives in cloud, so
+nothing in the release repositories refers to cloud. It runs on a schedule and on dispatch. Its
+check job compares each dependency's newest release with the pins on `main`, and its bump job runs
+only when a pin is older. The `release bump merge` workflow then merges a bump that may merge on its
+own once its checks pass. A merged nixie bump changes the stack config, so the `Deploy prod`
+workflow applies it to prod with no person involved, unless its guard holds the plan
+([the prod apply job](./prod-apply.md)). The same holds for the later pull request that pins the
+atc-gateway images an atc bump publishes ([The atc-gateway images](#the-atc-gateway-images)), unless
+it moves only the backup image's tag. A person does the host switch and the agent image rebuild, and
+each pull request's body lists the steps left after its merge. An atc major release reaches the
+host's atc daemon only after the atc gateway runs that major, because the host switch refuses a skew
 ([Switch the host](./workflows.md#switch-the-host)). An atc release reaches a daemon's `cloud`
 target only in the order that [the agent image runbook](./agent-image.md#roll-out-an-atc-release)
 gives: the image first, then the daemon.

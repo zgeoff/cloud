@@ -60,8 +60,8 @@ impd holds the host's memory budget for imps and refuses a boot that would excee
 imp sleeps to disk and frees its memory. The ZFS cache has a cap of its own, so the pool and the
 imps never compete for the rest of the host's memory.
 
-impd boots every imp of fixed memory on huge pages, apart from the case of a snapshot on base pages
-described with the pool below, and restores and wakes it through a page handler
+impd boots every imp of fixed memory on huge pages, except one whose snapshot is on base pages (see
+the pool below), and restores and wakes it through a page handler
 ([imp's huge pages](https://github.com/zgeoff/impz/blob/main/docs/architecture/lifecycle/huge-pages.md)).
 A guest on huge pages takes one fault on the host where a guest on base pages takes 512, and those
 faults take most of a template restore's time on this nested host. nixie's sandboxes, the imps named
