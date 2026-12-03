@@ -108,7 +108,7 @@ test('it fails when nixie is paused, names the cause and since, and still revoke
   expect(printOut.mock.calls.flat()).not.toContain('stream check passed\n');
 });
 
-test('it fails when a record arrives during the hold, and still revokes its session', async () => {
+test('it passes when a record arrives during the hold, and revokes its session', async () => {
   const stub = startStubNixieAPI({
     url: 'https://nixie.test',
     enrolCodes: ['ABCD-2345'],
@@ -117,6 +117,7 @@ test('it fails when a record arrives during the hold, and still revokes its sess
     closeAfterMs: null,
   });
 
+  const printOut = mock<(text: string) => void>();
   const printErr = mock<(text: string) => void>();
 
   const running = checkNixieStream({
@@ -125,7 +126,7 @@ test('it fails when a record arrives during the hold, and still revokes its sess
     maxGapMs: 200,
     minKeepalives: 3,
     runRemote: () => Promise.resolve({ exitCode: 0, stdout: 'ABCD-2345\n', stderr: '' }),
-    printOut: mock<(text: string) => void>(),
+    printOut,
     printErr,
   });
 
@@ -135,12 +136,18 @@ test('it fails when a record arrives during the hold, and still revokes its sess
 
   const exitCode = await running;
 
-  expect(exitCode).toBe(1);
+  expect(exitCode).toBe(0);
   expect(stub.sessions).toStrictEqual([{ sessionID: expect.toBeString(), revoked: true }]);
+  expect(printErr).not.toHaveBeenCalled();
 
-  expect(printErr.mock.calls).toStrictEqual([
-    ['check-nixie-stream: the stream carried 1 new records\n'],
-    ['check-nixie-stream: the conversation went from 3 to 4 records\n'],
+  expect(printOut.mock.calls.flat()).toStrictEqual([
+    expect.toStartWith('enrolled check session '),
+    'conversation records before: 3\n',
+    expect.toSatisfy((line: string) => /, 1 records, \d+ changes\n$/u.test(line)),
+    'conversation records after: 4\n',
+    'nixie is running\n',
+    expect.toStartWith('revoked check session '),
+    'stream check passed\n',
   ]);
 });
 

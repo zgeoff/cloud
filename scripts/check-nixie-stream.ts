@@ -150,6 +150,7 @@ async function checkStream(
 
   const after = await printCount(options, session, 'after');
 
+  // the user may chat during the hold, so new records and a changed count are no failure
   if (after === undefined) {
     return false;
   }
@@ -160,10 +161,7 @@ async function checkStream(
     return false;
   }
 
-  const passed = printFailures(
-    options,
-    collectFailures({ options, stream: stream.value, before, after, pause }),
-  );
+  const passed = printFailures(options, collectFailures({ options, stream: stream.value, pause }));
 
   if (passed) {
     options.printOut('nixie is running\n');
@@ -262,8 +260,6 @@ function printFailures(
 interface Outcome {
   readonly options: Readonly<CheckNixieStreamOptions>;
   readonly stream: StreamReport;
-  readonly before: RecordCount;
-  readonly after: RecordCount;
   readonly pause: Pause | null;
 }
 
@@ -277,12 +273,6 @@ function collectFailures(outcome: Outcome): string[] {
     outcome.stream.keepalives >= outcome.options.minKeepalives
       ? null
       : `the stream carried ${outcome.stream.keepalives} keepalives, fewer than ${outcome.options.minKeepalives}`,
-    outcome.stream.records === 0
-      ? null
-      : `the stream carried ${outcome.stream.records} new records`,
-    outcome.after.records === outcome.before.records
-      ? null
-      : `the conversation went from ${outcome.before.records} to ${outcome.after.records} records`,
     outcome.pause === null
       ? null
       : `nixie is paused, cause ${outcome.pause.cause}, since ${outcome.pause.since}`,
