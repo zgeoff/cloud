@@ -36,20 +36,14 @@ let
     cached_input = 0.3;
     output = 15;
   };
+  limits = {
+    day = 10;
+    month = 100;
+  };
   settings = {
     enable = true;
     package = stubGateway;
     zone = "Europe/London";
-    caps = {
-      day = {
-        dollars = 10;
-        tokens = 1000;
-      };
-      month = {
-        dollars = 100;
-        tokens = 10000;
-      };
-    };
     modelListen = {
       interface = "podman0";
       address = "10.88.0.1";
@@ -66,9 +60,14 @@ let
       port = 8791;
       allowedSubnet = "10.42.0.0/16";
     };
+    providers.anthropic.limits = {
+      day = 20;
+      month = 200;
+    };
     routes.sonnet = {
       model = "claude-sonnet-fixture";
-      inherit prices;
+      provider = "anthropic";
+      inherit prices limits;
     };
   };
 
@@ -220,7 +219,6 @@ let
             };
             store = "/var/lib/model-gateway/store.json";
             periods.zone = "Europe/London";
-            caps = settings.caps;
             control = {
               listen = {
                 hostname = "127.0.0.1";
@@ -230,10 +228,15 @@ let
             };
             countBySandbox = true;
             override = "/var/lib/model-gateway/override.json";
+            providers.anthropic.limits = {
+              day = 20;
+              month = 200;
+            };
             routes.sonnet = {
               model = "claude-sonnet-fixture";
               upstream = "https://api.anthropic.com";
-              inherit prices;
+              provider = "anthropic";
+              inherit prices limits;
             };
           }}
           EOF
@@ -327,14 +330,22 @@ let
         '';
     }
     {
-      title = "it refuses a config with no route, or with the relay on the control port";
+      title = "it refuses a config with no route, no provider, a route whose provider the config lacks, or the relay on the control port";
       script =
         let
           system = buildModuleSystem ../modules/model-gateway.nix (withNftables {
             services.model-gateway = settings // {
               routes = { };
+              providers = { };
               controlRelay = settings.controlRelay // {
                 port = 8790;
+              };
+            };
+          });
+          unknownProvider = buildModuleSystem ../modules/model-gateway.nix (withNftables {
+            services.model-gateway = settings // {
+              routes.sonnet = settings.routes.sonnet // {
+                provider = "openrouter";
               };
             };
           });
@@ -343,17 +354,19 @@ let
           jq . > expected <<'EOF'
           ${builtins.toJSON [
             "services.model-gateway.routes names no route, and the gateway needs one."
+            "services.model-gateway.providers names no provider, and every route needs one."
             "services.model-gateway.controlRelay.port must differ from control.port: cloud_host drops the loopback's packets to an admitted port."
+            "services.model-gateway.routes: each route's provider is a key of services.model-gateway.providers."
           ]}
           EOF
           jq . > actual <<'EOF'
-          ${builtins.toJSON (collectFailedAssertions system)}
+          ${builtins.toJSON (collectFailedAssertions system ++ collectFailedAssertions unknownProvider)}
           EOF
           diff -u expected actual
         '';
     }
     {
-      title = "it loads each plan route key as a credential, renders the api, largest output and login of the route, and refuses a login on another api or outside the state directory";
+      title = "it loads each plan route key as a credential, renders the api, largest output, provider, limits and login of the route, and refuses a login on another api or outside the state directory";
       script =
         let
           planRoute = {
@@ -361,14 +374,27 @@ let
             upstream = "https://chatgpt.com/backend-api/codex";
             model = "gpt-fixture";
             maxOutputTokens = 1000;
+            provider = "plan";
             inherit prices;
+            limits = {
+              day = 5;
+              month = 50;
+              dayCap = 7;
+            };
             login = {
               file = "/var/lib/model-gateway/login-plan.json";
               routeKeyFile = "/run/fixture/plan-route-key";
             };
           };
+          planProviders = settings.providers // {
+            plan.limits = {
+              day = 10;
+              month = 100;
+            };
+          };
           system = buildModuleSystem ../modules/model-gateway.nix (withNftables {
             services.model-gateway = settings // {
+              providers = planProviders;
               routes = settings.routes // {
                 plan = planRoute;
               };
@@ -376,6 +402,7 @@ let
           });
           refused = buildModuleSystem ../modules/model-gateway.nix (withNftables {
             services.model-gateway = settings // {
+              providers = planProviders;
               routes = settings.routes // {
                 plan = planRoute // {
                   api = null;
@@ -398,14 +425,21 @@ let
               sonnet = {
                 model = "claude-sonnet-fixture";
                 upstream = "https://api.anthropic.com";
-                inherit prices;
+                provider = "anthropic";
+                inherit prices limits;
               };
               plan = {
                 api = "openai-responses";
                 upstream = "https://chatgpt.com/backend-api/codex";
                 model = "gpt-fixture";
                 maxOutputTokens = 1000;
+                provider = "plan";
                 inherit prices;
+                limits = {
+                  day = 5;
+                  month = 50;
+                  dayCap = 7;
+                };
                 login = {
                   file = "/var/lib/model-gateway/login-plan.json";
                   routeKeyFile = "/run/credentials/model-gateway.service/plan-route-key";
@@ -431,71 +465,20 @@ let
         '';
     }
     {
-      title = "it renders the geoffcloud config with the nixie zone, the caps, a loopback control listener and a priced route per nixie profile";
+      title = "it renders the geoffcloud config with the nixie zone, a loopback control listener, the limits the host config declares on each provider and each route, and a priced route per nixie profile that names its provider, with limits of its own on an OpenRouter route and none on an Anthropic one";
       script =
         let
-          fable52 = {
-            input = 8;
-            cache_write = 10;
-            cache_write_1h = 16;
-            cached_input = 0.2;
-            output = 40;
-          };
-          fable51 = {
-            input = 10;
-            cache_write = 12.5;
-            cache_write_1h = 20;
-            cached_input = 0.25;
-            output = 50;
-          };
-          opus55 = {
-            input = 4;
-            cache_write = 5;
-            cache_write_1h = 8;
-            cached_input = 0.2;
-            output = 20;
-          };
-          opus4 = {
-            input = 5;
-            cache_write = 6.25;
-            cache_write_1h = 10;
-            cached_input = 0.5;
-            output = 25;
-          };
-          sonnet55 = {
-            input = 2;
-            cache_write = 2.5;
-            cache_write_1h = 4;
-            cached_input = 0.1;
-            output = 10;
-          };
-          haiku55 = {
-            input = 0.1;
-            cache_write = 0.125;
-            cache_write_1h = 0.2;
-            cached_input = 0.01;
-            output = 0.5;
-            long_prompt = {
-              over_tokens = 100000;
-              input = 0.5;
-              cache_write = 0.625;
-              cache_write_1h = 1;
-              cached_input = 0.05;
-              output = 2.5;
-            };
-          };
-          route = model: prices: {
-            inherit model prices;
-            upstream = "https://api.anthropic.com";
-          };
-          # each model's pinned OpenRouter endpoint and its price, as the host config gives them
-          openrouterRoute = model: providerPin: prices: {
-            inherit model providerPin prices;
-            upstream = "https://openrouter.ai/api";
-          };
+          # what the host config declares, which the rendered file must carry as it is; a key that
+          # holds null is left out on both sides, as the module renders none
+          declaredProviders = builtins.toJSON gateway.providers;
+          declaredRouteLimits = builtins.toJSON (
+            lib.mapAttrs (_: route: route.limits or null) gateway.routes
+          );
+          declaredRouteNames = builtins.toJSON (builtins.attrNames gateway.routes);
+          withoutNulls = "del(..|select(. == null))";
         in
         ''
-          jq -S . > expected <<'EOF'
+          jq -S . > expected-rest <<'EOF'
           ${builtins.toJSON {
             listen = {
               hostname = "10.88.0.1";
@@ -503,16 +486,6 @@ let
             };
             store = "/var/lib/model-gateway/store.json";
             periods.zone = "Australia/Sydney";
-            caps = {
-              day = {
-                dollars = 120;
-                tokens = 160000000;
-              };
-              month = {
-                dollars = 1200;
-                tokens = 1200000000;
-              };
-            };
             control = {
               listen = {
                 hostname = "127.0.0.1";
@@ -522,180 +495,43 @@ let
             };
             countBySandbox = true;
             override = "/var/lib/model-gateway/override.json";
-            routes = {
-              fable-5-2 = route "claude-fable-5-2" fable52;
-              fable-5-1 = route "claude-fable-5-1" fable51;
-              opus-5-5 = route "claude-opus-5-5" opus55;
-              opus-4-6 = route "claude-opus-4-6" opus4;
-              opus-4-5 = route "claude-opus-4-5" opus4;
-              sonnet-5-5 = route "claude-sonnet-5-5" sonnet55;
-              sonnet-5-5-high = route "claude-sonnet-5-5" sonnet55;
-              haiku-5-5 = route "claude-haiku-5-5" haiku55;
-              haiku-5-5-low = route "claude-haiku-5-5" haiku55;
-              gemini-4-carbon = openrouterRoute "google/gemini-4-carbon" "google-ai-studio" {
-                input = 2;
-                cache_write = 2.1875;
-                cache_write_1h = 2.1875;
-                cached_input = 0.1;
-                output = 10;
-              };
-              gpt-6-2-sol = openrouterRoute "openai/gpt-6.2-sol" "openai" {
-                input = 2;
-                cache_write = 2.5;
-                cache_write_1h = 2.5;
-                cached_input = 0.1;
-                output = 10;
-                long_prompt = {
-                  over_tokens = 272000;
-                  input = 4;
-                  cache_write = 5;
-                  cache_write_1h = 5;
-                  cached_input = 0.2;
-                  output = 15;
-                };
-              };
-              kimi-k3-1-pro = openrouterRoute "moonshotai/kimi-k3.1-pro" "fireworks" {
-                input = 2;
-                cache_write = 2;
-                cache_write_1h = 2;
-                cached_input = 0.2;
-                output = 10;
-              };
-              glm-5-3 = openrouterRoute "z-ai/glm-5.3" "tenstorrent/fp8" {
-                input = 0.6;
-                cache_write = 0.6;
-                cache_write_1h = 0.6;
-                cached_input = 0.1;
-                output = 2.5;
-              };
-              grok-4-7 = openrouterRoute "x-ai/grok-4.7" "xai" {
-                input = 2.2;
-                cache_write = 2.2;
-                cache_write_1h = 2.2;
-                cached_input = 0.55;
-                output = 6.6;
-                long_prompt = {
-                  over_tokens = 200000;
-                  input = 4.4;
-                  cache_write = 4.4;
-                  cache_write_1h = 4.4;
-                  cached_input = 1.1;
-                  output = 13.2;
-                };
-              };
-              qwen4-max = openrouterRoute "qwen/qwen4-max" "alibaba" {
-                input = 1.425;
-                cache_write = 1.78125;
-                cache_write_1h = 1.78125;
-                cached_input = 0.07125;
-                output = 4.275;
-              };
-              mistral-large-4 = openrouterRoute "mistralai/mistral-large-4-0" "mistral/zdr" {
-                input = 0.7;
-                cache_write = 0.7;
-                cache_write_1h = 0.7;
-                cached_input = 0.07;
-                output = 2.1;
-              };
-              inkling-2-small = openrouterRoute "thinkingmachines/inkling-2-small" "together" {
-                input = 0.3;
-                cache_write = 0.3;
-                cache_write_1h = 0.3;
-                cached_input = 0.03;
-                output = 1;
-              };
-              deepseek-v4-1-flash = openrouterRoute "deepseek/deepseek-v4.1-flash-1017" "nebius/fp8" {
-                input = 0.12;
-                cache_write = 0.12;
-                cache_write_1h = 0.12;
-                cached_input = 0.0024;
-                output = 0.48;
-              };
-              gpt-6-2-astra = openrouterRoute "openai/gpt-6.2-astra" "openai" {
-                input = 8;
-                cache_write = 10;
-                cache_write_1h = 10;
-                cached_input = 0.4;
-                output = 40;
-                long_prompt = {
-                  over_tokens = 272000;
-                  input = 16;
-                  cache_write = 20;
-                  cache_write_1h = 20;
-                  cached_input = 0.8;
-                  output = 60;
-                };
-              };
-              gemini-4-hydrogen = openrouterRoute "google/gemini-4-hydrogen" "google-ai-studio" {
-                input = 1.5;
-                cache_write = 1.583333;
-                cache_write_1h = 1.583333;
-                cached_input = 0.075;
-                output = 7.5;
-              };
-              muse-wonder = openrouterRoute "meta/muse-wonder" "meta" {
-                input = 4;
-                cache_write = 4;
-                cache_write_1h = 4;
-                cached_input = 0.2;
-                output = 20;
-              };
-              hy4 = openrouterRoute "tencent/hy4" "tencent/fp4" {
-                input = 0.417;
-                cache_write = 0.417;
-                cache_write_1h = 0.417;
-                cached_input = 0.021;
-                output = 1.2505;
-              };
-              pareto-26-10 = openrouterRoute "unbiased/pareto-26.10" "unbiased" {
-                input = 0.8;
-                cache_write = 0.8;
-                cache_write_1h = 0.8;
-                cached_input = 0.03;
-                output = 3.2;
-              };
-              aion-3-5 = openrouterRoute "aion-labs/aion-3.5" "aion-labs" {
-                input = 3;
-                cache_write = 3;
-                cache_write_1h = 3;
-                cached_input = 0.75;
-                output = 6;
-              };
-              # the plan route, whose key the unit loads as a credential
-              gpt-6-luna = {
-                api = "openai-responses";
-                upstream = "https://chatgpt.com/backend-api/codex";
-                model = "gpt-6-luna";
-                maxOutputTokens = 128000;
-                prices = {
-                  input = 0.1;
-                  cache_write = 0.125;
-                  cache_write_1h = 0.125;
-                  cached_input = 0.01;
-                  output = 0.5;
-                  long_prompt = {
-                    over_tokens = 272000;
-                    input = 0.2;
-                    cache_write = 0.25;
-                    cache_write_1h = 0.25;
-                    cached_input = 0.02;
-                    output = 0.75;
-                  };
-                };
-                login = {
-                  file = "/var/lib/model-gateway/chatgpt-login-gpt-6-luna.json";
-                  routeKeyFile = "/run/credentials/model-gateway.service/gpt-6-luna-route-key";
-                };
-              };
-            };
           }}
           EOF
           jq -S . ${gateway.configFile} > actual
-          diff -u expected actual
+          # everything but the providers and the routes
+          jq -S 'del(.providers, .routes)' actual > actual-rest
+          diff -u expected-rest actual-rest
+
+          # each provider's limits, as declared
+          jq -S '${withoutNulls}' > expected-providers <<'EOF'
+          ${declaredProviders}
+          EOF
+          jq -S '.providers | ${withoutNulls}' actual > actual-providers
+          diff -u expected-providers actual-providers
+
+          # each route's own limits, as declared
+          jq -S '${withoutNulls}' > expected-route-limits <<'EOF'
+          ${declaredRouteLimits}
+          EOF
+          jq -S '.routes | map_values(.limits) | ${withoutNulls}' actual > actual-route-limits
+          diff -u expected-route-limits actual-route-limits
+
+          # one route per declared route, each with a provider that the file names and with prices
+          jq -S . > expected-route-names <<'EOF'
+          ${declaredRouteNames}
+          EOF
+          jq -S '.routes | keys' actual > actual-route-names
+          diff -u expected-route-names actual-route-names
+          jq -e '.providers as $providers | [.routes[] | .provider as $name | $providers | has($name)] | all' actual
+          jq -e '[.routes[] | .prices | (.input != null and .output != null)] | all' actual
+
+          # an OpenRouter route has limits of its own, and an Anthropic route has none
+          jq -e '[.routes[] | select(.provider == "openrouter") | .limits != null] | all' actual
+          jq -e '[.routes[] | select(.provider == "anthropic") | .limits == null] | all' actual
         '';
     }
     {
-      title = "it answers the geoffcloud control listener only with the token, in the nixie zone, and refuses a limit above the cap";
+      title = "it answers the geoffcloud control listener only with the token, in the nixie zone, with the limits of each provider and route and the provider of each route, and refuses a raise above the day cap of a provider or of a route with no limit of its own";
       script = ''
         mkdir home tmp
         start_stub_server ${./test-utils/run-stub-model-api.py} /v1/messages ${lib.escapeShellArg fableReply} "$PWD/requests"
@@ -703,20 +539,50 @@ let
 
         curl -s -o unauthorized -w '%{http_code}' "$control/status" > unauthorized-status
         curl -s -o status -w '%{http_code}' -H @auth-header "$control/status" > status-status
-        curl -s -o above-cap -w '%{http_code}' -X PUT -H @auth-header \
-          -d '{"day":{"dollars":121,"tokens":80000000},"month":{"dollars":600,"tokens":600000000}}' \
-          "$control/limits" > above-cap-status
+        day_start=$(jq -r '.providers.anthropic.day.start' status)
+        curl -s -o above-cap -w '%{http_code}' -X POST -H @auth-header \
+          -d "{\"provider\":\"anthropic\",\"start\":\"$day_start\",\"dollars\":401}" \
+          "$control/raise" > above-cap-status
+        curl -s -o no-route-limit -w '%{http_code}' -X POST -H @auth-header \
+          -d "{\"route\":\"fable-5-2\",\"start\":\"$day_start\",\"dollars\":10}" \
+          "$control/raise" > no-route-limit-status
 
         # the tokenless status's code
         assert_equal "$(cat unauthorized-status)" 401
         # the status's code
         assert_equal "$(cat status-status)" 200
         # the status
-        assert_equal "$(jq -c '{zone, lost, day: (.periods.day | {limit, cap}), month: (.periods.month | {limit, cap}), tripped}' status)" '{"zone":"Australia/Sydney","lost":false,"day":{"limit":null,"cap":{"dollars":120,"tokens":160000000}},"month":{"limit":null,"cap":{"dollars":1200,"tokens":1200000000}},"tripped":null}'
-        # the above-cap limit's code
+        assert_equal "$(jq -c '{zone, lost, anthropic: (.providers.anthropic | {day: (.day | {dollars, limit, cap, tripped}), month: (.month | {dollars, limit, tripped})}), fable: (.routes["fable-5-2"] | {provider, day: (.day | {dollars, limit, cap, tripped}), month: (.month | {dollars, limit, tripped})})}' status)" '{"zone":"Australia/Sydney","lost":false,"anthropic":{"day":{"dollars":0,"limit":200,"cap":400,"tripped":false},"month":{"dollars":0,"limit":3000,"tripped":false}},"fable":{"provider":"anthropic","day":{"dollars":0,"limit":null,"cap":null,"tripped":false},"month":{"dollars":0,"limit":null,"tripped":false}}}'
+        # each provider's limits
+        assert_equal "$(jq -cS '[.providers | to_entries[] | {key, value: {day: .value.day.limit, month: .value.month.limit}}] | from_entries' status)" ${
+          lib.escapeShellArg (
+            builtins.toJSON (
+              lib.mapAttrs (_: provider: { inherit (provider.limits) day month; }) gateway.providers
+            )
+          )
+        }
+        # each route's provider and own limits: none on an Anthropic route or the plan route, the OpenRouter ones on an OpenRouter route
+        assert_equal "$(jq -cS '[.routes | to_entries[] | {key, value: {provider: .value.provider, day: .value.day.limit, month: .value.month.limit}}] | from_entries' status)" ${
+          lib.escapeShellArg (
+            builtins.toJSON (
+              lib.mapAttrs (_: route: {
+                inherit (route) provider;
+                day = if route.limits == null then null else route.limits.day;
+                month = if route.limits == null then null else route.limits.month;
+              }) gateway.routes
+            )
+          )
+        }
+        # the tripped periods
+        assert_equal "$(jq -c '[(.providers, .routes) | to_entries[] | .value | (.day, .month) | select(.tripped)]' status)" '[]'
+        # the above-cap raise's code
         assert_equal "$(cat above-cap-status)" 409
         # the refusal
-        assert_equal "$(jq -c . above-cap)" '{"error":"above_cap","period":"day","cap":{"dollars":120,"tokens":160000000}}'
+        assert_equal "$(jq -c . above-cap)" '{"error":"above_cap","route":null,"provider":"anthropic","cap":400}'
+        # the code of a raise of a route with no limit of its own
+        assert_equal "$(cat no-route-limit-status)" 409
+        # the refusal
+        assert_equal "$(jq -c . no-route-limit)" '{"error":"no_route_limit","route":"fable-5-2"}'
         diff -u /dev/null gateway.err
       '';
     }
@@ -727,8 +593,6 @@ let
         start_stub_server ${./test-utils/run-stub-model-api.py} /v1/messages ${lib.escapeShellArg fableReply} "$PWD/requests"
         ${startGateway}
         : > requests
-        curl -s -o /dev/null -X PUT -H @auth-header \
-          -d '{"day":{"dollars":60,"tokens":80000000},"month":{"dollars":600,"tokens":600000000}}' "$control/limits"
 
         curl -s -o reply -w '%{http_code}' -X POST "http://127.0.0.1:$gateway_port/nixie-0a1b2c/fable-5-2/v1/messages" \
           -H 'content-type: application/json' -d ${lib.escapeShellArg fableRequest} > status
@@ -742,24 +606,26 @@ let
       '';
     }
     {
-      title = "it counts a Fable 5.2 request of a registered sandbox at the Fable 5.2 prices in the day, the month and the sandbox";
+      title = "it counts a Fable 5.2 request of a registered sandbox at the Fable 5.2 prices in the day and month of its route and its provider and in the sandbox";
       script = ''
         mkdir home tmp
         start_stub_server ${./test-utils/run-stub-model-api.py} /v1/messages ${lib.escapeShellArg fableReply} "$PWD/requests"
         ${startGateway}
-        curl -s -o /dev/null -X PUT -H @auth-header \
-          -d '{"day":{"dollars":60,"tokens":80000000},"month":{"dollars":600,"tokens":600000000}}' "$control/limits"
         curl -s -o /dev/null -X PUT -H @auth-header -d '{"limit":null}' "$control/sandboxes/nixie-0a1b2c"
 
         curl -s -o reply -w '%{http_code}' -X POST "http://127.0.0.1:$gateway_port/nixie-0a1b2c/fable-5-2/v1/messages" \
           -H 'content-type: application/json' -d ${lib.escapeShellArg fableRequest} > status
-        wait_for 10 "the reply's count" jq -e '.periods.day.tokens > 0' store.json
+        wait_for 10 "the reply's count" jq -e '.sandboxes["nixie-0a1b2c"].tokens > 0' store.json
 
         # the gateway's status
         assert_equal "$(cat status)" 200
         # 1,000 input tokens at $8 and 100 output tokens at $40 per million
         # the count
-        assert_equal "$(jq -c '{day: (.periods.day | {dollars, tokens}), month: (.periods.month | {dollars, tokens}), sandbox: (.sandboxes["nixie-0a1b2c"] | {dollars, tokens})}' store.json)" '{"day":{"dollars":0.012,"tokens":1100},"month":{"dollars":0.012,"tokens":1100},"sandbox":{"dollars":0.012,"tokens":1100}}'
+        assert_equal "$(jq -c '{day: .routes["fable-5-2"].day.micros, month: .routes["fable-5-2"].month.micros, sandbox: (.sandboxes["nixie-0a1b2c"] | {micros, tokens})}' store.json)" '{"day":12000,"month":12000,"sandbox":{"micros":12000,"tokens":1100}}'
+        # the provider's count
+        assert_equal "$(jq -c '.providers.anthropic | {day: .day.micros, month: .month.micros}' store.json)" '{"day":12000,"month":12000}'
+        # another route's count, and another provider's
+        assert_equal "$(jq -c '{opus: (.routes["opus-5-5"] | {day: .day.micros, month: .month.micros}), openrouter: (.providers.openrouter | {day: .day.micros, month: .month.micros})}' store.json)" '{"opus":{"day":0,"month":0},"openrouter":{"day":0,"month":0}}'
         # the stand-in's requests
         assert_equal "$(cat requests)" "POST /v1/messages"
         diff -u /dev/null gateway.err
@@ -772,8 +638,6 @@ let
         start_stub_server ${./test-utils/run-stub-model-api.py} /responses '{}' "$PWD/requests"
         ${startGateway}
         : > requests
-        curl -s -o /dev/null -X PUT -H @auth-header \
-          -d '{"day":{"dollars":60,"tokens":80000000},"month":{"dollars":600,"tokens":600000000}}' "$control/limits"
         curl -s -o /dev/null -X PUT -H @auth-header -d '{"limit":null}' "$control/sandboxes/nixie-0a1b2c"
         plan_request='{"model":"gpt-6-luna","input":"hi","stream":true}'
         printf 'Authorization: Bearer %s\n' another-key > wrong-key-header

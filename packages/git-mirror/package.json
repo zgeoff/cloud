@@ -1,0 +1,17 @@
+{
+  "name": "@zgeoff/cloud-git-mirror",
+  "private": true,
+  "description": "The git mirror service: bare mirrors of the public GitHub repos a coding session clones, and the oRPC endpoint that tells the atc daemon where to clone from",
+  "type": "module",
+  "dependencies": {
+    "@atcx/contract": "9.2.1",
+    "@orpc/server": "1.16.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@orpc/client": "1.16.2",
+    "@types/bun": "1.4.4",
+    "@zgeoff/bun-test-extended": "0.2.4",
+    "@zgeoff/testing": "0.5.4"
+  }
+}

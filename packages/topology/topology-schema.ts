@@ -61,7 +61,7 @@ export const topologySchema = z.strictObject({
   atc: z.strictObject({ daemonPort: portSchema, gatewayPort: portSchema }),
 
   // impd's tailnet HTTPS domain, and its API port on loopback and between impd nodes
-  imp: z.strictObject({ domain: z.hostname(), apiPort: portSchema }),
+  imp: z.strictObject({ domain: z.hostname(), apiHost: z.hostname(), apiPort: portSchema }),
 
   // the Connect Service's pinned ClusterIP and port, which the host's relay dials
   onePasswordConnect: z.strictObject({ clusterIP: z.ipv4(), port: portSchema }),
@@ -78,6 +78,17 @@ export const topologySchema = z.strictObject({
     workerPort: portSchema,
     doorPort: portSchema,
     brokerHost: z.string().regex(/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/u),
+  }),
+
+  // the git mirror service (docs/architecture/workloads/git-mirror.md): its oRPC socket, the /32 on
+  // imp-host's loopback and the port where git daemon serves imps, and the mountpoint of the
+  // dataset that holds the mirrors
+  gitMirror: z.strictObject({
+    socket: z.string().startsWith('/'),
+    address: z.ipv4(),
+    port: portSchema,
+    // oxlint-disable-next-line zgeoff/no-abbreviated-names -- the git mirror design names this key dir
+    dir: z.string().startsWith('/'),
   }),
   nodeExporter: z.strictObject({ textfileDir: z.string().startsWith('/') }),
 });

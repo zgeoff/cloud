@@ -34,7 +34,7 @@ spec:
         - name: ghcr-pull
       initContainers:
         - name: fetch
-          image: ghcr.io/zgeoff/nixie-backup:0.117.0@sha256:98169a67310b9e7a9e99b48ac4983fe09568bdff6efd95d7d49211a60af8da70
+          image: ghcr.io/zgeoff/nixie-backup:0.141.0@sha256:361473c9098b82bda0f623629b47c79d66a3c429be2a12663f44f5268c02dbf1
           command:
             - /bin/sh
             - /opt/nixie-backup/restore.sh

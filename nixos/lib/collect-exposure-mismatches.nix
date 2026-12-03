@@ -26,6 +26,10 @@
 # - Each route of the TLS front (modules/public-front.nix) needs a public front-route entry with
 #   its hostname, its upstream and exactly its paths, and a host-scope entry for lo with its
 #   upstream's port. Each public front-route entry needs its route.
+# - A port in imp's settings.IMP_HOST_TCP_PORTS, which impd opens to imps in imp-host's network,
+#   needs an imp-host-port entry, and each imp-host-port entry needs its port listed there. The
+#   git mirror's git daemon unit (modules/git-mirror.nix), while it is on, needs the imp-host-port
+#   entry named git-mirror, with the unit's address and port, and that entry needs the unit.
 # - A port range or extraInputRules cannot be matched with an entry, so either is a mismatch.
 { lib }:
 { config, entries }:
@@ -326,6 +330,50 @@ let
       [ "sshd listens on tcp ${toString port} with no tailnet-scope or public registry entry" ]
   ) sshPorts;
 
+  impHostEntries = lib.filter (entry: entry.kind == "imp-host-port") entries;
+  # settings values are strings or integers; the list is comma-separated
+  impHostPorts = map lib.toIntBase10 (
+    lib.filter (port: port != "") (
+      map lib.trim (
+        lib.splitString "," (toString (config.services.imp.settings.IMP_HOST_TCP_PORTS or ""))
+      )
+    )
+  );
+  gitMirrorEnabled = config.services.git-mirror.enable or false;
+  gitMirrorEntry = lib.findFirst (entry: entry.name == "git-mirror") null impHostEntries;
+  # the unit's own arguments: --listen=<address> --port=<port>
+  gitDaemonArguments =
+    if gitMirrorEnabled then
+      builtins.match ".*--listen=([0-9.]+) --port=([0-9]+).*" config.systemd.services.git-mirror-daemon.serviceConfig.ExecStart
+    else
+      null;
+
+  impHostPortMismatches =
+    map (
+      port: "imp's IMP_HOST_TCP_PORTS lists tcp ${toString port} with no imp-host-port registry entry"
+    ) (lib.filter (port: !lib.any (entry: entry.port == port) impHostEntries) impHostPorts)
+    ++ lib.concatMap (
+      entry:
+      lib.optional (!lib.elem entry.port impHostPorts)
+        "the registry's ${entry.name} entry is an imp-host port, but imp's IMP_HOST_TCP_PORTS does not list tcp ${toString entry.port}"
+    ) impHostEntries;
+
+  gitMirrorMismatches =
+    if gitMirrorEnabled && gitDaemonArguments == null then
+      [ "the git-mirror-daemon unit's ExecStart names no --listen and --port" ]
+    else if gitMirrorEnabled && gitMirrorEntry == null then
+      [ "the git-mirror-daemon unit listens with no imp-host-port registry entry named git-mirror" ]
+    else if gitMirrorEnabled then
+      let
+        address = lib.elemAt gitDaemonArguments 0;
+        port = lib.toIntBase10 (lib.elemAt gitDaemonArguments 1);
+      in
+      lib.optional (address != gitMirrorEntry.address || port != gitMirrorEntry.port)
+        "the git-mirror-daemon unit listens on ${address}:${toString port}, but the registry's ${gitMirrorEntry.name} entry names ${gitMirrorEntry.address}:${toString gitMirrorEntry.port}"
+    else
+      lib.optional (gitMirrorEntry != null)
+        "the registry's ${gitMirrorEntry.name} entry is an imp-host port, but the git mirror service is off";
+
   extraRuleMismatches =
     lib.optional (firewall.extraInputRules != "")
       "networking.firewall.extraInputRules is set, and the exposure check cannot read it: open the port through allowedTCPPorts or allowedUDPPorts instead";
@@ -343,4 +391,6 @@ publicPortMismatches
 ++ impMismatches
 ++ frontRouteMismatches
 ++ staleFrontRouteEntries
+++ impHostPortMismatches
+++ gitMirrorMismatches
 ++ extraRuleMismatches

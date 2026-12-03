@@ -7,11 +7,13 @@ reaches impd over the tailnet with a token limited to its own imps. That token c
 so the host owner adds nixie's model credential to impd by hand before nixie starts. The prod apply
 adds each release's sandbox images to impd before nixie rolls, so the new pod finds them in place.
 Every model request of nixie's sandboxes passes the [model gateway](../../runbooks/model-gateway.md)
-on the host, which counts spend per day and per month and refuses each request past nixie's limits,
-so nixie pauses at its spending stop. nixie sets those limits through the gateway's control relay on
-the host's tailnet address, which its network policy lets the pod reach. For the grants on the route
-in and out, see [the tailnet](../network/tailnet.md). For the steps of a deploy, an upgrade and a
-rotation, see [the nixie runbook](../../runbooks/nixie.md).
+on the host. The gateway counts each provider's and each route's day and month and refuses requests
+past the limits in the host config, and nixie pauses at its spending stop. nixie reads the counts,
+and raises a day within its cap, through the gateway's control relay on the host's tailnet address,
+which its network policy lets the pod reach. nixie reaches the atc gateway for coding sessions at
+its public URL, outside the tailnet. For the grants on the route in and out, see
+[the tailnet](../network/tailnet.md). For the steps of a deploy, an upgrade and a rotation, see
+[the nixie runbook](../../runbooks/nixie.md).
 
 ```mermaid
 flowchart LR
@@ -108,8 +110,9 @@ The file is `deploy/nixie/secrets.sops.yaml`, encrypted with sops to two age rec
 key, which the pod holds, and the recovery key, which stays in 1Password and off the host. The repo
 holds only the public halves, in the sops config beside the file. The file holds the deployment key
 that wraps every record key, nixie's impd token, the token nixie uses to open a pull request in the
-definitions repo for each skill it writes, and the owner's name under `settings`, which the
-configuration names as `deployment:owner_name` so the name stays out of this public repo.
+definitions repo for each skill it writes, the atc gateway's service token as `atc_token` under
+`connector_credentials`, and the owner's name under `settings`, which the configuration names as
+`deployment:owner_name` so the name stays out of this public repo.
 
 Pulumi puts the encrypted file and the host's age identity into one Secret, and only the nixie
 container mounts it. The Job that adds nixie's sandbox images reads a copy of that Secret
@@ -148,11 +151,26 @@ lists the token's SHA-256 under `api.read_only_token_hashes`, and the token itse
 `nixie`, so the public repo holds no credential. The deploy job runs no read, because the
 conversation and the task list are the owner's data.
 
+## Coding sessions
+
+nixie lists, joins, reads, messages and stops coding sessions through the atc gateway, as the
+service client `service:nixie`. Its token holds the `spawn` scope, so it can start and steer
+sessions ([service tokens](./atc-gateway.md#service-tokens)). The `coding.atc` section of
+`config.yaml` lists the targets nixie uses: the owner's PC's `local` and `cloud` targets, and
+geoffcloud's one target. Its default target is the PC's `cloud` target, an imp sandbox.
+
+nixie calls the gateway's typed fleet API under its public URL, at `https://atc.geoff.cloud/rpc`,
+through the tunnel, because it accepts only an `https://` gateway URL. Since nixie 0.124.0 it drops
+the `/mcp` that `config.yaml` names. The namespace's egress deny refuses only the tailnet range and
+Podman's subnet, so the call needs no egress allow. Each daemon's own config must also grant
+`service:nixie` its targets: a daemon refuses a principal its `principals` does not list. The PC
+daemon's config lives on the PC, and it reads a change only at a restart.
+
 ## Reaching impd
 
-nixie calls impd's API at `imps.geoff.cloud` over HTTPS. A pod has no tailnet identity of its own,
-so the call leaves through the host's node as `tag:cloud`, on the tailnet grant to impd's node for
-HTTPS that the policy names as nixie's route to impd. That grant keeps the route open when the
+nixie calls impd's API at `dash.impz.geoff.cloud` over HTTPS. A pod has no tailnet identity of its
+own, so the call leaves through the host's node as `tag:cloud`, on the tailnet grant to impd's node
+for HTTPS that the policy names as nixie's route to impd. That grant keeps the route open when the
 health probe's grant changes. For how the two grants combine, see
 [the tailnet](../network/tailnet.md#identities). impd delivers each tool call from an imp back over
 nixie's own connection, so the pod opens no inbound port for its tools.

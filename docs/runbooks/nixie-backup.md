@@ -208,7 +208,7 @@ both databases, runs its migrations and integrity check, and listens, but never 
    ```bash
    config=$(ssh root@geoffcloud 'k3s kubectl -n nixie get pod nixie-0 -o "jsonpath={.spec.volumes[?(@.name==\"config\")].configMap.name}"')
    ssh root@geoffcloud "k3s kubectl -n nixie get configmap $config -o 'jsonpath={.data.config\.yaml}'" \
-     | sed 's#"url":"https://imps.geoff.cloud"#"url":"http://127.0.0.1:1"#' \
+     | sed 's#"url":"https://dash.impz.geoff.cloud"#"url":"http://127.0.0.1:1"#' \
      | ssh root@geoffcloud k3s kubectl -n nixie create configmap nixie-restore-check --from-file=config.yaml=/dev/stdin
    ```
 

@@ -26,11 +26,10 @@ repo.
 
 When you write or edit a skill:
 
-1. Load the `skill-writing`, `cold-read` and `deslop` skills from `.agents/skills/`. repo-sync
-   delivers them there at the `zgeoff/skills` commit that `zgeoff/tools` pins, so install none of
-   them yourself.
-2. Do every step in the "Check it" section of `.agents/skills/skill-writing/SKILL.md`. In its last
-   step, fill in the `## Checks` section of the PR template.
+1. Load the `skill-writing`, `cold-read` and `deslop` skills from your agent's own install. This
+   repo keeps no copy of them.
+2. Do every step in the "Check it" section of the `skill-writing` skill. In its last step, fill in
+   the `## Checks` section of the PR template.
 
 ## Repo structure
 
@@ -45,6 +44,8 @@ sdk/onidel/        the provider's generated TypeScript SDK: never edit it by han
 packages/topology/ the constants that the host, infra, the scripts and the images share, such as
                    ports, CIDRs, tailnet addresses and tags: change one here, never at a reader
 packages/preview/  the preview service: one tailnet link per pull request, running in its own imp
+packages/git-mirror/ the git mirror service: bare mirrors of the public repos a coding session
+                   clones, and the oRPC endpoint that names each clone source
 packages/files/    the file drop at files.geoff.cloud: token-gated uploads, public reads by an
                    unguessable ID, and expiry
 workers/           Cloudflare Workers: the external health check
@@ -56,6 +57,7 @@ scripts/           repo tooling, run through the root package.json scripts
   e2e/             journeys that drive real containers from outside
 docs/
   architecture/    what is built
+  design/          designs not built yet
   runbooks/        operator and contributor procedures
   reference/       generated reference
 ```
@@ -109,8 +111,9 @@ docs/
   to the host, including the `kubectl` arguments and inline scripts it runs. Send the secret on
   SSH's stdin, as `scripts/install-atc-gateway-credentials.ts` does, or read it from a root-only
   file on the host.
-- impd owns the DNS records `imps.geoff.cloud`, `*.imps.geoff.cloud` and
-  `_acme-challenge.imps.geoff.cloud`. Never declare them in Pulumi.
+- impd owns the DNS records `dash.impz.geoff.cloud`, `*.impz.geoff.cloud` and
+  `_acme-challenge.impz.geoff.cloud`. Never declare them in Pulumi. The bare `impz.geoff.cloud` is
+  the tunnel's CNAME, and only Pulumi writes it: impd never writes a record for it.
 
 ## Host switches
 

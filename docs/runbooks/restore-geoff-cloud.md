@@ -122,7 +122,8 @@ stopped, and switch after.
    ```
 
    Expect `info` to show the copy's `impVersion` from `COPY-INFO`, `ls` to match the time of the
-   copy, and `https://imps.geoff.cloud/health` to return 200.
+   copy, and the generation's API host to answer `/health` with 200 (`https://dash.impz.geoff.cloud`
+   from this move on, `https://imps.geoff.cloud` for an older generation).
 
 5. If the restore crossed a change of the preview image, re-add `pv-base` from the restored
    generation's reference:
@@ -302,6 +303,8 @@ Follow [the gateway's backup and restore runbook](./atc-gateway-backup-restore.m
 
 ## After any restore
 
-- `https://imps.geoff.cloud/health` returns 200.
+- Check that the restored generation's API host answers `/health` with 200:
+  `https://dash.impz.geoff.cloud`, or `https://imps.geoff.cloud` for a generation from before the
+  move.
 - Grafana's imp and cloudflared dashboards show current data.
 - A refresh preview shows 0 changes (`bun run preview -- --refresh`).

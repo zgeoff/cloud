@@ -70,8 +70,20 @@ const workerURLSchema = z.strictObject({
   script: z.string().min(1),
 });
 
+// a TCP port that a service in imp-host's network holds, which only imps reach: impd's
+// IMP_HOST_TCP_PORTS opens it to the imps and no interface else, and address is where the service
+// listens
+const impHostPortSchema = z.strictObject({
+  ...entryFields,
+  kind: z.literal('imp-host-port'),
+  scope: z.literal('imps'),
+  port: z.int().min(1).max(65_535),
+  address: z.ipv4(),
+});
+
 const entrySchema = z.discriminatedUnion('kind', [
   hostPortSchema,
+  impHostPortSchema,
   tunnelHostnameSchema,
   frontRouteSchema,
   tailnetHostnameSchema,
@@ -99,8 +111,7 @@ function checkEntries(exposure: Exposure, context: z.RefinementCtx): void {
       });
     }
 
-    const issues =
-      entry.kind === 'host-port' ? collectHostPortIssues(entry) : collectRouteIssues(entry);
+    const issues = collectIssues(entry);
 
     for (const issue of issues) {
       context.addIssue({
@@ -117,6 +128,21 @@ type HostPort = z.infer<typeof hostPortSchema>;
 interface HostPortIssue {
   readonly field: keyof HostPort;
   readonly message: string;
+}
+
+export type ExposureEntry = Exposure['entries'][number];
+
+interface RouteIssue {
+  readonly field: 'auth' | 'paths' | 'scope';
+  readonly message: string;
+}
+
+function collectIssues(entry: ExposureEntry): readonly (HostPortIssue | RouteIssue)[] {
+  if (entry.kind === 'host-port') {
+    return collectHostPortIssues(entry);
+  }
+
+  return entry.kind === 'imp-host-port' ? [] : collectRouteIssues(entry);
 }
 
 function collectHostPortIssues(entry: HostPort): readonly HostPortIssue[] {
@@ -148,14 +174,9 @@ function collectHostPortIssues(entry: HostPort): readonly HostPortIssue[] {
   ];
 }
 
-export type ExposureEntry = Exposure['entries'][number];
+type ImpHostPort = z.infer<typeof impHostPortSchema>;
 
-type Route = Exclude<ExposureEntry, HostPort>;
-
-interface RouteIssue {
-  readonly field: 'auth' | 'paths' | 'scope';
-  readonly message: string;
-}
+type Route = Exclude<ExposureEntry, HostPort | ImpHostPort>;
 
 function collectRouteIssues(entry: Route): readonly RouteIssue[] {
   const paths = entry.kind === 'front-route' ? entry.paths : [];

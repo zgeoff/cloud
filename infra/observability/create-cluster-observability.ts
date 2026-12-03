@@ -47,9 +47,8 @@ export function createClusterObservability(
     'loki',
     {
       namespace: ns.metadata.name,
-      chart: 'loki',
+      chart: 'oci://ghcr.io/grafana/helm-charts/loki',
       version: '7.3.0',
-      repositoryOpts: { repo: 'https://grafana.github.io/helm-charts' },
       values: lokiValues,
     },
     opts,

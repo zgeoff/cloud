@@ -7,9 +7,9 @@
   fetchurl,
 }:
 let
-  version = "0.105.1";
+  version = "0.121.0";
   # sha256sum of the release's model-gateway-linux-x64, which matches the asset's GitHub digest
-  sha256 = "45f0103ce50dc6e27a2e04981096cde6873b1b9f00c8cff49a656f525939bc67";
+  sha256 = "febdfba2c2170ba034cdbb269c783c76c1752e2e33b1b4db8b54541d17105a9d";
 in
 stdenv.mkDerivation {
   pname = "model-gateway";

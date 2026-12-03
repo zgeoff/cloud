@@ -1,11 +1,13 @@
 # Workflows
 
 Use this runbook to make a live change to geoff.cloud: its infrastructure, its stack config, the
-host or a credential. Each change lands through a squash PR to `main`; run live changes from a clean
-checkout of `main`.
+host or a credential. Each change lands through a squash PR to `main`. Run a live change from a
+clean checkout of `main`, except the drift baseline check, which starts from the revision at the tag
+`deployed/prod`.
 
-**CAUTION:** Preview every live change first. A change that costs money, deletes data or cannot be
-undone needs the owner's approval of its exact effect.
+**CAUTION:** Preview every Pulumi change before you apply it. The token installs and the atc daemon
+restart have no preview, so state their exact effect to the owner first. A change that costs money,
+deletes data or cannot be undone needs the owner's approval of its exact effect.
 
 ## Change infrastructure
 
@@ -71,7 +73,10 @@ stack.
 ### Change stack config
 
 Stack config lives in `infra/Pulumi.prod.yaml`, under the namespace `geoff-cloud`. Set a key from
-`infra/`, through `op run` so Pulumi can decrypt the stack:
+`infra/`, through `op run` so Pulumi can decrypt the stack. `op run` also resolves each `op://`
+reference in your shell's environment that the env file doesn't set. Before you run it, unset any
+such variable that the cloud token cannot read, such as another repo's `*_TOKEN_REF`, or `op run`
+fails on that vault:
 
 ```sh
 cd infra
@@ -279,12 +284,37 @@ body lists them too. You can do the first before the merge:
 
 3. [Switch the host](#switch-the-host). The switch restarts impd.
 4. Check: `ssh root@geoffcloud podman exec imp-host impz info` shows the new version,
-   `https://imps.geoff.cloud/health` answers 200 from the tailnet, and the `imp` dashboard in
+   `https://dash.impz.geoff.cloud/health` answers 200 from the tailnet, and the `imp` dashboard in
    Grafana shows impd's logs.
 5. Rebuild the agent image on the new imp-base, as [the agent image runbook](./agent-image.md)
    describes.
 
 A merged bump that waits a day for the switch fires the `HostBehindLatestBuild` alert.
+
+### Move impd's API host
+
+Move the API host from `imps.geoff.cloud` to `dash.impz.geoff.cloud` and change nixie's config
+together, because each side breaks the other until both land. Do it in one approved window, in this
+order:
+
+1. Run `impz ls` and check that no imp is named `dash`, because impd 7.12.0 refuses to start while
+   one is. Copy impd's database as in step 2 above, and review the held Pulumi plan.
+2. [Switch the host](#switch-the-host). Expect the switch's nixie check to fail after the
+   activation, because nixie still calls the old name. The switch then skips its image folder and
+   huge page checks and the move of `deployed/host`.
+3. When `https://dash.impz.geoff.cloud/health` answers 200 from the tailnet, dispatch the held
+   `Deploy prod` run with `bun run ops:deploy-prod -- <full commit of main's tip>`. The guard holds
+   the run because the new URL replaces the fixed-name `nixie-backup-config`. The apply rolls nixie
+   to the new URL and runs the sandbox images job against it.
+4. Check that nixie's `/health/ready` reports every part ready. Then run the two checks the switch
+   skipped, `bash scripts/check-impd-image-dirs.sh geoffcloud` and
+   `bash scripts/check-hugetlb-pool.sh geoffcloud`, and move the tag with
+   `git push --force origin <switched commit>:refs/tags/deployed/host`.
+
+If you apply first, the sandbox images job calls a name that is not serving yet and blocks nixie's
+rollout. To undo before the apply, restore the old host and its database copy
+([the restore runbook](./restore-geoff-cloud.md)). After the apply, also revert this change on
+`main` and apply again, so nixie returns to the old URL.
 
 For the move from imp 5.0.0 on Docker to imp 6.0.0 on Podman, which takes more steps, follow
 [the Podman switch runbook](./imp-podman-switch.md).
@@ -305,21 +335,52 @@ webhook have a third copy in the host's credentials file for the
 [scheduled drift check](./drift-check.md#rotate-the-checks-credentials): install that file again
 after a change to either.
 
-| Credential                                                     | Deliver it with                                                                                                                                                                                                                                    |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a provider credential: Onidel, Cloudflare, Tailscale, R2 state | nothing: the next run reads the new value through `op run`. Revoke the old one at its source                                                                                                                                                       |
-| `ALERT_WEBHOOK_URL`                                            | `bun run up`, which updates the Worker's secret, and Alertmanager's Secret when `discordAlerts` is on                                                                                                                                              |
-| `ALERT_MENTION_USER_ID`                                        | `bun run up`, which updates Alertmanager's Secret and restarts it when `discordAlerts` is on                                                                                                                                                       |
-| `PULUMI_CONFIG_PASSPHRASE`                                     | do not replace the item: the stack's secrets are encrypted with it. Changing it needs a migration                                                                                                                                                  |
-| imp's Cloudflare DNS token                                     | `bash scripts/install-imp-dns-token.sh`; impd rereads the file, no restart                                                                                                                                                                         |
-| the k3s kubeconfig                                             | `bash scripts/connect-k3s.sh`, then a preview. Read it before any apply                                                                                                                                                                            |
-| `GHCR_PULL_TOKEN`                                              | the apply bracket in [the GHCR pull token](./ghcr-pull-token.md#rotate-the-token), then a pull check                                                                                                                                               |
-| imp's tailnet key (`tag:imp`)                                  | `bun run up` mints a new one after expiry and writes it to `imp-tailscale-authkey`                                                                                                                                                                 |
-| Grafana's MCP token (`zgeoff` vault, `grafana-mcp`)            | `bun run up -- --replace 'urn:pulumi:prod::geoff-cloud::grafana:oss/serviceAccountToken:ServiceAccountToken::mcp-viewer'`, from a 1Password session that reads `cloud` and writes `zgeoff`; the MCP server reads the new token at its next connect |
+| Credential                                                     | Deliver it with                                                                                                                                                                                                             |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a provider credential: Onidel, Cloudflare, Tailscale, R2 state | nothing: the next run reads the new value through `op run`. Revoke the old one at its source                                                                                                                                |
+| `ALERT_WEBHOOK_URL`                                            | `bun run up`, which updates the Worker's secret, and Alertmanager's Secret when `discordAlerts` is on                                                                                                                       |
+| `ALERT_MENTION_USER_ID`                                        | `bun run up`, which updates Alertmanager's Secret and restarts it when `discordAlerts` is on                                                                                                                                |
+| `PULUMI_CONFIG_PASSPHRASE`                                     | do not replace the item: the stack's secrets are encrypted with it. Changing it needs a migration                                                                                                                           |
+| imp's Cloudflare DNS token                                     | `bash scripts/install-imp-dns-token.sh`; impd rereads the file, no restart                                                                                                                                                  |
+| impd's tunnel token (`impdMCPTunnelToken`)                     | [Install impd's tunnel token](#install-impds-tunnel-token); the connector restarts with it                                                                                                                                  |
+| the k3s kubeconfig                                             | `bash scripts/connect-k3s.sh`, then a preview. Read it before any apply                                                                                                                                                     |
+| `GHCR_PULL_TOKEN`                                              | the apply bracket in [the GHCR pull token](./ghcr-pull-token.md#rotate-the-token), then a pull check                                                                                                                        |
+| imp's tailnet key (`tag:imp`)                                  | `bun run up` mints a new one after expiry and writes it to `imp-tailscale-authkey`                                                                                                                                          |
+| Grafana's MCP token (`agents` vault, `grafana-mcp`)            | `bun run up -- --replace 'urn:pulumi:prod::geoff-cloud::grafana:oss/serviceAccountToken:ServiceAccountToken::mcp-viewer'`, with `GRAFANA_MCP_OP_TOKEN` set as below; the MCP server reads the new token at its next connect |
+
+The apply copies Grafana's MCP token into the `grafana-mcp` item only when `GRAFANA_MCP_OP_TOKEN`
+holds a 1Password service account token that writes the `agents` vault. Without it, the apply skips
+the copy and prints `grafana-mcp-token-to-1password: skipped`. After an apply that skipped it, such
+as a run of the apply job, set the variable and copy the token again:
+
+```sh
+bun run up -- --replace 'urn:pulumi:prod::geoff-cloud::command:local:Command::grafana-mcp-token-to-1password'
+```
+
+Run it as an [apply by hand](#apply-by-hand). Expect `+-1 replaced` and no `skipped` line.
 
 A rotation of the atc daemon's gateway or imp token needs `systemctl restart atc-daemon` on the
 host, because the daemon reads copies of the token files made when it starts
 ([the cloud daemon](../architecture/workloads/atc-gateway.md#the-cloud-daemon)).
+
+### Install impd's tunnel token
+
+The `cloudflared-impz` service on the host connects the tunnel that carries `impz.geoff.cloud`, and
+reads the tunnel's token from `/var/lib/imp-host/secrets/impd-mcp-tunnel-token`. The token is the
+`impdMCPTunnelToken` stack output. Install it after the first apply of the tunnel, after a replace
+of the tunnel and after a host reinstall. If you rotated the token in Cloudflare, first run
+`pulumi refresh --stack prod` from `infra/` under `op run --env-file=../.env`, because a preview
+never saves what it reads and the output keeps the old token until a refresh. The command sends the
+token over SSH's stdin, so it never reaches a terminal or a command line. The host writes the file
+only when the token is not empty:
+
+```bash
+(cd infra && op run --env-file=../.env -- pulumi stack output --stack prod --show-secrets impdMCPTunnelToken) \
+  | bun run ops:host -- 'mountpoint -q /var/lib/imp-host/secrets && t=$(tr -d "\n") && [ -n "$t" ] && printf %s "$t" | install -m 400 /dev/stdin /var/lib/imp-host/secrets/impd-mcp-tunnel-token && systemctl restart cloudflared-impz && systemctl is-active cloudflared-impz'
+```
+
+Expect `active`. Until you install the token, `impz.geoff.cloud` answers with Cloudflare's error
+page.
 
 ## Reinstall the host
 

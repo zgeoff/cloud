@@ -161,7 +161,8 @@ with the body `{"name": "...", "team_id": "<team>"}`. Wait until `GET /snapshots
 
    Then, on every reinstall, run `bash scripts/install-imp-dns-token.sh` from this machine to
    restore the DNS token, which the reinstall does not stage. The script refuses to write while the
-   bind is not mounted.
+   bind is not mounted. Next, install impd's tunnel token, as
+   [Install impd's tunnel token](./workflows.md#install-impds-tunnel-token) describes.
 
 9. Remove the stale Ubuntu-era Tailscale nodes in the admin console.
 

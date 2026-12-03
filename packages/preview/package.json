@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@impz/client": "catalog:",
-    "@zgeoff/std": "0.4.5",
+    "@zgeoff/std": "0.8.1",
     "ts-pattern": "5.9.2",
     "xstate": "5.33.4",
     "zod": "4.6.7"
@@ -21,7 +21,7 @@
     "@mswjs/interceptors": "0.45.12",
     "@types/bun": "1.4.4",
     "@zgeoff/bun-test-extended": "0.2.4",
-    "@zgeoff/testing": "0.4.2",
+    "@zgeoff/testing": "0.5.4",
     "msw": "3.0.6"
   }
 }

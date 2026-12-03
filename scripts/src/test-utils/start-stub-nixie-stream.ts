@@ -1,7 +1,8 @@
 import { buildStubNixieRecord } from './build-stub-nixie-record.ts';
 
 export interface StubStreamOptions {
-  // how often the stream sends a keepalive; null sends only the one at the open
+  // how long the stream idles after its last event before it sends a keepalive, as oRPC does; null
+  // sends only the one at the open
   readonly keepaliveMs: number | null;
 
   // closes the stream this long after it opens; null keeps it open until the client leaves
@@ -22,11 +23,19 @@ export interface StubStream {
 interface StreamState {
   controller: ReadableStreamDefaultController<Uint8Array> | null;
   readonly timers: ReturnType<typeof setTimeout>[];
+  readonly keepaliveMs: number | null;
+  idleTimer: ReturnType<typeof setTimeout> | null;
   readonly encoder: TextEncoder;
 }
 
 export function startStubNixieStream(options: StubStreamOptions): StubStream {
-  const state: StreamState = { controller: null, timers: [], encoder: new TextEncoder() };
+  const state: StreamState = {
+    controller: null,
+    timers: [],
+    keepaliveMs: options.keepaliveMs,
+    idleTimer: null,
+    encoder: new TextEncoder(),
+  };
 
   const body = new ReadableStream<Uint8Array>({
     start: (controller) => {
@@ -39,14 +48,6 @@ export function startStubNixieStream(options: StubStreamOptions): StubStream {
       stopStream(state);
     },
   });
-
-  if (options.keepaliveMs !== null) {
-    state.timers.push(
-      setInterval(() => {
-        sendText(state, ': \n\n');
-      }, options.keepaliveMs),
-    );
-  }
 
   if (options.closeAfterMs !== null) {
     state.timers.push(
@@ -78,12 +79,31 @@ export function startStubNixieStream(options: StubStreamOptions): StubStream {
 }
 
 function sendText(state: StreamState, text: string): void {
-  state.controller?.enqueue(state.encoder.encode(text));
+  if (state.controller === null) {
+    return;
+  }
+
+  state.controller.enqueue(state.encoder.encode(text));
+
+  if (state.idleTimer !== null) {
+    clearTimeout(state.idleTimer);
+  }
+
+  // each event, a keepalive too, restarts the idle wait
+  if (state.keepaliveMs !== null) {
+    state.idleTimer = setTimeout(() => {
+      sendText(state, ': \n\n');
+    }, state.keepaliveMs);
+  }
 }
 
 function stopStream(state: StreamState): void {
   for (const timer of state.timers) {
     clearTimeout(timer);
+  }
+
+  if (state.idleTimer !== null) {
+    clearTimeout(state.idleTimer);
   }
 
   const open = state.controller;

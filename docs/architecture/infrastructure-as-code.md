@@ -12,19 +12,20 @@ Pulumi does not drive.
 ## What the program owns
 
 The program's root module reads the inputs once and composes the estate from groups, each a folder
-with one entry module: the inputs, the edge (the VM, its cloud firewall, the zone and the backups
-bucket), the tailnet, public ingress, the cluster's workloads, and observability. The root module
-builds the cluster's Kubernetes provider and passes it to each group that runs a workload, so no
-group creates another group's resources. A lint rule keeps that shape: it fails an import from one
-group into a group above it or past another group's entry module, and a relative import into another
-workspace package. Each provider manages its own part of the estate:
+with one entry module: the inputs, the edge (the VM, its cloud firewall, the zone, the backups
+bucket, and the Fastmail records of `nixwashere.com`, the domain of Nix's mailbox), the tailnet,
+public ingress, the cluster's workloads, and observability. The root module builds the cluster's
+Kubernetes provider and passes it to each group that runs a workload, so no group creates another
+group's resources. A lint rule keeps that shape: it fails an import from one group into a group
+above it or past another group's entry module, and a relative import into another workspace package.
+Each provider manages its own part of the estate:
 
-| Provider                | Manages                                                                    |
-| ----------------------- | -------------------------------------------------------------------------- |
-| Onidel, this repo's own | the VM and the cloud firewall outside it                                   |
-| Cloudflare              | the tunnel and its routes, the zone's HTTPS redirect, the Worker, R2       |
-| Tailscale               | the whole tailnet policy file, and the auth keys that tagged nodes join by |
-| Kubernetes              | every workload in k3s, through the cluster's API on the tailnet            |
+| Provider                | Manages                                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| Onidel, this repo's own | the VM and the cloud firewall outside it                                                             |
+| Cloudflare              | the tunnel and its routes, DNS records in both zones, `geoff.cloud`'s HTTPS redirect, the Worker, R2 |
+| Tailscale               | the whole tailnet policy file, and the auth keys that tagged nodes join by                           |
+| Kubernetes              | every workload in k3s, through the cluster's API on the tailnet                                      |
 
 One Pulumi preview covers all four, so a change to a route, a grant and the workload behind them
 reviews as one diff.
@@ -177,13 +178,13 @@ drift check fails and holds until a person repairs the stack.
 
 After the tag moves, the job checks that the applied commit's nixie client still speaks the API of
 the nixie it deployed. It waits for nixie's rollout, then sends nixie a few calls through the k3s
-API's service proxy, because the job's tailnet grants reach only k3s's API and Grafana. Each call
-carries no session, and each calls a procedure that only reads, so the check changes nothing in
-nixie even if nixie stopped asking for a session. The check passes when nixie refuses every call
-with the contract's unauthorized error, which shows that the route, the client header, the RPC
-encoding and each procedure still hold. The check is a step of the apply job, and a failure there
-leaves the apply job green, because the apply is done by then. The workflow's `check` job reads the
-step's outcome and fails, and Discord gets the failure.
+API's service proxy, because the job's tailnet grants reach only k3s's API, Grafana, and HTTPS on
+impd's node. Each call carries no session, and each calls a procedure that only reads, so the check
+changes nothing in nixie even if nixie stopped asking for a session. The check passes when nixie
+refuses every call with the contract's unauthorized error, which shows that the route, the client
+header, the RPC encoding and each procedure still hold. The check is a step of the apply job, and a
+failure there leaves the apply job green, because the apply is done by then. The workflow's `check`
+job reads the step's outcome and fails, and Discord gets the failure.
 
 The apply plans again from a fresh refresh, so the guard covers the preview and not the apply
 itself. A change made outside Pulumi in the minutes between the two reaches the apply unguarded.
@@ -227,14 +228,17 @@ whose token is the `prod` environment's one secret. The vault holds a copy of ea
 references and nothing else, so a leaked token reaches no item the program does not already read.
 The job points `.env` at that vault before it resolves anything. Its tailnet node joins through a
 federated identity, with no stored key, as `tag:cloud-deploy`, whose grants reach the k3s API and
-Grafana's NodePort on the host ([the tailnet](./network/tailnet.md)).
+Grafana's NodePort on the host, and HTTPS on impd's node, which serves impd's API and the imps'
+HTTPS routes ([the tailnet](./network/tailnet.md)).
 
-Some writes stay with a person. The job's account can write neither vault that the program copies a
-new key or token into. A new key or token also replaces the command that copies it, and the guard
-holds that replace. A manual dispatch runs under the same account, so a person applies that change
-by hand, from a 1Password session that can write the vault the plan writes
-([apply by hand](../runbooks/workflows.md#apply-by-hand)). A NixOS switch and an agent-image rollout
-run by hand ([workflows](../runbooks/workflows.md)).
+Some writes stay with a person. The program copies each new `tag:imp` key into the `cloud` vault,
+and each new token of Grafana's MCP account into the `agents` vault. The job's account can write
+neither vault. A new key or token also replaces the command that copies it, and the guard holds that
+replace. A manual dispatch runs under the same account, so a person applies that change by hand,
+from a 1Password session that can write the vault the plan writes
+([apply by hand](../runbooks/workflows.md#apply-by-hand)). An apply with `GRAFANA_MCP_OP_TOKEN`
+unset skips the token's copy ([rotate a credential](../runbooks/workflows.md#rotate-a-credential)).
+A NixOS switch and an agent-image rollout run by hand ([workflows](../runbooks/workflows.md)).
 
 ## Guards
 

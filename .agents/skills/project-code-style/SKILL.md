@@ -9,7 +9,7 @@ metadata:
 
 # cloud code style
 
-In cloud, follow every rule of [code-style](../code-style/SKILL.md). cloud replaces none of them and
+In cloud, follow every rule of the `code-style` skill. cloud replaces none of them and
 adds no rule of its own.
 
 ## Departures

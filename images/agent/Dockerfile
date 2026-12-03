@@ -11,7 +11,7 @@
 
 # imp-base, pinned to the multi-arch index digest. Check a bump with:
 #   gh attestation verify oci://ghcr.io/zgeoff/imp-base:X.Y.Z --repo zgeoff/impz
-FROM ghcr.io/zgeoff/imp-base:7.8.0@sha256:ba5296a2be6d15898b9f3768d453b359ba9d2829f6ab2a1a24cd4a64b7747c76
+FROM ghcr.io/zgeoff/imp-base:8.14.0@sha256:8cc69a5e922bbe98c492bd726c1b63e17957d64ce0438eba7821f723b41ef552
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -23,10 +23,11 @@ ARG DEBIAN_FRONTEND=noninteractive
 # the versions together; read the candidates with
 #   apt-get update --snapshot <stamp> && apt-cache --snapshot <stamp> policy <package>
 # docker-compose-plugin comes from Docker's repository, which keeps old builds.
-ARG UBUNTU_SNAPSHOT=20261106T120000Z
-ARG GIT_VERSION=1:2.53.0-1ubuntu1.1
+ARG UBUNTU_SNAPSHOT=20261202T120000Z
+ARG GIT_VERSION=1:2.53.0-1ubuntu1.2
 ARG BASH_VERSION=5.3-2ubuntu1
-ARG JQ_VERSION=1.8.1-4ubuntu2
+ARG JQ_VERSION=1.8.1-4ubuntu2.1
+ARG SQLITE3_VERSION=3.46.1-9ubuntu0.5
 ARG BUILD_ESSENTIAL_VERSION=12.12ubuntu2.26.04.2
 ARG PKG_CONFIG_VERSION=2.5.1-4
 ARG PYTHON3_VERSION=3.14.3-0ubuntu2
@@ -37,10 +38,12 @@ ARG XZ_UTILS_VERSION=5.8.3-1ubuntu0.1
 ARG DOCKER_COMPOSE_VERSION=5.7.0-1~ubuntu.26.04~resolute
 
 # build-essential: native npm modules and Python wheels without a binary build
-# need a compiler. docker-compose-plugin: dev stacks use compose.
+# need a compiler. sqlite3: the CLI that tests of exported databases run, as GitHub's runners
+# ship it. docker-compose-plugin: dev stacks use compose.
 COPY sbin/install-ubuntu-packages /tmp/install-ubuntu-packages
 RUN /tmp/install-ubuntu-packages "https://snapshot.ubuntu.com/ubuntu/$UBUNTU_SNAPSHOT/" \
       "git=$GIT_VERSION" "bash=$BASH_VERSION" "jq=$JQ_VERSION" \
+      "sqlite3=$SQLITE3_VERSION" \
       "build-essential=$BUILD_ESSENTIAL_VERSION" "pkg-config=$PKG_CONFIG_VERSION" \
       "python3=$PYTHON3_VERSION" "python3-venv=$PYTHON3_VERSION" \
       "python3-pip=$PYTHON3_PIP_VERSION" "python-is-python3=$PYTHON_IS_PYTHON3_VERSION" \
@@ -86,8 +89,8 @@ ENV DISABLE_UPDATES=1
 # own binary in. The sum is atc-linux-x64's line in the release's SHA256SUMS:
 #   gh release download "@zgeoff/atc@$VERSION" -R zgeoff/atc -p SHA256SUMS -p atc-linux-x64
 #   sha256sum -c --ignore-missing SHA256SUMS
-ARG ATC_VERSION=7.26.0
-ARG ATC_SHA256=5def62601baa108371d0febd089db8d38837b1ab9aa8196a29d6390e76784468
+ARG ATC_VERSION=9.2.1
+ARG ATC_SHA256=c5a702e471d99ac0bb923f2ffb2ac2b6eba73279033711592d7e53b4e041934a
 RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/atc \
       "https://github.com/zgeoff/atc/releases/download/%40zgeoff/atc%40${ATC_VERSION}/atc-linux-x64" \
  && echo "${ATC_SHA256}  /usr/local/bin/atc" | sha256sum -c - \
@@ -100,8 +103,8 @@ RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/atc \
 # The sums are the two assets' lines in the release's SHA256SUMS:
 #   gh release download "@boxxy/cli@$VERSION" -R zgeoff/boxxy
 #   sha256sum -c SHA256SUMS
-ARG BOXXY_CLI_VERSION=0.3.6
-ARG BOXXY_CLI_SHA256=484597ab0cd3adf5edc16ea32ea23a54380c41cf3f7f107d5e1542fff6003b40
+ARG BOXXY_CLI_VERSION=0.3.13
+ARG BOXXY_CLI_SHA256=4fe4fa4a3afa520d13956c23307a2fdf634fec486f699f60a902b14cc863f543
 ARG BOXXY_HOOK_PLUGIN_SHA256=ab8f281102a71182e1465fb8c5a254b012adfc7766737da88acf3dd5adcd4153
 RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/boxxy \
       "https://github.com/zgeoff/boxxy/releases/download/%40boxxy/cli%40${BOXXY_CLI_VERSION}/boxxy-linux-x64" \
@@ -118,8 +121,8 @@ RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/boxxy \
 # rg. The sum is the asset digest GitHub lists on the release:
 #   gh api repos/openai/codex/releases/tags/rust-v$VERSION \
 #     --jq '.assets[] | select(.name=="codex-package-x86_64-unknown-linux-musl.tar.gz") | .digest'
-ARG CODEX_VERSION=0.160.1
-ARG CODEX_SHA256=340801565906a7028f6baaa9ab6853addaef221f0016a1417a7c1ffdd96c21f0
+ARG CODEX_VERSION=0.173.0
+ARG CODEX_SHA256=9ea3669c8878de6578d8ad86653362d9f06b2bc285247a15857a7f845ce13dec
 RUN curl -fsSL ${CURL_RETRY} -o /tmp/codex.tar.gz \
       "https://github.com/openai/codex/releases/download/rust-v${CODEX_VERSION}/codex-package-x86_64-unknown-linux-musl.tar.gz" \
  && echo "${CODEX_SHA256}  /tmp/codex.tar.gz" | sha256sum -c - \
@@ -365,7 +368,7 @@ ARG LIBNSS3_VERSION=2:3.120-1ubuntu2.2
 ARG LIBATK_BRIDGE_VERSION=2.60.4-0ubuntu0.1
 ARG LIBCUPS2_VERSION=2.4.16-1ubuntu1.3
 ARG LIBGBM1_VERSION=26.0.8-1ubuntu0.3
-ARG LIBASOUND2_VERSION=1.2.15.3-1ubuntu1.1
+ARG LIBASOUND2_VERSION=1.2.15.3-1ubuntu1.2
 ARG LIBXKBCOMMON0_VERSION=1.13.1-1
 ARG LIBXCOMPOSITE1_VERSION=1:0.4.6-1build1
 ARG LIBXDAMAGE1_VERSION=1:1.1.7-1

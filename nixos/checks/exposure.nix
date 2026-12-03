@@ -29,8 +29,31 @@ let
     imports = [
       ../modules/cloud-host-firewall.nix
       ../modules/public-front.nix
+      ../modules/git-mirror.nix
       imp.nixosModules.imp
     ];
+  };
+  icmpEntry = {
+    name = "icmp";
+    kind = "host-port";
+    protocol = "icmp";
+    scope = "public";
+  };
+  gitMirrorEntry = {
+    name = "git-mirror";
+    kind = "imp-host-port";
+    scope = "imps";
+    port = 9418;
+    address = "169.254.77.1";
+  };
+  # the git mirror's unit with a package that is never run, and its own filesystem
+  gitMirrorUnit = {
+    services.git-mirror = {
+      enable = true;
+      socketGroup = "atc";
+      dataset.enable = false;
+      package = pkgs.writeShellScriptBin "git-mirror-service" "exit 1";
+    };
   };
   renderMismatches =
     config: entries:
@@ -1179,6 +1202,132 @@ let
                 "udp 60000-61000 is open on every interface as a range, which no registry entry can match"
                 "tcp 8000-8010 is open on podman0 as a range, which no registry entry can match"
                 "networking.firewall.extraInputRules is set, and the exposure check cannot read it: open the port through allowedTCPPorts or allowedUDPPorts instead"
+              ]
+            )
+          }
+        '';
+    }
+    {
+      title = "it finds no mismatch when the host TCP ports setting, the imp-host-port entry and the git daemon unit agree";
+      script =
+        let
+          system = buildModuleSystem firewallModules {
+            imports = [ gitMirrorUnit ];
+            services.imp.settings.IMP_HOST_TCP_PORTS = "9418";
+          };
+        in
+        ''
+          assert_equal ${
+            renderMismatches system.config [
+              icmpEntry
+              gitMirrorEntry
+            ]
+          } '[]'
+        '';
+    }
+    {
+      title = "it reads the host TCP ports setting as a comma-separated list or an integer";
+      script =
+        let
+          listed = buildModuleSystem firewallModules {
+            services.imp.settings.IMP_HOST_TCP_PORTS = "9418, 8080";
+          };
+          single = buildModuleSystem firewallModules { services.imp.settings.IMP_HOST_TCP_PORTS = 8080; };
+          other = port: {
+            name = "other-${toString port}";
+            kind = "imp-host-port";
+            scope = "imps";
+            inherit port;
+            address = "169.254.77.1";
+          };
+        in
+        ''
+          assert_equal ${
+            renderMismatches listed.config [
+              icmpEntry
+              (other 9418)
+            ]
+          } ${
+            lib.escapeShellArg (
+              builtins.toJSON [ "imp's IMP_HOST_TCP_PORTS lists tcp 8080 with no imp-host-port registry entry" ]
+            )
+          }
+          assert_equal ${
+            renderMismatches single.config [
+              icmpEntry
+              (other 8080)
+            ]
+          } '[]'
+        '';
+    }
+    {
+      title = "it reports a port in the host TCP ports setting without an imp-host-port entry";
+      script =
+        let
+          system = buildModuleSystem firewallModules { services.imp.settings.IMP_HOST_TCP_PORTS = "9418"; };
+        in
+        ''
+          assert_equal ${renderMismatches system.config [ icmpEntry ]} ${
+            lib.escapeShellArg (
+              builtins.toJSON [ "imp's IMP_HOST_TCP_PORTS lists tcp 9418 with no imp-host-port registry entry" ]
+            )
+          }
+        '';
+    }
+    {
+      title = "it reports an imp-host-port entry that the host TCP ports setting does not list, and one for a service that is off";
+      script =
+        let
+          system = buildModuleSystem firewallModules { };
+        in
+        ''
+          assert_equal ${
+            renderMismatches system.config [
+              icmpEntry
+              gitMirrorEntry
+            ]
+          } ${
+            lib.escapeShellArg (
+              builtins.toJSON [
+                "the registry's git-mirror entry is an imp-host port, but imp's IMP_HOST_TCP_PORTS does not list tcp 9418"
+                "the registry's git-mirror entry is an imp-host port, but the git mirror service is off"
+              ]
+            )
+          }
+        '';
+    }
+    {
+      title = "it reports a git daemon unit whose address differs from the git-mirror entry, and a unit with no entry";
+      script =
+        let
+          moved = buildModuleSystem firewallModules {
+            imports = [ gitMirrorUnit ];
+            services.git-mirror.address = "169.254.77.2";
+            services.imp.settings.IMP_HOST_TCP_PORTS = "9418";
+          };
+        in
+        ''
+          assert_equal ${
+            renderMismatches moved.config [
+              icmpEntry
+              gitMirrorEntry
+            ]
+          } ${
+            lib.escapeShellArg (
+              builtins.toJSON [
+                "the git-mirror-daemon unit listens on 169.254.77.2:9418, but the registry's git-mirror entry names 169.254.77.1:9418"
+              ]
+            )
+          }
+          assert_equal ${
+            renderMismatches moved.config [
+              icmpEntry
+              (gitMirrorEntry // { name = "other"; })
+            ]
+          } ${
+            lib.escapeShellArg (
+              builtins.toJSON [
+                "the git-mirror-daemon unit listens with no imp-host-port registry entry named git-mirror"
               ]
             )
           }

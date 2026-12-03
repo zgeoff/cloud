@@ -19,6 +19,7 @@ let
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
   collectFailedAssertions = import ./test-utils/collect-failed-assertions.nix;
 
+  topology = import ../topology.nix;
   atc = pkgs.callPackage ../packages/atc.nix { };
   # the first of a service's ExecStartPre: the script that links config.json
   linkScriptOf = service: builtins.head service.serviceConfig.ExecStartPre;
@@ -196,6 +197,24 @@ let
         '';
     }
     {
+      title = "it rejects a clone credential that no environment credential sets";
+      script =
+        let
+          system = buildDaemonSystem {
+            workspaces.gitCredentials.FIXTURE_CLONE_TOKEN.hosts = [ "github.com" ];
+          };
+        in
+        ''
+          assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} ${
+            lib.escapeShellArg (
+              builtins.toJSON [
+                "services.atc-daemon.workspaces.gitCredentials lists variables that services.atc-daemon.environmentCredentials does not set: FIXTURE_CLONE_TOKEN"
+              ]
+            )
+          }
+        '';
+    }
+    {
       title = "it puts git on the service PATH, which atc runs to resolve the ref of a git workspace";
       script =
         let
@@ -220,7 +239,7 @@ let
         '';
     }
     {
-      title = "it links a config.json of the targets, principals, default target, agents and auth profiles where atc reads it";
+      title = "it links a config.json of the targets, principals, default target, agents, auth profiles and workspaces where atc reads it";
       script =
         let
           system = buildDaemonSystem {
@@ -235,6 +254,8 @@ let
                 "gpt-5"
               ];
             };
+            environmentCredentials.FIXTURE_CLONE_TOKEN = "/run/fixture/clone-token";
+            workspaces.gitCredentials.FIXTURE_CLONE_TOKEN.hosts = [ "github.com" ];
           };
         in
         ''
@@ -261,7 +282,8 @@ let
                 "tokenFile": "/run/credentials/atc-daemon.service/imp-token",
                 "url": "http://127.0.0.1:7070"
               }
-            }
+            },
+            "workspaces": { "gitCredentials": { "FIXTURE_CLONE_TOKEN": { "hosts": ["github.com"] } } }
           }
           EOF
 
@@ -326,7 +348,7 @@ let
         '';
     }
     {
-      title = "it leaves defaultTarget, agents and authProfiles out of config.json, and fails no assertion, when they are unset";
+      title = "it leaves defaultTarget, agents, authProfiles and workspaces out of config.json, and fails no assertion, when they are unset";
       script =
         let
           system = buildDaemonSystem { defaultTarget = null; };
@@ -481,7 +503,7 @@ let
         '';
     }
     {
-      title = "it links geoffcloud a config.json whose target names the agent image and its atc, boots each imp elastic at 1024 MiB up to 2048 MiB, and rebinds a session whose profiles changed, whose claude and boxxy sign in through the broker profiles, whose pepys-telemetry profile alone turns on telemetry and sets no variable, whose entries set no OpenTelemetry variable, whose boxxy loads the hook plug-in, the boxxy profile and the codex sign-in and commits as the owner, whose codex signs in through the ChatGPT subscription and selects the pepys-telemetry profile, whose boxxy-review loads the plug-in and takes the read-only clone token as its one GitHub profile, whose boxxy service client may use the target, and which gets the verify upload address and the op:// reference of the upload token";
+      title = "it links geoffcloud a config.json whose target names the agent image and its atc, boots each imp elastic at 1024 MiB up to 3072 MiB, and rebinds a session whose profiles changed, whose claude and boxxy sign in through the broker profiles, whose pepys-telemetry profile alone turns on telemetry and sets no variable, whose entries set no OpenTelemetry variable, whose boxxy loads the hook plug-in, the boxxy profile and the codex sign-in and commits as the owner, whose codex signs in through the ChatGPT subscription and selects the pepys-telemetry profile, whose claude, boxxy and boxxy-review turn the Artifact tool off in settings and env, whose boxxy-review loads the plug-in and takes the read-only clone token as its one GitHub profile, whose boxxy and nixie service clients may use the target, which clones its workspaces from the socket of the git mirror, and which gets the verify upload address and the op:// reference of the upload token";
       script = ''
         jq -S . > expected <<'EOF'
         {
@@ -493,6 +515,7 @@ let
                 "profiles": ["claude", "github", "linear", "op-connect", "pepys-telemetry", "boxxy", "codex"]
               },
               "env": {
+                "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
                 "CLOUD_FILES_TOKEN_REF": "op://imp/files-upload-token/credential",
                 "CLOUD_FILES_URL": "https://files.geoff.cloud/api/files",
                 "GIT_AUTHOR_EMAIL": "3013783+zgeoff@users.noreply.github.com",
@@ -500,12 +523,15 @@ let
                 "GIT_COMMITTER_EMAIL": "3013783+zgeoff@users.noreply.github.com",
                 "GIT_COMMITTER_NAME": "zgeoff"
               },
-              "kind": "claude"
+              "kind": "claude",
+              "settings": { "enableArtifact": false, "permissions": { "deny": ["Artifact"] } }
             },
             "boxxy-review": {
               "args": ["--plugin-dir", "/opt/boxxy/hook-plugin"],
               "auth": { "profiles": ["claude", "github-review", "pepys-telemetry", "boxxy"] },
-              "kind": "claude"
+              "env": { "CLAUDE_CODE_DISABLE_ARTIFACT": "1" },
+              "kind": "claude",
+              "settings": { "enableArtifact": false, "permissions": { "deny": ["Artifact"] } }
             },
             "claude": {
               "auth": {
@@ -513,9 +539,11 @@ let
                 "profiles": ["claude", "github", "linear", "op-connect", "pepys-telemetry"]
               },
               "env": {
+                "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
                 "CLOUD_FILES_TOKEN_REF": "op://imp/files-upload-token/credential",
                 "CLOUD_FILES_URL": "https://files.geoff.cloud/api/files"
-              }
+              },
+              "settings": { "enableArtifact": false, "permissions": { "deny": ["Artifact"] } }
             },
             "codex": { "auth": { "profiles": ["codex", "github", "pepys-telemetry"] } }
           },
@@ -570,21 +598,24 @@ let
           "principals": {
             "0hpE6styFKfCcbWrvigzCp9HbZU5nVgY": { "targets": ["geoffcloud"] },
             "service:boxxy": { "targets": ["geoffcloud"] },
+            "service:nixie": { "targets": ["geoffcloud"] },
             "service:wringer-ro": { "targets": ["geoffcloud"] }
           },
           "targets": {
             "geoffcloud": {
+              "cloneMirror": { "socket": "${topology.gitMirror.socket}" },
               "guestATC": "/usr/local/bin/atc",
-              "image": "agent-6106be2d",
+              "image": "agent",
               "impPrefix": "harness-",
-              "maxMemoryMib": 2048,
+              "maxMemoryMib": 3072,
               "memoryMib": 1024,
               "provider": "imp",
               "rebindChangedAuth": true,
               "tokenFile": "/run/credentials/atc-daemon.service/imp-token",
               "url": "http://127.0.0.1:7070"
             }
-          }
+          },
+          "workspaces": { "gitCredentials": { "ATC_GIT_CLONE_TOKEN": { "hosts": ["github.com"] } } }
         }
         EOF
 

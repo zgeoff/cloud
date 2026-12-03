@@ -36,6 +36,7 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
       },
       { src: ['home-pc'], dst: ['geoffcloud'], ip: ['tcp:6443'] },
       { src: ['tag:cloud-deploy'], dst: ['geoffcloud'], ip: ['tcp:30300'] },
+      { src: ['tag:cloud-deploy'], dst: ['imp-geoffcloud'], ip: ['tcp:443'] },
     ],
     ssh: [
       {
@@ -61,14 +62,15 @@ test('it grants no device a node attribute, so no device can use Funnel', () => 
 });
 
 // the prod apply job's runner holds full-account cloud credentials, so its node reaches the k3s
-// API and Grafana and nothing else on the tailnet, and no SSH rule names it
-test('it lets tag:cloud-deploy reach only the k3s API and Grafana on geoffcloud', () => {
+// API and Grafana on the host and impd's API on imp's node, nothing else, and no SSH rule names it
+test('it lets tag:cloud-deploy reach only the k3s API, Grafana and impd', () => {
   const fromDeploy = tailnetPolicy.grants.filter((grant) => grant.src.includes('tag:cloud-deploy'));
   const sshToDeploy = tailnetPolicy.ssh.filter((rule) => rule.dst.includes('tag:cloud-deploy'));
 
   expect(fromDeploy).toStrictEqual([
     { src: ['tag:cloud-deploy'], dst: ['geoffcloud'], ip: ['tcp:6443'] },
     { src: ['tag:cloud-deploy'], dst: ['geoffcloud'], ip: ['tcp:30300'] },
+    { src: ['tag:cloud-deploy'], dst: ['imp-geoffcloud'], ip: ['tcp:443'] },
   ]);
 
   expect(sshToDeploy).toStrictEqual([]);

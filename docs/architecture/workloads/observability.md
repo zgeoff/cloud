@@ -50,7 +50,7 @@ The stack runs in the `observability` namespace:
 Grafana's admin password is a secret Pulumi generates, and Grafana's NodePort answers only on the
 tailnet. Its dashboards are provisioned from code. Pulumi declares Grafana's one service account,
 `mcp-viewer`, with the Viewer role, for an MCP server that only reads. Pulumi copies the account's
-token into the `credential` field of the `grafana-mcp` item in the `zgeoff` vault, where the MCP
+token into the `credential` field of the `grafana-mcp` item in the `agents` vault, where the MCP
 server's launcher reads it at each connect
 ([the apply job](../infrastructure-as-code.md#the-apply-job)). Metrics and logs sit on cluster
 volumes with no backup, because losing them loses history and never service. Grafana's database sits
@@ -59,8 +59,8 @@ restart. The volume's class keeps it when its claim is deleted. The database is 
 which two Grafana processes can corrupt when they write it at once. A rollout stops the old pod
 before it starts the new one, so only one pod writes the file. If the volume is lost, `mcp-viewer`
 and its token are gone until an [apply by hand](../../runbooks/workflows.md#apply-by-hand) with a
-refresh: the refresh finds the account missing, so Pulumi makes a new account and token and copies
-the token into the `grafana-mcp` item.
+refresh and `GRAFANA_MCP_OP_TOKEN` set: the refresh finds the account missing, so Pulumi makes a new
+account and token and copies the token into the `grafana-mcp` item.
 
 ## Probes of impd
 

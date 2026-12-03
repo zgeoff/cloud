@@ -20,12 +20,12 @@ metadata:
 ## Departures
 
 - Write each check as a job in cloud's own [`ci.yml`](../../../.github/workflows/ci.yml). Skip
-  the call to `bun-checks.yml` that the Jobs section of [ci-design](../ci-design/SKILL.md) gives.
+  the call to `bun-checks.yml` that the Jobs section of the `ci-design` skill gives.
   `bun-checks.yml` has no input to set up Go, the Pulumi CLI or the backup and gateway images that
   the fixture suites run, and it can't skip a check whose files a change leaves alone.
 - Skip a job through its gate in [`gates.yml`](../../../.github/gates.yml), which the `decide` job
   reads. Skip the `changes` job that calls `paths-changed.yml`, which the Path filters section of
-  [ci-design](../ci-design/SKILL.md) gives. One `decide` job decides every gate in one run. On a push
+  the `ci-design` skill gives. One `decide` job decides every gate in one run. On a push
   to main, it compares the push with main's last green commit, so the checks that a cancelled run
   skipped still run.
 

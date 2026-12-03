@@ -77,4 +77,10 @@ preload = [
 ]
 # rig's ignore patterns replace this list in the unit run, so the ignore list in rig.config.ts names
 # these folders again
-pathIgnorePatterns = ["workers/**", "packages/preview/**", "packages/files/**", "scripts/e2e/**"]
+pathIgnorePatterns = [
+  "workers/**",
+  "packages/preview/**",
+  "packages/files/**",
+  "packages/git-mirror/**",
+  "scripts/e2e/**",
+]

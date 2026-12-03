@@ -1,22 +1,21 @@
 # Firewalls
 
 Four layers filter traffic to the host, and each covers a gap in the one before it. Once attached,
-Onidel's cloud firewall, outside the VM, admits only Tailscale's port, the TLS front's HTTPS port
-and ICMP from the internet. NixOS's own nftables table filters what reaches the host and what it
-forwards, and trusts the tailnet and the cluster's interfaces. A table of this repo's own narrows
-the ports that the trusted interfaces would otherwise leave open, closes the host's SSH to pods, and
-keeps pods away from Podman's bridge, and imp adds tables that keep its imps away from the cluster.
-For who may reach the host over the tailnet in the first place, see [the tailnet](./tailnet.md).
+Onidel's cloud firewall, outside the VM, admits only Tailscale's port and ICMP from the internet.
+NixOS's own nftables table filters what reaches the host and what it forwards, and trusts the
+tailnet and the cluster's interfaces. A table of this repo's own narrows the ports that the trusted
+interfaces would otherwise leave open, closes the host's SSH to pods, and keeps pods away from
+Podman's bridge, and imp adds tables that keep its imps away from the cluster. For who may reach the
+host over the tailnet in the first place, see [the tailnet](./tailnet.md).
 
 ## The cloud firewall
 
 Onidel's cloud firewall sits outside the VM, so it holds even when the host's own rules are wrong.
-Pulumi declares it as a firewall group whose rules admit Tailscale's direct-connection port, the
-HTTPS port of the host's [TLS front](./public-ingress.md#the-hosts-tls-front) and ICMP. The group
-closes every port it does not list, but only once it is attached to the VM. The program attaches it
-when the stack config records that the host answers on the tailnet, and drops the group's public SSH
-rule at the same moment, so public SSH lasts only as long as a new host needs it to come up on the
-tailnet.
+Pulumi declares it as a firewall group whose rules admit Tailscale's direct-connection port and
+ICMP. The group closes every port it does not list, but only once it is attached to the VM. The
+program attaches it when the stack config records that the host answers on the tailnet, and drops
+the group's public SSH rule at the same moment, so public SSH lasts only as long as a new host needs
+it to come up on the tailnet.
 
 ## The host's tables
 
@@ -35,9 +34,9 @@ networking and the containers' bridge.
 
 ### NixOS's table
 
-NixOS's table admits nothing from the public interface but Tailscale's port, the TLS front's HTTPS
-port and ICMP. A port that imp's module publishes through Podman's port forwarding never meets that
-input rule, so the `exposure` check holds such a port to the registry instead, as
+NixOS's table admits nothing from the public interface but Tailscale's port and ICMP. A port that
+imp's module publishes through Podman's port forwarding never meets that input rule, so the
+`exposure` check holds such a port to the registry instead, as
 [the exposure registry](#the-exposure-registry) says. ICMP stays open because path MTU discovery
 needs ICMP's fragmentation-needed and ICMPv6's packet-too-big messages, and ping checks that the
 host is reachable. OpenSSH's NixOS module opens its port on every interface by default, so the host
@@ -105,7 +104,8 @@ records why. The last two kinds in the table are records that no code enforces. 
 | ------------------ | ------------------------------------------------------------------------ | --------------------------------------------------------------------- |
 | host port          | the host's public ports and admissions, edge rules, nixie's ingress port | the `exposure` NixOS check, against the evaluated host config         |
 | tunnel hostname    | the tunnel's routes                                                      | the Pulumi program, which refuses a hostname not listed public        |
-| front route        | the host's TLS front, its DNS records                                    | the `exposure` NixOS check, against the evaluated host config         |
+| imp-host port      | impd's `IMP_HOST_TCP_PORTS`; no host rule                                | the `exposure` NixOS check, against impd's setting and the unit       |
+| front route        | the host's TLS front, its DNS records; no entry uses it now              | the `exposure` NixOS check, against the evaluated host config         |
 | tailnet hostname   | pepys's tailnet route                                                    | the Pulumi program, which refuses a pepys tailnet hostname not listed |
 | tailnet capability | nothing                                                                  | nothing                                                               |
 | Worker URL         | nothing                                                                  | nothing                                                               |
@@ -123,6 +123,11 @@ the loopback interface instead. Each route of the host's TLS front needs a publi
 with the same hostname, upstream and paths, in either direction, so the front cannot pass a path
 that the registry does not list. A port range or a hand-written input rule cannot be matched with an
 entry, so the check fails on either.
+
+An imp-host port entry records a port that a service in imp-host's network holds and only imps
+reach. Each port in impd's `IMP_HOST_TCP_PORTS` needs an entry, each entry needs its port listed
+there, and the `git-mirror` entry names the address and port that the `git daemon` unit listens on,
+in either direction.
 
 Each public route, which is a public entry of any kind but a host port, names its auth layer: the
 part that authenticates each call it carries, such as the workload's own OAuth server or a webhook's

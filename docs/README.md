@@ -38,6 +38,8 @@ public call, the path of a change, the topology and the data.
     public route, and the bucket backup.
   - [The boxxy server](./architecture/workloads/boxxy.md): its two listeners, the broker's path to
     the worker listener, its configuration, the caller proof and the backup.
+  - [The git mirror](./architecture/workloads/git-mirror.md): the host's mirrors of public GitHub
+    repos, the service that names each clone source, and `git daemon` for imps.
   - [Observability](./architecture/workloads/observability.md): metrics, logs, probes, alerts and
     the check from the edge.
 

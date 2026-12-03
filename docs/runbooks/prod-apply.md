@@ -17,7 +17,7 @@ held one.
 | the GitHub environment `prod`                 | the branch policy `main`; the secret `OP_SERVICE_ACCOUNT_TOKEN`, the account's token                           |
 | the `prod` environment's variables            | `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE`, the federated identity's two values                            |
 | a Tailscale federated identity (made by hand) | scope Auth Keys (write), tag `tag:cloud-deploy`, trusted for the `prod` environment                            |
-| the tailnet policy (Pulumi)                   | the tag `tag:cloud-deploy`, owned by admins and itself; its grants, to k3s's API and Grafana                   |
+| the tailnet policy (Pulumi)                   | the tag `tag:cloud-deploy`, owned by admins and itself; its grants, to k3s's API, Grafana and impd             |
 | the tag `deployed/prod`                       | the last revision applied, lightweight, set once by hand in step 5, then moved only by the job after it passes |
 
 ## Set up the job
@@ -189,15 +189,15 @@ lists each reason. The next push's run starts once the held run ends.
 
 3. To drop the change, revert it in a PR. The revert's own run then finds nothing to hold.
 
-Never dispatch a held plan that writes a key or a token into 1Password:
+Never dispatch a held plan that replaces imp's `tag:imp` key, which the apply writes into the
+`cloud` vault. The job's account cannot write that vault, so the dispatched apply fails partway and
+the vault keeps the old value. [Apply it by hand](./workflows.md#apply-by-hand), from a 1Password
+session that writes the `cloud` vault.
 
-- a plan that replaces imp's `tag:imp` key, which the apply writes into the `cloud` vault;
-- a plan that creates or replaces the token of Grafana's MCP account, which the apply writes into
-  the `zgeoff` vault.
-
-The job's account can write neither vault, so the dispatched apply fails partway and the vault keeps
-the old value. [Apply it by hand](./workflows.md#apply-by-hand), from a 1Password session that reads
-the `cloud` vault and writes the vault that the plan writes.
+A dispatched apply of a held plan that creates or replaces the token of Grafana's MCP account skips
+the copy into the `agents` vault. A replace deletes the old token first, so the MCP server fails to
+connect until you copy the new token, as [Rotate a credential](./workflows.md#rotate-a-credential)
+describes.
 
 ## Rotate the job's credentials
 

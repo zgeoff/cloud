@@ -1,13 +1,13 @@
 # Release check
 
-The `release check` workflow finds new atc, imp, nixie, pepys, boxxy CLI, auto-mode and noslop
-releases and opens one bump pull request per dependency, so nothing in the release repositories
-refers to cloud. It runs on a schedule and on dispatch. Its check job compares each dependency's
-newest release with the pins on `main`, and its bump job runs only when a pin is older. The
-`release bump merge` workflow then merges a bump that may merge on its own once its checks pass. A
-merged nixie bump changes the stack config, so the `Deploy prod` workflow applies it to prod with no
-person involved, unless its guard holds the plan ([the prod apply job](./prod-apply.md)). The same
-holds for the later pull request that pins the atc-gateway images an atc bump publishes
+The `release check` workflow finds new atc, imp, nixie, pepys, boxxy CLI, Codex, auto-mode and
+noslop releases and opens one bump pull request per dependency, so nothing in the release
+repositories refers to cloud. It runs on a schedule and on dispatch. Its check job compares each
+dependency's newest release with the pins on `main`, and its bump job runs only when a pin is older.
+The `release bump merge` workflow then merges a bump that may merge on its own once its checks pass.
+A merged nixie bump changes the stack config, so the `Deploy prod` workflow applies it to prod with
+no person involved, unless its guard holds the plan ([the prod apply job](./prod-apply.md)). The
+same holds for the later pull request that pins the atc-gateway images an atc bump publishes
 ([The atc-gateway images](#the-atc-gateway-images)), unless it moves only the backup image's tag. A
 person does the host switch and the agent image rebuild, and each pull request's body lists the
 steps left after its merge. An atc major release reaches the host's atc daemon only after the atc
@@ -23,6 +23,7 @@ gives: the image first, then the daemon.
 | nixie              | `release-check/nixie`              | the nixie, nixie-web and nixie-backup images in the stack config, the contract package |
 | pepys              | `release-check/pepys`              | the host binary in the cloud-pepys image's context                                     |
 | boxxy-cli          | `release-check/boxxy-cli`          | the boxxy CLI and its hook plug-in in the agent image                                  |
+| codex              | `release-check/codex`              | Codex in the agent image                                                               |
 | auto-mode          | `release-check/auto-mode`          | the auto-mode tarball in the agent image                                               |
 | noslop             | `release-check/noslop`             | noslop's package and its lock in the agent image                                       |
 | atc-gateway-images | `release-check/atc-gateway-images` | the atc-gateway and backup images in the stack config                                  |
@@ -33,12 +34,13 @@ writes from the release itself: the atc and boxxy CLI pins take their sums from 
 SHA256SUMS, the nixie pins take their digests from the release notes' `## Images` list, the imp pins
 take the tag's commit and the images' digests from GitHub and GHCR, and the auto-mode pin takes its
 sum from the npm tarball, which it checks against npm's integrity hash and the release's version.
-The noslop pin holds only a version: the bump waits until npm lists the release, and the lock it
-writes holds each package's integrity hash. Before it writes anything, it checks every pin line of
-the dependency, so a pin at the release with another sum fails the bump and changes no file. The
-bump never moves a pin back to an older release. The check finds a dependency's newest release among
-the newest 30 releases of its repository. The boxxy CLI record raises that to 300, because boxxy
-publishes other packages' releases beside the CLI's.
+Codex releases ship no SHA256SUMS, so the Codex pin takes its sum from the digest that GitHub's
+release API lists for the asset. The noslop pin holds only a version: the bump waits until npm lists
+the release, and the lock it writes holds each package's integrity hash. Before it writes anything,
+it checks every pin line of the dependency, so a pin at the release with another sum fails the bump
+and changes no file. The bump never moves a pin back to an older release. The check finds a
+dependency's newest release among the newest 30 releases of its repository. The boxxy CLI record
+raises that to 300, because boxxy publishes other packages' releases beside the CLI's.
 
 Each restore Job holds the backup image of its workload, so a bump that moves `backupImage` in the
 stack config also runs `infra/cluster/write-restore-jobs.ts` on the checkout and commits the restore
@@ -117,6 +119,8 @@ it `needs-review` when any of these holds:
 
 - The update is major.
 - The update is minor and the new release is 0.x, because a 0.x minor release is the breaking one.
+  Codex's minor bumps merge on their own, because Codex releases a 0.x minor version every few days.
+  Its major bumps still wait for review.
 - A nixie release in the bump adds migrations (label `migrations`). nixie's migrations run forward
   only, so a revert does not undo them.
 
@@ -191,6 +195,10 @@ Store its client ID as the Actions secret `RELEASE_CHECK_APP_CLIENT_ID` and a pr
 found, and the bump job fails at its first step.
 
 ## Run it now
+
+For a new nixie release, wait until nixie's Release workflow on the release commit has finished and
+`npm view @heynixie/contract@<version> version` prints the version. The release notes list the image
+digests before npm has the contract package, and the bump fails when npm still lacks it.
 
 ```bash
 gh workflow run release-check.yml --ref main

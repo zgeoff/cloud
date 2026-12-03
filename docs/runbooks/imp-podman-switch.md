@@ -85,7 +85,8 @@ Check each of these before you start:
 
    Expect `version 6.0.2`, a `boot status` line, and every imp from before the switch, asleep. imp
    6.0.2 keeps imp 5.0.0's Firecracker, so each sleeping imp restores its memory when it wakes.
-   `https://imps.geoff.cloud/health` returns 200 from the tailnet.
+   Expect `https://imps.geoff.cloud/health` to return 200 from the tailnet, the host name of imp
+   6.0.2.
 
 7. Wake one imp and run a command in it:
 

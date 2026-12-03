@@ -65,9 +65,8 @@ setup_test() {
   ")
   run_in_case "$tree" docker pull -q "$helm_image" > /dev/null
   run_helm "$tree" pull "$(jq -r .chart "$tree/chart.json")" \
-    --repo "$(jq -r .repositoryOpts.repo "$tree/chart.json")" \
     --version "$(jq -r .version "$tree/chart.json")" -d /work/chart
-  (cd "$tree/chart" && echo "$chart_digest  $(jq -r '.chart + "-" + .version' "$tree/chart.json").tgz" | sha256sum -c --quiet)
+  (cd "$tree/chart" && echo "$chart_digest  $(jq -r '(.chart | split("/") | last) + "-" + .version' "$tree/chart.json").tgz" | sha256sum -c --quiet)
 }
 
 @test "it renders the grafana deployment strategy as recreate with no rolling update block" {

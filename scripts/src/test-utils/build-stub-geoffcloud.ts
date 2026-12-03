@@ -52,9 +52,9 @@ interface StubState {
 const reads: Record<string, (scenario: StubGeoffcloudScenario) => string> = {
   'k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie sandbox-manifest': (scenario) =>
     scenario.manifest,
-  'getent ahosts imps.geoff.cloud': (scenario) =>
+  'getent ahosts dash.impz.geoff.cloud': (scenario) =>
     scenario.impdAddresses
-      .flatMap((address) => [`${address} STREAM imps.geoff.cloud`, `${address} DGRAM`])
+      .flatMap((address) => [`${address} STREAM dash.impz.geoff.cloud`, `${address} DGRAM`])
       .join('\n'),
   [`k3s kubectl get nodes -o jsonpath='{.items[*].status.addresses[?(@.type=="InternalIP")].address} {.items[*].status.addresses[?(@.type=="ExternalIP")].address}'`]:
     (scenario) => scenario.nodeAddresses.join(' '),

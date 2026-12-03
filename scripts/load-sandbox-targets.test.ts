@@ -3,8 +3,8 @@ import { loadSandboxTargets } from './load-sandbox-targets.ts';
 
 test('it targets impd on 443, each node on the kubelet port, and nixie’s pod and Service on 8080', async () => {
   const answers: Record<string, string> = {
-    'getent ahosts imps.geoff.cloud':
-      '100.88.1.2      STREAM imps.geoff.cloud\n100.88.1.2      DGRAM  \n100.88.1.2      RAW    \n',
+    'getent ahosts dash.impz.geoff.cloud':
+      '100.88.1.2      STREAM dash.impz.geoff.cloud\n100.88.1.2      DGRAM  \n100.88.1.2      RAW    \n',
     [`k3s kubectl get nodes -o jsonpath='{.items[*].status.addresses[?(@.type=="InternalIP")].address} {.items[*].status.addresses[?(@.type=="ExternalIP")].address}'`]:
       '104.250.100.18 2401:a4a0:4:17f::1',
     'k3s kubectl -n nixie get pod nixie-0 -o jsonpath={.status.podIP}': '10.42.0.17',
