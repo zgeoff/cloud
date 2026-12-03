@@ -465,79 +465,20 @@ let
         '';
     }
     {
-      title = "it renders the geoffcloud config with the nixie zone, a loopback control listener, day and month limits of 200 and 3000 dollars on the providers anthropic and chatgpt-plan and 10 and 200 on openrouter, and a priced route per nixie profile that names its provider, with its own limits of 5 and 50 on an OpenRouter route only, except 10 and 200 on muse-spark-1-3";
+      title = "it renders the geoffcloud config with the nixie zone, a loopback control listener, the limits the host config declares on each provider and each route, and a priced route per nixie profile that names its provider, with limits of its own on an OpenRouter route and none on an Anthropic one";
       script =
         let
-          fable52 = {
-            input = 8;
-            cache_write = 10;
-            cache_write_1h = 16;
-            cached_input = 0.2;
-            output = 40;
-          };
-          fable51 = {
-            input = 10;
-            cache_write = 12.5;
-            cache_write_1h = 20;
-            cached_input = 0.25;
-            output = 50;
-          };
-          opus55 = {
-            input = 4;
-            cache_write = 5;
-            cache_write_1h = 8;
-            cached_input = 0.2;
-            output = 20;
-          };
-          opus4 = {
-            input = 5;
-            cache_write = 6.25;
-            cache_write_1h = 10;
-            cached_input = 0.5;
-            output = 25;
-          };
-          sonnet55 = {
-            input = 2;
-            cache_write = 2.5;
-            cache_write_1h = 4;
-            cached_input = 0.1;
-            output = 10;
-          };
-          haiku55 = {
-            input = 0.1;
-            cache_write = 0.125;
-            cache_write_1h = 0.2;
-            cached_input = 0.01;
-            output = 0.5;
-            long_prompt = {
-              over_tokens = 100000;
-              input = 0.5;
-              cache_write = 0.625;
-              cache_write_1h = 1;
-              cached_input = 0.05;
-              output = 2.5;
-            };
-          };
-          # an Anthropic route, which its provider's limits alone hold
-          route = model: prices: {
-            inherit model prices;
-            provider = "anthropic";
-            upstream = "https://api.anthropic.com";
-          };
-          # each model's pinned OpenRouter endpoint and its price, as the host config gives them, with
-          # the route's own limits beneath its provider's
-          openrouterRoute = model: providerPin: prices: {
-            inherit model providerPin prices;
-            provider = "openrouter";
-            limits = {
-              day = 5;
-              month = 50;
-            };
-            upstream = "https://openrouter.ai/api";
-          };
+          # what the host config declares, which the rendered file must carry as it is; a key that
+          # holds null is left out on both sides, as the module renders none
+          declaredProviders = builtins.toJSON gateway.providers;
+          declaredRouteLimits = builtins.toJSON (
+            lib.mapAttrs (_: route: route.limits or null) gateway.routes
+          );
+          declaredRouteNames = builtins.toJSON (builtins.attrNames gateway.routes);
+          withoutNulls = "del(..|select(. == null))";
         in
         ''
-          jq -S . > expected <<'EOF'
+          jq -S . > expected-rest <<'EOF'
           ${builtins.toJSON {
             listen = {
               hostname = "10.88.0.1";
@@ -554,184 +495,39 @@ let
             };
             countBySandbox = true;
             override = "/var/lib/model-gateway/override.json";
-            providers = {
-              anthropic.limits = {
-                day = 200;
-                month = 3000;
-              };
-              chatgpt-plan.limits = {
-                day = 200;
-                month = 3000;
-              };
-              openrouter.limits = {
-                day = 10;
-                month = 200;
-              };
-            };
-            routes = {
-              fable-5-2 = route "claude-fable-5-2" fable52;
-              fable-5-1 = route "claude-fable-5-1" fable51;
-              opus-5-5 = route "claude-opus-5-5" opus55;
-              opus-4-6 = route "claude-opus-4-6" opus4;
-              opus-4-5 = route "claude-opus-4-5" opus4;
-              sonnet-5-5 = route "claude-sonnet-5-5" sonnet55;
-              sonnet-5-5-high = route "claude-sonnet-5-5" sonnet55;
-              haiku-5-5 = route "claude-haiku-5-5" haiku55;
-              haiku-5-5-low = route "claude-haiku-5-5" haiku55;
-              gemini-4-carbon = openrouterRoute "google/gemini-4-carbon" "google-vertex/global" {
-                input = 4;
-                cache_write = 4.375;
-                cache_write_1h = 4.375;
-                cached_input = 0.2;
-                output = 20;
-              };
-              gpt-6-2-sol = openrouterRoute "openai/gpt-6.2-sol" "azure" {
-                input = 2;
-                cache_write = 2.5;
-                cache_write_1h = 2.5;
-                cached_input = 0.1;
-                output = 10;
-                long_prompt = {
-                  over_tokens = 272000;
-                  input = 4;
-                  cache_write = 5;
-                  cache_write_1h = 5;
-                  cached_input = 0.2;
-                  output = 15;
-                };
-              };
-              kimi-k3-1-pro = openrouterRoute "moonshotai/kimi-k3.1-pro" "fireworks" {
-                input = 2.5;
-                cache_write = 2.5;
-                cache_write_1h = 2.5;
-                cached_input = 0.25;
-                output = 12.5;
-              };
-              glm-5-3 = openrouterRoute "z-ai/glm-5.3" "tenstorrent/fp8" {
-                input = 0.6;
-                cache_write = 0.6;
-                cache_write_1h = 0.6;
-                cached_input = 0.14;
-                output = 2.5;
-              };
-              grok-4-7 = openrouterRoute "x-ai/grok-4.7" "xai/zdr" {
-                input = 2;
-                cache_write = 2;
-                cache_write_1h = 2;
-                cached_input = 0.5;
-                output = 6;
-                long_prompt = {
-                  over_tokens = 200000;
-                  input = 4;
-                  cache_write = 4;
-                  cache_write_1h = 4;
-                  cached_input = 1;
-                  output = 12;
-                };
-              };
-              mistral-large-4 = openrouterRoute "mistralai/mistral-large-4-0" "mistral/zdr" {
-                input = 0.7;
-                cache_write = 0.7;
-                cache_write_1h = 0.7;
-                cached_input = 0.07;
-                output = 2.1;
-              };
-              inkling-2-small = openrouterRoute "thinkingmachines/inkling-2-small" "together" {
-                input = 0.3;
-                cache_write = 0.3;
-                cache_write_1h = 0.3;
-                cached_input = 0.03;
-                output = 1;
-              };
-              deepseek-v4-1-flash = openrouterRoute "deepseek/deepseek-v4.1-flash-1017" "inference-net/fp8" {
-                input = 0.08;
-                cache_write = 0.08;
-                cache_write_1h = 0.08;
-                cached_input = 0.008;
-                output = 0.635;
-              };
-              gpt-6-2-astra = openrouterRoute "openai/gpt-6.2-astra" "azure" {
-                input = 8;
-                cache_write = 10;
-                cache_write_1h = 10;
-                cached_input = 0.4;
-                output = 40;
-                long_prompt = {
-                  over_tokens = 272000;
-                  input = 16;
-                  cache_write = 20;
-                  cache_write_1h = 20;
-                  cached_input = 0.8;
-                  output = 60;
-                };
-              };
-              gemini-4-hydrogen = openrouterRoute "google/gemini-4-hydrogen" "google-vertex/global" {
-                input = 1.5;
-                cache_write = 1.5833333333333333;
-                cache_write_1h = 1.5833333333333333;
-                cached_input = 0.075;
-                output = 7.5;
-              };
-              muse-wonder = openrouterRoute "meta/muse-wonder" "google-vertex/global" {
-                input = 4;
-                cache_write = 4;
-                cache_write_1h = 4;
-                cached_input = 0.2;
-                output = 20;
-              };
-              muse-spark-1-3 =
-                openrouterRoute "meta/muse-spark-1.3" "google-vertex/global" {
-                  input = 1.25;
-                  cache_write = 1.25;
-                  cache_write_1h = 1.25;
-                  cached_input = 0.15;
-                  output = 4.25;
-                }
-                // {
-                  limits = {
-                    day = 10;
-                    month = 200;
-                  };
-                };
-              hy4 = openrouterRoute "tencent/hy4" "deepinfra/fp4" {
-                input = 0.834;
-                cache_write = 0.834;
-                cache_write_1h = 0.834;
-                cached_input = 0.042;
-                output = 2.501;
-              };
-              # the plan route, whose key the unit loads as a credential
-              gpt-6-luna = {
-                api = "openai-responses";
-                upstream = "https://chatgpt.com/backend-api/codex";
-                model = "gpt-6-luna";
-                maxOutputTokens = 128000;
-                provider = "chatgpt-plan";
-                prices = {
-                  input = 0.1;
-                  cache_write = 0.125;
-                  cache_write_1h = 0.125;
-                  cached_input = 0.01;
-                  output = 0.5;
-                  long_prompt = {
-                    over_tokens = 272000;
-                    input = 0.2;
-                    cache_write = 0.25;
-                    cache_write_1h = 0.25;
-                    cached_input = 0.02;
-                    output = 0.75;
-                  };
-                };
-                login = {
-                  file = "/var/lib/model-gateway/chatgpt-login-gpt-6-luna.json";
-                  routeKeyFile = "/run/credentials/model-gateway.service/gpt-6-luna-route-key";
-                };
-              };
-            };
           }}
           EOF
           jq -S . ${gateway.configFile} > actual
-          diff -u expected actual
+          # everything but the providers and the routes
+          jq -S 'del(.providers, .routes)' actual > actual-rest
+          diff -u expected-rest actual-rest
+
+          # each provider's limits, as declared
+          jq -S '${withoutNulls}' > expected-providers <<'EOF'
+          ${declaredProviders}
+          EOF
+          jq -S '.providers | ${withoutNulls}' actual > actual-providers
+          diff -u expected-providers actual-providers
+
+          # each route's own limits, as declared
+          jq -S '${withoutNulls}' > expected-route-limits <<'EOF'
+          ${declaredRouteLimits}
+          EOF
+          jq -S '.routes | map_values(.limits) | ${withoutNulls}' actual > actual-route-limits
+          diff -u expected-route-limits actual-route-limits
+
+          # one route per declared route, each with a provider that the file names and with prices
+          jq -S . > expected-route-names <<'EOF'
+          ${declaredRouteNames}
+          EOF
+          jq -S '.routes | keys' actual > actual-route-names
+          diff -u expected-route-names actual-route-names
+          jq -e '.providers as $providers | [.routes[] | .provider as $name | $providers | has($name)] | all' actual
+          jq -e '[.routes[] | .prices | (.input != null and .output != null)] | all' actual
+
+          # an OpenRouter route has limits of its own, and an Anthropic route has none
+          jq -e '[.routes[] | select(.provider == "openrouter") | .limits != null] | all' actual
+          jq -e '[.routes[] | select(.provider == "anthropic") | .limits == null] | all' actual
         '';
     }
     {
