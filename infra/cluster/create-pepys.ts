@@ -11,6 +11,7 @@ import { pepysImages } from '../shared/pepys-images.ts';
 import { pepysWorkloads } from '../shared/pepys-workloads.ts';
 import { readPepysRouteTable } from '../shared/read-pepys-route-table.ts';
 import { ghcrPullSecretName } from './build-ghcr-pull-secret-args.ts';
+import { buildImpdTrustDocuments } from './build-impd-trust-documents.ts';
 import { buildPepysGarageSpec } from './build-pepys-garage-spec.ts';
 import { buildPepysHostSpec } from './build-pepys-host-spec.ts';
 import { buildPepysIngestSpec } from './build-pepys-ingest-spec.ts';
@@ -19,7 +20,7 @@ import { buildPepysNetworkPolicySpecs } from './build-pepys-network-policy-specs
 import { buildPepysPublicPath } from './build-pepys-public-path.ts';
 import { buildPepysS2Spec } from './build-pepys-s2-spec.ts';
 import { buildPepysServiceTokenFile } from './build-pepys-service-token-file.ts';
-import { collectPepysForwarderTrustFailures } from './collect-pepys-forwarder-trust-failures.ts';
+import { checkPepysForwarderTrust } from './check-pepys-forwarder-trust.ts';
 import { createGHCRPullSecret } from './create-ghcr-pull-secret.ts';
 import { createPepysBackupJob } from './create-pepys-backup-job.ts';
 import { readPepysTrustDocuments } from './read-pepys-trust-documents.ts';
@@ -55,7 +56,11 @@ interface PepysOutputs {
   readonly apiRoute?: PepysAPIRoute;
 }
 
-export function createPepys(cluster: Provider, inputs: PepysInputs): PepysOutputs {
+export function createPepys(
+  cluster: Provider,
+  inputs: PepysInputs,
+  impdTrustDocument: Output<string>,
+): PepysOutputs {
   const ns = createNamespace('pepys', cluster);
   const namespace = ns.metadata.name;
 
@@ -76,7 +81,7 @@ export function createPepys(cluster: Provider, inputs: PepysInputs): PepysOutput
   createGarage(cluster, namespace, inputs);
   createS2(cluster, namespace, inputs);
 
-  const ingest = createIngest(cluster, namespace, inputs, pull);
+  const ingest = createIngest(cluster, namespace, inputs, { pull, impdTrustDocument });
   const host = createHost(cluster, namespace, inputs, pull);
 
   if (inputs.backup !== undefined) {
@@ -234,11 +239,18 @@ function createS2(cluster: Provider, namespace: Output<string>, inputs: PepysInp
   );
 }
 
+interface IngestDependencies {
+  readonly pull: Secret;
+
+  // impd's identity trust document, which ingest trusts beside the folder's
+  readonly impdTrustDocument: Output<string>;
+}
+
 function createIngest(
   cluster: Provider,
   namespace: Output<string>,
   inputs: PepysInputs,
-  pull: Secret,
+  deps: IngestDependencies,
 ): Deployment {
   const ingest = pepysWorkloads.ingest;
 
@@ -249,7 +261,8 @@ function createIngest(
     ...inputs.secrets.ingest,
   });
 
-  const impDocuments = readPepysTrustDocuments('imp-issuers');
+  const folderImpDocuments = readPepysTrustDocuments('imp-issuers');
+  const impDocuments = buildImpdTrustDocuments(folderImpDocuments, deps.impdTrustDocument);
 
   const issuers = new ConfigMap(
     'pepys-imp-issuers',
@@ -275,13 +288,18 @@ function createIngest(
           : {
               forwarder: {
                 audience: forwarder.audience,
-                issuersConfigMap: createForwarderIssuers(cluster, namespace, impDocuments),
+                issuersConfigMap: createForwarderIssuers(
+                  cluster,
+                  namespace,
+                  folderImpDocuments,
+                  deps.impdTrustDocument,
+                ),
               },
             }),
         pullSecret: ghcrPullSecretName,
       }),
     },
-    { provider: cluster, dependsOn: [pull] },
+    { provider: cluster, dependsOn: [deps.pull] },
   );
 }
 
@@ -292,17 +310,17 @@ function createForwarderIssuers(
   cluster: Provider,
   namespace: Output<string>,
   impDocuments: Readonly<Record<string, string>>,
+  impdTrustDocument: Output<string>,
 ): Output<string> {
-  const documents = readPepysTrustDocuments('forwarder-issuers');
-  const failures = collectPepysForwarderTrustFailures(documents, impDocuments);
-
-  if (failures.length > 0) {
-    throw new Error(`the forwarders' trust documents: ${failures.join('; ')}`);
-  }
+  const checked = checkPepysForwarderTrust(
+    readPepysTrustDocuments('forwarder-issuers'),
+    impDocuments,
+    impdTrustDocument,
+  );
 
   const issuers = new ConfigMap(
     'pepys-forwarder-issuers',
-    { metadata: { namespace }, data: documents },
+    { metadata: { namespace }, data: checked },
     { provider: cluster },
   );
 

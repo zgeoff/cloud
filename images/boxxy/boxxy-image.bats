@@ -208,13 +208,16 @@ EOF
   diff - "$tree/err" <<< 'set these variables: BOXXY_WORKER_TOKEN, BOXXY_ATC_TOKEN'
 }
 
-@test "it starts with each trust document of the repo mounted as a file" {
-  local file port mounts=()
+@test "it starts with a trust document mounted as a file" {
+  local port mounts=()
   write_config "$tree" trusted
-  # one file mount per document, as the pod's subPath mounts give them
-  for file in "$repo"/deploy/boxxy/issuers/*.json; do
-    mounts+=(-v "$file:/etc/boxxy-issuers/$(basename "$file"):ro")
-  done
+  # impd's document comes from impd at apply, so the test writes one, mounted as the pod's subPath
+  # mount gives it
+  cat > "$tree/geoffcloud.json" <<'JSON'
+{"issuer":"geoffcloud","keys":[{"kty":"EC","crv":"P-256","x":"GTYDWbDqusa_95TjCkuzS-aL_iBGJnEFRH2MBAbKFJ8","y":"Rg0TemO3yFIBkShwuricjUqcf7im7HAlBY4yGnz8rfQ","kid":"o5TLvUtvZZi_u8auk9gRNjSNVvjuUlagX8wR51eFrjE","alg":"ES256","use":"sig"}],"retire":[]}
+JSON
+  chmod a+r "$tree/geoffcloud.json"
+  mounts+=(-v "$tree/geoffcloud.json:/etc/boxxy-issuers/geoffcloud.json:ro")
   docker volume create "$name-data" > /dev/null
   docker run --rm --user 0 --entrypoint /bin/sh -v "$name-data:/s" "$restic_image" -c 'chown 65532:65532 /s'
 

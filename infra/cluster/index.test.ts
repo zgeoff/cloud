@@ -130,6 +130,7 @@ test("it returns the boxxy server's owner Service and pins only the worker Servi
         tunnelToken: output('tunnel-token-for-tests'),
       },
       boxxy: boxxyInputs,
+      impdTrustDocument: output('{"issuer":"geoffcloud"}'),
       zoneID: output('zone'),
       kubeconfig: output('kubeconfig-for-tests'),
     },
@@ -167,6 +168,12 @@ test("it returns the boxxy server's owner Service and pins only the worker Servi
       host: new URL(gatewayConfig.publicURL).host,
       trustedFolders: {},
     },
+  });
+
+  await stub.whenRegistered('kubernetes:core/v1:ConfigMap::boxxy-issuers');
+
+  expect(stub.inputs.get('kubernetes:core/v1:ConfigMap::boxxy-issuers')?.['data']).toStrictEqual({
+    'geoffcloud.json': '{"issuer":"geoffcloud"}',
   });
 
   expect(stub.inputs.get('kubernetes:core/v1:Service::boxxy-worker')?.['spec']).toStrictEqual({
@@ -609,6 +616,7 @@ test("it puts the door tunnel's token in a Secret of the boxxy namespace and giv
       tunnelToken: output('tunnel-token-for-tests'),
     },
     boxxy: boxxyInputs,
+    impdTrustDocument: output('{"issuer":"geoffcloud"}'),
     boxxyDoorTunnelToken: output('door-tunnel-token-for-tests'),
     zoneID: output('zone'),
     kubeconfig: output('kubeconfig-for-tests'),
@@ -699,6 +707,7 @@ test("it refuses boxxy's public door without the door tunnel's token", async () 
           atcToken: output('atc-token-for-tests'),
         },
       },
+      impdTrustDocument: output('{"issuer":"geoffcloud"}'),
       zoneID: output('zone'),
       kubeconfig: output('kubeconfig-for-tests'),
     }),
@@ -790,4 +799,94 @@ test("it refuses the forwarders' route without nixie, whose Traefik carries the 
     Error,
     'stack config "pepys.forwarder" needs stack config "nixie": the route goes through nixie\'s Traefik',
   );
+});
+
+test('it refuses boxxy while impd is off, which holds the keys that boxxy trusts', async () => {
+  const stub = buildStubResourceMocks();
+
+  await runtime.setMocks(stub.mocks, 'geoff-cloud', 'test');
+
+  onTestFinished(() => {
+    stub.release();
+    runtime.resetOptions('', '', -1, '', '', false, '');
+  });
+
+  expect(() =>
+    createCluster(createClusterProvider('k3s', { kubeconfig: output('kubeconfig-for-tests') }), {
+      onePasswordConnect: { credentials: output('{}') },
+      atcGateway: {
+        inputs: {
+          config: buildMockATCGatewayConfig(),
+          secrets: {
+            pullCredential: {
+              username: 'octo-puller',
+              token: output('ghp_fake0token0for0tests0only0000000000'),
+            },
+            tokens: { geoffcloud: output('daemon-token-for-tests') },
+            ownerEmail: output('owner@fixture.invalid'),
+          },
+        },
+        tunnelToken: output('tunnel-token-for-tests'),
+      },
+      boxxy: {
+        config: {
+          image:
+            'ghcr.io/zgeoff/cloud-boxxy:0123456@sha256:4444444444444444444444444444444444444444444444444444444444444444',
+          runner: 'runner-for-tests',
+          atc: { trustedFolders: {} },
+          spawn: { target: 'target-for-tests' },
+        },
+        repos: secret<BoxxyRepos>({}),
+        pullCredential: {
+          username: 'octo-puller',
+          token: output('ghp_fake0token0for0tests0only0000000000'),
+        },
+        secrets: {
+          workerToken: output('worker-token-for-tests'),
+          atcToken: output('atc-token-for-tests'),
+        },
+      },
+      zoneID: output('zone'),
+      kubeconfig: output('kubeconfig-for-tests'),
+    }),
+  ).toThrow('stack config "impd" must be true while boxxy deploys');
+});
+
+test('it refuses pepys while impd is off, which holds the keys that ingest trusts', async () => {
+  const stub = buildStubResourceMocks();
+
+  await runtime.setMocks(stub.mocks, 'geoff-cloud', 'test');
+
+  onTestFinished(() => {
+    stub.release();
+    runtime.resetOptions('', '', -1, '', '', false, '');
+  });
+
+  expect(() =>
+    createCluster(createClusterProvider('k3s', { kubeconfig: output('kubeconfig-for-tests') }), {
+      onePasswordConnect: { credentials: output('{}') },
+      pepys: {
+        config: {
+          image:
+            'ghcr.io/zgeoff/cloud-pepys:0.3.1-3f9c1d2a7b10@sha256:4444444444444444444444444444444444444444444444444444444444444444',
+          webhookHostname: 'pepys-webhook.geoff.cloud',
+          apiHostname: 'pepys.geoff.cloud',
+        },
+        pullCredential: {
+          username: 'octo-puller',
+          token: output('ghp_fake0token0for0tests0only0000000000'),
+        },
+        secrets: {
+          garageRPCSecret: output('garage-rpc-secret-for-tests'),
+          garageAdminToken: output('garage-admin-token-for-tests'),
+          s2GarageAccessKeyID: output('GK0123456789abcdef01234567'),
+          s2GarageSecretAccessKey: output('s2-garage-secret-for-tests'),
+          s2AccessToken: output('s2-access-token-for-tests'),
+          ingest: {},
+        },
+      },
+      zoneID: output('zone'),
+      kubeconfig: output('kubeconfig-for-tests'),
+    }),
+  ).toThrow('stack config "impd" must be true while pepys deploys');
 });

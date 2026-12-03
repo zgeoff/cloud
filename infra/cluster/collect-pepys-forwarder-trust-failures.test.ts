@@ -3,7 +3,7 @@ import { collectPepysForwarderTrustFailures } from './collect-pepys-forwarder-tr
 import { readPepysTrustDocuments } from './read-pepys-trust-documents.ts';
 
 function setupTest() {
-  // the key of deploy/pepys/imp-issuers/geoffcloud.json, whose kid is its RFC 7638 thumbprint
+  // an imp host's key, whose kid is its RFC 7638 thumbprint
   const impKey = {
     kty: 'EC',
     crv: 'P-256',
@@ -120,7 +120,7 @@ test('it finds no failure in the trust documents that deploy/pepys holds', () =>
   expect(
     collectPepysForwarderTrustFailures(
       readPepysTrustDocuments('forwarder-issuers'),
-      readPepysTrustDocuments('imp-issuers'),
+      setupTest().imps,
     ),
   ).toStrictEqual([]);
 });
