@@ -66,9 +66,8 @@ full-account cloud credentials for the run, so its grants reach three ports: the
 which Pulumi drives the cluster through; the host's Grafana NodePort, which Pulumi's Grafana
 provider reads Grafana's service accounts through; and HTTPS on impd's node, for impd's API. impd
 serves its imps' HTTPS routes on that same port, and a grant can't tell the names apart, so the
-runner reaches those routes too. That adds nothing to its reach, because a `manage` token on impd's
-API already reaches every imp. No SSH rule lists it as a destination
-([infrastructure as code](../infrastructure-as-code.md#the-apply-job)).
+runner reaches those routes too, as `tag:cloud` does through the same port. No SSH rule lists it as
+a destination ([infrastructure as code](../infrastructure-as-code.md#the-apply-job)).
 
 Each tag owns itself as well as being owned by the tailnet's admins, because Tailscale lets an OAuth
 client mint keys only for tags its own tags own. Pulumi's client carries `tag:cloud` and `tag:imp`,

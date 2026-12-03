@@ -99,7 +99,7 @@ export const tailnetPolicy = {
     { src: [tags.cloudDeploy], dst: ['geoffcloud'], ip: [grafanaNodePort] },
 
     // the prod apply job → impd's API on imp's node, 443 only. The port also serves the imps' HTTPS
-    // routes, which a manage token reaches anyway. Last, so adding it shifts no other grant
+    // routes, as it does for tag:cloud. Last, so adding it shifts no other grant
     { src: [tags.cloudDeploy], dst: [impHostname], ip: [`tcp:${impNode.httpsPort}`] },
   ],
   ssh: [
