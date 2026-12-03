@@ -9,6 +9,9 @@ export function buildStubResourceMocks(
   readonly mocks: runtime.Mocks;
   readonly registered: string[];
   readonly inputs: Map<string, Record<string, unknown>>;
+
+  // the provider reference that each registration carried, by key
+  readonly providers: Map<string, string | undefined>;
   readonly whenRegistered: (key: string) => Promise<void>;
   readonly release: () => void;
   readonly releaseKey: (key: string) => void;
@@ -16,6 +19,7 @@ export function buildStubResourceMocks(
   const registered: string[] = [];
 
   const inputs = new Map<string, Record<string, unknown>>();
+  const providers = new Map<string, string | undefined>();
   const started = new Map<string, PromiseWithResolvers<void>>();
   const gates = new Map(held.map((key) => [key, Promise.withResolvers<void>()]));
 
@@ -33,6 +37,7 @@ export function buildStubResourceMocks(
   return {
     registered,
     inputs,
+    providers,
     whenRegistered: (key: string) => getStarted(key).promise,
     release: () => {
       for (const gate of gates.values()) {
@@ -49,6 +54,7 @@ export function buildStubResourceMocks(
 
         registered.push(key);
         inputs.set(key, state);
+        providers.set(key, args.provider);
 
         getStarted(key).resolve();
 

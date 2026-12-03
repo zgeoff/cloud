@@ -136,3 +136,32 @@ test('it resolves whenRegistered for a registration that started before the wait
     stub.whenRegistered('cloudflare:index/dnsRecord:DnsRecord::preview-webhook'),
   ).resolves.toBeUndefined();
 });
+
+test('it records the provider reference that each registration carried', async () => {
+  const stub = buildStubResourceMocks();
+
+  await stub.mocks.newResource({
+    type: 'kubernetes:core/v1:Secret',
+    name: 'nixie-secrets',
+    inputs: {},
+    provider: 'urn:pulumi:test::geoff-cloud::pulumi:providers:kubernetes::k3s::k3s-id',
+    custom: true,
+  });
+
+  await stub.mocks.newResource({
+    type: 'kubernetes:core/v1:Secret',
+    name: 'nixie-config',
+    inputs: {},
+    custom: true,
+  });
+
+  expect(stub.providers).toStrictEqual(
+    new Map([
+      [
+        'kubernetes:core/v1:Secret::nixie-secrets',
+        'urn:pulumi:test::geoff-cloud::pulumi:providers:kubernetes::k3s::k3s-id',
+      ],
+      ['kubernetes:core/v1:Secret::nixie-config', undefined],
+    ]),
+  );
+});

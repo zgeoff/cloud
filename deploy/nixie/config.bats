@@ -58,7 +58,7 @@ render_config() {
 }
 
 # run_health <name> <image> <config>: the image's health command, under the nixie container's
-# user and security settings (infra/cluster/build-nixie-spec.ts)
+# user and security settings of the StatefulSet that @heynixie/pulumi-k8s registers
 run_health() {
   docker run --rm --name "$1" --user 10001:10001 --read-only --security-opt no-new-privileges \
     --cap-drop ALL --network none -v "$3:/etc/nixie/config.yaml:ro" "$2" health
