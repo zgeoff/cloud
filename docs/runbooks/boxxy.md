@@ -498,7 +498,8 @@ Expect the log to end with restic's retention table and `snapshot <id> saved` ab
 ## Restore from a backup
 
 `deploy/boxxy/restore-job.yaml` restores the store from a snapshot. It checks each database copy in
-the snapshot, then replaces `boxxy.db` and removes its WAL files.
+the snapshot, then replaces each database in the volume, `boxxy.db` and the door's auth database,
+and removes their WAL files.
 
 **CAUTION:** A restore replaces the store with the snapshot's. Every task, attempt and fact the
 server recorded after the snapshot is lost. Back up first if that state still matters.
