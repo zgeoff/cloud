@@ -77,7 +77,7 @@ setup_test() {
   setup_test "$tree"
 
   run -0 --separate-stderr run_helm "$tree" template kube-prometheus-stack "$tree/chart/$(ls "$tree/chart")" \
-    --namespace observability -f $tree/values.json \
+    --namespace observability -f "$tree"/values.json \
     --show-only charts/grafana/templates/deployment.yaml
 
   assert_equal "$stderr" ''
@@ -96,7 +96,7 @@ EOF
   setup_test "$tree"
 
   run -0 --separate-stderr run_helm "$tree" template kube-prometheus-stack "$tree/chart/$(ls "$tree/chart")" \
-    --namespace observability -f $tree/values.json \
+    --namespace observability -f "$tree"/values.json \
     --show-only charts/grafana/templates/pvc.yaml
 
   assert_equal "$stderr" ''
@@ -115,7 +115,7 @@ EOF
   setup_test "$tree"
 
   run -0 --separate-stderr run_helm "$tree" template kube-prometheus-stack "$tree/chart/$(ls "$tree/chart")" \
-    --namespace observability -f $tree/values.json \
+    --namespace observability -f "$tree"/values.json \
     --show-only templates/prometheus/rules-1.14/node-exporter.yaml
 
   assert_equal "$stderr" ''

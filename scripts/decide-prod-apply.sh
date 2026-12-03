@@ -29,6 +29,7 @@ for name in REVISION GITHUB_OUTPUT GITHUB_STEP_SUMMARY; do
   fi
 done
 
+# shellcheck disable=SC2153 # the workflow step sets REVISION
 revision="$REVISION"
 git merge-base --is-ancestor "$revision" origin/main || {
   echo "$revision is not on main" >&2

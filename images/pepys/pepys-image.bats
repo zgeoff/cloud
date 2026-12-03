@@ -69,6 +69,7 @@ list_filesystem() {
   run -0 grep -E '^-r--r--r-- 0 modules/.+\.wasm$' "$tree/filesystem"
 
   # no entry under modules/ belongs to another user, and none has a write bit
+  # shellcheck disable=SC2016 # the dollar signs are awk's fields
   run -0 awk '$3 ~ /^modules\// && $3 != "modules/" && ($2 != 0 || substr($1, 3, 1) == "w" || substr($1, 6, 1) == "w" || substr($1, 9, 1) == "w") { print; bad = 1 } END { exit bad }' "$tree/filesystem"
   refute_output
 }

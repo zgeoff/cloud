@@ -71,7 +71,7 @@ setup_test() {
   setup_test "$tree"
 
   run -0 --separate-stderr run_helm "$tree" template alloy "$tree/chart/$(ls "$tree/chart")" --namespace observability \
-    -f $tree/values.json
+    -f "$tree"/values.json
 
   assert_equal "$stderr" ''
   printf '%s\n' "$output" > "$tree/chart.yaml"
@@ -104,7 +104,7 @@ EOF
   setup_test "$tree"
 
   run -0 --separate-stderr run_helm "$tree" template alloy "$tree/chart/$(ls "$tree/chart")" --namespace observability \
-    -f $tree/values.json --show-only templates/controllers/daemonset.yaml
+    -f "$tree"/values.json --show-only templates/controllers/daemonset.yaml
 
   assert_equal "$stderr" ''
   printf '%s\n' "$output" > "$tree/daemonset.yaml"
