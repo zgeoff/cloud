@@ -3,7 +3,7 @@
 # Fixture test for nixie's backup and restore, run locally with Docker in the nixie-backup image
 # that the stack config pins as nixie.backupImage. It touches no cluster and no cloud account.
 #
-# It runs the image as the backup CronJob runs it (infra/cluster/build-nixie-backup-pod-spec.ts):
+# It runs the image as the backup CronJob that @heynixie/pulumi-k8s registers runs it:
 # nixie's uid and gid 10001, a read-only root, the staging init container, then the image's own job
 # on the staging folder of the data volume, with a local data repo and key repo. It runs the
 # restore script as the restore Job's fetch container runs it
@@ -206,7 +206,7 @@ EOF
   diff - "$tree/receipt" <<< '{"status":"published","removed":1}'
 }
 
-# Why the CronJob never retries a pod (infra/cluster/build-nixie-backup-cron-job-spec.ts): a key
+# Why the CronJob never retries a pod: a key
 # repo that refuses writes fails the set's receipt and the run, and a second run skips that set and
 # exits 0, so a retried Job would end as a success.
 @test "it fails a run whose set fails and passes its rerun with the receipt unchanged" {

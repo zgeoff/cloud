@@ -1,7 +1,7 @@
 import type { input } from '@pulumi/kubernetes/types';
 import { topology } from '@zgeoff/cloud-topology';
 import { podLabels } from '../shared/pod-labels.ts';
-import { nixieAgeKeyKey, nixieSecretsFileKey } from './build-nixie-spec.ts';
+import { nixieAgeKeyKey, nixieSecretsFileKey } from './constants.ts';
 
 export interface NixieSandboxImagesJobInputs {
   readonly image: string;

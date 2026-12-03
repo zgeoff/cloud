@@ -28,6 +28,7 @@ test.each([
       'bun.lock',
       'deploy/nixie/restore-job.yaml',
       'infra/Pulumi.prod.yaml',
+      'infra/package.json',
       'package.json',
       'scripts/release/release-pins.json',
     ],

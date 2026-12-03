@@ -1,11 +1,11 @@
 #!/usr/bin/env bats
 # bats file_tags=suite:alert-rules
 # Test for nixie's git-sync container in its real engine: the pinned git-sync image runs with the
-# env, the port and the readiness probe that build-nixie-spec.ts builds, as production runs it, and
-# syncs a local origin in the case tree in place of GitHub. A sync every 1 s stands in for
-# production's 60 s, and the SSH settings drop out because a file origin needs none. Each case
-# checks that git-sync keeps running, what its readiness probe answers, and the sync counters that
-# NixieDefinitionsStale reads (infra/observability/nixie-definitions-alert.bats).
+# env, the port and the readiness probe that the pinned @heynixie/pulumi-k8s release builds, as
+# production runs it, and syncs a local origin in the case tree in place of GitHub. A sync every
+# 1 s stands in for production's 60 s, and the SSH settings drop out because a file origin needs
+# none. Each case checks that git-sync keeps running, what its readiness probe answers, and the sync
+# counters that NixieDefinitionsStale reads (infra/observability/nixie-definitions-alert.bats).
 #
 #   bash scripts/run-bats.sh alert-rules
 #   CASE='origin goes away' bash scripts/run-bats.sh alert-rules
@@ -28,14 +28,19 @@ setup() {
   run_id="$(od -An -N4 -tx4 /dev/urandom | tr -d ' ')"
 }
 
-# setup_test <tree>: git-sync's image, env, port and probe path as the repo's builder writes them
+# setup_test <tree>: git-sync's image, env, port and probe path as the pinned kit registers them
 setup_test() {
   mkdir -p "$1/config" "$1/srv"
   (cd "$repo/infra" && TREE="$1" bun -e "
-    import { output } from '@pulumi/pulumi';
-    import { buildNixieSpec } from './cluster/build-nixie-spec.ts';
+    import { createNixie } from '@heynixie/pulumi-k8s';
+    import { runtime } from '@pulumi/pulumi';
+    import { buildStubResourceMocks } from './src/test-utils/build-stub-resource-mocks.ts';
     const tree = process.env.TREE ?? '';
-    const spec = buildNixieSpec({ image: 'nixie', serviceName: output('nixie'), configMap: output('config'), secret: output('secrets'), definitionsSecret: output('key') });
+    const stub = buildStubResourceMocks();
+    await runtime.setMocks(stub.mocks, 'geoff-cloud', 'test');
+    createNixie('nixie', { namespace: 'nixie', image: 'nixie', config: '', secretsFile: '', ageKey: 'age', definitions: { repository: 'zgeoff/nixie-definitions', ref: 'live', deployKey: 'key' }, storageClassName: 'local-path-retain', web: { image: 'web' } });
+    await stub.whenRegistered('kubernetes:apps/v1:Deployment::nixie-web');
+    const spec = stub.inputs.get('kubernetes:apps/v1:StatefulSet::nixie').spec;
     const gitSync = spec.template.spec.containers.find((container) => container.name === 'git-sync');
     const overrides = { GITSYNC_REPO: 'file:///srv/origin.git', GITSYNC_ROOT: '/git', GITSYNC_PERIOD: '1s' };
     const env = gitSync.env.filter((entry) => !entry.name.startsWith('GITSYNC_SSH')).map((entry) => entry.name + '=' + (overrides[entry.name] ?? entry.value));

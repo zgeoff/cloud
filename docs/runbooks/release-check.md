@@ -16,17 +16,17 @@ host's atc daemon only after the atc gateway runs that major, because the host s
 target only in the order that [the agent image runbook](./agent-image.md#roll-out-an-atc-release)
 gives: the image first, then the daemon.
 
-| Dependency         | Branch                             | Pins                                                                                   |
-| ------------------ | ---------------------------------- | -------------------------------------------------------------------------------------- |
-| atc                | `release-check/atc`                | the agent image, the host's atc daemon, the atc-gateway images' release                |
-| imp                | `release-check/imp`                | imp's NixOS module and its lock with the imp-host image, the imp-base image            |
-| nixie              | `release-check/nixie`              | the nixie, nixie-web and nixie-backup images in the stack config, the contract package |
-| pepys              | `release-check/pepys`              | the host binary in the cloud-pepys image's context                                     |
-| boxxy-cli          | `release-check/boxxy-cli`          | the boxxy CLI and its hook plug-in in the agent image                                  |
-| codex              | `release-check/codex`              | Codex in the agent image                                                               |
-| auto-mode          | `release-check/auto-mode`          | the auto-mode tarball in the agent image                                               |
-| noslop             | `release-check/noslop`             | noslop's package and its lock in the agent image                                       |
-| atc-gateway-images | `release-check/atc-gateway-images` | the atc-gateway and backup images in the stack config                                  |
+| Dependency         | Branch                             | Pins                                                                                                   |
+| ------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| atc                | `release-check/atc`                | the agent image, the host's atc daemon, the atc-gateway images' release                                |
+| imp                | `release-check/imp`                | imp's NixOS module and its lock with the imp-host image, the imp-base image                            |
+| nixie              | `release-check/nixie`              | the nixie, nixie-web and nixie-backup images in the stack config, the contract package, the Pulumi kit |
+| pepys              | `release-check/pepys`              | the host binary in the cloud-pepys image's context                                                     |
+| boxxy-cli          | `release-check/boxxy-cli`          | the boxxy CLI and its hook plug-in in the agent image                                                  |
+| codex              | `release-check/codex`              | Codex in the agent image                                                                               |
+| auto-mode          | `release-check/auto-mode`          | the auto-mode tarball in the agent image                                                               |
+| noslop             | `release-check/noslop`             | noslop's package and its lock in the agent image                                                       |
+| atc-gateway-images | `release-check/atc-gateway-images` | the atc-gateway and backup images in the stack config                                                  |
 
 The release registry in `scripts/release/` holds one record per dependency: its repository, its tag
 form, what its releases publish, and each pin's lines in the files. The bump reads each value it
@@ -48,12 +48,14 @@ Jobs it writes. CI's restore Job check fails a bump without them. The writer nee
 dependencies, so each workflow that bumps a backup image runs `bun install` first. When a lock
 fails, the bump puts back every file it wrote.
 
-The nixie bump moves nixie's contract package, `@heynixie/contract`, to the same release as the
-images, then runs `bun install --lockfile-only` and checks that `bun.lock` resolves the package at
-that release. The scripts' nixie calls type-check against the package, so CI on the bump pull
-request fails only when the release drops or changes a procedure that a script calls. The
-release-age gate in `bunfig.toml` excludes the package, so the lock resolves it on the day nixie
-publishes it, and Renovate leaves it to this bump, so the package never moves without the images.
+The nixie bump moves nixie's contract package, `@heynixie/contract`, and the Pulumi kit that
+registers nixie's resources, `@heynixie/pulumi-k8s`, to the same release as the images. Then it runs
+`bun install --lockfile-only` and checks that `bun.lock` resolves both packages at that release. The
+scripts' nixie calls type-check against the contract package, and the Pulumi program type-checks
+against the kit. So CI on the bump pull request fails when the release drops or changes a procedure
+that a script calls, or an export of the kit that the Pulumi program uses. The release-age gate in
+`bunfig.toml` excludes both packages, so the lock resolves them on the day nixie publishes them, and
+Renovate leaves them to this bump, so neither package moves without the images.
 
 The noslop bump writes the version to `ARG NOSLOP_VERSION` in the agent image's Dockerfile and to
 `images/agent/noslop/package.json`, then runs `bun install --lockfile-only` in
@@ -125,8 +127,8 @@ it `needs-review` when any of these holds:
   only, so a revert does not undo them.
 
 A nixie bump that changes nixie's sandbox images gets the label `sandbox-images-changed`, which
-never holds the merge: nixie adds its own images to impd at start. Delivery takes the label as its
-cue to pin the new images once the release reports ready, as
+never holds the merge: the prod apply adds the release's sandbox images to impd before nixie rolls.
+Delivery takes the label as its cue to pin the new images once the release reports ready, as
 [Pin nixie's sandbox images](./nixie.md#pin-nixies-sandbox-images) describes.
 
 The merge workflow runs each time CI or the NixOS checks finish on a `release-check/` branch, and
@@ -197,8 +199,9 @@ found, and the bump job fails at its first step.
 ## Run it now
 
 For a new nixie release, wait until nixie's Release workflow on the release commit has finished and
-`npm view @heynixie/contract@<version> version` prints the version. The release notes list the image
-digests before npm has the contract package, and the bump fails when npm still lacks it.
+`npm view @heynixie/contract@<version> version` and
+`npm view @heynixie/pulumi-k8s@<version> version` print the version. The release notes list the
+image digests before npm has the packages, and the bump fails when npm still lacks one.
 
 ```bash
 gh workflow run release-check.yml --ref main
