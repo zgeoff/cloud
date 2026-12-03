@@ -132,10 +132,11 @@ host-wide manage token, `cloud-prod-apply`, whose value sits in the 1Password it
 - When a secret or token leaves the program, the apply leaves it in impd.
 - The program reads impd's identity trust document, `impz identity jwks`, through the same provider.
   It gives that document as `geoffcloud.json` to pepys ingest and the boxxy server, which verify the
-  tokens that impd signs for its imps, so [Apply by hand](../../runbooks/workflows.md#apply-by-hand)
-  from `main` right after a rotation of impd's keys: `Deploy prod` applies only a new commit, and
-  until the apply, both refuse tokens signed with a new key. Pepys and boxxy deploy only while stack
-  config `geoff-cloud:impd` is `'true'`: the program fails at load otherwise.
+  tokens that impd signs for its imps. Right after a rotation of impd's keys, apply by hand from
+  `main`, as [Rotate a credential](../../runbooks/workflows.md#rotate-a-credential) says for them:
+  `Deploy prod` applies only a new commit, and until the apply, both refuse tokens signed with a new
+  key. Pepys and boxxy deploy only while stack config `geoff-cloud:impd` is `'true'`: the program
+  fails at load otherwise.
 
 Pulumi can't change a token's scope or imps. It replaces the token by minting the new one before it
 removes the old one, and impd refuses a second token with the same name, so the apply fails. Change
