@@ -13,30 +13,27 @@ ClusterIP, `10.43.82.198:8000`, whose target is Connect's API on 8080.
 
 ## What holds what
 
-| Where                                                 | Holds                                                      |
-| ----------------------------------------------------- | ---------------------------------------------------------- |
-| vault `cloud`, item `onepassword-connect-credentials` | the Connect server `imp-connect`'s credentials file (JSON) |
-| vault `cloud`, item `onepassword-connect-token`       | the read-only Connect token `imp-agents-ro` (vault `imp`)  |
-| vault `imp`                                           | the items imps read; granted to the Connect server only    |
-| the Connect Secret in k3s                             | the credentials file, set by Pulumi from `.env`            |
-| impd, static secret `op-connect`                      | the token, with `op-connect.imp.internal` as its only host |
+| Where                                                 | Holds                                                                     |
+| ----------------------------------------------------- | ------------------------------------------------------------------------- |
+| vault `cloud`, item `onepassword-connect-credentials` | the Connect server `imp-connect`'s credentials file (JSON)                |
+| vault `cloud`, item `onepassword-connect-token`       | the read-only Connect token `imp-agents-ro` (vault `imp`)                 |
+| vault `imp`                                           | the items imps read; granted to the Connect server only                   |
+| the Connect Secret in k3s                             | the credentials file, set by Pulumi from `.env`                           |
+| impd, static secret `op-connect`                      | the token, with `op-connect.imp.internal` as its only host, set by Pulumi |
 
-## Add the token to impd
+## The token in impd
 
-Send the token on stdin. Never put it on a command line.
-
-```sh
-op read op://cloud/onepassword-connect-token/credential \
-  | impz secret add op-connect --kind custom --hosts op-connect.imp.internal \
-      --header authorization --scheme bearer --upstream http://10.88.0.1:18081
-```
-
-Replacing an older binding (the secret bound to a different host) needs `--replace --rebind`.
+The Pulumi program declares the secret `op-connect` from the item `onepassword-connect-token`, with
+the upstream on the Connect relay
+([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). When impd lacks it,
+add it as [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand)
+shows.
 
 ## Rotate
 
-- **The token:** mint a new one in 1Password, update the item `onepassword-connect-token`, and run
-  the command above with `--replace`.
+- **The token:** mint a new one in 1Password, update the item `onepassword-connect-token` and its
+  copy in `cloud-deploy`, and [apply by hand](./workflows.md#apply-by-hand) from `main`. impd keeps
+  the secret's grants.
 - **The credentials file:** update the item `onepassword-connect-credentials`, then `bun run up`.
   Pulumi replaces the Secret and the Deployment rolls the pod.
 

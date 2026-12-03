@@ -308,11 +308,13 @@ route's table. A profile with no route gets a 404 on every call.
    no path, and the route's upstream to `https://openrouter.ai/api`. To pin the model to one
    provider endpoint, set the profile's `provider_pin` and the route's `providerPin` to the same
    endpoint tag, such as `novita/fp8`, and use that endpoint's own prices.
-2. Before the merge, add the profile's model secret and set nixie's token, as
+2. Before the merge, add the profile's model secret, as
    [nixie's runbook](./nixie.md#add-nixies-model-secrets-to-impd) describes.
 3. After the merge, switch the host with `bun run ops:switch-host`, so the gateway has the route,
-   then dispatch the held `Deploy prod` run for the config. The new config restarts the unit, and a
-   reply still open past its stop wait sets the lost mark, so switch while no task works.
+   then dispatch the held `Deploy prod` run for the config. The same apply adds the profile's secret
+   to the grantable list of nixie's token, which the Pulumi program derives from the config. The new
+   config restarts the unit, and a reply still open past its stop wait sets the lost mark, so switch
+   while no task works.
 
 **CAUTION:** A successful reply whose usage the gateway can neither read nor bound with an estimate
 sets the lost mark, which stops every model call of nixie. Before you add a model from a new
@@ -330,7 +332,7 @@ model secret for the profile holds the same key, so the broker sends it on each 
 gateway refuses a plan request with any other key.
 
 **CAUTION:** The unit needs every route key file to start. A switch that adds a plan route before
-its key file exists stops the gateway, and with it every model call of nixie. Do steps 1 to 4 before
+its key file exists stops the gateway, and with it every model call of nixie. Do steps 1 to 3 before
 the switch.
 
 1. Create the item from a random key, which never reaches a command line or the screen:
@@ -364,31 +366,11 @@ the switch.
    Expect a table row for the name. nixie derives the name from the profile `gpt-6-luna`, the header
    `bearer` and the host `chatgpt.com`.
 
-4. Point nixie's token at the list that holds the new name. `--grantable` takes the whole list, and
-   a secret left out loses its grants on nixie's imps, so check the list first:
+4. Merge the PR that adds the route and the profile, then switch the host and dispatch the held
+   `Deploy prod` run, as step 3 of [Add a model profile](#add-a-model-profile) does. The apply
+   points nixie's token at the new name.
 
-   ```bash
-   (
-     set -euo pipefail
-     held="$(host_imp secret ls --json < /dev/null \
-       | jq -r '.[] | select(.name | startswith("nixie-model-")) | .name' | sort)"
-     differ="$(comm -3 <(printf '%s\n' "$secret_names" | sort) <(printf '%s\n' "$held"))"
-     if [ -n "$differ" ]; then
-       printf 'the lists differ, so nothing changed:\n%s\n' "$differ" >&2
-       exit 1
-     fi
-     host_imp token set nixie --grantable "$secrets" < /dev/null
-   )
-   ```
-
-   Expect the token's row. When the listing fails, or the lists differ, the block stops before
-   `token set` and changes nothing: add the missing secret, or the missing case in the script, and
-   run it again.
-
-5. Merge the PR that adds the route and the profile, then switch the host and dispatch the held
-   `Deploy prod` run, as step 3 of [Add a model profile](#add-a-model-profile) does.
-
-6. Read the login's status on the control listener:
+5. Read the login's status on the control listener:
 
    ```bash
    ssh root@geoffcloud bash -s <<'EOF'

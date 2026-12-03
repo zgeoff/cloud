@@ -25,18 +25,19 @@ host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
    it, add a fine-grained token with Contents read-only on the opted-in repositories and no other
    permission: `op read op://cloud/<github_item>/credential | host_imp secret add gh --kind github`.
 
-2. Add the model secret that each preview imp is granted, `preview-model-counted`, from the model
-   credential that nixie uses. Its upstream is the service's model route listener, which counts each
-   preview's spend as [the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes:
+2. Check that impd holds the model secret that each preview imp is granted,
+   `preview-model-counted`. The Pulumi program declares it from the model credential that nixie
+   uses, with the service's model route listener as its upstream, which counts each preview's spend
+   as [the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes
+   ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). When impd lacks
+   it, add it as
+   [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand) shows:
 
    ```bash
-   op read op://cloud/nixie-model-credential/credential | host_imp secret add preview-model-counted \
-     --kind custom --hosts api.anthropic.com --header authorization --scheme bearer \
-     --upstream http://10.88.0.1:18082
+   host_imp secret ls < /dev/null
    ```
 
-   Expect `host_imp secret ls` to list `preview-model-counted` with the host `api.anthropic.com`.
-   After a model credential rotation, run the same command with `--replace`.
+   Expect `preview-model-counted` with `api.anthropic.com -> http://10.88.0.1:18082`.
 
 3. Mint the service's impd token, which manages only the imps named `pv-*` and grants only `gh` and
    `preview-model-counted`, and write it to the host's encrypted secrets dataset without printing
@@ -46,7 +47,8 @@ host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
    ssh root@geoffcloud 'install -d -m 0700 /var/lib/tank-cloud/host-secrets/preview && podman exec imp-host impz token new preview --scope manage --imps "pv-*" --grantable gh,preview-model-counted | (umask 077 && cat > /var/lib/tank-cloud/host-secrets/preview/imp-token) && test -s /var/lib/tank-cloud/host-secrets/preview/imp-token && echo ok' < /dev/null
    ```
 
-   Expect `ok`.
+   Expect `ok`. The Pulumi program owns the token's grantable list: change the list in
+   `infra/impd/build-impd-token-specs.ts`, never with `impz token set`.
 
 4. Make the webhook secret, store it in the 1Password item `preview-webhook-secret` of the `cloud`
    vault, and send it to the host on SSH's standard input. Skip the `op item create` line when the

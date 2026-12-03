@@ -94,6 +94,74 @@ between sibling cgroups by weight, so under load the pods and k3s get the larger
 quiet host the imps use every core. impd's own weights for each imp's cgroup, inside the container,
 only order the imps among themselves.
 
+## Secrets and tokens in Pulumi
+
+The Pulumi program declares some of impd's broker secrets and named tokens in `infra/impd/`, through
+the `impz` provider of `@impz/pulumi`. It reaches impd's API at `dash.impz.geoff.cloud` with its own
+host-wide manage token, `cloud-prod-apply`, whose value sits in the 1Password item
+`impd-prod-apply-token`.
+
+| Kind   | Names the program declares                                                                                                                         |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| secret | `boxxy`, `boxxy-github-token`, `pepys-telemetry`, `op-connect`, `preview-model`, `preview-model-counted`, `github-imp-agents`, `linear-imp-agents` |
+| token  | `atc-cloud`, `nixie`, `preview`, `agent-image-build`                                                                                               |
+
+- An apply writes each secret's value from its 1Password item, through the `.env` variable that
+  names the item. A new value keeps the secret's grants. To rotate a value, change the item and its
+  copy in `cloud-deploy`, then [apply by hand](../../runbooks/workflows.md#apply-by-hand) from
+  `main`. The `Deploy prod` job applies only a new commit, so it never runs for a change in
+  1Password alone.
+- An apply sets each token's scope, imps, grantable list and image ref prefix. In a token's
+  grantable list, the program names each secret it declares by its Pulumi reference, and any other
+  secret, such as `gh` or `glm`, by its name.
+- The program declares each secret and token with an import of its name in impd, so it adopts the
+  one in impd. Add a missing one by hand before an apply. Each holder's copy of a token's value
+  comes from the mint in that holder's runbook. When impd lacks a token, mint it by hand with the
+  scope, imps and grantable list that `infra/impd/build-impd-token-specs.ts` declares. When impd
+  lacks a secret, add it by hand with the binding that `infra/impd/build-impd-secret-specs.ts`
+  declares, as [Add a declared secret by hand](#add-a-declared-secret-by-hand) shows. The next apply
+  adopts either.
+- nixie's grantable list holds the model secret of each profile in `deploy/nixie/config.yaml`, under
+  the names in [nixie's model secrets](../../runbooks/nixie.md#add-nixies-model-secrets-to-impd).
+  Add a new profile's secret to impd before its change merges: impd refuses a grantable list that
+  names a missing secret, and the apply fails.
+- When a secret or token leaves the program, the apply leaves it in impd.
+
+A change of a token's scope or imps replaces the token. impd mints a new value that only Pulumi's
+state holds, and every holder of the old value fails, so the apply job's guard holds the replace.
+
+### Add a declared secret by hand
+
+`host_imp` is the helper at the top of [Previews](../../runbooks/preview.md). Read the value from
+the 1Password item that `.env` names for the secret, and send it on stdin. A static binding with one
+rule takes the rule's host, its upstream when it has one, and `--identity` when the rule asks for an
+identity token:
+
+```bash
+op read --no-newline op://cloud/<item>/credential | host_imp secret add <secret_name> \
+  --kind static --hosts <host> --header authorization --scheme bearer \
+  --upstream <upstream_url> --identity
+```
+
+Leave out `--upstream` or `--identity` when the declared rule has none. For a secret whose binding
+is the `github` preset, run `host_imp secret add <secret_name> --kind github` with the value on
+stdin.
+
+### A change to a secret's binding
+
+**CAUTION:** A change to any field of a secret's binding rebinds the secret, an upstream's port
+included. impd deletes every grant of the secret and gives it a new generation.
+
+The same apply adds the secret again to the grantable list of each token in the program that names
+it. Nothing outside the program gets it back. Before the apply, record which imps hold the secret
+with `impz secret ls --json`. After the apply:
+
+1. Grant the secret again to each imp that held it, such as the atc daemon's harness imps, with
+   `impz grant <imp_name> <secret_name>`.
+2. Fix each token outside the program that lists the secret. `impz token ls --json` names the secret
+   in the token's `staleGrantable` list. Set the token's whole list again with
+   `impz token set <token_name> --grantable '<grantable_list>'`.
+
 ## Images on the pool
 
 impd keeps its images on `tank/imp`, which shares the pool with the encrypted datasets and the k3s
