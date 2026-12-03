@@ -2,7 +2,7 @@
 # bats file_tags=suite:alert-rules
 # Test for run-promtool-test.sh: run_promtool_test runs the pinned promtool's rule tests from the
 # case's config directory, printing its output and returning its exit status, for a passing test
-# and a failing one.
+# and a failing one, and for a tools folder that is missing.
 #
 #   bash scripts/run-bats.sh alert-rules
 #   CASE='failing' bash scripts/run-bats.sh alert-rules
@@ -17,7 +17,7 @@ setup() {
   # fixed, so the files the cases write do not depend on the caller's umask
   umask 022
   tree="$BATS_TEST_TMPDIR"
-    mkdir "$tree/config"
+  mkdir "$tree/config"
 }
 
 teardown() {
@@ -42,4 +42,16 @@ teardown() {
   run -1 run_promtool_test "$tree/config" test.json
 
   assert_line '  FAILED:'
+}
+
+@test "it returns 1 and names the missing folder, whatever promtool the PATH holds" {
+  mkdir "$tree/path"
+  printf '#!/bin/sh\nexit 0\n' > "$tree/path/promtool"
+  chmod +x "$tree/path/promtool"
+  PATH="$tree/path:$PATH"
+  export ALERT_TOOLS_DIR="$tree/absent"
+
+  run -1 run_promtool_test "$tree/config" test.json
+
+  assert_output "use_alert_tools: $tree/absent/bin is missing; run bun scripts/install-alert-tools.ts"
 }

@@ -5,7 +5,9 @@
 # the command with FIXTURE_RUN (that id), FIXTURE_GATEWAY_IMAGE and FIXTURE_BACKUP_IMAGE
 # in its environment, removes both images, and returns the command's exit status. When
 # a build fails it prints "FAIL the images did not build …" and the build log indented to
-# stdout, runs nothing, and returns 1. The release fetch runs gh with GH_TELEMETRY=0,
+# stdout, runs nothing, and returns 1. With KEEP_FIXTURE_IMAGES_TO set to a file, it also saves both
+# images there under the names cloud/atc-gateway-image and cloud/atc-gateway-backup-image, before it
+# runs the command, so a job ships the bytes that the command went on to test. The release fetch runs gh with GH_TELEMETRY=0,
 # DO_NOT_TRACK=1 and GH_NO_UPDATE_NOTIFIER=1, so a test build sends gh's telemetry and
 # update check nowhere; only the pinned release download leaves the machine.
 #
@@ -25,7 +27,7 @@ with_fixture_images() (
   FIXTURE_BACKUP_IMAGE="atc-gateway-backup:fixture-$FIXTURE_RUN"
   export FIXTURE_RUN FIXTURE_GATEWAY_IMAGE FIXTURE_BACKUP_IMAGE
   work="$(mktemp -d)"
-  trap 'docker rmi -f "$FIXTURE_GATEWAY_IMAGE" "$FIXTURE_BACKUP_IMAGE" > /dev/null 2>&1 || true; rm -rf "$work" || true' EXIT
+  trap 'docker rmi -f "$FIXTURE_GATEWAY_IMAGE" "$FIXTURE_BACKUP_IMAGE" cloud/atc-gateway-image cloud/atc-gateway-backup-image > /dev/null 2>&1 || true; rm -rf "$work" || true' EXIT
   # shellcheck disable=SC2153 # BASE_IMAGE and RESTIC_IMAGE come from versions.env
   if ! {
     GH_TELEMETRY=0 DO_NOT_TRACK=1 GH_NO_UPDATE_NOTIFIER=1 "$repo/scripts/fetch-atc-release.sh" "$work/context" &&
@@ -41,6 +43,11 @@ with_fixture_images() (
     return 1
   fi
   echo "built $FIXTURE_GATEWAY_IMAGE and $FIXTURE_BACKUP_IMAGE"
+  if [ -n "${KEEP_FIXTURE_IMAGES_TO:-}" ]; then
+    docker tag "$FIXTURE_GATEWAY_IMAGE" cloud/atc-gateway-image
+    docker tag "$FIXTURE_BACKUP_IMAGE" cloud/atc-gateway-backup-image
+    docker save -o "$KEEP_FIXTURE_IMAGES_TO" cloud/atc-gateway-image cloud/atc-gateway-backup-image
+  fi
   "$@" || status=$?
   return "$status"
 )

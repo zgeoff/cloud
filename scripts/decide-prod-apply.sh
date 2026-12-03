@@ -7,14 +7,16 @@
 # The revision is REVISION, the commit the main run tested, and must be on origin/main. A commit
 # the tag already holds or descends from, as for a rerun of an old run or a run that waited behind
 # a newer commit's apply, needs no apply. Otherwise it needs one when a commit after the tag
-# changes a Pulumi input: a path under infra, deploy, provider, sdk or packages/topology. When no
-# apply is needed, it says so on stdout and in $GITHUB_STEP_SUMMARY.
+# changes a Pulumi input: a path under infra, deploy, provider, sdk or packages/topology, or when
+# the run built an image that the stack does not hold (IMAGES_CHANGED=true, from
+# scripts/deploy/run-plan-image-deploy.ts). When no apply is needed, it says so on stdout and in
+# $GITHUB_STEP_SUMMARY.
 #
 # A commit off main and a tag that has left main fail the run with exit 1; a tag git cannot
 # resolve fails it with git's status, so the job never skips an apply it cannot decide. A missing
 # variable is a usage error (exit 2).
 #
-#   REVISION=<commit> bash scripts/decide-prod-apply.sh
+#   REVISION=<commit> [IMAGES_CHANGED=true] bash scripts/decide-prod-apply.sh
 #
 # It also reads GITHUB_OUTPUT and GITHUB_STEP_SUMMARY, and runs in the checkout, with the full
 # history and tags.
@@ -43,12 +45,13 @@ elif ! git merge-base --is-ancestor "$deployed" "$revision"; then
   exit 1
 else
   # the inputs of the Pulumi program; a change to anything else, such as the docs, leaves the tag
-  if git diff --quiet "$deployed" "$revision" -- infra deploy provider sdk packages/topology; then
+  if [ "${IMAGES_CHANGED:-false}" != true ] &&
+    git diff --quiet "$deployed" "$revision" -- infra deploy provider sdk packages/topology; then
     apply=false
   else
     apply=true
   fi
-  reason="No commit after deployed/prod at $deployed up to $revision changes a Pulumi input, so nothing applied."
+  reason="No commit after deployed/prod at $deployed up to $revision changes a Pulumi input, and the stack holds every image the run built, so nothing applied."
 fi
 {
   echo "apply=$apply"

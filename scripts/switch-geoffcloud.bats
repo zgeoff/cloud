@@ -861,7 +861,7 @@ EOF
     bash scripts/switch-geoffcloud.sh
 
   assert_stderr - << EOF
-no green Main run covers ${commit:0:7}; wait for the run of its merge, or start one with \`bun run ops:main-run\` and switch once it passes
+no green Main run covers ${commit:0:7}; wait for the push run of its merge, rerun it if a job failed for a reason outside the commit, or wait for the nightly run, and switch once it passes
 EOF
   refute_output
 
@@ -894,7 +894,7 @@ EOF
     bash scripts/switch-geoffcloud.sh
 
   assert_stderr - << EOF
-no green Main run covers ${commit:0:7}; wait for the run of its merge, or start one with \`bun run ops:main-run\` and switch once it passes
+no green Main run covers ${commit:0:7}; wait for the push run of its merge, rerun it if a job failed for a reason outside the commit, or wait for the nightly run, and switch once it passes
 EOF
   refute_output
 

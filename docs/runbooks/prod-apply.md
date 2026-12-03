@@ -10,15 +10,16 @@ held one.
 
 ## What holds what
 
-| Where                                         | Holds                                                                                                          |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| the 1Password vault `cloud-deploy`            | a copy of each item `.env` references, under the same item and field names                                     |
-| a 1Password service account                   | read access to `cloud-deploy` only                                                                             |
-| the GitHub environment `release`              | the branch policy `main`; the secret `OP_SERVICE_ACCOUNT_TOKEN`, the account's token                           |
-| the `release` environment's variables         | `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE`, the federated identity's two values                            |
-| a Tailscale federated identity (made by hand) | scope Auth Keys (write), tag `tag:cloud-deploy`, trusted for the `release` environment                         |
-| the tailnet policy (Pulumi)                   | the tag `tag:cloud-deploy`, owned by admins and itself; its grants, to k3s's API, Grafana and impd             |
-| the tag `deployed/prod`                       | the last revision applied, lightweight, set once by hand in step 5, then moved only by the job after it passes |
+| Where                                            | Holds                                                                                                          |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| the 1Password vault `cloud-deploy`               | a copy of each item `.env` references, under the same item and field names                                     |
+| a 1Password service account                      | read access to `cloud-deploy` only                                                                             |
+| the GitHub environment `release`                 | the branch policy `main`; the secret `OP_SERVICE_ACCOUNT_TOKEN`, the account's token                           |
+| the `release` environment's variables            | `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE`, the federated identity's two values                            |
+| a Tailscale federated identity (made by hand)    | scope Auth Keys (write), tag `tag:cloud-deploy`, trusted for the `release` environment                         |
+| the tailnet policy (Pulumi)                      | the tag `tag:cloud-deploy`, owned by admins and itself; its grants, to k3s's API, Grafana and impd             |
+| the tag `deployed/prod`                          | the last revision applied, lightweight, set once by hand in step 5, then moved only by the job after it passes |
+| the deployments of the environment `prod-images` | one record for each apply: the revision and the images it shipped, written by the job after the apply          |
 
 ## Set up the job
 
@@ -49,6 +50,24 @@ Do these once, in order. Steps 1 to 3 need no change to the repo.
 
 The next push to `main` that changes a Pulumi input runs the whole job. Until step 5, every run
 fails at its decision with `fatal: Needed a single revision`.
+
+## The images an apply ships
+
+The `store-images` job of the run pushes the files, pepys and boxxy images the run tested, and
+outputs each one's tag and digest. The `deploy` job writes those references over the `image:` pins
+of `infra/Pulumi.prod.yaml` in its checkout of the revision, so the preview, the apply and the drift
+check after it all use the images of the run. It fails the run at its first step when the job output
+no reference for one, and never applies the checked-in pin in its place. When an image differs from
+the one the stack holds, the job applies, even for a commit that changes no Pulumi input.
+
+After the apply, the job records the revision and the images as a deployment of the environment
+`prod-images`. The first drift check of the next run reads them, while `deployed/prod` still names
+that revision, and writes them over the pins of the deployed revision's checkout. For a revision
+that someone applied by hand, or one with no record, the check reads the checked-in pins.
+
+A by-hand apply ships the pins in `infra/Pulumi.prod.yaml`, whatever the last run shipped. The next
+push's run then ships its own images again. The host's scheduled drift check also reads the
+checked-in pins, so it reports an image that a run shipped and the file does not name.
 
 ## Set deployed/prod once
 

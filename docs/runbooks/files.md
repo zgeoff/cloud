@@ -28,11 +28,12 @@ session: `CLOUD_FILES_URL`, the service's `/api/files` address, and `CLOUD_FILES
 
 ## Deploy the first time
 
-**CAUTION:** The first apply adds a public route. Its `Main` run holds on the tunnel route change
-until the owner approves it; see [the prod apply job](./prod-apply.md).
+**CAUTION:** The first apply adds a public route. The `deploy` job of its `Main` run holds on the
+tunnel route change, so the owner applies it by hand; see [the prod apply job](./prod-apply.md).
 
-1. Merge the service. The `files image` workflow publishes `ghcr.io/zgeoff/cloud-files:<commit>`
-   from `main`. Take the digest from its run summary.
+1. Merge the service. The `images` job of the `Main` run on `main` tests the image, and its
+   `store-images` job publishes `ghcr.io/zgeoff/cloud-files:<commit>`. Take the digest from the
+   run's summary.
 2. Create the three items in the `cloud` vault, then copy each into `cloud-deploy`. Mint the owner
    token as 32 random bytes in hex:
 
@@ -66,7 +67,9 @@ until the owner approves it; see [the prod apply job](./prod-apply.md).
    StatefulSet and backup CronJob, the shared tunnel's rule for `files.geoff.cloud` and its proxied
    record, and changes nothing else.
 
-4. Merge the PR, and approve the held `Main` run once its plan matches the preview.
+4. Merge the PR. The `deploy` job of the `Main` run holds the plan, so check the held plan against
+   the preview, then apply it by hand, as [Answer a held run](./prod-apply.md#answer-a-held-run)
+   says.
 5. Check that the pod is up:
 
    ```bash
@@ -117,13 +120,15 @@ Expect a JSON body with the file's `url`. `expires` takes `7d` (the default), `3
        nixie: <digest>
    ```
 
-3. Merge it. the `deploy` job replaces the hash Secret `files-tokens` and rolls `files-0`.
+3. Merge it. The `deploy` job replaces the hash Secret `files-tokens` and rolls `files-0`.
 
 ## Upgrade the service
 
-1. Merge the change. The `files image` workflow publishes the new commit's image.
-2. In a PR, set `files.image` in `infra/Pulumi.prod.yaml` to the new tag and digest.
-3. Merge it. the `deploy` job rolls `files-0`; the service is down for the restart.
+1. Merge the change. The `store-images` job of the `Main` run publishes the new commit's image, and
+   the `deploy` job of that run rolls `files-0` with it, by the digest the run published. The
+   service is down for the restart.
+2. When a by-hand apply must ship this image, set `files.image` in `infra/Pulumi.prod.yaml` to the
+   tag and digest from the run's summary, in a PR.
 
 ## Revoke a token
 

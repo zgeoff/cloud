@@ -135,8 +135,10 @@ docs/
 - The NixOS checks gate the switch, not the merge: the script refuses a commit unless a green push
   or scheduled `Main` run on `main` covers it, which is the run of the commit, or of an ancestor
   with no NixOS input changed since. The checks run in the `nixos-checks` job of that run, after the
-  merge, so a switch waits for the merge's run. Run `bun run ops:main-run` when no run covers the
-  commit, and never switch around the gate.
+  merge, so a switch waits for the merge's run. A dispatched run covers nothing: when no run covers
+  the commit, follow
+  [Check the host before a switch](docs/runbooks/workflows.md#check-the-host-before-a-switch), and
+  never switch around the gate.
 - Before a switch that changes imp, copy impd's database with
   `bash scripts/copy-impd-db.sh <label>`. It takes a `VACUUM INTO` copy inside imp-host while impd
   runs, and records its integrity check, schema migration and imp version in `COPY-INFO`. Never tar
@@ -167,6 +169,9 @@ docs/
   `deleteBeforeReplace: true`, or its replacement fails on the taken name. For the reason, see
   [the apply job](docs/architecture/infrastructure-as-code.md#the-apply-job).
 
+- The `deploy` job ships the files, pepys and boxxy images that its own run built, by digest. A
+  by-hand apply ships the pins in `infra/Pulumi.prod.yaml`, so read
+  [The images an apply ships](docs/runbooks/prod-apply.md#the-images-an-apply-ships) first.
 - Never run `bun run up` while the `deploy` job of a `Main` run of a push is running.
 - Apply by hand inside the same bracket, in this order, and record both drift results:
   1. `bun run drift` from a clean checkout of the `deployed/prod` tag.

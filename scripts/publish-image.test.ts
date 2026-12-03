@@ -5,11 +5,12 @@ import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
 
 function setupTest() {
   let lookup: StubAnswer | undefined;
-  let versions = 'PEPYS_RELEASE=v0.4.0\n';
+  let versions = 'PEPYS_RELEASE=v0.4.0\nGATEWAY_IMAGE_TAG=2.27.0\nBACKUP_IMAGE_TAG=2.24.0-r2\n';
   const commit = '0123456789abcdef0123456789abcdef01234567';
   const digest = `sha256:${'1'.repeat(64)}`;
   const missing = { exitCode: 1, stderr: 'manifest unknown' };
   const summary: string[] = [];
+  const outputs: string[] = [];
   const errors: string[] = [];
 
   const answers: StubHandler = (call) => {
@@ -17,6 +18,10 @@ function setupTest() {
 
     if (verb === 'manifest') {
       return lookup ?? missing;
+    }
+
+    if (verb === 'buildx') {
+      return { stdout: `${digest}\n` };
     }
 
     if (verb === 'inspect') {
@@ -34,14 +39,15 @@ function setupTest() {
         env: {
           GH_TOKEN: 'dummy-token',
           GITHUB_ACTOR: 'octocat',
+          GITHUB_OUTPUT: 'output',
           GITHUB_SHA: commit,
           GITHUB_STEP_SUMMARY: 'summary',
           ...env,
         },
         run: stub.run,
         readText: () => Promise.resolve(versions),
-        appendText: (_path, text) => {
-          summary.push(text);
+        appendText: (path, text) => {
+          (path === 'output' ? outputs : summary).push(text);
 
           return Promise.resolve();
         },
@@ -55,6 +61,7 @@ function setupTest() {
   return {
     stub,
     summary,
+    outputs,
     errors,
     run,
     commit,
@@ -68,7 +75,7 @@ function setupTest() {
   };
 }
 
-test('it tags the kept image with the commit, pushes it and records its digest', async () => {
+test('it tags the kept image with the commit, pushes it and outputs its reference with the digest', async () => {
   const ctx = setupTest();
   const ref = `ghcr.io/zgeoff/cloud-files:${ctx.commit}`;
 
@@ -78,14 +85,15 @@ test('it tags the kept image with the commit, pushes it and records its digest',
 
   expect(ctx.stub.calls.map((call) => call.argv)).toStrictEqual([
     ['docker', 'login', 'ghcr.io', '-u', 'octocat', '--password-stdin'],
-    ['docker', 'tag', 'cloud/files-image', ref],
     ['docker', 'manifest', 'inspect', ref],
+    ['docker', 'tag', 'cloud/files-image', ref],
     ['docker', 'push', ref],
     ['docker', 'inspect', '--format', '{{index .RepoDigests 0}}', ref],
   ]);
 
   expect(ctx.stub.calls[0]?.stdin).toBe('dummy-token');
   expect(ctx.summary).toStrictEqual([`${ref}: ghcr.io/zgeoff/cloud-files@${ctx.digest}\n`]);
+  expect(ctx.outputs).toStrictEqual([`image=${ref}@${ctx.digest}\n`]);
   expect(ctx.errors).toStrictEqual([]);
 });
 
@@ -96,7 +104,7 @@ test('it names the pepys tag by the pinned release and the first 12 digits of th
 
   expect(exitCode).toBe(0);
 
-  expect(ctx.stub.calls[1]?.argv).toStrictEqual([
+  expect(ctx.stub.calls[2]?.argv).toStrictEqual([
     'docker',
     'tag',
     'cloud/pepys-image',
@@ -104,7 +112,7 @@ test('it names the pepys tag by the pinned release and the first 12 digits of th
   ]);
 });
 
-test('it skips a published tag and pushes nothing', async () => {
+test('it skips a published tag, pushes nothing and outputs the digest the registry holds', async () => {
   const ctx = setupTest();
 
   ctx.setLookup({ stdout: '{"digest":"sha256:3333"}' });
@@ -114,8 +122,9 @@ test('it skips a published tag and pushes nothing', async () => {
   const exitCode = await ctx.run(['agent']);
 
   expect(exitCode).toBe(0);
-  expect(ctx.stub.calls.map((call) => call.argv[1])).toStrictEqual(['login', 'tag', 'manifest']);
+  expect(ctx.stub.calls.map((call) => call.argv[1])).toStrictEqual(['login', 'manifest', 'buildx']);
   expect(ctx.summary).toStrictEqual([`${ref}: already published, not replaced\n`]);
+  expect(ctx.outputs).toStrictEqual([`image=${ref}@${ctx.digest}\n`]);
 });
 
 test('it stops without a push on a lookup it cannot read', async () => {
@@ -128,13 +137,24 @@ test('it stops without a push on a lookup it cannot read', async () => {
   const exitCode = await ctx.run(['boxxy']);
 
   expect(exitCode).toBe(1);
-  expect(ctx.stub.calls.map((call) => call.argv[1])).toStrictEqual(['login', 'tag', 'manifest']);
+  expect(ctx.stub.calls.map((call) => call.argv[1])).toStrictEqual(['login', 'manifest']);
 
   expect(ctx.errors).toStrictEqual([
     `cannot tell whether ${ref} exists: dial tcp: lookup ghcr.io: no such host\n`,
   ]);
 
   expect(ctx.summary).toStrictEqual([]);
+  expect(ctx.outputs).toStrictEqual([]);
+});
+
+test('it requires the output file', async () => {
+  const ctx = setupTest();
+
+  const exitCode = await ctx.run(['files'], { GITHUB_OUTPUT: '' });
+
+  expect(exitCode).toBe(2);
+  expect(ctx.errors).toStrictEqual(['publish-image: set GITHUB_OUTPUT, as the workflow sets it\n']);
+  expect(ctx.stub.calls).toStrictEqual([]);
 });
 
 test('it refuses a commit that is not a full hash, before any docker call', async () => {
@@ -163,7 +183,10 @@ test('it refuses an image it does not know', async () => {
   const exitCode = await ctx.run(['nixie']);
 
   expect(exitCode).toBe(2);
-  expect(ctx.errors).toStrictEqual(['usage: publish-image.ts <agent|files|boxxy|pepys>\n']);
+
+  expect(ctx.errors).toStrictEqual([
+    'usage: publish-image.ts <agent|files|boxxy|pepys|gateway|gateway-backup>\n',
+  ]);
 });
 
 test('it refuses a pepys release pin that is not a version', async () => {
@@ -176,4 +199,58 @@ test('it refuses a pepys release pin that is not a version', async () => {
   expect(exitCode).toBe(1);
   expect(ctx.errors).toStrictEqual(['PEPYS_RELEASE must be v<major>.<minor>.<patch>: latest\n']);
   expect(ctx.stub.calls).toStrictEqual([]);
+});
+
+test.each([
+  ['gateway', 'cloud/atc-gateway-image', 'ghcr.io/zgeoff/atc-gateway:2.27.0'],
+  [
+    'gateway-backup',
+    'cloud/atc-gateway-backup-image',
+    'ghcr.io/zgeoff/atc-gateway-backup:2.24.0-r2',
+  ],
+])('it pushes the kept %s image under the tag that versions.env pins', async (kind, local, ref) => {
+  const ctx = setupTest();
+
+  const exitCode = await ctx.run([kind]);
+
+  expect(exitCode).toBe(0);
+  expect(ctx.stub.calls[2]?.argv).toStrictEqual(['docker', 'tag', local, ref]);
+  expect(ctx.outputs).toStrictEqual([`image=${ref}@${ctx.digest}\n`]);
+});
+
+test('it fails without a push when the kept image is missing', async () => {
+  const ctx = setupTest();
+
+  const stub = buildStubRunner((call) => {
+    if (call.argv[1] === 'manifest') {
+      return { exitCode: 1, stderr: 'manifest unknown' };
+    }
+
+    return call.argv[1] === 'tag'
+      ? { exitCode: 1, stderr: 'No such image: cloud/atc-gateway-image\n' }
+      : {};
+  });
+
+  const exitCode = await publishImage(
+    {
+      env: {
+        GH_TOKEN: 'dummy-token',
+        GITHUB_ACTOR: 'octocat',
+        GITHUB_OUTPUT: 'output',
+        GITHUB_SHA: ctx.commit,
+        GITHUB_STEP_SUMMARY: 'summary',
+      },
+      run: stub.run,
+      readText: () => Promise.resolve('GATEWAY_IMAGE_TAG=2.27.0\n'),
+      appendText: () => Promise.resolve(),
+      printErr: (text) => {
+        ctx.errors.push(text);
+      },
+    },
+    ['gateway'],
+  );
+
+  expect(exitCode).toBe(1);
+  expect(stub.calls.map((call) => call.argv[1])).toStrictEqual(['login', 'manifest', 'tag']);
+  expect(ctx.errors).toStrictEqual(['No such image: cloud/atc-gateway-image\n']);
 });

@@ -89,7 +89,8 @@ and removes each file that the restored database does not list.
 
 ## Deployment
 
-The `files image` workflow builds the service into one binary on a distroless base and publishes it
-from `main` to GHCR. The Pulumi program deploys it only when stack config `files` holds the image's
-digest and the public hostname, so the deploy needs the owner's change to stack config. The pod runs
-as a nonroot user on a read-only root filesystem with every capability dropped.
+The `images` job of the `Main` workflow builds the service into one binary on a distroless base and
+tests it, and the `store-images` job publishes it from `main` to GHCR. The Pulumi program deploys it
+only when stack config `files` holds the image's digest and the public hostname, so the deploy needs
+the owner's change to stack config. The pod runs as a nonroot user on a read-only root filesystem
+with every capability dropped.

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { $ } from 'bun';
 import { z } from 'zod';
+import { stackImages } from './scripts/deploy/constants.ts';
 
 async function setupTest() {
   const names = z.array(z.string());
@@ -18,6 +19,7 @@ async function setupTest() {
     if: z.union([z.string(), z.boolean()]).optional(),
     needs: z.union([z.string(), names]).optional(),
     environment: z.string().optional(),
+    permissions: z.record(z.string(), z.string()).optional(),
   });
 
   const workflowSchema = z.object({ jobs: z.record(z.string(), jobSchema) });
@@ -25,7 +27,11 @@ async function setupTest() {
   const root = import.meta.dir;
   const read = (path: string) => Bun.YAML.parse(readFileSync(join(root, path), 'utf8'));
   const ci = ciSchema.parse(read('.github/ci.yml'));
-  const main = workflowSchema.parse(read('.github/workflows/main.yml'));
+  const mainWorkflow = read('.github/workflows/main.yml');
+  const main = workflowSchema.parse(mainWorkflow);
+
+  // each job of main.yml as the YAML holds it, for the keys that the checks above do not name
+  const jobs = z.object({ jobs: z.record(z.string(), z.unknown()) }).parse(mainWorkflow).jobs;
   const pr = workflowSchema.parse(read('.github/workflows/pr.yml'));
   const pkgText = readFileSync(join(root, 'package.json'), 'utf8');
   const pkg = packageSchema.parse(JSON.parse(pkgText));
@@ -46,6 +52,7 @@ async function setupTest() {
   return {
     ci,
     main,
+    jobs,
     pr,
     pkg,
     slowTests,
@@ -53,9 +60,11 @@ async function setupTest() {
     releaseJobs,
     files: listing.split('\n').filter(Boolean),
 
-    // every job of main.yml that the deploy job waits for; the pin job opens a pull request after
-    // the images and ships nothing
-    testJobs: [...gateJobs, ...gatedJobs].filter((name) => name !== 'pin-atc-gateway-images'),
+    // every job of main.yml that the deploy job waits for; the pin job opens a pull request, and
+    // the cache job removes old caches, and neither tests nor ships anything
+    testJobs: [...gateJobs, ...gatedJobs].filter(
+      (name) => !['pin-atc-gateway-images', 'remove-stale-store-caches'].includes(name),
+    ),
 
     // true when the push test is a whole term of the condition's `&&` chain, and no `||` joins the
     // chain's terms
@@ -212,3 +221,98 @@ test('it lists only paths that match a file of the checkout', async () => {
 
   expect(unmatched).toStrictEqual([]);
 });
+
+test('it runs the gateway fixture on a change to each repo file that its image builder reads', async () => {
+  const ctx = await setupTest();
+
+  const builder = readFileSync(
+    join(import.meta.dir, 'scripts/src/test-utils/shell/with-fixture-images.sh'),
+    'utf8',
+  );
+
+  const read = [...builder.matchAll(/\$repo\/(?<path>[\w./-]+)/gu)]
+    .map((match) => match.groups?.['path'] ?? '')
+    .filter((path) => ctx.files.includes(path));
+
+  const entry = ctx.ci['slow-tests']['test-atc-gateway-fixture'];
+  const globs = typeof entry === 'object' ? entry['run-when-changed'] : [];
+  const uncovered = read.filter((path) => !globs.some((glob) => new Bun.Glob(glob).match(path)));
+
+  expect(read).toContain('packages/topology/constants.json');
+  expect(uncovered).toStrictEqual([]);
+});
+
+test('it gives a write permission only to a job that runs on a push', async () => {
+  const ctx = await setupTest();
+
+  const writers = Object.entries(ctx.main.jobs).filter(([, job]) =>
+    Object.values(job.permissions ?? {}).includes('write'),
+  );
+
+  expect(writers.map(([name]) => name).toSorted()).toStrictEqual([
+    'deploy',
+    'remove-stale-store-caches',
+    'store-images',
+  ]);
+
+  expect(writers.filter(([, job]) => !ctx.isPushOnly(job.if))).toStrictEqual([]);
+});
+
+test('it gives the store job alone the token that writes packages, and no job a registry token before it', async () => {
+  const ctx = await setupTest();
+
+  const holders = Object.entries(ctx.main.jobs)
+    .filter(([, job]) => job.permissions?.['packages'] === 'write')
+    .map(([name]) => name);
+
+  expect(holders).toStrictEqual(['store-images']);
+  expect(ctx.isPushOnly(ctx.main.jobs['store-images']?.if)).toBe(true);
+});
+
+test('it reads a secret of the repo in a job of the release environment only', async () => {
+  const ctx = await setupTest();
+
+  const readers = Object.entries(ctx.jobs).filter(([, job]) =>
+    /secrets\.(?!GITHUB_TOKEN)\w+/u.test(JSON.stringify(job)),
+  );
+
+  expect(readers.map(([name]) => name).toSorted()).toStrictEqual([
+    'deploy',
+    'deploy-check',
+    'pin-atc-gateway-images',
+  ]);
+
+  const outside = readers.filter(([name]) => ctx.main.jobs[name]?.environment !== 'release');
+
+  expect(outside).toStrictEqual([]);
+});
+
+test('it makes the store job wait for every image test, and the pin job wait for the store job', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.main.jobs['store-images']?.needs).toStrictEqual(
+    expect.arrayContaining(['test-agent-image', 'test-atc-gateway-fixture', 'images']),
+  );
+
+  expect(ctx.main.jobs['pin-atc-gateway-images']?.needs).toStrictEqual(
+    expect.arrayContaining(['store-images']),
+  );
+});
+
+test.each(stackImages.map((image) => [image.name, image.env] as const))(
+  'it gives deploy the %s image that the store job outputs, as %s, in its plan, pin and record steps',
+  async (name, env) => {
+    const ctx = await setupTest();
+
+    const storeOutputs = z
+      .object({ outputs: z.record(z.string(), z.string()) })
+      .parse(ctx.jobs['store-images']).outputs;
+
+    const deployText = JSON.stringify(ctx.jobs['deploy']);
+    const passed = `${env}":"\${{ needs.store-images.outputs.${name}-image }}`;
+
+    expect(ctx.main.jobs['deploy']?.needs).toStrictEqual(expect.arrayContaining(['store-images']));
+    expect(Object.keys(storeOutputs)).toContain(`${name}-image`);
+    expect(deployText.split(passed)).toHaveLength(4);
+  },
+);

@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, readdir, readlink, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { installAlertTools } from './install-alert-tools.ts';
 import type { StubHandler } from './src/test-utils/build-stub-runner.ts';
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
@@ -65,11 +65,11 @@ async function setupTest() {
     chart,
     downloads,
     errors,
-    run: async (served: Uint8Array | Error) => {
+    run: async (served: Uint8Array | Error, toolsDir: string = cache) => {
       const stub = buildStubRunner(handler);
 
       const exitCode = await installAlertTools({
-        env: { ALERT_TOOLS_DIR: cache },
+        env: { ALERT_TOOLS_DIR: toolsDir },
         run: stub.run,
         pins,
         download: (url) => {
@@ -160,4 +160,13 @@ test('it refuses a chart archive that does not match its pinned checksum', async
   expect(result.exitCode).toBe(1);
   expect(ctx.errors[0]).toContain('does not match its pinned SHA-256');
   expect(charts).toStrictEqual([]);
+});
+
+test('it links to absolute paths when the cache folder is relative', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.run(ctx.archive, relative(process.cwd(), ctx.cache));
+  const link = await readlink(join(ctx.cache, 'bin', 'promtool'));
+
+  expect(result.exitCode).toBe(0);
+  expect(link).toBe(join(ctx.cache, 'prometheus-1.0.0', 'promtool'));
 });

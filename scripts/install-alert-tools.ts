@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { Runner } from './run-process.ts';
 import { runProcess } from './run-process.ts';
 
@@ -70,7 +70,9 @@ export async function installAlertTools(
 ): Promise<number> {
   const env = options.env;
   const home = env['XDG_CACHE_HOME'] ?? join(homedir(), '.cache');
-  const cache = env['ALERT_TOOLS_DIR'] ?? join(home, 'cloud-alert-tools');
+
+  // absolute, so the links resolve from any folder: a relative target would resolve under bin/
+  const cache = resolve(env['ALERT_TOOLS_DIR'] ?? join(home, 'cloud-alert-tools'));
 
   await mkdir(join(cache, 'bin'), { recursive: true });
 

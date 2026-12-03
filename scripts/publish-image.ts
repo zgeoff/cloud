@@ -21,13 +21,24 @@ const targets: Readonly<Record<string, ImageTarget>> = {
   files: { local: 'cloud/files-image', repository: 'ghcr.io/zgeoff/cloud-files' },
   boxxy: { local: 'cloud/boxxy-image', repository: 'ghcr.io/zgeoff/cloud-boxxy' },
   pepys: { local: 'cloud/pepys-image', repository: 'ghcr.io/zgeoff/cloud-pepys' },
+  gateway: { local: 'cloud/atc-gateway-image', repository: 'ghcr.io/zgeoff/atc-gateway' },
+  'gateway-backup': {
+    local: 'cloud/atc-gateway-backup-image',
+    repository: 'ghcr.io/zgeoff/atc-gateway-backup',
+  },
 };
 
-const requiredNames = ['GH_TOKEN', 'GITHUB_ACTOR', 'GITHUB_SHA', 'GITHUB_STEP_SUMMARY'] as const;
+const requiredNames = [
+  'GH_TOKEN',
+  'GITHUB_ACTOR',
+  'GITHUB_OUTPUT',
+  'GITHUB_SHA',
+  'GITHUB_STEP_SUMMARY',
+] as const;
 
 // Pushes the image that the run's test kept to GHCR, unless its tag is already published: a
 // published tag is immutable, so only a registry that confirms the tag missing is a reason to push.
-// The step summary records the pushed reference with its digest, which the stack config's pin takes.
+// The step output `image` holds `<repository>:<tag>@sha256:<digest>`, which the deploy job ships.
 export async function publishImage(
   options: Readonly<PublishImageOptions>,
   args: readonly string[],
@@ -72,6 +83,10 @@ async function readTag(
   kind: string,
   sha: string,
 ): Promise<string | Error> {
+  if (kind === 'gateway' || kind === 'gateway-backup') {
+    return readPinnedTag(options, kind);
+  }
+
   if (kind !== 'pepys') {
     return sha;
   }
@@ -86,34 +101,42 @@ async function readTag(
     : `${version}-${sha.slice(0, 12)}`;
 }
 
+// the tag that images/atc-gateway/versions.env pins for the image: a release, not the commit
+async function readPinnedTag(
+  options: Readonly<PublishImageOptions>,
+  kind: 'gateway' | 'gateway-backup',
+): Promise<string | Error> {
+  const name = kind === 'gateway' ? 'GATEWAY_IMAGE_TAG' : 'BACKUP_IMAGE_TAG';
+
+  const versions = await options.readText('images/atc-gateway/versions.env');
+
+  const tag = new RegExp(`^${name}=(?<tag>.*)$`, 'mu').exec(versions)?.groups?.['tag'] ?? '';
+
+  return /^[\w.-]+$/u.test(tag) ? tag : new Error(`${name} must be a tag: ${tag}`);
+}
+
 async function pushImage(
   options: Readonly<PublishImageOptions>,
   target: ImageTarget,
   ref: string,
 ): Promise<number> {
   const env = options.env;
-  const summary = env['GITHUB_STEP_SUMMARY'] ?? '';
 
   const login = await options.run(
     ['docker', 'login', 'ghcr.io', '-u', env['GITHUB_ACTOR'] ?? '', '--password-stdin'],
     { stdin: Buffer.from(env['GH_TOKEN'] ?? '') },
   );
 
-  const tagged =
-    login.exitCode === 0 ? await options.run(['docker', 'tag', target.local, ref]) : login;
+  if (login.exitCode !== 0) {
+    options.printErr(login.stderr.toString());
 
-  if (tagged.exitCode !== 0) {
-    options.printErr(tagged.stderr.toString());
-
-    return tagged.exitCode;
+    return login.exitCode;
   }
 
   const lookup = await options.run(['docker', 'manifest', 'inspect', ref]);
 
   if (lookup.exitCode === 0) {
-    await options.appendText(summary, `${ref}: already published, not replaced\n`);
-
-    return 0;
+    return recordPublished(options, ref);
   }
 
   const lookupError = `${lookup.stdout.toString()}${lookup.stderr.toString()}`;
@@ -124,7 +147,47 @@ async function pushImage(
     return 1;
   }
 
+  const tagged = await options.run(['docker', 'tag', target.local, ref]);
+
+  if (tagged.exitCode !== 0) {
+    options.printErr(tagged.stderr.toString());
+
+    return tagged.exitCode;
+  }
+
   return recordPush(options, ref);
+}
+
+async function recordPublished(
+  options: Readonly<PublishImageOptions>,
+  ref: string,
+): Promise<number> {
+  const inspected = await options.run([
+    'docker',
+    'buildx',
+    'imagetools',
+    'inspect',
+    '--format',
+    '{{.Manifest.Digest}}',
+    ref,
+  ]);
+
+  const digest = inspected.stdout.toString().trim();
+
+  if (inspected.exitCode !== 0 || !/^sha256:[0-9a-f]{64}$/u.test(digest)) {
+    options.printErr(`cannot read the digest of ${ref}: ${inspected.stderr.toString().trim()}\n`);
+
+    return 1;
+  }
+
+  await options.appendText(
+    options.env['GITHUB_STEP_SUMMARY'] ?? '',
+    `${ref}: already published, not replaced\n`,
+  );
+
+  await options.appendText(options.env['GITHUB_OUTPUT'] ?? '', `image=${ref}@${digest}\n`);
+
+  return 0;
 }
 
 async function recordPush(options: Readonly<PublishImageOptions>, ref: string): Promise<number> {
@@ -142,8 +205,10 @@ async function recordPush(options: Readonly<PublishImageOptions>, ref: string): 
   }
 
   const digestRef = inspected.stdout.toString().trim();
+  const digest = digestRef.slice(digestRef.indexOf('@') + 1);
 
   await options.appendText(options.env['GITHUB_STEP_SUMMARY'] ?? '', `${ref}: ${digestRef}\n`);
+  await options.appendText(options.env['GITHUB_OUTPUT'] ?? '', `image=${ref}@${digest}\n`);
 
   return 0;
 }

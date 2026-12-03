@@ -25,8 +25,8 @@ items, with their copies, before the PR that adds the lines merges.
 
 ## Deploy the first time
 
-1. Merge the server. The `boxxy image` workflow publishes `ghcr.io/zgeoff/cloud-boxxy:<commit>` from
-   `main`. Take the digest from its run summary.
+1. Merge the server. The `store-images` job of the `Main` run on `main` publishes
+   `ghcr.io/zgeoff/cloud-boxxy:<commit>`. Take the digest from the run's summary.
 2. Create four items of the table in the `cloud` vault: `boxxy-worker-token`, `boxxy-atc-token`, and
    `boxxy-restic` and `r2-boxxy-backup` when you want the backup now. Copy each into `cloud-deploy`.
    Mint the worker token as 32 random bytes in hex:
@@ -468,10 +468,12 @@ no restart of the server. A rename keeps the session's ID, so it needs no new re
 ## Upgrade the server
 
 1. Merge the change: a new `@boxxy/server` version in `package.json` and `bun.lock`, or a change to
-   `deploy/boxxy/server.ts`. The `boxxy image` workflow publishes the new commit's image. A rules
-   change needs no image: it is a pull request to the rules repository.
-2. In a PR, set `boxxy.image` in `infra/Pulumi.prod.yaml` to the new tag and digest.
-3. Merge it. the `deploy` job rolls `boxxy-0`; the server is down for the restart.
+   `deploy/boxxy/server.ts`. The `store-images` job of the `Main` run publishes the new commit's
+   image, and the `deploy` job of that run rolls `boxxy-0` with it, by the digest the run published.
+   The server is down for the restart. A rules change needs no image: it is a pull request to the
+   rules repository.
+2. When a by-hand apply must ship this image, set `boxxy.image` in `infra/Pulumi.prod.yaml` to the
+   tag and digest from the run's summary, in a PR.
 
 ## Rotate a token
 

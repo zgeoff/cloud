@@ -9,6 +9,6 @@
 source "$(dirname "${BASH_SOURCE[0]}")/alert-tools.sh"
 
 run_promtool_test() {
-  use_alert_tools
+  use_alert_tools || return 1
   (cd "$1" && promtool test rules "$2")
 }

@@ -17,7 +17,7 @@ The Pulumi program deploys pepys only when the stack config holds a `pepys` obje
 tunnel route change, and you answer the held run in step 5. Get the owner's approval before you
 answer it, as [the prod apply job](./prod-apply.md) describes.
 
-1. Read the image's tag and digest in the summary of the `images` job of the newest
+1. Read the image's tag and digest in the summary of the `store-images` job of the newest
    [`Main`](../../.github/workflows/main.yml) push run. The job publishes
    `ghcr.io/zgeoff/cloud-pepys:<release>-<commit>`, where `<release>` is the pepys release without
    its `v`, and `<commit>` is the first 12 digits of the commit. A push to a container package that
@@ -41,8 +41,8 @@ answer it, as [the prod apply job](./prod-apply.md) describes.
    CronJob only when you set
    [the backup variables](./pepys-backup.md#give-the-backup-its-garage-key) in `.env`.
 4. Merge the pull request.
-5. Once the plan of the held `Main` run matches the preview, answer the run, as
-   [Answer a held run](./prod-apply.md#answer-a-held-run) says.
+5. When the `deploy` job of the `Main` run holds the plan, check it against the preview, then apply
+   it by hand, as [Answer a held run](./prod-apply.md#answer-a-held-run) says.
 6. Check that the workloads are up:
 
    ```bash
@@ -87,12 +87,12 @@ fails when the release and a package version differ.
    `@boxxy/pepys` carries boxxy's own version.
 4. Run `bun install` in `deploy/pepys` to write its lock again. Then run
    `bun run check:pepys-deployment` from the repo root. Expect exit 0.
-5. Merge the pull request. Its `pepys image` run on `main` publishes the image of the release. Read
+5. Merge the pull request. The `store-images` job of its `Main` run on `main` publishes the image of
+   the release, and the `deploy` job of that run applies it, by the digest the run published. Read
    the image's tag and digest in the run summary.
-6. Open a second pull request that sets `image` in the `geoff-cloud:pepys` object of
-   `infra/Pulumi.prod.yaml` to that tag and digest. Merge it. The `deploy` job of the `Main`
-   workflow applies it once CI passes on `main`.
-7. After the `Main` run of the pin, read the pepys host's start log. The host starts with
+6. When a by-hand apply must ship this image, open a second pull request that sets `image` in the
+   `geoff-cloud:pepys` object of `infra/Pulumi.prod.yaml` to that tag and digest.
+7. After the `Main` run of the merge, read the pepys host's start log. The host starts with
    `run --up`, so it deploys each consumer's module of the release before it applies new facts:
 
    ```bash

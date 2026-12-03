@@ -5,8 +5,8 @@ noslop releases and opens one bump pull request per dependency. The workflow liv
 nothing in the release repositories refers to cloud. It runs on a schedule and on dispatch. Its
 check job compares each dependency's newest release with the pins on `main`, and its bump job runs
 only when a pin is older. The `release bump merge` workflow then merges a bump that may merge on its
-own once its checks pass. A merged nixie bump changes the stack config, so the the `deploy` job
-workflow applies it to prod with no person involved, unless its guard holds the plan
+own once its checks pass. A merged nixie bump changes the stack config, so the `deploy` job of the
+`Main` workflow applies it to prod with no person involved, unless its guard holds the plan
 ([the prod apply job](./prod-apply.md)). The same holds for the later pull request that pins the
 atc-gateway images an atc bump publishes ([The atc-gateway images](#the-atc-gateway-images)), unless
 it moves only the backup image's tag. A person does the host switch and the agent image rebuild, and
@@ -82,19 +82,21 @@ it takes the token that `gh auth token` prints, which needs the `read:packages` 
 
 This repository builds and publishes the atc-gateway images itself, so their digests exist only
 after a merge. The registry record `atc-gateway-images` holds their pins in the stack config, and
-the release check never reads it. Instead, the `atc-gateway images` workflow runs on each push to
-`main` that changes `images/atc-gateway/versions.env`, such as a merged atc bump:
+the release check never reads it. Instead, the `Main` workflow runs on each push to `main`, and a
+push that changes `images/atc-gateway/versions.env`, such as a merged atc bump, publishes them:
 
-1. Its decide job looks up both pinned tags on GHCR, and the run publishes when GHCR lacks either
-   one, or when the stack config does not pin both yet. A re-run after a release that pushed both
-   tags but failed to open its pull request runs the release job again, which skips both pushes. A
-   newer push cancels an older run's fixture and decide jobs, and its own decide job still finds a
-   tag that the older run never published. A pull request skips the job, and the release job refuses
-   any ref other than `main`, so a pull request never publishes.
-2. Its release job builds both images at the pins, pushes each tag that GHCR lacks, and reads both
-   tags' digests from GHCR.
-3. As the release check app, it opens or updates `release-check/atc-gateway-images`, which pins
-   those digests and the pin table.
+1. The `test-atc-gateway-fixture` job builds both images at the pins, runs the fixture tests against
+   them, and keeps those images.
+2. Once every test job passed, the `store-images` job looks up both pinned tags on GHCR. It
+   publishes when GHCR lacks either one, or when the stack config does not pin both yet, and then it
+   pushes the images that the fixture job kept, each under a tag that GHCR lacks. It never builds an
+   image: when the fixture job kept none, the run fails. A re-run after a release that pushed both
+   tags but failed to open its pull request runs the job again, which skips both pushes. A dispatch
+   or the nightly run publishes nothing.
+3. As the release check app, the `pin-atc-gateway-images` job, which runs in the `release`
+   environment, reads both tags' digests from GHCR and opens or updates
+   `release-check/atc-gateway-images`, which pins those digests and the pin table. It starts only
+   after the `store-images` job, so only after every image test passed.
 4. The merge workflow merges it by the rules in
    [When a bump merges on its own](#when-a-bump-merges-on-its-own), and the `deploy` job of the
    `Main` workflow applies it.
@@ -191,8 +193,9 @@ The workflows act as a GitHub App installed on this repository, with these repos
 | Metadata      | read   | granted with any permission                        |
 
 Store its client ID as the Actions secret `RELEASE_CHECK_APP_CLIENT_ID` and a private key as
-`RELEASE_CHECK_APP_PRIVATE_KEY`. Until both exist, the check job still runs and reports what it
-found, and the bump job fails at its first step.
+`RELEASE_CHECK_APP_PRIVATE_KEY`. Store both in the `release` environment's secrets too, because the
+`pin-atc-gateway-images` job of the `Main` workflow reads them there. Until both exist, the check
+job still runs and reports what it found, and the bump job fails at its first step.
 
 ## Run it now
 

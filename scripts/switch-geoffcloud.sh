@@ -157,8 +157,8 @@ rm -f "$snapshot.tar"
 if [[ "$mode" == switch ]]; then
   checked_by="$(bash "$(dirname "${BASH_SOURCE[0]}")/find-nixos-check-run.sh" "$commit")"
   if [[ -z "$checked_by" ]]; then
-    echo "no green Main run covers ${commit:0:7}; wait for the run of its merge, or start one with" \
-      "\`bun run ops:main-run\` and switch once it passes" >&2
+    echo "no green Main run covers ${commit:0:7}; wait for the push run of its merge, rerun it if a job" \
+      "failed for a reason outside the commit, or wait for the nightly run, and switch once it passes" >&2
     exit 1
   fi
   echo "== checked by $checked_by"

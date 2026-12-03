@@ -206,34 +206,37 @@ snapshot of the working tree's tracked and unignored files. Its Nix store is the
 
 The NixOS checks gate the switch; the merge does not wait for them. They run in the `nixos-checks`
 job of the `Main` workflow, on each push to `main` that changes an input of the checks (the
-`nixos-checks` entry of [`ci.yml`](../../.github/ci.yml) lists them), every night, and on each
-dispatch. A pull request runs none of them, a release bump included, so a break shows after the
-merge. A Renovate pull request starts no run; the nightly run checks its bump.
+`nixos-checks` entry of [`ci.yml`](../../.github/ci.yml) lists them) and every night. A dispatch
+runs them too, but a dispatch covers nothing, whichever branch it names, because the switch reads
+only a push or scheduled run. A pull request runs none of them, a release bump included, so a break
+shows after the merge. A Renovate pull request starts no run; the nightly run checks its bump.
 
 A green push or scheduled `Main` run on `main` covers its own commit and every later commit that
-changes no input of the checks. A dispatch on a branch covers nothing, because the switch refuses
-any branch but `main`. A newer push run does not cancel the older one, so each merge's checks
-finish. A build substitutes the store paths it needs from `main`'s Actions cache of the paths that
+changes no input of the checks. A newer push waits behind the run in progress and replaces a run
+that is already waiting, so a replaced commit gets its checks from the next push run that contains
+it. A build substitutes the store paths it needs from `main`'s Actions cache of the paths that
 cache.nixos.org does not serve, and a build on a push replaces that cache.
 
 To switch before a run covers the commit:
 
-1. Start a run on `main`, which builds every check:
+1. Find the push run of the commit's merge, and wait for it:
 
    ```sh
-   bun run ops:main-run -- --tests nixos-checks
-   ```
-
-2. Find the run's id, the first column of the newest `workflow_dispatch` row, and wait for it:
-
-   ```sh
-   gh run list --workflow main.yml --branch main --limit 3
+   gh run list --workflow main.yml --branch main --event push --limit 5
    gh run watch <run_id> --exit-status
    ```
 
    Expect exit 0. A failed run means the commit breaks a check: fix it in a PR before you switch.
+   When a job failed for a reason outside the commit, rerun it with
+   `gh run rerun <run_id> --failed`; a rerun keeps the run's push event, so it covers the commit
+   when it passes.
 
+2. When no push run of the commit exists, because a newer push replaced it, wait for the next push
+   run, or for the nightly run, which tests every check.
 3. Run `bash scripts/switch-geoffcloud.sh`. Expect its first line to be `== checked by <run url>`.
+
+`bun run ops:main-run -- --tests nixos-checks` dispatches the checks on a branch, to see them pass
+before a merge. Its run never lets a switch through.
 
 `bash scripts/find-nixos-check-run.sh <commit>` prints the run that covers a commit, or nothing.
 

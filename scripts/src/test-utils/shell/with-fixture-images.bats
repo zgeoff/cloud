@@ -60,6 +60,23 @@ EOF
   diff /dev/null "$tree/backup-left"
 }
 
+# The kept file holds both images under the names the store job pushes from, and the command still
+# runs against the fixture images.
+@test "it saves both images under the names of the store job when asked to keep them" {
+  local status=0
+
+  KEEP_FIXTURE_IMAGES_TO="$tree/kept.tar" with_fixture_images true > "$tree/out" 2> "$tree/err" || status=$?
+  assert_equal "$status" 0
+
+  tar -xOf "$tree/kept.tar" manifest.json | jq -r '.[].RepoTags[]' | sort > "$tree/tags"
+  diff - "$tree/tags" << 'EOF'
+cloud/atc-gateway-backup-image:latest
+cloud/atc-gateway-image:latest
+EOF
+  docker images -q --filter "reference=cloud/atc-gateway*-image" > "$tree/left"
+  diff /dev/null "$tree/left"
+}
+
 # GH_HOST, SSL_CERT_FILE and an empty SSL_CERT_DIR point gh at the GitHub API stand-in on
 # loopback, which knows no release, and the opt-outs turn off gh's telemetry and update
 # check, so nothing leaves the machine. gh sends its release lookup and its draft

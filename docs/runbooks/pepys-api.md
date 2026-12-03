@@ -51,8 +51,8 @@ program accepts an image of pepys 0.3.0, but the API in that image stops when it
    [the shared tunnel](../architecture/network/public-ingress.md#the-shared-tunnel).
 
 3. Merge the pull request.
-4. Answer the held `Main` run once its plan matches the preview, as
-   [Answer a held run](./prod-apply.md#answer-a-held-run) says.
+4. When the `deploy` job of the `Main` run holds the plan, check it against the preview, then apply
+   it by hand, as [Answer a held run](./prod-apply.md#answer-a-held-run) says.
 5. Check that the API serves `/mcp` behind its token:
 
    ```bash

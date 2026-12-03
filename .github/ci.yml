@@ -80,11 +80,13 @@ slow-tests:
   # build. The job stores the agent image that ships, so it runs on every push.
   test-agent-image: always
 
+  # The fixture images build from the pinned release with the gateway port that
+  # packages/topology/constants.json holds.
   test-atc-gateway-fixture:
     run-when-changed:
       - images/atc-gateway/**
+      - packages/topology/**
       - scripts/fetch-atc-release.sh
-      - scripts/publish-atc-gateway-images.sh
       - scripts/run-bats.sh
       - scripts/src/test-utils/bats/**
       - scripts/e2e/journey-atc-gateway-restore.bats
@@ -141,11 +143,19 @@ slow-tests:
       - scripts/check-sdk.sh
       - scripts/install-pulumi-cli.sh
 
-  # Builds the images that ship, so every run that passed has them under its commit.
+  # Builds and tests the images that ship, and keeps them for the store job.
   images: always
+
+  # Pushes the tested images under the commit, once every test of a push run passed, and outputs
+  # each pinned image's digest for the deploy job.
+  store-images: always
 
   # The checks that need the pinned Nix image or a token that reads packages.
   nix-lint: always
+
+  # Removes main's older store caches once nixos-checks saved a newer one, in a job of its own,
+  # because deleting a cache takes actions: write.
+  remove-stale-store-caches: always
 
   # Opens the pull request that pins the digests the images job published, when it published some.
   pin-atc-gateway-images: always

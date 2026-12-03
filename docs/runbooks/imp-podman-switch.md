@@ -23,8 +23,9 @@ Check each of these before you start:
 - The nixie that runs in the cluster accepts impd 6. The switch script reads the impd majors that
   the running nixie release's imp adapter accepts, and refuses the switch when 6 is not among them
   ([Switch the host](./workflows.md#switch-the-host)). nixie 0.49.2 accepts impd 6.
-- A green push or scheduled `Main` run on `main` covers the merge commit. Dispatch one with
-  `bun run ops:main-run -- --tests nixos-checks` when none has.
+- A green push or scheduled `Main` run on `main` covers the merge commit. A dispatched run covers
+  nothing: when none covers it, follow
+  [Check the host before a switch](./workflows.md#check-the-host-before-a-switch).
 - No `Main` run is in progress, and the last one on the merge commit passed.
 - The owner approved the window. Every awake imp sleeps for the switch, and each wakes on its next
   request.

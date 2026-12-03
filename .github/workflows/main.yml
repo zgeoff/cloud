@@ -59,10 +59,10 @@ jobs:
     # twice the checks' 60-minute test budget plus the job's median 0.13 minutes outside them,
     # rounded up; the budget holds every measured run, the slowest at 58.4 minutes
     timeout-minutes: 121
-    # actions: write removes main's older store caches
     permissions:
       contents: read
-      actions: write
+    outputs:
+      cache-saved: ${{ steps.cache.outputs.saved }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -115,8 +115,30 @@ jobs:
           path: ${{ runner.temp }}/nixos-checks-cache
           key: nixos-checks-store-main-${{ github.run_id }}
 
+  # removes main's older store caches once the checks saved a newer one. It is a job of its own
+  # because actions: write deletes caches, and a dispatched branch must not hold it.
+  remove-stale-store-caches:
+    needs: [pick-tests, nixos-checks]
+    if: >-
+      ${{ github.event_name == 'push' && needs.nixos-checks.outputs.cache-saved == 'true' &&
+      fromJSON(needs.pick-tests.outputs.runs)['remove-stale-store-caches'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
       - name: Remove main's older store caches
-        if: ${{ steps.cache.outputs.saved == 'true' }}
         env:
           KEPT: nixos-checks-store-main-${{ github.run_id }}
           GH_TOKEN: ${{ github.token }}
@@ -125,7 +147,7 @@ jobs:
           GH_NO_UPDATE_NOTIFIER: '1'
         run: bun run --silent ci:remove-stale-nixos-checks-caches "$KEPT"
 
-  # builds the agent image and checks it; a push stores it as ghcr.io/zgeoff/cloud-agent-image:<commit>
+  # builds the agent image and checks it; a push keeps the tested image for the store-images job
   test-agent-image:
     needs: [pick-tests, checks, nix-lint]
     if: >-
@@ -135,7 +157,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      packages: write
     env:
       LEFTHOOK: 0
     steps:
@@ -159,11 +180,19 @@ jobs:
       - name: Test E2E
         run: bun run test:e2e
 
-      - name: Store the agent image
+      # the image that the tests ran, which the store-images job pushes
+      - name: Save the agent image
         if: ${{ github.event_name == 'push' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bun run ci:publish-agent-image
+        run: docker save -o "$RUNNER_TEMP/built-agent.tar" cloud/agent-image
+
+      - name: Keep the agent image
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-agent
+          path: ${{ runner.temp }}/built-agent.tar
+          retention-days: 1
+          compression-level: 0
 
   test-atc-gateway-fixture:
     needs: [pick-tests, checks, nix-lint]
@@ -190,10 +219,22 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
+      # a push keeps the images that the fixture tests ran, for the store-images job to publish
       - name: Test atc Gateway Fixture
         env:
           GH_TOKEN: ${{ github.token }}
+          KEEP_FIXTURE_IMAGES_TO:
+            ${{ github.event_name == 'push' && format('{0}/built-gateway.tar', runner.temp) || '' }}
         run: bun run test:atc-gateway-fixture
+
+      - name: Keep the gateway images
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-gateway
+          path: ${{ runner.temp }}/built-gateway.tar
+          retention-days: 1
+          compression-level: 0
 
   test-backup-fixtures:
     needs: [pick-tests, checks, nix-lint]
@@ -312,8 +353,8 @@ jobs:
       - name: SDK check
         run: bun run check:sdk
 
-  # Builds the files, pepys, boxxy and atc gateway images, runs each one's image test and, on a
-  # push, stores them under the commit. A dispatch or the schedule pushes nothing.
+  # Builds the files, pepys and boxxy images and runs each one's image test. A push keeps the
+  # tested images for the store-images job. The job holds no write token.
   images:
     needs: [pick-tests, checks, nix-lint]
     if: >-
@@ -321,14 +362,11 @@ jobs:
       'cancelled') && fromJSON(needs.pick-tests.outputs.runs)['images'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # packages: write stores the images; packages: read looks up the gateway's pinned tags
     permissions:
       contents: read
-      packages: write
-    outputs:
-      gateway-published: ${{ steps.gateway.outputs.publish }}
     env:
       LEFTHOOK: 0
+      # read-only: the pepys build downloads its pinned host binary
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
@@ -344,25 +382,17 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
-      # each test keeps the image it tested under a fixed name, and the store step after it pushes that
-      # image, so the bytes that ship are the bytes the test ran
+      # each test keeps the image it tested under a fixed name, which the save step after the last
+      # test keeps for the store-images job, so the bytes that ship are the bytes the test ran
       - name: Test Files Image
         env:
           KEEP_IMAGE_AS: cloud/files-image
         run: bun run test:files-image
 
-      - name: Store the files image
-        if: ${{ github.event_name == 'push' }}
-        run: bun run ci:publish-files-image
-
       - name: Test boxxy Image
         env:
           KEEP_IMAGE_AS: cloud/boxxy-image
         run: bun run test:boxxy-image
-
-      - name: Store the boxxy image
-        if: ${{ github.event_name == 'push' }}
-        run: bun run ci:publish-boxxy-image
 
       - name: Install the pepys deployment
         working-directory: deploy/pepys
@@ -397,35 +427,137 @@ jobs:
           KEEP_IMAGE_AS: cloud/pepys-image
         run: bun run test:pepys-image
 
-      - name: Store the pepys image
+      - name: Save the tested images
         if: ${{ github.event_name == 'push' }}
+        run:
+          docker save -o "$RUNNER_TEMP/built-images.tar" cloud/files-image cloud/boxxy-image
+          cloud/pepys-image
+
+      - name: Keep the tested images
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-images
+          path: ${{ runner.temp }}/built-images.tar
+          retention-days: 1
+          compression-level: 0
+
+  # Pushes the images that the test jobs kept, once every test job of a push run passed, and
+  # outputs the reference with the digest of each image that the stack config pins, which deploy
+  # ships. It is the only job with a token that writes packages, and it never runs on a dispatch or
+  # the schedule. A gateway image is pushed only when images/atc-gateway/versions.env pins a tag
+  # that the registry lacks or the stack config does not pin yet, and then the fixture job's
+  # images are pushed: a push never builds an image.
+  store-images:
+    needs: [pick-tests, checks, nix-lint, test-agent-image, test-atc-gateway-fixture, images]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
+      fromJSON(needs.pick-tests.outputs.runs)['store-images'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      files-image: ${{ steps.files.outputs.image }}
+      pepys-image: ${{ steps.pepys.outputs.image }}
+      boxxy-image: ${{ steps.boxxy.outputs.image }}
+      gateway-published: ${{ steps.gateway.outputs.publish }}
+    env:
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # a test job that the run skipped for its files kept nothing, so its image is not loaded
+      - name: Download the tested images
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: built-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/built
+
+      - name: Load the agent image
+        run: docker load -i "$RUNNER_TEMP/built/built-agent.tar"
+
+      - name: Load the tested images
+        run: docker load -i "$RUNNER_TEMP/built/built-images.tar"
+
+      - name: Store the agent image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun run ci:publish-agent-image
+
+      - name: Store the files image
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun run ci:publish-files-image
+
+      - name: Store the boxxy image
+        id: boxxy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun run ci:publish-boxxy-image
+
+      - name: Store the pepys image
+        id: pepys
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bun run ci:publish-pepys-image
 
-      # a push publishes the gateway images when images/atc-gateway/versions.env pins a tag that the
-      # registry lacks or the stack config does not pin yet
+      # the registry lookup reads the pinned tags, which needs read on packages
       - name: Decide whether to store the gateway images
         id: gateway
-        if: ${{ github.event_name == 'push' }}
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           PUSH_INPUT: 'false'
+          GH_TOKEN: ${{ github.token }}
         run: bun run --silent ci:decide-atc-gateway-publish
 
-      - name: Store the gateway images
+      # the fixture job kept them; a tag that the registry holds already needs no local image
+      - name: Load the gateway images
+        if: >-
+          ${{ steps.gateway.outputs.publish == 'true' && needs.test-atc-gateway-fixture.result ==
+          'success' }}
+        run: docker load -i "$RUNNER_TEMP/built/built-gateway.tar"
+
+      - name: Store the gateway image
         if: ${{ steps.gateway.outputs.publish == 'true' }}
-        run: bun run ci:publish-atc-gateway-images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun run ci:publish-gateway-image
+
+      - name: Store the gateway backup image
+        if: ${{ steps.gateway.outputs.publish == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun run ci:publish-gateway-backup-image
 
   # opens the pull request that pins the gateway images' new digests in infra/Pulumi.prod.yaml, as
   # the release check app, so CI runs on it; the release bump merge workflow merges it by its rules
   # (docs/runbooks/release-check.md)
   pin-atc-gateway-images:
-    needs: [pick-tests, checks, images]
+    needs: [pick-tests, checks, store-images]
     if: >-
       ${{ github.event_name == 'push' &&
       fromJSON(needs.pick-tests.outputs.runs)['pin-atc-gateway-images'] &&
-      needs.images.outputs.gateway-published == 'true' }}
+      needs.store-images.outputs.gateway-published == 'true' }}
     runs-on: ubuntu-latest
+    # the release check app's credentials live in the release environment
+    environment: release
     timeout-minutes: 10
     # packages: read reads the pushed digests
     permissions:
@@ -499,6 +631,7 @@ jobs:
         test-nixie-config,
         provider,
         images,
+        store-images,
       ]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
@@ -520,10 +653,11 @@ jobs:
       outcome: ${{ steps.outcome.outputs.outcome }}
       nixie-check: ${{ steps.nixie_check.outcome }}
       nixie-doctor: ${{ steps.nixie_doctor.outcome }}
-    # contents: write moves the deployed/prod tag; id-token: write joins the tailnet through the
-    # federated identity
+    # contents: write moves the deployed/prod tag; deployments: write records the images that an
+    # apply shipped; id-token: write joins the tailnet through the federated identity
     permissions:
       contents: write
+      deployments: write
       id-token: write
     env:
       LEFTHOOK: 0
@@ -544,8 +678,25 @@ jobs:
         with:
           bun-version-file: .bun-version
 
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # fails the run when the store-images job output no reference for an image that the stack
+      # pins, so the apply never ships a pin from the checked-in stack config in its place; it
+      # reads the images that the stack holds now, and whether the run built others
+      - name: Plan the images
+        id: images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILES_IMAGE: ${{ needs.store-images.outputs.files-image }}
+          PEPYS_IMAGE: ${{ needs.store-images.outputs.pepys-image }}
+          BOXXY_IMAGE: ${{ needs.store-images.outputs.boxxy-image }}
+        run: bun run --silent ci:plan-image-deploy
+
       - name: Decide whether the commit needs an apply
         id: decide
+        env:
+          IMAGES_CHANGED: ${{ steps.images.outputs.changed }}
         run: bun run --silent ci:decide-prod-apply
 
       # the commit to apply, in program/: the Pulumi program, its provider and its SDK come from
@@ -557,6 +708,16 @@ jobs:
           ref: ${{ steps.decide.outputs.revision }}
           path: program
           persist-credentials: false
+
+      # the images that the run built, in place of the pins that the checked-in stack config holds,
+      # for the preview, the apply and the drift check after it
+      - name: Pin the images that the run built
+        if: steps.decide.outputs.apply == 'true'
+        env:
+          FILES_IMAGE: ${{ needs.store-images.outputs.files-image }}
+          PEPYS_IMAGE: ${{ needs.store-images.outputs.pepys-image }}
+          BOXXY_IMAGE: ${{ needs.store-images.outputs.boxxy-image }}
+        run: bun run ci:pin-images program/infra/Pulumi.prod.yaml
 
       # the job's service account reads only the cloud-deploy vault
       - name: Point .env at the deploy vault
@@ -609,6 +770,16 @@ jobs:
         env:
           DEPLOYED: ${{ steps.decide.outputs.deployed }}
         run: bun run ci:check-out-deployed-revision
+
+      # the stack holds the images of the last apply, which the checked-in config at the deployed
+      # revision need not name, so the drift check from that revision reads them
+      - name: Pin the images that the stack holds
+        if: steps.decide.outputs.apply == 'true'
+        env:
+          FILES_IMAGE: ${{ steps.images.outputs.files }}
+          PEPYS_IMAGE: ${{ steps.images.outputs.pepys }}
+          BOXXY_IMAGE: ${{ steps.images.outputs.boxxy }}
+        run: bun run ci:pin-images "$RUNNER_TEMP/deployed/infra/Pulumi.prod.yaml"
 
       # the prod lock, from the first Pulumi step to the last, so the scheduled drift check never
       # reads the state while this job uses it. It waits up to 3300 s for a check to release it, and
@@ -679,6 +850,17 @@ jobs:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
         run: bun run up -- --yes --skip-preview --suppress-outputs
+
+      # the next run's baseline for the images that the stack holds
+      - name: Record the images that the apply shipped
+        if: steps.outcome.outputs.outcome == 'apply'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILES_IMAGE: ${{ needs.store-images.outputs.files-image }}
+          PEPYS_IMAGE: ${{ needs.store-images.outputs.pepys-image }}
+          BOXXY_IMAGE: ${{ needs.store-images.outputs.boxxy-image }}
+          REVISION: ${{ steps.decide.outputs.revision }}
+        run: bun run ci:record-applied-images
 
       - name: Check drift after the apply
         if: steps.outcome.outputs.outcome == 'apply'

@@ -138,6 +138,13 @@ change since the tag. A commit that is already at or behind the tag skips, and a
 commit's history fails the run, because only a person can say which revision is live. A person sets
 the tag once, at the last revision applied by hand.
 
+The job ships the images of its own run. The run's `store-images` job pushes the files, pepys and
+boxxy images that its tests ran and outputs each one's tag and digest, and the job writes them over
+the `image:` pins of its checkout before it previews, so a commit that changes only a service's
+source still rolls it. It fails when the run output no image for one, and never falls back to the
+checked-in pin. After the apply it records the images as a deployment of the environment
+`prod-images`, which the next run's first drift check reads while the tag still names that apply.
+
 GitHub environments here offer branch policies and secrets but no required reviewers, so a guard on
 the plan takes the reviewer's place. It reads the refreshed preview and holds the apply on any of
 these:
