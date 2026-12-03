@@ -208,6 +208,28 @@ $checked https://github.com/zgeoff/cloud/actions/runs/8" '{
   run -0 diff /dev/null "$tree/tmp-left"
 }
 
+@test "it fails with the exit and error of chex when the plan cannot be read" {
+  local commit
+  setup_test "$tree"
+  commit="$(git -C "$tree/repo" rev-parse HEAD)"
+  # a bun that fails, in place of the real one the setup linked
+  rm "$tree/bin/bun"
+  printf '#!/bin/sh\necho "chex: no .github/ci.yml" >&2\nexit 3\n' > "$tree/bin/bun"
+  chmod +x "$tree/bin/bun"
+  jq -cn --arg runs "$commit https://github.com/zgeoff/cloud/actions/runs/7" '{
+    argv: ["gh", "api", "-X", "GET", "repos/{owner}/{repo}/actions/workflows/main.yml/runs",
+      "-f", "branch=main", "-f", "per_page=100",
+      "--jq", ".workflow_runs[] | select(.conclusion == \"success\" and (.event == \"push\" or .event == \"schedule\")) | \"\\(.head_sha) \\(.html_url)\""],
+    stdout: "\($runs)\n"}' > "$tree/gh-responses"
+
+  run -3 --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
+    GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+    bash "$script" "$commit"
+
+  refute_output
+  assert_stderr 'chex: no .github/ci.yml'
+}
+
 @test "it fails without calling gh for a commit git cannot resolve" {
   setup_test "$tree"
 

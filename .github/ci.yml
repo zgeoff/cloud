@@ -26,7 +26,6 @@ scripts:
   - test:preview
   - test:files
   - test:git-mirror
-  - test:programs
   - test:scripts
   # the offline checks of the alert rules, the Alertmanager route and the charts, with pinned
   # binaries that the script downloads and checks against their checksums
@@ -45,9 +44,8 @@ slow-tests:
   # nixos/checks/test-utils/build-shell-lib-source.nix selects, and no other file beside them, with
   # the Discord webhook and kubectl stand-ins that the drift-check-vm check runs; the scripts that
   # run the checks, pin their image and open KVM to them; the scripts that tank-cloud-host-secrets
-  # runs in its VM; and the scripts that keep the store cache. The root package.json is no input,
-  # although its test:nixos script runs the checks: a change to it alone runs at the next change to
-  # an input, or on a dispatch.
+  # runs in its VM; the scripts that keep the store cache; and the root package.json, whose
+  # test:nixos script runs the checks.
   nixos-checks:
     run-when-changed:
       - nixos/**
@@ -55,6 +53,7 @@ slow-tests:
       - packages/preview/**
       - packages/git-mirror/**
       - bun.lock
+      - package.json
       - provider/**
       - infra/Pulumi.yaml
       - infra/Pulumi.prod.yaml
@@ -77,16 +76,9 @@ slow-tests:
       - scripts/write-nixos-checks-cache.sh
       - scripts/remove-stale-nixos-checks-caches.sh
 
-  # The agent image build and check, and the programs' tests that stub the build.
-  test-agent-image:
-    run-when-changed:
-      - images/agent/**
-      - scripts/*agent-image*
-      - scripts/e2e/**
-      - scripts/run-bats.sh
-      - scripts/src/test-utils/bats/**
-      - .bun-version
-      - scripts/src/test-utils/shell/*-stub-apt-*
+  # The agent image build and check, the programs' journeys, and the programs' tests that stub the
+  # build. The job stores the agent image that ships, so it runs on every push.
+  test-agent-image: always
 
   test-atc-gateway-fixture:
     run-when-changed:
@@ -96,6 +88,7 @@ slow-tests:
       - scripts/run-bats.sh
       - scripts/src/test-utils/bats/**
       - scripts/e2e/journey-atc-gateway-restore.bats
+      - package.json
       - infra/cluster/build-atc-gateway-spec.ts
       - infra/cluster/create-atc-gateway-backup-job.ts
       - infra/cluster/build-atc-gateway-backup-pod-spec.ts
@@ -106,6 +99,7 @@ slow-tests:
       - deploy/files/backup/**
       - deploy/nixie/backup/**
       - scripts/run-bats.sh
+      - scripts/login-ghcr.ts
       - scripts/src/test-utils/bats/**
       - scripts/src/test-utils/shell/run-backup.sh
       - scripts/src/test-utils/shell/run-backup-shell.sh
@@ -141,6 +135,8 @@ slow-tests:
     run-when-changed:
       - provider/**
       - sdk/**
+      - infra/package.json
+      - package.json
       - scripts/gen-sdk.sh
       - scripts/check-sdk.sh
       - scripts/install-pulumi-cli.sh

@@ -42,13 +42,19 @@ jobs:
   nix-lint:
     needs: [pick-tests, checks]
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['nix-lint'] }}
+    # packages: read reads the private packages that the image pin check looks up
+    permissions:
+      contents: read
+      packages: read
     uses: ./.github/workflows/nix-lint.yml
 
   # the flake's checks, several of which boot a VM; the host switch reads this job's result
   # (scripts/find-nixos-check-run.sh)
   nixos-checks:
     needs: [pick-tests, checks, nix-lint]
-    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['nixos-checks'] }}
+    if: >-
+      ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result,
+      'cancelled') && fromJSON(needs.pick-tests.outputs.runs)['nixos-checks'] }}
     runs-on: ubuntu-latest
     # twice the checks' 60-minute test budget plus the job's median 0.13 minutes outside them,
     # rounded up; the budget holds every measured run, the slowest at 58.4 minutes
@@ -122,7 +128,9 @@ jobs:
   # builds the agent image and checks it; a push stores it as ghcr.io/zgeoff/cloud-agent-image:<commit>
   test-agent-image:
     needs: [pick-tests, checks, nix-lint]
-    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-agent-image'] }}
+    if: >-
+      ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result,
+      'cancelled') && fromJSON(needs.pick-tests.outputs.runs)['test-agent-image'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -147,6 +155,10 @@ jobs:
       - name: Test Agent Image
         run: bun run test:agent-image
 
+      # the programs' journeys, which build each program that rig.config.ts declares
+      - name: Test E2E
+        run: bun run test:e2e
+
       - name: Store the agent image
         if: ${{ github.event_name == 'push' }}
         env:
@@ -155,7 +167,9 @@ jobs:
 
   test-atc-gateway-fixture:
     needs: [pick-tests, checks, nix-lint]
-    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-atc-gateway-fixture'] }}
+    if: >-
+      ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result,
+      'cancelled') && fromJSON(needs.pick-tests.outputs.runs)['test-atc-gateway-fixture'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -183,7 +197,9 @@ jobs:
 
   test-backup-fixtures:
     needs: [pick-tests, checks, nix-lint]
-    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-backup-fixtures'] }}
+    if: >-
+      ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result,
+      'cancelled') && fromJSON(needs.pick-tests.outputs.runs)['test-backup-fixtures'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # the backup images are private GHCR packages, which needs read on packages
@@ -221,7 +237,9 @@ jobs:
   # the rendered nixie config through the validation of the nixie image the stack config pins
   test-nixie-config:
     needs: [pick-tests, checks, nix-lint]
-    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-nixie-config'] }}
+    if: >-
+      ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result,
+      'cancelled') && fromJSON(needs.pick-tests.outputs.runs)['test-nixie-config'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -249,7 +267,9 @@ jobs:
   # regenerates sdk/onidel
   provider:
     needs: [pick-tests, checks, nix-lint]
-    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['provider'] }}
+    if: >-
+      ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result,
+      'cancelled') && fromJSON(needs.pick-tests.outputs.runs)['provider'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -270,11 +290,13 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
-      # go.sum sits in provider/, not at the root, so the cache needs its path to find its key
+      # go.sum sits in provider/, not at the root, so the cache needs its path to find its key. Only
+      # a run on main uses the cache, so a dispatch of a branch never saves one.
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: provider/go.mod
+          cache: ${{ github.ref == 'refs/heads/main' }}
           # tools.sum holds the linters check.sh runs with go tool
           cache-dependency-path: |
             provider/go.sum
@@ -294,7 +316,9 @@ jobs:
   # push, stores them under the commit. A dispatch or the schedule pushes nothing.
   images:
     needs: [pick-tests, checks, nix-lint]
-    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['images'] }}
+    if: >-
+      ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result,
+      'cancelled') && fromJSON(needs.pick-tests.outputs.runs)['images'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # packages: write stores the images; packages: read looks up the gateway's pinned tags
@@ -320,27 +344,25 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
+      # each test keeps the image it tested under a fixed name, and the store step after it pushes that
+      # image, so the bytes that ship are the bytes the test ran
       - name: Test Files Image
+        env:
+          KEEP_IMAGE_AS: cloud/files-image
         run: bun run test:files-image
-
-      - name: Write the files image context
-        if: ${{ github.event_name == 'push' }}
-        run: bun run ci:write-files-image-context context-files
 
       - name: Store the files image
         if: ${{ github.event_name == 'push' }}
-        run: bun run ci:publish-files-image context-files
+        run: bun run ci:publish-files-image
 
       - name: Test boxxy Image
+        env:
+          KEEP_IMAGE_AS: cloud/boxxy-image
         run: bun run test:boxxy-image
-
-      - name: Write the boxxy image context
-        if: ${{ github.event_name == 'push' }}
-        run: bun run ci:write-boxxy-image-context context-boxxy
 
       - name: Store the boxxy image
         if: ${{ github.event_name == 'push' }}
-        run: bun run ci:publish-boxxy-image context-boxxy
+        run: bun run ci:publish-boxxy-image
 
       - name: Install the pepys deployment
         working-directory: deploy/pepys
@@ -354,34 +376,30 @@ jobs:
       - name: Check the pepys API binary
         run: bun run check:pepys-api-binary
 
-      - name: Test pepys Image
-        run: bun run test:pepys-image
-
       # `pepys build` compiles each consumer with scriptc, which needs these two at the versions
       # pepys's own CI pins
       - name: Install zig
-        if: ${{ github.event_name == 'push' }}
         uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.16.0
 
       - name: Install wasm-tools
-        if: ${{ github.event_name == 'push' }}
         uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
         with:
           tool: wasm-tools@1.262.0
 
       - name: Export the zig and wasm-tools paths
-        if: ${{ github.event_name == 'push' }}
         run: bun run --silent ci:export-pepys-tool-paths
 
-      - name: Write the pepys image context
-        if: ${{ github.event_name == 'push' }}
-        run: bun run ci:write-pepys-image-context context-pepys
+      # builds the image from the real context, the one that ships, and tests it
+      - name: Test pepys Image
+        env:
+          KEEP_IMAGE_AS: cloud/pepys-image
+        run: bun run test:pepys-image
 
       - name: Store the pepys image
         if: ${{ github.event_name == 'push' }}
-        run: bun run ci:publish-pepys-image context-pepys
+        run: bun run ci:publish-pepys-image
 
       # a push publishes the gateway images when images/atc-gateway/versions.env pins a tag that the
       # registry lacks or the stack config does not pin yet
@@ -566,8 +584,7 @@ jobs:
         with:
           version: 2.40.0
 
-      # an ephemeral node, tagged tag:cloud-deploy, that reaches only k3s's API and Grafana on
-      # geoffcloud, and HTTPS on imp's node (impd's API and the imps' routes)
+      # an ephemeral node that the deploy identity owns, which reaches only what the apply calls
       - name: Join the tailnet
         if: steps.decide.outputs.apply == 'true'
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0

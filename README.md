@@ -2,7 +2,7 @@
   <h1>cloud</h1>
 
   <p>
-    <a href="https://github.com/zgeoff/cloud/actions/workflows/ci.yml"><img src="https://github.com/zgeoff/cloud/actions/workflows/ci.yml/badge.svg" alt="CI workflow status"></a>
+    <a href="https://github.com/zgeoff/cloud/actions/workflows/main.yml"><img src="https://github.com/zgeoff/cloud/actions/workflows/main.yml/badge.svg?branch=main" alt="Main workflow status"></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 

@@ -48,12 +48,44 @@ async function setupTest() {
     gatedJobs,
     files: listing.split('\n').filter(Boolean),
 
-    // the pin job runs after the images and never gates the deploy
-    testJobs: [
-      'pick-tests',
-      'checks',
-      ...slowTests.filter((name) => name !== 'pin-atc-gateway-images'),
-    ],
+    // every job of main.yml but the ones that follow the deploy or open the pin pull request after
+    // the images; a job added to the file joins the list with no edit here
+    testJobs: Object.keys(main.jobs).filter(
+      (name) => !['deploy', 'deploy-check', 'pin-atc-gateway-images'].includes(name),
+    ),
+
+    // true when the push test is a whole term of the condition's `&&` chain, and no `||` joins the
+    // chain's terms
+    isPushOnly: (condition: unknown) => {
+      const expression = String(condition ?? '')
+        .replace(/^\s*\$\{\{/u, '')
+        .replace(/\}\}\s*$/u, '');
+
+      const terms: string[] = [];
+      let depth = 0;
+      let start = 0;
+
+      for (let index = 0; index < expression.length; index += 1) {
+        const pair = expression.slice(index, index + 2);
+        const char = expression.charAt(index);
+
+        if (char === '(') {
+          depth += 1;
+        } else if (char === ')') {
+          depth -= 1;
+        } else if (depth === 0 && pair === '||') {
+          return false;
+        } else if (depth === 0 && pair === '&&') {
+          terms.push(expression.slice(start, index).trim());
+
+          start = index + 2;
+        }
+      }
+
+      terms.push(expression.slice(start).trim());
+
+      return terms.includes("github.event_name == 'push'");
+    },
   };
 }
 
@@ -79,7 +111,13 @@ test('it gives deploy the release environment, the push-only condition and every
   const deploy = ctx.main.jobs['deploy'];
 
   expect(deploy?.environment).toBe('release');
-  expect(String(deploy?.if)).toContain("github.event_name == 'push'");
+  expect(ctx.isPushOnly(deploy?.if)).toBe(true);
+
+  expect(
+    ctx.isPushOnly("github.event_name == 'push' || github.event_name == 'workflow_dispatch'"),
+  ).toBe(false);
+
+  expect(ctx.isPushOnly("(github.event_name == 'push' || true) && !cancelled()")).toBe(false);
   expect(String(deploy?.if)).toContain("!contains(needs.*.result, 'failure')");
   expect(String(deploy?.if)).toContain("!contains(needs.*.result, 'cancelled')");
   expect(deploy?.needs).toStrictEqual(expect.arrayContaining(ctx.testJobs));
@@ -89,7 +127,7 @@ test('it keeps the check job, which reads a production credential for its alert,
   const ctx = await setupTest();
 
   expect(ctx.main.jobs['deploy-check']?.environment).toBe('release');
-  expect(String(ctx.main.jobs['deploy-check']?.if)).toContain("github.event_name == 'push'");
+  expect(ctx.isPushOnly(ctx.main.jobs['deploy-check']?.if)).toBe(true);
 });
 
 test('it gives each slow test in main.yml an entry in ci.yml, and each entry a job', async () => {
@@ -103,6 +141,25 @@ test('it gates each slow test on its own entry in pick-tests', async () => {
 
   for (const name of ctx.gatedJobs) {
     expect(String(ctx.main.jobs[name]?.if)).toContain(`['${name}']`);
+  }
+});
+
+test('it keeps a slow test that waits for a skipped job from skipping with it', async () => {
+  const ctx = await setupTest();
+
+  // a dispatch that names one test skips nix-lint, and a job that waits for it must still run
+  const waiting = ctx.gatedJobs.filter((name) =>
+    [ctx.main.jobs[name]?.needs].flat().includes('nix-lint'),
+  );
+
+  expect(waiting).not.toStrictEqual([]);
+
+  for (const name of waiting) {
+    const condition = String(ctx.main.jobs[name]?.if);
+
+    expect(condition).toContain('!cancelled()');
+    expect(condition).toContain("!contains(needs.*.result, 'failure')");
+    expect(condition).toContain("!contains(needs.*.result, 'cancelled')");
   }
 });
 

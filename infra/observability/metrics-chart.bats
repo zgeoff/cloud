@@ -10,7 +10,7 @@
 #   bash scripts/run-bats.sh alert-rules
 #   CASE='strategy' bash scripts/run-bats.sh alert-rules
 
-# the first case pulls Helm's image and the chart on a cold cache
+# the first case renders the chart, which takes most of the shared 30 seconds on a cold disk
 export BATS_TEST_TIMEOUT=180
 
 setup_file() {
@@ -25,8 +25,6 @@ setup() {
   umask 022
   repo="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   tree="$BATS_TEST_TMPDIR"
-  # the sha256 of the chart archive at metrics-chart.ts's version, so a moved release fails the case
-  chart_digest='dbd50ecc4b3c4a0231d8a7c766d4fd8690be4bf2230acb572849fae129797a23'
 }
 
 teardown() {
@@ -41,7 +39,7 @@ run_in_case() {
   env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" TREE="$tree" "$@"
 }
 
-# run_helm <tree> <arg>...: the pinned Helm that scripts/install-alert-tools.sh installs
+# run_helm <tree> <arg>...: the pinned Helm that scripts/install-alert-tools.ts installs
 run_helm() {
   local tree="$1"
   shift
@@ -64,16 +62,14 @@ setup_test() {
     const values = buildMetricsValues({ password: 'grafana-test-password', nodePort: 30300 });
     await Bun.write(tree + '/values.json', JSON.stringify(values));
   ")
-  # the chart archive is pulled once into the tools' cache, and each case checks it against its
-  # digest and links it in
+  # the chart archive that `bun scripts/install-alert-tools.ts` pulled into the tools' cache and
+  # checked against its pinned digest; a case never downloads it
   archive="$(jq -r '(.chart | split("/") | last) + "-" + .version' "$tree/chart.json").tgz"
   cache="${ALERT_TOOLS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/cloud-alert-tools}/charts"
   if [ ! -f "$cache/$archive" ]; then
-    mkdir -p "$cache"
-    run_helm "$tree" pull "$(jq -r .chart "$tree/chart.json")" \
-      --version "$(jq -r .version "$tree/chart.json")" -d "$cache"
+    echo "setup_test: $cache/$archive is missing; run bun scripts/install-alert-tools.ts" >&2
+    return 1
   fi
-  (cd "$cache" && echo "$chart_digest  $archive" | sha256sum -c --quiet)
   cp "$cache/$archive" "$tree/chart/"
 }
 

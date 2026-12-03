@@ -111,9 +111,9 @@ bash scripts/switch-geoffcloud.sh --stop-ordinary-page-imps  # switch in the hug
    pod's image, because atc breaks the daemon protocol only in a major release and the daemon
    handshake does not catch the break. It also stops when it finds no gateway pod, and checks again
    before the activation. For an atc major bump, first review and merge the pull request that pins
-   the atc-gateway images' digests. The atc-gateway images workflow opens it once it publishes the
-   images. Let the `deploy` job of the `Main` workflow roll it out, then switch. `--build-only`
-   skips this gate too.
+   the atc-gateway images' digests. The `pin-atc-gateway-images` job of the `Main` workflow opens it
+   once the `images` job publishes the images. Let the `deploy` job of the `Main` workflow roll it
+   out, then switch. `--build-only` skips this gate too.
 4. It refuses a commit whose impd, the imp-host image's release, is a major release that a running
    nixie pod refuses, because nixie then retries its start without end while every host check
    passes. It also stops when it finds no nixie pod. A nixie pod accepts the major of its imp

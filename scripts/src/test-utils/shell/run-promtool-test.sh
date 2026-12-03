@@ -3,7 +3,7 @@
 # <config dir>, with <config dir> as the working directory, so the test's rule files resolve beside
 # it. It prints promtool's output and returns its exit status. promtool is the one from the
 # Prometheus release that kube-prometheus-stack's values pin for the chart version in
-# infra/observability/metrics-chart.ts, which scripts/install-alert-tools.sh installs, so the test
+# infra/observability/metrics-chart.ts, which scripts/install-alert-tools.ts installs, so the test
 # needs no Docker.
 # shellcheck source-path=SCRIPTDIR
 source "$(dirname "${BASH_SOURCE[0]}")/alert-tools.sh"

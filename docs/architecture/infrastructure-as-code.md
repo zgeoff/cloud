@@ -210,15 +210,15 @@ order. The job runs its own scripts from the workflow's revision and takes only 
 from the commit it applies, because GitHub runs `main`'s copy of the workflow for every run, and an
 older commit's scripts might not match it.
 
-The decision counts every commit since the tag that touches a Pulumi input, meaning a path in the
-`prod-apply` gate of the repo's path-gate manifest, and never compares the two trees. A commit that
-reverts an input change while that change applies therefore still gets its own apply, and a decision
-of nothing to apply stays right after the tag moves forward.
+The decision counts every commit since the tag that touches a Pulumi input, meaning a path under
+`infra`, `deploy`, `provider`, `sdk` or `packages/topology`, and never compares the two trees. A
+commit that reverts an input change while that change applies therefore still gets its own apply,
+and a decision of nothing to apply stays right after the tag moves forward.
 
-A push to `main` cancels the CI run of the push before it, as on a pull request, and a cancelled CI
-run starts no apply. The next push's run holds the cancelled commit's changes, because its decision
-counts every commit since the tag. CI's group never holds the apply job, so a new push never cancels
-an apply in progress.
+The `Main` run of a push waits behind the run in progress, and a third push replaces a run that
+still waits, so a replaced commit gets no apply of its own. The next run holds its changes, because
+that run's decision counts every commit since the tag. No `Main` run cancels another, so a new push
+never cancels an apply in progress.
 
 The job prints only each held step's op and resource name, never a resource's state, and its Pulumi
 runs suppress the stack outputs, because the repo and its logs are public.

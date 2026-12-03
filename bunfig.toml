@@ -69,7 +69,7 @@ minimumReleaseAgeExcludes = [
 # its own preload, so `bun run test:health-check` runs it from its directory, and the preview
 # service and the files service likewise run their own, with `bun run test:preview` and
 # `bun run test:files`. The TypeScript journeys in scripts/e2e/ are a lane, not part of the unit run, so
-# `bun run test:programs` runs them from their directory with their own preload.
+# `bun run test:e2e` runs them from their directory with their own preload.
 preload = [
   "@zgeoff/bun-test-extended",
   "./infra/src/test-utils/pin-faker-seed.ts",

@@ -39,10 +39,13 @@ gh api -X GET "repos/{owner}/{repo}/actions/workflows/main.yml/runs" \
   > "$runs"
 
 # the pathspecs of the checks' inputs; the plan comes from the checkout this script lives in
+# (read into variables first: a failure inside a process substitution would pass unseen)
+plan="$(cd "$here/.." && bun x chex ci-plan --json)"
+paths="$(jq -er '.slowTests["nixos-checks"].runWhenChanged[]' <<< "$plan")"
 pathspecs=(':(glob).github/workflows/**' ':(glob).github/ci.yml')
 while IFS= read -r path; do
   pathspecs+=(":(glob)$path")
-done < <(cd "$here/.." && bun x chex ci-plan --json | jq -er '.slowTests["nixos-checks"].runWhenChanged[]')
+done <<< "$paths"
 
 while read -r sha url; do
   git cat-file -e "$sha^{commit}" 2> /dev/null || continue

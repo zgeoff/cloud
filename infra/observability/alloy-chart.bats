@@ -40,7 +40,7 @@ run_in_case() {
   env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" TREE="$tree" "$@"
 }
 
-# run_helm <tree> <arg>...: the pinned Helm that scripts/install-alert-tools.sh installs
+# run_helm <tree> <arg>...: the pinned Helm that scripts/install-alert-tools.ts installs
 run_helm() {
   local tree="$1"
   shift
