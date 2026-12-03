@@ -9,7 +9,7 @@
     };
     # imp's host module (zgeoff/impz docs/guides/nixos.md); pinned by flake.lock
     imp = {
-      url = "github:zgeoff/impz/1ae6ec9f";
+      url = "github:zgeoff/impz/a215c683";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
