@@ -127,8 +127,8 @@ it `needs-review` when any of these holds:
   only, so a revert does not undo them.
 
 A nixie bump that changes nixie's sandbox images gets the label `sandbox-images-changed`, which
-never holds the merge: nixie adds its own images to impd at start. Delivery takes the label as its
-cue to pin the new images once the release reports ready, as
+never holds the merge: the prod apply adds the release's sandbox images to impd before nixie rolls.
+Delivery takes the label as its cue to pin the new images once the release reports ready, as
 [Pin nixie's sandbox images](./nixie.md#pin-nixies-sandbox-images) describes.
 
 The merge workflow runs each time CI or the NixOS checks finish on a `release-check/` branch, and

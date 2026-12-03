@@ -268,13 +268,14 @@ prefix lets nixie add its own sandbox images at start.
 3. If the sops step fails, remove the token with `host_imp token rm nixie < /dev/null`, then run
    step 2 again. impd prints a token's value only once, at the mint, so a failed write loses it.
 
-The Pulumi program owns the token's grantable list and image ref prefix
-([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). The list is the names
-in `infra/impd/build-impd-token-specs.ts`, kept by hand. After a profile joins `config.yaml`, add
-its secret first, as [Add nixie's model secrets to impd](#add-nixies-model-secrets-to-impd)
-describes, then add its name to that list. The apply of the change points the token at the new list.
-A name taken off the list loses its grants on nixie's imps. Never change the list with
-`impz token set`: the next apply sets it back.
+The mint sets the token's first grantable list. After that, the Pulumi program owns the list and the
+image ref prefix ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). The
+list is the names in `infra/impd/build-impd-token-specs.ts`, kept by hand. After a profile joins
+`config.yaml`, add its secret first, as
+[Add nixie's model secrets to impd](#add-nixies-model-secrets-to-impd) describes, then add its name
+to that list. The apply of the change points the token at the new list. A name taken off the list
+loses its grants on nixie's imps. Never change the list with `impz token set`: the next apply sets
+it back.
 
 ## Change a secret
 
@@ -318,12 +319,14 @@ When the pod's age identity changes, put its public half in `deploy/nixie/.sops.
      hostname: nixie.geoff.cloud
    ```
 
-   For an upgrade, set `image` and `webImage` in the stack config `nixie` to the new release's tag
-   and digest, from its release notes, in one PR. In the same PR, set `@heynixie/contract` in
-   `package.json` and `@heynixie/pulumi-k8s` in `infra/package.json` to the same version and run
-   `bun install`, so the type check fails on a procedure that the deploy checks call and the release
-   dropped or renamed. A procedure that the release added and that cloud does not call needs no
-   change. The release check's nixie bump makes both changes ([Release check](./release-check.md)).
+   For an upgrade, set `image`, `webImage` and `backupImage` in the stack config `nixie` to the new
+   release's tags and digests, from its release notes, in one PR. In the same PR, run
+   `bun run write:restore-job`, set `@heynixie/contract` in `package.json` and
+   `@heynixie/pulumi-k8s` in `infra/package.json` to the same version, and run `bun install`. The
+   type check then fails when the release dropped or renamed a procedure that the deploy checks
+   call, or an export of the kit that the Pulumi program uses. Anything the release added needs no
+   change. The release check's nixie bump makes all these changes
+   ([Release check](./release-check.md)).
 
    When the release changes `apps/model-gateway` in nixie, also pin the gateway in
    `nixos/packages/model-gateway.nix` to the same release, in the same PR. Before you merge it, copy
@@ -336,8 +339,8 @@ When the pod's age identity changes, put its public half in `deploy/nixie/.sops.
    the held run, so nixie never runs against the older gateway.
 
 2. Wait for the `Deploy prod` run that the merge starts, and read it as
-   [prod apply](./prod-apply.md) describes. To apply by hand instead, follow the steps for an apply
-   by hand in `AGENTS.md`. Preview and apply with these commands:
+   [prod apply](./prod-apply.md) describes. To apply by hand instead, follow
+   [apply by hand](./workflows.md#apply-by-hand). Preview and apply with these commands:
 
    ```bash
    bun run preview -- --refresh
@@ -371,10 +374,10 @@ When the pod's age identity changes, put its public half in `deploy/nixie/.sops.
 ## Replace nixie's StatefulSet
 
 Kubernetes refuses an in-place change to some StatefulSet fields, such as the pod management policy
-and the claim template, so Pulumi replaces the StatefulSet `nixie`, which the `@heynixie/pulumi-k8s`
-component registers, to change one. It deletes the old StatefulSet, waits until `nixie-0` is gone,
-and then creates the new one. The delete keeps the claim `data-nixie-0`, because a StatefulSet keeps
-its claims by default, and the new `nixie-0` mounts the same claim. The claim is not a Pulumi
+and the claim template. To change one, Pulumi replaces the StatefulSet `nixie`, which the
+`@heynixie/pulumi-k8s` component registers. It deletes the old StatefulSet, waits until `nixie-0` is
+gone, and then creates the new one. The delete keeps the claim `data-nixie-0`, because a StatefulSet
+keeps its claims by default, and the new `nixie-0` mounts the same claim. The claim is not a Pulumi
 resource, so the plan never touches it. nixie is down from the delete until the new pod turns ready,
 so run the replace in a host window.
 
