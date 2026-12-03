@@ -44,7 +44,7 @@ test('it renders deploy/nixie/config.yaml as YAML holding the file’s keys and 
   expect(rendered).toStrictEqual({ ...file, ...sections });
 });
 
-test('it renders the conversation on Fable 5.2 with a 400k context and a 1-hour cache, and the checker with neither', async () => {
+test('it renders the task role on Fable 5.2 with a 400k context and a 1-hour cache, and the checker with neither', async () => {
   const text = await readFile(new URL('../../deploy/nixie/config.yaml', import.meta.url), 'utf8');
 
   const profileSchema = z.object({
@@ -66,7 +66,9 @@ test('it renders the conversation on Fable 5.2 with a 400k context and a 1-hour 
 
   expect(z.object({ models: modelsSchema }).parse(rendered).models).toStrictEqual({
     roles: {
-      conversation: 'fable-5-2',
+      conversation: 'muse-spark-1-3',
+      task: 'fable-5-2',
+      call: 'haiku-5-5',
       checker: 'sonnet-5-5-high',
       worker: 'sonnet-5-5',
     },

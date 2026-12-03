@@ -839,7 +839,7 @@ in
       # Each price is the highest of the endpoints the pin matches, from
       # https://openrouter.ai/api/v1/models/<model>/endpoints (read 3 Dec 2026); deploy/nixie/config.yaml
       # gives each profile the same pin, and says why. Each route keeps its own limits of 5 and 50
-      # dollars beneath the provider openrouter's
+      # dollars beneath the provider openrouter's, except muse-spark-1-3 below
       openrouter = model: providerPin: prices: {
         inherit
           model
@@ -941,7 +941,7 @@ in
         };
         openrouter.limits = {
           day = 10;
-          month = 100;
+          month = 200;
         };
       };
       # one route per profile in deploy/nixie/config.yaml, keyed by the profile's ID, which nixie
@@ -1059,13 +1059,21 @@ in
           cached_input = 0.2;
           output = 20;
         };
-        muse-spark-1-3 = openrouter "meta/muse-spark-1.3" "google-vertex/global" {
-          input = 1.25;
-          cache_write = 1.25;
-          cache_write_1h = 1.25;
-          cached_input = 0.15;
-          output = 4.25;
-        };
+        # the conversation's route, with its own day and month limits in place of the helper's
+        muse-spark-1-3 =
+          openrouter "meta/muse-spark-1.3" "google-vertex/global" {
+            input = 1.25;
+            cache_write = 1.25;
+            cache_write_1h = 1.25;
+            cached_input = 0.15;
+            output = 4.25;
+          }
+          // {
+            limits = {
+              day = 10;
+              month = 200;
+            };
+          };
         hy4 = openrouter "tencent/hy4" "deepinfra/fp4" {
           input = 0.834;
           cache_write = 0.834;
