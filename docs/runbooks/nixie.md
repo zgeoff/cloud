@@ -371,17 +371,19 @@ When the pod's age identity changes, put its public half in `deploy/nixie/.sops.
 ## Replace nixie's StatefulSet
 
 Kubernetes refuses an in-place change to some StatefulSet fields, such as the pod management policy
-and the claim template, so Pulumi replaces the StatefulSet `nixie` to change one. It deletes the old
-StatefulSet, waits until `nixie-0` is gone, and then creates the new one. The delete keeps the claim
-`data-nixie-0`, because a StatefulSet keeps its claims by default, and the new `nixie-0` mounts the
-same claim. The claim is not a Pulumi resource, so the plan never touches it. nixie is down from the
-delete until the new pod turns ready, so run the replace in a host window.
+and the claim template, so Pulumi replaces the StatefulSet `nixie`, which the `@heynixie/pulumi-k8s`
+component registers, to change one. It deletes the old StatefulSet, waits until `nixie-0` is gone,
+and then creates the new one. The delete keeps the claim `data-nixie-0`, because a StatefulSet keeps
+its claims by default, and the new `nixie-0` mounts the same claim. The claim is not a Pulumi
+resource, so the plan never touches it. nixie is down from the delete until the new pod turns ready,
+so run the replace in a host window.
 
 **CAUTION:** The replace stops nixie and depends on the claim to keep its data. Back up first, and
 record the claim before you start, so that you can show the same volume came back.
 
 1. Read the held plan, as [Answer a held run](./prod-apply.md#answer-a-held-run) describes. Expect
-   one replace, `+-` on `kubernetes:apps/v1:StatefulSet::nixie`, and no delete.
+   one replace, `+-` on the StatefulSet `nixie` (`kubernetes:apps/v1:StatefulSet::nixie`, under the
+   `heynixie:k8s:Nixie` component in the URN), and no delete.
 2. Back up now, as [nixie's backup](./nixie-backup.md#back-up-now) describes.
 3. Record the claim, its volume and the data:
 
