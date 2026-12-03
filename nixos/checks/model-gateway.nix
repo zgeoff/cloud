@@ -465,7 +465,7 @@ let
         '';
     }
     {
-      title = "it renders the geoffcloud config with the nixie zone, a loopback control listener, day and month limits of 200 and 3000 dollars on the providers anthropic and chatgpt-plan and 10 and 100 on openrouter, and a priced route per nixie profile that names its provider, with its own limits of 5 and 50 on an OpenRouter route only";
+      title = "it renders the geoffcloud config with the nixie zone, a loopback control listener, day and month limits of 200 and 3000 dollars on the providers anthropic and chatgpt-plan and 10 and 200 on openrouter, and a priced route per nixie profile that names its provider, with its own limits of 5 and 50 on an OpenRouter route only, except 10 and 200 on muse-spark-1-3";
       script =
         let
           fable52 = {
@@ -565,7 +565,7 @@ let
               };
               openrouter.limits = {
                 day = 10;
-                month = 100;
+                month = 200;
               };
             };
             routes = {
@@ -679,13 +679,20 @@ let
                 cached_input = 0.2;
                 output = 20;
               };
-              muse-spark-1-3 = openrouterRoute "meta/muse-spark-1.3" "google-vertex/global" {
-                input = 1.25;
-                cache_write = 1.25;
-                cache_write_1h = 1.25;
-                cached_input = 0.15;
-                output = 4.25;
-              };
+              muse-spark-1-3 =
+                openrouterRoute "meta/muse-spark-1.3" "google-vertex/global" {
+                  input = 1.25;
+                  cache_write = 1.25;
+                  cache_write_1h = 1.25;
+                  cached_input = 0.15;
+                  output = 4.25;
+                }
+                // {
+                  limits = {
+                    day = 10;
+                    month = 200;
+                  };
+                };
               hy4 = openrouterRoute "tencent/hy4" "deepinfra/fp4" {
                 input = 0.834;
                 cache_write = 0.834;
