@@ -261,13 +261,13 @@ test('it flags a nixie bump with the migrations of a release between, with the r
     'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
-      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n  },\n}\n',
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
     ...(await createRestoreJobFiles(stack)),
   });
 
   const stub = buildStubRunner(
     buildStubBunInstall({
-      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.2", "", {}, "sha512-new"],\n  },\n}\n',
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.2", "", {}, "sha512-new"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
     }),
     buildStubReleaseGH({
       releases: {
@@ -324,7 +324,7 @@ test('it flags a nixie bump with the migrations of a release between, with the r
   expect(ctx.printErr.mock.calls).toStrictEqual([]);
 
   expect(stat).toBe(
-    'bun.lock                          |  2 +-\n deploy/nixie/restore-job.yaml     |  2 +-\n infra/Pulumi.prod.yaml            |  6 +++---\n infra/package.json                |  2 +-\n package.json                      |  2 +-\n scripts/release/release-pins.json | 18 +++++++++++++++++-\n 6 files changed, 24 insertions(+), 8 deletions(-)',
+    'bun.lock                          |  4 ++--\n deploy/nixie/restore-job.yaml     |  2 +-\n infra/Pulumi.prod.yaml            |  6 +++---\n infra/package.json                |  2 +-\n package.json                      |  2 +-\n scripts/release/release-pins.json | 18 +++++++++++++++++-\n 6 files changed, 25 insertions(+), 9 deletions(-)',
   );
 
   expect(manifest).toBe('{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.2"\n  }\n}');
