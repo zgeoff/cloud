@@ -51,8 +51,9 @@ fails, the bump puts back every file it wrote.
 The nixie bump moves nixie's contract package, `@heynixie/contract`, and the Pulumi kit that
 registers nixie's resources, `@heynixie/pulumi-k8s`, to the same release as the images. Then it runs
 `bun install --lockfile-only` and checks that `bun.lock` resolves both packages at that release. The
-scripts' nixie calls type-check against the contract package, so CI on the bump pull request fails
-only when the release drops or changes a procedure that a script calls. The release-age gate in
+scripts' nixie calls type-check against the contract package, and the Pulumi program type-checks
+against the kit. So CI on the bump pull request fails when the release drops or changes a procedure
+that a script calls, or an export of the kit that the Pulumi program uses. The release-age gate in
 `bunfig.toml` excludes both packages, so the lock resolves them on the day nixie publishes them, and
 Renovate leaves them to this bump, so neither package moves without the images.
 
