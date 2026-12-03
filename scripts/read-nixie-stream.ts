@@ -31,25 +31,27 @@ export interface StreamReport {
 export async function readNixieStream(
   hold: Readonly<StreamHold>,
 ): Promise<RPCResult<StreamReport>> {
-  const startedAt = performance.now();
-
   const stopping = new AbortController();
 
-  // the hold's deadline runs from before the request, so a server that sends no headers ends it too
-  const timer = setTimeout(() => {
+  // the wait for headers has its own deadline, so the hold below watches a full hold of open stream
+  const headerTimer = setTimeout(() => {
     stopping.abort();
   }, hold.holdMs);
 
   const opened = await startStream(hold, stopping.signal);
 
-  if (!opened.ok) {
-    clearTimeout(timer);
+  clearTimeout(headerTimer);
 
+  if (!opened.ok) {
     return opened;
   }
 
+  const timer = setTimeout(() => {
+    stopping.abort();
+  }, hold.holdMs);
+
   const report = await readEvents(opened.value, {
-    openedAt: startedAt,
+    openedAt: performance.now(),
     buffer: '',
     eventTimes: [],
     keepalives: 0,
