@@ -340,6 +340,7 @@ after a change to either.
 | the k3s kubeconfig                                             | `bash scripts/connect-k3s.sh`, then a preview. Read it before any apply                                                                                                                                                     |
 | `GHCR_PULL_TOKEN`                                              | the apply bracket in [the GHCR pull token](./ghcr-pull-token.md#rotate-the-token), then a pull check                                                                                                                        |
 | imp's tailnet key (`tag:imp`)                                  | `bun run up` mints a new one after expiry and writes it to `imp-tailscale-authkey`                                                                                                                                          |
+| a secret in impd that `infra/impd/` declares                   | an [apply by hand](#apply-by-hand) from `main`. Its step 1 reports the secret's update as drift, because the item changed: expect that one update and nothing else, then go on                                              |
 | Grafana's MCP token (`agents` vault, `grafana-mcp`)            | `bun run up -- --replace 'urn:pulumi:prod::geoff-cloud::grafana:oss/serviceAccountToken:ServiceAccountToken::mcp-viewer'`, with `GRAFANA_MCP_OP_TOKEN` set as below; the MCP server reads the new token at its next connect |
 
 The apply copies Grafana's MCP token into the `grafana-mcp` item only when `GRAFANA_MCP_OP_TOKEN`

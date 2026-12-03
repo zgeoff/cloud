@@ -209,14 +209,29 @@ and sleep the awake imps first, as steps 2 and 3 of the switch do, with `podman`
 
    Expect `ghcr.io/zgeoff/imp-host:5.0.0@sha256:dd9f3ec3…` and `version 5.0.0`.
 
-4. Record which imps hold the two upstream secrets, as step 1 of
+4. Point the two upstream secrets back at `docker0` by hand. impd 5.0.0 predates the API that the
+   Pulumi program's impd provider calls, so the program can't do it. First record which imps hold
+   each secret and each token's grantable list, as step 1 of
    [Rebind the upstream secrets](#rebind-the-upstream-secrets) does, with `docker` in place of
-   `podman`. The revert's apply in step 5 points both secrets back at `docker0`. After that apply,
-   run steps 3 and 4 of that section the same way.
+   `podman`. Then rebind each secret with its value on stdin:
 
-5. Revert the bump's pull request on `main` with a pull request of its own. `Deploy prod` then
-   applies the egress-deny NetworkPolicy and nixie's imp config for `docker0` again, and the next
-   host switch from `main` keeps imp 5.0.0.
+   ```bash
+   op read op://cloud/onepassword-connect-token/credential | ssh root@geoffcloud docker exec -i imp-host \
+     impz secret add op-connect --kind custom --hosts op-connect.imp.internal --header authorization \
+     --scheme bearer --upstream http://172.17.0.1:18081 --replace --rebind
+   op read op://cloud/nixie-model-credential/credential | ssh root@geoffcloud docker exec -i imp-host \
+     impz secret add preview-model-counted --kind custom --hosts api.anthropic.com --header authorization \
+     --scheme bearer --upstream http://172.17.0.1:18082 --replace --rebind
+   ```
+
+   Then set the grantable list of each token from the record again, `atc-cloud` and `preview`
+   included, and grant each secret again as steps 3 and 4 of that section do.
+
+5. Revert the bump's pull request on `main` with a pull request of its own, and set
+   `geoff-cloud:impd` to `'false'` in `infra/Pulumi.prod.yaml` in the same pull request. The program
+   then stops managing impd's secrets and tokens and leaves each one in impd. `Deploy prod` applies
+   the egress-deny NetworkPolicy and nixie's imp config for `docker0` again, and the next host
+   switch from `main` keeps imp 5.0.0.
 
 impd's database needs no restore, because imp 6.0.2 ran no migration on it. When it does need one,
 restore the copy from step 1 of the switch with the 5.0.0 generation's own `restore-impd-db`, as
@@ -242,8 +257,9 @@ of `atc-cloud` and `preview`, and every other grant and token needs the secret n
    ssh root@geoffcloud podman exec imp-host impz token ls < /dev/null
    ```
 
-   Expect `op-connect` and `preview-model-counted` with their old upstream and the imps they are
-   granted to.
+   Expect `op-connect`, `preview-model-counted`, `boxxy` and `pepys-telemetry` with their old
+   upstream and the imps they are granted to. For each of those imps, record the methods and paths
+   of its grants with `impz grants <imp_name>`.
 
 2. Let `Deploy prod` apply the change of the address. Expect its plan to update `op-connect`,
    `preview-model-counted`, `atc-cloud` and `preview`, and `boxxy` and `pepys-telemetry` when impd
@@ -255,9 +271,11 @@ of `atc-cloud` and `preview`, and every other grant and token needs the secret n
    ssh root@geoffcloud podman exec imp-host impz token set <token_name> --grantable '<grantable_list>' < /dev/null
    ```
 
-4. Grant `op-connect` again to each imp that step 1 listed for it, with
-   `impz grant <imp_name> op-connect`. Remove each preview imp that held `preview-model-counted`,
-   with `impz rm <imp_name>`: its next boot takes the grant itself.
+4. Grant `op-connect`, `boxxy` and `pepys-telemetry` again to each imp that step 1 listed for it,
+   with `impz grant <imp_name> <secret_name>`, and pass `--methods` and `--paths` as step 1 recorded
+   them. A grant without them lets the imp send the secret on every request to the secret's hosts.
+   Remove each preview imp that held `preview-model-counted`, with `impz rm <imp_name>`: its next
+   boot takes the grant itself.
 
 5. Check the bindings:
 

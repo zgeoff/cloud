@@ -107,10 +107,9 @@ host-wide manage token, `cloud-prod-apply`, whose value sits in the 1Password it
 | token  | `atc-cloud`, `nixie`, `preview`, `agent-image-build`                                                                                               |
 
 - An apply writes each secret's value from its 1Password item, through the `.env` variable that
-  names the item. A new value keeps the secret's grants. To rotate a value, change the item and its
-  copy in `cloud-deploy`, then [apply by hand](../../runbooks/workflows.md#apply-by-hand) from
-  `main`. The `Deploy prod` job applies only a new commit, so it never runs for a change in
-  1Password alone.
+  names the item. A new value keeps the secret's grants. To rotate a value, follow its row in
+  [Rotate a credential](../../runbooks/workflows.md#rotate-a-credential). The `Deploy prod` job
+  applies only a new commit, so it never runs for a change in 1Password alone.
 - An apply sets each token's scope, imps, grantable list and image ref prefix. In a token's
   grantable list, the program names each secret it declares by its Pulumi reference, and any other
   secret, such as `gh` or `glm`, by its name.
@@ -121,14 +120,24 @@ host-wide manage token, `cloud-prod-apply`, whose value sits in the 1Password it
   lacks a secret, add it by hand with the binding that `infra/impd/build-impd-secret-specs.ts`
   declares, as [Add a declared secret by hand](#add-a-declared-secret-by-hand) shows. The next apply
   adopts either.
-- nixie's grantable list holds the model secret of each profile in `deploy/nixie/config.yaml`, under
-  the names in [nixie's model secrets](../../runbooks/nixie.md#add-nixies-model-secrets-to-impd).
-  Add a new profile's secret to impd before its change merges: impd refuses a grantable list that
-  names a missing secret, and the apply fails.
+- nixie's grantable list is the list of names in `infra/impd/build-impd-token-specs.ts`, kept by
+  hand. It holds impd's list as the program adopted it, which differs from the profiles in
+  `deploy/nixie/config.yaml`. When you add a profile, add its secret to impd under the name in
+  [nixie's model secrets](../../runbooks/nixie.md#add-nixies-model-secrets-to-impd) first, then add
+  the name to the list. impd refuses a grantable list that names a missing secret, and the apply
+  fails. When you take a name off the list, the apply removes that secret's grants from nixie's
+  imps.
 - When a secret or token leaves the program, the apply leaves it in impd.
 
-A change of a token's scope or imps replaces the token. impd mints a new value that only Pulumi's
-state holds, and every holder of the old value fails, so the apply job's guard holds the replace.
+Pulumi can't change a token's scope or imps. It replaces the token by minting the new one before it
+removes the old one, and impd refuses a second token with the same name, so the apply fails. Change
+one by hand:
+
+1. Remove the token with `impz token rm <token_name>`. Every holder of its value fails from here.
+2. Mint it again with the new scope or imps, and give each holder the new value, as that holder's
+   runbook mints it.
+3. Merge the change to `infra/impd/build-impd-token-specs.ts`. The apply's refresh reads the new
+   token, and finds nothing to change.
 
 ### Add a declared secret by hand
 
@@ -154,10 +163,12 @@ included. impd deletes every grant of the secret and gives it a new generation.
 
 The same apply adds the secret again to the grantable list of each token in the program that names
 it. Nothing outside the program gets it back. Before the apply, record which imps hold the secret
-with `impz secret ls --json`. After the apply:
+with `impz secret ls --json`, and for each of those imps, the methods and paths of its grant with
+`impz grants <imp_name>`. After the apply:
 
 1. Grant the secret again to each imp that held it, such as the atc daemon's harness imps, with
-   `impz grant <imp_name> <secret_name>`.
+   `impz grant <imp_name> <secret_name>`. Pass `--methods` and `--paths` as the grant had them: a
+   grant without them lets the imp send the secret on every request to the secret's hosts.
 2. Fix each token outside the program that lists the secret. `impz token ls --json` names the secret
    in the token's `staleGrantable` list. Set the token's whole list again with
    `impz token set <token_name> --grantable '<grantable_list>'`.
