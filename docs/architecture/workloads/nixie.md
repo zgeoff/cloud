@@ -203,11 +203,11 @@ secret's value in impd under the same name, with no deploy.
 
 The prod apply adds a release's sandbox images to impd before Pulumi rolls nixie's StatefulSet. At
 start, nixie adds each image of its sandbox manifest that impd lacks, and its conversation imp and
-task runners start only once impd holds them all. A pull takes minutes, so an add at start would
-leave the new pod ready but unable to run a turn after the old one stopped. Pulumi runs a local
-command on the apply's machine. Every resource of the component waits for that command, among them
-the StatefulSet and every Secret that nixie's pod reads. The restore Job's copy of the config, the
-ConfigMap `nixie-backup-config`, waits for the roll. The command runs these steps:
+task runners start only once impd holds them all. A pull takes minutes, so if nixie added the images
+at start, the new pod would be ready but unable to run a turn after the old pod stopped. Pulumi runs
+a local command on the apply's machine. Every resource of the component waits for that command,
+among them the StatefulSet and every Secret that nixie's pod reads. The restore Job's copy of the
+config, the ConfigMap `nixie-backup-config`, waits for the roll. The command runs these steps:
 
 1. The command creates a ConfigMap that holds the add script, bundled into one file, because the
    nixie image holds Bun but none of this repo's packages.
