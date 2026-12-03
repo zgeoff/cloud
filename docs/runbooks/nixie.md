@@ -426,14 +426,16 @@ check prints the name of an imp it could not remove: remove it with
    The check enrols a device session with a code from nixie's pod, counts the conversation's
    records, holds a live stream on the conversation open for 30 s, counts the records again, reads
    whether nixie is paused, and revokes the session. It sends no message. Expect a `stream held`
-   line with `opened` and at least 5 keepalives, then the line `nixie is running`, and last the line
-   `stream check passed`. When nixie is paused, the check fails with
-   `nixie is paused, cause <cause>, since <time>`. The cause `spending` clears when the model
-   gateway reports spend under its limits. When the pause follows a new gateway release, switch the
-   host, as [Deploy or upgrade](#deploy-or-upgrade) describes. To see what the conversation did
-   during the hold, read the `records` and `changes` counts on the `stream held` line, and the
-   `records before` and `records after` lines. Any numbers pass, so you can run the check while
-   someone uses nixie.
+   line with `opened`, at least 5 events and a `longest wait` of 15 s or less, then the line
+   `nixie is running`, and last the line `stream check passed`. The check counts every event on the
+   stream, keepalives and records alike, because nixie sends a keepalive only while the stream is
+   idle. When nixie is paused, the check fails with `nixie is paused, cause <cause>, since <time>`.
+   The cause `spending` clears when the model gateway reports spend under its limits. When the pause
+   follows a new gateway release, switch the host, as [Deploy or upgrade](#deploy-or-upgrade)
+   describes. To see what the conversation did during the hold, read the `records` and `changes`
+   counts on the `stream held` line, and the `conversation records before` and
+   `conversation records after` lines. Any numbers pass, so you can run the check while someone uses
+   nixie.
 
 2. Check the fetch sandbox's egress:
 
