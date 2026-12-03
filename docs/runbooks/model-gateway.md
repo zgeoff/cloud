@@ -1,14 +1,15 @@
 # The model gateway
 
 nixie's model gateway runs on the host as the `model-gateway` unit, from the release binary that
-[`nixos/packages/model-gateway.nix`](../../nixos/packages/model-gateway.nix) pins. Every model
-request of production nixie passes through it. imp-host's broker sends each request of a nixie
-sandbox to the gateway's model listener, and the gateway adds the reply's dollars to the day and
-month of the request's route and of that route's provider. Both reset at midnight in nixie's time
-zone. Read
-[nixie's model gateway](https://github.com/zgeoff/nixie/blob/main/docs/architecture/policy/model-gateway.md)
-for the gateway, and [`nixos/modules/model-gateway.nix`](../../nixos/modules/model-gateway.nix) for
-the unit, its listeners and their firewall paths.
+[`nixos/packages/model-gateway.nix`](../../nixos/packages/model-gateway.nix) pins. Once
+[Send nixie's model requests through the gateway](#send-nixies-model-requests-through-the-gateway)
+has run, every model request of production nixie passes through it. imp-host's broker sends each
+request of a nixie sandbox to the gateway's model listener, and the gateway adds the reply's dollars
+to the day and month of the request's route and of that route's provider. Both reset at midnight in
+nixie's time zone. For how the gateway works, read
+[nixie's model gateway](https://github.com/zgeoff/nixie/blob/main/docs/architecture/policy/model-gateway.md).
+For the unit, its listeners and their firewall paths, read
+[`nixos/modules/model-gateway.nix`](../../nixos/modules/model-gateway.nix).
 
 A provider is a place the requests go: `anthropic`, the ChatGPT plan `chatgpt-plan`, or
 `openrouter`. Every route names a provider. The gateway refuses a route's requests once the
@@ -198,7 +199,7 @@ config.
 
 impd treats the upstream as part of a secret's binding, so the change needs `--replace --rebind`. A
 rebind drops every grant on the secret, and the token's list from before the rebind no longer covers
-it, so the token's list is set again after it
+it, so set the token's list again after the rebind
 ([imp's rotate or rebind](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#rotate-or-rebind)).
 
 **CAUTION:** Model calls fail from the rebind until the new pod grants its sandboxes again, about a
@@ -206,7 +207,7 @@ minute. Run this when no task works, and never send a test turn to production ni
 
 1. Set the helpers and `model_secrets` and `secrets`, as
    [nixie's runbook](./nixie.md#add-nixies-model-secrets-to-impd) step 1 does.
-2. Write the rebind as a function, to run at the right moment:
+2. Define the rebind as a function, to run later:
 
    ```bash
    rebind_model_secrets() { # $1: the upstream, or empty for none
@@ -219,8 +220,8 @@ minute. Run this when no task works, and never send a test turn to production ni
    }
    ```
 
-3. Merge the PR that sets `spendStop`. The `Deploy prod` run holds it, because it changes
-   `deploy/nixie/config.yaml`. Read the held plan, as
+3. Merge the PR that sets `spendStop`. The PR changes `deploy/nixie/config.yaml`, so its
+   `Deploy prod` run holds for your answer. Read the held plan, as
    [Answer a held run](./prod-apply.md#answer-a-held-run) describes: expect nixie's ConfigMap and
    Secret replaced and the StatefulSet updated, and nothing else.
 4. Dispatch the run, and watch `nixie-0`:
@@ -242,9 +243,9 @@ minute. Run this when no task works, and never send a test turn to production ni
 
 ## Roll back the spending stop
 
-- **nixie lost model access, with no pause:** revert the PR that set `spendStop`, merge it, and
-  dispatch its held run. Without `spendStop`, nixie keeps each sandbox it has and never grants it
-  again, so the rollback restores the grants that the rebind drops:
+- **When nixie lost model access but did not pause,** revert the PR that set `spendStop`, merge it,
+  and dispatch its held run. Without `spendStop`, nixie keeps each sandbox it has and never grants
+  it again, so restore the grants that the rebind drops:
   1. Before the rollout, save each sandbox's model grants:
 
      ```bash
@@ -263,12 +264,11 @@ minute. Run this when no task works, and never send a test turn to production ni
      ```
 
      Expect `host_imp secret ls` to list each saved imp under its secret again.
-- **nixie came up paused with the cause `spending`:** fix the cause first. `unreachable` means nixie
-  cannot reach the control relay: check the relay's socket, the firewall admission and nixie's
+- **When nixie came up paused with the cause `spending`,** fix the cause first. `unreachable` means
+  nixie cannot reach the control relay: check the relay's socket, the firewall admission and nixie's
   network policy. A trip at the start means a route at its dollar limit, nixie at its turn limit, or
-  a zone that differs from the gateway's. A revert does not end the pause: with no `spendStop`,
-  nothing clears it. After a revert, the pause stands until the owner resumes nixie, from the client
-  or with `nixie resume` on the host.
+  a zone that differs from the gateway's. A revert does not end the pause: without `spendStop`, the
+  pause stands until the owner resumes nixie, from the client or with `nixie resume` on the host.
 
 **CAUTION:** Never roll nixie's image back while a pause with the cause `spending` stands. The older
 release refuses to open the database.
@@ -287,11 +287,12 @@ they differ. Rotate both in one window:
        <(op item get model-gateway-control --vault cloud --format json)) > /dev/null
    ```
 
-2. Install it on the host, as step 2 there does, and restart the unit:
-   `ssh root@geoffcloud systemctl restart model-gateway < /dev/null`.
+2. Install it on the host, as step 2 of [Set up the control token](#set-up-the-control-token) does,
+   and restart the unit: `ssh root@geoffcloud systemctl restart model-gateway < /dev/null`. This
+   restart is the one stop outside a host switch: nixie pauses until step 3 ends it.
 3. Set nixie's copy, as [change a secret](./nixie.md#change-a-secret) does for the key
    `["settings"]["gateway-control"]`, and merge its PR. With `spendStop` set, nixie stays paused as
-   `unreachable` from step 2 until its new pod starts. The pause then clears on its own.
+   `unreachable` from step 2 until its new pod starts, and the pause clears on its own.
 
 ## Add a model profile
 
@@ -325,11 +326,11 @@ and check that the store's count rose and holds no `lost`.
 
 The route `gpt-6-luna` runs nixie's Codex tasks on the owner's ChatGPT plan. The gateway holds the
 plan login, refreshes it and sets its access token on each request, so neither nixie nor a sandbox
-holds a plan token.
-[nixie's plan login runbook](https://github.com/zgeoff/nixie/blob/main/docs/runbooks/chatgpt-plan-login.md)
-explains the parts. A route key ties the two halves: the unit loads it as a credential, and impd's
-model secret for the profile holds the same key, so the broker sends it on each plan request. The
-gateway refuses a plan request with any other key.
+holds a plan token. For the parts, read
+[nixie's plan login runbook](https://github.com/zgeoff/nixie/blob/main/docs/runbooks/chatgpt-plan-login.md).
+A route key ties the gateway to impd: the unit loads it as a credential, and impd's model secret for
+the profile holds the same key, so the broker sends it on each plan request. The gateway refuses a
+plan request with any other key.
 
 **CAUTION:** The unit needs every route key file to start. A switch that adds a plan route before
 its key file exists stops the gateway, and with it every model call of nixie. Do steps 1 to 3 before
@@ -363,7 +364,7 @@ the switch.
        --header authorization --scheme bearer --upstream http://10.88.0.1:8789
    ```
 
-   Expect a table row for the name. nixie derives the name from the profile `gpt-6-luna`, the header
+   Expect a table row for the name. nixie derives the name from the profile `gpt-6-luna`, the scheme
    `bearer` and the host `chatgpt.com`.
 
 4. Merge the PR that adds the route and the profile, then switch the host and dispatch the held

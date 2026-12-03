@@ -96,11 +96,11 @@ host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
    ```
 
    Expect `ok` twice. The service refuses to start on a key file that is not a PEM private key, and
-   its journal says `the credential github-app-key is not a PEM private key`.
+   logs `the credential github-app-key is not a PEM private key`.
 
 7. Switch the host from a clean checkout of `main` that a green `NixOS checks` run covers:
-   `bash scripts/switch-geoffcloud.sh`. Then start the unit, which the switch skipped while its
-   secrets were missing, and read its first line:
+   `bash scripts/switch-geoffcloud.sh`, which `bun run ops:switch-host` wraps. Then start the unit,
+   which the switch skipped while its secrets were missing, and read its first line:
 
    ```bash
    ssh root@geoffcloud 'systemctl restart preview && sleep 2 && journalctl -u preview -n 5 --no-pager'
@@ -141,13 +141,13 @@ closes. Raise `limitDollars` and switch the host to let it go on; the count keep
 
 ## Opt a repository in
 
-A repository opts in with a `preview/` folder and an install of the preview GitHub App. The host's
-`services.preview.repos` lists every repository of the owner, and the App installs only on the
-owner's account, so the install is the only switch. Install the App from its public page, under
-Install App, and add the repository to the installation's repository list. A private repository
-needs a place in the `gh` token's repository list too, so that each preview imp can clone it. The
-folder holds one Compose file, whose services start the app, seed it with invented data, and publish
-the app's HTTP port on the guest:
+To opt a repository in, add a `preview/` folder to it and install the preview GitHub App on it. The
+host's `services.preview.repos` lists every repository of the owner, and the App installs only on
+the owner's account, so the install is the only switch. Install the App from its public page, under
+Install App, and add the repository to the installation's repository list. Add a private repository
+to the `gh` token's repository list too, so that each preview imp can clone it. Put one Compose file
+in the folder, whose services start the app, seed it with invented data, and publish the app's HTTP
+port on the guest:
 
 ```yaml
 x-preview:
@@ -181,8 +181,8 @@ services:
       - '8080:8080'
 ```
 
-The seed loads data written for the preview, never a copy of production data. Each boot starts the
-stack on empty volumes, so the seed runs once per build. A preview of a push builds the new commit's
+Seed only data written for the preview, never a copy of production data. Each boot starts the stack
+on empty volumes, so the seed runs once per build. A preview of a push builds the new commit's
 `preview/compose.yaml`, so a pull request can change its own preview.
 
 ## Check a preview live
@@ -252,13 +252,13 @@ change:
 ssh root@geoffcloud journalctl -u preview -n 50 --no-pager
 ```
 
-A journal line that ends `/installation: HTTP 404: Not Found` names a repository that the App is not
-installed on, such as one removed from the installation's repository list while a preview of it ran.
-Add the repository to the installation again before you close its pull requests. GitHub sends no
-delivery for a repository the App is not installed on, so a close without the installation never
-reaches the service, and the preview's record and imp stay. To retire such a repository, restore the
-installation, close or merge its open pull requests, and only then remove the repository from the
-installation.
+A journal line that ends `/installation: HTTP 404: Not Found` comes from a repository that the App
+is not installed on, such as one removed from the installation's repository list while a preview of
+it ran. Add the repository to the installation again before you close its pull requests. GitHub
+sends no delivery for a repository the App is not installed on, so a close without the installation
+never reaches the service, and the preview's record and imp stay. To retire such a repository,
+restore the installation, close or merge its open pull requests, and only then remove the repository
+from the installation.
 
 A boot that fails on `PRECONDITION_FAILED` ran without the broker: check step 1 and the token's
 grantable secret. A boot that times out reached `docker compose up` but never got an answer on the
@@ -266,7 +266,7 @@ health path: run
 `host_imp exec pv-<hash>-<number> -- docker compose -f /srv/preview/preview/compose.yaml ps` to see
 which service stopped.
 
-A boot whose failure says the port did not answer through impd's proxy built and started its stack,
+A boot that fails because the port did not answer through impd's proxy built and started its stack,
 but nothing listens on the imp's own address. The failure quotes the proxy's last answer, such as
 `502 Nothing answers in the imp`. Publish the port on every address of the guest (`'8080:8080'`,
 never `'127.0.0.1:8080:8080'`), and make the app listen on `0.0.0.0` inside its container.
