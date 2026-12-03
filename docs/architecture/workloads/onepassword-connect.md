@@ -62,5 +62,7 @@ which moves imp-host to a bridge of its own.
 
 Connect has two secrets. The server needs its credentials file to sync the vault, and Pulumi reads
 that file from 1Password and turns it into the server's Secret. The access token, which the broker
-presents, lives only in impd: neither the repo nor Pulumi holds it. To rotate the token, change
-impd; no Pulumi run is needed. See [the Connect runbook](../../runbooks/onepassword-connect.md).
+presents, sits in the item `onepassword-connect-token`, and Pulumi writes it into impd's secret
+`op-connect` ([imp on the host](../host/imp.md#secrets-and-tokens-in-pulumi)). A token rotation is
+therefore an item change and an apply
+([the Connect runbook](../../runbooks/onepassword-connect.md)).

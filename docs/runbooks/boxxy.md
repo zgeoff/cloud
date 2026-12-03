@@ -210,39 +210,28 @@ identity token, and forwards the request to the boxxy relay on the host's addres
 bridge, which dials the `boxxy-worker` Service. Do these steps after the host switch that adds the
 relay and the daemon's new config.
 
-1. Add the worker token to impd. Send it on stdin, and never put it on a command line. The upstream
-   is the host's address on Podman's bridge (`podman.bridgeAddress` in the shared constants) and the
-   port of the `boxxy-worker-relay` entry in the exposure registry:
+1. Check that impd holds the worker token as the secret `boxxy`, and that the atc daemon's impd
+   token, `atc-cloud`, may grant it and `pepys-telemetry`. The Pulumi program declares the secret
+   from the item `boxxy-worker-token`, with the upstream on the host's address on Podman's bridge
+   and the port of the `boxxy-worker-relay` entry in the exposure registry, and it declares the
+   token's grantable list
+   ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)):
 
    ```sh
-   op read op://cloud/boxxy-worker-token/credential \
-     | ssh root@geoffcloud podman exec -i imp-host impz secret add boxxy \
-         --kind static --hosts boxxy.imp.internal --header authorization --scheme bearer \
-         --upstream http://10.88.0.1:18084 --identity
+   ssh root@geoffcloud podman exec imp-host impz secret ls < /dev/null
+   ssh root@geoffcloud podman exec imp-host impz token ls < /dev/null
    ```
 
-   Read the token on your machine with `op`: imp-host has neither `op` nor a vault credential, so
-   the secret travels over SSH's stdin into `impz` in the container. Never put it on the SSH command
-   line, because the host's journal records that line. Expect `impz secret ls` to show
-   `boxxy.imp.internal -> http://10.88.0.1:18084 (identity)`. Impd signs identity tokens only with
-   `IMP_IDENTITY_ISSUER` set, which the host's config sets to `geoffcloud`. To replace the token of
-   an existing secret, add `--replace`. To change its host, upstream or `--identity`, add
-   `--replace --rebind`, which drops the secret's grants.
+   Expect `boxxy.imp.internal -> http://10.88.0.1:18084 (identity)` for `boxxy`, and `boxxy` and
+   `pepys-telemetry` in the grantable list of `atc-cloud`. impd signs identity tokens only with
+   `IMP_IDENTITY_ISSUER` set, which the host's config sets to `geoffcloud`. To rotate the worker
+   token, change the item as
+   [imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi) describes. A change
+   of the secret's host, upstream or identity rebinds it, which drops its grants. When
+   `bun scripts/install-atc-gateway-credentials.ts` stops because `atc-cloud` has another grantable
+   list, run an apply, which sets the list.
 
-2. List `boxxy` and `pepys-telemetry` in the grantable list of the atc daemon's impd token, so the
-   daemon may grant them to a session. The command replaces the whole list, which
-   `scripts/atc-cloud-grantable.ts` holds:
-
-   ```sh
-   ssh root@geoffcloud podman exec imp-host impz token set atc-cloud \
-     --grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,boxxy,boxxy-github-token,codex-chatgpt \
-     < /dev/null
-   ```
-
-   `bun scripts/install-atc-gateway-credentials.ts` stops with this command when the token exists
-   with another list.
-
-3. Restart the atc daemon if the switch did not, so it reads the new `boxxy` agent and profiles. A
+2. Restart the atc daemon if the switch did not, so it reads the new `boxxy` agent and profiles. A
    switch that changes the daemon's config restarts it.
 
 [The pepys telemetry runbook](./pepys-telemetry.md#let-sessions-send-telemetry) covers the telemetry
@@ -361,12 +350,10 @@ close-out, and each item holds at review after two sessions.
 
 1. Copy the item `noslop-github-app` into `cloud` and `cloud-deploy`, with the fields `app-id`,
    `private-key` and `installation-id`. Install the noslop App on every repo in `boxxySpawnRepos`.
-2. Give impd the read-only clone token as the secret `boxxy-github-token`, of kind `github`, from
-   the item of the same name. Send it as you sent `boxxy` in step 1 of
-   [Let sessions reach the server](#let-sessions-reach-the-server): `op read` on your machine, piped
-   over SSH's stdin into `impz secret add boxxy-github-token --kind github` in imp-host. Then set
-   the daemon token's grantable list from `scripts/atc-cloud-grantable.ts`, which includes
-   `boxxy-github-token`, with the `impz token set atc-cloud` command of that section.
+2. Check that impd holds the read-only clone token as the secret `boxxy-github-token`, of kind
+   `github`, and that `atc-cloud` may grant it. The Pulumi program declares both, from the item of
+   the same name, as step 1 of [Let sessions reach the server](#let-sessions-reach-the-server) shows
+   for `boxxy`.
 3. Switch the host, so the atc daemon offers the `boxxy-review` agent and its `github-review`
    profile.
 4. Add the lines to `.env`:
@@ -485,11 +472,12 @@ no restart of the server. A rename keeps the session's ID, so it needs no new re
 
 1. Mint a new value with `openssl rand -hex 32` (for the atc token, `atcs_` and that value, as
    [the service token](#the-service-token-at-the-atc-gateway) says), and put it in the item in
-   `cloud` and in its `cloud-deploy` copy. For the worker token, also replace impd's `boxxy` secret.
+   `cloud` and in its `cloud-deploy` copy.
 2. [Apply by hand](./workflows.md#apply-by-hand) from `main`. The `Deploy prod` job applies only a
    new commit, so it never runs for a change in 1Password alone. Both drift checks and the preview
-   show one change for the worker token: Pulumi replaces the Secret `boxxy-tokens`. A new atc token
-   also replaces the gateway's `atc-gateway-service-tokens` Secret. Expect nothing else.
+   show the Secret `boxxy-tokens` replaced, and for the worker token impd's secret `boxxy` updated.
+   A new atc token also replaces the gateway's `atc-gateway-service-tokens` Secret. Expect nothing
+   else.
 3. The new Secret rolls `boxxy-0`, and the old token stops working once the new pod is ready. The
    gateway's new Secret rolls the gateway.
 

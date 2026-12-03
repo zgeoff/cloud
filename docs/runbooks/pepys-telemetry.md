@@ -53,51 +53,33 @@ and its auth profiles.
 3. Check that impd signs identity tokens. In `imp-host`, expect `impz info --json` to show
    `secretIdentity` as true under `features`, and `impz identity jwks` to print the document in
    `deploy/pepys/imp-issuers/geoffcloud.json`.
-4. Check the `--upstream` value in the command of step 5 before you run it. Its address is
-   `podman.bridgeAddress` in [`constants.json`](../../packages/topology/constants.json), and its
-   port is the port of the `pepys-ingest-relay` entry in
-   [the exposure registry](../architecture/network/firewalls.md#the-exposure-registry). When a value
-   differs, use the file's value.
-5. Add the bearer token to impd.
-
-   **CAUTION:** Never put the bearer token on the SSH command line, because `geoffcloud`'s journal
-   records that line. Send the token on stdin, as the command below does.
-
-   ```sh
-   op read op://cloud/pepys-telemetry/credential \
-     | ssh root@geoffcloud podman exec -i imp-host impz secret add pepys-telemetry \
-         --kind static --hosts pepys.imp.internal --header authorization --scheme bearer \
-         --upstream http://10.88.0.1:18083 --identity
-   ```
-
-   Read the token on your machine with `op`: `imp-host` has neither `op` nor a vault credential, so
-   the token travels over SSH's stdin into `impz` in the container.
-
-   Expect `impz secret ls` in `imp-host` to show
-   `pepys.imp.internal -> http://10.88.0.1:18083 (identity)`. To replace the token of a secret that
-   exists, add `--replace`. To change `--hosts`, `--upstream` or `--identity` of a secret that
-   exists, add `--replace --rebind`, which drops each grant of the secret to an imp.
-
-6. List the secret in the grantable list of the atc daemon's impd token, `atc-cloud`, so the daemon
-   can grant the secret to a session.
-
-   **CAUTION:** The command replaces the whole list, so a name it leaves out is a secret the daemon
-   can no longer grant. Compare the command's list with `scripts/atc-cloud-grantable.ts` before you
-   run the command, and use the script's list when the two differ.
+4. Check that impd holds the bearer token as the secret `pepys-telemetry`, and that the atc daemon's
+   impd token, `atc-cloud`, may grant it. The Pulumi program declares the secret from the item
+   `pepys-telemetry`, with the upstream on `podman.bridgeAddress` in
+   [`constants.json`](../../packages/topology/constants.json) and the port of the
+   `pepys-ingest-relay` entry in
+   [the exposure registry](../architecture/network/firewalls.md#the-exposure-registry). It declares
+   the token's grantable list too
+   ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)).
 
    ```sh
-   ssh root@geoffcloud podman exec imp-host impz token set atc-cloud \
-     --grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,boxxy,boxxy-github-token,codex-chatgpt \
-     < /dev/null
+   ssh root@geoffcloud podman exec imp-host impz secret ls < /dev/null
+   ssh root@geoffcloud podman exec imp-host impz token ls < /dev/null
    ```
 
-   `bun scripts/install-atc-gateway-credentials.ts` checks the same list: it stops and prints this
-   command when `atc-cloud` holds another list.
+   Expect `pepys.imp.internal -> http://10.88.0.1:18083 (identity)` for `pepys-telemetry`, and
+   `pepys-telemetry` in the grantable list of `atc-cloud`. When impd lacks the secret, add it as
+   [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand) shows.
+   When the list lacks it, run an apply. A change of the secret's host, upstream or identity rebinds
+   it, which drops each grant of the secret to an imp.
 
-7. Spawn a Claude session through the atc gateway, as
+   `bun scripts/install-atc-gateway-credentials.ts` checks the token's list and stops when
+   `atc-cloud` holds another list than `scripts/atc-cloud-grantable.ts`.
+
+5. Spawn a Claude session through the atc gateway, as
    [the smoke spawn](./atc-gateway-smoke.md#run-the-smoke) does. To check Codex, spawn a session of
    the `codex` agent the same way.
-8. Read ingest's log:
+6. Read ingest's log:
 
    ```sh
    ssh root@geoffcloud k3s kubectl -n pepys logs -l app=pepys-ingest --tail=50
@@ -108,7 +90,7 @@ and its auth profiles.
    `the source telemetry dropped log records`, for each export that it accepts and drops a record
    from.
 
-9. Wait until the session has answered the `prompt` that the spawn of step 7 gave it:
+7. Wait until the session has answered the `prompt` that the spawn of step 5 gave it:
    `atc_sessions_list` then shows the session's `state` as `done`. Then read the model requests that
    pepys stored for the session, from a device on the tailnet:
 
@@ -118,7 +100,7 @@ and its auth profiles.
      https://pepys-api.geoff.cloud/rpc/telemetry_session_model_requests
    ```
 
-   - `<session_id>` is the atc session's ID, which the spawn of step 7 returned as `id`.
+   - `<session_id>` is the atc session's ID, which the spawn of step 5 returned as `id`.
    - `<imp_id>` is the ID of the imp that runs the session: `host.id` of the session in the answer
      of `atc_sessions_list`, or the `id` beside the imp's name in `impz ls --json` in `imp-host`.
      atc names the imp `harness-` plus the first 20 hex digits of the session ID.
@@ -163,7 +145,7 @@ each fix:
    name.
 3. Check that `atc_sessions_list` shows the session's `state` as `done`. A session that answered no
    prompt made no model request.
-4. Read ingest's log with the command of step 8 of
+4. Read ingest's log with the command of step 6 of
    [Let sessions send telemetry](#let-sessions-send-telemetry), for the warning
    `the source telemetry dropped log records`. Ingest writes it once for each export that it accepts
    and drops one record or more from, and also when it drops every record. The warning's `detail`
@@ -178,13 +160,12 @@ each fix:
    Expect the row `pepys-telemetry` to show
    `pepys.imp.internal -> http://10.88.0.1:18083 (identity)`, and to end with the names of the imps
    that hold a grant of the secret, the session's imp among them.
-   - When the session's imp is missing, the atc daemon gave the session no grant. Do step 6 of
+   - When the session's imp is missing, the atc daemon gave the session no grant. Do step 4 of
      [Let sessions send telemetry](#let-sessions-send-telemetry), then spawn a new session.
    - When `(identity)` is missing, the broker adds no identity token, and ingest answers 401 to each
-     export and logs nothing. Add the secret again as step 5 of
-     [Let sessions send telemetry](#let-sessions-send-telemetry) says for a change to `--identity`.
-     `--rebind` drops each imp's grant of the secret, so set the grantable list again as step 6
-     does, then spawn a new session.
+     export and logs nothing. Run an apply, which rebinds the secret to the binding the Pulumi
+     program declares. The rebind drops each imp's grant of the secret, so spawn a new session
+     afterwards.
 
 6. When the API still answers `{"json":[]}`, [rotate the token](#rotate-the-token). Ingest also
    answers 401 to a wrong bearer token, and no command compares impd's copy of the token with the
@@ -194,19 +175,16 @@ each fix:
 
 1. Put the new token in the item `pepys-telemetry` in the vault `cloud` and in its copy in the vault
    `cloud-deploy`, which [the prod apply job](./prod-apply.md) reads.
-2. Run the `impz secret add` command of [Let sessions send telemetry](#let-sessions-send-telemetry)
-   with `--replace` added. Expect `impz secret ls` in `imp-host` to show the same line as before.
-3. [Apply by hand](./workflows.md#apply-by-hand), so Pulumi replaces the ingest Secret.
-4. Check that ingest rolled:
+2. [Apply by hand](./workflows.md#apply-by-hand), so Pulumi replaces the ingest Secret and writes
+   the new token into impd's secret `pepys-telemetry`. Expect `impz secret ls` in `imp-host` to show
+   the same line as before.
+3. Check that ingest rolled:
 
    ```sh
    ssh root@geoffcloud k3s kubectl -n pepys rollout status deployment/pepys-ingest --timeout=300s
    ```
 
    Expect `deployment "pepys-ingest" successfully rolled out`.
-
-When you remove a secret and add it again under the same name, set the grantable list again, as step
-6 of [Let sessions send telemetry](#let-sessions-send-telemetry) does.
 
 ## Add a forwarder
 

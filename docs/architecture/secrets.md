@@ -131,8 +131,9 @@ them:
   in R2.
 - **impd's own secrets** live on its dataset: its root token, the broker's certificate authority,
   its TLS files and the values of the secrets it injects. impd's database holds its named tokens and
-  the names of its secrets. The token that lets a granted imp read 1Password lives only on that
-  dataset, as one of impd's secrets ([1Password Connect](./workloads/onepassword-connect.md)).
+  the names of its secrets. The secrets that the Pulumi program declares, the token that lets a
+  granted imp read 1Password among them, also sit in 1Password, and an apply writes them into impd
+  ([imp on the host](./host/imp.md#secrets-and-tokens-in-pulumi)).
 - **k3s's own credentials**, its certificate authorities and its node token, live only in k3s's data
   directory. A rebuilt cluster makes new ones, so the kubeconfig in 1Password changes with it
   ([the restore runbook](../runbooks/restore-geoff-cloud.md#5-rebuild-the-cluster)). Every

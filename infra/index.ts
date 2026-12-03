@@ -2,6 +2,7 @@ import { Config, secret } from '@pulumi/pulumi';
 import { exposure } from '@zgeoff/cloud-topology';
 import { createCluster, createClusterProvider } from './cluster/index.ts';
 import { createEdge } from './edge/index.ts';
+import { createImpd } from './impd/index.ts';
 import { createIngress, createSidecarTunnel } from './ingress/index.ts';
 import { buildATCDaemonEndpoints, loadInputs } from './inputs/index.ts';
 import { createObservability } from './observability/index.ts';
@@ -24,6 +25,11 @@ export const tailnetPolicyID = tailnet.tailnetPolicyID;
 export const hostAuthKey = tailnet.hostAuthKey;
 export const impKeySyncID = tailnet.impKeySyncID;
 export const impHostAuthKey = tailnet.impHostAuthKey;
+
+// impd's secrets and tokens, through impd's API with the apply's own manage token
+if (inputs.impd !== undefined) {
+  createImpd(inputs.impd);
+}
 
 // Pulumi reaches the k3s API over the tailnet with the kubeconfig from op://cloud/k3s-kubeconfig
 const k3s =

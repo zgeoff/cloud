@@ -20,25 +20,21 @@ ClusterIP, `10.43.82.198:8000`, whose target is Connect's API on 8080.
 | vault `cloud`, item `onepassword-connect-token`       | the read-only Connect token `imp-agents-ro` (vault `imp`)                       |
 | vault `imp`                                           | the items imps read; only `imp-connect` and its token reach it                  |
 | the Connect Secret in k3s                             | the credentials file, which Pulumi reads through `.env`'s reference to the item |
-| impd, static secret `op-connect`                      | the token, with `op-connect.imp.internal` as its only host                      |
+| impd, static secret `op-connect`                      | the token, with `op-connect.imp.internal` as its only host, set by Pulumi       |
 
-## Add the token to impd
+## The token in impd
 
-Send the token on stdin. Never put it on a command line, because the host's journal records each SSH
-session's command line and ships it to Loki ([secrets](../architecture/secrets.md)).
-
-```sh
-op read op://cloud/onepassword-connect-token/credential \
-  | impz secret add op-connect --kind custom --hosts op-connect.imp.internal \
-      --header authorization --scheme bearer --upstream http://10.88.0.1:18081
-```
-
-To replace an older binding, such as the secret bound to a different host, add `--replace --rebind`.
+The Pulumi program declares the secret `op-connect` from the item `onepassword-connect-token`, with
+the upstream on the Connect relay
+([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). When impd lacks it,
+add it as [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand)
+shows.
 
 ## Rotate
 
-- To rotate the token, mint a new one in 1Password, update the item `onepassword-connect-token`, and
-  run the command above with `--replace`.
+- To rotate the token, mint a new one in 1Password, update the item `onepassword-connect-token` and
+  its copy in `cloud-deploy`, and [apply by hand](./workflows.md#apply-by-hand) from `main`. impd
+  keeps the secret's grants.
 - To rotate the credentials file, update the item `onepassword-connect-credentials`, then run
   `bun run up`. Pulumi replaces the Secret, and the Deployment rolls the pod.
 
