@@ -54,7 +54,7 @@ token into the `credential` field of the `grafana-mcp` item in the `agents` vaul
 server's launcher reads it at each connect
 ([the apply job](../infrastructure-as-code.md#the-apply-job)). Metrics and logs sit on cluster
 volumes with no backup, because losing them loses history and never service. Grafana's database sits
-on a cluster volume with no backup too, and the volume lets the account and its token outlive a pod
+on a cluster volume with no backup too. On that volume, the account and its token outlive a pod
 restart. The volume's class keeps it when its claim is deleted. The database is one SQLite file,
 which two Grafana processes can corrupt when they write it at once. A rollout stops the old pod
 before it starts the new one, so only one pod writes the file. If the volume is lost, `mcp-viewer`

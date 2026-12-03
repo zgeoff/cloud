@@ -166,15 +166,15 @@ only that file applies without a person. A merge that changes `deploy/nixie/conf
 nixie's backup job keeps a copy of the file in the ConfigMap `nixie-backup-config`, which the
 restore Job looks up by name, so the program sets that name and the guard holds the replace.
 
-A held run ends as held, not failed: the job succeeds, its summary gives the revision to dispatch,
-Discord gets the hold, and the next push's run takes its turn. A manual dispatch of the workflow on
-`main` applies whatever its own preview plans, so read the held plan before you dispatch one. The
-dispatch applies only once CI has passed on main's tip, because a dispatch skips the trigger that
-waits for CI. A later push gets its own run, which applies when its own plan passes the guard. Until
-someone applies or reverts the held change, though, that plan still includes the change, because the
-tag sits behind it and the preview covers the whole stack. The later run therefore ends held too. A
-failed apply or a failed second drift check leaves the tag where it was, so the next run's first
-drift check fails and holds until a person repairs the stack.
+A held run ends as held, not failed: the job succeeds, writes the revision to dispatch in its
+summary, Discord gets the hold, and the next push's run takes its turn. A manual dispatch of the
+workflow on `main` applies whatever its own preview plans, so read the held plan before you dispatch
+one. The dispatch applies only once CI has passed on main's tip, because a dispatch skips the
+trigger that waits for CI. A later push gets its own run, which applies when its own plan passes the
+guard. Until someone applies or reverts the held change, though, that plan still includes the
+change, because the tag sits behind it and the preview covers the whole stack. The later run
+therefore ends held too. A failed apply or a failed second drift check leaves the tag where it was,
+so the next run's first drift check fails and holds until a person repairs the stack.
 
 After the tag moves, the job checks that the applied commit's nixie client still speaks the API of
 the nixie it deployed. It waits for nixie's rollout, then sends nixie a few calls through the k3s
@@ -234,8 +234,8 @@ HTTPS routes ([the tailnet](./network/tailnet.md)).
 Some writes stay with a person. The program copies each new `tag:imp` key into the `cloud` vault,
 and each new token of Grafana's MCP account into the `agents` vault. The job's account can write
 neither vault. A new key or token also replaces the command that copies it, and the guard holds that
-replace. A manual dispatch runs under the same account, so a person applies that change by hand,
-from a 1Password session that can write the vault the plan writes
+replace. A manual dispatch runs under the same account, so apply that change by hand, from a
+1Password session that can write the vault the plan writes
 ([apply by hand](../runbooks/workflows.md#apply-by-hand)). An apply with `GRAFANA_MCP_OP_TOKEN`
 unset skips the token's copy ([rotate a credential](../runbooks/workflows.md#rotate-a-credential)).
 A NixOS switch and an agent-image rollout run by hand ([workflows](../runbooks/workflows.md)).

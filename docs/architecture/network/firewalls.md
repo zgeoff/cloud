@@ -36,11 +36,11 @@ networking and the containers' bridge.
 
 NixOS's table admits nothing from the public interface but Tailscale's port and ICMP. A port that
 imp's module publishes through Podman's port forwarding never meets that input rule, so the
-`exposure` check holds such a port to the registry instead, as
-[the exposure registry](#the-exposure-registry) says. ICMP stays open because path MTU discovery
-needs ICMP's fragmentation-needed and ICMPv6's packet-too-big messages, and ping checks that the
-host is reachable. OpenSSH's NixOS module opens its port on every interface by default, so the host
-turns that off, and sshd answers only through the trusted interfaces. The table trusts the tailnet
+`exposure` check requires a registry entry for such a port instead
+([the exposure registry](#the-exposure-registry)). ICMP stays open because path MTU discovery needs
+ICMP's fragmentation-needed and ICMPv6's packet-too-big messages, and ping checks that the host is
+reachable. OpenSSH's NixOS module opens its port on every interface by default, so the host turns
+that off, and sshd answers only through the trusted interfaces. The table trusts the tailnet
 interface and the cluster's pod and overlay interfaces as sources, because pods reach the API server
 and the kubelet on the host, and the tailnet is already filtered by the tailnet policy. It filters
 forwarded traffic too, so no public packet reaches a pod or a NodePort, and it forwards the pods'
@@ -112,17 +112,17 @@ records why. The last two kinds in the table are records that no code enforces. 
 
 The `exposure` check reads NixOS's evaluated firewall and fails on any difference in either
 direction. A port open on every interface needs a public entry. A tailnet entry covers a port that
-answers on the trusted tailnet interface, where the tailnet's grants decide who reaches it. When
-that port is open on every interface, as OpenSSH's default opens it, the check fails. A port open on
-one interface, or narrowed by the narrowing table, needs a host-scope entry for that interface. An
-interface with a default route or a static address faces outside the host, so a port open there
-needs a public entry, and no host-scope entry may name it. Each port that imp's module publishes
-reaches its container past NixOS's table, through Podman's port forwarding, so it needs a public
-entry as well. A port that imp publishes on the loopback address alone needs a host-scope entry for
-the loopback interface instead. Each route of the host's TLS front needs a public front-route entry
-with the same hostname, upstream and paths, in either direction, so the front cannot pass a path
-that the registry does not list. A port range or a hand-written input rule cannot be matched with an
-entry, so the check fails on either.
+answers on the trusted tailnet interface, where only a device with a tailnet grant to that port
+reaches it. When that port is open on every interface, as OpenSSH's default opens it, the check
+fails. A port open on one interface, or narrowed by the narrowing table, needs a host-scope entry
+for that interface. An interface with a default route or a static address faces outside the host, so
+a port open there needs a public entry, and no host-scope entry may name it. Each port that imp's
+module publishes reaches its container past NixOS's table, through Podman's port forwarding, so it
+needs a public entry as well. A port that imp publishes on the loopback address alone needs a
+host-scope entry for the loopback interface instead. Each route of the host's TLS front needs a
+public front-route entry with the same hostname, upstream and paths, in either direction, so the
+front cannot pass a path that the registry does not list. A port range or a hand-written input rule
+cannot be matched with an entry, so the check fails on either.
 
 An imp-host port entry records a port that a service in imp-host's network holds and only imps
 reach. Each port in impd's `IMP_HOST_TCP_PORTS` needs an entry, each entry needs its port listed
