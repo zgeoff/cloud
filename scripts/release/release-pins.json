@@ -21,13 +21,13 @@
     "digest": "sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377"
   },
   "imp-host": {
-    "version": "8.16.1",
-    "digest": "sha256:38f0ef6e168e83259375938055edb96d3de80dd4f7e0ede417a85b1e28666999",
-    "commit": "a215c683"
+    "version": "8.17.0",
+    "digest": "sha256:f766d73b9be1b0591234bd4e8c533e39201562f5ae388a70e6d0d8b24bdb3711",
+    "commit": "2bdd597b"
   },
   "imp-base": {
-    "version": "8.16.1",
-    "digest": "sha256:bfddc1a8586245dbdf66f213fc898d743f68cd5afe2ed4057afed439c8612158"
+    "version": "8.17.0",
+    "digest": "sha256:eb7e216c9506e431085f30e6757948683f2a9dd7727a374185c1d266449f7a0c"
   },
   "nixie": {
     "version": "0.142.0",
