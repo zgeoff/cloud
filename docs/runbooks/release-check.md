@@ -16,17 +16,17 @@ host's atc daemon only after the atc gateway runs that major, because the host s
 target only in the order that [the agent image runbook](./agent-image.md#roll-out-an-atc-release)
 gives: the image first, then the daemon.
 
-| Dependency         | Branch                             | Pins                                                                                   |
-| ------------------ | ---------------------------------- | -------------------------------------------------------------------------------------- |
-| atc                | `release-check/atc`                | the agent image, the host's atc daemon, the atc-gateway images' release                |
-| imp                | `release-check/imp`                | imp's NixOS module and its lock with the imp-host image, the imp-base image            |
-| nixie              | `release-check/nixie`              | the nixie, nixie-web and nixie-backup images in the stack config, the contract package |
-| pepys              | `release-check/pepys`              | the host binary in the cloud-pepys image's context                                     |
-| boxxy-cli          | `release-check/boxxy-cli`          | the boxxy CLI and its hook plug-in in the agent image                                  |
-| codex              | `release-check/codex`              | Codex in the agent image                                                               |
-| auto-mode          | `release-check/auto-mode`          | the auto-mode tarball in the agent image                                               |
-| noslop             | `release-check/noslop`             | noslop's package and its lock in the agent image                                       |
-| atc-gateway-images | `release-check/atc-gateway-images` | the atc-gateway and backup images in the stack config                                  |
+| Dependency         | Branch                             | Pins                                                                                                   |
+| ------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| atc                | `release-check/atc`                | the agent image, the host's atc daemon, the atc-gateway images' release                                |
+| imp                | `release-check/imp`                | imp's NixOS module and its lock with the imp-host image, the imp-base image                            |
+| nixie              | `release-check/nixie`              | the nixie, nixie-web and nixie-backup images in the stack config, the contract package, the Pulumi kit |
+| pepys              | `release-check/pepys`              | the host binary in the cloud-pepys image's context                                                     |
+| boxxy-cli          | `release-check/boxxy-cli`          | the boxxy CLI and its hook plug-in in the agent image                                                  |
+| codex              | `release-check/codex`              | Codex in the agent image                                                                               |
+| auto-mode          | `release-check/auto-mode`          | the auto-mode tarball in the agent image                                                               |
+| noslop             | `release-check/noslop`             | noslop's package and its lock in the agent image                                                       |
+| atc-gateway-images | `release-check/atc-gateway-images` | the atc-gateway and backup images in the stack config                                                  |
 
 The release registry in `scripts/release/` holds one record per dependency: its repository, its tag
 form, what its releases publish, and each pin's lines in the files. The bump reads each value it
@@ -50,11 +50,11 @@ fails, the bump puts back every file it wrote.
 
 The nixie bump moves nixie's contract package, `@heynixie/contract`, and the Pulumi kit that
 registers nixie's resources, `@heynixie/pulumi-k8s`, to the same release as the images. Then it runs
-`bun install --lockfile-only` and checks that `bun.lock` resolves the contract package at that
-release. The scripts' nixie calls type-check against the contract package, so CI on the bump pull
-request fails only when the release drops or changes a procedure that a script calls. The
-release-age gate in `bunfig.toml` excludes both packages, so the lock resolves them on the day nixie
-publishes them, and Renovate leaves them to this bump, so neither package moves without the images.
+`bun install --lockfile-only` and checks that `bun.lock` resolves both packages at that release. The
+scripts' nixie calls type-check against the contract package, so CI on the bump pull request fails
+only when the release drops or changes a procedure that a script calls. The release-age gate in
+`bunfig.toml` excludes both packages, so the lock resolves them on the day nixie publishes them, and
+Renovate leaves them to this bump, so neither package moves without the images.
 
 The noslop bump writes the version to `ARG NOSLOP_VERSION` in the agent image's Dockerfile and to
 `images/agent/noslop/package.json`, then runs `bun install --lockfile-only` in
