@@ -66,7 +66,7 @@ test('it renders the task role on Fable 5.2 with a 400k context and a 1-hour cac
 
   expect(z.object({ models: modelsSchema }).parse(rendered).models).toStrictEqual({
     roles: {
-      conversation: 'muse-spark-1-3',
+      conversation: 'fable-5-2',
       task: 'fable-5-2',
       call: 'haiku-5-5',
       checker: 'sonnet-5-5-high',
