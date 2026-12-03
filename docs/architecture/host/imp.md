@@ -101,10 +101,10 @@ the `impz` provider of `@impz/pulumi`. It reaches impd's API at `dash.impz.geoff
 host-wide manage token, `cloud-prod-apply`, whose value sits in the 1Password item
 `impd-prod-apply-token`.
 
-| Kind   | Names the program declares                                                                                                                         |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| secret | `boxxy`, `boxxy-github-token`, `pepys-telemetry`, `op-connect`, `preview-model`, `preview-model-counted`, `github-imp-agents`, `linear-imp-agents` |
-| token  | `atc-cloud`, `nixie`, `preview`, `agent-image-build`                                                                                               |
+| Kind   | Names the program declares                                                                                                        |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| secret | `boxxy`, `boxxy-github-token`, `pepys-telemetry`, `op-connect`, `preview-model-counted`, `github-imp-agents`, `linear-imp-agents` |
+| token  | `atc-cloud`, `nixie`, `preview`, `agent-image-build`                                                                              |
 
 - An apply writes each secret's value from its 1Password item, through the `.env` variable that
   names the item. A new value keeps the secret's grants. To rotate a value, follow its row in

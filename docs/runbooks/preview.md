@@ -25,10 +25,10 @@ host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
    it, add a fine-grained token with Contents read-only on the opted-in repositories and no other
    permission: `op read op://cloud/<github_item>/credential | host_imp secret add gh --kind github`.
 
-2. Check that impd holds the model secret that each preview imp is granted,
-   `preview-model-counted`. The Pulumi program declares it from the model credential that nixie
-   uses, with the service's model route listener as its upstream, which counts each preview's spend
-   as [the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes
+2. Check that impd holds the model secret that each preview imp is granted, `preview-model-counted`.
+   The Pulumi program declares it from the model credential that nixie uses, with the service's
+   model route listener as its upstream, which counts each preview's spend as
+   [the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes
    ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). When impd lacks
    it, add it as
    [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand) shows:
