@@ -98,8 +98,8 @@ export const tailnetPolicy = {
     // service accounts on each refresh. Last, so adding it shifts no other grant
     { src: [tags.cloudDeploy], dst: ['geoffcloud'], ip: [grafanaNodePort] },
 
-    // the prod apply job → impd's API on imp's node, 443 only: Pulumi's impz provider reads and
-    // writes impd's tokens, secrets and grants. Last, so adding it shifts no other grant
+    // the prod apply job → impd's API on imp's node, 443 only. The port also serves the imps' HTTPS
+    // routes, which a manage token reaches anyway. Last, so adding it shifts no other grant
     { src: [tags.cloudDeploy], dst: [impHostname], ip: [`tcp:${impNode.httpsPort}`] },
   ],
   ssh: [

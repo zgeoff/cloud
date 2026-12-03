@@ -64,8 +64,10 @@ The prod apply job's runner joins for one run as `tag:cloud-deploy`, through a f
 that GitHub's token for the job proves, so no key for it is stored anywhere. The runner holds
 full-account cloud credentials for the run, so its grants reach three ports: the host's k3s API,
 which Pulumi drives the cluster through; the host's Grafana NodePort, which Pulumi's Grafana
-provider reads Grafana's service accounts through; and HTTPS on impd's node, which Pulumi's impz
-provider sets impd's tokens, secrets and grants through. No SSH rule lists it as a destination
+provider reads Grafana's service accounts through; and HTTPS on impd's node, for impd's API. impd
+serves its imps' HTTPS routes on that same port, and a grant can't tell the names apart, so the
+runner reaches those routes too. That adds nothing to its reach, because a `manage` token on impd's
+API already reaches every imp. No SSH rule lists it as a destination
 ([infrastructure as code](../infrastructure-as-code.md#the-apply-job)).
 
 Each tag owns itself as well as being owned by the tailnet's admins, because Tailscale lets an OAuth

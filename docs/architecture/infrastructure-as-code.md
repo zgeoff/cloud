@@ -174,8 +174,8 @@ first drift check fails and holds until a person repairs the stack.
 
 After the tag moves, the job checks that the applied commit's nixie client still speaks the API of
 the nixie it deployed. It waits for nixie's rollout, then sends nixie a few calls through the k3s
-API's service proxy, because the job's tailnet grants reach only k3s's API and Grafana. Each call
-carries no session, and each names a procedure that only reads, so the check changes nothing in
+API's service proxy, because the job's tailnet grants reach only k3s's API, Grafana and impd. Each
+call carries no session, and each names a procedure that only reads, so the check changes nothing in
 nixie even if nixie stopped asking for a session. The check passes when nixie refuses every call
 with the contract's unauthorized error, which shows that the route, the client header, the RPC
 encoding and each procedure still hold. A failed check fails the workflow's check job, not the apply
