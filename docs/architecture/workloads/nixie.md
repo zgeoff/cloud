@@ -203,8 +203,8 @@ secret's value in impd under the same name, with no deploy.
 
 The prod apply adds a release's sandbox images to impd before Pulumi rolls nixie's StatefulSet. At
 start, nixie adds each image of its sandbox manifest that impd lacks. On a roll, nixie already holds
-definitions, so its first seed waits for the conversation imp, which waits for those images, and the
-new pod first turns ready only once impd holds them all. A pull takes minutes, so without the
+definitions, and then its first seed waits for the conversation imp, which waits for those images.
+The new pod first turns ready only once impd holds them all. A pull takes minutes, so without the
 earlier add the new pod would stay unready after the old pod stopped. Pulumi runs a local command on
 the apply's machine. Every resource of the component waits for that command, among them the
 StatefulSet and every Secret that nixie's pod reads. The restore Job's copy of the config, the
