@@ -190,10 +190,14 @@ and sleep the awake imps first, as steps 2 and 3 of the switch do, with `podman`
 Before step 1, take impd's secrets and tokens out of the Pulumi program while impd still runs the
 newer imp. impd 5.0.0 lacks the API that the program's impd provider calls, so any preview or apply
 that reads them against 5.0.0 fails. In a pull request, set `geoff-cloud:impd` to `'false'` in
-`infra/Pulumi.prod.yaml`. The guard holds its run, because the plan deletes each `impz` resource.
-Read the plan, expect only `impz` deletes, and dispatch it as
-[Answer a held run](./prod-apply.md#answer-a-held-run) says. Each secret and token stays in impd,
-because the program declares them with `retainOnDelete`.
+`infra/Pulumi.prod.yaml`. While it is `'false'`, the program fails at load whenever stack config
+`pepys` or `boxxy` deploys, because it cannot read impd's keys for them, so every apply fails until
+impd is back on. Rolling back with a working apply therefore needs the pull request to unset `pepys`
+and `boxxy` too, which undeploys both and deletes their data: get the owner's approval first.
+Without it, skip this step and apply nothing until impd runs the newer imp again. The guard holds
+its run, because the plan deletes each `impz` resource. Read the plan, expect only `impz` deletes,
+and dispatch it as [Answer a held run](./prod-apply.md#answer-a-held-run) says. Each secret and
+token stays in impd, because the program declares them with `retainOnDelete`.
 
 1. List the system generations, and find the one before the switch's, which runs imp 5.0.0:
 

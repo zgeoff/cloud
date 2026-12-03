@@ -29,9 +29,11 @@ host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
    The Pulumi program declares it from the model credential that nixie uses, with the service's
    model route listener as its upstream, which counts each preview's spend as
    [the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes
-   ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). When impd lacks
-   it, add it as
-   [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand) shows:
+   ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). The apply writes
+   its value from the item. An apply fails at the import of a secret that impd lacks, which is a
+   recovery that
+   [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand)
+   covers. Check that impd holds it:
 
    ```bash
    host_imp secret ls < /dev/null

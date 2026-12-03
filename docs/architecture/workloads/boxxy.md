@@ -162,12 +162,13 @@ breaks the pairing, the server refuses it and keeps the rules in force.
 ## The caller proof
 
 Every session and hook call needs a proven caller: the server checks the imp identity token that the
-broker signs, against a trust document for each impd that signs. The trust documents go in
-`deploy/boxxy/issuers/`, one `<issuer>.json` per impd, as `impz identity jwks` prints it. Pulumi
-mounts them at `/etc/boxxy-issuers` and writes that folder, with the broker host as the audience,
-into the configuration file. The folder holds the cloud host's document, `geoffcloud.json`. While
-the folder holds no document, the configuration has no `trustedIssuers` section, and the server
-refuses every session and hook call.
+broker signs, against a trust document for each impd that signs. The trust documents are one
+`<issuer>.json` per impd. The program writes the cloud host's, `geoffcloud.json`, from impd's API at
+each apply, so a rotation of impd's keys needs only a prod apply. Documents of other impds go in
+`deploy/boxxy/issuers/`, as `impz identity jwks` prints them. Pulumi mounts every document at
+`/etc/boxxy-issuers` and writes that folder, with the broker host as the audience, into the
+configuration file. The program fails while stack config `geoff-cloud:impd` is not `'true'`, so the
+server never deploys without the cloud host's keys.
 
 ## Backup and restore
 

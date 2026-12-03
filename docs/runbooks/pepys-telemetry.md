@@ -51,8 +51,10 @@ and its auth profiles.
 2. Check that `impIdentityAudience` in the `geoff-cloud:pepys` object of `infra/Pulumi.prod.yaml` is
    `pepys.imp.internal`, as [the first deploy](./pepys.md#deploy-the-first-time) sets it.
 3. Check that impd signs identity tokens. In `imp-host`, expect `impz info --json` to show
-   `secretIdentity` as true under `features`, and `impz identity jwks` to print the document in
-   `deploy/pepys/imp-issuers/geoffcloud.json`.
+   `secretIdentity` as true under `features`. The apply reads impd's keys from its API into the
+   `pepys-imp-issuers` ConfigMap as `geoffcloud.json`, so a rotation of impd's keys needs only a
+   prod apply, and no file in the repo holds them. The program fails while stack config
+   `geoff-cloud:impd` is not `'true'`, because ingest would trust no imp host's keys.
 4. Check that impd holds the bearer token as the secret `pepys-telemetry`, and that the atc daemon's
    impd token, `atc-cloud`, may grant it. The Pulumi program declares the secret from the item
    `pepys-telemetry`, with the upstream on `podman.bridgeAddress` in
@@ -68,10 +70,11 @@ and its auth profiles.
    ```
 
    Expect `pepys.imp.internal -> http://10.88.0.1:18083 (identity)` for `pepys-telemetry`, and
-   `pepys-telemetry` in the grantable list of `atc-cloud`. When impd lacks the secret, add it as
-   [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand) shows.
-   When the list lacks it, run an apply. A change of the secret's host, upstream or identity rebinds
-   it, which drops each grant of the secret to an imp.
+   `pepys-telemetry` in the grantable list of `atc-cloud`. The apply writes the secret's value from
+   its item. An apply fails at the import of a secret that impd lacks, which is a recovery that
+   [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand)
+   covers. When the list lacks it, run an apply. A change of the secret's host, upstream or identity
+   rebinds it, which drops each grant of the secret to an imp.
 
    `bun scripts/install-atc-gateway-credentials.ts` checks the token's list and stops when
    `atc-cloud` holds another list than `scripts/atc-cloud-grantable.ts`.
@@ -104,8 +107,8 @@ and its auth profiles.
    - `<imp_id>` is the ID of the imp that runs the session: `host.id` of the session in the answer
      of `atc_sessions_list`, or the `id` beside the imp's name in `impz ls --json` in `imp-host`.
      atc names the imp `harness-` plus the first 20 hex digits of the session ID.
-   - `geoffcloud` is the issuer name of the imp host, the name of its file in
-     `deploy/pepys/imp-issuers/`.
+   - `geoffcloud` is the issuer name of the imp host, which names its file in the
+     `pepys-imp-issuers` ConfigMap.
 
    The command uses [the API's tailnet route](./pepys-api.md#turn-on-the-apis-tailnet-route). While
    that route is off,
@@ -213,8 +216,10 @@ document only for a machine whose user the owner trusts with that.
    ```
 
    Expect every test to pass. The check fails for a file that ingest's loader refuses, a file not
-   named `<issuer>.json`, and an issuer name or a key that `deploy/pepys/imp-issuers/` holds. Ingest
-   would exit at start for each of these, except the file name.
+   named `<issuer>.json`, and an issuer name or a key that an imp host's document holds, impd's
+   included. Ingest would exit at start for each of these, except the file name. The test checks the
+   rules against sample documents. The check against impd's own keys runs in the preview, once the
+   program has read them from impd, and fails it.
 
 4. Merge the pull request. The `Deploy prod` run of the merge replaces the ConfigMap
    `pepys-forwarder-issuers` and rolls ingest, with no hold.

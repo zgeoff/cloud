@@ -129,6 +129,11 @@ host-wide manage token, `cloud-prod-apply`, whose value sits in the 1Password it
   fails. When you take a name off the list, the apply removes that secret's grants from nixie's
   imps.
 - When a secret or token leaves the program, the apply leaves it in impd.
+- The program reads impd's identity trust document, `impz identity jwks`, through the same provider.
+  It gives that document as `geoffcloud.json` to pepys ingest and the boxxy server, which verify the
+  tokens that impd signs for its imps, so a rotation of impd's keys needs only a prod apply. Pepys
+  and boxxy deploy only while stack config `geoff-cloud:impd` is `'true'`: the program fails at load
+  otherwise.
 
 Pulumi can't change a token's scope or imps. It replaces the token by minting the new one before it
 removes the old one, and impd refuses a second token with the same name, so the apply fails. Change
