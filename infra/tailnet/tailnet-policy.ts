@@ -95,9 +95,12 @@ export const tailnetPolicy = {
     { src: ['home-pc'], dst: ['geoffcloud'], ip: [`tcp:${k3sAPIPort}`] },
 
     // the prod apply job → Grafana's NodePort on the host: Pulumi's Grafana provider reads Grafana's
-    // service accounts on each refresh. Every other provider the job uses is a public API. Last, so
-    // adding it shifts no other grant
+    // service accounts on each refresh. Last, so adding it shifts no other grant
     { src: [tags.cloudDeploy], dst: ['geoffcloud'], ip: [grafanaNodePort] },
+
+    // the prod apply job → impd's API on imp's node, 443 only: Pulumi's impz provider reads and
+    // writes impd's tokens, secrets and grants. Last, so adding it shifts no other grant
+    { src: [tags.cloudDeploy], dst: [impHostname], ip: [`tcp:${impNode.httpsPort}`] },
   ],
   ssh: [
     {
