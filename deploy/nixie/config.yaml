@@ -28,8 +28,8 @@ models:
       model: claude-fable-5-2
       effort: medium
       harness: agent-sdk
-      # compact a long conversation at 600k tokens instead of near the full 1M window
-      context_tokens: 600000
+      # compact a long conversation at 400k tokens instead of near the full 1M window
+      context_tokens: 400000
       # keep the cached prompt for an hour, for the conversation and for a task on this model; a
       # profile without cache_ttl keeps the 5m default
       cache_ttl: 1h
