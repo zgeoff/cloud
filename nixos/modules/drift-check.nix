@@ -17,7 +17,8 @@
 # with the project file and a stack file that holds only the state's encryption salt, and
 # provider/bin with the Onidel provider that the project file names. A refresh that runs no
 # program reads no other stack setting, so a change to the stack's config leaves the tree as it
-# is. Pulumi keeps the plugins it downloads under the service's state directory.
+# is. Pulumi keeps the plugins it downloads under the service's state directory, and starts imp's
+# provider plugin from the unit's PATH, because the release's binary cannot start on NixOS.
 #
 # systemd mounts a dynamic user's state directory as an ID-mapped mount with noexec, so a plugin
 # there fails to start with `fork/exec …: permission denied`. ExecPaths clears noexec on that mount,
@@ -93,6 +94,12 @@ in
       description = "The Pulumi CLI the check runs.";
     };
 
+    impzPlugin = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ../packages/impz-pulumi-plugin.nix { };
+      description = "imp's provider plugin, which the engine starts from PATH for the state's impd provider.";
+    };
+
     onidelProvider = lib.mkOption {
       type = lib.types.package;
       default = pkgs.callPackage ../packages/onidel-provider.nix { };
@@ -119,6 +126,7 @@ in
       wants = [ "network-online.target" ];
       path = [
         cfg.pulumi
+        cfg.impzPlugin
         pkgs.bash
         pkgs.coreutils
         pkgs.curl

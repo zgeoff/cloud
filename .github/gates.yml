@@ -72,7 +72,8 @@ gates:
   # flake, which holds the impd database tools the restore rehearsals run; the shared constants it
   # reads; the preview and git mirror services' sources, which the host's packages copy, and bun.lock, from which
   # that package fetches the service's dependencies; the drift check's Onidel provider, project and
-  # stack files and scripts, which the host's drift check copies; the shell test helpers that
+  # stack files and scripts, which the host's drift check copies; infra's package.json, whose
+  # @impz/pulumi pin the drift check's plugin must match; the shell test helpers that
   # nixos/checks/test-utils/build-shell-lib-source.nix selects, and no other file beside them, with
   # the Discord webhook and kubectl stand-ins that the drift-check-vm check runs; the scripts that
   # run the checks, pin their image and open KVM to them; the scripts that tank-cloud-host-secrets
@@ -90,6 +91,7 @@ gates:
       - provider/**
       - infra/Pulumi.yaml
       - infra/Pulumi.prod.yaml
+      - infra/package.json
       - scripts/run-host-drift-check.sh
       - scripts/check-scheduled-drift.sh
       - scripts/retry-transient-pulumi.sh
