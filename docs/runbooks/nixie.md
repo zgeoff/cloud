@@ -169,9 +169,10 @@ writes into its real memory.
    Expect a `200` from `api.anthropic.com` timestamped after the replace. A `401` means the new
    token is wrong. Put the right token in 1Password, and run steps 2 to 8 again.
 
-The preview service's secret `preview-model-counted` holds the same credential. Replace it with
-`--replace`, as [set the service up](./preview.md#set-the-service-up) adds it, or the previews keep
-the old token.
+The preview service's secret `preview-model-counted` holds the same credential, and the Pulumi
+program writes it ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)).
+Update the item's copy in `cloud-deploy` too, then [apply by hand](./workflows.md#apply-by-hand)
+from `main`, or the previews keep the old token.
 
 ## Pin nixie's sandbox images
 
@@ -266,10 +267,13 @@ prefix lets nixie add its own sandbox images at start.
 3. If the sops step fails, remove the token with `host_imp token rm nixie < /dev/null`, then run
    step 2 again. impd prints a token's value only once, at the mint, so a failed write loses it.
 
-After a profile joins `config.yaml`, add its secret first, as
-[Add nixie's model secrets to impd](#add-nixies-model-secrets-to-impd) describes. Then point the
-token at the new list with `host_imp token set nixie --grantable "$secrets" < /dev/null`. The flag
-takes the whole list, and a secret left out loses its grants on nixie's imps.
+The Pulumi program owns the token's grantable list and image ref prefix
+([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). The list is the names
+in `infra/impd/build-impd-token-specs.ts`, kept by hand. After a profile joins `config.yaml`, add
+its secret first, as [Add nixie's model secrets to impd](#add-nixies-model-secrets-to-impd)
+describes, then add its name to that list. The apply of the change points the token at the new list.
+A name taken off the list loses its grants on nixie's imps. Never change the list with
+`impz token set`: the next apply sets it back.
 
 ## Change a secret
 

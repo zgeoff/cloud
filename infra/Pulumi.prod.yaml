@@ -2,6 +2,7 @@ encryptionsalt: v1:IZU5eGP5z8k=:v1:ZIBFHCpd0Fqri8LX:iUY4gNrIwy1GR7K9bXZO2IQozBcu
 config:
   geoff-cloud:cluster: managed
   geoff-cloud:hostOnTailnet: 'true'
+  geoff-cloud:impd: 'true'
   geoff-cloud:atcGateway:
     image: ghcr.io/zgeoff/atc-gateway:9.2.1@sha256:37cc8afca0034fdbd8e68badbb688dd497873a12d0c3ea1d3dad292ee31fc43c
     backupImage: ghcr.io/zgeoff/atc-gateway-backup:2.24.0-r2@sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377

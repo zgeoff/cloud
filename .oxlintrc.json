@@ -20,11 +20,11 @@
           "package": ["infra/**", "packages/**", "sdk/**", "workers/**"],
           "infra": ["infra/**"],
           "infra-root": ["infra/index.ts"],
-          "infra-group": ["infra/{inputs,edge,tailnet,ingress,cluster,observability}/**"],
+          "infra-group": ["infra/{inputs,edge,tailnet,ingress,cluster,impd,observability}/**"],
           "infra-entry": ["infra/*/index.ts"],
           "infra-shared": ["infra/shared/**"],
           "infra-inputs": ["infra/inputs/**"],
-          "infra-layer": ["infra/{edge,tailnet,ingress,cluster}/**"],
+          "infra-layer": ["infra/{edge,tailnet,ingress,cluster,impd}/**"],
           "infra-observability": ["infra/observability/**"],
           "infra-ingress": ["infra/ingress/**"],
           "infra-test-utils": ["infra/src/test-utils/**"]

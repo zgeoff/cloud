@@ -167,28 +167,54 @@ checkout of `main`.
 
    Expect `impz token whoami` to print `operator`.
 
-9. Add impd's secrets again, because they lived on the pool, in this order:
-   - The secrets of the atc daemon's auth profiles but `op-connect`, which the Connect bullet adds
+9. Add impd's secrets and tokens again by hand, because they lived on the pool, in this order. The
+   Pulumi program declares some of them and adopts each by its name in the apply after step 14, so
+   add those by hand too
+   ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). `host_imp` is the
+   helper at the top of [Previews](./preview.md).
+   - Mint the apply's own token, `cloud-prod-apply`, straight into 1Password, so its value never
+     reaches the terminal. Archive the old item `impd-prod-apply-token` in both vaults
+     (`op item delete impd-prod-apply-token --vault <vault> --archive`), then mint into the vault
+     `cloud`, copy the value to `cloud-deploy`, and compare the two copies by digest:
+
+     ```bash
+     ssh root@geoffcloud podman exec imp-host impz token new cloud-prod-apply --scope manage < /dev/null \
+       | jq -Rn '{title: "impd-prod-apply-token", category: "API_CREDENTIAL",
+           fields: [{id: "credential", type: "CONCEALED", label: "credential", value: input}]}' \
+       | op item create --vault cloud - > /dev/null
+     op read --no-newline op://cloud/impd-prod-apply-token/credential \
+       | jq -Rn '{title: "impd-prod-apply-token", category: "API_CREDENTIAL",
+           fields: [{id: "credential", type: "CONCEALED", label: "credential", value: input}]}' \
+       | op item create --vault cloud-deploy - > /dev/null
+     for vault in cloud cloud-deploy; do
+       op read --no-newline "op://$vault/impd-prod-apply-token/credential" | sha256sum
+     done
+     ```
+
+     Expect two equal digests.
+
+   - The secrets that the Pulumi program declares, each with its declared binding, as
+     [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand)
+     shows.
+   - The other secrets of the atc daemon's auth profiles, `glm`, `claude-setup-token` and
+     `codex-chatgpt`
      ([the cloud daemon](../architecture/workloads/atc-gateway.md#the-cloud-daemon)), each with the
      kind, host and header of its profile in `nixos/hosts/geoffcloud/configuration.nix`, on stdin:
-     `op read op://cloud/<secret>/credential | host_imp secret add <secret> --kind custom --hosts <host> --header <header> --scheme <scheme>`,
-     or `--kind github` alone for the GitHub profile. The items of `github-imp-agents` and
-     `linear-imp-agents` in the 1Password vault `cloud` have the secret's own title. For
-     `claude-setup-token`, read the item of the Claude account slot the broker runs on,
+     `op read op://cloud/<secret>/credential | host_imp secret add <secret> --kind custom --hosts <host> --header <header> --scheme <scheme>`.
+     For `claude-setup-token`, read the item of the Claude account slot the broker runs on,
      `op://fleet/claude-setup-token-<slot>`, where `<slot>` is 1, 2 or 3; the newest line of the
-     claude-account-switch skill's log of rotations holds the slot. `host_imp` is the helper at the
-     top of [Previews](./preview.md). Step 11's credential installer refuses to mint the daemon's
-     token while one of them is missing, and lists each missing secret.
+     claude-account-switch skill's log of rotations holds the slot. Step 11's credential installer
+     refuses to mint the daemon's token while one of them is missing, and lists each missing secret.
    - The GitHub secret `gh`, through step 1 of
      [Set the service up](./preview.md#set-the-service-up). Each preview imp clones through it. The
      daemon's GitHub profile uses `github-imp-agents`, so the profile secrets leave `gh` out. impd
      refuses to mint the preview token while a secret it may grant is missing.
    - nixie's model secrets, through [nixie's runbook](./nixie.md#add-nixies-model-secrets-to-impd).
      nixie adds its sandbox images itself when it starts.
-   - The Connect token, with the command in
-     [Add the token to impd](./onepassword-connect.md#add-the-token-to-impd). Leave out `--replace`:
-     impd replaces only a secret that exists.
-   - The preview service's secrets and token, through steps 2 and 3 of
+   - The token of the agent image build, through
+     [The host's build](./agent-image.md#the-hosts-build). Step 11 mints `atc-cloud`, and step 13
+     mints `nixie`.
+   - The preview service's token, through step 3 of
      [Set the service up](./preview.md#set-the-service-up), then only the `op read ... | ssh`
      commands of its steps 4 and 6, which send the stored webhook secret and the App's client ID and
      key. Skip the switch in its step 7: the host already runs the current system, and the switch

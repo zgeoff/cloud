@@ -184,10 +184,11 @@ broker ([the telemetry path](./pepys.md#the-telemetry-path-from-a-session)). The
 impd's secrets, never their values, so a renamed or added profile changes the daemons' configs. The
 daemon's impd token lists each of those secrets as grantable, so the token, not the config, bounds
 what a session can reach. impd ties each entry of that list to the secret it named, so a secret made
-again under the same name needs a new grantable list on each daemon's token. A Codex session signs
-in with the ChatGPT subscription through the `codex` profile, whose `codex-chatgpt` secret impd
-renews. The cloud daemon's `boxxy` entry selects that profile too, so a build session's
-`codex review` runs on the same sign-in, and sends its logs to pepys ingest as a Codex session does.
+again under the same name needs a new grantable list on each daemon's token: an apply sets it for
+`atc-cloud`. A Codex session signs in with the ChatGPT subscription through the `codex` profile,
+whose `codex-chatgpt` secret impd renews. The cloud daemon's `boxxy` entry selects that profile too,
+so a build session's `codex review` runs on the same sign-in, and sends its logs to pepys ingest as
+a Codex session does.
 
 The daemon also offers the `boxxy` agent for the boxxy server's worker sessions
 ([boxxy](./boxxy.md)). It is a Claude entry with the same profiles and variables as `claude`, and
@@ -204,10 +205,12 @@ agent selects `github-review`, and `boxxy-review` selects no other GitHub profil
 design sessions never get the read-only token, and a review session cannot push.
 
 Two lists name every secret the daemon may grant. The profiles in the host's config name them, and
-the grantable list of the daemon's impd token (`scripts/atc-cloud-grantable.ts`) bounds them: `glm`,
-`claude-setup-token`, `github-imp-agents`, `linear-imp-agents`, `op-connect`, `pepys-telemetry`,
-`boxxy`, `boxxy-github-token` and `codex-chatgpt`. A new profile changes both, and the token's list
-changes by hand ([the boxxy runbook](../../runbooks/boxxy.md#let-sessions-reach-the-server)).
+the grantable list of the daemon's impd token bounds them: `glm`, `claude-setup-token`,
+`github-imp-agents`, `linear-imp-agents`, `op-connect`, `pepys-telemetry`, `boxxy`,
+`boxxy-github-token` and `codex-chatgpt`. The Pulumi program sets the token's list
+([imp on the host](../host/imp.md#secrets-and-tokens-in-pulumi)), and
+`scripts/atc-cloud-grantable.ts` holds the same list for the credential installer. A new profile
+changes the host's config and both lists.
 
 The daemon's `principals` lists the OAuth clients of the gateway, the boxxy server's service token
 as `service:boxxy`, nixie's coding client as `service:nixie`, and atc's verify read client as

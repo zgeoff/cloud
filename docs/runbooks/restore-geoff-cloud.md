@@ -110,8 +110,11 @@ stopped, and switch after.
    secret value that no database row names, so a copy older than a secret loses that secret's value,
    and the grants that used it break. The script saves the stopped secret values first, in
    `secrets/` of the saved directory (root-only, never printed); re-add any secret the copy lacks
-   with `impz secret add`, reading the value from that file or from its source. Until imp ships
-   `impz db copy` and its documented restore (imp #171), this runbook is the recovery contract.
+   with `impz secret add`, reading the value from that file or from its source. For a secret that
+   the Pulumi program declares, take the binding from
+   [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand). Until
+   imp ships `impz db copy` and its documented restore (imp #171), this runbook is the recovery
+   contract.
 
 4. Check the restored impd. `impz` is imp's CLI from its rename on, and an image from before the
    rename has only `imp`, so each command runs whichever CLI the container has:

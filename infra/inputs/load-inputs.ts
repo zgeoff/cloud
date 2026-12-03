@@ -1,9 +1,10 @@
 import { findAlertURL } from './find-alert-url.ts';
 import { findVariable } from './find-variable.ts';
 import { loadClusterInputs } from './load-cluster-inputs.ts';
+import { loadImpdInputs } from './load-impd-inputs.ts';
 import { requireAlertWebhook } from './require-alert-webhook.ts';
 import { requireCloudflareAccountID } from './require-cloudflare-account-id.ts';
-import type { AlertWebhook, Environment, StackConfig } from './types.ts';
+import type { AlertWebhook, Environment, ImpdInputs, StackConfig } from './types.ts';
 
 type ClusterInputs = NonNullable<ReturnType<typeof loadClusterInputs>> & {
   readonly alertWebhook: AlertWebhook | undefined;
@@ -17,6 +18,8 @@ interface Inputs {
   readonly alertURL: string | undefined;
 
   readonly cluster?: ClusterInputs;
+
+  readonly impd?: ImpdInputs;
 }
 
 export function loadInputs(config: StackConfig, env: Environment): Inputs {
@@ -28,6 +31,7 @@ export function loadInputs(config: StackConfig, env: Environment): Inputs {
     accountID,
     hostOnTailnet: config.getBoolean('hostOnTailnet') ?? false,
     alertURL,
+    ...loadImpdInputs(config, env),
     ...(cluster === undefined
       ? {}
       : {
