@@ -12,12 +12,12 @@ test('it builds a default imp activity', () => {
 test('it applies overrides on top of the defaults', () => {
   expect(
     buildMockImpActivity({
-      name: 'pv-sdk-0123456789abcdef',
+      name: 'pv-0a1b2c3d-17',
       state: 'sleeping',
       lastUsedAt: new Date('2026-10-15T08:00:00Z'),
     }),
   ).toStrictEqual({
-    name: 'pv-sdk-0123456789abcdef',
+    name: 'pv-0a1b2c3d-17',
     state: 'sleeping',
     lastUsedAt: new Date('2026-10-15T08:00:00Z'),
   });

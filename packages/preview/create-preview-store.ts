@@ -25,41 +25,6 @@ export interface PhaseChange {
   readonly detail?: string;
 }
 
-const contractPhaseSchema = z.enum([
-  'queued',
-  'waiting',
-  'running',
-  'settling',
-  'passed',
-  'failed',
-]);
-
-type ContractPhase = z.infer<typeof contractPhaseSchema>;
-
-const contractOutcomeSchema = z.enum(['success', 'failure', 'error']);
-
-export type ContractOutcome = z.infer<typeof contractOutcomeSchema>;
-
-export interface ContractRunKey {
-  readonly repo: string;
-  readonly headSHA: string;
-}
-
-export interface ContractRun extends ContractRunKey {
-  readonly number: number;
-  readonly imp: string;
-  readonly phase: ContractPhase;
-  readonly detail: string | null;
-
-  readonly outcome: ContractOutcome | null;
-}
-
-interface ContractPhaseChange {
-  readonly phase: ContractPhase;
-  readonly detail?: string;
-  readonly outcome?: ContractOutcome;
-}
-
 interface PreviewHead extends PreviewKey {
   readonly imp: string;
   readonly headSHA: string;
@@ -81,20 +46,6 @@ export interface PreviewStore {
 
   readonly updateInterruptedBoots: () => number;
 
-  // Reports whether this call recorded the run, so a commit runs the suite once however many
-  // deliveries name it
-  readonly claimContractRun: (run: Omit<ContractRun, 'phase' | 'detail' | 'outcome'>) => boolean;
-  readonly findContractRun: (key: ContractRunKey) => ContractRun | null;
-
-  readonly collectContractRuns: (phases: readonly ContractPhase[]) => ContractRun[];
-
-  readonly updateContractPhase: (
-    key: ContractRunKey,
-    from: readonly ContractPhase[],
-    to: ContractPhaseChange,
-  ) => boolean;
-
-  readonly updateInterruptedContractRuns: () => number;
   readonly close: () => void;
 }
 
@@ -102,11 +53,10 @@ export function createPreviewStore(path: string): PreviewStore {
   const db = new Database(path, { create: true, strict: true });
 
   createPreviewsTable(db);
-  createContractRunsTable(db);
+  dropContractRunsTable(db);
 
   return {
     ...bindPreviewMethods(db),
-    ...bindContractRunMethods(db),
     close: () => {
       db.close();
     },
@@ -128,17 +78,10 @@ function createPreviewsTable(db: Database): void {
   ) STRICT`);
 }
 
-function createContractRunsTable(db: Database): void {
-  db.run(`CREATE TABLE IF NOT EXISTS contract_runs (
-    repo TEXT NOT NULL,
-    head_sha TEXT NOT NULL,
-    number INTEGER NOT NULL,
-    imp TEXT NOT NULL,
-    phase TEXT NOT NULL,
-    detail TEXT,
-    outcome TEXT,
-    PRIMARY KEY (repo, head_sha)
-  ) STRICT`);
+// The service once ran an SDK contract suite and kept its runs here. A store written then still
+// holds the table, which nothing reads now.
+function dropContractRunsTable(db: Database): void {
+  db.run('DROP TABLE IF EXISTS contract_runs');
 }
 
 type PreviewMethods = Pick<
@@ -266,113 +209,5 @@ function toPreview(row: PreviewRow): Preview {
     builtSHA: row.built_sha,
     phase: row.phase,
     detail: row.detail,
-  };
-}
-
-const contractRunRowSchema = z.object({
-  repo: z.string(),
-  head_sha: z.string(),
-  number: z.number(),
-  imp: z.string(),
-  phase: contractPhaseSchema,
-  detail: z.string().nullable(),
-  outcome: contractOutcomeSchema.nullable(),
-});
-
-type ContractRunRow = z.infer<typeof contractRunRowSchema>;
-
-type ContractRunMethods = Pick<
-  PreviewStore,
-  | 'claimContractRun'
-  | 'findContractRun'
-  | 'collectContractRuns'
-  | 'updateContractPhase'
-  | 'updateInterruptedContractRuns'
->;
-
-function bindContractRunMethods(db: Database): ContractRunMethods {
-  const claim = db.query(`INSERT INTO contract_runs (repo, head_sha, number, imp, phase)
-    VALUES (?1, ?2, ?3, ?4, 'queued') ON CONFLICT (repo, head_sha) DO NOTHING`);
-
-  const select = db.query('SELECT * FROM contract_runs WHERE repo = ?1 AND head_sha = ?2');
-
-  const selectByPhase = db.query(
-    'SELECT * FROM contract_runs WHERE phase IN (SELECT value FROM json_each(?1)) ORDER BY rowid',
-  );
-
-  const collectRows = (phases: readonly ContractPhase[]): ContractRunRow[] =>
-    z.array(contractRunRowSchema).parse(selectByPhase.all(JSON.stringify(phases)));
-
-  const update = db.query(`UPDATE contract_runs SET phase = ?3, detail = ?4, outcome = ?5
-    WHERE repo = ?1 AND head_sha = ?2 AND phase IN (SELECT value FROM json_each(?6))`);
-
-  const updateContractPhase: PreviewStore['updateContractPhase'] = (key, from, to) => {
-    assertContractPhaseMoves(from, to.phase);
-
-    const detail = to.detail ?? null;
-    const outcome = to.outcome ?? null;
-
-    const result = update.run(
-      key.repo,
-      key.headSHA,
-      to.phase,
-      detail,
-      outcome,
-      JSON.stringify(from),
-    );
-
-    return result.changes === 1;
-  };
-
-  const updateInterruptedContractRuns = db.transaction(
-    () =>
-      collectRows(['running']).filter((row) =>
-        updateContractPhase(toContractRun(row), ['running'], { phase: 'queued' }),
-      ).length,
-  );
-
-  return {
-    claimContractRun: (run) => claim.run(run.repo, run.headSHA, run.number, run.imp).changes === 1,
-    findContractRun: (key) => {
-      const row = contractRunRowSchema.nullable().parse(select.get(key.repo, key.headSHA));
-
-      return row === null ? null : toContractRun(row);
-    },
-    collectContractRuns: (phases) => collectRows(phases).map((row) => toContractRun(row)),
-    updateContractPhase,
-    updateInterruptedContractRuns: () => updateInterruptedContractRuns(),
-  };
-}
-
-const contractPhaseMoves: Readonly<Record<ContractPhase, readonly ContractPhase[]>> = {
-  queued: ['waiting', 'running', 'settling'],
-
-  waiting: ['running', 'settling'],
-
-  running: ['settling', 'queued'],
-
-  settling: ['passed', 'failed'],
-
-  passed: [],
-  failed: [],
-};
-
-function assertContractPhaseMoves(from: readonly ContractPhase[], to: ContractPhase): void {
-  const refused = from.find((phase) => !contractPhaseMoves[phase].includes(to));
-
-  if (refused !== undefined) {
-    throw new Error(`a contract run cannot move from ${refused} to ${to}`);
-  }
-}
-
-function toContractRun(row: ContractRunRow): ContractRun {
-  return {
-    repo: row.repo,
-    headSHA: row.head_sha,
-    number: row.number,
-    imp: row.imp,
-    phase: row.phase,
-    detail: row.detail,
-    outcome: row.outcome,
   };
 }

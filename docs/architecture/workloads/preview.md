@@ -4,10 +4,8 @@ A preview is one pull request's code running in its own imp, so the owner and th
 change live without touching production. The preview service, a NixOS service on the host, posts one
 comment on each pull request of an opted-in repository with a tailnet link. Opening the link boots
 the pull request's head commit from its `preview/` folder, or wakes the imp that already runs it,
-and closing the pull request destroys the imp. The service knows nothing about any project: a
-repository opts in with a Compose file, a seed step that loads invented data, and a health path. A
-pull request that changes the Agent SDK's pin in a repository the service lists for it also gets a
-commit status from a run of that repository's SDK contract suite, in an imp of its own.
+and closing the pull request destroys the imp. The service knows nothing about any project: each
+repository supplies its own Compose file, a seed step that loads invented data, and a health path.
 [imp on the host](../host/imp.md) covers impd, which runs each preview's imp, and
 [the preview runbook](../../runbooks/preview.md) gives the steps to set the service up, opt a
 repository in and check it live.
@@ -22,7 +20,7 @@ flowchart LR
     LK
     DB[("previews")]
   end
-  WH -->|"comment, status"| GH
+  WH -->|"comment"| GH
   LK -->|"loopback"| IMPD["impd"]
   IMPD --> P["preview imp"]
   LK -.->|"redirect"| D
@@ -72,7 +70,7 @@ stateDiagram-v2
   booting --> waiting: an older head fails after a push
   failed --> booting: retry
   failed --> waiting: a push moves the head
-  ready --> booting: link opened after a push
+  ready --> booting: link opened after a push, or a woken stack misses its health path
   waiting --> ended: closed
   booting --> ended: closed
   ready --> ended: closed
@@ -189,9 +187,9 @@ names.
 
 ## Slots and sleep
 
-Each preview imp and each contract run's imp boots elastic, at a boot size that grows to a max under
-pressure, both from the host module's settings. An elastic imp runs on base pages, so it stays off
-the host's huge page pool.
+Each preview imp boots elastic, at a boot size that grows to a max under pressure, both from the
+host module's settings. An elastic imp runs on base pages, so it stays off the host's huge page
+pool.
 
 The service runs at most a set number of previews at once, one by default, because each preview's
 imp holds memory from impd's budget while it runs. Before a preview boots or wakes, the service
@@ -214,58 +212,9 @@ impd confines the service's token to the imps whose names start with the preview
 rule and the sweep never sleep another imp, and a mistake in the service cannot reach the agents'
 imps.
 
-## The SDK contract run
-
-The SDK contract suite checks the behaviours a repository relies on against the model, so it needs
-the model credential, and the run keeps that credential out of GitHub. The suite runs in an imp that
-impd grants the model secret, and the guest holds only a placeholder where the CLI reads its
-credential. The broker replaces the placeholder's header with the credential on each request to the
-model's API. A pull request from a fork never runs the suite, for the reason it gets no preview.
-
-On an opened, reopened or synchronize delivery from a repository the contract settings list, the
-service reads the pull request's changed files. A changed line of a `package.json` or a `bun.lock`
-that holds the SDK's package name claims a run for the head commit. GitHub leaves out the diff of a
-file too large to show, and such a manifest counts as a change, because a needless run costs less
-than a missed one. The previews file holds one record per repository and head commit, so a commit
-runs the suite once however many deliveries name it, and each push to a new head runs it again.
-
-1. Under the slot lock, the service counts the running imps. With every slot taken, the run puts the
-   least recently used previews to sleep to free one, but only previews that nobody used for the
-   contract idle time, which is shorter than the idle timeout. A preview in use keeps its slot, so
-   when too few previews are idle, or impd refuses a sleep, the run waits. Its `sdk-contract` status
-   turns pending with that reason, and the sweep's timer tries the run again on each pass.
-2. With a slot free, the service starts a new imp from the preview image under the `public` egress
-   policy, grants it the model secret and the GitHub secret, and sets the status to pending.
-3. A guest command installs Bun's pinned build, checked against its sha256, since imp's base image
-   lacks Bun. It fetches the head commit, installs the dependencies from the lockfile, and runs the
-   suite. impd starts the command only when the broker reaches the guest. The command stops before
-   the install when the commit's `.bun-version` or `packageManager` names another Bun release.
-4. The service records the result, removes the imp, and then sets the status to success or failure
-   with the suite's pass and fail counts. A failure to start the imp sets an error status instead.
-   The record keeps the result until impd removes the imp and GitHub takes the status, and the
-   sweep's timer retries either step that fails. A leftover imp therefore never holds a slot for
-   good. One exception: a refusal of the status that a retry would meet again, such as a missing
-   permission, ends the run at once, and the record keeps the refusal beside the result. A rate
-   limit, a timeout or a server error leaves the run for the next retry.
-
-The guest's `timeout` bounds the whole run, and a deadline on the host backs it for a guest that
-never reports an exit. Either way the status reports failure at the time limit, and the imp goes. A
-run's imp holds a slot like a preview's, but neither the slot rule nor the idle sweep puts it to
-sleep, because its suite would stop halfway, so a preview that opens meanwhile runs beside it. A run
-that a stopped service left behind starts over at the next start's first retry, on a fresh imp. A
-service started without contract settings runs no suite, so the retry ends each run it still holds
-with an error status and removes its imp.
-
-The store holds a run's moves in a transition table of their own. A run waits for a slot, runs, and
-settles, and a stopped service's next start queues a running run again. A settled run passes or
-fails and never moves after that. One store function writes every change of a run's phase and
-refuses a move the table lacks, so a try, the retry and the startup sweep all follow the same rule.
-
 ## State
 
 The previews file holds no secret and nothing a preview needs to run, and it has no backup. Losing
 it loses the record of each pull request, so a link answers that it knows no preview until the pull
 request's next push records it again. A closed pull request's imp still goes, because the imp's name
-derives from the repository and the pull request number, not from the record. Losing the file also
-loses the record of each contract run, so the next delivery for a head commit that ran before runs
-its suite again.
+derives from the repository and the pull request number, not from the record.

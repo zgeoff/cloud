@@ -22,8 +22,6 @@ interface CommandOptions {
   // impd refuses to start the command unless the broker's proxy and CA reach it, so a clone never
   // runs without the broker's GitHub credential
   readonly requireBroker?: boolean;
-
-  readonly signal?: AbortSignal;
 }
 
 // impd confines each call to the imps its token names
@@ -107,9 +105,8 @@ export function buildImpdClient(baseURL: string, token: string): ImpdClient {
     runCommand: (name, argv, options = {}) =>
       withImpdErrors(async () => {
         const require = options.requireBroker === true ? { require: ['broker'] as const } : {};
-        const signal = options.signal === undefined ? {} : { signal: options.signal };
 
-        const handle = await client.openExec(name, argv, { ...require, ...signal });
+        const handle = await client.openExec(name, argv, require);
 
         return readCommandResult(handle);
       }),
@@ -120,7 +117,7 @@ class ImpdError extends Error {
   readonly code: string;
 
   constructor(code: string, message: string, cause: unknown) {
-    // the code goes in the message, so a log line or a commit status names it
+    // the code goes in the message, so a log line names it
     super(`impd ${code}: ${message}`, { cause });
 
     this.name = 'ImpdError';

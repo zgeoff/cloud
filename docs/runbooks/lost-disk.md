@@ -42,7 +42,7 @@ nix-env -p /nix/var/nix/profiles/system --switch-generation <generation>
 
 `scripts/switch-geoffcloud.sh` cannot help here, because it queries the cluster before it builds and
 stops while k3s is down. A snapshot holds only the generations from before it was taken, so it often
-holds no matching generation. Reinstall then, as the next bullet does.
+holds no matching generation. Reinstall then, as the "From nothing" bullet below says.
 
 - **From a snapshot:** `op run --env-file=.env -- bun run onidel:snapshot pre-<change>` takes one
   before a risky change. Restore it from the Onidel panel.
@@ -190,9 +190,9 @@ checkout of `main`.
      impd replaces only a secret that exists.
    - The preview service's secrets and token, through steps 2 and 3 of
      [Set the service up](./preview.md#set-the-service-up), then only the `op read ... | ssh`
-     commands of its steps 4 and 5, which send the stored GitHub token and webhook secret. Skip the
-     switch in its step 6: the host already runs the current system, and the switch script queries
-     the cluster, which step 14 rebuilds. Start the unit with
+     commands of its steps 4 and 6, which send the stored webhook secret and the App's client ID and
+     key. Skip the switch in its step 7: the host already runs the current system, and the switch
+     script queries the cluster, which step 14 rebuilds. Start the unit with
      `ssh root@geoffcloud systemctl restart preview`. The `preview-image` unit adds the preview
      imps' image at each start of imp-host, so that image needs no step.
 
