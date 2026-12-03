@@ -146,11 +146,11 @@
     "@heynixie/contract": "0.141.0",
     "@impz/client": "catalog:",
     "@impz/testing": "catalog:",
-    "@mswjs/interceptors": "0.45.12",
-    "@orpc/client": "1.16.2",
+    "@mswjs/interceptors": "0.45.13",
+    "@orpc/client": "1.16.6",
     "@stylistic/eslint-plugin": "5.10.0",
     "@tsconfig/strictest": "2.0.9",
-    "@types/bun": "1.4.4",
+    "@types/bun": "1.4.5",
     "@zgeoff/agent-hooks": "0.3.11",
     "@zgeoff/bun-test-extended": "0.2.4",
     "@zgeoff/chex": "0.8.5",
@@ -166,8 +166,8 @@
     "bats-assert": "catalog:",
     "bats-support": "catalog:",
     "knip": "6.44.2",
-    "lefthook": "2.2.2",
-    "msw": "3.0.6",
+    "lefthook": "2.2.4",
+    "msw": "3.0.8",
     "oxfmt": "0.77.0",
     "oxlint": "1.92.0",
     "tiny-invariant": "1.3.3",
@@ -177,5 +177,5 @@
     "typescript": "7.0.2",
     "zod": "4.6.7"
   },
-  "packageManager": "bun@1.4.4"
+  "packageManager": "bun@1.4.5"
 }

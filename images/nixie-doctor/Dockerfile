@@ -2,7 +2,7 @@
 # .bun-version names, and git, which the verify CLI reads the checkout with. The job mounts the
 # runner's kubectl, the nixie checkout and the nixie-verify kubeconfig, and nothing else;
 # scripts/run-nixie-doctor-check.ts builds it and refuses a Bun that differs from nixie's.
-FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d
+FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18
 
 ARG DEBIAN_FRONTEND=noninteractive
 

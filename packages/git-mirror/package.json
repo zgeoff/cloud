@@ -5,12 +5,12 @@
   "type": "module",
   "dependencies": {
     "@atcx/contract": "9.2.1",
-    "@orpc/server": "1.16.2",
+    "@orpc/server": "1.16.6",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@orpc/client": "1.16.2",
-    "@types/bun": "1.4.4",
+    "@orpc/client": "1.16.6",
+    "@types/bun": "1.4.5",
     "@zgeoff/bun-test-extended": "0.2.4",
     "@zgeoff/testing": "0.5.4"
   }
