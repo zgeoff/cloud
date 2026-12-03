@@ -14,6 +14,10 @@ export interface StreamReport {
   readonly openMs: number;
   readonly keepalives: number;
 
+  // every keepalive, record and change, plus the opened event: any of them shows the stream alive
+  readonly events: number;
+
+  // the longest wait with no event of any kind, from the start, between events and to the hold's end
   readonly longestGapMs: number;
 
   // whether the stream's first event was the opened event that says it listens for commits
@@ -40,7 +44,8 @@ export async function readNixieStream(
   const report = await readEvents(opened.value, {
     openedAt: performance.now(),
     buffer: '',
-    keepaliveTimes: [],
+    eventTimes: [],
+    keepalives: 0,
     opened: false,
     records: 0,
     changes: 0,
@@ -108,7 +113,8 @@ interface Tally {
 
   readonly buffer: string;
 
-  readonly keepaliveTimes: readonly number[];
+  readonly eventTimes: readonly number[];
+  readonly keepalives: number;
   readonly opened: boolean;
   readonly records: number;
   readonly changes: number;
@@ -137,11 +143,12 @@ async function readEvents(source: StreamSource, tally: Tally): Promise<StreamRep
 
 function buildReport(tally: Tally, end: StreamReport['end']): StreamReport {
   const openMs = performance.now() - tally.openedAt;
-  const times = [0, ...tally.keepaliveTimes, openMs];
+  const times = [0, ...tally.eventTimes, openMs];
 
   return {
     openMs,
-    keepalives: tally.keepaliveTimes.length,
+    keepalives: tally.keepalives,
+    events: tally.eventTimes.length,
     longestGapMs: Math.max(...times.slice(1).map((time, index) => time - (times[index] ?? 0))),
     opened: tally.opened,
     records: tally.records,
@@ -162,7 +169,7 @@ function countChunk(tally: Tally, text: string): TallyStep {
   const buffer = blocks.pop() ?? '';
 
   return blocks.reduce<TallyStep>(
-    (step, block) => (step.failure === null ? countEvent(step.tally, block) : step),
+    (step, block) => (step.failure === null ? countEvent(stampEvent(step.tally), block) : step),
     { tally: { ...tally, buffer }, failure: null },
   );
 }
@@ -172,9 +179,7 @@ function countEvent(tally: Tally, block: string): TallyStep {
 
   // oRPC sends a keepalive as an SSE comment, and each live event as a `message` event
   if (lines.length > 0 && lines.every((line) => line.startsWith(':'))) {
-    const keepaliveTimes = [...tally.keepaliveTimes, performance.now() - tally.openedAt];
-
-    return { tally: { ...tally, keepaliveTimes }, failure: null };
+    return { tally: { ...tally, keepalives: tally.keepalives + 1 }, failure: null };
   }
 
   const event = readField(lines, 'event');
@@ -240,4 +245,8 @@ function readLiveKind(lines: readonly string[]): string | undefined {
     // data that is not JSON names no kind, which fails the check
     return undefined;
   }
+}
+
+function stampEvent(tally: Tally): Tally {
+  return { ...tally, eventTimes: [...tally.eventTimes, performance.now() - tally.openedAt] };
 }

@@ -31,7 +31,7 @@ test('it holds the stream open, reads the same record count before and after, an
     url: 'https://nixie.test',
     holdMs: 400,
     maxGapMs: 200,
-    minKeepalives: 3,
+    minEvents: 3,
     runRemote,
     printOut,
     printErr,
@@ -91,7 +91,7 @@ test('it fails when nixie is paused, names the cause and since, and still revoke
     url: 'https://nixie.test',
     holdMs: 400,
     maxGapMs: 200,
-    minKeepalives: 3,
+    minEvents: 3,
     runRemote: () => Promise.resolve({ exitCode: 0, stdout: 'ABCD-2345\n', stderr: '' }),
     printOut,
     printErr,
@@ -124,7 +124,7 @@ test('it passes when a record arrives during the hold, and revokes its session',
     url: 'https://nixie.test',
     holdMs: 400,
     maxGapMs: 200,
-    minKeepalives: 3,
+    minEvents: 3,
     runRemote: () => Promise.resolve({ exitCode: 0, stdout: 'ABCD-2345\n', stderr: '' }),
     printOut,
     printErr,
@@ -151,6 +151,44 @@ test('it passes when a record arrives during the hold, and revokes its session',
   ]);
 });
 
+test('it passes when records replace the keepalives for the whole hold', async () => {
+  const stub = startStubNixieAPI({
+    url: 'https://nixie.test',
+    enrolCodes: ['ABCD-2345'],
+    sequences: [1, 2, 3],
+    keepaliveMs: 200,
+    closeAfterMs: null,
+  });
+
+  const printErr = mock<(text: string) => void>();
+
+  const running = checkNixieStream({
+    url: 'https://nixie.test',
+    holdMs: 600,
+    maxGapMs: 150,
+    minEvents: 5,
+    runRemote: () => Promise.resolve({ exitCode: 0, stdout: 'ABCD-2345\n', stderr: '' }),
+    printOut: mock<(text: string) => void>(),
+    printErr,
+  });
+
+  await stub.waitForStream();
+
+  // a record every 50 ms keeps the stream busy, so it idles for no keepalive
+  const chat = setInterval(() => {
+    stub.appendRecord();
+  }, 50);
+
+  onTestFinished(() => {
+    clearInterval(chat);
+  });
+
+  const exitCode = await running;
+
+  expect(exitCode).toBe(0);
+  expect(printErr).not.toHaveBeenCalled();
+});
+
 test('it fails when nixie closes the stream before the hold ends', async () => {
   startStubNixieAPI({
     url: 'https://nixie.test',
@@ -166,7 +204,7 @@ test('it fails when nixie closes the stream before the hold ends', async () => {
     url: 'https://nixie.test',
     holdMs: 400,
     maxGapMs: 200,
-    minKeepalives: 1,
+    minEvents: 1,
     runRemote: () => Promise.resolve({ exitCode: 0, stdout: 'ABCD-2345\n', stderr: '' }),
     printOut: mock<(text: string) => void>(),
     printErr,
@@ -210,7 +248,7 @@ test('it fails when the stream never sends its opened event, and still revokes i
     url: 'https://nixie.test',
     holdMs: 400,
     maxGapMs: 200,
-    minKeepalives: 3,
+    minEvents: 3,
     runRemote: () => Promise.resolve({ exitCode: 0, stdout: 'ABCD-2345\n', stderr: '' }),
     printOut: mock<(text: string) => void>(),
     printErr,
@@ -224,7 +262,7 @@ test('it fails when the stream never sends its opened event, and still revokes i
   ]);
 });
 
-test('it fails when the stream waits longer than the allowed wait for a keepalive', async () => {
+test('it fails when the stream hears nothing for longer than the allowed wait', async () => {
   startStubNixieAPI({
     url: 'https://nixie.test',
     enrolCodes: ['ABCD-2345'],
@@ -239,7 +277,7 @@ test('it fails when the stream waits longer than the allowed wait for a keepaliv
     url: 'https://nixie.test',
     holdMs: 400,
     maxGapMs: 200,
-    minKeepalives: 3,
+    minEvents: 3,
     runRemote: () => Promise.resolve({ exitCode: 0, stdout: 'ABCD-2345\n', stderr: '' }),
     printOut: mock<(text: string) => void>(),
     printErr,
@@ -248,8 +286,8 @@ test('it fails when the stream waits longer than the allowed wait for a keepaliv
   expect(exitCode).toBe(1);
 
   expect(printErr.mock.calls).toStrictEqual([
-    ['check-nixie-stream: the stream went more than 0.2 s without a keepalive\n'],
-    ['check-nixie-stream: the stream carried 1 keepalives, fewer than 3\n'],
+    ['check-nixie-stream: the stream went more than 0.2 s with no event\n'],
+    ['check-nixie-stream: the stream carried 2 events, fewer than 3\n'],
   ]);
 });
 
@@ -268,7 +306,7 @@ test('it calls nixie nowhere when the pod gives no enrolment code', async () => 
     url: 'https://nixie.test',
     holdMs: 400,
     maxGapMs: 200,
-    minKeepalives: 3,
+    minEvents: 3,
     runRemote: () =>
       Promise.resolve({ exitCode: 1, stdout: '', stderr: 'error: pod nixie-0 not found\n' }),
     printOut: mock<(text: string) => void>(),
@@ -298,7 +336,7 @@ test('it stops with no session when nixie refuses the enrolment code', async () 
     url: 'https://nixie.test',
     holdMs: 400,
     maxGapMs: 200,
-    minKeepalives: 3,
+    minEvents: 3,
     runRemote: () => Promise.resolve({ exitCode: 0, stdout: 'WXYZ-6789\n', stderr: '' }),
     printOut: mock<(text: string) => void>(),
     printErr,
@@ -341,7 +379,7 @@ test('it revokes its session when a read breaks off after the headers', async ()
     url: 'https://nixie.test',
     holdMs: 400,
     maxGapMs: 200,
-    minKeepalives: 3,
+    minEvents: 3,
     runRemote: () => Promise.resolve({ exitCode: 0, stdout: 'ABCD-2345\n', stderr: '' }),
     printOut: mock<(text: string) => void>(),
     printErr,
