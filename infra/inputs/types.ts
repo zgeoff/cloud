@@ -328,3 +328,21 @@ export interface PepysInputs {
   // without it there is no backup CronJob
   readonly backup?: PepysBackupInputs;
 }
+
+// the secrets in impd that the Pulumi program owns, by their name in impd
+export type ImpdSecretName =
+  | 'boxxy'
+  | 'boxxy-github-token'
+  | 'pepys-telemetry'
+  | 'op-connect'
+  | 'preview-model'
+  | 'preview-model-counted'
+  | 'github-imp-agents'
+  | 'linear-imp-agents';
+
+export interface ImpdInputs {
+  // a host-wide manage token for impd's API, which the provider refuses for any narrower token
+  readonly token: Output<string>;
+
+  readonly secretValues: Readonly<Record<ImpdSecretName, Output<string>>>;
+}
