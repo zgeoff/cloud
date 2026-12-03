@@ -21,7 +21,6 @@ jobs:
       packages: read
     env:
       LEFTHOOK: 0
-      ALERT_TOOLS_DIR: ${{ runner.temp }}/alert-tools
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,6 +83,8 @@ jobs:
       # Alertmanager route and the charts
       - name: Alert rules and charts
         if: ${{ !cancelled() }}
+        env:
+          ALERT_TOOLS_DIR: ${{ runner.temp }}/alert-tools
         run: bun run check:alerts
 
       - name: Save the alert tools

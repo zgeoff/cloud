@@ -169,7 +169,6 @@ $checked https://github.com/zgeoff/cloud/actions/runs/8" '{
 }
 
 @test "it prints nothing when gh lists no green run" {
-  local tip
   setup_test "$tree"
   # no green run: the --jq filter prints nothing
   jq -cn '{
@@ -177,7 +176,6 @@ $checked https://github.com/zgeoff/cloud/actions/runs/8" '{
       "-f", "branch=main", "-f", "per_page=100",
       "--jq", ".workflow_runs[] | select(.conclusion == \"success\" and (.event == \"push\" or .event == \"schedule\")) | \"\\(.head_sha) \\(.html_url)\""]}' \
     > "$tree/gh-responses"
-  tip="$(git -C "$tree/repo" rev-parse HEAD)"
 
   run -0 --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
     GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
