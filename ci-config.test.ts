@@ -34,10 +34,14 @@ async function setupTest() {
 
   const slowTests = Object.keys(ci['slow-tests']);
 
-  // the jobs of main.yml that gate on pick-tests are its slow tests
-  const gatedJobs = Object.entries(main.jobs)
-    .filter(([, job]) => String(job.if ?? '').includes('pick-tests.outputs.runs'))
-    .map(([name]) => name);
+  // the jobs that gate the run and the jobs that follow the tests; every other job of main.yml is a
+  // slow test, so a job added to the file joins that list with no edit here
+  const gateJobs = ['pick-tests', 'checks'];
+  const releaseJobs = ['deploy', 'deploy-check'];
+
+  const gatedJobs = Object.keys(main.jobs).filter(
+    (name) => !gateJobs.includes(name) && !releaseJobs.includes(name),
+  );
 
   return {
     ci,
@@ -46,13 +50,12 @@ async function setupTest() {
     pkg,
     slowTests,
     gatedJobs,
+    releaseJobs,
     files: listing.split('\n').filter(Boolean),
 
-    // every job of main.yml but the ones that follow the deploy or open the pin pull request after
-    // the images; a job added to the file joins the list with no edit here
-    testJobs: Object.keys(main.jobs).filter(
-      (name) => !['deploy', 'deploy-check', 'pin-atc-gateway-images'].includes(name),
-    ),
+    // every job of main.yml that the deploy job waits for; the pin job opens a pull request after
+    // the images and ships nothing
+    testJobs: [...gateJobs, ...gatedJobs].filter((name) => name !== 'pin-atc-gateway-images'),
 
     // true when the push test is a whole term of the condition's `&&` chain, and no `||` joins the
     // chain's terms
@@ -69,7 +72,17 @@ async function setupTest() {
         const pair = expression.slice(index, index + 2);
         const char = expression.charAt(index);
 
-        if (char === '(') {
+        if (char === "'") {
+          // skip to the quote that closes the string; a doubled quote is a quote inside it
+          index += 1;
+
+          while (
+            index < expression.length &&
+            (expression.charAt(index) !== "'" || expression.charAt(index + 1) === "'")
+          ) {
+            index += expression.charAt(index) === "'" ? 2 : 1;
+          }
+        } else if (char === '(') {
           depth += 1;
         } else if (char === ')') {
           depth -= 1;
@@ -118,6 +131,13 @@ test('it gives deploy the release environment, the push-only condition and every
   ).toBe(false);
 
   expect(ctx.isPushOnly("(github.event_name == 'push' || true) && !cancelled()")).toBe(false);
+
+  expect(
+    ctx.isPushOnly(
+      "github.event_name == 'push' && github.event_name != '(' || github.event_name == 'workflow_dispatch'",
+    ),
+  ).toBe(false);
+
   expect(String(deploy?.if)).toContain("!contains(needs.*.result, 'failure')");
   expect(String(deploy?.if)).toContain("!contains(needs.*.result, 'cancelled')");
   expect(deploy?.needs).toStrictEqual(expect.arrayContaining(ctx.testJobs));
@@ -128,6 +148,20 @@ test('it keeps the check job, which reads a production credential for its alert,
 
   expect(ctx.main.jobs['deploy-check']?.environment).toBe('release');
   expect(ctx.isPushOnly(ctx.main.jobs['deploy-check']?.if)).toBe(true);
+});
+
+test('it keeps the pin job, which opens a pull request, on a push', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.isPushOnly(ctx.main.jobs['pin-atc-gateway-images']?.if)).toBe(true);
+});
+
+test('it counts a main.yml job with no pick-tests condition as a slow test', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.gatedJobs).toContain('nixos-checks');
+  expect(ctx.gatedJobs).not.toContain('deploy');
+  expect(ctx.gatedJobs).not.toContain('pick-tests');
 });
 
 test('it gives each slow test in main.yml an entry in ci.yml, and each entry a job', async () => {
