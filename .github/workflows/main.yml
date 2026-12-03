@@ -118,11 +118,13 @@ jobs:
   # removes main's older store caches once the checks saved a newer one. It is a job of its own
   # because actions: write deletes caches, and a dispatched branch must not hold it.
   remove-stale-store-caches:
-    needs: [pick-tests, nixos-checks]
+    needs: [pick-tests, checks, nixos-checks]
     if: >-
       ${{ github.event_name == 'push' && needs.nixos-checks.outputs.cache-saved == 'true' &&
       fromJSON(needs.pick-tests.outputs.runs)['remove-stale-store-caches'] }}
     runs-on: ubuntu-latest
+    # the job holds a write token, so it runs only in the release environment, which admits main alone
+    environment: release
     timeout-minutes: 5
     permissions:
       contents: read
@@ -455,6 +457,9 @@ jobs:
       !contains(needs.*.result, 'cancelled') &&
       fromJSON(needs.pick-tests.outputs.runs)['store-images'] }}
     runs-on: ubuntu-latest
+    # the job holds the token that writes packages, so it runs only in the release environment,
+    # which admits main alone, and a dispatch of another branch never reaches it
+    environment: release
     timeout-minutes: 20
     permissions:
       contents: read
@@ -552,7 +557,8 @@ jobs:
   pin-atc-gateway-images:
     needs: [pick-tests, checks, store-images]
     if: >-
-      ${{ github.event_name == 'push' &&
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
       fromJSON(needs.pick-tests.outputs.runs)['pin-atc-gateway-images'] &&
       needs.store-images.outputs.gateway-published == 'true' }}
     runs-on: ubuntu-latest

@@ -256,6 +256,9 @@ test('it gives a write permission only to a job that runs on a push', async () =
   ]);
 
   expect(writers.filter(([, job]) => !ctx.isPushOnly(job.if))).toStrictEqual([]);
+
+  // a dispatch of another branch cannot enter the release environment, which admits main alone
+  expect(writers.filter(([, job]) => job.environment !== 'release')).toStrictEqual([]);
 });
 
 test('it gives the store job alone the token that writes packages, and no job a registry token before it', async () => {
@@ -267,6 +270,38 @@ test('it gives the store job alone the token that writes packages, and no job a 
 
   expect(holders).toStrictEqual(['store-images']);
   expect(ctx.isPushOnly(ctx.main.jobs['store-images']?.if)).toBe(true);
+});
+
+test('it restores the alert tools cache before the offline alert checks and saves it on a push only', () => {
+  const workflow = readFileSync(join(import.meta.dir, '.github/workflows/nix-lint.yml'), 'utf8');
+
+  const stepSchema = z.object({
+    name: z.string(),
+    uses: z.string().optional(),
+    run: z.string().optional(),
+    if: z.string().optional(),
+  });
+
+  const nixLintSchema = z.object({ steps: z.array(stepSchema) });
+  const workflowSchema = z.object({ jobs: z.object({ 'nix-lint': nixLintSchema }) });
+  const steps = workflowSchema.parse(Bun.YAML.parse(workflow)).jobs['nix-lint'].steps;
+  const position = (name: string) => steps.findIndex((step) => step.name === name);
+  const save = steps[position('Save the alert tools')];
+  const restoreAt = position('Restore the alert tools');
+  const checkAt = position('Alert rules and charts');
+
+  expect(steps[restoreAt]?.uses).toStartWith('actions/cache/restore@');
+  expect(steps[checkAt]?.run).toBe('bun run check:alerts');
+  expect(restoreAt).toBeLessThan(checkAt);
+  expect(checkAt).toBeLessThan(position('Save the alert tools'));
+  expect(save?.uses).toStartWith('actions/cache/save@');
+  expect(save?.if).toContain("github.event_name == 'push'");
+});
+
+test('it runs the offline alert checks outside the shared checks job, which cannot restore a cache', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.ci.scripts).not.toContain('check:alerts');
 });
 
 test('it reads a secret of the repo in a job of the release environment only', async () => {

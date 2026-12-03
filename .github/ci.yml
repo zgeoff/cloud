@@ -4,7 +4,8 @@
 #
 # The shared checks job holds a read-only token and runs the scripts in this order in one step, so a
 # script that needs a tool installs it for itself. The pull request's other job, nix-lint, runs the
-# checks that need the pinned Nix image or a token that reads packages.
+# checks that need the pinned Nix image or a token that reads packages, and the offline alert checks,
+# whose pinned tools that job restores from a cache.
 scripts:
   - lint:full
   - typecheck
@@ -27,9 +28,6 @@ scripts:
   - test:files
   - test:git-mirror
   - test:scripts
-  # the offline checks of the alert rules, the Alertmanager route and the charts, with pinned
-  # binaries that the script downloads and checks against their checksums
-  - check:alerts
 timeout-minutes: 15
 
 # One entry per slow-test job in main.yml. Each path is one the test reads, from the groups of the

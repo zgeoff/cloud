@@ -1,8 +1,9 @@
 name: PR
 
 # The shared checks run the repo's scripts from .github/ci.yml. nix-lint runs the checks that need the
-# pinned Nix image, and the image-pin check, which reads private packages. pr is the one job with a
-# write token, and its checks job is the required check.
+# pinned Nix image, the image-pin check, which reads private packages, and the offline alert checks,
+# whose pinned tools it restores from a cache. pr is the one job with a write token, and its checks
+# job is the required check.
 on:
   pull_request:
 
