@@ -5,6 +5,23 @@ import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { createImpd } from './index.ts';
 
 async function setupTest() {
+  // impd's trust document, as its identity endpoint serves it
+  const identityDocument = {
+    issuer: 'orchard-host',
+    keys: [
+      {
+        kty: 'EC',
+        crv: 'P-256',
+        x: 'b3JjaGFyZC1rZXkteC1jb29yZGluYXRlLWZvci10ZXN0',
+        y: 'b3JjaGFyZC1rZXkteS1jb29yZGluYXRlLWZvci10ZXN0',
+        kid: 'orchard-key',
+        alg: 'ES256',
+        use: 'sig',
+      },
+    ],
+    retire: [{ kid: 'old-orchard-key', at: 1_800_000_000 }],
+  };
+
   const registrations = new Map<
     string,
     { type: string; id: string | undefined; provider: string | undefined }
@@ -30,7 +47,10 @@ async function setupTest() {
 
         return { id: args.id ?? `${args.name}-id`, state: { ...state, ...ref } };
       },
-      call: (args) => inputsSchema.parse(args.inputs),
+      call: (args) =>
+        args.token === 'impz:index:getIdentityJwks'
+          ? { document: identityDocument }
+          : inputsSchema.parse(args.inputs),
     },
     'geoff-cloud',
     'test',
@@ -40,7 +60,7 @@ async function setupTest() {
     runtime.resetOptions('', '', -1, '', '', false, '');
   });
 
-  return { registrations, inputs, createImpd };
+  return { registrations, inputs, createImpd, identityDocument };
 }
 
 test('it adopts each secret and token by its name in impd, through the impd provider', async () => {
@@ -109,4 +129,25 @@ test("it points each token's grantable entry at the ref of the secret it names",
       { name: 'preview-model-counted', generation: 'generation-of-preview-model-counted' },
     ],
   });
+});
+
+test("it returns impd's trust document as JSON in the shape that impz identity jwks prints", async () => {
+  const ctx = await setupTest();
+
+  const impd = ctx.createImpd({
+    token: output('imp_apply-token-for-tests'),
+    secretValues: {
+      boxxy: output('boxxy-worker-token-for-tests'),
+      'boxxy-github-token': output('ghs_boxxy0token0for0tests'),
+      'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
+      'op-connect': output('connect-token-for-tests'),
+      'preview-model-counted': output('sk-ant-model-credential-for-tests'),
+      'github-imp-agents': output('ghp_agents0token0for0tests'),
+      'linear-imp-agents': output('lin_api_agents_token_for_tests'),
+    },
+  });
+
+  const text = await resolveOutput(impd.identityTrustDocument);
+
+  expect(JSON.parse(text)).toStrictEqual(ctx.identityDocument);
 });

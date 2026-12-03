@@ -26,9 +26,10 @@ ClusterIP, `10.43.82.198:8000`, whose target is Connect's API on 8080.
 
 The Pulumi program declares the secret `op-connect` from the item `onepassword-connect-token`, with
 the upstream on the Connect relay
-([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). When impd lacks it,
-add it as [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand)
-shows.
+([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). Check that impd holds
+it with `impz secret ls`, and apply: the apply writes the token's value from the item. An apply
+fails at the import of a secret that impd lacks, which is a recovery that
+[Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand) covers.
 
 ## Rotate
 

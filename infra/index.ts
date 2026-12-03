@@ -27,9 +27,7 @@ export const impKeySyncID = tailnet.impKeySyncID;
 export const impHostAuthKey = tailnet.impHostAuthKey;
 
 // impd's secrets and tokens, through impd's API with the apply's own manage token
-if (inputs.impd !== undefined) {
-  createImpd(inputs.impd);
-}
+const impd = inputs.impd === undefined ? undefined : createImpd(inputs.impd);
 
 // Pulumi reaches the k3s API over the tailnet with the kubeconfig from op://cloud/k3s-kubeconfig
 const k3s =
@@ -78,6 +76,7 @@ const workloads =
         ...(k3s.inputs.pepys === undefined ? {} : { pepys: k3s.inputs.pepys }),
         ...(k3s.inputs.boxxy === undefined ? {} : { boxxy: k3s.inputs.boxxy }),
         ...(boxxyTunnel === undefined ? {} : { boxxyDoorTunnelToken: boxxyTunnel.tunnelToken }),
+        ...(impd === undefined ? {} : { impdTrustDocument: impd.identityTrustDocument }),
         zoneID: edge.zoneID,
         kubeconfig: secret(k3s.inputs.kubeconfig),
       });

@@ -294,11 +294,16 @@ names another variable, or that would send the token to another host, with `bad_
 
 ## Add a trust document
 
+This is for an impd other than the cloud host's: the apply reads the cloud host's keys from its own
+impd, so after a rotation there, apply by hand from `main`, as
+[Rotate a credential](./workflows.md#rotate-a-credential) says for impd's identity keys:
+`Deploy prod` applies only a new commit.
+
 1. Write the impd's document, as `impz identity jwks` prints it on that impd's host, to
    `deploy/boxxy/issuers/<issuer>.json`.
-2. Merge it in a PR. The preview shows the new `boxxy-issuers` ConfigMap, a new `boxxy-config`
-   ConfigMap that gains the `trustedIssuers` section, and an update of the StatefulSet. The pod
-   rolls, and session and hook calls from that impd's imps pass the caller proof.
+2. Merge it in a PR. The preview shows the new `boxxy-issuers` ConfigMap and an update of the
+   StatefulSet. The pod rolls, and session and hook calls from that impd's imps pass the caller
+   proof.
 
 ## Send facts to pepys and read pull requests
 
@@ -493,7 +498,8 @@ Expect the log to end with restic's retention table and `snapshot <id> saved` ab
 ## Restore from a backup
 
 `deploy/boxxy/restore-job.yaml` restores the store from a snapshot. It checks each database copy in
-the snapshot, then replaces `boxxy.db` and removes its WAL files.
+the snapshot, then replaces each database in the volume, `boxxy.db` and the door's auth database,
+and removes their WAL files.
 
 **CAUTION:** A restore replaces the store with the snapshot's. Every task, attempt and fact the
 server recorded after the snapshot is lost. Back up first if that state still matters.

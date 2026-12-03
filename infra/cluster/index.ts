@@ -26,6 +26,7 @@ import { createPepysTailnetRoute } from './create-pepys-tailnet-route.ts';
 import type { PepysAPIRoute, PepysRoute } from './create-pepys.ts';
 import { createPepys } from './create-pepys.ts';
 import { nixieReadinessURL } from './nixie-readiness-url.ts';
+import { requireImpdTrustDocument } from './require-impd-trust-document.ts';
 
 export { createClusterProvider } from './create-cluster-provider.ts';
 
@@ -49,6 +50,9 @@ interface ClusterInputs {
   // set with the boxxy server's public door: the token of the door's tunnel, whose connector runs
   // in the server's pod
   readonly boxxyDoorTunnelToken?: Output<string>;
+
+  // impd's identity trust document, which pepys and boxxy trust: required while either deploys
+  readonly impdTrustDocument?: Output<string>;
 
   // geoff.cloud's zone, for nixie's DNS record
   readonly zoneID: Output<string>;
@@ -80,6 +84,17 @@ interface ClusterOutputs {
 }
 
 export function createCluster(cluster: Provider, inputs: ClusterInputs): ClusterOutputs {
+  // before every other check, so a stack with impd off names impd first
+  const pepysTrust =
+    inputs.pepys === undefined
+      ? undefined
+      : requireImpdTrustDocument('pepys', inputs.impdTrustDocument);
+
+  const boxxyTrust =
+    inputs.boxxy === undefined
+      ? undefined
+      : requireImpdTrustDocument('boxxy', inputs.impdTrustDocument);
+
   createK3sNamespacePatches(cluster);
   createK3sNamespaceEgressDenies(cluster);
 
@@ -105,7 +120,11 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
         });
 
   const files = inputs.files === undefined ? undefined : createFiles(cluster, inputs.files);
-  const pepys = inputs.pepys === undefined ? undefined : createPepys(cluster, inputs.pepys);
+
+  const pepys =
+    inputs.pepys === undefined || pepysTrust === undefined
+      ? undefined
+      : createPepys(cluster, inputs.pepys, pepysTrust);
 
   const pepysTailnetURL =
     pepys === undefined || nixie === undefined || pepysTailnetHostname === undefined
@@ -145,14 +164,12 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
         });
 
   const boxxy =
-    inputs.boxxy === undefined
+    inputs.boxxy === undefined || boxxyTrust === undefined
       ? undefined
-      : createBoxxy(
-          cluster,
-          requirePepys(inputs.boxxy, pepys),
-          requireGateway(gateway),
-          inputs.boxxyDoorTunnelToken,
-        );
+      : createBoxxy(cluster, requirePepys(inputs.boxxy, pepys), requireGateway(gateway), {
+          doorTunnelToken: inputs.boxxyDoorTunnelToken,
+          impdTrustDocument: boxxyTrust,
+        });
 
   return {
     onePasswordConnectServiceURL: connect.serviceURL,

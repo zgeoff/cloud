@@ -27,6 +27,7 @@ import {
   workerTokenKey,
 } from './build-boxxy-spec.ts';
 import { ghcrPullSecretName } from './build-ghcr-pull-secret-args.ts';
+import { buildImpdTrustDocuments } from './build-impd-trust-documents.ts';
 import { createBoxxyBackupJob } from './create-boxxy-backup-job.ts';
 import { createGHCRPullSecret } from './create-ghcr-pull-secret.ts';
 import { readBoxxyTrustDocuments } from './read-boxxy-trust-documents.ts';
@@ -36,7 +37,8 @@ import {
   renderBoxxyConfig,
 } from './render-boxxy-config.ts';
 
-// the trust documents, one `<issuer>.json` per impd host, as `impz identity jwks` prints them
+// the trust documents of the other hosts, one `<issuer>.json` each, as `impz identity jwks` prints
+// them: impd's own document comes from impd
 const trustDocumentsFolder = fileURLToPath(new URL('../../deploy/boxxy/issuers', import.meta.url));
 
 interface BoxxyOutputs {
@@ -54,11 +56,20 @@ interface BoxxyATCGateway {
   readonly publicHost: string;
 }
 
+// what the server takes from outside the cluster's own resources
+interface BoxxyExternalInputs {
+  // the token of the public door's tunnel, while the server has a door
+  readonly doorTunnelToken: Output<string> | undefined;
+
+  // impd's identity trust document, which the server trusts beside the folder's
+  readonly impdTrustDocument: Output<string>;
+}
+
 export function createBoxxy(
   cluster: Provider,
   inputs: BoxxyInputs,
   atcGateway: BoxxyATCGateway,
-  doorTunnelToken: Output<string> | undefined,
+  external: BoxxyExternalInputs,
 ): BoxxyOutputs {
   const ns = createNamespace('boxxy', cluster);
   const namespace = ns.metadata.name;
@@ -105,17 +116,19 @@ export function createBoxxy(
     { provider: cluster },
   );
 
-  const doorTunnel = createDoorTunnelSecret(cluster, namespace, inputs, doorTunnelToken);
-  const trustDocuments = readBoxxyTrustDocuments(trustDocumentsFolder);
-  const trusted = Object.keys(trustDocuments).length > 0;
+  const doorTunnel = createDoorTunnelSecret(cluster, namespace, inputs, external.doorTunnelToken);
 
-  const issuers = trusted
-    ? new ConfigMap(
-        'boxxy-issuers',
-        { metadata: { namespace }, data: trustDocuments },
-        { provider: cluster },
-      )
-    : undefined;
+  // impd's document always joins the folder's, so the server always trusts an issuer
+  const trustDocuments = buildImpdTrustDocuments(
+    readBoxxyTrustDocuments(trustDocumentsFolder),
+    external.impdTrustDocument,
+  );
+
+  const issuers = new ConfigMap(
+    'boxxy-issuers',
+    { metadata: { namespace }, data: trustDocuments },
+    { provider: cluster },
+  );
 
   const door = inputs.config.publicDoor;
   const digests = door?.serviceClientDigests;
@@ -154,7 +167,7 @@ export function createBoxxy(
                     inputs.config.pepys.environment,
                   ),
                 }),
-            trusted,
+            trusted: true,
           }),
         ),
       },
@@ -215,14 +228,10 @@ export function createBoxxy(
         rulesSyncImage: readGitSyncImage(),
         serviceName: owner.metadata.name,
         configMap: config.metadata.name,
-        ...(issuers === undefined
-          ? {}
-          : {
-              trustDocuments: {
-                configMap: issuers.metadata.name,
-                files: Object.keys(trustDocuments).toSorted(),
-              },
-            }),
+        trustDocuments: {
+          configMap: issuers.metadata.name,
+          files: Object.keys(trustDocuments).toSorted(),
+        },
         tokenSecret: tokens.metadata.name,
         pepysSigningSecret: inputs.secrets.pepysSigningSecret !== undefined,
         githubApp: inputs.secrets.githubApp !== undefined,

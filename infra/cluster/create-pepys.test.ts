@@ -7,6 +7,23 @@ import { createClusterProvider } from './create-cluster-provider.ts';
 import { createPepys } from './create-pepys.ts';
 
 async function setupTest() {
+  // impd's trust document, as the program passes it
+  const impdDocument = JSON.stringify({
+    issuer: 'geoffcloud',
+    keys: [
+      {
+        kty: 'EC',
+        crv: 'P-256',
+        x: 'b3JjaGFyZC1rZXkteC1jb29yZGluYXRlLWZvci10ZXN0',
+        y: 'b3JjaGFyZC1rZXkteS1jb29yZGluYXRlLWZvci10ZXN0',
+        kid: 'orchard-key',
+        alg: 'ES256',
+        use: 'sig',
+      },
+    ],
+    retire: [],
+  });
+
   // a held registration stands in for a host roll that has not finished
   const hostKey = 'kubernetes:apps/v1:StatefulSet::pepys-host';
   const stub = buildStubResourceMocks([hostKey]);
@@ -42,9 +59,11 @@ async function setupTest() {
   return {
     stub,
     hostKey,
+    impdDocument,
     outputs: createPepys(
       createClusterProvider('k3s', { kubeconfig: output('kubeconfig-for-tests') }),
       inputs,
+      output(impdDocument),
     ),
   };
 }
@@ -72,4 +91,16 @@ test("it holds the API route's service until the host's StatefulSet is ready", a
     'host ready',
     'route http://pepys-host.pepys.svc.cluster.local:8081',
   ]);
+});
+
+test("it gives ingest impd's document as geoffcloud.json in the imp issuers ConfigMap", async () => {
+  const ctx = await setupTest();
+
+  await ctx.stub.whenRegistered('kubernetes:core/v1:ConfigMap::pepys-imp-issuers');
+
+  ctx.stub.releaseKey(ctx.hostKey);
+
+  const data = ctx.stub.inputs.get('kubernetes:core/v1:ConfigMap::pepys-imp-issuers')?.['data'];
+
+  expect(data).toStrictEqual({ 'geoffcloud.json': ctx.impdDocument });
 });

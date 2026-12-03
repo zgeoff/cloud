@@ -100,11 +100,13 @@ The telemetry routes are `private`, so the tunnel never forwards them. The telem
 node and the boxxy server's pod reach them, and nixie's Traefik reaches `/forwarded/v1/logs` while
 [the forwarders' route](#the-forwarders-tailnet-route) is on. Ingest refuses a telemetry export
 without a proven sender. On the session route, the trust documents of the sender proof are the JSON
-files in `deploy/pepys/imp-issuers/`, which a ConfigMap mounts at `PEPYS_IMP_IDENTITY_ISSUERS`, and
-the audience is the stack config's `pepys.impIdentityAudience`, `pepys.imp.internal`. The folder
-holds `geoffcloud.json`, the public key of the issuer `geoffcloud`, so ingest accepts an export
-whose identity token that issuer signed for that audience, and refuses every other export on that
-route. The forwarders' route has trust documents of its own, as
+files of a ConfigMap, which mounts at `PEPYS_IMP_IDENTITY_ISSUERS`, and the audience is the stack
+config's `pepys.impIdentityAudience`, `pepys.imp.internal`. The program writes `geoffcloud.json`
+into it from impd's API, the public keys of the issuer `geoffcloud`, and adds the JSON files of
+`deploy/pepys/imp-issuers/` for other imp hosts. Pepys fails to deploy while stack config
+`geoff-cloud:impd` is not `'true'`. Ingest accepts an export whose identity token one of those
+issuers signed for that audience, and refuses every other export on that route. The forwarders'
+route has trust documents of its own, as
 [the forwarders' tailnet route](#the-forwarders-tailnet-route) says. An invalid document stops
 ingest at start.
 

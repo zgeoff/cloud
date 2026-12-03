@@ -60,13 +60,14 @@ client with `boxxy auth` commands on the owner listener
 ([the runbook](../../runbooks/boxxy.md#turn-on-the-public-door)).
 
 With `boxxy.publicDoor.serviceClientDigests`, the door also signs in service clients, such as a
-`bun verify` run, with no person present. Pulumi writes a service-token file to the ConfigMap
-`boxxy-service-tokens`: the door's `/mcp` resource and, for each client, the read scope and the
-sha256 digest of its secret. The file holds no secret. The pod mounts the ConfigMap whole at
-`/service-tokens`, with no `subPath`, and the configuration file's `publicDoor.serviceTokensFile`
-names the file there; the digests stay out of the configuration file. The ConfigMap has no fixed
-name, so a change of digests replaces it and rolls the pod. A client's secret starts `boxxy_svc_`
-and lives in the client's own vault ([the runbook](../../runbooks/boxxy.md#add-a-service-client)).
+`bun verify` run, with no person present. Pulumi writes a service-token file to a ConfigMap, the
+Pulumi resource `boxxy-service-tokens`: the door's `/mcp` resource and, for each client, the read
+scope and the sha256 digest of its secret. The file holds no secret. The pod mounts the ConfigMap
+whole at `/service-tokens`, with no `subPath`, and the configuration file's
+`publicDoor.serviceTokensFile` names the file there; the digests stay out of the configuration file.
+The ConfigMap has no fixed name, so a change of digests replaces it and rolls the pod. A client's
+secret starts `boxxy_svc_` and lives in the client's own vault
+([the runbook](../../runbooks/boxxy.md#add-a-service-client)).
 
 ## Configuration and secrets
 
@@ -162,12 +163,16 @@ breaks the pairing, the server refuses it and keeps the rules in force.
 ## The caller proof
 
 Every session and hook call needs a proven caller: the server checks the imp identity token that the
-broker signs, against a trust document for each impd that signs. The trust documents go in
-`deploy/boxxy/issuers/`, one `<issuer>.json` per impd, as `impz identity jwks` prints it. Pulumi
-mounts them at `/etc/boxxy-issuers` and writes that folder, with the broker host as the audience,
-into the configuration file. The folder holds the cloud host's document, `geoffcloud.json`. While
-the folder holds no document, the configuration has no `trustedIssuers` section, and the server
-refuses every session and hook call.
+broker signs, against a trust document for each impd that signs. The trust documents are one
+`<issuer>.json` per impd. The program writes the cloud host's, `geoffcloud.json`, from impd's API at
+each apply, so apply by hand from `main`, as
+[Rotate a credential](../../runbooks/workflows.md#rotate-a-credential) says for impd's identity keys
+right after a rotation of impd's keys: `Deploy prod` applies only a new commit, and until the apply,
+both refuse tokens signed with a new key. Documents of other impds go in `deploy/boxxy/issuers/`, as
+`impz identity jwks` prints them. Pulumi mounts every document at `/etc/boxxy-issuers` and writes
+that folder, with the broker host as the audience, into the configuration file. The program fails
+while stack config `geoff-cloud:impd` is not `'true'`, so the server never deploys without the cloud
+host's keys.
 
 ## Backup and restore
 
