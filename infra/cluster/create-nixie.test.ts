@@ -5,10 +5,14 @@ import { buildStubResourceMocks } from '../src/test-utils/build-stub-resource-mo
 import { createClusterProvider } from './create-cluster-provider.ts';
 import { createNixie } from './create-nixie.ts';
 
-async function setupTest() {
-  // a held registration stands in for a sandbox image add or a roll that has not finished
+// a held registration stands in for a sandbox image add, a roll or a write that has not finished
+async function setupTest(alsoHeld: readonly string[] = []) {
   const stub = buildStubResourceMocks(
-    ['command:local:Command::nixie-sandbox-images', 'kubernetes:apps/v1:StatefulSet::nixie'],
+    [
+      'command:local:Command::nixie-sandbox-images',
+      'kubernetes:apps/v1:StatefulSet::nixie',
+      ...alsoHeld,
+    ],
     {
       'acme:index/certificate:Certificate::nixie': {
         certificatePem: 'leaf-pem',
@@ -260,4 +264,59 @@ test("it runs nixie through the kit's component on the cluster provider, with th
   ).toStrictEqual(['local-path-retain']);
 
   expect(cronJob.spec).toStrictEqual({ schedule: '0 4 * * *', timeZone: 'Australia/Melbourne' });
+});
+
+test("it registers nixie's StatefulSet and web Deployment while the backup's pull Secret has not finished", async () => {
+  const ctx = await setupTest(['kubernetes:core/v1:Secret::nixie-ghcr-pull']);
+
+  createNixie(
+    ctx.cluster,
+    {
+      config: {
+        image:
+          'ghcr.io/zgeoff/nixie:0.43.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
+        webImage:
+          'ghcr.io/zgeoff/nixie-web:0.43.0@sha256:1111111111111111111111111111111111111111111111111111111111111111',
+        hostname: 'chat.example.test',
+      },
+      secrets: {
+        ageHostKey: output('AGE-SECRET-KEY-FAKE0FOR0TESTS'),
+        definitionsDeployKey: output('fake-deploy-key'),
+        dnsToken: output('fake-dns-token'),
+      },
+      backup: {
+        image:
+          'ghcr.io/zgeoff/nixie-backup:0.43.0@sha256:2222222222222222222222222222222222222222222222222222222222222222',
+        pullCredential: { username: 'octo-puller', token: output('fake-pull-token') },
+        secrets: {
+          dataRepository: output('s3:https://r2.example.test/data'),
+          dataPassword: output('fake-data-password'),
+          keyRepository: output('s3:https://r2.example.test/keys'),
+          keyPassword: output('fake-key-password'),
+          accessKeyID: output('fake-access-key-id'),
+          secretAccessKey: output('fake-secret-access-key'),
+        },
+      },
+    },
+    {
+      zoneID: output('zone'),
+      kubeconfig: output('kubeconfig-for-tests'),
+      routesNamespaces: ['nixie'],
+    },
+  );
+
+  await ctx.stub.whenRegistered('kubernetes:core/v1:Secret::nixie-ghcr-pull');
+
+  // the kit's web Deployment waits for the StatefulSet, so only the pull Secret stays held
+  ctx.stub.releaseKey('command:local:Command::nixie-sandbox-images');
+  ctx.stub.releaseKey('kubernetes:apps/v1:StatefulSet::nixie');
+
+  // a failed write of the pull Secret must not hold nixie's roll, so both register while it is held
+  await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
+  await ctx.stub.whenRegistered('kubernetes:apps/v1:Deployment::nixie-web');
+
+  expect(ctx.stub.registered).toIncludeAllMembers([
+    'kubernetes:apps/v1:StatefulSet::nixie',
+    'kubernetes:apps/v1:Deployment::nixie-web',
+  ]);
 });

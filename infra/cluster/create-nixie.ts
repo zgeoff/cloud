@@ -69,14 +69,15 @@ export function createNixie(
 
   createVerifyAccess(cluster, namespace);
 
-  const pull =
-    inputs.backup === undefined
-      ? undefined
-      : createGHCRPullSecret(cluster, {
-          resourceName: 'nixie-ghcr-pull',
-          namespace,
-          credential: inputs.backup.pullCredential,
-        });
+  // the kit makes every resource of nixie wait for its dependsOn, so nixie's roll never waits for
+  // this Secret, which only the backup Job's pull reads
+  if (inputs.backup !== undefined) {
+    createGHCRPullSecret(cluster, {
+      resourceName: 'nixie-ghcr-pull',
+      namespace,
+      credential: inputs.backup.pullCredential,
+    });
+  }
 
   // Pulumi deletes a replaced Secret in a later apply, even one whose image add failed again, when
   // it runs with --continue-on-error; nixie-0 then mounts a missing Secret. So every resource of
@@ -98,7 +99,7 @@ export function createNixie(
       // volumeClaimTemplates is immutable, so this stays a literal that a change cannot reach
       storageClassName: 'local-path-retain',
       web: { image: inputs.config.webImage },
-      dependsOn: pull === undefined ? [sandboxImages] : [sandboxImages, pull],
+      dependsOn: [sandboxImages],
       ...(inputs.backup === undefined
         ? {}
         : {
