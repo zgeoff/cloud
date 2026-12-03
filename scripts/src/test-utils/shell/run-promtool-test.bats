@@ -7,9 +7,6 @@
 #   bash scripts/run-bats.sh alert-rules
 #   CASE='failing' bash scripts/run-bats.sh alert-rules
 
-# pulling the image on a cold cache takes longer than the shared 30 seconds
-export BATS_TEST_TIMEOUT=180
-
 setup_file() {
   load '../bats/setup'
 }
@@ -20,8 +17,7 @@ setup() {
   # fixed, so the files the cases write do not depend on the caller's umask
   umask 022
   tree="$BATS_TEST_TMPDIR"
-  # the config directory, readable by the container's uid, unlike the 0700 test directory
-  mkdir "$tree/config"
+    mkdir "$tree/config"
 }
 
 teardown() {

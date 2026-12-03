@@ -3,14 +3,10 @@
 # Test for NixieDefinitionsStale in the real engine: promtool tests the rules that
 # build-alert-rules.ts builds against git-sync's sync counters, shaped as the PodMonitor scrapes
 # them from nixie-0's git-sync container. Each case compares promtool's whole output and exit
-# status. infra/cluster/nixie-git-sync.bats checks that the pinned git-sync serves these
-# counters.
+# status.
 #
 #   bash scripts/run-bats.sh alert-rules
 #   CASE='last good fetch' bash scripts/run-bats.sh alert-rules
-
-# promtool and the images it runs in take longer than the shared 30 seconds on a cold image cache
-export BATS_TEST_TIMEOUT=180
 
 setup_file() {
   load '../../scripts/src/test-utils/bats/setup'

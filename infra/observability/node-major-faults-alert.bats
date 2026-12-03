@@ -8,9 +8,6 @@
 #   bash scripts/run-bats.sh alert-rules
 #   CASE='memory' bash scripts/run-bats.sh alert-rules
 
-# promtool and the images it runs in take longer than the shared 30 seconds on a cold image cache
-export BATS_TEST_TIMEOUT=180
-
 setup_file() {
   load '../../scripts/src/test-utils/bats/setup'
 }
