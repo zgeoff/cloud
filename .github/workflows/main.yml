@@ -40,6 +40,8 @@ jobs:
     uses: zgeoff/tools/.github/workflows/checks.yml@2ef947b6471234189f17ad87b34919ccad783562 # main
 
   nix-lint:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['nix-lint'] }}
     uses: ./.github/workflows/nix-lint.yml
 
   # the flake's checks, several of which boot a VM; the host switch reads this job's result
@@ -400,8 +402,11 @@ jobs:
   # the release check app, so CI runs on it; the release bump merge workflow merges it by its rules
   # (docs/runbooks/release-check.md)
   pin-atc-gateway-images:
-    needs: [images]
-    if: ${{ github.event_name == 'push' && needs.images.outputs.gateway-published == 'true' }}
+    needs: [pick-tests, checks, images]
+    if: >-
+      ${{ github.event_name == 'push' &&
+      fromJSON(needs.pick-tests.outputs.runs)['pin-atc-gateway-images'] &&
+      needs.images.outputs.gateway-published == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # packages: read reads the pushed digests
@@ -726,12 +731,35 @@ jobs:
           KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig
         run: bun run ci:hold-deploy-prod-lock release
 
+      # a held, failed or cancelled run posts to Discord; the step runs after the lock's release
+      - name: Point .env at the deploy vault for the alert
+        if: failure() || cancelled() || steps.outcome.outputs.outcome == 'held'
+        run: bun run ci:write-deploy-env .env
+
+      - name: Setup 1Password CLI for the alert
+        if: failure() || cancelled() || steps.outcome.outputs.outcome == 'held'
+        uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50 # v4.1.0
+        with:
+          version: 2.40.0
+
+      - name: Alert on Discord
+        if: failure() || cancelled() || steps.outcome.outputs.outcome == 'held'
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          OUTCOME: ${{ steps.outcome.outputs.outcome }}
+          RUN_URL:
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bun run ci:alert-prod-apply .env
+
   # the deploy's check stage, after a deploy that applied: it fails when nixie's API check or its
   # prod doctor failed, so the run shows the check failing and the apply passing
   deploy-check:
     needs: [deploy]
-    if: needs.deploy.outputs.outcome == 'apply'
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') && needs.deploy.outputs.outcome == 'apply' }}
     runs-on: ubuntu-latest
+    environment: release
     timeout-minutes: 5
     steps:
       - name: Checkout
@@ -750,39 +778,22 @@ jobs:
           NIXIE_DOCTOR_CHECK: ${{ needs.deploy.outputs.nixie-doctor }}
         run: bun run ci:require-nixie-check
 
-  # posts a held run, a failed one, a cancelled one and a failed check to Discord
-  deploy-alert:
-    needs: [deploy, deploy-check]
-    if: >-
-      always() && (needs.deploy.result == 'failure' || needs.deploy.result == 'cancelled' ||
-      needs.deploy.outputs.outcome == 'held' || needs.deploy-check.result == 'failure')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: release
-    env:
-      OUTCOME: ${{ needs.deploy.outputs.outcome }}
-      CHECK_RESULT: ${{ needs.deploy-check.result }}
-      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-
+      # the Discord alert for a failed check, with the webhook the release environment's account reads
       - name: Point .env at the deploy vault
+        if: failure()
         run: bun run ci:write-deploy-env .env
 
       - name: Setup 1Password CLI
+        if: failure()
         uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50 # v4.1.0
         with:
           version: 2.40.0
 
       - name: Alert on Discord
+        if: failure()
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          CHECK_RESULT: failure
+          RUN_URL:
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: bun run ci:alert-prod-apply .env

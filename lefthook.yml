@@ -80,7 +80,7 @@ pre-push:
     - name: lint
       files: bun run --silent files:branch
       glob: '*.{js,mjs,cjs,ts,mts,cts}'
-      run: bun run lint:files {files}
+      run: bun x oxlint --no-error-on-unmatched-pattern {files}
     # the four linters run their pinned tools in the Nix image, so they need Docker; each lints the
     # whole tree, and runs only for a branch that changes a file of its kind
     #
@@ -92,20 +92,20 @@ pre-push:
         - run:
             files=$(bun run --silent files:branch --glob '**/*.sh' --glob 'images/agent/sbin/**'
             --glob '.editorconfig') && test -z "$files"
-      run: bun run lint:sh
+      run: bash scripts/lint.sh sh
     - name: lint:nix
       skip:
         - run: files=$(bun run --silent files:branch --glob '**/*.nix') && test -z "$files"
-      run: bun run lint:nix
+      run: bash scripts/lint.sh nix
     - name: lint:py
       skip:
         - run: files=$(bun run --silent files:branch --glob '**/*.py') && test -z "$files"
-      run: bun run lint:py
+      run: bash scripts/lint.sh py
     - name: lint:actions
       skip:
         - run:
             files=$(bun run --silent files:branch --glob '.github/workflows/**') && test -z "$files"
-      run: bun run lint:actions
+      run: bash scripts/lint.sh actions
     - name: pulumi pins
       run: bun run check:pulumi-pins
     - name: topology
@@ -115,7 +115,7 @@ pre-push:
     - name: test
       files: bun run --silent files:branch
       glob: '*.ts'
-      run: bun run test:related {files}
+      run: bun scripts/run-related-tests.ts {files}
     - name: test:scripts
       # every shell suite, for a branch that changes a shell file; deletions count, so a branch
       # that deletes a script still runs the suites that may source it
@@ -131,7 +131,7 @@ pre-push:
         - run:
             files=$(bun run --silent files:branch --include-deleted --glob 'provider/**') && test -z
             "$files"
-      run: bun run provider:check
+      run: bash provider/check.sh
     - name: sdk
       # sdk:gen builds the provider and needs the Pulumi CLI, so it runs only for a branch that
       # changes the provider or the SDK; deletions count, as for the provider job
@@ -139,4 +139,4 @@ pre-push:
         - run:
             files=$(bun run --silent files:branch --include-deleted --glob 'provider/**' --glob
             'sdk/**') && test -z "$files"
-      run: bun run check:sdk
+      run: bash scripts/check-sdk.sh

@@ -47,7 +47,13 @@ async function setupTest() {
     slowTests,
     gatedJobs,
     files: listing.split('\n').filter(Boolean),
-    testJobs: ['pick-tests', 'checks', 'nix-lint', ...slowTests],
+
+    // the pin job runs after the images and never gates the deploy
+    testJobs: [
+      'pick-tests',
+      'checks',
+      ...slowTests.filter((name) => name !== 'pin-atc-gateway-images'),
+    ],
   };
 }
 
@@ -79,10 +85,11 @@ test('it gives deploy the release environment, the push-only condition and every
   expect(deploy?.needs).toStrictEqual(expect.arrayContaining(ctx.testJobs));
 });
 
-test('it keeps the alert job, which reads a production credential, in the release environment', async () => {
+test('it keeps the check job, which reads a production credential for its alert, in the release environment', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.main.jobs['deploy-alert']?.environment).toBe('release');
+  expect(ctx.main.jobs['deploy-check']?.environment).toBe('release');
+  expect(String(ctx.main.jobs['deploy-check']?.if)).toContain("github.event_name == 'push'");
 });
 
 test('it gives each slow test in main.yml an entry in ci.yml, and each entry a job', async () => {

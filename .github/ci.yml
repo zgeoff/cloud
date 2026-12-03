@@ -147,3 +147,9 @@ slow-tests:
 
   # Builds the images that ship, so every run that passed has them under its commit.
   images: always
+
+  # The checks that need the pinned Nix image or a token that reads packages.
+  nix-lint: always
+
+  # Opens the pull request that pins the digests the images job published, when it published some.
+  pin-atc-gateway-images: always
