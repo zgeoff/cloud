@@ -9,7 +9,7 @@ import type { Provider } from '@pulumi/kubernetes';
 import { Secret, ServiceAccount } from '@pulumi/kubernetes/core/v1';
 import type { NetworkPolicy } from '@pulumi/kubernetes/networking/v1';
 import { Role, RoleBinding } from '@pulumi/kubernetes/rbac/v1';
-import type { Output } from '@pulumi/pulumi';
+import type { Output, ResourceTransform } from '@pulumi/pulumi';
 import { secret } from '@pulumi/pulumi';
 import { exposure, topology } from '@zgeoff/cloud-topology';
 import type { NixieInputs } from '../inputs/index.ts';
@@ -69,15 +69,16 @@ export function createNixie(
 
   createVerifyAccess(cluster, namespace);
 
-  // the kit makes every resource of nixie wait for its dependsOn, so nixie's roll never waits for
-  // this Secret, which only the backup Job's pull reads
-  if (inputs.backup !== undefined) {
-    createGHCRPullSecret(cluster, {
-      resourceName: 'nixie-ghcr-pull',
-      namespace,
-      credential: inputs.backup.pullCredential,
-    });
-  }
+  // only the backup and restore Jobs pull with this Secret, so its failed write must not hold
+  // nixie's roll; the kit's dependsOn holds every resource, so a transform holds only the CronJob
+  const pull =
+    inputs.backup === undefined
+      ? undefined
+      : createGHCRPullSecret(cluster, {
+          resourceName: 'nixie-ghcr-pull',
+          namespace,
+          credential: inputs.backup.pullCredential,
+        });
 
   // Pulumi deletes a replaced Secret in a later apply, even one whose image add failed again, when
   // it runs with --continue-on-error; nixie-0 then mounts a missing Secret. So every resource of
@@ -114,7 +115,10 @@ export function createNixie(
             },
           }),
     },
-    { provider: cluster },
+    {
+      provider: cluster,
+      transforms: pull === undefined ? [] : [makeBackupPullWaitTransform(pull)],
+    },
   );
 
   const ingress = createNixieIngress(cluster, {
@@ -203,4 +207,22 @@ function createVerifyAccess(cluster: Provider, namespace: Output<string>): RoleB
     provider: cluster,
     dependsOn: [serviceAccount, role],
   });
+}
+
+// returned opts replace the child's whole, so the CronJob keeps its provider and the kit's waits
+function makeBackupPullWaitTransform(pull: Secret): ResourceTransform {
+  return (args) => {
+    if (args.type !== 'kubernetes:batch/v1:CronJob' || args.name !== 'nixie-backup') {
+      return;
+    }
+
+    const waits = args.opts.dependsOn ?? [];
+
+    // the kit always passes a list, and an Output or a Promise of one cannot be added to here
+    if (!Array.isArray(waits)) {
+      throw new TypeError('the kit gave the nixie-backup CronJob a dependsOn that is not a list');
+    }
+
+    return { props: args.props, opts: { ...args.opts, dependsOn: [...waits, pull] } };
+  };
 }

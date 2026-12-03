@@ -1,4 +1,4 @@
-import type { runtime } from '@pulumi/pulumi';
+import type { ResourceTransform, runtime } from '@pulumi/pulumi';
 import { z } from 'zod';
 
 // outputs holds the state a provider computes, such as a certificate's PEM, by registration key
@@ -12,6 +12,9 @@ export function buildStubResourceMocks(
 
   // the provider reference that each registration carried, by key
   readonly providers: Map<string, string | undefined>;
+
+  // the mock monitor runs no transform, so a test calls each registration's transforms itself
+  readonly transforms: Map<string, readonly ResourceTransform[]>;
   readonly whenRegistered: (key: string) => Promise<void>;
   readonly release: () => void;
   readonly releaseKey: (key: string) => void;
@@ -20,6 +23,7 @@ export function buildStubResourceMocks(
 
   const inputs = new Map<string, Record<string, unknown>>();
   const providers = new Map<string, string | undefined>();
+  const transforms = new Map<string, readonly ResourceTransform[]>();
   const started = new Map<string, PromiseWithResolvers<void>>();
   const gates = new Map(held.map((key) => [key, Promise.withResolvers<void>()]));
 
@@ -38,6 +42,7 @@ export function buildStubResourceMocks(
     registered,
     inputs,
     providers,
+    transforms,
     whenRegistered: (key: string) => getStarted(key).promise,
     release: () => {
       for (const gate of gates.values()) {
@@ -55,6 +60,7 @@ export function buildStubResourceMocks(
         registered.push(key);
         inputs.set(key, state);
         providers.set(key, args.provider);
+        transforms.set(key, args.transforms ?? []);
 
         getStarted(key).resolve();
 

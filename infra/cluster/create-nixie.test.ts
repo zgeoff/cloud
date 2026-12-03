@@ -1,7 +1,14 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { output, runtime } from '@pulumi/pulumi';
+import {
+  DependencyProviderResource,
+  DependencyResource,
+  Resource,
+  output,
+  runtime,
+} from '@pulumi/pulumi';
 import { z } from 'zod';
 import { buildStubResourceMocks } from '../src/test-utils/build-stub-resource-mocks.ts';
+import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { createClusterProvider } from './create-cluster-provider.ts';
 import { createNixie } from './create-nixie.ts';
 
@@ -311,7 +318,6 @@ test("it registers nixie's StatefulSet and web Deployment while the backup's pul
   ctx.stub.releaseKey('command:local:Command::nixie-sandbox-images');
   ctx.stub.releaseKey('kubernetes:apps/v1:StatefulSet::nixie');
 
-  // a failed write of the pull Secret must not hold nixie's roll, so both register while it is held
   await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
   await ctx.stub.whenRegistered('kubernetes:apps/v1:Deployment::nixie-web');
 
@@ -319,4 +325,89 @@ test("it registers nixie's StatefulSet and web Deployment while the backup's pul
     'kubernetes:apps/v1:StatefulSet::nixie',
     'kubernetes:apps/v1:Deployment::nixie-web',
   ]);
+});
+
+test("it makes only the backup CronJob among the kit's resources wait for the backup's pull Secret", async () => {
+  const ctx = await setupTest();
+
+  createNixie(
+    ctx.cluster,
+    {
+      config: {
+        image:
+          'ghcr.io/zgeoff/nixie:0.43.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
+        webImage:
+          'ghcr.io/zgeoff/nixie-web:0.43.0@sha256:1111111111111111111111111111111111111111111111111111111111111111',
+        hostname: 'chat.example.test',
+      },
+      secrets: {
+        ageHostKey: output('AGE-SECRET-KEY-FAKE0FOR0TESTS'),
+        definitionsDeployKey: output('fake-deploy-key'),
+        dnsToken: output('fake-dns-token'),
+      },
+      backup: {
+        image:
+          'ghcr.io/zgeoff/nixie-backup:0.43.0@sha256:2222222222222222222222222222222222222222222222222222222222222222',
+        pullCredential: { username: 'octo-puller', token: output('fake-pull-token') },
+        secrets: {
+          dataRepository: output('s3:https://r2.example.test/data'),
+          dataPassword: output('fake-data-password'),
+          keyRepository: output('s3:https://r2.example.test/keys'),
+          keyPassword: output('fake-key-password'),
+          accessKeyID: output('fake-access-key-id'),
+          secretAccessKey: output('fake-secret-access-key'),
+        },
+      },
+    },
+    {
+      zoneID: output('zone'),
+      kubeconfig: output('kubeconfig-for-tests'),
+      routesNamespaces: ['nixie'],
+    },
+  );
+
+  ctx.stub.release();
+
+  await ctx.stub.whenRegistered('heynixie:k8s:Nixie::nixie');
+
+  const [transform, ...rest] = ctx.stub.transforms.get('heynixie:k8s:Nixie::nixie') ?? [];
+
+  const kitWait = new DependencyResource(
+    'urn:pulumi:test::geoff-cloud::command:local:Command::nixie-sandbox-images',
+  );
+
+  const provider = new DependencyProviderResource(
+    'urn:pulumi:test::geoff-cloud::pulumi:providers:kubernetes::k3s::k3s-id',
+  );
+
+  const cronJob = await transform?.({
+    custom: true,
+    type: 'kubernetes:batch/v1:CronJob',
+    name: 'nixie-backup',
+    props: { metadata: { name: 'nixie-backup' } },
+    opts: { provider, dependsOn: [kitWait] },
+  });
+
+  const statefulSet = await transform?.({
+    custom: true,
+    type: 'kubernetes:apps/v1:StatefulSet',
+    name: 'nixie',
+    props: { metadata: { name: 'nixie' } },
+    opts: { provider, dependsOn: [kitWait] },
+  });
+
+  const waits = z.array(z.instanceof(Resource)).parse(cronJob?.opts.dependsOn);
+
+  const urns = await Promise.all(waits.map((wait) => resolveOutput(wait.urn)));
+
+  expect(rest).toStrictEqual([]);
+  expect(cronJob?.props).toStrictEqual({ metadata: { name: 'nixie-backup' } });
+  expect(cronJob?.opts.provider).toBe(provider);
+
+  expect(urns).toStrictEqual([
+    'urn:pulumi:test::geoff-cloud::command:local:Command::nixie-sandbox-images',
+    'urn:pulumi:test::geoff-cloud::kubernetes:core/v1:Secret::nixie-ghcr-pull',
+  ]);
+
+  expect(statefulSet).toBeUndefined();
 });
