@@ -137,6 +137,12 @@ The refresh's plan in the log shows each resource that differs. A run ends in on
   the cause. A run that could not take the prod lock logs
   `run-host-drift-check: a Deploy prod run held the prod lock past the wait`, or
   `run-host-drift-check: taking the prod lock failed (exit <status>)` after kubectl's error.
+- It fails with `Could not start dynamically linked executable` after a plugin's path: that plugin
+  is linked against glibc, and NixOS starts no such binary from a download. Package it in
+  `nixos/packages/`, with its interpreter set to the store's loader, and add it to the unit's
+  `path`, as `impz-pulumi-plugin.nix` does for imp's plugin. The engine then starts it from `PATH`.
+  After a bump of `@impz/pulumi` in `infra/package.json`, bump that file's version and digest in the
+  same PR: `nix flake check` fails until the two match.
 - It fails, and the log ends with `run-host-drift-check: the alert failed (exit <status>)`: Discord
   refused the post or the host could not reach it. Read the check's own result in the lines before.
 - It never starts, and `systemctl status drift-check.service` shows that its `ConditionPathExists=`

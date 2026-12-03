@@ -42,6 +42,7 @@ let
               wants = [ "network-online.target" ];
               path = [
                 cfg.pulumi
+                cfg.impzPlugin
                 pkgs.bash
                 pkgs.coreutils
                 pkgs.curl
@@ -189,6 +190,21 @@ let
         assert_equal "$(cat version)" v3.268.0
         test -x ${cfg.pulumi}/bin/pulumi-language-bun
         test -x ${cfg.pulumi}/bin/pulumi-language-nodejs
+      '';
+    }
+    {
+      title = "it ships the imp provider plugin, which starts in the sandbox and prints its port";
+      script = ''
+        timeout 10 ${cfg.impzPlugin}/bin/pulumi-resource-impz < /dev/null > port || true
+        assert_regex "$(head -n 1 port)" '^[0-9]+$'
+      '';
+    }
+    {
+      title = "it pins the imp provider plugin to the release that infra pins for the imp Pulumi package";
+      script = ''
+        assert_equal ${cfg.impzPlugin.version} ${
+          (builtins.fromJSON (builtins.readFile ../../infra/package.json)).dependencies."@impz/pulumi"
+        }
       '';
     }
   ];
