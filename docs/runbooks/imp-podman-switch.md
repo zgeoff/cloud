@@ -193,7 +193,8 @@ that reads them against 5.0.0 fails. In a pull request, set `geoff-cloud:impd` t
 `infra/Pulumi.prod.yaml`. While it is `'false'`, the program fails at load whenever stack config
 `pepys` or `boxxy` deploys, because it cannot read impd's keys for them, so every apply fails until
 impd is back on. Rolling back with a working apply therefore needs the pull request to unset `pepys`
-and `boxxy` too, which undeploys both and deletes their data: get the owner's approval first.
+and `boxxy` too, which removes both workloads until the next apply that sets them again. Their
+volumes use `local-path-retain`, so their data stays on the host. Get the owner's approval first.
 Without it, skip this step and apply nothing until impd runs the newer imp again. The guard holds
 its run, because the plan deletes each `impz` resource. Read the plan, expect the `impz` deletes,
 and the pepys and boxxy deletes when the pull request unsets them, and dispatch it as
