@@ -25,22 +25,25 @@ host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
    it, add a fine-grained token with Contents read-only on the opted-in repositories and no other
    permission: `op read op://cloud/<github_item>/credential | host_imp secret add gh --kind github`.
 
-2. Add the model secret that each preview imp is granted, `preview-model`, from the model credential
-   that nixie uses:
+2. Add the model secret that each preview imp is granted, `preview-model-counted`, from the model
+   credential that nixie uses. Its upstream is the service's model route listener, which counts each
+   preview's spend as [the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes:
 
    ```bash
-   op read op://cloud/nixie-model-credential/credential | host_imp secret add preview-model \
-     --kind custom --hosts api.anthropic.com --header authorization --scheme bearer
+   op read op://cloud/nixie-model-credential/credential | host_imp secret add preview-model-counted \
+     --kind custom --hosts api.anthropic.com --header authorization --scheme bearer \
+     --upstream http://10.88.0.1:18082
    ```
 
-   Expect `host_imp secret ls` to list `preview-model` with the host `api.anthropic.com`. After a
-   model credential rotation, run the same command with `--replace`.
+   Expect `host_imp secret ls` to list `preview-model-counted` with the host `api.anthropic.com`.
+   After a model credential rotation, run the same command with `--replace`.
 
 3. Mint the service's impd token, which manages only the imps named `pv-*` and grants only `gh` and
-   `preview-model`, and write it to the host's encrypted secrets dataset without printing it:
+   `preview-model-counted`, and write it to the host's encrypted secrets dataset without printing
+   it:
 
    ```bash
-   ssh root@geoffcloud 'install -d -m 0700 /var/lib/tank-cloud/host-secrets/preview && podman exec imp-host impz token new preview --scope manage --imps "pv-*" --grantable gh,preview-model | (umask 077 && cat > /var/lib/tank-cloud/host-secrets/preview/imp-token) && test -s /var/lib/tank-cloud/host-secrets/preview/imp-token && echo ok' < /dev/null
+   ssh root@geoffcloud 'install -d -m 0700 /var/lib/tank-cloud/host-secrets/preview && podman exec imp-host impz token new preview --scope manage --imps "pv-*" --grantable gh,preview-model-counted | (umask 077 && cat > /var/lib/tank-cloud/host-secrets/preview/imp-token) && test -s /var/lib/tank-cloud/host-secrets/preview/imp-token && echo ok' < /dev/null
    ```
 
    Expect `ok`.
@@ -123,31 +126,18 @@ The spend cap puts a counting proxy on each preview's model route, as
 [the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes. It needs a nixie
 release that ships `counting-proxy-linux-x64`, which the host pins by its sha256.
 
-1. Add the counted model secret, whose upstream is the service's model route listener:
-
-   ```bash
-   op read op://cloud/nixie-model-credential/credential | host_imp secret add preview-model-counted \
-     --kind custom --hosts api.anthropic.com --header authorization --scheme bearer \
-     --upstream http://10.88.0.1:18082
-   ```
-
-   Expect `host_imp secret ls` to list `preview-model-counted`.
-
-2. Let the service's token grant it:
-   `host_imp token set preview --grantable gh,preview-model,preview-model-counted < /dev/null`.
-
-3. In the host config, set `services.preview.impModelSecret` to `preview-model-counted` and turn on
+1. In the host config, set `services.preview.impModelSecret` to `preview-model-counted` and turn on
    `services.preview.spendCap` with the pinned package, the model, its prices and the limit. Switch
-   the host as step 6 of [Set the service up](#set-the-service-up) does, and expect the unit's log
+   the host as step 7 of [Set the service up](#set-the-service-up) does, and expect the unit's log
    to hold `previews: model routes on 10.88.0.1:18082`, with the limit after it.
 
-4. Remove each preview imp that booted before the switch:
+2. Remove each preview imp that booted before the switch:
    `host_imp rm pv-<hash>-<number> < /dev/null` for each `pv-` name that
    `host_imp ls --json < /dev/null` lists. A link open only wakes a ready imp, so its stack keeps
    running without the route and with the uncounted grant until it boots again. A boot swaps the
    grant itself.
 
-5. Open a preview of a repository whose stack takes the route, and ask its app for a model reply.
+3. Open a preview of a repository whose stack takes the route, and ask its app for a model reply.
    Expect `journalctl -u preview` to hold the proxy's `proxy.started` line under the imp's name.
 
 A preview past its limit gets a 403 from its proxy on every later model call until its pull request
