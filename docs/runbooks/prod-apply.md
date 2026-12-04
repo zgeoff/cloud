@@ -10,15 +10,15 @@ held one.
 
 ## What holds what
 
-| Where                                         | Holds                                                                                                          |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| the 1Password vault `cloud-deploy`            | a copy of each item `.env` references, under the same item and field names                                     |
-| a 1Password service account                   | read access to `cloud-deploy` only                                                                             |
-| the GitHub environment `release`              | the branch policy `main`; the secret `OP_SERVICE_ACCOUNT_TOKEN`, the account's token                           |
-| the `release` environment's variables         | `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE`, the federated identity's two values                            |
-| a Tailscale federated identity (made by hand) | scope Auth Keys (write), tag `tag:cloud-deploy`, trusted for the `release` environment                         |
-| the tailnet policy (Pulumi)                   | the tag `tag:cloud-deploy`, owned by admins and itself; its grants, to k3s's API, Grafana and impd             |
-| the tag `deployed/prod`                       | the last revision applied, lightweight, set once by hand in step 5, then moved only by the job after it passes |
+| Where                                         | Holds                                                                                                                                |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| the 1Password vault `cloud-deploy`            | a copy of each item `.env` references, under the same item and field names                                                           |
+| a 1Password service account                   | read access to `cloud-deploy` only                                                                                                   |
+| the GitHub environment `release`              | the branch policy `main`; the secret `OP_SERVICE_ACCOUNT_TOKEN`, the account's token                                                 |
+| the `release` environment's variables         | `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE`, the federated identity's two values                                                  |
+| a Tailscale federated identity (made by hand) | scope Auth Keys (write), tag `tag:cloud-deploy`, trusted for the `release` environment                                               |
+| the tailnet policy (Pulumi)                   | the tag `tag:cloud-deploy`, owned by admins and itself; its grants, to k3s's API, Grafana and impd                                   |
+| the tag `deployed/prod`                       | the last revision applied, lightweight, set once by hand in step 5, then moved by the job after it passes, and by each apply by hand |
 
 ## Set up the job
 
@@ -115,9 +115,10 @@ Dispatch the run again once the check ends.
 
 A run that applied and whose `check` job failed posts
 `The prod apply passed, but a check of nixie after it failed`. The `check` job's step
-`Require nixie's checks` prints an `::error::` line for each of the two checks below that failed.
+`Require nixie's checks` prints an `::error::` line for each of the two checks below, the API check
+and the doctor, that failed.
 
-The apply job's step `Check nixie's API` logs a `check-nixie-api:` line for each call that nixie
+The `release` job's step `Check nixie's API` logs a `check-nixie-api:` line for each call that nixie
 answered with anything other than `401 UNAUTHORIZED`, or a `run-nixie-api-check:` line when nixie's
 rollout did not finish or `kubectl proxy` did not start. A 404 with no error that nixie's contract
 defines means the release dropped or renamed a procedure that the check calls, so vendor the
@@ -125,7 +126,7 @@ release's contract as [nixie's runbook](./nixie.md) describes. A 401 with no suc
 the k3s API server, not nixie, so check the deploy kubeconfig. Never send nixie a call by hand to
 reproduce the failure.
 
-The apply job's step `Check nixie with its doctor` runs `bun verify doctor --target prod` from a
+The `release` job's step `Check nixie with its doctor` runs `bun verify doctor --target prod` from a
 checkout of the nixie release that the applied commit pins, as the `nixie-verify` account
 ([the prod check's access](../architecture/workloads/nixie.md#the-prod-checks-access)). The install
 and the doctor run in a container built from `images/nixie-doctor`, whose Bun must match the
@@ -158,9 +159,9 @@ the apply fails with nixie still on its old release, and the run posts `The prod
 the cause given in the Job's log, as [nixie's runbook](./nixie.md#failures) describes, then the run
 again.
 
-A run whose apply job ended cancelled before its first step found the queue full: GitHub keeps at
-most 100 waiting runs and cancels any more. It still posts `The prod apply failed` to Discord. Check
-that a newer run applied, because its apply covers every change of the cancelled one.
+A run whose `release` job ended cancelled before its first step found the queue full: GitHub keeps
+at most 100 waiting runs and cancels any more. It still posts `The prod apply failed` to Discord.
+Check that a newer run applied, because its apply covers every change of the cancelled one.
 
 A run that someone cancelled, or that hit the job's time limit, during its refresh or apply clears
 the lock that step left on the prod stack's state. The step `Cancel this run's Pulumi update` runs

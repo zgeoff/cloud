@@ -29,6 +29,9 @@ gives: the image first, then the daemon.
 | atc-gateway-images | `release-check/atc-gateway-images` | the atc-gateway and backup images in the stack config                                                  |
 | cloud-images       | `release-check/cloud-images`       | the files, pepys and boxxy images in the stack config                                                  |
 
+The `Main` workflow's `pin-atc-gateway-images` job opens the last two branches, not the release
+check.
+
 The release registry in `scripts/release/` holds one record per dependency: its repository, its tag
 form, what its releases publish, and each pin's lines in the files. The bump reads each value it
 writes from the release itself: the atc and boxxy CLI pins take their sums from the release's

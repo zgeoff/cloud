@@ -51,6 +51,6 @@ that `main.yml` picks.
 ## The required check
 
 The `main` ruleset requires one check: `pr / checks`, which the `pr` job of `pr.yml` reports. That
-job needs `checks` and `nix-lint`, always runs, and is the only job with a write token.
+job needs `checks` and `nix-lint`, always runs, and is the only job in `pr.yml` with a write token.
 
 Never make a `Main` job a required check. The `Main` workflow runs after the merge.
