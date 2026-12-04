@@ -416,7 +416,7 @@ CALLS
 
   run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
     STUB_IMPD_IMAGE_DIRS='0a 1b' ssh -o BatchMode=yes root@geoffcloud \
-    "podman exec imp-host sh -c 'cd /var/lib/imp/images && for d in *; do if [ -f \"\$d/rootfs.ext4\" ]; then echo \"\$d\"; fi; done'"
+    "podman exec imp-host sh -c 'cd /var/lib/imp && for d in images/* artifacts/*; do if [ -f \"\$d/rootfs.ext4\" ]; then echo \"\${d#*/}\"; fi; done'"
 
   assert_output - << 'EOF'
 0a
@@ -424,7 +424,7 @@ CALLS
 EOF
   refute_stderr
   diff - "$tree/calls" << 'CALLS'
-["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host sh -c 'cd /var/lib/imp/images && for d in *; do if [ -f \"$d/rootfs.ext4\" ]; then echo \"$d\"; fi; done'"]
+["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host sh -c 'cd /var/lib/imp && for d in images/* artifacts/*; do if [ -f \"$d/rootfs.ext4\" ]; then echo \"${d#*/}\"; fi; done'"]
 CALLS
 }
 
@@ -437,7 +437,7 @@ CALLS
   assert_stderr 'Error: no container with name or ID "imp-host" found: no such container'
   run -125 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
     STUB_IMP_HOST_GONE=1 STUB_IMPD_IMAGE_DIRS=0a ssh -o BatchMode=yes root@geoffcloud \
-    "podman exec imp-host sh -c 'cd /var/lib/imp/images && for d in *; do if [ -f \"\$d/rootfs.ext4\" ]; then echo \"\$d\"; fi; done'"
+    "podman exec imp-host sh -c 'cd /var/lib/imp && for d in images/* artifacts/*; do if [ -f \"\$d/rootfs.ext4\" ]; then echo \"\${d#*/}\"; fi; done'"
   refute_output
   assert_stderr 'Error: no container with name or ID "imp-host" found: no such container'
 }

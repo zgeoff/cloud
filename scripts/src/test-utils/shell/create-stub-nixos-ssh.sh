@@ -34,8 +34,8 @@
 #   STUB_FAILED_EXIT fails with systemctl's message and that code;
 # - `podman exec imp-host impz image ls --json`: prints STUB_IMPD_IMAGES, the JSON array of impd's
 #   image records, and `[]` when that is unset;
-# - the `podman exec imp-host sh -c` loop that lists the folders under /var/lib/imp/images holding
-#   a rootfs.ext4: prints each name in STUB_IMPD_IMAGE_DIRS (names separated by spaces) on its own
+# - the `podman exec imp-host sh -c` loop that lists the folders under /var/lib/imp/images and
+#   /var/lib/imp/artifacts holding a rootfs.ext4: prints each name in STUB_IMPD_IMAGE_DIRS (names separated by spaces) on its own
 #   line, and nothing when that is unset;
 # - the hugetlb pool query of check-hugetlb-pool.sh: prints STUB_HUGETLB_RESERVED, the pages
 #   vm.nr_hugepages reads back, and `0` when that is unset, then STUB_HUGETLB_CONFIGURED, the
@@ -185,7 +185,7 @@ case "${*:4}" in
     fi
     printf '%s\n' "${STUB_IMPD_IMAGES:-[]}"
     ;;
-  "podman exec imp-host sh -c 'cd /var/lib/imp/images && for d in *; do if [ -f \"\$d/rootfs.ext4\" ]; then echo \"\$d\"; fi; done'")
+  "podman exec imp-host sh -c 'cd /var/lib/imp && for d in images/* artifacts/*; do if [ -f \"\$d/rootfs.ext4\" ]; then echo \"\${d#*/}\"; fi; done'")
     if [ -n "${STUB_IMP_HOST_GONE:-}" ]; then
       echo 'Error: no container with name or ID "imp-host" found: no such container' >&2
       exit 125

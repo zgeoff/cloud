@@ -4,8 +4,10 @@
 #
 #   bash scripts/check-impd-image-dirs.sh <host>
 #
-# impd keeps each image in /var/lib/imp/images/<folder>/rootfs.ext4 inside imp-host, where the
-# folder is the record's digest without a leading `sha256:` (buildImagePaths and toDigestHex in
+# impd 8.18.0 and later keeps an image it adds in /var/lib/imp/artifacts/<id>/rootfs.ext4 inside
+# imp-host, where <id> is the record's id, and keeps each image from before that release in
+# /var/lib/imp/images/<folder>/rootfs.ext4, where the folder is the record's digest without a
+# leading `sha256:` (buildImagePaths and toDigestHex in
 # zgeoff/impz packages/daemon/src/vm/storage/data-layout.ts, the same at v4.2.4, v5.0.0 and v6.0.1). Each
 # kind of record has its own digest form, at both releases: `sha256:<hex>` for an OCI image,
 # `imp-build-<hex>` for an image a builder imp adds or builds
@@ -25,25 +27,26 @@ if [ "$#" -ne 1 ]; then
   exit 2
 fi
 host="$1"
-images_dir=/var/lib/imp/images
+data_dir=/var/lib/imp
 
 records="$(ssh -o BatchMode=yes "$host" "podman exec imp-host impz image ls --json")"
-# one `<name> <digest>` line per record
-pairs="$(jq -r '.[] | "\(.name) \(.digest)"' <<< "$records")"
+# one `<name> <digest> <id>` line per record
+pairs="$(jq -r '.[] | "\(.name) \(.digest) \(.id)"' <<< "$records")"
 if [ -z "$pairs" ]; then
   echo "== impd holds no image"
   exit 0
 fi
-# the folders that hold a rootfs.ext4, one digest hex a line
-dirs="$(ssh -o BatchMode=yes "$host" "podman exec imp-host sh -c 'cd $images_dir && for d in *; do if [ -f \"\$d/rootfs.ext4\" ]; then echo \"\$d\"; fi; done'")"
+# the folders that hold a rootfs.ext4, one folder name a line: a digest hex under images/, or an
+# artifact id under artifacts/
+dirs="$(ssh -o BatchMode=yes "$host" "podman exec imp-host sh -c 'cd $data_dir && for d in images/* artifacts/*; do if [ -f \"\$d/rootfs.ext4\" ]; then echo \"\${d#*/}\"; fi; done'")"
 
 problems=()
 names=()
-while read -r name digest; do
+while read -r name digest id; do
   if [[ ! "$digest" =~ ^(sha256:)?([A-Za-z0-9][A-Za-z0-9._-]*)$ ]]; then
     problems+=("impd's image $name has the digest '$digest', which names no image folder")
-  elif ! grep -qxF "${BASH_REMATCH[2]}" <<< "$dirs"; then
-    problems+=("impd's image $name points at $images_dir/${BASH_REMATCH[2]}, which holds no rootfs.ext4")
+  elif ! grep -qxF "${BASH_REMATCH[2]}" <<< "$dirs" && ! grep -qxF "$id" <<< "$dirs"; then
+    problems+=("impd's image $name has no rootfs.ext4 in $data_dir/images/${BASH_REMATCH[2]} or $data_dir/artifacts/$id")
   fi
   names+=("$name")
 done <<< "$pairs"

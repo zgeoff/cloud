@@ -1156,7 +1156,7 @@ EOF
     bash scripts/switch-geoffcloud.sh
 
   assert_stderr - << 'EOF'
-impd's image pv-base points at /var/lib/imp/images/imp-build-5d41402abc4b2a76b9719d911017c5925d41402abc4b2a76b9719d911017c592, which holds no rootfs.ext4
+impd's image pv-base has no rootfs.ext4 in /var/lib/imp/images/imp-build-5d41402abc4b2a76b9719d911017c5925d41402abc4b2a76b9719d911017c592 or /var/lib/imp/artifacts/img_1
 re-add each image from its reference with `impz image add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)
 EOF
   assert_output - << EOF
@@ -1177,7 +1177,7 @@ EOF
   tail -n 2 "$tree/calls" > "$tree/calls-last"
   run -0 diff - "$tree/calls-last" << EOF
 $images_call
-["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host sh -c 'cd /var/lib/imp/images && for d in *; do if [ -f \"\$d/rootfs.ext4\" ]; then echo \"\$d\"; fi; done'"]
+["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host sh -c 'cd /var/lib/imp && for d in images/* artifacts/*; do if [ -f \"\$d/rootfs.ext4\" ]; then echo \"\${d#*/}\"; fi; done'"]
 EOF
   git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
   run -0 diff - "$tree/deployed-host" <<< "$earlier"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # bats file_tags=suite:scripts
 # Test for check-impd-image-dirs.sh: it passes when each impd image record has its build folder,
-# for each of impd's three digest forms, and when impd holds no image, and fails naming each record
+# for each of impd's three digest forms and for an image under its artifact id, and when impd holds no image, and fails naming each record
 # whose folder holds no rootfs.ext4 or whose digest names no folder. The records take the shape of
 # impd's ImageSchema, with invented ids and digests in the forms that zgeoff/impz's guest-build.ts
 # (`imp-build-<hex>`) and template-service.ts (`imp-<uuid>`) write at v4.2.4 and v5.0.0. It stops with podman's exit code when imp-host is gone. ssh is
@@ -26,7 +26,7 @@ setup() {
   # the two remote commands the check runs, as the call log records them
   list_call='["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host impz image ls --json"]'
   # shellcheck disable=SC2016 # $d is the remote shell's loop variable, as the call log records it
-  dirs_call='["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host sh -c '"'"'cd /var/lib/imp/images && for d in *; do if [ -f \"$d/rootfs.ext4\" ]; then echo \"$d\"; fi; done'"'"'"]'
+  dirs_call='["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host sh -c '"'"'cd /var/lib/imp && for d in images/* artifacts/*; do if [ -f \"$d/rootfs.ext4\" ]; then echo \"${d#*/}\"; fi; done'"'"'"]'
   tree="$BATS_TEST_TMPDIR"
 }
 
@@ -61,6 +61,18 @@ setup_test() {
 $list_call
 $dirs_call
 EOF
+}
+
+@test "it passes an image whose folder is its artifact id" {
+  setup_test "$tree"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_IMPD_IMAGES='[{"id":"img-0199f3a2-8d51-7e9f-a1b2-c3d4e5f60718","name":"pv-base","ref":"ghcr.io/zgeoff/imp-base:8.20.0","digest":"sha256:9b74c9897bac770ffc029102a200c5de9b74c9897bac770ffc029102a200c5de","source":"oci","createdAt":"2026-12-04T08:00:00.000Z","sizeBytes":1048576,"pinned":false}]' \
+    STUB_IMPD_IMAGE_DIRS='img-0199f3a2-8d51-7e9f-a1b2-c3d4e5f60718' \
+    bash "$script" root@geoffcloud
+
+  assert_output "== impd's images have their build folders: pv-base"
+  refute_stderr
 }
 
 @test "it passes a builder image whose folder holds its imp build digest" {
@@ -107,7 +119,7 @@ EOF
 
   refute_output
   assert_stderr - << 'EOF'
-impd's image pv-base points at /var/lib/imp/images/imp-build-c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2, which holds no rootfs.ext4
+impd's image pv-base has no rootfs.ext4 in /var/lib/imp/images/imp-build-c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2 or /var/lib/imp/artifacts/img_3
 re-add each image from its reference with `impz image add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)
 EOF
 }
@@ -121,7 +133,7 @@ EOF
 
   refute_output
   assert_stderr - << 'EOF'
-impd's image warm-node points at /var/lib/imp/images/imp-0199f3a2-7c41-7d8e-9b2a-4f6e1c0d3b5a, which holds no rootfs.ext4
+impd's image warm-node has no rootfs.ext4 in /var/lib/imp/images/imp-0199f3a2-7c41-7d8e-9b2a-4f6e1c0d3b5a or /var/lib/imp/artifacts/img_4
 re-add each image from its reference with `impz image add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)
 EOF
 }
@@ -148,7 +160,7 @@ EOF
 
   refute_output
   assert_stderr - << 'EOF'
-impd's image pv-base points at /var/lib/imp/images/5d41402abc4b2a76b9719d911017c5925d41402abc4b2a76b9719d911017c592, which holds no rootfs.ext4
+impd's image pv-base has no rootfs.ext4 in /var/lib/imp/images/5d41402abc4b2a76b9719d911017c5925d41402abc4b2a76b9719d911017c592 or /var/lib/imp/artifacts/img_1
 re-add each image from its reference with `impz image add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)
 EOF
 
@@ -167,8 +179,8 @@ EOF
 
   refute_output
   assert_stderr - << 'EOF'
-impd's image pv-base points at /var/lib/imp/images/5d41402abc4b2a76b9719d911017c5925d41402abc4b2a76b9719d911017c592, which holds no rootfs.ext4
-impd's image base points at /var/lib/imp/images/7d793037a0760186574b0282f2f435e77d793037a0760186574b0282f2f435e7, which holds no rootfs.ext4
+impd's image pv-base has no rootfs.ext4 in /var/lib/imp/images/5d41402abc4b2a76b9719d911017c5925d41402abc4b2a76b9719d911017c592 or /var/lib/imp/artifacts/img_1
+impd's image base has no rootfs.ext4 in /var/lib/imp/images/7d793037a0760186574b0282f2f435e77d793037a0760186574b0282f2f435e7 or /var/lib/imp/artifacts/img_2
 re-add each image from its reference with `impz image add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)
 EOF
 }
