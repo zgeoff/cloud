@@ -46,7 +46,14 @@ interface PinStep {
 }
 
 export function planPinEdits(input: PinEditsInput): PinPlan | Error {
-  if (parseReleaseVersion(input.version) === undefined) {
+  // a record whose pins carry no version or tag, such as built images, has no release version
+  const usesVersion = input.record.pins.some((pin) =>
+    pin.lines.some((line) =>
+      Object.values(line.parts).some((part) => part.kind === 'version' || part.kind === 'tag'),
+    ),
+  );
+
+  if (usesVersion && parseReleaseVersion(input.version) === undefined) {
     return new Error(`not a release version: '${input.version}'`);
   }
 

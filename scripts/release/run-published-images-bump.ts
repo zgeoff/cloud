@@ -12,8 +12,10 @@ import { parseReleaseVersion } from './parse-release-version.ts';
 import { planBumpLabels } from './plan-bump-labels.ts';
 import type { ReleaseValues } from './plan-pin-edits.ts';
 import { planPinEdits } from './plan-pin-edits.ts';
+import { readBuiltValues } from './read-built-values.ts';
+import type { ReadValues, Skip } from './read-built-values.ts';
 import { readImageDigest } from './read-image-digest.ts';
-import type { PublishedImage, ReleaseRecord } from './release-registry.ts';
+import type { PublishedImage, ReleaseRecord, TaggedImage } from './release-registry.ts';
 import { releaseRegistry } from './release-registry.ts';
 import { renderPublishedImagesBody } from './render-published-images-body.ts';
 import { runChecked } from './run-checked.ts';
@@ -37,7 +39,9 @@ export async function runPublishedImagesBump(
     return 2;
   }
 
-  const moved = await readMovedTags(context, images);
+  const tagged = images.filter((image) => 'file' in image);
+
+  const moved = await readMovedTags(context, tagged);
 
   if (moved !== undefined) {
     const print = moved instanceof Error ? context.printErr : context.printOut;
@@ -55,9 +59,15 @@ export async function runPublishedImagesBump(
     return 1;
   }
 
+  if ('skip' in bump) {
+    context.printOut(`${bump.skip}\n`);
+
+    return 0;
+  }
+
   // the commit title, which keys a person's hold or rejection, names every image's tag, so a
   // rejected backup revision never holds back the next one at the same gateway version
-  const release = images.map((image) => bump.values.tags?.[image.image] ?? '').join('+');
+  const release = bump.title;
 
   return openReleaseBumpPR(context, {
     dependency: record.name,
@@ -70,6 +80,7 @@ export async function runPublishedImagesBump(
       planned: bump.planned,
       labels: bump.labels,
       runURL: findRunURL(context.env),
+      ...(bump.source === undefined ? {} : { source: bump.source }),
     }),
     applyPins: () =>
       applyReleasePins({
@@ -87,7 +98,7 @@ export async function runPublishedImagesBump(
 
 async function readMovedTags(
   context: BumpContext,
-  images: readonly PublishedImage[],
+  images: readonly TaggedImage[],
 ): Promise<{ readonly message: string } | Error | undefined> {
   const paths = [...new Set(images.map((image) => image.file))];
 
@@ -156,7 +167,7 @@ async function loadFiles(root: string, paths: readonly string[]) {
   return Object.fromEntries(entries.flat());
 }
 
-function collectTags(files: Readonly<Record<string, string>>, images: readonly PublishedImage[]) {
+function collectTags(files: Readonly<Record<string, string>>, images: readonly TaggedImage[]) {
   const tags: Record<string, string> = {};
 
   for (const image of images) {
@@ -177,6 +188,10 @@ interface Bump {
   readonly values: ReleaseValues;
   readonly labels: readonly string[];
 
+  // the pull request's title names this release
+  readonly title: string;
+  readonly source?: { readonly text: string; readonly url: string };
+
   readonly held: PinValues;
   readonly planned: PinValues;
 }
@@ -185,45 +200,69 @@ async function readBump(
   context: BumpContext,
   record: ReleaseRecord,
   images: readonly PublishedImage[],
-): Promise<Bump | Error> {
+): Promise<Bump | Skip | Error> {
+  const tagged = images.filter((image) => 'file' in image);
+  const built = images.filter((image) => 'reference' in image);
+
   const files = await loadFiles(context.cwd, [
-    ...images.map((image) => image.file),
+    ...tagged.map((image) => image.file),
     ...collectPinFiles(record),
   ]);
 
-  const values = await readValues(context, files, images);
-
-  if (values instanceof Error) {
-    return values;
-  }
-
-  const version = values.tags?.[images[0]?.image ?? ''] ?? '';
   const held = collectPinValues(record, files);
-  const plan = planPinEdits({ record, version, values, files });
 
   if (held instanceof Error) {
     return held;
   }
+
+  const read =
+    built.length > 0
+      ? await readBuiltValues(context, { record, built, held })
+      : await readValues(context, files, tagged);
+
+  if (read instanceof Error || 'skip' in read) {
+    return read;
+  }
+
+  const version = read.version;
+  const values = read.values;
+  const source = read.source;
+  const plan = planPinEdits({ record, version, values, files });
 
   if (plan instanceof Error) {
     return plan;
   }
 
   const planned = collectPinValues(record, { ...files, ...plan.files });
-  const labels = planLabels(version, record, held);
+  const labels = built.length > 0 ? ['auto-merge'] : planLabels(version, record, held);
 
   if (planned instanceof Error) {
     return planned;
   }
 
-  return labels instanceof Error ? labels : { version, values, labels, held, planned };
+  if (labels instanceof Error) {
+    return labels;
+  }
+
+  const title =
+    built.length > 0 ? version : tagged.map((image) => values.tags?.[image.image] ?? '').join('+');
+
+  return {
+    version,
+    values,
+    labels,
+    title,
+    held,
+    planned,
+    ...(source === undefined ? {} : { source }),
+  };
 }
 
 async function readValues(
   context: BumpContext,
   files: Readonly<Record<string, string>>,
-  images: readonly PublishedImage[],
-): Promise<ReleaseValues | Error> {
+  images: readonly TaggedImage[],
+): Promise<ReadValues | Error> {
   const tags = collectTags(files, images);
   const digests: Record<string, string> = {};
 
@@ -244,7 +283,7 @@ async function readValues(
     digests[image.image] = digest;
   }
 
-  return { tags, digests };
+  return { version: tags[images[0]?.image ?? ''] ?? '', values: { tags, digests } };
 }
 
 function planLabels(version: string, record: ReleaseRecord, held: PinValues) {

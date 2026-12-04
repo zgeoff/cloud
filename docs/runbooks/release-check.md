@@ -5,7 +5,7 @@ noslop releases and opens one bump pull request per dependency. The workflow liv
 nothing in the release repositories refers to cloud. It runs on a schedule and on dispatch. Its
 check job compares each dependency's newest release with the pins on `main`, and its bump job runs
 only when a pin is older. The `release bump merge` workflow then merges a bump that may merge on its
-own once its checks pass. A merged nixie bump changes the stack config, so the `deploy` job of the
+own once its checks pass. A merged nixie bump changes the stack config, so the `release` job of the
 `Main` workflow applies it to prod with no person involved, unless its guard holds the plan
 ([the prod apply job](./prod-apply.md)). The same holds for the later pull request that pins the
 atc-gateway images an atc bump publishes ([The atc-gateway images](#the-atc-gateway-images)), unless
@@ -27,6 +27,7 @@ gives: the image first, then the daemon.
 | auto-mode          | `release-check/auto-mode`          | the auto-mode tarball in the agent image                                                               |
 | noslop             | `release-check/noslop`             | noslop's package and its lock in the agent image                                                       |
 | atc-gateway-images | `release-check/atc-gateway-images` | the atc-gateway and backup images in the stack config                                                  |
+| cloud-images       | `release-check/cloud-images`       | the files, pepys and boxxy images in the stack config                                                  |
 
 The release registry in `scripts/release/` holds one record per dependency: its repository, its tag
 form, what its releases publish, and each pin's lines in the files. The bump reads each value it
@@ -100,7 +101,7 @@ push that changes `images/atc-gateway/versions.env`, such as a merged atc bump, 
    `release-check/atc-gateway-images`, which pins those digests and the pin table. It starts only
    after the `store-images` job, so only after every image test passed.
 4. The merge workflow merges it by the rules in
-   [When a bump merges on its own](#when-a-bump-merges-on-its-own), and the `deploy` job of the
+   [When a bump merges on its own](#when-a-bump-merges-on-its-own), and the `release` job of the
    `Main` workflow applies it.
 
 Two runs can finish out of order. A run whose tags differ from those in `main`'s pin file leaves the
@@ -114,6 +115,17 @@ repairs a run that failed after its push:
 ```bash
 gh run rerun <run_id> --failed
 ```
+
+## The files, pepys and boxxy images
+
+The same job opens a second pull request for the images that this repository builds from its own
+source. Each push run's `store-images` job pushes a new files, pepys and boxxy image under the run's
+commit. The `pin-atc-gateway-images` job then compares each image's inputs, the paths in the
+registry record `cloud-images`, between the commit its pin names and the run's commit. It opens or
+updates `release-check/cloud-images` only for an image whose inputs differ, so the merge of a pin
+pull request, or a change to a doc, opens none. A run of an older commit than a pin's commit leaves
+that pin alone. The pull request carries the `auto-merge` label, and the merge workflow merges it by
+the rules in [When a bump merges on its own](#when-a-bump-merges-on-its-own).
 
 ## When a bump merges on its own
 

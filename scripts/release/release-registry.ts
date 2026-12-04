@@ -1,12 +1,28 @@
 // This file imports nothing outside Bun, because the release workflows run it without node_modules.
+import { cloudImagesRecord } from './cloud-images-record.ts';
 
-export interface PublishedImage {
+// an image whose tag a checked-in file names, such as the atc gateway's
+export interface TaggedImage {
   readonly image: string;
   readonly file: string;
 
   // matches the one line of the file that names the image's tag in its tag group
   readonly pattern: string;
 }
+
+// an image that the push run built and stored under its own commit, so the run names its tag
+export interface BuiltImage {
+  readonly image: string;
+
+  // the environment variable that holds the stored reference, `<repository>:<tag>@sha256:<digest>`
+  readonly reference: string;
+
+  // the paths the image builds from, as git pathspecs: a push that changes none of them since the
+  // commit the pin names opens no pull request
+  readonly inputs: readonly string[];
+}
+
+export type PublishedImage = TaggedImage | BuiltImage;
 
 type ReleaseSource =
   | { readonly kind: 'sha256sums' }
@@ -20,8 +36,8 @@ type ReleaseSource =
   // a package that a bun.lock installs, which pins its version and each package's sha512
   | { readonly kind: 'npm-package'; readonly packageName: string }
 
-  // the workflow that publishes the images opens their pull request, and the first image's tag is
-  // the bump's version
+  // the workflow that publishes the images opens their pull request; the first tagged image's tag
+  // is the bump's version, and built images have none
   | { readonly kind: 'published-images'; readonly images: readonly PublishedImage[] };
 
 export interface PinAssetLine {
@@ -177,7 +193,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      'Rebuild the agent image (`docs/runbooks/agent-image.md`). The `Main` workflow publishes the gateway images and opens the pull request that pins their digests, which the `deploy` job of the `Main` workflow applies once it merges (`docs/runbooks/prod-apply.md`). Then switch the host (`docs/runbooks/workflows.md`), which refuses while the deployed gateway runs another atc major than the daemon pin.',
+      'Rebuild the agent image (`docs/runbooks/agent-image.md`). The `Main` workflow publishes the gateway images and opens the pull request that pins their digests, which the `release` job of the `Main` workflow applies once it merges (`docs/runbooks/prod-apply.md`). Then switch the host (`docs/runbooks/workflows.md`), which refuses while the deployed gateway runs another atc major than the daemon pin.',
   },
   {
     name: 'atc-gateway-images',
@@ -236,7 +252,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      'The `deploy` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). For an atc major release, switch the host after the gateway runs it (`docs/runbooks/workflows.md`).',
+      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). For an atc major release, switch the host after the gateway runs it (`docs/runbooks/workflows.md`).',
   },
   {
     name: 'imp',
@@ -352,7 +368,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      'The `deploy` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). Check the deploy (`docs/runbooks/nixie.md`).',
+      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). Check the deploy (`docs/runbooks/nixie.md`).',
   },
   {
     name: 'pepys',
@@ -511,4 +527,5 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
     rollout:
       "Rebuild the agent image (`docs/runbooks/agent-image.md`). New sessions run the new Codex once the host's build moves the `agent` alias.",
   },
+  cloudImagesRecord,
 ];
