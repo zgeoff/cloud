@@ -561,9 +561,7 @@ jobs:
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled') &&
-      fromJSON(needs.pick-tests.outputs.runs)['pin-atc-gateway-images'] &&
-      (needs.store-images.outputs.gateway-published == 'true' ||
-      needs.store-images.outputs.files-image != '') }}
+      fromJSON(needs.pick-tests.outputs.runs)['pin-atc-gateway-images'] }}
     runs-on: ubuntu-latest
     # the release check app's credentials live in the release environment
     environment: release
