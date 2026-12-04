@@ -54,8 +54,8 @@
     "pluginSum": "ab8f281102a71182e1465fb8c5a254b012adfc7766737da88acf3dd5adcd4153"
   },
   "auto-mode": {
-    "version": "4.0.4",
-    "sum": "81f79ab383af72fd4d53db9295e192acec1b87f47806b7244f4ba09bd8aa295f"
+    "version": "4.0.5",
+    "sum": "dd6c1b7229a2b930a76a6752a92aed222b32ff29d816b9bca73fe7cbb1329e3a"
   },
   "noslop": {
     "version": "0.4.30"
