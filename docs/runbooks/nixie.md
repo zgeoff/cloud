@@ -299,7 +299,7 @@ secrets file.
    Expect
    `["connector_credentials","definitions_export_app_key","deployment_key","impd_token","settings"]`.
 
-3. Commit the file through a PR. Once CI passes on `main`, the `deploy` job of the `Main` workflow
+3. Commit the file through a PR. Once CI passes on `main`, the `release` job of the `Main` workflow
    applies it ([prod apply](./prod-apply.md)).
 
 When the pod's age identity changes, put its public half in `deploy/nixie/.sops.yaml`, then run
@@ -331,9 +331,9 @@ When the pod's age identity changes, put its public half in `deploy/nixie/.sops.
    When the release changes `apps/model-gateway` in nixie, also pin the gateway in
    `nixos/packages/model-gateway.nix` to the same release, in the same PR. Before you merge it, copy
    the gateway's store, as [roll the gateway back](./model-gateway.md#roll-the-gateway-back)
-   describes. Once the PR merges, the `deploy` job of the `Main` workflow applies the new image with
-   no step 2 by hand, so switch the host with `bun run ops:switch-host` as soon as that run ends.
-   Until the switch, nixie refuses the older gateway's status and stays paused with the cause
+   describes. Once the PR merges, the `release` job of the `Main` workflow applies the new image
+   with no step 2 by hand, so switch the host with `bun run ops:switch-host` as soon as that run
+   ends. Until the switch, nixie refuses the older gateway's status and stays paused with the cause
    `spending`, and the switch clears the pause. When the PR also changes `deploy/nixie/config.yaml`,
    the guard holds the run ([prod apply](./prod-apply.md#answer-a-held-run)). Switch the host first,
    then apply the held plan, so nixie never runs against the older gateway.
@@ -414,7 +414,7 @@ cause and apply again. The new StatefulSet mounts the same claim.
 
 ## Check a deploy
 
-The `deploy` job of the `Main` workflow runs nixie's API check and nixie's own prod doctor after
+The `release` job of the `Main` workflow runs nixie's API check and nixie's own prod doctor after
 each apply. Read their failures with [the prod apply runbook](./prod-apply.md). Two more checks
 prove a deploy end to end. Run both after each deploy or upgrade of nixie, from a repo checkout on a
 tailnet device that reaches `root@geoffcloud` over SSH. Neither writes to nixie's conversation. The

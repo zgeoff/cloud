@@ -1,4 +1,4 @@
-# The container that the `deploy` job runs nixie's prod doctor in: Bun at the version nixie's
+# The container that the `release` job runs nixie's prod doctor in: Bun at the version nixie's
 # .bun-version names, and git, which the verify CLI reads the checkout with. The job mounts the
 # runner's kubectl, the nixie checkout and the nixie-verify kubeconfig, and nothing else;
 # scripts/run-nixie-doctor-check.ts builds it and refuses a Bun that differs from nixie's.

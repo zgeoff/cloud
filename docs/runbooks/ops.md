@@ -137,7 +137,7 @@ Never put a secret in the command. Send the secret on stdin, as the second examp
 ## `bun run ops:cancel-prod-lock`
 
 Clears a stale lock on the prod stack's Pulumi state, which an apply or a refresh leaves when it
-dies before it finishes. A preview takes no lock. A `deploy` job that is cancelled or times out
+dies before it finishes. A preview takes no lock. A `release` job that is cancelled or times out
 during its refresh or apply clears its own lock. Use this verb for a lock that a run's runner left
 when it died, or that a command run by hand left.
 

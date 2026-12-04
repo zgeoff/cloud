@@ -167,12 +167,12 @@ broker signs, against a trust document for each impd that signs. The trust docum
 `<issuer>.json` per impd. The program writes the cloud host's, `geoffcloud.json`, from impd's API at
 each apply, so apply by hand from `main`, as
 [Rotate a credential](../../runbooks/workflows.md#rotate-a-credential) says for impd's identity keys
-right after a rotation of impd's keys: `Deploy prod` applies only a new commit, and until the apply,
-both refuse tokens signed with a new key. Documents of other impds go in `deploy/boxxy/issuers/`, as
-`impz identity jwks` prints them. Pulumi mounts every document at `/etc/boxxy-issuers` and writes
-that folder, with the broker host as the audience, into the configuration file. The program fails
-while stack config `geoff-cloud:impd` is not `'true'`, so the server never deploys without the cloud
-host's keys.
+right after a rotation of impd's keys: the `release` job of the `Main` workflow applies only a new
+commit, and until the apply, both refuse tokens signed with a new key. Documents of other impds go
+in `deploy/boxxy/issuers/`, as `impz identity jwks` prints them. Pulumi mounts every document at
+`/etc/boxxy-issuers` and writes that folder, with the broker host as the audience, into the
+configuration file. The program fails while stack config `geoff-cloud:impd` is not `'true'`, so the
+server never deploys without the cloud host's keys.
 
 ## Backup and restore
 

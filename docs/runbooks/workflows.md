@@ -22,9 +22,9 @@ deletes data or cannot be undone needs the owner's approval of its exact effect.
    Read every replace and delete. If the preview changes the tailnet policy, ask the owner to review
    the diff first, because Pulumi replaces the whole policy file.
 
-3. Merge it. Once CI passes on `main`, the `deploy` job of the `Main` workflow checks drift from the
-   deployed revision, previews, applies and checks drift again, unless its guard holds the plan. To
-   read its run or answer a held one, see [the prod apply job](./prod-apply.md).
+3. Merge it. Once CI passes on `main`, the `release` job of the `Main` workflow checks drift from
+   the deployed revision, previews, applies and checks drift again, unless its guard holds the plan.
+   To read its run or answer a held one, see [the prod apply job](./prod-apply.md).
 4. Link the run on the PR or issue. Its log holds both drift results.
 
 Pass Pulumi flags after `--`, such as `bun run preview -- --diff`.
@@ -112,7 +112,7 @@ bash scripts/switch-geoffcloud.sh --stop-ordinary-page-imps  # switch in the hug
    handshake does not catch the break. It also stops when it finds no gateway pod, and checks again
    before the activation. For an atc major bump, first review and merge the pull request that pins
    the atc-gateway images' digests. The `pin-atc-gateway-images` job of the `Main` workflow opens it
-   once the `images` job publishes the images. Let the `deploy` job of the `Main` workflow roll it
+   once the `images` job publishes the images. Let the `release` job of the `Main` workflow roll it
    out, then switch. `--build-only` skips this gate too.
 4. It refuses a commit whose impd, the imp-host image's release, is a major release that a running
    nixie pod refuses, because nixie then retries its start without end while every host check
@@ -171,7 +171,7 @@ bash scripts/switch-geoffcloud.sh --stop-ordinary-page-imps  # switch in the hug
     short. Reboot the host, which reserves the whole pool early in boot, then run the switch again.
 14. It pushes the tag `deployed/host` on `origin` to the switched commit and prints
     `== deployed/host moved to <commit>`. The tag marks the commit the host runs, as `deployed/prod`
-    marks the commit the `deploy` job of the `Main` workflow applied, so a change that reaches prod
+    marks the commit the `release` job of the `Main` workflow applied, so a change that reaches prod
     only through a switch counts as shipped once the host runs it. A switch that fails any earlier
     step leaves the tag where it was. The push forces the tag, because the last activation decides
     what the host runs, even when it activates an older commit. When `origin` refuses the push, the

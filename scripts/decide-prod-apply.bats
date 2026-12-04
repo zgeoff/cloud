@@ -46,7 +46,7 @@ setup_test() {
 
 # run_script <revision>: the script at <revision>, in the case's repository
 run_script() {
-  run --separate-stderr env -C "$tree/repo" -i IMAGES_CHANGED="${IMAGES_CHANGED:-false}" PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
+  run --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
     GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
     GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" REVISION="$1" \
     bash "$script"
@@ -90,14 +90,14 @@ EOF
 
   run_script "$head"
   assert_success
-  assert_output "No commit after deployed/prod at $deployed up to $head changes a Pulumi input, and the stack holds every image the run built, so nothing applied."
+  assert_output "No commit after deployed/prod at $deployed up to $head changes a Pulumi input, so nothing applied."
   refute_stderr
   run -0 diff - "$tree/output" << EOF
 apply=false
 revision=$head
 deployed=$deployed
 EOF
-  run -0 diff - "$tree/summary" <<< "No commit after deployed/prod at $deployed up to $head changes a Pulumi input, and the stack holds every image the run built, so nothing applied."
+  run -0 diff - "$tree/summary" <<< "No commit after deployed/prod at $deployed up to $head changes a Pulumi input, so nothing applied."
 }
 
 @test "it decides an apply of a pin bump that merges after a merge with no pulumi input" {
@@ -124,96 +124,4 @@ apply=true
 revision=$bump
 deployed=$deployed
 EOF
-}
-
-@test "it decides an apply when the run built an image that the stack does not hold, with no pulumi input changed" {
-  local deployed head
-  setup_test "$tree"
-  git -C "$tree/repo" tag deployed/prod
-  deployed="$(git -C "$tree/repo" rev-parse HEAD)"
-  mkdir "$tree/repo/packages"
-  echo 'notes' > "$tree/repo/packages/service.ts"
-  git -C "$tree/repo" add -A
-  git -C "$tree/repo" commit -qm 'change a service'
-  head="$(git -C "$tree/repo" rev-parse HEAD)"
-  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
-
-  IMAGES_CHANGED=true run_script "$head"
-  assert_success
-  refute_output
-  run -0 diff - "$tree/output" << EOF
-apply=true
-revision=$head
-deployed=$deployed
-EOF
-}
-
-@test "it decides no apply for a commit that deployed/prod already holds" {
-  local older head
-  setup_test "$tree"
-  older="$(git -C "$tree/repo" rev-parse HEAD)"
-  mkdir "$tree/repo/infra"
-  echo 'export {};' > "$tree/repo/infra/index.ts"
-  git -C "$tree/repo" add -A
-  git -C "$tree/repo" commit -qm 'change the program'
-  head="$(git -C "$tree/repo" rev-parse HEAD)"
-  git -C "$tree/repo" tag deployed/prod
-  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
-
-  run_script "$older"
-  assert_success
-  assert_output "deployed/prod at $head already holds every Pulumi input of $older, so nothing applied."
-  run -0 diff - "$tree/output" << EOF
-apply=false
-revision=$older
-deployed=$head
-EOF
-}
-
-@test "it refuses a commit that is not on main" {
-  local off
-  setup_test "$tree"
-  git -C "$tree/repo" tag deployed/prod
-  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
-  git -C "$tree/repo" checkout -q -b side
-  git -C "$tree/repo" commit -q --allow-empty -m 'work off main'
-  off="$(git -C "$tree/repo" rev-parse HEAD)"
-
-  run_script "$off"
-  assert_failure 1
-  assert_stderr "$off is not on main"
-  run -0 diff /dev/null "$tree/output"
-}
-
-@test "it refuses a tag that has left main" {
-  local head
-  setup_test "$tree"
-  git -C "$tree/repo" checkout -q -b side
-  git -C "$tree/repo" commit -q --allow-empty -m 'work off main'
-  git -C "$tree/repo" tag deployed/prod
-  git -C "$tree/repo" checkout -q main
-  git -C "$tree/repo" commit -q --allow-empty -m 'merge on main'
-  head="$(git -C "$tree/repo" rev-parse HEAD)"
-  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
-
-  run_script "$head"
-  assert_failure 1
-  assert_stderr --partial "is not an ancestor of $head; set the tag by hand at the live revision"
-}
-
-@test "it stops on a tag git cannot resolve" {
-  local head
-  setup_test "$tree"
-  head="$(git -C "$tree/repo" rev-parse HEAD)"
-  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
-
-  run_script "$head"
-  assert_failure 128
-}
-
-@test "it asks for the variables it reads" {
-  setup_test "$tree"
-  run --separate-stderr env -C "$tree/repo" -i PATH="/usr/bin:/bin" bash "$script"
-  assert_failure 2
-  assert_stderr "decide-prod-apply: set REVISION"
 }

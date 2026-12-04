@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Posts the `deploy` job alert to Discord: "The prod apply is held for a manual apply: <run>"
+# Posts the `release` job alert to Discord: "The prod apply is held for a manual apply: <run>"
 # when the run ended held (OUTCOME held), "The prod apply passed, but a check of nixie after it
 # failed: <run>" when the check job failed (CHECK_RESULT failure), else "The prod apply failed:
 # <run>". The webhook URL is a secret: it reads ALERT_WEBHOOK_URL's

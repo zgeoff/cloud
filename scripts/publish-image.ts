@@ -38,7 +38,7 @@ const requiredNames = [
 
 // Pushes the image that the run's test kept to GHCR, unless its tag is already published: a
 // published tag is immutable, so only a registry that confirms the tag missing is a reason to push.
-// The step output `image` holds `<repository>:<tag>@sha256:<digest>`, which the deploy job ships.
+// The step output `image` holds `<repository>:<tag>@sha256:<digest>`, which the pin job pins by pull request.
 export async function publishImage(
   options: Readonly<PublishImageOptions>,
   args: readonly string[],

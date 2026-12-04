@@ -2,7 +2,7 @@ name: Main
 
 # Runs on each push to main, once a day and on dispatch. pick-tests chooses the slow tests this run
 # needs from .github/ci.yml, checks and nix-lint rerun the pull request's checks, the slow tests run,
-# and deploy applies the commit to production once every one of them passed. A dispatch runs the
+# and release applies the commit to production once every one of them passed. A dispatch runs the
 # branch's own copy of this file, pushes no image and deploys nothing.
 #
 # A push waits behind the run in progress, and a third push replaces a waiting run, so a replaced
@@ -446,9 +446,9 @@ jobs:
           compression-level: 0
 
   # Pushes the images that the test jobs kept, once every test job of a push run passed, and
-  # outputs the reference with the digest of each image that the stack config pins, which deploy
-  # ships. It is the only job with a token that writes packages, and it never runs on a dispatch or
-  # the schedule. A gateway image is pushed only when images/atc-gateway/versions.env pins a tag
+  # outputs the reference with the digest of each image that the stack config pins, which the pin
+  # job pins by pull request. It is the only job with a token that writes packages, and it never
+  # runs on a dispatch or the schedule. A gateway image is pushed only when images/atc-gateway/versions.env pins a tag
   # that the registry lacks or the stack config does not pin yet, and then the fixture job's
   # images are pushed: a push never builds an image.
   store-images:
@@ -552,16 +552,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bun run ci:publish-gateway-backup-image
 
-  # opens the pull request that pins the gateway images' new digests in infra/Pulumi.prod.yaml, as
-  # the release check app, so CI runs on it; the release bump merge workflow merges it by its rules
-  # (docs/runbooks/release-check.md)
+  # opens the pull requests that pin new digests in infra/Pulumi.prod.yaml, as the release check
+  # app, so CI runs on it: one for the gateway images that the store job published, and one for the
+  # files, pepys and boxxy images whose own inputs changed; the release bump merge workflow merges
+  # each by its rules (docs/runbooks/release-check.md)
   pin-atc-gateway-images:
     needs: [pick-tests, checks, store-images]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled') &&
       fromJSON(needs.pick-tests.outputs.runs)['pin-atc-gateway-images'] &&
-      needs.store-images.outputs.gateway-published == 'true' }}
+      (needs.store-images.outputs.gateway-published == 'true' ||
+      needs.store-images.outputs.files-image != '') }}
     runs-on: ubuntu-latest
     # the release check app's credentials live in the release environment
     environment: release
@@ -612,7 +614,8 @@ jobs:
         run: bun run login:ghcr
 
       # LEFTHOOK=0 skips the hooks that the install's prepare script installed, for the bump commit
-      - name: Open or update the pull request that pins the digests
+      - name: Open or update the pull request that pins the gateway digests
+        if: ${{ needs.store-images.outputs.gateway-published == 'true' }}
         env:
           LEFTHOOK: '0'
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -621,11 +624,25 @@ jobs:
           GH_NO_UPDATE_NOTIFIER: '1'
         run: bun run --silent ci:pin-atc-gateway-images
 
+      # an image whose own inputs changed since its pin's commit gets a new pin; the script opens
+      # nothing for a push that changed none
+      - name: Open or update the pull request that pins the built images
+        env:
+          LEFTHOOK: '0'
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TELEMETRY: '0'
+          DO_NOT_TRACK: '1'
+          GH_NO_UPDATE_NOTIFIER: '1'
+          FILES_IMAGE: ${{ needs.store-images.outputs.files-image }}
+          PEPYS_IMAGE: ${{ needs.store-images.outputs.pepys-image }}
+          BOXXY_IMAGE: ${{ needs.store-images.outputs.boxxy-image }}
+        run: bun run --silent ci:pin-cloud-images
+
   # Applies the tested commit to the prod stack with no person involved, unless the guard holds the
   # plan. It runs only on a push, after every test job passed or skipped for its files, and applies
-  # the commit with the images the run stored; it builds nothing. docs/runbooks/prod-apply.md covers
-  # a held run.
-  deploy:
+  # infra/Pulumi.prod.yaml as committed, with the images it pins; it builds nothing.
+  # docs/runbooks/prod-apply.md covers a held run.
+  release:
     needs:
       [
         pick-tests,
@@ -660,11 +677,10 @@ jobs:
       outcome: ${{ steps.outcome.outputs.outcome }}
       nixie-check: ${{ steps.nixie_check.outcome }}
       nixie-doctor: ${{ steps.nixie_doctor.outcome }}
-    # contents: write moves the deployed/prod tag; deployments: write records the images that an
-    # apply shipped; id-token: write joins the tailnet through the federated identity
+    # contents: write moves the deployed/prod tag; id-token: write joins the tailnet through the
+    # federated identity
     permissions:
       contents: write
-      deployments: write
       id-token: write
     env:
       LEFTHOOK: 0
@@ -688,22 +704,8 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
-      # fails the run when the store-images job output no reference for an image that the stack
-      # pins, so the apply never ships a pin from the checked-in stack config in its place; it
-      # reads the images that the stack holds now, and whether the run built others
-      - name: Plan the images
-        id: images
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FILES_IMAGE: ${{ needs.store-images.outputs.files-image }}
-          PEPYS_IMAGE: ${{ needs.store-images.outputs.pepys-image }}
-          BOXXY_IMAGE: ${{ needs.store-images.outputs.boxxy-image }}
-        run: bun run --silent ci:plan-image-deploy
-
       - name: Decide whether the commit needs an apply
         id: decide
-        env:
-          IMAGES_CHANGED: ${{ steps.images.outputs.changed }}
         run: bun run --silent ci:decide-prod-apply
 
       # the commit to apply, in program/: the Pulumi program, its provider and its SDK come from
@@ -715,16 +717,6 @@ jobs:
           ref: ${{ steps.decide.outputs.revision }}
           path: program
           persist-credentials: false
-
-      # the images that the run built, in place of the pins that the checked-in stack config holds,
-      # for the preview, the apply and the drift check after it
-      - name: Pin the images that the run built
-        if: steps.decide.outputs.apply == 'true'
-        env:
-          FILES_IMAGE: ${{ needs.store-images.outputs.files-image }}
-          PEPYS_IMAGE: ${{ needs.store-images.outputs.pepys-image }}
-          BOXXY_IMAGE: ${{ needs.store-images.outputs.boxxy-image }}
-        run: bun run ci:pin-images program/infra/Pulumi.prod.yaml
 
       # the job's service account reads only the cloud-deploy vault
       - name: Point .env at the deploy vault
@@ -777,16 +769,6 @@ jobs:
         env:
           DEPLOYED: ${{ steps.decide.outputs.deployed }}
         run: bun run ci:check-out-deployed-revision
-
-      # the stack holds the images of the last apply, which the checked-in config at the deployed
-      # revision need not name, so the drift check from that revision reads them
-      - name: Pin the images that the stack holds
-        if: steps.decide.outputs.apply == 'true'
-        env:
-          FILES_IMAGE: ${{ steps.images.outputs.files }}
-          PEPYS_IMAGE: ${{ steps.images.outputs.pepys }}
-          BOXXY_IMAGE: ${{ steps.images.outputs.boxxy }}
-        run: bun run ci:pin-images "$RUNNER_TEMP/deployed/infra/Pulumi.prod.yaml"
 
       # the prod lock, from the first Pulumi step to the last, so the scheduled drift check never
       # reads the state while this job uses it. It waits up to 3300 s for a check to release it, and
@@ -857,17 +839,6 @@ jobs:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
         run: bun run up -- --yes --skip-preview --suppress-outputs
-
-      # the next run's baseline for the images that the stack holds
-      - name: Record the images that the apply shipped
-        if: steps.outcome.outputs.outcome == 'apply'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FILES_IMAGE: ${{ needs.store-images.outputs.files-image }}
-          PEPYS_IMAGE: ${{ needs.store-images.outputs.pepys-image }}
-          BOXXY_IMAGE: ${{ needs.store-images.outputs.boxxy-image }}
-          REVISION: ${{ steps.decide.outputs.revision }}
-        run: bun run ci:record-applied-images
 
       - name: Check drift after the apply
         if: steps.outcome.outputs.outcome == 'apply'
@@ -957,13 +928,13 @@ jobs:
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: bun run ci:alert-prod-apply .env
 
-  # the deploy's check stage, after a deploy that applied: it fails when nixie's API check or its
+  # the release's check stage, after a release that applied: it fails when nixie's API check or its
   # prod doctor failed, so the run shows the check failing and the apply passing
   deploy-check:
-    needs: [deploy]
+    needs: [release]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled') && needs.deploy.outputs.outcome == 'apply' }}
+      !contains(needs.*.result, 'cancelled') && needs.release.outputs.outcome == 'apply' }}
     runs-on: ubuntu-latest
     environment: release
     timeout-minutes: 5
@@ -980,8 +951,8 @@ jobs:
 
       - name: Require nixie's checks
         env:
-          NIXIE_API_CHECK: ${{ needs.deploy.outputs.nixie-check }}
-          NIXIE_DOCTOR_CHECK: ${{ needs.deploy.outputs.nixie-doctor }}
+          NIXIE_API_CHECK: ${{ needs.release.outputs.nixie-check }}
+          NIXIE_DOCTOR_CHECK: ${{ needs.release.outputs.nixie-doctor }}
         run: bun run ci:require-nixie-check
 
       # the Discord alert for a failed check, with the webhook the release environment's account reads

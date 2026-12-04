@@ -31,7 +31,7 @@ usage() {
 }
 
 # require_no_main_push_run: exits 1 naming each Main run of a push that has not completed, because
-# the run's deploy job holds the prod stack while it applies. It asks GitHub for each status a run
+# the run's release job holds the prod stack while it applies. It asks GitHub for each status a run
 # holds before it completes, rather than reading the newest runs. The main run group keeps one
 # waiting push run, so the list is short.
 require_no_main_push_run() {

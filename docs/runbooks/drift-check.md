@@ -30,11 +30,11 @@ the webhook. systemd mounts a dynamic user's state directory with noexec, so the
 directory in `ExecPaths=` to let the plugins downloaded there start. Until the file exists, systemd
 skips the service, so a run before the setup leaves nothing in Discord.
 
-The check and the deploy job share the prod lock, the Lease `cloud-prod-state` in k3s's
+The check and the release job share the prod lock, the Lease `cloud-prod-state` in k3s's
 `kube-system` namespace, so neither uses the state while the other does
 ([State and drift](../architecture/infrastructure-as-code.md#state-and-drift) has the reasons). The
 dynamic user cannot read k3s's admin kubeconfig, so systemd takes the lock as root before the check
-and releases it as root after. While a Main run's deploy job holds the lock, a drift-check run
+and releases it as root after. While a Main run's release job holds the lock, a drift-check run
 waits. When it cannot take the lock, it skips the check and posts the failed alert, never the drift
 alert. To see who holds the lock:
 
@@ -137,7 +137,7 @@ The refresh's plan in the log shows each resource that differs. A run ends in on
   could not take the prod lock, or another step failed, with
   `run-host-drift-check: the run failed (exit <status>)` in the log. The lines before the alert give
   the cause. A run that could not take the prod lock logs
-  `run-host-drift-check: a Main run's deploy job held the prod lock past the wait`, or
+  `run-host-drift-check: a Main run's release job held the prod lock past the wait`, or
   `run-host-drift-check: taking the prod lock failed (exit <status>)` after kubectl's error.
 
   When the log shows `Could not start dynamically linked executable` after a plugin's path, that

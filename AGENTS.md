@@ -151,7 +151,7 @@ docs/
 
 - Preview every live change first. Pulumi's `Acl` replaces the whole Tailscale policy file, so get
   the owner's review of the diff before an apply that changes it.
-- The `deploy` job of the `Main` workflow applies each merged change to a Pulumi input once every
+- The `release` job of the `Main` workflow applies each merged change to a Pulumi input once every
   test job of the run passed on `main`, bracketed by drift checks. See `docs/runbooks/prod-apply.md`
   for its runs. Its guard holds a run for any of these:
   - a delete, a replace, or any other operation that isn't a create, an update or a refresh, apart
@@ -169,10 +169,10 @@ docs/
   `deleteBeforeReplace: true`, or its replacement fails on the taken name. For the reason, see
   [the apply job](docs/architecture/infrastructure-as-code.md#the-apply-job).
 
-- The `deploy` job ships the files, pepys and boxxy images that its own run built, by digest. A
-  by-hand apply ships the pins in `infra/Pulumi.prod.yaml`, so read
-  [The images an apply ships](docs/runbooks/prod-apply.md#the-images-an-apply-ships) first.
-- Never run `bun run up` while the `deploy` job of a `Main` run of a push is running.
+- An apply, by the job or by hand, ships the images that `infra/Pulumi.prod.yaml` pins. A pull
+  request that the `Main` run opens pins the files, pepys and boxxy images it built, as
+  [The images an apply ships](docs/runbooks/prod-apply.md#the-images-an-apply-ships) says.
+- Never run `bun run up` while the `release` job of a `Main` run of a push is running.
 - Apply by hand inside the same bracket, in this order, and record both drift results:
   1. `bun run drift` from a clean checkout of the `deployed/prod` tag.
   2. `bun run preview -- --refresh` from a clean `main`. Expect only the reviewed changes.

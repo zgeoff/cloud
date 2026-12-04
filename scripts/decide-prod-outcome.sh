@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The deploy job's outcome once the guard has read the plan: it writes outcome=apply or
+# The release job's outcome once the guard has read the plan: it writes outcome=apply or
 # outcome=held to $GITHUB_OUTPUT, for the job's later steps and the Discord alert step. A plan the guard
 # passes (VERDICT apply) applies. A held plan ends the run as held, not failed: the script prints a
 # notice that names the revision to apply by hand, adds the same line to $GITHUB_STEP_SUMMARY and

@@ -119,7 +119,7 @@ slow-tests:
       - infra/shared/render-nixie-config.ts
       - infra/shared/build-nixie-imp-config.ts
       - infra/cluster/create-nixie.ts
-      - infra/cluster/build-nixie-spec.ts
+      - infra/package.json
       - packages/topology/**
       - infra/Pulumi.prod.yaml
       - scripts/run-bats.sh
@@ -145,7 +145,7 @@ slow-tests:
   images: always
 
   # Pushes the tested images under the commit, once every test of a push run passed, and outputs
-  # each pinned image's digest for the deploy job.
+  # each pinned image's digest for the pin job.
   store-images: always
 
   # The checks that need the pinned Nix image or a token that reads packages.
@@ -155,5 +155,6 @@ slow-tests:
   # because deleting a cache takes actions: write.
   remove-stale-store-caches: always
 
-  # Opens the pull request that pins the digests the images job published, when it published some.
+  # Opens the pull requests that pin the digests the store job pushed: the gateway's, when it
+  # pushed them, and the files, pepys and boxxy images' whose own inputs changed.
   pin-atc-gateway-images: always

@@ -81,8 +81,8 @@ image: it runs as nonroot, each program is a 0555 file that root owns, and the m
 by that user, owned by root and writable by no one. The `images` job of the
 [`Main` workflow](../../../.github/workflows/main.yml) runs the test on each run, and on each push
 to `main` the `store-images` job pushes the image that the test ran, with no second build, as
-`ghcr.io/zgeoff/cloud-pepys:<release>-<commit>`. The `deploy` job pins its digest in place of the
-stack config's `pepys.image`.
+`ghcr.io/zgeoff/cloud-pepys:<release>-<commit>`. The `pin-atc-gateway-images` job opens the pull
+request that pins its digest in the stack config's `pepys.image`.
 
 ## Routes
 

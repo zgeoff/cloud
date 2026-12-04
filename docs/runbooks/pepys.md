@@ -41,7 +41,7 @@ answer it, as [the prod apply job](./prod-apply.md) describes.
    CronJob only when you set
    [the backup variables](./pepys-backup.md#give-the-backup-its-garage-key) in `.env`.
 4. Merge the pull request.
-5. When the `deploy` job of the `Main` run holds the plan, check it against the preview, then apply
+5. When the `release` job of the `Main` run holds the plan, check it against the preview, then apply
    it by hand, as [Answer a held run](./prod-apply.md#answer-a-held-run) says.
 6. Check that the workloads are up:
 
@@ -88,10 +88,10 @@ fails when the release and a package version differ.
 4. Run `bun install` in `deploy/pepys` to write its lock again. Then run
    `bun run check:pepys-deployment` from the repo root. Expect exit 0.
 5. Merge the pull request. The `store-images` job of its `Main` run on `main` publishes the image of
-   the release, and the `deploy` job of that run applies it, by the digest the run published. Read
-   the image's tag and digest in the run summary.
-6. When a by-hand apply must ship this image, open a second pull request that sets `image` in the
-   `geoff-cloud:pepys` object of `infra/Pulumi.prod.yaml` to that tag and digest.
+   the release, and the `pin-atc-gateway-images` job opens a pull request that pins its digest in
+   `infra/Pulumi.prod.yaml`.
+6. Merge that pull request. The `release` job of its run applies it. To ship it by hand, apply the
+   merged pin as [apply by hand](./workflows.md#apply-by-hand) says.
 7. After the `Main` run of the merge, read the pepys host's start log. The host starts with
    `run --up`, so it deploys each consumer's module of the release before it applies new facts:
 

@@ -36,7 +36,16 @@ that `main.yml` picks.
 - Run no slow test on a pull request. A change to a NixOS check's input gets its checks after the
   merge, in the push run of `main.yml`.
 - Keep each job that applies or publishes in `main.yml`, gated on `github.event_name == 'push'`.
-  The `deploy` job runs in the `release` environment and needs every test job.
+  The `release` job runs in the `release` environment and needs every test job.
+- Publish the atc gateway images in the `store-images` job, from the checked-in tag in
+  `images/atc-gateway/versions.env`, and not from the run's commit. The gateway's tag is an atc
+  release, which the restore Jobs and the host switch read, and the registry holds each tag once.
+  The same job pushes the files, pepys and boxxy images under the commit.
+- Open the pull requests that pin new digests in the `pin-atc-gateway-images` job, as the release
+  check app, and merge them through `release-bump-merge.yml`. A push never commits to `main` itself,
+  so the pin is a reviewed change that CI runs on, and the `release` job applies what `main` holds.
+- Run the offline alert checks as steps of `nix-lint.yml`, outside `checks`. They need pinned tool
+  binaries from a cache, and `checks` can restore no cache.
 
 ## The required check
 

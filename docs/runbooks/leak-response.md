@@ -15,7 +15,7 @@ and cleaning the root disk's free space are the only ways to shrink that exposur
 the coordinating agent, and act only on its approval.
 
 **Desk check:** every section traced against the repo at `main` `14f6e3c`, with nothing run: each
-item against `.env` and the deploy job's env, the Onidel calls against the provider's API spec, the
+item against `.env` and the release job's env, the Onidel calls against the provider's API spec, the
 R2 keys against the backup jobs, the rejoin against the tailnet keys and the host's Tailscale
 config, and the key change against the key's format and path in the NixOS checks.
 

@@ -51,7 +51,7 @@ program accepts an image of pepys 0.3.0, but the API in that image stops when it
    [the shared tunnel](../architecture/network/public-ingress.md#the-shared-tunnel).
 
 3. Merge the pull request.
-4. When the `deploy` job of the `Main` run holds the plan, check it against the preview, then apply
+4. When the `release` job of the `Main` run holds the plan, check it against the preview, then apply
    it by hand, as [Answer a held run](./prod-apply.md#answer-a-held-run) says.
 5. Check that the API serves `/mcp` behind its token:
 
@@ -140,7 +140,7 @@ Before you start, turn on the public route, and check that the image holds pepys
 
 3. Run `bun run preview`. Expect it to create the ConfigMap `pepys-service-tokens`, or to replace it
    when the field held a client already, and to update the StatefulSet `pepys-host`.
-4. Merge the pull request. the `deploy` job applies it once CI passes on `main`, and the pod
+4. Merge the pull request. the `release` job applies it once CI passes on `main`, and the pod
    `pepys-host-0` rolls. A replaced ConfigMap gets a new name, so the replace does not hold the run.
 5. Check the API's start log:
 

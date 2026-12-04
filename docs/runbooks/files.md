@@ -28,7 +28,7 @@ session: `CLOUD_FILES_URL`, the service's `/api/files` address, and `CLOUD_FILES
 
 ## Deploy the first time
 
-**CAUTION:** The first apply adds a public route. The `deploy` job of its `Main` run holds on the
+**CAUTION:** The first apply adds a public route. The `release` job of its `Main` run holds on the
 tunnel route change, so the owner applies it by hand; see [the prod apply job](./prod-apply.md).
 
 1. Merge the service. The `images` job of the `Main` run on `main` tests the image, and its
@@ -67,7 +67,7 @@ tunnel route change, so the owner applies it by hand; see [the prod apply job](.
    StatefulSet and backup CronJob, the shared tunnel's rule for `files.geoff.cloud` and its proxied
    record, and changes nothing else.
 
-4. Merge the PR. The `deploy` job of the `Main` run holds the plan, so check the held plan against
+4. Merge the PR. The `release` job of the `Main` run holds the plan, so check the held plan against
    the preview, then apply it by hand, as [Answer a held run](./prod-apply.md#answer-a-held-run)
    says.
 5. Check that the pod is up:
@@ -120,15 +120,14 @@ Expect a JSON body with the file's `url`. `expires` takes `7d` (the default), `3
        nixie: <digest>
    ```
 
-3. Merge it. The `deploy` job replaces the hash Secret `files-tokens` and rolls `files-0`.
+3. Merge it. The `release` job replaces the hash Secret `files-tokens` and rolls `files-0`.
 
 ## Upgrade the service
 
 1. Merge the change. The `store-images` job of the `Main` run publishes the new commit's image, and
-   the `deploy` job of that run rolls `files-0` with it, by the digest the run published. The
-   service is down for the restart.
-2. When a by-hand apply must ship this image, set `files.image` in `infra/Pulumi.prod.yaml` to the
-   tag and digest from the run's summary, in a PR.
+   the `pin-atc-gateway-images` job opens a pull request that pins its digest. Merge it: the
+   `release` job of its run rolls `files-0`. The service is down for the restart.
+2. To ship it by hand, apply the merged pin as [apply by hand](./workflows.md#apply-by-hand) says.
 
 ## Revoke a token
 
@@ -137,7 +136,7 @@ it, then remove the item from the repo's vault. To revoke the owner token:
 
 1. Mint a new value with `openssl rand -hex 32`, and put it in the item in `cloud` and in its copy
    in `cloud-deploy`.
-2. [Apply by hand](./workflows.md#apply-by-hand) from `main`. The `deploy` job of the `Main`
+2. [Apply by hand](./workflows.md#apply-by-hand) from `main`. The `release` job of the `Main`
    workflow applies only a new commit, so it never runs for a change in 1Password alone. Expect both
    drift checks and the preview to show only one change: Pulumi replaces the hash Secret
    `files-tokens`.

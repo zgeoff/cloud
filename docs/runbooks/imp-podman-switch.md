@@ -250,7 +250,7 @@ because the program declares them with `retainOnDelete`.
    Then set the grantable list of each token from the record again, `atc-cloud` and `preview`
    included, and grant each secret again as steps 3 and 4 of that section do.
 
-5. Revert the bump's pull request on `main` with a pull request of its own. the `deploy` job then
+5. Revert the bump's pull request on `main` with a pull request of its own. the `release` job then
    applies the egress-deny NetworkPolicy and nixie's imp config for `docker0` again, and the next
    host switch from `main` keeps imp 5.0.0.
 
@@ -283,7 +283,7 @@ of `atc-cloud` and `preview`, and every other grant and token needs the secret n
    upstream and the imps they are granted to. For each of those imps, record the methods and paths
    of its grants with `impz grants <imp_name> --filters`.
 
-2. Let the `deploy` job apply the change of the address. Expect its plan to update `op-connect`,
+2. Let the `release` job apply the change of the address. Expect its plan to update `op-connect`,
    `preview-model-counted`, `atc-cloud` and `preview`, and `boxxy` and `pepys-telemetry` when impd
    holds them, because their upstreams sit on the same bridge.
 

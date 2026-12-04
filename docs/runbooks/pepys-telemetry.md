@@ -54,8 +54,9 @@ and its auth profiles.
    `secretIdentity` as true under `features`. The apply reads impd's keys from its API into the
    `pepys-imp-issuers` ConfigMap as `geoffcloud.json`, so after a rotation of impd's keys, apply by
    hand from `main`, as [Rotate a credential](./workflows.md#rotate-a-credential) says for impd's
-   identity keys: `Deploy prod` applies only a new commit. The program fails while stack config
-   `geoff-cloud:impd` is not `'true'`, because ingest would trust no imp host's keys.
+   identity keys: the `release` job of the `Main` workflow applies only a new commit. The program
+   fails while stack config `geoff-cloud:impd` is not `'true'`, because ingest would trust no imp
+   host's keys.
 4. Check that impd holds the bearer token as the secret `pepys-telemetry`, and that the atc daemon's
    impd token, `atc-cloud`, may grant it. The Pulumi program declares the secret from the item
    `pepys-telemetry`, with the upstream on `podman.bridgeAddress` in

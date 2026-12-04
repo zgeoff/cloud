@@ -89,7 +89,7 @@ items, with their copies, before the PR that adds the lines merges.
    Secret and CronJob, and changes nothing else. Without the `BOXXY_RESTIC_*` and `BOXXY_R2_*`
    variables, the server deploys with no backup.
 
-4. Merge the PR. the `deploy` job applies it, since every step is a create.
+4. Merge the PR. the `release` job applies it, since every step is a create.
 5. Check that the pod is up and its listeners started:
 
    ```bash
@@ -132,7 +132,7 @@ section and does not start.
    the Secret `boxxy-door-tunnel-token`. Expect it to replace the ConfigMap `boxxy-config` and
    update the StatefulSet, and to change nothing else.
 
-2. Merge it. The guard of the `deploy` job holds the plan, because the plan creates a tunnel's
+2. Merge it. The guard of the `release` job holds the plan, because the plan creates a tunnel's
    routes, a DNS record and an Access application. Read the held plan and apply it, as
    [the prod apply runbook](./prod-apply.md#answer-a-held-run) says.
 3. Check the route from any machine:
@@ -187,7 +187,7 @@ configuration's `serviceTokensFile` and does not start.
 3. Run `bun run preview`. Expect it to create the ConfigMap `boxxy-service-tokens`, or to replace it
    when the field held a client already. Expect it to replace the ConfigMap `boxxy-config` the first
    time, and to update the StatefulSet.
-4. Merge it. the `deploy` job applies it once CI passes on `main`, and the pod `boxxy-0` rolls.
+4. Merge it. the `release` job applies it once CI passes on `main`, and the pod `boxxy-0` rolls.
 5. Check the server's start log:
 
    ```bash
@@ -296,8 +296,8 @@ names another variable, or that would send the token to another host, with `bad_
 
 This is for an impd other than the cloud host's: the apply reads the cloud host's keys from its own
 impd, so after a rotation there, apply by hand from `main`, as
-[Rotate a credential](./workflows.md#rotate-a-credential) says for impd's identity keys:
-`Deploy prod` applies only a new commit.
+[Rotate a credential](./workflows.md#rotate-a-credential) says for impd's identity keys: The
+`release` job of the `Main` workflow applies only a new commit.
 
 1. Write the impd's document, as `impz identity jwks` prints it on that impd's host, to
    `deploy/boxxy/issuers/<issuer>.json`.
@@ -446,7 +446,7 @@ notice sent without sending it.
 
 5. Run `bun run preview`. Expect it to replace the Secret `boxxy-tokens` and the gateway's
    `atc-gateway-service-tokens` Secret, and to update the StatefulSet and the gateway's Deployment.
-6. Merge it. the `deploy` job rolls `boxxy-0` and the gateway. Until a session registers, each
+6. Merge it. the `release` job rolls `boxxy-0` and the gateway. Until a session registers, each
    notice waits, and `boxxy runner status` shows `no-notice-session` as the last notice error.
 7. In the notice session, register the session's own gateway ID, once. The owner listener has no
    route, so [reach the owner listener](#reach-the-owner-listener) first:
@@ -469,18 +469,17 @@ no restart of the server. A rename keeps the session's ID, so it needs no new re
 
 1. Merge the change: a new `@boxxy/server` version in `package.json` and `bun.lock`, or a change to
    `deploy/boxxy/server.ts`. The `store-images` job of the `Main` run publishes the new commit's
-   image, and the `deploy` job of that run rolls `boxxy-0` with it, by the digest the run published.
-   The server is down for the restart. A rules change needs no image: it is a pull request to the
-   rules repository.
-2. When a by-hand apply must ship this image, set `boxxy.image` in `infra/Pulumi.prod.yaml` to the
-   tag and digest from the run's summary, in a PR.
+   image, and the `pin-atc-gateway-images` job opens a pull request that pins its digest. Merge it:
+   the `release` job of its run rolls `boxxy-0`. The server is down for the restart. A rules change
+   needs no image: it is a pull request to the rules repository.
+2. To ship it by hand, apply the merged pin as [apply by hand](./workflows.md#apply-by-hand) says.
 
 ## Rotate a token
 
 1. Mint a new value with `openssl rand -hex 32` (for the atc token, `atcs_` and that value, as
    [the service token](#the-service-token-at-the-atc-gateway) says), and put it in the item in
    `cloud` and in its `cloud-deploy` copy.
-2. [Apply by hand](./workflows.md#apply-by-hand) from `main`. The `deploy` job of the `Main`
+2. [Apply by hand](./workflows.md#apply-by-hand) from `main`. The `release` job of the `Main`
    workflow applies only a new commit, so it never runs for a change in 1Password alone. Both drift
    checks and the preview show the Secret `boxxy-tokens` replaced, and for the worker token impd's
    secret `boxxy` updated. A new atc token also replaces the gateway's `atc-gateway-service-tokens`

@@ -109,7 +109,7 @@ host-wide manage token, `cloud-prod-apply`, whose value sits in the 1Password it
 
 - An apply writes each secret's value from its 1Password item, through the `.env` variable that
   names the item. A new value keeps the secret's grants. To rotate a value, follow its row in
-  [Rotate a credential](../../runbooks/workflows.md#rotate-a-credential). The `deploy` job of the
+  [Rotate a credential](../../runbooks/workflows.md#rotate-a-credential). The `release` job of the
   `Main` workflow applies only a new commit, so it never runs for a change in 1Password alone.
 - An apply sets each token's scope, imps, grantable list and image ref prefix. In a token's
   grantable list, the program names each secret it declares by its Pulumi reference, and any other
@@ -134,9 +134,9 @@ host-wide manage token, `cloud-prod-apply`, whose value sits in the 1Password it
   It gives that document as `geoffcloud.json` to pepys ingest and the boxxy server, which verify the
   tokens that impd signs for its imps. Right after a rotation of impd's keys, apply by hand from
   `main`, as [Rotate a credential](../../runbooks/workflows.md#rotate-a-credential) says for them:
-  `Deploy prod` applies only a new commit, and until the apply, both refuse tokens signed with a new
-  key. Pepys and boxxy deploy only while stack config `geoff-cloud:impd` is `'true'`: the program
-  fails at load otherwise.
+  the `release` job of the `Main` workflow applies only a new commit, and until the apply, both
+  refuse tokens signed with a new key. Pepys and boxxy deploy only while stack config
+  `geoff-cloud:impd` is `'true'`: the program fails at load otherwise.
 
 Pulumi can't change a token's scope or imps. It replaces the token by minting the new one before it
 removes the old one, and impd refuses a second token with the same name, so the apply fails. Change
