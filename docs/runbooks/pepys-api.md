@@ -140,7 +140,7 @@ Before you start, turn on the public route, and check that the image holds pepys
 
 3. Run `bun run preview`. Expect it to create the ConfigMap `pepys-service-tokens`, or to replace it
    when the field held a client already, and to update the StatefulSet `pepys-host`.
-4. Merge the pull request. the `release` job applies it once CI passes on `main`, and the pod
+4. Merge the pull request. The `release` job applies it once CI passes on `main`, and the pod
    `pepys-host-0` rolls. A replaced ConfigMap gets a new name, so the replace does not hold the run.
 5. Check the API's start log:
 

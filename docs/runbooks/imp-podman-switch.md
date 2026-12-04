@@ -250,7 +250,7 @@ because the program declares them with `retainOnDelete`.
    Then set the grantable list of each token from the record again, `atc-cloud` and `preview`
    included, and grant each secret again as steps 3 and 4 of that section do.
 
-5. Revert the bump's pull request on `main` with a pull request of its own. the `release` job then
+5. Revert the bump's pull request on `main` with a pull request of its own. The `release` job then
    applies the egress-deny NetworkPolicy and nixie's imp config for `docker0` again, and the next
    host switch from `main` keeps imp 5.0.0.
 

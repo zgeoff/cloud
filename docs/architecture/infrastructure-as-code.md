@@ -141,7 +141,7 @@ the tag once, at the last revision applied by hand.
 The job applies `infra/Pulumi.prod.yaml` as committed, with the images it pins. The run's
 `store-images` job pushes the files, pepys and boxxy images that its tests ran, and when an image's
 own inputs changed, the `pin-atc-gateway-images` job opens a pull request that pins the new digests.
-That merge is the commit that rolls the service.
+The merge of that pull request rolls the service.
 
 GitHub environments here offer branch policies and secrets but no required reviewers, so a guard on
 the plan takes the reviewer's place. It reads the refreshed preview and holds the apply on any of

@@ -121,11 +121,12 @@ gh run rerun <run_id> --failed
 The same job opens a second pull request for the images that this repository builds from its own
 source. Each push run's `store-images` job pushes a new files, pepys and boxxy image under the run's
 commit. The `pin-atc-gateway-images` job then compares each image's inputs, the paths in the
-registry record `cloud-images`, between the commit its pin names and the run's commit. It opens or
-updates `release-check/cloud-images` only for an image whose inputs differ, so the merge of a pin
-pull request, or a change to a doc, opens none. A run of an older commit than a pin's commit leaves
-that pin alone. The pull request carries the `auto-merge` label, and the merge workflow merges it by
-the rules in [When a bump merges on its own](#when-a-bump-merges-on-its-own).
+registry record `cloud-images`, between the commit in its pin and the run's commit. It opens or
+updates `release-check/cloud-images` only for an image whose inputs differ. The merge of a pin pull
+request, or a change to a doc, changes no image's inputs, so it opens none. A run of an older commit
+than a pin's commit leaves that pin alone. The pull request carries the `auto-merge` label, and the
+merge workflow merges it by the rules in
+[When a bump merges on its own](#when-a-bump-merges-on-its-own).
 
 ## When a bump merges on its own
 

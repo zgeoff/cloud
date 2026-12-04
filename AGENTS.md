@@ -169,8 +169,8 @@ docs/
   `deleteBeforeReplace: true`, or its replacement fails on the taken name. For the reason, see
   [the apply job](docs/architecture/infrastructure-as-code.md#the-apply-job).
 
-- An apply, by the job or by hand, ships the images that `infra/Pulumi.prod.yaml` pins. A pull
-  request that the `Main` run opens pins the files, pepys and boxxy images it built, as
+- An apply, by the job or by hand, ships the images that `infra/Pulumi.prod.yaml` pins. The `Main`
+  run opens a pull request that pins the files, pepys and boxxy images the run built, as
   [The images an apply ships](docs/runbooks/prod-apply.md#the-images-an-apply-ships) says.
 - Never run `bun run up` while the `release` job of a `Main` run of a push is running.
 - Apply by hand inside the same bracket, in this order, and record both drift results:

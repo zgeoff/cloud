@@ -42,8 +42,9 @@ that `main.yml` picks.
   release, which the restore Jobs and the host switch read, and the registry holds each tag once.
   The same job pushes the files, pepys and boxxy images under the commit.
 - Open the pull requests that pin new digests in the `pin-atc-gateway-images` job, as the release
-  check app, and merge them through `release-bump-merge.yml`. A push never commits to `main` itself,
-  so the pin is a reviewed change that CI runs on, and the `release` job applies what `main` holds.
+  check app, and merge them through `release-bump-merge.yml`. Never commit to `main` from a push
+  run, so each pin is a reviewed change that CI runs on, and the `release` job applies what `main`
+  holds.
 - Run the offline alert checks as steps of `nix-lint.yml`, outside `checks`. They need pinned tool
   binaries from a cache, and `checks` can restore no cache.
 

@@ -54,7 +54,7 @@ fails at its decision with `fatal: Needed a single revision`.
 
 An apply, by the job or by hand, ships the images that `infra/Pulumi.prod.yaml` pins, and nothing
 else. The `store-images` job of a push run pushes the files, pepys and boxxy images the run tested.
-When an image's own inputs changed since the commit its pin names, the `pin-atc-gateway-images` job
+When an image's own inputs changed since the commit in its pin, the `pin-atc-gateway-images` job
 opens or updates the pull request `release-check/cloud-images`, which pins the new tags and digests.
 The `release-bump-merge` workflow merges it once its checks pass, and the push run of that merge
 applies it. A push that changes none of an image's inputs opens no pull request.

@@ -89,7 +89,7 @@ items, with their copies, before the PR that adds the lines merges.
    Secret and CronJob, and changes nothing else. Without the `BOXXY_RESTIC_*` and `BOXXY_R2_*`
    variables, the server deploys with no backup.
 
-4. Merge the PR. the `release` job applies it, since every step is a create.
+4. Merge the PR. The `release` job applies it, since every step is a create.
 5. Check that the pod is up and its listeners started:
 
    ```bash
@@ -187,7 +187,7 @@ configuration's `serviceTokensFile` and does not start.
 3. Run `bun run preview`. Expect it to create the ConfigMap `boxxy-service-tokens`, or to replace it
    when the field held a client already. Expect it to replace the ConfigMap `boxxy-config` the first
    time, and to update the StatefulSet.
-4. Merge it. the `release` job applies it once CI passes on `main`, and the pod `boxxy-0` rolls.
+4. Merge it. The `release` job applies it once CI passes on `main`, and the pod `boxxy-0` rolls.
 5. Check the server's start log:
 
    ```bash
@@ -296,7 +296,7 @@ names another variable, or that would send the token to another host, with `bad_
 
 This is for an impd other than the cloud host's: the apply reads the cloud host's keys from its own
 impd, so after a rotation there, apply by hand from `main`, as
-[Rotate a credential](./workflows.md#rotate-a-credential) says for impd's identity keys: The
+[Rotate a credential](./workflows.md#rotate-a-credential) says for impd's identity keys: the
 `release` job of the `Main` workflow applies only a new commit.
 
 1. Write the impd's document, as `impz identity jwks` prints it on that impd's host, to
@@ -446,7 +446,7 @@ notice sent without sending it.
 
 5. Run `bun run preview`. Expect it to replace the Secret `boxxy-tokens` and the gateway's
    `atc-gateway-service-tokens` Secret, and to update the StatefulSet and the gateway's Deployment.
-6. Merge it. the `release` job rolls `boxxy-0` and the gateway. Until a session registers, each
+6. Merge it. The `release` job rolls `boxxy-0` and the gateway. Until a session registers, each
    notice waits, and `boxxy runner status` shows `no-notice-session` as the last notice error.
 7. In the notice session, register the session's own gateway ID, once. The owner listener has no
    route, so [reach the owner listener](#reach-the-owner-listener) first:
