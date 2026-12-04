@@ -204,11 +204,25 @@ async function readBump(
   const tagged = images.filter((image) => 'file' in image);
   const built = images.filter((image) => 'reference' in image);
 
-  const files = await loadFiles(context.cwd, [
+  const local = await loadFiles(context.cwd, [
     ...tagged.map((image) => image.file),
     ...collectPinFiles(record),
   ]);
 
+  // the bump branch starts from main, so a built image moves only against the pin main holds now:
+  // a rerun of an older run, after a newer run's pins merged, then moves nothing back
+  const current =
+    built.length > 0
+      ? await readMainFiles(context, [
+          ...new Set(record.pins.flatMap((pin) => pin.lines.map((line) => line.file))),
+        ])
+      : {};
+
+  if (current instanceof Error) {
+    return current;
+  }
+
+  const files = { ...local, ...current };
   const held = collectPinValues(record, files);
 
   if (held instanceof Error) {

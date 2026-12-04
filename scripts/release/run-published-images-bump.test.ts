@@ -526,3 +526,75 @@ test('it opens a pull request that merges on its own for built images, titled by
 
   expect(created?.stdin).toContain('It merges on its own once every check on its head passes.');
 });
+
+test('it moves no built image back when main pins a newer commit than the run', async () => {
+  const ctx = setupTest();
+
+  const checkout = await createCloudCheckout({
+    'scripts/release/release-pins.json': '{}\n',
+    'packages/files/main.ts': 'one\n',
+    'infra/Pulumi.prod.yaml': [
+      `    image: ghcr.io/zgeoff/cloud-files:${'1'.repeat(40)}@sha256:${'1'.repeat(64)}`,
+      `    image: ghcr.io/zgeoff/cloud-pepys:0.4.6-${'2'.repeat(12)}@sha256:${'2'.repeat(64)}`,
+      `    image: ghcr.io/zgeoff/cloud-boxxy:${'3'.repeat(40)}@sha256:${'3'.repeat(64)}`,
+      '',
+    ].join('\n'),
+  });
+
+  const git = (args: readonly string[]) => checkout.git(['-C', checkout.seed, ...args]);
+
+  await Bun.write(`${checkout.seed}/packages/files/main.ts`, 'two\n');
+
+  await git(['commit', '-qam', 'change the files service']);
+  await git(['push', '-q', 'origin', 'main']);
+
+  await checkout.git(['-C', checkout.clone, 'pull', '-q', 'origin', 'main']);
+
+  const older = await git(['rev-parse', 'HEAD']);
+
+  // a newer run's pins merge after the older run's checkout
+  await Bun.write(`${checkout.seed}/packages/files/main.ts`, 'three\n');
+
+  await git(['commit', '-qam', 'change the files service again']);
+
+  const newer = await git(['rev-parse', 'HEAD']);
+
+  await Bun.write(
+    `${checkout.seed}/infra/Pulumi.prod.yaml`,
+    [
+      `    image: ghcr.io/zgeoff/cloud-files:${newer}@sha256:${'4'.repeat(64)}`,
+      `    image: ghcr.io/zgeoff/cloud-pepys:0.4.6-${newer.slice(0, 12)}@sha256:${'5'.repeat(64)}`,
+      `    image: ghcr.io/zgeoff/cloud-boxxy:${newer}@sha256:${'6'.repeat(64)}`,
+      '',
+    ].join('\n'),
+  );
+
+  await git(['commit', '-qam', 'pin the newer images']);
+  await git(['push', '-q', 'origin', 'main']);
+
+  const stub = buildStubRunner(
+    buildStubReleaseGH({ releases: {} }),
+    buildRealProgramHandler(['git'], checkout.env),
+  );
+
+  const env = {
+    ...checkout.env,
+    GITHUB_SHA: older,
+    FILES_IMAGE: `ghcr.io/zgeoff/cloud-files:${older}@sha256:${'a'.repeat(64)}`,
+    PEPYS_IMAGE: `ghcr.io/zgeoff/cloud-pepys:0.4.6-${older.slice(0, 12)}@sha256:${'b'.repeat(64)}`,
+    BOXXY_IMAGE: `ghcr.io/zgeoff/cloud-boxxy:${older}@sha256:${'c'.repeat(64)}`,
+  };
+
+  const status = await runPublishedImagesBump({ cwd: checkout.clone, env, run: stub.run, ...ctx }, [
+    'cloud-images',
+  ]);
+
+  expect(status).toBe(0);
+  expect(ctx.printErr.mock.calls).toStrictEqual([]);
+
+  expect(ctx.printOut.mock.calls).toStrictEqual([
+    [`no image of ${older.slice(0, 12)} has new inputs, so no pin moves\n`],
+  ]);
+
+  expect(stub.calls.filter((call) => call.argv[0] !== 'git')).toStrictEqual([]);
+});
