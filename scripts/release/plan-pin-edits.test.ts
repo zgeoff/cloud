@@ -412,7 +412,7 @@ test('it refuses an imp release pinned with another digest', () => {
   );
 });
 
-test('it pins every nixie image and the contract package at the release and leaves the other images alone', () => {
+test('it pins every nixie image and the contract and kit packages at the release and leaves the other images alone', () => {
   const plan = planPinEdits({
     record: getRecord('nixie'),
     version: '0.32.0',
@@ -427,6 +427,8 @@ test('it pins every nixie image and the contract package at the release and leav
       'infra/Pulumi.prod.yaml': `config:\n  geoff-cloud:atc-gateway:\n    backupImage: ghcr.io/zgeoff/atc-gateway-backup:1.0.0@sha256:${'3'.repeat(64)}\n  geoff-cloud:nixie:\n    image: ghcr.io/zgeoff/nixie:0.31.0@sha256:${'1'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.31.0@sha256:${'2'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.31.0@sha256:${'4'.repeat(64)}\n`,
       'package.json':
         '{\n  "devDependencies": {\n    "@heynixie/contract": "0.31.0",\n    "@impz/client": "6.1.0"\n  }\n}\n',
+      'infra/package.json':
+        '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.31.0",\n    "@impz/pulumi": "8.0.0"\n  }\n}\n',
     },
   });
 
@@ -438,6 +440,8 @@ test('it pins every nixie image and the contract package at the release and leav
     'infra/Pulumi.prod.yaml': `config:\n  geoff-cloud:atc-gateway:\n    backupImage: ghcr.io/zgeoff/atc-gateway-backup:1.0.0@sha256:${'3'.repeat(64)}\n  geoff-cloud:nixie:\n    image: ghcr.io/zgeoff/nixie:0.32.0@sha256:${'e'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.32.0@sha256:${'f'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.32.0@sha256:${'d'.repeat(64)}\n`,
     'package.json':
       '{\n  "devDependencies": {\n    "@heynixie/contract": "0.32.0",\n    "@impz/client": "6.1.0"\n  }\n}\n',
+    'infra/package.json':
+      '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.32.0",\n    "@impz/pulumi": "8.0.0"\n  }\n}\n',
   });
 });
 

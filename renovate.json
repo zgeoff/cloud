@@ -4,8 +4,8 @@
   "rebaseWhen": "conflicted",
   "packageRules": [
     {
-      "description": "The release check bumps @heynixie/contract in the nixie bump pull request, beside the nixie image pin (scripts/release/release-registry.ts), so the scripts' nixie calls type-check against the release that deploys. A Renovate bump would move the contract without the image",
-      "matchDepNames": ["@heynixie/contract"],
+      "description": "The release check bumps @heynixie/contract and @heynixie/pulumi-k8s in the nixie bump pull request, beside the nixie image pin (scripts/release/release-registry.ts), so the scripts' nixie calls type-check against the release that deploys and the kit that registers nixie matches its image. A Renovate bump would move either package without the image",
+      "matchDepNames": ["@heynixie/contract", "@heynixie/pulumi-k8s"],
       "enabled": false
     },
     {

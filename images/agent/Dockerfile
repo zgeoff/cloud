@@ -11,7 +11,7 @@
 
 # imp-base, pinned to the multi-arch index digest. Check a bump with:
 #   gh attestation verify oci://ghcr.io/zgeoff/imp-base:X.Y.Z --repo zgeoff/impz
-FROM ghcr.io/zgeoff/imp-base:8.16.1@sha256:bfddc1a8586245dbdf66f213fc898d743f68cd5afe2ed4057afed439c8612158
+FROM ghcr.io/zgeoff/imp-base:8.20.0@sha256:ae87df4bbda650dbc390cabd9736585ea5c5c8791b9b3c1854998ea3f2b7acab
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -121,8 +121,8 @@ RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/boxxy \
 # rg. The sum is the asset digest GitHub lists on the release:
 #   gh api repos/openai/codex/releases/tags/rust-v$VERSION \
 #     --jq '.assets[] | select(.name=="codex-package-x86_64-unknown-linux-musl.tar.gz") | .digest'
-ARG CODEX_VERSION=0.173.0
-ARG CODEX_SHA256=9ea3669c8878de6578d8ad86653362d9f06b2bc285247a15857a7f845ce13dec
+ARG CODEX_VERSION=0.174.0
+ARG CODEX_SHA256=c354d08714521549f1b7f68de00c1eceab1672ef621f421e803ba056a7a51013
 RUN curl -fsSL ${CURL_RETRY} -o /tmp/codex.tar.gz \
       "https://github.com/openai/codex/releases/download/rust-v${CODEX_VERSION}/codex-package-x86_64-unknown-linux-musl.tar.gz" \
  && echo "${CODEX_SHA256}  /tmp/codex.tar.gz" | sha256sum -c - \
@@ -277,8 +277,8 @@ RUN curl -fsSL ${CURL_RETRY} -o /tmp/op.zip \
 # for --plugin-dir. The sum is the tarball's. The release bump (scripts/release/) checks the
 # tarball against npm's dist.integrity, its sha512, and writes this pin:
 #   npm view auto-mode@$VERSION dist.tarball dist.integrity
-ARG AUTO_MODE_VERSION=4.0.4
-ARG AUTO_MODE_SHA256=81f79ab383af72fd4d53db9295e192acec1b87f47806b7244f4ba09bd8aa295f
+ARG AUTO_MODE_VERSION=4.0.6
+ARG AUTO_MODE_SHA256=00790eecc6d2a034d7a7ff770c28bd180cf0988bd2f4721cad32a28132491042
 RUN curl -fsSL ${CURL_RETRY} -o /tmp/auto-mode.tgz \
       "https://registry.npmjs.org/auto-mode/-/auto-mode-${AUTO_MODE_VERSION}.tgz" \
  && echo "${AUTO_MODE_SHA256}  /tmp/auto-mode.tgz" | sha256sum -c - \

@@ -27,12 +27,19 @@ flowchart LR
 
 ## The pods
 
-This repo follows the shape of nixie's design in nixie's own repo, and keeps its own version of it.
-nixie runs as one replica of a StatefulSet, because SQLite takes one writer, and a rollout stops the
-old pod before it starts the new one. The StatefulSet starts and replaces its pod without waiting
-for it to turn ready, so an apply that fixes an unready nixie rolls it out. The data volume is a
-claim of the retaining storage class that the atc gateway's volume uses, so deleting the claim keeps
-`nixie.db` and the key store beside it.
+The Pulumi program calls `createNixie` from `@heynixie/pulumi-k8s`, the component that each nixie
+release publishes, and the release check moves its version beside the images
+([Release check](../../runbooks/release-check.md)). The component registers the StatefulSet, both
+Services, the web client's Deployment, the config ConfigMap, the nixie and definitions Secrets, and
+the backup's CronJob and Secret, in the shape of the release it comes from. This repo passes it the
+rendered config, the secrets file, the host's age identity, the definitions key, the images, the
+storage class and the backup's schedule and environment. This repo creates the namespace, the
+network policies, the sandbox image step, the prod check's account, the backup's pull secret, the
+ingress and the restore ConfigMaps itself. nixie runs as one replica of a StatefulSet, because
+SQLite takes one writer, and a rollout stops the old pod before it starts the new one. The
+StatefulSet starts and replaces its pod without waiting for it to turn ready, so an apply that fixes
+an unready nixie rolls it out. The data volume is a claim of the retaining storage class that the
+atc gateway's volume uses, so deleting the claim keeps `nixie.db` and the key store beside it.
 
 nixie stages a backup set of both databases on its data volume, and a nightly CronJob runs the job
 in the `nixie-backup` image of nixie's release, which ships each set with restic to two repositories
@@ -61,14 +68,15 @@ Pulumi waits for the StatefulSet and the web client's Deployment to report ready
 their Services. The StatefulSet names the API's Service, so Pulumi updates the StatefulSet after
 that Service, and a Service that waited for ready pods would hold back the rollout that brings them.
 
-Both containers run as their images' users on a read-only root, with writable volumes only for
-nixie's data and each container's temporary directory. nixie's health endpoint listens only once
-migrations and the integrity check finish, so the pod's startup probe waits on liveness before the
-readiness probe takes over. Once nixie has turned ready, the readiness probe takes it out of its
-Service only when the database or the definitions seed fails, because nixie cannot serve without
-them. nixie's dependency parts are impd, the conversation imp and the disk. When one fails or
-answers slowly, nixie answers 200 with the status degraded, because nixie is the only endpoint
-behind its Service and still serves its API. The NixieDegraded alert watches that status
+Neither pod mounts a service-account token. Both containers run as their images' users on a
+read-only root, with writable volumes only for nixie's data and each container's temporary
+directory. nixie's health endpoint listens only once migrations and the integrity check finish, so
+the pod's startup probe waits on liveness before the readiness probe takes over. Once nixie has
+turned ready, the readiness probe takes it out of its Service only when the database or the
+definitions seed fails, because nixie cannot serve without them. nixie's dependency parts are impd,
+the conversation imp and the disk. When one fails or answers slowly, that part reports unready and
+nixie answers 200 with the status degraded, because nixie is the only endpoint behind its Service
+and still serves its API. The NixieDegraded alert watches that status
 ([alert rules](observability.md#alert-rules)).
 
 ## Configuration and definitions
@@ -96,8 +104,8 @@ fetch ([alert rules](observability.md#alert-rules)). The pod's file-system group
 group of both containers, so git-sync can read its key and nixie can read git-sync's checkout.
 
 nixie never writes to that checkout. When nixie writes a skill, it opens a pull request in
-`zgeoff/nixie-definitions` with a token from its secrets file, and git-sync brings the skill back
-once someone promotes the merged commit to `live`.
+`zgeoff/nixie-definitions` as a GitHub App, whose private key its secrets file holds, and git-sync
+brings the skill back once someone promotes the merged commit to `live`.
 
 nixie, not this repo, owns the definitions format:
 [nixie's definitions doc](https://github.com/zgeoff/nixie/blob/main/docs/architecture/core/definitions.md#the-definitions-format)
@@ -109,10 +117,10 @@ nixie decrypts its own secrets file in its own process at start and keeps the pl
 The file is `deploy/nixie/secrets.sops.yaml`, encrypted with sops to two age recipients: the host
 key, which the pod holds, and the recovery key, which stays in 1Password and off the host. The repo
 holds only the public halves, in the sops config beside the file. The file holds the deployment key
-that wraps every record key, nixie's impd token, the token nixie uses to open a pull request in the
-definitions repo for each skill it writes, the atc gateway's service token as `atc_token` under
-`connector_credentials`, and the owner's name under `settings`, which the configuration names as
-`deployment:owner_name` so the name stays out of this public repo.
+that wraps every record key, nixie's impd token, the private key of the GitHub App that opens a pull
+request in the definitions repo for each skill nixie writes, the atc gateway's service token as
+`atc_token` under `connector_credentials`, and the owner's name under `settings`, which the
+configuration names as `deployment:owner_name` so the name stays out of this public repo.
 
 Pulumi puts the encrypted file and the host's age identity into one Secret, and only the nixie
 container mounts it. The Job that adds nixie's sandbox images reads a copy of that Secret
@@ -194,11 +202,13 @@ secret's value in impd under the same name, with no deploy.
 ## Sandbox images before a roll
 
 The prod apply adds a release's sandbox images to impd before Pulumi rolls nixie's StatefulSet. At
-start, nixie adds each image of its sandbox manifest that impd lacks, and it first turns ready only
-once impd holds them all. A pull takes minutes, so an add at start would leave the new pod unready
-after the old one stopped. Pulumi runs a local command on the apply's machine. The StatefulSet waits
-for that command, as do the config ConfigMap, the Secret and the definitions key that nixie's pod
-mounts. The backup's copy of the config waits for the roll. The command runs these steps:
+start, nixie adds each image of its sandbox manifest that impd lacks. On a roll, nixie already holds
+definitions, and then its first seed waits for the conversation imp, which waits for those images.
+The new pod first turns ready only once impd holds them all. A pull takes minutes, so without the
+earlier add the new pod would stay unready after the old pod stopped. Pulumi runs a local command on
+the apply's machine. Every resource of the component waits for that command, among them the
+StatefulSet and every Secret that nixie's pod reads. The restore Job's copy of the config, the
+ConfigMap `nixie-backup-config`, waits for the roll. The command runs these steps:
 
 1. The command creates a ConfigMap that holds the add script, bundled into one file, because the
    nixie image holds Bun but none of this repo's packages.
