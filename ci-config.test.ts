@@ -37,8 +37,9 @@ test('it gives each job that pick-tests gates an entry in ci.yml, and each entry
   const gated = Object.values(ctx.jobs).flatMap((job) => {
     const condition = z.object({ if: z.string() }).safeParse(job);
     const key = /outputs\.runs\)\['(?<key>[\w-]+)'\]/u.exec(condition.data?.if ?? '');
+    const name = z.object({ key: z.string() }).safeParse(key?.groups).data?.key;
 
-    return key?.groups?.['key'] === undefined ? [] : [key.groups['key']];
+    return name === undefined ? [] : [name];
   });
 
   expect(gated.toSorted()).toStrictEqual(Object.keys(ctx.ci['slow-tests']).toSorted());
@@ -69,7 +70,7 @@ test('it runs the gateway fixture on a change to each repo file that its image b
   );
 
   const read = [...builder.matchAll(/\$repo\/(?<path>[\w./-]+)/gu)]
-    .map((match) => match.groups?.['path'] ?? '')
+    .map((match) => z.object({ path: z.string() }).safeParse(match.groups).data?.path ?? '')
     .filter((path) => ctx.files.includes(path));
 
   const entry = ctx.ci['slow-tests']['test-atc-gateway-fixture'];
