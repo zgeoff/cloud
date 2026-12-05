@@ -2,8 +2,8 @@
 
 Use this runbook to make a live change to geoff.cloud: its infrastructure, its stack config, the
 host or a credential. Each change lands through a squash PR to `main`. Run a live change from a
-clean checkout of `main`, except the drift baseline check, which starts from the revision at the tag
-`deployed/prod`, or from the held revision when you answer a held run.
+clean checkout of `main`, with two exceptions. The drift baseline check starts from the revision at
+the tag `deployed/prod`. The answer to a held run previews and applies the held revision.
 
 **CAUTION:** Preview every Pulumi change before you apply it. The token installs and the atc daemon
 restart have no preview, so state their exact effect to the owner first. A change that costs money,

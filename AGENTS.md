@@ -177,7 +177,8 @@ docs/
   then.
 - Apply by hand inside the same bracket, in this order, and record both drift results:
   1. `bun run drift` from a clean checkout of the `deployed/prod` tag.
-  2. `bun run ops:preview -- --refresh` from a clean `main`. Expect only the reviewed changes.
+  2. `bun run ops:preview -- --refresh` from a clean `main`, or from the held revision when you
+     answer a held run. Expect only the reviewed changes.
   3. `bun run ops:up -- --yes`.
   4. `bun run drift` again.
   5. Move the tag.

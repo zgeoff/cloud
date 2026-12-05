@@ -12,8 +12,8 @@ yourself. While a `Main` run of a push is queued or in progress, `up` and `cance
 and name each such run, since either verb would fight that run for the prod stack. The check counts
 each run that GitHub shows in a status before completion: in progress, queued, waiting, pending or
 requested. `main-run`, `host` and `store-nixie-verify-kubeconfig` exit 2 on a wrong number of
-arguments or a malformed one. The other verbs pass their arguments to the wrapped command, which
-checks them.
+arguments or an empty one. No verb checks an argument's form: each passes its arguments to the
+wrapped command, which checks them or fails on them.
 
 **CAUTION:** Every verb but a dry run acts on the live estate or on GitHub. Read the preconditions
 of a verb before you run it.
