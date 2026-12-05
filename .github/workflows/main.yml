@@ -675,10 +675,11 @@ jobs:
       outcome: ${{ steps.outcome.outputs.outcome }}
       nixie-check: ${{ steps.nixie_check.outcome }}
       nixie-doctor: ${{ steps.nixie_doctor.outcome }}
-    # contents: write moves the deployed/prod tag; id-token: write joins the tailnet through the
-    # federated identity
+    # id-token: write joins the tailnet through the federated identity. The job's own token only
+    # reads: the deployed/prod tag moves with the deploy tag app's token, because GITHUB_TOKEN can
+    # never move a tag across a commit that changed .github/workflows/
     permissions:
-      contents: write
+      contents: read
       id-token: write
     env:
       LEFTHOOK: 0
@@ -845,11 +846,23 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: bun run ci:retry-transient-pulumi -C program bun run drift -- --suppress-outputs
 
+      # the token is minted just before the move and used only there. It has workflows write,
+      # which the move needs when the commits it crosses changed .github/workflows/ files
+      - name: Mint the deploy tag app token
+        id: deploy-tag-token
+        if: steps.outcome.outputs.outcome == 'apply'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.DEPLOY_TAG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DEPLOY_TAG_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+
       # force=false refuses a move that is not forward along main
       - name: Move deployed/prod
         if: steps.outcome.outputs.outcome == 'apply'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.deploy-tag-token.outputs.token }}
           REVISION: ${{ steps.decide.outputs.revision }}
         run: bun run ci:move-deployed-prod "$REVISION"
 
