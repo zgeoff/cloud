@@ -84,10 +84,10 @@ items, with their copies, before the PR that adds the lines merges.
    `BOXXY_R2_*` lines until both of their items exist: the backup takes all five variables or none,
    and one alone fails the preview.
 
-   Run `bun run preview` and check that it adds the `boxxy` namespace, its Secrets, both ConfigMaps,
-   both Services, both NetworkPolicies, the StatefulSet, and, with the backup variables, the backup
-   Secret and CronJob, and changes nothing else. Without the `BOXXY_RESTIC_*` and `BOXXY_R2_*`
-   variables, the server deploys with no backup.
+   Run `bun run ops:preview` and check that it adds the `boxxy` namespace, its Secrets, both
+   ConfigMaps, both Services, both NetworkPolicies, the StatefulSet, and, with the backup variables,
+   the backup Secret and CronJob, and changes nothing else. Without the `BOXXY_RESTIC_*` and
+   `BOXXY_R2_*` variables, the server deploys with no backup.
 
 4. Merge the PR. The `release` job applies it, since every step is a create.
 5. Check that the pod is up and its listeners started:
@@ -127,7 +127,7 @@ section and does not start.
        - 127.0.0.1
    ```
 
-   Run `bun run preview`. Expect it to create the `boxxy` tunnel, its configuration and its DNS
+   Run `bun run ops:preview`. Expect it to create the `boxxy` tunnel, its configuration and its DNS
    record, the `boxxy-door-owner` Access policy and the `boxxy-door-sign-in` Access application, and
    the Secret `boxxy-door-tunnel-token`. Expect it to replace the ConfigMap `boxxy-config` and
    update the StatefulSet, and to change nothing else.
@@ -184,9 +184,9 @@ configuration's `serviceTokensFile` and does not start.
      <client_name>: <digest>
    ```
 
-3. Run `bun run preview`. Expect it to create the ConfigMap `boxxy-service-tokens`, or to replace it
-   when the field held a client already. Expect it to replace the ConfigMap `boxxy-config` the first
-   time, and to update the StatefulSet.
+3. Run `bun run ops:preview`. Expect it to create the ConfigMap `boxxy-service-tokens`, or to
+   replace it when the field held a client already. Expect it to replace the ConfigMap
+   `boxxy-config` the first time, and to update the StatefulSet.
 4. Merge it. The `release` job applies it once CI passes on `main`, and the pod `boxxy-0` rolls.
 5. Check the server's start log:
 
@@ -344,7 +344,7 @@ needs its token in `.env`, and the program stops with the name of the variable w
    the pepys addresses itself, from pepys's Services and the boxxy route in
    `deploy/pepys/ingest-routes.json`.
 
-4. Run `bun run preview` and check that it replaces the Secret `boxxy-tokens` and the ConfigMap
+4. Run `bun run ops:preview` and check that it replaces the Secret `boxxy-tokens` and the ConfigMap
    `boxxy-config`, updates the StatefulSet, and changes nothing else.
 
 ## Turn on the review gate
@@ -381,7 +381,7 @@ close-out, and each item holds at review after two sessions.
        requireScopedAgent: true
    ```
 
-6. Run `bun run preview`. Expect it to replace the Secret `boxxy-tokens` and the ConfigMap
+6. Run `bun run ops:preview`. Expect it to replace the Secret `boxxy-tokens` and the ConfigMap
    `boxxy-config`, and to update the StatefulSet.
 7. Merge it. After the deploy, a review round leaves noslop's check run at the pull request's head,
    posted by the App.
@@ -444,7 +444,7 @@ notice sent without sending it.
    BOXXY_ATC_NOTICE_TOKEN=op://cloud/boxxy-atc-notice-token/credential
    ```
 
-5. Run `bun run preview`. Expect it to replace the Secret `boxxy-tokens` and the gateway's
+5. Run `bun run ops:preview`. Expect it to replace the Secret `boxxy-tokens` and the gateway's
    `atc-gateway-service-tokens` Secret, and to update the StatefulSet and the gateway's Deployment.
 6. Merge it. The `release` job rolls `boxxy-0` and the gateway. Until a session registers, each
    notice waits, and `boxxy runner status` shows `no-notice-session` as the last notice error.

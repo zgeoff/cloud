@@ -343,8 +343,8 @@ When the pod's age identity changes, put its public half in `deploy/nixie/.sops.
    Preview and apply with these commands:
 
    ```bash
-   bun run preview -- --refresh
-   bun run up
+   bun run ops:preview -- --refresh
+   bun run ops:up
    ```
 
    For a new nixie image, the apply first runs the Job that adds the release's sandbox images to
@@ -627,8 +627,8 @@ device enrolled after the set is lost. Back up first if the current data still m
 ## Renew the certificate
 
 The certificate lives 90 days, and an apply in its last 30 days renews it. Nothing renews it between
-applies, so apply at least every 60 days. `bun run preview` shows the Certificate as an update when
-an apply would renew it.
+applies, so apply at least every 60 days. `bun run ops:preview` shows the Certificate as an update
+when an apply would renew it.
 
 ## Renew the prod check's kubeconfig
 
@@ -657,6 +657,6 @@ with `<time>` 90 days on. Set a reminder for that time.
 | NixieDefinitionsStale fires                       | git-sync cannot fetch from GitHub        | `k3s kubectl -n nixie logs nixie-0 -c git-sync`                      |
 | the pod restarts with `sops could not decrypt`    | the host key is not a recipient          | add it to `.sops.yaml` and run `updatekeys`                          |
 | the pod restarts with `nixie refuses the secrets` | a key is missing from the file           | set it, as above                                                     |
-| TLS error on the name                             | the certificate expired                  | `bun run up`                                                         |
+| TLS error on the name                             | the certificate expired                  | `bun run ops:up`                                                     |
 | the apply fails at `nixie-sandbox-images`         | the Job did not add every sandbox image  | read the Job's log above the failure, fix its cause, and apply again |
 | the Job's log shows `not enough 2 MiB pages`      | awake imps fill impd's memory budget     | `host_imp sleep <idle_imp> < /dev/null`, then apply again            |

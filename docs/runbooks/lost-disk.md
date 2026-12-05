@@ -57,7 +57,7 @@ k3s is new enough for the datastore, follow **From nothing** below.
      it: `tag:cloud`, not reusable, not ephemeral, pre-approved. Keep `imp-geoffcloud`: its identity
      is on `tank/imp`, so imp's node rejoins with it and needs no key.
   3. Run reinstall step 3 with that key in `$x/var/lib/tailscale/authkey`, and skip its
-     `bun run up`. Write the key from the clipboard, as step 6 of
+     `bun run ops:up`. Write the key from the clipboard, as step 6 of
      [Lose both disks](#lose-both-disks) does. Stage the ZFS key as the step does. Stage none of the
      imp files, and skip the step's `chmod` of them: the bind from the pool's `host-secrets` dataset
      mounts imp-host's live files over `/var/lib/imp-host/secrets`, so a staged copy would sit
@@ -71,9 +71,9 @@ k3s is new enough for the datastore, follow **From nothing** below.
      and the preview service, which failed to bind the old address.
   6. Attach the `edge` group again with an apply by hand, as
      [Apply by hand](./workflows.md#apply-by-hand) describes. Expect its baseline drift and its
-     preview to show one change, the VM's firewall group. Apply with `bun run up -- --refresh`
-     instead of its plain `bun run up`: the preview saves no state, so a plain apply plans no change
-     and leaves the group detached.
+     preview to show one change, the VM's firewall group. Apply with `bun run ops:up -- --refresh`
+     instead of its plain `bun run ops:up`: the preview saves no state, so a plain apply plans no
+     change and leaves the group detached.
 
 ## Lose `vdb`
 
@@ -125,7 +125,7 @@ checkout of `main`.
 
 5. Remove the node `imp-geoffcloud` in the Tailscale admin console, because its state was on the
    pool. Then generate an auth key for imp's node on the console's Keys page: tag `tag:imp`, not
-   reusable, not ephemeral, pre-approved. Do not mint it with `bun run up`: Pulumi's Kubernetes
+   reusable, not ephemeral, pre-approved. Do not mint it with `bun run ops:up`: Pulumi's Kubernetes
    provider still points at the lost cluster, so an apply fails on the unreachable resources until
    step 14 rebuilds the cluster.
 6. Install imp-host's secret files from the console and 1Password, each on SSH's stdin, then install
@@ -311,9 +311,9 @@ backups' passwords and R2 keys and the Pulumi passphrase, in the 1Password items
 the old key in `zfs-tank-key`, because no data under that key remains. The reinstall stages whatever
 key the item holds, and the new roots use it.
 
-The reinstall runbook starts from a running host, which no longer exists, and its `bun run up` mint
-fails while Pulumi points at the lost cluster. So boot an installer first, mint both tailnet keys in
-the Tailscale admin console, and run only the reinstall steps that need no old host.
+The reinstall runbook starts from a running host, which no longer exists, and its `bun run ops:up`
+mint fails while Pulumi points at the lost cluster. So boot an installer first, mint both tailnet
+keys in the Tailscale admin console, and run only the reinstall steps that need no old host.
 
 **Desk check:** every step traced against the repo at `main` `14f6e3c`, with nothing run: the
 installer against the host's network config and the Onidel API, the staging against the reinstall
@@ -346,7 +346,7 @@ runbook. The `geoffcloud-no-pool` NixOS check covers the boot without a pool.
    auth keys on its Keys page, each not reusable, not ephemeral and pre-approved: one with
    `tag:cloud` for the host, and one with `tag:imp` for imp's node.
 6. Run reinstall step 3 with those two keys in place of the two `pulumi stack output` reads, and
-   skip its `bun run up`. Write each key into its staged file from the clipboard, for example
+   skip its `bun run ops:up`. Write each key into its staged file from the clipboard, for example
    `(umask 077 && cat > $x/var/lib/tailscale/authkey)`, then paste and press Ctrl-D.
 7. Run reinstall steps 5 to 7, with the VM's public address as the install target. Skip reinstall
    step 2, which needs the old host, and step 4, because no pool remains. Detach the ISO in the

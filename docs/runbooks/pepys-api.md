@@ -39,8 +39,8 @@ program accepts an image of pepys 0.3.0, but the API in that image stops when it
    in `infra/Pulumi.prod.yaml`. When the object's `image` is older than pepys 0.3.1, pin a later
    image in the same pull request, as [Bump the pepys release](./pepys.md#bump-the-pepys-release)
    says.
-2. Run `bun run preview` from the repo root, as [First preview](./development.md#first-preview) sets
-   up. Expect no replace. Expect the preview to add these:
+2. Run `bun run ops:preview` from the repo root, as [First preview](./development.md#first-preview)
+   sets up. Expect no replace. Expect the preview to add these:
    - the volume claim `pepys-auth`;
    - the Cloudflare Access policy `pepys-api-owner`;
    - the Access application `pepys-api-sign-in`;
@@ -138,8 +138,8 @@ Before you start, turn on the public route, and check that the image holds pepys
      <client_name>: <digest>
    ```
 
-3. Run `bun run preview`. Expect it to create the ConfigMap `pepys-service-tokens`, or to replace it
-   when the field held a client already, and to update the StatefulSet `pepys-host`.
+3. Run `bun run ops:preview`. Expect it to create the ConfigMap `pepys-service-tokens`, or to
+   replace it when the field held a client already, and to update the StatefulSet `pepys-host`.
 4. Merge the pull request. The `release` job applies it once CI passes on `main`, and the pod
    `pepys-host-0` rolls. A replaced ConfigMap gets a new name, so the replace does not hold the run.
 5. Check the API's start log:
@@ -193,8 +193,8 @@ in step 6.
    `packages/topology/exposure.json`, has an entry of kind `tailnet-hostname` whose `hostname` is
    the name. When it has none, add the entry in the same pull request. Then run
    `bun run docs:exposure`, which writes the registry's reference table.
-3. Run `bun run preview` from the repo root, as [First preview](./development.md#first-preview) sets
-   up. Expect no replace. Expect the preview to add these:
+3. Run `bun run ops:preview` from the repo root, as [First preview](./development.md#first-preview)
+   sets up. Expect no replace. Expect the preview to add these:
    - the certificate `pepys-api-tailnet`;
    - the Secret `pepys-api-tailnet-tls`;
    - the Ingress `pepys-api-tailnet`;
@@ -273,9 +273,9 @@ Service inside the cluster.
    in `infra/Pulumi.prod.yaml`. Leave the name's entry in
    [the exposure registry](../architecture/network/firewalls.md#the-exposure-registry): the entry
    opens nothing while the key is absent.
-2. Run `bun run preview`. Expect it to delete the certificate, the Ingress and the DNS record named
-   `pepys-api-tailnet`, and the Secret `pepys-api-tailnet-tls`. Expect it to update the network
-   policy `pepys-host` and nixie's Traefik release.
+2. Run `bun run ops:preview`. Expect it to delete the certificate, the Ingress and the DNS record
+   named `pepys-api-tailnet`, and the Secret `pepys-api-tailnet-tls`. Expect it to update the
+   network policy `pepys-host` and nixie's Traefik release.
 3. Merge the pull request.
 4. Wait for the `Main` run of the merge. Expect it to hold: the plan deletes resources.
 5. Answer the held run once its plan matches the preview, as

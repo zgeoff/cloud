@@ -74,7 +74,7 @@ alert reaches the owner's Discord. Each `op run` below fills `ALERT_WEBHOOK_URL`
 
    This adds `geoff-cloud:discordAlerts: 'true'` to `infra/Pulumi.prod.yaml`.
 
-2. From the repo root, run `bun run preview`, and check that it shows the new Secret
+2. From the repo root, run `bun run ops:preview`, and check that it shows the new Secret
    `observability/alertmanager-discord`. It fails if `ALERT_WEBHOOK_URL` or `ALERT_MENTION_USER_ID`
    is empty.
 3. Once the PR merges, the apply job applies the change. Alertmanager then sends every alert to

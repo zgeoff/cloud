@@ -173,10 +173,11 @@ docs/
 - An apply, by the job or by hand, ships the images that `infra/Pulumi.prod.yaml` pins. The `Main`
   run opens a pull request that pins the files, pepys and boxxy images the run built, as
   [The images an apply ships](docs/runbooks/prod-apply.md#the-images-an-apply-ships) says.
-- Never run `bun run up` while the `release` job of a `Main` run of a push is running.
+- Never apply while the `release` job of a `Main` run of a push is running. `bun run ops:up` refuses
+  then.
 - Apply by hand inside the same bracket, in this order, and record both drift results:
   1. `bun run drift` from a clean checkout of the `deployed/prod` tag.
-  2. `bun run preview -- --refresh` from a clean `main`. Expect only the reviewed changes.
+  2. `bun run ops:preview -- --refresh` from a clean `main`. Expect only the reviewed changes.
   3. `bun run ops:up -- --yes`.
   4. `bun run drift` again.
   5. Move the tag.

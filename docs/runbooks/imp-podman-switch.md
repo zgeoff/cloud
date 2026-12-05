@@ -287,10 +287,10 @@ secret named again.
    of its grants with `impz grants <imp_name> --filters`.
 
 2. Let the `release` job apply the change of the address. Expect its plan to update `op-connect`,
-   `preview-model-counted`, `atc-cloud` and `preview`, and `boxxy` and `pepys-telemetry` when impd
-   holds them, because their upstreams sit on the same bridge.
+   `preview-model-counted`, `boxxy`, `pepys-telemetry`, `atc-cloud` and `preview`, because the four
+   secrets' upstreams sit on the same bridge.
 
-3. Set the grantable list of each other token from step 1 that names either secret again:
+3. Set the grantable list of each other token from step 1 that names any of the four secrets again:
 
    ```bash
    ssh root@geoffcloud podman exec imp-host impz token set <token_name> --grantable '<grantable_list>' < /dev/null
@@ -308,5 +308,6 @@ secret named again.
    ssh root@geoffcloud podman exec imp-host impz secret ls < /dev/null
    ```
 
-   Expect `op-connect.imp.internal -> http://10.88.0.1:18081` and
-   `api.anthropic.com -> http://10.88.0.1:18082`, with the imps from step 4.
+   Expect `op-connect.imp.internal -> http://10.88.0.1:18081`,
+   `api.anthropic.com -> http://10.88.0.1:18082`, `pepys.imp.internal -> http://10.88.0.1:18083` and
+   `boxxy.imp.internal -> http://10.88.0.1:18084`, with the imps from step 4.
