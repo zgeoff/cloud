@@ -64,8 +64,9 @@ Check each of these before you start:
    bun run ops:switch-host
    ```
 
-   Expect the first line `== checked by <run url>`, and exit 0 after nixie reports ready and the
-   artifact check passes. The script holds a switch whose activation would restart k3s; pass
+   Expect the first line `== checked by <run url>`, then nixie ready, then exit 1 from the artifact
+   check, which needs impd 8.21.0 or later, so the script leaves `deployed/host` where it was. Step
+   10 moves it. The script holds a switch whose activation would restart k3s; pass
    `--allow-k3s-restart` only in a k3s window that the owner approved.
 
 5. Check that imp-host runs under Podman and Docker is gone:
@@ -110,7 +111,8 @@ Check each of these before you start:
    Expect `200` from 1Password Connect through the relay, then `active` twice. Then run each check
    in [Check after the switch](#check-after-the-switch).
 
-10. Move nothing else by hand. The switch script moves `deployed/host` once its checks pass.
+10. Run `bash scripts/check-hugetlb-pool.sh geoffcloud`, then move `deployed/host` with
+    `git push --force origin <switched commit>:refs/tags/deployed/host`. Move nothing else by hand.
 
 ## Check after the switch
 
