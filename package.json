@@ -24,7 +24,7 @@
   },
   "type": "module",
   "scripts": {
-    "audit": "bun audit --ignore=GHSA-3g3m-2fjr-6pw4 --ignore=GHSA-c859-jr93-m5j4 --ignore=GHSA-g3hv-75wg-m249",
+    "audit": "bun audit",
     "deadcode": "bash scripts/run-knip.sh",
     "files:branch": "bun scripts/read-branch-files.ts",
     "lint": "oxlint",
