@@ -36,10 +36,10 @@ The release registry in `scripts/release/` holds one record per dependency: its 
 form, what its releases publish, and each pin's lines in the files. The bump reads each value it
 writes from the release itself: the atc and boxxy CLI pins take their sums from the release's
 SHA256SUMS, the nixie pins take their digests from the release notes' `## Images` list, the imp pins
-take the tag's commit and the images' digests from GitHub and GHCR, and the imp plugin pin takes its
-sum from the digest that GitHub's release API lists for the plugin's tarball, and the auto-mode pin
-takes its sum from the npm tarball, which it checks against npm's integrity hash and the release's
-version. Codex releases ship no SHA256SUMS, so the Codex pin takes its sum from the digest that
+take the tag's commit and the images' digests from GitHub and GHCR, and the auto-mode pin takes its
+sum from the npm tarball, which it checks against npm's integrity hash and the release's version.
+The imp plugin pin takes its sum from the digest that GitHub's release API lists for the plugin's
+tarball. Codex releases ship no SHA256SUMS, so the Codex pin takes its sum from the digest that
 GitHub's release API lists for the asset. The noslop pin holds only a version: the bump waits until
 npm lists the release, and the lock it writes holds each package's integrity hash. Before it writes
 anything, it checks every pin line of the dependency, so a pin at the release with another sum fails
@@ -228,8 +228,8 @@ job still runs and reports what it found, and the bump job fails at its first st
 For a new nixie release, wait until nixie's Release workflow on the release commit has finished and
 `npm view @heynixie/contract@<version> version` and
 `npm view @heynixie/pulumi-k8s@<version> version` print the version. The release notes list the
-image digests before npm has the packages, and the bump fails when npm still lacks one. The same
-holds for a new imp release and `npm view @impz/pulumi@<version> version`.
+image digests before npm has the packages, and the bump fails when npm still lacks one. A new imp
+release waits the same way, until `npm view @impz/pulumi@<version> version` prints it.
 
 ```bash
 gh workflow run release-check.yml --ref main
