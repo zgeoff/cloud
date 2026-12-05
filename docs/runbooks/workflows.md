@@ -230,10 +230,13 @@ To switch before a run covers the commit:
    gh run watch <run_id> --exit-status
    ```
 
-   Expect exit 0. A failed run means the commit breaks a check: fix it in a PR before you switch.
-   When a job failed for a reason outside the commit, rerun it with
-   `gh run rerun <run_id> --failed`; a rerun keeps the run's push event, so it covers the commit
-   when it passes.
+   Expect exit 0. When the run failed only at the `release` job's step `Fail the held run`, the
+   guard held the prod apply, and the commit broke nothing. Switch once a nightly run that covers
+   the commit passes, and answer the held run as
+   [Answer a held run](./prod-apply.md#answer-a-held-run) says. When a job failed for a reason
+   outside the commit, rerun it with `gh run rerun <run_id> --failed`; a rerun keeps the run's push
+   event, so it covers the commit when it passes. Any other failed run means the commit breaks a
+   check: fix it in a PR before you switch.
 
 2. When no push run of the commit exists, because a newer push replaced it, wait for the next push
    run, or for the nightly run, which tests every check.

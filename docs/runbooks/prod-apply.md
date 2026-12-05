@@ -178,10 +178,17 @@ Clear that lock with `bun run ops:cancel-prod-lock`, after you check its precond
 
 ## Answer a held run
 
-A held run ends green after the step `Decide the outcome`, which prints
+A held run fails at the `release` job's last step, `Fail the held run`, so its commit shows a red X
+while prod is behind main. The step `Decide the outcome` prints
 `The guard held the apply. To apply this plan, apply revision <revision> by hand: docs/runbooks/workflows.md#apply-by-hand.`
 as a notice. Discord shows `The prod apply is held for a manual apply`, and the run's summary lists
 each reason. The next push's run starts once the held run ends.
+
+A host switch counts only a green `Main` run, so a held run does not cover its commit. When a
+runbook has you switch the host before you apply the held plan, wait for a nightly run that covers
+the commit, which applies nothing, and switch once it passes. Until a push run passes again, each
+push run picks its slow tests from the changes since the last green push run, so it can rerun tests
+that passed.
 
 1. Read the held plan. Run a preview from a clean checkout of the held revision to see each change
    in full:
@@ -193,7 +200,10 @@ each reason. The next push's run starts once the held run ends.
 
 2. To apply it, [apply it by hand](./workflows.md#apply-by-hand) from a clean checkout of the held
    revision. The next push's run decides and guards on its own commit, and its plan holds every
-   change since the tag, so apply before it or after it, and never while a `release` job runs.
+   change since the tag, so apply before it or after it, and never while a `release` job runs. Once
+   the tag holds the applied revision, rerun the held run's failed jobs with
+   `gh run rerun <run_id> --failed`. Its rerun finds the commit deployed, applies nothing and
+   passes.
 
 3. To drop the change, revert it in a PR. The revert's own run then finds nothing to hold.
 
