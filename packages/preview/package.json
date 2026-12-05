@@ -5,7 +5,7 @@
   "type": "module",
   "dependencies": {
     "@impz/client": "catalog:",
-    "@zgeoff/std": "0.8.1",
+    "@zgeoff/std": "0.8.2",
     "ts-pattern": "5.9.2",
     "xstate": "5.33.4",
     "zod": "4.6.7"
