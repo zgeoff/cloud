@@ -858,7 +858,7 @@ jobs:
           permission-contents: write
           permission-workflows: write
 
-      # force=false refuses a move that is not forward along main
+      # force=false makes GitHub refuse a move that is not a fast-forward of the tag
       - name: Move deployed/prod
         if: steps.outcome.outputs.outcome == 'apply'
         env:

@@ -10,16 +10,16 @@ held one.
 
 ## What holds what
 
-| Where                                         | Holds                                                                                                                                             |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the 1Password vault `cloud-deploy`            | a copy of each item `.env` references, under the same item and field names                                                                        |
-| a 1Password service account                   | read access to `cloud-deploy` only                                                                                                                |
-| the GitHub environment `release`              | the branch policy `main`; the secret `OP_SERVICE_ACCOUNT_TOKEN`, the account's token                                                              |
-| the `release` environment's variables         | `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE`, the federated identity's two values                                                               |
-| a Tailscale federated identity (made by hand) | scope Auth Keys (write), tag `tag:cloud-deploy`, trusted for the `release` environment                                                            |
-| the tailnet policy (Pulumi)                   | the tag `tag:cloud-deploy`, owned by admins and itself; its grants, to k3s's API, Grafana and impd                                                |
-| the GitHub App `zgeoff-cloud-deploy-tag`      | contents and workflows write only; its `DEPLOY_TAG_APP_CLIENT_ID` and `DEPLOY_TAG_APP_PRIVATE_KEY` are secrets of `release`                       |
-| the tag `deployed/prod`                       | the last revision applied, lightweight, set once by hand in step 5, then moved by the job, as the App, after it passes, and by each apply by hand |
+| Where                                         | Holds                                                                                                                                                                      |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the 1Password vault `cloud-deploy`            | a copy of each item `.env` references, under the same item and field names                                                                                                 |
+| a 1Password service account                   | read access to `cloud-deploy` only                                                                                                                                         |
+| the GitHub environment `release`              | the branch policy `main`; the secret `OP_SERVICE_ACCOUNT_TOKEN`, the account's token                                                                                       |
+| the `release` environment's variables         | `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE`, the federated identity's two values                                                                                        |
+| a Tailscale federated identity (made by hand) | scope Auth Keys (write), tag `tag:cloud-deploy`, trusted for the `release` environment                                                                                     |
+| the tailnet policy (Pulumi)                   | the tag `tag:cloud-deploy`, owned by admins and itself; its grants, to k3s's API, Grafana and impd                                                                         |
+| the GitHub App `zgeoff-cloud-deploy-tag`      | contents and workflows write, plus the read access every App has to its metadata; its `DEPLOY_TAG_APP_CLIENT_ID` and `DEPLOY_TAG_APP_PRIVATE_KEY` are secrets of `release` |
+| the tag `deployed/prod`                       | the last revision applied, lightweight, set once by hand in step 6, then moved by the job, as the App, after it passes, and by each apply by hand                          |
 
 ## Set up the job
 
@@ -46,9 +46,12 @@ Do these once, in order. Steps 1 to 3 need no change to the repo.
    `repo:<owner>/<repo>:environment:release` for this repo, scope Auth Keys (write) only, tag
    `tag:cloud-deploy` only. Add its client ID and audience to the `release` environment as the
    variables `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE`.
-5. [Set `deployed/prod`](#set-deployedprod-once) at the last revision applied by hand.
+5. Install the GitHub App `zgeoff-cloud-deploy-tag` on this repo, and add its client ID and private
+   key to the `release` environment as the secrets `DEPLOY_TAG_APP_CLIENT_ID` and
+   `DEPLOY_TAG_APP_PRIVATE_KEY`. Without them the job applies, then fails to move the tag.
+6. [Set `deployed/prod`](#set-deployedprod-once) at the last revision applied by hand.
 
-The next push to `main` that changes a Pulumi input runs the whole job. Until step 5, every run
+The next push to `main` that changes a Pulumi input runs the whole job. Until step 6, every run
 fails at its decision with `fatal: Needed a single revision`.
 
 ## The images an apply ships
