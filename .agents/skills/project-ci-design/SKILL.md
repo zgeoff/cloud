@@ -45,6 +45,10 @@ that `main.yml` picks.
   check app, and merge them through `release-bump-merge.yml`. Never commit to `main` from a push
   run, so each pin is a reviewed change that CI runs on, and the `release` job applies what `main`
   holds.
+- Fail the push run of `main.yml` when the `release` job's guard holds the prod apply, in its last
+  step, `Fail the held run`. This departs from failing a job only over its own work: a later push
+  holds on an earlier commit's unanswered change, or on drift from a failed apply, and fails too.
+  A held run that passed looked like a deployed commit while prod stayed behind main.
 - Run the offline alert checks as steps of `nix-lint.yml`, outside `checks`. They need pinned tool
   binaries from a cache, and `checks` can restore no cache.
 

@@ -196,7 +196,10 @@ that passed.
 
 2. To apply it, [apply it by hand](./workflows.md#apply-by-hand) from a clean checkout of the held
    revision. The next push's run decides and guards on its own commit, and its plan holds every
-   change since the tag, so apply before it or after it, and never while a `release` job runs.
+   change since the tag, so apply before it or after it, and never while a `release` job runs. Once
+   the tag holds the applied revision, rerun the held run's failed jobs with
+   `gh run rerun <run_id> --failed`. Its rerun finds the commit deployed, applies nothing and
+   passes.
 
 3. To drop the change, revert it in a PR. The revert's own run then finds nothing to hold.
 
