@@ -144,8 +144,9 @@ The refresh's plan in the log shows each resource that differs. A run ends in on
   plugin is linked against glibc, and NixOS starts no such binary from a download. Package it in
   `nixos/packages/`, with its interpreter set to the store's loader, and add it to the unit's
   `path`, as `impz-pulumi-plugin.nix` does for imp's plugin. The engine then starts it from `PATH`.
-  After a bump of `@impz/pulumi` in `infra/package.json`, bump that file's version and digest in the
-  same PR: `nix flake check` fails until the two match.
+  The release check's imp bump moves `@impz/pulumi` in `infra/package.json` and that file's version
+  and digest together, and Renovate leaves the package alone. When you move one by hand, move the
+  other in the same PR: `nix flake check` fails until the two match.
 
 - It fails, and the log ends with `run-host-drift-check: the alert failed (exit <status>)`: Discord
   refused the post or the host could not reach it. Read the check's own result in the lines before.

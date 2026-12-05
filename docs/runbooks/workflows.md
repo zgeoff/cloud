@@ -243,17 +243,18 @@ before a merge. Its run never lets a switch through.
 
 ## Upgrade imp
 
-imp is pinned in three places. Move all three together, in a bump pull request or
+imp is pinned in four places. Move all four together, in a bump pull request or
 [by hand](./release-check.md#pin-a-release-by-hand):
 
-| Pin                  | File                                                                                                                   |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| imp's NixOS module   | the `imp` input in `nixos/flake.nix`, and `nixos/flake.lock`                                                           |
-| the `imp-host` image | `services.imp.image` in `nixos/hosts/geoffcloud/configuration.nix`, by tag and digest                                  |
-| the `imp-base` image | the `FROM` in `images/agent/Dockerfile`, and `services.preview.impRegistryImage` in the host config, by tag and digest |
+| Pin                  | File                                                                                                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| imp's NixOS module   | the `imp` input in `nixos/flake.nix`, and `nixos/flake.lock`                                                                                                      |
+| the `imp-host` image | `services.imp.image` in `nixos/hosts/geoffcloud/configuration.nix`, by tag and digest                                                                             |
+| the `imp-base` image | the `FROM` in `images/agent/Dockerfile`, and `services.preview.impRegistryImage` in the host config, by tag and digest                                            |
+| the Pulumi provider  | `@impz/pulumi` in `infra/package.json` and `bun.lock`, and `version` and `sha256` in `nixos/packages/impz-pulumi-plugin.nix`, by release and the tarball's digest |
 
 The [release check](./release-check.md) opens the bump pull request for each new imp release on the
-`release-check/imp` branch, with all three pins moved. The `release bump merge` workflow merges it
+`release-check/imp` branch, with all four pins moved. The `release bump merge` workflow merges it
 once its checks pass, unless its labels hold it for a person, as
 [When a bump merges on its own](./release-check.md#when-a-bump-merges-on-its-own) describes. The
 merge changes nothing on the host. Do the steps that act on the host yourself; the pull request's
