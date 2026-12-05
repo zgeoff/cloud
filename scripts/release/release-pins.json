@@ -30,8 +30,8 @@
     "digest": "sha256:389866e0ad4f7f118d4ab7f3ce079a83c69fe77359f6b5bd3800dc22c139e4ea"
   },
   "imp-pulumi-plugin": {
-    "version": "8.20.1",
-    "sum": "a4ccefc0924a3d13a8a57e04dcf4a5c917cb2deed067349fe07e247b22723e81"
+    "version": "8.23.0",
+    "sum": "0afd2e44eb50536dba64cc7c914f21058924e3839f84753d41f5a5c63a30d680"
   },
   "nixie": {
     "version": "0.144.0",
