@@ -532,3 +532,33 @@ phone:
     account_sid: deployment:twilio_account_sid
     api_key_sid: deployment:twilio_api_key_sid
     credential: deployment:twilio
+
+# the vault of the owner's sign-ins and cards, at nixie's defaults; nixie refuses it without the
+# computer section above
+vault: {}
+
+# the wallet's card budgets and wallet.pay, at nixie's default conversion margin; nixie refuses it
+# without the vault and the computer. nixie 0.144.0 does not know the section yet, so it logs
+# config.unknown_key and starts without it until a release with the wallet is deployed
+wallet: {}
+
+# the assistant's own mailbox at Fastmail: the JMAP token, with the Email and Email Submission
+# scopes, is the sops file's connector_credentials entry fastmail
+mail:
+  address: nix@nixwashere.com
+  host: fastmail
+  credential: deployment:fastmail
+
+# the listen tool through Gemini, at the adapter's model and prices: the key is the sops file's
+# connector_credentials entry gemini-listen, a copy of the image tools' Gemini key
+listen:
+  credential: deployment:gemini-listen
+
+# web push notices to the client at client_url. The private half of the VAPID key pair is the sops
+# file's settings entry vapid_private_key, and both halves are in vault cloud, item nixie-vapid.
+# Keep the pair: a new one ends every browser's subscription
+channels:
+  push:
+    client_url: https://nixie.geoff.cloud
+    vapid_public_key: BC1SuCzwfBSVHmTSYVX6pDX-VwTl56VinW_OwyJwdsjuevflZGsP6X1qA96Q3PQavg6FmcByuw0p_eThor8tt3Y
+    vapid_private_key: deployment:vapid_private_key
