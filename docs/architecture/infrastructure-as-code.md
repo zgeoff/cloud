@@ -172,8 +172,9 @@ only that file applies without a person. A merge that changes `deploy/nixie/conf
 nixie's backup job keeps a copy of the file in the ConfigMap `nixie-backup-config`, which the
 restore Job looks up by name, so the program sets that name and the guard holds the replace.
 
-A held run ends as held, not failed: the job succeeds, writes the held revision in its summary,
-Discord gets the hold, and the next push's run takes its turn. Read the held plan before you
+A held run fails: the job writes the held revision in its summary, releases the prod lock, posts the
+hold to Discord and then fails at its last step, so the commit shows a red X while prod is behind
+main. The next push's run takes its turn. Read the held plan before you
 [apply it by hand](../runbooks/workflows.md#apply-by-hand). A later push gets its own run, which
 applies when its own plan passes the guard. Until someone applies or reverts the held change,
 though, that plan still includes the change, because the tag sits behind it and the preview covers

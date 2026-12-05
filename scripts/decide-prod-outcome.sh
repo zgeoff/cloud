@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The release job's outcome once the guard has read the plan: it writes outcome=apply or
 # outcome=held to $GITHUB_OUTPUT, for the job's later steps and the Discord alert step. A plan the guard
-# passes (VERDICT apply) applies. A held plan ends the run as held, not failed: the script prints a
-# notice that names the revision to apply by hand, adds the same line to $GITHUB_STEP_SUMMARY and
-# exits 0, so the job succeeds and leaves the release concurrency group to the next push's run. Any other verdict,
+# passes (VERDICT apply) applies. For a held plan, the script prints a notice that names the
+# revision to apply by hand, adds the same line to $GITHUB_STEP_SUMMARY and exits 0, so the job
+# releases the prod lock and posts the alert before its last step (fail-held-prod-apply.sh) fails
+# the run. Any other verdict,
 # an empty one included, fails the run (exit 1), so the job never applies a plan the guard did not
 # judge. A missing variable is a usage error (exit 2).
 #

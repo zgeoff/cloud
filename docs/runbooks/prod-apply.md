@@ -174,10 +174,15 @@ Clear that lock with `bun run ops:cancel-prod-lock`, after you check its precond
 
 ## Answer a held run
 
-A held run ends green after the step `Decide the outcome`, which prints
+A held run fails at the `release` job's last step, `Fail the held run`, so its commit shows a red X
+while prod is behind main. The step `Decide the outcome` prints
 `The guard held the apply. To apply this plan, apply revision <revision> by hand: docs/runbooks/workflows.md#apply-by-hand.`
 as a notice. Discord shows `The prod apply is held for a manual apply`, and the run's summary lists
 each reason. The next push's run starts once the held run ends.
+
+A held run does not cover its commit for a host switch, because the switch counts only a green
+`Main` run. When a runbook switches the host before you apply the held plan, wait for the nightly
+run, which applies nothing, and switch once it passes.
 
 1. Read the held plan. Run a preview from a clean checkout of the held revision to see each change
    in full:

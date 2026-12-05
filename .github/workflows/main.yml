@@ -780,7 +780,7 @@ jobs:
           KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig
         run: bun run ci:hold-deploy-prod-lock take
 
-      # a failure here holds the apply rather than failing the run, so the plan still shows. Each
+      # a failure here holds the apply rather than failing the step, so the plan still shows. Each
       # Pulumi step reads GITHUB_TOKEN, which Pulumi sends when it downloads a plugin from GitHub,
       # because GitHub limits the runners' shared address to 60 calls an hour without it. The drift
       # checks, the preview and the refresh before the apply run again after an ACME server's 5xx, a
@@ -809,8 +809,8 @@ jobs:
           PROGRAM: program
         run: bun run --silent ci:preview-and-guard-prod
 
-      # apply, or held for a person: a held run ends here, green, with a notice that names the
-      # revision to apply by hand
+      # apply, or held for a person: a held run skips every step up to the lock's release and the
+      # alert, then fails at the job's last step
       - name: Decide the outcome
         id: outcome
         if: steps.decide.outputs.apply == 'true'
@@ -925,6 +925,14 @@ jobs:
           RUN_URL:
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: bun run ci:alert-prod-apply .env
+
+      # the job's last step: a held run fails here, after the lock's release and the alert, so its
+      # commit shows a red X while prod is behind main
+      - name: Fail the held run
+        if: ${{ !cancelled() && steps.outcome.outputs.outcome == 'held' }}
+        env:
+          OUTCOME: ${{ steps.outcome.outputs.outcome }}
+        run: bun run --silent ci:fail-held-prod-apply
 
   # the release's check stage, after a release that applied: it fails when nixie's API check or its
   # prod doctor failed, so the run shows the check failing and the apply passing

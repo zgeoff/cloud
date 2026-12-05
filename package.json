@@ -100,6 +100,7 @@
     "ci:retry-transient-pulumi": "bash scripts/retry-transient-pulumi.sh",
     "ci:wait-for-k3s-api": "bash scripts/wait-for-k3s-api.sh",
     "ci:decide-prod-outcome": "bash scripts/decide-prod-outcome.sh",
+    "ci:fail-held-prod-apply": "bash scripts/fail-held-prod-apply.sh",
     "ci:move-deployed-prod": "bash scripts/move-deployed-prod.sh",
     "ci:check-nixie-api": "bun scripts/run-nixie-api-check.ts",
     "ci:check-nixie-doctor": "bun scripts/run-nixie-doctor-check.ts",
