@@ -21,7 +21,7 @@
         "@types/bun": "1.4.4",
         "@zgeoff/agent-hooks": "0.3.11",
         "@zgeoff/bun-test-extended": "0.2.4",
-        "@zgeoff/chex": "0.8.8",
+        "@zgeoff/chex": "0.9.1",
         "@zgeoff/cloud-topology": "workspace:*",
         "@zgeoff/diet": "0.3.10",
         "@zgeoff/format-codemod": "0.4.0",
@@ -815,7 +815,7 @@
 
     "@zgeoff/bun-test-extended": ["@zgeoff/bun-test-extended@0.2.4", "", { "dependencies": { "jest-extended": "7.0.0", "jest-matcher-utils": "30.5.2" } }, "sha512-pjHhfUFSQVOG97CPobmUJ3v1xbigRe5DOD+7VDoe5IIYvAOMkctmkHznj4EKKnZSpQp0b3/jqvYuzIFrpeaZMw=="],
 
-    "@zgeoff/chex": ["@zgeoff/chex@0.8.8", "", { "dependencies": { "@zgeoff/std": "0.8.1", "oxc-parser": "0.160.0", "ts-pattern": "5.9.2", "yaml": "2.9.1" }, "bin": { "chex": "src/cli.ts" } }, "sha512-Gxv4QCI29yBYMPtp461CcIn65C5a6tCwhCuI43X4QeEvZj01ouPyXRvrY7AoQCKIXc4shG20XFJdGkoGJZlCuQ=="],
+    "@zgeoff/chex": ["@zgeoff/chex@0.9.1", "", { "dependencies": { "@zgeoff/std": "0.8.2", "oxc-parser": "0.160.0", "ts-pattern": "5.9.2", "yaml": "2.9.1" }, "bin": { "chex": "src/cli.ts" } }, "sha512-vKp/oPsASGk/VJ0vaEGw0Beo0qj0/yUEsY4v6b6rF9CnE3Xl9OU27Ar35rRq2e+baYB7p2Ugt/mkfVkN0Is+Ew=="],
 
     "@zgeoff/cloud-files": ["@zgeoff/cloud-files@workspace:packages/files"],
 
@@ -1474,6 +1474,8 @@
     "@pulumi/pulumi/@opentelemetry/sdk-trace-node": ["@opentelemetry/sdk-trace-node@2.12.1", "", { "dependencies": { "@opentelemetry/context-async-hooks": "2.12.1", "@opentelemetry/core": "2.12.1", "@opentelemetry/sdk-trace-base": "2.12.1" }, "peerDependencies": { "@opentelemetry/api": ">=1.0.0 <1.10.0" } }, "sha512-nRe0mimXZHknAEW2PKN9VbmML+93il5okotyDIUMhgYJ0QPM999fsh7djH6HDheyAbXO/C24t/B4fOQbNap8Vw=="],
 
     "@wringer/core/xstate": ["xstate@5.33.3", "", {}, "sha512-AnDRjS/GyKHmbA1PyhVCYBqYsA7EGe3KGgeD0ht3NFsXzoz7leX/HQDFX9QlHFJ/ltLHPsgChJYwPzRvB/0b4g=="],
+
+    "@zgeoff/chex/@zgeoff/std": ["@zgeoff/std@0.8.2", "", {}, "sha512-3GwQndxinmtbsNq8VWFFYSgtcYgBtg5PjPUNw9XyZXFqpyulndaxYaGrHr36VCN92l0NtbxDDzcnCTpflDYKFQ=="],
 
     "@zgeoff/format-codemod/oxc-parser": ["oxc-parser@0.159.0", "", { "dependencies": { "@oxc-project/types": "^0.159.0" }, "optionalDependencies": { "@oxc-parser/binding-android-arm-eabi": "0.159.0", "@oxc-parser/binding-android-arm64": "0.159.0", "@oxc-parser/binding-darwin-arm64": "0.159.0", "@oxc-parser/binding-darwin-x64": "0.159.0", "@oxc-parser/binding-freebsd-x64": "0.159.0", "@oxc-parser/binding-linux-arm-gnueabihf": "0.159.0", "@oxc-parser/binding-linux-arm-musleabihf": "0.159.0", "@oxc-parser/binding-linux-arm64-gnu": "0.159.0", "@oxc-parser/binding-linux-arm64-musl": "0.159.0", "@oxc-parser/binding-linux-ppc64-gnu": "0.159.0", "@oxc-parser/binding-linux-riscv64-gnu": "0.159.0", "@oxc-parser/binding-linux-riscv64-musl": "0.159.0", "@oxc-parser/binding-linux-s390x-gnu": "0.159.0", "@oxc-parser/binding-linux-x64-gnu": "0.159.0", "@oxc-parser/binding-linux-x64-musl": "0.159.0", "@oxc-parser/binding-openharmony-arm64": "0.159.0", "@oxc-parser/binding-win32-arm64-msvc": "0.159.0", "@oxc-parser/binding-win32-ia32-msvc": "0.159.0", "@oxc-parser/binding-win32-x64-msvc": "0.159.0" } }, "sha512-Z1OaHU1EeTtobDHlYOAijfCTZr13PpWs/ZvwbJHaz5zOHfV6fLSmYZwB6klE8cggz51syi8HmLikHju0orJr4g=="],
 
