@@ -133,7 +133,7 @@
     "ci:publish-agent-image": "bun scripts/publish-image.ts agent"
   },
   "dependencies": {
-    "@boxxy/server": "0.3.13",
+    "@boxxy/server": "0.3.14",
     "@pepys/kit": "0.1.1"
   },
   "devDependencies": {
