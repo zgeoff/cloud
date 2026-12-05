@@ -99,7 +99,7 @@ EOF
   assert_stderr - << 'EOF'
 impd's checkpoint ckp-07f3 has its disk unreadable
 impd's sleep slp-0a1b has its disk missing
-delete each checkpoint whose disk is gone with `impz checkpoint rm <imp> <checkpoint>`
+delete each checkpoint whose disk is gone with `impz checkpoint rm <imp> <checkpoint>`, after `impz checkpoint unpin <imp> <checkpoint>` when it is pinned
 EOF
 
   run -0 diff - "$tree/calls" <<< "$info_call"
@@ -217,8 +217,24 @@ EOF
   refute_output
   assert_stderr - << 'EOF2'
 impd's checkpoint "before\nafter" has its disk missing
-delete each checkpoint whose disk is gone with `impz checkpoint rm <imp> <checkpoint>`
+delete each checkpoint whose disk is gone with `impz checkpoint rm <imp> <checkpoint>`, after `impz checkpoint unpin <imp> <checkpoint>` when it is pinned
 EOF2
+
+  run -0 diff - "$tree/calls" <<< "$info_call"
+}
+
+@test "it tells the operator to make a bad template again from an imp" {
+  setup_test "$tree"
+
+  run -1 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_IMPD_INFO='{"version":"8.21.0","artifacts":{"bad":[{"id":"tpl-5e6f","kind":"template","name":"node-base","parts":[{"part":"disk","problem":"missing"}]}],"badCount":1}}' \
+    bash "$script" root@geoffcloud
+
+  refute_output
+  assert_stderr - << 'EOF'
+impd's template node-base has its disk missing
+remove each template with `impz image rm <name>` and make it again with `impz template create <imp> <name>`
+EOF
 
   run -0 diff - "$tree/calls" <<< "$info_call"
 }
