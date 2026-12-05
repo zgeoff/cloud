@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # bats file_tags=suite:scripts
-# Test for create-stub-nixos-ssh.sh: the ssh stand-in logs every call, answers the thirteen
+# Test for create-stub-nixos-ssh.sh: the ssh stand-in logs every call, answers the twelve
 # remote commands of a switch, fails closed on anything else, and hands a loopback call to
 # the real ssh when asked. The pass-through case pins what the switch suite assumes about
 # the real ssh: a refused connection exits 255 with "ssh: connect to host … port …:
@@ -298,25 +298,25 @@ CALLS
   diff - "$tree/calls" <<< '["ssh","-o","BatchMode=yes","root@geoffcloud","systemctl","--failed","--no-legend","--plain"]'
 }
 
-@test "it prints the named impd image records" {
+@test "it prints the named impd info report" {
   setup_test "$tree"
 
   run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_IMPD_IMAGES='[{"name":"pv-base","digest":"sha256:0a"}]' \
-    ssh -o BatchMode=yes root@geoffcloud "podman exec imp-host impz image ls --json"
+    STUB_IMPD_INFO='{"version":"8.20.0"}' \
+    ssh -o BatchMode=yes root@geoffcloud "podman exec imp-host impz info --json"
 
-  assert_output '[{"name":"pv-base","digest":"sha256:0a"}]'
+  assert_output '{"version":"8.20.0"}'
   refute_stderr
-  diff - "$tree/calls" <<< '["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host impz image ls --json"]'
+  diff - "$tree/calls" <<< '["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host impz info --json"]'
 }
 
-@test "it prints an empty image list when no record is named" {
+@test "it prints a report with no bad artifact when no info is named" {
   setup_test "$tree"
 
   run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    ssh -o BatchMode=yes root@geoffcloud "podman exec imp-host impz image ls --json"
+    ssh -o BatchMode=yes root@geoffcloud "podman exec imp-host impz info --json"
 
-  assert_output '[]'
+  assert_output '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}'
   refute_stderr
 }
 
@@ -411,33 +411,11 @@ CALLS
   diff - "$tree/calls" <<< '["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host impz stop kettle"]'
 }
 
-@test "it prints one named image folder per line" {
-  setup_test "$tree"
-
-  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_IMPD_IMAGE_DIRS='0a 1b' ssh -o BatchMode=yes root@geoffcloud \
-    "podman exec imp-host sh -c 'cd /var/lib/imp/images && for d in *; do if [ -f \"\$d/rootfs.ext4\" ]; then echo \"\$d\"; fi; done'"
-
-  assert_output - << 'EOF'
-0a
-1b
-EOF
-  refute_stderr
-  diff - "$tree/calls" << 'CALLS'
-["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host sh -c 'cd /var/lib/imp/images && for d in *; do if [ -f \"$d/rootfs.ext4\" ]; then echo \"$d\"; fi; done'"]
-CALLS
-}
-
-@test "it fails both podman commands as podman does without imp host" {
+@test "it fails the info command as podman does without imp host" {
   setup_test "$tree"
 
   run -125 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_IMP_HOST_GONE=1 ssh -o BatchMode=yes root@geoffcloud "podman exec imp-host impz image ls --json"
-  refute_output
-  assert_stderr 'Error: no container with name or ID "imp-host" found: no such container'
-  run -125 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_IMP_HOST_GONE=1 STUB_IMPD_IMAGE_DIRS=0a ssh -o BatchMode=yes root@geoffcloud \
-    "podman exec imp-host sh -c 'cd /var/lib/imp/images && for d in *; do if [ -f \"\$d/rootfs.ext4\" ]; then echo \"\$d\"; fi; done'"
+    STUB_IMP_HOST_GONE=1 ssh -o BatchMode=yes root@geoffcloud "podman exec imp-host impz info --json"
   refute_output
   assert_stderr 'Error: no container with name or ID "imp-host" found: no such container'
 }
