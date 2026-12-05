@@ -26,7 +26,7 @@ with the body `{"name": "...", "team_id": "<team>"}`. Wait until `GET /snapshots
    (`recreateIfInvalid: 'never'`), so only a replace makes new ones:
 
    ```sh
-   bun run up -- --yes \
+   bun run ops:up -- --yes \
      --replace 'urn:pulumi:prod::geoff-cloud::tailscale:index/tailnetKey:TailnetKey::geoffcloud-host' \
      --replace 'urn:pulumi:prod::geoff-cloud::tailscale:index/tailnetKey:TailnetKey::imp-geoffcloud'
    ```
@@ -179,7 +179,7 @@ such as after a new cluster.
 1. Run `bash scripts/connect-k3s.sh`. It stores the kubeconfig as the document
    `op://cloud/k3s-kubeconfig/kubeconfig.yaml`, with the server set to `https://geoffcloud:6443`,
    and adds the reference to `.env`.
-2. Run `bun run up -- --yes`. It deploys cloudflared, Prometheus, Grafana, Loki and Alloy.
+2. Run `bun run ops:up -- --yes`. It deploys cloudflared, Prometheus, Grafana, Loki and Alloy.
 3. Grafana is at `http://geoffcloud:30300` on the tailnet. The admin password is the
    `grafanaAdminPassword` stack output.
 
@@ -191,7 +191,7 @@ Do this only after `ssh root@geoffcloud` works over the tailnet.
 can lose its public network. Take an Onidel snapshot first, and keep the noVNC console at hand.
 
 1. `cd infra && op run --env-file=../.env -- pulumi config set --stack prod hostOnTailnet true`
-2. `bun run up -- --yes`. It attaches the `edge` firewall to the VM and removes its SSH rules.
+2. `bun run ops:up -- --yes`. It attaches the `edge` firewall to the VM and removes its SSH rules.
 3. Check: `ssh root@geoffcloud` still works, `ssh root@104.250.100.18` times out, and
    `tailscale ping geoffcloud` answers.
 

@@ -46,7 +46,7 @@ race on the stack.
 4. From a clean current `main`, preview:
 
    ```bash
-   bun run preview -- --refresh
+   bun run ops:preview -- --refresh
    ```
 
    Expect an update to each pull Secret and nothing else. In the preview, each Secret appears under
@@ -56,7 +56,7 @@ race on the stack.
 5. Apply, then check that nothing drifted:
 
    ```bash
-   bun run up
+   bun run ops:up
    bun run drift
    ```
 

@@ -37,7 +37,7 @@ fails at the import of a secret that impd lacks, which is a recovery that
   its copy in `cloud-deploy`, and [apply by hand](./workflows.md#apply-by-hand) from `main`. impd
   keeps the secret's grants.
 - To rotate the credentials file, update the item `onepassword-connect-credentials`, then run
-  `bun run up`. Pulumi replaces the Secret, and the Deployment rolls the pod.
+  `bun run ops:up`. Pulumi replaces the Secret, and the Deployment rolls the pod.
 
 ## Check from a granted imp
 

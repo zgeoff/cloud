@@ -117,10 +117,10 @@ docs/
 
 ## Host switches
 
-- Switch the host with `bash scripts/switch-geoffcloud.sh` from a clean checkout of `main`. It
-  builds a `git archive` snapshot of the commit with `nix build --no-link` in a `nixos/nix`
-  container. Only after the build exits 0 does it copy that exact store path to the host and
-  activate it. `--build-only` stops after the build.
+- Switch the host with `bun run ops:switch-host`, which runs `scripts/switch-geoffcloud.sh`, from a
+  clean checkout of `main`. The script builds a `git archive` snapshot of the commit with
+  `nix build --no-link` in a `nixos/nix` container. Only after the build exits 0 does it copy that
+  exact store path to the host and activate it. `--build-only` stops after the build.
 - Never use `nixos-rebuild build`, because the repo mounts read-only. Never switch by hand after a
   failed build, and never re-evaluate the flake to switch.
 - The script refuses an atc daemon pin of another atc major than the running atc gateway's image, so
@@ -173,11 +173,13 @@ docs/
 - An apply, by the job or by hand, ships the images that `infra/Pulumi.prod.yaml` pins. The `Main`
   run opens a pull request that pins the files, pepys and boxxy images the run built, as
   [The images an apply ships](docs/runbooks/prod-apply.md#the-images-an-apply-ships) says.
-- Never run `bun run up` while the `release` job of a `Main` run of a push is running.
+- Never apply while the `release` job of a `Main` run of a push is running. `bun run ops:up` refuses
+  then.
 - Apply by hand inside the same bracket, in this order, and record both drift results:
   1. `bun run drift` from a clean checkout of the `deployed/prod` tag.
-  2. `bun run preview -- --refresh` from a clean `main`. Expect only the reviewed changes.
-  3. `bun run up`.
+  2. `bun run ops:preview -- --refresh` from a clean `main`, or from the held revision when you
+     answer a held run. Expect only the reviewed changes.
+  3. `bun run ops:up -- --yes`.
   4. `bun run drift` again.
   5. Move the tag.
 

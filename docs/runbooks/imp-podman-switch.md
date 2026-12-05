@@ -265,14 +265,15 @@ imp-host under Docker.
 ## Rebind the upstream secrets
 
 impd's database keeps secrets whose upstream is a listener on imp-host's bridge. These steps cover
-two of them: `op-connect` sends to the Connect relay, and `preview-model-counted` to the preview
-model route listener. The bridge's address is part of each secret's binding, so a move between
-`docker0` and `podman0` needs a rebind. The Pulumi program declares both secrets with
-`podman.bridgeAddress` in [`constants.json`](../../packages/topology/constants.json), so the apply
-of a change to that address rebinds both
-([imp on the host](../architecture/host/imp.md#a-change-to-a-secrets-binding)). A rebind revokes the
-secret from every imp and gives it a new generation. The apply names the new generation in the lists
-of `atc-cloud` and `preview`, and every other grant and token needs the secret named again.
+four of them: `op-connect` sends to the Connect relay, `preview-model-counted` to the preview model
+route listener, and `boxxy` and `pepys-telemetry` to listeners on the same bridge. The bridge's
+address is part of each secret's binding, so a move between `docker0` and `podman0` needs a rebind.
+The Pulumi program declares the four secrets with `podman.bridgeAddress` in
+[`constants.json`](../../packages/topology/constants.json), so the apply of a change to that address
+rebinds all four ([imp on the host](../architecture/host/imp.md#a-change-to-a-secrets-binding)). A
+rebind revokes the secret from every imp and gives it a new generation. The apply names the new
+generation in the lists of `atc-cloud` and `preview`, and every other grant and token needs the
+secret named again.
 
 1. Before the apply, record which imps hold each secret, and each token's grantable list:
 
@@ -286,10 +287,10 @@ of `atc-cloud` and `preview`, and every other grant and token needs the secret n
    of its grants with `impz grants <imp_name> --filters`.
 
 2. Let the `release` job apply the change of the address. Expect its plan to update `op-connect`,
-   `preview-model-counted`, `atc-cloud` and `preview`, and `boxxy` and `pepys-telemetry` when impd
-   holds them, because their upstreams sit on the same bridge.
+   `preview-model-counted`, `boxxy`, `pepys-telemetry`, `atc-cloud` and `preview`, because the four
+   secrets' upstreams sit on the same bridge.
 
-3. Set the grantable list of each other token from step 1 that names either secret again:
+3. Set the grantable list of each other token from step 1 that names any of the four secrets again:
 
    ```bash
    ssh root@geoffcloud podman exec imp-host impz token set <token_name> --grantable '<grantable_list>' < /dev/null
@@ -307,5 +308,6 @@ of `atc-cloud` and `preview`, and every other grant and token needs the secret n
    ssh root@geoffcloud podman exec imp-host impz secret ls < /dev/null
    ```
 
-   Expect `op-connect.imp.internal -> http://10.88.0.1:18081` and
-   `api.anthropic.com -> http://10.88.0.1:18082`, with the imps from step 4.
+   Expect `op-connect.imp.internal -> http://10.88.0.1:18081`,
+   `api.anthropic.com -> http://10.88.0.1:18082`, `pepys.imp.internal -> http://10.88.0.1:18083` and
+   `boxxy.imp.internal -> http://10.88.0.1:18084`, with the imps from step 4.

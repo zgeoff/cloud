@@ -7,11 +7,13 @@ kubeconfig of nixie's prod check. Call the verb, never the script, workflow file
 it, so that when one of those changes, you edit only [`scripts/ops.sh`](../../scripts/ops.sh).
 
 A verb runs the command it wraps unchanged and passes its exit code through. Every check the wrapped
-script makes still runs. No script checks the preconditions listed under each verb, so check them
+script makes still runs, as each verb's entry describes. Check every other precondition under a verb
 yourself. While a `Main` run of a push is queued or in progress, `up` and `cancel-prod-lock` exit 1
 and name each such run, since either verb would fight that run for the prod stack. The check counts
 each run that GitHub shows in a status before completion: in progress, queued, waiting, pending or
-requested. A verb exits 2 on a usage error, such as a wrong number of arguments or a malformed one.
+requested. `main-run`, `host` and `store-nixie-verify-kubeconfig` exit 2 on a wrong number of
+arguments or an empty one. No verb checks an argument's form: each passes its arguments to the
+wrapped command, which checks them or fails on them.
 
 **CAUTION:** Every verb but a dry run acts on the live estate or on GitHub. Read the preconditions
 of a verb before you run it.
@@ -63,7 +65,7 @@ bun run ops:switch-host -- --stop-ordinary-page-imps  # switch in the hugetlb po
 Dispatches the `Main` workflow, on `main` by default.
 
 ```bash
-bun run ops:main-run                                  # on main, before a host switch
+bun run ops:main-run                                  # on main
 bun run ops:main-run -- <branch>                      # on a pushed branch
 bun run ops:main-run -- --tests 'nixos-checks images' # only the named slow tests
 ```

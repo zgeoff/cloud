@@ -33,7 +33,7 @@ answer it, as [the prod apply job](./prod-apply.md) describes.
      impIdentityAudience: pepys.imp.internal
    ```
 
-3. Run `bun run preview` from the repo root, after the setup in
+3. Run `bun run ops:preview` from the repo root, after the setup in
    [First preview](./development.md#first-preview). Expect the preview to add the `pepys` namespace,
    its network policies, Secrets, Services and workloads. Expect it to add the rule of
    [the shared tunnel](../architecture/network/public-ingress.md#the-shared-tunnel) and the proxied

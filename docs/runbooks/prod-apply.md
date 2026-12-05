@@ -184,7 +184,7 @@ each reason. The next push's run starts once the held run ends.
 
    ```bash
    bun run sdk:build
-   bun run preview -- --refresh --diff
+   bun run ops:preview -- --refresh --diff
    ```
 
 2. To apply it, [apply it by hand](./workflows.md#apply-by-hand) from a clean checkout of the held

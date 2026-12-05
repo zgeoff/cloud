@@ -49,11 +49,11 @@ template.
 Before every imp upgrade, take a copy with `bash scripts/copy-impd-db.sh <label>`. The copy is one
 `imp.sqlite` file in `/root/imp-db-backups/<label>-<UTC time>/`, with `COPY-INFO` beside it: `path`,
 `sizeBytes`, `lastMigration`, `impVersion`, `createdAt` and `integrity`, the names
-`impz db copy --json` returns (imp #171), plus `image`, which impd cannot know. Copies from before
-those names say `imp` and `migration`; the restore script reads both. `restore-impd-db` puts a copy
-back. The host's NixOS config puts `restore-impd-db` and `copy-impd-db-host` on the host's PATH,
-with the sqlite3 of the flake's pinned nixpkgs, so a fix to either script reaches the host only when
-you switch the host.
+`impz db copy --json` returns, plus `image`, which impd cannot know. Copies from before those names
+say `imp` and `migration`; the restore script reads `migration` in place of `lastMigration`, and
+never reads `imp`. `restore-impd-db` puts a copy back. The host's NixOS config puts
+`restore-impd-db` and `copy-impd-db-host` on the host's PATH, with the sqlite3 of the flake's pinned
+nixpkgs, so a fix to either script reaches the host only when you switch the host.
 
 **CAUTION:** A restore discards every change impd made to its database after the copy. It is
 one-way: impd runs migrations forward only, and an older binary refuses a newer database. Disks and
@@ -112,9 +112,8 @@ stopped, and switch after.
    `secrets/` of the saved directory (root-only, never printed); re-add any secret the copy lacks
    with `impz secret add`, reading the value from that file or from its source. For a secret that
    the Pulumi program declares, take the binding from
-   [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand). Until
-   imp ships `impz db copy` and its documented restore (imp #171), this runbook is the recovery
-   contract.
+   [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand). imp
+   ships `impz db copy` but no restore, so this runbook is the recovery contract.
 
 4. Check the restored impd. `impz` is imp's CLI from its rename on, and an image from before the
    rename has only `imp`, so each command runs whichever CLI the container has:
@@ -217,8 +216,8 @@ the upgrade's rollback.
 ## 3. Roll the host back one generation
 
 **Untested** as a recovery step. Generation switches forward are routine; no rollback has been
-rehearsed. If imp's image changes, restore the matching database with section 2, which switches for
-you; do not switch first.
+rehearsed. If imp's image changes and the newer imp added a migration, restore the matching database
+with section 2, which switches for you; do not switch first.
 
 ```sh
 ssh root@geoffcloud nix-env -p /nix/var/nix/profiles/system --list-generations < /dev/null
@@ -282,15 +281,15 @@ past it: that does plan to delete every cluster resource. Check the preview befo
 3. Apply with the escape hatch, so Pulumi drops the objects it cannot reach on the old cluster:
 
    ```sh
-   PULUMI_K8S_DELETE_UNREACHABLE=true bun run up -- --refresh
+   PULUMI_K8S_DELETE_UNREACHABLE=true bun run ops:up -- --refresh
    ```
 
-   A plain `bun run up` creates the new objects, then fails to delete the originals through the old
-   provider. `bun run up -- --refresh` alone fails on the same unreachable reads.
+   A plain `bun run ops:up` creates the new objects, then fails to delete the originals through the
+   old provider. `bun run ops:up -- --refresh` alone fails on the same unreachable reads.
 
 4. Apply once more with `--refresh`. A service-account token Secret settles on the second pass.
-5. Check: `bun run preview -- --refresh` shows 0 changes; every namespace, PVC and the dashboards
-   exist; Grafana shows new data.
+5. Check: `bun run ops:preview -- --refresh` shows 0 changes; every namespace, PVC and the
+   dashboards exist; Grafana shows new data.
 6. Restore the gateway's data (section 6), once the gateway exists.
 
 Rehearsed 2026-10-03 on a throwaway k3s v1.35.8 in Docker, with the real `createClusterWorkloads`,
@@ -310,4 +309,4 @@ Follow [the gateway's backup and restore runbook](./atc-gateway-backup-restore.m
   `https://dash.impz.geoff.cloud`, or `https://imps.geoff.cloud` for a generation from before the
   move.
 - Grafana's imp and cloudflared dashboards show current data.
-- A refresh preview shows 0 changes (`bun run preview -- --refresh`).
+- A refresh preview shows 0 changes (`bun run ops:preview -- --refresh`).

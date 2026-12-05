@@ -63,7 +63,7 @@ tunnel route change, so the owner applies it by hand; see [the prod apply job](.
        nixie: <digest>
    ```
 
-   Run `bun run preview` and check that it adds the `files` namespace, its Secrets, Service,
+   Run `bun run ops:preview` and check that it adds the `files` namespace, its Secrets, Service,
    StatefulSet and backup CronJob, the shared tunnel's rule for `files.geoff.cloud` and its proxied
    record, and changes nothing else.
 

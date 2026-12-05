@@ -2,8 +2,8 @@
 
 Use this runbook to make a live change to geoff.cloud: its infrastructure, its stack config, the
 host or a credential. Each change lands through a squash PR to `main`. Run a live change from a
-clean checkout of `main`, except the drift baseline check, which starts from the revision at the tag
-`deployed/prod`.
+clean checkout of `main`, with two exceptions. The drift baseline check starts from the revision at
+the tag `deployed/prod`. The answer to a held run previews and applies the held revision.
 
 **CAUTION:** Preview every Pulumi change before you apply it. The token installs and the atc daemon
 restart have no preview, so state their exact effect to the owner first. A change that costs money,
@@ -16,7 +16,7 @@ deletes data or cannot be undone needs the owner's approval of its exact effect.
 
    ```sh
    bun run sdk:build
-   bun run preview
+   bun run ops:preview
    ```
 
    Read every replace and delete. If the preview changes the tailnet policy, ask the owner to review
@@ -27,18 +27,20 @@ deletes data or cannot be undone needs the owner's approval of its exact effect.
    To read its run or answer a held one, see [the prod apply job](./prod-apply.md).
 4. Link the run on the PR or issue. Its log holds both drift results.
 
-Pass Pulumi flags after `--`, such as `bun run preview -- --diff`.
+Pass Pulumi flags after `--`, such as `bun run ops:preview -- --diff`.
 
 ### Apply by hand
 
-Apply by hand only for what the job cannot do, such as a first apply before the job is set up.
+Apply by hand only for what the job cannot do: a first apply before the job is set up, a plan that
+the job's guard held ([Answer a held run](./prod-apply.md#answer-a-held-run)), or a credential that
+[Rotate a credential](#rotate-a-credential) delivers by hand.
 
 **CAUTION:** Check that no `Main` run is in progress first
 (`gh run list --workflow main.yml --event push --status in_progress`). Two applies at once race on
 the stack.
 
 1. Check the baseline from a clean checkout of the revision at the tag `deployed/prod`, or of the
-   last revision applied by hand:
+   last revision applied by hand before the tag exists:
 
    ```sh
    bun run drift
@@ -47,10 +49,11 @@ the stack.
    It exits non-zero on any change. Only the deployed code should give 0 changes. Record the
    revision and the result. Resolve drift before you go on.
 
-2. From a clean current `main`, preview against the live state:
+2. From a clean current `main`, or from the held revision when you answer a held run, preview
+   against the live state:
 
    ```sh
-   bun run preview -- --refresh
+   bun run ops:preview -- --refresh
    ```
 
    Expect exactly the intended changes, reviewed on their PRs, and nothing else.
@@ -58,7 +61,7 @@ the stack.
 3. Apply:
 
    ```sh
-   bun run up
+   bun run ops:up -- --yes
    ```
 
 4. Run `bun run drift` again, and expect 0 changes. Record both drift results on the PR or issue.
@@ -93,13 +96,13 @@ run in a `nixos/nix` container on the host network, so you need no local Nix. Ta
 authenticates `root@geoffcloud`. The Docker volume `geoffcloud-nix-store` keeps the Nix store
 between runs.
 
-Run the script, which builds, then switches only after the build exits 0:
+Run `bun run ops:switch-host`, which builds, then switches only after the build exits 0:
 
 ```sh
-bash scripts/switch-geoffcloud.sh               # build, switch, check the host runs the build
-bash scripts/switch-geoffcloud.sh --build-only  # build and print the system path
-bash scripts/switch-geoffcloud.sh --allow-k3s-restart  # switch in a planned k3s window
-bash scripts/switch-geoffcloud.sh --stop-ordinary-page-imps  # switch in the hugetlb pool's window
+bun run ops:switch-host                               # build, switch, check the host runs the build
+bun run ops:switch-host -- --build-only               # build and print the system path
+bun run ops:switch-host -- --allow-k3s-restart        # switch in a planned k3s window
+bun run ops:switch-host -- --stop-ordinary-page-imps  # switch in the hugetlb pool's window
 ```
 
 1. It refuses a branch other than `main`, uncommitted changes, a `main` behind `origin/main`, or any
@@ -234,10 +237,11 @@ To switch before a run covers the commit:
 
 2. When no push run of the commit exists, because a newer push replaced it, wait for the next push
    run, or for the nightly run, which tests every check.
-3. Run `bash scripts/switch-geoffcloud.sh`. Expect its first line to be `== checked by <run url>`.
+3. Run `bun run ops:switch-host`. Expect the switch script's first line to be
+   `== checked by <run url>`.
 
-`bun run ops:main-run -- --tests nixos-checks` dispatches the checks on a branch, to see them pass
-before a merge. Its run never lets a switch through.
+`bun run ops:main-run -- --tests nixos-checks <branch>` dispatches the checks on a pushed branch, to
+see them pass before a merge. Its run never lets a switch through.
 
 `bash scripts/find-nixos-check-run.sh <commit>` prints the run that covers a commit, or nothing.
 
@@ -327,17 +331,17 @@ after a change to either.
 | Credential                                                     | Deliver it with                                                                                                                                                                                                                                                    |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | a provider credential: Onidel, Cloudflare, Tailscale, R2 state | nothing: the next run reads the new value through `op run`. Revoke the old one at its source                                                                                                                                                                       |
-| `ALERT_WEBHOOK_URL`                                            | `bun run up`, which updates the Worker's secret, and Alertmanager's Secret when `discordAlerts` is on                                                                                                                                                              |
-| `ALERT_MENTION_USER_ID`                                        | `bun run up`, which updates Alertmanager's Secret and restarts it when `discordAlerts` is on                                                                                                                                                                       |
+| `ALERT_WEBHOOK_URL`                                            | `bun run ops:up`, which updates the Worker's secret, and Alertmanager's Secret when `discordAlerts` is on                                                                                                                                                          |
+| `ALERT_MENTION_USER_ID`                                        | `bun run ops:up`, which updates Alertmanager's Secret and restarts it when `discordAlerts` is on                                                                                                                                                                   |
 | `PULUMI_CONFIG_PASSPHRASE`                                     | do not replace the item: the stack's secrets are encrypted with it. Changing it needs a migration                                                                                                                                                                  |
 | imp's Cloudflare DNS token                                     | `bash scripts/install-imp-dns-token.sh`; impd rereads the file, no restart                                                                                                                                                                                         |
 | impd's tunnel token (`impdMCPTunnelToken`)                     | [Install impd's tunnel token](#install-impds-tunnel-token); the connector restarts with it                                                                                                                                                                         |
 | the k3s kubeconfig                                             | `bash scripts/connect-k3s.sh`, then a preview. Read it before any apply                                                                                                                                                                                            |
 | `GHCR_PULL_TOKEN`                                              | the apply bracket in [the GHCR pull token](./ghcr-pull-token.md#rotate-the-token), then a pull check                                                                                                                                                               |
-| imp's tailnet key (`tag:imp`)                                  | `bun run up` mints a new one after expiry and writes it to `imp-tailscale-authkey`                                                                                                                                                                                 |
+| imp's tailnet key (`tag:imp`)                                  | `bun run ops:up` mints a new one after expiry and writes it to `imp-tailscale-authkey`                                                                                                                                                                             |
 | a secret in impd that `infra/impd/` declares                   | an [apply by hand](#apply-by-hand) from `main`. Its step 1 reports the secret's update as drift, because the item changed: expect that one update and nothing else, then go on                                                                                     |
 | impd's identity keys, after a rotation in impd                 | an [apply by hand](#apply-by-hand) from `main`. Its step 1 reports the `boxxy-issuers` and `pepys-imp-issuers` ConfigMaps' replacement and the rollout of boxxy and pepys ingest as drift, because impd serves new keys: expect those and nothing else, then go on |
-| Grafana's MCP token (`agents` vault, `grafana-mcp`)            | `bun run up -- --replace 'urn:pulumi:prod::geoff-cloud::grafana:oss/serviceAccountToken:ServiceAccountToken::mcp-viewer'`, with `GRAFANA_MCP_OP_TOKEN` set as below; the MCP server reads the new token at its next connect                                        |
+| Grafana's MCP token (`agents` vault, `grafana-mcp`)            | `bun run ops:up -- --replace 'urn:pulumi:prod::geoff-cloud::grafana:oss/serviceAccountToken:ServiceAccountToken::mcp-viewer'`, with `GRAFANA_MCP_OP_TOKEN` set as below; the MCP server reads the new token at its next connect                                    |
 
 The apply copies Grafana's MCP token into the `grafana-mcp` item only when `GRAFANA_MCP_OP_TOKEN`
 holds a 1Password service account token that writes the `agents` vault. Without it, the apply skips
@@ -345,7 +349,7 @@ the copy and prints `grafana-mcp-token-to-1password: skipped`. After an apply th
 as a run of the apply job, set the variable and copy the token again:
 
 ```sh
-bun run up -- --replace 'urn:pulumi:prod::geoff-cloud::command:local:Command::grafana-mcp-token-to-1password'
+bun run ops:up -- --replace 'urn:pulumi:prod::geoff-cloud::command:local:Command::grafana-mcp-token-to-1password'
 ```
 
 Run it as an [apply by hand](#apply-by-hand). Expect `+-1 replaced` and no `skipped` line.

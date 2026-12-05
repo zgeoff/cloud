@@ -66,7 +66,7 @@ The Pulumi program lives in `infra/`, with one stack, `prod`. Its state lives in
 
    ```sh
    bun run sdk:build
-   bun run preview
+   bun run ops:preview
    ```
 
    `preview` builds the provider binary, then runs `pulumi preview --stack prod` inside `op run`. It
