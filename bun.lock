@@ -88,7 +88,7 @@
     "packages/git-mirror": {
       "name": "@zgeoff/cloud-git-mirror",
       "dependencies": {
-        "@atcx/contract": "9.2.1",
+        "@atcx/contract": "9.3.0",
         "@orpc/server": "1.16.2",
         "zod": "4.6.7",
       },
@@ -159,7 +159,7 @@
     "bats-support": "0.3.0",
   },
   "packages": {
-    "@atcx/contract": ["@atcx/contract@9.2.1", "", { "dependencies": { "@orpc/contract": "1.16.1", "zod": "4.6.7" } }, "sha512-FI/S1LcEdVSJr5LcMwENDjyMMrW4zQ9zlbhJ1WmTWeZ2M1pHPV2W9gUBLG5Do8S1m+bjaqyKL0bxm/5s7KUrdg=="],
+    "@atcx/contract": ["@atcx/contract@9.3.0", "", { "dependencies": { "@orpc/contract": "1.16.1", "zod": "4.6.7" } }, "sha512-PytY6TXLAz5Ve6+CU4XWtlKdrox+Xf8YzJu5974NQ30uegP/4gml2UuHe5NzZlaetL4o5KkXLyLxuOV9+j84Yw=="],
 
     "@babel/code-frame": ["@babel/code-frame@7.29.7", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.7", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw=="],
 
