@@ -161,9 +161,10 @@ bash scripts/switch-geoffcloud.sh --stop-ordinary-page-imps  # switch in the hug
     a host that switches cleanly can still leave nixie unable to start. It prints each advisory part
     that is not ready, such as `conversation_turns`, and passes, because nixie answers while its
     turns fail.
-12. It fails with each image record in impd whose build folder holds no `rootfs.ext4`, because every
-    imp boot from that image then fails with ENOENT. A database restored across a change of the
-    preview image can leave such a record, as
+12. It fails with each artifact that impd's `impz info` reports as bad, a missing or unreadable file
+    of an image, template, checkpoint, sleep state or boot template, because every imp boot or
+    restore from it then fails. It also fails on an impd older than 8.21.0, which reports none. A
+    database restored across a change of the preview image can leave a bad image, as
     [the restore runbook](./restore-geoff-cloud.md#2-roll-impds-database-back) describes.
 13. It fails with both counts when the host reserved fewer hugetlb pages than its system configures
     in `vm.nr_hugepages`, because impd refuses each boot and wake that the free pool cannot hold.
@@ -287,14 +288,14 @@ order:
 1. Run `impz ls` and check that no imp is named `dash`, because impd 7.12.0 refuses to start while
    one is. Copy impd's database as in step 2 above, and review the held Pulumi plan.
 2. [Switch the host](#switch-the-host). Expect the switch's nixie check to fail after the
-   activation, because nixie still calls the old name. The switch then skips its image folder and
-   huge page checks and the move of `deployed/host`.
+   activation, because nixie still calls the old name. The switch then skips its artifact and huge
+   page checks and the move of `deployed/host`.
 3. When `https://dash.impz.geoff.cloud/health` answers 200 from the tailnet, apply the held plan
    [by hand](./workflows.md#apply-by-hand). The guard holds the run because the new URL replaces the
    fixed-name `nixie-backup-config`. The apply rolls nixie to the new URL and runs the sandbox
    images job against it.
 4. Check that nixie's `/health/ready` reports every part ready. Then run the two checks the switch
-   skipped, `bash scripts/check-impd-image-dirs.sh geoffcloud` and
+   skipped, `bash scripts/check-impd-artifacts.sh geoffcloud` and
    `bash scripts/check-hugetlb-pool.sh geoffcloud`, and move the tag with
    `git push --force origin <switched commit>:refs/tags/deployed/host`.
 

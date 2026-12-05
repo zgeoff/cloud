@@ -48,8 +48,8 @@ bun run ops:switch-host -- --stop-ordinary-page-imps  # switch in the hugetlb po
 - Before the switch, the script checks for a clean `main` that matches `origin/main`, a green `Main`
   run that covers the commit, the atc daemon and gateway majors, the impd majors nixie accepts, the
   secret kinds impd stores against those the atc daemon accepts, and a k3s restart. After the
-  switch, it checks nixie's readiness, impd's image folders and the hugetlb pool. Look up a refusal
-  in [Switch the host](./workflows.md#switch-the-host).
+  switch, it checks nixie's readiness, impd's artifact report and the hugetlb pool. Look up a
+  refusal in [Switch the host](./workflows.md#switch-the-host).
 - After every check passes, the script pushes the tag `deployed/host` on `origin` to the switched
   commit, so you need push access to `zgeoff/cloud`.
 - Before a switch that changes imp, copy impd's database with

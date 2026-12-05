@@ -65,7 +65,7 @@ Check each of these before you start:
    ```
 
    Expect the first line `== checked by <run url>`, and exit 0 after nixie reports ready and the
-   image folder check passes. The script holds a switch whose activation would restart k3s; pass
+   artifact check passes. The script holds a switch whose activation would restart k3s; pass
    `--allow-k3s-restart` only in a k3s window that the owner approved.
 
 5. Check that imp-host runs under Podman and Docker is gone:
