@@ -13,7 +13,7 @@ export interface RunNixieDoctorCheckOptions {
   // the applied commit's stack config, whose nixie pin names the release to check
   readonly stackConfigPath: string;
 
-  // the deploy job's admin kubeconfig, which only mints the doctor's token on the runner
+  // the release job's admin kubeconfig, which only mints the doctor's token on the runner
   readonly adminKubeconfig: string;
 
   // an empty folder for nixie's checkout and the doctor's kubeconfig

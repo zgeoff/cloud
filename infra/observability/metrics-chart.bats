@@ -10,7 +10,7 @@
 #   bash scripts/run-bats.sh alert-rules
 #   CASE='strategy' bash scripts/run-bats.sh alert-rules
 
-# the first case pulls Helm's image and the chart on a cold cache
+# the first case renders the chart, which takes most of the shared 30 seconds on a cold disk
 export BATS_TEST_TIMEOUT=180
 
 setup_file() {
@@ -19,13 +19,12 @@ setup_file() {
 
 setup() {
   load '../../scripts/src/test-utils/bats/setup'
+  load '../../scripts/src/test-utils/shell/alert-tools.sh'
+  use_alert_tools
   # fixed, so the files the cases write do not depend on the caller's umask
   umask 022
   repo="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   tree="$BATS_TEST_TMPDIR"
-  helm_image='alpine/helm:3.19.0@sha256:aef9b56f64e866207d9591d0abd8f6d767b36aadd12edf68f8a719716d9d29c9'
-  # the sha256 of the chart archive at metrics-chart.ts's version, so a moved release fails the case
-  chart_digest='dbd50ecc4b3c4a0231d8a7c766d4fd8690be4bf2230acb572849fae129797a23'
 }
 
 teardown() {
@@ -33,18 +32,18 @@ teardown() {
 }
 
 # run_in_case <tree> <command>...: <command> with none of the caller's environment, so a
-# DOCKER_HOST or DOCKER_CONTEXT never picks the daemon, and with PATH, HOME and TMPDIR in the tree
+# HELM_* variable changes the render, and with PATH, HOME and TMPDIR in the tree
 run_in_case() {
   local tree="$1"
   shift
   env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" TREE="$tree" "$@"
 }
 
-# run_helm <tree> <arg>...: the pinned Helm as the caller's user, with the case tree at /work
+# run_helm <tree> <arg>...: the pinned Helm that scripts/install-alert-tools.ts installs
 run_helm() {
   local tree="$1"
   shift
-  run_in_case "$tree" docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$tree:/work" -w /work "$helm_image" "$@"
+  run_in_case "$tree" helm "$@"
 }
 
 # setup_test <tree>: the case's bin, home and tmp folders, with the tools the case runs linked into
@@ -52,7 +51,7 @@ run_helm() {
 setup_test() {
   local tree="$1" tool
   mkdir "$tree/bin" "$tree/home" "$tree/tmp" "$tree/chart"
-  for tool in bun docker jq; do
+  for tool in bun helm jq; do
     ln -s "$(command -v "$tool")" "$tree/bin/$tool"
   done
   (cd "$repo" && run_in_case "$tree" bun -e "
@@ -63,17 +62,22 @@ setup_test() {
     const values = buildMetricsValues({ password: 'grafana-test-password', nodePort: 30300 });
     await Bun.write(tree + '/values.json', JSON.stringify(values));
   ")
-  run_in_case "$tree" docker pull -q "$helm_image" > /dev/null
-  run_helm "$tree" pull "$(jq -r .chart "$tree/chart.json")" \
-    --version "$(jq -r .version "$tree/chart.json")" -d /work/chart
-  (cd "$tree/chart" && echo "$chart_digest  $(jq -r '(.chart | split("/") | last) + "-" + .version' "$tree/chart.json").tgz" | sha256sum -c --quiet)
+  # the chart archive that `bun scripts/install-alert-tools.ts` pulled into the tools' cache and
+  # checked against its pinned digest; a case never downloads it
+  archive="$(jq -r '(.chart | split("/") | last) + "-" + .version' "$tree/chart.json").tgz"
+  cache="${ALERT_TOOLS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/cloud-alert-tools}/charts"
+  if [ ! -f "$cache/$archive" ]; then
+    echo "setup_test: $cache/$archive is missing; run bun scripts/install-alert-tools.ts" >&2
+    return 1
+  fi
+  cp "$cache/$archive" "$tree/chart/"
 }
 
 @test "it renders the grafana deployment strategy as recreate with no rolling update block" {
   setup_test "$tree"
 
-  run -0 --separate-stderr run_helm "$tree" template kube-prometheus-stack "/work/chart/$(ls "$tree/chart")" \
-    --namespace observability -f /work/values.json \
+  run -0 --separate-stderr run_helm "$tree" template kube-prometheus-stack "$tree/chart/$(ls "$tree/chart")" \
+    --namespace observability -f "$tree"/values.json \
     --show-only charts/grafana/templates/deployment.yaml
 
   assert_equal "$stderr" ''
@@ -91,8 +95,8 @@ EOF
 @test "it renders the grafana claim on the retaining class with no volume name" {
   setup_test "$tree"
 
-  run -0 --separate-stderr run_helm "$tree" template kube-prometheus-stack "/work/chart/$(ls "$tree/chart")" \
-    --namespace observability -f /work/values.json \
+  run -0 --separate-stderr run_helm "$tree" template kube-prometheus-stack "$tree/chart/$(ls "$tree/chart")" \
+    --namespace observability -f "$tree"/values.json \
     --show-only charts/grafana/templates/pvc.yaml
 
   assert_equal "$stderr" ''
@@ -110,8 +114,8 @@ EOF
 @test "it renders the node exporter alerts with no major page faults rule" {
   setup_test "$tree"
 
-  run -0 --separate-stderr run_helm "$tree" template kube-prometheus-stack "/work/chart/$(ls "$tree/chart")" \
-    --namespace observability -f /work/values.json \
+  run -0 --separate-stderr run_helm "$tree" template kube-prometheus-stack "$tree/chart/$(ls "$tree/chart")" \
+    --namespace observability -f "$tree"/values.json \
     --show-only templates/prometheus/rules-1.14/node-exporter.yaml
 
   assert_equal "$stderr" ''

@@ -1,0 +1,97 @@
+name: Nix lint
+
+# The checks that run tools from nixos/flake.lock's nixpkgs in the pinned Nix image, together, so the
+# job pulls the image once: the shell, Nix, Python and Actions linters, the Onidel vendor hash and
+# the imp pin check. The offline alert checks run here too, from a cache of their pinned tools, which
+# the shared checks job cannot restore. The image pin check shares the job because it reads private ghcr.io packages,
+# which needs read on packages, and the shared checks job holds contents: read alone.
+# pr.yml and main.yml call this workflow.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  nix-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    env:
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # the first of the linters fills the job's Nix store volume for the others
+      - name: Lint shell
+        run: bun run lint:sh
+
+      - name: Lint Nix
+        if: ${{ !cancelled() }}
+        run: bun run lint:nix
+
+      - name: Lint Python
+        if: ${{ !cancelled() }}
+        run: bun run lint:py
+
+      - name: Lint Actions
+        if: ${{ !cancelled() }}
+        run: bun run lint:actions
+
+      # builds the provider's vendored Go modules in the pinned Nix image, so a Go module change that
+      # leaves nixos/packages/onidel-provider.nix's vendorHash stale fails the pull request, a
+      # Renovate bump's included
+      - name: Onidel vendor hash
+        if: ${{ !cancelled() }}
+        run: bun run check:onidel-vendor
+
+      # the imp flake input and the imp-host image tag name the same release
+      - name: imp pin
+        if: ${{ !cancelled() }}
+        run: bun run check:imp-pin
+
+      # each release tag still names its pinned digest, and each upstream digest is still served
+      - name: Image pins
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bun run check:image-pins
+
+      # the pinned promtool, amtool, Helm and chart that scripts/install-alert-tools.ts downloads; the
+      # key holds the file that pins them, and a branch reads the cache that main saved
+      - name: Restore the alert tools
+        id: alert-tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/alert-tools
+          key: alert-tools-${{ hashFiles('scripts/install-alert-tools.ts') }}
+
+      # installs only what the cache lacks, then runs the offline checks of the alert rules, the
+      # Alertmanager route and the charts
+      - name: Alert rules and charts
+        if: ${{ !cancelled() }}
+        env:
+          ALERT_TOOLS_DIR: ${{ runner.temp }}/alert-tools
+        run: bun run check:alerts
+
+      - name: Save the alert tools
+        if: >-
+          ${{ !cancelled() && github.event_name == 'push' && steps.alert-tools.outputs.cache-hit !=
+          'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/alert-tools
+          key: alert-tools-${{ hashFiles('scripts/install-alert-tools.ts') }}

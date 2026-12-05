@@ -3,20 +3,20 @@
 # Image test for cloud-pepys (images/pepys/Dockerfile), run locally with Docker. It touches no
 # cluster and no cloud account.
 #
-# It runs each of the image's three programs as the pods run them: as the image's user, on a
-# read-only root, with no capabilities and no privilege escalation. What this proves: each program
-# is executable and starts as nonroot, and that user can read consumers.json and every module,
-# while root owns them and only root could write the top folder. What it does not prove: the real programs, which come from a pepys
-# release, and k3s.
+# It reads the image that ships, built from the real context, through its filesystem and its
+# config. What this proves: the image runs as the nonroot user, each program is a read-only
+# executable that root owns, and every consumer module and consumers.json is readable by that user
+# while root owns it and nobody can write it. What it does not prove: that the programs start,
+# which `bun run check:pepys-api-binary` covers for the API, and k3s.
 #
-# images/pepys/run-image-tests.sh builds the image from a stand-in context, in which each program
-# is a probe that prints its ids and the modes and bytes of the paths it is given. It sets
-# PEPYS_IMAGE and PEPYS_RUN, runs this suite, and removes the image.
+# images/pepys/run-image-tests.sh writes the real build context, builds the image from it, sets
+# PEPYS_IMAGE and PEPYS_RUN, runs this suite, and removes the test tag. With KEEP_IMAGE_AS set it
+# keeps the image under that name, and the publish step pushes it.
 #
 #   bash images/pepys/run-image-tests.sh
 #   CASE='modules' bash images/pepys/run-image-tests.sh
 
-# starting a container on a cold Docker host can take most of the shared 30 seconds
+# a cold Docker host can take most of the shared 30 seconds to export an image
 export BATS_TEST_TIMEOUT=120
 
 setup_file() {
@@ -36,47 +36,40 @@ teardown() {
   stop_timeout_watchdog
 }
 
-# run_probe <image> <program> <path>...: runs <program> with the pods' container security
-run_probe() {
-  local image="$1" program="$2"
-  shift 2
-  docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
-    --entrypoint "/usr/local/bin/$program" "$image" "$@"
+# list_filesystem <image>: one line per entry of the image's filesystem, as `<mode> <owner> <path>`,
+# such as `-r-xr-xr-x 0 usr/local/bin/pepys-api`
+list_filesystem() {
+  local container
+  container="$(docker create "$1")"
+  docker export "$container" | tar -tvf - | awk '{ split($2, id, "/"); print $1, id[1], $6 }'
+  docker rm "$container" > /dev/null
 }
 
-@test "it runs each program as the nonroot user from a read only executable file" {
+@test "it runs as the nonroot user" {
+  run -0 docker image inspect --format '{{.Config.User}}' "$PEPYS_IMAGE"
+
+  assert_output nonroot
+}
+
+@test "it holds each program as a read only executable that root owns" {
   local program
 
-  for program in pepys-host pepys-ingest pepys-api; do
-    run_probe "$PEPYS_IMAGE" "$program" "/usr/local/bin/$program" > "$tree/$program.json"
+  list_filesystem "$PEPYS_IMAGE" > "$tree/filesystem"
 
-    assert_equal "$(jq -r .uid "$tree/$program.json")" 65532
-    assert_equal "$(jq -r .gid "$tree/$program.json")" 65532
-    assert_equal "$(jq -r --arg p "/usr/local/bin/$program" '.paths[$p].mode' "$tree/$program.json")" 555
+  for program in pepys-host pepys-ingest pepys-api; do
+    run -0 grep -x -- "-r-xr-xr-x 0 usr/local/bin/$program" "$tree/filesystem"
   done
 }
 
 @test "it lets the nonroot user read the modules and keeps them read only" {
-  # COPY makes /modules itself 0755 whatever --chmod says; root owns it, so the user cannot write it
-  run_probe "$PEPYS_IMAGE" pepys-host /modules /modules/ledger /modules/consumers.json /modules/ledger/0123abcd.wasm \
-    > "$tree/modules.json"
+  list_filesystem "$PEPYS_IMAGE" > "$tree/filesystem"
 
-  jq -S .paths "$tree/modules.json" | diff - <(
-    jq -S . << 'JSON'
-{
-  "/modules": { "owner": 0, "mode": "755" },
-  "/modules/ledger": { "owner": 0, "mode": "555" },
-  "/modules/consumers.json": {
-    "owner": 0,
-    "mode": "444",
-    "text": "{\"consumers\":[{\"name\":\"ledger\",\"module\":\"ledger/0123abcd.wasm\"}]}\n"
-  },
-  "/modules/ledger/0123abcd.wasm": {
-    "owner": 0,
-    "mode": "444",
-    "text": "module bytes for the image test\n"
-  }
-}
-JSON
-  )
+  # consumers.json and at least one module, each owned by root and readable by everyone
+  run -0 grep -E '^-r--r--r-- 0 modules/consumers\.json$' "$tree/filesystem"
+  run -0 grep -E '^-r--r--r-- 0 modules/.+\.wasm$' "$tree/filesystem"
+
+  # no entry under modules/ belongs to another user, and none has a write bit
+  # shellcheck disable=SC2016 # the dollar signs are awk's fields
+  run -0 awk '$3 ~ /^modules\// && $3 != "modules/" && ($2 != 0 || substr($1, 3, 1) == "w" || substr($1, 6, 1) == "w" || substr($1, 9, 1) == "w") { print; bad = 1 } END { exit bad }' "$tree/filesystem"
+  refute_output
 }

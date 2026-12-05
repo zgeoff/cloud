@@ -22,9 +22,9 @@ deletes data or cannot be undone needs the owner's approval of its exact effect.
    Read every replace and delete. If the preview changes the tailnet policy, ask the owner to review
    the diff first, because Pulumi replaces the whole policy file.
 
-3. Merge it. Once CI passes on `main`, the `Deploy prod` workflow checks drift from the deployed
-   revision, previews, applies and checks drift again, unless its guard holds the plan. To read its
-   run or answer a held one, see [the prod apply job](./prod-apply.md).
+3. Merge it. Once CI passes on `main`, the `release` job of the `Main` workflow checks drift from
+   the deployed revision, previews, applies and checks drift again, unless its guard holds the plan.
+   To read its run or answer a held one, see [the prod apply job](./prod-apply.md).
 4. Link the run on the PR or issue. Its log holds both drift results.
 
 Pass Pulumi flags after `--`, such as `bun run preview -- --diff`.
@@ -33,9 +33,9 @@ Pass Pulumi flags after `--`, such as `bun run preview -- --diff`.
 
 Apply by hand only for what the job cannot do, such as a first apply before the job is set up.
 
-**CAUTION:** Check that no `Deploy prod` run is in progress first
-(`gh run list --workflow deploy-prod.yml --status in_progress`). Two applies at once race on the
-stack.
+**CAUTION:** Check that no `Main` run is in progress first
+(`gh run list --workflow main.yml --event push --status in_progress`). Two applies at once race on
+the stack.
 
 1. Check the baseline from a clean checkout of the revision at the tag `deployed/prod`, or of the
    last revision applied by hand:
@@ -104,16 +104,16 @@ bash scripts/switch-geoffcloud.sh --stop-ordinary-page-imps  # switch in the hug
 
 1. It refuses a branch other than `main`, uncommitted changes, a `main` behind `origin/main`, or any
    git command that fails.
-2. It refuses a commit that no green NixOS checks run on `main` and no green `nixos` check of its
-   merged pull request covers, as [Check the host before a switch](#check-the-host-before-a-switch)
-   describes. `--build-only` skips this gate, because it reaches no host.
+2. It refuses a commit that no green push or scheduled `Main` run on `main` covers, as
+   [Check the host before a switch](#check-the-host-before-a-switch) describes. `--build-only` skips
+   this gate, because it reaches no host.
 3. It refuses a commit whose atc daemon pin is another atc major release than a running atc gateway
    pod's image, because atc breaks the daemon protocol only in a major release and the daemon
    handshake does not catch the break. It also stops when it finds no gateway pod, and checks again
    before the activation. For an atc major bump, first review and merge the pull request that pins
-   the atc-gateway images' digests. The atc-gateway images workflow opens it once it publishes the
-   images. Let the `Deploy prod` workflow roll it out, then switch. `--build-only` skips this gate
-   too.
+   the atc-gateway images' digests. The `pin-atc-gateway-images` job of the `Main` workflow opens it
+   once the `images` job publishes the images. Let the `release` job of the `Main` workflow roll it
+   out, then switch. `--build-only` skips this gate too.
 4. It refuses a commit whose impd, the imp-host image's release, is a major release that a running
    nixie pod refuses, because nixie then retries its start without end while every host check
    passes. It also stops when it finds no nixie pod. A nixie pod accepts the major of its imp
@@ -171,12 +171,12 @@ bash scripts/switch-geoffcloud.sh --stop-ordinary-page-imps  # switch in the hug
     short. Reboot the host, which reserves the whole pool early in boot, then run the switch again.
 14. It pushes the tag `deployed/host` on `origin` to the switched commit and prints
     `== deployed/host moved to <commit>`. The tag marks the commit the host runs, as `deployed/prod`
-    marks the commit the `Deploy prod` workflow applied, so a change that reaches prod only through
-    a switch counts as shipped once the host runs it. A switch that fails any earlier step leaves
-    the tag where it was. The push forces the tag, because the last activation decides what the host
-    runs, even when it activates an older commit. When `origin` refuses the push, the script exits
-    with git's code and prints the `git push --force origin <commit>:refs/tags/deployed/host` that
-    moves the tag by hand.
+    marks the commit the `release` job of the `Main` workflow applied, so a change that reaches prod
+    only through a switch counts as shipped once the host runs it. A switch that fails any earlier
+    step leaves the tag where it was. The push forces the tag, because the last activation decides
+    what the host runs, even when it activates an older commit. When `origin` refuses the push, the
+    script exits with git's code and prints the
+    `git push --force origin <commit>:refs/tags/deployed/host` that moves the tag by hand.
 
 A timer on the host checks every hour whether it runs an older system or imp than the latest green
 NixOS checks run on `main`, and after a day of that the `HostBehindLatestBuild` alert fires, as
@@ -204,54 +204,41 @@ snapshot of the working tree's tracked and unignored files. Its Nix store is the
 
 ### Check the host before a switch
 
-The NixOS checks gate the switch; the merge does not wait for them. The `NixOS checks` workflow runs
-on `main` every night and on each dispatch, on `main` or on a branch. It also runs on each push to a
-pull request that changes an input of the checks, a release bump included, so a break shows before
-the merge. The switch counts such a run only in the cases below. A Renovate pull request starts no
-run; the nightly run checks its bump.
+The NixOS checks gate the switch; the merge does not wait for them. They run in the `nixos-checks`
+job of the `Main` workflow, on each push to `main` that changes an input of the checks (the
+`nixos-checks` entry of [`ci.yml`](../../.github/ci.yml) lists them) and every night. A dispatch
+runs them too, but a dispatch covers nothing, whichever branch it names, because the switch reads
+only a push or scheduled run. A pull request runs none of them, a release bump included, so a break
+shows after the merge. A Renovate pull request starts no run; the nightly run checks its bump.
 
-A run builds nothing, and passes, when a green run already covers its commit or built the same
-derivations:
+A green push or scheduled `Main` run on `main` covers its own commit and every later commit that
+changes no input of the checks. A newer push waits behind the run in progress and replaces a run
+that is already waiting, so a replaced commit gets its checks from the next push run that contains
+it. A build substitutes the store paths it needs from `main`'s Actions cache of the paths that
+cache.nixos.org does not serve, and a build on a push replaces that cache.
 
-- A green scheduled or dispatched run on `main` covers every later commit that changes no input of
-  the checks, which the `nixos` gate of [`gates.yml`](../../.github/gates.yml) lists.
-- The green `nixos` check of the merged pull request that produced a commit also covers it, when no
-  input of the gate differs between the pull request's head and the commit. One gap is accepted: an
-  input change on `main` that was reverted before the merge.
-- An earlier run, wherever it ran, built and passed the same derivations with the same workflow and
-  build scripts. The skipped run's summary links it.
+To switch before a run covers the commit:
 
-A dispatch with `-f force=true` always builds.
-
-A newer run on the same ref cancels the older one, on `main` as on a branch or pull request. On
-`main`, the newer run checks the newest commit, which is the one a switch takes. A newer run on a
-later commit never covers the cancelled run's commit, because a run covers only its own commit and
-later ones. A build substitutes the store paths it needs from `main`'s Actions cache of the paths
-that cache.nixos.org does not serve, and a build on `main` replaces that cache.
-
-To switch before the nightly run covers the commit:
-
-1. Start a run on `main`:
+1. Find the push run of the commit's merge, and wait for it:
 
    ```sh
-   gh workflow run nixos-checks.yml --ref main
-   ```
-
-2. Find the run's id, the first column of the newest `workflow_dispatch` row, and wait for it:
-
-   ```sh
-   gh run list --workflow nixos-checks.yml --branch main --limit 3
+   gh run list --workflow main.yml --branch main --event push --limit 5
    gh run watch <run_id> --exit-status
    ```
 
-   Expect exit 0. A failed run means the commit breaks a check: fix it in a PR before you switch. A
-   cancelled run means a newer run on `main`, such as the nightly run, took its place: run
-   `git pull`, then wait for the newest run that the list shows.
+   Expect exit 0. A failed run means the commit breaks a check: fix it in a PR before you switch.
+   When a job failed for a reason outside the commit, rerun it with
+   `gh run rerun <run_id> --failed`; a rerun keeps the run's push event, so it covers the commit
+   when it passes.
 
+2. When no push run of the commit exists, because a newer push replaced it, wait for the next push
+   run, or for the nightly run, which tests every check.
 3. Run `bash scripts/switch-geoffcloud.sh`. Expect its first line to be `== checked by <run url>`.
 
-`bash scripts/find-nixos-check-run.sh <commit>` prints the run or check run that covers a commit, or
-nothing.
+`bun run ops:main-run -- --tests nixos-checks` dispatches the checks on a branch, to see them pass
+before a merge. Its run never lets a switch through.
+
+`bash scripts/find-nixos-check-run.sh <commit>` prints the run that covers a commit, or nothing.
 
 ## Upgrade imp
 
@@ -302,10 +289,10 @@ order:
 2. [Switch the host](#switch-the-host). Expect the switch's nixie check to fail after the
    activation, because nixie still calls the old name. The switch then skips its image folder and
    huge page checks and the move of `deployed/host`.
-3. When `https://dash.impz.geoff.cloud/health` answers 200 from the tailnet, dispatch the held
-   `Deploy prod` run with `bun run ops:deploy-prod -- <full commit of main's tip>`. The guard holds
-   the run because the new URL replaces the fixed-name `nixie-backup-config`. The apply rolls nixie
-   to the new URL and runs the sandbox images job against it.
+3. When `https://dash.impz.geoff.cloud/health` answers 200 from the tailnet, apply the held plan
+   [by hand](./workflows.md#apply-by-hand). The guard holds the run because the new URL replaces the
+   fixed-name `nixie-backup-config`. The apply rolls nixie to the new URL and runs the sandbox
+   images job against it.
 4. Check that nixie's `/health/ready` reports every part ready. Then run the two checks the switch
    skipped, `bash scripts/check-impd-image-dirs.sh geoffcloud` and
    `bash scripts/check-hugetlb-pool.sh geoffcloud`, and move the tag with

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The Deploy prod job's hold on the prod lock (hold-prod-lock.sh), before its first Pulumi step and
+# The `release` job's hold on the prod lock (hold-prod-lock.sh), before its first Pulumi step and
 # after its last. The holder is `deploy-prod <RUN_ID>`, with no attempt, so a re-run of a run whose
 # runner died holding the lock takes that hold back rather than waiting for it to run out.
 #

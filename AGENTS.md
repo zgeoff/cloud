@@ -132,11 +132,13 @@ docs/
 - The script holds a switch whose activation would stop or restart k3s, because nixie can stay down
   for minutes after it. Pass `--allow-k3s-restart` only in a planned k3s window that the owner
   approved.
-- The NixOS checks gate the switch, not the merge: the script refuses a commit unless a green
-  `NixOS checks` run on `main` covers it, or the merged pull request that produced it has a green
-  `nixos` check and no NixOS input differs between that PR's head and the commit. Dispatch a run
-  with `gh workflow run nixos-checks.yml --ref main` when neither covers the commit, and never
-  switch around the gate.
+- The NixOS checks gate the switch, not the merge: the script refuses a commit unless a green push
+  or scheduled `Main` run on `main` covers it, which is the run of the commit, or of an ancestor
+  with no NixOS input changed since. The checks run in the `nixos-checks` job of that run, after the
+  merge, so a switch waits for the merge's run. A dispatched run covers nothing: when no run covers
+  the commit, follow
+  [Check the host before a switch](docs/runbooks/workflows.md#check-the-host-before-a-switch), and
+  never switch around the gate.
 - Before a switch that changes imp, copy impd's database with
   `bash scripts/copy-impd-db.sh <label>`. It takes a `VACUUM INTO` copy inside imp-host while impd
   runs, and records its integrity check, schema migration and imp version in `COPY-INFO`. Never tar
@@ -149,14 +151,14 @@ docs/
 
 - Preview every live change first. Pulumi's `Acl` replaces the whole Tailscale policy file, so get
   the owner's review of the diff before an apply that changes it.
-- The `Deploy prod` workflow applies each merged change to a Pulumi input once CI passes on `main`,
-  bracketed by drift checks. See `docs/runbooks/prod-apply.md` for its runs. Its guard holds a run
-  for any of these:
+- The `release` job of the `Main` workflow applies each merged change to a Pulumi input once every
+  test job of the run passed on `main`, bracketed by drift checks. See `docs/runbooks/prod-apply.md`
+  for its runs. Its guard holds a run for any of these:
   - a delete, a replace, or any other operation that isn't a create, an update or a refresh, apart
     from the one replace the next paragraph describes
   - a change to the tailnet policy, the VM, the cloud firewall, a tunnel's routes, a DNS record or
     the gateway's Access policy
-  - a failed drift check, for a manual dispatch
+  - a failed drift check
 
   A merge that changes only `deploy/nixie/secrets.sops.yaml` applies with no manual dispatch. Its
   plan replaces nixie's Secrets. Pulumi generates their names, because the infra code sets no
@@ -167,7 +169,10 @@ docs/
   `deleteBeforeReplace: true`, or its replacement fails on the taken name. For the reason, see
   [the apply job](docs/architecture/infrastructure-as-code.md#the-apply-job).
 
-- Never run `bun run up` while a `Deploy prod` run is in progress.
+- An apply, by the job or by hand, ships the images that `infra/Pulumi.prod.yaml` pins. The `Main`
+  run opens a pull request that pins the files, pepys and boxxy images the run built, as
+  [The images an apply ships](docs/runbooks/prod-apply.md#the-images-an-apply-ships) says.
+- Never run `bun run up` while the `release` job of a `Main` run of a push is running.
 - Apply by hand inside the same bracket, in this order, and record both drift results:
   1. `bun run drift` from a clean checkout of the `deployed/prod` tag.
   2. `bun run preview -- --refresh` from a clean `main`. Expect only the reviewed changes.

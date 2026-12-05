@@ -2,8 +2,10 @@
 # The files image test: it writes the build context with scripts/write-files-image-context.sh,
 # builds the image on the pinned distroless base under a tag that carries a random per-run id, runs
 # the files-image suites (images/files/files-image.bats) with FILES_IMAGE and FILES_RUN set, and
-# removes the image and the context after. When the build fails it prints the build log and
-# exits 1. The files image workflow runs it as `bun run test:files-image`, after `bun install`.
+# removes the image and the context after. With KEEP_IMAGE_AS set to a name, it also tags the
+# tested image by that name and keeps that tag, so a later step pushes the bytes that the suites ran
+# against. When the build fails it prints the build log and exits 1. The main run runs it as
+# `bun run test:files-image`, after `bun install`.
 #
 #   bash images/files/run-image-tests.sh
 set -euo pipefail
@@ -27,4 +29,7 @@ if ! {
   exit 1
 fi
 echo "built $FILES_IMAGE"
+if [ -n "${KEEP_IMAGE_AS:-}" ]; then
+  docker tag "$FILES_IMAGE" "$KEEP_IMAGE_AS"
+fi
 bash scripts/run-bats.sh files-image

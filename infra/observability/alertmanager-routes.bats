@@ -1,16 +1,13 @@
 #!/usr/bin/env bats
 # bats file_tags=suite:alert-rules
-# Test for the route and receivers build-alertmanager-values.ts builds, in the pinned Alertmanager:
-# each case posts alerts to its API, with the mention template render-mention-template.ts renders
-# for an invented user beside the config, and compares what Alertmanager posts to the Discord
-# webhook stand-in. Alertmanager holds a new group for 1 s in place of production's 30 s, which the
-# builder's own test pins.
+# Test for the route and receivers build-alertmanager-values.ts builds, in the pinned amtool: `amtool
+# config routes test` names the receivers that each label set reaches, and `amtool template render`
+# renders each receiver's title and content, with the mention template render-mention-template.ts
+# renders for an invented user beside the config. Nothing starts Alertmanager or posts to a webhook:
+# the builder's own test pins the timings and the other fields.
 #
 #   bash scripts/run-bats.sh alert-rules
 #   CASE='mention' bash scripts/run-bats.sh alert-rules
-
-# Alertmanager posts after its group wait and the first case pulls its image on a cold cache
-export BATS_TEST_TIMEOUT=240
 
 setup_file() {
   load '../../scripts/src/test-utils/bats/setup'
@@ -18,57 +15,97 @@ setup_file() {
 
 setup() {
   load '../../scripts/src/test-utils/bats/setup'
-  load '../../scripts/src/test-utils/shell/wait-for.sh'
-  load '../../scripts/src/test-utils/shell/start-alertmanager.sh'
-  load '../../scripts/src/test-utils/shell/start-stub-discord-webhook.sh'
+  load '../../scripts/src/test-utils/shell/alert-tools.sh'
+  use_alert_tools
   # fixed, so the files the cases write do not depend on the caller's umask
   umask 022
   repo="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   tree="$BATS_TEST_TMPDIR"
 }
 
-# setup_test <tree>: the config and the mention template as the repo's builders write them, the
-# Discord stand-in, and Alertmanager on a loopback port
+teardown() {
+  stop_timeout_watchdog
+}
+
+# setup_test <tree>: the config and the mention template as the repo's builders write them, and a
+# file for the webhook URL that the config names
 setup_test() {
   local tree="$1"
-  mkdir -p "$tree/config" "$tree/alertmanager" "$tree/discord"
+  mkdir -p "$tree/config"
   (cd "$repo" && TREE="$tree" bun -e "
     import { buildAlertmanagerValues } from './infra/observability/build-alertmanager-values.ts';
     import { renderMentionTemplate } from './infra/observability/render-mention-template.ts';
     const tree = process.env.TREE ?? '';
-    const alertmanager = buildAlertmanagerValues({ secretName: 'alertmanager-discord', file: '/config/webhook-url', mentionTemplateFile: '/config/mention.tmpl' }, { groupWait: '1s' });
+    const alertmanager = buildAlertmanagerValues({ secretName: 'alertmanager-discord', file: tree + '/config/webhook-url', mentionTemplateFile: tree + '/config/mention.tmpl' }, { groupWait: '1s' });
     await Bun.write(tree + '/config/alertmanager.json', JSON.stringify(alertmanager.config));
     await Bun.write(tree + '/config/mention.tmpl', renderMentionTemplate('100000000000000001'));
   ")
-  start_stub_discord_webhook "$tree/discord"
-  printf 'http://127.0.0.1:%s/api/webhooks/1234/example-token' "$(cat "$tree/discord/port")" > "$tree/config/webhook-url"
-  start_alertmanager "$tree/alertmanager" "$tree/config"
+  printf 'http://discord.example.invalid/api/webhooks/1234/example-token' > "$tree/config/webhook-url"
 }
 
-# each step safe when setup_test or the case stopped before it
-teardown() {
-  stop_timeout_watchdog
-  docker rm -f "$(cat "$tree/alertmanager/container" 2> /dev/null)" > /dev/null 2>&1 || true
-  kill "$(cat "$tree/discord/pid" 2> /dev/null)" 2> /dev/null || true
+# route_to <tree> <label=value>...: the receivers the label set reaches
+route_to() {
+  local tree="$1"
+  shift
+  amtool config routes test --config.file="$tree/config/alertmanager.json" "$@"
 }
 
-@test "it posts a critical alert to discord twice once with a mention of the user and a warning once with no mention" {
+# render <tree> <receiver index> <title or content> <alert name> <namespace>: a receiver's field,
+# rendered for a group of one firing alert
+render() {
+  local tree="$1" index="$2" field="$3"
+  jq -n --arg name "$4" --arg namespace "$5" '{
+    receiver: "case", status: "firing",
+    alerts: [{ status: "firing", labels: { alertname: $name, namespace: $namespace }, annotations: {} }],
+    groupLabels: { namespace: $namespace }, commonLabels: { alertname: $name, namespace: $namespace },
+    commonAnnotations: {}, externalURL: "http://alertmanager.example.invalid"
+  }' > "$tree/data.json"
+  amtool template render --template.glob="$tree/config/mention.tmpl" --template.data="$tree/data.json" \
+    --template.text="$(jq -r ".receivers[$index].discord_configs[0].$field" "$tree/config/alertmanager.json")"
+}
+
+@test "it routes a critical alert to discord twice, with and without the mention, and a warning once" {
   setup_test "$tree"
 
-  curl -fsS -o /dev/null -H 'Content-Type: application/json' --data @- "$(cat "$tree/alertmanager/url")/api/v2/alerts" << 'EOF'
-[{"labels":{"alertname":"ImpHostDown","severity":"critical","namespace":"imp"},"annotations":{"summary":"imp-host has not answered for 5m."}},
-{"labels":{"alertname":"NixieDegraded","severity":"warning","namespace":"nixie"},"annotations":{"summary":"nixie reports a slow dependency."}}]
-EOF
-  wait_for 90 "Alertmanager to post the three messages" test -f "$tree/discord/bodies/3.json"
+  run -0 route_to "$tree" severity=critical alertname=ImpHostDown namespace=imp
+  assert_output 'discord-critical,discord'
 
-  jq -c '{ content, title: .embeds[0].title }' "$tree"/discord/bodies/*.json > "$tree/posts"
-  LC_ALL=C sort "$tree/posts" > "$tree/out"
-  run -0 diff - "$tree/out" << 'EOF'
-{"content":"","title":"[FIRING:1] ImpHostDown in imp"}
-{"content":"","title":"[FIRING:1] NixieDegraded in nixie"}
-{"content":"<@100000000000000001>","title":"[FIRING:1] ImpHostDown in imp"}
-EOF
-  refute [ -e "$tree/discord/unexpected" ]
+  run -0 route_to "$tree" severity=warning alertname=NixieDegraded namespace=nixie
+  assert_output 'discord'
+}
+
+@test "it routes the watchdog and the info inhibitor to the null receiver" {
+  setup_test "$tree"
+
+  run -0 route_to "$tree" severity=none alertname=Watchdog
+  assert_output 'null'
+  run -0 route_to "$tree" severity=none alertname=InfoInhibitor
+  assert_output 'null'
+}
+
+@test "it routes each sign in alert to its own receiver, and a critical one beside the discord one" {
+  setup_test "$tree"
+
+  run -0 route_to "$tree" severity=warning alertname=ATCGatewayInvalidSignInRequests
+  assert_output 'discord-sign-in'
+  run -0 route_to "$tree" severity=info alertname=ATCGatewayOwnerSignedIn
+  assert_output 'discord-sign-in'
+}
+
+@test "it renders the mention of the user in the critical receiver and none in the other" {
+  setup_test "$tree"
+
+  run -0 render "$tree" 2 content ImpHostDown imp
+  assert_output '<@100000000000000001>'
+  run -0 jq -r '.receivers[1].discord_configs[0].content // ""' "$tree/config/alertmanager.json"
+  assert_output ''
+}
+
+@test "it renders the title of a critical alert from its name and namespace" {
+  setup_test "$tree"
+
+  run -0 render "$tree" 2 title ImpHostDown imp
+  assert_output '[FIRING:1] ImpHostDown in imp'
 }
 
 @test "it cuts the title of an alert with a long name and namespace within discords 256 runes" {
@@ -77,18 +114,8 @@ EOF
   name="$(printf 'é%.0s' $(seq 300))"
   namespace="$(printf 'n%.0s' $(seq 100))"
 
-  jq -n --arg name "$name" --arg namespace "$namespace" '[{
-    labels: { alertname: $name, severity: "warning", namespace: $namespace, pod: ("p" * 200), container: ("c" * 200) },
-    annotations: { summary: "A long alert." }
-  }]' > "$tree/alert.json"
-  curl -fsS -o /dev/null -H 'Content-Type: application/json' --data @"$tree/alert.json" "$(cat "$tree/alertmanager/url")/api/v2/alerts"
-  wait_for 90 "Alertmanager to post the message" test -f "$tree/discord/bodies/1.json"
+  run -0 render "$tree" 1 title "$name" "$namespace"
 
-  jq -r '.embeds[0].title' "$tree/discord/bodies/1.json" > "$tree/out"
-  printf '[FIRING:1] %s in %s\n' "${name:0:150}" "${namespace:0:63}" > "$tree/expected"
-  run -0 diff "$tree/expected" "$tree/out"
-  run -0 jq '.embeds[0].title | length' "$tree/discord/bodies/1.json"
-  assert_output 228
-  run -0 docker logs "$(cat "$tree/alertmanager/container")"
-  refute_output --partial 'Truncated'
+  assert_output "[FIRING:1] ${name:0:150} in ${namespace:0:63}"
+  assert_equal "${#output}" 228
 }

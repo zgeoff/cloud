@@ -242,9 +242,9 @@ pkgs.testers.runNixOSTest {
         machine.succeed("rm -r /run/stub-discord/requests /run/stub-discord/bodies")
 
 
-    with subtest("it waits while a Deploy prod run holds the prod lock, then checks and posts no drift alert"):
+    with subtest("it waits while a `release` job run holds the prod lock, then checks and posts no drift alert"):
         machine.succeed(f"chmod 0755 {plugin}")
-        # a Deploy prod run's hold that runs out 10 s from now, so the check's first ask finds it held
+        # a `release` job run's hold that runs out 10 s from now, so the check's first ask finds it held
         machine.succeed(
             "${pkgs.jq}/bin/jq --arg now \"$(date -u -d '-5990 seconds' +%Y-%m-%dT%H:%M:%S.000000Z)\" "
             "'.spec = {holderIdentity: \"deploy-prod 4321\", leaseDurationSeconds: 6000, acquireTime: $now, renewTime: $now}' "

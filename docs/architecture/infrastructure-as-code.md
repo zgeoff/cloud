@@ -121,7 +121,7 @@ flowchart LR
   F -->|yes| D1["drift check<br>at deployed/prod"]
   D1 --> P["refreshed preview<br>of the commit"]
   P --> G{"guard"}
-  G -->|hold| H["end the run as held,<br>wait for a manual dispatch"]
+  G -->|hold| H["end the run as held,<br>wait for a manual apply"]
   H -.-> U
   G -->|pass| U["apply"]
   U --> D2["drift check<br>at the commit"]
@@ -137,6 +137,11 @@ its parent, so a run that GitHub dropped from the queue loses nothing: the next 
 change since the tag. A commit that is already at or behind the tag skips, and a tag outside the
 commit's history fails the run, because only a person can say which revision is live. A person sets
 the tag once, at the last revision applied by hand.
+
+The job applies `infra/Pulumi.prod.yaml` as committed, with the images it pins. The run's
+`store-images` job pushes the files, pepys and boxxy images that its tests ran, and when an image's
+own inputs changed, the `pin-atc-gateway-images` job opens a pull request that pins the new digests.
+The merge of that pull request rolls the service.
 
 GitHub environments here offer branch policies and secrets but no required reviewers, so a guard on
 the plan takes the reviewer's place. It reads the refreshed preview and holds the apply on any of
@@ -167,15 +172,14 @@ only that file applies without a person. A merge that changes `deploy/nixie/conf
 nixie's backup job keeps a copy of the file in the ConfigMap `nixie-backup-config`, which the
 restore Job looks up by name, so the program sets that name and the guard holds the replace.
 
-A held run ends as held, not failed: the job succeeds, writes the revision to dispatch in its
-summary, Discord gets the hold, and the next push's run takes its turn. A manual dispatch of the
-workflow on `main` applies whatever its own preview plans, so read the held plan before you dispatch
-one. The dispatch applies only once CI has passed on main's tip, because a dispatch skips the
-trigger that waits for CI. A later push gets its own run, which applies when its own plan passes the
-guard. Until someone applies or reverts the held change, though, that plan still includes the
-change, because the tag sits behind it and the preview covers the whole stack. The later run
-therefore ends held too. A failed apply or a failed second drift check leaves the tag where it was,
-so the next run's first drift check fails and holds until a person repairs the stack.
+A held run ends as held, not failed: the job succeeds, writes the held revision in its summary,
+Discord gets the hold, and the next push's run takes its turn. Read the held plan before you
+[apply it by hand](../runbooks/workflows.md#apply-by-hand). A later push gets its own run, which
+applies when its own plan passes the guard. Until someone applies or reverts the held change,
+though, that plan still includes the change, because the tag sits behind it and the preview covers
+the whole stack. The later run therefore ends held too. A failed apply or a failed second drift
+check leaves the tag where it was, so the next run's first drift check fails and holds until a
+person repairs the stack.
 
 After the tag moves, the job checks that the applied commit's nixie client still speaks the API of
 the nixie it deployed. It waits for nixie's rollout, then sends nixie a few calls through the k3s
@@ -211,15 +215,15 @@ order. The job runs its own scripts from the workflow's revision and takes only 
 from the commit it applies, because GitHub runs `main`'s copy of the workflow for every run, and an
 older commit's scripts might not match it.
 
-The decision counts every commit since the tag that touches a Pulumi input, meaning a path in the
-`prod-apply` gate of the repo's path-gate manifest, and never compares the two trees. A commit that
-reverts an input change while that change applies therefore still gets its own apply, and a decision
-of nothing to apply stays right after the tag moves forward.
+The decision counts every commit since the tag that touches a Pulumi input, meaning a path under
+`infra`, `deploy`, `provider`, `sdk` or `packages/topology`, and never compares the two trees. A
+commit that reverts an input change while that change applies therefore still gets its own apply,
+and a decision of nothing to apply stays right after the tag moves forward.
 
-A push to `main` cancels the CI run of the push before it, as on a pull request, and a cancelled CI
-run starts no apply. The next push's run holds the cancelled commit's changes, because its decision
-counts every commit since the tag. CI's group never holds the apply job, so a new push never cancels
-an apply in progress.
+The `Main` run of a push waits behind the run in progress, and a third push replaces a run that
+still waits, so a replaced commit gets no apply of its own. The next run holds its changes, because
+that run's decision counts every commit since the tag. No `Main` run cancels another, so a new push
+never cancels an apply in progress.
 
 The job prints only each held step's op and resource name, never a resource's state, and its Pulumi
 runs suppress the stack outputs, because the repo and its logs are public.
@@ -235,11 +239,11 @@ HTTPS routes ([the tailnet](./network/tailnet.md)).
 Some writes stay with a person. The program copies each new `tag:imp` key into the `cloud` vault,
 and each new token of Grafana's MCP account into the `agents` vault. The job's account can write
 neither vault. A new key or token also replaces the command that copies it, and the guard holds that
-replace. A manual dispatch runs under the same account, so apply that change by hand, from a
-1Password session that can write the vault the plan writes
-([apply by hand](../runbooks/workflows.md#apply-by-hand)). An apply with `GRAFANA_MCP_OP_TOKEN`
-unset skips the token's copy ([rotate a credential](../runbooks/workflows.md#rotate-a-credential)).
-A NixOS switch and an agent-image rollout run by hand ([workflows](../runbooks/workflows.md)).
+replace. The job's account cannot write them, so apply that change by hand, from a 1Password session
+that can write the vault the plan writes ([apply by hand](../runbooks/workflows.md#apply-by-hand)).
+An apply with `GRAFANA_MCP_OP_TOKEN` unset skips the token's copy
+([rotate a credential](../runbooks/workflows.md#rotate-a-credential)). A NixOS switch and an
+agent-image rollout run by hand ([workflows](../runbooks/workflows.md)).
 
 ## Guards
 

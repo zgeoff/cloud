@@ -19,39 +19,38 @@ metadata:
 
 ## Departures
 
-- Write each check as a job in cloud's own [`ci.yml`](../../../.github/workflows/ci.yml). Skip
-  the call to `bun-checks.yml` in the Jobs section of the `ci-design` skill.
-  `bun-checks.yml` has no input to set up Go, the Pulumi CLI or the backup and gateway images that
-  the fixture suites run, and it can't skip a check whose files a change leaves alone.
-- Skip a job through its gate in [`gates.yml`](../../../.github/gates.yml), which the `decide` job
-  reads. Skip the `changes` job that calls `paths-changed.yml`, from the Path filters section of
-  the `ci-design` skill. One `decide` job decides every gate in one run. On a push to main, it
-  compares the push with main's last green commit, so the checks that a cancelled run skipped still
-  run.
+Two workflows run cloud's CI: [`pr.yml`](../../../.github/workflows/pr.yml) on a pull request and
+[`main.yml`](../../../.github/workflows/main.yml) on a push to main, each night and on a dispatch.
+[`ci.yml`](../../../.github/ci.yml) holds the package scripts that both run and the `slow-tests`
+that `main.yml` picks.
+
+- Add a package script that every pull request must pass to `scripts` in `ci.yml`. The shared
+  `checks.yml` runs them in one step, in the order listed, with a read-only token. A script that
+  needs a tool installs it for itself, because a step's `PATH` change reaches only later steps.
+- Add a check that needs the pinned Nix image or a token that reads packages as a step of
+  [`nix-lint.yml`](../../../.github/workflows/nix-lint.yml). Both workflows call it.
+- Add a slow test as a job in `main.yml` and as an entry under `slow-tests` in `ci.yml`, with the
+  `run-when-changed` globs of every path the test reads. Gate the job on its own key in the
+  `pick-tests` output. `ci-config.test.ts` fails when the two lists differ or a glob matches no file.
+- Skip no job through a gate file, and add no `decide` job. `pick-tests` decides from `ci.yml`.
+- Run no slow test on a pull request. A change to a NixOS check's input gets its checks after the
+  merge, in the push run of `main.yml`.
+- Keep each job that applies or publishes in `main.yml`, gated on `github.event_name == 'push'`.
+  The `release` job runs in the `release` environment and needs every test job.
+- Publish the atc gateway images in the `store-images` job, from the checked-in tag in
+  `images/atc-gateway/versions.env`, and not from the run's commit. The gateway's tag is an atc
+  release, which the restore Jobs and the host switch read, and the registry holds each tag once.
+  The same job pushes the files, pepys and boxxy images under the commit.
+- Open the pull requests that pin new digests in the `pin-atc-gateway-images` job, as the release
+  check app, and merge them through `release-bump-merge.yml`. Never commit to `main` from a push
+  run, so each pin is a reviewed change that CI runs on, and the `release` job applies what `main`
+  holds.
+- Run the offline alert checks as steps of `nix-lint.yml`, outside `checks`. They need pinned tool
+  binaries from a cache, and `checks` can restore no cache.
 
 ## The required check
 
-The `main` ruleset requires one check: `pr / checks`, the `checks` job in
-[`ci.yml`](../../../.github/workflows/ci.yml). It needs every other job and always runs.
+The `main` ruleset requires one check: `pr / checks`, which the `pr` job of `pr.yml` reports. That
+job needs `checks` and `nix-lint`, always runs, and is the only job in `pr.yml` with a write token.
 
-- While cloud is public, each check runs as its own job, and `checks` passes only when each job
-  passed or its gate skipped it.
-- While cloud is private, the other jobs skip, because GitHub bills each job at least a minute.
-  `checks` runs every check as a step of its own, and skips the test of the other jobs' results.
-
-To add a gated check:
-
-1. Add the gate to [`gates.yml`](../../../.github/gates.yml).
-2. Name the gate in both calls of `ci:decide-ci-gates`
-   ([`decide-ci-gates.sh`](../../../scripts/decide-ci-gates.sh)): the one in the `decide` job and
-   the one in the decide step of `checks`. Add it to the `outputs` of the `decide` job.
-3. Add the job with `needs: decide`, and copy the `if:` of the `test-alert-rules` job with your
-   gate in place of `alert-rules`.
-4. Add the job to the `needs` of `checks`.
-5. Copy the job's steps into `checks`, each with an `if:` on `github.event.repository.private` and
-   `steps.decide.outputs.<gate> != 'false'`. Reuse the setup steps in `checks`.
-
-For a check with no gate, skip steps 1 and 2. In step 5, use
-`steps.decide.outputs.reused != 'true'` in place of the gate, as the `Format` step does, because `checks` skips its install when a green run has checked the same tree.
-
-Never make the `NixOS checks` workflow a required check. It blocks only the deploy to the host.
+Never make a `Main` job a required check. The `Main` workflow runs after the merge.

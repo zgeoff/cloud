@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The Deploy prod check job's verdict on the checks of nixie that the apply job runs with
+# The `deploy-check` job's verdict on the checks of nixie that the apply job runs with
 # continue-on-error once the apply is done, so a failed check fails this job and not the apply. It
 # reads NIXIE_API_CHECK and NIXIE_DOCTOR_CHECK, the outcomes of the apply job's steps `Check
 # nixie's API` and `Check nixie with its doctor`. It prints a line for each: success passes, and any

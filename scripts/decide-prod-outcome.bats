@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
 # bats file_tags=suite:scripts
 # Test for decide-prod-outcome.sh: it decides an apply of a plan the guard passes, ends a held plan
-# on a push as held with a notice and a summary line that name the revision to dispatch and exit 0,
-# decides an apply of a held plan on a manual dispatch, and fails on an empty or unknown verdict
+# as held with a notice and a summary line that name the revision to apply by hand and exit 0, and
+# fails on an empty or unknown verdict
 # and on a missing variable. Each case runs the script under `env -i` and compares its whole
 # stdout, stderr, step output and step summary.
 #
@@ -38,7 +38,7 @@ setup_test() {
 
   run -0 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" \
     GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
-    VERDICT=apply EVENT=workflow_run REVISION=2222222222222222222222222222222222222222 \
+    VERDICT=apply REVISION=2222222222222222222222222222222222222222 \
     bash "$script"
 
   refute_output
@@ -48,34 +48,19 @@ setup_test() {
   run -0 diff /dev/null "$tree/summary"
 }
 
-@test "it ends a held plan on a push as held and names the revision to dispatch" {
+@test "it ends a held plan as held and names the revision to apply by hand" {
   setup_test "$tree"
 
   run -0 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" \
     GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
-    VERDICT=hold EVENT=workflow_run REVISION=2222222222222222222222222222222222222222 \
+    VERDICT=hold REVISION=2222222222222222222222222222222222222222 \
     bash "$script"
 
-  assert_output '::notice::The guard held the apply. To apply this plan, dispatch Deploy prod on main with revision 2222222222222222222222222222222222222222.'
+  assert_output '::notice::The guard held the apply. To apply this plan, apply revision 2222222222222222222222222222222222222222 by hand: docs/runbooks/workflows.md#apply-by-hand.'
   refute_stderr
 
   run -0 diff - "$tree/output" <<< 'outcome=held'
-  run -0 diff - "$tree/summary" <<< 'The guard held the apply. To apply this plan, dispatch Deploy prod on main with revision 2222222222222222222222222222222222222222.'
-}
-
-@test "it decides an apply of a held plan on a manual dispatch" {
-  setup_test "$tree"
-
-  run -0 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" \
-    GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
-    VERDICT=hold EVENT=workflow_dispatch REVISION=2222222222222222222222222222222222222222 \
-    bash "$script"
-
-  refute_output
-  refute_stderr
-
-  run -0 diff - "$tree/output" <<< 'outcome=apply'
-  run -0 diff /dev/null "$tree/summary"
+  run -0 diff - "$tree/summary" <<< 'The guard held the apply. To apply this plan, apply revision 2222222222222222222222222222222222222222 by hand: docs/runbooks/workflows.md#apply-by-hand.'
 }
 
 @test "it fails when the guard gave no verdict" {
@@ -83,7 +68,7 @@ setup_test() {
 
   run -1 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" \
     GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
-    EVENT=workflow_dispatch REVISION=2222222222222222222222222222222222222222 \
+    REVISION=2222222222222222222222222222222222222222 \
     bash "$script"
 
   refute_output
@@ -98,7 +83,7 @@ setup_test() {
 
   run -1 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" \
     GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
-    VERDICT=Apply EVENT=workflow_run REVISION=2222222222222222222222222222222222222222 \
+    VERDICT=Apply REVISION=2222222222222222222222222222222222222222 \
     bash "$script"
 
   refute_output
@@ -113,7 +98,7 @@ setup_test() {
 
   run -2 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" \
     GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
-    VERDICT=hold EVENT=workflow_run \
+    VERDICT=hold \
     bash "$script"
 
   refute_output

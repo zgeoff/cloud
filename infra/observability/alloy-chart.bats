@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # bats file_tags=suite:alert-rules
-# Test for the Alloy chart as the repo configures it: the pinned Helm renders the chart that
+# Test for the Alloy chart as the repo configures it: the pinned Helm, with no Docker, renders the chart that
 # alloy-chart.ts pins with the values build-alloy-values.ts builds, as Pulumi's Chart does. One case
 # checks that the chart creates no ConfigMap and mounts Alloy's config from the ConfigMap the values
 # name, which Pulumi creates and names itself. The other checks the Alloy container's command, which
@@ -18,11 +18,12 @@ setup_file() {
 
 setup() {
   load '../../scripts/src/test-utils/bats/setup'
+  load '../../scripts/src/test-utils/shell/alert-tools.sh'
+  use_alert_tools
   # fixed, so the files the cases write do not depend on the caller's umask
   umask 022
   repo="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   tree="$BATS_TEST_TMPDIR"
-  helm_image='alpine/helm:3.19.0@sha256:aef9b56f64e866207d9591d0abd8f6d767b36aadd12edf68f8a719716d9d29c9'
   # the sha256 of the chart archive at alloy-chart.ts's version, so a moved release fails the case
   chart_digest='bfdda6cb770c3526444897b9cb5a4fb33711c608d364d9e7857ec699a2fff4fb'
 }
@@ -32,18 +33,18 @@ teardown() {
 }
 
 # run_in_case <tree> <command>...: <command> with none of the caller's environment, so a
-# DOCKER_HOST or DOCKER_CONTEXT never picks the daemon, and with PATH, HOME and TMPDIR in the tree
+# HELM_* variable changes the render, and with PATH, HOME and TMPDIR in the tree
 run_in_case() {
   local tree="$1"
   shift
   env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" TREE="$tree" "$@"
 }
 
-# run_helm <tree> <arg>...: the pinned Helm as the caller's user, with the case tree at /work
+# run_helm <tree> <arg>...: the pinned Helm that scripts/install-alert-tools.ts installs
 run_helm() {
   local tree="$1"
   shift
-  run_in_case "$tree" docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$tree:/work" -w /work "$helm_image" "$@"
+  run_in_case "$tree" helm "$@"
 }
 
 # setup_test <tree>: the case's bin, home and tmp folders, with the tools the case runs linked into
@@ -52,7 +53,7 @@ run_helm() {
 setup_test() {
   local tree="$1" tool
   mkdir "$tree/bin" "$tree/home" "$tree/tmp" "$tree/chart"
-  for tool in bun docker jq; do
+  for tool in bun helm jq; do
     ln -s "$(command -v "$tool")" "$tree/bin/$tool"
   done
   (cd "$repo" && run_in_case "$tree" bun -e "
@@ -62,7 +63,6 @@ setup_test() {
     await Bun.write(tree + '/chart.json', JSON.stringify(alloyChart));
     await Bun.write(tree + '/values.json', JSON.stringify(buildAlloyValues('alloy-config-1a2b3c4d')));
   ")
-  run_in_case "$tree" docker pull -q "$helm_image" > /dev/null
   cp "$repo/infra/observability/$(jq -r .chart "$tree/chart.json" | sed 's#^\./observability/##')" "$tree/chart/"
   (cd "$tree/chart" && echo "$chart_digest  $(basename "$(jq -r .chart "$tree/chart.json")")" | sha256sum -c --quiet)
 }
@@ -70,8 +70,8 @@ setup_test() {
 @test "it renders no configmap and mounts alloys config from the configmap the values name" {
   setup_test "$tree"
 
-  run -0 --separate-stderr run_helm "$tree" template alloy "/work/chart/$(ls "$tree/chart")" --namespace observability \
-    -f /work/values.json
+  run -0 --separate-stderr run_helm "$tree" template alloy "$tree/chart/$(ls "$tree/chart")" --namespace observability \
+    -f "$tree"/values.json
 
   assert_equal "$stderr" ''
   printf '%s\n' "$output" > "$tree/chart.yaml"
@@ -103,8 +103,8 @@ EOF
 @test "it renders the alloy container with the entry script before the charts run arguments over the nodes log and storage directories" {
   setup_test "$tree"
 
-  run -0 --separate-stderr run_helm "$tree" template alloy "/work/chart/$(ls "$tree/chart")" --namespace observability \
-    -f /work/values.json --show-only templates/controllers/daemonset.yaml
+  run -0 --separate-stderr run_helm "$tree" template alloy "$tree/chart/$(ls "$tree/chart")" --namespace observability \
+    -f "$tree"/values.json --show-only templates/controllers/daemonset.yaml
 
   assert_equal "$stderr" ''
   printf '%s\n' "$output" > "$tree/daemonset.yaml"

@@ -11,11 +11,11 @@
 # webhook, in its environment, never on a command line, and the alert gets only the webhook. It
 # never prints a value.
 #
-# A Deploy prod run writes the state that the check reads, so a check during one would report the
+# A `release` job run writes the state that the check reads, so a check during one would report the
 # apply's own changes as drift. Both therefore hold the prod lock (hold-prod-lock.sh) while they
 # use the state. The unit takes it as root before this script, with hold-host-prod-lock.sh, which
 # writes the take's exit status to LOCK_STATUS_FILE, and releases it after. A status other than 0,
-# or no status, fails the run before the check, with the failed alert: 75 when a Deploy prod run
+# or no status, fails the run before the check, with the failed alert: 75 when a `release` job run
 # held the lock past the wait.
 #
 # The check runs under timeout, for CHECK_TIMEOUT seconds (default 2700), so a hung refresh ends
@@ -124,7 +124,7 @@ fi
 lock_status="$(cat "$LOCK_STATUS_FILE" 2> /dev/null || true)"
 case "$lock_status" in
   0) ;;
-  75) fail_run "a Deploy prod run held the prod lock past the wait" ;;
+  75) fail_run "a release job run held the prod lock past the wait" ;;
   '') fail_run "the run never took the prod lock" ;;
   *) fail_run "taking the prod lock failed (exit $lock_status)" ;;
 esac

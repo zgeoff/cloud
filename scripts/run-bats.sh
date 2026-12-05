@@ -6,7 +6,7 @@
 # group is scripts:
 #
 #   bash scripts/run-bats.sh                       # the scripts group
-#   bash scripts/run-bats.sh alert-rules           # bun run test:alert-rules
+#   bash scripts/run-bats.sh alert-rules           # bun run check:alerts
 #   CASE='<part of a title>' bash scripts/run-bats.sh alert-rules
 #
 # It runs bats from the repo root, as `bats --filter-tags suite:<group> --timing

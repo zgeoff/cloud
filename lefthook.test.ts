@@ -68,22 +68,6 @@ test('it passes the lint job before a push whose only TypeScript file is one oxl
 
   await $`git switch --quiet -c feature`.env(ctx.env).cwd(ctx.repo).quiet();
 
-  const scriptsSchema = z.object({ scripts: z.record(z.string(), z.string()) });
-  const fixtureText = readFileSync(join(ctx.repo, 'package.json'), 'utf8');
-  const repoText = readFileSync(join(import.meta.dir, 'package.json'), 'utf8');
-  const fixture = scriptsSchema.parse(JSON.parse(fixtureText));
-  const lintFiles = scriptsSchema.parse(JSON.parse(repoText)).scripts['lint:files'];
-
-  writeFileSync(
-    join(ctx.repo, 'package.json'),
-    `${JSON.stringify({
-      scripts: {
-        ...fixture.scripts,
-        'lint:files': `sh -c '${lintFiles} "$@" && echo lint:files >> ${ctx.ranLog}' lint:files`,
-      },
-    })}\n`,
-  );
-
   copyFileSync(join(import.meta.dir, '.oxlintrc.json'), join(ctx.repo, '.oxlintrc.json'));
   symlinkSync(join(import.meta.dir, 'node_modules'), join(ctx.repo, 'node_modules'));
   writeFileSync(join(ctx.repo, '.gitignore'), 'node_modules\n');
@@ -95,11 +79,22 @@ test('it passes the lint job before a push whose only TypeScript file is one oxl
     .cwd(ctx.repo)
     .quiet();
 
-  const result = await $`${ctx.lefthook} run pre-push`.env(ctx.env).cwd(ctx.repo).nothrow().quiet();
+  const result = await $`${ctx.lefthook} run pre-push 2>&1`
+    .env(ctx.env)
+    .cwd(ctx.repo)
+    .nothrow()
+    .quiet();
 
-  expect({ exitCode: result.exitCode, ran: readFileSync(ctx.ranLog, 'utf8') }).toStrictEqual({
+  const output = Bun.stripANSI(result.text());
+
+  expect({
+    exitCode: result.exitCode,
+    linted: /^✔️ lint \(/mu.test(output),
+    ran: readFileSync(ctx.ranLog, 'utf8'),
+  }).toStrictEqual({
     exitCode: 0,
-    ran: 'lint:files\ntest:related .claude/hooks/start.ts\n',
+    linted: true,
+    ran: 'test:related .claude/hooks/start.ts\n',
   });
 });
 
@@ -142,7 +137,7 @@ test('it leaves out each baseline job that one of its own pre-push jobs replaces
   });
 });
 
-test('it leaves out the baseline typecheck before a commit, beside its own typecheck job', async () => {
+test('it runs only its own typecheck job before a commit', async () => {
   const ctx = await setupTest();
 
   const bin = join(ctx.ranLog, '..', 'bin');
@@ -164,14 +159,11 @@ test('it leaves out the baseline typecheck before a commit, beside its own typec
 
   const output = Bun.stripANSI(result.text());
 
-  const excluded = [...output.matchAll(/(?<job>chex-\S+) \(skip\) name$/gmu)].map(
-    (match) => match.groups?.job,
-  );
-
-  expect({ exitCode: result.exitCode, excluded }).toStrictEqual({
-    exitCode: 0,
-    excluded: ['chex-typecheck'],
-  });
+  expect({
+    exitCode: result.exitCode,
+    chexTypecheck: output.includes('chex-typecheck'),
+    ran: readFileSync(ctx.ranLog, 'utf8'),
+  }).toStrictEqual({ exitCode: 0, chexTypecheck: false, ran: 'typecheck\n' });
 });
 
 test('it fails a push with the guard message when the chex baseline is not installed', async () => {
@@ -259,18 +251,10 @@ async function setupTest() {
   // each script a pre-push job runs records its name; files:branch is the real one
   const recorders = [
     'format:check',
-    'lint:files',
-    'lint:sh',
-    'lint:nix',
-    'lint:py',
-    'lint:actions',
     'check:pulumi-pins',
     'check:topology',
     'typecheck',
-    'test:related',
     'test:scripts',
-    'provider:check',
-    'check:sdk',
   ].map((name): [string, string] => [name, `echo ${name} >> ${ranLog}`]);
 
   writeFileSync(
@@ -281,6 +265,18 @@ async function setupTest() {
         ...Object.fromEntries(recorders),
       },
     })}\n`,
+  );
+
+  // the jobs that run a file of cloud's rather than a package script record their name the same way
+  mkdirSync(join(repo, 'scripts'));
+  mkdirSync(join(repo, 'provider'));
+  writeFileSync(join(repo, 'scripts/lint.sh'), `echo "lint:$1" >> ${ranLog}\n`);
+  writeFileSync(join(repo, 'scripts/check-sdk.sh'), `echo check:sdk >> ${ranLog}\n`);
+  writeFileSync(join(repo, 'provider/check.sh'), `echo provider:check >> ${ranLog}\n`);
+
+  writeFileSync(
+    join(repo, 'scripts/run-related-tests.ts'),
+    `import { appendFileSync } from 'node:fs';\n\nappendFileSync(${JSON.stringify(ranLog)}, \`test:related \${Bun.argv.slice(2).join(' ')}\\n\`);\n`,
   );
 
   await $`git add -A && git commit --quiet -m initial && git push --quiet origin main && git remote set-head origin main`

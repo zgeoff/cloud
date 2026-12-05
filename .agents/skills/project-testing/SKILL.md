@@ -38,14 +38,13 @@ metadata:
   file tagged with that group, so it never runs an untagged file.
 - Give a suite that needs no Docker the `scripts` group, which `bun run test:scripts` runs. Give a
   Docker suite the group of the `test:*` script that runs it, such as `alert-rules` for
-  `test:alert-rules`.
-- When a suite starts to read a new file, add that file's path to the suite's gate in
-  [`gates.yml`](../../../.github/gates.yml), if it has one. CI runs a gated suite only when one of the
-  paths in its gate changes.
-- Read the `NixOS checks` result on the pull request before you merge a change to a check's inputs.
-  The workflow doesn't block the merge, but
-  [`switch-geoffcloud.sh`](../../../scripts/switch-geoffcloud.sh) refuses to deploy a commit unless a
-  green run on main covers it.
+  `check:alerts`.
+- When a suite starts to read a new file, add that file's path to the `run-when-changed` globs of
+  the suite's entry under `slow-tests` in [`ci.yml`](../../../.github/ci.yml), if it has one.
+  `main.yml` runs a slow suite only when one of its paths changes.
+- Read the `nixos-checks` job of the `Main` run after you merge a change to a check's inputs. It
+  doesn't block the merge, but [`switch-geoffcloud.sh`](../../../scripts/switch-geoffcloud.sh)
+  refuses to deploy a commit unless a green run on main covers it.
 - Run `git config maintenance.auto false` in each git repository that a test in any language
   creates, a bare origin included. Git's background repack can write into the repository while the cleanup removes it.
 

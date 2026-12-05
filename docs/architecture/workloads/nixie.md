@@ -146,17 +146,17 @@ other.
 No pod runs as the account, so it has no mounted token. Two callers mint one with the admin
 kubeconfig:
 
-- The `Deploy prod` workflow mints a short-lived token after each apply, and runs the doctor of the
-  release that the commit pins ([prod apply](../../runbooks/prod-apply.md)). The doctor and its
-  install run in a container that mounts only the checkout, the token's kubeconfig and kubectl, so
-  no nixie dependency can read the admin kubeconfig on the runner.
+- The `release` job of the `Main` workflow mints a short-lived token after each apply, and runs the
+  doctor of the release that the commit pins ([prod apply](../../runbooks/prod-apply.md)). The
+  doctor and its install run in a container that mounts only the checkout, the token's kubeconfig
+  and kubectl, so no nixie dependency can read the admin kubeconfig on the runner.
 - The owner mints a token that lasts months into a kubeconfig in vault `nixie`, for an agent's prod
   check
   ([`ops:store-nixie-verify-kubeconfig`](../../runbooks/ops.md#bun-run-opsstore-nixie-verify-kubeconfig)).
 
 The reads use an API token, and nixie answers only read procedures for that token. `config.yaml`
 lists the token's SHA-256 under `api.read_only_token_hashes`, and the token itself stays in vault
-`nixie`, so the public repo holds no credential. The deploy job runs no read, because the
+`nixie`, so the public repo holds no credential. The release job runs no read, because the
 conversation and the task list are the owner's data.
 
 ## Coding sessions

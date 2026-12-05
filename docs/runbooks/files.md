@@ -28,11 +28,12 @@ session: `CLOUD_FILES_URL`, the service's `/api/files` address, and `CLOUD_FILES
 
 ## Deploy the first time
 
-**CAUTION:** The first apply adds a public route. Its `Deploy prod` run holds on the tunnel route
-change until the owner approves it; see [the prod apply job](./prod-apply.md).
+**CAUTION:** The first apply adds a public route. The `release` job of its `Main` run holds on the
+tunnel route change, so the owner applies it by hand; see [the prod apply job](./prod-apply.md).
 
-1. Merge the service. The `files image` workflow publishes `ghcr.io/zgeoff/cloud-files:<commit>`
-   from `main`. Take the digest from its run summary.
+1. Merge the service. The `images` job of the `Main` run on `main` tests the image, and its
+   `store-images` job publishes `ghcr.io/zgeoff/cloud-files:<commit>`. Take the digest from the
+   run's summary.
 2. Create the three items in the `cloud` vault, then copy each into `cloud-deploy`. Mint the owner
    token as 32 random bytes in hex:
 
@@ -66,7 +67,9 @@ change until the owner approves it; see [the prod apply job](./prod-apply.md).
    StatefulSet and backup CronJob, the shared tunnel's rule for `files.geoff.cloud` and its proxied
    record, and changes nothing else.
 
-4. Merge the PR, and approve the held `Deploy prod` run once its plan matches the preview.
+4. Merge the PR. The `release` job of the `Main` run holds the plan, so check the held plan against
+   the preview, then apply it by hand, as [Answer a held run](./prod-apply.md#answer-a-held-run)
+   says.
 5. Check that the pod is up:
 
    ```bash
@@ -117,13 +120,14 @@ Expect a JSON body with the file's `url`. `expires` takes `7d` (the default), `3
        nixie: <digest>
    ```
 
-3. Merge it. `Deploy prod` replaces the hash Secret `files-tokens` and rolls `files-0`.
+3. Merge it. The `release` job replaces the hash Secret `files-tokens` and rolls `files-0`.
 
 ## Upgrade the service
 
-1. Merge the change. The `files image` workflow publishes the new commit's image.
-2. In a PR, set `files.image` in `infra/Pulumi.prod.yaml` to the new tag and digest.
-3. Merge it. `Deploy prod` rolls `files-0`; the service is down for the restart.
+1. Merge the change. The `store-images` job of the `Main` run publishes the new commit's image, and
+   the `pin-atc-gateway-images` job opens a pull request that pins its digest. Merge it: the
+   `release` job of its run rolls `files-0`. The service is down for the restart.
+2. To ship it by hand, apply the merged pin as [apply by hand](./workflows.md#apply-by-hand) says.
 
 ## Revoke a token
 
@@ -132,9 +136,10 @@ it, then remove the item from the repo's vault. To revoke the owner token:
 
 1. Mint a new value with `openssl rand -hex 32`, and put it in the item in `cloud` and in its copy
    in `cloud-deploy`.
-2. [Apply by hand](./workflows.md#apply-by-hand) from `main`. The `Deploy prod` job applies only a
-   new commit, so it never runs for a change in 1Password alone. Expect both drift checks and the
-   preview to show only one change: Pulumi replaces the hash Secret `files-tokens`.
+2. [Apply by hand](./workflows.md#apply-by-hand) from `main`. The `release` job of the `Main`
+   workflow applies only a new commit, so it never runs for a change in 1Password alone. Expect both
+   drift checks and the preview to show only one change: Pulumi replaces the hash Secret
+   `files-tokens`.
 3. The new Secret rolls `files-0`, and the old token stops working once the new pod is ready.
    Existing uploads stay.
 

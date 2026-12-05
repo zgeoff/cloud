@@ -2,8 +2,10 @@
 # The boxxy image test: it writes the build context with scripts/write-boxxy-image-context.sh,
 # builds the image on the base that images/boxxy/versions.env pins, under a tag that carries a
 # random per-run id, runs the boxxy-image suite (images/boxxy/boxxy-image.bats) with
-# BOXXY_IMAGE and BOXXY_RUN set, and removes the image and the context after. When the build fails
-# it prints the build log and exits 1. The boxxy image workflow runs it as `bun run test:boxxy-image`, after `bun install`.
+# BOXXY_IMAGE and BOXXY_RUN set, and removes the image and the context after. With KEEP_IMAGE_AS set
+# to a name, it also tags the tested image by that name and keeps that tag, so a later step pushes
+# the bytes that the suites ran against. When the build fails it prints the build log and exits 1.
+# The main run runs it as `bun run test:boxxy-image`, after `bun install`.
 #
 #   bash images/boxxy/run-image-tests.sh
 set -euo pipefail
@@ -27,4 +29,7 @@ if ! {
   exit 1
 fi
 echo "built $BOXXY_IMAGE"
+if [ -n "${KEEP_IMAGE_AS:-}" ]; then
+  docker tag "$BOXXY_IMAGE" "$KEEP_IMAGE_AS"
+fi
 bash scripts/run-bats.sh boxxy-image

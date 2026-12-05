@@ -110,7 +110,7 @@ test('it opens a gateway minor bump that merges on its own, at the digests the r
     ],
     [
       'gh pr create --repo zgeoff/cloud --base main --head release-check/atc-gateway-images --title chore(atc-gateway-images): bump atc-gateway-images to 7.2.0+3.1.0-r1 --body-file - --label update:minor,auto-merge',
-      `Pins the atc-gateway-images at [7.2.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%407.2.0) to the digests [its run](https://github.com/zgeoff/cloud/actions/runs/4417) published. The publish workflow opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the atc-gateway image (\`infra/Pulumi.prod.yaml\`) | 7.1.0 | 7.2.0 |\n| the atc-gateway backup image (\`infra/Pulumi.prod.yaml\`) | 3.1.0-r1 | unchanged |\n\nIt merges on its own once every check on its head passes.\n\nAfter the merge: The \`Deploy prod\` workflow applies the stack config once CI passes on main, unless its guard holds the plan (\`docs/runbooks/prod-apply.md\`). For an atc major release, switch the host after the gateway runs it (\`docs/runbooks/workflows.md\`).\n`,
+      `Pins the atc-gateway-images at [7.2.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%407.2.0) to the digests [its run](https://github.com/zgeoff/cloud/actions/runs/4417) published. The publish workflow opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the atc-gateway image (\`infra/Pulumi.prod.yaml\`) | 7.1.0 | 7.2.0 |\n| the atc-gateway backup image (\`infra/Pulumi.prod.yaml\`) | 3.1.0-r1 | unchanged |\n\nIt merges on its own once every check on its head passes.\n\nAfter the merge: The \`release\` job of the \`Main\` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (\`docs/runbooks/prod-apply.md\`). For an atc major release, switch the host after the gateway runs it (\`docs/runbooks/workflows.md\`).\n`,
     ],
   ]);
 });
@@ -149,7 +149,7 @@ test('it opens a gateway major bump that waits for review', async () => {
   );
 
   expect(stub.calls.at(-1)?.stdin).toBe(
-    `Pins the atc-gateway-images at [8.0.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%408.0.0) to the digests the publish workflow published. The publish workflow opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the atc-gateway image (\`infra/Pulumi.prod.yaml\`) | 7.1.0 | 8.0.0 |\n| the atc-gateway backup image (\`infra/Pulumi.prod.yaml\`) | 3.1.0-r1 | unchanged |\n\nIt waits for a review, because:\n\n- it is a major release.\n\nAfter the merge: The \`Deploy prod\` workflow applies the stack config once CI passes on main, unless its guard holds the plan (\`docs/runbooks/prod-apply.md\`). For an atc major release, switch the host after the gateway runs it (\`docs/runbooks/workflows.md\`).\n`,
+    `Pins the atc-gateway-images at [8.0.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%408.0.0) to the digests the publish workflow published. The publish workflow opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the atc-gateway image (\`infra/Pulumi.prod.yaml\`) | 7.1.0 | 8.0.0 |\n| the atc-gateway backup image (\`infra/Pulumi.prod.yaml\`) | 3.1.0-r1 | unchanged |\n\nIt waits for a review, because:\n\n- it is a major release.\n\nAfter the merge: The \`release\` job of the \`Main\` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (\`docs/runbooks/prod-apply.md\`). For an atc major release, switch the host after the gateway runs it (\`docs/runbooks/workflows.md\`).\n`,
   );
 });
 
@@ -239,7 +239,7 @@ test('it opens a backup image bump that waits for review, since no release versi
   );
 
   expect(stub.calls.at(-1)?.stdin).toBe(
-    `Pins the atc-gateway-images at [7.1.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%407.1.0) to the digests the publish workflow published. The publish workflow opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the atc-gateway image (\`infra/Pulumi.prod.yaml\`) | 7.1.0 | unchanged |\n| the atc-gateway backup image (\`infra/Pulumi.prod.yaml\`) | 3.1.0-r1 | 3.1.0-r2 |\n\nIt waits for a review, because:\n\n- it moves no release version, so no update type rates the change.\n\nAfter the merge: The \`Deploy prod\` workflow applies the stack config once CI passes on main, unless its guard holds the plan (\`docs/runbooks/prod-apply.md\`). For an atc major release, switch the host after the gateway runs it (\`docs/runbooks/workflows.md\`).\n`,
+    `Pins the atc-gateway-images at [7.1.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%407.1.0) to the digests the publish workflow published. The publish workflow opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the atc-gateway image (\`infra/Pulumi.prod.yaml\`) | 7.1.0 | unchanged |\n| the atc-gateway backup image (\`infra/Pulumi.prod.yaml\`) | 3.1.0-r1 | 3.1.0-r2 |\n\nIt waits for a review, because:\n\n- it moves no release version, so no update type rates the change.\n\nAfter the merge: The \`release\` job of the \`Main\` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (\`docs/runbooks/prod-apply.md\`). For an atc major release, switch the host after the gateway runs it (\`docs/runbooks/workflows.md\`).\n`,
   );
 });
 
@@ -464,6 +464,137 @@ test('it refuses a dependency that is not a published-images record', async () =
   expect(status).toBe(2);
 
   expect(ctx.printErr.mock.calls).toStrictEqual([
-    ['usage: run-published-images-bump.ts <atc-gateway-images>\n'],
+    ['usage: run-published-images-bump.ts <atc-gateway-images|cloud-images>\n'],
   ]);
+});
+
+test('it opens a pull request that merges on its own for built images, titled by the commit', async () => {
+  const ctx = setupTest();
+  const sha = 'f'.repeat(40);
+
+  const checkout = await createCloudCheckout({
+    'scripts/release/release-pins.json': '{}\n',
+    'infra/Pulumi.prod.yaml': [
+      `    image: ghcr.io/zgeoff/cloud-files:${'1'.repeat(40)}@sha256:${'1'.repeat(64)}`,
+      `    image: ghcr.io/zgeoff/cloud-pepys:0.4.6-${'2'.repeat(12)}@sha256:${'2'.repeat(64)}`,
+      `    image: ghcr.io/zgeoff/cloud-boxxy:${'3'.repeat(40)}@sha256:${'3'.repeat(64)}`,
+      '',
+    ].join('\n'),
+  });
+
+  const stub = buildStubRunner(
+    buildStubReleaseGH({ releases: {} }),
+    buildRealProgramHandler(['git'], checkout.env),
+  );
+
+  const env = {
+    ...checkout.env,
+    GITHUB_SHA: sha,
+    FILES_IMAGE: `ghcr.io/zgeoff/cloud-files:${sha}@sha256:${'a'.repeat(64)}`,
+    PEPYS_IMAGE: `ghcr.io/zgeoff/cloud-pepys:0.4.7-${'f'.repeat(12)}@sha256:${'b'.repeat(64)}`,
+    BOXXY_IMAGE: `ghcr.io/zgeoff/cloud-boxxy:${sha}@sha256:${'c'.repeat(64)}`,
+  };
+
+  const status = await runPublishedImagesBump({ cwd: checkout.clone, env, run: stub.run, ...ctx }, [
+    'cloud-images',
+  ]);
+
+  const stack = await checkout.git([
+    `--git-dir=${checkout.origin}`,
+    'show',
+    'release-check/cloud-images:infra/Pulumi.prod.yaml',
+  ]);
+
+  const created = stub.calls.find((call) => call.argv.slice(0, 3).join(' ') === 'gh pr create');
+
+  expect(status).toBe(0);
+  expect(ctx.printErr.mock.calls).toStrictEqual([]);
+
+  expect(stack.split('\n').map((line) => line.trim())).toStrictEqual([
+    `image: ghcr.io/zgeoff/cloud-files:${sha}@sha256:${'a'.repeat(64)}`,
+    `image: ghcr.io/zgeoff/cloud-pepys:0.4.7-${'f'.repeat(12)}@sha256:${'b'.repeat(64)}`,
+    `image: ghcr.io/zgeoff/cloud-boxxy:${sha}@sha256:${'c'.repeat(64)}`,
+  ]);
+
+  expect(created?.argv.join(' ')).toBe(
+    `gh pr create --repo zgeoff/cloud --base main --head release-check/cloud-images --title chore(cloud-images): bump cloud-images to ${'f'.repeat(12)} --body-file - --label auto-merge`,
+  );
+
+  expect(created?.stdin).toContain(
+    `Pins the cloud-images at [${'f'.repeat(12)}](https://github.com/zgeoff/cloud/commit/${sha}) to the digests`,
+  );
+
+  expect(created?.stdin).toContain('It merges on its own once every check on its head passes.');
+});
+
+test('it moves no built image back when main pins a newer commit than the run', async () => {
+  const ctx = setupTest();
+
+  const checkout = await createCloudCheckout({
+    'scripts/release/release-pins.json': '{}\n',
+    'packages/files/main.ts': 'one\n',
+    'infra/Pulumi.prod.yaml': [
+      `    image: ghcr.io/zgeoff/cloud-files:${'1'.repeat(40)}@sha256:${'1'.repeat(64)}`,
+      `    image: ghcr.io/zgeoff/cloud-pepys:0.4.6-${'2'.repeat(12)}@sha256:${'2'.repeat(64)}`,
+      `    image: ghcr.io/zgeoff/cloud-boxxy:${'3'.repeat(40)}@sha256:${'3'.repeat(64)}`,
+      '',
+    ].join('\n'),
+  });
+
+  const git = (args: readonly string[]) => checkout.git(['-C', checkout.seed, ...args]);
+
+  await Bun.write(`${checkout.seed}/packages/files/main.ts`, 'two\n');
+
+  await git(['commit', '-qam', 'change the files service']);
+  await git(['push', '-q', 'origin', 'main']);
+
+  await checkout.git(['-C', checkout.clone, 'pull', '-q', 'origin', 'main']);
+
+  const older = await git(['rev-parse', 'HEAD']);
+
+  // a newer run's pins merge after the older run's checkout
+  await Bun.write(`${checkout.seed}/packages/files/main.ts`, 'three\n');
+
+  await git(['commit', '-qam', 'change the files service again']);
+
+  const newer = await git(['rev-parse', 'HEAD']);
+
+  await Bun.write(
+    `${checkout.seed}/infra/Pulumi.prod.yaml`,
+    [
+      `    image: ghcr.io/zgeoff/cloud-files:${newer}@sha256:${'4'.repeat(64)}`,
+      `    image: ghcr.io/zgeoff/cloud-pepys:0.4.6-${newer.slice(0, 12)}@sha256:${'5'.repeat(64)}`,
+      `    image: ghcr.io/zgeoff/cloud-boxxy:${newer}@sha256:${'6'.repeat(64)}`,
+      '',
+    ].join('\n'),
+  );
+
+  await git(['commit', '-qam', 'pin the newer images']);
+  await git(['push', '-q', 'origin', 'main']);
+
+  const stub = buildStubRunner(
+    buildStubReleaseGH({ releases: {} }),
+    buildRealProgramHandler(['git'], checkout.env),
+  );
+
+  const env = {
+    ...checkout.env,
+    GITHUB_SHA: older,
+    FILES_IMAGE: `ghcr.io/zgeoff/cloud-files:${older}@sha256:${'a'.repeat(64)}`,
+    PEPYS_IMAGE: `ghcr.io/zgeoff/cloud-pepys:0.4.6-${older.slice(0, 12)}@sha256:${'b'.repeat(64)}`,
+    BOXXY_IMAGE: `ghcr.io/zgeoff/cloud-boxxy:${older}@sha256:${'c'.repeat(64)}`,
+  };
+
+  const status = await runPublishedImagesBump({ cwd: checkout.clone, env, run: stub.run, ...ctx }, [
+    'cloud-images',
+  ]);
+
+  expect(status).toBe(0);
+  expect(ctx.printErr.mock.calls).toStrictEqual([]);
+
+  expect(ctx.printOut.mock.calls).toStrictEqual([
+    [`no image of ${older.slice(0, 12)} has new inputs, so no pin moves\n`],
+  ]);
+
+  expect(stub.calls.filter((call) => call.argv[0] !== 'git')).toStrictEqual([]);
 });

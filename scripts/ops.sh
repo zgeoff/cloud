@@ -6,8 +6,7 @@
 # Run a verb through its root package script:
 #
 #   bun run ops:switch-host [-- --build-only | --allow-k3s-restart | --stop-ordinary-page-imps]
-#   bun run ops:deploy-prod -- <full commit>
-#   bun run ops:nixos-checks [-- [--force] <branch>]
+#   bun run ops:main-run [-- [--tests '<job names>'] <branch>]
 #   bun run ops:preview [-- <pulumi preview flag>…]
 #   bun run ops:up [-- <pulumi up flag>…]
 #   bun run ops:switch-agent-image -- <image> [<atc config file>]
@@ -17,34 +16,34 @@
 #
 # --dry-run, as the first argument after the verb, prints the command and any check the verb runs
 # before it, then exits 0 without running either. `up` and `cancel-prod-lock` first refuse, with
-# exit 1, while a Deploy prod run is queued or in progress, since either would fight that run for
+# exit 1, while a Main run of a push is queued or in progress, since either would fight that run for
 # the prod stack. A usage error exits 2.
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 slug=zgeoff/cloud
 host="${GEOFFCLOUD_HOST:-root@geoffcloud}"
-verbs=(switch-host deploy-prod nixos-checks preview up switch-agent-image host cancel-prod-lock store-nixie-verify-kubeconfig)
+verbs=(switch-host main-run preview up switch-agent-image host cancel-prod-lock store-nixie-verify-kubeconfig)
 
 usage() {
   echo "usage: ops.sh <verb> [--dry-run] [<argument>…], where <verb> is one of: ${verbs[*]}" >&2
   exit 2
 }
 
-# require_no_deploy_prod_run: exits 1 naming each Deploy prod run that has not completed. It asks
-# GitHub for each status a run holds before it completes, rather than reading the newest runs,
-# because each CI run of a pull request starts a Deploy prod run that ends skipped, and those can
-# push a live run out of any window. The deploy-prod group keeps at most 100 waiting runs.
-require_no_deploy_prod_run() {
+# require_no_main_push_run: exits 1 naming each Main run of a push that has not completed, because
+# the run's release job holds the prod stack while it applies. It asks GitHub for each status a run
+# holds before it completes, rather than reading the newest runs. The main run group keeps one
+# waiting push run, so the list is short.
+require_no_main_push_run() {
   local status runs found active=
   for status in in_progress queued waiting pending requested; do
-    runs="$(gh run list -R "$slug" --workflow deploy-prod.yml --status "$status" -L 100 --json status,url)"
+    runs="$(gh run list -R "$slug" --workflow main.yml --event push --status "$status" -L 100 --json status,url)"
     found="$(jq -r '.[] | "\(.status) \(.url)"' <<< "$runs")"
     active+="${found:+$found$'\n'}"
   done
   active="${active%$'\n'}"
   if [ -n "$active" ]; then
-    echo "ops: a Deploy prod run has not completed; wait for it, then run the verb again:" >&2
+    echo "ops: a Main run of a push has not completed; wait for it, then run the verb again:" >&2
     echo "  ${active//$'\n'/$'\n'  }" >&2
     exit 1
   fi
@@ -64,30 +63,27 @@ case "$verb" in
   switch-host)
     command=(bash "$repo/scripts/switch-geoffcloud.sh" "$@")
     ;;
-  deploy-prod)
-    if [ "$#" -ne 1 ] || [[ ! "$1" =~ ^[0-9a-f]{40}$ ]]; then
-      echo "usage: ops.sh deploy-prod <the full 40-character commit of main's tip>" >&2
-      exit 2
-    fi
-    command=(gh workflow run deploy-prod.yml -R "$slug" --ref main -f "revision=$1")
-    ;;
-  nixos-checks)
-    force=()
-    if [ "${1:-}" = --force ]; then
-      force=(-f force=true)
-      shift
+  main-run)
+    tests=()
+    if [ "${1:-}" = --tests ]; then
+      if [ -z "${2:-}" ]; then
+        echo "usage: ops.sh main-run [--tests '<job names>'] [<branch>]" >&2
+        exit 2
+      fi
+      tests=(-f "tests=$2")
+      shift 2
     fi
     if [ "$#" -gt 1 ] || [ "${1-main}" = "" ]; then
-      echo "usage: ops.sh nixos-checks [--force] [<branch>]" >&2
+      echo "usage: ops.sh main-run [--tests '<job names>'] [<branch>]" >&2
       exit 2
     fi
-    command=(gh workflow run nixos-checks.yml -R "$slug" --ref "${1:-main}" "${force[@]}")
+    command=(gh workflow run main.yml -R "$slug" --ref "${1:-main}" "${tests[@]}")
     ;;
   preview)
     command=(bun run preview -- "$@")
     ;;
   up)
-    guard=require_no_deploy_prod_run
+    guard=require_no_main_push_run
     command=(bun run up -- "$@")
     ;;
   switch-agent-image)
@@ -101,7 +97,7 @@ case "$verb" in
     command=(ssh -o BatchMode=yes "$host" "$1")
     ;;
   cancel-prod-lock)
-    guard=require_no_deploy_prod_run
+    guard=require_no_main_push_run
     dir="$repo/infra"
     command=(op run --env-file=../.env -- pulumi cancel --stack prod "$@")
     ;;
@@ -117,7 +113,7 @@ esac
 
 if [ "$dry_run" = true ]; then
   if [ -n "$guard" ]; then
-    echo "check: no Deploy prod run of $slug is queued or in progress"
+    echo "check: no Main run of a push of $slug is queued or in progress"
   fi
   printf 'run in %s:' "$dir"
   printf ' %q' "${command[@]}"

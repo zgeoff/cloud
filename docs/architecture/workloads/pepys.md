@@ -76,13 +76,13 @@ and fails when a Turso release no longer holds it. At start the API writes the a
 loads it from there, so the API's `/tmp` must allow exec. An emptyDir does; Docker's `--tmpfs` does
 not, unless it is mounted with `exec`.
 
-`bun run test:pepys-image` builds the image from a stand-in context and runs its suite: each program
-starts as nonroot from a 0555 file, and that user reads the modules, which root owns. CI runs it on
-a pull request that changes the image, with the deployment's type check.
-
-The [pepys image workflow](../../../.github/workflows/pepys-image.yml) runs the same checks on a
-push to `main`, then writes the context and publishes the image as
-`ghcr.io/zgeoff/cloud-pepys:<release>-<commit>`. The stack config's `pepys.image` pins its digest.
+`bun run test:pepys-image` writes that context, builds the image from it and runs its suite on the
+image: it runs as nonroot, each program is a 0555 file that root owns, and the modules are readable
+by that user, owned by root and writable by no one. The `images` job of the
+[`Main` workflow](../../../.github/workflows/main.yml) runs the test on each run, and on each push
+to `main` the `store-images` job pushes the image that the test ran, with no second build, as
+`ghcr.io/zgeoff/cloud-pepys:<release>-<commit>`. The `pin-atc-gateway-images` job opens the pull
+request that pins its digest in the stack config's `pepys.image`.
 
 ## Routes
 

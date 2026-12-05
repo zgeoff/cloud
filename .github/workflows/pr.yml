@@ -1,0 +1,37 @@
+name: PR
+
+# The shared checks run the repo's scripts from .github/ci.yml. nix-lint runs the checks that need the
+# pinned Nix image, the image-pin check, which reads private packages, and the offline alert checks,
+# whose pinned tools it restores from a cache. pr is the one job with a write token, and its checks
+# job is the required check.
+on:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: zgeoff/tools/.github/workflows/checks.yml@f6f164aca2134034f59951a0dbf8302836d8bb6d # main
+
+  nix-lint:
+    # packages: read reads the private packages that the image pin check looks up
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/nix-lint.yml
+
+  pr:
+    needs: [checks, nix-lint]
+    if: always()
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
+    uses: zgeoff/tools/.github/workflows/pr-gate.yml@f6f164aca2134034f59951a0dbf8302836d8bb6d # main
+    with:
+      needs: ${{ toJSON(needs) }}

@@ -34,7 +34,7 @@ test('it passes when every copy agrees with the constants', async () => {
   );
 
   await writeFile(
-    join(ctx.root, '.github', 'workflows', 'deploy-prod.yml'),
+    join(ctx.root, '.github', 'workflows', 'main.yml'),
     `jobs:
   build: { steps: [{ uses: actions/checkout@v6 }] }
   apply: { steps: [{ uses: tailscale/github-action@d1b6cd2, with: { tags: tag:cloud-deploy } }] }
@@ -70,7 +70,7 @@ test('it fails a stack config daemon address that differs from the constants', a
   );
 
   await writeFile(
-    join(ctx.root, '.github', 'workflows', 'deploy-prod.yml'),
+    join(ctx.root, '.github', 'workflows', 'main.yml'),
     `jobs:
   apply: { steps: [{ uses: tailscale/github-action@d1b6cd2, with: { tags: tag:cloud-deploy } }] }
 `,
@@ -105,7 +105,7 @@ test("it fails the deploy workflow's tailnet tag when it differs from the consta
   );
 
   await writeFile(
-    join(ctx.root, '.github', 'workflows', 'deploy-prod.yml'),
+    join(ctx.root, '.github', 'workflows', 'main.yml'),
     `jobs:
   apply: { steps: [{ uses: tailscale/github-action@d1b6cd2, with: { tags: tag:cloud } }] }
 `,
@@ -120,7 +120,7 @@ test("it fails the deploy workflow's tailnet tag when it differs from the consta
   expect(exitCode).toBe(1);
 
   expect(ctx.printErr).toHaveBeenCalledExactlyOnceWith(
-    'check-topology: .github/workflows/deploy-prod.yml: jobs.apply: tailscale/github-action\'s tags is "tag:cloud", but packages/topology gives "tag:cloud-deploy"\n',
+    'check-topology: .github/workflows/main.yml: jobs.apply: tailscale/github-action\'s tags is "tag:cloud", but packages/topology gives "tag:cloud-deploy"\n',
   );
 });
 
@@ -146,7 +146,7 @@ test('it fails a file it cannot read before it compares any copy', async () => {
   expect(exitCode).toBe(1);
 
   expect(ctx.printErr).toHaveBeenCalledExactlyOnceWith(
-    'check-topology: cannot read .github/workflows/deploy-prod.yml\n',
+    'check-topology: cannot read .github/workflows/main.yml\n',
   );
 
   expect(ctx.printOut).not.toHaveBeenCalled();
@@ -164,7 +164,7 @@ test('it fails a copy that its file lacks', async () => {
 `,
   );
 
-  await writeFile(join(ctx.root, '.github', 'workflows', 'deploy-prod.yml'), 'jobs: {}\n');
+  await writeFile(join(ctx.root, '.github', 'workflows', 'main.yml'), 'jobs: {}\n');
 
   const exitCode = await checkTopology({
     args: [ctx.root],

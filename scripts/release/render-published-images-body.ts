@@ -10,11 +10,19 @@ export interface PublishedImagesBodyInput {
   readonly labels: readonly string[];
 
   readonly runURL: string | undefined;
+
+  // what the pull request pins the images at, when the record has no release to link
+  readonly source?: { readonly text: string; readonly url: string };
 }
 
 export function renderPublishedImagesBody(input: PublishedImagesBodyInput): string {
   const tag = `${input.record.tagPrefix}${input.version}`;
-  const url = `https://github.com/${input.record.repo}/releases/tag/${encodeURIComponent(tag).replaceAll('%2F', '/')}`;
+
+  const source = input.source ?? {
+    text: input.version,
+    url: `https://github.com/${input.record.repo}/releases/tag/${encodeURIComponent(tag).replaceAll('%2F', '/')}`,
+  };
+
   const by = input.runURL === undefined ? 'the publish workflow' : `[its run](${input.runURL})`;
 
   const rows = input.record.pins.map((pin) => {
@@ -27,7 +35,7 @@ export function renderPublishedImagesBody(input: PublishedImagesBodyInput): stri
   });
 
   return [
-    `Pins the ${input.record.name} at [${input.version}](${url}) to the digests ${by} published. The publish workflow opened this pull request.`,
+    `Pins the ${input.record.name} at [${source.text}](${source.url}) to the digests ${by} published. The publish workflow opened this pull request.`,
     '',
     '| Pin | From | To |',
     '| --- | --- | --- |',

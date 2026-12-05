@@ -8,7 +8,7 @@
 # <file> that does not exist, ends with exit 97 and "unexpected: <argv>" on stderr.
 #
 # Checked on 2026-10-20 against https://www.1password.dev/cli/reference/commands/run/ for op
-# 2.40.0, the version deploy-prod.yml installs: the usage `op run -- <command>… [flags]`, the
+# 2.40.0, the version main.yml installs: the usage `op run -- <command>… [flags]`, the
 # flag `--env-file=.env`, and the example `op run --env-file="./.env" -- printenv DB_PASSWORD`.
 # The page does not say that op passes the command's exit status through, or which error op
 # prints for a missing env file; the stand-in passes the status through and models no such error.

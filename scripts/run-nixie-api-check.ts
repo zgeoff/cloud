@@ -15,7 +15,7 @@ export interface RunNixieAPICheckOptions {
 }
 
 // k3s's API server proxies to the Service nixie's port http, nixie's API, so the check needs no
-// route to nixie beyond the k3s API that the deploy job already reaches
+// route to nixie beyond the k3s API that the release job already reaches
 const nixieServicePath = '/api/v1/namespaces/nixie/services/http:nixie:http/proxy';
 
 export async function runNixieAPICheck(

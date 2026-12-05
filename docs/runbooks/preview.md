@@ -100,7 +100,7 @@ host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
    Expect `ok` twice. The service refuses to start on a key file that is not a PEM private key, and
    logs `the credential github-app-key is not a PEM private key`.
 
-7. Switch the host from a clean checkout of `main` that a green `NixOS checks` run covers:
+7. Switch the host from a clean checkout of `main` that a green `Main` run covers:
    `bash scripts/switch-geoffcloud.sh`, which `bun run ops:switch-host` wraps. Then start the unit,
    which the switch skipped while its secrets were missing, and read its first line:
 

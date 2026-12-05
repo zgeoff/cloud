@@ -6,7 +6,7 @@
 # out of time through the real alert-scheduled-drift.sh, says which alert it posted, keeps the
 # check's status when the alert fails, and posts the failed alert for a step that fails with no
 # alert of its own; it fails before the check and posts the failed alert, never the drift alert,
-# when a Deploy prod run held the prod lock past the wait, when taking the lock failed and when the
+# when a `release` job run held the prod lock past the wait, when taking the lock failed and when the
 # run never took it; and it fails before the check on a missing credentials file, a missing
 # credential, a line with an unknown name, a missing input or an argument.
 #
@@ -314,7 +314,7 @@ EOF
 
   refute_output
   assert_stderr - << 'EOF'
-run-host-drift-check: a Deploy prod run held the prod lock past the wait
+run-host-drift-check: a release job run held the prod lock past the wait
 run-host-drift-check: posted the failed alert
 EOF
 

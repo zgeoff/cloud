@@ -10,9 +10,9 @@ with `bun run test:nixos <check>`.
 
 ## Module checks
 
-- When a check starts to read a file outside `nixos/`, add the file's path to the `nixos` gate of
-  [`gates.yml`](../../../../.github/gates.yml). Otherwise CI doesn't run the checks when that file
-  changes. For a shell helper from `scripts/src/test-utils/shell/`, add it to
+- When a check starts to read a file outside `nixos/`, add the file's path to the `run-when-changed` globs of the
+  `nixos-checks` entry in [`ci.yml`](../../../../.github/ci.yml). Otherwise `Main` doesn't run the
+  checks when that file changes. For a shell helper from `scripts/src/test-utils/shell/`, add it to
   [`build-shell-lib-source.nix`](../../../../nixos/checks/test-utils/build-shell-lib-source.nix)
   too.
 - Render a module check's cases through

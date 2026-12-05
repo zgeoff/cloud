@@ -63,5 +63,17 @@
   "codex": {
     "version": "0.174.0",
     "sum": "c354d08714521549f1b7f68de00c1eceab1672ef621f421e803ba056a7a51013"
+  },
+  "files-image": {
+    "tag": "14e4a70e35d5ef66b443efeb4de4ff9668d46783",
+    "digest": "sha256:012c1f1f7a08bf6f1c792b4f883396dc1b0592e3f3405d59278c7c1622af0171"
+  },
+  "pepys-image": {
+    "tag": "0.4.6-3dc844c558fb",
+    "digest": "sha256:91c8d64b25909a84cdab15fefa44054f8e511e1f26a7b25ca7e6e9d355991b2f"
+  },
+  "boxxy-image": {
+    "tag": "f7f161526bbe7d9eaa28d3ddc66542690802318d",
+    "digest": "sha256:195632de9778f43b41f2d51f8b651fbf42e3e07886ff5e8de8cbed3e5b973742"
   }
 }

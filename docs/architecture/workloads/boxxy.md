@@ -167,12 +167,12 @@ broker signs, against a trust document for each impd that signs. The trust docum
 `<issuer>.json` per impd. The program writes the cloud host's, `geoffcloud.json`, from impd's API at
 each apply, so apply by hand from `main`, as
 [Rotate a credential](../../runbooks/workflows.md#rotate-a-credential) says for impd's identity keys
-right after a rotation of impd's keys: `Deploy prod` applies only a new commit, and until the apply,
-both refuse tokens signed with a new key. Documents of other impds go in `deploy/boxxy/issuers/`, as
-`impz identity jwks` prints them. Pulumi mounts every document at `/etc/boxxy-issuers` and writes
-that folder, with the broker host as the audience, into the configuration file. The program fails
-while stack config `geoff-cloud:impd` is not `'true'`, so the server never deploys without the cloud
-host's keys.
+right after a rotation of impd's keys: the `release` job of the `Main` workflow applies only a new
+commit, and until the apply, both refuse tokens signed with a new key. Documents of other impds go
+in `deploy/boxxy/issuers/`, as `impz identity jwks` prints them. Pulumi mounts every document at
+`/etc/boxxy-issuers` and writes that folder, with the broker host as the audience, into the
+configuration file. The program fails while stack config `geoff-cloud:impd` is not `'true'`, so the
+server never deploys without the cloud host's keys.
 
 ## Backup and restore
 
@@ -187,11 +187,11 @@ The backup and the restore run as the server's user, so they can read and write 
 
 ## Deployment
 
-The `boxxy image` workflow compiles `deploy/boxxy/server.ts` and the `@boxxy/server` version that
-`package.json` pins into one binary, and publishes the image from `main` to GHCR as
-`ghcr.io/zgeoff/cloud-boxxy:<commit>`. The image builds on the base that `images/boxxy/versions.env`
-pins, which carries git, since the server reads a rules checkout through git. The Pulumi program
-deploys the server only when stack config `boxxy` is set, so the deploy needs the owner's change to
-stack config. The pod runs as uid 65532 on a read-only root filesystem with every capability
-dropped. A small memory-backed `/tmp` takes the temp file SQLite writes for a statement journal; its
-pages count against the container's memory limit.
+The `images` job of the `Main` workflow compiles `deploy/boxxy/server.ts` and the `@boxxy/server`
+version that `package.json` pins into one binary and tests it, and the `store-images` job publishes
+the image from `main` to GHCR as `ghcr.io/zgeoff/cloud-boxxy:<commit>`. The image builds on the base
+that `images/boxxy/versions.env` pins, which carries git, since the server reads a rules checkout
+through git. The Pulumi program deploys the server only when stack config `boxxy` is set, so the
+deploy needs the owner's change to stack config. The pod runs as uid 65532 on a read-only root
+filesystem with every capability dropped. A small memory-backed `/tmp` takes the temp file SQLite
+writes for a statement journal; its pages count against the container's memory limit.

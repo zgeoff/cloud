@@ -2,8 +2,8 @@
 # bats file_tags=suite:scripts
 # Test for hold-prod-lock.sh: `take` creates the Lease, takes one that no one holds, that it holds
 # already or whose holder let it run out, waits while another holder holds it and takes it once
-# that holder releases it (a Deploy prod run behind a drift check, and a drift check behind a
-# Deploy prod run), reads again after it loses a race, exits 75 when the lock stays held past the
+# that holder releases it (a `release` job run behind a drift check, and a drift check behind a
+# `release` job run), reads again after it loses a race, exits 75 when the lock stays held past the
 # wait, and exits 1 with kubectl's error on any other answer; `release` clears its own holder, and
 # leaves a Lease that another holder holds, that it lost in a race, or that does not exist; `check`
 # passes while the Lease names its holder, a lease that ran out included, exits 3 for a Lease that

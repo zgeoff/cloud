@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The Deploy prod job's step after a cancel or a timeout stopped its refresh or its apply: it clears
+# The `release` job's step after a cancel or a timeout stopped its refresh or its apply: it clears
 # the lock that the stopped step left on the prod stack's Pulumi state, so the next run never fails
 # on "the stack is currently locked". It runs
 # `op run --env-file=../.env -- pulumi cancel --stack prod --yes` in PROGRAM/infra, the checkout of
@@ -11,7 +11,7 @@
 # otherwise it does nothing.
 #
 # For the same reason, it cancels only while the prod lock names this job as its holder
-# (hold-prod-lock.sh check), which no other Deploy prod run can be while it does. A lease that ran
+# (hold-prod-lock.sh check), which no other `release` job run can be while it does. A lease that ran
 # out counts, because a job that hits its timeout outlasts its lease by seconds and no one has taken
 # the lock over. When another holder took the prod lock, it
 # cancels nothing and exits 3, and when kubectl fails, it cancels nothing and exits 1. With no
