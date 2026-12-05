@@ -3,7 +3,7 @@
 Use this runbook to make a live change to geoff.cloud: its infrastructure, its stack config, the
 host or a credential. Each change lands through a squash PR to `main`. Run a live change from a
 clean checkout of `main`, except the drift baseline check, which starts from the revision at the tag
-`deployed/prod`.
+`deployed/prod`, or from the last revision applied by hand.
 
 **CAUTION:** Preview every Pulumi change before you apply it. The token installs and the atc daemon
 restart have no preview, so state their exact effect to the owner first. A change that costs money,
@@ -31,7 +31,8 @@ Pass Pulumi flags after `--`, such as `bun run preview -- --diff`.
 
 ### Apply by hand
 
-Apply by hand only for what the job cannot do, such as a first apply before the job is set up.
+Apply by hand only for what the job cannot do: a first apply before the job is set up, or a plan
+that the job's guard held ([Answer a held run](./prod-apply.md#answer-a-held-run)).
 
 **CAUTION:** Check that no `Main` run is in progress first
 (`gh run list --workflow main.yml --event push --status in_progress`). Two applies at once race on
@@ -58,7 +59,7 @@ the stack.
 3. Apply:
 
    ```sh
-   bun run up
+   bun run ops:up -- --yes
    ```
 
 4. Run `bun run drift` again, and expect 0 changes. Record both drift results on the PR or issue.
@@ -93,13 +94,13 @@ run in a `nixos/nix` container on the host network, so you need no local Nix. Ta
 authenticates `root@geoffcloud`. The Docker volume `geoffcloud-nix-store` keeps the Nix store
 between runs.
 
-Run the script, which builds, then switches only after the build exits 0:
+Run `bun run ops:switch-host`, which builds, then switches only after the build exits 0:
 
 ```sh
-bash scripts/switch-geoffcloud.sh               # build, switch, check the host runs the build
-bash scripts/switch-geoffcloud.sh --build-only  # build and print the system path
-bash scripts/switch-geoffcloud.sh --allow-k3s-restart  # switch in a planned k3s window
-bash scripts/switch-geoffcloud.sh --stop-ordinary-page-imps  # switch in the hugetlb pool's window
+bun run ops:switch-host                               # build, switch, check the host runs the build
+bun run ops:switch-host -- --build-only               # build and print the system path
+bun run ops:switch-host -- --allow-k3s-restart        # switch in a planned k3s window
+bun run ops:switch-host -- --stop-ordinary-page-imps  # switch in the hugetlb pool's window
 ```
 
 1. It refuses a branch other than `main`, uncommitted changes, a `main` behind `origin/main`, or any
@@ -234,7 +235,7 @@ To switch before a run covers the commit:
 
 2. When no push run of the commit exists, because a newer push replaced it, wait for the next push
    run, or for the nightly run, which tests every check.
-3. Run `bash scripts/switch-geoffcloud.sh`. Expect its first line to be `== checked by <run url>`.
+3. Run `bun run ops:switch-host`. Expect its first line to be `== checked by <run url>`.
 
 `bun run ops:main-run -- --tests nixos-checks` dispatches the checks on a branch, to see them pass
 before a merge. Its run never lets a switch through.

@@ -265,14 +265,15 @@ imp-host under Docker.
 ## Rebind the upstream secrets
 
 impd's database keeps secrets whose upstream is a listener on imp-host's bridge. These steps cover
-two of them: `op-connect` sends to the Connect relay, and `preview-model-counted` to the preview
-model route listener. The bridge's address is part of each secret's binding, so a move between
-`docker0` and `podman0` needs a rebind. The Pulumi program declares both secrets with
-`podman.bridgeAddress` in [`constants.json`](../../packages/topology/constants.json), so the apply
-of a change to that address rebinds both
-([imp on the host](../architecture/host/imp.md#a-change-to-a-secrets-binding)). A rebind revokes the
-secret from every imp and gives it a new generation. The apply names the new generation in the lists
-of `atc-cloud` and `preview`, and every other grant and token needs the secret named again.
+four of them: `op-connect` sends to the Connect relay, `preview-model-counted` to the preview model
+route listener, and `boxxy` and `pepys-telemetry` to listeners on the same bridge. The bridge's
+address is part of each secret's binding, so a move between `docker0` and `podman0` needs a rebind.
+The Pulumi program declares the four secrets with `podman.bridgeAddress` in
+[`constants.json`](../../packages/topology/constants.json), so the apply of a change to that address
+rebinds all four ([imp on the host](../architecture/host/imp.md#a-change-to-a-secrets-binding)). A
+rebind revokes the secret from every imp and gives it a new generation. The apply names the new
+generation in the lists of `atc-cloud` and `preview`, and every other grant and token needs the
+secret named again.
 
 1. Before the apply, record which imps hold each secret, and each token's grantable list:
 
