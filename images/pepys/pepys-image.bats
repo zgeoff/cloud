@@ -40,7 +40,8 @@ teardown() {
 # such as `-r-xr-xr-x 0 usr/local/bin/pepys-api`
 list_filesystem() {
   local container
-  container="$(docker create "$1")"
+  # the image names no command, and `docker create` refuses one without; the command never runs
+  container="$(docker create "$1" /nonexistent)"
   docker export "$container" | tar -tvf - | awk '{ split($2, id, "/"); print $1, id[1], $6 }'
   docker rm "$container" > /dev/null
 }
