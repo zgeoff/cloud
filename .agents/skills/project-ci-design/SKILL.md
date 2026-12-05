@@ -45,6 +45,10 @@ that `main.yml` picks.
   check app, and merge them through `release-bump-merge.yml`. Never commit to `main` from a push
   run, so each pin is a reviewed change that CI runs on, and the `release` job applies what `main`
   holds.
+- Move the `deployed/prod` tag in the `release` job with a token minted from the `zgeoff-cloud-deploy-tag`
+  app (`DEPLOY_TAG_APP_CLIENT_ID` and `DEPLOY_TAG_APP_PRIVATE_KEY`, in the `release` environment),
+  and use it for that step only. `GITHUB_TOKEN` cannot move a tag across a commit that changed
+  `.github/workflows/`, so the job keeps `contents: read`.
 - Run the offline alert checks as steps of `nix-lint.yml`, outside `checks`. They need pinned tool
   binaries from a cache, and `checks` can restore no cache.
 
