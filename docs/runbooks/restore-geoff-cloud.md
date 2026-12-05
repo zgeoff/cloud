@@ -136,10 +136,10 @@ stopped, and switch after.
    podman exec imp-host impz image add "$ref" --name pv-base
    ```
 
-   The restored database points `pv-base` at the build folder of the image it held at the copy, and
-   the newer generation's `preview-image` unit replaced that image and removed its folder. The unit
-   sees `pv-base` at the restored reference and adds nothing, so every preview imp fails to boot
-   with ENOENT on `rootfs.ext4` until you add it again. Expect the add to print no error, and
+   The restored database points `pv-base` at the files of the image it held at the copy, and the
+   newer generation's `preview-image` unit replaced that image and removed its files. The unit sees
+   `pv-base` at the restored reference and adds nothing, so every preview imp fails to boot with
+   ENOENT on `rootfs.ext4` until you add it again. Expect the add to print no error, and
    `podman exec imp-host impz image ls` to list `pv-base` at `$ref`. A host switch fails on any
    artifact that impd reports as bad, as [Switch the host](./workflows.md#switch-the-host)
    describes.
