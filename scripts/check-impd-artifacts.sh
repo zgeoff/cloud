@@ -16,7 +16,7 @@
 # 8.21.0 added it); an ssh failure stops it with ssh's exit code.
 set -euo pipefail
 
-if [ "$#" -ne 1 ]; then
+if [ "$#" -ne 1 ] || [ -z "$1" ]; then
   echo "usage: check-impd-artifacts.sh <host>" >&2
   exit 2
 fi
@@ -34,12 +34,18 @@ if [ "$bad_count" = 0 ]; then
   exit 0
 fi
 
-# one `<kind> <name or id> <part> <problem>` line per bad part
-jq -r '.artifacts.bad[] | . as $a | .parts[] | "impd'"'"'s \($a.kind) \($a.name // $a.id) has its \(.part) \(.problem)"' <<< "$info" >&2
+# one `<kind> <name or id> <part> <problem>` line per bad part; a name is JSON-quoted when it holds a
+# control character, such as a newline, so each part stays on one line
+jq -r '.artifacts.bad[] | . as $a | .parts[] | "impd'"'"'s \($a.kind) \(($a.name // $a.id) | if explode | any(. < 32) then tojson else . end) has its \(.part) \(.problem)"' <<< "$info" >&2
 listed="$(jq -r '.artifacts.bad | length' <<< "$info")"
 if [ "$bad_count" -gt "$listed" ]; then
   echo "and $((bad_count - listed)) more bad artifacts that impd does not list" >&2
 fi
-echo "re-add each image from its reference with \`impz image add <ref> --name <name>\`" \
-  "(docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)" >&2
+if jq -e '.artifacts.bad | any(.kind == "image" or .kind == "template")' <<< "$info" > /dev/null; then
+  echo "re-add each image from its reference with \`impz image add <ref> --name <name>\`" \
+    "(docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)" >&2
+fi
+if jq -e '.artifacts.bad | any(.kind == "checkpoint")' <<< "$info" > /dev/null; then
+  echo "delete each checkpoint whose disk is gone with \`impz checkpoint rm <imp> <checkpoint>\`" >&2
+fi
 exit 1

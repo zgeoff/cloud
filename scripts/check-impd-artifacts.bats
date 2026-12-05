@@ -3,7 +3,8 @@
 # Test for check-impd-artifacts.sh: it passes when impd's info report lists no bad artifact, and
 # fails when the report has no artifacts field (an impd older than 8.21.0), naming each listed bad
 # artifact with its part and problem, and how many more the report counts beyond its 50 listed. It
-# stops with podman's exit code when imp-host is gone and prints its usage without a host. ssh is
+# stops with podman's exit code when imp-host is gone, quotes a name that holds a newline, and
+# prints its usage without a host or with an empty one. ssh is
 # the NixOS host stand-in from scripts/src/test-utils/shell, which answers the info report from the
 # case's STUB_IMPD_INFO. Each case runs the script under `env -i` and compares its stdout, stderr
 # and ssh call log.
@@ -87,18 +88,18 @@ EOF
   run -0 diff - "$tree/calls" <<< "$info_call"
 }
 
-@test "it names an artifact without a name by its id and each of its bad parts" {
+@test "it names each artifact without a name by its id and gives the checkpoint hint" {
   setup_test "$tree"
 
   run -1 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_IMPD_INFO='{"version":"8.21.0","artifacts":{"bad":[{"id":"ckp-07f3","kind":"checkpoint","name":null,"parts":[{"part":"disk","problem":"unreadable"},{"part":"memory","problem":"missing"}]}],"badCount":1}}' \
+    STUB_IMPD_INFO='{"version":"8.21.0","artifacts":{"bad":[{"id":"ckp-07f3","kind":"checkpoint","name":null,"parts":[{"part":"disk","problem":"unreadable"}]},{"id":"slp-0a1b","kind":"sleep","name":null,"parts":[{"part":"disk","problem":"missing"}]}],"badCount":2}}' \
     bash "$script" root@geoffcloud
 
   refute_output
   assert_stderr - << 'EOF'
 impd's checkpoint ckp-07f3 has its disk unreadable
-impd's checkpoint ckp-07f3 has its memory missing
-re-add each image from its reference with `impz image add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)
+impd's sleep slp-0a1b has its disk missing
+delete each checkpoint whose disk is gone with `impz checkpoint rm <imp> <checkpoint>`
 EOF
 
   run -0 diff - "$tree/calls" <<< "$info_call"
@@ -192,4 +193,32 @@ EOF
   assert_stderr 'usage: check-impd-artifacts.sh <host>'
 
   run -0 diff /dev/null "$tree/calls"
+}
+
+@test "it prints its usage for an empty host and never calls ssh" {
+  setup_test "$tree"
+
+  run -2 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    bash "$script" ""
+
+  refute_output
+  assert_stderr 'usage: check-impd-artifacts.sh <host>'
+
+  run -0 diff /dev/null "$tree/calls"
+}
+
+@test "it quotes a checkpoint name that holds a newline so its part stays on one line" {
+  setup_test "$tree"
+
+  run -1 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_IMPD_INFO='{"version":"8.21.0","artifacts":{"bad":[{"id":"ckp-0c2d","kind":"checkpoint","name":"before\nafter","parts":[{"part":"disk","problem":"missing"}]}],"badCount":1}}' \
+    bash "$script" root@geoffcloud
+
+  refute_output
+  assert_stderr - << 'EOF2'
+impd's checkpoint "before\nafter" has its disk missing
+delete each checkpoint whose disk is gone with `impz checkpoint rm <imp> <checkpoint>`
+EOF2
+
+  run -0 diff - "$tree/calls" <<< "$info_call"
 }

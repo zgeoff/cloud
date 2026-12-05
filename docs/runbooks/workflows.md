@@ -297,7 +297,8 @@ order:
 4. Check that nixie's `/health/ready` reports every part ready. Then run the two checks the switch
    skipped, `bash scripts/check-impd-artifacts.sh geoffcloud` and
    `bash scripts/check-hugetlb-pool.sh geoffcloud`, and move the tag with
-   `git push --force origin <switched commit>:refs/tags/deployed/host`.
+   `git push --force origin <switched commit>:refs/tags/deployed/host`. Skip the artifact check on
+   an impd older than 8.21.0, which reports no artifacts.
 
 If you apply first, the sandbox images job calls a name that is not serving yet and blocks nixie's
 rollout. To undo before the apply, restore the old host and its database copy
