@@ -1,6 +1,8 @@
+import { expandAssetName } from './expand-asset-name.ts';
 import { findAssetSum } from './find-asset-sum.ts';
 import type { PinMatch } from './find-pin-match.ts';
 import { findPinMatch } from './find-pin-match.ts';
+import { getOldestVersion } from './get-oldest-version.ts';
 import { isNewerVersion } from './is-newer-version.ts';
 import { parseReleaseVersion } from './parse-release-version.ts';
 import type { Pin, PinPart, ReleaseRecord } from './release-registry.ts';
@@ -173,7 +175,7 @@ function resolvePart<Kind extends keyof PartByKind>(
 
 function resolveSum(asset: Extract<PinPart, { kind: 'sum' }>['asset'], input: PinEditsInput) {
   if (typeof asset === 'string') {
-    return findSum(input.values, asset);
+    return findSum(input.values, expandAssetName(asset, input.version));
   }
 
   const named = findPinMatch(input.files, asset);
@@ -206,6 +208,16 @@ function collectHeldParts(pin: Pin, matches: readonly PinMatch[]) {
     for (const [group, part] of Object.entries(line.parts)) {
       const value = matches[index]?.groups[group] ?? '';
       const known = held[toPartKey(part)];
+
+      if (
+        known !== undefined &&
+        known !== value &&
+        part.kind === 'version' &&
+        pin.repairsMismatch === true
+      ) {
+        held[toPartKey(part)] = getOldestVersion(known, value);
+        continue;
+      }
 
       if (known !== undefined && known !== value && part.kind !== 'tag' && part.kind !== 'commit') {
         return new Error(

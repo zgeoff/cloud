@@ -30,6 +30,17 @@ async function setupTest() {
     '{\n  "dependencies": {\n    "@noslop/cli": "0.4.0"\n  }\n}\n',
   );
 
+  // the imp plugin pin at the imp release most cases name; a case that moves imp rewrites it
+  await writeFile(
+    join(root, 'infra/package.json'),
+    '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.1"\n  }\n}\n',
+  );
+
+  await writeFile(
+    join(root, 'nixos/packages/impz-pulumi-plugin.nix'),
+    `  version = "1.0.1";\n  sha256 = "${'a'.repeat(64)}";\n`,
+  );
+
   return { root };
 }
 
@@ -152,6 +163,16 @@ test('it finds the imp and nixie lines when their pins are older', async () => {
     `FROM ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
+  await writeFile(
+    join(ctx.root, 'infra/package.json'),
+    '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.0"\n  }\n}\n',
+  );
+
+  await writeFile(
+    join(ctx.root, 'nixos/packages/impz-pulumi-plugin.nix'),
+    `  version = "1.0.0";\n  sha256 = "${'a'.repeat(64)}";\n`,
+  );
+
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
 
   await writeFile(
@@ -191,7 +212,10 @@ test('it finds the imp and nixie lines when their pins are older', async () => {
 
   const bumps = await readReleaseBumps(ctx.root, stub.run);
 
-  expect(bumps).toStrictEqual(['imp 1.0.1 1.0.0 0.33.0', 'nixie 0.7.0 0.6.2 0.6.2 0.6.2 0.6.2']);
+  expect(bumps).toStrictEqual([
+    'imp 1.0.1 1.0.0 0.33.0 1.0.0',
+    'nixie 0.7.0 0.6.2 0.6.2 0.6.2 0.6.2',
+  ]);
 });
 
 test('it finds the auto-mode line when the agent image pin is older', async () => {

@@ -16,18 +16,18 @@ host's atc daemon only after the atc gateway runs that major, because the host s
 target only in the order that [the agent image runbook](./agent-image.md#roll-out-an-atc-release)
 gives: the image first, then the daemon.
 
-| Dependency         | Branch                             | Pins                                                                                                   |
-| ------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| atc                | `release-check/atc`                | the agent image, the host's atc daemon, the atc-gateway images' release                                |
-| imp                | `release-check/imp`                | imp's NixOS module and its lock with the imp-host image, the imp-base image                            |
-| nixie              | `release-check/nixie`              | the nixie, nixie-web and nixie-backup images in the stack config, the contract package, the Pulumi kit |
-| pepys              | `release-check/pepys`              | the host binary in the cloud-pepys image's context                                                     |
-| boxxy-cli          | `release-check/boxxy-cli`          | the boxxy CLI and its hook plug-in in the agent image                                                  |
-| codex              | `release-check/codex`              | Codex in the agent image                                                                               |
-| auto-mode          | `release-check/auto-mode`          | the auto-mode tarball in the agent image                                                               |
-| noslop             | `release-check/noslop`             | noslop's package and its lock in the agent image                                                       |
-| atc-gateway-images | `release-check/atc-gateway-images` | the atc-gateway and backup images in the stack config                                                  |
-| cloud-images       | `release-check/cloud-images`       | the files, pepys and boxxy images in the stack config                                                  |
+| Dependency         | Branch                             | Pins                                                                                                            |
+| ------------------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| atc                | `release-check/atc`                | the agent image, the host's atc daemon, the atc-gateway images' release                                         |
+| imp                | `release-check/imp`                | imp's NixOS module and its lock with the imp-host image, the imp-base image, the Pulumi provider and its plugin |
+| nixie              | `release-check/nixie`              | the nixie, nixie-web and nixie-backup images in the stack config, the contract package, the Pulumi kit          |
+| pepys              | `release-check/pepys`              | the host binary in the cloud-pepys image's context                                                              |
+| boxxy-cli          | `release-check/boxxy-cli`          | the boxxy CLI and its hook plug-in in the agent image                                                           |
+| codex              | `release-check/codex`              | Codex in the agent image                                                                                        |
+| auto-mode          | `release-check/auto-mode`          | the auto-mode tarball in the agent image                                                                        |
+| noslop             | `release-check/noslop`             | noslop's package and its lock in the agent image                                                                |
+| atc-gateway-images | `release-check/atc-gateway-images` | the atc-gateway and backup images in the stack config                                                           |
+| cloud-images       | `release-check/cloud-images`       | the files, pepys and boxxy images in the stack config                                                           |
 
 The `Main` workflow's `pin-atc-gateway-images` job opens the last two branches, not the release
 check.
@@ -38,11 +38,12 @@ writes from the release itself: the atc and boxxy CLI pins take their sums from 
 SHA256SUMS, the nixie pins take their digests from the release notes' `## Images` list, the imp pins
 take the tag's commit and the images' digests from GitHub and GHCR, and the auto-mode pin takes its
 sum from the npm tarball, which it checks against npm's integrity hash and the release's version.
-Codex releases ship no SHA256SUMS, so the Codex pin takes its sum from the digest that GitHub's
-release API lists for the asset. The noslop pin holds only a version: the bump waits until npm lists
-the release, and the lock it writes holds each package's integrity hash. Before it writes anything,
-it checks every pin line of the dependency, so a pin at the release with another sum fails the bump
-and changes no file. The bump never moves a pin back to an older release. The check finds a
+The imp plugin pin takes its sum from the digest that GitHub's release API lists for the plugin's
+tarball. Codex releases ship no SHA256SUMS, so the Codex pin takes its sum from the digest that
+GitHub's release API lists for the asset. The noslop pin holds only a version: the bump waits until
+npm lists the release, and the lock it writes holds each package's integrity hash. Before it writes
+anything, it checks every pin line of the dependency, so a pin at the release with another sum fails
+the bump and changes no file. The bump never moves a pin back to an older release. The check finds a
 dependency's newest release among the newest 30 releases of its repository. The boxxy CLI record
 raises that to 300, because boxxy publishes other packages' releases beside the CLI's.
 
@@ -60,6 +61,13 @@ against the kit. So CI on the bump pull request fails when the release drops or 
 that a script calls, or an export of the kit that the Pulumi program uses. The release-age gate in
 `bunfig.toml` excludes both packages, so the lock resolves them on the day nixie publishes them, and
 Renovate leaves them to this bump, so neither package moves without the images.
+
+The imp bump moves `@impz/pulumi` in `infra/package.json`, and the `version` and `sha256` lines of
+`nixos/packages/impz-pulumi-plugin.nix`, to the same release. The sha256 is the digest that GitHub
+lists for the release's `pulumi-resource-impz-v<version>-linux-amd64.tar.gz`. Then it runs
+`bun install --lockfile-only` and checks that `bun.lock` resolves `@impz/pulumi` at that release.
+The NixOS drift-check test fails when the package and the plugin differ, so Renovate leaves
+`@impz/pulumi` to this bump. `@impz/client` and `@impz/testing` stay with Renovate.
 
 The noslop bump writes the version to `ARG NOSLOP_VERSION` in the agent image's Dockerfile and to
 `images/agent/noslop/package.json`, then runs `bun install --lockfile-only` in
@@ -220,7 +228,8 @@ job still runs and reports what it found, and the bump job fails at its first st
 For a new nixie release, wait until nixie's Release workflow on the release commit has finished and
 `npm view @heynixie/contract@<version> version` and
 `npm view @heynixie/pulumi-k8s@<version> version` print the version. The release notes list the
-image digests before npm has the packages, and the bump fails when npm still lacks one.
+image digests before npm has the packages, and the bump fails when npm still lacks one. A new imp
+release waits the same way, until `npm view @impz/pulumi@<version> version` prints it.
 
 ```bash
 gh workflow run release-check.yml --ref main

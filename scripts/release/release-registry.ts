@@ -1,5 +1,6 @@
 // This file imports nothing outside Bun, because the release workflows run it without node_modules.
 import { cloudImagesRecord } from './cloud-images-record.ts';
+import { impRecord } from './imp-record.ts';
 
 // an image whose tag a checked-in file names, such as the atc gateway's
 export interface TaggedImage {
@@ -29,7 +30,14 @@ type ReleaseSource =
 
   // for releases that ship no SHA256SUMS: GitHub lists each asset's sha256 as its `digest`
   | { readonly kind: 'asset-digests' }
-  | { readonly kind: 'image-digests'; readonly images: readonly string[] }
+
+  // the images' digests from GHCR, and the tag's commit; `assetDigests` also reads each pinned
+  // asset's sha256 from the release's `digest` field, for a release that pins both
+  | {
+      readonly kind: 'image-digests';
+      readonly images: readonly string[];
+      readonly assetDigests?: boolean;
+    }
   | { readonly kind: 'release-notes' }
   | { readonly kind: 'npm-tarball'; readonly packageName: string }
 
@@ -53,7 +61,7 @@ export type PinPart =
   | { readonly kind: 'commit'; readonly length: number }
 
   // a sum, a digest or a tarball sum is the release's own value, which a pin at its version must
-  // hold
+  // hold; a string asset's `{version}` stands for the release's version
   | { readonly kind: 'sum'; readonly asset: string | PinAssetLine }
   | { readonly kind: 'digest'; readonly image: string }
   | { readonly kind: 'tarball-sum' }
@@ -94,6 +102,11 @@ export interface Pin {
   readonly title: string;
   readonly lines: readonly PinLine[];
   readonly lock?: PinLock;
+
+  // lines that name different versions are a fault to repair: the pin reports its oldest version,
+  // so the release check sees it as behind, and a bump writes every line; without this, a pin
+  // whose lines disagree is an error
+  readonly repairsMismatch?: true;
 }
 
 export interface ReleaseRecord {
@@ -254,57 +267,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
     rollout:
       'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). For an atc major release, switch the host after the gateway runs it (`docs/runbooks/workflows.md`).',
   },
-  {
-    name: 'imp',
-    repo: 'zgeoff/impz',
-    tagPrefix: 'v',
-    source: { kind: 'image-digests', images: ['imp-host', 'imp-base'] },
-    pins: [
-      // imp's NixOS module and the imp-host image move together
-      {
-        id: 'imp-host',
-        title: "imp's NixOS module and the imp-host image (`nixos/`)",
-        lines: [
-          {
-            file: 'nixos/hosts/geoffcloud/configuration.nix',
-            pattern: String.raw`^ {4}image = "ghcr\.io\/zgeoff\/imp-host:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})";$`,
-            parts: { version, digest: { kind: 'digest', image: 'imp-host' } },
-          },
-          {
-            file: 'nixos/flake.nix',
-            pattern: String.raw`^ {6}url = "github:zgeoff\/impz\/(?<commit>[0-9a-f]+)";$`,
-            parts: { commit: { kind: 'commit', length: 8 } },
-          },
-        ],
-        lock: {
-          kind: 'nix-flake-lock',
-          flake: 'nixos',
-          input: 'imp',
-          lockFile: 'nixos/flake.lock',
-        },
-      },
-
-      // the agent image builds on imp-base, and the host's preview service boots its imps from it
-      {
-        id: 'imp-base',
-        title: 'the imp-base image (`images/agent/Dockerfile`)',
-        lines: [
-          {
-            file: 'images/agent/Dockerfile',
-            pattern: String.raw`^FROM ghcr\.io\/zgeoff\/imp-base:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$`,
-            parts: { version, digest: { kind: 'digest', image: 'imp-base' } },
-          },
-          {
-            file: 'nixos/hosts/geoffcloud/configuration.nix',
-            pattern: String.raw`^ {4}impRegistryImage = "ghcr\.io\/zgeoff\/imp-base:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})";$`,
-            parts: { version, digest: { kind: 'digest', image: 'imp-base' } },
-          },
-        ],
-      },
-    ],
-    rollout:
-      "Copy impd's database, then switch the host, as `docs/runbooks/workflows.md` (Upgrade imp) describes; rebuild the agent image for imp-base (`docs/runbooks/agent-image.md`).",
-  },
+  impRecord,
   {
     name: 'nixie',
     repo: 'zgeoff/nixie',

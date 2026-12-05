@@ -21,8 +21,21 @@ test('it reads a pin version from its first line that holds one', () => {
     findPinnedVersions(getReleaseRecord('imp'), {
       'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:0.32.0@sha256:${'2'.repeat(64)}";\n`,
       'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}\n`,
+      'infra/package.json': '{\n  "dependencies": {\n    "@impz/pulumi": "0.31.0"\n  }\n}\n',
+      'nixos/packages/impz-pulumi-plugin.nix': `  version = "0.31.0";\n  sha256 = "${'3'.repeat(64)}";\n`,
     }),
-  ).toStrictEqual(['1.0.0', '0.33.0']);
+  ).toStrictEqual(['1.0.0', '0.33.0', '0.31.0']);
+});
+
+test('it reports the oldest version of a plugin pin whose lines disagree', () => {
+  expect(
+    findPinnedVersions(getReleaseRecord('imp'), {
+      'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:8.21.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:8.21.0@sha256:${'2'.repeat(64)}";\n`,
+      'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:8.21.0@sha256:${'2'.repeat(64)}\n`,
+      'infra/package.json': '{\n  "dependencies": {\n    "@impz/pulumi": "8.21.0"\n  }\n}\n',
+      'nixos/packages/impz-pulumi-plugin.nix': `let\n  version = "8.20.1";\n  sha256 = "${'3'.repeat(64)}";\nin\n`,
+    }),
+  ).toStrictEqual(['8.21.0', '8.21.0', '8.20.1']);
 });
 
 test('it fails on a pin line that no line of its file matches', () => {

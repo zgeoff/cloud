@@ -46,7 +46,8 @@ type SourceReaders = {
 const sourceReaders: SourceReaders = {
   sha256sums: (read) => readSHA256SumsValues(read),
   'asset-digests': (read) => readAssetDigestsValues(read),
-  'image-digests': (read, source) => readImageDigestValues(read, source.images),
+  'image-digests': (read, source) =>
+    readImageDigestValues(read, source.images, source.assetDigests === true),
   'release-notes': (read) => readReleaseNotesValues(read),
   'npm-tarball': (read, source) => readNPMTarballValues(read, source.packageName),
   'npm-package': (read, source) => readNPMPackageValues(read, source.packageName),

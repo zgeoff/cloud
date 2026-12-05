@@ -3,6 +3,10 @@
 # linked binary that NixOS cannot start. A compiled Bun program reads its JavaScript from the end of
 # its own file, so the build sets only the interpreter, and neither strips nor rewrites anything
 # else.
+#
+# The release check moves `version` and `sha256` with @impz/pulumi in infra/package.json, in the
+# bump pull request for each imp release (scripts/release/release-registry.ts); Renovate leaves
+# the package to it. Keep each of the two lines alone on its line, as its pattern there expects.
 {
   lib,
   stdenv,
