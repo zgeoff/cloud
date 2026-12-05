@@ -21,13 +21,13 @@
     "digest": "sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377"
   },
   "imp-host": {
-    "version": "8.21.0",
-    "digest": "sha256:1530b3e95214e6ae1edeb0db3845c2c653002513cd4ac0e56131a6f9ad26024e",
-    "commit": "5eb07a1e"
+    "version": "8.23.0",
+    "digest": "sha256:957e75e9d833b2920f4428c87f36ce051f1fe80a69386063c18be7e0bf455c5a",
+    "commit": "b72e89b0"
   },
   "imp-base": {
-    "version": "8.21.0",
-    "digest": "sha256:266524fb7b816499657be713f6da149b438885e36a31d31e36212a069f4fbd49"
+    "version": "8.23.0",
+    "digest": "sha256:389866e0ad4f7f118d4ab7f3ce079a83c69fe77359f6b5bd3800dc22c139e4ea"
   },
   "imp-pulumi-plugin": {
     "version": "8.20.1",
