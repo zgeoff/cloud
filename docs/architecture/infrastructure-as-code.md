@@ -139,10 +139,10 @@ commit's history fails the run, because only a person can say which revision is 
 the tag once, at the last revision applied by hand.
 
 The job moves the tag with a token from the GitHub App `zgeoff-cloud-deploy-tag`, which has contents
-and workflows write, and no other permission but the metadata read every App has. The job's own
-`GITHUB_TOKEN` can never have workflows write, and GitHub refuses a tag move across a commit that
-changed `.github/workflows/` without it. The move still sets `force=false`, so GitHub refuses a move
-that is not a fast-forward of the tag.
+and workflows write, and no other permission but the read access to repository metadata that every
+App has. The job's own `GITHUB_TOKEN` can never have workflows write, and GitHub refuses a tag move
+across a commit that changed `.github/workflows/` without it. The move still sets `force=false`, so
+GitHub refuses a move that is not a fast-forward of the tag.
 
 The job applies `infra/Pulumi.prod.yaml` as committed, with the images it pins. The run's
 `store-images` job pushes the files, pepys and boxxy images that its tests ran, and when an image's
