@@ -129,7 +129,8 @@
     "test:e2e": "rig e2e",
     "check:imp-pin": "bash scripts/run-nixos-checks.sh imp-pin",
     "check:alerts": "bun scripts/install-alert-tools.ts && bash scripts/run-bats.sh alert-rules",
-    "ci:publish-agent-image": "bun scripts/publish-image.ts agent"
+    "ci:publish-agent-image": "bun scripts/publish-image.ts agent",
+    "test:alert-rules": "rig alert-rules"
   },
   "dependencies": {
     "@boxxy/server": "0.3.13",
@@ -153,7 +154,7 @@
     "@zgeoff/diet": "0.3.10",
     "@zgeoff/format-codemod": "0.4.0",
     "@zgeoff/oxlint-config": "0.11.4",
-    "@zgeoff/rig": "0.3.10",
+    "@zgeoff/rig": "0.3.12",
     "@zgeoff/std": "0.8.1",
     "@zgeoff/testing": "0.5.4",
     "bats": "catalog:",
