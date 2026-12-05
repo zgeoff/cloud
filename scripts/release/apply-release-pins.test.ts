@@ -29,10 +29,23 @@ async function setupTest() {
     ].map((directory) => mkdir(join(root, directory), { recursive: true })),
   );
 
+  await writeFile(
+    join(root, 'infra/package.json'),
+    '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.1"\n  }\n}\n',
+  );
+
+  await writeFile(
+    join(root, 'nixos/packages/impz-pulumi-plugin.nix'),
+    `  version = "1.0.1";\n  sha256 = "${'5'.repeat(64)}";\n`,
+  );
+
   const nixImageFile = await readFile(join(import.meta.dir, '../nix-image.sh'), 'utf8');
 
   return {
     root,
+
+    // the imp release's plugin asset, which the checkout already pins at 1.0.1
+    pluginAssetSums: { 'pulumi-resource-impz-v1.0.1-linux-amd64.tar.gz': '5'.repeat(64) },
     restoreJobsWriter: join(import.meta.dir, '../../infra/cluster/write-restore-jobs.ts'),
     nixImage: /^NIX_IMAGE='(?<image>[^']+)'$/mu.exec(nixImageFile)?.groups?.['image'] ?? '',
     checkout: join(import.meta.dir, '../..'),
@@ -70,6 +83,7 @@ test('it pins the input, the lock and both images', async () => {
     values: {
       commit: `c5bea940${'c'.repeat(32)}`,
       digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
+      assetSums: ctx.pluginAssetSums,
     },
     root: ctx.root,
     run: stub.run,
@@ -92,7 +106,7 @@ test('it pins the input, the lock and both images', async () => {
   ]);
 
   expect(ctx.printOut).toHaveBeenCalledExactlyOnceWith(
-    'pinned imp-host 1.0.1\npinned imp-base 1.0.1\n',
+    'pinned imp-host 1.0.1\npinned imp-base 1.0.1\nimp-pulumi-plugin already pins 1.0.1\n',
   );
 });
 
@@ -123,6 +137,7 @@ test('it locks the flake in the pinned Nix image and hands the lock back to the 
     values: {
       commit: `c5bea940${'c'.repeat(32)}`,
       digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
+      assetSums: ctx.pluginAssetSums,
     },
     root: ctx.root,
     run: stub.run,
@@ -178,6 +193,7 @@ test('it hands the github token to the lock by its environment, never in an argv
     values: {
       commit: `c5bea940${'c'.repeat(32)}`,
       digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
+      assetSums: ctx.pluginAssetSums,
     },
     root: ctx.root,
     run: stub.run,
@@ -225,6 +241,7 @@ test('it adds the github token after the caller nix config', async () => {
     values: {
       commit: `c5bea940${'c'.repeat(32)}`,
       digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
+      assetSums: ctx.pluginAssetSums,
     },
     root: ctx.root,
     run: stub.run,
@@ -268,6 +285,7 @@ test('it hands the lock no nix config without a github token', async () => {
     values: {
       commit: `c5bea940${'c'.repeat(32)}`,
       digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
+      assetSums: ctx.pluginAssetSums,
     },
     root: ctx.root,
     run: stub.run,
@@ -306,6 +324,7 @@ test('it keeps a newer imp-base and pins the host', async () => {
     values: {
       commit: `c5bea940${'c'.repeat(32)}`,
       digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
+      assetSums: ctx.pluginAssetSums,
     },
     root: ctx.root,
     run: stub.run,
@@ -326,7 +345,7 @@ test('it keeps a newer imp-base and pins the host', async () => {
   ]);
 
   expect(ctx.printOut).toHaveBeenCalledExactlyOnceWith(
-    'pinned imp-host 1.0.1\nimp-base pins 1.0.2, which is newer than 1.0.1\n',
+    'pinned imp-host 1.0.1\nimp-base pins 1.0.2, which is newer than 1.0.1\nimp-pulumi-plugin already pins 1.0.1\n',
   );
 });
 
@@ -356,6 +375,7 @@ test('it runs no lock when imp-host already holds the release', async () => {
     values: {
       commit: `c5bea940${'c'.repeat(32)}`,
       digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
+      assetSums: ctx.pluginAssetSums,
     },
     root: ctx.root,
     run: stub.run,
@@ -378,7 +398,7 @@ test('it runs no lock when imp-host already holds the release', async () => {
   expect(stub.calls).toStrictEqual([]);
 
   expect(ctx.printOut).toHaveBeenCalledExactlyOnceWith(
-    'imp-host already pins 1.0.1\npinned imp-base 1.0.1\n',
+    'imp-host already pins 1.0.1\npinned imp-base 1.0.1\nimp-pulumi-plugin already pins 1.0.1\n',
   );
 });
 
@@ -409,6 +429,7 @@ test('it refuses a lock that names another commit', async () => {
     values: {
       commit: `c5bea940${'c'.repeat(32)}`,
       digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
+      assetSums: ctx.pluginAssetSums,
     },
     root: ctx.root,
     run: stub.run,
@@ -453,6 +474,7 @@ test('it fails with the lock error when the lock fails', async () => {
     values: {
       commit: `c5bea940${'c'.repeat(32)}`,
       digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
+      assetSums: ctx.pluginAssetSums,
     },
     root: ctx.root,
     run: stub.run,
@@ -498,6 +520,7 @@ test("it writes the record's pin table entries with its pins", async () => {
     values: {
       commit: `c5bea940${'c'.repeat(32)}`,
       digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
+      assetSums: ctx.pluginAssetSums,
     },
     root: ctx.root,
     run: stub.run,
@@ -509,7 +532,7 @@ test("it writes the record's pin table entries with its pins", async () => {
   const table = await readFile(join(ctx.root, 'scripts/release/release-pins.json'), 'utf8');
 
   expect(table).toBe(
-    `{\n  "imp-host": {\n    "version": "1.0.1",\n    "digest": "sha256:${'3'.repeat(64)}",\n    "commit": "c5bea940"\n  },\n  "imp-base": {\n    "version": "1.0.1",\n    "digest": "sha256:${'4'.repeat(64)}"\n  },\n  "nixie": {\n    "version": "0.7.0",\n    "digest": "sha256:${'5'.repeat(64)}"\n  }\n}\n`,
+    `{\n  "imp-host": {\n    "version": "1.0.1",\n    "digest": "sha256:${'3'.repeat(64)}",\n    "commit": "c5bea940"\n  },\n  "imp-base": {\n    "version": "1.0.1",\n    "digest": "sha256:${'4'.repeat(64)}"\n  },\n  "imp-pulumi-plugin": {\n    "version": "1.0.1",\n    "sum": "${'5'.repeat(64)}"\n  },\n  "nixie": {\n    "version": "0.7.0",\n    "digest": "sha256:${'5'.repeat(64)}"\n  }\n}\n`,
   );
 });
 
@@ -541,6 +564,7 @@ test('it puts the pin table back when the lock fails', async () => {
     values: {
       commit: `c5bea940${'c'.repeat(32)}`,
       digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
+      assetSums: ctx.pluginAssetSums,
     },
     root: ctx.root,
     run: stub.run,
@@ -583,6 +607,7 @@ test('it refuses the release pinned with another digest without writing', async 
     values: {
       commit: `c5bea940${'c'.repeat(32)}`,
       digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
+      assetSums: ctx.pluginAssetSums,
     },
     root: ctx.root,
     run: stub.run,
@@ -631,6 +656,7 @@ test('it refuses imp-base pins that disagree without writing', async () => {
     values: {
       commit: `c5bea940${'c'.repeat(32)}`,
       digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
+      assetSums: ctx.pluginAssetSums,
     },
     root: ctx.root,
     run: stub.run,
@@ -1233,4 +1259,66 @@ test('it refuses a checkout that lacks a pin file', async () => {
       'images/agent/Dockerfile is missing: run this from the root of a zgeoff/cloud checkout',
     ),
   );
+});
+
+test('it moves the imp plugin pin with the Pulumi package and locks the package', async () => {
+  const ctx = await setupTest();
+
+  const files = {
+    'nixos/flake.nix': '      url = "github:zgeoff/impz/c5bea940";\n',
+    'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"c5bea940${'c'.repeat(32)}"}}}}\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'4'.repeat(64)}";\n`,
+    'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'4'.repeat(64)}\n`,
+    'infra/package.json':
+      '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.0",\n    "zod": "4.6.7"\n  }\n}\n',
+    'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.0";\n  # the digest GitHub shows\n  sha256 = "${'a'.repeat(64)}";\n`,
+    'bun.lock':
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@impz/pulumi": ["@impz/pulumi@1.0.0", "", {}, "sha512-old"],\n  },\n}\n',
+    'scripts/release/release-pins.json': '{}\n',
+  };
+
+  await Promise.all(
+    Object.entries(files).map((entry: readonly [string, string]) =>
+      writeFile(join(ctx.root, entry[0]), entry[1]),
+    ),
+  );
+
+  const stub = buildStubRunner(
+    buildStubBunInstall({
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@impz/pulumi": ["@impz/pulumi@1.0.1", "", {}, "sha512-new"],\n  },\n}\n',
+    }),
+  );
+
+  const applied = await applyReleasePins({
+    record: getReleaseRecord('imp'),
+    version: '1.0.1',
+    values: {
+      commit: `c5bea940${'c'.repeat(32)}`,
+      digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
+      assetSums: ctx.pluginAssetSums,
+    },
+    root: ctx.root,
+    run: stub.run,
+    readText: ctx.readText,
+    env: {},
+    printOut: ctx.printOut,
+  });
+
+  const tree = await Promise.all(
+    ['infra/package.json', 'nixos/packages/impz-pulumi-plugin.nix', 'bun.lock'].map((path) =>
+      readFile(join(ctx.root, path), 'utf8'),
+    ),
+  );
+
+  expect(applied).toBeUndefined();
+
+  expect(tree).toStrictEqual([
+    '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.1",\n    "zod": "4.6.7"\n  }\n}\n',
+    `  version = "1.0.1";\n  # the digest GitHub shows\n  sha256 = "${'5'.repeat(64)}";\n`,
+    '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@impz/pulumi": ["@impz/pulumi@1.0.1", "", {}, "sha512-new"],\n  },\n}\n',
+  ]);
+
+  expect(stub.calls.map((call) => call.argv)).toStrictEqual([
+    ['bun', 'install', '--lockfile-only'],
+  ]);
 });

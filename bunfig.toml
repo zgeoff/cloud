@@ -13,7 +13,8 @@ minimumReleaseAge = 604800
 # uses needs an entry here, or bun install refuses the bump.
 # @impz/client releases with impd's API, so the preview service's typed client
 # would otherwise trail the impd it talks to by a week.
-# @impz/pulumi, the provider of impd's secrets and tokens, releases with impd and pins its API.
+# @impz/pulumi, the provider of impd's secrets and tokens, releases with impd and pins its API; the
+# release check bumps it with the imp pins.
 # @impz/testing, the real impd that the tests start, releases with @impz/client and pins its version.
 # @heynixie/contract and @heynixie/pulumi-k8s release with nixie, and the release
 # check bumps them in the same PR as the nixie image pin, so the scripts' nixie

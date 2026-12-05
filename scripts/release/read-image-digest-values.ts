@@ -1,3 +1,4 @@
+import { readAssetSums } from './read-asset-digests-values.ts';
 import { readImageDigest } from './read-image-digest.ts';
 import type { ReleaseRead, ReleaseReadResult } from './read-release-values.ts';
 import { runChecked } from './run-checked.ts';
@@ -5,6 +6,7 @@ import { runChecked } from './run-checked.ts';
 export async function readImageDigestValues(
   read: ReleaseRead,
   images: readonly string[],
+  assetDigests = false,
 ): Promise<ReleaseReadResult | Error> {
   const tag = `${read.record.tagPrefix}${read.version}`;
 
@@ -22,9 +24,19 @@ export async function readImageDigestValues(
 
   const digests = await readDigests(read, images);
 
-  return digests instanceof Error
-    ? digests
-    : { values: { commit: commit.trim(), digests }, flags: [] };
+  if (digests instanceof Error) {
+    return digests;
+  }
+
+  if (!assetDigests) {
+    return { values: { commit: commit.trim(), digests }, flags: [] };
+  }
+
+  const assetSums = await readAssetSums(read);
+
+  return assetSums instanceof Error
+    ? assetSums
+    : { values: { commit: commit.trim(), digests, assetSums }, flags: [] };
 }
 
 async function readDigests(read: ReleaseRead, images: readonly string[]) {

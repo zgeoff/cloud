@@ -37,7 +37,8 @@ test('it writes each bump as the bumps output and lists them', async () => {
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
     'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
-    'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
+    'infra/package.json':
+      '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "@impz/pulumi": "1.0.0"\n  }\n}\n',
   });
 
   const stub = buildStubRunner(
@@ -72,15 +73,18 @@ test('it writes each bump as the bumps output and lists them', async () => {
 
   expect(ctx.printOut.mock.calls).toStrictEqual([
     [
-      'Pins older than their newest release (dependency, newest, pinned):\n\n- atc 4.3.0 4.3.0 4.2.0 4.3.0\n- imp 1.0.1 1.0.0 1.0.0\n',
+      'Pins older than their newest release (dependency, newest, pinned):\n\n- atc 4.3.0 4.3.0 4.2.0 4.3.0\n- imp 1.0.1 1.0.0 1.0.0 1.0.0\n',
     ],
   ]);
 
   expect(ctx.printErr.mock.calls).toStrictEqual([]);
-  expect(output).toBe('bumps<<EOF\natc 4.3.0 4.3.0 4.2.0 4.3.0\nimp 1.0.1 1.0.0 1.0.0\nEOF\n');
+
+  expect(output).toBe(
+    'bumps<<EOF\natc 4.3.0 4.3.0 4.2.0 4.3.0\nimp 1.0.1 1.0.0 1.0.0 1.0.0\nEOF\n',
+  );
 
   expect(summary).toBe(
-    'Pins older than their newest release (dependency, newest, pinned):\n\n- atc 4.3.0 4.3.0 4.2.0 4.3.0\n- imp 1.0.1 1.0.0 1.0.0\n',
+    'Pins older than their newest release (dependency, newest, pinned):\n\n- atc 4.3.0 4.3.0 4.2.0 4.3.0\n- imp 1.0.1 1.0.0 1.0.0 1.0.0\n',
   );
 });
 
@@ -97,7 +101,8 @@ test('it says every pin is current and writes no output', async () => {
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'1'.repeat(64)}";\n`,
     'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
     'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
-    'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
+    'infra/package.json':
+      '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "@impz/pulumi": "1.0.1"\n  }\n}\n',
   });
 
   const stub = buildStubRunner(
@@ -148,7 +153,8 @@ test('it fails with the search error and writes nothing', async () => {
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'1'.repeat(64)}";\n`,
     'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
     'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
-    'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
+    'infra/package.json':
+      '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "@impz/pulumi": "1.0.1"\n  }\n}\n',
   });
 
   const stub = buildStubRunner(buildStubReleaseGH({ releases: {} }));

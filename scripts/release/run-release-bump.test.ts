@@ -110,6 +110,10 @@ test('it opens an imp patch bump that merges on its own', async () => {
     'nixos/flake.lock':
       '{"nodes":{"imp":{"locked":{"rev":"4211437b337cc691e4e7a24785ec7cc21db6dfc3"}}}}\n',
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'7'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'6'.repeat(64)}";\n`,
+    'infra/package.json': '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.0"\n  }\n}\n',
+    'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.0";\n  sha256 = "${'a'.repeat(64)}";\n`,
+    'bun.lock':
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@impz/pulumi": ["@impz/pulumi@1.0.0", "", {}, "sha512-old"],\n  },\n}\n',
   });
 
   const docker = buildStubReleaseDocker({
@@ -121,9 +125,20 @@ test('it opens an imp patch bump that merges on its own', async () => {
   });
 
   const stub = buildStubRunner(
+    buildStubBunInstall({
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@impz/pulumi": ["@impz/pulumi@1.0.1", "", {}, "sha512-new"],\n  },\n}\n',
+    }),
     buildStubReleaseGH({
       releases: {
-        'zgeoff/impz': [{ tag: 'v1.0.1', commit: 'c5bea94080fdde9e21e9720295c1ca727302662e' }],
+        'zgeoff/impz': [
+          {
+            tag: 'v1.0.1',
+            commit: 'c5bea94080fdde9e21e9720295c1ca727302662e',
+            digests: {
+              'pulumi-resource-impz-v1.0.1-linux-amd64.tar.gz': `sha256:${'5'.repeat(64)}`,
+            },
+          },
+        ],
       },
     }),
     docker.answer,
@@ -132,13 +147,13 @@ test('it opens an imp patch bump that merges on its own', async () => {
 
   const status = await runReleaseBump(
     { cwd: checkout.clone, env: checkout.env, run: stub.run, ...ctx },
-    ['imp', '1.0.1', '1.0.0', '1.0.0'],
+    ['imp', '1.0.1', '1.0.0', '1.0.0', '1.0.0'],
   );
 
   expect(status).toBe(0);
 
   expect(ctx.printOut.mock.calls).toStrictEqual([
-    ['pinned imp-host 1.0.1\npinned imp-base 1.0.1\n'],
+    ['pinned imp-host 1.0.1\npinned imp-base 1.0.1\npinned imp-pulumi-plugin 1.0.1\n'],
     ['https://github.com/zgeoff/cloud/pull/200\n'],
   ]);
 
@@ -158,10 +173,12 @@ test('it opens an imp patch bump that merges on its own', async () => {
       'docker buildx imagetools inspect ghcr.io/zgeoff/imp-base:1.0.1 --format {{json .Manifest}}',
       '',
     ],
+    ['gh api repos/zgeoff/impz/releases/tags/v1.0.1 --jq [.assets[] | {name, digest}]', ''],
     [
       `docker run --rm -v ${checkout.clone}/nixos:/src -w /src ${ctx.nixImage} sh -c nix --extra-experimental-features 'nix-command flakes' flake lock && chown ${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0} flake.lock`,
       '',
     ],
+    ['bun install --lockfile-only', ''],
     [
       'gh pr list --repo zgeoff/cloud --head release-check/imp --state open --json number,url,autoMergeRequest,labels,headRefOid,isCrossRepository',
       '',
@@ -176,7 +193,7 @@ test('it opens an imp patch bump that merges on its own', async () => {
     ],
     [
       'gh pr create --repo zgeoff/cloud --base main --head release-check/imp --title chore(imp): bump imp to 1.0.1 --body-file - --label update:patch,auto-merge',
-      "Bumps imp to [1.0.1](https://github.com/zgeoff/impz/releases/tag/v1.0.1). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| imp's NixOS module and the imp-host image (`nixos/`) | 1.0.0 | 1.0.1 |\n| the imp-base image (`images/agent/Dockerfile`) | 1.0.0 | 1.0.1 |\n\nIt merges on its own once every check on its head passes. A change to `nixos/` gets its NixOS checks on `main`, which the host switch waits for.\n\nAfter the merge: Copy impd's database, then switch the host, as `docs/runbooks/workflows.md` (Upgrade imp) describes; rebuild the agent image for imp-base (`docs/runbooks/agent-image.md`).\n",
+      "Bumps imp to [1.0.1](https://github.com/zgeoff/impz/releases/tag/v1.0.1). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| imp's NixOS module and the imp-host image (`nixos/`) | 1.0.0 | 1.0.1 |\n| the imp-base image (`images/agent/Dockerfile`) | 1.0.0 | 1.0.1 |\n| imp's Pulumi provider and its plugin for the drift check (`infra/package.json`, `nixos/packages/impz-pulumi-plugin.nix`) | 1.0.0 | 1.0.1 |\n\nIt merges on its own once every check on its head passes. A change to `nixos/` gets its NixOS checks on `main`, which the host switch waits for.\n\nAfter the merge: Copy impd's database, then switch the host, as `docs/runbooks/workflows.md` (Upgrade imp) describes; rebuild the agent image for imp-base (`docs/runbooks/agent-image.md`).\n",
     ],
   ]);
 });
@@ -191,6 +208,8 @@ test('it locks the imp commit with the github token by name, never in an argv', 
     'nixos/flake.lock':
       '{"nodes":{"imp":{"locked":{"rev":"4211437b337cc691e4e7a24785ec7cc21db6dfc3"}}}}\n',
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'7'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'6'.repeat(64)}";\n`,
+    'infra/package.json': '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.1"\n  }\n}\n',
+    'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.1";\n  sha256 = "${'5'.repeat(64)}";\n`,
   });
 
   const docker = buildStubReleaseDocker({
@@ -204,7 +223,15 @@ test('it locks the imp commit with the github token by name, never in an argv', 
   const stub = buildStubRunner(
     buildStubReleaseGH({
       releases: {
-        'zgeoff/impz': [{ tag: 'v1.0.1', commit: 'c5bea94080fdde9e21e9720295c1ca727302662e' }],
+        'zgeoff/impz': [
+          {
+            tag: 'v1.0.1',
+            commit: 'c5bea94080fdde9e21e9720295c1ca727302662e',
+            digests: {
+              'pulumi-resource-impz-v1.0.1-linux-amd64.tar.gz': `sha256:${'5'.repeat(64)}`,
+            },
+          },
+        ],
       },
     }),
     docker.answer,
@@ -218,7 +245,7 @@ test('it locks the imp commit with the github token by name, never in an argv', 
       run: stub.run,
       ...ctx,
     },
-    ['imp', '1.0.1', '1.0.0', '1.0.0'],
+    ['imp', '1.0.1', '1.0.0', '1.0.0', '1.0.1'],
   );
 
   const flake = await checkout.git([

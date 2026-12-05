@@ -21,8 +21,9 @@ test('it reads a pin version from its first line that holds one', () => {
     findPinnedVersions(getReleaseRecord('imp'), {
       'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:0.32.0@sha256:${'2'.repeat(64)}";\n`,
       'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}\n`,
+      'infra/package.json': '{\n  "dependencies": {\n    "@impz/pulumi": "0.31.0"\n  }\n}\n',
     }),
-  ).toStrictEqual(['1.0.0', '0.33.0']);
+  ).toStrictEqual(['1.0.0', '0.33.0', '0.31.0']);
 });
 
 test('it fails on a pin line that no line of its file matches', () => {

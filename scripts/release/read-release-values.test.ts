@@ -49,10 +49,20 @@ test('it fails without values when the atc release lacks its sums', async () => 
   expect(read).toStrictEqual(new Error('release not found'));
 });
 
-test('it reads the imp commit and both image digests for an image-digests source', async () => {
+test('it reads the imp commit, both image digests and the plugin asset sha256 for an image-digests source', async () => {
   const stub = buildStubRunner(
     buildStubReleaseGH({
-      releases: { 'zgeoff/impz': [{ tag: 'v1.0.1', commit: 'c'.repeat(40) }] },
+      releases: {
+        'zgeoff/impz': [
+          {
+            tag: 'v1.0.1',
+            commit: 'c'.repeat(40),
+            digests: {
+              'pulumi-resource-impz-v1.0.1-linux-amd64.tar.gz': `sha256:${'5'.repeat(64)}`,
+            },
+          },
+        ],
+      },
     }),
     buildStubReleaseDocker({
       manifests: {
@@ -65,7 +75,7 @@ test('it reads the imp commit and both image digests for an image-digests source
   const read = await readReleaseValues({
     record: getReleaseRecord('imp'),
     version: '1.0.1',
-    pinned: ['1.0.0', '1.0.0'],
+    pinned: ['1.0.0', '1.0.0', '1.0.0'],
     run: stub.run,
   });
 
@@ -76,9 +86,45 @@ test('it reads the imp commit and both image digests for an image-digests source
         'imp-host': `sha256:${'3'.repeat(64)}`,
         'imp-base': `sha256:${'4'.repeat(64)}`,
       },
+      assetSums: { 'pulumi-resource-impz-v1.0.1-linux-amd64.tar.gz': '5'.repeat(64) },
     },
     flags: [],
   });
+});
+
+test('it fails an imp release whose plugin asset lists no digest', async () => {
+  const stub = buildStubRunner(
+    buildStubReleaseGH({
+      releases: {
+        'zgeoff/impz': [
+          {
+            tag: 'v1.0.1',
+            commit: 'c'.repeat(40),
+            digests: { 'pulumi-resource-impz-v1.0.1-linux-amd64.tar.gz': null },
+          },
+        ],
+      },
+    }),
+    buildStubReleaseDocker({
+      manifests: {
+        'ghcr.io/zgeoff/imp-host:1.0.1': `sha256:${'3'.repeat(64)}`,
+        'ghcr.io/zgeoff/imp-base:1.0.1': `sha256:${'4'.repeat(64)}`,
+      },
+    }).answer,
+  );
+
+  const read = await readReleaseValues({
+    record: getReleaseRecord('imp'),
+    version: '1.0.1',
+    pinned: ['1.0.0', '1.0.0', '1.0.0'],
+    run: stub.run,
+  });
+
+  expect(read).toStrictEqual(
+    new Error(
+      'the release lists no sha256 digest for pulumi-resource-impz-v1.0.1-linux-amd64.tar.gz',
+    ),
+  );
 });
 
 test('it reads the nixie digests and flags from the notes for a release-notes source', async () => {

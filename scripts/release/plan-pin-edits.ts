@@ -1,3 +1,4 @@
+import { expandAssetName } from './expand-asset-name.ts';
 import { findAssetSum } from './find-asset-sum.ts';
 import type { PinMatch } from './find-pin-match.ts';
 import { findPinMatch } from './find-pin-match.ts';
@@ -173,7 +174,7 @@ function resolvePart<Kind extends keyof PartByKind>(
 
 function resolveSum(asset: Extract<PinPart, { kind: 'sum' }>['asset'], input: PinEditsInput) {
   if (typeof asset === 'string') {
-    return findSum(input.values, asset);
+    return findSum(input.values, expandAssetName(asset, input.version));
   }
 
   const named = findPinMatch(input.files, asset);

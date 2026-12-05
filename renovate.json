@@ -9,6 +9,11 @@
       "enabled": false
     },
     {
+      "description": "The release check bumps @impz/pulumi in the imp bump pull request, beside the version and sha256 of nixos/packages/impz-pulumi-plugin.nix (scripts/release/release-registry.ts), and the NixOS drift-check test fails when the package and the plugin differ. A Renovate bump would move the package alone",
+      "matchDepNames": ["@impz/pulumi"],
+      "enabled": false
+    },
+    {
       "description": "The @pepys packages build the cloud-pepys image's modules and programs, and must carry the release that images/pepys/versions.env pins for the host binary, so one image holds one pepys release. A Renovate bump would move the packages without the host",
       "matchPackageNames": ["@pepys/**"],
       "enabled": false

@@ -15,10 +15,13 @@ test.each([
   [
     'release-check/imp',
     [
+      'bun.lock',
       'images/agent/Dockerfile',
+      'infra/package.json',
       'nixos/flake.lock',
       'nixos/flake.nix',
       'nixos/hosts/geoffcloud/configuration.nix',
+      'nixos/packages/impz-pulumi-plugin.nix',
       'scripts/release/release-pins.json',
     ],
   ],
