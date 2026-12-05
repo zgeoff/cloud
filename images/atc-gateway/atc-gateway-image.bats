@@ -101,7 +101,8 @@ request() {
     "read",
     "message",
     "spawn",
-    "kill"
+    "kill",
+    "transcript"
   ]
 }
 EOF
