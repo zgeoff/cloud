@@ -58,6 +58,7 @@ export const impRecord: ReleaseRecord = {
       id: 'imp-pulumi-plugin',
       title:
         "imp's Pulumi provider and its plugin for the drift check (`infra/package.json`, `nixos/packages/impz-pulumi-plugin.nix`)",
+      repairsMismatch: true,
       lines: [
         {
           file: 'infra/package.json',

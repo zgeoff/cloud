@@ -102,6 +102,11 @@ export interface Pin {
   readonly title: string;
   readonly lines: readonly PinLine[];
   readonly lock?: PinLock;
+
+  // lines that name different versions are a fault to repair: the pin reports its oldest version,
+  // so the release check sees it as behind, and a bump writes every line; without this, a pin
+  // whose lines disagree is an error
+  readonly repairsMismatch?: true;
 }
 
 export interface ReleaseRecord {

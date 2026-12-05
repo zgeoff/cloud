@@ -39,6 +39,7 @@ test('it writes each bump as the bumps output and lists them', async () => {
     'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json':
       '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "@impz/pulumi": "1.0.0"\n  }\n}\n',
+    'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.0";\n  sha256 = "${'a'.repeat(64)}";\n`,
   });
 
   const stub = buildStubRunner(
@@ -103,6 +104,7 @@ test('it says every pin is current and writes no output', async () => {
     'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json':
       '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "@impz/pulumi": "1.0.1"\n  }\n}\n',
+    'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.1";\n  sha256 = "${'a'.repeat(64)}";\n`,
   });
 
   const stub = buildStubRunner(
@@ -155,6 +157,7 @@ test('it fails with the search error and writes nothing', async () => {
     'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json':
       '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "@impz/pulumi": "1.0.1"\n  }\n}\n',
+    'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.1";\n  sha256 = "${'a'.repeat(64)}";\n`,
   });
 
   const stub = buildStubRunner(buildStubReleaseGH({ releases: {} }));

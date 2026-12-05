@@ -36,6 +36,11 @@ async function setupTest() {
     '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.1"\n  }\n}\n',
   );
 
+  await writeFile(
+    join(root, 'nixos/packages/impz-pulumi-plugin.nix'),
+    `  version = "1.0.1";\n  sha256 = "${'a'.repeat(64)}";\n`,
+  );
+
   return { root };
 }
 
@@ -161,6 +166,11 @@ test('it finds the imp and nixie lines when their pins are older', async () => {
   await writeFile(
     join(ctx.root, 'infra/package.json'),
     '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.0"\n  }\n}\n',
+  );
+
+  await writeFile(
+    join(ctx.root, 'nixos/packages/impz-pulumi-plugin.nix'),
+    `  version = "1.0.0";\n  sha256 = "${'a'.repeat(64)}";\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
