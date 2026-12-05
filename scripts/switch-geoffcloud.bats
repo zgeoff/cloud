@@ -169,7 +169,7 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == switch root@geoffcloud
 == root@geoffcloud runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
 == nixie ready: store, imp_host
-== impd holds no image
+== impd reports no bad artifact
 == root@geoffcloud configures no hugetlb pool
 == deployed/host moved to $commit
 EOF
@@ -245,7 +245,7 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == switch root@geoffcloud
 == root@geoffcloud runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
 == nixie ready: store, imp_host
-== impd holds no image
+== impd reports no bad artifact
 == root@geoffcloud configures no hugetlb pool
 == deployed/host moved to $commit
 EOF
@@ -303,7 +303,7 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == switch root@geoffcloud
 == root@geoffcloud runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
 == nixie ready: store, imp_host
-== impd holds no image
+== impd reports no bad artifact
 == root@geoffcloud configures no hugetlb pool
 EOF
 
@@ -349,7 +349,7 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == root@geoffcloud runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
 alloy.service loaded failed failed Alloy
 == nixie ready: store, imp_host
-== impd holds no image
+== impd reports no bad artifact
 == root@geoffcloud configures no hugetlb pool
 == deployed/host moved to $commit
 EOF
@@ -413,7 +413,7 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == switch root@geoffcloud
 == root@geoffcloud runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
 == nixie ready: store, imp_host
-== impd holds no image
+== impd reports no bad artifact
 == root@geoffcloud configures no hugetlb pool
 == deployed/host moved to $commit
 EOF
@@ -530,7 +530,7 @@ would restart the following units: k3s.service
 == switch root@geoffcloud
 == root@geoffcloud runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
 == nixie ready: store, imp_host
-== impd holds no image
+== impd reports no bad artifact
 == root@geoffcloud configures no hugetlb pool
 == deployed/host moved to $commit
 EOF
@@ -642,7 +642,7 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == switch root@geoffcloud
 == root@geoffcloud runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
 == nixie ready: store, imp_host
-== impd holds no image
+== impd reports no bad artifact
 == root@geoffcloud configures no hugetlb pool
 == deployed/host moved to $commit
 EOF
@@ -709,7 +709,7 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == switch root@geoffcloud
 == root@geoffcloud runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
 == nixie ready: store, imp_host
-== impd holds no image
+== impd reports no bad artifact
 == root@geoffcloud configures no hugetlb pool
 == deployed/host moved to $commit
 EOF
@@ -785,7 +785,7 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == switch root@geoffcloud
 == root@geoffcloud runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
 == nixie ready: store, imp_host
-== impd holds no image
+== impd reports no bad artifact
 == root@geoffcloud configures no hugetlb pool
 == deployed/host moved to $checked
 EOF
@@ -1213,7 +1213,7 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == switch root@geoffcloud
 == root@geoffcloud runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
 == nixie ready: store, imp_host
-== impd holds no image
+== impd reports no bad artifact
 EOF
 
   tail -n 2 "$tree/calls" > "$tree/calls-last"
@@ -1267,7 +1267,7 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == switch root@geoffcloud
 == root@geoffcloud runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
 == nixie ready: store, imp_host
-== impd holds no image
+== impd reports no bad artifact
 == root@geoffcloud reserved its whole hugetlb pool: 10240 pages
 == deployed/host moved to $commit
 EOF
@@ -1383,7 +1383,7 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == switch root@geoffcloud
 == root@geoffcloud runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
 == nixie ready: store, imp_host
-== impd holds no image
+== impd reports no bad artifact
 EOF
 
   # the stop step's calls, the activation and the pool query, in the order the switch made them
@@ -1527,7 +1527,7 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == switch root@other.test
 == root@other.test runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
 == nixie ready: store, imp_host
-== impd holds no image
+== impd reports no bad artifact
 == root@other.test configures no hugetlb pool
 == deployed/host moved to $commit
 EOF
