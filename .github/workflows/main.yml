@@ -32,12 +32,12 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: zgeoff/tools/.github/workflows/pick-tests.yml@f6f164aca2134034f59951a0dbf8302836d8bb6d # main
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@ceb808b7fc94b932d5a245de48cbb32b11c4786f # main
     with:
       only: ${{ inputs.tests }}
 
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@f6f164aca2134034f59951a0dbf8302836d8bb6d # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@ceb808b7fc94b932d5a245de48cbb32b11c4786f # main
 
   nix-lint:
     needs: [pick-tests, checks]
