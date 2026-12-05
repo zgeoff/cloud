@@ -172,9 +172,9 @@ only that file applies without a person. A merge that changes `deploy/nixie/conf
 nixie's backup job keeps a copy of the file in the ConfigMap `nixie-backup-config`, which the
 restore Job looks up by name, so the program sets that name and the guard holds the replace.
 
-A held run fails: the job writes the held revision in its summary, releases the prod lock, posts the
-hold to Discord and then fails at its last step, so the commit shows a red X while prod is behind
-main. The next push's run takes its turn. Read the held plan before you
+A held run writes the held revision in its summary, releases the prod lock, posts the hold to
+Discord and then fails at its last step, so the commit shows a red X while prod is behind main. The
+next push's run takes its turn. Read the held plan before you
 [apply it by hand](../runbooks/workflows.md#apply-by-hand). A later push gets its own run, which
 applies when its own plan passes the guard. Until someone applies or reverts the held change,
 though, that plan still includes the change, because the tag sits behind it and the preview covers
@@ -221,16 +221,17 @@ The decision counts every commit since the tag that touches a Pulumi input, mean
 commit that reverts an input change while that change applies therefore still gets its own apply,
 and a decision of nothing to apply stays right after the tag moves forward.
 
-The `Main` run of a push waits behind the run in progress, and a third push replaces a run that
-still waits, so a replaced commit gets no apply of its own. The next run holds its changes, because
-that run's decision counts every commit since the tag. No `Main` run cancels another, so a new push
-never cancels an apply in progress.
+Before any run reaches the job's group, the `Main` workflow's own group queues it: the `Main` run of
+a push waits behind the run in progress, and a third push replaces a run that still waits, so a
+replaced commit gets no apply of its own. The next run holds its changes, because that run's
+decision counts every commit since the tag. No `Main` run cancels another, so a new push never
+cancels an apply in progress.
 
 The job prints only each held step's op and resource name, never a resource's state, and its Pulumi
 runs suppress the stack outputs, because the repo and its logs are public.
 
 The job reads its secrets from its own 1Password vault, `cloud-deploy`, through a service account
-whose token is the `prod` environment's one secret. The vault holds a copy of each item `.env`
+whose token is the `release` environment's one secret. The vault holds a copy of each item `.env`
 references and nothing else, so a leaked token reaches no item the program does not already read.
 The job points `.env` at that vault before it resolves anything. Its tailnet node joins through a
 federated identity, with no stored key, as `tag:cloud-deploy`, whose grants reach the k3s API and

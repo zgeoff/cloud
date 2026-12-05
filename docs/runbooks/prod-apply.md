@@ -180,9 +180,9 @@ while prod is behind main. The step `Decide the outcome` prints
 as a notice. Discord shows `The prod apply is held for a manual apply`, and the run's summary lists
 each reason. The next push's run starts once the held run ends.
 
-A held run does not cover its commit for a host switch, because the switch counts only a green
-`Main` run. When a runbook switches the host before you apply the held plan, wait for the nightly
-run, which applies nothing, and switch once it passes.
+A host switch counts only a green `Main` run, so a held run does not cover its commit. When a
+runbook has you switch the host before you apply the held plan, wait for the nightly run, which
+applies nothing, and switch once it passes.
 
 1. Read the held plan. Run a preview from a clean checkout of the held revision to see each change
    in full:

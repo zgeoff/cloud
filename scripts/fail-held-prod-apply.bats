@@ -28,7 +28,7 @@ teardown() {
     OUTCOME=held REVISION=2222222222222222222222222222222222222222 \
     bash "$script"
 
-  assert_output '::error::The guard held the apply of revision 2222222222222222222222222222222222222222, so prod is behind main. Answer the held run as docs/runbooks/prod-apply.md#answer-a-held-run says.'
+  assert_output '::error::The guard held the apply of revision 2222222222222222222222222222222222222222, so prod is behind main. Follow docs/runbooks/prod-apply.md#answer-a-held-run.'
   refute_stderr
 }
 
