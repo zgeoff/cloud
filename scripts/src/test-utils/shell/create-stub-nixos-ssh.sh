@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # create_stub_nixos_ssh <bin>: writes <bin>/ssh, a stand-in for ssh to the NixOS host that
 # switch-geoffcloud.sh switches. It logs each call's argv as a JSON line to STUB_LOG and
-# answers the thirteen remote commands the switch runs:
+# answers the twelve remote commands the switch runs:
 #
 # - the kubectl query for the atc gateway pods' images: prints STUB_GATEWAY_IMAGES (images
 #   separated by spaces, as jsonpath joins an `[*]` list) with no newline, as kubectl's jsonpath
@@ -32,11 +32,8 @@
 #   drops the connection as OpenSSH reports a closed session (exit 255);
 # - `systemctl --failed --no-legend --plain`: prints STUB_FAILED_UNITS, or with
 #   STUB_FAILED_EXIT fails with systemctl's message and that code;
-# - `podman exec imp-host impz image ls --json`: prints STUB_IMPD_IMAGES, the JSON array of impd's
-#   image records, and `[]` when that is unset;
-# - the `podman exec imp-host sh -c` loop that lists the folders under /var/lib/imp/images holding
-#   a rootfs.ext4: prints each name in STUB_IMPD_IMAGE_DIRS (names separated by spaces) on its own
-#   line, and nothing when that is unset;
+# - `podman exec imp-host impz info --json`: prints STUB_IMPD_INFO, impd's system info as JSON, and
+#   an impd 8.21.0 report with no bad artifact when that is unset;
 # - the hugetlb pool query of check-hugetlb-pool.sh: prints STUB_HUGETLB_RESERVED, the pages
 #   vm.nr_hugepages reads back, and `0` when that is unset, then STUB_HUGETLB_CONFIGURED, the
 #   vm.nr_hugepages line's value in /etc/sysctl.d/60-nixos.conf, on the next line, and nothing
@@ -48,15 +45,14 @@
 #   STUB_IMPD_IMP_PAGES, those lines, and nothing when that is unset;
 # - `podman exec imp-host impz stop <name>`: prints nothing, as the script discards the stopped
 #   imp's record;
-# - with STUB_IMP_HOST_GONE, both image commands and the imp listing fail as podman does for a
+# - with STUB_IMP_HOST_GONE, the info and imp listing commands fail as podman does for a
 #   container that does not exist: 'Error: no container with name or ID "imp-host" found: no such container' on
 #   stderr and exit 125, which ssh passes back.
 #
 # podman's line was checked against a real podman 5: `podman exec <a container that does not
 # exist> true` printed 'Error: no container with name or ID "<name>" found: no such container'
-# and exited 125. Not run against geoffcloud's podman. The image records' shape is impd's
-# ImageSchema (zgeoff/impz packages/api/src/schemas/image-schema.ts at v4.2.4 and v5.0.0), which a
-# case supplies whole.
+# and exited 125. Not run against geoffcloud's podman. The info report's `artifacts` field takes
+# the shape that impd 8.21.0 documents, which a case supplies whole.
 #
 # With STUB_SSH_PASS=1, a call after it is logged goes through print-ssh-pass-through.sh's
 # guard: to the real ssh for a loopback destination, else exit 97. A call without
@@ -178,19 +174,13 @@ case "${*:4}" in
     fi
     if [ -n "${STUB_FAILED_UNITS:-}" ]; then printf '%s\n' "$STUB_FAILED_UNITS"; fi
     ;;
-  "podman exec imp-host impz image ls --json")
+  "podman exec imp-host impz info --json")
     if [ -n "${STUB_IMP_HOST_GONE:-}" ]; then
       echo 'Error: no container with name or ID "imp-host" found: no such container' >&2
       exit 125
     fi
-    printf '%s\n' "${STUB_IMPD_IMAGES:-[]}"
-    ;;
-  "podman exec imp-host sh -c 'cd /var/lib/imp/images && for d in *; do if [ -f \"\$d/rootfs.ext4\" ]; then echo \"\$d\"; fi; done'")
-    if [ -n "${STUB_IMP_HOST_GONE:-}" ]; then
-      echo 'Error: no container with name or ID "imp-host" found: no such container' >&2
-      exit 125
-    fi
-    if [ -n "${STUB_IMPD_IMAGE_DIRS:-}" ]; then printf '%s\n' $STUB_IMPD_IMAGE_DIRS; fi
+    default_info='{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}'
+    printf '%s\n' "${STUB_IMPD_INFO:-$default_info}"
     ;;
   "sysctl -n vm.nr_hugepages; sed -n 's/^vm\\.nr_hugepages=//p' /etc/sysctl.d/60-nixos.conf")
     printf '%s\n' "${STUB_HUGETLB_RESERVED:-0}"

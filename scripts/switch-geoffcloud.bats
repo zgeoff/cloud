@@ -7,9 +7,9 @@
 # follows a failed build, activates the exact store path the build printed, built from the checked
 # commit, records that commit beside the path on the host before the activation, never activates a
 # build whose dry-activate would stop or restart k3s unless --allow-k3s-restart names a planned k3s
-# window, and fails when nixie is not ready after it, when an impd image record's build folder is
-# gone, or when the host reserved fewer hugetlb pages than its system configures, and in the pool's
-# window (--stop-ordinary-page-imps) stops each imp on 4 KiB pages in its stop order. Only a
+# window, and fails when nixie is not ready after it, when impd reports a bad artifact, or when the
+# host reserved fewer hugetlb pages than its system configures, and in the pool's window
+# (--stop-ordinary-page-imps) stops each imp on 4 KiB pages in its stop order. Only a
 # switch that passes every check moves origin's deployed/host tag to the switched commit, and one
 # whose push origin refuses fails with the command that moves the tag. Each case
 # that switches commits its own nixos/packages/atc.nix and imp-host pin. gh also serves the nixie
@@ -63,8 +63,8 @@ setup() {
   kinds_calls='["gh","api","-H","Accept: application/vnd.github.raw","repos/zgeoff/impz/contents/packages/api/src/schemas/secret-schema.ts?ref=v3.4.0"]
 ["gh","api","-H","Accept: application/vnd.github.raw","repos/zgeoff/atc/contents/packages/plugin-api/src/credentials/credential-broker.ts?ref=%40zgeoff/atc%402.26.2"]'
   kinds_line='== impd 3.4.0 stores the secret kinds github, anthropic, npm, custom, oauth, which atc 2.26.2 accepts'
-  # the image listing check-impd-image-dirs.sh runs after nixie reports ready
-  images_call='["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host impz image ls --json"]'
+  # the info report check-impd-artifacts.sh reads after nixie reports ready
+  images_call='["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host impz info --json"]'
   # the imp listing and the page-size loop stop-ordinary-page-imps.sh runs in the pool's window
   imps_call='["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host impz ls --json --builders"]'
   # shellcheck disable=SC2016 # $d, $s and $v are the remote shell's variables, as the call log records them
@@ -121,7 +121,7 @@ setup_test() {
     "$BATS_TEST_DIRNAME/find-nixos-check-run.sh" \
     "$BATS_TEST_DIRNAME/check-atc-gateway-skew.sh" "$BATS_TEST_DIRNAME/check-nixie-impd-major.sh" \
     "$BATS_TEST_DIRNAME/check-nixie-ready.sh" "$BATS_TEST_DIRNAME/check-k3s-restart.sh" \
-    "$BATS_TEST_DIRNAME/check-atc-secret-kinds.sh" "$BATS_TEST_DIRNAME/check-impd-image-dirs.sh" \
+    "$BATS_TEST_DIRNAME/check-atc-secret-kinds.sh" "$BATS_TEST_DIRNAME/check-impd-artifacts.sh" \
     "$BATS_TEST_DIRNAME/check-hugetlb-pool.sh" "$BATS_TEST_DIRNAME/stop-ordinary-page-imps.sh" \
     "$tree/clone/scripts/"
   # the plan that find-nixos-check-run.sh reads with the real bun and chex: the repo's own
@@ -1126,7 +1126,7 @@ EOF
   run -0 diff /dev/null "$tree/tmp-left"
 }
 
-@test "it fails the switch naming the image record whose build folder is gone" {
+@test "it fails the switch naming the artifact whose file is missing" {
   local commit earlier
   setup_test "$tree"
   earlier="$(git -C "$tree/clone" rev-parse HEAD)"
@@ -1145,14 +1145,13 @@ EOF
     TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" \
     STUB_BUILD_SAW="$tree/build-saw" STUB_GATEWAY_IMAGES=ghcr.io/zgeoff/atc-gateway:2.27.0 \
     STUB_NIXIE_IMAGES=ghcr.io/zgeoff/nixie:0.31.4 STUB_NIXIE_REPORTS="$nixie_ready" \
-    STUB_IMPD_IMAGES='[{"id":"img_1","name":"pv-base","ref":"ghcr.io/zgeoff/imp-base:3.4.0","digest":"imp-build-5d41402abc4b2a76b9719d911017c5925d41402abc4b2a76b9719d911017c592","source":"oci","createdAt":"2026-10-20T08:00:00.000Z","sizeBytes":1048576,"pinned":true}]' \
-    STUB_IMPD_IMAGE_DIRS=imp-build-9e107d9d372bb6826bd81d3542a419d69e107d9d372bb6826bd81d3542a419d6 \
+    STUB_IMPD_INFO='{"version":"8.21.0","artifacts":{"bad":[{"id":"img-01a2","kind":"image","name":"pv-base","parts":[{"part":"disk","problem":"missing"}]}],"badCount":1}}' \
     STUB_BUILD_OUT=/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test \
     STUB_CURRENT=/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test \
     bash scripts/switch-geoffcloud.sh
 
   assert_stderr - << 'EOF'
-impd's image pv-base points at /var/lib/imp/images/imp-build-5d41402abc4b2a76b9719d911017c5925d41402abc4b2a76b9719d911017c592, which holds no rootfs.ext4
+impd's image pv-base has its disk missing
 re-add each image from its reference with `impz image add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)
 EOF
   assert_output - << EOF
@@ -1170,11 +1169,8 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == nixie ready: store, imp_host
 EOF
 
-  tail -n 2 "$tree/calls" > "$tree/calls-last"
-  run -0 diff - "$tree/calls-last" << EOF
-$images_call
-["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host sh -c 'cd /var/lib/imp/images && for d in *; do if [ -f \"\$d/rootfs.ext4\" ]; then echo \"\$d\"; fi; done'"]
-EOF
+  tail -n 1 "$tree/calls" > "$tree/calls-last"
+  run -0 diff - "$tree/calls-last" <<< "$images_call"
   git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
   run -0 diff - "$tree/deployed-host" <<< "$earlier"
 }
