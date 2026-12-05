@@ -16,7 +16,7 @@
     "@mswjs/interceptors": "0.45.12",
     "@types/bun": "1.4.4",
     "@zgeoff/bun-test-extended": "0.2.4",
-    "@zgeoff/testing": "0.5.4",
+    "@zgeoff/testing": "0.5.5",
     "msw": "3.0.6"
   }
 }

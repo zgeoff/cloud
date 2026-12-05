@@ -155,7 +155,7 @@
     "@zgeoff/oxlint-config": "0.11.4",
     "@zgeoff/rig": "0.3.10",
     "@zgeoff/std": "0.8.1",
-    "@zgeoff/testing": "0.5.4",
+    "@zgeoff/testing": "0.5.5",
     "bats": "catalog:",
     "bats-assert": "catalog:",
     "bats-support": "catalog:",
