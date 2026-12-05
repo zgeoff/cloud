@@ -49,6 +49,10 @@ that `main.yml` picks.
   step, `Fail the held run`. This departs from failing a job only over its own work: a later push
   holds on an earlier commit's unanswered change, or on drift from a failed apply, and fails too.
   A held run that passed looked like a deployed commit while prod stayed behind main.
+- Move the `deployed/prod` tag in the `release` job with a token minted from the `zgeoff-cloud-deploy-tag`
+  app (`DEPLOY_TAG_APP_CLIENT_ID` and `DEPLOY_TAG_APP_PRIVATE_KEY`, in the `release` environment),
+  and use it for that step only. `GITHUB_TOKEN` cannot move a tag across a commit that changed
+  `.github/workflows/`, so the job keeps `contents: read`.
 - Run the offline alert checks as steps of `nix-lint.yml`, outside `checks`. They need pinned tool
   binaries from a cache, and `checks` can restore no cache.
 
