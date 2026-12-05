@@ -13,46 +13,55 @@
   </p>
 </div>
 
-The infrastructure for `geoff.cloud`, a private cloud on a tailnet.
+**cloud** is the whole of `geoff.cloud`, a private cloud on a tailnet. One VM runs NixOS, k3s and
+[impz](https://github.com/zgeoff/impz), and everything on it is code in this repo.
 
-One Onidel VM runs NixOS, k3s and [imp](https://github.com/zgeoff/impz), and hosts coding agents
-that [atc](https://github.com/zgeoff/atc) runs, each session in its own imp. Pulumi manages the
-cloud resources and the cluster, and a NixOS flake manages the host.
+## What runs here
 
-## Quick start
+- [atc](https://github.com/zgeoff/atc) and its coding agents, each session in its own imp
+- [nixie](https://github.com/zgeoff/nixie), the assistant
+- [pepys](https://github.com/zgeoff/pepys) and the [boxxy](https://github.com/zgeoff/boxxy) server
+- [files.geoff.cloud](./docs/architecture/workloads/files.md), and a
+  [preview](./docs/architecture/workloads/preview.md) of every pull request
 
-To work on the repo, set up the tools and secrets in
-[the development setup](docs/runbooks/development.md), then run:
+## Work on it
 
-```bash
+```sh
 bun install
 bun run sdk:build
-bun run preview   # changes nothing; needs the tailnet and the 1Password `cloud` vault
+
+bun run preview
+bun run drift
 ```
 
-## Checks
+You need the tailnet and the 1Password `cloud` vault. See the
+[development setup](./docs/runbooks/development.md) for the rest.
 
-```bash
-bun run format:check
-bun run lint
-bun run typecheck
-bun run test
-bun run test:scripts
+## Run it
+
+```sh
+bun run ops:switch-host
+bun run ops:cancel-prod-lock -- --dry-run --yes
 ```
 
-CI runs these plus the type-aware lint, gitleaks, the Go checks and the Docker-based linters. The
-NixOS checks run on `main` after a merge that changes their inputs, and nightly. They gate the host
-switch.
+Every [operator verb](./docs/runbooks/ops.md) takes `--dry-run`.
 
-## Layout
+## Features
 
-- `infra/`, `nixos/`: the Pulumi program and the host flake
-- `provider/`, `sdk/onidel/`: the Onidel Pulumi provider and its generated SDK
-- `packages/`: the shared topology constants and the preview and files services
-- `images/`, `deploy/`: the container images and the cluster's workload manifests
-- `workers/`: the external health-check Worker
-- `scripts/`: repo and host tooling
+- **[Every change is a PR](./docs/architecture/infrastructure-as-code.md):** one Pulumi program
+  declares the cloud and the cluster, and one NixOS flake declares the host.
+- **[Private by default](./docs/architecture/network/public-ingress.md):** a public route needs a
+  reason and a line in the [exposure registry](./docs/reference/exposure.md).
+- **[Drift fails loudly](./docs/runbooks/drift-check.md):** a check before and after each apply
+  fails on any difference from the live APIs.
+- **[A host switch that can't half-happen](./docs/architecture/host/host.md):** the host activates a
+  system only after it builds.
+- **[An Onidel provider](./provider/README.md):** nobody else had written one, so this repo has a
+  Pulumi provider in Go.
+- **[Silence is an alert](./docs/architecture/workloads/observability.md):** a missing metric
+  alerts, so a dead probe never reads as healthy.
 
 ## Documentation
 
-Read [docs/](./docs/README.md) for the architecture and the runbooks.
+Read [docs/](./docs/README.md) for the architecture and the runbooks, and [AGENTS.md](./AGENTS.md)
+for the checks and the rules for working in this repo.
