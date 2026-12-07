@@ -62,12 +62,8 @@ minimumReleaseAgeExcludes = [
   "@zgeoff/rig",
   "@zgeoff/std",
   "@zgeoff/testing",
-  # minimatch 11.0.10 (published 2026-11-30, patches GHSA-3924-r96c-gp9w) ages past the gate ~2026-12-07 — remove then (audit-fix)
-  "minimatch",
   # @pulumi/kubernetes 4.35.1 (published 2026-12-03, accepts glob ^14, clears GHSA-c6wh-w8c3-cv3g) ages past the gate ~2026-12-10 — remove then (audit-fix)
   "@pulumi/kubernetes",
-  # glob 14.0.7 (published 2026-11-29, patches GHSA-c6wh-w8c3-cv3g) ages past the gate ~2026-12-06 — remove then (audit-fix)
-  "glob",
 ]
 
 [test]
