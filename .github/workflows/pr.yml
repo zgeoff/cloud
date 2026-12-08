@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@e644b2ffda4e1f21e6e967935107a15647d46ad0 # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@0e35bdb4c341ec5e5c7a9d0f0bcac71752f1088a # main
 
   nix-lint:
     # packages: read reads the private packages that the image pin check looks up
@@ -32,6 +32,6 @@ jobs:
       contents: read
       pull-requests: write
       actions: read
-    uses: zgeoff/tools/.github/workflows/pr-gate.yml@e644b2ffda4e1f21e6e967935107a15647d46ad0 # main
+    uses: zgeoff/tools/.github/workflows/pr-gate.yml@0e35bdb4c341ec5e5c7a9d0f0bcac71752f1088a # main
     with:
       needs: ${{ toJSON(needs) }}
