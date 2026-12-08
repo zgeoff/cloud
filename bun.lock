@@ -11,7 +11,7 @@
       "devDependencies": {
         "@commitlint/cli": "21.2.4",
         "@faker-js/faker": "10.6.0",
-        "@heynixie/contract": "0.147.0",
+        "@heynixie/contract": "0.148.0",
         "@impz/client": "catalog:",
         "@impz/testing": "catalog:",
         "@mswjs/interceptors": "0.45.12",
@@ -48,7 +48,7 @@
     "infra": {
       "name": "@zgeoff/cloud-infra",
       "dependencies": {
-        "@heynixie/pulumi-k8s": "0.147.0",
+        "@heynixie/pulumi-k8s": "0.148.0",
         "@impz/pulumi": "8.25.0",
         "@pulumi/cloudflare": "6.24.0",
         "@pulumi/command": "1.3.0",
@@ -303,9 +303,9 @@
 
     "@hexagon/base64": ["@hexagon/base64@1.1.28", "", {}, "sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw=="],
 
-    "@heynixie/contract": ["@heynixie/contract@0.147.0", "", { "dependencies": { "@orpc/client": "1.16.2", "@orpc/contract": "1.16.2", "@orpc/openapi": "1.16.2", "@orpc/tanstack-query": "1.16.2", "@orpc/zod": "1.16.2", "@tanstack/query-core": "5.108.0", "zod": "4.6.7" } }, "sha512-2xV+vG0SWIYbSmcaUIWnmc+nbrplgpcviQ8Ajc+7px+AQ5FM5EHWKHVgLLWmGW5DZhtIh23lrtZaCw7GdxvKzA=="],
+    "@heynixie/contract": ["@heynixie/contract@0.148.0", "", { "dependencies": { "@orpc/client": "1.16.2", "@orpc/contract": "1.16.2", "@orpc/openapi": "1.16.2", "@orpc/tanstack-query": "1.16.2", "@orpc/zod": "1.16.2", "@tanstack/query-core": "5.108.0", "zod": "4.6.7" } }, "sha512-uPU9uYkPPUAThYxiPjJrk6bYpCU+jgu2qS88Jt0AizcLggTIIsqVWp1YgWmkOLttC9KGAJfNhDLwl6EaLV719Q=="],
 
-    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.147.0", "", { "peerDependencies": { "@pulumi/kubernetes": ">=4.34.2 <5", "@pulumi/pulumi": ">=3.268.0 <4" } }, "sha512-BwTH9x34BklaZ2k/eZipXzom8+wim8mIN8o1XnUJ2scR8m2OPcYUm1TTm45ylIWvfRHGqBmZouyvDtB6Yp7Drw=="],
+    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.148.0", "", { "peerDependencies": { "@pulumi/kubernetes": ">=4.34.2 <5", "@pulumi/pulumi": ">=3.268.0 <4" } }, "sha512-HeEMkTAPAk5Hh099F2IT15fdrKFGcy1DtwJjMNX2RgcrsWg6ZNQH5tvdLKCEieW/uWm64fzDuN4/g9np8s8fCQ=="],
 
     "@humanfs/core": ["@humanfs/core@0.19.2", "", { "dependencies": { "@humanfs/types": "^0.15.0" } }, "sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA=="],
 
