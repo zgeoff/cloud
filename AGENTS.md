@@ -5,6 +5,19 @@ one Onidel VM running a single-node k3s cluster, with imp microVMs on the host a
 workload. Read `docs/architecture/overview.md` for how the system fits together. Linear holds the
 planned work.
 
+## Vision
+
+Aim every design, build and review decision at these goals:
+
+- geoff.cloud runs your projects and the agents that build them, and running something new takes one
+  PR.
+- Every machine you own joins the same cloud: the VM today, the home host next, and whatever comes
+  after.
+- The cloud keeps itself current: it picks up each release of your projects and applies it without a
+  step from you.
+- The whole estate is code in this repo, so an agent can change anything you can, through the same
+  PR.
+
 ## Required reading
 
 Each skill below holds the rules for one kind of work, and this file doesn't repeat them. Load the
