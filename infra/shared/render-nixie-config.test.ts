@@ -70,7 +70,6 @@ test('it renders the task role on Fable 5.2 with a 400k context and a 1-hour cac
       task: 'fable-5-2',
       call: 'haiku-5-5',
       checker: 'sonnet-5-5-high',
-      worker: 'sonnet-5-5',
     },
     profiles: {
       'fable-5-2': { model: 'claude-fable-5-2', context_tokens: 400_000, cache_ttl: '1h' },

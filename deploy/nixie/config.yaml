@@ -274,9 +274,6 @@ models:
     task: fable-5-2
     call: haiku-5-5
     checker: sonnet-5-5-high
-    # the profile that runs a worker.run, whose cost the gateway's count of its sandbox holds
-    # against its dollar limit. The worker run limits keep nixie's defaults (10 minutes, $2)
-    worker: sonnet-5-5
   # the models a started task can choose in place of the task role's profile; the conversation sees
   # each name and its description
   selectable:
