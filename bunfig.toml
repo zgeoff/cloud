@@ -62,8 +62,6 @@ minimumReleaseAgeExcludes = [
   "@zgeoff/rig",
   "@zgeoff/std",
   "@zgeoff/testing",
-  # @pulumi/kubernetes 4.35.1 (published 2026-12-03, accepts glob ^14, clears GHSA-c6wh-w8c3-cv3g) ages past the gate ~2026-12-10 — remove then (audit-fix)
-  "@pulumi/kubernetes",
 ]
 
 [test]
