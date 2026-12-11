@@ -31,7 +31,9 @@ test("it lists its images to imp's typed client, with each record's created time
       source: 'oci',
       createdAt: new Date('2026-10-01T00:00:00.000Z'),
       sizeBytes: 1_048_576,
+      arch: 'x86_64',
       pinned: false,
+      aliases: [],
     },
   ]);
 });

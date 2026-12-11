@@ -103,8 +103,9 @@ function findReleaseFault(release: string, image: string): string | undefined {
   return undefined;
 }
 
+// a prerelease, such as `10.0.0-rc.1`, counts as its release
 function isReleaseAtLeast(release: string, minimum: string): boolean {
-  const parts = release.split('.').map(Number);
+  const parts = release.replace(/-.*$/u, '').split('.').map(Number);
   const floor = minimum.split('.').map(Number);
 
   for (const [index, part] of parts.entries()) {
@@ -120,5 +121,7 @@ function isReleaseAtLeast(release: string, minimum: string): boolean {
 
 // the release tag of a pinned image such as `ghcr.io/zgeoff/atc-gateway:7.14.0@sha256:...`
 function parseImageRelease(image: string): string | undefined {
-  return /:(?<release>\d+\.\d+\.\d+)@/u.exec(image)?.groups?.['release'];
+  return /:(?<release>\d+\.\d+\.\d+)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?@/u.exec(
+    image,
+  )?.groups?.['release'];
 }

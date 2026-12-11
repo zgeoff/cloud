@@ -215,3 +215,63 @@ EOF
   refute_output
   assert_stderr 'usage: check-atc-gateway-skew.sh <atc.nix> [<gateway image>...]'
 }
+
+@test "it passes a daemon prerelease beside a gateway prerelease of its major" {
+  setup_test "$tree"
+  cat > "$tree/atc.nix" << 'EOF'
+let
+  version = "10.0.0-rc.1";
+in
+EOF
+
+  run -0 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" "$tree/atc.nix" \
+    ghcr.io/zgeoff/atc-gateway:10.0.0-rc.1@sha256:b53896a326e7c407167a5973736526b68ca6f30500d00558f1a7350869d91867
+
+  assert_output '== atc 10.0.0-rc.1 on the host, 10.0.0-rc.1 in the gateway'
+  refute_stderr
+}
+
+@test "it refuses a daemon prerelease a major release ahead of the gateway" {
+  setup_test "$tree"
+  cat > "$tree/atc.nix" << 'EOF'
+let
+  version = "10.0.0-rc.1";
+in
+EOF
+
+  run -1 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" "$tree/atc.nix" \
+    ghcr.io/zgeoff/atc-gateway:9.3.0@sha256:b53896a326e7c407167a5973736526b68ca6f30500d00558f1a7350869d91867
+
+  refute_output
+  assert_stderr 'the switch would run atc 10.0.0-rc.1 on the host, but an atc gateway pod runs atc 9.3.0, and atc changes its daemon protocol in a major release; deploy an atc-gateway 10.x image first (docs/runbooks/workflows.md, Switch the host)'
+}
+
+@test "it refuses a gateway image whose prerelease has an empty identifier" {
+  setup_test "$tree"
+  cat > "$tree/atc.nix" << 'EOF'
+let
+  version = "10.0.0-rc.1";
+in
+EOF
+
+  run -1 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" "$tree/atc.nix" \
+    ghcr.io/zgeoff/atc-gateway:10.0.0-rc..1
+
+  refute_output
+  assert_stderr "an atc gateway pod runs 'ghcr.io/zgeoff/atc-gateway:10.0.0-rc..1', which is no atc-gateway release image"
+}
+
+@test "it refuses a gateway image whose prerelease has a numeric identifier with a leading zero" {
+  setup_test "$tree"
+  cat > "$tree/atc.nix" << 'EOF'
+let
+  version = "10.0.0-rc.1";
+in
+EOF
+
+  run -1 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" "$tree/atc.nix" \
+    ghcr.io/zgeoff/atc-gateway:10.0.0-rc.01
+
+  refute_output
+  assert_stderr "an atc gateway pod runs 'ghcr.io/zgeoff/atc-gateway:10.0.0-rc.01', which is no atc-gateway release image"
+}

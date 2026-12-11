@@ -15,8 +15,8 @@
       "workers/*"
     ],
     "catalog": {
-      "@impz/client": "7.7.0",
-      "@impz/testing": "7.7.0",
+      "@impz/client": "9.0.0-rc",
+      "@impz/testing": "9.0.0-rc",
       "bats": "1.13.0",
       "bats-assert": "2.2.4",
       "bats-support": "0.3.0"
@@ -140,7 +140,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
     "@faker-js/faker": "10.6.0",
-    "@heynixie/contract": "0.152.0",
+    "@heynixie/contract": "0.158.0",
     "@impz/client": "catalog:",
     "@impz/testing": "catalog:",
     "@mswjs/interceptors": "0.45.12",

@@ -21,7 +21,7 @@ if [ "$#" -lt 1 ]; then
 fi
 nix="$1"
 images=("${@:2}")
-version='([0-9]+)\.[0-9]+\.[0-9]+'
+version='([0-9]+)\.[0-9]+\.[0-9]+(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?'
 
 if [ ! -f "$nix" ]; then
   echo "$nix is missing, so the switch has no atc daemon pin to compare" >&2
