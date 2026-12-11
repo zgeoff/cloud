@@ -34,7 +34,7 @@ bun run preview
 bun run drift
 ```
 
-You need the tailnet and the 1Password `cloud` vault.
+Check the [production access requirements](./docs/runbooks/prod-apply.md#preview-a-change-before-merging).
 [Review the production plan](./docs/runbooks/prod-apply.md#preview-a-change-before-merging) before merging.
 
 ## Run it
