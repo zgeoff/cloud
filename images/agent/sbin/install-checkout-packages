@@ -45,7 +45,7 @@ lock="${TMPDIR:-/tmp}/install-checkout-packages.$(printf '%s' "$dir" | sha256sum
   timeout -k 10 600 bun install --frozen-lockfile && finish 0 "$2"
   rm -rf node_modules
   finish 1 "$2"
-' install-checkout-packages "$dir" "$status" "$lock" < /dev/null > "$log" 2>&1 &)
+' install-checkout-packages "$dir" "$status" "$lock" </dev/null >"$log" 2>&1 &)
 
 while [ ! -e "$status" ]; do sleep 1; done
 cat "$log" >&2

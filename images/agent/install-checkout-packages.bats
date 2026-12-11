@@ -120,6 +120,7 @@ setup_test() {
 @test "it finishes the install after the hook is killed" {
   setup_test
   echo '{}' > "$tree/repo/bun.lock"
+  # shellcheck disable=SC2016 # the stand-in bun expands TMPDIR itself
   printf '#!/bin/sh\ntouch "$TMPDIR/bun-started"\nsleep 1\nmkdir -p node_modules/done\n' > "$tree/bin/bun"
   chmod +x "$tree/bin/bun"
 
@@ -127,7 +128,10 @@ setup_test() {
   env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree" TMPDIR="$tree" \
     CLAUDE_PROJECT_DIR="$tree/repo" sh "$script" < /dev/null > "$tree/out" 2> "$tree/err" &
   hook=$!
-  for _ in $(seq 50); do [ -e "$tree/bun-started" ] && break; sleep 0.1; done
+  for _ in $(seq 50); do
+    [ -e "$tree/bun-started" ] && break
+    sleep 0.1
+  done
   # Claude Code kills a background hook with every process it started
   kill_tree() {
     local child
@@ -135,7 +139,10 @@ setup_test() {
     kill -KILL "$1" 2> /dev/null || true
   }
   kill_tree "$hook"
-  for _ in $(seq 50); do [ -e "$tree/repo/node_modules/done" ] && break; sleep 0.1; done
+  for _ in $(seq 50); do
+    [ -e "$tree/repo/node_modules/done" ] && break
+    sleep 0.1
+  done
 
   assert [ -e "$tree/repo/node_modules/done" ]
 }
