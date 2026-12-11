@@ -18,11 +18,11 @@
 
 ## What runs here
 
-- [atc](https://github.com/zgeoff/atc) and its coding agents, each session in its own imp
+- [atc](https://github.com/zgeoff/atc) and its coding agents, whose sessions can share an imp
 - [nixie](https://github.com/zgeoff/nixie), the assistant
 - [pepys](https://github.com/zgeoff/pepys) and the [boxxy](https://github.com/zgeoff/boxxy) server
 - [files.geoff.cloud](./docs/architecture/data/uploaded-files.md), and a
-  [preview](./docs/architecture/compute/preview-lifecycle.md) of every pull request
+  [preview](./docs/architecture/compute/preview-lifecycle.md) for eligible pull requests
 
 ## Work on it
 
@@ -52,14 +52,14 @@ Preview any [operator command](./scripts/ops.sh) with `--dry-run`.
   declares the cloud and the cluster, and one NixOS flake declares the host.
 - **[Private by default](./docs/architecture/network/traffic.md#public-https):** a public route needs a
   reason and a line in the [exposure registry](./docs/reference/exposure.md).
-- **[Drift fails loudly](./docs/runbooks/drift-check.md):** a check before and after each apply
-  fails on any difference from the live APIs.
-- **[A host switch that can't half-happen](./docs/architecture/deployment/host-switches.md#the-active-system):** the host activates a
+- **[Drift fails loudly](./docs/runbooks/drift-check.md):** the release job fails on drift Pulumi
+  detects before or after an apply.
+- **[Build before switching](./docs/architecture/deployment/host-switches.md#the-active-system):** the host activates a
   system only after it builds.
 - **[An Onidel provider](./provider/README.md):** nobody else had written one, so this repo has a
   Pulumi provider in Go.
-- **[Silence is an alert](./docs/architecture/operations/health-and-alerts.md):** a missing metric
-  alerts, so a dead probe never reads as healthy.
+- **[Silence is an alert](./docs/architecture/operations/health-and-alerts.md):** Prometheus alerts
+  when reachability probe results go missing.
 
 ## Documentation
 
