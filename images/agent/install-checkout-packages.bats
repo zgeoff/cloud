@@ -99,7 +99,43 @@ setup_test() {
   env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree" TMPDIR="$tree" \
     CLAUDE_PROJECT_DIR="$tree/repo" sh "$script" < /dev/null > "$tree/out" 2> "$tree/err"
 
-  jq -e --arg dir "$tree/repo" '. == {hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: "install-checkout-packages: `bun install --frozen-lockfile` failed in \($dir), so its hooks may import other package versions than its bun.lock pins; run the install before you rely on them."}}' "$tree/out"
+  jq -se --arg dir "$tree/repo" '. == [{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: "install-checkout-packages: `bun install --frozen-lockfile` failed in \($dir), so its hooks may import other package versions than its bun.lock pins; run the install before you rely on them."}}]' "$tree/out"
   diff - "$tree/err" <<< 'error: lockfile had changes, but lockfile is frozen'
   diff - "$tree/bun.log" <<< "{\"cwd\":\"$tree/repo\",\"argv\":[\"bun\",\"install\",\"--frozen-lockfile\"]}"
+}
+
+@test "it removes the node modules that a failed install leaves" {
+  setup_test
+  echo '{}' > "$tree/repo/bun.lock"
+  printf '#!/bin/sh\nmkdir -p node_modules/half\nexit 1\n' > "$tree/bin/bun"
+
+  cd "$tree"
+  env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree" TMPDIR="$tree" \
+    CLAUDE_PROJECT_DIR="$tree/repo" sh "$script" < /dev/null > "$tree/out" 2> "$tree/err"
+
+  refute [ -e "$tree/repo/node_modules" ]
+  jq -se 'length == 1' "$tree/out"
+}
+
+@test "it finishes the install after the hook is killed" {
+  setup_test
+  echo '{}' > "$tree/repo/bun.lock"
+  printf '#!/bin/sh\ntouch "$TMPDIR/bun-started"\nsleep 1\nmkdir -p node_modules/done\n' > "$tree/bin/bun"
+  chmod +x "$tree/bin/bun"
+
+  cd "$tree"
+  env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree" TMPDIR="$tree" \
+    CLAUDE_PROJECT_DIR="$tree/repo" sh "$script" < /dev/null > "$tree/out" 2> "$tree/err" &
+  hook=$!
+  for _ in $(seq 50); do [ -e "$tree/bun-started" ] && break; sleep 0.1; done
+  # Claude Code kills a background hook with every process it started
+  kill_tree() {
+    local child
+    for child in $(pgrep -P "$1"); do kill_tree "$child"; done
+    kill -KILL "$1" 2> /dev/null || true
+  }
+  kill_tree "$hook"
+  for _ in $(seq 50); do [ -e "$tree/repo/node_modules/done" ] && break; sleep 0.1; done
+
+  assert [ -e "$tree/repo/node_modules/done" ]
 }
