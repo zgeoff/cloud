@@ -449,3 +449,35 @@ EOF
   refute_output
   assert_stderr 'usage: check-nixie-impd-major.sh <configuration.nix> [<nixie image>...]'
 }
+
+@test "it reads the major of an impd prerelease pin" {
+  setup_test "$tree"
+  write_config "$tree" 3.0.0-rc
+  jq -cn --arg lock "$recordings/nixie-bun-lock-impz-client-2.7.0.lock" '{
+    argv: ["gh", "api", "-H", "Accept: application/vnd.github.raw", "repos/zgeoff/nixie/contents/bun.lock?ref=v0.37.0"],
+    stdout_file: $lock}' > "$tree/gh-responses"
+
+  run -1 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
+    bash "$script" "$tree/configuration.nix" "ghcr.io/zgeoff/nixie:0.37.0@$digest"
+
+  refute_output
+  assert_stderr 'the switch would run impd 3.0.0-rc, but a nixie pod runs nixie 0.37.0 (imp-client 2.7.0), which accepts impd 2 only; deploy a nixie that speaks impd 3 first (docs/runbooks/workflows.md, Switch the host)'
+
+  run -0 diff - "$tree/calls" <<< "$(lock_call 0.37.0)"
+}
+
+@test "it passes an impd prerelease pin of the client major" {
+  setup_test "$tree"
+  write_config "$tree" 2.1.0-rc.1
+  jq -cn --arg lock "$recordings/nixie-bun-lock-impz-client-2.7.0.lock" '{
+    argv: ["gh", "api", "-H", "Accept: application/vnd.github.raw", "repos/zgeoff/nixie/contents/bun.lock?ref=v0.37.0"],
+    stdout_file: $lock}' > "$tree/gh-responses"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
+    bash "$script" "$tree/configuration.nix" "ghcr.io/zgeoff/nixie:0.37.0@$digest"
+
+  assert_output '== impd 2.1.0-rc.1 on the host, nixie 0.37.0 (imp-client 2.7.0) in the cluster'
+  refute_stderr
+
+  run -0 diff - "$tree/calls" <<< "$(lock_call 0.37.0)"
+}

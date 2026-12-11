@@ -78,5 +78,8 @@ test.each(
   }
 
   expect(versions).toHaveLength(record.pins.length);
-  expect(versions).toSatisfyAll((version: string) => /^\d+\.\d+\.\d+$/u.test(version));
+
+  expect(versions).toSatisfyAll((version: string) =>
+    /^\d+\.\d+\.\d+(?:-[\dA-Za-z.-]+)?$/u.test(version),
+  );
 });

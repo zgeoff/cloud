@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 
-const releasePattern = /^ATC_RELEASE=@zgeoff\/atc@(?<version>\d+\.\d+\.\d+)$/mu;
+const releasePattern = /^ATC_RELEASE=@zgeoff\/atc@(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z.-]+)?)$/mu;
 
 // The atc release that images/atc-gateway/versions.env pins for the gateway binary, such as
-// `7.12.1`. The stack config pins the image itself by digest, and a publish run builds that image
+// `7.12.1` or `10.0.0-rc.1`. The stack config pins the image itself by digest, and a publish run builds that image
 // from this pin.
 export function readATCGatewayRelease(): string {
   return parseATCGatewayRelease(
@@ -16,7 +16,7 @@ export function parseATCGatewayRelease(text: string): string {
 
   if (version === undefined) {
     throw new Error(
-      'images/atc-gateway/versions.env has no ATC_RELEASE line of the form @zgeoff/atc@<major>.<minor>.<patch>',
+      'images/atc-gateway/versions.env has no ATC_RELEASE line of the form @zgeoff/atc@<major>.<minor>.<patch>[-<prerelease>]',
     );
   }
 

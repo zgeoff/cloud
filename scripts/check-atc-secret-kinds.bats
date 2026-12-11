@@ -11,7 +11,10 @@
 # The recordings in scripts/src/test-utils/shell/gh-recordings hold zgeoff/impz's
 # packages/api/src/schemas/secret-schema.ts at v4.2.4 (five kinds) and v5.0.0 (`static` and
 # `oauth`), and zgeoff/atc's credential-broker.ts at @zgeoff/atc@7.3.0
-# (without `static`) and @zgeoff/atc@7.3.1 (with it), read 2026-10-26.
+# (without `static`) and @zgeoff/atc@7.3.1 (with it), read 2026-10-26. They also hold
+# secret-schema.ts at v9.0.0-rc (`static`, `oauth` and `github-app`), and credential-broker.ts at
+# @zgeoff/atc@9.3.0 (without `github-app`) and @zgeoff/atc@10.0.0-rc.1 (with it, one member a
+# line), read 2026-12-12.
 #
 #   bash scripts/run-bats.sh
 
@@ -260,4 +263,46 @@ EOF
 
   refute_output
   assert_stderr 'usage: check-atc-secret-kinds.sh <configuration.nix> <atc.nix>'
+}
+
+@test "it passes impd 9 0 0 rc whose github-app kind the multi-line union of atc 10 0 0 rc 1 accepts" {
+  setup_test "$tree"
+  write_pins "$tree" 9.0.0-rc 10.0.0-rc.1
+  jq -cn --argjson schema "$(schema_call 9.0.0-rc)" --argjson broker "$(broker_call 10.0.0-rc.1)" \
+    --arg schema_file "$recordings/impz-secret-schema-9.0.0-rc.txt" \
+    --arg broker_file "$recordings/atc-credential-broker-10.0.0-rc.1.txt" \
+    '{argv: $schema, stdout_file: $schema_file}, {argv: $broker, stdout_file: $broker_file}' \
+    > "$tree/gh-responses"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
+    bash "$script" "$tree/configuration.nix" "$tree/atc.nix"
+
+  assert_output '== impd 9.0.0-rc stores the secret kinds static, oauth, github-app, which atc 10.0.0-rc.1 accepts'
+  refute_stderr
+
+  run -0 diff - "$tree/calls" << EOF
+$(schema_call 9.0.0-rc)
+$(broker_call 10.0.0-rc.1)
+EOF
+}
+
+@test "it refuses impd 9 0 0 rc beside atc 9 3 0 and names github-app" {
+  setup_test "$tree"
+  write_pins "$tree" 9.0.0-rc 9.3.0
+  jq -cn --argjson schema "$(schema_call 9.0.0-rc)" --argjson broker "$(broker_call 9.3.0)" \
+    --arg schema_file "$recordings/impz-secret-schema-9.0.0-rc.txt" \
+    --arg broker_file "$recordings/atc-credential-broker-9.3.0.txt" \
+    '{argv: $schema, stdout_file: $schema_file}, {argv: $broker, stdout_file: $broker_file}' \
+    > "$tree/gh-responses"
+
+  run -1 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
+    bash "$script" "$tree/configuration.nix" "$tree/atc.nix"
+
+  refute_output
+  assert_stderr 'the switch would run impd 9.0.0-rc, which stores the secret kind github-app, but atc 9.3.0 on the host accepts anthropic, custom, github, npm, oauth, static only; pin an atc that accepts github-app first (nixos/packages/atc.nix)'
+
+  run -0 diff - "$tree/calls" << EOF
+$(schema_call 9.0.0-rc)
+$(broker_call 9.3.0)
+EOF
 }

@@ -29,7 +29,7 @@ if [ "$#" -lt 1 ]; then
 fi
 config="$1"
 images=("${@:2}")
-version='([0-9]+)\.[0-9]+\.[0-9]+'
+version='([0-9]+)\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?'
 
 if [ ! -f "$config" ]; then
   echo "$config is missing, so the switch has no impd pin to compare" >&2

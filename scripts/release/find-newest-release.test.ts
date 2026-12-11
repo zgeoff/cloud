@@ -27,3 +27,7 @@ test('it finds no release among tags of another form', () => {
 test('it finds no release without tags', () => {
   expect(findNewestRelease([], 'v')).toBeUndefined();
 });
+
+test('it skips a prerelease newer than every release', () => {
+  expect(findNewestRelease(['v8.25.0', 'v9.0.0-rc', 'v8.24.0'], 'v')).toBe('8.25.0');
+});
