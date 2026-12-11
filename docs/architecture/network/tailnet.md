@@ -51,8 +51,8 @@ leaves the host, in a disk snapshot or a copied kubeconfig, therefore works from
 device. A grant can only add access, so the members' wide grant lists every protocol and port that a
 wildcard covers except TCP on the API port, and a further grant gives members that port back on
 every node except the host. The host is the only `tag:cloud` node, so that grant lists member
-devices and the other tags. The owner runs kubectl by hand on the host over Tailscale SSH, which
-needs no grant to the API port.
+devices, `tag:imp` and `tag:cloud-deploy`. The owner runs kubectl by hand on the host over Tailscale
+SSH, which needs no grant to the API port.
 
 impd's nodes reach only each other's API, which impd needs to move an imp between hosts. imp's
 end-to-end suites run on tailnets that hold no production service, so the policy holds no tag and no
@@ -68,9 +68,9 @@ serves its imps' HTTPS routes on that same port, and a grant can't tell the name
 runner reaches those routes too, as `tag:cloud` does through the same port. No SSH rule lists it as
 a destination ([infrastructure as code](../infrastructure-as-code.md#the-apply-job)).
 
-The boxxy deploy job's runner joins for one run as `tag:boxxy-deploy`, through a federated identity
-of its own that GitHub's token for the job proves, so no key for it is stored anywhere. The policy
-gives the tag no grant, so the runner reaches no node.
+`tag:boxxy-deploy` names the boxxy deploy job's runner, an ephemeral node that a federated identity
+of its own admits for one run, so no key for it is stored anywhere. The policy gives the tag no
+grant, so a node that holds it reaches no other node.
 
 Each tag owns itself as well as being owned by the tailnet's admins, because Tailscale lets an OAuth
 client mint keys only for tags its own tags own. Pulumi's OAuth client carries `tag:cloud` and

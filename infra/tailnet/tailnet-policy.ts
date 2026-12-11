@@ -51,7 +51,7 @@ export const tailnetPolicy = {
     // federated identity (tag:cloud-deploy); owns itself, so that identity may mint keys for it
     [tags.cloudDeploy]: ['autogroup:admin', tags.cloudDeploy],
 
-    // the boxxy deploy job's runner, which joins the same way through its own federated identity
+    // the boxxy deploy job's runner, which a federated identity of its own admits
     // (tag:boxxy-deploy); owns itself for the same reason
     [tags.boxxyDeploy]: ['autogroup:admin', tags.boxxyDeploy],
   },
