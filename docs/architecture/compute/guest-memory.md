@@ -1,6 +1,6 @@
 # Guest memory
 
-Fixed and elastic guests share one RAM budget on geoff.cloud. The host reserves a pool of 2 MiB pages for eligible fixed guests. Elastic guests use RAM outside the pool, even when the pool has free pages. The imp daemon keeps capacity for nixie sandboxes and decides whether a guest can boot, wake, or grow.
+Fixed and elastic guests share one RAM budget on geoff.cloud. The host reserves a pool of huge pages for eligible fixed guests. Elastic guests use RAM outside the pool, even when the pool has free pages. The imp daemon keeps capacity for nixie sandboxes and decides whether a guest can boot, wake, or grow.
 
 A fixed guest keeps the memory size it boots with. An elastic guest can add or return memory while it runs, between its boot size and its configured maximum.
 
@@ -10,7 +10,7 @@ For pool changes and recovery, follow the [host switch procedure](../../runbooks
 
 If the measured pool contains pages, the imp daemon subtracts its size from `IMP_RAM_BUDGET_MIB`. The ordinary-page budget cannot fall below zero. Increasing the pool within that budget leaves less room for elastic coding sessions, previews, and image builders. The kernel reserves the pool early in boot. The host switch checks the page count after activation because a running host with fragmented memory can reserve fewer pages than you set in `vm.nr_hugepages`.
 
-With `IMP_HUGE_PAGES` enabled, the daemon uses the pool at cold boot for fixed guests whose memory size is a multiple of 2 MiB. A fixed guest with an odd size in MiB boots on ordinary pages. With `IMP_ELASTIC_TRANSPARENT_HUGE_PAGES` enabled, the daemon can request transparent huge pages when it cold-boots an elastic guest on a kernel that supports them.
+With `IMP_HUGE_PAGES` enabled, the daemon uses the pool at cold boot for fixed guests whose memory size is a whole number of huge pages. A fixed guest of any other size boots on ordinary pages. With `IMP_ELASTIC_TRANSPARENT_HUGE_PAGES` enabled, the daemon can request transparent huge pages when it cold-boots an elastic guest on a kernel that supports them.
 
 ## Reserved capacity
 
