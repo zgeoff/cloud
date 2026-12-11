@@ -139,3 +139,17 @@ setup_test() {
 
   assert [ -e "$tree/repo/node_modules/done" ]
 }
+
+@test "it leaves the checkout to an install that another session holds" {
+  setup_test
+  echo '{}' > "$tree/repo/bun.lock"
+  lock="$tree/install-checkout-packages.$(printf '%s' "$tree/repo" | sha256sum | cut -c1-16).lock"
+
+  cd "$tree"
+  flock "$lock" env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree" TMPDIR="$tree" \
+    CLAUDE_PROJECT_DIR="$tree/repo" sh "$script" < /dev/null > "$tree/out" 2> "$tree/err"
+
+  diff /dev/null "$tree/out"
+  diff /dev/null "$tree/err"
+  refute [ -e "$tree/bun.log" ]
+}

@@ -15,7 +15,8 @@
 # with every process it started, and stops enforcing the hook's timeout once it runs. So the hook
 # starts the install from a subshell that exits at once, which leaves the install outside the
 # hook's process tree, in its own session (setsid) and with its output in a log file. There it
-# finishes after such an exit, under its own 600-second limit. The hook then waits for the install's
+# finishes after such an exit, under its own limit: TERM after 600 seconds, and KILL 10 seconds
+# later. A lock per checkout keeps two sessions that start together from installing at once. The hook then waits for the install's
 # status file. A failed or
 # stopped install removes the node_modules it made, so the next session installs again rather than
 # keep half a tree.
@@ -32,17 +33,19 @@ dir=${CLAUDE_PROJECT_DIR:-}
 
 log=$(mktemp "${TMPDIR:-/tmp}/install-checkout-packages.XXXXXX") || exit 0
 status="$log.status"
+lock="${TMPDIR:-/tmp}/install-checkout-packages.$(printf '%s' "$dir" | sha256sum | cut -c1-16).lock"
 # shellcheck disable=SC2016 # the inner script expands its own arguments
 (setsid sh -c '
-  cd "$1" || { echo 1 > "$2.part"; mv "$2.part" "$2"; exit 1; }
-  if timeout 600 bun install --frozen-lockfile; then
-    echo 0 > "$2.part"
-  else
-    rm -rf node_modules
-    echo 1 > "$2.part"
-  fi
-  mv "$2.part" "$2"
-' install-checkout-packages "$dir" "$status" < /dev/null > "$log" 2>&1 &)
+  finish() { echo "$1" > "$2.part"; mv "$2.part" "$2"; exit "$1"; }
+  exec 9> "$3"
+  # another session already installs this checkout, or has installed it
+  flock -n 9 || finish 0 "$2"
+  cd "$1" || finish 1 "$2"
+  [ -e node_modules ] && finish 0 "$2"
+  timeout -k 10 600 bun install --frozen-lockfile && finish 0 "$2"
+  rm -rf node_modules
+  finish 1 "$2"
+' install-checkout-packages "$dir" "$status" "$lock" < /dev/null > "$log" 2>&1 &)
 
 while [ ! -e "$status" ]; do sleep 1; done
 cat "$log" >&2
