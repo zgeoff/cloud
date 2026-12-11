@@ -1,24 +1,24 @@
 # pepys: telemetry from sessions
 
 Let Claude and Codex sessions in imps send their OpenTelemetry logs to the ingest of
-[pepys](../architecture/workloads/pepys.md), and rotate the token that ingest accepts. Run
+[pepys](../architecture/data/event-ingest-and-queries.md), and rotate the token that ingest accepts. Run
 [Let sessions send telemetry](#let-sessions-send-telemetry) once, after
 [the first deploy of pepys](./pepys.md#deploy-the-first-time). Run
 [Rotate the token](#rotate-the-token) to replace the token. Run [Add a forwarder](#add-a-forwarder)
 to let a machine outside impz, such as the owner's PC, send its logs through
-[the forwarders' tailnet route](../architecture/workloads/pepys.md#the-forwarders-tailnet-route),
+[the forwarders' tailnet route](../architecture/data/event-ingest-and-queries.md#agent-telemetry),
 and [Rotate or remove a forwarder's key](#rotate-or-remove-a-forwarders-key) to change which keys
 ingest trusts.
 
 ## The path and what holds the token
 
-A Claude or Codex session in an [imp](../architecture/host/imp.md) sends its OpenTelemetry logs to
+A Claude or Codex session in an imp sends its OpenTelemetry logs to
 `https://pepys.imp.internal`, a name that exists only inside impd's credential broker. impd runs in
 the Podman container `imp-host` on the machine `geoffcloud`. The broker adds the bearer token and an
-[imp identity token](../architecture/host/imp.md#how-impd-is-reached) to each request, and forwards
+[imp identity token](../architecture/network/identity-and-credentials.md#proof-at-the-receiving-service) to each request, and forwards
 the request to the pepys relay, which listens on `geoffcloud`'s address on Podman's bridge. The
 relay dials the ingest Service. The session holds neither token. For each hop, read
-[The telemetry path from a session](../architecture/workloads/pepys.md#the-telemetry-path-from-a-session).
+[The telemetry path from a session](../architecture/data/event-ingest-and-queries.md#agent-telemetry).
 
 | Where                                           | Holds                                                                           |
 | ----------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -34,7 +34,7 @@ profile and gives it to each agent, so no step here creates it. No agent entry o
 configuration sets `CLAUDE_CODE_ENABLE_TELEMETRY`, `OTEL_LOGS_EXPORTER`,
 `OTEL_EXPORTER_OTLP_PROTOCOL` or `OTEL_EXPORTER_OTLP_ENDPOINT`, because atc refuses an entry that
 sets one beside the profile.
-[The cloud daemon](../architecture/workloads/atc-gateway.md#the-cloud-daemon) covers the atc daemon
+[The cloud daemon](../architecture/compute/coding-sessions.md#agent-profiles-and-launch) covers the atc daemon
 and its auth profiles.
 
 ## Let sessions send telemetry
@@ -62,9 +62,8 @@ and its auth profiles.
    `pepys-telemetry`, with the upstream on `podman.bridgeAddress` in
    [`constants.json`](../../packages/topology/constants.json) and the port of the
    `pepys-ingest-relay` entry in
-   [the exposure registry](../architecture/network/firewalls.md#the-exposure-registry). It declares
-   the token's grantable list too
-   ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)).
+   `packages/topology/exposure.json`. The Pulumi program also declares the token's grantable list
+   ([guest grants](../architecture/network/identity-and-credentials.md#guest-grants)).
 
    ```sh
    ssh root@geoffcloud podman exec imp-host impz secret ls < /dev/null
@@ -73,9 +72,9 @@ and its auth profiles.
 
    Expect `pepys.imp.internal -> http://10.88.0.1:18083 (identity)` for `pepys-telemetry`, and
    `pepys-telemetry` in the grantable list of `atc-cloud`. The apply writes the secret's value from
-   its item. An apply fails at the import of a secret that impd lacks, which is a recovery that
-   [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand)
-   covers. When the list lacks it, run an apply. A change of the secret's host, upstream or identity
+   its item. If impd lacks the secret, add it with the binding in
+   `infra/impd/build-impd-secret-specs.ts` before applying. When the list lacks it, run an apply. A change
+   of the secret's host, upstream or identity
    rebinds it, which drops each grant of the secret to an imp.
 
    `bun scripts/install-atc-gateway-credentials.ts` checks the token's list and stops when

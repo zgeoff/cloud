@@ -3,8 +3,8 @@
 The boxxy server runs as the `boxxy` StatefulSet in k3s, on a retained local-path volume that holds
 its SQLite store. The `boxxy-backup` CronJob backs the store up every night with restic to a `boxxy`
 repository in R2. Set the stack config `boxxy` to deploy the server; while it is unset, the server
-stays out of the cluster. [The workload doc](../architecture/workloads/boxxy.md) covers the
-listeners, the configuration and the caller proof.
+stays out of the cluster. Read how [callers reach the worker listener](../architecture/network/traffic.md#guest-traffic-and-bridge-relays)
+and how [boxxy verifies guests](../architecture/network/identity-and-credentials.md#proof-at-the-receiving-service).
 
 ## What holds what
 
@@ -114,7 +114,7 @@ Then set `BOXXY_URL=http://localhost:8090` for the boxxy CLI.
 
 The public door serves the owner's MCP tools at `https://boxxy.geoff.cloud/mcp`, behind the server's
 own OAuth, through a tunnel of its own
-([the workload doc](../architecture/workloads/boxxy.md#the-public-door)). It needs an image with
+([public HTTPS](../architecture/network/traffic.md#public-https)). It needs an image with
 `@boxxy/server` 0.2.1 or later, because an older server refuses a configuration with a `publicDoor`
 section and does not start.
 
@@ -170,7 +170,7 @@ the door's auth database with the store, and a restore puts both back.
 ## Add a service client
 
 A service client signs in at the door's `/mcp` with a secret and the read scope, with no person
-present ([the public door](../architecture/workloads/boxxy.md#the-public-door)). The door must be
+present ([the public door](../architecture/network/identity-and-credentials.md#owner-and-service-access)). The door must be
 on, and the image must hold `@boxxy/server` 0.2.9 or later, because an older server refuses the
 configuration's `serviceTokensFile` and does not start.
 
@@ -215,7 +215,7 @@ relay and the daemon's new config.
    from the item `boxxy-worker-token`, with the upstream on the host's address on Podman's bridge
    and the port of the `boxxy-worker-relay` entry in the exposure registry, and it declares the
    token's grantable list
-   ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)):
+   ([guest grants](../architecture/network/identity-and-credentials.md#guest-grants)):
 
    ```sh
    ssh root@geoffcloud podman exec imp-host impz secret ls < /dev/null
@@ -225,9 +225,8 @@ relay and the daemon's new config.
    Expect `boxxy.imp.internal -> http://10.88.0.1:18084 (identity)` for `boxxy`, and `boxxy` and
    `pepys-telemetry` in the grantable list of `atc-cloud`. impd signs identity tokens only with
    `IMP_IDENTITY_ISSUER` set, which the host's config sets to `geoffcloud`. To rotate the worker
-   token, change the item as
-   [imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi) describes. A change
-   of the secret's host, upstream or identity rebinds it, which drops its grants. When
+   token, change the item and apply. Changing the secret's host, upstream or identity
+   rebinds it and drops its grants. When
    `bun scripts/install-atc-gateway-credentials.ts` stops because `atc-cloud` has another grantable
    list, run an apply, which sets the list.
 
@@ -312,8 +311,8 @@ The server sends its facts to pepys and reads its two reports there once stack c
 needs its token in `.env`, and the program stops with the name of the variable when it is unset.
 
 1. For pepys, check that stack config `pepys` is set and that pepys ingest and the pepys API admit
-   the boxxy server's pod, as [the pepys workload doc](../architecture/workloads/pepys.md) says. Add
-   the line for the item that pepys ingest also reads:
+   the boxxy server's pod. See [host firewall and pod policies](../architecture/network/traffic.md#host-firewall-and-pod-policies).
+   Add the line for the item that pepys ingest also reads:
 
    ```bash
    BOXXY_PEPYS_SIGNING_SECRET=op://cloud/boxxy-pepys-signing/credential

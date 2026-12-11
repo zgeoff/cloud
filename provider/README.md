@@ -1,10 +1,10 @@
 # Onidel Pulumi provider
 
-A partial Pulumi provider for the [Onidel](https://onidel.com) cloud API, written in Go with pulumi-go-provider's `infer` package. No Pulumi or Terraform provider for Onidel exists. This one covers only what the repo uses: VMs, and firewall groups with their rules. Pulumi generates its TypeScript SDK into `sdk/onidel/` as the workspace package `@zgeoff/pulumi-onidel`, which `infra/` imports ([infrastructure as code](../docs/architecture/infrastructure-as-code.md)).
+A partial Pulumi provider for the [Onidel](https://onidel.com) cloud API, written in Go with pulumi-go-provider's `infer` package. No Pulumi or Terraform provider for Onidel exists. This one covers only what the repo uses: VMs, and firewall groups with their rules. Pulumi generates its TypeScript SDK into `sdk/onidel/` as the workspace package `@zgeoff/pulumi-onidel`, which `infra/` imports.
 
 `spec/onidel.yaml` is Onidel's OpenAPI spec as published, and `spec/onidel.overlay.yaml` is an OpenAPI Overlay of the changes the client needs, each with its source. oapi-codegen generates the client in `internal/onidelapi` from both, for only the operations in its config. `internal/client` wraps that client with retries, waits for a VM to settle, and error mapping. `internal/onidel` holds the resources, with each resource's update and replace rules beside its schema. `cmd/onidel` runs one-off actions on the same client, such as the snapshot before a risky host change.
 
-The provider is frozen: add no resource and no API call. Change it only to bump a dependency, or to fix the overlay or the config of a call it already makes, then regenerate as below. Replacing it waits on whether the estate needs a second VM ([infrastructure as code](../docs/architecture/infrastructure-as-code.md)).
+The provider is frozen: add no resource and no API call. Change it only to bump a dependency, or to fix the overlay or the config of a call it already makes, then regenerate as below. Replacing it waits on whether the estate needs a second VM.
 
 ## Build and regenerate
 

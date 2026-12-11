@@ -111,8 +111,7 @@ stopped, and switch after.
    and the grants that used it break. The script saves the stopped secret values first, in
    `secrets/` of the saved directory (root-only, never printed); re-add any secret the copy lacks
    with `impz secret add`, reading the value from that file or from its source. For a secret that
-   the Pulumi program declares, take the binding from
-   [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand). imp
+   the Pulumi program declares, take the binding from `infra/impd/build-impd-secret-specs.ts`. imp
    ships `impz db copy` but no restore, so this runbook is the recovery contract.
 
 4. Check the restored impd. `impz` is imp's CLI from its rename on, and an image from before the

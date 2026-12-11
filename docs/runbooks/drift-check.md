@@ -5,7 +5,7 @@ drift or the run fails. The check runs a preview-only refresh, which compares ea
 state with the state file and changes neither. It leaves out the Onidel and Kubernetes resources. It
 reads a root-only credentials file on the host, filled from the 1Password vault `cloud`. No GitHub
 workflow reads that vault. For what the check covers and why it runs on the host, see
-[Infrastructure as code](../architecture/infrastructure-as-code.md#state-and-drift). Use this
+[Drift on either side of the apply](../architecture/deployment/pulumi-applies.md#drift-on-either-side-of-the-apply). Use this
 runbook to set the check up, run it by hand, read a run, answer drift and rotate the check's
 credentials.
 
@@ -32,7 +32,7 @@ skips the service, so a run before the setup leaves nothing in Discord.
 
 The check and the release job share the prod lock, the Lease `cloud-prod-state` in k3s's
 `kube-system` namespace, so neither uses the state while the other does
-([State and drift](../architecture/infrastructure-as-code.md#state-and-drift) has the reasons). The
+([Drift on either side of the apply](../architecture/deployment/pulumi-applies.md#drift-on-either-side-of-the-apply) has the reasons). The
 dynamic user cannot read k3s's admin kubeconfig, so systemd takes the lock as root before the check
 and releases it as root after. While a Main run's release job holds the lock, a drift-check run
 waits. When it cannot take the lock, it skips the check and posts the failed alert, never the drift

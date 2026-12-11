@@ -5,7 +5,7 @@ check. Grafana, Loki, Prometheus and Alertmanager run in the cluster's `observab
 You reach Grafana from the tailnet, and Prometheus and Alertmanager through an SSH port forward.
 Alertmanager sends alerts to Discord once you turn Discord alerts on in the stack config. The
 external health check runs as a Cloudflare Worker outside the cluster. For how the parts fit
-together, read [the observability architecture](../architecture/workloads/observability.md).
+together, read [the observability architecture](../architecture/operations/health-and-alerts.md).
 
 ## Grafana
 

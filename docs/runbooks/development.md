@@ -43,7 +43,7 @@ CLI differs, because another CLI version can generate a different SDK.
 ## Secrets
 
 The repo is public, so it holds no secret. Every deployment input lives in the 1Password vault
-`cloud`. Some secrets live elsewhere: see [secrets](../architecture/secrets.md). The committed
+`cloud`. Some secrets live elsewhere: see [secrets](../architecture/network/identity-and-credentials.md#credential-issuers-and-stores). The committed
 `.env` holds only `op://` references. Run each command that needs them through `op run`:
 
 ```sh

@@ -3,7 +3,7 @@
 A Connect server in k3s lets a granted imp read vault items with `op read`, through imp's credential
 broker. It has no public route. Use this runbook to set the path up, rotate its secrets, or find why
 an imp's `op read` fails. For how the path works, read
-[1Password Connect](../architecture/workloads/onepassword-connect.md).
+[1Password Connect](../architecture/network/identity-and-credentials.md#guest-grants).
 
 ## The path
 
@@ -26,10 +26,9 @@ ClusterIP, `10.43.82.198:8000`, whose target is Connect's API on 8080.
 
 The Pulumi program declares the secret `op-connect` from the item `onepassword-connect-token`, with
 the upstream on the Connect relay
-([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). Check that impd holds
-it with `impz secret ls`, and apply: the apply writes the token's value from the item. An apply
-fails at the import of a secret that impd lacks, which is a recovery that
-[Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand) covers.
+([guest grants](../architecture/network/identity-and-credentials.md#guest-grants)). Check that impd holds
+it with `impz secret ls`, and apply: the apply writes the token's value from the item. If impd lacks
+the secret, add it with the binding in `infra/impd/build-impd-secret-specs.ts` before applying.
 
 ## Rotate
 

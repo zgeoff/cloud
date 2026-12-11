@@ -1,6 +1,6 @@
 # pepys: first deploy and release bump
 
-Deploy [pepys](../architecture/workloads/pepys.md), the owner's data hub, to the cluster the first
+Deploy [pepys](../architecture/data/event-ingest-and-queries.md), the owner's data hub, to the cluster the first
 time, and move the cluster to a later pepys release. Follow
 [Deploy the first time](#deploy-the-first-time) when the cluster's
 [stack config](./workflows.md#change-stack-config) holds no `pepys` object, and
@@ -36,7 +36,7 @@ answer it, as [the prod apply job](./prod-apply.md) describes.
 3. Run `bun run ops:preview` from the repo root, after the setup in
    [First preview](./development.md#first-preview). Expect the preview to add the `pepys` namespace,
    its network policies, Secrets, Services and workloads. Expect it to add the rule of
-   [the shared tunnel](../architecture/network/public-ingress.md#the-shared-tunnel) and the proxied
+   [the shared tunnel](../architecture/network/traffic.md#public-https) and the proxied
    record for `pepys-webhook.geoff.cloud`. Expect no other change. The preview adds the backup
    CronJob only when you set
    [the backup variables](./pepys-backup.md#give-the-backup-its-garage-key) in `.env`.
@@ -66,9 +66,9 @@ answer it, as [the prod apply job](./prod-apply.md) describes.
 
 The `cloud-pepys` image holds the pepys host, a binary that the pepys release publishes. Beside it
 are ingest, the API and the consumer modules, which the image build compiles from the `@pepys/*`
-packages in `deploy/pepys`. [Processes](../architecture/workloads/pepys.md#processes) and
-[The image](../architecture/workloads/pepys.md#the-image) explain the host, its consumers and the
-fact log. The binary and the packages must come from one release, so change `PEPYS_RELEASE` and the
+packages in `deploy/pepys`. See how the
+[consumers read the event log](../architecture/data/event-ingest-and-queries.md#event-log-and-consumer-progress).
+The binary and the packages must come from one release, so change `PEPYS_RELEASE` and the
 package versions in one pull request.
 [`collect-pepys-version-mismatches.test.ts`](../../scripts/collect-pepys-version-mismatches.test.ts)
 fails when the release and a package version differ.

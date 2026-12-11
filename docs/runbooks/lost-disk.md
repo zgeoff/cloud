@@ -3,7 +3,7 @@
 geoffcloud has two disks. `vda` holds NixOS, the pool's key and the host's tailnet identity. `vdb`
 holds the ZFS pool `tank`, with every encrypted dataset: impd's state, k3s's data directory, the
 host's secret files and the copies of impd's database
-([protection at rest](../architecture/secrets.md#protection-at-rest)). Pick the section for the disk
+([protection at rest](../architecture/data/backup-and-recovery.md#the-system-disk-and-the-zfs-pool)). Pick the section for the disk
 you lost. Get approval before you recover the live host.
 
 | Lost       | What survives                                    | Section                             |
@@ -172,7 +172,7 @@ checkout of `main`.
 9. Add impd's secrets and tokens again by hand, because they lived on the pool, in this order. The
    Pulumi program declares some of them and adopts each by its name in the apply after step 14, so
    add those by hand too
-   ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). `host_imp` is the
+   ([guest grants](../architecture/network/identity-and-credentials.md#guest-grants)). `host_imp` is the
    helper at the top of [Previews](./preview.md).
    - Mint the apply's own token, `cloud-prod-apply`, straight into 1Password, so its value never
      reaches the terminal. Archive the old item `impd-prod-apply-token` in both vaults
@@ -195,12 +195,11 @@ checkout of `main`.
 
      Expect two equal digests.
 
-   - The secrets that the Pulumi program declares, each with its declared binding, as
-     [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand)
-     shows.
+   - The secrets that the Pulumi program declares, each with the binding in
+     `infra/impd/build-impd-secret-specs.ts`.
    - The other secrets of the atc daemon's auth profiles, `glm`, `claude-setup-token` and
      `codex-chatgpt`
-     ([the cloud daemon](../architecture/workloads/atc-gateway.md#the-cloud-daemon)), each with the
+     ([the cloud daemon](../architecture/compute/coding-sessions.md#agent-profiles-and-launch)), each with the
      kind, host and header of its profile in `nixos/hosts/geoffcloud/configuration.nix`, on stdin:
      `op read op://cloud/<secret>/credential | host_imp secret add <secret> --kind custom --hosts <host> --header <header> --scheme <scheme>`.
      For `claude-setup-token`, read the item of the Claude account slot the broker runs on,

@@ -2,46 +2,23 @@
 
 ## Architecture
 
-Read [the overview](./architecture/overview.md) for the whole estate on one page: the path of a
-public call, the path of a change, the topology and the data.
-
-- [Infrastructure as code](./architecture/infrastructure-as-code.md): the Pulumi program, its
-  providers, drift, the apply job and the guards.
-- [Secrets](./architecture/secrets.md): how each secret reaches its user, the encryption at rest and
-  its accepted risks, and what 1Password cannot restore.
-- Host:
-  - [The host](./architecture/host/host.md): NixOS, the disks, the services, and how a switch builds
-    before it activates.
-  - [imp on the host](./architecture/host/imp.md): impd's container, its DNS, and the copy and
-    restore of its database.
-- Network:
-  - [The tailnet](./architecture/network/tailnet.md): the policy file, the tags and their grants,
-    SSH.
-  - [Firewalls](./architecture/network/firewalls.md): the cloud firewall and the host's nftables
-    tables.
-  - [Public ingress](./architecture/network/public-ingress.md): the Cloudflare tunnels, the host's
-    TLS front, and the public routes through them.
-- Workloads:
-  - [The atc gateway](./architecture/workloads/atc-gateway.md): the gateway, its daemons, its state
-    and its backup.
-  - [1Password Connect](./architecture/workloads/onepassword-connect.md): how a granted imp reads
-    the vault through a host relay.
-  - [nixie](./architecture/workloads/nixie.md): the assistant, its secrets, its definitions, its
-    route on the tailnet, and its backup.
-  - [The agent image](./architecture/workloads/agent-image.md): what sessions run on, and how it is
-    built and pinned.
-  - [Previews](./architecture/workloads/preview.md): one imp per pull request, behind a tailnet
-    link, and the signed webhook that posts it.
-  - [The files service](./architecture/workloads/files.md): token-gated uploads, public reads by
-    link, the type rules for serving, expiry and the backup.
-  - [pepys](./architecture/workloads/pepys.md): the data hub's stores, ingest, host and API, its one
-    public route, and the bucket backup.
-  - [The boxxy server](./architecture/workloads/boxxy.md): its two listeners, the broker's path to
-    the worker listener, its configuration, the caller proof and the backup.
-  - [The git mirror](./architecture/workloads/git-mirror.md): the host's mirrors of public GitHub
-    repos, the service that names each clone source, and `git daemon` for imps.
-  - [Observability](./architecture/workloads/observability.md): metrics, logs, probes, alerts and
-    the check from the edge.
+- [Overview](./architecture/overview.md) maps request paths, workloads, stores and deployment rules.
+- [Network traffic](./architecture/network/traffic.md) traces requests through tunnels, firewalls, relays and pod policies.
+- [Identity and credentials](./architecture/network/identity-and-credentials.md) explains who issues credentials, grants access and verifies callers.
+- [Health and alerts](./architecture/operations/health-and-alerts.md) explains what each check can detect and how operators hear about failures.
+- [Release pins](./architecture/deployment/release-pins.md) follows releases and built images into pin pull requests and deployment inputs.
+- [Production Pulumi applies](./architecture/deployment/pulumi-applies.md) explains the plan guard, drift checks, locks and deployed revision.
+- [Host switches](./architecture/deployment/host-switches.md) follows a checked commit into the active NixOS build and deployed host tag.
+- [Guest images](./architecture/deployment/guest-images.md) explains how guests get their boot images and how the host promotes and retains agent images.
+- [Coding sessions](./architecture/compute/coding-sessions.md) follows a session from the gateway through workspace checkout and guest launch.
+- [Git clone sources](./architecture/compute/git-clone-sources.md) explains when a session can clone from a mirror and how it gets the requested commit.
+- [Pull request previews](./architecture/compute/preview-lifecycle.md) follows a preview from webhook through boot, sleep and close.
+- [Guest memory](./architecture/compute/guest-memory.md) explains how fixed and elastic guests share memory and how the host reserves capacity.
+- [Model spend](./architecture/compute/model-spend.md) follows brokered model calls to the proxies that enforce production and preview caps.
+- [Host storage](./architecture/data/host-storage.md) explains who owns each ZFS dataset and what happens when a mount fails.
+- [Backup and recovery](./architecture/data/backup-and-recovery.md) explains what each backup recovers and which data and keys must stay together.
+- [Event ingest and queries](./architecture/data/event-ingest-and-queries.md) follows GitHub deliveries, session telemetry and boxxy facts through Pepys.
+- [Uploaded files](./architecture/data/uploaded-files.md) explains how uploads become readable, expire and recover after an interrupted write.
 
 ## Reference
 

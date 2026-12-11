@@ -365,7 +365,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      'Build and publish the cloud-pepys image from the new release, then pin its digest in the stack config (`docs/architecture/workloads/pepys.md`).',
+      'Build and publish the cloud-pepys image from the new release, then pin its digest in the stack config (`docs/architecture/deployment/release-pins.md#published-images`).',
   },
   {
     name: 'boxxy-cli',

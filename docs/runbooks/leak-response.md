@@ -4,12 +4,12 @@ When an Onidel snapshot, the Onidel account, a restic backup or the disk `vdb` l
 leak exposes and what to revoke in its section below, with the 1Password item and the command for
 each credential. What a leak exposes follows from the host's layout: the data sits on `vdb` and its
 key on `vda`, so neither disk alone exposes the data
-([protection at rest](../architecture/secrets.md#protection-at-rest)).
+([protection at rest](../architecture/data/backup-and-recovery.md#the-system-disk-and-the-zfs-pool)).
 
 Revoke the credentials that still sit on the leaked disk, and rotate nothing else. A credential that
 has since moved off `vda`, but sat there when an old snapshot was taken, stays valid, which is an
-accepted risk ([accepted risks](../architecture/secrets.md#accepted-risks)). Deleting old snapshots
-and cleaning the root disk's free space are the only ways to shrink that exposure.
+accepted risk. Deleting old snapshots and cleaning the root disk's free space are the only ways
+to shrink that exposure.
 
 **CAUTION:** Each revocation changes live access to the host or a backup. State its exact effect to
 the coordinating agent, and act only on its approval.
@@ -175,7 +175,7 @@ recovers the master key from that copy, and the master key decrypts every later 
 Only a new encryption root gets a new master key, so a leak of both needs the data moved into new
 roots, such as by a `zfs send` without `--raw` into a dataset made with a new key. This runbook does
 not cover that move. Until it happens, the pair reads every copy of `vdb`, which is the accepted
-risk on the master key ([accepted risks](../architecture/secrets.md#accepted-risks)).
+risk on the master key.
 
 1. Make the new key on the host:
 

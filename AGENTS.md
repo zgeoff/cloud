@@ -181,7 +181,7 @@ docs/
   every change to `deploy/nixie/config.yaml`: nixie's backup job keeps a copy of that file in
   `nixie-backup-config`, a ConfigMap with a fixed name. Give such an object
   `deleteBeforeReplace: true`, or its replacement fails on the taken name. For the reason, see
-  [the apply job](docs/architecture/infrastructure-as-code.md#the-apply-job).
+  [the apply job](docs/architecture/deployment/pulumi-applies.md#the-plan-guard).
 
 - An apply, by the job or by hand, ships the images that `infra/Pulumi.prod.yaml` pins. The `Main`
   run opens a pull request that pins the files, pepys and boxxy images the run built, as

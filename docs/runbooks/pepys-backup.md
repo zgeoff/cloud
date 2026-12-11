@@ -1,11 +1,11 @@
 # pepys: the backup
 
-Give the backup of [pepys](../architecture/workloads/pepys.md) its key to Garage, and run a backup
+Give the backup of Pepys its key to Garage, and run a backup
 on demand. Garage is the bucket store in the `pepys` namespace, and the backup copies Garage's
 buckets to R2 each day. Use [Give the backup its Garage key](#give-the-backup-its-garage-key) before
 the first backup, and again after Garage loses its keys. Use [Back up now](#back-up-now) to copy the
 buckets outside the daily schedule. For what the backup copies and where, see
-[Secrets and the backup](../architecture/workloads/pepys.md#secrets-and-the-backup).
+[Pepys event objects](../architecture/data/backup-and-recovery.md#pepys-event-objects).
 
 ## Give the backup its Garage key
 

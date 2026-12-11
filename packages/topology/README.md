@@ -42,4 +42,4 @@ itself, with its scope and its reason. The package exports it parsed as `exposur
 load when one of its ports differs from the same port in the constants. The host reads it through
 `nixos/exposure.nix`, nixie's ingress takes its port from it, and `bun run docs:exposure` writes its
 table into `docs/reference/exposure.md`. For the checks that hold it to the code, see
-[Firewalls](../../docs/architecture/network/firewalls.md#the-exposure-registry).
+[Network traffic](../../docs/architecture/network/traffic.md#public-https).

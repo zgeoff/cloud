@@ -1,6 +1,6 @@
 # pepys: the API's routes and its clients
 
-The API of [pepys](../architecture/workloads/pepys.md) has two routes. The public route carries MCP
+The [Pepys API](../architecture/data/event-ingest-and-queries.md#query-consumers) has two routes. The public route carries MCP
 and the sign-in pages to clients on the internet. The tailnet route carries the typed queries under
 `/rpc` to devices on the tailnet. Use the procedure for your task:
 
@@ -17,11 +17,8 @@ and the sign-in pages to clients on the internet. The tailnet route carries the 
 - [Reach `/rpc` while the tailnet route is off](#reach-rpc-while-the-tailnet-route-is-off) gives a
   port-forward to the API.
 
-For what each route is made of, read
-[The API's public route](../architecture/workloads/pepys.md#the-apis-public-route) and
-[The API's tailnet route](../architecture/workloads/pepys.md#the-apis-tailnet-route). For what each
-path of the public route checks, read
-[The pepys API's route boundary](../architecture/network/public-ingress.md#the-pepys-apis-route-boundary).
+See which paths clients can reach over [public HTTPS](../architecture/network/traffic.md#public-https)
+and how [tailnet traffic reaches the API](../architecture/network/traffic.md#tailnet-ingress-and-host-ports).
 
 ## Turn on the API's public route
 
@@ -48,7 +45,7 @@ program accepts an image of pepys 0.3.0, but the API in that image stops when it
 
    Expect the preview to update the StatefulSet `pepys-host`, that pod's network policy and the
    configuration of
-   [the shared tunnel](../architecture/network/public-ingress.md#the-shared-tunnel).
+   [the shared tunnel](../architecture/network/traffic.md#public-https).
 
 3. Merge the pull request.
 4. When the `release` job of the `Main` run holds the plan, check it against the preview, then apply
@@ -125,8 +122,7 @@ runs `pepys-api` in the container `api` of the pod `pepys-host-0`, beside the ru
 
 ## Add a service client
 
-A service client signs in at `/mcp` with the read scope. For the service-token file that holds its
-digest, read [The API's public route](../architecture/workloads/pepys.md#the-apis-public-route).
+A service client signs in at `/mcp` with the read scope. Pepys configures read-only clients by digest.
 Before you start, turn on the public route, and check that the image holds pepys 0.4.3 or later.
 
 1. Keep the client's secret in the 1Password vault of the client's owner, never in this repo. Take
@@ -179,9 +175,8 @@ Each command below runs in the container `api` of the pod `pepys-host-0`, as the
 
 The route is on while [stack config](./workflows.md#change-stack-config) `pepys.tailnetHostname`
 names a host: the key `tailnetHostname` in the `geoff-cloud:pepys` object of
-`infra/Pulumi.prod.yaml`. These steps use the name `pepys-api.geoff.cloud`. The Traefik of
-[nixie](../architecture/workloads/nixie.md) serves the route, so the route needs stack config
-`nixie`.
+`infra/Pulumi.prod.yaml`. These steps use the name `pepys-api.geoff.cloud`. The route needs stack config
+`nixie` because it shares [Nixie's tailnet ingress](../architecture/network/traffic.md#tailnet-ingress-and-host-ports).
 
 **CAUTION:** The API never checks a credential on `/rpc`. These steps let each device of each
 tailnet member run every query of the API. Get the owner's approval before you answer the held run
@@ -189,9 +184,8 @@ in step 6.
 
 1. Open a pull request that adds `tailnetHostname: pepys-api.geoff.cloud` to the `geoff-cloud:pepys`
    object in `infra/Pulumi.prod.yaml`.
-2. Check that [the exposure registry](../architecture/network/firewalls.md#the-exposure-registry),
-   `packages/topology/exposure.json`, has an entry of kind `tailnet-hostname` whose `hostname` is
-   the name. When it has none, add the entry in the same pull request. Then run
+2. Check that the exposure registry, `packages/topology/exposure.json`, has an entry of kind
+   `tailnet-hostname` with that `hostname`. When it has none, add the entry in the same pull request. Then run
    `bun run docs:exposure`, which writes the registry's reference table.
 3. Run `bun run ops:preview` from the repo root, as [First preview](./development.md#first-preview)
    sets up. Expect no replace. Expect the preview to add these:
@@ -266,13 +260,11 @@ Run each command on a device on the tailnet.
 ## Turn off the API's tailnet route
 
 **CAUTION:** Each script and person that calls `/rpc` on the tailnet name fails after these steps.
-[The boxxy server](../architecture/workloads/boxxy.md) is not one of them: it calls the API's
-Service inside the cluster.
+The boxxy server still calls the API's Service inside the cluster.
 
 1. Open a pull request that deletes the `tailnetHostname` line from the `geoff-cloud:pepys` object
-   in `infra/Pulumi.prod.yaml`. Leave the name's entry in
-   [the exposure registry](../architecture/network/firewalls.md#the-exposure-registry): the entry
-   opens nothing while the key is absent.
+   in `infra/Pulumi.prod.yaml`. Leave the name's entry in the exposure registry. The entry opens
+   nothing while the key is absent.
 2. Run `bun run ops:preview`. Expect it to delete the certificate, the Ingress and the DNS record
    named `pepys-api-tailnet`, and the Secret `pepys-api-tailnet-tls`. Expect it to update the
    network policy `pepys-host` and nixie's Traefik release.

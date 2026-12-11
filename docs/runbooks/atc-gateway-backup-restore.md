@@ -28,7 +28,7 @@ Rules:
   restic's encryption protects. A restore needs 1Password for the restic password.
 - The volume sits on the encrypted zvol on `vdb`, which Onidel never snapshots, so an Onidel
   snapshot holds no copy of the state
-  ([protection at rest](../architecture/secrets.md#protection-at-rest)).
+  ([system disk and ZFS pool](../architecture/data/backup-and-recovery.md#the-system-disk-and-the-zfs-pool)).
 
 ## Where
 

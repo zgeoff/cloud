@@ -2,10 +2,8 @@
 
 k3s pulls several workloads' images from GHCR, where the packages are private: the atc gateway and
 its backup, nixie's backup, pepys, boxxy and files. A pull Secret named `ghcr-pull` holds the login
-and token that k3s pulls them with, in each namespace that runs one of the images. The Secret has a
-fixed name for the reason in
-[the atc gateway](../architecture/workloads/atc-gateway.md#the-gateway-pod). Use this runbook to
-rotate the token and to check a pull.
+and token that k3s pulls them with, in each namespace that runs one of the images. Keep the
+Secret name fixed because generated restore Jobs refer to it by name. Use this runbook to rotate the token and check a pull.
 
 ## What holds what
 

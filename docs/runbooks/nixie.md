@@ -4,8 +4,7 @@ Use this runbook to deploy, upgrade, check and restore nixie, and to manage its 
 and sandbox images. Any operator of geoff.cloud uses it.
 
 nixie runs in k3s from the stack config `nixie` and the files in `deploy/nixie/`, and answers at
-`https://nixie.geoff.cloud` on the tailnet. [nixie](../architecture/workloads/nixie.md) explains the
-pods, the secrets and the route. Run the Pulumi steps from a clean checkout of `main`, as
+`https://nixie.geoff.cloud` on the tailnet. See how clients reach Nixie over the [tailnet](../architecture/network/traffic.md#tailnet-ingress-and-host-ports). Run the Pulumi steps from a clean checkout of `main`, as
 [change infrastructure](./workflows.md#change-infrastructure) describes.
 
 **CAUTION:** The secrets file holds the deployment key, which wraps every key in nixie's key store.
@@ -172,7 +171,7 @@ writes into its real memory.
    token is wrong. Put the right token in 1Password, and run steps 2 to 8 again.
 
 The preview service's secret `preview-model-counted` holds the same credential, and the Pulumi
-program writes it ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)).
+program writes it ([guest grants](../architecture/network/identity-and-credentials.md#guest-grants)).
 Update the item's copy in `cloud-deploy` too, then [apply by hand](./workflows.md#apply-by-hand)
 from `main`, or the previews keep the old token.
 
@@ -270,7 +269,7 @@ prefix lets nixie add its own sandbox images at start.
    step 2 again. impd prints a token's value only once, at the mint, so a failed write loses it.
 
 The mint sets the token's first grantable list. After that, the Pulumi program owns the list and the
-image ref prefix ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). The
+image ref prefix ([guest grants](../architecture/network/identity-and-credentials.md#guest-grants)). The
 list is the names in `infra/impd/build-impd-token-specs.ts`, kept by hand. After a profile joins
 `config.yaml`, add its secret first, as
 [Add nixie's model secrets to impd](#add-nixies-model-secrets-to-impd) describes, then add its name
@@ -350,7 +349,7 @@ When the pod's age identity changes, put its public half in `deploy/nixie/.sops.
 
    For a new nixie image, the apply first runs the Job that adds the release's sandbox images to
    impd
-   ([sandbox images before a roll](../architecture/workloads/nixie.md#sandbox-images-before-a-roll)),
+   ([sandbox images before a roll](../architecture/deployment/guest-images.md#nixie-sandbox-images)),
    so the machine that applies needs `kubectl` and `bun`. Expect
    `run-sandbox-image-job: job.batch/<job_name> added nixie's sandbox images` in the output of
    `command:local:Command nixie-sandbox-images` before the StatefulSet updates.
@@ -518,7 +517,7 @@ work of one that stopped part way.
 
 A forget in nixie removes an item everywhere nixie holds it, but a copy taken outside nixie keeps
 it. An Onidel snapshot of the root disk holds no copy, because nixie's volume sits on the encrypted
-zvol on `vdb` ([protection at rest](../architecture/secrets.md#protection-at-rest)).
+zvol on `vdb` ([protection at rest](../architecture/data/host-storage.md#k3s-storage)).
 
 ### imp backups
 
@@ -635,7 +634,7 @@ when an apply would renew it.
 
 An agent's prod check of nixie reads the cluster with the kubeconfig in vault `nixie`, item
 `nixie-prod-kubeconfig`, whose token lasts 90 days
-([the prod check's access](../architecture/workloads/nixie.md#the-prod-checks-access)). Before the
+([the prod check's access](../architecture/network/identity-and-credentials.md#owner-and-service-access)). Before the
 token expires, store a new one from a 1Password session that reads vault `cloud` and writes vault
 `nixie`:
 

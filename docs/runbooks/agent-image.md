@@ -175,8 +175,7 @@ ssh root@geoffcloud 'install -d -m 0700 /var/lib/tank-cloud/host-secrets/agent-i
 Expect `ok`. impz prints the token on its stdout, which goes straight into the file with mode 0400,
 so the token never appears in a command line or the journal. To replace the token, remove the old
 one with `podman exec imp-host impz token rm agent-image-build` and run the command again. The
-Pulumi program owns the token's scope and adopts the new token by its name
-([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)), so mint it with the
+Pulumi program owns the token's scope and adopts the new token by its name, so mint it with the
 same scope.
 
 Each run writes its decision to the unit's journal, which Alloy ships to Loki, on a line that starts

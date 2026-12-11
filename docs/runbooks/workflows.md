@@ -360,7 +360,7 @@ Run it as an [apply by hand](#apply-by-hand). Expect `+-1 replaced` and no `skip
 
 A rotation of the atc daemon's gateway or imp token needs `systemctl restart atc-daemon` on the
 host, because the daemon reads copies of the token files made when it starts
-([the cloud daemon](../architecture/workloads/atc-gateway.md#the-cloud-daemon)).
+([credential issuers and stores](../architecture/network/identity-and-credentials.md#credential-issuers-and-stores)).
 
 ### Install impd's tunnel token
 

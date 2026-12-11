@@ -270,7 +270,7 @@ route listener, and `boxxy` and `pepys-telemetry` to listeners on the same bridg
 address is part of each secret's binding, so a move between `docker0` and `podman0` needs a rebind.
 The Pulumi program declares the four secrets with `podman.bridgeAddress` in
 [`constants.json`](../../packages/topology/constants.json), so the apply of a change to that address
-rebinds all four ([imp on the host](../architecture/host/imp.md#a-change-to-a-secrets-binding)). A
+rebinds all four ([guest grants](../architecture/network/identity-and-credentials.md#guest-grants)). A
 rebind revokes the secret from every imp and gives it a new generation. The apply names the new
 generation in the lists of `atc-cloud` and `preview`, and every other grant and token needs the
 secret named again.

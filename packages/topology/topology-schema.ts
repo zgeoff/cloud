@@ -81,7 +81,7 @@ export const topologySchema = z.strictObject({
     brokerHost: z.string().regex(/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/u),
   }),
 
-  // the git mirror service (docs/architecture/workloads/git-mirror.md): its oRPC socket, the /32 on
+  // the git mirror service (docs/architecture/compute/git-clone-sources.md): its oRPC socket, the /32 on
   // imp-host's loopback and the port where git daemon serves imps, and the mountpoint of the
   // dataset that holds the mirrors
   gitMirror: z.strictObject({

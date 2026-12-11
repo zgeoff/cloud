@@ -2,7 +2,7 @@
 
 The `release` job of the `Main` workflow applies each merged change to a Pulumi input once CI passes
 on `main`, unless its guard holds the plan for a person.
-[Infrastructure as code](../architecture/infrastructure-as-code.md#the-apply-job) describes how it
+[The plan guard](../architecture/deployment/pulumi-applies.md#the-plan-guard) describes how it
 decides, what the guard holds, and why. Use this runbook to set the job up, read a run, and answer a
 held one.
 
@@ -109,7 +109,7 @@ after it waited behind a newer commit's apply.
 
 A run that has work holds the prod lock from its first drift check to its last step, so it never
 applies while the scheduled drift check reads the state
-([State and drift](../architecture/infrastructure-as-code.md#state-and-drift)). While the check
+([The prod lease and the Pulumi update lock](../architecture/deployment/pulumi-applies.md#the-prod-lease-and-the-pulumi-update-lock)). While the check
 holds the lock, the step `Take the prod lock` logs
 `hold-prod-lock: drift-check <invocation_id> holds the prod lock until <time>; asking again in 30s`
 and waits. A run whose check never released the lock fails that step with
@@ -132,7 +132,7 @@ reproduce the failure.
 
 The `release` job's step `Check nixie with its doctor` runs `bun verify doctor --target prod` from a
 checkout of the nixie release that the applied commit pins, as the `nixie-verify` account
-([the prod check's access](../architecture/workloads/nixie.md#the-prod-checks-access)). The install
+([the prod check's access](../architecture/network/identity-and-credentials.md#owner-and-service-access)). The install
 and the doctor run in a container built from `images/nixie-doctor`, whose Bun must match the
 release's `.bun-version`. The container finds the k3s API's host name in its `/etc/hosts`, at the
 address the runner's resolver gave, because a DNS lookup inside the container can reach the cloud's
@@ -154,7 +154,7 @@ again by hand, run the prod check of nixie's verify skill with the kubeconfig in
 
 A run that applies a new nixie image runs the Job that adds the release's sandbox images to impd
 before it rolls nixie
-([sandbox images before a roll](../architecture/workloads/nixie.md#sandbox-images-before-a-roll)).
+([sandbox images before a roll](../architecture/deployment/guest-images.md#nixie-sandbox-images)).
 The step `Apply` shows `run-sandbox-image-job: started job.batch/<job_name>`, the Job's `added` and
 `held` lines, and `run-sandbox-image-job: job.batch/<job_name> added nixie's sandbox images` before
 the update of `kubernetes:apps/v1:StatefulSet nixie`. When the Job fails, the step logs

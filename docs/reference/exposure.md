@@ -3,8 +3,7 @@
 Every public route and port of the estate, and each port the host keeps to the tailnet or to itself,
 from the exposure registry in `packages/topology/exposure.json`. `bun run docs:exposure` writes the
 table below from the registry, and `bun run check:topology` fails when the two differ.
-[Firewalls](../architecture/network/firewalls.md#the-exposure-registry) covers what each scope means
-and which checks hold each kind of entry to the code.
+See which [checks compare the registry with the tunnel and host rules](../architecture/network/traffic.md#public-https).
 
 <!-- exposure:start -->
 

@@ -1,4 +1,4 @@
-# The preview service (docs/architecture/workloads/preview.md): a tailnet link per pull request
+# The preview service (docs/architecture/compute/preview-lifecycle.md): a tailnet link per pull request
 # to that pull request's code, running in its own imp. It listens twice: the link listener on
 # the tailnet, and the webhook listener that cloudflared's pod dials for GitHub's deliveries.
 # The unit starts only once its four secret files exist, so a switch before they are staged

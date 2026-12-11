@@ -1,5 +1,5 @@
 # Disk read-ahead: sets each listed disk's read_ahead_kb in place of the value the kernel derives
-# from the disk's optimal I/O size (docs/architecture/host/host.md#disk-read-ahead).
+# from the disk's optimal I/O size.
 {
   config,
   lib,

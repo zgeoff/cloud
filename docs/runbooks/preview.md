@@ -1,7 +1,7 @@
 # Previews
 
 These steps set up the preview service on geoffcloud, opt a repository in, and check a preview live.
-[Previews](../architecture/workloads/preview.md) explains how the service works. The service's unit
+[Previews](../architecture/compute/preview-lifecycle.md) explains how the service works. The service's unit
 is skipped until its four secret files exist, so a host switch before the setup leaves it stopped
 and changes nothing else.
 
@@ -28,12 +28,10 @@ host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
 2. Check that impd holds the model secret that each preview imp is granted, `preview-model-counted`.
    The Pulumi program declares it from the model credential that nixie uses, with the service's
    model route listener as its upstream, which counts each preview's spend as
-   [the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes
-   ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). The apply writes
-   its value from the item. An apply fails at the import of a secret that impd lacks, which is a
-   recovery that
-   [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand)
-   covers. Check that impd holds it:
+   [the spend cap](../architecture/compute/model-spend.md#preview-routes-and-counts) describes
+   ([guest grants](../architecture/network/identity-and-credentials.md#guest-grants)). The apply writes
+   its value from the item. If impd lacks the secret, add it with the binding in
+   `infra/impd/build-impd-secret-specs.ts` before applying. Check that impd holds it:
 
    ```bash
    host_imp secret ls < /dev/null
@@ -127,7 +125,7 @@ host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
 ## Cap each preview's model spend
 
 The spend cap puts a counting proxy on each preview's model route, as
-[the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes. The host config sets
+[the spend cap](../architecture/compute/model-spend.md#preview-routes-and-counts) describes. The host config sets
 `services.preview.impModelSecret` to `preview-model-counted`, and turns on
 `services.preview.spendCap` with the model, its prices, the limit and the `counting-proxy-linux-x64`
 package of a nixie release, pinned by its sha256. After the switch in step 7 of
