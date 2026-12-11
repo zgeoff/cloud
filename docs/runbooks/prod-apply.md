@@ -4,7 +4,7 @@ Preview production changes before merging. If the release holds the apply or the
 
 ## Preview a change before merging
 
-1. Use `home-pc` on the tailnet or a machine with an equivalent grant to the cloud host's Kubernetes API. Sign in to 1Password with read access to `cloud`. Run these commands from the branch checkout with dependencies installed.
+1. Run these commands from the branch checkout with dependencies installed. Use `home-pc` on the tailnet or another machine with equivalent access to the cloud host's Kubernetes API. Sign in to 1Password with read access to `cloud`.
 
    ```sh
    bun run sdk:build
@@ -39,7 +39,7 @@ Preview production changes before merging. If the release holds the apply or the
 
 ## Apply by hand
 
-1. Agree with the owner to pause merges and other manual updates through the tag move because a manual apply takes no Kubernetes lease. Wait for every unfinished `Main` push run to finish and for any active [prod lease](#find-the-prod-lease-holder) to clear. Use `systemctl list-timers` to check when the host next runs `drift-check.timer`. Choose a window that avoids that run. Use the [preview access requirements](#preview-a-change-before-merging) and clean checkouts. Expect a window free of other stack operations.
+1. Agree with the owner to pause merges and other manual updates through the tag move because a manual apply takes no Kubernetes lease. Wait for every unfinished `Main` push run to finish and for any active [prod lease](#find-the-prod-lease-holder) to clear. Use `systemctl list-timers` to check when the host next runs `drift-check.timer`. Choose a window that avoids that run. Use clean checkouts and meet the [access requirements for a preview](#preview-a-change-before-merging). Expect a window free of other stack operations.
 2. Find the baseline revision with `git ls-remote origin refs/tags/deployed/prod`. If the tag is missing, use the last verified applied revision. For a verified empty stack, skip the baseline check. Otherwise fetch the baseline revision and run `bun run drift` from it. Expect zero changes. Record the baseline revision and result. If you find drift or partial changes, account for each difference with the owner before proceeding. Resolve errors and unexplained differences first. See [Resolve production drift](#resolve-production-drift).
 3. Preview the held or failed revision, or current `main` for other applies. Verify that it includes the baseline revision. Build the SDK with `bun run sdk:build`, then run `bun run ops:preview -- --refresh --diff`. Check the [image pins](#the-images-an-apply-ships). Expect only the reviewed changes that still need to apply.
 4. A policy change can cut off access, and destructive changes can be irreversible. Get the owner's review of any full Tailscale policy diff. Get approval for the exact effect of changes that cost money, delete data or cannot be undone. If the plan replaces imp's tailnet key, use a session with write access to `cloud`. If it creates or replaces Grafana's MCP token, arrange vault access and recovery through [Rotate or recover Grafana's MCP token](./observe.md#rotate-or-recover-grafanas-mcp-token). Confirm that you have approval and the credentials for the reviewed plan.
@@ -130,4 +130,4 @@ Preview production changes before merging. If the release holds the apply or the
 
 ## Find an operator command
 
-Use the `ops:` scripts in [package.json](../../package.json). Pass `--dry-run` first after `--` to see the wrapped command and preflight in [the operator script](../../scripts/ops.sh). Pass host secrets on standard input because Tailscale SSH logs the remote command line. See the prerequisites for [host switches and branch checks](./host-switches.md#prepare-and-switch) and [nixie verification](./nixie.md#check-a-deploy).
+Use the `ops:` scripts in [package.json](../../package.json). Put `--dry-run` immediately after `--` to see the command and its preflight. See [the operator script](../../scripts/ops.sh). Pass host secrets on standard input because Tailscale SSH logs the remote command line. See the prerequisites for [host switches and branch checks](./host-switches.md#prepare-and-switch) and [nixie verification](./nixie.md#check-a-deploy).

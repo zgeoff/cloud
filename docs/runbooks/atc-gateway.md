@@ -41,7 +41,7 @@ gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.m
 
 1. If the bearer tokens differ, the gateway loses access to the daemon. Get the owner's approval for
    one window covering the manual apply and daemon restart. Keep the previous bearer available
-   privately for rollback unless it was exposed. Arrange write access to both vaults and complete
+   privately for rollback unless it was exposed. Arrange write access to both vaults. Complete
    the window and baseline steps in [Apply by hand](./prod-apply.md#apply-by-hand).
 2. Update the `atc-daemon-token` item in `cloud` and `cloud-deploy` during the window. An apply
    during staging can pick up the replacement early. With 1Password access, run these Bash commands
@@ -60,8 +60,9 @@ gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.m
 
 3. The new gateway pod can lose access to the daemon until you restart the daemon to load the
    staged bearer. Resume [Apply by hand](./prod-apply.md#apply-by-hand) at the preview step.
-   Expect the plan to replace the daemon bearer Secret and roll out the gateway. Run the rollout
-   status command from [Roll out an atc release](#roll-out-an-atc-release). Expect a ready pod using the replacement
+   Check that the plan calls for replacing the daemon bearer Secret and rolling out the gateway.
+   Run the rollout status command in [Roll out an atc release](#roll-out-an-atc-release).
+   Expect a ready pod using the replacement
    Secret. If the apply fails partway, check which Secret the live pod references before retrying.
 4. A daemon restart interrupts access to its sessions. After the gateway rollout, run
    `bun run ops:host -- 'systemctl restart atc-daemon && systemctl is-active atc-daemon'`. Expect

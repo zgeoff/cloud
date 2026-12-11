@@ -92,10 +92,12 @@ backup and restore design.
 
 Before the verification token expires, run `bun run ops:store-nixie-verify-kubeconfig` with
 `kubectl`, Kubernetes API access, read access to `cloud`, and read and write access to `nixie`.
-Expect a new `nixie-prod-kubeconfig` in `nixie` and the expiry of the requested 90-day token.
+Check for a new `nixie-prod-kubeconfig` in `nixie`. The command prints when the requested 90-day
+token expires.
 
-1. A deploy check can fail after the `deployed/prod` tag moves. Read the API and doctor results in
-   the release job before retrying. [Load the helpers](#set-up-the-commands) and run
+1. If the deploy check fails, read the API and doctor results in the release job before you retry.
+   The check can fail after the `deployed/prod` tag moves.
+   [Load the helpers](#set-up-the-commands) and run
    `nixie_kube exec nixie-0 -c nixie -- nixie health`. Expect all dependencies to be ready.
 
 ## Failures

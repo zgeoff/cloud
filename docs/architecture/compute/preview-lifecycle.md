@@ -25,7 +25,7 @@ See how GitHub reaches the webhook and the owner reaches the guest over the tail
 
 Keep the public webhook on its own listener and verify GitHub's signature before parsing the body. Accept only allowlisted repositories and same-repository heads because fork code could make authenticated GitHub calls through the broker.
 
-Handle verified events in queue order so a slow GitHub lookup cannot let a later queued event overtake one already running.
+Process verified events in queue order so a slow GitHub lookup cannot let the next event run before the current one finishes.
 
 The preview service stores one SQLite record per repository and pull request number. In the comment, the service links to `/<account>/<repo>/<number>`. Before editing a comment, check that the App wrote it and that it contains `<!-- cloud-preview -->`. Keep both checks so another commenter cannot claim the preview comment by copying the marker. Keep comment posting safe to repeat because the service can update the record even if posting fails.
 

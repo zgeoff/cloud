@@ -71,8 +71,8 @@ After you replace the data disk, create `tank/cloud`. Leave room for guest disks
 
 ## Stage the key
 
-From a checkout on a workstation with vault access, send the approved `zfs-tank-key` password
-over SSH stdin because Tailscale logs remote command lines.
+Send the approved `zfs-tank-key` password over SSH standard input because Tailscale logs remote
+command lines. Run the command from a checkout on a workstation with vault access.
 
 ```bash
 set -o pipefail

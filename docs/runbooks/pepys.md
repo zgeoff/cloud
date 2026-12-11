@@ -20,7 +20,7 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    Expect the intended routes to change. If the apply stops partway, review a refreshed plan
    before retrying.
 3. If the public route is enabled, send an unauthenticated `POST /mcp` to `pepys.geoff.cloud`
-   from outside the tailnet. Repeat the query below with that hostname. Expect `401` for
+   from outside the tailnet. Run the query below against the same hostname. Expect `401` for
    `/mcp` and `404` for the query.
 4. If the private route is enabled, check that its hostname resolves to the host's tailnet IPv4
    address from the tailnet. Expect the query below to return HTTP `200` and an empty

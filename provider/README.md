@@ -1,4 +1,5 @@
-**@zgeoff/pulumi-onidel** is a checkout-only Pulumi provider for Onidel VMs and firewalls.
+**@zgeoff/pulumi-onidel** is a Pulumi provider for Onidel VMs and firewalls. Get the provider only
+from a cloud checkout.
 Run `bun run provider:build` and `bun run sdk:build` from the cloud checkout. Install the SDK
 from `sdk/onidel` and point your project at the binary in `provider/bin`, as in
 [the cloud project](../infra/Pulumi.yaml). Set `onidel:apiKey` as a Pulumi stack secret.

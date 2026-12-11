@@ -31,14 +31,14 @@ covers.
 
 1. When you roll back, you discard later metadata and revoked tokens can work again. Record the
    current generation, guest inventory and changes to access since the copy. Choose a copy in
-   `/root/imp-db-backups/` and a NixOS generation that runs imp-host under Podman. Expect an
-   integrity result of `ok` and an image digest in `imp-host.service` that matches `COPY-INFO`.
+   `/root/imp-db-backups/` and a NixOS generation that runs imp-host under Podman. Check for an
+   integrity result of `ok`. Match the image digest in `imp-host.service` to `COPY-INFO`.
 2. Include any generation switch in the owner's outage approval. Pause other host switches
    because switching generations can start impd. Block callers and run
    `systemctl stop imp-host`. Expect the container to stop and `findmnt -rn -S tank/imp` to return
    no mounts.
-3. The next command replaces the live database. If the selected NixOS generation differs from
-   the running system, the command also sets the boot profile and activates that generation. Run
+3. When you restore the copy, you replace the live database. If you choose a NixOS generation
+   other than the one running, the restore sets the boot profile and activates that generation. Run
    `restore-impd-db /root/imp-db-backups/<copy> <generation>` as root on the host. Expect the
    matching imp-host to start and the command to report a saved `pre-restore-*` directory. If the
    command fails, follow
