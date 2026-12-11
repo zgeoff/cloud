@@ -40,7 +40,8 @@ publishing the route or stopping the service for a live restore. See
 ## Enable the public route
 
 1. Before the first deploy, set the same values in both vaults for the files owner and backup items
-   named in `.env`. Expect the manual preview and the release job to read matching values.
+   named in `.env`. Set `image`, `hostname` and `agentTokenDigests` under `geoff-cloud:files` in
+   [the production stack](../../infra/Pulumi.prod.yaml).
 2. Before making downloads reachable from the internet, get the owner's approval for the route and
    DNS changes in the [preview](./prod-apply.md#preview-a-change-before-merging). Follow
    [Answer a held run](./prod-apply.md#answer-a-held-run) for the approved revision. Expect

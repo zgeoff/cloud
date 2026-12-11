@@ -9,7 +9,7 @@
   <p>
     <a href="./docs/README.md">Documentation</a> •
     <a href="./docs/architecture/overview.md">Architecture overview</a> •
-    <a href="./docs/runbooks/prod-apply.md#preview-a-change-before-merging">Preview a change</a>
+    <a href="./docs/runbooks/development.md">Contributor setup</a>
   </p>
 </div>
 

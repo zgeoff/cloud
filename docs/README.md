@@ -44,6 +44,7 @@
 - [Build, check, switch or roll back the agent image](./runbooks/agent-image.md).
 - [Roll out, smoke-test, back up or restore the atc gateway](./runbooks/atc-gateway.md).
 - [Deploy boxxy](./runbooks/boxxy.md), manage access, or restore its state.
+- [Set up a contributor checkout](./runbooks/development.md).
 - [Enable the files service route](./runbooks/files.md), rotate tokens, or restore files.
 - [Check and switch the host or upgrade imp](./runbooks/host-switches.md).
 - [Assess a leak and revoke exposed access](./runbooks/leak-response.md).

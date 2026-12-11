@@ -462,7 +462,7 @@ EOF
     bash "$script" "$tree/configuration.nix" "ghcr.io/zgeoff/nixie:0.37.0@$digest"
 
   refute_output
-  assert_stderr 'the switch would run impd 3.0.0-rc, but a nixie pod runs nixie 0.37.0 (imp-client 2.7.0), which accepts impd 2 only; deploy a nixie that speaks impd 3 first (docs/runbooks/workflows.md, Switch the host)'
+  assert_stderr 'the switch would run impd 3.0.0-rc, but a nixie pod runs nixie 0.37.0 (imp-client 2.7.0), which accepts impd 2 only; deploy a nixie that speaks impd 3 first (docs/runbooks/host-switches.md, Prepare and switch)'
 
   run -0 diff - "$tree/calls" <<< "$(lock_call 0.37.0)"
 }
@@ -513,7 +513,7 @@ EOF
     bash "$script" "$tree/configuration.nix" "ghcr.io/zgeoff/nixie:0.157.0@$digest"
 
   refute_output
-  assert_stderr 'the switch would run impd 8.25.0, but a nixie pod runs nixie 0.157.0 (imp-client 9.0.0-rc), which accepts impd 9 only; deploy a nixie that speaks impd 8 first (docs/runbooks/workflows.md, Switch the host)'
+  assert_stderr 'the switch would run impd 8.25.0, but a nixie pod runs nixie 0.157.0 (imp-client 9.0.0-rc), which accepts impd 9 only; deploy a nixie that speaks impd 8 first (docs/runbooks/host-switches.md, Prepare and switch)'
 
   run -0 diff - "$tree/calls" << EOF
 $(lock_call 0.157.0)

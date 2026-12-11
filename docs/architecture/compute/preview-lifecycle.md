@@ -23,9 +23,9 @@ See how GitHub reaches the webhook and the owner reaches the guest over the tail
 
 ## Webhook and preview record
 
-Keep the public `POST /webhook` on its own listener. The service returns `401` for an unsigned or altered delivery before parsing the body. The service accepts a signed delivery for a supported pull request action only if `PREVIEW_REPOS` allows the repository and the head is in that same repository. The service ignores unsupported actions. Require a valid pull request number and full head SHA before a supported action can reach the record. Treat a deleted fork as a fork because fork code could make authenticated GitHub calls through the broker.
+Keep the public webhook on its own listener and verify GitHub's signature before parsing the body. Accept only allowlisted repositories and same-repository heads because fork code could make authenticated GitHub calls through the broker.
 
-The preview service checks for `preview/compose.yaml` at the delivered commit before recording an open, reopen or push. If the file is missing or the lookup fails, the service leaves any existing record alone. The lookup can fail if GitHub refuses to issue an installation token. Queue events after verification and parsing, then handle them in the order they enter the queue. That order holds even if GitHub delivers events out of order or a slow GitHub read delays an earlier push.
+Handle verified events in queue order so a slow GitHub lookup cannot let a later queued event overtake one already running.
 
 The preview service stores one SQLite record per repository and pull request number. In the comment, the service links to `/<account>/<repo>/<number>`. Before editing a comment, check that the App wrote it and that it contains `<!-- cloud-preview -->`. Keep both checks so another commenter cannot claim the preview comment by copying the marker. Keep comment posting safe to repeat because the service can update the record even if posting fails.
 

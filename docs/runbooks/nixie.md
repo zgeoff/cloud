@@ -90,9 +90,13 @@ backup and restore design.
 
 ## Check a deploy
 
-1. A deploy check can fail after the `deployed/prod` tag moves. Read the production API and doctor
-   results before retrying. Run `nixie_kube exec nixie-0 -c nixie -- nixie health` against the
-   running pod and expect all dependencies to be ready.
+Before the verification token expires, run `bun run ops:store-nixie-verify-kubeconfig` with
+`kubectl`, Kubernetes API access, read access to `cloud`, and read and write access to `nixie`.
+Expect a new `nixie-prod-kubeconfig` in `nixie` and the expiry of the requested 90-day token.
+
+1. A deploy check can fail after the `deployed/prod` tag moves. Read the API and doctor results in
+   the release job before retrying. [Load the helpers](#set-up-the-commands) and run
+   `nixie_kube exec nixie-0 -c nixie -- nixie health`. Expect all dependencies to be ready.
 
 ## Failures
 

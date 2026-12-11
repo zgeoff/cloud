@@ -6,6 +6,10 @@ database before changing imp. Agree with the owner on any service interruption o
 
 ## Prepare and switch
 
+To test NixOS before merging a pushed branch, run
+`bun run ops:main-run -- --tests nixos-checks <branch>` with GitHub workflow access. A dispatch
+doesn't qualify the commit for a switch.
+
 1. For an imp upgrade, review the release notes for database migrations and host changes. Check that
    the [release bump](./release-check.md#review-a-bump) pins the NixOS module, imp-host, imp-base
    and Pulumi provider to the intended release.

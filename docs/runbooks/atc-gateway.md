@@ -41,8 +41,8 @@ gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.m
 
 1. If the bearer tokens differ, the gateway loses access to the daemon. Get the owner's approval for
    one window covering the manual apply and daemon restart. Keep the previous bearer available
-   privately for rollback unless you are replacing it because it was exposed. Arrange write access
-   to both vaults. Expect no other applies during the window.
+   privately for rollback unless it was exposed. Arrange write access to both vaults and complete
+   the window and baseline steps in [Apply by hand](./prod-apply.md#apply-by-hand).
 2. Update the `atc-daemon-token` item in `cloud` and `cloud-deploy` during the window. An apply
    during staging can pick up the replacement early. With 1Password access, run these Bash commands
    from the repo root to write the same bearer to the mounted daemon file over standard input.
@@ -59,9 +59,9 @@ gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.m
    Expect exit zero. If staging fails, reconcile the vault copies and host file before applying.
 
 3. The new gateway pod can lose access to the daemon until you restart the daemon to load the
-   staged bearer. [Apply by hand](./prod-apply.md#apply-by-hand) with the daemon bearer Secret
-   replacement and gateway rollout in the reviewed plan. Run the rollout status command from
-   [Roll out an atc release](#roll-out-an-atc-release). Expect a ready pod using the replacement
+   staged bearer. Resume [Apply by hand](./prod-apply.md#apply-by-hand) at the preview step.
+   Expect the plan to replace the daemon bearer Secret and roll out the gateway. Run the rollout
+   status command from [Roll out an atc release](#roll-out-an-atc-release). Expect a ready pod using the replacement
    Secret. If the apply fails partway, check which Secret the live pod references before retrying.
 4. A daemon restart interrupts access to its sessions. After the gateway rollout, run
    `bun run ops:host -- 'systemctl restart atc-daemon && systemctl is-active atc-daemon'`. Expect

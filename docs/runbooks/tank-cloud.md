@@ -7,7 +7,7 @@ After you replace the data disk, create `tank/cloud`. Leave room for guest disks
 1. Check `zpool status tank` and `zfs list tank/cloud`. Expect the intended replacement pool
    online and `tank/cloud` absent. Use the IDs from `systemctl list-jobs` to cancel any queued k3s,
    rancher mount or filesystem check jobs. A queued mount can start a filesystem check as soon as
-   the volume appears. If the key is missing, [restore it](#if-the-key-fails-to-load-at-boot).
+   the volume appears. If the key is missing, [stage it](#stage-the-key).
    Expect a root-owned, mode `0400` key and no queued jobs for the volume.
 
 2. Size the volume for the cluster and its workload data. Use the full reservation in the guest
@@ -69,30 +69,33 @@ After you replace the data disk, create `tank/cloud`. Leave room for guest disks
    a larger `Size` from `df -h /var/lib/rancher`. If the resize fails, leave the zvol enlarged and check
    the kernel journal. Get approval to stop k3s and unmount ext4 if it needs offline repair.
 
+## Stage the key
+
+From a checkout on a workstation with vault access, send the approved `zfs-tank-key` password
+over SSH stdin because Tailscale logs remote command lines.
+
+```bash
+set -o pipefail
+op read --no-newline op://cloud/zfs-tank-key/password | bun run ops:host -- '
+  set -eu
+  install -d -m 0700 /var/lib/zfs-keys
+  key=$(mktemp /var/lib/zfs-keys/tank.key.XXXXXX)
+  trap "rm -f -- \"$key\"" EXIT
+  cat > "$key"
+  test "$(wc -c < "$key")" -eq 64
+  LC_ALL=C grep -Eq "^[0-9A-Fa-f]{64}$" "$key"
+  chmod 0400 "$key"
+  mv -T -- "$key" /var/lib/zfs-keys/tank.key
+  echo ok
+'
+```
+
+Expect `ok`. If the transfer fails, confirm the vault item and retry.
+
 ## If the key fails to load at boot
 
-1. [Finish any interrupted rotation](./leak-response.md#change-the-zfs-key) first. From a checkout
-   on a workstation with vault access, send the existing `zfs-tank-key` password over SSH stdin
-   because Tailscale logs remote command lines. Ask the owner to unlock the vault if needed.
-
-   ```bash
-   op read --no-newline op://cloud/zfs-tank-key/password | bun run ops:host -- '
-     set -eu
-     install -d -m 0700 /var/lib/zfs-keys
-     key=$(mktemp /var/lib/zfs-keys/tank.key.XXXXXX)
-     trap "rm -f -- \"$key\"" EXIT
-     cat > "$key"
-     test "$(wc -c < "$key")" -eq 64
-     LC_ALL=C grep -Eq "^[0-9A-Fa-f]{64}$" "$key"
-     chmod 0400 "$key"
-     mv -T -- "$key" /var/lib/zfs-keys/tank.key
-     echo ok
-   '
-   ```
-
-   Expect `ok`. If the transfer fails, confirm the vault item and retry. If you came from
-   [Create the datasets](#create-the-datasets), return there.
-
+1. [Finish any interrupted rotation](./leak-response.md#change-the-zfs-key) first. Then
+   [stage the key](#stage-the-key).
 2. Once the key file is in place, run `systemctl start tank-cloud.target`. Expect the mounts in
    [Switch and check](#switch-and-check). If the command fails, check the journal for
    `tank-cloud-key.service` and the failed mount. Before you create a missing bind source, verify
