@@ -7,10 +7,10 @@ Before a manual merge, verify that the checks passed on the commit you reviewed.
 
 ## Set up the release check app
 
-1. When you install the GitHub App, you grant it write access to each repository you select. Ask
-   the owner to install the app on `zgeoff/cloud` with write access to **Contents** and
-   **Pull requests** and read access to **Metadata**. Expect the installation to list
-   `zgeoff/cloud` with those permissions.
+1. When you install the GitHub App, you grant it write access to each repository you select. Ask the
+   owner to install the app on `zgeoff/cloud` with write access to **Contents** and **Pull
+   requests** and read access to **Metadata**. Expect the installation to list `zgeoff/cloud` with
+   those permissions.
 2. In the repository's Actions secrets, save the app's client ID as `RELEASE_CHECK_APP_CLIENT_ID`
    and its private key as `RELEASE_CHECK_APP_PRIVATE_KEY`. Save the same pair in the `release`
    environment because some jobs can fail to mint a token if you set the credentials in only one
@@ -41,9 +41,8 @@ Before a manual merge, verify that the checks passed on the commit you reviewed.
 1. Add `needs-review` to the pull request before checks pass to keep the bot from merging the bump
    during your review. Expect the pull request to stay open with that label. Recheck the label when
    the bot proposes a later release.
-2. With the owner's approval, close the pull request at the current head. Keep its
-   `release-check/` branch on GitHub because the bot can propose the same release again if you
-   delete the branch.
+2. With the owner's approval, close the pull request at the current head. Keep its `release-check/`
+   branch on GitHub because the bot can propose the same release again if you delete the branch.
    Expect the pull request to stay closed on the next check for the same release.
 
 ## Review a bump

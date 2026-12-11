@@ -8,8 +8,8 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 
 ## Change and check API access
 
-1. Tailnet callers can use the private route for typed queries without a Pepys credential. Get
-   the owner's approval for the proposed exposure. Before enabling the public route through
+1. Tailnet callers can use the private route for typed queries without a Pepys credential. Get the
+   owner's approval for the proposed exposure. Before enabling the public route through
    `apiHostname`, confirm the gateway's Access owner email. Before enabling the private route
    through `tailnetHostname`, [deploy Nixie](./nixie.md#deploy-or-upgrade) and check the exposure
    registry. Run `bun run ops:preview` on the proposed stack change. Expect only the intended
@@ -17,11 +17,11 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 2. If you remove the tailnet route, callers using that hostname lose access. After the approved PR
    merges, expect the apply to wait for review of the DNS or tunnel change. Compare the held plan
    with the reviewed preview and [apply the held revision](./prod-apply.md#answer-a-held-run).
-   Expect the intended routes to change. If the apply stops partway, review a refreshed plan
-   before retrying.
-3. If the public route is enabled, send an unauthenticated `POST /mcp` to `pepys.geoff.cloud`
-   from outside the tailnet. Run the query below against the same hostname. Expect `401` for
-   `/mcp` and `404` for the query.
+   Expect the intended routes to change. If the apply stops partway, review a refreshed plan before
+   retrying.
+3. If the public route is enabled, send an unauthenticated `POST /mcp` to `pepys.geoff.cloud` from
+   outside the tailnet. Run the query below against the same hostname. Expect `401` for `/mcp` and
+   `404` for the query.
 4. If the private route is enabled, check that its hostname resolves to the host's tailnet IPv4
    address from the tailnet. Expect the query below to return HTTP `200` and an empty
    `json.requests` array. If public MCP is enabled, expect `POST /mcp` on the private hostname to
@@ -42,8 +42,8 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 1. Check the public route first. Run `pepys-api passkeys` in the `api` container of `pepys-host-0`
    in namespace `pepys`. Expect the owner's passkey, or an empty list on first setup.
 2. Anyone with the enrolment token can attempt enrolment. If the owner has no passkey, wait until
-   the owner is ready and run `pepys-api passkeys enroll` in the same container. Keep the token out of
-   logs and chat. Have the owner open `https://pepys.geoff.cloud/enroll`, enter any Cloudflare
+   the owner is ready and run `pepys-api passkeys enroll` in the same container. Keep the token out
+   of logs and chat. Have the owner open `https://pepys.geoff.cloud/enroll`, enter any Cloudflare
    Access email PIN, and enrol with the token. If the token expires, issue a fresh one. Expect the
    passkey to appear in the list.
 3. Pick a free localhost callback port. Register `http://localhost:<port>/callback` with
@@ -56,15 +56,14 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 
 1. Pick a completed turn from a session with telemetry enabled on `geoffcloud`. Keep the imp running
    for the broker check. From `atc_sessions_list`, record the final component of the gateway session
-   ID, the imp name, `host.id` and `host.issuer`. The final component is the daemon session ID.
-   Use `host.id` and `host.issuer` for the sender identity. If the imp ID is missing, look it up
-   by name with `impz ls --json` in `imp-host`. Use `geoffcloud` when the cloud imp host omits the
-   issuer.
+   ID, the imp name, `host.id` and `host.issuer`. The final component is the daemon session ID. Use
+   `host.id` and `host.issuer` for the sender identity. If the imp ID is missing, look it up by name
+   with `impz ls --json` in `imp-host`. Use `geoffcloud` when the cloud imp host omits the issuer.
 2. Repeat the [typed query](#change-and-check-api-access) with
    `telemetry:session:<daemon_session_id>`, the issuer, and the imp ID as `subject`. If the tailnet
    API route is off, forward `svc/pepys-host` port `8081` over SSH to localhost and query the
-   forwarded port. Expect the turn's request under `json.requests`. If the result is empty,
-   recheck the query inputs and allow the exporter and consumer to catch up before querying again.
+   forwarded port. Expect the turn's request under `json.requests`. If the result is empty, recheck
+   the query inputs and allow the exporter and consumer to catch up before querying again.
 3. On the host, check `impz secret ls` inside `imp-host` and
    `systemctl is-active pepys-ingest-relay.socket`. Expect the imp on the `pepys-telemetry` row, the
    broker binding marked `(identity)` and an active socket. If the grant is missing, check
@@ -103,10 +102,10 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    forwarder issuer and machine ID. Expect the model request. If sending stops or failures rise,
    compare the user service journal with ingest logs for the same turn.
 5. Rotating the key changes the machine ID. Stop the service and set aside the old identity
-   directory while you install a new key under the same issuer. Replace the trust document when
-   you rotate the key. To revoke trust, remove the trust document. Repeat the preview and rollout
-   before starting the sender with the new key. Expect ingest to refuse the old key. Use the
-   original sender ID for older records.
+   directory while you install a new key under the same issuer. Replace the trust document when you
+   rotate the key. To revoke trust, remove the trust document. Repeat the preview and rollout before
+   starting the sender with the new key. Expect ingest to refuse the old key. Use the original
+   sender ID for older records.
 
 ## Roll out a release
 
@@ -115,14 +114,15 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    `bun scripts/release/run-release-pin.ts pepys <version>` from a clean contributor branch. Match
    the host release and checksum to the intended asset. Match every `@pepys/*` pin in
    `deploy/pepys/package.json` to that release. Check whether the peer ranges of the pinned
-   `@boxxy/pepys` version accept the release. If a peer range excludes the release, pin a
-   compatible plug-in release. Expect one release across the host and Pepys packages.
+   `@boxxy/pepys` version accept the release. If a peer range excludes the release, pin a compatible
+   plug-in release. Expect one release across the host and Pepys packages.
 2. After the package versions are available, run `(cd deploy/pepys && bun install)` and
    `bun run check:pepys-deployment`. Expect an updated lockfile and a passing check.
 3. After the release PR merges, check the published digest from its `Main` push run against the
    image pin PR. If publishing or pinning fails, fix the cause and rerun failed jobs on that push.
-   After the image pin PR merges and the [production apply finishes](./prod-apply.md#the-images-an-apply-ships),
-   check the running pods. Expect the host, API and ingest containers to use that digest.
+   After the image pin PR merges and the
+   [production apply finishes](./prod-apply.md#the-images-an-apply-ships), check the running pods.
+   Expect the host, API and ingest containers to use that digest.
 4. Read the `host` container's startup log because a pod can report ready before replay. Expect
    every consumer to report `swapped` or `no swap, the version is current`. If the host restarts
    with fact log errors, check `deployment/pepys-s2` before retrying.
@@ -148,9 +148,9 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 
 ## Check a backup
 
-1. A backup can replace objects at the destination. Check that Garage holds the intended log and that
-   no other backup job is running. Start a Job from `cronjob/pepys-backup` in the `pepys` namespace.
-   Expect Kubernetes to create the Job.
+1. A backup can replace objects at the destination. Check that Garage holds the intended log and
+   that no other backup job is running. Start a Job from `cronjob/pepys-backup` in the `pepys`
+   namespace. Expect Kubernetes to create the Job.
 2. Check the job status and logs. Expect `Complete` and one `copied <bucket>` line per configured
    bucket. If Garage denies access, verify that the deployed job uses the imported key and that each
    bucket grants read access. Retry the job once the key and grants agree.
@@ -162,8 +162,8 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    event to verify after replay. Expect an approved source and a query you can run against the
    rebuilt store.
 2. Pause deploys because a deploy can restart a writer during restore. If `cronjob/pepys-backup`
-   exists, suspend it. Wait for any active backup to finish. Scale `deployment/pepys-ingest` to
-   zero and wait for its pods to exit. Scale `statefulset/pepys-host` and `deployment/pepys-s2` to zero.
+   exists, suspend it. Wait for any active backup to finish. Scale `deployment/pepys-ingest` to zero
+   and wait for its pods to exit. Scale `statefulset/pepys-host` and `deployment/pepys-s2` to zero.
    Expect those pods to be gone and Garage to remain available.
 3. Start with empty destination buckets because copying into a populated bucket can leave objects
    from two histories. From a workstation, forward `svc/pepys-garage` over SSH to localhost. Give

@@ -1,8 +1,8 @@
 # Observe geoff.cloud
 
 Start with when the alert fired and the path the check tested. Confirm the failure from another
-location before restarting a service. Get the owner's approval before
-changing Discord delivery, posting a test alert, or revoking the Grafana MCP token. See
+location before restarting a service. Get the owner's approval before changing Discord delivery,
+posting a test alert, or revoking the Grafana MCP token. See
 [Health and alerts](../architecture/operations/health-and-alerts.md).
 
 ## Check alerts, metrics and logs in Grafana
@@ -24,10 +24,10 @@ changing Discord delivery, posting a test alert, or revoking the Grafana MCP tok
 5. For `HostBehindLatestBuild`, check which build the host runs before scheduling a switch. For
    `part=system`, match the resolved `/run/current-system` path to
    `/var/lib/host-build-lag/switches`. For `part=imp`, check that impd reports a version. A missing
-   record or version can trigger the alert. Compare the running build with the build from the
-   latest successful push or scheduled `Main` run on `main`. If you confirm an old build, follow
-   [Switch the host](./host-switches.md#prepare-and-switch). Expect the lag to return to zero on the next
-   successful check.
+   record or version can trigger the alert. Compare the running build with the build from the latest
+   successful push or scheduled `Main` run on `main`. If you confirm an old build, follow
+   [Switch the host](./host-switches.md#prepare-and-switch). Expect the lag to return to zero on the
+   next successful check.
 
 ## Check the Cloudflare tunnel
 
@@ -63,7 +63,8 @@ changing Discord delivery, posting a test alert, or revoking the Grafana MCP tok
    `cloud-deploy`. Follow [Apply by hand](./prod-apply.md#apply-by-hand). Expect a Worker change for
    a new webhook and an Alertmanager Secret change if Discord delivery is enabled. Keep the old
    webhook active while you verify the replacement.
-4. For a webhook change, [update the host drift credentials](./prod-apply.md#set-up-host-drift-credentials) after the
+4. For a webhook change,
+   [update the host drift credentials](./prod-apply.md#set-up-host-drift-credentials) after the
    apply. Expect a clean check. Confirm delivery for each affected sender before revoking the old
    webhook with the owner's approval. Verify delivery from the Worker, release workflow and drift
    check with their next real alerts. The Alertmanager test covers only Alertmanager.

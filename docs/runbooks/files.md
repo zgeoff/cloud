@@ -10,8 +10,8 @@ publishing the route or stopping the service for a live restore. See
 
 1. For a new token, store a fresh 32-byte random token as hex in the caller's 1Password vault. Use
    the vault and item named by `CLOUD_FILES_TOKEN_REF` for an imp session. If you are replacing a
-   token, stage the new credential separately so the active reference still resolves to the old token.
-   Keep both credentials until you verify the switch. Confirm the caller can read the staged
+   token, stage the new credential separately so the active reference still resolves to the old
+   token. Keep both credentials until you verify the switch. Confirm the caller can read the staged
    credential.
 2. Publish only the new token's SHA-256 digest in `geoff-cloud:files.agentTokenDigests` in
    `infra/Pulumi.prod.yaml`. After the [prod apply](./prod-apply.md#read-a-run) and rollout, use the
@@ -31,9 +31,9 @@ publishing the route or stopping the service for a live restore. See
    the old token for the check and recovery. If either write fails, keep applies paused until both
    vaults hold the same token.
 3. Once both vaults hold the same token, finish the manual apply from `main`. Expect a replacement
-   token Secret, a StatefulSet rollout and zero final drift. If the apply fails, check live state and
-   preview again before retrying. To back out, restore the old credential in both vaults and use the
-   manual apply procedure to reconcile production.
+   token Secret, a StatefulSet rollout and zero final drift. If the apply fails, check live state
+   and preview again before retrying. To back out, restore the old credential in both vaults and use
+   the manual apply procedure to reconcile production.
 4. After the rollout and before resuming deploys, check `GET /api/files` with both tokens. Expect
    HTTP `200` with the new one and `401` with the old one.
 
@@ -55,8 +55,8 @@ publishing the route or stopping the service for a live restore. See
    snapshot. Expect a separate claim in the `files` namespace.
 2. Use a temporary copy of `deploy/files/restore-job.yaml` with `claimName` set to
    `files-restore-check`. Use `args: [ls]` to list snapshots if you need to choose one. Set
-   `args: [restore]` and pin `SNAPSHOT` to the selected ID. Check the target claim before you
-   submit the manifest.
+   `args: [restore]` and pin `SNAPSHOT` to the selected ID. Check the target claim before you submit
+   the manifest.
 
    ```bash
    bun run ops:host -- 'k3s kubectl create -f -' < '<restore_manifest>'
@@ -65,8 +65,8 @@ publishing the route or stopping the service for a live restore. See
    Expect the Job to complete and log `integrity_check ok`. Record the snapshot ID and upload count.
    If the Job fails, inspect its logs and repeat on a fresh scratch claim after fixing the cause.
 
-3. Confirm the claim name because deleting the scratch claim discards the rehearsal copy. Delete
-   the scratch claim and the rehearsal Job. Check that both resources are gone.
+3. Confirm the claim name because deleting the scratch claim discards the rehearsal copy. Delete the
+   scratch claim and the rehearsal Job. Check that both resources are gone.
 
 ## Restore the live claim
 
@@ -79,7 +79,8 @@ publishing the route or stopping the service for a live restore. See
 3. A manual backup can prune the chosen snapshot. If the owner wants to preserve current uploads,
    create a Job from `cronjob/files-backup` while the service is stopped and the claim is intact.
    Expect the Job to complete. Record the saved snapshot ID from the Job logs. If backup retention
-   removed the rehearsed snapshot, get approval for another snapshot and rehearse it before restoring.
+   removed the rehearsed snapshot, get approval for another snapshot and rehearse it before
+   restoring.
 4. A failed restore can leave the claim partly changed. In a temporary copy of the restore manifest,
    set `claimName` to `data-files-0` and `SNAPSHOT` to the rehearsed ID. Submit it with
    `args: [restore]`. Expect the Job to complete and log `integrity_check ok`. If the Job fails,

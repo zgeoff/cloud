@@ -94,7 +94,8 @@ docs/
   the host may have little memory.
 - An agent session runs an operator action, such as a host switch, a workflow dispatch or an apply,
   through its `bun run ops:<verb>` script, never the script or workflow behind it. Find each verb,
-  what it wraps and its preconditions in [the operator command reference](docs/runbooks/prod-apply.md#find-an-operator-command).
+  what it wraps and its preconditions in
+  [the operator command reference](docs/runbooks/prod-apply.md#find-an-operator-command).
 - `bun run lint` is plain oxlint. `bun run lint:full` adds the type-aware pass and the type check.
   oxlint runs both through `tsrs-lint` in tsgolint's place, because stock tsgolint runs out of
   memory under 2 GiB. The `tsrs` package ships `tsrs-lint`, and oxlint finds it on its own. The
@@ -150,9 +151,8 @@ docs/
   or scheduled `Main` run on `main` covers it, which is the run of the commit, or of an ancestor
   with no NixOS input changed since. The checks run in the `nixos-checks` job of that run, after the
   merge, so a switch waits for the merge's run. A dispatched run covers nothing: when no run covers
-  the commit, follow
-  [the host switch procedure](docs/runbooks/host-switches.md#prepare-and-switch), and
-  never switch around the gate.
+  the commit, follow [the host switch procedure](docs/runbooks/host-switches.md#prepare-and-switch),
+  and never switch around the gate.
 - Before a switch that changes imp, copy impd's database with
   `bash scripts/copy-impd-db.sh <label>`. It takes a `VACUUM INTO` copy inside imp-host while impd
   runs, and records its integrity check, schema migration and imp version in `COPY-INFO`. Never tar

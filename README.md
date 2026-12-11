@@ -9,7 +9,7 @@
   <p>
     <a href="./docs/README.md">Documentation</a> •
     <a href="./docs/architecture/overview.md">Architecture overview</a> •
-    <a href="./docs/runbooks/development.md">Contributor setup</a>
+    <a href="./docs/runbooks/prod-apply.md#preview-a-change-before-merging">Preview a change</a>
   </p>
 </div>
 
@@ -34,8 +34,10 @@ bun run preview
 bun run drift
 ```
 
-Check the [production access requirements](./docs/runbooks/prod-apply.md#preview-a-change-before-merging).
-[Review the production plan](./docs/runbooks/prod-apply.md#preview-a-change-before-merging) before merging.
+Check the
+[production access requirements](./docs/runbooks/prod-apply.md#preview-a-change-before-merging).
+[Review the production plan](./docs/runbooks/prod-apply.md#preview-a-change-before-merging) before
+merging.
 
 ## Run it
 
@@ -48,14 +50,14 @@ Preview any [operator command](./scripts/ops.sh) with `--dry-run`.
 
 ## Features
 
-- **[Every change is a PR](./docs/architecture/overview.md#deployments-and-health):** one Pulumi program
-  declares the cloud and the cluster, and one NixOS flake declares the host.
-- **[Private by default](./docs/architecture/network/traffic.md#public-https):** a public route needs a
-  reason and a line in the [exposure registry](./docs/reference/exposure.md).
-- **[Production drift checks](./docs/runbooks/prod-apply.md#resolve-production-drift):** the release job fails on drift Pulumi
-  detects before or after an apply.
-- **[Build before switching](./docs/architecture/deployment/host-switches.md#the-active-system):** the host activates a
-  system only after it builds.
+- **[Every change is a PR](./docs/architecture/overview.md#deployments-and-health):** one Pulumi
+  program declares the cloud and the cluster, and one NixOS flake declares the host.
+- **[Private by default](./docs/architecture/network/traffic.md#public-https):** a public route
+  needs a reason and a line in the [exposure registry](./docs/reference/exposure.md).
+- **[Production drift checks](./docs/runbooks/prod-apply.md#resolve-production-drift):** the release
+  job fails on drift Pulumi detects before or after an apply.
+- **[Build before switching](./docs/architecture/deployment/host-switches.md#the-active-system):**
+  the host activates a system only after it builds.
 - **[An Onidel provider](./provider/README.md):** nobody else had written one, so this repo has a
   Pulumi provider in Go.
 - **[Silence is an alert](./docs/architecture/operations/health-and-alerts.md):** Prometheus alerts

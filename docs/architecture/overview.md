@@ -39,8 +39,8 @@ flowchart LR
 Register each tunnel hostname as public in the exposure registry for Pulumi. Check callers
 separately. Cloudflare Access gates public browser sign-in for atc, Boxxy and Pepys. Those services
 authorize public MCP calls at their origins, and impd handles its own OAuth. Keep Pepys `/rpc`
-private because it has no credential check. Both webhook origins verify GitHub's signature. The
-file API checks role tokens. GitHub can show uploads using public file URLs. See
+private because it has no credential check. Both webhook origins verify GitHub's signature. The file
+API checks role tokens. GitHub can show uploads using public file URLs. See
 [traffic](network/traffic.md) for the routes and
 [identity and credentials](network/identity-and-credentials.md) for the caller checks.
 
@@ -81,8 +81,7 @@ Keep the cluster and guest networks apart. The host drops forwarded traffic from
 the Podman subnet and from the imp bridge to cluster ranges. The broker reaches 1Password Connect,
 Pepys ingest and the Boxxy worker Service through host relays. When you change a listener or relay,
 update the shared topology and exposure registry so the firewall permits the caller's route to the
-origin.
-See [traffic](network/traffic.md) for the network boundaries and relay paths.
+origin. See [traffic](network/traffic.md) for the network boundaries and relay paths.
 
 Pepys and Boxxy verify guest identity on their ingest and worker routes. Pulumi refuses to deploy
 either without the trust document that carries impd's verification keys.
@@ -92,17 +91,16 @@ The atc daemon prepares the workspace for a [coding session](compute/coding-sess
 only after it finds the requested commit. The [preview service](compute/preview-lifecycle.md)
 follows webhook updates to the head of each pull request with a preview stack. You can boot or wake
 a preview guest through its tailnet link. impd reserves [memory](compute/guest-memory.md) for Nixie
-sandboxes.
-The [model proxies](compute/model-spend.md) refuse new calls on routes where recorded spend has
-reached the limit.
+sandboxes. The [model proxies](compute/model-spend.md) refuse new calls on routes where recorded
+spend has reached the limit.
 
 ## Live state and recovery
 
 The host keeps k3s server state and local volumes on an encrypted ZFS volume. imp-host mounts a
 separate encrypted dataset for impd state, guest disks and images. If the datasets fail to mount,
 you can boot the host for repair. Services that need the mounts stay down. systemd blocks k3s
-startup if its server CA certificate or SQLite datastore is missing.
-See [host storage](data/host-storage.md).
+startup if its server CA certificate or SQLite datastore is missing. See
+[host storage](data/host-storage.md).
 
 The preview service keeps pull request heads and build status on the host, while the built apps live
 on guest disks. You can stop an idle proxy without losing its count because the spend records stay
@@ -119,17 +117,17 @@ out. When serving MCP, the gateway and Pepys API keep OAuth state on persistent 
 replacement preserves client registrations. Nixie keeps conversation data and its encryption keys in
 separate databases.
 
-Find workload backups in Cloudflare R2 object storage and the pre-switch copy of impd's database
-on the host. Nixie restores data with the latest published key snapshot so that restoring
-older data preserves key deletions captured in that snapshot. See
+Find workload backups in Cloudflare R2 object storage and the pre-switch copy of impd's database on
+the host. Nixie restores data with the latest published key snapshot so that restoring older data
+preserves key deletions captured in that snapshot. See
 [backup and recovery](data/backup-and-recovery.md).
 
 ## Deployments and health
 
 Choose versions for later deployment with [release pins](deployment/release-pins.md). Pulumi changes
 edge, tailnet, cluster and impd resources and keeps stack state in R2. The release job takes the
-production lock and holds applies for DNS changes or failed pre-apply drift checks.
-When you switch the host, you pass a separate gate before activating a checked NixOS build. Use
+production lock and holds applies for DNS changes or failed pre-apply drift checks. When you switch
+the host, you pass a separate gate before activating a checked NixOS build. Use
 [the deployed stack revision](deployment/pulumi-applies.md) and
 [the deployed host revision](deployment/host-switches.md) to identify the last recorded deployments.
 Nixie's rollout waits for impd to have its [sandbox images](deployment/guest-images.md), so the

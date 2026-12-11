@@ -6,55 +6,76 @@
 
 ### Compute
 
-- Follow a [coding session](./architecture/compute/coding-sessions.md) from the gateway to checkout and guest launch.
-- See how atc [chooses a Git clone source and gets the requested commit](./architecture/compute/git-clone-sources.md).
+- Follow a [coding session](./architecture/compute/coding-sessions.md) from the gateway to checkout
+  and guest launch.
+- See how atc
+  [chooses a Git clone source and gets the requested commit](./architecture/compute/git-clone-sources.md).
 - See how the host [shares and reserves memory for guests](./architecture/compute/guest-memory.md).
-- Trace [model requests and spending limits](./architecture/compute/model-spend.md) in production and previews.
-- Follow a [pull request preview](./architecture/compute/preview-lifecycle.md) from the webhook through boot and sleep to the close of the pull request.
+- Trace [model requests and spending limits](./architecture/compute/model-spend.md) in production
+  and previews.
+- Follow a [pull request preview](./architecture/compute/preview-lifecycle.md) from the webhook
+  through boot and sleep to the close of the pull request.
 
 ### Data
 
-- Find [what you can recover from each backup](./architecture/data/backup-and-recovery.md) and which data and keys to keep together.
-- Trace [GitHub deliveries, session telemetry and boxxy facts through Pepys](./architecture/data/event-ingest-and-queries.md).
-- Find [who owns each ZFS dataset](./architecture/data/host-storage.md) and what happens when a mount fails.
-- See how the [file service serves uploads, enforces expiry and cleans up interrupted writes](./architecture/data/uploaded-files.md).
+- Find [what you can recover from each backup](./architecture/data/backup-and-recovery.md) and which
+  data and keys to keep together.
+- Trace
+  [GitHub deliveries, session telemetry and boxxy facts through Pepys](./architecture/data/event-ingest-and-queries.md).
+- Find [who owns each ZFS dataset](./architecture/data/host-storage.md) and what happens when a
+  mount fails.
+- See how the
+  [file service serves uploads, enforces expiry and cleans up interrupted writes](./architecture/data/uploaded-files.md).
 
 ### Deployment
 
-- See how [guests get their boot images](./architecture/deployment/guest-images.md) and how the host promotes and retains agent images.
-- Follow a [host switch](./architecture/deployment/host-switches.md) from the checked commit to the active NixOS build and deployed tag.
-- See where plan guards, drift checks and locks fit in a [production Pulumi apply](./architecture/deployment/pulumi-applies.md).
-- Follow [release and image pins](./architecture/deployment/release-pins.md) from a build or upstream release to a deployment.
+- See how [guests get their boot images](./architecture/deployment/guest-images.md) and how the host
+  promotes and retains agent images.
+- Follow a [host switch](./architecture/deployment/host-switches.md) from the checked commit to the
+  active NixOS build and deployed tag.
+- See where plan guards, drift checks and locks fit in a
+  [production Pulumi apply](./architecture/deployment/pulumi-applies.md).
+- Follow [release and image pins](./architecture/deployment/release-pins.md) from a build or
+  upstream release to a deployment.
 
 ### Network
 
-- Find [who issues credentials, grants access and verifies callers](./architecture/network/identity-and-credentials.md).
-- Trace [network traffic](./architecture/network/traffic.md) through tunnels, firewalls, relays and pod policies.
+- Find
+  [who issues credentials, grants access and verifies callers](./architecture/network/identity-and-credentials.md).
+- Trace [network traffic](./architecture/network/traffic.md) through tunnels, firewalls, relays and
+  pod policies.
 
 ### Operations
 
-- Find [what health checks detect and where alerts go](./architecture/operations/health-and-alerts.md).
+- Find
+  [what health checks detect and where alerts go](./architecture/operations/health-and-alerts.md).
 
 ## Reference
 
-- Look up [public routes and ports](./reference/exposure.md) in the table generated from the exposure registry.
+- Look up [public routes and ports](./reference/exposure.md) in the table generated from the
+  exposure registry.
 
 ## Runbooks
 
 - [Build, check, switch or roll back the agent image](./runbooks/agent-image.md).
 - [Roll out, smoke-test, back up or restore the atc gateway](./runbooks/atc-gateway.md).
 - [Deploy boxxy](./runbooks/boxxy.md), manage access, or restore its state.
-- [Set up a contributor checkout](./runbooks/development.md).
 - [Enable the files service route](./runbooks/files.md), rotate tokens, or restore files.
 - [Check and switch the host or upgrade imp](./runbooks/host-switches.md).
 - [Assess a leak and revoke exposed access](./runbooks/leak-response.md).
-- [Operate the model gateway](./runbooks/model-gateway.md), manage model routes and tokens, or adjust a spending cap.
+- [Operate the model gateway](./runbooks/model-gateway.md), manage model routes and tokens, or
+  adjust a spending cap.
 - [Deploy nixie](./runbooks/nixie.md), change secrets, or back up and restore its state.
 - [Check logs, metrics and alerts](./runbooks/observe.md) or troubleshoot common failures.
-- [Set up and check 1Password Connect for imps](./runbooks/onepassword-connect.md) or rotate its credentials.
-- [Deploy Pepys](./runbooks/pepys.md), manage API access, trace session telemetry, or check and restore backups.
-- [Set up pull request previews](./runbooks/preview.md), enable them for a repo or check a failed preview.
-- [Preview and apply changes to production](./runbooks/prod-apply.md), resolve drift, or rotate stack credentials and the GHCR pull token.
+- [Set up and check 1Password Connect for imps](./runbooks/onepassword-connect.md) or rotate its
+  credentials.
+- [Deploy Pepys](./runbooks/pepys.md), manage API access, trace session telemetry, or check and
+  restore backups.
+- [Set up pull request previews](./runbooks/preview.md), enable them for a repo or check a failed
+  preview.
+- [Preview and apply changes to production](./runbooks/prod-apply.md), resolve drift, or rotate
+  stack credentials and the GHCR pull token.
 - [Set up the release check or review an automated release bump](./runbooks/release-check.md).
 - [Restore imps, recover a lost disk or rebuild the cluster](./runbooks/restore-geoff-cloud.md).
-- [Create the encrypted cloud datasets](./runbooks/tank-cloud.md) or grow the cluster volume. If the key fails to load, restore it.
+- [Create the encrypted cloud datasets](./runbooks/tank-cloud.md) or grow the cluster volume. If the
+  key fails to load, restore it.

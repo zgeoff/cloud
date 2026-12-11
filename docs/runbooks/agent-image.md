@@ -1,16 +1,16 @@
 # Agent image
 
 Stage the build token when you set up or restore the host. If a build times out, check whether impd
-is still running that build before you retry. If new sessions boot a bad image, stop the build
-timer and wait for any build or promotion to finish before you move the `agent` alias back. Before you
+is still running that build before you retry. If new sessions boot a bad image, stop the build timer
+and wait for any build or promotion to finish before you move the `agent` alias back. Before you
 restart a separate atc daemon, check which sessions would lose work. See
 [how the host builds and promotes agent images](../architecture/deployment/guest-images.md#agent-build-and-promotion).
 
 ## Stage the build token
 
-1. If you lost the existing token's value or need to replace it, get the owner's approval to
-   revoke the token and remove any stale file. Revoking the token blocks builds that still use it.
-   Use `bun run ops:host -- 'podman exec imp-host impz token rm agent-image-build'` to revoke the token.
+1. If you lost the existing token's value or need to replace it, get the owner's approval to revoke
+   the token and remove any stale file. Revoking the token blocks builds that still use it. Use
+   `bun run ops:host -- 'podman exec imp-host impz token rm agent-image-build'` to revoke the token.
    Remove any stale file. Check that both the token record and the file are gone before you create a
    replacement.
 2. The token grants host-wide access. Have the owner stage it, or run this with the owner's approval
@@ -37,11 +37,10 @@ restart a separate atc daemon, check which sessions would lose work. See
 
 ## The host's build
 
-1. Read the journal with `bun run ops:host -- 'journalctl -u agent-image-build'`. Look for a
-   passing check for the intended commit because an earlier passing build can hide a failure.
-   Check the image list with
-   `bun run ops:host -- 'podman exec imp-host impz image ls'`. If promotion succeeded, the `agent`
-   alias points to the image that passed its check.
+1. Read the journal with `bun run ops:host -- 'journalctl -u agent-image-build'`. Look for a passing
+   check for the intended commit because an earlier passing build can hide a failure. Check the
+   image list with `bun run ops:host -- 'podman exec imp-host impz image ls'`. If promotion
+   succeeded, the `agent` alias points to the image that passed its check.
 
 ## `AgentImageBuildFailed`
 
@@ -70,8 +69,8 @@ restart a separate atc daemon, check which sessions would lose work. See
 
 1. Stop the timer with `bun run ops:host -- 'systemctl stop agent-image-build.timer'`. Wait for
    `agent-image-build.service` and any manual build or promotion to finish because a build in
-   progress can move the alias after you roll back. Expect the timer to be inactive and no
-   promotion to be in progress.
+   progress can move the alias after you roll back. Expect the timer to be inactive and no promotion
+   to be in progress.
 2. Moving `agent` changes which image new sessions boot. Use the build record and the image list to
    choose a pinned image you know works. Run
    `bun run ops:host -- 'podman exec imp-host impz image alias agent agent-<good-sha>'`. Expect
@@ -81,8 +80,8 @@ restart a separate atc daemon, check which sessions would lose work. See
    owner's approval to run
    `bun run ops:host -- 'podman exec imp-host impz image unpin agent-<bad-sha>'`. Expect the bad
    image to be unpinned. If unpinning fails, keep the timer stopped.
-4. Keep the timer stopped until a fix under `images/agent/` merges because the timer can rebuild
-   an evicted image or promote a pinned one. If the host reboots first, repeat step 1 and check the
+4. Keep the timer stopped until a fix under `images/agent/` merges because the timer can rebuild an
+   evicted image or promote a pinned one. If the host reboots first, repeat step 1 and check the
    alias. If `agent` points to the bad image again, repeat step 2. After the fix merges, run
    `bun run ops:host -- 'systemctl start agent-image-build.timer'`. Expect the timer to resume.
    [Verify the fixed image](#the-hosts-build).
@@ -93,9 +92,8 @@ restart a separate atc daemon, check which sessions would lose work. See
    machine, run `atc daemon restart --dry-run`. Confirm that the daemon in the output is the one you
    intend to restart. If atc can read session states, check the output for sessions mid-turn or for
    confirmation that none are mid-turn. Otherwise, treat session state as unknown.
-2. Check session state again immediately before restarting because sessions can start work after
-   the dry run. If sessions are still working or their state is unknown, wait or get the owner's
-   approval for the interruption.
-   Run `atc daemon restart` from outside the sessions that daemon hosts. Expect the replacement
-   daemon to answer. Spawn a fresh session on `cloud` and confirm that its imp uses the intended
-   image.
+2. Check session state again immediately before restarting because sessions can start work after the
+   dry run. If sessions are still working or their state is unknown, wait or get the owner's
+   approval for the interruption. Run `atc daemon restart` from outside the sessions that daemon
+   hosts. Expect the replacement daemon to answer. Spawn a fresh session on `cloud` and confirm that
+   its imp uses the intended image.

@@ -40,20 +40,19 @@ pod and host probes before investigating the guest. See
    Expect `impz secret ls --json` to show the binding from the command. If you cannot add the
    secret, list secrets before retrying. Investigate any mismatch before applying.
 
-5. Resume
-   [the manual apply procedure](./prod-apply.md#apply-by-hand) at the refreshed preview. Expect
-   adoption on setup or credential updates on rotation. Stop if the binding changes because that
-   can revoke grants. If the apply or guest read fails, keep the old pair valid. Preview against live
-   state before retrying because a partial apply can leave the server and token mismatched. To roll
-   back a rotation, restore the old values in both vaults. Reconcile partial changes through the
-   manual apply procedure and repeat the guest read.
+5. Resume [the manual apply procedure](./prod-apply.md#apply-by-hand) at the refreshed preview.
+   Expect adoption on setup or credential updates on rotation. Stop if the binding changes because
+   that can revoke grants. If the apply or guest read fails, keep the old pair valid. Preview
+   against live state before retrying because a partial apply can leave the server and token
+   mismatched. To roll back a rotation, restore the old values in both vaults. Reconcile partial
+   changes through the manual apply procedure and repeat the guest read.
 
 6. Use an imp that has the `op-connect` grant. If you need a test imp, get the owner's approval
    before running `impz grant <imp_name> op-connect` in `imp-host` because the grant gives the imp
    read access to the vault. Expect [the guest read](#check-access) to exit with status `0`.
 
-7. Revoking a token cannot be undone. After you verify a guest read during rotation, get the
-   owner's approval to
+7. Revoking a token cannot be undone. After you verify a guest read during rotation, get the owner's
+   approval to
    [revoke the old token](https://www.1password.dev/connect/manage-connect#revoke-a-token) and
    retire the old server if you replaced it. Expect the old credential to be unusable and the guest
    read to still succeed.
@@ -63,8 +62,8 @@ pod and host probes before investigating the guest. See
 After an apply, start with the guest read to verify access. When you diagnose a failure, run the pod
 and host probes as root on `geoffcloud`.
 
-1. Confirm that the `onepassword-connect` NetworkPolicy exists in the `onepassword` namespace.
-   Probe the Service from a pod. If the image pull fails, you still need to test the policy.
+1. Confirm that the `onepassword-connect` NetworkPolicy exists in the `onepassword` namespace. Probe
+   the Service from a pod. If the image pull fails, you still need to test the policy.
 
    ```sh
    k3s kubectl -n default run connect-netpol-probe --rm -i --restart=Never \

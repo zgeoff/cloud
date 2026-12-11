@@ -96,9 +96,8 @@ Check for a new `nixie-prod-kubeconfig` in `nixie`. The command prints when the 
 token expires.
 
 1. If the deploy check fails, read the API and doctor results in the release job before you retry.
-   The check can fail after the `deployed/prod` tag moves.
-   [Load the helpers](#set-up-the-commands) and run
-   `nixie_kube exec nixie-0 -c nixie -- nixie health`. Expect all dependencies to be ready.
+   The check can fail after the `deployed/prod` tag moves. [Load the helpers](#set-up-the-commands)
+   and run `nixie_kube exec nixie-0 -c nixie -- nixie health`. Expect all dependencies to be ready.
 
 ## Failures
 

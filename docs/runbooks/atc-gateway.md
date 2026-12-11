@@ -9,12 +9,12 @@ gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.m
 ## Roll out an atc release
 
 1. After the release pins merge, [check the host build](./agent-image.md#the-hosts-build) because
-   `agent` can still point to an earlier image. Fetch `origin/main`. Use the commit for
-   the image behind `agent` as `<image_commit>` in
+   `agent` can still point to an earlier image. Fetch `origin/main`. Use the commit for the image
+   behind `agent` as `<image_commit>` in
    `git show <image_commit>:images/agent/Dockerfile | grep '^ARG ATC_VERSION='`. Expect the intended
    daemon release.
-2. Agree on a cutover window with the owner before the new gateway goes live because a gateway
-   on a new major version can lose access to the old daemon. In the build pin's `Main` push run, check
+2. Agree on a cutover window with the owner before the new gateway goes live because a gateway on a
+   new major version can lose access to the old daemon. In the build pin's `Main` push run, check
    `store-images` and `pin-atc-gateway-images`. Expect the pull request from
    `release-check/atc-gateway-images` to pin the intended gateway and backup digests. After you fix
    a temporary failure, run `gh run rerun <run_id> --failed` on the original push run. Once the pin
@@ -27,8 +27,8 @@ gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.m
    bun run ops:host -- 'k3s kubectl -n atc get pods -l app=atc-gateway -o custom-columns=POD:.metadata.name,IMAGE:.spec.containers[*].image'
    ```
 
-   Confirm that the rollout completed and every pod uses the intended digest. Match each image
-   tag's major version to the pin in `nixos/packages/atc.nix`. Fix a stalled rollout before switching.
+   Confirm that the rollout completed and every pod uses the intended digest. Match each image tag's
+   major version to the pin in `nixos/packages/atc.nix`. Fix a stalled rollout before switching.
 
 4. A failed switch can leave the new generation active. From a clean checkout of `main` with the
    intended daemon pin and [a passing host check](./host-switches.md#prepare-and-switch), run
@@ -41,8 +41,8 @@ gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.m
 
 1. If the bearer tokens differ, the gateway loses access to the daemon. Get the owner's approval for
    one window covering the manual apply and daemon restart. Keep the previous bearer available
-   privately for rollback unless it was exposed. Arrange write access to both vaults. Complete
-   the window and baseline steps in [Apply by hand](./prod-apply.md#apply-by-hand).
+   privately for rollback unless it was exposed. Arrange write access to both vaults. Complete the
+   window and baseline steps in [Apply by hand](./prod-apply.md#apply-by-hand).
 2. Update the `atc-daemon-token` item in `cloud` and `cloud-deploy` during the window. An apply
    during staging can pick up the replacement early. With 1Password access, run these Bash commands
    from the repo root to write the same bearer to the mounted daemon file over standard input.
@@ -58,12 +58,12 @@ gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.m
 
    Expect exit zero. If staging fails, reconcile the vault copies and host file before applying.
 
-3. The new gateway pod can lose access to the daemon until you restart the daemon to load the
-   staged bearer. Resume [Apply by hand](./prod-apply.md#apply-by-hand) at the preview step.
-   Check that the plan calls for replacing the daemon bearer Secret and rolling out the gateway.
-   Run the rollout status command in [Roll out an atc release](#roll-out-an-atc-release).
-   Expect a ready pod using the replacement
-   Secret. If the apply fails partway, check which Secret the live pod references before retrying.
+3. The new gateway pod can lose access to the daemon until you restart the daemon to load the staged
+   bearer. Resume [Apply by hand](./prod-apply.md#apply-by-hand) at the preview step. Check that the
+   plan calls for replacing the daemon bearer Secret and rolling out the gateway. Run the rollout
+   status command in [Roll out an atc release](#roll-out-an-atc-release). Expect a ready pod using
+   the replacement Secret. If the apply fails partway, check which Secret the live pod references
+   before retrying.
 4. A daemon restart interrupts access to its sessions. After the gateway rollout, run
    `bun run ops:host -- 'systemctl restart atc-daemon && systemctl is-active atc-daemon'`. Expect
    `active` and a passing [smoke turn](#run-a-brokered-smoke-turn). If you need to roll back, put
@@ -83,14 +83,13 @@ gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.m
 
 ## Run a brokered smoke turn
 
-1. Sign in through the gateway with `read`, `spawn`, `transcript` and `kill` access to
-   `geoffcloud`. You need `kill` to remove the session you start with `spawn`. Ask the owner
-   to complete browser sign-in if needed. Call `atc_spawn_options_get`. Expect an available
-   `geoffcloud` target and `brokerAuth: true` for both the target and Claude, with `geoffcloud` in
-   Claude's `spawnTargets`.
+1. Sign in through the gateway with `read`, `spawn`, `transcript` and `kill` access to `geoffcloud`.
+   You need `kill` to remove the session you start with `spawn`. Ask the owner to complete browser
+   sign-in if needed. Call `atc_spawn_options_get`. Expect an available `geoffcloud` target and
+   `brokerAuth: true` for both the target and Claude, with `geoffcloud` in Claude's `spawnTargets`.
 2. Use a reviewed public checkout pinned to a commit with no project hooks. Claude can use the
-   workspace's project settings and hooks once you trust the workspace. Get the owner's approval
-   to create a fresh imp, run one Claude turn and destroy the test imp and its files. Call
+   workspace's project settings and hooks once you trust the workspace. Get the owner's approval to
+   create a fresh imp, run one Claude turn and destroy the test imp and its files. Call
    `atc_session_spawn` with daemon and target `geoffcloud`, agent `claude`, `detached: true` and a
    Git workspace. Set `trustClonedWorkspace: true` and omit `cwd`. Use a unique name and idempotency
    key for the run.
@@ -176,8 +175,8 @@ gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.m
    with the same Job creation and wait commands as in step 1. Expect `Complete`. If the wait fails,
    inspect the Job status and logs. Keep the gateway stopped. If the Job failed, fix the cause and
    retry only after the Job stops. Start the gateway only once a restore completes.
-4. After the restore completes, start the gateway and check rollout and readiness. A pod can
-   report ready while clients still lack access.
+4. After the restore completes, start the gateway and check rollout and readiness. A pod can report
+   ready while clients still lack access.
 
    ```sh
    bun run ops:host -- 'k3s kubectl -n atc scale deploy/atc-gateway --replicas=1' &&
