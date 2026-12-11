@@ -25,8 +25,8 @@ Check each replacement before you close the incident.
    the account. Confirm the IDs are absent from a successful listing. Treat any downloaded copies as
    exposed.
 3. [Rejoin the tailnet](#rejoin-the-tailnet) to revoke the host's leaked Tailscale identity and
-   replace its SSH host keys. The snapshot contains the ZFS key. If the data disk escaped too,
-   follow [A data disk leaks](#a-data-disk-leaks). Otherwise follow
+   replace its SSH host keys. Treat the ZFS key in the snapshot as exposed. If the data disk leaked
+   too, follow [A data disk leaks](#a-data-disk-leaks). Otherwise follow
    [Change the ZFS key](#change-the-zfs-key).
 4. [Revoke exposed credentials](#revoke-exposed-credentials), including any that were moved off the
    system disk after the snapshot. Confirm their replacements work.
@@ -36,7 +36,7 @@ Check each replacement before you close the incident.
 1. Recover control in Onidel. Reset the login, enable a second factor and revoke unfamiliar access.
    Check which teams, keys and VMs the account could reach. Treat access to the running host as
    exposure of both disks and of the credentials used by the host and cluster.
-2. Mint a replacement API key. Update `onidel-api` in both `cloud` and `cloud-deploy`. Preview and
+2. Create a replacement API key. Update `onidel-api` in both `cloud` and `cloud-deploy`. Preview and
    apply through [Apply by hand](./workflows.md#apply-by-hand). Review the in-place provider key
    update and stop on unrelated changes. Revoke the old key in Onidel after the apply, then confirm
    `bun run drift` is clean with the old key revoked.
@@ -44,15 +44,15 @@ Check each replacement before you close the incident.
    [An Onidel snapshot leaks](#an-onidel-snapshot-leaks) to remove exposed recovery points.
 4. If the running host was exposed, use [Restore geoff.cloud](./restore-geoff-cloud.md) to recover a
    trusted host before installing replacement secrets. Revoke exposed node identities, including
-   imp-host's if its state was exposed. Reclaim their
+   the identity of imp-host if its state was exposed. Reclaim the nodes'
    [tailnet addresses](#keep-the-tailnet-addresses) after enrollment.
 5. [Revoke exposed credentials](#revoke-exposed-credentials) and confirm their replacements work.
 
 ## Revoke exposed credentials
 
 1. Inventory the affected host files, Kubernetes Secrets, impd credentials and backups. Use
-   [Identity and credentials](../architecture/network/identity-and-credentials.md) to map each
-   exposed credential to its issuer and consumers.
+   [Identity and credentials](../architecture/network/identity-and-credentials.md) to find who
+   issues and uses each exposed credential.
 2. Revoke each credential at its issuer. Deliver replacements with
    [Rotate a credential](./workflows.md#rotate-a-credential). For backup credentials, follow
    [A restic backup leaks](#a-restic-backup-leaks).
@@ -61,10 +61,10 @@ Check each replacement before you close the incident.
 
 ## A restic backup leaks
 
-1. Identify what escaped. A copy of the repository exposes encrypted data. Treat the contents as
-   readable if the matching password or encryption key escaped too. Use the vault items below to
-   find the affected backups. If nixie's R2 key escaped, check the whole bucket for other
-   repositories, including hq's backup, which uses `hq-restic`.
+1. Check what leaked. If a copy of the repository leaked, treat the encrypted data as exposed.
+   Treat the contents as readable if the matching password or encryption key leaked too. Use the
+   vault items below to find the affected backups. If nixie's R2 key leaked, check the whole bucket
+   for other repositories, including hq's backup, which uses `hq-restic`.
 
    | Backup      | Restic password in `cloud` | R2 key in `cloud`       |
    | ----------- | -------------------------- | ----------------------- |
@@ -75,13 +75,14 @@ Check each replacement before you close the incident.
    | files       | `files-restic`             | `r2-files-backup`       |
    | boxxy       | `boxxy-restic`             | `r2-boxxy-backup`       |
 
-2. If an R2 key escaped, revoke it in Cloudflare and issue a replacement for the affected bucket.
-   Check the old repository before relying on it for recovery if the key allowed writes. If only
-   ciphertext escaped, check how the copy was obtained and leave the password in place.
-3. If a restic password or encryption key escaped, stop the affected backup writers and wait for
+2. If an R2 key leaked, revoke it in Cloudflare and issue a replacement for the affected bucket.
+   If the key allowed writes, check the old repository before using it for recovery. If only
+   ciphertext leaked, check how the copy leaked and leave the password in place.
+3. If a restic password or encryption key leaked, stop the affected backup writers and wait for
    active jobs to finish. Create a repository at a fresh destination with a new password and
-   encryption key. A [password change leaves the repository's encryption key in use][restic-keys].
-   For a cluster backup, use a fresh bucket and a key scoped to it. Keep the repository paths that
+   encryption key because [changing the old repository's password][restic-keys] leaves its
+   encryption key in use. For a cluster backup, use a fresh bucket and a key scoped to it.
+   Keep the repository paths that
    Pulumi expects. For nixie, move the data and key repositories together and check for a matching
    set. Keep any needed old recovery points isolated. Treat their data as exposed and revoke
    credentials contained in them.
@@ -95,19 +96,20 @@ Check each replacement before you close the incident.
      [Apply by hand](./workflows.md#apply-by-hand) and expect the affected backup and restore
      settings to change. Resume the backup schedule after the switch.
 
-5. Check for a new snapshot at the selected destination. For imp, check
-   `bun run ops:host -- 'podman exec imp-host impz backup ls'` after a backup runs. For cluster
-   backups, follow the backup and restore checks for [the gateway](./atc-gateway-backup-restore.md),
-   [nixie](./nixie-backup.md), [files](./files.md), or [boxxy](./boxxy.md). Confirm that you can
-   read the new backup with the replacement credentials before retiring any old recovery points.
+5. Find the new snapshot at its destination. For imp, run
+   `bun run ops:host -- 'podman exec imp-host impz backup ls'`. For cluster backups, follow the
+   backup and restore checks for [the gateway](./atc-gateway-backup-restore.md),
+   [nixie](./nixie-backup.md), [files](./files.md), or [boxxy](./boxxy.md). Read data from the new
+   snapshot with the replacement credentials before retiring old recovery points.
 
 ## A data disk leaks
 
-1. Check whether the ZFS key or access to the running host escaped with `vdb`. If only the disk
-   escaped, assess the readable dataset metadata and public Git mirrors. Leave credentials stored
-   solely in the encrypted datasets in place. See
+1. Check whether the ZFS key leaked or someone gained access to the running host when `vdb` leaked.
+   If only the disk leaked, assess the readable dataset metadata and public Git mirrors. Leave
+   credentials stored solely in the encrypted datasets in place. See
    [Host storage](../architecture/data/host-storage.md).
-2. If the key escaped too, treat the encrypted data and its credentials as exposed.
+2. If the key leaked or someone gained access to the host, treat the encrypted data and its
+   credentials as exposed.
    [Revoke exposed credentials](#revoke-exposed-credentials) and rejoin affected tailnet nodes after
    removing their old identities. Recover into new encryption roots with fresh master keys. Use
    [Lose `vdb`](./lost-disk.md#lose-vdb) to rebuild on a replacement disk from trusted backups. See
@@ -115,7 +117,7 @@ Check each replacement before you close the incident.
 
 ## Rejoin the tailnet
 
-1. Confirm a recovery path independent of the host's current Tailscale identity. Mint a fresh
+1. Confirm that you can recover the host without its current Tailscale identity. Create a fresh
    `hostAuthKey` with the `geoffcloud-host` replacement from
    [the reinstall procedure](./reinstall-geoffcloud.md#steps). Use
    [Apply by hand](./workflows.md#apply-by-hand). Expect a new single-use key for `tag:cloud`.
@@ -135,8 +137,8 @@ Check each replacement before you close the incident.
    ```
 
 4. Remove the old `geoffcloud` device in the Tailscale admin console before the timer fires. Confirm
-   the old device disappears and a new device joins with `tag:cloud`. If it fails to join, use the
-   independent recovery path to check the reset and Tailscale enrollment.
+   the old device disappears and a new device joins with `tag:cloud`. If the new device fails to
+   join, use the independent recovery path to check the reset and Tailscale enrollment.
 5. [Reclaim the IPv4 address](#keep-the-tailnet-addresses). Run `ssh-keygen -R geoffcloud` to clear
    the old cached OpenSSH key. Verify the new identity before trusting it. Check
    `bun run ops:host -- 'systemctl --failed'` and restart affected units after the address is back.
@@ -151,12 +153,11 @@ Check each replacement before you close the incident.
 
 ## Change the ZFS key
 
-Use this procedure when the wrapping key leaks. OpenZFS keeps the master key and can leave the old
-wrapped key on disk. If both the key and disk escaped, follow
-[A data disk leaks](#a-data-disk-leaks).
+If the wrapping key leaks, change it. OpenZFS keeps the master key and can leave the old wrapped key
+on disk. If the disk leaked too, follow [A data disk leaks](#a-data-disk-leaks).
 
-1. Generate a fresh key and keep the result in a separate root-only file. Expect `ok`. If that file
-   already exists, resolve any interrupted rotation before you proceed.
+1. Generate a fresh key in a separate root-only file. Expect `ok`. If the file exists, resolve any
+   interrupted rotation before you proceed.
 
    ```bash
    bun run ops:host -- 'umask 077; set -C; od -An -vtx1 -N32 /dev/urandom | tr -d " \n" > /var/lib/zfs-keys/tank.key.new && test "$(wc -c < /var/lib/zfs-keys/tank.key.new)" -eq 64 && echo ok'
@@ -176,9 +177,9 @@ wrapped key on disk. If both the key and disk escaped, follow
      bun run ops:host -- 'cmp - /var/lib/zfs-keys/tank.key.new && echo same'
    ```
 
-3. On the host, change both roots to the staged key. Verify that it opens each root before replacing
-   the boot key. If a command fails, check each root's `keylocation` and retain both files. Finish
-   the interrupted change before rebooting.
+3. On the host, change both roots to the staged key. Test each root with `zfs load-key -n` before
+   replacing the boot key file. If a command fails, check both `keylocation` values and keep both
+   files. Finish the change before rebooting.
 
    ```bash
    set -e
@@ -196,8 +197,8 @@ wrapped key on disk. If both the key and disk escaped, follow
    zfs get -H -o name,property,value keylocation,keystatus tank/cloud tank/imp
    ```
 
-   Expect `file:///var/lib/zfs-keys/tank.key` and `available` for both roots. After both checks
-   pass, remove the staged duplicate. If a root stays locked, follow
+   Remove the staged copy once the boot key file passes both dry runs and `zfs get` reports
+   `file:///var/lib/zfs-keys/tank.key` and `available` for both roots. If a root stays locked, follow
    [Recover a failed unlock](./tank-cloud.md#if-the-key-fails-to-load-at-boot).
 
 [restic-keys]: https://restic.readthedocs.io/en/v0.18.0/design.html

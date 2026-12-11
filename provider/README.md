@@ -16,8 +16,8 @@
    bun run sdk:build
    ```
 
-2. Install the SDK from your checkout because it has no release in the public npm registry. From your TypeScript Pulumi project, run `npm install /path/to/cloud/sdk/onidel`. Use your checkout path in place of `/path/to/cloud`.
-3. In your project's `Pulumi.yaml`, point Pulumi to the binary's directory in the same checkout.
+2. Install the SDK from your checkout because it has no release in the public npm registry. From your TypeScript Pulumi project, run `npm install /path/to/cloud/sdk/onidel`. Replace `/path/to/cloud` with the path to your checkout.
+3. In your project's `Pulumi.yaml`, set the provider path to the directory that contains the binary in the same checkout.
 
    ```yaml
    plugins:
@@ -28,7 +28,7 @@
 
 ## Usage
 
-Set the project config value `osTemplateId` to a numeric Onidel OS template ID before you preview this VM.
+Before you preview this VM, set `osTemplateId` in your project config to a numeric Onidel OS template ID.
 
 ```typescript
 import { Config } from '@pulumi/pulumi';
@@ -52,7 +52,7 @@ Set `onidel:apiKey` as a Pulumi stack secret or supply `ONIDEL_API_KEY`. If you 
 Keep the provider's resources and API calls as they are. Update dependencies or fix the overlay or generator config for an existing call. Keep raw VM responses out of logs because they can contain the root password.
 
 1. Correct the API spec in `provider/spec/onidel.overlay.yaml` or change the generator config in `provider/internal/onidelapi/oapi-codegen.yaml`. From the repo root, run `(cd provider && go generate ./internal/onidelapi)` and `bun run provider:check`.
-2. Install `jq` and match the Pulumi CLI to the `@pulumi/pulumi` pin in `infra/package.json`. Run `bun run sdk:gen` from the repo root to replace `sdk/onidel/`. Include the generated Go client and SDK changes in your pull request. CI compares the SDK with fresh output.
+2. Install `jq`. Match the Pulumi CLI version to the version of `@pulumi/pulumi` pinned in `infra/package.json`. From the repo root, run `bun run sdk:gen` to replace `sdk/onidel/`. Include the generated Go client and SDK changes in your pull request. CI compares the SDK with fresh output.
 3. With Docker running, run `bun run check:onidel-vendor`. If Nix reports a mismatch, set `vendorHash` in `nixos/packages/onidel-provider.nix` to the computed hash and rerun the check.
 
 ## Documentation

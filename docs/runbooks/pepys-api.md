@@ -15,7 +15,8 @@ serves and verify that the public tunnel blocks typed queries. For the route and
    an owner-only Cloudflare Access application, and an auth volume for Pepys. Expect the
    `pepys-host` StatefulSet to update in place. For credentials and setup, see
    [First preview](./development.md#first-preview).
-3. Merge the pull request. Expect the `Main` run to hold the apply on the tunnel and DNS changes.
+3. Merge the pull request. Expect the `Main` run to hold the apply because the plan changes the
+   tunnel and DNS.
    Get the owner's approval, compare the held plan with the preview, and
    [apply the held revision](./prod-apply.md#answer-a-held-run).
 4. Send an unauthenticated request to MCP. Expect `401`.
@@ -28,7 +29,8 @@ serves and verify that the public tunnel blocks typed queries. For the route and
 
 ## Sign a client in to the API
 
-[Turn on the public route](#turn-on-the-apis-public-route) first so the API has its OAuth database.
+First [turn on the public route](#turn-on-the-apis-public-route). Pepys opens its OAuth database
+on the volume Pulumi configures for the API container.
 
 1. List the passkeys from the running API container. If the owner has a passkey, skip to step 4.
 
@@ -45,8 +47,8 @@ serves and verify that the public tunnel blocks typed queries. For the route and
 3. Ask the owner to open `https://pepys.geoff.cloud/enroll` within 15 minutes and enter the
    enrolment token. If Cloudflare Access asks for a PIN, have the owner sign in with their email and
    enter the PIN first. Repeat step 1. Expect the new passkey in the list.
-4. Pick a free callback port and use it in both commands below. The example uses `8415`. Register
-   the client and save the client ID that Pepys prints.
+4. Replace `8415` with a free callback port in the command below and in step 5. Register the client
+   and save the client ID that Pepys prints.
 
    ```sh
    ssh root@geoffcloud k3s kubectl -n pepys exec pepys-host-0 -c api -- \
@@ -69,8 +71,8 @@ Run the admin commands in the
 [same API container you used to register the client](#sign-a-client-in-to-the-api).
 
 1. To revoke one grant, list the grants with `pepys-api grants` in the API container. Set `grant_id`
-   to the ID of the grant to revoke. Run the command below. Expect Pepys to report that it revoked
-   the grant.
+   to the ID of the grant you want to revoke. Run the command below. Expect Pepys to confirm the
+   revocation.
 
    ```sh
    ssh root@geoffcloud k3s kubectl -n pepys exec pepys-host-0 -c api -- \
@@ -79,7 +81,7 @@ Run the admin commands in the
 
 2. To prevent a client from signing in again, run `pepys-api clients` in the API container. Set
    `client_id` to the client's ID, then run the command below. Expect Pepys to remove the
-   registration and revoke all its grants.
+   registration and revoke all grants for that client.
 
    ```sh
    ssh root@geoffcloud k3s kubectl -n pepys exec pepys-host-0 -c api -- \
@@ -99,7 +101,7 @@ Run the admin commands in the
 3. Merge the pull request. Expect the apply to roll `pepys-host-0`. When the plan deletes the
    ConfigMap, get the owner's approval and
    [apply the held revision](./prod-apply.md#answer-a-held-run).
-4. Check that the StatefulSet rolled out.
+4. Check the StatefulSet rollout.
 
    ```sh
    ssh root@geoffcloud k3s kubectl -n pepys rollout status statefulset/pepys-host
@@ -107,8 +109,8 @@ Run the admin commands in the
 
 5. On the client, request a token from `https://pepys.geoff.cloud/oauth2/token` with the
    `client_credentials` grant and scope `read`. Use HTTP Basic authentication with the ID
-   `service:<client_name>` and the secret. For a client you added, expect an access token and use it
-   to list the tools at `https://pepys.geoff.cloud/mcp`. For a client you removed, expect
+   `service:<client_name>` and the secret. For a client you added, expect an access token. Use the
+   token to list the tools at `https://pepys.geoff.cloud/mcp`. For a client you removed, expect
    `invalid_client`. After removing the last service client, expect `unsupported_grant_type`.
 
 ## Turn on the API's tailnet route
@@ -166,7 +168,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' -H 'content-type: application/json' \
 
 ## Turn off the API's tailnet route
 
-Clients that use the tailnet hostname lose access when you remove the route.
+When you remove the route, clients that use the tailnet hostname lose access.
 
 1. In a pull request, remove `tailnetHostname` from `geoff-cloud:pepys` in `infra/Pulumi.prod.yaml`.
    Keep the exposure registry entry for re-enabling the route.
@@ -183,13 +185,13 @@ Clients that use the tailnet hostname lose access when you remove the route.
 
 ## Reach `/rpc` while the tailnet route is off
 
-1. Start a port-forward and leave the terminal open. Expect kubectl to report that it is forwarding
-   port `8081`.
+1. Start a port-forward and leave the terminal open. Expect kubectl to report forwarding on port
+   `8081`.
 
    ```sh
    ssh -L 8081:localhost:8081 root@geoffcloud k3s kubectl -n pepys port-forward svc/pepys-host 8081
    ```
 
 2. In a second terminal, run the [typed query check](#check-the-tailnet-route) with
-   `http://localhost:8081` in place of `https://pepys-api.geoff.cloud`. Expect the same response and
-   HTTP `200`.
+   `http://localhost:8081` in place of `https://pepys-api.geoff.cloud`. Expect HTTP `200` and the
+   response shown in that check.

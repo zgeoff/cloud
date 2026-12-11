@@ -15,9 +15,9 @@ retains images.
    finding before adding an exception. For a false positive, scope the exception to the specific
    finding and file in `scripts/agent-image-gitleaks.toml`. Review the Bedrock rule exception on
    auto-mode bumps because it can also mask a matching key in the exempt files.
-3. Before the merge, record the image that `agent` points to so you can roll back to it. After the
-   merge, [check the host build](#the-hosts-build). Record the passing image and its digest with the
-   change.
+3. Before merging, find the `agent` alias in the image list and record the image name for rollback.
+   After merging, [check the host build](#the-hosts-build). Record the passing image and its digest
+   with the change.
 4. Spawn a new session on a target set to `agent`. In `impz ls` on the host, expect the new imp to
    use the image that `agent` now points to. Existing imps keep their original image.
 
@@ -27,10 +27,10 @@ retains images.
    [update the image](#update-the-image). For a change to cloud's own `.bun-version`, put the image
    pin in the same pull request. In a new imp, expect `bun --version` from that checkout to print
    the pinned version without a fallback warning.
-2. If you need to run a hook or script that uses locked packages, check whether the Claude Code
-   startup install has started. If it has, wait for it to finish. If it hasn't, run
-   `bun install --frozen-lockfile` from the checkout first. Expect the checkout to use the packages
-   in its lockfile.
+2. Before you run a hook or script that uses locked packages, check whether Claude Code has started
+   the install it runs at startup. If it has, wait for the install to finish. Otherwise, run
+   `bun install --frozen-lockfile` from the checkout. Expect to use the package versions in the
+   checkout's lockfile.
 
 ## The host's build
 
@@ -50,7 +50,7 @@ retains images.
 ### Stage the build token
 
 1. On a fresh host, stage the named token before starting the build. The token and its file stay on
-   the host. Run this from the cloud checkout with root SSH access.
+   the host. Run the command from the cloud checkout with root SSH access.
 
    ```sh
    bun run ops:host -- '
@@ -66,7 +66,7 @@ retains images.
 
    Expect `ok`. Keep the token name and scope when you rotate it, because Pulumi adopts it by name.
 
-2. For a rotation, get approval to revoke the old token and replace its file. Revoking the token
+2. To rotate the token, get approval to revoke the old token and replace its file. Revoking the token
    stops the build service from authenticating until you stage its replacement. Run
    `bun run ops:host -- 'podman exec imp-host impz token rm agent-image-build'`. Remove the revoked
    token's file, then repeat step 1. Expect `ok` for the replacement.
@@ -75,18 +75,17 @@ retains images.
 
 ### `AgentImageBuildFailed`
 
-1. Read the build journal and find the failure for the full commit SHA from the alert. If imp-host
-   was replaced and the journal reports that the next run will retry, wait for that run. Otherwise
-   fix the cause. If the recipe needs a change, merge a fix under `images/agent/` and check the new
-   build.
-2. For the same commit, check the image list before retrying. A timed-out build can finish in impd
-   after the caller exits. The timer skips an existing unpinned image, so clearing the failure
-   record alone does not rebuild it. If an unchecked image is in the way, confirm that no target
-   needs it and get approval to delete it. Run
-   `bun run ops:host -- 'podman exec imp-host impz image rm agent-<short-sha>'` to remove it.
+1. Read the build journal and find the failure for the full commit SHA from the alert. Wait for the
+   next run if imp-host was replaced and you see a retry scheduled in the journal. Otherwise, fix
+   the cause. If the recipe needs a change, merge a fix under `images/agent/` and check the new build.
+2. Before retrying, look for the failed commit's image. A timed-out build can finish in impd after
+   the caller exits. The timer skips unchecked images. If you find one for the commit, confirm that
+   no target needs it and get approval to delete it. After approval, run
+   `bun run ops:host -- 'podman exec imp-host impz image rm agent-<short-sha>'` before clearing the
+   failure record.
 3. Remove only the failed commit's record. The next run can then retry that commit if it is still
    the latest change under `images/agent/`. Expect the host to retry the alias move for a checked,
-   pinned image or build the image if it is absent.
+   pinned image, or to build the image if it is missing.
 
    ```sh
    bun run ops:host -- 'rm /var/lib/agent-image-build/failed/<full-sha>'
@@ -116,7 +115,7 @@ retains images.
    [pin that target](#pin-a-target-to-one-image).
 2. Stop `agent-image-build.timer` with
    `bun run ops:host -- 'systemctl stop agent-image-build.timer'`. Wait for any active build or
-   promotion in `agent-image-build.service` to finish, so it cannot race the rollback.
+   promotion in `agent-image-build.service` to finish before you roll back.
 3. Unpin the bad image before moving the alias. If the timer runs again while impd still has the
    unpinned image, the build service skips it.
 
@@ -126,8 +125,8 @@ retains images.
    ```
 
 4. Spawn a new session on `geoffcloud` and check that its imp uses the good image. Keep the timer
-   stopped until a fix under `images/agent/` merges, because eviction of the bad image would let the
-   timer build it again. If the host reboots first, recheck the timer and alias.
+   stopped until a fix under `images/agent/` merges. If impd evicts the bad image before the fix
+   merges, the timer can build it again. If the host reboots first, recheck the timer and alias.
 5. After the fix merges, run `bun run ops:host -- 'systemctl start agent-image-build.timer'`.
    [Check the host build](#the-hosts-build) and expect `agent` to point to the fixed image.
 
@@ -137,9 +136,10 @@ retains images.
    missing, [check the host build](#the-hosts-build) first.
 2. On the machine that runs the daemon for `cloud`, edit `~/.config/atc/config.json`. In
    `targets.cloud`, set `image` to `agent` and `guestATC` to `/usr/local/bin/atc`.
-3. Run `atc daemon restart --dry-run` to see which sessions a restart affects. When those sessions
-   can take the interruption, run `atc daemon restart`. Spawn a new session on `cloud` and check its
-   image in `impz ls`. Future alias moves reach new imps without another restart.
+3. Run `atc daemon restart --dry-run` to see which sessions a restart affects. When you can
+   interrupt those sessions, run `atc daemon restart`. Spawn a new session on `cloud` and check its
+   image in `impz ls`. After a later alias move, new imps use the image that `agent` points to
+   without another daemon restart.
 
 ## Pin a target to one image
 
@@ -156,7 +156,7 @@ retains images.
 ## Roll out an atc release
 
 1. After the atc pin merges, [check the host build](#the-hosts-build). Use the commit of the image
-   that `agent` points to, which can be a later commit than the pin. Run `git fetch origin main`,
+   that `agent` points to. The image commit can come after the pin commit. Run `git fetch origin main`,
    then check the image's release.
 
    ```sh
@@ -205,7 +205,7 @@ retains images.
 
    Check that the binary reports the checked image's atc release before you restart.
 
-3. Run `atc daemon restart --dry-run`. When the listed sessions can take the interruption, run
+3. Run `atc daemon restart --dry-run`. When you can interrupt the listed sessions, run
    `atc daemon restart` and spawn a fresh imp on `cloud`. Read
    `journalctl --user -u atc-daemon --since -10min` for that imp. Expect
    `runs hooks through the image's atc` with the intended release. If atc copies the daemon binary

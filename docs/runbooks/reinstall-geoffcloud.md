@@ -1,7 +1,8 @@
 # Reinstall the geoffcloud root disk
 
-Reinstall NixOS when the system disk needs replacing or its installation cannot be recovered. The
-installer erases `/dev/vda`. Keep `/dev/vdb` intact so k3s and impd can reopen their existing state.
+If the system disk needs replacing or you cannot recover NixOS, reinstall from your workstation
+with `nixos-anywhere`. The reinstall erases `/dev/vda`. Keep `/dev/vdb` intact so k3s and impd can
+reopen their existing state.
 If the data disk is gone too, start with [Lose both disks](./lost-disk.md#lose-both-disks). See
 [Host storage](../architecture/data/host-storage.md) for what survives the reinstall.
 
@@ -19,7 +20,7 @@ If the data disk is gone too, start with [Lose both disks](./lost-disk.md#lose-b
    until you have a fresh `tag:cloud` key.
 4. If the old host still runs, take its workloads and guests offline before you boot the installer.
    On the host, stop k3s, imp-host and the pool's import unit, then export `tank`. If the pool is
-   busy, stop the remaining processes that use it and unmount their filesystems before retrying.
+   busy, stop the processes still using the pool and unmount their filesystems before retrying.
    Expect `zpool export tank` to succeed without force.
 
    ```bash
@@ -33,10 +34,10 @@ If the data disk is gone too, start with [Lose both disks](./lost-disk.md#lose-b
 
 1. [Boot the rescue installer](#boot-the-rescue-installer). Confirm you can reach it as root at the
    VM's public address.
-2. Remove the old `geoffcloud` device once it is offline to free its name and address. Keep the
-   `imp-geoffcloud` device when the pool survives. If you still need a host key, mint a single-use,
-   non-ephemeral auth key with `tag:cloud` in the Tailscale admin console. Select **Pre-approved**
-   if device approval is enabled.
+2. Remove the old `geoffcloud` device once it is offline to free its name and address. If the pool
+   survives, keep the `imp-host` container's Tailscale device, `imp-geoffcloud`. If you still need a
+   host key, mint a single-use, non-ephemeral auth key with `tag:cloud` in the Tailscale admin
+   console. Select **Pre-approved** if device approval is enabled.
 3. From the checkout root on your workstation, use Bash to stage the host auth key and the ZFS key.
    Use the original ZFS key when the pool survives. Leave impd's credentials on the pool. Create a
    private staging directory outside the checkout.
@@ -47,8 +48,9 @@ If the data disk is gone too, start with [Lose both disks](./lost-disk.md#lose-b
      install -d -m 0700 "$staging/var/lib/tailscale" "$staging/var/lib/zfs-keys"
    ```
 
-   If you minted the key in the console, paste it at the prompt and press Enter. If you minted the
-   key with Pulumi, use [the output command](#mint-the-host-key-with-pulumi) instead.
+   If you minted the key in the console, run the block below, paste the key at the prompt and
+   press Enter. If you minted the key with Pulumi, use
+   [the output command](#mint-the-host-key-with-pulumi).
 
    ```bash
    (
@@ -58,8 +60,9 @@ If the data disk is gone too, start with [Lose both disks](./lost-disk.md#lose-b
    )
    ```
 
-   Stage and check the ZFS key. Expect `Keys staged` only when the auth key is nonempty and the ZFS
-   key contains exactly 64 hex characters. If the block fails, fix the input before installing.
+   Stage the ZFS key and check both keys. Expect `Keys staged` only when the auth key is nonempty and
+   the ZFS key contains exactly 64 hex characters. If the block fails, fix the input before
+   installing.
 
    ```bash
    test -s "$staging/var/lib/tailscale/authkey" &&
@@ -93,7 +96,7 @@ If the data disk is gone too, start with [Lose both disks](./lost-disk.md#lose-b
    replacement host, remove the two local staging files and their directory.
 6. [Restore the host's tailnet address](./leak-response.md#keep-the-tailnet-addresses). If SSH
    reports a changed host key, verify the replacement identity before clearing the old entry. Run
-   `systemctl --failed` on the host and restart services that could not bind the address. Expect
+   `systemctl --failed` on the host and restart services that could not bind to the address. Expect
    `ssh root@geoffcloud` to work over the tailnet. If both disks were lost, continue with
    [the data disk recovery](./lost-disk.md#lose-vdb).
 
@@ -111,8 +114,8 @@ If the data disk is gone too, start with [Lose both disks](./lost-disk.md#lose-b
    findmnt --mountpoint /var/lib/imp-host/secrets
    ```
 
-2. Confirm the k3s node is `Ready` with `k3s kubectl get nodes`. Compare the `kube-system` namespace
-   UID with the value you recorded, if available. Check that a known workload can read its existing
+2. Run `k3s kubectl get nodes` to confirm the k3s node is `Ready`. If you recorded the `kube-system`
+   namespace UID, compare it with the current UID. Check that a known workload can read its existing
    data. From the checkout root, use the kubeconfig in 1Password to check the namespace UID. Expect
    the same UID as on the host. If the CA or datastore is missing from the mounted volume, stop and
    diagnose the data loss before
@@ -144,9 +147,9 @@ If the data disk is gone too, start with [Lose both disks](./lost-disk.md#lose-b
    [NixOS minimal installer ISO](https://nixos.org/download/#minimal-iso-image) by URL with
    `POST /isos`. Wait for the download to reach 100 percent, then attach the ISO and boot it from
    the VM's noVNC console. Expect the installer prompt.
-2. In noVNC, use `ip -br link` to find the installer interface. Replace `<interface>` below with its
-   name. Use the static address and route from the Onidel host configuration. Expect outbound
-   network access from the installer.
+2. In noVNC, use `ip -br link` to find the installer interface. Replace `<interface>` below with the
+   interface name. Use the static address and route from the Onidel host configuration. Expect
+   outbound network access from the installer.
 
    ```bash
    sudo ip link set <interface> up

@@ -1,6 +1,6 @@
 # Recover a lost disk
 
-If geoffcloud loses its system disk (`vda`), its ZFS disk (`vdb`), or both, get the owner's approval
+If you lose geoffcloud's system disk (`vda`), its ZFS disk (`vdb`), or both, get the owner's approval
 before restoring the live host. If the pool survives, choose software that can read its data before
 booting from the recovered system disk. If you lose the pool, rebuild it before restoring guests and
 cluster workloads. See [backup and recovery](../architecture/data/backup-and-recovery.md) for what
@@ -9,9 +9,9 @@ each backup covers.
 ## Lose `vda`
 
 Keep `vdb` and the key that opens it. Before the first normal boot, identify the k3s version that
-last wrote the surviving datastore and an impd image that can read the surviving database. Use the
-last deployed host revision to find the pinned versions. The regular host switch needs a working
-cluster. See [host switches](../architecture/deployment/host-switches.md).
+last wrote the surviving datastore and an impd image that can read the surviving database. Find the
+pinned versions in the last deployed host revision. You need a working cluster for a regular
+[host switch](../architecture/deployment/host-switches.md).
 
 ### Restore a system disk snapshot
 
@@ -21,15 +21,15 @@ snapshot.
 1. Choose an Onidel snapshot with a NixOS generation that can read both stores. If the k3s version
    is older than the one that wrote the datastore, or you cannot establish k3s compatibility,
    [reinstall the system disk](#reinstall-the-system-disk).
-2. Restore the snapshot to the system disk in Onidel. If the selected generation needs an older impd
-   database, keep imp-host stopped before the first normal boot. Unlock the surviving pool and
-   follow [the database rollback procedure](./restore-geoff-cloud.md#2-roll-impds-database-back)
-   with a copy for the chosen generation. If you cannot keep imp-host stopped or lack a matching
-   copy, [reinstall the system disk](#reinstall-the-system-disk) with compatible software.
+2. Restore the snapshot to the system disk in Onidel. If you need an older impd database for that
+   generation, keep imp-host stopped before the first normal boot. Unlock the surviving pool and
+   [roll back the database](./restore-geoff-cloud.md#2-roll-impds-database-back) with a copy for
+   that generation. If you cannot keep imp-host stopped or lack a matching copy,
+   [reinstall the system disk](#reinstall-the-system-disk) with compatible software.
 3. At the first normal boot, select the matching generation in systemd-boot from the noVNC console.
    Check that the pool mounted, k3s can read the datastore, and impd lists the expected guests.
-4. Make the checked generation the boot default as root on the host. The next boot should select the
-   same generation.
+4. As root on the host, set the generation you checked as the boot default. Expect the same
+   generation at the next boot.
 
    ```bash
    nix-env -p /nix/var/nix/profiles/system --switch-generation <generation>
@@ -62,7 +62,7 @@ snapshot.
 ## Lose `vdb`
 
 Use the surviving NixOS installation, ZFS key and host tailnet identity. If you replaced both disks,
-start with [Lose both disks](#lose-both-disks). The NixOS no-pool check covers boot and SSH without
+start with [Lose both disks](#lose-both-disks). The NixOS no-pool check tests boot and SSH without
 the pool. We haven't rehearsed a full pool recovery.
 
 Before you start, record the recovery point for each store. Read `manifest.json` from the selected
@@ -72,8 +72,8 @@ repository. Keep the cluster's backup jobs and live writers from running during 
 restore.
 
 1. Ask Onidel to attach an empty replacement disk. Creating the pool erases the disk you name.
-   Confirm that `/dev/vdb` is the replacement and that `/dev/vda` is the boot disk. Run this as root
-   on geoffcloud. Expect `zpool status tank` to show the new pool online.
+   Confirm that `/dev/vdb` is the replacement and that `/dev/vda` is the boot disk. Run the command
+   as root on geoffcloud. Expect `zpool status tank` to show the new pool online.
 
    ```bash
    zpool create -O mountpoint=none -O compression=lz4 -O atime=off -O xattr=sa tank /dev/vdb
@@ -109,8 +109,8 @@ restore.
    continue to step 6. Otherwise, remove the old `imp-geoffcloud` node in the Tailscale admin
    console. Mint a single-use, pre-approved, non-ephemeral `tag:imp` key there because Pulumi still
    points at the lost cluster.
-6. From the checkout, send imp-host's files to the mounted secrets directory on stdin. Use the
-   existing repository and password. Expect `ok` for each file. Install the DNS token with
+6. From the checkout, send each imp-host file's contents on stdin to the mounted secrets directory.
+   Use the existing repository and password. Expect `ok` for each file. Install the DNS token with
    `bash scripts/install-imp-dns-token.sh`, then
    [install impd's tunnel token](./workflows.md#install-impds-tunnel-token) and check that the
    connector is active.
@@ -132,26 +132,27 @@ restore.
    then restart imp-host so impd publishes DNS at that address. Expect HTTP `200` from
    `https://dash.impz.geoff.cloud/health` and the selected recovery point in `impz backup ls` inside
    the container.
-8. If the selected backup has **no database copy**, add the guest secrets before restoring so the
-   grants can match them by name. Use the declared bindings in `infra/impd/`, the host's atc
-   profiles, [the preview setup](./preview.md#set-the-service-up), and
+8. If the selected backup has **no database copy**, add the guest secrets before restoring so impd
+   can match grants to secrets by name. Use the declared bindings in `infra/impd/`, the host's
+   atc profiles, [the preview setup](./preview.md#set-the-service-up), and
    [nixie's model secrets](./nixie.md#add-nixies-model-secrets-to-impd). Restore each value from its
    source. Check that every secret needed by the selected guests is present.
 9. Restore the selected backup with `impz backup restore --all` inside imp-host. Pass
    `--at <backup_time_utc>` to select the recorded point. Expect the included guests to appear
    stopped. Record any excluded guests and skipped grants.
 
-   If the backup **includes a database copy**, restore before adding the secrets. Revoke any
+   If the backup **includes a database copy**, restore it before adding the secrets. Revoke any
    imported token that was revoked after the backup. Refill the imported secrets with
    `impz secret add <name> ... --replace` using their original bindings so their grants and token
    permissions survive. Restore missing secrets and reapply skipped grants with their original
    filters. Test the grants before starting a guest that needs them.
 
-10. Recover the credentials that call impd before rebuilding the cluster. Keep each imported
-    credential whose saved value still authenticates with the intended scope. If the restore skipped
-    a record or you lost the value, replace the credential. In particular, check the operator login,
-    `cloud-prod-apply`, the build and preview services, both atc daemons, and nixie. Check each
-    replacement with `impz token whoami` using the consumer's stored credential.
+10. Before rebuilding the cluster, recover the credentials you and your services use to call impd.
+    Keep each imported credential whose saved value still authenticates with the intended scope.
+    If the restore skipped a record or you lost the value, replace the credential. Check the
+    operator login and `cloud-prod-apply`. Check the credentials for the build and preview
+    services, both atc daemons, and nixie. Check each replacement with `impz token whoami` using
+    the consumer's stored credential.
 
     If the operator login fails, mint an unrestricted `manage` token inside imp-host and pipe it
     into `impz login https://dash.impz.geoff.cloud`. Verify `impd-prod-apply-token` in the `cloud`
@@ -163,14 +164,14 @@ restore.
     [Stage the build token](./agent-image.md#stage-the-build-token) and the credential commands in
     [Set the service up](./preview.md#set-the-service-up). If either token record was imported and
     its file is lost, revoke that record before minting. Reuse the webhook secret and GitHub App
-    credentials. Restart preview directly once the files are there. Check the build log and image
+    credentials. Restart preview directly after restoring the files. Check the build log and image
     list for a working `agent` alias. If a target pins a missing image,
     [build that commit](./agent-image.md#build-a-specific-commit) and verify the pin.
 
     Restore the atc daemon bearer from `op://cloud/atc-daemon-token/credential` to its encrypted
-    bind before running the credential installer. The installer requires the host and vault copies
-    to agree. Run `bun scripts/install-atc-gateway-credentials.ts` to check or mint `atc-cloud`. If
-    the token record was imported but its file is lost, revoke that record first.
+    bind mount before running the credential installer. The installer requires the host and vault
+    copies to agree. Run `bun scripts/install-atc-gateway-credentials.ts` to check or mint
+    `atc-cloud`. If the token record was imported but its file is lost, revoke that record first.
     [Restore the git clone token](./boxxy.md#add-a-repository), then start the daemon. Expect the
     daemon to authenticate and start a session.
 
@@ -183,9 +184,9 @@ restore.
     without printing it. For a file under `/run/credentials`, update the unit's source file. Restart
     the daemon if you changed a systemd credential or an environment value. Expect
     `impz token whoami` to show the intended token and a new session on `cloud` to start.
-13. Check nixie's impd token against the value in its sops file. If it needs replacement,
-    [mint it into that file](./nixie.md#mint-nixies-impd-token) and land the change before applying
-    the workloads. Preserve the original `deployment_key` for restoring nixie's data. Restore the
+13. Check nixie's impd token against the value in its sops file. If you need to replace the token,
+    [mint a new token into the file](./nixie.md#mint-nixies-impd-token) and land the change before
+    applying the workloads. Preserve the original `deployment_key` for restoring nixie's data. Restore the
     model gateway's [control token](./model-gateway.md#set-up-the-control-token) and
     [plan route key](./model-gateway.md#add-the-chatgpt-plan-route) from the existing vault items.
     Restore the [drift check credentials](./drift-check.md#set-up-the-check). Check the model
@@ -222,8 +223,8 @@ restore.
     that workload.
 
     For Pepys, keep ingest and consumers stopped while copying the backed-up R2 objects into the
-    corresponding Garage bucket with a recovery credential that can write to it. The
-    [Pepys backup](./pepys-backup.md) copies in the other direction. Verify the object copy, then
+    corresponding Garage bucket with a recovery credential that can write to it. See the
+    [Pepys backup](./pepys-backup.md) for the copy from Garage to R2. Verify the object copy, then
     check that s2-lite can read a known event and that consumers can replay it into their empty
     stores. [Reinstall the backup's Garage key](./pepys-backup.md#give-the-backup-its-garage-key)
     before resuming backups. See
@@ -238,9 +239,9 @@ restore.
 1. Gather the recovery credentials before reinstalling. Check access to the 1Password items for the
    ZFS key, the backup repositories and their passwords, and the Pulumi state and passphrase. You
    can use a replacement ZFS key because both encryption roots will be new.
-2. [Boot the installer](#boot-the-installer). Remove both lost Tailscale nodes and mint one
-   single-use, pre-approved, non-ephemeral key for each, with `tag:cloud` and `tag:imp`
-   respectively.
+2. [Boot the installer](#boot-the-installer). Remove both lost Tailscale nodes and mint a
+   single-use, pre-approved, non-ephemeral key for each. Use `tag:cloud` for the host and `tag:imp`
+   for the imp node.
 3. Follow the staging and install commands in
    [Reinstall geoffcloud](./reinstall-geoffcloud.md#steps). Skip the Pulumi key mint and the export
    from the old host. Stage only the host auth key and the ZFS key on `vda`. Save the imp key for
@@ -292,7 +293,7 @@ that it is gone.
    SSH command line. Check that the restored `hq.db` is nonempty before running SQLite's read-only
    integrity check. Expect `ok`.
 
-On 2026-10-16, the impd copy `imp-1.6.0-pre-2.0.3-20261015T214524` matched its source checksum and
-passed the SQLite integrity check in 1.24 seconds. The hq restore of snapshot `f337c714` passed in
-15.76 seconds. The root-disk snapshot `pre-tank-cloud` did not fit the scratch disk and was never
-restored.
+On 2026-10-16, we verified that the impd copy `imp-1.6.0-pre-2.0.3-20261015T214524` matched its
+source checksum and passed the SQLite integrity check in 1.24 seconds. We restored hq snapshot
+`f337c714` successfully in 15.76 seconds. We did not restore the root-disk snapshot
+`pre-tank-cloud` because it did not fit the scratch disk.

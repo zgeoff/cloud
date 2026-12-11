@@ -1,9 +1,8 @@
 # Back up and restore the atc gateway
 
 Back up the gateway before a change that could damage its databases. To recover the gateway's stored
-state, restore a snapshot from Cloudflare R2. During a restore, you take the gateway offline and
-replace the databases with their copies from the snapshot. See
-[Backup and recovery](../architecture/data/backup-and-recovery.md#cluster-databases-and-uploaded-files)
+state, take the gateway offline and replace its databases with copies from a Cloudflare R2 snapshot.
+See [Backup and recovery](../architecture/data/backup-and-recovery.md#cluster-databases-and-uploaded-files)
 for what the backup covers.
 
 ## Back up now
@@ -47,18 +46,18 @@ for what the backup covers.
      bun run ops:host -- "k3s kubectl -n atc logs $job"
    ```
 
-   Expect a list of the gateway's snapshots. Choose the ID of the snapshot you want to restore. Set
-   `args` back to `["restore"]` and set `SNAPSHOT` to that ID in the copy.
+   Expect a list of the gateway's snapshots. Choose the ID of the snapshot you want to restore. In
+   the copy, set `args` back to `["restore"]` and set `SNAPSHOT` to that ID.
 
-3. Check the CronJob schedule before you scale the gateway to zero. Keep deploys, backups and other
-   Jobs that use the claim out of the restore window.
+3. Check the CronJob schedule before you scale the gateway to zero. Make sure that no deploys,
+   backups or other Jobs use the claim during the restore.
 
    ```sh
    bun run ops:host -- 'k3s kubectl -n atc scale deploy/atc-gateway --replicas=0' &&
      bun run ops:host -- 'k3s kubectl -n atc get pods -l app=atc-gateway -o name'
    ```
 
-   Repeat the pod check until it succeeds with empty output. Wait for terminating pods to exit.
+   Repeat the pod check until it succeeds and prints nothing. Wait for terminating pods to exit.
 
 4. Create the restore Job and wait for it to complete.
 
@@ -86,6 +85,6 @@ for what the backup covers.
 
 1. Run `bun run test:atc-gateway-fixture` to test the restore with a local restic repository. Expect
    the fixture suite to pass.
-2. To check an R2 snapshot, point the copy of the restore manifest at a scratch claim. Run the
-   restore Job against that claim and wait for `Complete`. Start a separate gateway on the scratch
+2. To check an R2 snapshot, set the copy of the restore manifest to use a scratch claim. Run the
+   restore Job with that claim and wait for `Complete`. Start a separate gateway with the scratch
    claim and check that `atc-gateway clients` lists the expected OAuth clients.

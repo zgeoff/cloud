@@ -9,15 +9,15 @@ wakes and removes guests.
 
 ## Enable previews for a repository
 
-1. Have the cloud maintainer add the repository to the preview GitHub App installation on the
+1. Ask the cloud maintainer to add the repository to the preview GitHub App installation on the
    owner's account. Confirm that the repository appears among the selected repositories. For a
-   private repository, give the read-only token behind impd's `gh` secret Contents access to it too,
-   so the preview guest can fetch the commit. See
+   private repository, grant Contents access to the read-only GitHub token in impd's `gh` secret so
+   the guest can fetch the commit. See
    [GitHub's installation instructions](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app).
 2. Add `preview/compose.yaml` and `preview/seed/invented.sql` to your branch. Adapt this example to
-   a repository with a root Dockerfile. Have the app use `DATABASE_URL`, list the seeded plants at
-   `/`, and return `200` at `/healthz` when it can serve requests. Bind the app to `0.0.0.0:8080`
-   inside the container so the guest proxy can reach it.
+   a repository with a root Dockerfile. Configure the app to use `DATABASE_URL`, list the seeded
+   plants at `/`, and return `200` at `/healthz` when it can serve requests. Bind the app to
+   `0.0.0.0:8080` inside the container so the guest proxy can reach it.
 
    ```yaml
    x-preview:
@@ -58,23 +58,22 @@ wakes and removes guests.
    INSERT INTO plants (name) VALUES ('Lemon thyme');
    ```
 
-   Use credentials and data created for the preview. Keep writable test data disposable. A rebuild
-   tries to remove the old stack's volumes before starting the new one.
+   Use credentials and data created for the preview. Keep writable test data disposable. When you
+   rebuild, the service tries to remove the old stack's volumes before starting the new stack.
 
 3. Push both files to a branch in the repository itself and open a pull request. Expect one preview
    comment from the App's bot. Use [the live check](#check-a-preview-live) to verify the stack.
 
 ## Check a preview live
 
-Open the link in the pull request comment from a device connected to the tailnet. For the host
-checks, define this helper in a shell with root SSH access to geoffcloud.
+For the host checks, define this helper in a shell with root SSH access to geoffcloud.
 
 ```bash
 host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
 ```
 
-1. Open the comment link. Wait for the page to redirect to the guest and check that the app shows
-   the seed data.
+1. From a device connected to the tailnet, open the link in the pull request comment. Wait for the
+   page to redirect to the guest and check that the app shows the seed data.
 2. Change a seed row and push the commit to the open pull request. Expect the bot to update the
    commit in the same comment. Open the comment link again and check for the changed row.
 3. Get the imp name from the redirected hostname or from `host_imp ls < /dev/null`. Put that imp to
@@ -103,8 +102,8 @@ Before staging credentials, check that the encrypted `host-secrets` dataset is m
 2. Keep the saved `imp-token` if it still authenticates. If you lost the file and impd still holds
    its token record, get the owner's approval to revoke that record. Revocation stops the old token
    from authenticating. Run `host_imp token rm preview < /dev/null` to free the name. Once the name
-   is free, mint a token into the host credential directory. Pulumi owns the token's grantable list
-   after import.
+   is free, mint a token and save it in the host credential directory. Pulumi manages the token's
+   grantable list after import.
 
    ```bash
    ssh root@geoffcloud 'set -eu
@@ -126,9 +125,9 @@ Before staging credentials, check that the encrypted `host-secrets` dataset is m
    secret. Grant **Contents** read access and **Pull requests** read and write access. Subscribe to
    **Pull request**. In the same vault, save the App's client ID in the `client-id` field of
    `preview-github-app` and its PEM private key as the document `preview-github-app-key`.
-4. Copy the three GitHub credentials from 1Password to the host over SSH standard input. Run this
-   from Bash with access to the `cloud` vault. Expect each command to exit successfully and each
-   destination to hold a nonempty credential.
+4. In Bash with access to the `cloud` vault, copy the GitHub credentials from 1Password to the host
+   over SSH standard input. Expect each command to exit successfully and each destination to hold a
+   nonempty credential.
 
    ```bash
    (
@@ -154,16 +153,16 @@ Before staging credentials, check that the encrypted `host-secrets` dataset is m
    ```
 
 5. If the host does not have the unit yet, follow [Switch the host](./workflows.md#switch-the-host).
-   A restart interrupts any builds in progress. Restart the unit after staging the files and check
-   that it reports `active`.
+   When you restart the unit, you interrupt any builds in progress. Restart the unit after staging
+   the files and check that the unit reports `active`.
 
    ```bash
    ssh root@geoffcloud 'systemctl restart preview && systemctl is-active preview'
    ```
 
-6. After the [production apply](./prod-apply.md) has installed the route, redeliver the App's ping
-   if it is still in **Recent deliveries**. Expect HTTP `204`. Otherwise check the next pull request
-   delivery and confirm that the bot posts the link. See
+6. After the [production apply](./prod-apply.md) installs the route, look for the App's ping in
+   **Recent deliveries**. If you find the ping, redeliver it and expect HTTP `204`. If the ping is
+   gone, check the next pull request delivery and confirm that the bot posts the link. See
    [GitHub's redelivery instructions](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks).
 
 ## Recover a failed preview
@@ -192,16 +191,16 @@ Before staging credentials, check that the encrypted `host-secrets` dataset is m
 
 ## Disable previews for a repository
 
-1. If the repository is missing from the App installation, add it back. GitHub needs the
-   installation to deliver the close event. Close or merge the open pull requests with previews and
-   verify that each link ends and its imp disappears. If a close delivery failed, redeliver it after
-   fixing the failure.
+1. If the repository is missing from the App installation, add it back so GitHub can deliver the
+   close event. Close or merge the open pull requests with previews. Open each link to check that
+   the preview has ended, and confirm that its imp disappears. If a close delivery failed, fix the
+   failure and redeliver the event.
 2. Remove the repository from the App installation. Expect it to disappear from the selected
    repositories.
 
 ## Check the preview's model spend cap
 
-1. In a working preview whose app uses the broker's model route, ask the app for a model reply.
+1. If the app in a working preview uses the broker's model route, ask the app for a model reply.
    Expect a reply and a `proxy.started` entry for the imp in the preview journal on the first model
    call that starts its proxy.
 2. If the preview reaches its cap and you need to continue the test, increase

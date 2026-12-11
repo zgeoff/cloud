@@ -21,9 +21,10 @@ receives logs and makes them available to queries.
    ssh root@geoffcloud systemctl is-active pepys-ingest-relay.socket
    ```
 
-   Expect the `pepys-telemetry` row to list the session's imp name in `IMPS`. Under `HOSTS`, expect
-   `pepys.imp.internal` to point to `http://10.88.0.1:18083` with `(identity)` beside it. Expect the
-   socket to report `active`. See
+   Under `IMPS`, expect the session's imp name on the `pepys-telemetry` row. Atc asks impd to grant
+   access. The broker keeps the bearer token on the host and adds it to exports. Under `HOSTS`,
+   expect `pepys.imp.internal` to point to `http://10.88.0.1:18083` with `(identity)`. Expect
+   `active` from the socket check. See
    [Guest traffic and bridge relays](../architecture/network/traffic.md#guest-traffic-and-bridge-relays)
    for the path from the broker to ingest.
 
@@ -39,7 +40,7 @@ receives logs and makes them available to queries.
      https://pepys-api.geoff.cloud/rpc/telemetry_session_model_requests
    ```
 
-   Expect the model requests under `json.requests`, oldest first. If you see a row, Pepys recorded
+   Look under `json.requests` for model requests, oldest first. If you see a row, Pepys recorded
    and processed a model request from that session and imp. If you started a smoke session,
    [clean it up](./atc-gateway-smoke.md#run-the-smoke) after you finish the check.
 
@@ -48,8 +49,8 @@ receives logs and makes them available to queries.
 1. Check the query values against the session you recorded. Prefix the daemon's session ID with
    `telemetry:session:`. Use the imp host's issuer and the imp's ID for the sender. Pepys returns
    `{"json":{"requests":[]}}` if a value is wrong or telemetry is missing. If the turn just
-   finished, give the exporter and the Pepys consumer time to catch up, then query the same values
-   again.
+   finished, give the exporter time to send the telemetry and the Pepys consumer time to process
+   it. Then repeat the query with the same values.
 
 2. If the relay unit is missing, [switch the host](./workflows.md#switch-the-host) to the reviewed
    configuration that defines the relay. If the grant or binding check failed, check the atc
@@ -60,10 +61,11 @@ receives logs and makes them available to queries.
    ```
 
    Expect `atc-cloud` to list `pepys-telemetry` under `GRANTABLE`. If the secret is missing, restore
-   it in impd from its vault item with the binding in `infra/impd/`. Pulumi imports it by name. If
-   the list or binding differs from the declared configuration, restore it through
-   [an apply by hand](./workflows.md#apply-by-hand). A rebind drops existing grants. After restoring
-   the configuration, start a fresh session and check its grant.
+   the secret in impd from its vault item with the binding in `infra/impd/`. Pulumi imports the
+   secret by name. If the list or binding differs from the declared configuration,
+   [apply by hand](./workflows.md#apply-by-hand) to restore that configuration. If you rebind the
+   secret, you lose existing grants. After restoring the configuration, start a fresh session and
+   check its grant.
 
 3. Check ingest's logs for the time of the export.
 
@@ -71,19 +73,19 @@ receives logs and makes them available to queries.
    ssh root@geoffcloud k3s kubectl -n pepys logs deployment/pepys-ingest --since=10m
    ```
 
-   Look for `the source telemetry dropped log records`. Use the counts by reason to find what Pepys
-   discarded. If the client reports `401`, check that the broker binding includes `(identity)` and
+   Look for `the source telemetry dropped log records`. Check how many records Pepys dropped for
+   each reason. If the client reports `401`, check that the broker binding includes `(identity)` and
    that `impIdentityAudience` under `geoff-cloud:pepys` in `infra/Pulumi.prod.yaml` matches the
-   binding's host. If you rotated impd's signing keys, refresh ingest's trust through
-   [the credential rotation procedure](./workflows.md#rotate-a-credential). If the two copies of the
-   bearer token might differ, [rotate the ingest token](#rotate-the-ingest-token) and verify with a
-   fresh session.
+   binding's host. If you rotated impd's signing keys, follow
+   [the credential rotation procedure](./workflows.md#rotate-a-credential) to refresh ingest's trust.
+   If the two copies of the bearer token might differ,
+   [rotate the ingest token](#rotate-the-ingest-token) and verify with a fresh session.
 
 ## Rotate the ingest token
 
 1. Put the same new value in the 1Password item `pepys-telemetry` in both `cloud` and `cloud-deploy`
    so that the manual apply and the production workflow use the same token.
-2. [Apply by hand](./workflows.md#apply-by-hand). Expect Pulumi to update impd's secret and roll
+2. [Apply by hand](./workflows.md#apply-by-hand). Expect Pulumi to update impd's secret and roll out
    ingest with the replacement Kubernetes Secret.
 3. Check the ingest rollout.
 
@@ -101,7 +103,7 @@ process running as that user can read the signing key and use it from a tailnet 
 
 1. On the machine, install the forwarder as the user who will run it. Match the audience and
    hostname in the `forwarder` settings of `geoff-cloud:pepys` in `infra/Pulumi.prod.yaml`. Use a
-   distinct issuer for the machine. This example uses `studio-linux`.
+   distinct issuer for the machine, such as `studio-linux`.
 
    ```sh
    bun add --global --exact '@pepys/source-telemetry@<pepys_release>'
@@ -153,13 +155,13 @@ process running as that user can read the signing key and use it from a tailnet 
 
    Expect `401` on the forwarder route and `404` on the imp route.
 
-2. Read `http://127.0.0.1:4318/health` on the machine and record `failed`. Run a model turn and
-   check health again. Expect `send` to be `sending` and `failed` to stay at the recorded count. If
-   sending stops or the `failed` count rises, check `journalctl --user -u pepys-telemetry-forwarder`
+2. Open `http://127.0.0.1:4318/health` on the machine and record the `failed` count. Run a model turn
+   and check health again. Expect `send` to be `sending` and `failed` to stay at the recorded count.
+   If sending stops or the `failed` count rises, check `journalctl --user -u pepys-telemetry-forwarder`
    and the ingest logs for the time of the test.
-3. Run the [session query](#trace-a-session-to-pepys) with `telemetry:session:<session_id>` using
-   the session ID from the exported logs. Use the forwarder's issuer and the machine ID printed
-   during installation. Expect a model request under `json.requests` for that sender.
+3. Run the [session query](#trace-a-session-to-pepys). Use the exported session ID in
+   `telemetry:session:<session_id>`. Use the forwarder's issuer and the machine ID printed during
+   installation. Expect a model request under `json.requests` for that sender.
 
 ## Rotate or remove a forwarder's key
 

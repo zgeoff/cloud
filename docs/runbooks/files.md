@@ -1,12 +1,13 @@
 # Maintain the files service
 
 Manage upload tokens, deploy changes, and recover uploads at `files.geoff.cloud`.
-Rehearse a restore on a scratch claim before touching the live claim. See [Uploaded files](../architecture/data/uploaded-files.md) for access and expiry, and [Backup and recovery](../architecture/data/backup-and-recovery.md#cluster-databases-and-uploaded-files) for what a snapshot can recover.
+Use a token to upload. Use the owner token to give a file no expiry. Anyone with the download URL can fetch an unexpired file.
+Rehearse the restore on a scratch claim before you restore the live claim. See [Uploaded files](../architecture/data/uploaded-files.md) for access and expiry, and [Backup and recovery](../architecture/data/backup-and-recovery.md#cluster-databases-and-uploaded-files) for what a snapshot can recover.
 
 ## Issue an agent token
 
 1. Create an API Credential item named `files-upload-token` in the repo's 1Password vault. For an imp session that uses `CLOUD_FILES_TOKEN_REF`, use the vault named by that reference. Store a token generated from 32 random bytes encoded as hex in the item's `credential` field.
-2. Use a shell that can read the item. Replace `VAULT` with the vault name before you run the command.
+2. Replace `VAULT` with the vault name. Run the command in a shell that can read the item.
 
    ```bash
    (
@@ -17,7 +18,7 @@ Rehearse a restore on a scratch claim before touching the live claim. See [Uploa
 
    Expect one SHA-256 digest in hex.
 3. Add the digest under a unique name in `geoff-cloud:files.agentTokenDigests` in `infra/Pulumi.prod.yaml`. For a first deploy, include it in the deploy PR. Otherwise, merge the token PR and wait for the [prod apply](./prod-apply.md) to replace the token Secret and roll `files-0`.
-4. Check the token by reading the files API from the environment that will use the token. If the session has no preset, set `CLOUD_FILES_TOKEN_REF` to the item's reference.
+4. Check the token with a read request to the files API from the environment where you'll use it. If `CLOUD_FILES_TOKEN_REF` is unset, set it to the item's reference.
 
    ```bash
    (
@@ -38,8 +39,8 @@ Rehearse a restore on a scratch claim before touching the live claim. See [Uploa
 ## Rotate the owner token
 
 1. Run the baseline drift check in [Apply by hand](./workflows.md#apply-by-hand) before changing the vault items. Expect zero changes.
-2. Replace the credential in `files-owner-token` in both `cloud` and `cloud-deploy`. Use a new token generated from 32 random bytes encoded as hex.
-3. Finish the hand apply from `main`. Expect the preview to replace the token Secret and update the StatefulSet, and the final drift check to report zero changes.
+2. Generate a new token from 32 random bytes and encode it as hex. Replace the credential in `files-owner-token` in both `cloud` and `cloud-deploy` with the new token.
+3. Finish applying by hand from `main`. In the preview, expect a replacement of the token Secret and an update to the StatefulSet. Expect zero changes in the final drift check.
 4. After the rollout, repeat the API read with the new token and expect HTTP `200`. Repeat the read with the old token and expect HTTP `401`.
 
 ## Deploy the service for the first time
@@ -51,7 +52,7 @@ Rehearse a restore on a scratch claim before touching the live claim. See [Uploa
 
 ## Upgrade the service
 
-1. Follow [The images an apply ships](./prod-apply.md#the-images-an-apply-ships) through the image pin and prod apply. Expect an outage while `files-0` restarts.
+1. Follow [The images an apply ships](./prod-apply.md#the-images-an-apply-ships) to pin the image and apply the change in production. Expect an outage while `files-0` restarts.
 2. [Check the deploy](#check-the-deploy) after the apply.
 
 ## Check the deploy
@@ -76,7 +77,7 @@ Expect a complete rollout, `ok`, and HTTP `401`.
 
 ## Rehearse a restore on a scratch claim
 
-1. Create a claim that Kubernetes can remove with its volume after the rehearsal.
+1. Create a scratch claim. Kubernetes can remove the claim and its volume after the rehearsal.
 
    ```bash
    ssh root@geoffcloud k3s kubectl -n files create -f - <<'EOF'
@@ -100,7 +101,7 @@ Expect a complete rollout, `ok`, and HTTP `401`.
    ```
 
    Expect the name of a new Job in the `files` namespace.
-3. Follow its logs with `ssh root@geoffcloud k3s kubectl -n files logs -f job/JOB_NAME`. Confirm the Job completes and reports `integrity_check ok`. Record the snapshot ID, upload count, and number of files removed. A concurrent upload can leave bytes without a row in the snapshot, so the removed count can be above zero.
+3. Follow the restore Job's logs with `ssh root@geoffcloud k3s kubectl -n files logs -f job/JOB_NAME`. Confirm the Job completes and reports `integrity_check ok`. Record the snapshot ID, upload count, and number of files removed. The restore can remove files uploaded during the backup if the snapshot contains their bytes but has no row for them.
 4. Deleting the scratch claim discards the rehearsal copy. Delete the rehearsal Job and scratch claim.
 
    ```bash
@@ -112,7 +113,7 @@ Expect a complete rollout, `ok`, and HTTP `401`.
 Get the owner's approval before stopping the service because a live restore discards uploads absent from the restored metadata. If you need to preserve current uploads, [back up now](#back-up-now) and record that snapshot ID before restoring.
 
 1. Pick a snapshot before taking the service offline. To list snapshots, set `args: [ls]` in a temporary copy of `deploy/files/restore-job.yaml`. Create the Job from that copy and read its logs. Record the selected snapshot ID.
-2. Pause deploys and stop the service. Wait for `files-0` to be deleted before submitting the restore.
+2. Pause deploys and stop the service. Wait until Kubernetes deletes `files-0` before you submit the restore.
 
    ```bash
    ssh root@geoffcloud k3s kubectl -n files scale statefulset/files --replicas=0
@@ -120,7 +121,7 @@ Get the owner's approval before stopping the service because a live restore disc
    ```
 
 3. In the temporary manifest, set `args: [restore]` and set `SNAPSHOT` to the selected ID. Check that `claimName` is `data-files-0`. Wait for any backup Job on the live claim to finish before you create the restore Job. Check that the restore Job completes and logs `integrity_check ok`. If the restore Job fails, keep the service stopped.
-4. Start the service and wait for the rollout. Request a file from the snapshot whose expiry has not passed.
+4. Start the service and wait for the rollout. Request a restored file that never expires or hasn't expired yet.
 
    ```bash
    ssh root@geoffcloud k3s kubectl -n files scale statefulset/files --replicas=1

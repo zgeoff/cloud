@@ -1,8 +1,8 @@
 # Observe geoff.cloud
 
-For an alert, note its name and when it fired. For a routine check, start in Grafana. Use the same
-time range for logs, metrics and the external health check. When a probe stops reporting, check the
-probe before you assume its target is down. See
+When you get an alert, note its name and when it fired. For a routine check, start in Grafana.
+Use the same time range for Prometheus metrics and Loki logs. When a probe stops reporting, check
+the probe before you assume its target is down. See
 [Health and alerts](../architecture/operations/health-and-alerts.md) for what each check covers.
 
 ## Check alerts, metrics and logs in Grafana
@@ -12,8 +12,9 @@ probe before you assume its target is down. See
 2. In Explore, set the time range around the alert. Select **Prometheus** and run
    `ALERTS{alertstate="firing"}` to see the alerts firing in that range. Run `up == 0` to find
    targets that Prometheus is discovering but cannot scrape.
-3. Select **Loki** and run the query for the affected service. Read the lines around the firing time
-   to find the first error. Replace the placeholders with the unit or pod you want to inspect.
+3. Select **Loki** and find the query for the affected service. Replace any placeholders with
+   the unit or pod you want to inspect. Run the query and read the lines around the time the alert
+   fired to find the first error.
 
    | Logs        | LogQL                                            |
    | ----------- | ------------------------------------------------ |
@@ -26,7 +27,7 @@ probe before you assume its target is down. See
 
 ## Open Prometheus or Alertmanager directly
 
-1. Run the forward for the service you need. Keep the SSH session open while you use it.
+1. Run the SSH command for the service you need. Keep that session open while you use the service.
 
    ```sh
    ssh -o ExitOnForwardFailure=yes -L 9090:localhost:9090 root@geoffcloud \
@@ -40,8 +41,8 @@ probe before you assume its target is down. See
 
 ## Check the shared tunnel when `CloudflaredNoConnections` fires
 
-1. In the Cloudflare dashboard, open **Networking > Tunnels** and check `geoff-cloud`. Use the
-   shared tunnel's status for this alert. The Worker checks the gateway's dedicated
+1. In the Cloudflare dashboard, open **Networking > Tunnels** and check the status of the
+   shared tunnel, `geoff-cloud`. The Worker checks the gateway's dedicated
    `geoff-cloud-atc` tunnel.
    [Cloudflare tunnel status](https://developers.cloudflare.com/tunnel/observability/)
 2. Check a public route on the shared tunnel from outside the cluster.
@@ -64,9 +65,9 @@ probe before you assume its target is down. See
 
 ## Check a public atc gateway alert
 
-1. Open the Worker `geoff-cloud-health-check` in Cloudflare and look for the last `atc` state change
-   at or before the alert. The Worker logs changes, so check the last entry even if the alert's time
-   range is quiet.
+1. Find the last `atc` state change at or before the alert in Cloudflare's
+   `geoff-cloud-health-check` Worker logs. The Worker logs probe results only when their state
+   changes. If you find no `atc` entry, extend the time range to include earlier logs.
    [Workers Observability](https://developers.cloudflare.com/workers/observability/query-builder/)
 2. Compare the recorded state with a fresh request from outside the cluster.
 
@@ -84,7 +85,7 @@ probe before you assume its target is down. See
 
 ## Investigate `ATCDaemonUnreachable`
 
-1. For `ATCDaemonUnreachable`, take the address from the alert summary. Query
+1. Take the address from the alert summary. Query
    `probe_success{target="atc-daemon"}` for geoffcloud. For another daemon, use `atc-daemon-<name>`
    as the target. A sample of `0` means the cluster TCP probe failed. For a missing series, check
    the probe's scrape target in Prometheus and run
@@ -98,25 +99,25 @@ probe before you assume its target is down. See
    ssh root@geoffcloud ss -tlnp
    ```
 
-   If the service is down, read its journal. If the listener and the alert disagree, check the
-   daemon's entry under `atcGateway.daemons` in `infra/Pulumi.prod.yaml`.
+   If the service is down, read its journal. If the listening address or port differs from the
+   alert endpoint, check the daemon's entry under `atcGateway.daemons` in `infra/Pulumi.prod.yaml`.
 
 3. If the geoffcloud daemon listens at the expected address, run
-   `ssh root@geoffcloud nft list table inet cloud_host`. Check that it admits pod traffic from
-   `10.42.0.0/16` on `cni0` to TCP port `8415`. Check the probe and gateway egress rules against the
-   destination if the listener and host firewall match. See
+   `ssh root@geoffcloud nft list table inet cloud_host`. Check that the host firewall allows pod
+   traffic from `10.42.0.0/16` on `cni0` to TCP port `8415`. If the listener matches the alert and
+   the firewall allows this traffic, check the probe and gateway egress rules for the destination.
+   See
    [Network traffic](../architecture/network/traffic.md).
 4. After the probe reports `1`, call `atc_spawn_options_get` from a signed-in gateway client and
-   check that the daemon's target is available. If TCP passes and the target stays unavailable,
-   check the gateway pod logs for that daemon. The probe tests the TCP connection. The gateway call
-   checks whether the gateway can use the daemon.
+   check that the daemon's target is available to the gateway. If the TCP probe passes and the
+   target stays unavailable, check the gateway pod logs for that daemon.
 
 ## Check impd and host build alerts
 
 1. For `ImpdLocalHealthDown`, query `impd_local_health_status_code` for the loopback HTTP result. A
    value of `0` means the probe got no HTTP response. Check
    `ssh root@geoffcloud systemctl status imp-host` and read the impd logs in Loki. Expect
-   `impd_local_health_up` to return to `1` once impd answers HTTP `200` with `ready: true`.
+   `impd_local_health_up` to return to `1` once the probe gets HTTP `200` with `ready: true` from impd.
 2. For `ImpdLocalHealthStale`, check `ssh root@geoffcloud systemctl status impd-local-health.timer`
    and read the `impd-local-health.service` journal if the result is old. Check the node-exporter
    target in Prometheus if the series is missing. Expect
@@ -125,11 +126,12 @@ probe before you assume its target is down. See
    over the tailnet.
 3. For `HostBehindLatestBuild`, read the alert's `part` label. For `system`, run
    `ssh root@geoffcloud readlink -f /run/current-system`. Look for that store path in
-   `/var/lib/host-build-lag/switches` on the host. A missing record can account for the alert even
-   when the running build is current. For `imp`, run
+   `/var/lib/host-build-lag/switches` on the host. You can get the alert even on a current build
+   if the record is missing. For `imp`, run
    `ssh root@geoffcloud podman exec -e HOME=/root imp-host impz info`. Compare the version with the
-   pin at the latest green main build. If impd gives no version, check `imp-host` first. To catch
-   up, follow [Switch the host](./workflows.md#switch-the-host) and, for an imp change,
+   pin from the latest successful build on `main`. If you get no version from impd, check
+   `imp-host` first. To catch up, follow [Switch the host](./workflows.md#switch-the-host) and, for
+   an imp change,
    [Upgrade imp](./workflows.md#upgrade-imp). Expect `host_build_lag_seconds` to return to zero for
    the affected part after the next successful check of the updated host.
 4. For `HostBuildLagStale`, check `ssh root@geoffcloud systemctl status host-build-lag.timer` and
@@ -144,9 +146,10 @@ probe before you assume its target is down. See
 ## Turn Alertmanager's Discord delivery on or off
 
 1. Get the owner's approval before changing delivery. Set `geoff-cloud:discordAlerts` to `'true'` in
-   `infra/Pulumi.prod.yaml` to enable it, or remove the key to disable it. The external health
-   check, production release workflow and scheduled drift check use their own Discord delivery
-   paths. See [Discord delivery](../architecture/operations/health-and-alerts.md#discord-delivery).
+   `infra/Pulumi.prod.yaml` to enable Discord delivery. Remove the key to disable delivery.
+   The external health check, production release workflow and scheduled drift check use their own
+   Discord delivery paths. See
+   [Discord delivery](../architecture/operations/health-and-alerts.md#discord-delivery).
 2. Run `bun run ops:preview` from the repo root. Look for the Alertmanager configuration change and
    the creation or deletion of `observability/alertmanager-discord`. If the preview or release
    cannot resolve the webhook or mention ID, check the `alert-webhook` item in `cloud` for local
@@ -160,8 +163,9 @@ probe before you assume its target is down. See
 ## Test Alertmanager's Discord delivery
 
 1. Get the owner's approval before posting a test alert to Discord. Confirm that Discord delivery is
-   enabled, then open the [Alertmanager forward](#open-prometheus-or-alertmanager-directly).
-2. Post one warning. The labels give the test its own notification group.
+   enabled, then open Alertmanager through the
+   [SSH port forward](#open-prometheus-or-alertmanager-directly).
+2. Post one warning with these labels to put the test in its own notification group.
 
    ```sh
    curl -fsS -H 'Content-Type: application/json' \
@@ -170,7 +174,7 @@ probe before you assume its target is down. See
    ```
 
 3. Find the alert in Alertmanager, then look for `[FIRING:1] ManualTestAlert in observe-smoke` in
-   Discord after the group wait. If Alertmanager has the alert and Discord does not, check for a
-   silence and read the Alertmanager pod logs for a delivery error. See the
+   Discord after the group wait. If you see the alert in Alertmanager and get no message in Discord,
+   check for a silence and read the Alertmanager pod logs for a delivery error. See the
    [Alertmanager alerts API](https://prometheus.io/docs/alerting/latest/alerts_api/) for how a
    one-shot test expires.

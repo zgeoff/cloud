@@ -1,10 +1,10 @@
-**@zgeoff/cloud-topology** exports geoff.cloud's shared settings and network exposure registry with
-TypeScript types.
+**@zgeoff/cloud-topology** exports geoff.cloud's shared settings, network exposure registry, and
+their TypeScript types.
 
 ## Install
 
-The package is private to the [zgeoff/cloud](https://github.com/zgeoff/cloud) workspace. Use the Bun
-version in `.bun-version` and run `bun install` from the repo root.
+Run `bun install` from the root of [zgeoff/cloud](https://github.com/zgeoff/cloud) with the Bun
+version in `.bun-version`. The package is private to that workspace.
 
 ## Usage
 
@@ -25,8 +25,8 @@ const apiPort = topology.k3s.apiPort;
 2. When you change a route or port tracked in `exposure.json`, update its entry and run
    `bun run docs:exposure` from the repo root. Review the regenerated
    [exposure reference](../../docs/reference/exposure.md).
-3. Run `bun run check:topology` from the repo root. Use the output to fix mismatched copies or a
-   stale exposure reference.
+3. Run `bun run check:topology` from the repo root. Fix mismatched copies or a stale exposure
+   reference when the check reports either problem.
 
 Use the repo root as the Nix flake source with `path:.?dir=nixos` because the flake reads the JSON
 in `packages/topology/` beside `nixos/`. Run `bun run test:nixos` from the repo root with Docker.

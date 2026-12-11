@@ -37,7 +37,7 @@
 
 ## Reference
 
-- Look up [public routes and ports](./reference/exposure.md) in the reference generated from the exposure registry.
+- Look up [public routes and ports](./reference/exposure.md) in the table generated from the exposure registry.
 
 ## Runbooks
 
@@ -54,15 +54,15 @@
 - [Operate the model gateway](./runbooks/model-gateway.md), manage model routes and tokens, or adjust a spending cap.
 - [Deploy and operate nixie](./runbooks/nixie.md), manage secrets and devices, or renew its certificate.
 - [Back up nixie](./runbooks/nixie-backup.md), inspect backup repositories, purge an item or test a restore.
-- [Check logs, metrics and alerts](./runbooks/observe.md) or work through common failures.
+- [Check logs, metrics and alerts](./runbooks/observe.md) or troubleshoot common failures.
 - [Set up and check 1Password Connect for imps](./runbooks/onepassword-connect.md) or rotate its credentials.
 - [Open the Pepys API's public route and manage its clients](./runbooks/pepys-api.md).
-- [Set up the Pepys backup and run it](./runbooks/pepys-backup.md).
-- [Trace session telemetry to Pepys](./runbooks/pepys-telemetry.md), diagnose a query with no results or rotate an ingest credential.
+- [Set up and run the Pepys backup](./runbooks/pepys-backup.md).
+- [Trace session telemetry to Pepys](./runbooks/pepys-telemetry.md), find out why a query returns no results or rotate an ingest credential.
 - [Set up pull request previews](./runbooks/preview.md), enable them for a repo or check a failed preview.
 - [Apply changes to production](./runbooks/prod-apply.md), respond to a held run or find an operator command.
 - [Review automated release bumps or pin a release by hand](./runbooks/release-check.md), including Pepys releases.
 - [Reinstall NixOS on the geoffcloud root disk](./runbooks/reinstall-geoffcloud.md) and check the surviving cluster and pool.
 - [Restore imps, impd's database, the host or the cluster](./runbooks/restore-geoff-cloud.md).
-- [Create the encrypted cloud datasets](./runbooks/tank-cloud.md), grow the cluster volume or recover a key that fails to load.
+- [Create the encrypted cloud datasets](./runbooks/tank-cloud.md), grow the cluster volume or restore the key if it fails to load.
 - [Change infrastructure, switch the host, upgrade imp or rotate a credential](./runbooks/workflows.md).

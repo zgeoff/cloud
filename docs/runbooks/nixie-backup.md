@@ -14,7 +14,7 @@ Rehearse a restore on a scratch volume with impd unreachable. For a live restore
    ssh root@geoffcloud k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie stage-backup
    ```
 
-   If a set is waiting for the backup Job, publish it with steps 2 and 3, then return to step 1.
+   If a set is waiting for the backup Job, publish it with steps 2 and 3. Then return to step 1.
 
 2. Create a Job from the backup CronJob to publish the staged copy to R2.
 
@@ -33,16 +33,16 @@ Rehearse a restore on a scratch volume with impd unreachable. For a live restore
    ```
 
    Look for `backup.set_published` with your sequence. If another Job held the staging lock, check
-   that Job's log for the sequence. If a forget operation withdrew your set, look for
-   `backup.set_published` for the replacement. If publication failed, fix the reported problem and
-   stage a fresh set. A new Job skips sets with a receipt. In `nixie health`, use `last_upload_at`
-   to check when nixie last recorded a successful upload.
+   that Job's log for the sequence. If a forget operation withdrew your set, check for a
+   `backup.set_published` event for the replacement set. If publication failed, fix the reported
+   problem and stage a fresh set. A new Job skips sets with a receipt. To check when nixie last
+   recorded a successful upload, read `last_upload_at` in `nixie health`.
 
 ## Read the repositories from a workstation
 
-1. From the cloud checkout, define the helper in a shell with Bun, Docker access to the pinned
-   image, and 1Password CLI access to the `cloud` vault. Pass `nixie` for records or `nixie-keys`
-   for record keys.
+1. Define the helper in a shell from the cloud checkout. You need Bun, access to the pinned image
+   through Docker, and access to the `cloud` vault through the 1Password CLI. Pass `nixie` for
+   records or `nixie-keys` for record keys.
 
    ```bash
    nixie_restic() {
@@ -78,26 +78,27 @@ Rehearse a restore on a scratch volume with impd unreachable. For a live restore
    ```
 
    After a successful publication, expect one key snapshot and a data snapshot with matching
-   `set-<sequence>` and `publish-<number>` tags. Compare both tags when present because nixie can
-   reuse a sequence after a restore. If the key repository has extra snapshots or the newest key
-   snapshot lacks matching data, check the backup Job's log before relying on the pair.
+   `set-<sequence>` and `publish-<number>` tags. Compare both tags when both are present because
+   nixie can reuse a sequence after a restore. If you find extra key snapshots or cannot find a
+   data snapshot that matches the newest key snapshot, check the backup Job's log before relying
+   on the pair.
 
 ## Purge a forgotten item from old snapshots
 
-1. In the live nixie log, find a `backup.set_staged` event after the forget finished and a
-   `backup.set_published` event for the same sequence. If you cannot verify both events, use
-   [Back up now](#back-up-now) after the forget finishes. Check that the key repository holds one
-   snapshot, from that publication or a later one.
+1. Find a `backup.set_staged` event in the live nixie log from after the forget operation finished.
+   Find the `backup.set_published` event for the same sequence. If you cannot verify both events,
+   use [Back up now](#back-up-now) after the forget operation finishes. Check that the key repository
+   holds one snapshot from that publication or a later one.
 
-2. List the older data snapshots tagged `nixie`. Check each snapshot for `keys.db`.
+2. List the data snapshots tagged `nixie`. List the files in each snapshot that predates the forget
+   operation or that you cannot date.
 
    ```bash
    nixie_restic nixie snapshots --tag nixie --host nixie
    nixie_restic nixie ls <snapshot_id>
    ```
 
-   Record the IDs of snapshots that could still hold the forgotten item's key. Include each snapshot
-   with `keys.db` if the copy predates the forget operation or you cannot tell when it was made.
+   If you find `keys.db` in the listing, record the snapshot ID.
 
 3. Get the owner's approval for the exact IDs before you permanently delete those restore points and
    remove unreferenced data from the repository. Run the commands when the backup Job is idle and no
@@ -108,13 +109,13 @@ Rehearse a restore on a scratch volume with impd unreachable. For a live restore
      nixie_restic nixie prune --max-unused 0
    ```
 
-   Expect both commands to succeed. List the data snapshots again and confirm that every approved ID
-   is gone.
+   Expect both commands to succeed. List the data snapshots again and confirm that none of the
+   approved IDs remain.
 
 ## Test a restore
 
-Run these steps from the cloud revision that deployed the live restore configuration. Keep the live
-nixie running. Give the rehearsal pod a scratch claim and an unreachable impd URL because startup
+Run these steps from the cloud revision used to deploy the live restore configuration. Keep the
+live nixie running. Give the rehearsal pod a scratch claim and an unreachable impd URL because startup
 recovery can remove live sandboxes.
 
 1. Create the scratch claim.
@@ -146,9 +147,9 @@ recovery can remove live sandboxes.
    ssh root@geoffcloud k3s kubectl -n nixie logs job/<job_name> -c restore
    ```
 
-   Expect confirmation that nixie restored both databases. If the Job stalls or fails, check its
-   `fetch` log. If a concurrent backup removed the chosen key snapshot, the fetch container can
-   retry with the newer snapshot.
+   Look in the restore log for confirmation that nixie restored both databases. If the Job stalls
+   or fails, check its `fetch` log. If a concurrent backup removed the chosen key snapshot, the
+   fetch container can retry with the newer snapshot.
 
 4. Copy the live ConfigMap and set `imp.url` to an unreachable loopback port. Use the ConfigMap
    mounted by the live pod because Pulumi adds the `imp` section at deploy time.
@@ -170,7 +171,7 @@ recovery can remove live sandboxes.
      sed -n 's#^imp: {"url":"\([^"]*\)".*#\1#p'
    ```
 
-   Expect exactly `http://127.0.0.1:1`. If the check prints anything else or nothing, stop and clean
+   Expect exactly `http://127.0.0.1:1`. If you see any other output or see no output, stop and clean
    up.
 
 6. Start the rehearsal pod with the same image and the live Secret that unlocks the restored data.
@@ -200,4 +201,4 @@ recovery can remove live sandboxes.
    ssh root@geoffcloud k3s kubectl -n nixie delete pod/nixie-restore-check configmap/nixie-restore-check pvc/nixie-restore-check job/<job_name>
    ```
 
-   Expect Kubernetes to report each named resource deleted.
+   Confirm that Kubernetes reports each named resource as deleted.

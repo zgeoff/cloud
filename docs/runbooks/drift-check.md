@@ -1,10 +1,9 @@
 # The scheduled drift check
 
-If Discord reports drift or a failed check in prod, start with the host journal. Run the full check
-locally to compare live resources, including Onidel and Kubernetes, with the deployed code. Run the
-host check again after you fix drift, install credentials, or rotate them. See
-[Drift on either side of the apply](../architecture/deployment/pulumi-applies.md#drift-on-either-side-of-the-apply)
-for what each check reads.
+If you get a prod drift or failure alert, open the host journal. The host check compares live
+resources with recorded state and skips Onidel and Kubernetes. Run the full check locally against
+deployed code. Rerun the host check after you fix drift, install credentials, or rotate them. See
+[Drift on either side of the apply](../architecture/deployment/pulumi-applies.md#drift-on-either-side-of-the-apply).
 
 ## Respond to a Discord alert
 
@@ -23,8 +22,8 @@ for what each check reads.
    [The prod lease and the Pulumi update lock](../architecture/deployment/pulumi-applies.md#the-prod-lease-and-the-pulumi-update-lock).
 
 3. For drift, follow [Answer drift](#answer-drift). For a failed check, use the journal to diagnose
-   and fix the failure. Then [run the check by hand](#run-the-check-by-hand). If the journal reports
-   that the Discord post failed, read the check result above that error and restore delivery before
+   and fix the failure. Then [run the check by hand](#run-the-check-by-hand). If the Discord post
+   failed, read the check result above the Discord error in the journal and restore delivery before
    relying on alerts again.
 
 If a downloaded provider plugin cannot start on NixOS, check its interpreter. For a plugin that
@@ -46,7 +45,7 @@ the imp provider as an example. See
 
 2. If the live change is wrong, revert it at its source or restore the declared value with a manual
    apply. If you accept the live change, merge a PR that makes the code match it. Check the
-   `release` job after the merge. If it holds the apply, follow
+   `release` job after the merge. If the job holds the apply, follow
    [Answer a held run](./prod-apply.md#answer-a-held-run).
 3. If you apply by hand, follow [Apply by hand](./workflows.md#apply-by-hand). At the baseline
    check, account for every difference before proceeding. Review the refreshed preview. Run the
@@ -57,7 +56,8 @@ the imp provider as an example. See
    bun run ops:up -- --yes --refresh
    ```
 
-   Check drift again, record both results, and move `deployed/prod`.
+   Run `bun run drift` from the applied revision. Record both results. Move `deployed/prod` after
+   a clean check.
 
 4. [Run the check by hand](#run-the-check-by-hand). Expect a fresh `run-host-drift-check: no drift`
    line before you close the alert.
@@ -77,16 +77,16 @@ the imp provider as an example. See
    ```
 
    Look for `run-host-drift-check: no drift` from this run. If systemd skipped the service because
-   the credentials file is missing, [install the credentials](#set-up-the-check). If the run reports
-   drift or an error, follow [Respond to a Discord alert](#respond-to-a-discord-alert) using the
-   journal you opened.
+   the credentials file is missing, [install the credentials](#set-up-the-check). If you see drift
+   or an error, follow [Respond to a Discord alert](#respond-to-a-discord-alert) with the journal
+   you opened.
 
 To check when the timer last ran and when it will run next, use
 `bun run ops:host -- 'systemctl list-timers drift-check.timer --no-pager'`.
 
 ## Set up the check
 
-1. Create or verify these items in the 1Password vault `cloud`. Use these exact titles and fields.
+1. In the 1Password vault `cloud`, create or verify each item with the exact title and fields below.
 
    | Item                   | Fields                                              | Value or scope                                                                                |
    | ---------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -110,8 +110,8 @@ To check when the timer last ran and when it will run next, use
    [Tailscale trust credentials](https://tailscale.com/docs/reference/trust-credentials#scopes).
 
 2. Install the credentials from a checkout with access to the vault and root SSH on `geoffcloud`.
-   Keep the installed file on the host and never print its contents. The R2 credential and
-   passphrase together give access to the secrets in Pulumi state.
+   Keep the installed file on the host and never print its contents. You can read secrets in
+   Pulumi state with the R2 credential and passphrase together.
 
    ```bash
    bash scripts/install-drift-check-credentials.sh
@@ -133,5 +133,5 @@ To check when the timer last ran and when it will run next, use
    `pulumi-passphrase` or `alert-webhook`. Expect the installer to replace the credentials file. The
    service loads the updated file on its next run.
 3. [Run the check by hand](#run-the-check-by-hand) and confirm that the refresh runs with the new
-   credentials. Then revoke the old credential at its source. If you changed the webhook, use the
-   next drift or failure alert to confirm Discord delivery. A clean run sends no alert.
+   credentials. Then revoke the old credential at its source. If you changed the webhook, confirm
+   Discord delivery on the next drift or failure alert because a clean run sends no alert.

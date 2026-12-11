@@ -1,8 +1,8 @@
 # Restore geoff.cloud
 
 If a guest, database, host or cluster failed, follow its restore procedure. If a disk failed, start
-with [Recover a lost disk](./lost-disk.md). Get the owner's approval for the recovery point, outage
-and data the restore will replace before you change the live host. See
+with [Recover a lost disk](./lost-disk.md). Before changing the live host, get the owner's approval
+for your chosen recovery point, the outage and the data you will replace. See
 [Backup and recovery](../architecture/data/backup-and-recovery.md) for what each backup covers.
 
 ## 1. Restore imps from restic
@@ -14,12 +14,12 @@ and data the restore will replace before you change the live host. See
    `podman exec imp-host impz backup restore <name>`. If the name is in use, add `--as <spare_name>`
    so you can check the copy before switching over. For an empty host, run
    `podman exec imp-host impz backup restore --all`. If you are adding guests to an existing host,
-   check for duplicate names before using `--merge`. To restore an older backup, pass its UTC
+   check for duplicate names before using `--merge`. For an older backup, pass the backup's UTC
    timestamp with `--at <timestamp>`. Expect the restored guests to appear stopped in
    `podman exec imp-host impz ls`.
-3. Start a restored guest with `podman exec imp-host impz start <name>`. Check that it boots and can
-   read the recovered data. If you restored all guests onto a replacement pool, reconcile
-   credentials before reopening workloads as described in
+3. Start a restored guest with `podman exec imp-host impz start <name>`. Check that the guest boots.
+   Read the recovered data from inside the guest. If you restored all guests onto a replacement pool,
+   reconcile credentials before reopening workloads as described in
    [Recover a lost disk](./lost-disk.md#lose-vdb).
 
 ## 2. Roll impd's database back
@@ -40,10 +40,11 @@ the guest inventory. A revoked token can become valid again.
    ```
 
 2. Pause changes to the host and stop imp-host with `systemctl stop imp-host`. Check that its
-   container has stopped and `findmnt -rn -S tank/imp` prints nothing. Keep imp-host stopped until
-   the restore activates the matched generation because a generation switch can start the service.
-3. Run the restore on the host as root. The command replaces the live database, activates the
-   matched generation if needed and starts imp-host. Check the output for the generation and the
+   container has stopped. Run `findmnt -rn -S tank/imp` and expect no output. Keep imp-host stopped
+   until the restore activates the matched generation because a generation switch can start the
+   service.
+3. The restore command replaces the live database, activates the matched generation if needed and
+   starts imp-host. Run the restore on the host as root. Check the output for the generation and the
    path to the preserved database and secret files under `/root/imp-db-backups/pre-restore-*`.
 
    ```sh
@@ -64,40 +65,42 @@ the guest inventory. A revoked token can become valid again.
 ### Continue an interrupted database restore
 
 1. If the restore fails or the host reboots, stop imp-host again and confirm the container has
-   stopped. Check the last restore step and keep any saved directory from that attempt through the
-   retry. A reboot can start the selected boot generation and migrate the database that it finds.
-2. Inspect `tank/imp` while imp-host is stopped. If the script removed the WAL before it stopped but
-   had yet to rename `imp.sqlite.restore`, the old `imp.sqlite` can be missing its last committed
-   writes. Use the saved database and WAL together to recover those writes. After the rename, the
-   selected copy is in place. If impd started after the rename, it may have migrated the selected
-   copy.
+   stopped. A reboot can start the selected boot generation, and impd can migrate the database
+   it finds. Check the last restore step and keep any saved directory from that attempt through the
+   retry.
+2. Inspect `tank/imp` while imp-host is stopped. If the script stopped after removing the WAL and
+   before renaming `imp.sqlite.restore`, the old `imp.sqlite` may lack its last committed writes.
+   Use the saved database and WAL together to recover those writes. After the rename, the selected
+   copy is in place. If impd started after the rename, it may have migrated the selected copy.
 3. To finish the restore, unmount any copy of `tank/imp` left mounted by the interrupted run. Repeat
    the rollback with the original checked copy and its matching generation. Expect a successful
    restore and a fresh `pre-restore-*` directory.
-4. To undo the attempt, keep imp-host stopped. Mount `tank/imp` at a temporary directory as root.
+4. To undo the attempt, keep imp-host stopped. Restore the saved files by hand because the saved
+   directory lacks the `COPY-INFO` that `restore-impd-db` requires.
+   Mount `tank/imp` at a temporary directory as root.
    Move the interrupted database and its sidecar files aside. Install `imp.sqlite` and any saved
    `imp.sqlite-wal` from the first attempt's saved directory together under `db/`. Recover the saved
    secret values under `secrets/` with their original ownership and root-only access. Check SQLite
    integrity with the saved WAL present, then flush and unmount the dataset. Activate the original
    generation only after the original database is back in place. Expect impd to report the
-   pre-restore guest inventory. The saved directory lacks the `COPY-INFO` required by
-   `restore-impd-db`.
+   pre-restore guest inventory.
 
 ## 3. Roll the host back one generation
 
 1. On the host, list the generations and choose the last known good one. If the imp-host image
    differs, take a fresh database copy and check its applied migrations against those in the target
    image's imp release. Check both `kysely_migration` and `kysely_migration_durable` if present. If
-   you cannot confirm compatibility, [roll impd's database back](#2-roll-impds-database-back) to a
-   copy from the target image. `restore-impd-db` activates the generation if needed.
+   you cannot confirm compatibility, [restore a database copy from the target image](#2-roll-impds-database-back).
+   `restore-impd-db` activates that generation if needed. After the database restore, continue at
+   step 3.
 
    ```sh
    nix-env -p /nix/var/nix/profiles/system --list-generations
    ```
 
-2. If the target can read the current database, select and activate it as root on `geoffcloud`.
-   Activating a generation can restart services. Keep access to the Onidel console during the
-   switch. Expect the target generation to be current.
+2. Activating a generation can restart services. Keep access to the Onidel console during the
+   switch. If the target generation can read the current database, select and activate that
+   generation as root on `geoffcloud`. Expect the target generation to be current.
 
    ```sh
    nix-env -p /nix/var/nix/profiles/system --switch-generation <generation> &&
@@ -110,14 +113,14 @@ the guest inventory. A revoked token can become valid again.
 
 ## 4. Recover a lost disk
 
-Identify the failed disk, recover or replace it, and check which stores survived by following
-[Recover a lost disk](./lost-disk.md). If k3s is intact on the pool, verify the cluster identity
+Follow [Recover a lost disk](./lost-disk.md) to identify the failed disk, recover or replace it, and
+check which stores survived. If k3s is intact on the pool, verify the cluster identity
 before you use its existing kubeconfig.
 
 ## 5. Rebuild the cluster
 
-Rebuild the cluster after losing k3s state. If the pool is missing or damaged, recover its storage
-first with [Recover a lost disk](./lost-disk.md).
+Rebuild the cluster after losing k3s state. [Recover storage](./lost-disk.md) first only if the
+pool is missing or damaged.
 
 1. If the replacement k3s volume is empty,
    [bootstrap k3s on the mounted replacement volume](./lost-disk.md#lose-vdb). On the host, run
@@ -129,8 +132,8 @@ first with [Recover a lost disk](./lost-disk.md).
 3. Pause concurrent applies and record the expected loss in the
    [pre-apply drift check](./prod-apply.md#apply-by-hand). Confirm that the old cluster is gone
    before setting `PULUMI_K8S_DELETE_UNREACHABLE`, because Pulumi can discard state for objects
-   whose cluster it cannot reach. Build the SDK and preview with the flag from the approved
-   revision. Expect Pulumi to recreate the missing cluster objects. Stop if the plan includes
+   whose cluster it cannot reach. From the approved revision, build the SDK and preview with the
+   flag. Expect Pulumi to recreate the missing cluster objects. Stop if the plan includes
    unrelated changes.
 
    ```sh
@@ -146,8 +149,8 @@ first with [Recover a lost disk](./lost-disk.md).
    PULUMI_K8S_DELETE_UNREACHABLE=true bun run ops:up -- --refresh
    ```
 
-5. Preview again with `bun run ops:preview -- --refresh --diff`, without the recovery flag. If the
-   preview still shows a change to a service-account token Secret, review and apply it with
+5. With the recovery flag unset, preview again with `bun run ops:preview -- --refresh --diff`. If
+   you still see a change to a service-account token Secret, review and apply the change with
    `bun run ops:up -- --refresh`. Expect the next refreshed preview to show zero changes. Run
    `bun run ops:store-nixie-verify-kubeconfig` to replace nixie's verification kubeconfig for the
    new cluster.
@@ -173,9 +176,9 @@ live restore Job.
 1. Scale `deployment/pepys-ingest`, `statefulset/pepys-host` and `deployment/pepys-s2` in the
    `pepys` namespace to zero. Leave Garage running. Suspend the backup CronJob and wait for any
    active backup to finish. Keep ingest stopped until you verify the replay.
-2. Give the recovery client read access to R2 and read and write access to Garage. Reach Garage from
-   the workstation through a local port-forward to `svc/pepys-garage` in `pepys`. Use `rclone copy`
-   from each backed-up R2 prefix into the corresponding empty Garage bucket. The
+2. Give the recovery client read access to R2 and read and write access to Garage. From the
+   workstation, connect to Garage through a local port-forward to `svc/pepys-garage` in `pepys`. Use
+   `rclone copy` from each backed-up R2 prefix into the corresponding empty Garage bucket. The
    [Pepys backup](./pepys-backup.md) uses a read-only Garage key to copy from Garage to R2. Run
    `rclone check --download` on the same paths and resolve any differences before restarting
    s2-lite.

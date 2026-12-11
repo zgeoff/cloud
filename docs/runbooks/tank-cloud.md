@@ -1,6 +1,6 @@
 # Manage the encrypted cloud datasets
 
-If an imported replacement pool lacks `tank/cloud`, create the datasets yourself because NixOS expects them to exist. Grow the cluster's volume when `/var/lib/rancher` runs low on space. If the host boots but cannot unlock its storage, restore the key before starting the services. See [host storage](../architecture/data/host-storage.md) for how the host unlocks and mounts the datasets.
+If an imported replacement pool lacks `tank/cloud`, create the datasets because NixOS expects them to exist. Grow the cluster's volume when `/var/lib/rancher` runs low on space. If the host boots but cannot unlock its storage, restore the key before starting the services. See [host storage](../architecture/data/host-storage.md) for how the host unlocks and mounts the datasets.
 
 ## Create the datasets
 
@@ -39,13 +39,13 @@ Work as root on `geoffcloud`. If the pool contains `tank/cloud`, inspect the exi
 
    Expect `TYPE="ext4"` and `LABEL="rancher"`.
 
-4. Follow the mount and recovery steps in [Lose the data disk](./lost-disk.md#lose-vdb). Create the source directories for the bind mounts on the mounted filesystems. For k3s to start normally, its CA certificate and SQLite datastore must exist.
+4. Follow [Lose the data disk](./lost-disk.md#lose-vdb). Create the source directories for the bind mounts on the mounted filesystems. Before starting k3s, restore its CA certificate and SQLite datastore.
 
 ## Grow the rancher zvol
 
 Grow the filesystem online as root on `geoffcloud`. Leave room for imp guests when you increase the volume's reservation.
 
-1. Check that `/var/lib/rancher` uses ext4 and that the first two commands show the same device path. Record the filesystem size, volume size and available pool space.
+1. Check that `/var/lib/rancher` uses ext4. Compare the device paths in the first two commands' output and confirm they match. Record the filesystem size, volume size and available pool space.
 
    ```bash
    findmnt -n -o SOURCE,FSTYPE --mountpoint /var/lib/rancher
@@ -76,15 +76,15 @@ Grow the filesystem online as root on `geoffcloud`. Leave room for imp guests wh
 
    Expect a larger filesystem in the `Size` column.
 
-4. Measure the space impd can use for guests and images.
+4. Calculate guest space at the image eviction threshold.
 
    ```bash
    zfs list -Hp -o used,avail tank/imp
    ```
 
-   Add the two byte counts. Multiply the sum by `(95 - IMP_IMAGE_EVICT_HIGH_PERCENT) / 100` for the space above impd's 5% reserve when eviction begins. Multiply it by `(IMP_IMAGE_EVICT_HIGH_PERCENT - IMP_IMAGE_EVICT_LOW_PERCENT) / 100` for the amount an eviction aims to free. impd can free less if too few images qualify.
+   Add `used` and `avail` to get the capacity in bytes. Multiply the capacity by `(100 - IMP_IMAGE_EVICT_HIGH_PERCENT) / 100` to get the free space when eviction starts. To find the space available to guests, subtract impd's reserve from that free space. The reserve is the larger of 5 GiB and 5% of capacity. impd aims to free `(IMP_IMAGE_EVICT_HIGH_PERCENT - IMP_IMAGE_EVICT_LOW_PERCENT) / 100` of capacity. impd can free less if too few images qualify.
 
-5. Update the capacity figures beside the eviction settings in `nixos/hosts/geoffcloud/configuration.nix` in a pull request. If eviction starts with less than 20 GiB above the reserve, lower the high setting until a builder's 20 GiB disk fits. Lower the low setting by the same number of points to preserve the gap.
+5. Open a pull request to update the capacity figures beside the eviction settings in `nixos/hosts/geoffcloud/configuration.nix`. If eviction starts with less than 20 GiB above the reserve, lower the high setting until a builder's 20 GiB disk fits. Lower the low setting by the same number of percentage points to preserve the gap.
 
 ## If the key fails to load at boot
 
@@ -114,9 +114,9 @@ Grow the filesystem online as root on `geoffcloud`. Leave room for imp guests wh
    systemctl start k3s.service imp-host.service atc-daemon.service imp-host-dns-token.path
    ```
 
-   Expect to see the dataset mounts and bind mounts. When you start imp-host, the host retries unlocking `tank/imp` separately.
+   Expect the dataset mounts and bind mounts. When you start imp-host, the host retries unlocking `tank/imp` separately.
 
-3. If the preview service was running before the unlock failed, run `systemctl start preview.service`. If the impd tunnel connector was running, run `systemctl start cloudflared-impz.service`. Expect each service you start to become `active`.
+3. If preview was running before the unlock failed and is now stopped, run `systemctl start preview.service`. If the impd tunnel connector was running before the failure and is now stopped, run `systemctl start cloudflared-impz.service`. Expect `active` for each service you start.
 
 4. [Check the mounts and services](#switch-and-check). If a key is still unavailable, read the journal for `tank-cloud-key.service` or `imp-dataset-key.service`.
 
@@ -134,7 +134,7 @@ Run these checks as root on `geoffcloud` after a [host switch](./workflows.md#sw
    done
    ```
 
-   Expect both keys to be `available` and a mount for each path. Expect ZFS for the secrets and backups and the same ext4 device for `/var/lib/rancher` and the bind at `/etc/rancher`. If a key is unavailable, [recover the unlock](#if-the-key-fails-to-load-at-boot). If both keys are available and a mount is missing, run `systemctl start tank-cloud.target` and check again.
+   Expect both keys to be `available` and a mount for each path. Expect ZFS for the secrets and backups and the same ext4 device for `/var/lib/rancher` and the bind at `/etc/rancher`. If a key is unavailable, [follow the key recovery steps](#if-the-key-fails-to-load-at-boot). If both keys are available and a mount is missing, run `systemctl start tank-cloud.target` and check again.
 
 2. Check the services and the cluster.
 

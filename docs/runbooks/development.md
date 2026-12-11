@@ -2,7 +2,7 @@
 
 Set up a local checkout to work on geoff.cloud. To preview production, you need access to the
 `cloud` vault and a machine that can reach the k3s API. If you change shared topology data or
-maintain the Onidel provider, run the checks for that change before opening a pull request. See the
+maintain the Onidel provider, run the checks linked below before opening a pull request. See the
 [architecture overview](../architecture/overview.md) for how cloud fits together.
 
 ## Set up a checkout
@@ -29,8 +29,8 @@ maintain the Onidel provider, run the checks for that change before opening a pu
    `OP_SERVICE_ACCOUNT_TOKEN` to the token for an account with read access to the vault. See
    [Identity and credentials](../architecture/network/identity-and-credentials.md).
 
-2. Use a checkout on `home-pc`, where you can reach the production k3s API over Tailscale. If you
-   work elsewhere, arrange access to `home-pc` with the maintainer. See the
+2. To reach the production k3s API over Tailscale, use a checkout on `home-pc`. If you work
+   elsewhere, arrange access to `home-pc` with the maintainer. See the
    [tailnet grants](../architecture/network/traffic.md#tailnet-ingress-and-host-ports).
 
 3. Build the Onidel TypeScript SDK from the repo root.
@@ -61,8 +61,8 @@ maintain the Onidel provider, run the checks for that change before opening a pu
 
 ## Change shared topology data
 
-Follow the [topology package instructions](../../packages/topology/README.md#change-shared-topology-data)
-to update shared settings, regenerate the exposure reference and run the checks.
+Update the shared settings, regenerate the exposure reference and run the checks. Follow the
+[topology package instructions](../../packages/topology/README.md#change-shared-topology-data).
 
 ## Maintain the Onidel provider
 

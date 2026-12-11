@@ -1,7 +1,7 @@
 # Release changes in cloud
 
-Dispatch the release check if you want to update an upstream dependency before the next scheduled
-run. Review the bump before you merge, or hold or reject a release that needs more work. For Pepys,
+To update an upstream dependency before the next scheduled run, dispatch the release check.
+Review the bump before you merge, or hold or reject a release that needs more work. For Pepys,
 update the packages in the same pull request as the host binary pin, then verify the deployed image
 and its consumers. See [Release pins](../architecture/deployment/release-pins.md) for how cloud
 builds, pins and merges releases.
@@ -14,14 +14,14 @@ builds, pins and merges releases.
    and its private key as `RELEASE_CHECK_APP_PRIVATE_KEY`. The release check and release bump merge
    workflows use these secrets to mint their tokens.
 3. Save the same two secrets in the `release` environment. On a `Main` push run that pins an image,
-   check that `pin-atc-gateway-images` mints the app token. In a release check that finds a bump,
+   check that `pin-atc-gateway-images` mints the app token. When the release check finds a bump,
    check that the bump job mints its token too.
 
 ## Run the release check
 
-1. Before dispatching for a new Nixie or imp release, check npm for the packages that cloud locks
-   with that release. Run the commands for the dependency you are updating. Substitute the version
-   without its leading `v`. Wait until each command prints that version.
+1. Check npm only for Nixie and imp. Use the version number without the leading `v` in place of
+   `<version>`. For Nixie, run both `@heynixie` commands. For imp, run the `@impz` command. Rerun
+   the commands until each prints the version.
 
    ```sh
    npm view @heynixie/contract@<version> version
@@ -29,8 +29,8 @@ builds, pins and merges releases.
    npm view @impz/pulumi@<version> version
    ```
 
-2. Dispatch the release check on `main` and open the new run. Check its summary for the intended
-   bump and its bump job for the pull request.
+2. Dispatch the release check on `main` and open the new run. Check the run summary for the intended
+   bump. Check the bump job for the pull request.
 
    ```sh
    gh workflow run release-check.yml --ref main
@@ -51,10 +51,11 @@ a bump before it merges, [hold it for review](#hold-or-reject-a-bump).
 1. To hold the current release for review, add `needs-review` to its pull request. Check that the
    label is present. The merge workflow honours the hold even if `auto-merge` is still present. The
    release check keeps the hold when it rebuilds the same bump.
-2. To reject the current release, close the pull request at the head of its `release-check/` branch.
+2. To reject the current release, close the pull request from its `release-check/` branch.
    Keep the branch on GitHub so the next run can recognise the rejection.
-3. When a later release appears, check the pull request and its labels again. A new release can
-   clear the hold or open another pull request. Deleting the branch also clears the rejection.
+3. When a later release appears, check the pull request and its labels again. The release check can
+   clear the hold or open another pull request for the new release. To clear a rejection, you can
+   also delete the branch.
 
 ## Review a bump
 
@@ -63,16 +64,16 @@ a bump before it merges, [hold it for review](#hold-or-reject-a-bump).
    For a Nixie migration, follow the backup steps in
    [Deploy or upgrade](./nixie.md#deploy-or-upgrade) before merging. For Pepys, follow
    [Bump the Pepys release](#bump-the-pepys-release).
-2. Confirm that the head still pins the release you reviewed and that its checks passed. A later
-   release can replace the head of an open bump. If the bump needs a manual merge, merge the
-   reviewed head.
+2. Check that the head commit pins the release you reviewed and that the checks passed on that
+   commit. When you merge by hand, pass `--match-head-commit <reviewed_commit>` to `gh pr merge`
+   so GitHub refuses the merge if the head commit has changed.
 3. After the pull request merges, follow its rollout steps. If the bump changed stack pins,
    [check the production apply](./prod-apply.md#read-a-run). If the bump changed atc gateway build
    pins, [check the gateway image rollout](#the-atc-gateway-images).
 
 ## The atc-gateway images
 
-1. After the atc build pin merges, open the `Main` push run that includes it. Check `store-images`
+1. After the atc build pin merges, open the `Main` push run for the merge. Check `store-images`
    for the published gateway and backup images. If publishing or opening the pull request failed,
    fix the cause and rerun the failed jobs of that push run.
 
@@ -80,18 +81,18 @@ a bump before it merges, [hold it for review](#hold-or-reject-a-bump).
    gh run rerun <run_id> --failed
    ```
 
-2. Open the image pin pull request from `release-check/atc-gateway-images`. Check that it pins the
-   intended gateway and backup images. If it needs a manual merge, follow
+2. Open the pull request from `release-check/atc-gateway-images`. Check that the pull request pins
+   the intended gateway and backup images. If you need to merge it by hand, follow
    [Review a bump](#review-a-bump).
 3. After the image pin merges,
    [check the production apply](./prod-apply.md#the-images-an-apply-ships). Check the running
-   gateway before you switch the host to the new daemon, as
-   [the atc rollout](./agent-image.md#roll-out-an-atc-release) describes.
+   gateway before you switch the host to the new daemon. Follow
+   [the atc rollout](./agent-image.md#roll-out-an-atc-release).
 
 ## Pin a release by hand
 
 1. From the root of a clean contributor branch based on current `main`, run the pin command. Expect
-   the command to update the registered pins, their associated locks and the pin table as needed.
+   updates to the registered pins, their lock files and the pin table as needed.
 
    ```sh
    bun scripts/release/run-release-pin.ts <dependency> <version>
@@ -118,8 +119,8 @@ a bump before it merges, [hold it for review](#hold-or-reject-a-bump).
 2. In the same pull request, set each `@pepys/*` version in `deploy/pepys/package.json` to match the
    host release. Check the `@pepys/*` peer dependency ranges of the pinned `@boxxy/pepys` plug-in.
    If a range excludes the target version, choose a plug-in release that accepts that version.
-3. Refresh the lock in `deploy/pepys` and check the deployment from the repo root. Expect the lock
-   to resolve the new package versions and the check to exit successfully.
+3. Refresh the lock in `deploy/pepys` and check the deployment from the repo root. Expect the new
+   package versions in the lock file. Expect the deployment check to pass.
 
    ```sh
    (cd deploy/pepys && bun install)

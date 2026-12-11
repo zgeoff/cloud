@@ -8,9 +8,9 @@ for the request path.
 
 ## Set up Connect
 
-1. In [1Password](https://www.1password.dev/connect/get-started), set up the Connect server
-   `imp-connect` with access to the `imp` vault. Create a token with read access only to that vault.
-   You need the server's credentials file and a token issued for that server.
+1. In [1Password](https://www.1password.dev/connect/get-started), set up `imp-connect` for the
+   `imp` vault. Use the server's credentials file for Connect. Issue a read-only token for
+   `imp-connect` scoped to that vault. The broker uses the token from impd's `op-connect` secret.
 2. Store the file as `onepassword-connect-credentials/1password-credentials.json` in `cloud`. Store
    the token as `onepassword-connect-token/credential`. Copy both items to `cloud-deploy` with the
    same item and field names.
@@ -20,7 +20,7 @@ for the request path.
    ssh root@geoffcloud podman exec imp-host impz secret ls < /dev/null
    ```
 
-   If the secret is missing, add it before you apply. Pulumi imports it by name.
+   If the secret is missing, add it before you apply because Pulumi imports `op-connect` by name.
 
    ```bash
    (
@@ -34,24 +34,24 @@ for the request path.
 
    List the secrets again. Expect `op-connect` with upstream `http://10.88.0.1:18081`.
 
-4. Follow [Apply by hand](./prod-apply.md#apply-by-hand). Expect Pulumi to deploy Connect and adopt
-   the impd secret on a first apply.
-5. For a test imp that needs access, run `impz grant <imp_name> op-connect` in `imp-host`. The grant
-   lets that imp read the `imp` vault. Run the access checks below.
+4. Follow [Apply by hand](./prod-apply.md#apply-by-hand). On the first apply, expect Pulumi to
+   deploy Connect and adopt the impd secret.
+5. To let a test imp read the `imp` vault, run `impz grant <imp_name> op-connect` in `imp-host`.
+   [Check access from that imp](#check-from-a-granted-imp).
 
 ## Rotate credentials
 
-1. For a token rotation,
+1. To rotate the token,
    [issue a read-only replacement](https://www.1password.dev/connect/manage-connect#manage-access-tokens)
-   for the `imp` vault. For a credentials file rotation, use a token issued for the replacement
-   server if the server changes.
-2. Replace each changed value in both vaults. Manual applies read `cloud`. The production workflow
-   reads `cloud-deploy` and can restore an old value left there.
+   for the `imp` vault. If you change servers while rotating the credentials file, use a token
+   issued for the replacement server.
+2. Replace each changed value in both vaults. Use `cloud` when you apply by hand. The production
+   workflow reads from `cloud-deploy` and can restore an old value you leave there.
 3. Follow [Apply by hand](./prod-apply.md#apply-by-hand). Expect the drift check and preview to show
    the intended rotation. A token update preserves grants when the binding stays the same. A file
    update replaces the Kubernetes Secret and rolls the Deployment.
-4. [Check from a granted imp](#check-from-a-granted-imp). After the read succeeds, retire the
-   superseded credentials in 1Password.
+4. [Check from a granted imp](#check-from-a-granted-imp). After the read succeeds, retire the old
+   credentials in 1Password.
 
 ## Check the NetworkPolicy
 
@@ -72,10 +72,10 @@ Run these steps on `geoffcloud` as root.
      --image=curlimages/curl:8.11.1 -- curl -sS -m 5 http://10.43.82.198:8000/heartbeat
    ```
 
-   Expect curl to fail to connect or time out. A pod startup or image pull error leaves this check
-   incomplete.
+   Expect curl to fail to connect or time out. If you get a pod startup or image pull error, the
+   check is incomplete.
 
-3. Call the same endpoint from the host.
+3. Call the Connect heartbeat endpoint from the host.
 
    ```sh
    curl -sS -m 5 -o /dev/null -w '%{http_code}\n' http://10.43.82.198:8000/heartbeat

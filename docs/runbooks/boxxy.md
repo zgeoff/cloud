@@ -1,8 +1,8 @@
 # Operate the boxxy server
 
-Connect boxxy to atc, worker sessions, GitHub and Pepys. Reach the owner listener when you use the
-boxxy CLI to register an MCP client or a notice session. To recover the store, stop the server and
-keep other jobs off its volume until you finish the restore. See
+Connect boxxy to atc, worker sessions, GitHub and Pepys. Use the owner listener to register an MCP
+client or a notice session with the boxxy CLI. To recover the store, stop the server and keep other
+jobs off its volume until you finish the restore. See
 [Identity and credentials](../architecture/network/identity-and-credentials.md) for how boxxy
 authenticates and [Backup and recovery](../architecture/data/backup-and-recovery.md) for what the
 backups contain.
@@ -18,10 +18,11 @@ backups contain.
 3. In the geoffcloud daemon config under `nixos/hosts/geoffcloud/`, grant the principal
    `service:boxxy` only the `geoffcloud` target. If you changed the grant, land it and
    [switch the host](./workflows.md#switch-the-host) before you start a boxxy session.
-4. [Preview and apply](./workflows.md#change-infrastructure) the token wiring. Expect the gateway to
-   roll onto its new service-token Secret. If boxxy is running, expect its StatefulSet to roll too.
-5. Once boxxy is deployed, run an item that starts a session on `geoffcloud`. Expect the session to
-   start and report back to boxxy.
+4. [Preview and apply](./workflows.md#change-infrastructure) the token change. Expect a gateway
+   rollout that uses the new service-token Secret. If boxxy is running, expect a StatefulSet rollout
+   too.
+5. After deploying boxxy, run an item that starts a session. Check that boxxy starts the session on
+   `geoffcloud` through the atc gateway.
 
 ## Deploy the first time
 
@@ -32,8 +33,8 @@ backups contain.
    reference in `.env`. Use the same reference for boxxy and the impd broker. To enable backups,
    prepare all five `BOXXY_RESTIC_*` and `BOXXY_R2_*` references together and set
    `atcGateway.backupImage`.
-3. Prepare the repo sources and any credential for cloning private repos using steps 1–3 of
-   [Add a repository](#add-a-repository). Set `boxxy` in `infra/Pulumi.prod.yaml` with the tested
+3. Follow steps 1–3 of [Add a repository](#add-a-repository) to prepare the repo sources and any
+   credential for cloning private repos. Set `boxxy` in `infra/Pulumi.prod.yaml` with the tested
    image digest, and set `runner` and `spawn.target` to `geoffcloud`. Use an empty
    `atc.trustedFolders` map for git sources. See
    [Release pins](../architecture/deployment/release-pins.md) to find the image.
@@ -47,8 +48,8 @@ backups contain.
 2. Preview and apply the worker token from `boxxy-worker-token` in both deploy vaults. In the plan,
    check that boxxy and the impd secret `boxxy` take the same token and that `atc-cloud` can grant
    that secret.
-3. Check the binding and grant on the host. Expect the broker to forward `boxxy.imp.internal`
-   through the `boxxy` binding to the worker relay with identity enabled. Expect `atc-cloud` to list
+3. On the host, check that the broker uses the `boxxy` binding to forward requests for
+   `boxxy.imp.internal` to the worker relay with identity enabled. Check that `atc-cloud` lists
    `boxxy` as grantable.
 
    ```sh
@@ -56,15 +57,16 @@ backups contain.
    bun run ops:host -- 'podman exec imp-host impz token ls'
    ```
 
-4. Run a boxxy item. Expect its worker session to report its attempt through the broker.
+4. Run a boxxy item and check that boxxy accepts the worker's attempt report. The broker adds the
+   worker token and signed imp identity.
 
 ## Rotate a token
 
 1. Update the token's item in `cloud` and `cloud-deploy`. When you rotate the worker token, keep its
    broker binding so existing grants still work.
-2. [Apply by hand](./workflows.md#apply-by-hand). Expect the baseline check and preview to show the
-   boxxy token Secret and rollout. For a worker token, expect an update to the impd secret. For
-   either atc token, expect the gateway's service-token Secret and rollout. Proceed only when the
+2. [Apply by hand](./workflows.md#apply-by-hand). In the baseline check and preview, look for the
+   boxxy token Secret and rollout. For a worker token, look for an update to the impd secret. For
+   either atc token, look for the gateway's service-token Secret and rollout. Proceed only when the
    differences match the rotation.
 3. After the apply, expect zero drift. Repeat the worker, gateway or notice check for the token you
    rotated.
@@ -77,8 +79,8 @@ Add a worker issuer for impd on another host. After you rotate geoffcloud's own 
 1. On the other host, export the public trust document with `impz identity jwks`. Put it in
    `deploy/boxxy/issuers/<issuer>.json`, using the issuer in the document for the filename. Reserve
    `geoffcloud.json` for the document Pulumi reads from the cloud host.
-2. Run `bun run ops:preview` and land the change. Expect the `boxxy-issuers` ConfigMap to be
-   replaced and the StatefulSet to roll onto it after the apply.
+2. Run `bun run ops:preview` and land the change. After the apply, expect a replacement
+   `boxxy-issuers` ConfigMap and a StatefulSet rollout that uses it.
 3. Run a worker session from that issuer. Expect boxxy to accept its session and hook calls once the
    broker supplies the worker token and the signed identity for `boxxy.imp.internal`.
 
@@ -98,12 +100,12 @@ Add a worker issuer for impd on another host. After you rotate geoffcloud's own 
    ATC_GIT_CLONE_CHECK_REPO='<owner>/<repo>' bun scripts/install-atc-git-clone-token.ts
    ```
 
-   Expect the host check to confirm read access. If the installer changed the file, get approval and
-   restart `atc-daemon` so it reads the new credential.
+   Check the installer's output for confirmation of read access from the host. If the installer
+   changed the file, get approval and restart `atc-daemon` so it reads the new credential.
 
 4. If `boxxy.github` is enabled, give the boxxy GitHub App access to the repo. If the repo uses the
-   review gate, give the noslop App access too. Preview and apply the stack change, then run an item
-   for that repo and verify that the workspace clones.
+   review gate, give the noslop App access too. Preview and apply the stack change. Then run an
+   item for that repo and check that the workspace contains the cloned repo.
 
 ## Connect Pepys
 
@@ -111,14 +113,15 @@ Add a worker issuer for impd on another host. After you rotate geoffcloud's own 
    signing item, `boxxy-pepys-signing`, for `PEPYS_BOXXY_SIGNING_SECRET` and
    `BOXXY_PEPYS_SIGNING_SECRET` in each deploy vault.
 2. Set `boxxy.pepys.environment` in `infra/Pulumi.prod.yaml` to the deployment environment whose
-   events you want in the stage-time report. Preview and apply. Expect the boxxy pod to roll with
-   the Pepys addresses and signing credential.
-3. Advance a boxxy item and check that Pepys receives its facts and that boxxy can read its reports.
+   events you want in the stage-time report. Preview and apply. Expect a new boxxy pod with the
+   Pepys addresses and signing credential.
+3. Advance a boxxy item. Check that Pepys receives the item's facts and that boxxy can read the
+   Pepys reports.
    See [Event ingest and queries](../architecture/data/event-ingest-and-queries.md#boxxy-facts).
 
 ## Turn on the review gate
 
-1. Install the boxxy and noslop GitHub Apps on the repos in `boxxySpawnRepos`. Ensure that the
+1. Install the boxxy and noslop GitHub Apps on the repos in `boxxySpawnRepos`. Check that the
    `BOXXY_GITHUB_APP_*` and `NOSLOP_GITHUB_APP_*` references in `.env` resolve in both deploy
    vaults. Enable `boxxy.github` in `infra/Pulumi.prod.yaml` so the gate can read pull request
    changes.
@@ -138,7 +141,7 @@ Add a worker issuer for impd on another host. After you rotate geoffcloud's own 
        requireScopedAgent: true
    ```
 
-4. Preview and apply. Expect the StatefulSet to roll with the review policy and both Apps'
+4. Preview and apply. Expect the StatefulSet to roll out with the review policy and both Apps'
    credentials. Run a review round and check that the noslop App posts its check on the pull
    request's head commit.
 
@@ -158,9 +161,9 @@ Add a worker issuer for impd on another host. After you rotate geoffcloud's own 
 1. Set `boxxy.publicDoor.publicURL` to the HTTPS origin in `infra/Pulumi.prod.yaml`. Set
    `trustForwardedFrom` to `[127.0.0.1]` for the tunnel sidecar. Preview the tunnel, DNS and Access
    changes and get the owner's review.
-2. Land the change and [answer the held apply](./prod-apply.md#answer-a-held-run). Expect OAuth
-   discovery to respond at the public origin and unauthenticated calls to `/mcp` to require
-   authentication.
+2. Land the change and [answer the held apply](./prod-apply.md#answer-a-held-run). Check that OAuth
+   discovery responds at the public origin and that a call to `/mcp` without a bearer token returns
+   `401`.
 3. [Reach the owner listener](#reach-the-owner-listener) and run `boxxy auth enroll`. Open the
    returned link, complete the Cloudflare Access sign-in and save the passkey.
 4. Register the MCP client's callback with
@@ -176,9 +179,11 @@ Add a worker issuer for impd on another host. After you rotate geoffcloud's own 
 2. Add the client name and digest under `boxxy.publicDoor.serviceClientDigests` in
    `infra/Pulumi.prod.yaml`. Preview and apply. Expect a new version of the `boxxy-service-tokens`
    ConfigMap and a pod rollout.
-3. From the client, use its secret to sign in at the public `/mcp` URL and make a read call. To
-   revoke the client, remove its digest and apply. If you remove the field with the final digest,
-   expect the plan guard to hold the ConfigMap deletion.
+3. Request an access token from `/oauth2/token` with the `client_credentials` grant and scope `read`.
+   Use HTTP Basic authentication with client ID `service:<client_name>` and the client's secret.
+   Send the access token as a bearer token on a read call to `/mcp`. To revoke the client, remove
+   its digest and apply. If you remove the field with the final digest, expect the plan guard to
+   hold the ConfigMap deletion.
 
 ## Send notices to the owner
 
@@ -188,8 +193,8 @@ Add a worker issuer for impd on another host. After you rotate geoffcloud's own 
 2. Generate a separate `atcs_` token as in
    [Register boxxy with the atc gateway](#register-boxxy-with-the-atc-gateway). Store it as the
    `credential` of `boxxy-atc-notice-token` in both deploy vaults and reference it as
-   `BOXXY_ATC_NOTICE_TOKEN` in `.env`. Preview and apply. Expect the gateway to load the
-   message-only client and boxxy to load the same token.
+   `BOXXY_ATC_NOTICE_TOKEN` in `.env`. Preview and apply. Check that the gateway loads the
+   message-only client and that boxxy loads the same token.
 3. Find the destination session in `atc_sessions_list` through the gateway.
    [Reach the owner listener](#reach-the-owner-listener). Register the session with the full gateway
    ID, then check the registration.
@@ -202,9 +207,8 @@ Add a worker issuer for impd on another host. After you rotate geoffcloud's own 
    Expect the same ID. Owner MCP clients can register and check the ID with `notices_register` and
    `notices_show`.
 
-4. Check receipt in the destination session the next time boxxy sends a hold notice. To move
-   delivery to another session, register its gateway ID. The change takes effect on the next send
-   attempt.
+4. Check that the destination session receives the next hold notice boxxy sends. To send notices
+   to another session, register its gateway ID. Boxxy uses that ID on the next send attempt.
 
 ## Back up now
 
@@ -214,18 +218,18 @@ Add a worker issuer for impd on another host. After you rotate geoffcloud's own 
    bun run ops:host -- 'k3s kubectl -n boxxy create job --from=cronjob/boxxy-backup boxxy-backup-manual-$(date +%s)'
    ```
 
-2. Check the job's logs for restic's saved snapshot ID. Confirm the Job reached `Complete` before
-   using that snapshot.
+2. Find the snapshot ID that restic logged for the Job. Check that the Job reached `Complete`
+   before you use the snapshot.
 
 ## Restore from a backup
 
 When you restore a snapshot, you replace the live databases with their saved copies and lose changes
-made since the snapshot. If you restore the public sign-in database, you lose changes to it as well.
-Get the owner's approval. If you need to keep the current state,
+made since the snapshot. If you include the public sign-in database in the restore, you lose changes
+to that database too. Get the owner's approval. If you need to keep the current state,
 [back up the current store](#back-up-now) before you restore.
 
-1. Pause boxxy deploys and manual backups for the restore. Suspend the `boxxy-backup` CronJob and
-   wait for any active Job that mounts the store to finish.
+1. Pause boxxy deploys and manual backups. Suspend the `boxxy-backup` CronJob and wait for any
+   active Job that mounts the store to finish.
 
    ```sh
    bun run ops:host -- "k3s kubectl -n boxxy patch cronjob/boxxy-backup -p '{\"spec\":{\"suspend\":true}}'"
@@ -245,8 +249,8 @@ Get the owner's approval. If you need to keep the current state,
    If the wait reports that it cannot find the pod, check with
    `kubectl get pod boxxy-0 --ignore-not-found` in the `boxxy` namespace. Expect no output.
 
-4. Submit the restore manifest through stdin. Use the returned job name to check its logs and
-   status.
+4. Submit the restore manifest through stdin. Use the returned job name to check the Job's logs
+   and status.
 
    ```sh
    bun run ops:host -- 'k3s kubectl create -f -' < '<restore_manifest>'
@@ -257,9 +261,9 @@ Get the owner's approval. If you need to keep the current state,
    Wait for `Complete`. If the Job fails, keep the server stopped and inspect the logs before you
    retry. A failed copy can leave the volume partly restored.
 
-5. Scale the StatefulSet back to one and wait for rollout. Reach the owner listener and verify the
-   recovered state. If the snapshot included the public door database, check sign-in too. After
-   verification, restore the CronJob's previous suspension setting and resume deploys.
+5. Scale the StatefulSet back to one replica and wait for the rollout. Check the recovered state
+   through the owner listener. If the snapshot included the public door database, check sign-in too.
+   After those checks, restore the CronJob's previous suspension setting and resume deploys.
 
    ```sh
    bun run ops:host -- 'k3s kubectl -n boxxy scale statefulset/boxxy --replicas=1'
@@ -276,5 +280,5 @@ Get the owner's approval. If you need to keep the current state,
 
 2. Fix the fetch failure and confirm the alert clears after a successful sync. If the sidecar has
    stopped fetching, restart the pod in an approved window and check the sync again.
-3. Check the active rules commit in `boxxy runner status`. If the fetch succeeds and the active
-   commit still differs, check the server logs for a rejected rules checkout.
+3. Check the active rules commit in `boxxy runner status`. If the fetch succeeds but boxxy still
+   uses a different commit, check the server logs for a rejected rules checkout.

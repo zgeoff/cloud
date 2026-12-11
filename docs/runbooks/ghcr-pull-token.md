@@ -5,12 +5,12 @@ Rotate the token before it expires so k3s can keep pulling private images from G
 ## Rotate the token
 
 1. From a clean checkout of `deployed/prod`, run the first drift check in the [manual production apply](./workflows.md#apply-by-hand). Record the revision and the zero-change result before you edit either vault item.
-2. In [GitHub's personal access token settings](https://github.com/settings/tokens), create a classic token for the GitHub account in the `ghcr-pull` item's `username` field. Set an expiry date and grant only `read:packages`. Keep the old token active.
-3. In 1Password, replace the `credential` field in the `ghcr-pull` item in both `cloud` and `cloud-deploy`. You use `cloud` for manual applies, and the release job uses `cloud-deploy`. Record the expiry date in both items. Keep the token off the command line.
-4. From clean, current `main`, run the preview from the manual apply procedure. Proceed only if Pulumi plans in-place updates to the `ghcr-pull` Secrets and zero other changes.
+2. Create a classic token in [GitHub's personal access token settings](https://github.com/settings/tokens) for the account named in the `ghcr-pull` item's `username` field. Set an expiry date and grant only `read:packages`. Keep the old token active.
+3. Replace the `credential` field in the 1Password item `ghcr-pull` in both `cloud` and `cloud-deploy`. You use `cloud` for manual applies, and the release job uses `cloud-deploy`. Record the expiry date in both items. Keep the token off the command line.
+4. Run the manual apply preview from a clean checkout of current `main`. Apply only if Pulumi plans in-place updates to `ghcr-pull` Secrets and zero other changes.
 5. Apply the updates using the manual procedure. Record a zero-change drift check from the applied revision, then advance `deployed/prod` to that revision.
 6. [Check a pull](#check-a-pull). Keep the old token active if the check fails.
-7. GitHub refuses requests that use a revoked token. After the check succeeds, revoke the old token.
+7. After the check succeeds, revoke the old token. GitHub refuses requests that use a revoked token.
 
 See [Production Pulumi applies](../architecture/deployment/pulumi-applies.md) for how the apply and drift checks fit together.
 
@@ -35,7 +35,7 @@ See [Production Pulumi applies](../architecture/deployment/pulumi-applies.md) fo
    ssh root@geoffcloud k3s kubectl -n atc get pod ghcr-pull-check
    ```
 
-   Expect `Completed`. If the pod reports a pull error, use `ssh root@geoffcloud k3s kubectl -n atc describe pod ghcr-pull-check` to read the events. Fix the reported problem and repeat the check after removing the test pod.
+   Expect `Completed`. If the pod reports a pull error, read the events with `ssh root@geoffcloud k3s kubectl -n atc describe pod ghcr-pull-check`. Fix the reported problem and remove the test pod. Then repeat the check.
 
 3. Remove the test pod. Expect Kubernetes to report that it deleted `ghcr-pull-check`.
 
