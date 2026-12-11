@@ -2,7 +2,6 @@ import { isNewerVersion } from './is-newer-version.ts';
 import { parseReleaseVersion } from './parse-release-version.ts';
 import type { ReleaseVersion } from './parse-release-version.ts';
 
-// a prerelease never counts, so the release check moves no pin to one
 export function findNewestRelease(tags: readonly string[], prefix: string): string | undefined {
   let newest: { readonly text: string; readonly version: ReleaseVersion } | undefined;
 

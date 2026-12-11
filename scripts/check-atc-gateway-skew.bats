@@ -260,3 +260,18 @@ EOF
   refute_output
   assert_stderr "an atc gateway pod runs 'ghcr.io/zgeoff/atc-gateway:10.0.0-rc..1', which is no atc-gateway release image"
 }
+
+@test "it refuses a gateway image whose prerelease has a numeric identifier with a leading zero" {
+  setup_test "$tree"
+  cat > "$tree/atc.nix" << 'EOF'
+let
+  version = "10.0.0-rc.1";
+in
+EOF
+
+  run -1 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" "$tree/atc.nix" \
+    ghcr.io/zgeoff/atc-gateway:10.0.0-rc.01
+
+  refute_output
+  assert_stderr "an atc gateway pod runs 'ghcr.io/zgeoff/atc-gateway:10.0.0-rc.01', which is no atc-gateway release image"
+}

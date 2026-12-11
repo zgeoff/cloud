@@ -96,7 +96,7 @@ test('it refuses to write a table when a pin line is missing', async () => {
 
   expect(ctx.printErr.mock.calls).toStrictEqual([
     [
-      `${String.raw`check-release-pins: infra/Pulumi.prod.yaml has 0 lines that match '^ +image: ghcr\.io\/zgeoff\/atc-gateway:(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?)@(?<digest>sha256:[0-9a-f]{64})$', want 1`}\n`,
+      `${String.raw`check-release-pins: infra/Pulumi.prod.yaml has 0 lines that match '^ +image: ghcr\.io\/zgeoff\/atc-gateway:(?<version>\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?)@(?<digest>sha256:[0-9a-f]{64})$', want 1`}\n`,
     ],
   ]);
 });

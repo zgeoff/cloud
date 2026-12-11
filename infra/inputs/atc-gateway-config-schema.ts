@@ -173,8 +173,10 @@ function isTokenClient(client: string): boolean {
 // whether a pinned image such as `ghcr.io/zgeoff/atc-gateway:7.17.0@sha256:...` is a release that
 // takes secretDigests
 function isSecretDigestImage(image: string): boolean {
-  const release = /:(?<release>\d+\.\d+\.\d+)(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?@/u.exec(image)
-    ?.groups?.['release'];
+  const release =
+    /:(?<release>\d+\.\d+\.\d+)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?@/u.exec(
+      image,
+    )?.groups?.['release'];
 
   if (release === undefined) {
     return false;

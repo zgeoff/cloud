@@ -121,7 +121,7 @@ function isReleaseAtLeast(release: string, minimum: string): boolean {
 
 // the release tag of a pinned image such as `ghcr.io/zgeoff/atc-gateway:7.14.0@sha256:...`
 function parseImageRelease(image: string): string | undefined {
-  return /:(?<release>\d+\.\d+\.\d+)(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?@/u.exec(image)?.groups?.[
-    'release'
-  ];
+  return /:(?<release>\d+\.\d+\.\d+)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?@/u.exec(
+    image,
+  )?.groups?.['release'];
 }
