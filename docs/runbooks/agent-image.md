@@ -84,6 +84,12 @@ resumed session may not get that line again.
 Claude Code reads the managed settings file only while no server-managed settings apply to the
 session. If an organization policy applies to the imp's sessions, add the same hook to that policy.
 
+The hook's settings are in
+[install-checkout-packages.json](../../images/agent/claude-code/managed-settings.d/install-checkout-packages.json),
+and the script that starts the install and waits for it is
+[install-checkout-packages](../../images/agent/sbin/install-checkout-packages). Claude Code's
+[hooks reference](https://code.claude.com/docs/en/hooks) describes how a background hook runs.
+
 ## Build
 
 The host builds each image itself, as [The host's build](#the-hosts-build) describes: once a commit
