@@ -50,6 +50,10 @@ export const tailnetPolicy = {
     // the prod apply job's runner, an ephemeral node that joins through the deploy workflow's
     // federated identity (tag:cloud-deploy); owns itself, so that identity may mint keys for it
     [tags.cloudDeploy]: ['autogroup:admin', tags.cloudDeploy],
+
+    // the boxxy deploy job's runner, which joins the same way through its own federated identity
+    // (tag:boxxy-deploy); owns itself for the same reason
+    [tags.boxxyDeploy]: ['autogroup:admin', tags.boxxyDeploy],
   },
   grants: [
     // members reach every device on every port but k3s's API port; tagged nodes get only what a

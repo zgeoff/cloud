@@ -14,6 +14,7 @@ const vmSchema = z.strictObject({
 const tagSchema = z.string().regex(/^tag:[a-z][\da-z-]*$/u);
 
 const tagsSchema = z.strictObject({
+  boxxyDeploy: tagSchema,
   cloud: tagSchema,
   cloudDeploy: tagSchema,
   imp: tagSchema,

@@ -66,6 +66,7 @@ test('it accepts registry ports that equal their constants', () => {
           directPort: 41_641,
           tags: {
             cloud: 'tag:cloud',
+            boxxyDeploy: 'tag:boxxy-deploy',
             cloudDeploy: 'tag:cloud-deploy',
             imp: 'tag:imp',
           },
@@ -170,6 +171,7 @@ test('it names a git-mirror entry whose address differs from its constant', () =
           directPort: 41_641,
           tags: {
             cloud: 'tag:cloud',
+            boxxyDeploy: 'tag:boxxy-deploy',
             cloudDeploy: 'tag:cloud-deploy',
             imp: 'tag:imp',
           },
@@ -261,6 +263,7 @@ test('it names every registry port that differs from its constant, and a missing
           directPort: 41_641,
           tags: {
             cloud: 'tag:cloud',
+            boxxyDeploy: 'tag:boxxy-deploy',
             cloudDeploy: 'tag:cloud-deploy',
             imp: 'tag:imp',
           },
