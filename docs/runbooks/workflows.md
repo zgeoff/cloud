@@ -1,393 +1,393 @@
 # Workflows
 
-Use this runbook to make a live change to geoff.cloud: its infrastructure, its stack config, the
-host or a credential. Each change lands through a squash PR to `main`. Run a live change from a
-clean checkout of `main`, with two exceptions. The drift baseline check starts from the revision at
-the tag `deployed/prod`. The answer to a held run previews and applies the held revision.
-
-**CAUTION:** Preview every Pulumi change before you apply it. The token installs and the atc daemon
-restart have no preview, so state their exact effect to the owner first. A change that costs money,
-deletes data or cannot be undone needs the owner's approval of its exact effect.
+Preview infrastructure changes on your branch and check the production release after the merge. If
+the release holds an apply, review the exact revision and check for drift before and after a manual
+apply. Switch the host from a checked commit on `main` and copy impd's database before an imp
+upgrade. When both credentials can coexist during a rotation, verify that each consumer uses the
+replacement before revoking the old credential.
 
 ## Change infrastructure
 
-1. Edit `infra/`, and open a PR.
-2. Preview it. The preview changes nothing:
+1. Install the branch's dependencies, connect to the tailnet, and sign in to 1Password with access
+   to `cloud`. From the repo root, build the SDK and preview against production.
 
    ```sh
    bun run sdk:build
-   bun run ops:preview
+   bun run ops:preview -- --refresh --diff
    ```
 
-   Read every replace and delete. If the preview changes the tailnet policy, ask the owner to review
-   the diff first, because Pulumi replaces the whole policy file.
-
-3. Merge it. Once CI passes on `main`, the `release` job of the `Main` workflow checks drift from
-   the deployed revision, previews, applies and checks drift again, unless its guard holds the plan.
-   To read its run or answer a held one, see [the prod apply job](./prod-apply.md).
-4. Link the run on the PR or issue. Its log holds both drift results.
-
-Pass Pulumi flags after `--`, such as `bun run ops:preview -- --diff`.
-
-### Apply by hand
-
-Apply by hand only for what the job cannot do: a first apply before the job is set up, a plan that
-the job's guard held ([Answer a held run](./prod-apply.md#answer-a-held-run)), or a credential that
-[Rotate a credential](#rotate-a-credential) delivers by hand.
-
-**CAUTION:** Check that no `Main` run is in progress first
-(`gh run list --workflow main.yml --event push --status in_progress`). Two applies at once race on
-the stack.
-
-1. Check the baseline from a clean checkout of the revision at the tag `deployed/prod`, or of the
-   last revision applied by hand before the tag exists:
-
-   ```sh
-   bun run drift
-   ```
-
-   It exits non-zero on any change. Only the deployed code should give 0 changes. Record the
-   revision and the result. Resolve drift before you go on.
-
-2. From a clean current `main`, or from the held revision when you answer a held run, preview
-   against the live state:
-
-   ```sh
-   bun run ops:preview -- --refresh
-   ```
-
-   Expect exactly the intended changes, reviewed on their PRs, and nothing else.
-
-3. Apply:
-
-   ```sh
-   bun run ops:up -- --yes
-   ```
-
-4. Run `bun run drift` again, and expect 0 changes. Record both drift results on the PR or issue.
-5. Once `deployed/prod` exists, move it to the revision you applied, so the job's next run starts
-   from it:
-
-   ```sh
-   git tag -f deployed/prod <revision>
-   git push --force origin refs/tags/deployed/prod
-   ```
+2. Check that the preview matches your change. Review each replacement and deletion. Have the owner
+   review any Tailscale policy diff because Pulumi writes the whole policy.
+3. After the PR merges, [read the push run](#read-the-production-run) and link it on the PR. If you
+   need a rebuilt image, verify the digest in the applied revision's `infra/Pulumi.prod.yaml` after
+   the image pin PR merges. See
+   [Published images](../architecture/deployment/release-pins.md#published-images).
 
 ### Change stack config
 
-Stack config lives in `infra/Pulumi.prod.yaml`, under the namespace `geoff-cloud`. Set a key from
-`infra/`, through `op run` so Pulumi can decrypt the stack. `op run` also resolves each `op://`
-reference in your shell's environment that the env file doesn't set. Before you run it, unset any
-such variable that the cloud token cannot read, such as another repo's `*_TOKEN_REF`, or `op run`
-fails on that vault:
+1. From `infra/`, set the key in the prod stack config.
+
+   ```sh
+   op run --env-file=../.env -- pulumi config set --stack prod <key> <value>
+   ```
+
+   For a secret, add `--secret` and omit the value to use the prompt. Expect the change in
+   `infra/Pulumi.prod.yaml`. If `op run` fails on an inherited `op://` reference, unset it and
+   retry.
+
+2. Preview the change and land it through a PR as in
+   [Change infrastructure](#change-infrastructure).
+
+## Read the production run
+
+1. Open the merge's `Main` push run with `gh run view <run_id> --log`. If a newer push replaced the
+   waiting run, open the run for the commit that includes your change.
+
+2. Read the `release` summary. Expect `deployed/prod` to move after an apply and two completed drift
+   checks. If the job skipped the apply, check whether the tag covers the revision or the tagged
+   revision has the same Pulumi inputs. If the guard held the plan, follow
+   [Answer a held run](#answer-a-held-run). See
+   [Production Pulumi applies](../architecture/deployment/pulumi-applies.md).
+3. If `release` failed, read the first failed step. Check the
+   [prod lease holder](#find-the-prod-lease-holder) if the job could not take the lease. If Pulumi
+   reports a stale update lock, [check whether the writer has stopped](#clear-a-stale-pulumi-lock).
+   If the apply started, inspect live resources for partial changes. If only the tag move failed,
+   use the revision in `Check out the deployed revision` as the baseline and verify zero drift from
+   the applied revision before you [advance the tag](#advance-deployedprod).
+4. If nixie's sandbox image job blocked the apply, follow
+   [nixie's failure procedure](./nixie.md#failures). If `deploy-check` failed after the tag moved,
+   read the API and doctor output in `release`. Run
+   [nixie's deploy checks](./nixie.md#check-a-deploy) and record the live results on the PR. A rerun
+   of the deployed revision skips the apply and its nixie checks.
+5. After fixing a transient failure, rerun the failed jobs with `gh run rerun <run_id> --failed`.
+   Wait for the result in the original push run. If the fix needs a code change, open a PR and read
+   the push run for its merge.
+
+### Answer a held run
+
+1. Read the reason and copy the revision from the `release` summary. If the remote `deployed/prod`
+   tag covers the revision, go to step 3.
+2. To withdraw the change, revert it in a PR and check its push run for holds. To ship it,
+   [apply by hand](#apply-by-hand) from the held revision. If the host must switch first,
+   [check the host](#check-the-host-before-a-switch) before the apply.
+3. Once the tag covers the held revision, run `gh run rerun <run_id> --failed`. Expect the job to
+   skip the apply.
+
+### Apply by hand
+
+1. Wait for unfinished `Main` push runs. Agree with the owner to pause merges and other manual
+   updates until you update the tag. Check the [prod lease](#find-the-prod-lease-holder) and work
+   outside the scheduled drift check because the manual apply takes no lease. Connect to the tailnet
+   and use clean checkouts with dependencies installed and access to the `cloud` vault.
+2. Read the remote baseline with `git ls-remote origin refs/tags/deployed/prod`. Fetch that revision
+   and run `bun run drift` from a clean checkout of it. If the tag is missing, use the last applied
+   revision. Record the revision and result. For an empty stack, start at step 3.
+
+   Expect zero changes. If the check shows differences, account for each with the owner before
+   proceeding. Record which live changes you will keep and which the apply will restore. An expected
+   change can appear here after a vault item or impd's identity keys change. Resolve unexplained
+   differences and any errors from the drift check before you apply. See
+   [Answer drift](#answer-drift).
+
+3. Use a clean checkout of the held revision, or current `main` for other manual applies. If you
+   recorded a baseline, verify that the candidate includes it. Build the SDK and preview.
+
+   ```sh
+   bun run sdk:build
+   bun run ops:preview -- --refresh --diff
+   ```
+
+   Check that the plan makes exactly the reviewed changes. Check image pins at this revision. Get
+   the owner's review of any Tailscale policy diff and approval of the exact effect of any change
+   that costs money, deletes data or cannot be undone.
+
+4. Use a 1Password session that can write to `cloud` if the plan replaces imp's tailnet key. If the
+   plan creates or replaces Grafana's MCP token, set `GRAFANA_MCP_OP_TOKEN` as in
+   [Rotate Grafana's MCP token](#rotate-grafanas-mcp-token).
+5. Apply from the checkout you previewed. The apply refreshes Pulumi state and changes live
+   resources. Pass any resource selection or replacement flags from the reviewed preview to the
+   apply too.
+
+   ```sh
+   bun run ops:up -- --yes --refresh
+   ```
+
+   If the apply fails, inspect live state and preview again before retrying.
+
+6. Run `bun run drift` from the applied revision. Expect zero changes, including when you accepted
+   differences at the baseline. Record the applied revision and both drift results on the PR or
+   issue. If drift remains, resolve it before updating the tag.
+7. [Advance the tag](#advance-deployedprod). If it is missing, [set it](#set-deployedprod-once).
+
+### Advance deployed/prod
+
+1. Use the recorded baseline and the applied revision that passed the second drift check. The push
+   advances the production tag only if it still points to the recorded baseline.
+
+   ```sh
+   git merge-base --is-ancestor <baseline_revision> <applied_revision> &&
+     git push --force-with-lease=refs/tags/deployed/prod:<baseline_revision> \
+       origin <applied_revision>:refs/tags/deployed/prod
+   ```
+
+2. Confirm that `git ls-remote origin refs/tags/deployed/prod` shows the applied revision.
+
+### Clear a stale Pulumi lock
+
+1. Identify the writer from the Pulumi error and the `Main` run logs. Ask the operators who last ran
+   a refresh or apply and confirm that the writer has stopped. An expired prod lease can still show
+   the last holder.
+2. Wait for unfinished `Main` push runs and confirm with the owner that no manual update is active.
+   Cancelling a live update can leave production partly applied. With the owner's approval, clear
+   the abandoned update lock.
+
+   ```sh
+   bun run ops:cancel-prod-lock -- --yes
+   ```
+
+3. Run `bun run drift` from `deployed/prod`. Expect Pulumi to read the stack. Account for any
+   partial changes before retrying. See
+   [The prod lease and the Pulumi update lock](../architecture/deployment/pulumi-applies.md#the-prod-lease-and-the-pulumi-update-lock).
+
+### Set up the production release
+
+1. In 1Password, create the `cloud-deploy` vault. Copy the items that `.env` uses on `main` and at
+   the production baseline. Keep the same names for the items and their fields. Create a service
+   account with read access to only that vault.
+2. In GitHub, create the `release` environment and restrict it to `main`. Set its
+   `OP_SERVICE_ACCOUNT_TOKEN` secret to that account's token so the job can read the vault.
+3. If production lacks the `tag:cloud-deploy` policy, have the owner review the diff and
+   [apply it by hand](#apply-by-hand). In Tailscale, create a GitHub OpenID Connect credential for
+   `repo:zgeoff/cloud:environment:release` with Auth Keys write access and only `tag:cloud-deploy`.
+   Set `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE` in the `release` environment so the job can
+   join the tailnet. See
+   [Tailscale trust credentials](https://tailscale.com/docs/reference/trust-credentials).
+4. Install the deploy tag GitHub App, `zgeoff-cloud-deploy-tag`, with Contents and Workflows write
+   access on this repo. Set the environment secrets `DEPLOY_TAG_APP_CLIENT_ID` and
+   `DEPLOY_TAG_APP_PRIVATE_KEY` so the job can advance the tag.
+5. If needed, [set the tag](#set-deployedprod-once). On the next push that changes Pulumi inputs,
+   [read the run](#read-the-production-run) to verify the setup.
+
+### Set deployed/prod once
+
+1. Find the last manually applied revision in the PR or issue. Run `bun run drift` from a clean
+   checkout of that revision. Expect zero changes. If the check finds differences,
+   [investigate the drift](#answer-drift) before tagging.
+2. Push a lightweight tag to set the baseline for the next release.
+
+   ```sh
+   git tag deployed/prod <applied_revision> &&
+     git push origin refs/tags/deployed/prod
+   ```
+
+   Confirm that `git ls-remote origin refs/tags/deployed/prod` shows the checked revision.
+
+## Respond to a drift alert
+
+1. On `geoffcloud`, run the journal command from the Discord alert. If you cannot read the host
+   journal, query Loki with `{job="journal", unit="drift-check.service"}`. Read the refresh plan for
+   drift. If the check failed, look for the error in the lines before the alert.
+2. If the check could not take the lease, [check its holder](#find-the-prod-lease-holder). After the
+   holder finishes, run the check again. If the journal shows that the Discord post failed, read the
+   check result above that error and restore alert delivery.
+3. If the run found drift, follow [Answer drift](#answer-drift). If the check failed, fix the cause
+   and [run it again](#run-the-drift-check-on-the-host). If a downloaded plugin needs the Nix store
+   loader, package it in `nixos/packages/` and add it to the service's path. Use the imp provider as
+   an example. See [Pins and locks](../architecture/deployment/release-pins.md#pins-and-locks).
+
+### Find the prod lease holder
+
+Read `spec.holderIdentity` and the lease times. An expired lease can still show its last holder.
 
 ```sh
-cd infra
-op run --env-file=../.env -- pulumi config set --stack prod <key> <value>
+bun run ops:host -- 'kubectl -n kube-system get lease cloud-prod-state -o yaml'
 ```
 
-Land the YAML change through a PR, which the apply job applies after the merge.
-`infra/Pulumi.prod.yaml` holds the keys; read the program's input loaders for what each one means.
+If the lease is active, wait for its holder to finish or for it to expire.
+
+### Answer drift
+
+1. Run `bun run drift` from a clean checkout of `deployed/prod` with access to the `cloud` vault.
+   Compare live resources with the deployed code. Use the host journal to see differences from
+   recorded state. See
+   [Drift on either side of the apply](../architecture/deployment/pulumi-applies.md#drift-on-either-side-of-the-apply).
+2. If the live change is wrong, revert it at the source or [apply by hand](#apply-by-hand) to
+   restore the declared value. If the live change is right, merge a PR that declares it and
+   [answer the held run](#answer-a-held-run) if the guard holds it. A refreshed manual apply records
+   the accepted live state before applying the reviewed code.
+3. Run the full check again if you reverted at the source. After either recovery,
+   [run the host check](#run-the-drift-check-on-the-host) and confirm a clean result before closing
+   the alert.
+
+### Run the drift check on the host
+
+1. Run `bun run ops:host -- 'systemctl start drift-check.service'` and wait for it to return.
+2. Run `bun run ops:host -- 'journalctl -u drift-check.service -n 200 --no-pager'`. Confirm a fresh
+   `run-host-drift-check: no drift` line. If systemd skipped the run because the credentials are
+   missing, [install them](#set-up-the-host-drift-check).
+
+### Set up the host drift check
+
+1. Create or verify these items in the 1Password vault `cloud`. Use the exact item and field names.
+
+   | Item                   | Fields                                              | Value or scope                                                                   |
+   | ---------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------- |
+   | `r2-pulumi-state-read` | `access-key-id`, `secret-access-key`, `backend-url` | R2 Object Read on the state bucket. Copy the backend URL from `r2-pulumi-state`. |
+   | `cloudflare-read`      | `credential`                                        | Cloudflare token with the read permissions below.                                |
+   | `tailscale-read`       | `client-id`, `client-secret`, `tailnet`             | Tailscale OAuth client with the read scopes below.                               |
+   | `pulumi-passphrase`    | `credential`                                        | The prod stack passphrase used by `.env`.                                        |
+   | `alert-webhook`        | `credential`                                        | The Discord webhook used by `.env`.                                              |
+
+   For the Cloudflare account, grant Cloudflare Tunnel Read, Access: Apps and Policies Read, Access:
+   Organizations, Identity Providers, and Groups Read, Workers Scripts Read, and Workers R2 Storage
+   Read. For `geoff.cloud` and `nixwashere.com` only, grant Zone Read, DNS Read, and Zone Settings
+   Read. See the
+   [Cloudflare permission list](https://developers.cloudflare.com/fundamentals/api/reference/permissions/).
+
+   For Tailscale, grant `policy_file:read`, `auth_keys:read`, and the required
+   `devices:posture_attributes:read` and `devices:core:read`. Leave tags unset. See
+   [Tailscale scopes](https://tailscale.com/docs/reference/trust-credentials#scopes).
+
+2. From a checkout with vault access and root SSH to `geoffcloud`, run
+   `bash scripts/install-drift-check-credentials.sh`. Expect the installer to report the root-only
+   credentials file. Keep the file on the host because those credentials can decrypt secrets in
+   state.
+3. If the timer is missing, [switch the host](#switch-the-host). Confirm that
+   `systemctl list-timers drift-check.timer` on the host lists the next run.
+4. [Run the check](#run-the-drift-check-on-the-host) and confirm a clean result.
 
 ## Switch the host
 
-The host is the flake in `nixos/`. Build first, then switch, from a clean checkout of `main`. Both
-run in a `nixos/nix` container on the host network, so you need no local Nix. Tailscale SSH
-authenticates `root@geoffcloud`. The Docker volume `geoffcloud-nix-store` keeps the Nix store
-between runs.
-
-Run `bun run ops:switch-host`, which builds, then switches only after the build exits 0:
-
-```sh
-bun run ops:switch-host                               # build, switch, check the host runs the build
-bun run ops:switch-host -- --build-only               # build and print the system path
-bun run ops:switch-host -- --allow-k3s-restart        # switch in a planned k3s window
-bun run ops:switch-host -- --stop-ordinary-page-imps  # switch in the hugetlb pool's window
-```
-
-1. It refuses a branch other than `main`, uncommitted changes, a `main` behind `origin/main`, or any
-   git command that fails.
-2. It refuses a commit that no green push or scheduled `Main` run on `main` covers, as
-   [Check the host before a switch](#check-the-host-before-a-switch) describes. `--build-only` skips
-   this gate, because it reaches no host.
-3. It refuses a commit whose atc daemon pin is another atc major release than a running atc gateway
-   pod's image, because atc breaks the daemon protocol only in a major release and the daemon
-   handshake does not catch the break. It also stops when it finds no gateway pod, and checks again
-   before the activation. For an atc major bump, first review and merge the pull request that pins
-   the atc-gateway images' digests. The `pin-atc-gateway-images` job of the `Main` workflow opens it
-   once the `images` job publishes the images. Let the `release` job of the `Main` workflow roll it
-   out, then switch. `--build-only` skips this gate too.
-4. It refuses a commit whose impd, the imp-host image's release, is a major release that a running
-   nixie pod refuses, because nixie then retries its start without end while every host check
-   passes. It also stops when it finds no nixie pod. A nixie pod accepts the major of its imp
-   client, whose version the script reads from the `bun.lock` of the pod's nixie release on GitHub:
-   `@impz/client` from nixie 0.35.1, and `@zgeoff/imp-client` before it. It accepts impd 2 beside a
-   1.x client from nixie 0.28.0 on. From nixie 0.42.0 it also accepts each major in the
-   `EXTRA_IMPD_MAJORS` set of its imp adapter, which the script reads from the release's source on
-   GitHub. The script checks again before the activation. For an impd major bump, deploy a nixie
-   release that accepts the new major first. `--build-only` skips this gate too.
-5. It refuses a commit whose impd stores a secret kind that the commit's atc daemon pin does not
-   accept, and names each such kind, because atc's auth binding then refuses every brokered secret
-   of that kind and every cloud spawn and adopt fails with `auth_secret_mismatch`. It reads impd's
-   kinds from the `SecretKindSchema` enum in `zgeoff/impz` at the imp-host release's tag, and atc's
-   from the `BrokerSecretKind` union in `zgeoff/atc` at the pin's tag. For an impd that adds a kind,
-   pin an atc release that accepts it first. `--build-only` skips this gate too.
-6. It builds a `git archive` snapshot of that commit with `nix build --no-link`, so untracked files
-   and edits made during the run never reach the build. A failed build stops the script, and nothing
-   reaches the host.
-7. It copies the built store path to the host with `nix copy`, then runs the copied system's
-   `switch-to-configuration dry-activate`, which changes nothing and lists the units the activation
-   would stop and restart. It stops with exit 1 and prints those lines when either list includes
-   `k3s.service`, because nixie can stay down for minutes after k3s restarts. In a planned k3s
-   window, run the switch again with `--allow-k3s-restart`: it prints the same lines and goes on.
-8. With `--stop-ordinary-page-imps`, it stops each running or sleeping imp whose guest is on 4 KiB
-   pages with `impz stop`, so the imp boots cold on the pool at its next use. impd gives guests on
-   ordinary pages only the budget less the pool. When a pool change leaves them short, impd sleeps
-   them at a time it picks and boots each fixed-memory imp cold on its next wake. The flag makes
-   that move in a set order. The flag also stops every elastic imp, the dev imps included, which
-   cannot run on the pool. Each imp keeps its disk and loses its processes and sessions. The stop
-   order is the names in `IMP_STOP_ORDER`, then the other imps' names sorted, then the names in
-   `IMP_STOP_LAST`. `bash scripts/stop-ordinary-page-imps.sh --plan <host>` prints the order and
-   stops nothing, and `--check` fails naming each imp still on 4 KiB pages. It stops them after the
-   last gate and before the activation reserves the pool, so a pool that comes up short leaves no
-   guest on ordinary pages beside it. `impz stop` does not take an image builder, so a builder that
-   runs on 4 KiB pages fails the switch before any stop: wait for its build to end, then switch
-   again. Pass the flag only in a pool window the owner approved.
-9. It sets the system profile to the built store path and runs its `switch-to-configuration switch`
-   under `systemd-run`, as `nixos-rebuild` does. The flake is not evaluated again. Before the
-   activation it appends the commit and the store path to `/var/lib/host-build-lag/switches` on the
-   host, because the store path does not name the commit it was built from.
-10. It fails unless the host's `/run/current-system` is the built path, then prints
-    `systemctl --failed`, which should list nothing.
-11. It runs `nixie health` in nixie's pod for its readiness report, up to 30 times 10 s apart, and
-    fails with each readiness or dependency part that is not ready and nixie's reason for it, since
-    a host that switches cleanly can still leave nixie unable to start. It prints each advisory part
-    that is not ready, such as `conversation_turns`, and passes, because nixie answers while its
-    turns fail.
-12. It fails with each artifact that impd's `impz info` reports as bad, a missing or unreadable file
-    of an image, template, checkpoint, sleep state or boot template, because every imp boot or
-    restore from it then fails. It also fails on an impd older than 8.21.0, which reports none. A
-    database restored across a change of the preview image can leave a bad image, as
-    [the restore runbook](./restore-geoff-cloud.md#2-roll-impds-database-back) describes.
-13. It fails with both counts when the host reserved fewer hugetlb pages than its system configures
-    in `vm.nr_hugepages`, because impd refuses each boot and wake that the free pool cannot hold.
-    The activation reserves a changed pool on the running host, where fragmented memory can leave it
-    short. Reboot the host, which reserves the whole pool early in boot, then run the switch again.
-14. It pushes the tag `deployed/host` on `origin` to the switched commit and prints
-    `== deployed/host moved to <commit>`. The tag marks the commit the host runs, as `deployed/prod`
-    marks the commit the `release` job of the `Main` workflow applied, so a change that reaches prod
-    only through a switch counts as shipped once the host runs it. A switch that fails any earlier
-    step leaves the tag where it was. The push forces the tag, because the last activation decides
-    what the host runs, even when it activates an older commit. When `origin` refuses the push, the
-    script exits with git's code and prints the
-    `git push --force origin <commit>:refs/tags/deployed/host` that moves the tag by hand.
-
-A timer on the host checks every hour whether it runs an older system or imp than the latest green
-NixOS checks run on `main`, and after a day of that the `HostBehindLatestBuild` alert fires, as
-[the troubleshooting runbook](./troubleshooting.md#hostbehindlatestbuild-or-hostbuildlagstale-fires)
-describes. A switch clears it.
-
-`bun run test:scripts` runs `scripts/switch-geoffcloud.bats`, which checks the gates with stub `gh`,
-`docker` and `ssh`. After a switch, `ssh root@geoffcloud k3s kubectl get nodes` should show the node
-`Ready`.
-
-Before a risky host change, take an Onidel snapshot of the root disk:
-
-```sh
-op run --env-file=.env -- bun run onidel:snapshot pre-<change>
-```
-
-The flake also has checks: one for each of its modules and one for the impd database tools,
-`test-utils` for the helpers and the stand-in impd they share, and `impd-restore` and
-`impd-restore-boundaries`, NixOS VM rehearsals of `restore-impd-db` on one shared machine that need
-KVM: `impd-restore-boundaries` holds the errors only a stand-in `systemctl` or `cmp` reaches.
-`bun run test:nixos` builds every check the flake declares in a `nixos/nix` container, from a
-snapshot of the working tree's tracked and unignored files. Its Nix store is the Docker volume
-`cloud-nixos-checks-store`, never the switch's `geoffcloud-nix-store`.
-`bun run test:nixos atc-daemon` builds one check.
+1. Use a checkout of `main` that matches `origin/main` and has no tracked edits. Wait for
+   [a covering Main run](#check-the-host-before-a-switch).
+2. Before an atc major bump, roll out the matching gateway image and wait for the old pods to exit.
+   Before an impd major bump, deploy a nixie release that accepts it. If impd adds a secret kind,
+   pin an atc daemon that accepts it. See
+   [Release compatibility](../architecture/deployment/host-switches.md#release-compatibility).
+3. For an imp change, [copy impd's database](#upgrade-imp) before activation. Before a risky host
+   change, get the owner's approval for an Onidel system disk snapshot. Run
+   `op run --env-file=.env -- bun run onidel:snapshot pre-<change>` and wait for the snapshot to
+   become available.
+4. Run `bun run ops:switch-host`. Expect the script to build and activate the same system path. If
+   it reports a k3s stop or restart, rerun with `--allow-k3s-restart` only in the owner's approved
+   window. If you need to stop guests for a huge page pool change, review the stop order with
+   `bash scripts/stop-ordinary-page-imps.sh --plan root@geoffcloud`. The guests lose their running
+   state and keep their disks. Use `--stop-ordinary-page-imps` only in the approved pool window.
+5. Check the output for failed systemd units and nixie advisories. Expect the live checks to pass
+   and the script to report that `deployed/host` moved. If a check fails after activation, inspect
+   the running host before relying on the tag. If the huge page pool comes up short, arrange a
+   reboot to reserve it at boot, then rerun the switch. If only the tag push failed, verify the
+   running commit and use the command printed by the script. See
+   [Host switches](../architecture/deployment/host-switches.md).
 
 ### Check the host before a switch
 
-The NixOS checks gate the switch; the merge does not wait for them. They run in the `nixos-checks`
-job of the `Main` workflow, on each push to `main` that changes an input of the checks (the
-`nixos-checks` entry of [`ci.yml`](../../.github/ci.yml) lists them) and every night. A dispatch
-runs them too, but a dispatch covers nothing, whichever branch it names, because the switch reads
-only a push or scheduled run. A pull request runs none of them, a release bump included, so a break
-shows after the merge. A Renovate pull request starts no run; the nightly run checks its bump.
-
-A green push or scheduled `Main` run on `main` covers its own commit and every later commit that
-changes no input of the checks. A newer push waits behind the run in progress and replaces a run
-that is already waiting, so a replaced commit gets its checks from the next push run that contains
-it. A build substitutes the store paths it needs from `main`'s Actions cache of the paths that
-cache.nixos.org does not serve, and a build on a push replaces that cache.
-
-To switch before a run covers the commit:
-
-1. Find the push run of the commit's merge, and wait for it:
-
-   ```sh
-   gh run list --workflow main.yml --branch main --event push --limit 5
-   gh run watch <run_id> --exit-status
-   ```
-
-   Expect exit 0. When the run failed only at the `release` job's step `Fail the held run`, the
-   guard held the prod apply, and the commit broke nothing. Switch once a nightly run that covers
-   the commit passes, and answer the held run as
-   [Answer a held run](./prod-apply.md#answer-a-held-run) says. When a job failed for a reason
-   outside the commit, rerun it with `gh run rerun <run_id> --failed`; a rerun keeps the run's push
-   event, so it covers the commit when it passes. Any other failed run means the commit breaks a
-   check: fix it in a PR before you switch.
-
-2. When no push run of the commit exists, because a newer push replaced it, wait for the next push
-   run, or for the nightly run, which tests every check.
-3. Run `bun run ops:switch-host`. Expect the switch script's first line to be
-   `== checked by <run url>`.
-
-`bun run ops:main-run -- --tests nixos-checks <branch>` dispatches the checks on a pushed branch, to
-see them pass before a merge. Its run never lets a switch through.
-
-`bash scripts/find-nixos-check-run.sh <commit>` prints the run that covers a commit, or nothing.
+1. If you need an early check before merging, run
+   `bun run ops:main-run -- --tests nixos-checks <branch>` for a pushed branch. For a live switch,
+   wait for a successful push or scheduled `Main` run on the target commit or an ancestor with the
+   same check inputs. A dispatch never covers a switch.
+2. Find the merge's push run with `gh run list --workflow main.yml --branch main --event push`. Wait
+   with `gh run watch <run_id> --exit-status`. If a newer push replaced the waiting run, wait for a
+   covering run on the newer commit and switch from that checked `main`.
+3. If the run failed, fix a check broken by the commit in a PR. For a transient failure, rerun the
+   failed jobs on the original push run. If only the production apply was held, wait for a
+   successful scheduled run that covers the commit before switching.
+4. Confirm coverage with `bash scripts/find-nixos-check-run.sh HEAD`. When it prints a run URL,
+   return to [Switch the host](#switch-the-host).
 
 ## Upgrade imp
 
-imp is pinned in four places. Move all four together, in a bump pull request or
-[by hand](./release-check.md#pin-a-release-by-hand):
-
-| Pin                  | File                                                                                                                                                              |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| imp's NixOS module   | the `imp` input in `nixos/flake.nix`, and `nixos/flake.lock`                                                                                                      |
-| the `imp-host` image | `services.imp.image` in `nixos/hosts/geoffcloud/configuration.nix`, by tag and digest                                                                             |
-| the `imp-base` image | the `FROM` in `images/agent/Dockerfile`, and `services.preview.impRegistryImage` in the host config, by tag and digest                                            |
-| the Pulumi provider  | `@impz/pulumi` in `infra/package.json` and `bun.lock`, and `version` and `sha256` in `nixos/packages/impz-pulumi-plugin.nix`, by release and the tarball's digest |
-
-The [release check](./release-check.md) opens the bump pull request for each new imp release on the
-`release-check/imp` branch, with all four pins moved. The `release bump merge` workflow merges it
-once its checks pass, unless its labels hold it for a person, as
-[When a bump merges on its own](./release-check.md#when-a-bump-merges-on-its-own) describes. The
-merge changes nothing on the host. Do the steps that act on the host yourself; the pull request's
-body lists them too. You can do the first before the merge:
-
-1. Read imp's release notes for migrations and new host settings: before you merge a bump labelled
-   `needs-review`, or after the merge for one that merged on its own.
-2. Copy impd's database. Never tar the live files:
-
-   ```sh
-   bash scripts/copy-impd-db.sh imp-<old version>-pre-<new version>
-   ```
-
-   The copy and its `COPY-INFO` land in `/root/imp-db-backups/`. To put a copy back, follow
-   [the restore runbook](./restore-geoff-cloud.md#2-roll-impds-database-back).
-
-3. [Switch the host](#switch-the-host). The switch restarts impd.
-4. Check: `ssh root@geoffcloud podman exec imp-host impz info` shows the new version,
-   `https://dash.impz.geoff.cloud/health` answers 200 from the tailnet, and the `imp` dashboard in
-   Grafana shows impd's logs.
-5. Rebuild the agent image on the new imp-base, as [the agent image runbook](./agent-image.md)
-   describes.
-
-A merged bump that waits a day for the switch fires the `HostBehindLatestBuild` alert.
-
-### Move impd's API host
-
-Move the API host from `imps.geoff.cloud` to `dash.impz.geoff.cloud` and change nixie's config
-together, because each side breaks the other until both land. Do it in one approved window, in this
-order:
-
-1. Run `impz ls` and check that no imp is named `dash`, because impd 7.12.0 refuses to start while
-   one is. Copy impd's database as in step 2 above, and review the held Pulumi plan.
-2. [Switch the host](#switch-the-host). Expect the switch's nixie check to fail after the
-   activation, because nixie still calls the old name. The switch then skips its artifact and huge
-   page checks and the move of `deployed/host`.
-3. When `https://dash.impz.geoff.cloud/health` answers 200 from the tailnet, apply the held plan
-   [by hand](./workflows.md#apply-by-hand). The guard holds the run because the new URL replaces the
-   fixed-name `nixie-backup-config`. The apply rolls nixie to the new URL and runs the sandbox
-   images job against it.
-4. Check that nixie's `/health/ready` reports every part ready. Then run the two checks the switch
-   skipped, `bash scripts/check-impd-artifacts.sh geoffcloud` and
-   `bash scripts/check-hugetlb-pool.sh geoffcloud`, and move the tag with
-   `git push --force origin <switched commit>:refs/tags/deployed/host`. Skip the artifact check on
-   an impd older than 8.21.0, which reports no artifacts.
-
-If you apply first, the sandbox images job calls a name that is not serving yet and blocks nixie's
-rollout. To undo before the apply, restore the old host and its database copy
-([the restore runbook](./restore-geoff-cloud.md)). After the apply, also revert this change on
-`main` and apply again, so nixie returns to the old URL.
-
-For the move from imp 5.0.0 on Docker to imp 6.0.0 on Podman, which takes more steps, follow
-[the Podman switch runbook](./imp-podman-switch.md).
-
-impd's database lives in `tank/imp`, which has a legacy mountpoint inside imp-host. The host's
-`/var/lib/imp` is empty.
-
-## Observe
-
-For Grafana, the Loki and Prometheus queries, the external health check, and turning Discord alerts
-on or off, see [the observe runbook](./observe.md).
+1. Read the release notes for migrations and host settings. Review the bump PR, or
+   [pin the release by hand](./release-check.md#pin-a-release-by-hand). Move the NixOS module,
+   imp-host, imp-base and Pulumi provider together. See
+   [Pins and locks](../architecture/deployment/release-pins.md#pins-and-locks).
+2. Run `bash scripts/copy-impd-db.sh imp-<old_version>-pre-<new_version>` while impd runs. Expect
+   `ok` for the integrity check and `COPY-INFO` with the copy under `/root/imp-db-backups/`. Use
+   this copy for [a database restore](./restore-geoff-cloud.md#2-roll-impds-database-back).
+3. After the bump merges, [check the host](#check-the-host-before-a-switch). Then
+   [switch the host](#switch-the-host) to activate the pinned imp-host image and restart impd.
+4. Verify the impd version with `bun run ops:host -- 'podman exec imp-host impz info'`. From the
+   tailnet, expect HTTP 200 from `https://dash.impz.geoff.cloud/health`. Check the imp dashboard in
+   Grafana for impd's logs.
+5. [Check the host's agent image build](./agent-image.md#the-hosts-build). Expect a passing build
+   from the commit that pins the new imp-base.
 
 ## Rotate a credential
 
-Store the new value in its 1Password item first, then deliver it. An item `.env` references has a
-copy in the vault `cloud-deploy` for the apply job: update both. The passphrase and the alert
-webhook have a third copy in the host's credentials file for the
-[scheduled drift check](./drift-check.md#rotate-the-checks-credentials): install that file again
-after a change to either.
+1. If you issue the replacement yourself, create it at its source. For credentials read through
+   `.env`, update the item in `cloud` and its copy in `cloud-deploy`. Keep the stack passphrase
+   until you migrate the encrypted state and stack config.
+2. Deliver the replacement to its consumer.
 
-| Credential                                                     | Deliver it with                                                                                                                                                                                                                                                    |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| a provider credential: Onidel, Cloudflare, Tailscale, R2 state | nothing: the next run reads the new value through `op run`. Revoke the old one at its source                                                                                                                                                                       |
-| `ALERT_WEBHOOK_URL`                                            | `bun run ops:up`, which updates the Worker's secret, and Alertmanager's Secret when `discordAlerts` is on                                                                                                                                                          |
-| `ALERT_MENTION_USER_ID`                                        | `bun run ops:up`, which updates Alertmanager's Secret and restarts it when `discordAlerts` is on                                                                                                                                                                   |
-| `PULUMI_CONFIG_PASSPHRASE`                                     | do not replace the item: the stack's secrets are encrypted with it. Changing it needs a migration                                                                                                                                                                  |
-| imp's Cloudflare DNS token                                     | `bash scripts/install-imp-dns-token.sh`; impd rereads the file, no restart                                                                                                                                                                                         |
-| impd's tunnel token (`impdMCPTunnelToken`)                     | [Install impd's tunnel token](#install-impds-tunnel-token); the connector restarts with it                                                                                                                                                                         |
-| the k3s kubeconfig                                             | `bash scripts/connect-k3s.sh`, then a preview. Read it before any apply                                                                                                                                                                                            |
-| `GHCR_PULL_TOKEN`                                              | the apply bracket in [the GHCR pull token](./ghcr-pull-token.md#rotate-the-token), then a pull check                                                                                                                                                               |
-| imp's tailnet key (`tag:imp`)                                  | `bun run ops:up` mints a new one after expiry and writes it to `imp-tailscale-authkey`                                                                                                                                                                             |
-| a secret in impd that `infra/impd/` declares                   | an [apply by hand](#apply-by-hand) from `main`. Its step 1 reports the secret's update as drift, because the item changed: expect that one update and nothing else, then go on                                                                                     |
-| impd's identity keys, after a rotation in impd                 | an [apply by hand](#apply-by-hand) from `main`. Its step 1 reports the `boxxy-issuers` and `pepys-imp-issuers` ConfigMaps' replacement and the rollout of boxxy and pepys ingest as drift, because impd serves new keys: expect those and nothing else, then go on |
-| Grafana's MCP token (`agents` vault, `grafana-mcp`)            | `bun run ops:up -- --replace 'urn:pulumi:prod::geoff-cloud::grafana:oss/serviceAccountToken:ServiceAccountToken::mcp-viewer'`, with `GRAFANA_MCP_OP_TOKEN` set as below; the MCP server reads the new token at its next connect                                    |
+   | Credential                                                                    | Delivery and check                                                                                                                                                                                 |
+   | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Onidel, Cloudflare and Tailscale provider credentials or R2 state credentials | Run a preview with the new credentials. The next deploy job reads the copy in its vault.                                                                                                           |
+   | Discord webhook or mention ID                                                 | [Apply by hand](#apply-by-hand). Review the Worker's webhook change when the URL changes and Alertmanager's Secret when Discord alerts are enabled.                                                |
+   | k3s kubeconfig or GHCR pull token                                             | For k3s, run `bash scripts/connect-k3s.sh`, then preview with the new kubeconfig. For GHCR, follow [Rotate the pull token](./ghcr-pull-token.md#rotate-the-token).                                 |
+   | imp's Cloudflare DNS token or tunnel token                                    | For DNS, run `bash scripts/install-imp-dns-token.sh`. impd picks up the token without a restart. For the tunnel, follow [Install impd's tunnel token](#install-impds-tunnel-token).                |
+   | imp's reusable tailnet key (`tag:imp`)                                        | [Apply by hand](#apply-by-hand) with write access to `cloud`. Verify the replacement writes `imp-tailscale-authkey`.                                                                               |
+   | Pulumi-managed impd secret or rotated impd identity keys                      | [Apply by hand](#apply-by-hand). Expect the secret update or the issuer ConfigMaps and affected boxxy and pepys ingest workloads in the plan. Account for those differences in the baseline check. |
+   | Grafana's MCP token                                                           | [Replace the token or repeat the vault copy](#rotate-grafanas-mcp-token).                                                                                                                          |
 
-The apply copies Grafana's MCP token into the `grafana-mcp` item only when `GRAFANA_MCP_OP_TOKEN`
-holds a 1Password service account token that writes the `agents` vault. Without it, the apply skips
-the copy and prints `grafana-mcp-token-to-1password: skipped`. After an apply that skipped it, such
-as a run of the apply job, set the variable and copy the token again:
+3. If you changed the webhook, the stack passphrase through its migration, or a read credential for
+   the host drift check, run `bash scripts/install-drift-check-credentials.sh`.
+   [Run the host check](#run-the-drift-check-on-the-host) with the new credentials. Use the next
+   drift or failure alert to verify a changed webhook.
+4. Revoke the old credential once you have verified the replacement. To rotate the deploy service
+   account itself, replace `OP_SERVICE_ACCOUNT_TOKEN` in the `release` environment with the token of
+   a new read-only account. Verify that a release needing an apply can read the vault, then revoke
+   the old account.
 
-```sh
-bun run ops:up -- --replace 'urn:pulumi:prod::geoff-cloud::command:local:Command::grafana-mcp-token-to-1password'
-```
+To rotate an atc daemon token, use the mounted host files in
+[the host credential recovery procedure](./lost-disk.md#lose-vdb). For the gateway token, update
+both vault copies and review the Kubernetes Secret change. Coordinate the manual apply and the
+`atc-daemon` restart in one approved window because the gateway and daemon must use the same token.
+For the daemon's imp token, restart after installing the host file. Run
+`bun run ops:host -- 'systemctl restart atc-daemon && systemctl is-active atc-daemon'`. Confirm
+`active` and run [the gateway smoke test](./atc-gateway-smoke.md).
 
-Run it as an [apply by hand](#apply-by-hand). Expect `+-1 replaced` and no `skipped` line.
+### Rotate Grafana's MCP token
 
-A rotation of the atc daemon's gateway or imp token needs `systemctl restart atc-daemon` on the
-host, because the daemon reads copies of the token files made when it starts
-([credential issuers and stores](../architecture/network/identity-and-credentials.md#credential-issuers-and-stores)).
+1. Set `GRAFANA_MCP_OP_TOKEN` in your environment from a 1Password service account with write access
+   to the `agents` vault. Use it for both the preview and the apply.
+2. To rotate the token, follow [Apply by hand](#apply-by-hand) and pass this flag to both commands.
+   Grafana deletes the old token before creating its replacement. MCP connections can fail until the
+   new token reaches the vault.
+
+   ```sh
+   --replace 'urn:pulumi:prod::geoff-cloud::grafana:oss/serviceAccountToken:ServiceAccountToken::mcp-viewer'
+   ```
+
+3. If the apply rotated the token but skipped the vault copy, pass this flag to repeat only the
+   vault copy in the manual procedure.
+
+   ```sh
+   --replace 'urn:pulumi:prod::geoff-cloud::command:local:Command::grafana-mcp-token-to-1password'
+   ```
+
+4. Expect the apply to finish without the skipped-copy message. Reconnect the MCP server and verify
+   that it can query Grafana with the token from `grafana-mcp`.
 
 ### Install impd's tunnel token
 
-The `cloudflared-impz` service on the host connects the tunnel that carries `impz.geoff.cloud`, and
-reads the tunnel's token from `/var/lib/imp-host/secrets/impd-mcp-tunnel-token`. The token is the
-`impdMCPTunnelToken` stack output. Install it after the first apply of the tunnel, after a replace
-of the tunnel and after a host reinstall. If you rotated the token in Cloudflare, first run
-`pulumi refresh --stack prod` from `infra/` under `op run --env-file=../.env`, because a preview
-never saves what it reads and the output keeps the old token until a refresh. The command sends the
-token over SSH's stdin, so it never reaches a terminal or a command line. The host writes the file
-only when the token is not empty:
+1. Install the token after the first apply or a tunnel replacement, or when the mounted file is
+   missing after a host reinstall. If you rotated the token in Cloudflare, run the
+   [manual apply](#apply-by-hand) first. The program reads the token from Cloudflare when it runs
+   and the apply saves the stack output.
+2. From the repo root, pipe the output to the host. This replaces the mounted token file and
+   restarts the connector. Keep the token on standard input because Tailscale SSH logs commands.
 
-```bash
-(cd infra && op run --env-file=../.env -- pulumi stack output --stack prod --show-secrets impdMCPTunnelToken) \
-  | bun run ops:host -- 'mountpoint -q /var/lib/imp-host/secrets && t=$(tr -d "\n") && [ -n "$t" ] && printf %s "$t" | install -m 400 /dev/stdin /var/lib/imp-host/secrets/impd-mcp-tunnel-token && systemctl restart cloudflared-impz && systemctl is-active cloudflared-impz'
-```
+   ```bash
+   set -o pipefail
+   (token=$(cd infra && op run --env-file=../.env -- pulumi stack output --stack prod --show-secrets impdMCPTunnelToken) && printf %s "$token") \
+     | bun run ops:host -- 'mountpoint -q /var/lib/imp-host/secrets && t=$(tr -d "\n") && [ -n "$t" ] && printf %s "$t" | install -m 400 /dev/stdin /var/lib/imp-host/secrets/impd-mcp-tunnel-token && systemctl restart cloudflared-impz && systemctl is-active cloudflared-impz'
+   ```
 
-Expect `active`. Until you install the token, `impz.geoff.cloud` answers with Cloudflare's error
-page.
+3. Expect `active`. Verify that an MCP client with access can connect to
+   `https://impz.geoff.cloud/mcp`.
 
-## Reinstall the host
+## Recover the host
 
-Follow [the reinstall runbook](./reinstall-geoffcloud.md). It wipes `vda` only; imp's pool on `vdb`
-survives.
-
-## Recover
-
-To restore imps, impd's database, the host, the root disk or the cluster, follow
-[the restore runbook](./restore-geoff-cloud.md). The atc gateway has
-[its own backup and restore runbook](./atc-gateway-backup-restore.md).
+For the system disk, follow [Reinstall the geoffcloud root disk](./reinstall-geoffcloud.md). For the
+host, cluster, imps or impd's database, follow [Restore geoff.cloud](./restore-geoff-cloud.md). For
+the gateway, follow [Back up and restore the atc gateway](./atc-gateway-backup-restore.md).

@@ -1,85 +1,91 @@
-# atc-gateway: backup and restore
+# Back up and restore the atc gateway
 
-The gateway's durable state is two SQLite files on its volume. Use this runbook to see what is
-backed up and where, to take a backup before a risky change, and to restore after a loss. The tests
-`scripts/e2e/journey-atc-gateway-restore.bats` and `images/atc-gateway/backup/backup.bats` run the
-procedure against a local restic repository. A restore of a real backup from R2 into a scratch claim
-matched the live `mcp-auth.db` row for row.
-
-## Data boundary
-
-| Data                                                          | Where it lives                                                                        | Backed up by this runbook                                 | Secret-bearing |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------- | -------------- |
-| `mcp-auth.db`: OAuth clients, consents, grants, token records | gateway volume (`atc-gateway-state` claim)                                            | yes                                                       | yes            |
-| `gateway.db`: the routing and outcome of each keyed request   | gateway volume                                                                        | yes                                                       | yes            |
-| daemon bearer tokens, restic password, R2 keys                | 1Password `cloud` vault → k8s Secrets; the daemon tokens also → host credential files | no: 1Password is the source                               | yes            |
-| the impd token `atc-cloud`                                    | impd's database → host credential file                                                | no: impd issues it; the credential script makes a new one | yes            |
-| daemon registry entries (non-secret)                          | stack config → ConfigMap                                                              | no: the repo is the source                                | no             |
-| harness imps and their disks                                  | imp's ZFS pool on geoffcloud                                                          | no: imp's own restic backups (`impz backup`)              | per imp        |
-| atc's daemon state on geoffcloud                              | `/var/lib/atc-daemon` on the root disk                                                | no (decide with atc's daemon PR)                          | possibly       |
-
-Rules:
-
-- The backup takes only `*.db` files from the volume, each copied with `sqlite3 .backup` and checked
-  with `PRAGMA integrity_check` before upload.
-- restic encrypts on the cluster before upload, with a password that lives only in 1Password and the
-  backup Secret. R2 holds ciphertext.
-- No credential that 1Password holds goes in a backup. The databases hold OAuth token records, which
-  restic's encryption protects. A restore needs 1Password for the restic password.
-- The volume sits on the encrypted zvol on `vdb`, which Onidel never snapshots, so an Onidel
-  snapshot holds no copy of the state
-  ([system disk and ZFS pool](../architecture/data/backup-and-recovery.md#the-system-disk-and-the-zfs-pool)).
-
-## Where
-
-- Repository: `s3:<r2-endpoint>/<bucket>/atc-gateway`. The endpoint, the bucket and its R2 key are
-  in the 1Password item `r2-atc-gateway-backup`, and the restic password in `atc-gateway-restic`.
-- Schedule: the `atc-gateway-backup` CronJob, 03:30 Australia/Melbourne, retention 7 daily and 4
-  weekly snapshots.
-- Image: `ghcr.io/zgeoff/atc-gateway-backup` (restic 0.18.1 plus sqlite3), pinned by digest.
+Back up the gateway before a change that could damage its databases. To recover the gateway's stored
+state, restore a snapshot from Cloudflare R2. During a restore, you take the gateway offline and
+replace the databases with their copies from the snapshot. See
+[Backup and recovery](../architecture/data/backup-and-recovery.md#cluster-databases-and-uploaded-files)
+for what the backup covers.
 
 ## Back up now
 
-```sh
-ssh root@geoffcloud k3s kubectl -n atc create job --from=cronjob/atc-gateway-backup backup-manual-$(date +%s)
-ssh root@geoffcloud k3s kubectl -n atc logs -f job/<job-name>
-```
+1. Leave the gateway running. When no other gateway backup or restore is running, start a Job from
+   the backup CronJob. Run the command from the repo root.
 
-Replace `<job-name>` with the name that the create command prints.
+   ```sh
+   job=$(bun run ops:host -- "k3s kubectl -n atc create job --from=cronjob/atc-gateway-backup backup-manual-$(date +%s) -o name")
+   ```
+
+   Expect a Job name in `job`.
+
+2. Wait for the backup to complete before you change the gateway.
+
+   ```sh
+   bun run ops:host -- "k3s kubectl -n atc wait --for=condition=complete --timeout=10m $job"
+   bun run ops:host -- "k3s kubectl -n atc logs $job"
+   ```
+
+   Expect the wait to succeed and the logs to show the saved snapshot ID.
 
 ## Restore
 
-**CAUTION:** A restore replaces the gateway's OAuth state. Every grant issued after the snapshot is
-lost: those clients sign in again. Take a fresh backup first if the current state still matters.
+1. Confirm that the `atc-gateway-state` claim and the `atc-gateway-backup` Secret exist in the `atc`
+   namespace. If you need to keep the current state, complete a fresh backup first. Get the owner's
+   approval before replacing the databases.
 
-1. Stop the gateway, so nothing writes during the restore:
-
-   ```sh
-   ssh root@geoffcloud k3s kubectl -n atc scale deploy/atc-gateway --replicas=0
-   ```
-
-2. Restore with `images/atc-gateway/restore-job.yaml`, which `bun run write:restore-job` generates
-   from the backup CronJob's pod and the stack config's `atcGateway.backupImage`. To list snapshots
-   first, set `args: ["ls"]`; to pick one, set `SNAPSHOT`. The script restores into a scratch
-   directory, checks each database's integrity, and only then replaces the files, including any
-   `-wal` and `-shm`:
+2. Make a local copy of the restore manifest and edit only the copy.
 
    ```sh
-   ssh root@geoffcloud k3s kubectl create -f - < images/atc-gateway/restore-job.yaml
-   ssh root@geoffcloud k3s kubectl -n atc logs -f job/<job-name>
+   restore_manifest=$(mktemp)
+   cp images/atc-gateway/restore-job.yaml "$restore_manifest"
    ```
 
-3. Start the gateway and check it:
+   In the copy, set the container's `args` to `["ls"]`. Run the Job before you stop the gateway.
 
    ```sh
-   ssh root@geoffcloud k3s kubectl -n atc scale deploy/atc-gateway --replicas=1
-   bun scripts/check-atc-gateway-readiness.ts
+   job=$(bun run ops:host -- 'k3s kubectl create -f - -o name' < "$restore_manifest") &&
+     bun run ops:host -- "k3s kubectl -n atc wait --for=condition=complete --timeout=10m $job" &&
+     bun run ops:host -- "k3s kubectl -n atc logs $job"
    ```
 
-4. Record the restore (snapshot ID, time, why) in a cloud issue.
+   Expect a list of the gateway's snapshots. Choose the ID of the snapshot you want to restore. Set
+   `args` back to `["restore"]` and set `SNAPSHOT` to that ID in the copy.
 
-## Restore test
+3. Check the CronJob schedule before you scale the gateway to zero. Keep deploys, backups and other
+   Jobs that use the claim out of the restore window.
 
-The fixture tests run a restore into a local repository on every change to the images. To test a
-real backup from R2, restore it into a scratch claim, and confirm that the gateway starts on it and
-lists its OAuth clients.
+   ```sh
+   bun run ops:host -- 'k3s kubectl -n atc scale deploy/atc-gateway --replicas=0' &&
+     bun run ops:host -- 'k3s kubectl -n atc get pods -l app=atc-gateway -o name'
+   ```
+
+   Repeat the pod check until it succeeds with empty output. Wait for terminating pods to exit.
+
+4. Create the restore Job and wait for it to complete.
+
+   ```sh
+   job=$(bun run ops:host -- 'k3s kubectl create -f - -o name' < "$restore_manifest") &&
+     bun run ops:host -- "k3s kubectl -n atc wait --for=condition=complete --timeout=10m $job"
+   ```
+
+   Expect the Job to reach `Complete`. If the wait fails, check the Job status and logs. Keep the
+   gateway stopped until you confirm the restore succeeded.
+
+5. Start the gateway and wait for the deployment to become ready. Run the gateway readiness check
+   from the repo root.
+
+   ```sh
+   bun run ops:host -- 'k3s kubectl -n atc scale deploy/atc-gateway --replicas=1' &&
+     bun run ops:host -- 'k3s kubectl -n atc rollout status deploy/atc-gateway --timeout=5m' &&
+     bun scripts/check-atc-gateway-readiness.ts
+   ```
+
+   Expect the readiness check to exit zero. If a client's OAuth grant was issued after the snapshot,
+   ask the user to sign in again. Record the snapshot ID, restore time and reason.
+
+## Rehearse a restore
+
+1. Run `bun run test:atc-gateway-fixture` to test the restore with a local restic repository. Expect
+   the fixture suite to pass.
+2. To check an R2 snapshot, point the copy of the restore manifest at a scratch claim. Run the
+   restore Job against that claim and wait for `Complete`. Start a separate gateway on the scratch
+   claim and check that `atc-gateway clients` lists the expected OAuth clients.

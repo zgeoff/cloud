@@ -1,101 +1,43 @@
 # The GHCR pull token
 
-k3s pulls several workloads' images from GHCR, where the packages are private: the atc gateway and
-its backup, nixie's backup, pepys, boxxy and files. A pull Secret named `ghcr-pull` holds the login
-and token that k3s pulls them with, in each namespace that runs one of the images. Keep the
-Secret name fixed because generated restore Jobs refer to it by name. Use this runbook to rotate the token and check a pull.
-
-## What holds what
-
-| Where                                              | Holds                                                             |
-| -------------------------------------------------- | ----------------------------------------------------------------- |
-| vault `cloud`, item `ghcr-pull`                    | the GitHub login (`username`) and the token (`credential`)        |
-| vault `cloud-deploy`, item `ghcr-pull`             | the apply job's copy of the same two fields                       |
-| `.env`                                             | `GHCR_PULL_USERNAME` and `GHCR_PULL_TOKEN`, as `op://` references |
-| the Secret `ghcr-pull` in each of those namespaces | the two values as a docker config, set by Pulumi from `.env`      |
-
-The token is a classic personal access token, because GHCR accepts no fine-grained token for a
-package pull. Give the token the `read:packages` scope and nothing else: that one scope reads every
-package the account can see.
-
-Pulumi reads the token from the environment that `op run` resolves, keeps it as a Pulumi secret, and
-sends it to the k3s API inside the Secret's request body. Keep the token off every command line:
-never pass it to `kubectl create secret docker-registry` or to `crictl pull --creds` by hand.
+Rotate the token before it expires so k3s can keep pulling private images from GitHub Container Registry (GHCR). Update both vault copies and apply the pull Secrets before you test the new token. Check a fresh pull before you revoke the old token because a running pod may use a cached image. To verify the current token, run the pull check on its own.
 
 ## Rotate the token
 
-**CAUTION:** An apply changes the live estate. Check that no `Main` run is in progress first
-(`gh run list --workflow main.yml --event push --status in_progress`), because two applies at once
-race on the stack.
+1. From a clean checkout of `deployed/prod`, run the first drift check in the [manual production apply](./workflows.md#apply-by-hand). Record the revision and the zero-change result before you edit either vault item.
+2. In [GitHub's personal access token settings](https://github.com/settings/tokens), create a classic token for the GitHub account in the `ghcr-pull` item's `username` field. Set an expiry date and grant only `read:packages`. Keep the old token active.
+3. In 1Password, replace the `credential` field in the `ghcr-pull` item in both `cloud` and `cloud-deploy`. You use `cloud` for manual applies, and the release job uses `cloud-deploy`. Record the expiry date in both items. Keep the token off the command line.
+4. From clean, current `main`, run the preview from the manual apply procedure. Proceed only if Pulumi plans in-place updates to the `ghcr-pull` Secrets and zero other changes.
+5. Apply the updates using the manual procedure. Record a zero-change drift check from the applied revision, then advance `deployed/prod` to that revision.
+6. [Check a pull](#check-a-pull). Keep the old token active if the check fails.
+7. GitHub refuses requests that use a revoked token. After the check succeeds, revoke the old token.
 
-1. In GitHub's [personal access tokens (classic)](https://github.com/settings/tokens), generate a
-   token with the scope `read:packages` only and an expiry date. Keep the old token until the last
-   step.
-2. From a clean checkout of the tag `deployed/prod`, check the baseline before the item changes:
-
-   ```bash
-   bun run drift
-   ```
-
-   Expect exit 0. Record the revision and the result.
-
-3. Paste the new token into the `credential` field of the item `ghcr-pull` in the vault `cloud`, and
-   into its copy in `cloud-deploy`. Put the expiry date in the item's notes.
-4. From a clean current `main`, preview:
-
-   ```bash
-   bun run ops:preview -- --refresh
-   ```
-
-   Expect an update to each pull Secret and nothing else. In the preview, each Secret appears under
-   its Pulumi resource name, such as `atc-ghcr-pull` or `pepys-ghcr-pull`, one for each workload the
-   stack sets. A changed token updates each Secret in place, so no pod restarts.
-
-5. Apply, then check that nothing drifted:
-
-   ```bash
-   bun run ops:up
-   bun run drift
-   ```
-
-   Expect exit 0 from the drift check. Record the result.
-
-6. [Check a pull](#check-a-pull) with the new token.
-7. Delete the old token in GitHub.
+See [Production Pulumi applies](../architecture/deployment/pulumi-applies.md) for how the apply and drift checks fit together.
 
 ## Check a pull
 
-The kubelet pulls a pinned image only when the node lacks it, so a running pod proves nothing about
-the current token. To check the token, start a pod that pulls the backup image every time, through
-the Secret in `atc`, and run `restic version` in it.
-
-1. Start the pod. Replace `<backup_image_reference>` with the backup image's pinned reference from
-   `atcGateway.backupImage` in `infra/Pulumi.prod.yaml`. Send the commands on SSH's stdin in a
-   quoted heredoc. SSH joins its arguments into one string that the remote shell parses again, which
-   would strip the JSON's quotes:
+1. Start a test pod in `atc` using the pull Secret. Replace `<backup_image_reference>` with the full `atcGateway.backupImage` value from `infra/Pulumi.prod.yaml` at the deployed revision. Send the command on SSH's standard input to preserve the JSON quotes.
 
    ```bash
-   ssh root@geoffcloud bash -s <<'EOF'
+   ssh root@geoffcloud bash -s <<'PULL_CHECK'
    k3s kubectl -n atc run ghcr-pull-check --restart=Never \
      --image='<backup_image_reference>' --image-pull-policy=Always \
      --overrides='{"apiVersion":"v1","spec":{"imagePullSecrets":[{"name":"ghcr-pull"}]}}' \
      --command -- restic version
-   EOF
+   PULL_CHECK
    ```
 
-2. Read its phase:
+   Expect `pod/ghcr-pull-check created`. The `Always` policy makes the runtime contact GHCR even if it can reuse cached layers.
+
+2. Check the pod's status.
 
    ```bash
-   ssh root@geoffcloud bash -s <<'EOF'
-   k3s kubectl -n atc get pod ghcr-pull-check -o jsonpath='{.status.phase}'
-   EOF
+   ssh root@geoffcloud k3s kubectl -n atc get pod ghcr-pull-check
    ```
 
-   Expect `Succeeded`. A phase of `Pending` with the event `Failed to pull image` and
-   `401 Unauthorized` means GHCR refused the token. Read the events with
-   `ssh root@geoffcloud k3s kubectl -n atc describe pod ghcr-pull-check`.
+   Expect `Completed`. If the pod reports a pull error, use `ssh root@geoffcloud k3s kubectl -n atc describe pod ghcr-pull-check` to read the events. Fix the reported problem and repeat the check after removing the test pod.
 
-3. Remove the pod:
+3. Remove the test pod. Expect Kubernetes to report that it deleted `ghcr-pull-check`.
 
    ```bash
    ssh root@geoffcloud k3s kubectl -n atc delete pod ghcr-pull-check

@@ -1,92 +1,102 @@
 # 1Password Connect for imps
 
-A Connect server in k3s lets a granted imp read vault items with `op read`, through imp's credential
-broker. It has no public route. Use this runbook to set the path up, rotate its secrets, or find why
-an imp's `op read` fails. For how the path works, read
-[1Password Connect](../architecture/network/identity-and-credentials.md#guest-grants).
+Set up 1Password Connect when you bring up the cluster, or rotate its credentials on a running
+cluster. If an imp cannot read a vault item, test Connect from a pod, from the host and from an imp
+with the `op-connect` grant. See
+[guest traffic and bridge relays](../architecture/network/traffic.md#guest-traffic-and-bridge-relays)
+for the request path.
 
-## The path
+## Set up Connect
 
-A granted imp sends HTTPS to `op-connect.imp.internal`. The broker in imp-host swaps the placeholder
-bearer for the real token and forwards to `http://10.88.0.1:18081`. There the host's
-`onepassword-connect-relay` socket starts `systemd-socket-proxyd`, which dials the Service's
-ClusterIP, `10.43.82.198:8000`, whose target is Connect's API on 8080.
+1. In [1Password](https://www.1password.dev/connect/get-started), set up the Connect server
+   `imp-connect` with access to the `imp` vault. Create a token with read access only to that vault.
+   You need the server's credentials file and a token issued for that server.
+2. Store the file as `onepassword-connect-credentials/1password-credentials.json` in `cloud`. Store
+   the token as `onepassword-connect-token/credential`. Copy both items to `cloud-deploy` with the
+   same item and field names.
+3. Check whether impd holds `op-connect`.
 
-## What holds what
+   ```sh
+   ssh root@geoffcloud podman exec imp-host impz secret ls < /dev/null
+   ```
 
-| Where                                                 | Holds                                                                           |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------- |
-| vault `cloud`, item `onepassword-connect-credentials` | the Connect server `imp-connect`'s credentials file (JSON)                      |
-| vault `cloud`, item `onepassword-connect-token`       | the read-only Connect token `imp-agents-ro` (vault `imp`)                       |
-| vault `imp`                                           | the items imps read; only `imp-connect` and its token reach it                  |
-| the Connect Secret in k3s                             | the credentials file, which Pulumi reads through `.env`'s reference to the item |
-| impd, static secret `op-connect`                      | the token, with `op-connect.imp.internal` as its only host, set by Pulumi       |
+   If the secret is missing, add it before you apply. Pulumi imports it by name.
 
-## The token in impd
+   ```bash
+   (
+     set -o pipefail
+     op read --no-newline op://cloud/onepassword-connect-token/credential |
+       ssh root@geoffcloud podman exec -i imp-host impz secret add op-connect \
+         --kind static --hosts op-connect.imp.internal --header authorization \
+         --scheme bearer --upstream http://10.88.0.1:18081
+   )
+   ```
 
-The Pulumi program declares the secret `op-connect` from the item `onepassword-connect-token`, with
-the upstream on the Connect relay
-([guest grants](../architecture/network/identity-and-credentials.md#guest-grants)). Check that impd holds
-it with `impz secret ls`, and apply: the apply writes the token's value from the item. If impd lacks
-the secret, add it with the binding in `infra/impd/build-impd-secret-specs.ts` before applying.
+   List the secrets again. Expect `op-connect` with upstream `http://10.88.0.1:18081`.
 
-## Rotate
+4. Follow [Apply by hand](./prod-apply.md#apply-by-hand). Expect Pulumi to deploy Connect and adopt
+   the impd secret on a first apply.
+5. For a test imp that needs access, run `impz grant <imp_name> op-connect` in `imp-host`. The grant
+   lets that imp read the `imp` vault. Run the access checks below.
 
-- To rotate the token, mint a new one in 1Password, update the item `onepassword-connect-token` and
-  its copy in `cloud-deploy`, and [apply by hand](./workflows.md#apply-by-hand) from `main`. impd
-  keeps the secret's grants.
-- To rotate the credentials file, update the item `onepassword-connect-credentials`, then run
-  `bun run ops:up`. Pulumi replaces the Secret, and the Deployment rolls the pod.
+## Rotate credentials
 
-## Check from a granted imp
-
-```sh
-OP_CONNECT_HOST=https://op-connect.imp.internal OP_CONNECT_TOKEN=imp-broker-placeholder \
-  op read op://imp/<item>/<field>
-```
-
-The broker swaps the placeholder for the real token on the way out.
+1. For a token rotation,
+   [issue a read-only replacement](https://www.1password.dev/connect/manage-connect#manage-access-tokens)
+   for the `imp` vault. For a credentials file rotation, use a token issued for the replacement
+   server if the server changes.
+2. Replace each changed value in both vaults. Manual applies read `cloud`. The production workflow
+   reads `cloud-deploy` and can restore an old value left there.
+3. Follow [Apply by hand](./prod-apply.md#apply-by-hand). Expect the drift check and preview to show
+   the intended rotation. A token update preserves grants when the binding stays the same. A file
+   update replaces the Kubernetes Secret and rolls the Deployment.
+4. [Check from a granted imp](#check-from-a-granted-imp). After the read succeeds, retire the
+   superseded credentials in 1Password.
 
 ## Check the NetworkPolicy
 
-Run these on the host (`ssh root@geoffcloud`). None of them takes a secret.
+Run these steps on `geoffcloud` as root.
 
-1. Check that k3s's policy controller programs the host's rules:
+1. Confirm the policy exists.
 
-   ```bash
-   nft list ruleset | grep -cE 'chain KUBE-(ROUTER-FORWARD|POD-FW-)'
-   ```
-
-   Expect: a count above 0.
-
-2. Check that the policy exists:
-
-   ```bash
+   ```sh
    k3s kubectl -n onepassword get networkpolicy onepassword-connect
    ```
 
-3. Call the Service from a pod in another namespace:
+   Expect one policy named `onepassword-connect`.
 
-   ```bash
+2. Call the Service from a pod on the pod network.
+
+   ```sh
    k3s kubectl -n default run connect-netpol-probe --rm -i --restart=Never \
      --image=curlimages/curl:8.11.1 -- curl -sS -m 5 http://10.43.82.198:8000/heartbeat
    ```
 
-   Expect: curl fails with `Failed to connect` or `timed out`, and the pod exits non-zero.
+   Expect curl to fail to connect or time out. A pod startup or image pull error leaves this check
+   incomplete.
 
-4. Call the Service from the host, the address the relay dials from:
+3. Call the same endpoint from the host.
 
-   ```bash
+   ```sh
    curl -sS -m 5 -o /dev/null -w '%{http_code}\n' http://10.43.82.198:8000/heartbeat
    ```
 
-   Expect: `200`. Then read an item from a granted imp, as in
-   [Check from a granted imp](#check-from-a-granted-imp).
+   Expect `200`. If the check fails, inspect the Connect pods and Service in the `onepassword`
+   namespace. Confirm that the Service uses `10.43.82.198`.
 
-## Failures
+## Check from a granted imp
 
-| Symptom             | Cause                                                     | Fix                                                                                                                                                            |
-| ------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 502 from the broker | the relay or Connect is down                              | on the host: `systemctl status onepassword-connect-relay.socket`; check the Service's ClusterIP is still `10.43.82.198`; `k3s kubectl -n onepassword get pods` |
-| 403 from Connect    | the request is a write, and the token is read-only        | none; writes are out of scope                                                                                                                                  |
-| 401 from Connect    | the token is missing a grant on the vault, or it is wrong | in 1Password, give `imp-connect` and its token access to the `imp` vault; re-add the token                                                                     |
+1. From an imp with the `op-connect` grant, read a known field in the `imp` vault.
+
+   ```sh
+   OP_CONNECT_HOST=https://op-connect.imp.internal OP_CONNECT_TOKEN=broker-placeholder \
+     op read 'op://imp/<item>/<field>' > /dev/null
+   ```
+
+   Expect exit status `0`.
+
+2. If the read fails, run the host check first. If the host gets `200` and the broker returns `502`,
+   check `systemctl status onepassword-connect-relay.socket` on the host. If Connect denies the
+   read, use `impz grants <imp_name>` in `imp-host` to check for `op-connect`. Confirm in 1Password
+   that the server and token both have access to the vault. [Rotate the token](#rotate-credentials)
+   if it is invalid.

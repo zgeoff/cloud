@@ -1,254 +1,203 @@
 # nixie's backup
 
-Use this runbook to back up nixie now, read its backup repositories, purge a forgotten item from old
-snapshots, and test a restore. For the service itself and a real restore, read [nixie](./nixie.md).
-
-nixie keeps its records in `nixie.db` and each record's key in `keys.db`, on its data volume. nixie
-writes a backup set, a copy of both databases, into the `backup` folder of that volume once per
-interval, `backup.interval_minutes` in `deploy/nixie/config.yaml` (1440, one day, in prod), and at
-once after it forgets an item. Each set is a folder named by its sequence number, and nixie writes a
-file named `complete` into it last.
-
-The `nixie-backup` CronJob runs every night at 04:00 Melbourne time. Each run uploads every complete
-set with restic, which encrypts it in the pod, to two repositories in R2:
-
-| Repository | Path                                         | Holds                                                         | Retention                                            |
-| ---------- | -------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------- |
-| data       | `s3:<endpoint>/geoff-cloud-nixie/nixie`      | `nixie.db`; older snapshots tagged `nixie` hold `keys.db` too | 24 hourly, 7 daily, 4 weekly and 6 monthly snapshots |
-| key        | `s3:<endpoint>/geoff-cloud-nixie/nixie-keys` | `keys.db`                                                     | the newest set's snapshot only                       |
-
-After each upload to the key repository, the run prunes it with `--max-unused 0`, so restic deletes
-the older sets' `keys.db` data at once. The run then writes a receipt, a file that records the
-snapshots and each step's result, into each set, and deletes the set's two database copies. nixie
-checks its `backup` folder on a poll, records each receipt it finds and deletes that set's folder. A
-set can wait up to a day for the nightly run, and nixie writes no new set while one waits for its
-receipt.
-
-A failed upload gives the set a failed receipt and fails the run's Job. Kubernetes never retries the
-Job: a second run skips each set that holds a receipt and exits 0, so a retry would turn the failed
-Job into a success. A run that stops before it writes a receipt leaves the set to the next night's
-run.
-
-The key repository holds only the newest set's `keys.db`, so once the CronJob uploads the set that
-nixie writes after it forgets an item, the key repository no longer holds that item's key. The data
-repository's old snapshots tagged `nixie` still hold it until you purge them, as
-[Purge a forgotten item from old snapshots](#purge-a-forgotten-item-from-old-snapshots) says.
-
-The CronJob runs the `nixie-backup` image from the same nixie release as `nixie.image`, pinned as
-`nixie.backupImage` in `infra/Pulumi.prod.yaml`. The restore Job has two containers. Its `fetch`
-container runs `deploy/nixie/backup/restore.sh` in the `nixie-backup` image, which restores
-`keys.db` from the key repository and the `nixie.db` of the same set from the data repository. Its
-`restore` container then runs `nixie restore` in nixie's own image, which replaces nixie's databases
-with them. For the design of the sets, the receipts and the two repositories, read
-[nixie's backups doc](https://github.com/zgeoff/nixie/blob/main/docs/architecture/deployment/backups.md).
-
-| Item in the `cloud` vault | Holds                                                |
-| ------------------------- | ---------------------------------------------------- |
-| `nixie-restic`            | the data repository's restic password                |
-| `nixie-key-restic`        | the key repository's restic password                 |
-| `r2-nixie-backup`         | the R2 key, endpoint and bucket of both repositories |
+Stage and publish a fresh backup before a deploy that adds a database migration. Inspect the data
+and key repositories separately when you need to verify a backup or remove old copies of keys.
+Rehearse a restore on a scratch volume with impd unreachable. For a live restore, follow
+[Restore from a backup](./nixie.md#restore-from-a-backup). For the backup and restore design, read
+[Nixie records and keys](../architecture/data/backup-and-recovery.md#nixie-records-and-keys).
 
 ## Back up now
 
-A run uploads only the sets that wait in the `backup` folder. `nixie stage-backup` asks the running
-nixie to stage a set of its current data at once, so a run right after it ships that data off the
-host. Run it before a deploy whose release adds a migration. The newest uploaded set is the restore
-point; `nixie health` reports its age as `newest_set_age_seconds`.
+1. Stage a fresh copy from the running nixie. Keep the sequence number from the command output.
 
-nixie also copies `nixie.db` to `nixie-schema-<version>.db` on its volume before it runs a
-migration, so an upgrade keeps a restore point from the moment it migrates. That copy never leaves
-the volume.
+   ```bash
+   ssh root@geoffcloud k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie stage-backup
+   ```
 
-1. Ship any set that already waits, because nixie stages no other set while one does. Start a run:
+   If a set is waiting for the backup Job, publish it with steps 2 and 3, then return to step 1.
+
+2. Create a Job from the backup CronJob to publish the staged copy to R2.
 
    ```bash
    job=nixie-backup-manual-$(date +%s)
    ssh root@geoffcloud k3s kubectl -n nixie create job --from=cronjob/nixie-backup "$job"
    ```
 
-   Expect `job.batch/nixie-backup-manual-<seconds> created`.
+   Expect Kubernetes to report the Job name.
 
-2. Read the run's log:
+3. Confirm that the Job completed and published the sequence you staged.
 
    ```bash
    ssh root@geoffcloud k3s kubectl -n nixie logs -f "job/$job"
+   ssh root@geoffcloud k3s kubectl -n nixie wait --for=condition=complete "job/$job" --timeout=30s
    ```
 
-   Expect one `"event":"backup.set_published"` line for each set the run uploads, with the set's
-   `sequence`, and no `backup.set_failed` line. A run with no set waiting prints no such line.
-
-3. Stage a set now:
-
-   ```bash
-   ssh root@geoffcloud k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie stage-backup
-   ```
-
-   Expect `nixie staged backup set <sequence> (<kind>); the backup job's next run ships it`, and
-   exit 0. The command exits 1 with one of these reasons, and stages nothing:
-
-   | Reason                                                                                                                | Fix                                                     |
-   | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-   | `a backup set waits for the backup job, so nixie stages no other set`                                                 | run steps 1 and 2, then step 3 again                    |
-   | `nixie has not started its backups yet; try again in a moment`                                                        | nixie has just started: run step 3 again after a minute |
-   | `backups are off in nixie's configuration, so nixie stages no set`                                                    | set `backup` in `deploy/nixie/config.yaml`              |
-   | `` nixie is paused after a restore and stages no backup set until you read `nixie recovery` and run `nixie resume` `` | read `nixie recovery`, then run `nixie resume`          |
-
-4. Run steps 1 and 2 again. Expect a `backup.set_published` line with the sequence of step 3.
-
-The data repository keeps one snapshot per hour of the last 24 hours, so when steps 1 and 4 both
-upload a set within one clock hour, step 4's run forgets the older set's data snapshot. The newer
-set holds the current data, so nothing is lost.
+   Look for `backup.set_published` with your sequence. If another Job held the staging lock, check
+   that Job's log for the sequence. If a forget operation withdrew your set, look for
+   `backup.set_published` for the replacement. If publication failed, fix the reported problem and
+   stage a fresh set. A new Job skips sets with a receipt. In `nixie health`, use `last_upload_at`
+   to check when nixie last recorded a successful upload.
 
 ## Read the repositories from a workstation
 
-Run this helper from the root of a cloud checkout, with Docker, Bun and `op` signed in to the
-`cloud` vault. It runs restic from the pinned `nixie-backup` image, with one repository's secrets
-from 1Password. Pass `nixie` for the data repository or `nixie-keys` for the key repository.
-`op run` resolves the references in the environment and masks them in the output. The image's user
-has no writable home folder, so the helper runs restic with `--no-cache`:
+1. From the cloud checkout, define the helper in a shell with Bun, Docker access to the pinned
+   image, and 1Password CLI access to the `cloud` vault. Pass `nixie` for records or `nixie-keys`
+   for record keys.
 
-```bash
-nixie_restic() {
-  local repo="$1" item
-  shift
-  item=$([ "$repo" = nixie-keys ] && echo nixie-key-restic || echo nixie-restic)
-  RESTIC_PASSWORD="op://cloud/$item/password" \
-    AWS_ACCESS_KEY_ID=op://cloud/r2-nixie-backup/access-key-id \
-    AWS_SECRET_ACCESS_KEY=op://cloud/r2-nixie-backup/secret-access-key \
-    op run -- docker run --rm -e RESTIC_PASSWORD -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
-    -e AWS_DEFAULT_REGION=auto --entrypoint restic \
-    "$(bun -e 'console.log(Bun.YAML.parse(await Bun.file("infra/Pulumi.prod.yaml").text()).config["geoff-cloud:nixie"].backupImage)')" \
-    --no-cache -r "s3:$(op read op://cloud/r2-nixie-backup/endpoint)/geoff-cloud-nixie/$repo" "$@"
-}
-nixie_restic nixie snapshots
-nixie_restic nixie-keys snapshots
-```
+   ```bash
+   nixie_restic() {
+     local repo="$1" item image
+     shift
+     case "$repo" in
+       nixie) item=nixie-restic ;;
+       nixie-keys) item=nixie-key-restic ;;
+       *) return 2 ;;
+     esac
+     image=$(bun -e 'console.log(Bun.YAML.parse(await Bun.file("infra/Pulumi.prod.yaml").text()).config["geoff-cloud:nixie"].backupImage)') || return
+     RESTIC_PASSWORD="op://cloud/$item/password" \
+       AWS_ACCESS_KEY_ID=op://cloud/r2-nixie-backup/access-key-id \
+       AWS_SECRET_ACCESS_KEY=op://cloud/r2-nixie-backup/secret-access-key \
+       NIXIE_R2_ENDPOINT=op://cloud/r2-nixie-backup/endpoint \
+       NIXIE_R2_BUCKET=op://cloud/r2-nixie-backup/bucket \
+       op run -- sh -c '
+         export RESTIC_REPOSITORY="s3:$NIXIE_R2_ENDPOINT/$NIXIE_R2_BUCKET/$1"
+         image="$2"
+         shift 2
+         exec docker run --rm -e RESTIC_REPOSITORY -e RESTIC_PASSWORD \
+           -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION=auto \
+           --entrypoint restic "$image" --no-cache "$@"
+       ' sh "$repo" "$image" "$@"
+   }
+   ```
 
-Expect each set's snapshot tagged `set-<sequence>` and either `kind-scheduled` or `kind-forget`, and
-one snapshot in the key repository. The data repository also lists snapshots tagged `nixie`, which
-the next section covers.
+2. List the snapshots in each repository.
+
+   ```bash
+   nixie_restic nixie snapshots
+   nixie_restic nixie-keys snapshots
+   ```
+
+   After a successful publication, expect one key snapshot and a data snapshot with matching
+   `set-<sequence>` and `publish-<number>` tags. Compare both tags when present because nixie can
+   reuse a sequence after a restore. If the key repository has extra snapshots or the newest key
+   snapshot lacks matching data, check the backup Job's log before relying on the pair.
 
 ## Purge a forgotten item from old snapshots
 
-Each data snapshot tagged `nixie` holds both databases, `keys.db` included. The CronJob writes none
-of them, and data retention deletes each one as it ages out. restic cannot delete one item from a
-snapshot, so delete each `nixie` snapshot taken before nixie forgot the item.
+1. In the live nixie log, find a `backup.set_staged` event after the forget finished and a
+   `backup.set_published` event for the same sequence. If you cannot verify both events, use
+   [Back up now](#back-up-now) after the forget finishes. Check that the key repository holds one
+   snapshot, from that publication or a later one.
 
-**CAUTION:** restic's `forget` and `prune` cannot be undone. They delete every restore point in the
-snapshots you name, not only the forgotten item.
-
-1. List the sets that nixie wrote at once after a forget:
-
-   ```bash
-   nixie_restic nixie snapshots --tag kind-forget
-   ```
-
-   Note the time of the first `kind-forget` snapshot after the item's forget. That set is the first
-   one without the item's key.
-
-2. List the old snapshots:
+2. List the older data snapshots tagged `nixie`. Check each snapshot for `keys.db`.
 
    ```bash
    nixie_restic nixie snapshots --tag nixie --host nixie
+   nixie_restic nixie ls <snapshot_id>
    ```
 
-   Note the ID of each one older than the time of step 1.
+   Record the IDs of snapshots that could still hold the forgotten item's key. Include each snapshot
+   with `keys.db` if the copy predates the forget operation or you cannot tell when it was made.
 
-3. Delete the snapshots of step 2. Then prune the repository:
+3. Get the owner's approval for the exact IDs before you permanently delete those restore points and
+   remove unreferenced data from the repository. Run the commands when the backup Job is idle and no
+   restore is running.
 
    ```bash
-   nixie_restic nixie forget <snapshot_id> <snapshot_id>
-   nixie_restic nixie prune
+   nixie_restic nixie forget <snapshot_id> <snapshot_id> &&
+     nixie_restic nixie prune --max-unused 0
    ```
 
-   Expect `removed <n> snapshots` and prune's summary.
+   Expect both commands to succeed. List the data snapshots again and confirm that every approved ID
+   is gone.
 
 ## Test a restore
 
-Restore the newest set into a scratch claim and start a second nixie on it, while the live nixie
-keeps running. Give the second nixie a config whose impd URL points at a dead port, because at its
-start it would otherwise reach impd and remove the live nixie's sandboxes. The second nixie opens
-both databases, runs its migrations and integrity check, and listens, but never turns ready.
+Run these steps from the cloud revision that deployed the live restore configuration. Keep the live
+nixie running. Give the rehearsal pod a scratch claim and an unreachable impd URL because startup
+recovery can remove live sandboxes.
 
-1. Create the scratch claim:
+1. Create the scratch claim.
 
    ```bash
    ssh root@geoffcloud k3s kubectl create -f - < deploy/nixie/restore-check-claim.yaml
    ```
 
-   Expect `persistentvolumeclaim/nixie-restore-check created`.
+   Expect Kubernetes to create `nixie-restore-check`.
 
-2. Create the restore Job on the scratch claim, with the live pod's image in place of `NIXIE_IMAGE`:
+2. Create the restore Job with the running nixie image and the scratch claim. Check the rendered
+   claim name before submitting the Job.
 
    ```bash
    image=$(ssh root@geoffcloud 'k3s kubectl -n nixie get pod nixie-0 -o "jsonpath={.spec.containers[?(@.name==\"nixie\")].image}"')
-   sed -e 's/claimName: data-nixie-0/claimName: nixie-restore-check/' -e "s#NIXIE_IMAGE#$image#" \
-     deploy/nixie/restore-job.yaml | ssh root@geoffcloud k3s kubectl create -f -
+   manifest=$(sed -e 's/claimName: data-nixie-0/claimName: nixie-restore-check/' \
+     -e "s#NIXIE_IMAGE#$image#" deploy/nixie/restore-job.yaml)
+   test -n "$image" &&
+     test "$(printf '%s\n' "$manifest" | awk '/claimName:/ {print $2}')" = nixie-restore-check &&
+     printf '%s\n' "$manifest" | ssh root@geoffcloud k3s kubectl create -f -
    ```
 
-   Expect `job.batch/<job_name> created`, where `<job_name>` is `nixie-restore-` and a random
-   suffix.
+   Keep the generated Job name.
 
-3. Read the `restore` container's log:
+3. Wait for the Job to complete and read the restore log.
 
    ```bash
+   ssh root@geoffcloud k3s kubectl -n nixie wait --for=condition=complete job/<job_name> --timeout=300s
    ssh root@geoffcloud k3s kubectl -n nixie logs job/<job_name> -c restore
    ```
 
-   Expect the log to end with `nixie restored nixie.db and keys.db from /tmp/nixie-backup`. When a
-   backup run publishes a newer set during the test, it can remove the key snapshot that the `fetch`
-   container picked. The container then picks the newer set, so its log can hold one restic
-   `no snapshot found` line before the restore.
+   Expect confirmation that nixie restored both databases. If the Job stalls or fails, check its
+   `fetch` log. If a concurrent backup removed the chosen key snapshot, the fetch container can
+   retry with the newer snapshot.
 
-4. Copy the live config into the ConfigMap `nixie-restore-check`, with impd's URL pointed at a dead
-   port. Copy the live ConfigMap, because `deploy/nixie/config.yaml` lacks the `imp` section, which
-   infra adds from `packages/topology`. ssh joins its arguments into one remote command, so quote
-   the whole remote part of each command that holds JSONPath:
+4. Copy the live ConfigMap and set `imp.url` to an unreachable loopback port. Use the ConfigMap
+   mounted by the live pod because Pulumi adds the `imp` section at deploy time.
 
    ```bash
    config=$(ssh root@geoffcloud 'k3s kubectl -n nixie get pod nixie-0 -o "jsonpath={.spec.volumes[?(@.name==\"config\")].configMap.name}"')
-   ssh root@geoffcloud "k3s kubectl -n nixie get configmap $config -o 'jsonpath={.data.config\.yaml}'" \
-     | sed 's#"url":"https://dash.impz.geoff.cloud"#"url":"http://127.0.0.1:1"#' \
-     | ssh root@geoffcloud k3s kubectl -n nixie create configmap nixie-restore-check --from-file=config.yaml=/dev/stdin
+   live_config=$(ssh root@geoffcloud "k3s kubectl -n nixie get configmap $config -o 'jsonpath={.data.config\.yaml}'")
+   printf '%s\n' "$live_config" |
+     sed 's#^\(imp: {"url":"\)[^"]*"#\1http://127.0.0.1:1"#' |
+     ssh root@geoffcloud k3s kubectl -n nixie create configmap nixie-restore-check --from-file=config.yaml=/dev/stdin
    ```
 
-   Expect `configmap/nixie-restore-check created`.
+   Expect Kubernetes to create the rehearsal ConfigMap.
 
-5. Check that the copy points at the dead port before any nixie reads it:
+5. Read back the stored impd URL before you start the pod.
 
    ```bash
-   ssh root@geoffcloud "k3s kubectl -n nixie get configmap nixie-restore-check -o 'jsonpath={.data.config\.yaml}'" \
-     | grep -o '"url":"[^"]*"'
+   ssh root@geoffcloud "k3s kubectl -n nixie get configmap nixie-restore-check -o 'jsonpath={.data.config\.yaml}'" |
+     sed -n 's#^imp: {"url":"\([^"]*\)".*#\1#p'
    ```
 
-   Expect `"url":"http://127.0.0.1:1"` alone. With any other URL, stop: remove the ConfigMap as in
-   step 8, and start nothing.
+   Expect exactly `http://127.0.0.1:1`. If the check prints anything else or nothing, stop and clean
+   up.
 
-6. Start the scratch nixie, with the image of step 2 and the live Secret:
+6. Start the rehearsal pod with the same image and the live Secret that unlocks the restored data.
 
    ```bash
    secrets=$(ssh root@geoffcloud 'k3s kubectl -n nixie get pod nixie-0 -o "jsonpath={.spec.volumes[?(@.name==\"secrets\")].secret.secretName}"')
-   sed -e "s#NIXIE_IMAGE#$image#" -e "s#NIXIE_SECRETS#$secrets#" deploy/nixie/restore-check-pod.yaml \
-     | ssh root@geoffcloud k3s kubectl create -f -
+   sed -e "s#NIXIE_IMAGE#$image#" -e "s#NIXIE_SECRETS#$secrets#" deploy/nixie/restore-check-pod.yaml |
+     ssh root@geoffcloud k3s kubectl create -f -
    ```
 
-   Expect `pod/nixie-restore-check created`.
+   Expect Kubernetes to create the pod on the scratch claim.
 
-7. Check that it started:
+7. Check that nixie opened the databases and started serving HTTP.
 
    ```bash
    ssh root@geoffcloud k3s kubectl -n nixie logs nixie-restore-check | grep -E '"(writer.started|http.listening)"'
-   ssh root@geoffcloud k3s kubectl -n nixie exec nixie-restore-check -- nixie health --live && echo live
+   ssh root@geoffcloud k3s kubectl -n nixie exec nixie-restore-check -- nixie health --live
    ```
 
-   Expect a `writer.started` line with the schema version, an `http.listening` line, the liveness
-   report, and `live`.
+   Expect both log events and a passing liveness check. The isolated pod cannot reach readiness.
+   Leave the restored nixie paused.
 
-8. Remove the scratch nixie, its ConfigMap, the claim and the restore Job. When a step failed, name
-   only the objects that the steps before it created:
+8. Delete the rehearsal resources. When you delete the scratch claim, Kubernetes deletes its volume.
+   If you stopped early, name only the resources you created.
 
    ```bash
    ssh root@geoffcloud k3s kubectl -n nixie delete pod/nixie-restore-check configmap/nixie-restore-check pvc/nixie-restore-check job/<job_name>
    ```
 
-   Expect one `deleted` line for each object.
+   Expect Kubernetes to report each named resource deleted.

@@ -1,98 +1,58 @@
-# pepys: the backup
+# Back up Pepys
 
-Give the backup of Pepys its key to Garage, and run a backup
-on demand. Garage is the bucket store in the `pepys` namespace, and the backup copies Garage's
-buckets to R2 each day. Use [Give the backup its Garage key](#give-the-backup-its-garage-key) before
-the first backup, and again after Garage loses its keys. Use [Back up now](#back-up-now) to copy the
-buckets outside the daily schedule. For what the backup copies and where, see
-[Pepys event objects](../architecture/data/backup-and-recovery.md#pepys-event-objects).
+Import the backup's Garage key before the first backup or after Garage loses its metadata. Grant the key read access to each bucket the backup copies, then run the backup to check access. If the key is in place, follow [Back up now](#back-up-now) to run a backup on demand. See [what the Pepys backup copies](../architecture/data/backup-and-recovery.md#pepys-event-objects).
 
 ## Give the backup its Garage key
 
-Garage keeps its keys on its `meta` volume, and it creates only the key of s2-lite, the server of
-the fact log, at each start. Import the backup's key by hand. A `meta` volume that starts empty,
-such as after a rebuild of Garage's data, holds no backup key, and the backup then fails with
-`AccessDenied`.
+1. Open `pepys-garage-backup` in the 1Password vaults `cloud` and `cloud-deploy`. Keep the same `access-key-id` and `secret-access-key` in both. If one item is missing, copy the existing item into the other vault. If neither exists on first setup, create one key pair and store it in both vaults. Use `GK` followed by 24 random hex digits for the ID and 64 random hex digits for the secret. Store the secret in a concealed field. If the two items differ, identify the key the backup uses before importing the key.
 
-The 1Password item `pepys-garage-backup` holds the key in two fields, `access-key-id` and
-`secret-access-key`. The item lives under the same name in two vaults: `cloud`, which these steps
-read, and `cloud-deploy`, which [the prod apply job](./prod-apply.md) reads to give the backup's pod
-the key.
+2. Import the key from `cloud` in Bash. Send the secret on stdin because the host logs the SSH command line.
 
-The Pulumi program adds the backup CronJob only while the repo's root `.env` sets every
-`PEPYS_BACKUP_*` and `PEPYS_R2_*` variable. Only step 5 below and [Back up now](#back-up-now) need
-the CronJob.
-
-1. Check whether the item exists in each vault:
-
-   ```sh
-   op item get pepys-garage-backup --vault cloud --fields label=access-key-id
-   op item get pepys-garage-backup --vault cloud-deploy --fields label=access-key-id
+   ```bash
+   (
+     set +x
+     set -eo pipefail
+     key_id=$(op read op://cloud/pepys-garage-backup/access-key-id)
+     key_secret=$(op read op://cloud/pepys-garage-backup/secret-access-key)
+     printf '%s\n' "$key_id" "$key_secret" |
+       jq -Rs 'split("\n") | {accessKeyId: .[0], secretAccessKey: .[1], name: "pepys-backup"}' |
+       ssh root@geoffcloud k3s kubectl -n pepys exec -i pepys-garage-0 -c garage -- \
+         /garage json-api ImportKey - |
+       jq -e '.name == "pepys-backup"'
+   )
    ```
 
-   When both commands print the same key ID, go to step 3. When neither vault holds the item, go on
-   to step 2.
+   Expect `true`. If Garage reports `KeyAlreadyExists`, continue only if its active key with that ID is named `pepys-backup`.
 
-2. Mint a key. Store it in both vaults. The key ID is `GK` and 24 hex digits, and the secret is 64
-   hex digits. The commands send the item to `op` on stdin:
-
-   ```sh
-   item="$(jq -n --arg id "GK$(openssl rand -hex 12)" --arg secret "$(openssl rand -hex 32)" \
-     '{title: "pepys-garage-backup", category: "API_CREDENTIAL", fields: [
-       {id: "access-key-id", label: "access-key-id", type: "STRING", value: $id},
-       {id: "secret-access-key", label: "secret-access-key", type: "CONCEALED", value: $secret}]}')"
-   printf '%s' "$item" | op item create --vault cloud > /dev/null
-   printf '%s' "$item" | op item create --vault cloud-deploy > /dev/null
-   unset item
-   ```
-
-   Expect `op item get pepys-garage-backup --vault cloud-deploy` to list both fields.
-
-3. Import the key into Garage.
-
-   **CAUTION:** `garage key import` takes the secret as an argument, and the host's journal records
-   the SSH command line. Send the command as a script on SSH's stdin, as the command below does.
-
-   ```sh
-   printf 'k3s kubectl -n pepys exec pepys-garage-0 -c garage -- /garage key import --yes -n pepys-backup %s %s > /dev/null\n' \
-     "$(op read op://cloud/pepys-garage-backup/access-key-id)" \
-     "$(op read op://cloud/pepys-garage-backup/secret-access-key)" \
-     | ssh root@geoffcloud bash -s
-   ```
-
-   Expect Garage's `INFO` connection lines and no error. When Garage already holds the key, the
-   import fails with `KeyAlreadyExists` and changes nothing, so go on to the next step.
-
-4. Give the key read access to each bucket that the backup copies. Find the buckets in
-   `pepysWorkloads.backup.buckets` in [`pepys-workloads.ts`](../../infra/shared/pepys-workloads.ts).
-   Run the command once for each bucket, with the bucket's name in place of `facts`:
+3. Grant the key read access to each bucket under `pepysWorkloads.backup.buckets` in [the backup configuration](../../infra/shared/pepys-workloads.ts). Run the command once per bucket, replacing `facts` with the bucket name.
 
    ```sh
    ssh root@geoffcloud k3s kubectl -n pepys exec pepys-garage-0 -c garage -- \
      /garage bucket allow --read facts --key pepys-backup
    ```
 
-   Expect the command to print the bucket's key table, with `R` for `pepys-backup` and `RWO` for
-   s2-lite's `default access key`. Running it again changes nothing. The key then reads each bucket
-   that the backup copies, and writes none.
+   Check that the table shows only `R` for `pepys-backup` on each bucket.
 
-5. Run the backup once, with the steps in [Back up now](#back-up-now).
+4. On first setup or after a key change, deploy the configuration before running the backup. Set every `PEPYS_BACKUP_*` and `PEPYS_R2_*` variable listed in the root [`.env`](../../.env). Follow the [production apply runbook](./prod-apply.md) to deploy with the key from `cloud-deploy`. Expect a `pepys-backup` CronJob in the `pepys` namespace that uses the imported key.
+
+5. [Run the backup](#back-up-now) to check that the deployed job can copy every bucket.
 
 ## Back up now
 
-1. Start a job from the backup's CronJob:
+1. Start a Job from the deployed CronJob.
 
    ```sh
-   ssh root@geoffcloud k3s kubectl -n pepys create job --from=cronjob/pepys-backup pepys-backup-manual-$(date +%s)
+   job="pepys-backup-manual-$(date +%s)"
+   ssh root@geoffcloud k3s kubectl -n pepys create job --from=cronjob/pepys-backup "$job"
    ```
 
-   Expect `job.batch/<job-name> created`, where `<job-name>` is the new job's name.
+   Expect Kubernetes to create the Job with the name in `$job`.
 
-2. Follow the job's log:
+2. Follow the log and check the Job status in the same shell.
 
    ```sh
-   ssh root@geoffcloud k3s kubectl -n pepys logs -f job/<job-name>
+   ssh root@geoffcloud k3s kubectl -n pepys logs -f "job/$job"
+   ssh root@geoffcloud k3s kubectl -n pepys get job "$job"
    ```
 
-   Expect one `copied <bucket>` line for each bucket, such as `copied facts`. When the log shows
-   `AccessDenied` from Garage, [give the backup its Garage key](#give-the-backup-its-garage-key).
+   Expect `Complete` and one `copied <bucket>` line per bucket. If Garage denies access, check the key and bucket grants under [Give the backup its Garage key](#give-the-backup-its-garage-key).

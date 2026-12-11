@@ -1,258 +1,146 @@
-# tank/cloud
+# Manage the encrypted cloud datasets
 
-`tank/cloud` is the encryption root on geoffcloud's ZFS pool for host state that must stay out of
-the root disk's snapshots. Its key sits on `vda` at `/var/lib/zfs-keys/tank.key`, and its data sits
-on `vdb`, so neither disk alone exposes the data. The host loads the key at boot with no one present
-and mounts its three children: the filesystems `host-secrets` and `imp-db-backups` under
-`/var/lib/tank-cloud`, and the zvol `rancher`, which holds ext4, at `/var/lib/rancher`, k3s's data
-directory. When the key fails to load, the host still boots to SSH, and k3s, imp-host and the atc
-daemon stay stopped, so none of them starts on an empty mount point on `vda`.
-
-The NixOS module `nixos/modules/tank-cloud.nix` does the unlock and the mounts. It never creates the
-datasets. geoffcloud's config already enables the module. Create the datasets with the commands
-below only on a pool that lacks them, such as a new `vdb` after
-[Lose `vdb`](./lost-disk.md#lose-vdb). The `tank-cloud-unlock` check boots a VM through those
-commands, a reboot, a reboot without the key and a restored key.
-
-The secret files of imp-host and the atc daemon and impd's database copies keep their paths and live
-on these datasets: the module bind-mounts the directories `imp-host` and `atc-daemon` of
-`host-secrets` at `/var/lib/imp-host/secrets` and `/var/lib/atc-daemon-secrets`, and the root of
-`imp-db-backups` at `/root/imp-db-backups`. A bind is `nofail` and requires its dataset's mount, so
-without the key it is not made, and the path stays the empty directory on `vda`.
-`scripts/install-imp-dns-token.sh` and `copy-impd-db-host` each refuse to write while their bind is
-not mounted, so neither writes onto `vda`.
-
-The zvol holds k3s's datastore, with every Kubernetes Secret, the agent and kubelet keys and every
-cluster volume, at `/var/lib/rancher`. The module bind-mounts the zvol's directory `etc-rancher` at
-`/etc/rancher`, which holds the admin kubeconfig and the node password. `/var/lib/kubelet` stays on
-`vda`.
-
-`tank/imp`, which holds everything impd keeps on the pool, is an encryption root of its own, keyed
-by the same file. The NixOS module `nixos/modules/imp-dataset-key.nix` loads its key at boot, after
-the pool's import and before imp's module checks the dataset. When `tank/imp` is missing, plain or
-locked, the unit fails and imp-host stays stopped, so imp's module never makes a plain `tank/imp`.
-The `imp-dataset-key` check boots a VM through a missing dataset, a reboot with the key, a reboot
-without it and a restored key.
+If an imported replacement pool lacks `tank/cloud`, create the datasets yourself because NixOS expects them to exist. Grow the cluster's volume when `/var/lib/rancher` runs low on space. If the host boots but cannot unlock its storage, restore the key before starting the services. See [host storage](../architecture/data/host-storage.md) for how the host unlocks and mounts the datasets.
 
 ## Create the datasets
 
-**CAUTION:** While `tank/cloud` does not exist, k3s, imp-host and the atc daemon stay stopped,
-because geoffcloud's config enables `services.tank-cloud`. Create the datasets before you start the
-new cluster.
+Work as root on `geoffcloud`. If the pool contains `tank/cloud`, inspect the existing datasets before proceeding. Format only a volume you created in this procedure.
 
-Run these on geoffcloud, as root, over `ssh root@geoffcloud`.
-
-1. Check the key file without printing it:
+1. Check the key file and pool before creating anything.
 
    ```bash
    stat -c '%U %a %s' /var/lib/zfs-keys/tank.key
-   ```
-
-   Expect `root 400 64`: 64 hex characters with no newline.
-
-2. Check that the pool can hold an encrypted dataset and that `tank/cloud` does not exist yet:
-
-   ```bash
    zpool get -H -o value feature@encryption tank
    zfs list tank/cloud
    ```
 
-   Expect `enabled` or `active`, then `cannot open 'tank/cloud': dataset does not exist`.
+   Expect `root 400 64`, encryption `enabled` or `active`, and no `tank/cloud` dataset. If the key is missing, restore it using step 1 of [If the key fails to load at boot](#if-the-key-fails-to-load-at-boot).
 
-3. Create the encryption root and its children:
+2. Create the encryption root, its two filesystems and the reserved block volume.
 
    ```bash
    zfs create -o encryption=aes-256-gcm -o keyformat=hex \
-     -o keylocation=file:///var/lib/zfs-keys/tank.key -o compression=lz4 -o mountpoint=legacy tank/cloud
-   zfs create -o mountpoint=legacy tank/cloud/host-secrets
-   zfs create -o mountpoint=legacy tank/cloud/imp-db-backups
-   zfs create -V 60G tank/cloud/rancher
+     -o keylocation=file:///var/lib/zfs-keys/tank.key -o compression=lz4 -o mountpoint=legacy tank/cloud &&
+   zfs create -o mountpoint=legacy tank/cloud/host-secrets &&
+   zfs create -o mountpoint=legacy tank/cloud/imp-db-backups &&
+   zfs create -V 60G tank/cloud/rancher &&
+   zfs get -H -o name,value -r encryptionroot tank/cloud
    ```
 
-   `zfs create` loads the key of a new encryption root, so the children need no `load-key`. The
-   children inherit the encryption and the compression. LZ4 stores the blocks of zeros that ext4
-   writes as holes. The zvol reserves its whole size on the pool, because ext4 on a sparse zvol gets
-   write errors when the pool fills. The zvol is 60 GiB: a fresh pool creates it at that size, and
-   the live pool's zvol was grown to it. local-path, the cluster's storage provisioner, does not
-   enforce the size a PVC requests, so the PVCs can request more than the zvol holds, and they
-   request 41 GiB. The zvol fills only by what the volumes write. When `/var/lib/rancher` runs short
-   of space, follow [Grow the rancher zvol](#grow-the-rancher-zvol).
+   Expect all four datasets to report `tank/cloud` as their encryption root.
 
-4. Make the ext4 filesystem on the zvol:
-
-   **CAUTION:** `mkfs.ext4` erases the device it is given. Check that the path is the new zvol's.
+3. Formatting erases the device you name. Confirm that `/dev/zvol/tank/cloud/rancher` points to the volume you created.
 
    ```bash
-   udevadm settle
-   mkfs.ext4 -q -L rancher /dev/zvol/tank/cloud/rancher
+   udevadm settle &&
+   mkfs.ext4 -q -L rancher /dev/zvol/tank/cloud/rancher &&
+   blkid /dev/zvol/tank/cloud/rancher
    ```
 
-5. Check the result:
+   Expect `TYPE="ext4"` and `LABEL="rancher"`.
 
-   ```bash
-   zfs get -H -o name,property,value encryption,keyformat,keylocation,keystatus,mountpoint -r tank/cloud
-   ```
-
-   Expect `aes-256-gcm`, `hex` and `available` on all four, the key file's URL on `tank/cloud`, and
-   `legacy` on `tank/cloud` and its two filesystems.
-
-## Switch and check
-
-1. For a new cluster, start it before the switch, with step 14 of
-   [Lose `vdb`](./lost-disk.md#lose-vdb) and the rebuild that step ends with. Step 14 needs a host
-   whose running system already enables `services.tank-cloud`, because the guard and the mounts live
-   in that system. A host that lost `vdb` runs such a system. The switch script cannot make the
-   cluster: before it builds, it reads the cluster's atc-gateway and nixie pods over `k3s kubectl`.
-   That command reaches no API while k3s stays stopped, and a new cluster runs neither workload.
-2. Switch with `bash scripts/switch-geoffcloud.sh --allow-k3s-restart` in a planned k3s window, as
-   in [Workflows](./workflows.md#switch-the-host). The switch restarts k3s, imp-host and the atc
-   daemon, because their units gain the mount requirement. imp-host's restart puts every awake imp
-   to sleep. k3s starts only once the zvol holds a cluster's certificate authority and datastore, so
-   it never makes a new cluster on an empty zvol by accident.
-3. Check the mounts and the services:
-
-   ```bash
-   for path in /var/lib/tank-cloud/{host-secrets,imp-db-backups} /var/lib/rancher; do
-     findmnt -n -o SOURCE,FSTYPE --mountpoint "$path"
-   done
-   systemctl is-active tank-cloud-key k3s imp-host atc-daemon
-   ```
-
-   Expect `tank/cloud/host-secrets zfs`, `tank/cloud/imp-db-backups zfs` and a `/dev/zd<n> ext4`
-   line, then `active` four times.
-
-   Check the binds the same way:
-
-   ```bash
-   for path in /var/lib/imp-host/secrets /var/lib/atc-daemon-secrets /root/imp-db-backups /etc/rancher; do
-     findmnt -n -o SOURCE,FSTYPE --mountpoint "$path"
-   done
-   ```
-
-   Expect `tank/cloud/host-secrets[/imp-host] zfs`, `tank/cloud/host-secrets[/atc-daemon] zfs`,
-   `tank/cloud/imp-db-backups zfs` and `/dev/zd<n>[/etc-rancher] ext4`.
-
-4. Make the two filesystems root-only, because they hold secrets:
-
-   ```bash
-   chmod 0700 /var/lib/tank-cloud/host-secrets /var/lib/tank-cloud/imp-db-backups
-   ```
-
-After a reboot, `zfs get -H -o value encryption,keystatus tank/cloud` prints `aes-256-gcm` and
-`available`.
-
-k3s, imp-host and the atc daemon each require their datasets' mounts. When you stop a mount with
-`systemctl stop`, the services that require it stop too. When you start the mount again, they stay
-stopped: start them by name, as in step 2 of
-[If the key fails to load at boot](#if-the-key-fails-to-load-at-boot).
+4. Follow the mount and recovery steps in [Lose the data disk](./lost-disk.md#lose-vdb). Create the source directories for the bind mounts on the mounted filesystems. For k3s to start normally, its CA certificate and SQLite datastore must exist.
 
 ## Grow the rancher zvol
 
-Grow the zvol when `/var/lib/rancher` runs short of space. You can grow it without an unmount or a
-restart of k3s.
+Grow the filesystem online as root on `geoffcloud`. Leave room for imp guests when you increase the volume's reservation.
 
-Each GiB the zvol gains is a GiB that `tank/imp` loses, because the zvol reserves its whole size.
-impd starts and stops its image eviction at two percents of `tank/imp`. In steps 6 and 7, check both
-percents against the smaller `tank/imp`.
-
-Run these on geoffcloud, as root, over `ssh root@geoffcloud`.
-
-1. Read the current size of the zvol:
+1. Check that `/var/lib/rancher` uses ext4 and that the first two commands show the same device path. Record the filesystem size, volume size and available pool space.
 
    ```bash
+   findmnt -n -o SOURCE,FSTYPE --mountpoint /var/lib/rancher
+   readlink -f /dev/zvol/tank/cloud/rancher
+   df -h /var/lib/rancher
    zfs get -H -o value volsize tank/cloud/rancher
-   ```
-
-   Expect one size, such as `60G`. The growth is the new size less this size.
-
-2. Check that the pool has the space for the growth:
-
-   ```bash
    zfs list -o name,used,avail tank
    ```
 
-   Expect an `AVAIL` larger than the growth. Never read the space from `FREE` in `zpool list`:
-   `FREE` is higher, because it counts space that reservations and ZFS's slop already hold.
+   Choose a larger total size. Make sure `AVAIL` covers the increase and leaves room for the reservation's metadata.
 
-3. Set the new size, where `<size>` is the whole new size, such as `80G` from a 60G zvol:
-
-   **CAUTION:** A `<size>` smaller than the size that step 1 printed cuts the end off the ext4
-   filesystem and destroys data. Only ever grow the zvol. Check that `<size>` is larger than the
-   current size before you run the command.
+2. Shrinking the volume cuts off part of ext4 and can destroy data. Replace `80G` with the larger total size you chose in step 1.
 
    ```bash
-   zfs set volsize=<size> tank/cloud/rancher
-   ```
-
-4. Check that the reservation followed the size:
-
-   ```bash
+   zfs set volsize=80G tank/cloud/rancher &&
+   zfs set refreservation=auto tank/cloud/rancher &&
    zfs get -H -o property,value volsize,refreservation tank/cloud/rancher
    ```
 
-   Expect the new `volsize`, and a `refreservation` a little above it, such as `60.9G` for `60G`. A
-   `refreservation` of `none` or of the old size leaves the growth with no reserved space: set it
-   with `zfs set refreservation=auto tank/cloud/rancher`.
+   Expect the new volume size and a reservation that covers the volume and its metadata.
 
-5. Grow the ext4 filesystem to the zvol's size:
+3. Grow ext4 to use the enlarged volume.
 
    ```bash
-   resize2fs /dev/zvol/tank/cloud/rancher
+   resize2fs /dev/zvol/tank/cloud/rancher &&
    df -h /var/lib/rancher
    ```
 
-   Expect the new size in the `Size` column.
+   Expect a larger filesystem in the `Size` column.
 
-6. Read the size of `tank/imp`:
+4. Measure the space impd can use for guests and images.
 
    ```bash
-   zfs list -o name,used,avail tank/imp
+   zfs list -Hp -o used,avail tank/imp
    ```
 
-   Add `USED` and `AVAIL`. The sum is the size.
+   Add the two byte counts. Multiply the sum by `(95 - IMP_IMAGE_EVICT_HIGH_PERCENT) / 100` for the space above impd's 5% reserve when eviction begins. Multiply it by `(IMP_IMAGE_EVICT_HIGH_PERCENT - IMP_IMAGE_EVICT_LOW_PERCENT) / 100` for the amount an eviction aims to free. impd can free less if too few images qualify.
 
-7. Open the comment above `settings.IMP_IMAGE_EVICT_HIGH_PERCENT` in
-   `nixos/hosts/geoffcloud/configuration.nix`. The comment gives four figures: the size of
-   `tank/imp`, impd's disk reserve of 5 % of the size, the space above the reserve when eviction
-   starts, and the space that one eviction frees.
-
-   When the size differs from the comment's, correct the four figures in a pull request.
-
-   Then take `IMP_IMAGE_EVICT_HIGH_PERCENT` from 95. The points between 100 and that percent, less
-   the 5 points of impd's reserve, are the space above the reserve when eviction starts: at 79 and
-   131.5 GiB, 16 points are about 21 GiB. The gap to `IMP_IMAGE_EVICT_LOW_PERCENT` is the most that
-   one eviction frees: 15 points, about 20 GiB. It frees less when too few images qualify for
-   removal. The comment says that space holds the 20 GiB disk of a builder imp. When the space is
-   under 20 GiB, lower `IMP_IMAGE_EVICT_HIGH_PERCENT` until it holds 20 GiB. Lower
-   `IMP_IMAGE_EVICT_LOW_PERCENT` by the same number of points, in the same pull request.
+5. Update the capacity figures beside the eviction settings in `nixos/hosts/geoffcloud/configuration.nix` in a pull request. If eviction starts with less than 20 GiB above the reserve, lower the high setting until a builder's 20 GiB disk fits. Lower the low setting by the same number of points to preserve the gap.
 
 ## If the key fails to load at boot
 
-The unit `tank-cloud-key` fails, and its journal holds the reason, such as
-`Failed to open key material file` for a missing key file. `imp-dataset-key` fails the same way for
-`tank/imp`. The host stays reachable over SSH, and k3s, imp-host and the atc daemon stay stopped.
-The datasets keep their data.
-
-1. Restore the key from the 1Password item `zfs-tank-key`. Send the key on SSH's stdin, never on a
-   command line, because Tailscale SSH logs each command line:
+1. From your workstation, restore the key from 1Password. Send it over SSH on stdin because Tailscale logs remote command lines.
 
    ```bash
-   op read --no-newline op://cloud/zfs-tank-key/password | ssh root@geoffcloud \
-     'install -d -m 0700 /var/lib/zfs-keys && (umask 077 && cat > /var/lib/zfs-keys/tank.key) && chmod 0400 /var/lib/zfs-keys/tank.key && test "$(wc -c < /var/lib/zfs-keys/tank.key)" -eq 64 && echo ok'
+   op read --no-newline op://cloud/zfs-tank-key/password | ssh root@geoffcloud '
+     set -eu
+     install -d -m 0700 /var/lib/zfs-keys
+     key=$(mktemp /var/lib/zfs-keys/tank.key.XXXXXX)
+     trap "rm -f -- \"$key\"" EXIT
+     cat > "$key"
+     test "$(wc -c < "$key")" -eq 64
+     LC_ALL=C grep -Eq "^[0-9A-Fa-f]{64}$" "$key"
+     chmod 0400 "$key"
+     mv -T -- "$key" /var/lib/zfs-keys/tank.key
+     echo ok
+   '
    ```
 
-   Expect `ok`. Without `ok`, the key is not 64 characters: check the item, and never write the key
-   with a trailing newline.
+   Expect `ok` after the host installs the validated file. If you do not get `ok`, check the 1Password item and retry before starting any services.
 
-2. Mount the datasets and start the services:
+2. Start the mounts and then the services as root on `geoffcloud`.
 
    ```bash
-   ssh root@geoffcloud systemctl start tank-cloud.target k3s imp-host atc-daemon imp-host-dns-token.path
+   systemctl start tank-cloud.target &&
+   systemctl start k3s.service imp-host.service atc-daemon.service imp-host-dns-token.path
    ```
 
-   The target requires every mount and every bind, and each mount loads the key again. imp-host's
-   start runs `imp-dataset-key` again, which loads `tank/imp`'s key. The services alone would mount
-   only the datasets they need, and leave `imp-db-backups` unmounted. The DNS token's path unit
-   needs the imp-host secrets bind, so it stays stopped until you start it too.
+   Expect to see the dataset mounts and bind mounts. When you start imp-host, the host retries unlocking `tank/imp` separately.
 
-3. Check as in [Switch and check](#switch-and-check).
+3. If the preview service was running before the unlock failed, run `systemctl start preview.service`. If the impd tunnel connector was running, run `systemctl start cloudflared-impz.service`. Expect each service you start to become `active`.
+
+4. [Check the mounts and services](#switch-and-check). If a key is still unavailable, read the journal for `tank-cloud-key.service` or `imp-dataset-key.service`.
+
+## Switch and check
+
+Run these checks as root on `geoffcloud` after a [host switch](./workflows.md#switch-the-host) or key recovery.
+
+1. Check both keys and the mounts.
+
+   ```bash
+   zfs get -H -o name,value keystatus tank/cloud tank/imp
+   for path in /var/lib/tank-cloud/{host-secrets,imp-db-backups} /var/lib/rancher \
+     /var/lib/imp-host/secrets /var/lib/atc-daemon-secrets /root/imp-db-backups /etc/rancher; do
+     findmnt -n -o TARGET,SOURCE,FSTYPE --mountpoint "$path"
+   done
+   ```
+
+   Expect both keys to be `available` and a mount for each path. Expect ZFS for the secrets and backups and the same ext4 device for `/var/lib/rancher` and the bind at `/etc/rancher`. If a key is unavailable, [recover the unlock](#if-the-key-fails-to-load-at-boot). If both keys are available and a mount is missing, run `systemctl start tank-cloud.target` and check again.
+
+2. Check the services and the cluster.
+
+   ```bash
+   systemctl is-active k3s.service imp-host.service atc-daemon.service imp-host-dns-token.path
+   k3s kubectl get nodes
+   ```
+
+   Expect each unit to be `active` and the node to be `Ready`.

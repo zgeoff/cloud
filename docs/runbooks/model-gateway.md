@@ -1,52 +1,35 @@
-# The model gateway
+# Operate the model gateway
 
-nixie's model gateway runs on the host as the `model-gateway` unit, from the release binary that
-[`nixos/packages/model-gateway.nix`](../../nixos/packages/model-gateway.nix) pins. Once
-[Send nixie's model requests through the gateway](#send-nixies-model-requests-through-the-gateway)
-has run, every model request of production nixie passes through it. imp-host's broker sends each
-request of a nixie sandbox to the gateway's model listener, and the gateway adds the reply's dollars
-to the day and month of the request's route and of that route's provider. Both reset at midnight in
-nixie's time zone. For how the gateway works, read
-[nixie's model gateway](https://github.com/zgeoff/nixie/blob/main/docs/architecture/policy/model-gateway.md).
-For the unit, its listeners and their firewall paths, read
-[`nixos/modules/model-gateway.nix`](../../nixos/modules/model-gateway.nix).
+When you connect a production nixie model profile to the gateway, rotate the control token, or
+recover the spend store, run workstation commands in Bash from the cloud checkout. Restart the
+gateway only when nixie has no model work in progress. For how the host, broker and nixie use the
+gateway, see [Model spend](../architecture/compute/model-spend.md).
 
-A provider is a place the requests go: `anthropic`, the ChatGPT plan `chatgpt-plan`, or
-`openrouter`. Every route names a provider. The gateway refuses a route's requests once the
-provider's day or month reaches the provider's limit, or once the route's own count reaches the
-route's limit, when the route has one. Set each provider's limits in the gateway's config, and each
-OpenRouter route's own limits beneath `openrouter`'s. nixie reads the gateway's status on the
-control listener, and can raise the day of a provider, or of a route with limits of its own, up to
-its day cap. Take the gateway pin and nixie's image from the same nixie release, because nixie
-refuses the status of an older gateway and pauses.
+## Read the status
 
-**CAUTION:** The gateway fails closed. While it is stopped, while its store is unreadable, and while
-the lost mark stands, every model request of nixie fails. Stop or restart the unit only in a host
-switch, or in a step below that tells you to: rolling the gateway back, clearing the lost mark, or
-rotating the control token.
+1. From your workstation, read the control listener on the host. Pass the bearer header on standard
+   input to keep it out of the SSH command and the host journal.
 
-## What holds what
+   ```bash
+   ssh root@geoffcloud bash -s <<'EOF_STATUS'
+   printf 'Authorization: Bearer %s\n' "$(cat /var/lib/tank-cloud/host-secrets/model-gateway/control-token)" \
+     | curl --fail-with-body -sS -H @- http://127.0.0.1:8790/status
+   EOF_STATUS
+   ```
 
-| Where                                                                        | Holds                                                                        |
-| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| vault `cloud`, item `model-gateway-control`, field `credential`              | the control token, 64 hex characters                                         |
-| `/var/lib/tank-cloud/host-secrets/model-gateway/control-token`               | the same token on the host, mode 0400 root, which the unit loads             |
-| `deploy/nixie/secrets.sops.yaml`, key `["settings"]["gateway-control"]`      | nixie's copy of the control token, which nixie sends to the control relay    |
-| `/var/lib/model-gateway/store.json`                                          | each provider's and route's day and month, each sandbox's count, lost mark   |
-| `/var/lib/model-gateway/override.json`                                       | a route's day limit past its cap, written by `model-gateway raise`           |
-| `services.model-gateway` in `nixos/hosts/geoffcloud/configuration.nix`       | the zone, each provider's limits, and one priced route per nixie profile     |
-| vault `cloud`, item `model-gateway-gpt-6-luna-route-key`, field `credential` | the route key of the plan route `gpt-6-luna`, 64 hex characters              |
-| `/var/lib/tank-cloud/host-secrets/model-gateway/gpt-6-luna-route-key`        | the same key on the host, mode 0400 root, which the unit loads               |
-| `/var/lib/model-gateway/chatgpt-login-gpt-6-luna.json`                       | the ChatGPT plan login of `gpt-6-luna`, mode 0600, which the gateway rotates |
+   Expect HTTP 200. Check `lost` before trusting the totals and check the route and its provider for
+   the limit in force.
 
-The unit runs as the user `model-gateway`, which owns `/var/lib/model-gateway` with mode 0700.
+2. If the host gets HTTP 200 but nixie reports `unreachable`, check that the pod uses the same
+   token. Check the relay socket `model-gateway-control-relay.socket`, the host firewall admission,
+   and nixie's egress policy. If nixie reports that the reply is invalid, check the gateway's status
+   schema against the deployed nixie release. Expect nixie to clear the spending pause when it can
+   read a valid status and the stop clears.
 
 ## Set up the control token
 
-Run these once, before the first switch that enables the unit. The unit starts only once the token
-file exists, so a switch before step 2 skips the unit.
-
-1. Create the item from a random token, which never reaches a command line or the screen:
+1. Before the first host switch, create `model-gateway-control` in the `cloud` vault. Expect an item
+   with a concealed `credential` field.
 
    ```bash
    openssl rand -hex 32 | jq -R '{title: "model-gateway-control", category: "API_CREDENTIAL",
@@ -54,231 +37,41 @@ file exists, so a switch before step 2 skips the unit.
      | op item create --vault cloud - > /dev/null
    ```
 
-2. Install the token on the host. It travels on SSH's standard input, so the host's journal never
-   holds it:
+2. In Bash, define the installer and use it to stage the host copy. It replaces the destination only
+   after it reads a complete key. Expect `ok`.
 
    ```bash
-   op read op://cloud/model-gateway-control/credential | tr -d '\n' | ssh root@geoffcloud \
-     'install -d -m 0700 /var/lib/tank-cloud/host-secrets/model-gateway && (umask 377 && cat > /var/lib/tank-cloud/host-secrets/model-gateway/control-token) && test -s /var/lib/tank-cloud/host-secrets/model-gateway/control-token && echo ok'
+   install_gateway_key() (
+     set -o pipefail
+     op read "op://cloud/$1/credential" | tr -d '\n' | ssh root@geoffcloud "
+       set -eu
+       install -d -m 0700 /var/lib/tank-cloud/host-secrets/model-gateway
+       cd /var/lib/tank-cloud/host-secrets/model-gateway
+       umask 077
+       staged=\$(mktemp)
+       cat > \"\$staged\"
+       test \"\$(wc -c < \"\$staged\")\" -eq 64
+       grep -Eq '^[[:xdigit:]]{64}\$' \"\$staged\"
+       chmod 0400 \"\$staged\"
+       mv -T \"\$staged\" '$2'
+       echo ok
+     "
+   )
+   install_gateway_key model-gateway-control control-token
    ```
 
-   Expect `ok`.
-
-3. Compare the first 8 hex of each copy's SHA-256:
-
-   ```bash
-   op read op://cloud/model-gateway-control/credential | tr -d '\n' | sha256sum | cut -c1-8
-   ssh root@geoffcloud 'sha256sum < /var/lib/tank-cloud/host-secrets/model-gateway/control-token | cut -c1-8' < /dev/null
-   ```
-
-   Expect the same 8 characters twice.
-
-## Read the status
-
-The script reads the token on the host and passes it to curl on standard input, so neither the
-command line nor the journal holds it:
-
-```bash
-ssh root@geoffcloud bash -s <<'EOF'
-printf 'Authorization: Bearer %s\n' "$(cat /var/lib/tank-cloud/host-secrets/model-gateway/control-token)" \
-  | curl -sS -H @- http://127.0.0.1:8790/status
-EOF
-```
-
-Expect JSON with the zone `Australia/Sydney`, `"lost": false`, one entry per provider under
-`providers`, and one entry per route under `routes`. A route's entry names its `provider`. Each
-entry's `day` and `month` hold `start`, `resetsAt`, `dollars`, `limit`, `cap` and `tripped`. Expect
-each provider's `limit` to equal its limit in the host config, unless a raise or an override lifts
-the day. A route with no limits of its own, which is every route but the OpenRouter ones, shows a
-null `limit` and `cap` and is never `tripped`. Expect `tripped` false on each period under its
-limit. A period at its limit shows `tripped` true, and the gateway refuses the requests of the
-route, or of every route of the provider, until the reset or a raise.
-
-Check the listeners with `ssh root@geoffcloud 'ss -ltn' < /dev/null`. Expect `10.88.0.1:8789`, the
-model listener, `127.0.0.1:8790`, the control listener, and the relay's socket on the host's tailnet
-address at port 8791.
-
-## Raise a day past its cap
-
-The control listener refuses a raise above a provider's or a route's day cap. To let nixie spend
-past it on one provider for the current day, write the override as the unit's user, so the gateway
-can read the file:
-
-```bash
-provider=<provider_id> dollars=<dollars>
-ssh root@geoffcloud "runuser -u model-gateway -- model-gateway raise --config \"\$(systemctl show -P ExecStart model-gateway | grep -o '/nix/store/[^ ]*model-gateway.yaml')\" --provider $provider --dollars $dollars" < /dev/null
-```
-
-Replace `<provider_id>` with the provider's key under `providers` in the host config, and
-`<dollars>` with the day's new limit. To raise an OpenRouter route's own day, pass
-`--route <route_id>` in place of `--provider`; a route with no limits of its own has no day to
-raise. Expect a JSON line with the event `override.written`. The gateway reads the override before
-each request and ignores it once its day ends. A month limit has no override. To raise it, change
-the `limits` in the host config and switch the host. That raises the limit for good.
-
-## Clear the lost mark
-
-The gateway writes `"lost": true` into the store when its count fell behind the spend, such as after
-a reply that it could not count. While the mark stands, it refuses every request with a 503, across
-restarts.
-
-**CAUTION:** The store then holds less than the model API billed. Read `journalctl -u model-gateway`
-for the cause, and check the provider's usage page, before you clear the mark.
-
-1. Stop the unit, so no reply writes the store during the edit:
-   `ssh root@geoffcloud systemctl stop model-gateway < /dev/null`.
-2. Remove the field, keeping the file's owner and mode. The host has no `jq` of its own, so the
-   command runs it through `nix run`. The gateway writes the store as mode 0644 inside its 0700
-   state directory:
-
-   ```bash
-   ssh root@geoffcloud 'cd /var/lib/model-gateway && nix run nixpkgs#jq -- -c "del(.lost)" store.json > store.json.new && chown model-gateway:model-gateway store.json.new && chmod 0644 store.json.new && mv store.json.new store.json' < /dev/null
-   ```
-
-3. Start the unit: `ssh root@geoffcloud systemctl start model-gateway < /dev/null`, and read the
-   status. Expect `"lost": false`.
-
-## Roll the gateway back
-
-A gateway rewrites its store in the newest version it knows at its first start, and a gateway of an
-older release refuses to start on that store. To roll the pin back, restore the store from before
-the upgrade, which loses the spend counted since.
-
-**CAUTION:** Roll the gateway back only while nixie still runs the release before. A nixie of the
-newer release refuses the status of an older gateway and pauses, and its migrations leave a database
-that the older nixie cannot read
-([upgrades](https://github.com/zgeoff/nixie/blob/main/docs/runbooks/upgrades.md#past-a-declared-break)).
-Once nixie runs the newer release, fix the gateway forward.
-
-1. Before you merge a PR that moves the gateway pin, copy the store, keeping its owner and mode. The
-   command refuses to replace a copy that exists, so a second run never overwrites it with a moved
-   store:
-
-   ```bash
-   ssh root@geoffcloud 'cp -p --update=none-fail /var/lib/model-gateway/store.json /var/lib/model-gateway/store.json.pre-<version>' < /dev/null
-   ```
-
-   `<version>` is the release the switch moves to. Expect no output.
-
-2. To roll back, revert the gateway's part of the PR that moved the pin: the pin, and the changes to
-   the module, the host config and its check. An older gateway refuses the config keys of a newer
-   one. Keep nixie's own pins. Merge the revert, then build the host, so that the unit stops only
-   once the build has passed:
-
-   ```bash
-   bun run ops:switch-host -- --build-only
-   ```
-
-   Expect the system path.
-
-3. Stop the unit and put the copy back. The command stops nothing when the copy is missing:
-
-   ```bash
-   ssh root@geoffcloud 'test -s /var/lib/model-gateway/store.json.pre-<version> && systemctl stop model-gateway && cp -p /var/lib/model-gateway/store.json.pre-<version> /var/lib/model-gateway/store.json' < /dev/null
-   ```
-
-   Expect no output, and exit 0.
-
-4. Switch the host: `bun run ops:switch-host`. Expect the switch to pass, and
-   [the status](#read-the-status) of that release to show `"lost": false`. When the switch fails,
-   start the unit again with `ssh root@geoffcloud systemctl start model-gateway < /dev/null`. It
-   runs the newer gateway on the older store copy until you fix the switch.
-
-The override file changes shape with the store: a gateway ignores an override in an earlier shape
-and logs `override.unreadable`, so the day falls back to its configured limit. Write an override
-again with `model-gateway raise` after the switch when you still need it.
-
-## Send nixie's model requests through the gateway
-
-nixie sends its model requests through the gateway when two halves agree: each `nixie-model-*`
-secret in impd has the gateway's model listener as its upstream, and nixie's config sets
-`spendStop`. Either half alone stops every model call: an older nixie's sandboxes lose their grants
-when the secrets change, and a nixie with `spendStop` refuses to create a sandbox whose secret sends
-anywhere else. So change the secrets while no nixie pod runs a turn, during the roll that brings the
-config.
-
-impd treats the upstream as part of a secret's binding, so the change needs `--replace --rebind`. A
-rebind drops every grant on the secret, and the token's list from before the rebind no longer covers
-it, so set the token's list again after the rebind
-([imp's rotate or rebind](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#rotate-or-rebind)).
-
-**CAUTION:** Model calls fail from the rebind until the new pod grants its sandboxes again, about a
-minute. Run this when no task works, and never send a test turn to production nixie.
-
-1. Set the helpers and `model_secrets` and `secrets`, as
-   [nixie's runbook](./nixie.md#add-nixies-model-secrets-to-impd) step 1 does.
-2. Define the rebind as a function, to run later:
-
-   ```bash
-   rebind_model_secrets() { # $1: the upstream, or empty for none
-     printf '%s\n' "$model_secrets" | while read -r secret host item; do
-       op read "op://cloud/$item/credential" | tr -d '\n' | host_imp secret add "$secret" \
-         --kind static --hosts "$host" --header authorization --scheme bearer \
-         ${1:+--upstream "$1"} --replace --rebind
-     done
-     host_imp token set nixie --grantable "$secrets" < /dev/null
-   }
-   ```
-
-3. Merge the PR that sets `spendStop`. The PR changes `deploy/nixie/config.yaml`, so its `Main` run
-   holds for your answer. Read the held plan, as
-   [Answer a held run](./prod-apply.md#answer-a-held-run) describes: expect nixie's ConfigMap and
-   Secret replaced and the StatefulSet updated, and nothing else.
-4. [Apply the held plan by hand](./workflows.md#apply-by-hand), and watch `nixie-0`:
-
-   ```bash
-   ssh root@geoffcloud k3s kubectl -n nixie get pod nixie-0 -w < /dev/null
-   ```
-
-5. When `nixie-0` shows `Terminating`, run `rebind_model_secrets http://10.88.0.1:8789`. Expect a
-   table row for each secret, then the token's row.
-6. Check, once the new pod is ready:
-   - `host_imp secret ls < /dev/null | grep '^nixie-model-'` shows each secret with its host, then
-     `-> http://10.88.0.1:8789`;
-   - [the status](#read-the-status) shows each provider's limits, each route's provider, and
-     `tripped` false on each period;
-   - nixie's log holds no `spend.gateway_unanswered` after its start;
-   - the `dollars` of a route that nixie uses rises as nixie works.
-
-## Roll back the spending stop
-
-- **When nixie lost model access but did not pause,** revert the PR that set `spendStop`, merge it,
-  and apply its held plan. Without `spendStop`, nixie keeps each sandbox it has and never grants it
-  again, so restore the grants that the rebind drops:
-  1. Before the rollout, save each sandbox's model grants:
-
-     ```bash
-     grants=$(host_imp secret ls --json < /dev/null \
-       | jq -r '.[] | select(.name | startswith("nixie-model-")) | .name as $secret | .imps[] | "\(.) \($secret)"')
-     ```
-
-  2. When `nixie-0` shows `Terminating`, run `rebind_model_secrets` with no argument, which removes
-     the upstream.
-  3. Grant each saved pair again, with no path filter, which only the gateway needs:
-
-     ```bash
-     printf '%s\n' "$grants" | while read -r imp secret; do
-       [ -n "$imp" ] && host_imp grant "$imp" "$secret" < /dev/null
-     done
-     ```
-
-     Expect `host_imp secret ls` to list each saved imp under its secret again.
-- **When nixie came up paused with the cause `spending`,** fix the cause first. `unreachable` means
-  nixie cannot reach the control relay: check the relay's socket, the firewall admission and nixie's
-  network policy. A trip at the start means a route at its dollar limit, nixie at its turn limit, or
-  a zone that differs from the gateway's. A revert does not end the pause: without `spendStop`, the
-  pause stands until the owner resumes nixie, from the client or with `nixie resume` on the host.
-
-**CAUTION:** Never roll nixie's image back while a pause with the cause `spending` stands. The older
-release refuses to open the database.
+3. Follow [Change a secret](./nixie.md#change-a-secret) to set `["settings"]["gateway-control"]` in
+   `deploy/nixie/secrets.sops.yaml` from the same item. Stage the host token and
+   [switch the host](./workflows.md#switch-the-host) before deploying nixie against it. Expect
+   `/status` to answer before the pod starts and nixie to read it through the relay after startup.
 
 ## Rotate the control token
 
-The host file and nixie's secrets file hold the same token, and nixie pauses as `unreachable` while
-they differ. Rotate both in one window:
+While the host and pod use different tokens, nixie can pause with the reason `unreachable`. Change
+both copies in the same idle window.
 
-1. Replace the item's value with a new random token. The template reaches `op` through a file
-   descriptor, so the token never reaches a command line:
+1. In Bash, replace the vault item's value. Expect the edit to exit zero. The template carries the
+   value through a file descriptor.
 
    ```bash
    op item edit model-gateway-control --vault cloud --template <(openssl rand -hex 32 | tr -d '\n' \
@@ -286,113 +79,178 @@ they differ. Rotate both in one window:
        <(op item get model-gateway-control --vault cloud --format json)) > /dev/null
    ```
 
-2. Install it on the host, as step 2 of [Set up the control token](#set-up-the-control-token) does,
-   and restart the unit: `ssh root@geoffcloud systemctl restart model-gateway < /dev/null`. This
-   restart is the one stop outside a host switch: nixie pauses until step 3 ends it.
-3. Set nixie's copy, as [change a secret](./nixie.md#change-a-secret) does for the key
-   `["settings"]["gateway-control"]`, and merge its PR. With `spendStop` set, nixie stays paused as
-   `unreachable` from step 2 until its new pod starts, and the pause clears on its own.
+2. Prepare the PR with the new encrypted nixie copy using the same key as in
+   [Set up the control token](#set-up-the-control-token). Keep the PR to the secrets file so the
+   apply guard can pass the Secret replacement.
+3. Run `install_gateway_key model-gateway-control control-token`, then run
+   `ssh root@geoffcloud systemctl restart model-gateway < /dev/null`. Expect
+   [status](#read-the-status) to answer with the host's new token.
+4. Merge the PR and watch the [prod apply](./prod-apply.md). Expect the nixie pod to roll, read the
+   gateway's status, and clear any pause caused by the token mismatch.
 
 ## Add a model profile
 
-The gateway sends a request only on a route whose ID equals the profile's ID, and prices it with the
-route's table. A profile with no route gets a 404 on every call.
+1. In one PR, pair a profile in `deploy/nixie/config.yaml` with a route under
+   `services.model-gateway` in `nixos/hosts/geoffcloud/configuration.nix`. Use the same ID and model
+   on both sides. Put the prices in the route and use a profile base URL without a path. Follow the
+   existing `anthropic` or `openrouter` entries. For OpenRouter, keep fallbacks disabled and match
+   the profile's `provider_pin` to the route's `providerPin`. Price the route for the endpoints that
+   pin allows.
+2. For a new provider, send a plain and a streamed request through a local gateway running the
+   pinned release before you deploy. Expect both replies to increase the count without setting
+   `lost`.
+3. Before the merge,
+   [add the profile's model secret to impd](./nixie.md#add-nixies-model-secrets-to-impd). Expect its
+   upstream to be `http://10.88.0.1:8789`, which must match the rendered `spendStop.modelURL`. Add
+   the secret's name to nixie's grantable list in `infra/impd/build-impd-token-specs.ts` and update
+   the matching test expectation. Keep the existing names so existing sandboxes keep their grants.
+4. Merge the PR and [read the held plan](./prod-apply.md#answer-a-held-run). Expect the nixie
+   rollout and the grantable list update. [Switch the host](./workflows.md#switch-the-host) first
+   and check that [status](#read-the-status) lists the route under the intended provider. Apply the
+   held plan after the gateway serves the route.
+5. [Check the nixie deploy](./nixie.md#check-a-deploy) and confirm that impd lists the new name
+   under the `nixie` token. When normal work uses the route, expect its count to rise.
 
-1. In one PR, add the profile to `deploy/nixie/config.yaml` and a route to `services.model-gateway`,
-   with the same ID and model. Put the prices on the route and none on the profile, because nixie
-   refuses `prices` on a profile beside the gateway. Build the route with its helper in the host
-   config. For a Claude model, use `anthropic`, which sets the provider to `anthropic` and adds no
-   limits of its own. For a model through OpenRouter, use `openrouter`, which sets the provider to
-   `openrouter` and adds the route's own `day` and `month` in dollars beneath the provider's. A
-   model outside Claude goes through OpenRouter: set its base URL to `https://openrouter.ai`, with
-   no path, and the route's upstream to `https://openrouter.ai/api`. To pin the model to one
-   provider endpoint, set the profile's `provider_pin` and the route's `providerPin` to the same
-   endpoint tag, such as `novita/fp8`, and use that endpoint's own prices.
-2. Before the merge, add the profile's model secret, as
-   [nixie's runbook](./nixie.md#add-nixies-model-secrets-to-impd) describes.
-3. After the merge, switch the host with `bun run ops:switch-host`, so the gateway has the route,
-   then apply the held plan for the config. The same apply adds the profile's secret to the
-   grantable list of nixie's token, which the Pulumi program derives from the config. The new config
-   restarts the unit, and a reply still open past its stop wait sets the lost mark, so switch while
-   no task works.
+## Send nixie's model requests through the gateway
 
-**CAUTION:** A successful reply whose usage the gateway can neither read nor bound with an estimate
-sets the lost mark, which stops every model call of nixie. Before you add a model from a new
-provider, send it one plain and one streamed request through a local gateway on the release binary,
-and check that the store's count rose and holds no `lost`.
+Pulumi renders `spendStop` for nixie. If a broker secret points elsewhere, repair its binding to
+match the rendered model URL.
+
+1. Wait for nixie's work to stop. Load the [nixie runbook helpers](./nixie.md#set-up-the-commands)
+   and record the `nixie` token's full grantable list with `host_imp token ls < /dev/null`.
+2. Repeat the [model secret setup](./nixie.md#add-nixies-model-secrets-to-impd) for the affected
+   secret with `--replace --rebind`. Rebinding drops that secret's grants and invalidates the
+   token's entry for its old binding. Expect the secret to list the gateway upstream afterward.
+3. Run `host_imp token set nixie --grantable '<recorded_names>' < /dev/null` with the full
+   comma-separated list from step 1. Expect the token to cover the rebound secret again. Nixie
+   retires sandboxes whose grants no longer match and replaces them when it needs them. Check
+   readiness and spend as in [Add a model profile](#add-a-model-profile).
 
 ## Add the ChatGPT plan route
 
-The route `gpt-6-luna` runs nixie's Codex tasks on the owner's ChatGPT plan. The gateway holds the
-plan login, refreshes it and sets its access token on each request, so neither nixie nor a sandbox
-holds a plan token. For the parts, read
-[nixie's plan login runbook](https://github.com/zgeoff/nixie/blob/main/docs/runbooks/chatgpt-plan-login.md).
-A route key ties the gateway to impd: the unit loads it as a credential, and impd's model secret for
-the profile holds the same key, so the broker sends it on each plan request. The gateway refuses a
-plan request with any other key.
+1. Use the existing `gpt-6-luna` profile and route as the pair to follow. Give each plan route its
+   own key and login file. Before the switch, create the key in `cloud` using the token creation
+   command with the route key's item name. For `gpt-6-luna`, stage it with
+   `install_gateway_key model-gateway-gpt-6-luna-route-key gpt-6-luna-route-key`. Expect `ok`. A
+   missing route key prevents the whole gateway from starting.
+2. Put the same key in the profile's impd model secret using
+   [the model secret setup](./nixie.md#add-nixies-model-secrets-to-impd). For another plan profile,
+   use its own credential item in that procedure. Deploy the route, grantable name and profile in
+   the order in [Add a model profile](#add-a-model-profile).
+3. Follow
+   [Sign the route in](https://github.com/zgeoff/nixie/blob/v0.121.0/docs/runbooks/chatgpt-plan-login.md#sign-the-route-in)
+   on `geoffcloud`. Get the config path from `systemctl show -P ExecStart model-gateway` and run the
+   login command as `runuser -u model-gateway --`. To verify the login, use the
+   [status command](#read-the-status) with `/chatgpt-logins` in place of `/status`. Expect
+   `"status": "active"` for the route.
 
-**CAUTION:** The unit needs every route key file to start. A switch that adds a plan route before
-its key file exists stops the gateway, and with it every model call of nixie. Do steps 1 to 3 before
-the switch.
+## Raise a day past its cap
 
-1. Create the item from a random key, which never reaches a command line or the screen:
-
-   ```bash
-   openssl rand -hex 32 | jq -R '{title: "model-gateway-gpt-6-luna-route-key", category: "API_CREDENTIAL",
-     fields: [{id: "credential", label: "credential", type: "CONCEALED", value: .}]}' \
-     | op item create --vault cloud - > /dev/null
-   ```
-
-2. Install the key on the host, on SSH's standard input:
-
-   ```bash
-   op read op://cloud/model-gateway-gpt-6-luna-route-key/credential | tr -d '\n' | ssh root@geoffcloud \
-     'install -d -m 0700 /var/lib/tank-cloud/host-secrets/model-gateway && (umask 377 && cat > /var/lib/tank-cloud/host-secrets/model-gateway/gpt-6-luna-route-key) && test -s /var/lib/tank-cloud/host-secrets/model-gateway/gpt-6-luna-route-key && echo ok'
-   ```
-
-   Expect `ok`. Compare the first 8 hex of each copy's SHA-256, as step 3 of
-   [Set up the control token](#set-up-the-control-token) does for the token.
-
-3. Add the profile's model secret to impd with the same key. Set the helpers, `model_secrets`,
-   `secret_names` and `secrets` first, as
-   [nixie's runbook](./nixie.md#add-nixies-model-secrets-to-impd) step 1 does, then:
+1. Read [status](#read-the-status) to identify the provider or route that hit its day limit. Use the
+   host override for a raise beyond the cap shown in nixie.
+2. On `geoffcloud`, get the active config path and run the override as the unit's user. Substitute
+   the provider ID and the new daily dollar limit. For a route with its own limit, use
+   `--route <route_id>` in place of `--provider <provider_id>`.
 
    ```bash
-   op read op://cloud/model-gateway-gpt-6-luna-route-key/credential | tr -d '\n' \
-     | host_imp secret add nixie-model-ec71464646636f257fb --kind static --hosts chatgpt.com \
-       --header authorization --scheme bearer --upstream http://10.88.0.1:8789
+   config=$(systemctl show -P ExecStart model-gateway | grep -o '/nix/store/[^ ]*model-gateway.yaml')
+   runuser -u model-gateway -- model-gateway raise --config "$config" \
+     --provider '<provider_id>' --dollars '<dollars>'
    ```
 
-   Expect a table row for the name. nixie derives the name from the profile `gpt-6-luna`, the scheme
-   `bearer` and the host `chatgpt.com`.
+   Expect `override.written` and the new limit in [status](#read-the-status). The override ends with
+   that day. For a different monthly limit, change the host configuration and switch the host.
 
-4. Merge the PR that adds the route and the profile, then switch the host and apply the held plan,
-   as step 3 of [Add a model profile](#add-a-model-profile) does. The apply points nixie's token at
-   the new name.
+## Clear the lost mark
 
-5. Read the login's status on the control listener:
+Clearing `lost` reopens model access. Reconcile the affected counts first so nixie resumes against
+the spend you can account for.
+
+1. Read `journalctl -u model-gateway` on the host for `count.lost` or `counter.write_failed`. Check
+   the provider's usage for the affected periods. Fix the cause before clearing the mark.
+2. [Correct the spend totals](#correct-spend-totals) while the mark still blocks model calls. Verify
+   the totals before proceeding.
+3. Stop the gateway before editing its store. Copy the store to a fresh backup and remove only the
+   `lost` field. Replace `<incident>` with a name for this incident.
 
    ```bash
-   ssh root@geoffcloud bash -s <<'EOF'
-   printf 'Authorization: Bearer %s\n' "$(cat /var/lib/tank-cloud/host-secrets/model-gateway/control-token)" \
-     | curl -sS -H @- http://127.0.0.1:8790/chatgpt-logins
-   EOF
+   ssh root@geoffcloud 'cd /var/lib/model-gateway &&
+     systemctl stop model-gateway &&
+     cp -p --update=none-fail store.json store.json.before-clear-<incident> &&
+     nix run nixpkgs#jq -- -ec "del(.lost)" store.json > store.json.new &&
+     chown --reference=store.json store.json.new &&
+     chmod --reference=store.json store.json.new &&
+     mv -T store.json.new store.json' < /dev/null
    ```
 
-   Expect `gpt-6-luna` with `"status": "active"` and the plan type. `needs_login` means the route
-   has no login file, or OpenAI refused its refresh: sign the route in, as nixie's runbook's "Sign
-   the route in" does, with the config path from `systemctl show -P ExecStart model-gateway` and the
-   command run as `runuser -u model-gateway --`.
+   Expect exit zero and the backup beside the edited store. If an edit fails, check the store before
+   restarting.
 
-## Failures
+4. Run `ssh root@geoffcloud systemctl start model-gateway < /dev/null`. Expect `"lost": false` in
+   [status](#read-the-status) and the corrected totals for the periods still in force.
 
-| Symptom                                                      | Cause                                          | Fix                                                                      |
-| ------------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------------------------------------ |
-| the unit is skipped, `ConditionPathExists` unmet             | the token file is missing                      | [set up the control token](#set-up-the-control-token)                    |
-| the unit restarts, `Failed to start server`                  | imp-host has not made podman0 yet              | none: the unit retries every 5 s until the bridge exists                 |
-| `proxy.failed` with a config error                           | the rendered config fails the release's schema | fix `services.model-gateway`, then switch                                |
-| a 403 `limit_reached` with the counter `provider_day`        | the provider's day reached its limit           | wait for midnight, or [raise the day](#raise-a-day-past-its-cap)         |
-| nixie paused, `the gateway sent a reply that is not its own` | the gateway pin is an older release than nixie | pin the gateway to nixie's release, then switch                          |
-| every request gets a 503, `"lost": true`                     | the count fell behind the spend                | [clear the lost mark](#clear-the-lost-mark)                              |
-| a 403 that names a sandbox the store lacks                   | nixie did not register the sandbox             | read nixie's log for the sandbox's registration                          |
-| the unit fails, `Failed to set up credentials`               | a plan route's key file is missing             | install it, as [the plan route](#add-the-chatgpt-plan-route) step 2 does |
+### Correct spend totals
+
+1. From [status](#read-the-status), take the current period's `start` for the route or provider you
+   are correcting.
+2. Send an authenticated `POST /count` with the status command's bearer header and a JSON body.
+   Include the ID as `route` or `provider`, `period` as `day` or `month`, the period's `start`, and
+   the corrected total as `dollars`. Expect `replacedDollars` for each correction.
+3. Read status again and verify both the route and provider totals. Each correction updates one
+   counter.
+
+## Upgrade the gateway
+
+1. When a nixie release changes the gateway you need to deploy, update the binary pin and digest in
+   `nixos/packages/model-gateway.nix`. Check which gateway replies the running and target nixie
+   releases accept. Before merging, take the pre-upgrade copy in
+   [Roll the gateway back](#roll-the-gateway-back) and check nixie's
+   [upgrade notes](https://github.com/zgeoff/nixie/blob/v0.152.0/docs/runbooks/upgrades.md) for a
+   database break.
+2. For a held plan, switch the host first if the new gateway works with the running nixie. That
+   gives you a chance to check [status](#read-the-status) and roll the gateway back before deploying
+   the new pod. If the image apply runs automatically on merge, switch as soon as the apply and host
+   checks complete. Plan for a spending pause if nixie cannot read the gateway during the rollout.
+3. Check gateway status and [check the nixie deploy](./nixie.md#check-a-deploy). Expect both to
+   answer before you resume work.
+
+## Roll the gateway back
+
+Use this rollback before nixie starts a release that requires the upgraded gateway's status format
+or crosses a
+[declared database break](https://github.com/zgeoff/nixie/blob/v0.152.0/docs/runbooks/upgrades.md#past-a-declared-break).
+After that boundary, fix the gateway forward. Restoring the store puts the spend and sandbox counts
+back to the time of the copy.
+
+1. Before switching to the new gateway, with no model work in progress, save the pre-upgrade store.
+   Replace `<version>` with the release you are moving to. Expect exit zero. The copy command
+   refuses to overwrite an earlier backup.
+
+   ```bash
+   ssh root@geoffcloud 'cp -p --update=none-fail /var/lib/model-gateway/store.json /var/lib/model-gateway/store.json.pre-<version>' < /dev/null
+   ```
+
+2. To roll back, revert the gateway pin and its associated module, host configuration and check
+   changes. Merge that revert and wait for the
+   [host switch checks](./workflows.md#check-the-host-before-a-switch). Run
+   `bun run ops:switch-host -- --build-only` from clean `main`. Expect the system path before you
+   stop the service.
+3. Check that the backup exists, stop the gateway and keep a copy of the newer store. Restore the
+   pre-upgrade copy with its owner and mode. Expect exit zero.
+
+   ```bash
+   ssh root@geoffcloud 'cd /var/lib/model-gateway &&
+     test -s store.json.pre-<version> &&
+     systemctl stop model-gateway &&
+     cp -p --update=none-fail store.json store.json.failed-upgrade-<version> &&
+     cp -p store.json.pre-<version> store.json' < /dev/null
+   ```
+
+4. Run `bun run ops:switch-host`. Expect the reverted gateway to serve [status](#read-the-status)
+   with `"lost": false`. If the switch fails, check the configured binary with
+   `systemctl show -P ExecStart model-gateway` before starting the service. If activation never
+   began and the newer unit is still stopped, restore its saved newer store before starting it while
+   you fix the switch.
+5. Before resuming work, [correct the spend totals](#correct-spend-totals) for spend counted after
+   the backup. Check the active daily limits and reapply any host override the reverted gateway
+   cannot read.
