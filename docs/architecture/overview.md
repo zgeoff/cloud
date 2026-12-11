@@ -1,12 +1,13 @@
 # geoff.cloud
 
-One Onidel VM runs a single-node k3s cluster and the imp microVMs. Cluster services coordinate work,
-and host processes start the guests and mediate their access to services. The owner reaches private
+One Onidel VM runs a single-node k3s cluster and the imp microVMs. Cluster services coordinate work.
+Host processes start the guests and handle their access to services. The owner reaches private
 services over the tailnet. Cloudflare tunnels carry selected public requests to their origins. A
 host network change can cut the cluster off from the daemon that starts guests.
 
 The tailnet is the private Tailscale network. An imp is a Firecracker guest, and impd is the daemon
-that manages its lifecycle. The broker adds credentials to granted outbound guest requests.
+that manages its lifecycle. The broker adds credentials to outbound guest requests when a grant
+covers the request.
 
 The atc gateway accepts calls that manage coding sessions. Nixie runs conversations and tasks, Boxxy
 coordinates coding work, and Pepys turns events into records the owner can query.
@@ -35,11 +36,11 @@ flowchart LR
     GuestProxy --> App[Preview app]
 ```
 
-Keep public reach separate from caller authority. Pulumi requires a public exposure entry for a
-tunnel hostname. Cloudflare Access gates public browser sign-in for atc, Boxxy and Pepys. Those services
+Register each tunnel hostname as public in the exposure registry for Pulumi. Check callers
+separately. Cloudflare Access gates public browser sign-in for atc, Boxxy and Pepys. Those services
 authorize public MCP calls at their origins, and impd handles its own OAuth. Keep Pepys `/rpc`
-private because it has no credential check. The two webhook origins verify GitHub's signature. The
-file API checks role tokens, and public file URLs let GitHub show uploads. See
+private because it has no credential check. Both webhook origins verify GitHub's signature. The
+file API checks role tokens. GitHub can show uploads using public file URLs. See
 [traffic](network/traffic.md) for the routes and
 [identity and credentials](network/identity-and-credentials.md) for the caller checks.
 
@@ -78,31 +79,34 @@ flowchart TB
 
 Keep the cluster and guest networks apart. The host drops forwarded traffic from pod interfaces to
 the Podman subnet and from the imp bridge to cluster ranges. The broker reaches 1Password Connect,
-Pepys ingest and the Boxxy worker Service through host relays. Update the shared topology and
-exposure registry when changing a listener or relay, so the origin, caller and firewall agree on how
-it is reached.
+Pepys ingest and the Boxxy worker Service through host relays. When you change a listener or relay,
+update the shared topology and exposure registry so the firewall permits the caller's route to the
+origin.
 See [traffic](network/traffic.md) for the network boundaries and relay paths.
 
 Pepys and Boxxy verify guest identity on their ingest and worker routes. Pulumi refuses to deploy
 either without the trust document that carries impd's verification keys.
 
 The atc daemon prepares the workspace for a [coding session](compute/coding-sessions.md). The
-[mirror of public Git repositories](compute/git-clone-sources.md) offers a clone source only after
-it finds the requested commit. A [preview](compute/preview-lifecycle.md) follows webhook head updates
-for pull requests with a preview stack and boots or wakes through its tailnet link. impd reserves
-[memory](compute/guest-memory.md) for Nixie sandboxes.
-[Counted model routes](compute/model-spend.md) stop new calls once recorded spend reaches the limit.
+[Git mirror service](compute/git-clone-sources.md) returns a clone source for a public repository
+only after it finds the requested commit. The [preview service](compute/preview-lifecycle.md)
+follows webhook updates to the head of each pull request with a preview stack. You can boot or wake
+a preview guest through its tailnet link. impd reserves [memory](compute/guest-memory.md) for Nixie
+sandboxes.
+The [model proxies](compute/model-spend.md) refuse new calls on routes where recorded spend has
+reached the limit.
 
 ## Live state and recovery
 
 The host keeps k3s server state and local volumes on an encrypted ZFS volume. imp-host mounts a
-separate encrypted dataset for impd state, guest disks and images. The host can boot for repair when
-the datasets cannot mount, but services that require those mounts stay down. systemd blocks k3s
+separate encrypted dataset for impd state, guest disks and images. If the datasets fail to mount,
+you can boot the host for repair. Services that need the mounts stay down. systemd blocks k3s
 startup if its server CA certificate or SQLite datastore is missing.
 See [host storage](data/host-storage.md).
 
 The preview service keeps pull request heads and build status on the host, while the built apps live
-on guest disks. Spend records stay on the host, so stopping an idle proxy preserves its count.
+on guest disks. You can stop an idle proxy without losing its count because the spend records stay
+on the host.
 
 Pepys writes [events](data/event-ingest-and-queries.md) to an S2 log backed by Garage object
 storage. The Pepys processor and query API share a pod so the API can read the store that the
@@ -115,24 +119,24 @@ out. When serving MCP, the gateway and Pepys API keep OAuth state on persistent 
 replacement preserves client registrations. Nixie keeps conversation data and its encryption keys in
 separate databases.
 
-Workload backups go to Cloudflare R2 object storage, and the pre-switch copy of impd's database
-stays on the host. Nixie restores data with the latest published key snapshot so that restoring
+Find workload backups in Cloudflare R2 object storage and the pre-switch copy of impd's database
+on the host. Nixie restores data with the latest published key snapshot so that restoring
 older data preserves key deletions captured in that snapshot. See
 [backup and recovery](data/backup-and-recovery.md).
 
 ## Deployments and health
 
-[Release pins](deployment/release-pins.md) select versions for later deployment. Pulumi changes
+Choose versions for later deployment with [release pins](deployment/release-pins.md). Pulumi changes
 edge, tailnet, cluster and impd resources and keeps stack state in R2. The release job takes the
 production lock and holds applies for DNS changes or failed pre-apply drift checks.
-A host switch activates a checked NixOS build through a separate gate. Use
+When you switch the host, you pass a separate gate before activating a checked NixOS build. Use
 [the deployed stack revision](deployment/pulumi-applies.md) and
 [the deployed host revision](deployment/host-switches.md) to identify the last recorded deployments.
 Nixie's rollout waits for impd to have its [sandbox images](deployment/guest-images.md), so the
 existing pod can keep serving if the image import fails.
 
 The Cloudflare Worker probes from outside the VM and stores its last result per target in R2. The
-cluster probes daemon reachability and workload readiness. It keeps metrics in Prometheus and logs
-in Loki, so the owner can investigate a failed service even while the public route answers. Keep
-[both views of health](operations/health-and-alerts.md) when changing a probe, because the cluster
-cannot report its own loss when the host goes down.
+cluster probes daemon reachability and workload readiness. The owner can use the cluster's metrics
+in Prometheus and logs in Loki to investigate a failed service even while the public route still
+responds. When you change a probe, keep [both views of health](operations/health-and-alerts.md)
+because the cluster cannot report an outage when the host goes down.
