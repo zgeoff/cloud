@@ -8,9 +8,11 @@
 #
 # It runs `bun install --frozen-lockfile` in CLAUDE_PROJECT_DIR when that folder holds a bun.lock
 # and no node_modules. A checkout with node_modules keeps it, so a session never undoes a dependency
-# change in progress. Bun's output goes to stderr, because Claude Code adds a SessionStart hook's
-# stdout to the session's context. A failed install prints one line on stdout, which tells the
-# session to run the install itself, and the hook exits 0, because the session can still work
+# change in progress. The hook runs in the background (`"async": true`), so a session starts without
+# waiting for a cold install of a large workspace. Bun's output goes to stderr, because Claude Code
+# reads a SessionStart hook's stdout. A failed install prints JSON on stdout whose additionalContext
+# tells the session to run the install itself, because Claude Code delivers a background hook's
+# additionalContext on the session's next turn. The hook exits 0, because the session can still work
 # without the packages.
 set -u
 
@@ -19,6 +21,6 @@ dir=${CLAUDE_PROJECT_DIR:-}
 [ -e "$dir/node_modules" ] && exit 0
 
 if ! (cd "$dir" && bun install --frozen-lockfile </dev/null >&2); then
-  echo "install-checkout-packages: \`bun install --frozen-lockfile\` failed in $dir, so its hooks may import other package versions than its bun.lock pins; run the install before you rely on them."
+  jq -cn --arg dir "$dir" '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: "install-checkout-packages: `bun install --frozen-lockfile` failed in \($dir), so its hooks may import other package versions than its bun.lock pins; run the install before you rely on them."}}'
 fi
 exit 0

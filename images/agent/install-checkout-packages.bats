@@ -99,7 +99,7 @@ setup_test() {
   env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree" TMPDIR="$tree" \
     CLAUDE_PROJECT_DIR="$tree/repo" sh "$script" < /dev/null > "$tree/out" 2> "$tree/err"
 
-  diff - "$tree/out" <<< "install-checkout-packages: \`bun install --frozen-lockfile\` failed in $tree/repo, so its hooks may import other package versions than its bun.lock pins; run the install before you rely on them."
+  jq -e --arg dir "$tree/repo" '. == {hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: "install-checkout-packages: `bun install --frozen-lockfile` failed in \($dir), so its hooks may import other package versions than its bun.lock pins; run the install before you rely on them."}}' "$tree/out"
   diff - "$tree/err" <<< 'error: lockfile had changes, but lockfile is frozen'
   diff - "$tree/bun.log" <<< "{\"cwd\":\"$tree/repo\",\"argv\":[\"bun\",\"install\",\"--frozen-lockfile\"]}"
 }
