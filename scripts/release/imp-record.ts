@@ -17,7 +17,7 @@ export const impRecord: ReleaseRecord = {
       lines: [
         {
           file: 'nixos/hosts/geoffcloud/configuration.nix',
-          pattern: String.raw`^ {4}image = "ghcr\.io\/zgeoff\/imp-host:(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z.-]+)?)@(?<digest>sha256:[0-9a-f]{64})";$`,
+          pattern: String.raw`^ {4}image = "ghcr\.io\/zgeoff\/imp-host:(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?)@(?<digest>sha256:[0-9a-f]{64})";$`,
           parts: { version, digest: { kind: 'digest', image: 'imp-host' } },
         },
         {
@@ -41,12 +41,12 @@ export const impRecord: ReleaseRecord = {
       lines: [
         {
           file: 'images/agent/Dockerfile',
-          pattern: String.raw`^FROM ghcr\.io\/zgeoff\/imp-base:(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z.-]+)?)@(?<digest>sha256:[0-9a-f]{64})$`,
+          pattern: String.raw`^FROM ghcr\.io\/zgeoff\/imp-base:(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?)@(?<digest>sha256:[0-9a-f]{64})$`,
           parts: { version, digest: { kind: 'digest', image: 'imp-base' } },
         },
         {
           file: 'nixos/hosts/geoffcloud/configuration.nix',
-          pattern: String.raw`^ {4}impRegistryImage = "ghcr\.io\/zgeoff\/imp-base:(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z.-]+)?)@(?<digest>sha256:[0-9a-f]{64})";$`,
+          pattern: String.raw`^ {4}impRegistryImage = "ghcr\.io\/zgeoff\/imp-base:(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?)@(?<digest>sha256:[0-9a-f]{64})";$`,
           parts: { version, digest: { kind: 'digest', image: 'imp-base' } },
         },
       ],
@@ -62,12 +62,12 @@ export const impRecord: ReleaseRecord = {
       lines: [
         {
           file: 'infra/package.json',
-          pattern: String.raw`^ {4}"@impz\/pulumi": "(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z.-]+)?)",?$`,
+          pattern: String.raw`^ {4}"@impz\/pulumi": "(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?)",?$`,
           parts: { version },
         },
         {
           file: 'nixos/packages/impz-pulumi-plugin.nix',
-          pattern: String.raw`^ {2}version = "(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z.-]+)?)";$`,
+          pattern: String.raw`^ {2}version = "(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?)";$`,
           parts: { version },
         },
         {

@@ -147,7 +147,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         lines: [
           {
             file: 'images/agent/Dockerfile',
-            pattern: String.raw`^ARG ATC_VERSION=(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z.-]+)?)$`,
+            pattern: String.raw`^ARG ATC_VERSION=(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?)$`,
             parts: { version },
           },
           {
@@ -163,7 +163,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         lines: [
           {
             file: 'nixos/packages/atc.nix',
-            pattern: String.raw`^ {2}version = "(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z.-]+)?)";$`,
+            pattern: String.raw`^ {2}version = "(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?)";$`,
             parts: { version },
           },
           {
@@ -179,7 +179,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         lines: [
           {
             file: 'images/atc-gateway/versions.env',
-            pattern: String.raw`^ATC_RELEASE=@zgeoff\/atc@(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z.-]+)?)$`,
+            pattern: String.raw`^ATC_RELEASE=@zgeoff\/atc@(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?)$`,
             parts: { version },
           },
           {
@@ -218,7 +218,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         {
           image: 'atc-gateway',
           file: 'images/atc-gateway/versions.env',
-          pattern: String.raw`^GATEWAY_IMAGE_TAG=(?<tag>\d+\.\d+\.\d+(?:-[\dA-Za-z.-]+)?)$`,
+          pattern: String.raw`^GATEWAY_IMAGE_TAG=(?<tag>\d+\.\d+\.\d+(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?)$`,
         },
         {
           image: 'atc-gateway-backup',
@@ -234,7 +234,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         lines: [
           {
             file: 'infra/Pulumi.prod.yaml',
-            pattern: String.raw`^ +image: ghcr\.io\/zgeoff\/atc-gateway:(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z.-]+)?)@(?<digest>sha256:[0-9a-f]{64})$`,
+            pattern: String.raw`^ +image: ghcr\.io\/zgeoff\/atc-gateway:(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?)@(?<digest>sha256:[0-9a-f]{64})$`,
             parts: { version, digest: { kind: 'digest', image: 'atc-gateway' } },
           },
         ],

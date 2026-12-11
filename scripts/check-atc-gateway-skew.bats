@@ -245,3 +245,18 @@ EOF
   refute_output
   assert_stderr 'the switch would run atc 10.0.0-rc.1 on the host, but an atc gateway pod runs atc 9.3.0, and atc changes its daemon protocol in a major release; deploy an atc-gateway 10.x image first (docs/runbooks/workflows.md, Switch the host)'
 }
+
+@test "it refuses a gateway image whose prerelease has an empty identifier" {
+  setup_test "$tree"
+  cat > "$tree/atc.nix" << 'EOF'
+let
+  version = "10.0.0-rc.1";
+in
+EOF
+
+  run -1 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" "$tree/atc.nix" \
+    ghcr.io/zgeoff/atc-gateway:10.0.0-rc..1
+
+  refute_output
+  assert_stderr "an atc gateway pod runs 'ghcr.io/zgeoff/atc-gateway:10.0.0-rc..1', which is no atc-gateway release image"
+}

@@ -75,11 +75,17 @@ test.each([
     newer: false,
   },
   {
+    label: 'a numeric identifier past 2^53',
+    candidate: { major: 10, minor: 0, patch: 0, prerelease: 'rc.9007199254740993' },
+    base: { major: 10, minor: 0, patch: 0, prerelease: 'rc.9007199254740992' },
+    newer: true,
+  },
+  {
     label: 'the same prerelease',
     candidate: { major: 10, minor: 0, patch: 0, prerelease: 'rc.1' },
     base: { major: 10, minor: 0, patch: 0, prerelease: 'rc.1' },
     newer: false,
   },
 ])('it compares $label as semver does', (row) => {
-  expect(isNewerVersion(row.candidate, row.base)).toBe(row.newer);
+  expect(isNewerVersion(row.candidate, row.base)).toStrictEqual(row.newer);
 });

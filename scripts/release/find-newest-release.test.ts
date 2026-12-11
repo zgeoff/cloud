@@ -29,5 +29,5 @@ test('it finds no release without tags', () => {
 });
 
 test('it skips a prerelease newer than every release', () => {
-  expect(findNewestRelease(['v8.25.0', 'v9.0.0-rc', 'v8.24.0'], 'v')).toBe('8.25.0');
+  expect(findNewestRelease(['v8.25.0', 'v9.0.0-rc', 'v8.24.0'], 'v')).toStrictEqual('8.25.0');
 });

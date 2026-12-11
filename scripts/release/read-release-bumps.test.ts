@@ -534,7 +534,7 @@ test('it fails on a missing pin before it reads a release', async () => {
 
   expect(bumps).toStrictEqual(
     new Error(
-      String.raw`images/agent/Dockerfile has 0 lines that match '^ARG ATC_VERSION=(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z.-]+)?)$', want 1`,
+      String.raw`images/agent/Dockerfile has 0 lines that match '^ARG ATC_VERSION=(?<version>\d+\.\d+\.\d+(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?)$', want 1`,
     ),
   );
 

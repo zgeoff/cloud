@@ -16,12 +16,15 @@ test('#parseATCGatewayRelease reads the version of the ATC_RELEASE line among th
 });
 
 test('#parseATCGatewayRelease reads a prerelease with its suffix', () => {
-  expect(parseATCGatewayRelease('ATC_RELEASE=@zgeoff/atc@10.0.0-rc.1\n')).toBe('10.0.0-rc.1');
+  expect(parseATCGatewayRelease('ATC_RELEASE=@zgeoff/atc@10.0.0-rc.1\n')).toStrictEqual(
+    '10.0.0-rc.1',
+  );
 });
 
 test.each([
   ['a file with no ATC_RELEASE line', 'GATEWAY_IMAGE_TAG=7.14.0\n'],
   ['a release with an empty prerelease suffix', 'ATC_RELEASE=@zgeoff/atc@7.14.0-\n'],
+  ['a release with an empty prerelease identifier', 'ATC_RELEASE=@zgeoff/atc@7.14.0-rc..1\n'],
   ['a commented line', '# ATC_RELEASE=@zgeoff/atc@7.14.0\n'],
 ])('#parseATCGatewayRelease throws for %s', (_name, text) => {
   expect(() => parseATCGatewayRelease(text)).toThrowWithMessage(
@@ -31,5 +34,5 @@ test.each([
 });
 
 test("#readATCGatewayRelease reads the repo's own pin", () => {
-  expect(readATCGatewayRelease()).toMatch(/^\d+\.\d+\.\d+(?:-[\dA-Za-z.-]+)?$/u);
+  expect(readATCGatewayRelease()).toMatch(/^\d+\.\d+\.\d+(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/u);
 });

@@ -9,7 +9,7 @@ export interface ReleaseVersion {
 
 export function parseReleaseVersion(text: string): ReleaseVersion | undefined {
   const groups =
-    /^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:-(?<prerelease>[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*))?$/u.exec(
+    /^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:-(?<prerelease>(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*))?$/u.exec(
       text,
     )?.groups;
 

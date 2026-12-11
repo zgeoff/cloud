@@ -80,6 +80,6 @@ test.each(
   expect(versions).toHaveLength(record.pins.length);
 
   expect(versions).toSatisfyAll((version: string) =>
-    /^\d+\.\d+\.\d+(?:-[\dA-Za-z.-]+)?$/u.test(version),
+    /^\d+\.\d+\.\d+(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/u.test(version),
   );
 });

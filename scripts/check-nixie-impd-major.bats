@@ -505,8 +505,7 @@ EOF
   jq -cn --arg lock "$recordings/nixie-bun-lock-impz-client-9.0.0-rc.lock" '{
     argv: ["gh", "api", "-H", "Accept: application/vnd.github.raw", "repos/zgeoff/nixie/contents/bun.lock?ref=v0.157.0"],
     stdout_file: $lock}' > "$tree/gh-responses"
-  printf 'const EXTRA_IMPD_MAJORS: ReadonlySet<number> = new Set([]);\n' > "$tree/build-imp-port.ts"
-  jq -cn --arg source "$tree/build-imp-port.ts" '{
+  jq -cn --arg source "$recordings/nixie-build-imp-port-without-extra-impd-majors.txt" '{
     argv: ["gh", "api", "-H", "Accept: application/vnd.github.raw", "repos/zgeoff/nixie/contents/adapters/sandbox-imp/src/sandbox/build-imp-port.ts?ref=v0.157.0"],
     stdout_file: $source}' >> "$tree/gh-responses"
 
@@ -515,4 +514,9 @@ EOF
 
   refute_output
   assert_stderr 'the switch would run impd 8.25.0, but a nixie pod runs nixie 0.157.0 (imp-client 9.0.0-rc), which accepts impd 9 only; deploy a nixie that speaks impd 8 first (docs/runbooks/workflows.md, Switch the host)'
+
+  run -0 diff - "$tree/calls" << EOF
+$(lock_call 0.157.0)
+["gh","api","-H","Accept: application/vnd.github.raw","repos/zgeoff/nixie/contents/adapters/sandbox-imp/src/sandbox/build-imp-port.ts?ref=v0.157.0"]
+EOF
 }

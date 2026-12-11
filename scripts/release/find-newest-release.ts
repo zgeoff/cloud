@@ -1,21 +1,23 @@
 import { isNewerVersion } from './is-newer-version.ts';
 import { parseReleaseVersion } from './parse-release-version.ts';
+import type { ReleaseVersion } from './parse-release-version.ts';
 
-// the newest final release: a prerelease, such as `9.0.0-rc`, never counts, so the release check
-// moves no pin to one, and moves a pin at one once its release ships
+// a prerelease never counts, so the release check moves no pin to one
 export function findNewestRelease(tags: readonly string[], prefix: string): string | undefined {
-  const versions = tags
-    .filter((tag) => tag.startsWith(prefix))
-    .map((tag) => tag.slice(prefix.length))
-    .filter((each) => parseReleaseVersion(each)?.prerelease === undefined)
-    .filter((each) => parseReleaseVersion(each) !== undefined);
+  let newest: { readonly text: string; readonly version: ReleaseVersion } | undefined;
 
-  return versions.reduce<string | undefined>((newest, each) => {
-    const candidate = parseReleaseVersion(each);
-    const best = newest === undefined ? undefined : parseReleaseVersion(newest);
+  for (const tag of tags.filter((each) => each.startsWith(prefix))) {
+    const text = tag.slice(prefix.length);
+    const version = parseReleaseVersion(text);
 
-    return candidate !== undefined && (best === undefined || isNewerVersion(candidate, best))
-      ? each
-      : newest;
-  }, undefined);
+    if (
+      version !== undefined &&
+      version.prerelease === undefined &&
+      (newest === undefined || isNewerVersion(version, newest.version))
+    ) {
+      newest = { text, version };
+    }
+  }
+
+  return newest?.text;
 }
