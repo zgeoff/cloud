@@ -1,180 +1,122 @@
 # Observe geoff.cloud
 
-When you get an alert, note its name and when it fired. For a routine check, start in Grafana.
-Use the same time range for Prometheus metrics and Loki logs. When a probe stops reporting, check
-the probe before you assume its target is down. See
-[Health and alerts](../architecture/operations/health-and-alerts.md) for what each check covers.
+When you investigate an alert, start with the time it fired and the path the check tested. Confirm
+the failure from another location before restarting a service. Get the owner's approval before
+changing Discord delivery, posting a test alert, or revoking the Grafana MCP token. See
+[Health and alerts](../architecture/operations/health-and-alerts.md).
 
 ## Check alerts, metrics and logs in Grafana
 
-1. From the tailnet, open [Grafana](http://geoffcloud:30300). Sign in as `admin` with the
-   `grafanaAdminPassword` secret output from the `prod` Pulumi stack.
-2. In Explore, set the time range around the alert. Select **Prometheus** and run
-   `ALERTS{alertstate="firing"}` to see the alerts firing in that range. Run `up == 0` to find
-   targets that Prometheus is discovering but cannot scrape.
-3. Select **Loki** and find the query for the affected service. Replace any placeholders with
-   the unit or pod you want to inspect. Run the query and read the lines around the time the alert
-   fired to find the first error.
+1. In Grafana, compare Prometheus metrics with Loki logs over the same time range around the alert.
+   Expect to identify the affected target and the first error near the change.
+2. If the probe result is missing, check Prometheus Targets and the probe's logs. If Grafana is
+   down, use the SSH port forward in [Test Alertmanager delivery](#test-alertmanager-delivery) with
+   `9090` and `svc/prometheus-operated` to open Prometheus on loopback. If a host check has stopped
+   reporting, check its timer and journal, then the node-exporter scrape. Expect a fresh result
+   before you use the probe to assess the service.
+3. If a fresh check fails, test the service from its own host or pod. If impd responds on loopback,
+   trace the cluster's HTTPS path over the tailnet. If the atc daemon listens at the endpoint in the
+   alert, check the host firewall and pod egress. Expect to locate the failing hop or reproduce the
+   failure at the service. See [Network traffic](../architecture/network/traffic.md).
+4. Repeat the original check after the fix. For an atc daemon, use a signed-in gateway client to
+   call `atc_spawn_options_get` once the TCP probe passes. Expect `available: true` for the affected
+   target. If the target stays unavailable, check the gateway logs for that daemon.
+5. For `HostBehindLatestBuild`, check what the host runs before scheduling a switch. For
+   `part=system`, match the resolved `/run/current-system` path to
+   `/var/lib/host-build-lag/switches`. For `part=imp`, check that impd reports a version. A missing
+   record or version can trigger the alert. Compare what runs with the latest successful push or
+   scheduled `Main` run on `main`. If you confirm an old build, follow
+   [Switch the host](./workflows.md#switch-the-host). Expect the lag to return to zero on the next
+   successful check.
 
-   | Logs        | LogQL                                            |
-   | ----------- | ------------------------------------------------ |
-   | impd        | `{job="journal", unit="imp-host.service"}`       |
-   | A host unit | `{job="journal", unit="<unit>.service"}`         |
-   | A pod       | `{namespace="<namespace>", pod="<pod>"}`         |
-   | cloudflared | `{namespace="ingress", container="cloudflared"}` |
+## Check the Cloudflare tunnel
 
-   To narrow the impd logs, append `|~ "(?i)error|fail|warning"` to its query.
+1. For `CloudflaredNoConnections`, open **Networking > Tunnels** in Cloudflare and select
+   `geoff-cloud`. From outside the cluster, run `curl -fsS https://files.geoff.cloud/healthz` and
+   expect `ok`. If the route works but the connection metrics are missing, check the scrape in
+   Prometheus Targets. If the tunnel is down, check the connector in `ingress`. If the tunnel is
+   connected and the route fails, check the route and origin. See
+   [Cloudflare tunnel troubleshooting](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/troubleshoot-tunnels/common-errors/).
+2. For a public atc gateway alert, look in the `geoff-cloud-health-check` Worker logs for the latest
+   `atc` state change at or before the alert. Widen the time range if needed. For `tunnel-down`,
+   open `geoff-cloud-atc` in **Networking > Tunnels** and check the connector in `atc`. For
+   `origin-down`, check the gateway pod. If the Worker reports `unreachable`, repeat the public
+   request to distinguish a connection error from an HTTP response.
+3. After a gateway fix, request `https://atc.geoff.cloud/.well-known/oauth-protected-resource/mcp`
+   from outside the cluster. Expect HTTP `200` and a return to `up` in the Worker logs if the Worker
+   recorded a failure. See
+   [Public gateway reachability](../architecture/operations/health-and-alerts.md#public-gateway-reachability).
 
-## Open Prometheus or Alertmanager directly
+## Change Discord delivery or credentials
 
-1. Run the SSH command for the service you need. Keep that session open while you use the service.
+1. Disabling Alertmanager delivery stops cluster notifications. Replacing the Alertmanager pod
+   clears its silences. Get the owner's approval for the affected senders and destination before
+   changing delivery or rotating credentials. See
+   [Discord delivery](../architecture/operations/health-and-alerts.md#discord-delivery).
+2. To enable Alertmanager delivery, set `geoff-cloud:discordAlerts` to `'true'` in
+   `infra/Pulumi.prod.yaml`. To disable delivery, remove the key. Run `bun run ops:preview` with
+   access to `cloud`. Expect changes to the Alertmanager config and webhook Secret. Land the change
+   through a pull request. If the release guard holds the run, follow
+   [Answer a held run](./prod-apply.md#answer-a-held-run). After the apply, expect Discord receivers
+   when enabled and only the `null` receiver when disabled.
+3. For a webhook or mention ID change, update the `alert-webhook` item in `cloud` and
+   `cloud-deploy`. Follow [Apply by hand](./prod-apply.md#apply-by-hand). Expect a Worker change for
+   a new webhook and an Alertmanager Secret change if Discord delivery is enabled. Keep the old
+   webhook active while you verify the replacement.
+4. For a webhook change, follow
+   [Rotate the drift check's credentials](./drift-check.md#rotate-the-checks-credentials) after the
+   apply. Expect a clean check. Confirm delivery for each affected sender before revoking the old
+   webhook with the owner's approval. Use the next real alert for the Worker, release workflow and
+   drift check. An Alertmanager test covers only Alertmanager.
+
+## Test Alertmanager delivery
+
+1. The test posts a firing notification to Discord and can post a resolved notification. Get the
+   owner's approval for both. Confirm that Alertmanager has Discord delivery enabled before you send
+   the test alert.
+2. With root SSH access over the tailnet, open Alertmanager on loopback. Expect `kubectl` to report
+   that it is forwarding.
 
    ```sh
-   ssh -o ExitOnForwardFailure=yes -L 9090:localhost:9090 root@geoffcloud \
-     k3s kubectl -n observability port-forward svc/prometheus-operated 9090
-   ssh -o ExitOnForwardFailure=yes -L 9093:localhost:9093 root@geoffcloud \
+   ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:9093:127.0.0.1:9093 root@geoffcloud \
      k3s kubectl -n observability port-forward svc/alertmanager-operated 9093
    ```
 
-2. Once `kubectl` reports that it is forwarding, open [Prometheus](http://localhost:9090) to inspect
-   targets or [Alertmanager](http://localhost:9093) to inspect alerts and silences.
-
-## Check the shared tunnel when `CloudflaredNoConnections` fires
-
-1. In the Cloudflare dashboard, open **Networking > Tunnels** and check the status of the
-   shared tunnel, `geoff-cloud`. The Worker checks the gateway's dedicated
-   `geoff-cloud-atc` tunnel.
-   [Cloudflare tunnel status](https://developers.cloudflare.com/tunnel/observability/)
-2. Check a public route on the shared tunnel from outside the cluster.
-
-   ```sh
-   curl -sS -i https://files.geoff.cloud/healthz
-   ```
-
-   Expect HTTP `200` and `ok` if the request reaches the files service. If Cloudflare reports error
-   `1033` and the tunnel shows **Down**, check the connector. If the tunnel is connected but only
-   the files request fails, check the origin and the route.
-   [Cloudflare tunnel troubleshooting](https://developers.cloudflare.com/tunnel/troubleshooting/)
-
-3. In Prometheus, run `sum(cloudflared_tunnel_ha_connections)` and
-   `up{namespace="ingress", pod=~"cloudflared-.*"}`. If the public route works and the series is
-   missing or the scrapes are failing, read the error on Prometheus's Targets page.
-4. Run `ssh root@geoffcloud k3s kubectl -n ingress get pods` and read the cloudflared logs in Loki.
-   After the fix, expect the public route to answer and Prometheus to report at least one
-   connection.
-
-## Check a public atc gateway alert
-
-1. Find the last `atc` state change at or before the alert in Cloudflare's
-   `geoff-cloud-health-check` Worker logs. The Worker logs probe results only when their state
-   changes. If you find no `atc` entry, extend the time range to include earlier logs.
-   [Workers Observability](https://developers.cloudflare.com/workers/observability/query-builder/)
-2. Compare the recorded state with a fresh request from outside the cluster.
-
-   ```sh
-   curl -sS -o /dev/null -w '%{http_code}\n' \
-     https://atc.geoff.cloud/.well-known/oauth-protected-resource/mcp
-   ```
-
-3. For `tunnel-down`, check `geoff-cloud-atc` in the Cloudflare dashboard. Search the connector logs
-   in Loki with `{namespace="atc", container="cloudflared"}`. For `origin-down`, check the gateway
-   pod and its logs. After the fix, expect the metadata request to return HTTP `200` and the Worker
-   to record a return to `up`. See
-   [Health and alerts](../architecture/operations/health-and-alerts.md#public-gateway-reachability)
-   for how the Worker classifies responses.
-
-## Investigate `ATCDaemonUnreachable`
-
-1. Take the address from the alert summary. Query
-   `probe_success{target="atc-daemon"}` for geoffcloud. For another daemon, use `atc-daemon-<name>`
-   as the target. A sample of `0` means the cluster TCP probe failed. For a missing series, check
-   the probe's scrape target in Prometheus and run
-   `ssh root@geoffcloud k3s kubectl -n observability get pods -l app=atc-daemon-probe`. Once the
-   probe reports again, use its result to continue.
-2. Check the daemon on its own host. For geoffcloud, run these commands and compare the listening
-   address and port with the endpoint in the alert.
-
-   ```sh
-   ssh root@geoffcloud systemctl status atc-daemon
-   ssh root@geoffcloud ss -tlnp
-   ```
-
-   If the service is down, read its journal. If the listening address or port differs from the
-   alert endpoint, check the daemon's entry under `atcGateway.daemons` in `infra/Pulumi.prod.yaml`.
-
-3. If the geoffcloud daemon listens at the expected address, run
-   `ssh root@geoffcloud nft list table inet cloud_host`. Check that the host firewall allows pod
-   traffic from `10.42.0.0/16` on `cni0` to TCP port `8415`. If the listener matches the alert and
-   the firewall allows this traffic, check the probe and gateway egress rules for the destination.
-   See
-   [Network traffic](../architecture/network/traffic.md).
-4. After the probe reports `1`, call `atc_spawn_options_get` from a signed-in gateway client and
-   check that the daemon's target is available to the gateway. If the TCP probe passes and the
-   target stays unavailable, check the gateway pod logs for that daemon.
-
-## Check impd and host build alerts
-
-1. For `ImpdLocalHealthDown`, query `impd_local_health_status_code` for the loopback HTTP result. A
-   value of `0` means the probe got no HTTP response. Check
-   `ssh root@geoffcloud systemctl status imp-host` and read the impd logs in Loki. Expect
-   `impd_local_health_up` to return to `1` once the probe gets HTTP `200` with `ready: true` from impd.
-2. For `ImpdLocalHealthStale`, check `ssh root@geoffcloud systemctl status impd-local-health.timer`
-   and read the `impd-local-health.service` journal if the result is old. Check the node-exporter
-   target in Prometheus if the series is missing. Expect
-   `impd_local_health_last_check_timestamp_seconds` to advance again. If the loopback check passes
-   and `ImpHealthUnreachable` fires, check the cluster probe for `imp-health` and its HTTPS path
-   over the tailnet.
-3. For `HostBehindLatestBuild`, read the alert's `part` label. For `system`, run
-   `ssh root@geoffcloud readlink -f /run/current-system`. Look for that store path in
-   `/var/lib/host-build-lag/switches` on the host. You can get the alert even on a current build
-   if the record is missing. For `imp`, run
-   `ssh root@geoffcloud podman exec -e HOME=/root imp-host impz info`. Compare the version with the
-   pin from the latest successful build on `main`. If you get no version from impd, check
-   `imp-host` first. To catch up, follow [Switch the host](./workflows.md#switch-the-host) and, for
-   an imp change,
-   [Upgrade imp](./workflows.md#upgrade-imp). Expect `host_build_lag_seconds` to return to zero for
-   the affected part after the next successful check of the updated host.
-4. For `HostBuildLagStale`, check `ssh root@geoffcloud systemctl status host-build-lag.timer` and
-   `ssh root@geoffcloud journalctl -u host-build-lag.service`. Look for failed GitHub API requests,
-   including rate limits. If the service reports success and the series is missing, check the
-   node-exporter target. Expect `host_build_lag_last_check_timestamp_seconds` to advance when the
-   check runs and Prometheus can scrape it.
-5. For `AgentImageBuildFailed`, follow
-   [the agent image recovery steps](./agent-image.md#agentimagebuildfailed). Confirm that the
-   `agent` alias points to the intended image after the retry.
-
-## Turn Alertmanager's Discord delivery on or off
-
-1. Get the owner's approval before changing delivery. Set `geoff-cloud:discordAlerts` to `'true'` in
-   `infra/Pulumi.prod.yaml` to enable Discord delivery. Remove the key to disable delivery.
-   The external health check, production release workflow and scheduled drift check use their own
-   Discord delivery paths. See
-   [Discord delivery](../architecture/operations/health-and-alerts.md#discord-delivery).
-2. Run `bun run ops:preview` from the repo root. Look for the Alertmanager configuration change and
-   the creation or deletion of `observability/alertmanager-discord`. If the preview or release
-   cannot resolve the webhook or mention ID, check the `alert-webhook` item in `cloud` for local
-   preview and in `cloud-deploy` for the release.
-3. Land the config change through a pull request. Check the release result. The guard holds a
-   replacement of Alertmanager's fixed-name config Secret or deletion of the webhook Secret. Follow
-   the [held release procedure](./prod-apply.md#answer-a-held-run) if the guard holds the plan.
-   After the apply, check Alertmanager's status page. Expect the Discord receivers when enabled and
-   the null receiver when disabled.
-
-## Test Alertmanager's Discord delivery
-
-1. Get the owner's approval before posting a test alert to Discord. Confirm that Discord delivery is
-   enabled, then open Alertmanager through the
-   [SSH port forward](#open-prometheus-or-alertmanager-directly).
-2. Post one warning with these labels to put the test in its own notification group.
+3. Send one warning in a separate notification group. Expect the warning in Alertmanager, then a
+   Discord notification after the group wait.
 
    ```sh
    curl -fsS -H 'Content-Type: application/json' \
      --data '[{"labels":{"alertname":"ManualTestAlert","severity":"warning","namespace":"observe-smoke"},"annotations":{"summary":"Checking Discord delivery."}}]' \
-     http://localhost:9093/api/v2/alerts
+     http://127.0.0.1:9093/api/v2/alerts
    ```
 
-3. Find the alert in Alertmanager, then look for `[FIRING:1] ManualTestAlert in observe-smoke` in
-   Discord after the group wait. If you see the alert in Alertmanager and get no message in Discord,
-   check for a silence and read the Alertmanager pod logs for a delivery error. See the
-   [Alertmanager alerts API](https://prometheus.io/docs/alerting/latest/alerts_api/) for how a
-   one-shot test expires.
+4. If Alertmanager shows the warning but Discord stays quiet, check for a matching silence and read
+   the Alertmanager pod logs for a delivery error. Expect the test alert to expire on its own. Close
+   the SSH session when done. See the
+   [Alertmanager alerts API](https://prometheus.io/docs/alerting/latest/alerts_api/).
+
+## Rotate or recover Grafana's MCP token
+
+1. Set `GRAFANA_MCP_OP_TOKEN` for both preview and apply. If you lack a 1Password service account
+   with write access to the `agents` vault, ask the owner to make one available before proceeding.
+2. Rotation deletes the old token before Grafana creates the replacement. MCP clients can lose
+   access until you copy the replacement and reconnect. With the owner's approval, follow
+   [Apply by hand](./prod-apply.md#apply-by-hand) with this flag on both preview and apply. Expect
+   the token and its vault copy to be replaced.
+
+   ```sh
+   --replace 'urn:pulumi:prod::geoff-cloud::grafana:oss/serviceAccountToken:ServiceAccountToken::mcp-viewer'
+   ```
+
+3. If Grafana created the token and the vault copy was skipped or failed, fix vault access and
+   preview again. Follow [Apply by hand](./prod-apply.md#apply-by-hand) with the flag below in place
+   of the token replacement flag. Proceed when the preview keeps the live token and reruns the vault
+   copy. Expect the apply to finish without a skipped-copy or write error.
+
+   ```sh
+   --replace 'urn:pulumi:prod::geoff-cloud::command:local:Command::grafana-mcp-token-to-1password'
+   ```
+
+4. Reconnect the Grafana MCP client using the `grafana-mcp` item in `agents`. Expect a Grafana query
+   to succeed with that credential.

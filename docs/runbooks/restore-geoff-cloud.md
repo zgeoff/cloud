@@ -1,201 +1,285 @@
 # Restore geoff.cloud
 
-If a guest, database, host or cluster failed, follow its restore procedure. If a disk failed, start
-with [Recover a lost disk](./lost-disk.md). Before changing the live host, get the owner's approval
-for your chosen recovery point, the outage and the data you will replace. See
-[Backup and recovery](../architecture/data/backup-and-recovery.md) for what each backup covers.
+Recover the smallest failed part of geoff.cloud. Get the owner's approval for the recovery points,
+outage and exact data you will replace before changing production. Keep writers, scheduled backups
+and callers away from the stores you are recovering until you verify them. Consult
+[Backup and recovery](../architecture/data/backup-and-recovery.md) to see what each recovery point
+covers.
+
+| What failed                             | Where to start                                             |
+| --------------------------------------- | ---------------------------------------------------------- |
+| A guest or its disk                     | [Restore a guest](#1-restore-imps-from-restic)             |
+| The impd database or a schema upgrade   | [Roll back the database](#2-roll-impds-database-back)      |
+| A host configuration change             | [Roll back the host](#3-roll-the-host-back-one-generation) |
+| The system disk, data disk or both      | [Recover a lost disk](#4-recover-a-lost-disk)              |
+| The k3s datastore, with the pool intact | [Rebuild the cluster](#5-rebuild-the-cluster)              |
 
 ## 1. Restore imps from restic
 
-1. On `geoffcloud`, run `podman exec imp-host impz backup ls`. Choose a snapshot whose manifest
-   includes the guests and checkpoints you need. If the host cannot list backups after a disk loss,
-   [restore its backup configuration](./lost-disk.md#lose-vdb) first.
-2. To restore one imp through the running impd, run
-   `podman exec imp-host impz backup restore <name>`. If the name is in use, add `--as <spare_name>`
-   so you can check the copy before switching over. For an empty host, run
-   `podman exec imp-host impz backup restore --all`. If you are adding guests to an existing host,
-   check for duplicate names before using `--merge`. For an older backup, pass the backup's UTC
-   timestamp with `--at <timestamp>`. Expect the restored guests to appear stopped in
-   `podman exec imp-host impz ls`.
-3. Start a restored guest with `podman exec imp-host impz start <name>`. Check that the guest boots.
-   Read the recovered data from inside the guest. If you restored all guests onto a replacement pool,
-   reconcile credentials before reopening workloads as described in
-   [Recover a lost disk](./lost-disk.md#lose-vdb).
+1. A backup can omit a guest or checkpoint. Run `podman exec imp-host impz backup ls` on the host.
+   Expect the manifest for the selected UTC time to contain the guest and the checkpoints you need.
+2. A restore under a name in use will fail. Run
+   `podman exec imp-host impz backup restore <name> --at <backup_time_utc>`. If the name is taken,
+   add `--as <spare_name>`. Expect the guest to appear stopped in `impz ls`.
+3. The copy can resume the original guest's jobs against live services. Isolate the copy or stop the
+   original and its writers before running `podman exec imp-host impz start <restored_name>`. Use
+   the spare name if you supplied one. Expect to read known recovered data inside the guest before
+   switching callers.
 
 ## 2. Roll impd's database back
 
-Before upgrading imp, take a copy with `bash scripts/copy-impd-db.sh <label>`. Keep its `COPY-INFO`
-and a NixOS generation that runs the recorded image.
-
-A rollback discards database changes after the copy, including guest metadata, grants and token
-changes. Disks and checkpoints can outlive their database rows. Keep them until you have reconciled
-the guest inventory. A revoked token can become valid again.
-
-1. On `geoffcloud`, choose a copy in `/root/imp-db-backups/` with an integrity result of `ok` in
-   `COPY-INFO`. Match the recorded image name and digest to a generation that runs imp-host under
-   Podman. Read the generation number from the path in the output.
-
-   ```sh
-   grep -H -o 'ghcr.io/zgeoff/imp-host:[^ ;]*' /nix/var/nix/profiles/system-*-link/etc/systemd/system/imp-host.service
-   ```
-
-2. Pause changes to the host and stop imp-host with `systemctl stop imp-host`. Check that its
-   container has stopped. Run `findmnt -rn -S tank/imp` and expect no output. Keep imp-host stopped
-   until the restore activates the matched generation because a generation switch can start the
-   service.
-3. The restore command replaces the live database, activates the matched generation if needed and
-   starts imp-host. Run the restore on the host as root. Check the output for the generation and the
-   path to the preserved database and secret files under `/root/imp-db-backups/pre-restore-*`.
-
-   ```sh
-   restore-impd-db /root/imp-db-backups/<copy> <generation>
-   ```
-
-4. Run `podman exec imp-host impz info` and `podman exec imp-host impz ls`. Match the version and
-   guest inventory to the recovery point, and check the API health for that generation. Inspect the
-   artifact report in `impz info --json` before starting workloads. If `pv-base` has missing files,
-   read `PREVIEW_IMAGE_REF` from `systemctl show preview-image -p Environment`. Re-add that
-   reference with `podman exec imp-host impz image add <reference> --name pv-base` and check the
-   artifact report again.
-5. Reapply token revocations and replace credentials issued after the copy. Restore missing secrets
-   from their original source or the saved `secrets/` directory. Keep the values out of terminal
-   output and SSH command arguments. Check that dependent workloads can authenticate with the
-   intended grants.
+1. A rollback discards later metadata and can revive revoked tokens. Record the current generation,
+   guest inventory and changes to access since the copy. Choose a copy in `/root/imp-db-backups/`
+   and a Podman generation whose imp-host image digest matches `COPY-INFO`. Expect an integrity
+   result of `ok` and a matching image in the generation's `imp-host.service`.
+2. A generation switch can start impd. Pause host switches, block callers and run
+   `systemctl stop imp-host`. Expect the container to stop and `findmnt -rn -S tank/imp` to return
+   no mounts.
+3. The next command replaces the live database. Run
+   `restore-impd-db /root/imp-db-backups/<copy> <generation>` as root on the host. Expect the
+   matching imp-host to start and the command to report a saved `pre-restore-*` directory. If it
+   fails, follow
+   [Continue an interrupted database restore](#continue-an-interrupted-database-restore).
+4. Disks and checkpoints can outlive their database rows. Compare `impz ls` with the recovery point.
+   Keep unreferenced files until you reconcile the inventory. With impd up, run
+   `bash scripts/check-impd-artifacts.sh root@geoffcloud` on generations that report artifact
+   health. If `pv-base` has missing files, re-add the reference from the `preview-image` unit and
+   recheck. Expect the intended guests and readable artifacts.
+5. The restored database can grant access to clients you revoked. Reapply revocations while callers
+   are blocked. Replace credentials issued after the copy and recover missing secret values from
+   their original sources or the saved `secrets/` directory. Expect each consumer to authenticate
+   with its intended scope and grants. Then run [the final checks](#after-any-restore).
 
 ### Continue an interrupted database restore
 
-1. If the restore fails or the host reboots, stop imp-host again and confirm the container has
-   stopped. A reboot can start the selected boot generation, and impd can migrate the database
-   it finds. Check the last restore step and keep any saved directory from that attempt through the
-   retry.
-2. Inspect `tank/imp` while imp-host is stopped. If the script stopped after removing the WAL and
-   before renaming `imp.sqlite.restore`, the old `imp.sqlite` may lack its last committed writes.
-   Use the saved database and WAL together to recover those writes. After the rename, the selected
-   copy is in place. If impd started after the rename, it may have migrated the selected copy.
-3. To finish the restore, unmount any copy of `tank/imp` left mounted by the interrupted run. Repeat
-   the rollback with the original checked copy and its matching generation. Expect a successful
-   restore and a fresh `pre-restore-*` directory.
-4. To undo the attempt, keep imp-host stopped. Restore the saved files by hand because the saved
-   directory lacks the `COPY-INFO` that `restore-impd-db` requires.
-   Mount `tank/imp` at a temporary directory as root.
-   Move the interrupted database and its sidecar files aside. Install `imp.sqlite` and any saved
-   `imp.sqlite-wal` from the first attempt's saved directory together under `db/`. Recover the saved
-   secret values under `secrets/` with their original ownership and root-only access. Check SQLite
-   integrity with the saved WAL present, then flush and unmount the dataset. Activate the original
-   generation only after the original database is back in place. Expect impd to report the
-   pre-restore guest inventory.
+1. A reboot can start impd and migrate the database it finds. Stop imp-host again and verify the
+   container exited. Keep the first attempt's saved directory and inspect the last restore step and
+   the database on `tank/imp`. If the script removed the WAL before the rename, the old database may
+   lack committed writes. If the script reached the rename, impd may have migrated the selected copy
+   in place. Expect to identify the last completed step. If you cannot, recover from a known copy.
+2. A retry can preserve an incomplete database as its new saved copy. To finish the rollback,
+   unmount any leftover restore mount and rerun step 3 of
+   [the database rollback](#2-roll-impds-database-back) with the original checked copy. Expect
+   success and a separate saved directory. Continue with the inventory and access checks.
+3. Mixing the saved database with a WAL from another attempt can lose writes. To undo the rollback,
+   keep imp-host stopped and mount `tank/imp` temporarily. Move the interrupted database and
+   sidecars aside. Restore the first attempt's verified `imp.sqlite` and its saved WAL together
+   under `db/`. Recover the first attempt's saved secret files with their original ownership and
+   root-only access. Check SQLite integrity with the WAL present. Flush and unmount the dataset
+   before activating the original generation. Expect SQLite to report `ok` and impd to show the
+   pre-restore inventory. If you lack a complete saved pair, keep imp-host down and agree on a
+   checked recovery point with the owner.
 
 ## 3. Roll the host back one generation
 
-1. On the host, list the generations and choose the last known good one. If the imp-host image
-   differs, take a fresh database copy and check its applied migrations against those in the target
-   image's imp release. Check both `kysely_migration` and `kysely_migration_durable` if present. If
-   you cannot confirm compatibility, [restore a database copy from the target image](#2-roll-impds-database-back).
-   `restore-impd-db` activates that generation if needed. After the database restore, continue at
-   step 3.
+1. An older binary can fail to read a newer store. Run
+   `nix-env -p /nix/var/nix/profiles/system --list-generations` and select a known good generation.
+   Check its k3s version against the live datastore. If its imp-host image differs, run
+   `bash scripts/copy-impd-db.sh <label>` while imp-host is running and the backup destination is
+   mounted. Compare the copy's applied migrations, including durable migrations if present, with the
+   target imp release. Expect compatibility with both stores. If only impd is incompatible, use
+   [the database rollback](#2-roll-impds-database-back) with a matching copy.
+2. Activation can restart services or cut off SSH. Keep the Onidel console open. As root on the
+   host, select the checked generation and run the switch. Expect `/run/current-system` to resolve
+   to the selected generation. If activation fails, check the running and boot generations at the
+   console before retrying.
 
-   ```sh
-   nix-env -p /nix/var/nix/profiles/system --list-generations
-   ```
-
-2. Activating a generation can restart services. Keep access to the Onidel console during the
-   switch. If the target generation can read the current database, select and activate that
-   generation as root on `geoffcloud`. Expect the target generation to be current.
-
-   ```sh
+   ```bash
    nix-env -p /nix/var/nix/profiles/system --switch-generation <generation> &&
      systemd-run --collect --wait --pipe --quiet --service-type=exec --unit=rollback-geoffcloud \
        /nix/var/nix/profiles/system-<generation>-link/bin/switch-to-configuration switch
    ```
 
-3. Check the service that prompted the rollback. Run the [post-restore checks](#after-any-restore)
-   before returning traffic.
+3. A service can start with unreadable data. After the switch, check the service that prompted the
+   rollback and run [the final checks](#after-any-restore). Confirm you can use the service and read
+   its data.
 
 ## 4. Recover a lost disk
 
-Follow [Recover a lost disk](./lost-disk.md) to identify the failed disk, recover or replace it, and
-check which stores survived. If k3s is intact on the pool, verify the cluster identity
-before you use its existing kubeconfig.
+### Recover the system disk
+
+1. The system disk and pool have separate recovery points. If `vdb` survives, keep the original ZFS
+   key and identify the k3s and impd versions that last wrote the pool. Use the deployed host
+   revision or the running host. If you can reach the host, record the cluster's `kube-system`
+   namespace UID and guest inventory. Expect a compatible boot generation or checkout before
+   proceeding. If both disks are gone, confirm access to the backup repositories, passwords and
+   Pulumi state first. You can use a replacement ZFS key for the new pool.
+2. Onidel replaces the system disk and boots the VM after restoring a snapshot. Use a snapshot whose
+   default generation can read both surviving stores. If you need another generation, require a way
+   to hold the first boot in rescue until you can select it. Reinstall if you cannot establish
+   compatibility or control the first boot. Open noVNC before
+   [restoring the snapshot](https://kb.onidel.com/hc/kb/articles/1770981200-vm-snapshots#restoring-from-a-snapshot-full-vm-restore).
+   Expect the checked generation to boot. If you selected a different generation, verify the stores
+   before setting it as the default with
+   `nix-env -p /nix/var/nix/profiles/system --switch-generation <generation>` and
+   `/nix/var/nix/profiles/system/bin/switch-to-configuration boot`. Continue at step 6.
+3. A reinstall erases `/dev/vda`. If the old host still runs, take the approved
+   [system disk snapshot](./host-switches.md#prepare-and-switch) and wait until it is available.
+   Stop k3s, imp-host and the pool's import unit before exporting a surviving `tank`. If the pool is
+   busy, stop the remaining users and unmount their filesystems before retrying without force. Ask
+   the owner for Onidel console access if needed. Disable Secure Boot and boot the NixOS minimal
+   installer ISO in noVNC. Set the static network settings from `nixos/hosts/geoffcloud/`, add your
+   public key and start SSH. If `edge` blocks installer SSH, get approval to detach it for the
+   install. Verify the installer's SSH host key against the console. Expect root SSH to the
+   installer.
+4. Removing the wrong Tailscale device drops a surviving identity. With the old host offline, remove
+   its `geoffcloud` device in the Tailscale admin console. Ask the owner for help if you lack
+   console access. Mint a single-use, pre-approved, non-ephemeral `tag:cloud` key. Keep
+   `imp-geoffcloud` if its pool survives. Stage the host key as `var/lib/tailscale/authkey` and the
+   64-character hex ZFS key as `var/lib/zfs-keys/tank.key` in a private directory outside the
+   checkout. Expect both files to be readable only by their owner and the ZFS key to have mode
+   `0400`.
+5. Disko formats the disk that the selected checkout specifies. Use `lsblk` and the checkout's Disko
+   layout to confirm you will format only the system disk. From the repo root, run the install with
+   the staged files. Expect the VM to stay in the installer after success. If the install fails
+   after formatting, keep the ISO attached and inspect the target before rerunning any phase.
+
+   ```bash
+   nix run github:nix-community/nixos-anywhere -- \
+     --flake '.?dir=nixos#geoffcloud' --phases disko,install \
+     --extra-files "<staging_directory>" root@<installer_address>
+   ```
+
+6. A changed SSH host key can indicate a connection to the wrong machine. After reinstalling, shut
+   down the installer, detach the ISO and boot from disk. If Tailscale enrollment fails, use noVNC
+   or rescue boot to check the installed network and staged key. Verify the host's SSH key to
+   confirm you are connecting to the right host. If the address changed,
+   [restore the host's tailnet address](./leak-response.md#keep-the-tailnet-addresses). Restart
+   services that failed to bind. Expect tailnet SSH. Remove local staging files after enrollment. If
+   the pool was lost, continue with [Recover the data disk](#recover-the-data-disk).
+7. A reachable host can be using the wrong store. Check that both encryption roots unlock and that
+   `/var/lib/rancher` and the host secret directories are mounted from the pool. If either
+   encryption root fails to unlock,
+   [recover the key](./tank-cloud.md#if-the-key-fails-to-load-at-boot). Check the cluster UID
+   through the host and the existing vault kubeconfig. Expect the original UID, a Ready node and the
+   expected impd guests. If the CA or datastore is missing, diagnose the loss before
+   [rebuilding the cluster](#5-rebuild-the-cluster).
+8. Detaching `edge` changes the public firewall. If you detached it, follow
+   [Apply by hand](./prod-apply.md#apply-by-hand) with refresh and check that the plan reattaches
+   it. Expect tailnet SSH and no unexplained drift. Run [the final checks](#after-any-restore).
+
+### Recover the data disk
+
+1. Creating `tank` erases the disk you name. After owner approval, have Onidel attach an empty
+   replacement. Confirm `/dev/vdb` is that disk and `/dev/vda` is the boot disk. Create `tank` and
+   the encrypted legacy-mounted `tank/imp` as root. If a command fails, inspect what it created
+   before continuing. Expect `tank` online and the guest key available.
+
+   ```bash
+   zpool create -O mountpoint=none -O compression=lz4 -O atime=off -O xattr=sa tank /dev/vdb &&
+     zfs create -o encryption=aes-256-gcm -o keyformat=hex \
+       -o keylocation=file:///var/lib/zfs-keys/tank.key -o mountpoint=legacy tank/imp
+   ```
+
+2. Formatting an existing zvol destroys the cluster data on it. Follow steps 1 through 3 of
+   [Create the datasets](./tank-cloud.md#create-the-datasets) on the replacement pool. Mount the
+   host secrets and database backup datasets first. Create the bind sources for imp-host and atc on
+   the mounted secrets dataset with mode `0700`. Start `tank-cloud.target`. Expect the secrets binds
+   on ZFS and `/var/lib/rancher` on the replacement zvol before writing files or starting services.
+3. Two imp-host containers can clear each other's restic locks. Keep the old impd offline. Remove
+   the lost `imp-geoffcloud` device and mint a single-use, pre-approved, non-ephemeral `tag:imp` key
+   in the console. Stage `tailscale-authkey`, `imp-host.env` and `backup-password` on the mounted
+   secrets bind. Recover the repository settings from `r2-backups` and the password from
+   `imp-restic` in `cloud`. Send values on stdin and use root-only files. Set
+   `IMP_BACKUP_FORGET=false` to prevent impd from pruning recovery points during recovery. Run
+   `bash scripts/install-imp-dns-token.sh` once the secrets bind and environment file exist. Start
+   imp-host with callers blocked.
+   [Restore the imp node's tailnet address](./leak-response.md#keep-the-tailnet-addresses) and
+   restart imp-host. Expect the selected snapshot in `podman exec imp-host impz backup ls`.
+   [Install impd's tunnel token](./host-switches.md#install-impds-tunnel-token) before returning
+   public MCP traffic.
+4. Importing the database can revive revoked tokens. Read the selected snapshot's manifest and check
+   its `database` field. If the snapshot has no database copy, add the guest secrets by name before
+   restoring. On the empty destination run
+   `podman exec imp-host impz backup restore --all --at <backup_time_utc>`. Expect the included
+   guests stopped. If the restore imported a database copy, reapply revocations before refilling
+   secrets. Use `impz secret add <name> ... --replace` with their original bindings. Record
+   exclusions and reapply skipped grants with their original filters. If restore fails part way,
+   inventory the imported credentials and guests before retrying. If access records imported
+   successfully, restore missing guests by name from the same point. If you cannot account for the
+   imports, get approval to retry on a clean destination. Keep the guests stopped until their grants
+   work.
+5. Replaced tokens can lock out consumers that still use the old values. Restore the operator login
+   and verify the `cloud-prod-apply` token from both vaults. If the operator login is lost, mint a
+   manage token inside imp-host. Keep a saved token only if it authenticates with the intended
+   scope. Revoke stale records before replacing lost values. Restore
+   [build](./agent-image.md#stage-the-build-token) and [preview](./preview.md#set-the-service-up)
+   credentials. Restore the atc daemon bearer from `cloud` to the encrypted bind before running
+   `bun scripts/install-atc-gateway-credentials.ts`. Restore
+   [the git clone credential](./boxxy.md#add-a-repository) before starting the daemon. On home-pc,
+   update the existing cloud target credential source if its token changed. If the source uses a
+   systemd credential, update the unit's source file and restart the daemon. Check
+   [nixie's impd token](./nixie.md#mint-nixies-impd-token) before applying workloads and retain its
+   original `deployment_key`. Restore the model gateway's
+   [control token](./model-gateway.md#set-up-the-control-token) and
+   [plan route key](./model-gateway.md#add-the-chatgpt-plan-route) from the existing vault items.
+   [Restore drift credentials](./prod-apply.md#set-up-host-drift-credentials). Expect
+   `impz token whoami` to confirm each recovered impd login. Then rebuild the cluster.
 
 ## 5. Rebuild the cluster
 
-Rebuild the cluster after losing k3s state. [Recover storage](./lost-disk.md) first only if the
-pool is missing or damaged.
-
-1. If the replacement k3s volume is empty,
-   [bootstrap k3s on the mounted replacement volume](./lost-disk.md#lose-vdb). On the host, run
-   `k3s kubectl get nodes` and wait for `Ready`. Check that you are on the fresh cluster before
-   directing Pulumi to it.
-2. From the repository root, run `bash scripts/connect-k3s.sh` to update `k3s-kubeconfig` in the
-   `cloud` vault. Update the matching document in `cloud-deploy` before resuming automated applies.
-   Keep `cluster` set to `managed` in the Pulumi stack.
-3. Pause concurrent applies and record the expected loss in the
-   [pre-apply drift check](./prod-apply.md#apply-by-hand). Confirm that the old cluster is gone
-   before setting `PULUMI_K8S_DELETE_UNREACHABLE`, because Pulumi can discard state for objects
-   whose cluster it cannot reach. From the approved revision, build the SDK and preview with the
-   flag. Expect Pulumi to recreate the missing cluster objects. Stop if the plan includes
-   unrelated changes.
-
-   ```sh
-   bun run sdk:build &&
-     PULUMI_K8S_DELETE_UNREACHABLE=true bun run ops:preview -- --refresh --diff
-   ```
-
-4. Keep callers away from the replacement workloads before applying. Apply the reviewed plan after
-   approval. Expect the namespaces and workloads to come back. Check the replacement claims with
-   `k3s kubectl get pvc -A` on the host.
-
-   ```sh
-   PULUMI_K8S_DELETE_UNREACHABLE=true bun run ops:up -- --refresh
-   ```
-
-5. With the recovery flag unset, preview again with `bun run ops:preview -- --refresh --diff`. If
-   you still see a change to a service-account token Secret, review and apply the change with
-   `bun run ops:up -- --refresh`. Expect the next refreshed preview to show zero changes. Run
-   `bun run ops:store-nixie-verify-kubeconfig` to replace nixie's verification kubeconfig for the
-   new cluster.
-6. [Restore the workload data](#restore-the-backed-up-workload-stores) before sending traffic to the
-   replacement stores.
+1. Bypassing the k3s guard can initialize a blank cluster on the wrong disk. Confirm the old
+   datastore is lost and `findmnt --mountpoint /var/lib/rancher` shows the intended zvol. Clear
+   `AssertPathExists` with a runtime drop-in for one start attempt. Remove the drop-in and reload
+   systemd when the attempt ends. Expect `k3s kubectl get nodes` to show Ready. If the start fails,
+   check what k3s wrote before trying again.
+2. Publishing the wrong kubeconfig can redirect applies to another cluster. Verify the fresh cluster
+   before running `bash scripts/connect-k3s.sh`. Copy the resulting `k3s-kubeconfig` document from
+   `cloud` to `cloud-deploy`. Check that both copies reach the fresh cluster because the kubeconfig
+   directs applies. Keep the Pulumi cluster mode `managed`.
+3. Pulumi can discard state for Kubernetes objects it cannot reach. Confirm the old cluster is gone
+   and keep callers, writers and backups blocked through the rebuild. Use
+   [Apply by hand](./prod-apply.md#apply-by-hand) to pause other applies and record baseline drift.
+   Account for the cluster loss and any approved firewall reattachment. Set
+   `PULUMI_K8S_DELETE_UNREACHABLE=true` only for the recovery preview and its approved refresh
+   apply. Expect the plan to recreate missing objects and include only approved infrastructure
+   changes. If the apply fails, inspect live objects and rerun the preview before retrying.
+4. A bound claim can still hold an empty store. Check replacement claims with
+   `k3s kubectl get pvc -A`. With the recovery flag unset, run
+   `bun run ops:preview -- --refresh --diff`. Review and apply any remaining service-account token
+   Secret change through the manual procedure. Run `bun run ops:store-nixie-verify-kubeconfig` once
+   the verification account exists. Expect the new verification credential and a clean preview apart
+   from recorded recovery holds. Restore workload data before removing those holds.
 
 ## Restore the backed-up workload stores
 
-Pause deploys while you restore a store. Keep writers and other jobs off the destination until the
-restore completes. On a fresh cluster, inspect the replacement claims before targeting them with a
-live restore Job.
-
-| Store       | Procedure                                                                                                  | Before reopening traffic                                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| atc gateway | [Restore the gateway's SQLite state](./atc-gateway-backup-restore.md#restore).                             | Check gateway readiness and a client sign-in. Ask clients with grants issued after the snapshot to sign in again. |
-| Boxxy       | [Restore the server store and public sign-in database](./boxxy.md#restore-from-a-backup).                  | Check the owner listener and read a known restored task. Check public sign-in if enabled.                         |
-| Files       | [Restore the upload metadata and bytes together](./files.md#restore-the-live-claim).                       | Download a known file from the selected snapshot.                                                                 |
-| Nixie       | [Restore the records with their keys](./nixie.md#restore-from-a-backup) using the original deployment key. | Check recovery while nixie is paused. Resume only with the owner's approval.                                      |
-| Pepys       | [Restore the event log into Garage](#restore-the-pepys-event-log).                                         | Read a known event and check that the processor rebuilds the query store.                                         |
-
-### Restore the Pepys event log
-
-1. Scale `deployment/pepys-ingest`, `statefulset/pepys-host` and `deployment/pepys-s2` in the
-   `pepys` namespace to zero. Leave Garage running. Suspend the backup CronJob and wait for any
-   active backup to finish. Keep ingest stopped until you verify the replay.
-2. Give the recovery client read access to R2 and read and write access to Garage. From the
-   workstation, connect to Garage through a local port-forward to `svc/pepys-garage` in `pepys`. Use
-   `rclone copy` from each backed-up R2 prefix into the corresponding empty Garage bucket. The
-   [Pepys backup](./pepys-backup.md) uses a read-only Garage key to copy from Garage to R2. Run
-   `rclone check --download` on the same paths and resolve any differences before restarting
-   s2-lite.
-3. Start s2-lite and the processor. Check that the processor replays a known event into the rebuilt
-   query store, then restart ingest. Reinstall
-   [the backup's Garage key](./pepys-backup.md#give-the-backup-its-garage-key) and run the backup
-   before returning it to its normal schedule. On a fresh cluster,
-   [sign Pepys API clients in again](./pepys-api.md#sign-a-client-in-to-the-api) if their OAuth
-   state was lost.
+1. A restore can overwrite data written by a live service or race its backup. Pause deploys and
+   backup jobs for each destination. Confirm each target claim against the replacement cluster. If
+   the old volume files survived, keep them until you verify recovery. Follow the
+   [atc gateway](./atc-gateway.md#restore-gateway-state), [Boxxy](./boxxy.md#restore-from-a-backup),
+   [files](./files.md#restore-the-live-claim) and [nixie](./nixie.md#restore-from-a-backup) restore
+   procedures. Use the original nixie deployment key. Reapply any access revocations made after the
+   selected backups. Expect gateway sign-in, a known Boxxy task, a known file download and verified
+   nixie records while nixie is paused. Get the owner's approval before resuming nixie.
+2. Live ingest can overwrite recovered events.
+   [Restore the event log](./pepys.md#restore-the-event-log) with ingest and backups paused. Expect
+   a known event to replay into the query store before reopening ingest.
 
 ## After any restore
 
-1. Check the restored service through the route its callers use. For the current impd generation,
-   check that `https://dash.impz.geoff.cloud/health` returns HTTP `200` from the tailnet.
-2. Check for new metric samples and log entries from the restored services in
-   [Grafana](./observe.md#check-alerts-metrics-and-logs-in-grafana).
-3. Run `bun run ops:preview -- --refresh` after restoring normal workload settings. Expect zero
-   changes. If drift remains, [account for it](./drift-check.md#answer-drift) before resuming
-   applies. Record the recovery points, verification results and any data that could not be
-   recovered.
+1. Healthy processes can still serve empty data or honor stale access. Check a known record, file or
+   guest through each affected service. Check the caller's route with controlled access. For impd,
+   expect HTTP `200` from `https://dash.impz.geoff.cloud/health` on the tailnet. Check
+   [Grafana](./observe.md#check-alerts-metrics-and-logs-in-grafana) for fresh samples and logs.
+   Reopen traffic only after the data, access and route checks pass.
+2. An early backup can publish an empty or partial recovery. Restore normal workload settings,
+   backup schedules and imp retention after verifying the stores. Check the next backup runs and run
+   `bun run ops:preview -- --refresh`. Expect successful backups and zero changes.
+   [Account for drift](./drift-check.md#answer-drift) before resuming applies. Record the recovery
+   points, evidence and any data you could not recover.
+
+## Rehearse on a scratch VM
+
+1. A clone can take over the live host's address or identity on its first boot. Get the owner's
+   approval to create and delete the scratch VM. Block inbound and outbound network access at the VM
+   boundary before restoring the snapshot. If Onidel cannot arrange that before the first boot, use
+   an offline VM. Use a disk large enough for the snapshot and leave the live pool detached. Disable
+   Tailscale, cloudflared, k3s and imp-host from rescue before booting the restored system. Expect
+   to verify the generation and service states from the console while the VM stays isolated.
+2. A rehearsal can change backup locks or production data. Use read-only source credentials and
+   `restic --no-lock` for any repository access from a scratch VM. For an impd copy, compare its
+   checksum with the source and its newest migration with `COPY-INFO`. Expect both to match and
+   SQLite integrity to report `ok` in read-only mode.
+3. Deleting the scratch VM discards the restored data and rehearsal evidence. Record the recovery
+   points and results first. Delete the approved scratch VM even if the rehearsal failed. Expect the
+   VM to be gone in the provider console.
