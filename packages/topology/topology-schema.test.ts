@@ -17,6 +17,7 @@ test('it accepts a complete topology as given', () => {
       directPort: 41_641,
       tags: {
         cloud: 'tag:cloud',
+        boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
         imp: 'tag:imp',
       },
@@ -72,6 +73,7 @@ test('it rejects a key that the schema does not name', () => {
       directPort: 41_641,
       tags: {
         cloud: 'tag:cloud',
+        boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
         imp: 'tag:imp',
       },
@@ -127,6 +129,7 @@ test('it rejects a port outside 1 to 65535', () => {
       directPort: 41_641,
       tags: {
         cloud: 'tag:cloud',
+        boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
         imp: 'tag:imp',
       },
@@ -182,6 +185,7 @@ test('it rejects a tag without the tag: prefix', () => {
       directPort: 41_641,
       tags: {
         cloud: 'cloud',
+        boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
         imp: 'tag:imp',
       },
@@ -237,6 +241,7 @@ test('it rejects a CIDR without its prefix length', () => {
       directPort: 41_641,
       tags: {
         cloud: 'tag:cloud',
+        boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
         imp: 'tag:imp',
       },
@@ -292,6 +297,7 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
       directPort: 41_641,
       tags: {
         cloud: 'tag:cloud',
+        boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
         imp: 'tag:imp',
       },

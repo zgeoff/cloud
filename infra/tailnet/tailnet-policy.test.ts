@@ -16,6 +16,7 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
       'tag:cloud': ['autogroup:admin', 'tag:cloud'],
       'tag:imp': ['autogroup:admin', 'tag:imp'],
       'tag:cloud-deploy': ['autogroup:admin', 'tag:cloud-deploy'],
+      'tag:boxxy-deploy': ['autogroup:admin', 'tag:boxxy-deploy'],
     },
     grants: [
       {

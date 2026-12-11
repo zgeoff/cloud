@@ -11,6 +11,7 @@
     "cidrIPv6": "fd7a:115c:a1e0::/48",
     "directPort": 41641,
     "tags": {
+      "boxxyDeploy": "tag:boxxy-deploy",
       "cloud": "tag:cloud",
       "cloudDeploy": "tag:cloud-deploy",
       "imp": "tag:imp"

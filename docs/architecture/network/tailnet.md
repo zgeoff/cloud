@@ -20,13 +20,14 @@ the whole policy object, so a change to it is always a visible change to the tes
 A tagged node holds only what a grant gives it, while a member's device reaches every device on any
 port except the host's k3s API.
 
-| Identity           | Holder                                     | Reaches                                                                     |
-| ------------------ | ------------------------------------------ | --------------------------------------------------------------------------- |
-| a member's device  | the owner's devices, the PC among them     | every device on any port but the host's k3s API; the host's HTTPS for nixie |
-| the PC (`home-pc`) | the owner's WSL node, where Pulumi runs    | the host's k3s API, beside a member's reach                                 |
-| `tag:cloud`        | the host's node, and through it every pod  | the PC's atc daemon; impd's node for HTTPS                                  |
-| `tag:imp`          | impd's node on the host                    | other `tag:imp` nodes' API                                                  |
-| `tag:cloud-deploy` | the prod apply job's ephemeral runner node | the host's k3s API and Grafana's NodePort; impd's node for HTTPS            |
+| Identity           | Holder                                       | Reaches                                                                     |
+| ------------------ | -------------------------------------------- | --------------------------------------------------------------------------- |
+| a member's device  | the owner's devices, the PC among them       | every device on any port but the host's k3s API; the host's HTTPS for nixie |
+| the PC (`home-pc`) | the owner's WSL node, where Pulumi runs      | the host's k3s API, beside a member's reach                                 |
+| `tag:cloud`        | the host's node, and through it every pod    | the PC's atc daemon; impd's node for HTTPS                                  |
+| `tag:imp`          | impd's node on the host                      | other `tag:imp` nodes' API                                                  |
+| `tag:cloud-deploy` | the prod apply job's ephemeral runner node   | the host's k3s API and Grafana's NodePort; impd's node for HTTPS            |
+| `tag:boxxy-deploy` | the boxxy deploy job's ephemeral runner node | nothing, because the policy gives it no grant                               |
 
 A pod has no tailnet identity of its own. Its traffic leaves through the host's node, so the tailnet
 sees the cluster as a whole as `tag:cloud`, and only the cluster's own egress policies narrow which
@@ -49,8 +50,8 @@ Pulumi's preview, apply and drift check, and the prod apply job's runner. A clus
 leaves the host, in a disk snapshot or a copied kubeconfig, therefore works from no other member
 device. A grant can only add access, so the members' wide grant lists every protocol and port that a
 wildcard covers except TCP on the API port, and a further grant gives members that port back on
-every node except the host. The host is the only `tag:cloud` node, so that grant lists member
-devices and the other tags. The owner runs kubectl by hand on the host over Tailscale SSH, which
+member devices and on `tag:imp` and `tag:cloud-deploy` nodes. The host is the only `tag:cloud` node,
+so the grant leaves it out. The owner runs kubectl by hand on the host over Tailscale SSH, which
 needs no grant to the API port.
 
 impd's nodes reach only each other's API, which impd needs to move an imp between hosts. imp's
@@ -66,6 +67,10 @@ provider reads Grafana's service accounts through; and HTTPS on impd's node, for
 serves its imps' HTTPS routes on that same port, and a grant can't tell the names apart, so the
 runner reaches those routes too, as `tag:cloud` does through the same port. No SSH rule lists it as
 a destination ([infrastructure as code](../infrastructure-as-code.md#the-apply-job)).
+
+`tag:boxxy-deploy` is the tag that a federated identity of its own gives the boxxy deploy job's
+runner, so no key for it is stored anywhere. The policy gives the tag no grant, so a node that holds
+it reaches no other node.
 
 Each tag owns itself as well as being owned by the tailnet's admins, because Tailscale lets an OAuth
 client mint keys only for tags its own tags own. Pulumi's OAuth client carries `tag:cloud` and
