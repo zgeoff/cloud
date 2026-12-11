@@ -42,9 +42,9 @@ test('it answers a procedure in the oRPC envelope, with each date named in meta'
       },
     ],
     meta: [
-      [1, 0, 'createdAt'],
-      [1, 0, 'lastActiveAt'],
-      [1, 0, 'lastRequestAt'],
+      ['date', 0, 'createdAt'],
+      ['date', 0, 'lastActiveAt'],
+      ['date', 0, 'lastRequestAt'],
     ],
   });
 });
@@ -71,8 +71,8 @@ test('it creates an imp active from its creation and with no request, as impd do
       lastActiveAt: '2026-10-15T08:00:00.000Z',
     },
     meta: [
-      [1, 'createdAt'],
-      [1, 'lastActiveAt'],
+      ['date', 'createdAt'],
+      ['date', 'lastActiveAt'],
     ],
   });
 });
@@ -253,7 +253,6 @@ test('it refuses a grant whose host another grant of the imp covers, as impd gra
     json: {
       defined: true,
       code: 'CONFLICT',
-      status: 409,
       message:
         'secret model-sonnet already gives pv-0a1b2c3d-17 a credential for models.example.test',
     },
@@ -321,7 +320,6 @@ test('it answers the removal of a grant the imp lacks with oRPC NOT_FOUND error 
     json: {
       defined: true,
       code: 'NOT_FOUND',
-      status: 404,
       message: 'pv-0a1b2c3d-17 holds no grant of model-sonnet',
     },
   });
@@ -341,7 +339,7 @@ test('it answers an unknown imp with oRPC NOT_FOUND error body', async () => {
   const result = await response.json();
 
   expect(result).toStrictEqual({
-    json: { defined: true, code: 'NOT_FOUND', status: 404, message: 'no imp named pv-0a1b2c3d-17' },
+    json: { defined: true, code: 'NOT_FOUND', message: 'no imp named pv-0a1b2c3d-17' },
   });
 });
 
@@ -399,7 +397,7 @@ test('it refuses a procedure whose input is not an object with oRPC BAD_REQUEST 
   const result = await response.json();
 
   expect(result).toStrictEqual({
-    json: { defined: true, code: 'BAD_REQUEST', status: 400, message: 'Input validation failed' },
+    json: { defined: true, code: 'BAD_REQUEST', message: 'Input validation failed' },
   });
 });
 

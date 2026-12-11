@@ -91,7 +91,7 @@ for image in "${images[@]}"; do
   clients=""
   for package in @impz/client @zgeoff/imp-client; do
     clients="$(grep -oE "\"$package\": \[\"$package@$version\"" <<< "$lock" |
-      sed -E 's/.*@([0-9.]+)"$/\1/' || true)"
+      sed -E 's/.*@([0-9A-Za-z.-]+)"$/\1/' || true)"
     if [ -n "$clients" ]; then break; fi
   done
   if [[ ! "$clients" =~ ^$version$ ]]; then

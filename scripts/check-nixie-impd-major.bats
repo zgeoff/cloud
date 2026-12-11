@@ -16,7 +16,8 @@
 # 2026-10-16), or no such entry. The `impz-client` locks hold `@impz/client` in a workspace's
 # dependencies, the catalog and the packages, in the line forms of lockfileVersion 2 (nixie's
 # bun.lock at v0.37.0, read 2026-10-20, and at v0.42.0 for client 3.0.0, read 2026-10-24), and one
-# of them holds an `@zgeoff/imp-client` beside it. The `build-imp-port` recordings hold the end of
+# of them holds an `@zgeoff/imp-client` beside it. The client 9.0.0-rc lock is written by hand in the same
+# form, for the prerelease that nixie's oRPC 2 move pins. The `build-imp-port` recordings hold the end of
 # nixie's adapters/sandbox-imp/src/build-imp-port.ts, read 2026-10-24: its EXTRA_IMPD_MAJORS set of
 # [2] at v0.42.0 and of [2, 4] at main, and no such set at v0.41.0.
 #
@@ -480,4 +481,38 @@ EOF
   refute_stderr
 
   run -0 diff - "$tree/calls" <<< "$(lock_call 0.37.0)"
+}
+
+@test "it passes impd 9 0 0 rc beside a nixie whose lock pins impz client 9 0 0 rc" {
+  setup_test "$tree"
+  write_config "$tree" 9.0.0-rc
+  jq -cn --arg lock "$recordings/nixie-bun-lock-impz-client-9.0.0-rc.lock" '{
+    argv: ["gh", "api", "-H", "Accept: application/vnd.github.raw", "repos/zgeoff/nixie/contents/bun.lock?ref=v0.157.0"],
+    stdout_file: $lock}' > "$tree/gh-responses"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
+    bash "$script" "$tree/configuration.nix" "ghcr.io/zgeoff/nixie:0.157.0@$digest"
+
+  assert_output '== impd 9.0.0-rc on the host, nixie 0.157.0 (imp-client 9.0.0-rc) in the cluster'
+  refute_stderr
+
+  run -0 diff - "$tree/calls" <<< "$(lock_call 0.157.0)"
+}
+
+@test "it refuses impd 8 beside a nixie whose lock pins impz client 9 0 0 rc" {
+  setup_test "$tree"
+  write_config "$tree" 8.25.0
+  jq -cn --arg lock "$recordings/nixie-bun-lock-impz-client-9.0.0-rc.lock" '{
+    argv: ["gh", "api", "-H", "Accept: application/vnd.github.raw", "repos/zgeoff/nixie/contents/bun.lock?ref=v0.157.0"],
+    stdout_file: $lock}' > "$tree/gh-responses"
+  printf 'const EXTRA_IMPD_MAJORS: ReadonlySet<number> = new Set([]);\n' > "$tree/build-imp-port.ts"
+  jq -cn --arg source "$tree/build-imp-port.ts" '{
+    argv: ["gh", "api", "-H", "Accept: application/vnd.github.raw", "repos/zgeoff/nixie/contents/adapters/sandbox-imp/src/sandbox/build-imp-port.ts?ref=v0.157.0"],
+    stdout_file: $source}' >> "$tree/gh-responses"
+
+  run -1 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
+    bash "$script" "$tree/configuration.nix" "ghcr.io/zgeoff/nixie:0.157.0@$digest"
+
+  refute_output
+  assert_stderr 'the switch would run impd 8.25.0, but a nixie pod runs nixie 0.157.0 (imp-client 9.0.0-rc), which accepts impd 9 only; deploy a nixie that speaks impd 8 first (docs/runbooks/workflows.md, Switch the host)'
 }

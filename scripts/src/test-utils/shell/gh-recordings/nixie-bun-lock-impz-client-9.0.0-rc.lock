@@ -1,0 +1,20 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "adapters/sandbox-imp": {
+      "name": "@heynixie/sandbox-imp",
+      "version": "0.0.0",
+      "dependencies": {
+        "@impz/client": "catalog:",
+      },
+    },
+  },
+  "catalog": {
+    "@impz/client": "9.0.0-rc",
+  },
+  "packages": {
+    "@impz/client": ["@impz/client@9.0.0-rc", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-stub"],
+    "zod": ["zod@4.6.7", "", {}, "sha512-stub"],
+  }
+}

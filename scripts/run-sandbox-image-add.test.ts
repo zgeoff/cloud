@@ -209,17 +209,15 @@ test('it exits 1 with no impd call when sops cannot read the token', async () =>
 test('it exits 1 with no add when impd refuses to list its images', async () => {
   const ctx = setupTest();
 
-  // oRPC's answer to a procedure that threw an undefined error
+  // oRPC 2's answer to a procedure that threw an undefined error (ORPCError#toJSON)
   ctx.impd.fail('images/list', {
     status: 500,
     body: {
       json: {
         defined: false,
         code: 'INTERNAL_SERVER_ERROR',
-        status: 500,
         message: 'Internal server error',
       },
-      meta: [],
     },
   });
 

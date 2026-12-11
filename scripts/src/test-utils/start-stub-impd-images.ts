@@ -1,6 +1,4 @@
-import { ORPCError } from '@impz/client';
 import type { Image, ImpClient } from '@impz/client';
-import { StandardRPCJsonSerializer, StandardRPCSerializer } from '@orpc/client/standard';
 import { HttpResponse, http } from 'msw';
 import type { HttpHandler } from 'msw';
 import { z } from 'zod';
@@ -23,8 +21,6 @@ export interface StubImpdImages {
   readonly images: readonly StubImpdImage[];
 }
 
-const serializer = new StandardRPCSerializer(new StandardRPCJsonSerializer());
-
 // impd also adds an image from an imp; the stub takes only an OCI ref, with the name its caller
 // gives, and refuses any other body
 const addInputSchema = z.object({
@@ -34,9 +30,12 @@ const addInputSchema = z.object({
 
 type AddInput = z.infer<typeof addInputSchema>;
 
-// @impz/client does not export imp's contract, so the routes follow imp 3.0.2's
-// caller-contract.ts (images.list at line 229, images.add at line 234) under oRPC's RPC path
-// rule, POST <url>/rpc/<path>; oRPC's own serializer encodes each body as an RPC handler does
+// an input with no Date, undefined or other typed value carries no meta entry
+const addBodySchema = z.object({ json: addInputSchema, meta: z.array(z.never()).optional() });
+
+// Routes follow imp 3.0.2's caller-contract.ts at POST <url>/rpc/<path>. The stub encodes oRPC 2's
+// body by hand, because the repo's own @orpc/client is 1.x for nixie's API: a Date's path sits in
+// `meta` under `date` (@orpc/client 2.0.0-beta.52, rpc-json-serializer.js)
 export function startStubImpdImages(options: Readonly<StubImpdImagesOptions>): StubImpdImages {
   const calls: string[] = [];
   const images: StubImpdImage[] = [...options.images];
@@ -57,7 +56,7 @@ export function startStubImpdImages(options: Readonly<StubImpdImagesOptions>): S
   const handlers = [
     http.post(`${options.url}/rpc/images/list`, (info) => {
       if (!isAuthorized(info.request)) {
-        return buildRPCError(new ORPCError('UNAUTHORIZED', { message: 'unauthorized' }));
+        return buildUnauthorizedAnswer();
       }
 
       calls.push('images.list');
@@ -66,20 +65,26 @@ export function startStubImpdImages(options: Readonly<StubImpdImagesOptions>): S
     }),
     http.post(`${options.url}/rpc/images/add`, async (info) => {
       if (!isAuthorized(info.request)) {
-        return buildRPCError(new ORPCError('UNAUTHORIZED', { message: 'unauthorized' }));
+        return buildUnauthorizedAnswer();
       }
 
-      const body: unknown = await info.request.json();
+      const raw: unknown = await info.request.json();
 
-      return answerAdd(addInputSchema.parse(serializer.deserialize(body)));
+      const body = addBodySchema.parse(raw);
+
+      return answerAdd(body.json);
     }),
   ];
 
   return { handlers, calls, images };
 }
 
-function buildRPCAnswer(output: unknown) {
-  return HttpResponse.json(serializer.serialize(output));
+function buildRPCAnswer(output: Image | readonly Image[]) {
+  const meta = Array.isArray(output)
+    ? output.map((_image, index) => ['date', index, 'createdAt'])
+    : [['date', 'createdAt']];
+
+  return HttpResponse.json({ json: output, meta });
 }
 
 function buildImageRecord(image: Readonly<StubImpdImage>): Image {
@@ -91,10 +96,16 @@ function buildImageRecord(image: Readonly<StubImpdImage>): Image {
     source: 'oci',
     createdAt: new Date('2026-10-01T00:00:00.000Z'),
     sizeBytes: 1_048_576,
+    arch: 'x86_64',
     pinned: false,
+    aliases: [],
   };
 }
 
-function buildRPCError(error: ORPCError<string, unknown>) {
-  return HttpResponse.json(serializer.serialize(error.toJSON()), { status: error.status });
+// oRPC 2's error body, as ORPCError#toJSON gives it with no data, at the code's HTTP status
+function buildUnauthorizedAnswer() {
+  return HttpResponse.json(
+    { json: { defined: false, code: 'UNAUTHORIZED', message: 'unauthorized' } },
+    { status: 401 },
+  );
 }
