@@ -4,7 +4,7 @@ Fixed and elastic guests share one RAM budget on geoff.cloud. The host reserves 
 
 A fixed guest keeps the memory size it boots with. An elastic guest can add or return memory while it runs, between its boot size and its configured maximum.
 
-For pool changes and recovery, follow the [host switch procedure](../../runbooks/workflows.md#switch-the-host).
+For pool changes and recovery, follow the [host switch procedure](../../runbooks/host-switches.md#prepare-and-switch).
 
 ## Huge pages
 

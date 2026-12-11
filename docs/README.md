@@ -42,27 +42,18 @@
 ## Runbooks
 
 - [Build, check, switch or roll back the agent image](./runbooks/agent-image.md).
-- [Back up or restore the atc gateway](./runbooks/atc-gateway-backup-restore.md).
-- [Smoke-test the atc gateway](./runbooks/atc-gateway-smoke.md) by spawning a session and checking its first turn.
-- [Deploy and maintain boxxy](./runbooks/boxxy.md), manage access, or back up and restore its state.
-- [Set up a checkout and run your first preview](./runbooks/development.md).
-- [Run the drift check and respond to drift](./runbooks/drift-check.md).
-- [Deploy and maintain the files service](./runbooks/files.md), rotate tokens, or back up and restore files.
-- [Rotate the GHCR pull token](./runbooks/ghcr-pull-token.md) and check that k3s can pull an image.
+- [Roll out, smoke-test, back up or restore the atc gateway](./runbooks/atc-gateway.md).
+- [Deploy boxxy](./runbooks/boxxy.md), manage access, or restore its state.
+- [Enable the files service route](./runbooks/files.md), rotate tokens, or restore files.
+- [Check and switch the host or upgrade imp](./runbooks/host-switches.md).
 - [Assess a leak and revoke exposed access](./runbooks/leak-response.md).
-- [Recover from a lost disk](./runbooks/lost-disk.md) or rehearse recovery on a scratch VM.
 - [Operate the model gateway](./runbooks/model-gateway.md), manage model routes and tokens, or adjust a spending cap.
-- [Deploy and operate nixie](./runbooks/nixie.md), manage secrets and devices, or renew its certificate.
-- [Back up nixie](./runbooks/nixie-backup.md), inspect backup repositories, purge an item or test a restore.
+- [Deploy nixie](./runbooks/nixie.md), change secrets, or back up and restore its state.
 - [Check logs, metrics and alerts](./runbooks/observe.md) or troubleshoot common failures.
 - [Set up and check 1Password Connect for imps](./runbooks/onepassword-connect.md) or rotate its credentials.
-- [Open the Pepys API's public route and manage its clients](./runbooks/pepys-api.md).
-- [Set up and run the Pepys backup](./runbooks/pepys-backup.md).
-- [Trace session telemetry to Pepys](./runbooks/pepys-telemetry.md), find out why a query returns no results or rotate an ingest credential.
+- [Deploy Pepys](./runbooks/pepys.md), manage API access, trace session telemetry, or check and restore backups.
 - [Set up pull request previews](./runbooks/preview.md), enable them for a repo or check a failed preview.
-- [Apply changes to production](./runbooks/prod-apply.md), respond to a held run or find an operator command.
-- [Review automated release bumps or pin a release by hand](./runbooks/release-check.md), including Pepys releases.
-- [Reinstall NixOS on the geoffcloud root disk](./runbooks/reinstall-geoffcloud.md) and check the surviving cluster and pool.
-- [Restore imps, impd's database, the host or the cluster](./runbooks/restore-geoff-cloud.md).
+- [Preview and apply changes to production](./runbooks/prod-apply.md), resolve drift, or rotate stack credentials and the GHCR pull token.
+- [Set up the release check or review an automated release bump](./runbooks/release-check.md).
+- [Restore imps, recover a lost disk or rebuild the cluster](./runbooks/restore-geoff-cloud.md).
 - [Create the encrypted cloud datasets](./runbooks/tank-cloud.md), grow the cluster volume or restore the key if it fails to load.
-- [Change infrastructure, switch the host, upgrade imp or rotate a credential](./runbooks/workflows.md).

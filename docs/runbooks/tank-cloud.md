@@ -40,7 +40,7 @@ After you replace the data disk, create `tank/cloud`. Leave room for guest disks
    inspect any filesystem you find. Get approval before formatting again.
 
 4. Starting services on empty storage can create new state. Return to
-   [Recover the data disk](./lost-disk.md#lose-vdb) at the mount step. Expect the datasets and binds
+   [Recover the data disk](./restore-geoff-cloud.md#recover-the-data-disk) at the mount step. Expect the datasets and binds
    mounted before restoring state.
 
 ## Grow the rancher zvol

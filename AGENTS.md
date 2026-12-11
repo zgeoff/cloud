@@ -151,7 +151,7 @@ docs/
   with no NixOS input changed since. The checks run in the `nixos-checks` job of that run, after the
   merge, so a switch waits for the merge's run. A dispatched run covers nothing: when no run covers
   the commit, follow
-  [Check the host before a switch](docs/runbooks/workflows.md#check-the-host-before-a-switch), and
+  [the host switch procedure](docs/runbooks/host-switches.md#prepare-and-switch), and
   never switch around the gate.
 - Before a switch that changes imp, copy impd's database with
   `bash scripts/copy-impd-db.sh <label>`. It takes a `VACUUM INTO` copy inside imp-host while impd

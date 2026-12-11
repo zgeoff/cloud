@@ -67,7 +67,7 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    `systemctl is-active pepys-ingest-relay.socket`. Expect the imp on the `pepys-telemetry` row, the
    broker binding marked `(identity)` and an active socket. If the grant is missing, check
    `atc-cloud` in `impz token ls` for `pepys-telemetry` under `GRANTABLE`. If the socket is missing,
-   use the [reviewed host configuration](./workflows.md#switch-the-host) that defines it.
+   [switch the host](./host-switches.md#prepare-and-switch) to the reviewed configuration that defines the socket.
 4. Rebinding the secret drops its existing grants. If the grantable list or binding differs from the
    declared configuration, restore it with the
    [manual apply procedure](./prod-apply.md#apply-by-hand). Expect a fresh session to receive the
@@ -75,8 +75,7 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 5. Check ingest logs for the export time. Expect no dropped records for the test turn. If ingest
    logs `the source telemetry dropped log records`, follow the reported drop reason before changing
    credentials. For a `401`, match the broker host to `impIdentityAudience`. If impd's signing keys
-   changed, refresh ingest trust with the
-   [credential rotation procedure](./workflows.md#rotate-a-credential).
+   changed, [apply by hand](./prod-apply.md#apply-by-hand) to refresh ingest trust.
 6. Changing one copy of the bearer token can interrupt exports. If the broker and ingest tokens
    differ, put the same replacement in `pepys-telemetry` in `cloud` and `cloud-deploy`.
    [Apply by hand](./prod-apply.md#apply-by-hand) after both vaults agree. Expect ingest to roll out

@@ -9,7 +9,7 @@
   <p>
     <a href="./docs/README.md">Documentation</a> •
     <a href="./docs/architecture/overview.md">Architecture overview</a> •
-    <a href="./docs/runbooks/development.md">Development setup</a>
+    <a href="./docs/runbooks/prod-apply.md#preview-a-change-before-merging">Preview a change</a>
   </p>
 </div>
 
@@ -34,8 +34,8 @@ bun run preview
 bun run drift
 ```
 
-You need the tailnet and the 1Password `cloud` vault. See the
-[development setup](./docs/runbooks/development.md) for the rest.
+You need the tailnet and the 1Password `cloud` vault.
+[Review the production plan](./docs/runbooks/prod-apply.md#preview-a-change-before-merging) before merging.
 
 ## Run it
 
@@ -52,7 +52,7 @@ Preview any [operator command](./scripts/ops.sh) with `--dry-run`.
   declares the cloud and the cluster, and one NixOS flake declares the host.
 - **[Private by default](./docs/architecture/network/traffic.md#public-https):** a public route needs a
   reason and a line in the [exposure registry](./docs/reference/exposure.md).
-- **[Drift fails loudly](./docs/runbooks/drift-check.md):** the release job fails on drift Pulumi
+- **[Production drift checks](./docs/runbooks/prod-apply.md#resolve-production-drift):** the release job fails on drift Pulumi
   detects before or after an apply.
 - **[Build before switching](./docs/architecture/deployment/host-switches.md#the-active-system):** the host activates a
   system only after it builds.

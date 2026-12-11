@@ -138,7 +138,7 @@ function buildRestoreJobFiles(backupImages: BackupImages): readonly RestoreJobFi
     {
       path: join('images', 'atc-gateway', 'restore-job.yaml'),
       header: `${renderGeneratedNote('backup pod', 'infra/cluster/build-atc-gateway-backup-pod-spec.ts', 'atcGateway.backupImage')}# One-off restore of the atc gateway's state. Stop the gateway first
-# (docs/runbooks/atc-gateway-backup-restore.md), then:
+# (docs/runbooks/atc-gateway.md), then:
 #   ssh root@geoffcloud k3s kubectl create -f - < images/atc-gateway/restore-job.yaml
 # To list the snapshots instead, set args to ['ls']; to restore another snapshot, set SNAPSHOT.
 `,
@@ -161,7 +161,7 @@ function buildRestoreJobFiles(backupImages: BackupImages): readonly RestoreJobFi
 # restic restores keys.db from the key repository's one snapshot and nixie.db from the data snapshot
 # of the same backup set, and nixie's own restore command replaces nixie's databases with them. Stop
 # nixie first and create the Job with nixie's image in place of NIXIE_IMAGE
-# (docs/runbooks/nixie-backup.md). To list the snapshots instead, set the fetch container's args to
+# (docs/runbooks/nixie.md). To list the snapshots instead, set the fetch container's args to
 # ['ls'], and nixie's restore then finds no backup and changes nothing; to restore an older nixie.db,
 # set SNAPSHOT to its data snapshot's ID. The claim is data-nixie-0, nixie's own; the restore test
 # swaps in its scratch claim, nixie-restore-check. The script, nixie's config and the Secret come

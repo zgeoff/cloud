@@ -66,7 +66,7 @@ in
   # each slice's and unit's CPU time, the root cgroup's, and the kernel's, as node-exporter
   # textfile metrics
   services.host-cgroup-cpu.enable = true;
-  # the daily drift check of prod (docs/runbooks/drift-check.md). Its credentials file sits on
+  # the daily drift check of prod (docs/runbooks/prod-apply.md). Its credentials file sits on
   # host-secrets, installed by scripts/install-drift-check-credentials.sh; until it exists, the
   # unit is skipped.
   services.drift-check = {
@@ -386,7 +386,7 @@ in
   # an MCP server where it refuses the host's own. The tunnel's rules, which pass only impd's MCP,
   # OAuth and discovery paths to the listener on loopback, are Pulumi's: cloudflared takes them from
   # Cloudflare. The token is the Pulumi stack output impdMCPTunnelToken, which the operator installs
-  # (docs/runbooks/workflows.md). The unit stays skipped until the file exists, so a switch before it
+  # (docs/runbooks/host-switches.md). The unit stays skipped until the file exists, so a switch before it
   # still succeeds. Cloudflare's proxy ends a response that stays silent past its read timeout:
   # impd's MCP stream sends a keepalive every 5 seconds.
   systemd.services.cloudflared-impz = {

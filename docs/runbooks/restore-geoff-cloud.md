@@ -265,7 +265,7 @@ covers.
 2. An early backup can publish an empty or partial recovery. Restore normal workload settings,
    backup schedules and imp retention after verifying the stores. Check the next backup runs and run
    `bun run ops:preview -- --refresh`. Expect successful backups and zero changes.
-   [Account for drift](./drift-check.md#answer-drift) before resuming applies. Record the recovery
+   [Account for drift](./prod-apply.md#resolve-production-drift) before resuming applies. Record the recovery
    points, evidence and any data you could not recover.
 
 ## Rehearse on a scratch VM

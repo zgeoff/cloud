@@ -18,7 +18,7 @@ route back in before you replace a tailnet identity.
 3. A copied data disk exposes unencrypted data and dataset metadata. Treat the whole pool as
    exposed if the wrapping key leaked with the disk or someone read the unlocked pool. If the
    disk and key both leaked, get approval for a recovery point and an empty replacement disk.
-   [Recover the data disk](./lost-disk.md#lose-vdb) with fresh encryption roots and a fresh
+   [Recover the data disk](./restore-geoff-cloud.md#recover-the-data-disk) with fresh encryption roots and a fresh
    wrapping key. Expect both roots to unlock and services to pass their checks. If only the
    wrapping key leaked, [change the ZFS key](#change-the-zfs-key).
 4. A storage credential can expose several repositories in one bucket. Check what someone could
@@ -38,7 +38,7 @@ route back in before you replace a tailnet identity.
    credential, get approval for immediate revocation and the outage. Otherwise, verify the
    replacement first if the issuer allows both credentials to work at once. If someone
    could modify the running host, recover a trusted host before installing replacement secrets.
-   Follow [Rotate a credential](./workflows.md#rotate-a-credential). Expect each consumer to
+   [Rotate stack credentials](./prod-apply.md#rotate-stack-credentials). Expect each consumer to
    work and each issuer to reject its old credential. See
    [Identity and credentials](../architecture/network/identity-and-credentials.md).
 
@@ -47,10 +47,10 @@ route back in before you replace a tailnet identity.
 1. Removing a device cuts off its tailnet access. Ask the owner to open Onidel's noVNC console
    and verify root access without Tailscale. Keep the console open through
    enrollment. Expect a root shell on the installed host or a tested
-   [rescue boot](./reinstall-geoffcloud.md#boot-the-rescue-installer) that can mount its system disk.
+   [rescue boot](./restore-geoff-cloud.md#recover-the-system-disk) that can mount its system disk.
 2. Losing the old connection can block Pulumi. While the host and cluster are reachable,
-   [mint a host key with Pulumi](./reinstall-geoffcloud.md#mint-the-host-key-with-pulumi). If they
-   are offline, have the owner [mint one in Tailscale](./reinstall-geoffcloud.md#steps). Transfer
+   [apply by hand](./prod-apply.md#apply-by-hand) to replace the `geoffcloud-host` Tailscale key.
+   If they are offline, have the owner [mint one in Tailscale](./restore-geoff-cloud.md#recover-the-system-disk). Transfer
    the key on stdin or stage it through rescue. Expect a nonempty, root-owned
    `/var/lib/tailscale/authkey` with mode `0600`. If only imp-host needs a new identity, go to step 4.
 3. Get approval to reset the host, which disconnects SSH, puts imps to sleep and restarts the
@@ -61,7 +61,7 @@ route back in before you replace a tailnet identity.
    `tag:cloud`. If the device fails to join, check Tailscale enrollment from the console. If the
    single-use key was consumed, stage a fresh one before retrying.
 4. Stopping imp-host puts awake imps to sleep. If its identity leaked, get approval to stop it
-   and remove its device. For a lost or untrusted pool, follow [data disk recovery](./lost-disk.md#lose-vdb).
+   and remove its device. For a lost or untrusted pool, follow [data disk recovery](./restore-geoff-cloud.md#recover-the-data-disk).
    On a trusted pool, use that procedure to stage its fresh key. Stop imp-host and remove its
    old device in Tailscale. Temporarily mount `tank/imp` on the host and remove only
    `tailscale/tailscaled.state` from that mount. Unmount before starting imp-host. Expect a new
@@ -91,14 +91,14 @@ route back in before you replace a tailnet identity.
    repositories. Expect the new repositories to have fresh master keys.
    See [Restic's key design](https://restic.readthedocs.io/en/v0.18.0/design.html).
 3. A partial cutover can leave jobs writing to the old destination. For imp, update the mounted
-   password and environment files using [the host file procedure](./lost-disk.md#lose-vdb). Keep
+   password and environment files using [the host file procedure](./restore-geoff-cloud.md#recover-the-data-disk). Keep
    unrelated entries. Get approval to restart `imp-host`, which puts awake imps to
    sleep. For cluster backups, update both vault copies and [apply by hand](./prod-apply.md#apply-by-hand).
    If the apply fails, check the live backup and restore settings before retrying. Check whether
    the apply resumed the schedule before starting a manual job. Expect writers and restore jobs
    to use the replacement settings.
 4. Retiring a repository early can remove your last recovery point. Resume backups after the
-   cutover and read from a fresh snapshot using the replacement credentials. For nixie, [test a restore](./nixie-backup.md#test-a-restore) with a matching data and key set.
+   cutover and read from a fresh snapshot using the replacement credentials. For nixie, [test a restore](./nixie.md#test-a-restore) with a matching data and key set.
    Verify that you have a readable recovery point before asking the owner to approve retirement
    of the old repository. Revoke credentials found in backups whose contents were exposed.
 

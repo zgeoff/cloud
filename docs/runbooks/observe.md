@@ -26,7 +26,7 @@ changing Discord delivery, posting a test alert, or revoking the Grafana MCP tok
    `/var/lib/host-build-lag/switches`. For `part=imp`, check that impd reports a version. A missing
    record or version can trigger the alert. Compare what runs with the latest successful push or
    scheduled `Main` run on `main`. If you confirm an old build, follow
-   [Switch the host](./workflows.md#switch-the-host). Expect the lag to return to zero on the next
+   [Switch the host](./host-switches.md#prepare-and-switch). Expect the lag to return to zero on the next
    successful check.
 
 ## Check the Cloudflare tunnel
@@ -63,8 +63,7 @@ changing Discord delivery, posting a test alert, or revoking the Grafana MCP tok
    `cloud-deploy`. Follow [Apply by hand](./prod-apply.md#apply-by-hand). Expect a Worker change for
    a new webhook and an Alertmanager Secret change if Discord delivery is enabled. Keep the old
    webhook active while you verify the replacement.
-4. For a webhook change, follow
-   [Rotate the drift check's credentials](./drift-check.md#rotate-the-checks-credentials) after the
+4. For a webhook change, [update the host drift credentials](./prod-apply.md#set-up-host-drift-credentials) after the
    apply. Expect a clean check. Confirm delivery for each affected sender before revoking the old
    webhook with the owner's approval. Use the next real alert for the Worker, release workflow and
    drift check. An Alertmanager test covers only Alertmanager.

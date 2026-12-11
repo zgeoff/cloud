@@ -86,5 +86,5 @@ export const impRecord: ReleaseRecord = {
     },
   ],
   rollout:
-    "Copy impd's database, then switch the host, as `docs/runbooks/workflows.md` (Upgrade imp) describes; rebuild the agent image for imp-base (`docs/runbooks/agent-image.md`).",
+    "Copy impd's database, then switch the host, as `docs/runbooks/host-switches.md` (Prepare and switch) describes; rebuild the agent image for imp-base (`docs/runbooks/agent-image.md`).",
 };

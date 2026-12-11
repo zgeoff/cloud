@@ -10,7 +10,7 @@
 # It leaves out every Onidel and every Kubernetes resource (--exclude), because without the program
 # Pulumi configures each provider from the state, not from the environment: Onidel's from the
 # full-account key the state holds, and Kubernetes's from the admin kubeconfig, over the tailnet.
-# docs/runbooks/drift-check.md gives the reasons and what the check covers.
+# docs/runbooks/prod-apply.md gives the reasons and what the check covers.
 #
 # It writes clean, drift or failed to $OUTCOME_FILE, for the alert, and exits with the refresh's
 # status. Pulumi exits 7 (ExitNoChanges, part of its stable exit-code contract) when the refresh
