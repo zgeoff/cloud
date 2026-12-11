@@ -75,11 +75,11 @@ runs beside the hooks of the session's own settings. At each session start in a 
 The hook runs in the background (`"async": true`), so the session starts without waiting for the
 install. Until the install finishes, a hook or script that the session runs can import an unpinned
 version. The install runs outside the hook's process tree, so it finishes even when a print-mode
-session exits first. It stops after 600 seconds, with a KILL 10 seconds after the TERM. A lock per
-checkout keeps two sessions that start together from installing at once. A failed install removes
-the `node_modules` it made, so the next session installs again. When the session is still running,
-the hook also adds one line to its context on its next turn, telling it to run the install itself. A
-resumed session may not get that line again.
+session exits first. It stops after 600 seconds, with a KILL 10 seconds after the TERM. Two sessions
+that start together in one checkout install it only once, because each checkout has a lock. A failed
+install removes the `node_modules` it made, so the next session installs again. When the session is
+still running, the hook also adds one line to its context on its next turn, telling it to run the
+install itself. A resumed session may not get that line again.
 
 Claude Code reads the managed settings file only while no server-managed settings apply to the
 session. If an organization policy applies to the imp's sessions, add the same hook to that policy.
@@ -87,8 +87,8 @@ session. If an organization policy applies to the imp's sessions, add the same h
 The hook's settings are in
 [install-checkout-packages.json](../../images/agent/claude-code/managed-settings.d/install-checkout-packages.json),
 and the script that starts the install and waits for it is
-[install-checkout-packages](../../images/agent/sbin/install-checkout-packages). Claude Code's
-[hooks reference](https://code.claude.com/docs/en/hooks) describes how a background hook runs.
+[install-checkout-packages](../../images/agent/sbin/install-checkout-packages). For how a background
+hook runs, see Claude Code's [hooks reference](https://code.claude.com/docs/en/hooks).
 
 ## Build
 

@@ -1,29 +1,28 @@
 #!/bin/sh
-# Claude Code's SessionStart hook on an agent imp, from /etc/claude-code/managed-settings.d: install
-# the packages that the session's checkout locks, so a hook or a script in it imports the version its
-# repo pins. Without node_modules, Bun auto-installs an imported package at the newest version, or at
-# the version its cache already holds, and it reads neither package.json nor bun.lock for that. So
-# a repo's .claude hook, such as the skill gate, would run another version than on a machine whose
-# checkout is installed.
+# Claude Code's SessionStart hook on an agent imp, from /etc/claude-code/managed-settings.d. It
+# installs the packages that the session's checkout locks, so a hook or a script in the checkout
+# imports the version its repo pins. Without node_modules, Bun auto-installs an imported package at
+# the newest version, or at the version its cache already holds, and reads neither package.json nor
+# bun.lock. A repo's .claude hook, such as the skill gate, would then run another version than on a
+# machine whose checkout is installed.
 #
 # It runs `bun install --frozen-lockfile` in CLAUDE_PROJECT_DIR when that folder holds a bun.lock
 # and no node_modules. A checkout with node_modules keeps it, so a session never undoes a dependency
 # change in progress.
 #
 # The hook runs in the background (`"async": true`), so a session starts without waiting for a cold
-# install of a large workspace. Claude Code kills a background hook when a print-mode session exits,
-# with every process it started, and stops enforcing the hook's timeout once it runs. So the hook
-# starts the install from a subshell that exits at once, which leaves the install outside the
-# hook's process tree, in its own session (setsid) and with its output in a log file. There it
-# finishes after such an exit, under its own limit: TERM after 600 seconds, and KILL 10 seconds
-# later. A lock per checkout keeps two sessions that start together from installing at once. The hook then waits for the install's
-# status file. A failed or
-# stopped install removes the node_modules it made, so the next session installs again rather than
-# keep half a tree.
+# install of a large workspace. Claude Code kills a background hook, and every process it started,
+# when a print-mode session exits, and stops enforcing the hook's timeout once it runs. So the hook
+# starts the install from a subshell that exits at once. That leaves the install outside the hook's
+# process tree, in its own session (setsid) with its output in a log file, so it finishes after such
+# an exit. It has its own limit: TERM after 600 seconds, and KILL 10 seconds later. Each checkout
+# has a lock, so two sessions that start together install it only once. The hook waits for the
+# install's status file. A failed or stopped install removes the node_modules it made, so the next
+# session installs again instead of keeping half a tree.
 #
 # Bun's output goes to stderr, because Claude Code reads a SessionStart hook's stdout. A failed
 # install prints JSON on stdout whose additionalContext tells the session to run the install itself,
-# because Claude Code delivers a background hook's additionalContext on the session's next turn.
+# and Claude Code delivers a background hook's additionalContext on the session's next turn.
 # The hook exits 0, because the session can still work without the packages.
 set -u
 
