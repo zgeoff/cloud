@@ -7,8 +7,8 @@
 # switch-geoffcloud.sh, and gh, bun, op and ssh are stand-ins from scripts/src/test-utils/shell that log
 # their calls to one log. ssh runs a `bash -c` command in the case's host directory. Each case
 # runs ops.sh under `env -i` and compares its whole stdout, stderr and call log, with the case
-# tree's path masked, and its exact exit code. The last two cases read the real package.json and
-# docs/runbooks/ops.md, so each verb has its package script and its runbook entry.
+# tree's path masked, and its exact exit code. The last case checks that each verb has its package
+# script.
 #
 #   bash scripts/run-bats.sh
 #   CASE='up' bash scripts/run-bats.sh   # the cases whose title holds it
@@ -393,15 +393,4 @@ OUT
   jq -r '.scripts | to_entries[] | select(.key | startswith("ops:")) | "\(.key) \(.value)"' "$repo/package.json" > "$tree/scripts"
 
   run -0 diff "$tree/expected" "$tree/scripts"
-}
-
-@test "it has a runbook entry for each verb in the verbs order" {
-  local repo
-  repo="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-  bash "$repo/scripts/ops.sh" 2> "$tree/usage" || true
-  sed 's/.*one of: //' "$tree/usage" | tr ' ' '\n' > "$tree/expected"
-  # shellcheck disable=SC2016 # the backticks are the Markdown heading's code span
-  sed -n 's/^## `bun run ops:\([a-z-]*\)`$/\1/p' "$repo/docs/runbooks/ops.md" > "$tree/entries"
-
-  run -0 diff "$tree/expected" "$tree/entries"
 }

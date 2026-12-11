@@ -2,84 +2,67 @@
 
 ## Architecture
 
-- [Overview](./architecture/overview.md) maps request paths, workloads, stores and deployment rules.
-- [Network traffic](./architecture/network/traffic.md) traces requests through tunnels, firewalls, relays and pod policies.
-- [Identity and credentials](./architecture/network/identity-and-credentials.md) explains who issues credentials, grants access and verifies callers.
-- [Health and alerts](./architecture/operations/health-and-alerts.md) explains what each check can detect and how operators hear about failures.
-- [Release pins](./architecture/deployment/release-pins.md) follows releases and built images into pin pull requests and deployment inputs.
-- [Production Pulumi applies](./architecture/deployment/pulumi-applies.md) explains the plan guard, drift checks, locks and deployed revision.
-- [Host switches](./architecture/deployment/host-switches.md) follows a checked commit into the active NixOS build and deployed host tag.
-- [Guest images](./architecture/deployment/guest-images.md) explains how guests get their boot images and how the host promotes and retains agent images.
-- [Coding sessions](./architecture/compute/coding-sessions.md) follows a session from the gateway through workspace checkout and guest launch.
-- [Git clone sources](./architecture/compute/git-clone-sources.md) explains when a session can clone from a mirror and how it gets the requested commit.
-- [Pull request previews](./architecture/compute/preview-lifecycle.md) follows a preview from webhook through boot, sleep and close.
-- [Guest memory](./architecture/compute/guest-memory.md) explains how fixed and elastic guests share memory and how the host reserves capacity.
-- [Model spend](./architecture/compute/model-spend.md) follows brokered model calls to the proxies that enforce production and preview caps.
-- [Host storage](./architecture/data/host-storage.md) explains who owns each ZFS dataset and what happens when a mount fails.
-- [Backup and recovery](./architecture/data/backup-and-recovery.md) explains what each backup recovers and which data and keys must stay together.
-- [Event ingest and queries](./architecture/data/event-ingest-and-queries.md) follows GitHub deliveries, session telemetry and boxxy facts through Pepys.
-- [Uploaded files](./architecture/data/uploaded-files.md) explains how uploads become readable, expire and recover after an interrupted write.
+- See how the [host, cluster and services fit together](./architecture/overview.md).
+
+### Compute
+
+- Follow a [coding session](./architecture/compute/coding-sessions.md) from the gateway to checkout and guest launch.
+- See how atc [chooses a Git clone source and gets the requested commit](./architecture/compute/git-clone-sources.md).
+- See how the host [shares and reserves memory for guests](./architecture/compute/guest-memory.md).
+- Trace [model requests and spending limits](./architecture/compute/model-spend.md) in production and previews.
+- Follow a [pull request preview](./architecture/compute/preview-lifecycle.md) from webhook to boot, sleep and close.
+
+### Data
+
+- Find [what you can recover from each backup](./architecture/data/backup-and-recovery.md) and which data and keys to keep together.
+- Trace [GitHub deliveries, session telemetry and boxxy facts through Pepys](./architecture/data/event-ingest-and-queries.md).
+- Find [who owns each ZFS dataset](./architecture/data/host-storage.md) and what happens when a mount fails.
+- See how the [file service makes uploads available, handles expiry and cleans up interrupted writes](./architecture/data/uploaded-files.md).
+
+### Deployment
+
+- See how [guests get their boot images](./architecture/deployment/guest-images.md) and how the host promotes and retains agent images.
+- Follow a [host switch](./architecture/deployment/host-switches.md) from the checked commit to the active NixOS build and deployed tag.
+- See how [production Pulumi applies](./architecture/deployment/pulumi-applies.md) use plan guards, drift checks and locks.
+- Follow [release and image pins](./architecture/deployment/release-pins.md) from a build or upstream release to a deployment.
+
+### Network
+
+- Find [who issues credentials, grants access and verifies callers](./architecture/network/identity-and-credentials.md).
+- Trace [network traffic](./architecture/network/traffic.md) through tunnels, firewalls, relays and pod policies.
+
+### Operations
+
+- Find [what health checks detect and where alerts go](./architecture/operations/health-and-alerts.md).
 
 ## Reference
 
-- [Exposure](./reference/exposure.md): every public route and port, generated from the exposure
-  registry.
+- Look up [public routes and ports](./reference/exposure.md) in the reference generated from the exposure registry.
 
 ## Runbooks
 
-- [Development](./runbooks/development.md): set up a machine and run a first preview.
-- [Workflows](./runbooks/workflows.md): change infrastructure, switch the host, upgrade imp, rotate
-  a credential.
-- [Operator verbs](./runbooks/ops.md): the `bun run ops:<verb>` scripts, what each wraps, and its
-  preconditions.
-- [Observe](./runbooks/observe.md): Grafana, logs, metrics, the external health check, and Discord
-  alerts.
-- [The prod apply job](./runbooks/prod-apply.md): set up the job, read a run, answer a held one.
-- [The scheduled drift check](./runbooks/drift-check.md): the host's daily check, its credentials, a
-  run by hand, and how to answer drift.
-- [Troubleshooting](./runbooks/troubleshooting.md): known failures, by message or symptom.
-- [Reinstall geoffcloud](./runbooks/reinstall-geoffcloud.md): reinstall the host as NixOS.
-- [tank/cloud](./runbooks/tank-cloud.md): create the encrypted datasets, and restore their key.
-- [Switch imp to Podman](./runbooks/imp-podman-switch.md): move geoffcloud from imp 5 on Docker to
-  imp 6 on Podman, and roll back.
-- [Restore geoff.cloud](./runbooks/restore-geoff-cloud.md): recover imps, impd's database, the host
-  or the cluster.
-- [Recover a lost disk](./runbooks/lost-disk.md): recover from the loss of `vda`, `vdb` or both.
-- [Leak response](./runbooks/leak-response.md): what a leaked snapshot, account, backup or disk
-  exposes, and what to revoke.
-- [Restore drill](./runbooks/restore-drill.md): restore impd's database and hq on a scratch VM, with
-  their measured times, and the untested root-disk snapshot restore.
-- [atc gateway backup and restore](./runbooks/atc-gateway-backup-restore.md): back up and restore
-  the gateway's state.
-- [atc gateway smoke spawn](./runbooks/atc-gateway-smoke.md): spawn a Claude session through the
-  gateway onto an imp and check its first turn.
-- [The GHCR pull token](./runbooks/ghcr-pull-token.md): rotate the token k3s pulls the private
-  images with, and check a pull.
-- [Agent image](./runbooks/agent-image.md): build, check, switch or roll back the agent image.
-- [1Password Connect](./runbooks/onepassword-connect.md): set up, rotate or debug Connect for imps.
-- [nixie](./runbooks/nixie.md): add nixie's images and secrets to impd, change a secret, deploy,
-  enrol a device, back up and restore, renew the certificate.
-- [The model gateway](./runbooks/model-gateway.md): set up the control token, read the status, raise
-  a period past its cap, clear the lost mark.
-- [nixie's backup](./runbooks/nixie-backup.md): back up nixie now, read the repositories, purge a
-  forgotten item, test a restore.
-- [The files service](./runbooks/files.md): deploy files.geoff.cloud, upload a file, upgrade, revoke
-  a token, back up, restore and check a restore.
-- [pepys: deploy and release](./runbooks/pepys.md): deploy pepys the first time, and bump its
-  release.
-- [pepys: telemetry from sessions](./runbooks/pepys-telemetry.md): let Claude and Codex sessions
-  send their telemetry to pepys ingest, and rotate its token.
-- [pepys: the API's public route and its clients](./runbooks/pepys-api.md): turn on the API's public
-  route, enroll the owner's passkey, and add or remove an MCP client.
-- [pepys: the backup](./runbooks/pepys-backup.md): give the backup its Garage key, and back up now.
-- [The boxxy server](./runbooks/boxxy.md): deploy the server, add a trust document, upgrade, rotate
-  a token, back up and restore.
-- [Release check](./runbooks/release-check.md): the bump pull requests for new atc, imp, nixie,
-  pepys, boxxy CLI, auto-mode and noslop releases, when they merge on their own, and the app they
-  run as.
-- [Previews](./runbooks/preview.md): set up the preview service, opt a repository in, check a
-  preview live.
-- [imp's e2e nodes](./runbooks/imp-e2e-tailnet.md): where imp's end-to-end suites run, and how to
-  check that the production tailnet holds none of their nodes.
-
-Planned work and open choices live in Linear.
+- [Build, check, switch or roll back the agent image](./runbooks/agent-image.md).
+- [Back up or restore the atc gateway](./runbooks/atc-gateway-backup-restore.md).
+- [Smoke-test the atc gateway](./runbooks/atc-gateway-smoke.md) by spawning a session and checking its first turn.
+- [Deploy and maintain boxxy](./runbooks/boxxy.md), manage access, or back up and restore its state.
+- [Set up a checkout and run your first preview](./runbooks/development.md).
+- [Run the drift check and respond to drift](./runbooks/drift-check.md).
+- [Deploy and maintain the files service](./runbooks/files.md), rotate tokens, or back up and restore files.
+- [Rotate the GHCR pull token](./runbooks/ghcr-pull-token.md) and check that k3s can pull an image.
+- [Assess a leak and revoke exposed access](./runbooks/leak-response.md).
+- [Recover from a lost disk](./runbooks/lost-disk.md) or rehearse recovery on a scratch VM.
+- [Operate the model gateway](./runbooks/model-gateway.md), manage model routes and tokens, or adjust a spending cap.
+- [Deploy and operate nixie](./runbooks/nixie.md), manage secrets and devices, or renew its certificate.
+- [Back up nixie](./runbooks/nixie-backup.md), inspect backup repositories, purge an item or test a restore.
+- [Check logs, metrics and alerts](./runbooks/observe.md) or work through common failures.
+- [Set up and check 1Password Connect for imps](./runbooks/onepassword-connect.md) or rotate its credentials.
+- [Open the Pepys API's public route and manage its clients](./runbooks/pepys-api.md).
+- [Set up the Pepys backup and run it](./runbooks/pepys-backup.md).
+- [Trace session telemetry to Pepys](./runbooks/pepys-telemetry.md), diagnose a query with no results or rotate an ingest credential.
+- [Set up pull request previews](./runbooks/preview.md), enable them for a repo or check a failed preview.
+- [Apply changes to production](./runbooks/prod-apply.md), respond to a held run or find an operator command.
+- [Review automated release bumps or pin a release by hand](./runbooks/release-check.md), including Pepys releases.
+- [Reinstall NixOS on the geoffcloud root disk](./runbooks/reinstall-geoffcloud.md) and check the surviving cluster and pool.
+- [Restore imps, impd's database, the host or the cluster](./runbooks/restore-geoff-cloud.md).
+- [Create the encrypted cloud datasets](./runbooks/tank-cloud.md), grow the cluster volume or recover a key that fails to load.
+- [Change infrastructure, switch the host, upgrade imp or rotate a credential](./runbooks/workflows.md).
