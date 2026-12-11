@@ -10,7 +10,7 @@ publishing the route or stopping the service for a live restore. See
 
 1. For a new token, store a fresh 32-byte random token as hex in the caller's 1Password vault. Use
    the vault and item named by `CLOUD_FILES_TOKEN_REF` for an imp session. If you are replacing a
-   token, stage the new credential separately so the active reference still resolves to the old one.
+   token, stage the new credential separately so the active reference still resolves to the old token.
    Keep both credentials until you verify the switch. Confirm the caller can read the staged
    credential.
 2. Publish only the new token's SHA-256 digest in `geoff-cloud:files.agentTokenDigests` in
@@ -24,15 +24,16 @@ publishing the route or stopping the service for a live restore. See
 
 ## Rotate the owner token
 
-1. Follow [Apply by hand](./prod-apply.md#apply-by-hand) through the baseline drift check before
-   touching either vault. Expect zero drift and a pause on merges and other applies.
-2. An apply during the rotation can install the wrong token. Set the same fresh token in
-   `files-owner-token` in `cloud` and `cloud-deploy`. Keep secure access to the previous credential
-   for the check and recovery. If either write fails, keep applies paused until both vaults agree.
-3. Once the vaults agree, finish the manual apply from `main`. Expect a replacement token Secret, a
-   StatefulSet rollout and zero final drift. If the apply fails, check live state and preview again
-   before retrying. To back out, restore the old credential in both vaults and use the manual apply
-   procedure to reconcile production.
+1. Before changing either vault, follow [Apply by hand](./prod-apply.md#apply-by-hand) through the
+   baseline drift check. Expect zero drift and a pause on merges and other applies.
+2. Keep applies paused because an apply during rotation can install the wrong token. Set
+   `files-owner-token` to the same fresh token in `cloud` and `cloud-deploy`. Keep secure access to
+   the old token for the check and recovery. If either write fails, keep applies paused until both
+   vaults hold the same token.
+3. Once both vaults hold the same token, finish the manual apply from `main`. Expect a replacement
+   token Secret, a StatefulSet rollout and zero final drift. If the apply fails, check live state and
+   preview again before retrying. To back out, restore the old credential in both vaults and use the
+   manual apply procedure to reconcile production.
 4. After the rollout and before resuming deploys, check `GET /api/files` with both tokens. Expect
    HTTP `200` with the new one and `401` with the old one.
 
@@ -40,7 +41,7 @@ publishing the route or stopping the service for a live restore. See
 
 1. Before the first deploy, set the same values in both vaults for the files owner and backup items
    named in `.env`. Expect the manual preview and the release job to read matching values.
-2. The route makes downloads reachable from the internet. Get the owner's approval for the route and
+2. Before making downloads reachable from the internet, get the owner's approval for the route and
    DNS changes in the [preview](./prod-apply.md#preview-a-change-before-merging). Follow
    [Answer a held run](./prod-apply.md#answer-a-held-run) for the approved revision. Expect
    `https://files.geoff.cloud/healthz` to return `ok` and an unauthenticated `GET /api/files` to
@@ -53,8 +54,8 @@ publishing the route or stopping the service for a live restore. See
    snapshot. Expect a separate claim in the `files` namespace.
 2. Use a temporary copy of `deploy/files/restore-job.yaml` with `claimName` set to
    `files-restore-check`. Use `args: [ls]` to list snapshots if you need to choose one. Set
-   `args: [restore]` and pin `SNAPSHOT` to the selected ID. Check the target claim before
-   submitting.
+   `args: [restore]` and pin `SNAPSHOT` to the selected ID. Check the target claim before you
+   submit the manifest.
 
    ```bash
    bun run ops:host -- 'k3s kubectl create -f -' < '<restore_manifest>'
@@ -63,26 +64,27 @@ publishing the route or stopping the service for a live restore. See
    Expect the Job to complete and log `integrity_check ok`. Record the snapshot ID and upload count.
    If the Job fails, inspect its logs and repeat on a fresh scratch claim after fixing the cause.
 
-3. Deleting the scratch claim discards the rehearsal copy. Confirm the claim name before deleting
-   the claim and the rehearsal Job. Check that both are gone.
+3. Confirm the claim name because deleting the scratch claim discards the rehearsal copy. Delete
+   the scratch claim and the rehearsal Job. Check that both resources are gone.
 
 ## Restore the live claim
 
 1. A live restore takes the service offline and can discard uploads missing from the selected
    snapshot. Give the owner the rehearsed snapshot ID and the expected data loss. Proceed once the
    owner approves the restore and decides whether to save a pre-restore snapshot.
-2. A deploy can restart the service during a restore. Pause production deploys and suspend the
+2. Pause production deploys because a deploy can restart the service during a restore. Suspend the
    `files-backup` CronJob. Scale `statefulset/files` to zero. Wait for `files-0` to disappear and
    for existing backup Jobs to finish. Expect no active workload or backup on the live claim.
 3. A manual backup can prune the chosen snapshot. If the owner wants to preserve current uploads,
    create a Job from `cronjob/files-backup` while the service is stopped and the claim is intact.
-   Expect a completed Job and a saved snapshot ID in its logs. Record that ID. If retention removed
-   the rehearsed snapshot, get approval for another snapshot and rehearse it before restoring.
+   Expect the Job to complete. Record the saved snapshot ID from the Job logs. If backup retention
+   removed the rehearsed snapshot, get approval for another snapshot and rehearse it before restoring.
 4. A failed restore can leave the claim partly changed. In a temporary copy of the restore manifest,
    set `claimName` to `data-files-0` and `SNAPSHOT` to the rehearsed ID. Submit it with
-   `args: [restore]`. Expect a completed Job and `integrity_check ok`. If it fails, keep the service
-   stopped and backups and deploys paused. Inspect the Job logs. After fixing the cause, rerun the
-   same snapshot or get approval to restore the pre-restore snapshot.
+   `args: [restore]`. Expect the Job to complete and log `integrity_check ok`. If the Job fails,
+   keep the service stopped and backups and deploys paused. Inspect the Job logs. After fixing the
+   cause, retry the restore with the same snapshot or get approval to restore the pre-restore
+   snapshot.
 5. After the restore succeeds, start one replica. Expect a ready rollout and HTTP `200` when you
    download a known unexpired file from the restored snapshot. If that check fails, keep backups and
    deploys paused. Stop the service again before any retry of the restore. Record the snapshot ID

@@ -2,33 +2,33 @@
 
 Check the guest image and the running gateway before switching the atc daemon on `geoffcloud`.
 Rotate the gateway and daemon copies of the bearer token in one approved window. Run a brokered
-smoke turn after either change. If you need to recover gateway state, choose the snapshot before
-taking the gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.md) and
+smoke turn after either change. To recover gateway state, choose a snapshot before taking the
+gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.md) and
 [Backup and recovery](../architecture/data/backup-and-recovery.md#cluster-databases-and-uploaded-files).
 
 ## Roll out an atc release
 
-1. An earlier image build can still hold the `agent` alias. After the release pins merge,
-   [check the host build](./agent-image.md#the-hosts-build). Fetch `origin/main`. Use the commit for
+1. After the release pins merge, [check the host build](./agent-image.md#the-hosts-build) because
+   `agent` can still point to an earlier image. Fetch `origin/main`. Use the commit for
    the image behind `agent` as `<image_commit>` in
    `git show <image_commit>:images/agent/Dockerfile | grep '^ARG ATC_VERSION='`. Expect the intended
    daemon release.
-2. A gateway on a new major version can lose access to the old daemon. Agree on a cutover window
-   with the owner before the new gateway goes live. In the build pin's `Main` push run, check
+2. Agree on a cutover window with the owner before the new gateway goes live because a gateway
+   on a new major version can lose access to the old daemon. In the build pin's `Main` push run, check
    `store-images` and `pin-atc-gateway-images`. Expect the pull request from
    `release-check/atc-gateway-images` to pin the intended gateway and backup digests. After you fix
    a temporary failure, run `gh run rerun <run_id> --failed` on the original push run. Once the pin
    merges, [check the production apply](./prod-apply.md#the-images-an-apply-ships).
-3. Old gateway pods can still serve the previous protocol. Check the rollout and every gateway pod's
-   image.
+3. Check the rollout and every gateway pod's image because old pods can still serve the previous
+   protocol.
 
    ```sh
    bun run ops:host -- 'k3s kubectl -n atc rollout status deployment/atc-gateway --timeout=5m'
    bun run ops:host -- 'k3s kubectl -n atc get pods -l app=atc-gateway -o custom-columns=POD:.metadata.name,IMAGE:.spec.containers[*].image'
    ```
 
-   Expect a completed rollout with only the intended image digest. Every gateway pod must share the
-   daemon pin's major version. If the rollout stalls, fix the gateway before switching.
+   Confirm that the rollout completed and every pod uses the intended digest. Match each image
+   tag's major version to the pin in `nixos/packages/atc.nix`. Fix a stalled rollout before switching.
 
 4. A failed switch can leave the new generation active. From a clean checkout of `main` with the
    intended daemon pin and [a passing host check](./host-switches.md#prepare-and-switch), run
@@ -43,10 +43,9 @@ taking the gateway offline. See [Coding sessions](../architecture/compute/coding
    one window covering the manual apply and daemon restart. Keep the previous bearer available
    privately for rollback unless you are replacing it because it was exposed. Arrange write access
    to both vaults. Expect no other applies during the window.
-2. An apply during staging can pick up the replacement early. In the window, update the
-   `atc-daemon-token` item in `cloud` and `cloud-deploy`. To write the same bearer to the mounted
-   daemon file over standard input, run these commands in Bash from the repo root with 1Password
-   access.
+2. Update the `atc-daemon-token` item in `cloud` and `cloud-deploy` during the window. An apply
+   during staging can pick up the replacement early. With 1Password access, run these Bash commands
+   from the repo root to write the same bearer to the mounted daemon file over standard input.
 
    ```bash
    set -o pipefail
@@ -59,9 +58,9 @@ taking the gateway offline. See [Coding sessions](../architecture/compute/coding
 
    Expect exit zero. If staging fails, reconcile the vault copies and host file before applying.
 
-3. The gateway can lose access to the daemon as soon as its new pod starts.
-   [Apply by hand](./prod-apply.md#apply-by-hand) with the daemon bearer Secret replacement and
-   gateway rollout in the reviewed plan. Run the rollout status command from
+3. The new gateway pod can lose access to the daemon until you restart the daemon to load the
+   staged bearer. [Apply by hand](./prod-apply.md#apply-by-hand) with the daemon bearer Secret
+   replacement and gateway rollout in the reviewed plan. Run the rollout status command from
    [Roll out an atc release](#roll-out-an-atc-release). Expect a ready pod using the replacement
    Secret. If the apply fails partway, check which Secret the live pod references before retrying.
 4. A daemon restart interrupts access to its sessions. After the gateway rollout, run
@@ -75,7 +74,7 @@ taking the gateway offline. See [Coding sessions](../architecture/compute/coding
 1. Revoking `atc-cloud` cuts off imp operations until the daemon loads its replacement. Get the
    owner's approval to revoke the record and remove the mounted `imp-token` file. Once you have
    removed both, run `bun scripts/install-atc-gateway-credentials.ts` with matching gateway bearer
-   copies and root SSH access. If the installer creates only a record or only a file, follow its
+   copies and root SSH access. If the installer finds only the record or the file, follow its
    recovery instructions. Expect a replacement for `atc-cloud`.
 2. Restarting the daemon interrupts access to its sessions. Run
    `bun run ops:host -- 'systemctl restart atc-daemon && systemctl is-active atc-daemon'`. Expect
@@ -83,14 +82,14 @@ taking the gateway offline. See [Coding sessions](../architecture/compute/coding
 
 ## Run a brokered smoke turn
 
-1. If you have `spawn` without `kill`, you can start a session you cannot remove. Sign in through
-   the gateway with `read`, `spawn`, `transcript` and `kill` access to `geoffcloud`. Ask the owner
+1. Sign in through the gateway with `read`, `spawn`, `transcript` and `kill` access to
+   `geoffcloud`. You need `kill` to remove the session you start with `spawn`. Ask the owner
    to complete browser sign-in if needed. Call `atc_spawn_options_get`. Expect an available
    `geoffcloud` target and `brokerAuth: true` for both the target and Claude, with `geoffcloud` in
    Claude's `spawnTargets`.
-2. Claude can use a workspace's project settings and hooks once you trust the workspace. Use a
-   reviewed public checkout pinned to a commit with no project hooks. Get the owner's approval for a
-   fresh imp, one Claude turn and destruction of the test imp and its files. Call
+2. Use a reviewed public checkout pinned to a commit with no project hooks. Claude can use the
+   workspace's project settings and hooks once you trust the workspace. Get the owner's approval
+   to create a fresh imp, run one Claude turn and destroy the test imp and its files. Call
    `atc_session_spawn` with daemon and target `geoffcloud`, agent `claude`, `detached: true` and a
    Git workspace. Set `trustClonedWorkspace: true` and omit `cwd`. Use a unique name and idempotency
    key for the run.
@@ -100,9 +99,9 @@ taking the gateway offline. See [Coding sessions](../architecture/compute/coding
    (`host.name`). If you lose the spawn response, retry with the same key. If atc reports an
    interrupted spawn, check the session ID from the error and the host's imp list before retrying.
 
-3. Claude can finish the turn even if the guest runs hooks through the wrong binary. Compare the
-   recorded imp's guest image with the image behind `agent`. In the imp's journal entry, check the
-   version of the binary that runs the hooks against the daemon version.
+3. Compare the recorded imp's guest image with the image behind `agent`. Check the imp's journal
+   entry to compare the hook binary's version with the daemon's version. Claude can finish the turn
+   even if the guest runs hooks through the wrong binary.
 
    ```sh
    bun run ops:host -- 'podman exec imp-host impz image ls'
@@ -113,23 +112,23 @@ taking the gateway offline. See [Coding sessions](../architecture/compute/coding
    Expect the image behind `agent` and hooks at the daemon's version. During a release rollout,
    require the guest to run hooks through the image's binary.
 
-4. Claude can give a final reply after a broker request fails. Wait for the turn with
-   `atc_session_get`. Use `atc_terminal_choose` to approve only the expected smoke commands. If
-   Claude asks to trust the folder or the turn fails, go to cleanup. Read `atc_transcript_read` with
-   `detail: "full"`. Expect `gateway-smoke-ok` from `cat` and a GitHub login from `gh`.
+4. Wait for the turn with `atc_session_get`. Use `atc_terminal_choose` to approve only the expected
+   smoke commands. If Claude asks to trust the folder or the turn fails, go to cleanup. Call
+   `atc_transcript_read` with `detail: "full"` because Claude can give a final reply even after a
+   broker request fails. Expect `gateway-smoke-ok` from `cat` and a GitHub login from `gh`.
 5. Confirming cleanup destroys the imp and all its files. Even after a failed check, verify the
    recorded test session ID. Call `atc_session_forget` with `stop: true`. Repeat with its
    `confirmToken`. Expect `forgotten: true` and `destroyed: true`. If the destroy fails, check what
    remains and get a fresh token before retrying.
-6. A disconnected daemon can make the session look gone. Check `atc_sessions_list` and run
-   `bun run ops:host -- 'podman exec imp-host impz ls'`. Expect the daemon to be up and both the
-   session ID and imp name to be absent. If either remains, continue cleanup and report the
+6. Check `atc_sessions_list` and run `bun run ops:host -- 'podman exec imp-host impz ls'`. Verify
+   that the daemon is up because a disconnected daemon can make the session look gone. Expect to
+   find neither the session ID nor the imp name. If either remains, continue cleanup. Report the
    remaining ID to the owner if you cannot remove it.
 
 ## Back up before changing gateway state
 
-1. A scheduled backup or restore can overlap a manual backup. Leave the gateway running. Choose a
-   window without other backup or restore Jobs.
+1. Leave the gateway running. Choose a window without other backup or restore Jobs so a scheduled
+   backup or restore cannot overlap the manual backup.
 
    ```sh
    job=$(bun run ops:host -- "k3s kubectl -n atc create job --from=cronjob/atc-gateway-backup backup-manual-$(date +%s) -o name") &&
@@ -142,10 +141,10 @@ taking the gateway offline. See [Coding sessions](../architecture/compute/coding
 
 ## Restore gateway state
 
-1. If you stop the gateway before choosing a snapshot, the gateway stays down longer. While the
-   gateway runs, check that the `atc-gateway-state` claim and `atc-gateway-backup` Secret exist in
-   namespace `atc`. Copy `images/atc-gateway/restore-job.yaml` to a temporary file and set `args` to
-   `["ls"]`. Set `restore_manifest` to the copy's path.
+1. Keep the gateway running while you choose a snapshot to shorten downtime. Check that the
+   `atc-gateway-state` claim and `atc-gateway-backup` Secret exist in namespace `atc`. Copy
+   `images/atc-gateway/restore-job.yaml` to a temporary file and set `args` to `["ls"]`. Set
+   `restore_manifest` to the copy's path.
 
    ```sh
    job=$(bun run ops:host -- 'k3s kubectl create -f - -o name' < "$restore_manifest") &&
@@ -176,8 +175,8 @@ taking the gateway offline. See [Coding sessions](../architecture/compute/coding
    with the same Job creation and wait commands as in step 1. Expect `Complete`. If the wait fails,
    inspect the Job status and logs. Keep the gateway stopped. If the Job failed, fix the cause and
    retry only after the Job stops. Start the gateway only once a restore completes.
-4. A pod can report ready while clients still lack access. After the restore completes, start the
-   gateway and check rollout and readiness.
+4. After the restore completes, start the gateway and check rollout and readiness. A pod can
+   report ready while clients still lack access.
 
    ```sh
    bun run ops:host -- 'k3s kubectl -n atc scale deploy/atc-gateway --replicas=1' &&

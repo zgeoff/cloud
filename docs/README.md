@@ -10,20 +10,20 @@
 - See how atc [chooses a Git clone source and gets the requested commit](./architecture/compute/git-clone-sources.md).
 - See how the host [shares and reserves memory for guests](./architecture/compute/guest-memory.md).
 - Trace [model requests and spending limits](./architecture/compute/model-spend.md) in production and previews.
-- Follow a [pull request preview](./architecture/compute/preview-lifecycle.md) from webhook to boot, sleep and close.
+- Follow a [pull request preview](./architecture/compute/preview-lifecycle.md) from the webhook through boot and sleep to the close of the pull request.
 
 ### Data
 
 - Find [what you can recover from each backup](./architecture/data/backup-and-recovery.md) and which data and keys to keep together.
 - Trace [GitHub deliveries, session telemetry and boxxy facts through Pepys](./architecture/data/event-ingest-and-queries.md).
 - Find [who owns each ZFS dataset](./architecture/data/host-storage.md) and what happens when a mount fails.
-- See how the [file service makes uploads available, handles expiry and cleans up interrupted writes](./architecture/data/uploaded-files.md).
+- See how the [file service serves uploads, enforces expiry and cleans up interrupted writes](./architecture/data/uploaded-files.md).
 
 ### Deployment
 
 - See how [guests get their boot images](./architecture/deployment/guest-images.md) and how the host promotes and retains agent images.
 - Follow a [host switch](./architecture/deployment/host-switches.md) from the checked commit to the active NixOS build and deployed tag.
-- See how [production Pulumi applies](./architecture/deployment/pulumi-applies.md) use plan guards, drift checks and locks.
+- See where plan guards, drift checks and locks fit in a [production Pulumi apply](./architecture/deployment/pulumi-applies.md).
 - Follow [release and image pins](./architecture/deployment/release-pins.md) from a build or upstream release to a deployment.
 
 ### Network
@@ -56,4 +56,4 @@
 - [Preview and apply changes to production](./runbooks/prod-apply.md), resolve drift, or rotate stack credentials and the GHCR pull token.
 - [Set up the release check or review an automated release bump](./runbooks/release-check.md).
 - [Restore imps, recover a lost disk or rebuild the cluster](./runbooks/restore-geoff-cloud.md).
-- [Create the encrypted cloud datasets](./runbooks/tank-cloud.md), grow the cluster volume or restore the key if it fails to load.
+- [Create the encrypted cloud datasets](./runbooks/tank-cloud.md) or grow the cluster volume. If the key fails to load, restore it.

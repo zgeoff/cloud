@@ -2,39 +2,40 @@
 
 Before enabling previews, ask the owner to grant the GitHub App access to the repository. For a
 private repository, get a separate grant to clone it. On a new or restored host, stage the
-credentials before starting the preview service. If the bot link is missing, check the App's webhook
-deliveries first. Before removing App access, check that closing the pull requests removed their
-preview guests. See the [preview lifecycle](../architecture/compute/preview-lifecycle.md).
+credentials before starting the preview service. If you can't find the bot's preview link, check
+the App's webhook deliveries first. Before removing App access, verify that each preview guest is
+gone after you close its pull request. See the [preview lifecycle](../architecture/compute/preview-lifecycle.md).
 
 ## Enable previews for a repository
 
-1. Selecting all repositories gives the App access beyond the repositories you want to enable. If
-   the repository is missing from the host's `services.preview.repos`, add it, land the change and
+1. If the repository is missing from the host's `services.preview.repos`, add it, land the change and
    [switch the host](./host-switches.md#prepare-and-switch). Ask the owner to
    [install the preview GitHub App or update its installation](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app)
-   for the intended repositories. Expect the repository on the host allowlist and in the
-   installation.
+   for only the repositories where you want to enable previews. Check that the repository is on the
+   host allowlist and in the App installation.
 2. Every preview guest can use the broker's shared `gh` grant. For a private repository, tell the
    owner which guests gain read access. Ask the owner to grant the `gh` token **Contents** read
    access to that repository. Expect the repository in the token's access list.
-3. Opening the link runs the pull request's code. Use a pull request whose branch is in the same
-   repository. Check that the code is approved for the shared grants and that the head commit
-   contains `preview/compose.yaml`. Open the bot link from the tailnet. Expect the app to load.
+3. Your first visit to the link can start a build that runs the pull request's code. Use a pull
+   request whose branch is in the same repository. Check that the code is approved for the shared
+   grants and that the head commit contains `preview/compose.yaml`. Open the bot link from the
+   tailnet. Expect the app to load.
 
 ## Set the service up
 
-1. Writing through a missing mount can leave credentials on the root disk.
-   [Check the host secrets mount](./tank-cloud.md#switch-and-check). Expect ZFS mounted at
-   `/var/lib/tank-cloud/host-secrets`.
-2. A replacement App uses a different bot identity and leaves the old bot's comments behind. On
-   restore, reuse the App and its saved credentials. For a fresh install, ask the owner to register
-   a private GitHub App with **Contents** read access and **Pull requests** read and write access.
-   Subscribe to **Pull request** at `https://preview-webhook.geoff.cloud/webhook`. Save the matching
-   webhook secret, client ID and PEM key in the `cloud` vault items in step 4. Check that you can
-   read all three vault entries before staging the credentials.
-3. Revoking an impd token invalidates its saved value immediately. Before minting, check
-   `impz secret ls` inside imp-host for `gh` and `preview-model-counted`. Restore missing secrets
-   with `impz secret add` through standard input. Use the approved read-only GitHub token with
+1. Before writing any credentials, [check that ZFS is mounted](./tank-cloud.md#switch-and-check) at
+   `/var/lib/tank-cloud/host-secrets`. If the mount is missing, you can write credentials to the
+   root disk.
+2. When you restore the service, reuse the App and its saved credentials. If you replace the App,
+   the bot gets a new identity and the old bot's comments stay in place. For a fresh install, ask
+   the owner to register a private GitHub App with **Contents** read access and **Pull requests**
+   read and write access. Subscribe to **Pull request** events and set the webhook URL to
+   `https://preview-webhook.geoff.cloud/webhook`. Save the matching webhook secret, client ID and
+   PEM key in the `cloud` vault items in step 4. Check that you can read all three vault entries
+   before staging the credentials.
+3. If you revoke an impd token, its saved value stops working immediately. Before minting a token,
+   run `impz secret ls` inside imp-host to check for `gh` and `preview-model-counted`. Restore
+   missing secrets with `impz secret add` through standard input. Use the approved read-only GitHub token with
    `--kind github` for `gh`. For `preview-model-counted`, use `NIXIE_MODEL_CREDENTIAL` from `.env`
    and the binding in `infra/impd/`. Reuse a saved `imp-token` that still authenticates. If the
    value is lost and the record remains, get owner approval before revoking the record with
@@ -55,11 +56,11 @@ preview guests. See the [preview lifecycle](../architecture/compute/preview-life
    ```
 
    Run `impz token ls` inside imp-host and check that the `preview` record has both grants. Check
-   that `imp-token` is nonempty. If minting leaves a record without a usable file, check for a
-   usable staged file before revoking the record.
+   that `imp-token` is nonempty. After minting, if the record exists without a usable token file,
+   check for a usable staged file before revoking the record.
 
-4. A partial copy can leave the App credentials out of sync. Run the block in Bash with tracing off
-   and access to the `cloud` vault. Pass the credentials over SSH standard input.
+4. If you copy only some of the App credentials, you can leave them out of sync. Run the block in
+   Bash with tracing off and access to the `cloud` vault. Pass the credentials over SSH standard input.
 
    ```bash
    (
@@ -97,8 +98,8 @@ preview guests. See the [preview lifecycle](../architecture/compute/preview-life
 
 ## Recover a failed preview
 
-1. Replaying an older event can put a stale commit back on the link. If the bot comment is missing
-   or stale, check the App's **Recent deliveries** and run
+1. If you replay an older event, the link can point to a stale commit again. If the bot comment is
+   missing or stale, check the App's **Recent deliveries** and run
    `bun run ops:host -- 'journalctl -u preview -n 50 --no-pager'`. If GitHub sent nothing, check the
    App subscription and repository selection. If GitHub reports a connection failure, check the
    production route and whether preview is active. For HTTP `401` with `signature mismatch`, check
@@ -115,14 +116,15 @@ preview guests. See the [preview lifecycle](../architecture/compute/preview-life
 
 ## Disable previews for a repository
 
-1. Closing a pull request destroys its preview guest and disk. Get the owner's approval before
-   closing it. Keep the repository on the host allowlist and in the App installation until cleanup
-   finishes. Restore either entry first if it was removed. Close the pull requests with previews.
-   Expect HTTP `410` at each link and each guest absent from `impz ls` inside imp-host. If either
-   check fails, fix the delivery or cleanup error and redeliver the close event. If GitHub no longer
-   offers the close delivery, ask the owner before reopening and closing the pull request to send a
-   fresh one.
-2. Removing the repository from the App blocks further deliveries. After both cleanup checks pass
-   for every preview, ask the owner to remove the repository from the installation and withdraw any
-   `gh` access granted solely for previews. Expect the repository to disappear from the installation
+1. Get the owner's approval before you close a pull request, because closing it can delete its
+   preview guest and disk. Keep the repository on the host allowlist and in the App installation
+   until cleanup finishes. Restore either entry first if it was removed. Close the pull requests
+   with previews.
+   Check each link for HTTP `410`. The link can return `410` before cleanup finishes, so also check
+   that each guest is absent from `impz ls` inside imp-host. If either check fails, fix the delivery
+   or cleanup error and redeliver the close event. If GitHub no longer offers the close delivery,
+   ask the owner before reopening and closing the pull request to send a fresh one.
+2. Once the owner removes the repository from the App, GitHub stops sending events for that
+   repository. After both cleanup checks pass for every preview, ask the owner to remove the
+   repository from the installation and withdraw any `gh` access granted solely for previews. Expect the repository to disappear from the installation
    and the token's repository access.

@@ -1,7 +1,7 @@
 # Observe geoff.cloud
 
-When you investigate an alert, start with the time it fired and the path the check tested. Confirm
-the failure from another location before restarting a service. Get the owner's approval before
+Start with when the alert fired and the path the check tested. Confirm the failure from another
+location before restarting a service. Get the owner's approval before
 changing Discord delivery, posting a test alert, or revoking the Grafana MCP token. See
 [Health and alerts](../architecture/operations/health-and-alerts.md).
 
@@ -12,20 +12,20 @@ changing Discord delivery, posting a test alert, or revoking the Grafana MCP tok
 2. If the probe result is missing, check Prometheus Targets and the probe's logs. If Grafana is
    down, use the SSH port forward in [Test Alertmanager delivery](#test-alertmanager-delivery) with
    `9090` and `svc/prometheus-operated` to open Prometheus on loopback. If a host check has stopped
-   reporting, check its timer and journal, then the node-exporter scrape. Expect a fresh result
-   before you use the probe to assess the service.
+   reporting, check its timer and journal, then the node-exporter scrape. Wait for a fresh result
+   before using the probe to assess the service.
 3. If a fresh check fails, test the service from its own host or pod. If impd responds on loopback,
    trace the cluster's HTTPS path over the tailnet. If the atc daemon listens at the endpoint in the
-   alert, check the host firewall and pod egress. Expect to locate the failing hop or reproduce the
-   failure at the service. See [Network traffic](../architecture/network/traffic.md).
+   alert, check the host firewall and pod egress. Expect to find where the network path fails or
+   reproduce the failure at the service. See [Network traffic](../architecture/network/traffic.md).
 4. Repeat the original check after the fix. For an atc daemon, use a signed-in gateway client to
    call `atc_spawn_options_get` once the TCP probe passes. Expect `available: true` for the affected
    target. If the target stays unavailable, check the gateway logs for that daemon.
-5. For `HostBehindLatestBuild`, check what the host runs before scheduling a switch. For
+5. For `HostBehindLatestBuild`, check which build the host runs before scheduling a switch. For
    `part=system`, match the resolved `/run/current-system` path to
    `/var/lib/host-build-lag/switches`. For `part=imp`, check that impd reports a version. A missing
-   record or version can trigger the alert. Compare what runs with the latest successful push or
-   scheduled `Main` run on `main`. If you confirm an old build, follow
+   record or version can trigger the alert. Compare the running build with the build from the
+   latest successful push or scheduled `Main` run on `main`. If you confirm an old build, follow
    [Switch the host](./host-switches.md#prepare-and-switch). Expect the lag to return to zero on the next
    successful check.
 
@@ -41,7 +41,7 @@ changing Discord delivery, posting a test alert, or revoking the Grafana MCP tok
    `atc` state change at or before the alert. Widen the time range if needed. For `tunnel-down`,
    open `geoff-cloud-atc` in **Networking > Tunnels** and check the connector in `atc`. For
    `origin-down`, check the gateway pod. If the Worker reports `unreachable`, repeat the public
-   request to distinguish a connection error from an HTTP response.
+   request and check whether you get a connection error or an HTTP response.
 3. After a gateway fix, request `https://atc.geoff.cloud/.well-known/oauth-protected-resource/mcp`
    from outside the cluster. Expect HTTP `200` and a return to `up` in the Worker logs if the Worker
    recorded a failure. See
@@ -58,15 +58,15 @@ changing Discord delivery, posting a test alert, or revoking the Grafana MCP tok
    access to `cloud`. Expect changes to the Alertmanager config and webhook Secret. Land the change
    through a pull request. If the release guard holds the run, follow
    [Answer a held run](./prod-apply.md#answer-a-held-run). After the apply, expect Discord receivers
-   when enabled and only the `null` receiver when disabled.
+   if you enabled delivery and only the `null` receiver if you disabled it.
 3. For a webhook or mention ID change, update the `alert-webhook` item in `cloud` and
    `cloud-deploy`. Follow [Apply by hand](./prod-apply.md#apply-by-hand). Expect a Worker change for
    a new webhook and an Alertmanager Secret change if Discord delivery is enabled. Keep the old
    webhook active while you verify the replacement.
 4. For a webhook change, [update the host drift credentials](./prod-apply.md#set-up-host-drift-credentials) after the
    apply. Expect a clean check. Confirm delivery for each affected sender before revoking the old
-   webhook with the owner's approval. Use the next real alert for the Worker, release workflow and
-   drift check. An Alertmanager test covers only Alertmanager.
+   webhook with the owner's approval. Verify delivery from the Worker, release workflow and drift
+   check with their next real alerts. The Alertmanager test covers only Alertmanager.
 
 ## Test Alertmanager delivery
 
@@ -90,9 +90,9 @@ changing Discord delivery, posting a test alert, or revoking the Grafana MCP tok
      http://127.0.0.1:9093/api/v2/alerts
    ```
 
-4. If Alertmanager shows the warning but Discord stays quiet, check for a matching silence and read
-   the Alertmanager pod logs for a delivery error. Expect the test alert to expire on its own. Close
-   the SSH session when done. See the
+4. If you see the warning in Alertmanager and receive no Discord notification, check for a matching
+   silence and read the Alertmanager pod logs for a delivery error. Expect the test alert to expire
+   on its own. Close the SSH session after the test. See the
    [Alertmanager alerts API](https://prometheus.io/docs/alerting/latest/alerts_api/).
 
 ## Rotate or recover Grafana's MCP token
@@ -108,10 +108,10 @@ changing Discord delivery, posting a test alert, or revoking the Grafana MCP tok
    --replace 'urn:pulumi:prod::geoff-cloud::grafana:oss/serviceAccountToken:ServiceAccountToken::mcp-viewer'
    ```
 
-3. If Grafana created the token and the vault copy was skipped or failed, fix vault access and
-   preview again. Follow [Apply by hand](./prod-apply.md#apply-by-hand) with the flag below in place
-   of the token replacement flag. Proceed when the preview keeps the live token and reruns the vault
-   copy. Expect the apply to finish without a skipped-copy or write error.
+3. If Grafana created the token but Pulumi skipped or failed to copy it to the vault, fix vault
+   access and preview again. Follow [Apply by hand](./prod-apply.md#apply-by-hand) with the flag
+   below in place of the token replacement flag. Proceed when the preview keeps the live token and
+   reruns the vault copy. Expect the apply to copy the token to the vault without a write error.
 
    ```sh
    --replace 'urn:pulumi:prod::geoff-cloud::command:local:Command::grafana-mcp-token-to-1password'
