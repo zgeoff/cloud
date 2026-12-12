@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { match } from 'ts-pattern';
 import { collectPlanHolds } from './collect-plan-holds.ts';
 import { findJSONField } from './find-json-field.ts';
 
@@ -8,45 +9,26 @@ export interface CheckProdPlanOptions {
   readonly printErr: (text: string) => void;
 }
 
-const usage = 'usage: check-prod-plan.ts <preview digest> <drift outcome: success|failure>\n';
+const usage = 'usage: check-prod-plan.ts <preview digest>\n';
 
 export async function checkProdPlan(options: Readonly<CheckProdPlanOptions>): Promise<number> {
-  const args = parseArgs(options.args);
+  const [digestPath] = options.args;
 
-  if (args === undefined) {
+  if (options.args.length !== 1 || digestPath === undefined) {
     options.printErr(usage);
 
     return 2;
   }
 
-  const digest = await loadDigest(args.digestPath);
+  const digest = await loadDigest(digestPath);
 
   if (digest === undefined) {
-    options.printErr(`check-prod-plan: ${args.digestPath} holds no preview digest\n`);
+    options.printErr(`check-prod-plan: ${digestPath} holds no preview digest\n`);
 
     return 1;
   }
 
-  return printVerdict(digest, args.driftPassed, options);
-}
-
-interface CheckProdPlanArgs {
-  readonly digestPath: string;
-  readonly driftPassed: boolean;
-}
-
-function parseArgs(args: readonly string[]): CheckProdPlanArgs | undefined {
-  const [digestPath, driftOutcome] = args;
-
-  if (args.length !== 2 || digestPath === undefined) {
-    return undefined;
-  }
-
-  if (driftOutcome !== 'success' && driftOutcome !== 'failure') {
-    return undefined;
-  }
-
-  return { digestPath, driftPassed: driftOutcome === 'success' };
+  return printVerdict(digest, options);
 }
 
 async function loadDigest(path: string): Promise<unknown> {
@@ -65,11 +47,7 @@ async function loadDigest(path: string): Promise<unknown> {
   }
 }
 
-function printVerdict(
-  digest: unknown,
-  driftPassed: boolean,
-  options: Readonly<CheckProdPlanOptions>,
-): number {
+function printVerdict(digest: unknown, options: Readonly<CheckProdPlanOptions>): number {
   const errors = collectErrorMessages(digest);
 
   if (errors.length > 0) {
@@ -78,21 +56,25 @@ function printVerdict(
     return 1;
   }
 
-  const holds = [
-    ...(driftPassed ? [] : ['the drift check from the deployed revision failed']),
-    ...collectPlanHolds(digest),
-  ];
+  return match(collectPlanHolds(digest))
+    .with({ kind: 'malformed' }, (plan) => {
+      options.printErr(`check-prod-plan: ${plan.reason}\n`);
 
-  if (holds.length === 0) {
-    options.printOut('apply: the plan holds no delete, held replace or guarded change\n');
+      return 1;
+    })
+    .with({ kind: 'holds' }, (plan) => {
+      if (plan.holds.length === 0) {
+        options.printOut('apply: the plan changes no tailnet policy\n');
 
-    return 0;
-  }
+        return 0;
+      }
 
-  // never print a resource's state here: the job's log is public
-  options.printOut(`hold: ${holds.map((hold) => `\n- ${hold}`).join('')}\n`);
+      // never print a resource's state here: the job's log is public
+      options.printOut(plan.holds.map((hold) => `hold: ${hold}\n`).join(''));
 
-  return 3;
+      return 3;
+    })
+    .exhaustive();
 }
 
 function collectErrorMessages(digest: unknown): string[] {

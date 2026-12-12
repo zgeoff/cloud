@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The release job's decision, its first step once the job holds the release concurrency group, so no
 # other apply moves the deployed/prod tag under it: whether the commit this run tested needs an
-# apply at all. It writes apply (true or false), revision and deployed, the tag's commit, to
-# $GITHUB_OUTPUT, for the job's later steps.
+# apply at all. It writes apply (true or false) and revision to $GITHUB_OUTPUT, for the job's
+# later steps.
 #
 # The revision is REVISION, the commit the main run tested, and must be on origin/main. A commit
 # the tag already holds or descends from, as for a rerun of an old run or a run that waited behind
@@ -54,7 +54,6 @@ fi
 {
   echo "apply=$apply"
   echo "revision=$revision"
-  echo "deployed=$deployed"
 } >> "$GITHUB_OUTPUT"
 if [ "$apply" = false ]; then
   echo "$reason" | tee -a "$GITHUB_STEP_SUMMARY"
