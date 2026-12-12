@@ -1,39 +1,33 @@
-import { startServer } from '@boxxy/server';
 import type { RunningServer } from '@boxxy/server';
+import { startInstall } from './src/start-install.ts';
 
-// The boxxy server's entry in the cloud-boxxy image, which scripts/write-boxxy-image-context.sh
-// compiles to one binary. The server reads its configuration file from BOXXY_CONFIG and its tokens
-// from the environment; it exits 1 with a message that names each missing value, never a secret.
-const answer = await startServer({
-  env: process.env,
-  log: {
-    warn: (message, fields) => {
-      console.warn(JSON.stringify({ level: 'warn', message, ...fields }));
-    },
-  },
-});
+// The cloud-boxxy image's entry: the owner's server install of @boxxy/server, run by Bun from
+// this folder and its node_modules. It reads its configuration and secrets from the environment,
+// and exits 1 with a message that names each missing variable, never a value.
+const started = await startInstall(process.env, { fetch, installFolder: import.meta.dir });
 
-if (answer.kind === 'refused') {
-  console.error(answer.message);
+if (started.kind === 'refused') {
+  console.error(started.message);
   process.exit(1);
 }
 
-const server = answer.server;
+const server = started.server;
 
-console.log(
-  JSON.stringify({
-    level: 'info',
-    message: 'boxxy server listening',
-    ownerPort: server.ownerPort,
-    workerPort: server.workerPort,
+console.log(JSON.stringify({ level: 'info', message: 'boxxy server listening', url: server.url }));
 
-    // null without a public door
-    publicPort: server.publicPort,
-  }),
-);
+// a failed replay leaves the server serving with no live version until hq's next put
+if (started.replay.kind === 'failed') {
+  console.error(
+    JSON.stringify({
+      level: 'error',
+      message: 'boxxy server kept no live version',
+      reason: started.replay.message,
+    }),
+  );
+}
 
-// Kubernetes stops the pod with SIGTERM: the server stops its tick and its listeners and closes
-// the store before the process exits
+// Kubernetes stops the pod with SIGTERM: the server stops claiming, waits for the work in flight
+// and stops its evaluators before the process exits
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     void stopAndExit(server);

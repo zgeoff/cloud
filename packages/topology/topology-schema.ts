@@ -70,14 +70,14 @@ export const topologySchema = z.strictObject({
   // pepys ingest's pinned ClusterIP and port, which the host's telemetry relay dials
   pepysIngest: z.strictObject({ clusterIP: z.ipv4(), port: portSchema }),
 
-  // the boxxy server's three listeners, the public door on the pod's loopback only; the worker
-  // Service's pinned ClusterIP, which the host's relay dials; and the made-up host the broker serves
-  // it as, which every imp identity token names as its audience
+  // the boxxy server's one port, for /rpc, and its NodePort on the host's tailnet address; the
+  // worker address the host's relay dials, a ClusterIP and port; and the made-up host the broker
+  // serves that relay as
   boxxy: z.strictObject({
     workerClusterIP: z.ipv4(),
-    ownerPort: portSchema,
+    serverPort: portSchema,
+    serverNodePort: portSchema,
     workerPort: portSchema,
-    doorPort: portSchema,
     brokerHost: z.string().regex(/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/u),
   }),
 

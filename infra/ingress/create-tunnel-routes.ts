@@ -16,9 +16,6 @@ interface TunnelRoutesInputs {
 
   readonly gateway?: GatewayIngress | undefined;
 
-  // set only with the boxxy server's public door
-  readonly boxxyDoor?: GatewayIngress | undefined;
-
   // impd's public MCP route, on a tunnel whose connector runs on the host
   readonly impdMCP?: ImpdMCPIngress | undefined;
 
@@ -36,8 +33,6 @@ interface TunnelRoutesOutputs {
   readonly configVersion: Output<number>;
   readonly atcConfigVersion?: Output<number>;
   readonly atcURL?: Output<string>;
-  readonly boxxyDoorConfigVersion?: Output<number>;
-  readonly boxxyDoorURL?: Output<string>;
   readonly impdMCPConfigVersion?: Output<number>;
   readonly impdMCPURL?: Output<string>;
   readonly filesURL?: Output<string>;
@@ -61,18 +56,6 @@ export function createTunnelRoutes(inputs: TunnelRoutesInputs): TunnelRoutesOutp
             config: { ingresses: specs.atc.ingresses },
           }),
           record: createRecord('atc', inputs.zoneID, specs.atc.record),
-        };
-
-  const boxxyDoor =
-    specs.boxxyDoor === undefined
-      ? undefined
-      : {
-          config: new ZeroTrustTunnelCloudflaredConfig('boxxy', {
-            accountId: inputs.accountID,
-            tunnelId: specs.boxxyDoor.record.tunnelID,
-            config: { ingresses: specs.boxxyDoor.ingresses },
-          }),
-          record: createRecord('boxxy', inputs.zoneID, specs.boxxyDoor.record),
         };
 
   const impdMCP =
@@ -121,12 +104,6 @@ export function createTunnelRoutes(inputs: TunnelRoutesInputs): TunnelRoutesOutp
     ...(atc === undefined
       ? {}
       : { atcConfigVersion: atc.config.version, atcURL: toURL(atc.record) }),
-    ...(boxxyDoor === undefined
-      ? {}
-      : {
-          boxxyDoorConfigVersion: boxxyDoor.config.version,
-          boxxyDoorURL: toURL(boxxyDoor.record),
-        }),
     ...(impdMCP === undefined
       ? {}
       : { impdMCPConfigVersion: impdMCP.config.version, impdMCPURL: toURL(impdMCP.record) }),

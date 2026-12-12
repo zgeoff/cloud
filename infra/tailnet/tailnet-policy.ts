@@ -33,6 +33,7 @@ const allButK3sAPI = [
 
 const impAPIPort = `tcp:${topology.imp.apiPort}`;
 const grafanaNodePort = `tcp:${topology.k3s.grafanaNodePort}`;
+const boxxyServerNodePort = `tcp:${topology.boxxy.serverNodePort}`;
 
 export const tailnetPolicy = {
   hosts: {
@@ -105,6 +106,11 @@ export const tailnetPolicy = {
     // the prod apply job → impd's API on imp's node, 443 only. The port also serves the imps' HTTPS
     // routes, as it does for tag:cloud. Last, so adding it shifts no other grant
     { src: [tags.cloudDeploy], dst: [impHostname], ip: [`tcp:${impNode.httpsPort}`] },
+
+    // hq's boxxy deploy job → the boxxy server's NodePort on the host, which serves the server
+    // alone. Never the host's 443: nixie's Traefik serves nixie's and pepys's names there too.
+    // Last, so adding it shifts no other grant
+    { src: [tags.boxxyDeploy], dst: ['geoffcloud'], ip: [boxxyServerNodePort] },
   ],
   ssh: [
     {

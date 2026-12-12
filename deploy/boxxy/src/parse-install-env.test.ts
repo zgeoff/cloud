@@ -1,0 +1,72 @@
+import { expect, test } from 'bun:test';
+import { parseInstallEnv } from './parse-install-env.ts';
+import { buildMockInstallEnv } from './test-utils/build-mock-install-env.ts';
+
+test('it reads each caller token, the Apps and the repos', () => {
+  const parsed = parseInstallEnv(buildMockInstallEnv('/data'));
+
+  expect(parsed).toStrictEqual({
+    kind: 'ok',
+    config: {
+      dataFolder: '/data',
+      port: 0,
+      repos: ['acme/widgets', 'acme/gadgets'],
+      path: '/usr/local/bin:/usr/bin:/bin',
+      callerTokens: {
+        owner: 'owner-token-1111',
+        'lead-agent': 'lead-agent-token-2222',
+        deploy: 'deploy-token-3333',
+      },
+      githubApp: { id: 424_242, privateKey: 'app-private-key-4444' },
+      pathsToken: 'paths-token-5555',
+      claudeToken: 'claude-token-6666',
+      noslopApp: {
+        id: '737373',
+        privateKey: 'noslop-key',
+        installationID: '818181',
+      },
+    },
+  });
+});
+
+test.each([
+  'BOXXY_OWNER_TOKEN',
+  'BOXXY_LEAD_AGENT_TOKEN',
+  'BOXXY_DEPLOY_TOKEN',
+  'BOXXY_GITHUB_APP_PRIVATE_KEY',
+  'BOXXY_PATHS_TOKEN',
+  'CLAUDE_CODE_OAUTH_TOKEN',
+  'NOSLOP_GITHUB_APP_PRIVATE_KEY',
+])('it refuses to start without %s, and names it', (variable) => {
+  const parsed = parseInstallEnv(buildMockInstallEnv('/data', { [variable]: undefined }));
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    message: `the boxxy server can't start without these variables, which are missing or empty: ${variable}`,
+  });
+});
+
+test('it names every missing variable in one message', () => {
+  const parsed = parseInstallEnv(
+    buildMockInstallEnv('/data', { BOXXY_DEPLOY_TOKEN: '', NOSLOP_GITHUB_APP_ID: undefined }),
+  );
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    message:
+      "the boxxy server can't start without these variables, which are missing or empty: BOXXY_DEPLOY_TOKEN, NOSLOP_GITHUB_APP_ID",
+  });
+});
+
+test.each([
+  ['BOXXY_PORT', 'eighty'],
+  ['BOXXY_GITHUB_APP_ID', 'zgeoff-boxxy'],
+  ['BOXXY_REPOS', 'acme/widgets,widgets'],
+])('it refuses an unreadable %s without quoting it', (variable, value) => {
+  const parsed = parseInstallEnv(buildMockInstallEnv('/data', { [variable]: value }));
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    message: `the boxxy server can't read these variables: ${variable}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas`,
+  });
+});

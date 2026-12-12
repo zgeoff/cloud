@@ -9,11 +9,8 @@ import type { Environment } from './types.ts';
 // the first atc release whose atc-gateway takes --service-token-file
 const serviceTokenRelease = '7.14.0';
 
-// the variable each client's token comes from: the boxxy server also reads its two, and nixie
-// reads its copy from its own secrets file
+// the variable each client's token comes from; nixie reads its copy from its own secrets file
 const variables = {
-  boxxy: 'BOXXY_ATC_TOKEN',
-  'boxxy-notices': 'BOXXY_ATC_NOTICE_TOKEN',
   nixie: 'NIXIE_ATC_TOKEN',
 } as const satisfies Record<ATCGatewayServiceClient, string>;
 
@@ -69,11 +66,6 @@ export function loadATCGatewayServiceTokens(
         `${entry.variable} must be atcs_ followed by 32 or more of A-Z, a-z, 0-9, _ and -, the shape of an atc service token`,
       );
     }
-  }
-
-  // atc refuses a file that holds one token twice, which stops every client of the gateway
-  if (new Set(found.map((entry) => entry.token)).size < found.length) {
-    throw new Error(`${found.map((entry) => entry.variable).join(' and ')} must differ`);
   }
 
   return Object.fromEntries(found.map((entry) => [entry.name, secret(entry.token)]));

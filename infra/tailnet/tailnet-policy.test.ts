@@ -38,6 +38,7 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
       { src: ['home-pc'], dst: ['geoffcloud'], ip: ['tcp:6443'] },
       { src: ['tag:cloud-deploy'], dst: ['geoffcloud'], ip: ['tcp:30300'] },
       { src: ['tag:cloud-deploy'], dst: ['imp-geoffcloud'], ip: ['tcp:443'] },
+      { src: ['tag:boxxy-deploy'], dst: ['geoffcloud'], ip: ['tcp:30090'] },
     ],
     ssh: [
       {
@@ -75,6 +76,50 @@ test('it lets tag:cloud-deploy reach only the k3s API, Grafana and impd', () => 
   ]);
 
   expect(sshToDeploy).toStrictEqual([]);
+});
+
+// hq's deploy job puts each version on the boxxy server through the server's own NodePort; its
+// runner gets nothing else, and no SSH rule names it
+test("it lets tag:boxxy-deploy reach only the boxxy server's NodePort on the host", () => {
+  const fromDeploy = tailnetPolicy.grants.filter((grant) => grant.src.includes('tag:boxxy-deploy'));
+  const sshToDeploy = tailnetPolicy.ssh.filter((rule) => rule.dst.includes('tag:boxxy-deploy'));
+
+  expect({ fromDeploy, sshToDeploy }).toStrictEqual({
+    fromDeploy: [{ src: ['tag:boxxy-deploy'], dst: ['geoffcloud'], ip: ['tcp:30090'] }],
+    sshToDeploy: [],
+  });
+});
+
+test("it lets a tag:boxxy-deploy runner reach the boxxy server's NodePort on the host", () => {
+  const filter = buildStubTailnetFilter(tailnetPolicy);
+
+  expect(
+    filter.canConnect(
+      { ip: '100.64.0.14', roles: [], tags: ['tag:boxxy-deploy'] },
+      { ip: '100.69.47.33', roles: [], tags: ['tag:cloud'] },
+      { proto: 'tcp', port: 30_090 },
+    ),
+  ).toBe(true);
+});
+
+// nixie's Traefik serves nixie's and pepys's tailnet names on the host's 443 too, and the pepys
+// API's /rpc checks no credential
+test.each([
+  ["nixie's Traefik on geoffcloud", { ip: '100.69.47.33', roles: [], tags: ['tag:cloud'] }, 443],
+  ['the k3s API on geoffcloud', { ip: '100.69.47.33', roles: [], tags: ['tag:cloud'] }, 6443],
+  ['Grafana on geoffcloud', { ip: '100.69.47.33', roles: [], tags: ['tag:cloud'] }, 30_300],
+  ["imp's node", { ip: '100.75.9.119', roles: [], tags: ['tag:imp'] }, 443],
+  ['home-pc', { ip: '100.67.122.120', roles: ['admin', 'member'], tags: [] }, 7433],
+] as const)('it refuses a tag:boxxy-deploy runner %s', (_name, destination, port) => {
+  const filter = buildStubTailnetFilter(tailnetPolicy);
+
+  expect(
+    filter.canConnect(
+      { ip: '100.64.0.14', roles: [], tags: ['tag:boxxy-deploy'] },
+      { ip: destination.ip, roles: [...destination.roles], tags: [...destination.tags] },
+      { proto: 'tcp', port },
+    ),
+  ).toBe(false);
 });
 
 // a k3s credential copied off the host (a snapshot, a leaked kubeconfig) must not work from an

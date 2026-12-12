@@ -10,8 +10,8 @@ test('it builds the variables of one daemon and the pull credential', () => {
 });
 
 test('it applies overrides on top of the defaults', () => {
-  expect(buildMockATCGatewayEnvironment({ BOXXY_ATC_TOKEN: 'a-token' })).toMatchObject({
-    BOXXY_ATC_TOKEN: 'a-token',
+  expect(buildMockATCGatewayEnvironment({ NIXIE_ATC_TOKEN: 'a-token' })).toMatchObject({
+    NIXIE_ATC_TOKEN: 'a-token',
     GHCR_PULL_USERNAME: 'octo-puller',
   });
 });

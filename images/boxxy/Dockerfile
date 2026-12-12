@@ -1,14 +1,27 @@
-# The boxxy server image: the server compiled to one binary by `bun build --compile` from
-# deploy/boxxy/server.ts and the @boxxy/server package, on the base that images/boxxy/versions.env
-# pins, which carries git for a rules checkout, as uid 65532. The image holds no rules: the pod
-# mounts the rules sidecar's checkout at /rules. The build context holds the binary as
-# ./boxxy-server, which scripts/write-boxxy-image-context.sh writes; nothing is downloaded inside
-# the build.
+# The boxxy server image: the server install from deploy/boxxy, run by Bun from source with its
+# node_modules, on the Debian Bun base that images/boxxy/versions.env pins, as uid 65532. It
+# carries git, which both workers fetch their mirrors with, a shell for the agent's Bash tool,
+# noslop for the review process, and Codex, the model noslop reviews with. The build context comes
+# from scripts/write-boxxy-image-context.sh; only git and its certificates install inside the
+# build.
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
-COPY --chmod=0555 boxxy-server /usr/local/bin/boxxy-server
-# the pod mounts the configuration file here from a ConfigMap, and the volume for the store at /data
-ENV BOXXY_CONFIG=/etc/boxxy/config.json
-USER 65532
-EXPOSE 8090 8091
-ENTRYPOINT ["/usr/local/bin/boxxy-server"]
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+COPY --chmod=a=rX codex/ /opt/codex/
+RUN ln -s /opt/codex/bin/codex /usr/local/bin/codex
+COPY --chmod=a=rX noslop/ /opt/noslop/
+COPY --chmod=0555 noslop.sh /usr/local/bin/noslop
+COPY --chmod=a=rX server/ /opt/boxxy/
+# The pod mounts the volume at /data, which holds the store, the JSONL files, the workers' folders
+# and each tool's home. The root is read-only, so Bun keeps no transpiler cache, and the server's
+# own HOME is the writable /tmp.
+ENV BOXXY_DATA=/data \
+    BOXXY_PORT=8090 \
+    HOME=/tmp \
+    BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+USER 65532:65532
+WORKDIR /opt/boxxy
+EXPOSE 8090
+ENTRYPOINT ["bun", "/opt/boxxy/server.ts"]

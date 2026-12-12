@@ -13,6 +13,12 @@
     "rig.config.ts",
     "ci-config.test.ts"
   ],
-  // the pepys deployment installs and type-checks on its own (deploy/pepys/package.json)
-  "exclude": ["node_modules", "bower_components", "jspm_packages", "deploy/pepys/**"]
+  // the pepys deployment and the boxxy server install each install and type-check on their own
+  "exclude": [
+    "node_modules",
+    "bower_components",
+    "jspm_packages",
+    "deploy/pepys/**",
+    "deploy/boxxy/**"
+  ]
 }

@@ -7,7 +7,6 @@ import type { Provider } from '@pulumi/kubernetes';
 import type { Output } from '@pulumi/pulumi';
 import { secret } from '@pulumi/pulumi';
 import { atcGatewayPaths } from './atc-gateway-paths.ts';
-import { boxxyDoorPaths } from './boxxy-door-paths.ts';
 import type { TunnelRoute } from './build-tunnel-ingresses.ts';
 import type { GatewayIngress, ImpdMCPIngress, SignInIngress } from './build-tunnel-route-specs.ts';
 import { createCloudflared } from './create-cloudflared.ts';
@@ -18,8 +17,7 @@ import { pepysAPIPaths } from './pepys-api-paths.ts';
 
 export { cloudflaredNames } from './cloudflared-names.ts';
 
-// made before the cluster, so the sidecar in the gateway's pod, or in the boxxy server's, gets the
-// tunnel's token
+// made before the cluster, so the sidecar in the gateway's pod gets the tunnel's token
 export { createSidecarTunnel } from './create-sidecar-tunnel.ts';
 
 interface IngressInputs {
@@ -36,10 +34,6 @@ interface IngressInputs {
 
   // set only with the gateway
   readonly atcTunnel: SidecarTunnel | undefined;
-
-  // set only with the boxxy server's public door, with the door's own tunnel
-  readonly boxxyDoorHostname?: string | undefined;
-  readonly boxxyTunnel?: SidecarTunnel | undefined;
 
   // impd's public MCP route and the tunnel whose connector runs on the host
   readonly impdMCPHostname?: string | undefined;
@@ -60,8 +54,6 @@ interface IngressOutputs {
   readonly tunnelConfigVersion: Output<number>;
   readonly atcTunnelConfigVersion?: Output<number>;
   readonly atcURL?: Output<string>;
-  readonly boxxyDoorConfigVersion?: Output<number>;
-  readonly boxxyDoorURL?: Output<string>;
   readonly impdMCPConfigVersion?: Output<number>;
   readonly impdMCPURL?: Output<string>;
   readonly filesURL?: Output<string>;
@@ -88,9 +80,7 @@ export function createIngress(inputs: IngressInputs): IngressOutputs {
   }
 
   const identityProviderID =
-    inputs.atcRoute === undefined &&
-    inputs.pepysAPIRoute === undefined &&
-    inputs.boxxyDoorHostname === undefined
+    inputs.atcRoute === undefined && inputs.pepysAPIRoute === undefined
       ? undefined
       : createOneTimePin(inputs.accountID);
 
@@ -99,7 +89,6 @@ export function createIngress(inputs: IngressInputs): IngressOutputs {
     zoneID: inputs.zoneID,
     tunnelID: tunnel.id,
     gateway: createGatewayIngress(inputs, identityProviderID),
-    boxxyDoor: createBoxxyDoorIngress(inputs, identityProviderID),
     impdMCP: createImpdMCPIngress(inputs),
     files: inputs.filesRoute,
     pepys: inputs.pepysRoute,
@@ -113,10 +102,6 @@ export function createIngress(inputs: IngressInputs): IngressOutputs {
       ? {}
       : { atcTunnelConfigVersion: routes.atcConfigVersion }),
     ...(routes.atcURL === undefined ? {} : { atcURL: routes.atcURL }),
-    ...(routes.boxxyDoorConfigVersion === undefined
-      ? {}
-      : { boxxyDoorConfigVersion: routes.boxxyDoorConfigVersion }),
-    ...(routes.boxxyDoorURL === undefined ? {} : { boxxyDoorURL: routes.boxxyDoorURL }),
     ...(routes.impdMCPConfigVersion === undefined
       ? {}
       : { impdMCPConfigVersion: routes.impdMCPConfigVersion }),
@@ -170,42 +155,6 @@ function createGatewayIngress(
       displayName: 'atc gateway',
       hostname: atcRoute.hostname,
       browserPaths: atcGatewayPaths.browser,
-      identityProviderID,
-      ownerEmail,
-    }),
-  };
-}
-
-// the boxxy server deploys only beside the gateway, so its door shares the gateway's owner address
-function createBoxxyDoorIngress(
-  inputs: IngressInputs,
-  identityProviderID: Output<string> | undefined,
-): GatewayIngress | undefined {
-  const hostname = inputs.boxxyDoorHostname;
-  const ownerEmail = inputs.ownerEmail;
-  const boxxyTunnel = inputs.boxxyTunnel;
-
-  if (hostname === undefined || identityProviderID === undefined) {
-    return undefined;
-  }
-
-  if (ownerEmail === undefined) {
-    throw new Error("the boxxy door's route has no owner address for its Access policy");
-  }
-
-  if (boxxyTunnel === undefined) {
-    throw new Error("the boxxy door's route has no boxxy tunnel");
-  }
-
-  return {
-    hostname,
-    tunnelID: boxxyTunnel.tunnelID,
-    access: createOwnerAccess({
-      accountID: inputs.accountID,
-      resourceName: 'boxxy-door',
-      displayName: 'boxxy door',
-      hostname,
-      browserPaths: boxxyDoorPaths.browser,
       identityProviderID,
       ownerEmail,
     }),

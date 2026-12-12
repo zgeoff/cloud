@@ -38,19 +38,11 @@ const k3s =
         provider: createClusterProvider('geoffcloud', { kubeconfig: inputs.cluster.kubeconfig }),
       };
 
-// the atc tunnel's connector runs in the gateway's pod, and the boxxy door tunnel's in the boxxy
-// server's, so each tunnel comes before the cluster
+// the atc tunnel's connector runs in the gateway's pod, so the tunnel comes before the cluster
 const atcTunnel =
   k3s?.inputs.atcGateway === undefined
     ? undefined
     : createSidecarTunnel(accountID, { resourceName: 'atc', tunnelName: 'geoff-cloud-atc' });
-
-const boxxyDoor = k3s?.inputs.boxxy?.config.publicDoor;
-
-const boxxyTunnel =
-  boxxyDoor === undefined
-    ? undefined
-    : createSidecarTunnel(accountID, { resourceName: 'boxxy', tunnelName: 'geoff-cloud-boxxy' });
 
 // impd's public MCP route has a tunnel of its own, whose connector is a service on the host, not a
 // pod: the host reads its token from the stack output, so the name resolves to Cloudflare
@@ -75,7 +67,6 @@ const workloads =
         ...(k3s.inputs.files === undefined ? {} : { files: k3s.inputs.files }),
         ...(k3s.inputs.pepys === undefined ? {} : { pepys: k3s.inputs.pepys }),
         ...(k3s.inputs.boxxy === undefined ? {} : { boxxy: k3s.inputs.boxxy }),
-        ...(boxxyTunnel === undefined ? {} : { boxxyDoorTunnelToken: boxxyTunnel.tunnelToken }),
         ...(impd === undefined ? {} : { impdTrustDocument: impd.identityTrustDocument }),
         zoneID: edge.zoneID,
         kubeconfig: secret(k3s.inputs.kubeconfig),
@@ -88,8 +79,6 @@ const ingress = createIngress({
   atcRoute: workloads?.atcGatewayRoute,
   ownerEmail: k3s?.inputs.atcGateway?.secrets.ownerEmail,
   atcTunnel,
-  boxxyDoorHostname: boxxyDoor === undefined ? undefined : new URL(boxxyDoor.publicURL).hostname,
-  boxxyTunnel,
   impdMCPHostname: readImpdMCPHostname(),
   impdMCPTunnel,
   filesRoute: workloads?.filesRoute,
@@ -101,8 +90,6 @@ export const tunnelToken = ingress.tunnelToken;
 export const tunnelConfigVersion = ingress.tunnelConfigVersion;
 export const atcTunnelConfigVersion = ingress.atcTunnelConfigVersion;
 export const atcURL = ingress.atcURL;
-export const boxxyDoorConfigVersion = ingress.boxxyDoorConfigVersion;
-export const boxxyDoorURL = ingress.boxxyDoorURL;
 export const impdMCPTunnelToken = impdMCPTunnel.tunnelToken;
 export const impdMCPConfigVersion = ingress.impdMCPConfigVersion;
 export const impdMCPURL = ingress.impdMCPURL;
@@ -114,6 +101,7 @@ export const onePasswordConnectServiceURL = workloads?.onePasswordConnectService
 export const atcGatewayServiceURL = workloads?.atcGatewayServiceURL;
 export const nixieURL = workloads?.nixieURL;
 export const pepysTailnetURL = workloads?.pepysTailnetURL;
+export const boxxyTailnetURL = workloads?.boxxyTailnetURL;
 
 const observability = await createObservability({
   accountID,
@@ -127,7 +115,6 @@ const observability = await createObservability({
           alertWebhook: k3s.inputs.alertWebhook,
           atcDaemons: buildATCDaemonEndpoints(k3s.inputs.atcGateway?.config),
           nixieReadinessURL: workloads?.nixieReadinessURL,
-          boxxyRulesSync: workloads?.boxxyServiceURL !== undefined,
         },
 });
 

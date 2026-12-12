@@ -482,19 +482,15 @@ coding:
     defaultTarget: home-pc/cloud
     agent: claude
 
-# outside MCP servers, each through its public door (docs/reference/exposure.md: boxxy-door,
-# pepys-api, impd-mcp). Each client ID is a public client that `boxxy auth clients add`,
-# `pepys-api clients add` and `impz oauth client add` made for nixie, with nixie's one OAuth return
-# as its redirect URI. A new server waits on Geoff's approval in Proposals, then a sign-in from
-# Settings → MCP servers. Since nixie 0.128.0 each tool is available at its first listing, and the
-# allow rules in zgeoff/nixie-definitions' rules/mcp-servers.yaml run every tool of boxxy, pepys and
-# impz without asking, because Geoff limits each server through its OAuth scopes
+# outside MCP servers, each through its public door (docs/reference/exposure.md: pepys-api,
+# impd-mcp). Each client ID is a public client that `pepys-api clients add` and
+# `impz oauth client add` made for nixie, with nixie's one OAuth return as its redirect URI. A new
+# server waits on Geoff's approval in Proposals, then a sign-in from Settings → MCP servers. Since
+# nixie 0.128.0 each tool is available at its first listing, and the allow rules in
+# zgeoff/nixie-definitions' rules/mcp-servers.yaml run every tool of pepys and impz without asking,
+# because Geoff limits each server through its OAuth scopes
 mcp:
   servers:
-    boxxy:
-      url: https://boxxy.geoff.cloud/mcp
-      clientID: Hd2bCvpKbDt8t3sKlde97Jc44nprlNN1
-      scope: read write offline_access
     pepys:
       url: https://pepys.geoff.cloud/mcp
       clientID: mizWGGRbQIZVD6puahvNdlL7C8TUpCaB

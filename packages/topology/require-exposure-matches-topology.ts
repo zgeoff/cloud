@@ -19,6 +19,11 @@ const constantPorts = [
   },
   { entry: 'k3s-api', constant: 'k3s.apiPort', read: (topology: Topology) => topology.k3s.apiPort },
   {
+    entry: 'boxxy-server',
+    constant: 'boxxy.serverNodePort',
+    read: (topology: Topology) => topology.boxxy.serverNodePort,
+  },
+  {
     entry: 'grafana',
     constant: 'k3s.grafanaNodePort',
     read: (topology: Topology) => topology.k3s.grafanaNodePort,
