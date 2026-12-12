@@ -35,6 +35,14 @@ test('it accepts registry ports that equal their constants', () => {
             reason: 'the cluster API',
           },
           {
+            name: 'boxxy-server',
+            kind: 'host-port',
+            protocol: 'tcp',
+            port: 30_090,
+            scope: 'tailnet',
+            reason: 'the boxxy server',
+          },
+          {
             name: 'grafana',
             kind: 'host-port',
             protocol: 'tcp',
@@ -90,9 +98,9 @@ test('it accepts registry ports that equal their constants', () => {
         pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
         boxxy: {
           workerClusterIP: '10.43.0.80',
-          ownerPort: 8090,
+          serverPort: 8090,
+          serverNodePort: 30_090,
           workerPort: 8091,
-          doorPort: 8092,
           brokerHost: 'boxxy.imp.internal',
         },
         gitMirror: {
@@ -138,6 +146,14 @@ test('it names a git-mirror entry whose address differs from its constant', () =
             port: 6443,
             scope: 'tailnet',
             reason: 'the cluster API',
+          },
+          {
+            name: 'boxxy-server',
+            kind: 'host-port',
+            protocol: 'tcp',
+            port: 30_090,
+            scope: 'tailnet',
+            reason: 'the boxxy server',
           },
           {
             name: 'grafana',
@@ -195,9 +211,9 @@ test('it names a git-mirror entry whose address differs from its constant', () =
         pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
         boxxy: {
           workerClusterIP: '10.43.0.80',
-          ownerPort: 8090,
+          serverPort: 8090,
+          serverNodePort: 30_090,
           workerPort: 8091,
-          doorPort: 8092,
           brokerHost: 'boxxy.imp.internal',
         },
         gitMirror: {
@@ -287,9 +303,9 @@ test('it names every registry port that differs from its constant, and a missing
         pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
         boxxy: {
           workerClusterIP: '10.43.0.80',
-          ownerPort: 8090,
+          serverPort: 8090,
+          serverNodePort: 30_090,
           workerPort: 8091,
-          doorPort: 8092,
           brokerHost: 'boxxy.imp.internal',
         },
         gitMirror: {
@@ -306,6 +322,7 @@ test('it names every registry port that differs from its constant, and a missing
     'exposure entry tailscale has port 41642, but tailnet.directPort is 41641\n' +
       'exposure entry git-mirror has port undefined, but gitMirror.port is 9418\n' +
       'exposure entry k3s-api has port 6444, but k3s.apiPort is 6443\n' +
+      'exposure entry boxxy-server has port undefined, but boxxy.serverNodePort is 30090\n' +
       'exposure entry grafana has port undefined, but k3s.grafanaNodePort is 30300',
   );
 });

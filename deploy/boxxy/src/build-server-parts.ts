@@ -1,0 +1,74 @@
+import { github } from '@boxxy/github/server';
+import { reporterJsonl } from '@boxxy/reporter-jsonl/server';
+import type { ServerParts } from '@boxxy/server';
+import { createBunBundler, tokenAuth } from '@boxxy/server/adapters';
+import { sinkJsonl } from '@boxxy/sink-jsonl/server';
+import { workerAgentSdk } from '@boxxy/worker-agent-sdk/server';
+import { workerProcess } from '@boxxy/worker-process/server';
+import { buildNoslopReviewBody } from '@zgeoff/boxxy-noslop/server';
+import { paths } from '@zgeoff/boxxy-paths/server';
+import type { InstallPaths } from './build-install-paths.ts';
+import { agentName, agentSteps, agentTools } from './constants.ts';
+import { makeLivePutKeeper } from './make-live-put-keeper.ts';
+import { refuseDeployBeyondPut } from './refuse-deploy-beyond-put.ts';
+import type { InstallConfig } from './types.ts';
+
+export interface ServerPartsInputs {
+  readonly config: InstallConfig;
+  readonly paths: InstallPaths;
+  readonly store: ServerParts['store'];
+
+  // each plug-in hq's deployment imports, by package name, to its declaration entry's file
+  readonly pluginEntries: ReadonlyMap<string, string>;
+  readonly fetch: typeof globalThis.fetch;
+}
+
+// Every part the server starts with. Drafts stay refused: the host gives an evaluator no sandbox
+// of its own. The agent and noslop each get only the environment named here.
+export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
+  const config = inputs.config;
+
+  const noslopReviewBody = buildNoslopReviewBody({
+    env: {
+      PATH: config.path,
+      HOME: inputs.paths.noslopHome,
+      CODEX_HOME: inputs.paths.codexHome,
+      NOSLOP_GITHUB_APP_ID: config.noslopApp.id,
+      NOSLOP_GITHUB_APP_PRIVATE_KEY: config.noslopApp.privateKey,
+      NOSLOP_GITHUB_APP_INSTALLATION_ID: config.noslopApp.installationID,
+    },
+  });
+
+  return {
+    config: { hostname: '0.0.0.0', port: config.port, drafts: 'refused' },
+    store: inputs.store,
+    bundler: createBunBundler({ plugins: inputs.pluginEntries }),
+    middleware: [
+      tokenAuth({ tokens: config.callerTokens }),
+      refuseDeployBeyondPut,
+      makeLivePutKeeper(inputs.paths.livePut),
+    ],
+    plugins: [
+      workerAgentSdk({
+        root: inputs.paths.agentRoot,
+        agents: {
+          [agentName]: {
+            env: {
+              PATH: config.path,
+              HOME: inputs.paths.agentHome,
+              CLAUDE_CODE_OAUTH_TOKEN: config.claudeToken,
+            },
+            tools: agentTools,
+            steps: agentSteps,
+            repos: config.repos,
+          },
+        },
+      }),
+      workerProcess({ root: inputs.paths.processRoot, processes: [noslopReviewBody] }),
+      github({ app: config.githubApp, repos: config.repos, fetch: inputs.fetch }),
+      paths({ token: config.pathsToken }),
+      reporterJsonl({ path: inputs.paths.reports }),
+      sinkJsonl({ path: inputs.paths.record }),
+    ],
+  };
+}

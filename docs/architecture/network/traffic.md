@@ -48,18 +48,18 @@ preview tunnel routes only `/webhook`, and the listener requires a signed POST. 
 the ingest paths marked public and the API's MCP and OAuth endpoints. Keep the API's `/rpc` off that
 tunnel because the API does not check a credential there.
 
-The atc gateway and boxxy public door have separate connectors beside their workloads and receive
-tunnel requests over pod loopback. The gateway also serves in-cluster callers, so keep its trust of
-forwarded client addresses restricted to loopback. impd has a separate connector on the VM, which
-reaches the public MCP listener published on host loopback. The host skips that connector until its
-tunnel token exists. Keep the public MCP listener separate from impd's private API.
+The atc gateway has a separate connector beside it and receives tunnel requests over pod loopback.
+The gateway also serves in-cluster callers, so keep its trust of forwarded client addresses
+restricted to loopback. impd has a separate connector on the VM, which reaches the public MCP
+listener published on host loopback. The host skips that connector until its tunnel token exists.
+Keep the public MCP listener separate from impd's private API.
 
 Cloudflared uses the first matching rule and returns `404` when none matches. Anchor any path
 pattern at both ends. Keep the gateway's `/rpc/<procedure>` rule restricted to its permitted path
 segments. Cloudflared validates Cloudflare Access tokens on the owner-only browser sign-in routes
-for the gateway, boxxy and Pepys. Each service checks requests to its machine routes. impd handles
-its own sign-in. Pulumi requires the owner's address for an Access-protected route and a tunnel for
-a dedicated route.
+for the gateway and Pepys. Each service checks requests to its machine routes. impd handles its own
+sign-in. Pulumi requires the owner's address for an Access-protected route and a tunnel for a
+dedicated route.
 
 ## Tailnet ingress and host ports
 
@@ -71,6 +71,12 @@ whole hostname, including `/rpc`. On the forwarder hostname, Traefik accepts onl
 `/forwarded/v1/logs` and limits body size and concurrent requests. When you change the Kubernetes
 rule that admits Traefik to the ingest port, keep the path restriction in Traefik.
 
+Traefik also serves `boxxy-api.geoff.cloud` and sends every path to the boxxy server. The `boxxy`
+Service is a NodePort too, 30090, which k3s binds to the VM's tailnet address only. hq's deploy job
+calls the server there, from a GitHub runner on the tailnet. The server's ingress policy admits
+Traefik's pods and the tailnet's address range to its port, because kube-router filters a NodePort's
+traffic before kube-proxy masquerades it.
+
 impd publishes DNS-only A records for `dash.impz.geoff.cloud` and `*.impz.geoff.cloud` at imp-host's
 separate tailnet address. imp-host serves the dashboard and routes each guest hostname to that
 guest's web service. Keep the bare `impz.geoff.cloud` on Pulumi's public tunnel. When a preview can
@@ -81,7 +87,10 @@ Tailscale grants add access. The production apply runner and `home-pc` can reach
 API port over TCP through explicit grants. The broad member grant excludes TCP on that port. The
 runner also has grants for Grafana and impd HTTPS. Kube-proxy restricts Grafana's NodePort to
 tailnet destination addresses because destination translation sends those packets through
-forwarding, outside the host's input rules. Tailscale SSH to the cloud host requires an admin.
+forwarding, outside the host's input rules. hq's deploy runner joins as `tag:boxxy-deploy`, through
+a federated identity of its own, so no key for the tag is stored anywhere. Its one grant is the
+boxxy NodePort. It never gets the host's 443, because a grant can't tell apart the names that
+Traefik serves on one port. Tailscale SSH to the cloud host requires an admin.
 
 ## Host firewall and pod policies
 
@@ -111,14 +120,14 @@ namespace and pod selectors in the same peer when both must match.
 ## Guest traffic and bridge relays
 
 The imp forwarding rules block connections initiated from the Podman bridge to the k3s pod and
-Service ranges. For a granted request to 1Password Connect, Pepys ingest or the boxxy worker, the
-broker connects to a relay on the VM's Podman bridge address. The relay opens a new TCP connection
-from the host to a fixed ClusterIP. Keep those Service addresses stable. k3s admits traffic from its
-own node ahead of pod ingress policies, so the relay still works where a direct pod connection would
-be refused. Keep the boxxy worker relay separate from the owner listener, which takes no token. The
-Git mirror serves guests inside imp-host's network, through a port that impd admits with
-`IMP_HOST_TCP_PORTS`. See [Git clone sources](../compute/git-clone-sources.md) for when a session
-uses that path.
+Service ranges. For a granted request to 1Password Connect or Pepys ingest, the broker connects to a
+relay on the VM's Podman bridge address. The relay opens a new TCP connection from the host to a
+fixed ClusterIP. Keep those Service addresses stable. k3s admits traffic from its own node ahead of
+pod ingress policies, so the relay still works where a direct pod connection would be refused. The
+host runs the first boxxy server's worker relay, though no Service answers on its ClusterIP; it
+stays until the change that removes the first server's worker path. The Git mirror serves guests
+inside imp-host's network, through a port that impd admits with `IMP_HOST_TCP_PORTS`. See
+[Git clone sources](../compute/git-clone-sources.md) for when a session uses that path.
 
 The bridge firewall rules can match imp-host's source subnet. Guest traffic that imp-host
 masquerades can appear to come from the broker. For preview guests, impd's `public` egress policy

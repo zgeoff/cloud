@@ -1,6 +1,5 @@
 import type { Output } from '@pulumi/pulumi';
 import { buildATCTunnelIngresses } from './build-atc-tunnel-ingresses.ts';
-import { buildBoxxyDoorIngresses } from './build-boxxy-door-ingresses.ts';
 import { buildImpdMCPIngresses } from './build-impd-mcp-ingresses.ts';
 import { buildPepysAPIRoutes } from './build-pepys-api-routes.ts';
 import { buildPreviewWebhookRoute } from './build-preview-webhook-route.ts';
@@ -43,14 +42,12 @@ export interface TunnelRouteSpecs {
   readonly pepysRecord?: TunnelRecordSpec;
   readonly pepysAPIRecord?: TunnelRecordSpec;
   readonly atc?: SidecarTunnelSpec;
-  readonly boxxyDoor?: SidecarTunnelSpec;
   readonly impdMCP?: SidecarTunnelSpec;
 }
 
 // each route is unset while its service does not run
 interface ServiceRoutes {
   readonly gateway?: GatewayIngress | undefined;
-  readonly boxxyDoor?: GatewayIngress | undefined;
   readonly files?: TunnelRoute | undefined;
   readonly pepys?: TunnelRoute | undefined;
   readonly pepysAPI?: SignInIngress | undefined;
@@ -62,7 +59,6 @@ export function buildTunnelRouteSpecs(
   routes: ServiceRoutes,
 ): TunnelRouteSpecs {
   const gateway = routes.gateway;
-  const boxxyDoor = routes.boxxyDoor;
   const files = routes.files;
   const pepys = routes.pepys;
   const pepysAPI = routes.pepysAPI;
@@ -92,14 +88,6 @@ export function buildTunnelRouteSpecs(
           atc: {
             ingresses: buildATCTunnelIngresses(gateway.hostname, gateway.access),
             record: { hostname: gateway.hostname, tunnelID: gateway.tunnelID },
-          },
-        }),
-    ...(boxxyDoor === undefined
-      ? {}
-      : {
-          boxxyDoor: {
-            ingresses: buildBoxxyDoorIngresses(boxxyDoor.hostname, boxxyDoor.access),
-            record: { hostname: boxxyDoor.hostname, tunnelID: boxxyDoor.tunnelID },
           },
         }),
     ...(impdMCP === undefined

@@ -75,7 +75,7 @@
       "scope": "host",
       "interface": "podman0",
       "admission": true,
-      "reason": "imp-host's containers reach the boxxy worker Service through the host's relay, which inet cloud_host admits from podman0's subnet only"
+      "reason": "The first boxxy server's worker relay, which inet cloud_host admits from podman0's subnet only. No Service answers on its ClusterIP, and nothing uses it"
     },
     {
       "name": "preview-link",
@@ -126,6 +126,14 @@
       "reason": "nixie's pod dials the model gateway's control relay on the host's tailnet address, and inet cloud_host admits only pod addresses on cni0; the relay dials the control listener on the host's loopback, and the gateway refuses every call without its bearer token"
     },
     {
+      "name": "boxxy-server",
+      "kind": "host-port",
+      "protocol": "tcp",
+      "port": 30090,
+      "scope": "tailnet",
+      "reason": "The boxxy server's NodePort, which k3s binds to the tailnet range only. It serves the server alone, so the tailnet policy grants hq's deploy job this port and no other. The server checks each caller's bearer token"
+    },
+    {
       "name": "grafana",
       "kind": "host-port",
       "protocol": "tcp",
@@ -139,7 +147,7 @@
       "protocol": "tcp",
       "port": 443,
       "scope": "tailnet",
-      "reason": "nixie's Traefik ingress, which holds the host port on the host's tailnet address only and serves the Ingress objects of the nixie and pepys namespaces: nixie.geoff.cloud, pepys-api.geoff.cloud and pepys-forwarder.geoff.cloud point at that address"
+      "reason": "nixie's Traefik ingress, which holds the host port on the host's tailnet address only and serves the Ingress objects of the nixie, pepys and boxxy namespaces. nixie.geoff.cloud, pepys-api.geoff.cloud, pepys-forwarder.geoff.cloud and boxxy-api.geoff.cloud point at that address"
     },
     {
       "name": "impd-mcp-listener",
@@ -174,14 +182,6 @@
       "scope": "public",
       "reason": "The atc gateway's MCP and OAuth endpoints for remote MCP clients",
       "auth": "The gateway's own OAuth 2.1 server authenticates every MCP call, and an owner-only Cloudflare Access login fronts its sign-in pages"
-    },
-    {
-      "name": "boxxy-door",
-      "kind": "tunnel-hostname",
-      "hostname": "boxxy.geoff.cloud",
-      "scope": "public",
-      "reason": "The boxxy server's public door: the owner's MCP tools and their OAuth endpoints, for the owner's hosted assistant, which cannot reach the private owner listener",
-      "auth": "The server's own OAuth server authenticates every MCP call with a scoped token, and an owner-only Cloudflare Access login fronts its sign-in pages"
     },
     {
       "name": "preview-webhook-route",
@@ -229,6 +229,13 @@
       "hostname": "pepys-api.geoff.cloud",
       "scope": "tailnet",
       "reason": "The pepys API's every path, /rpc included, for the owner's tailnet devices. nixie's Traefik serves it on the host's tailnet address, and /rpc checks no credential, so the name stays off the tunnels"
+    },
+    {
+      "name": "boxxy-api-tailnet",
+      "kind": "tailnet-hostname",
+      "hostname": "boxxy-api.geoff.cloud",
+      "scope": "tailnet",
+      "reason": "The boxxy server's /rpc, for the owner and the owner's lead agent. nixie's Traefik serves it on the host's tailnet address. hq's deploy job reaches the server through its NodePort (boxxy-server) and never through this name. The server checks each caller's bearer token, and the name stays off the tunnels"
     },
     {
       "name": "pepys-forwarder-tailnet",

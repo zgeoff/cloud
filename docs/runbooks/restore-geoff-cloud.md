@@ -211,9 +211,9 @@ covers.
    [build](./agent-image.md#stage-the-build-token) and [preview](./preview.md#set-the-service-up)
    credentials. Restore the atc daemon bearer from `cloud` to the encrypted bind before running
    `bun scripts/install-atc-gateway-credentials.ts`. Restore
-   [the git clone credential](./boxxy.md#add-a-repository) before starting the daemon. On home-pc,
-   update the existing cloud target credential source if its token changed. If the source uses a
-   systemd credential, update the unit's source file and restart the daemon. Check
+   [the git clone credential](./boxxy.md#the-daemons-clone-token) before starting the daemon. On
+   home-pc, update the existing cloud target credential source if its token changed. If the source
+   uses a systemd credential, update the unit's source file and restart the daemon. Check
    [nixie's impd token](./nixie.md#mint-nixies-impd-token) before applying workloads and retain its
    original `deployment_key`. Restore the model gateway's
    [control token](./model-gateway.md#set-up-the-control-token) and
@@ -254,7 +254,7 @@ covers.
    [atc gateway](./atc-gateway.md#restore-gateway-state), [Boxxy](./boxxy.md#restore-from-a-backup),
    [files](./files.md#restore-the-live-claim) and [nixie](./nixie.md#restore-from-a-backup) restore
    procedures. Use the original nixie deployment key. Reapply any access revocations made after the
-   selected backups. Expect gateway sign-in, a known Boxxy task, a known file download and verified
+   selected backups. Expect gateway sign-in, a known Boxxy item, a known file download and verified
    nixie records while nixie is paused. Get the owner's approval before resuming nixie.
 2. Pause ingest and backups before you [restore the event log](./pepys.md#restore-the-event-log)
    because live ingest can overwrite recovered events. Expect a known event to replay into the query

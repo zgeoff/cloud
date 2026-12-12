@@ -1,0 +1,33 @@
+// The server install's configuration, read once at start-up, each secret as its plain value.
+export interface InstallConfig {
+  // the volume that holds the store, the JSONL files, the workers' folders and each home folder
+  readonly dataFolder: string;
+
+  // 0 takes a free port
+  readonly port: number;
+
+  // the repos, as owner/name, that the merge job may write to and the agent may run in
+  readonly repos: readonly string[];
+
+  // the server's own PATH, which the agent and noslop get too
+  readonly path: string;
+
+  // each caller's name, as hq's flows know the owner and his lead agent, and its token
+  readonly callerTokens: Readonly<Record<'owner' | 'lead-agent' | 'deploy', string>>;
+
+  // the zgeoff-boxxy App, which merges
+  readonly githubApp: { readonly id: number; readonly privateKey: string };
+
+  // a read-only token for the changed-paths function
+  readonly pathsToken: string;
+
+  // the Claude setup token of the agent's sessions
+  readonly claudeToken: string;
+
+  // the noslop App's keys, which noslop posts its review with
+  readonly noslopApp: {
+    readonly id: string;
+    readonly privateKey: string;
+    readonly installationID: string;
+  };
+}

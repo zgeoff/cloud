@@ -53,6 +53,7 @@
     "check:pepys-deployment": "cd deploy/pepys && bun install --frozen-lockfile && bun run typecheck",
     "check:pepys-api-binary": "bun deploy/pepys/check-api-binary.ts",
     "test:boxxy-image": "bash images/boxxy/run-image-tests.sh",
+    "check:boxxy-install": "cd deploy/boxxy && bun install --frozen-lockfile && bun run typecheck && bun test",
     "test:agent-image": "docker build -t cloud/agent-image images/agent && bun scripts/check-agent-image.ts --docker cloud/agent-image && bash scripts/run-bats.sh agent-image",
     "typecheck": "bun run sdk:build && tsrs --fast -p tsconfig.json --noEmit && tsrs --fast -p workers/health-check/tsconfig.json --noEmit",
     "format": "oxfmt . && format-codemod --quiet .",
@@ -132,10 +133,6 @@
     "check:alerts": "bun scripts/install-alert-tools.ts && bash scripts/run-bats.sh alert-rules",
     "ci:publish-agent-image": "bun scripts/publish-image.ts agent",
     "test:alert-rules": "rig alert-rules"
-  },
-  "dependencies": {
-    "@boxxy/server": "0.3.14",
-    "@pepys/kit": "0.1.1"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",

@@ -10,7 +10,8 @@ that manages its lifecycle. The broker adds credentials to outbound guest reques
 covers the request.
 
 The atc gateway accepts calls that manage coding sessions. Nixie runs conversations and tasks, Boxxy
-coordinates coding work, and Pepys turns events into records the owner can query.
+runs hq's work items through the flows that hq's deployment declares, and Pepys turns events into
+records the owner can query.
 
 ## Request paths
 
@@ -24,12 +25,13 @@ flowchart LR
     Tunnel --> Preview[Preview webhook]
     Client --> Sidecars[Workload tunnels]
     Sidecars --> Gateway[atc gateway]
-    Sidecars --> Boxxy[Boxxy public listener]
     Client --> HostTunnel[Host tunnel]
     HostTunnel --> MCP[impd public listener]
     Owner[Owner on the tailnet] --> Traefik
     Traefik --> Nixie
     Traefik --> API
+    Traefik --> Boxxy
+    DeployJob[hq's deploy job on the tailnet] -->|NodePort| Boxxy
     Traefik -->|Forwarder logs| Ingest
     Owner --> Link[Preview link]
     Link -->|Redirect to running guest| GuestProxy[impd guest proxy]
@@ -37,7 +39,7 @@ flowchart LR
 ```
 
 Register each tunnel hostname as public in the exposure registry for Pulumi. Check callers
-separately. Cloudflare Access gates public browser sign-in for atc, Boxxy and Pepys. Those services
+separately. Cloudflare Access gates public browser sign-in for atc and Pepys. Those services
 authorize public MCP calls at their origins, and impd handles its own OAuth. Keep Pepys `/rpc`
 private because it has no credential check. Both webhook origins verify GitHub's signature. The file
 API checks role tokens. GitHub can show uploads using public file URLs. See
@@ -65,7 +67,6 @@ flowchart TB
             Broker
             Guests[Firecracker guests]
         end
-        Boxxy --> Gateway
         Gateway --> ATC
         ATC --> Impd
         Nixie -->|impd tailnet address| Impd
@@ -78,13 +79,13 @@ flowchart TB
 ```
 
 Keep the cluster and guest networks apart. The host drops forwarded traffic from pod interfaces to
-the Podman subnet and from the imp bridge to cluster ranges. The broker reaches 1Password Connect,
-Pepys ingest and the Boxxy worker Service through host relays. When you change a listener or relay,
-update the shared topology and exposure registry so the firewall permits the caller's route to the
-origin. See [traffic](network/traffic.md) for the network boundaries and relay paths.
+the Podman subnet and from the imp bridge to cluster ranges. The broker reaches 1Password Connect
+and Pepys ingest through host relays. When you change a listener or relay, update the shared
+topology and exposure registry so the firewall permits the caller's route to the origin. See
+[traffic](network/traffic.md) for the network boundaries and relay paths.
 
-Pepys and Boxxy verify guest identity on their ingest and worker routes. Pulumi refuses to deploy
-either without the trust document that carries impd's verification keys.
+Pepys verifies guest identity on its ingest route. Pulumi refuses to deploy it without the trust
+document that carries impd's verification keys.
 
 The atc daemon prepares the workspace for a [coding session](compute/coding-sessions.md). The
 [Git mirror service](compute/git-clone-sources.md) returns a clone source for a public repository
@@ -108,9 +109,9 @@ on the host.
 
 Pepys writes [events](data/event-ingest-and-queries.md) to an S2 log backed by Garage object
 storage. The Pepys processor and query API share a pod so the API can read the store that the
-processor builds from the log. Boxxy stores work state in SQLite and sends facts to Pepys. The file
-service backs up [upload bytes and SQLite records](data/uploaded-files.md) together because it needs
-both to serve an upload.
+processor builds from the log. Boxxy stores work state in SQLite. The file service backs up
+[upload bytes and SQLite records](data/uploaded-files.md) together because it needs both to serve an
+upload.
 
 Keep one writer per store when changing how the atc gateway, Boxxy, Pepys or the file service rolls
 out. When serving MCP, the gateway and Pepys API keep OAuth state on persistent volumes so pod

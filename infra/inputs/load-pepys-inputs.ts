@@ -1,11 +1,11 @@
 import { secret } from '@pulumi/pulumi';
 import type { Output } from '@pulumi/pulumi';
-import { exposure } from '@zgeoff/cloud-topology';
 import { z } from 'zod';
 import { findVariable } from './find-variable.ts';
 import { parseStackObject } from './parse-stack-object.ts';
 import { requireGeoffCloudHostname } from './require-geoff-cloud-hostname.ts';
 import { requireGHCRPullCredential } from './require-ghcr-pull-credential.ts';
+import { requireListedTailnetHostname } from './require-listed-tailnet-hostname.ts';
 import { requirePinnedImage } from './require-pinned-image.ts';
 import { requireVariable } from './require-variable.ts';
 import type { Environment, PepysBackupInputs, PepysInputs, StackConfig } from './types.ts';
@@ -163,18 +163,6 @@ function requireTailnetHostname(
   }
 
   requireListedTailnetHostname('pepys.tailnetHostname', tailnetHostname);
-}
-
-function requireListedTailnetHostname(key: string, hostname: string): void {
-  const isListed = exposure.entries.some(
-    (entry) => entry.kind === 'tailnet-hostname' && entry.hostname === hostname,
-  );
-
-  if (!isListed) {
-    throw new Error(
-      `stack config "${key}" needs a tailnet-hostname entry for ${hostname} in packages/topology/exposure.json`,
-    );
-  }
 }
 
 interface PepysHostnames {

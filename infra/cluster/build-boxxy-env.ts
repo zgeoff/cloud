@@ -1,0 +1,24 @@
+import type { Output } from '@pulumi/pulumi';
+import type { BoxxyInputs } from '../inputs/index.ts';
+
+// The server install's variables, by the name it reads each one (deploy/boxxy), for the pod's one
+// Secret. The image sets BOXXY_DATA, BOXXY_PORT and PATH.
+export function buildBoxxyEnv(
+  inputs: Pick<BoxxyInputs, 'config' | 'secrets'>,
+): Record<string, string | Output<string>> {
+  const secrets = inputs.secrets;
+
+  return {
+    BOXXY_REPOS: inputs.config.repos.join(','),
+    BOXXY_OWNER_TOKEN: secrets.callerTokens.owner,
+    BOXXY_LEAD_AGENT_TOKEN: secrets.callerTokens.leadAgent,
+    BOXXY_DEPLOY_TOKEN: secrets.callerTokens.deploy,
+    BOXXY_GITHUB_APP_ID: secrets.githubApp.appID,
+    BOXXY_GITHUB_APP_PRIVATE_KEY: secrets.githubApp.privateKey,
+    BOXXY_PATHS_TOKEN: secrets.pathsToken,
+    CLAUDE_CODE_OAUTH_TOKEN: secrets.claudeToken,
+    NOSLOP_GITHUB_APP_ID: secrets.noslopApp.appID,
+    NOSLOP_GITHUB_APP_PRIVATE_KEY: secrets.noslopApp.privateKey,
+    NOSLOP_GITHUB_APP_INSTALLATION_ID: secrets.noslopApp.installationID,
+  };
+}

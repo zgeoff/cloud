@@ -41,9 +41,9 @@ test('it accepts a complete topology as given', () => {
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
       workerClusterIP: '10.43.0.80',
-      ownerPort: 8090,
+      serverPort: 8090,
+      serverNodePort: 30_090,
       workerPort: 8091,
-      doorPort: 8092,
       brokerHost: 'boxxy.imp.internal',
     },
     gitMirror: {
@@ -97,9 +97,9 @@ test('it rejects a key that the schema does not name', () => {
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
       workerClusterIP: '10.43.0.80',
-      ownerPort: 8090,
+      serverPort: 8090,
+      serverNodePort: 30_090,
       workerPort: 8091,
-      doorPort: 8092,
       brokerHost: 'boxxy.imp.internal',
     },
     gitMirror: {
@@ -153,9 +153,9 @@ test('it rejects a port outside 1 to 65535', () => {
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
       workerClusterIP: '10.43.0.80',
-      ownerPort: 8090,
+      serverPort: 8090,
+      serverNodePort: 30_090,
       workerPort: 8091,
-      doorPort: 8092,
       brokerHost: 'boxxy.imp.internal',
     },
     gitMirror: {
@@ -209,9 +209,9 @@ test('it rejects a tag without the tag: prefix', () => {
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
       workerClusterIP: '10.43.0.80',
-      ownerPort: 8090,
+      serverPort: 8090,
+      serverNodePort: 30_090,
       workerPort: 8091,
-      doorPort: 8092,
       brokerHost: 'boxxy.imp.internal',
     },
     gitMirror: {
@@ -265,9 +265,9 @@ test('it rejects a CIDR without its prefix length', () => {
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
       workerClusterIP: '10.43.0.80',
-      ownerPort: 8090,
+      serverPort: 8090,
+      serverNodePort: 30_090,
       workerPort: 8091,
-      doorPort: 8092,
       brokerHost: 'boxxy.imp.internal',
     },
     gitMirror: {
@@ -321,9 +321,9 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
       workerClusterIP: '10.43.0.80',
-      ownerPort: 8090,
+      serverPort: 8090,
+      serverNodePort: 30_090,
       workerPort: 8091,
-      doorPort: 8092,
       brokerHost: 'boxxy.imp.internal',
     },
     gitMirror: {

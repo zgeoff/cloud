@@ -1,0 +1,25 @@
+{
+  "name": "@zgeoff/cloud-boxxy-server",
+  "private": true,
+  "description": "The boxxy server install that the cloud-boxxy image runs, installed on its own, apart from the repo's workspaces",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsrs --fast -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@boxxy/github": "0.9.8",
+    "@boxxy/reporter-jsonl": "0.9.8",
+    "@boxxy/server": "0.9.8",
+    "@boxxy/sink-jsonl": "0.9.8",
+    "@boxxy/worker-agent-sdk": "0.9.8",
+    "@boxxy/worker-process": "0.9.8",
+    "@zgeoff/boxxy-noslop": "0.0.0",
+    "@zgeoff/boxxy-paths": "0.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "tiny-invariant": "1.3.3",
+    "tsrs": "0.25.0-ts7.1.0-beta",
+    "typescript": "7.0.2"
+  }
+}
