@@ -63,6 +63,13 @@ credential, though none is set in its own environment. The owner accepts this un
 outside the pod. See [Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that
 hold each credential.
 
+The boxxy pod runs with no seccomp profile, in a namespace that enforces the `privileged` Pod
+Security level, so that bubblewrap can create user namespaces. Code in the pod can therefore make
+every system call the kernel allows a non-root user, which widens what it can do to the host's
+kernel. The owner accepts this so that drafts can run sandboxed later. The server refuses drafts
+until the install can wrap each evaluator, as
+[Operate Boxxy](../../runbooks/boxxy.md#how-the-server-runs) explains.
+
 k3s issues tokens for the `nixie-verify` service account, whose role permits specific workload reads
 and a GET through the Kubernetes Service proxy. The API server strips the Kubernetes bearer before
 proxying. Nixie still requires its own session token for protected API calls.

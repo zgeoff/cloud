@@ -15,7 +15,9 @@ library, with the SQLite store at `/data/store.db`, the bundler, the built-in pl
 `worker-agent-sdk`, `worker-process`, `github`, `reporter-jsonl` and `sink-jsonl`, and hq's plug-ins
 `@zgeoff/boxxy-noslop` and `@zgeoff/boxxy-paths`. It refuses to start, naming each variable, when
 one it needs is missing, before it writes anything to the volume. The server refuses drafts, so
-every version arrives through `versions.put`.
+every version arrives through `versions.put`. Drafts stay refused until the install can wrap each
+draft's evaluator in a bubblewrap sandbox: `@boxxy/server` spawns the evaluator itself, and no
+release yet lets the install wrap that command.
 
 The server keeps its live version in memory only. The install keeps the input of the last passing
 `versions.put` in `/data/live-put.json` and puts it again at each start, so a restart or a new image
@@ -35,9 +37,21 @@ pod can still read the server's own variables, as
 [identity and credentials](../architecture/network/identity-and-credentials.md#owner-and-service-access)
 explains. noslop reviews each pull request through the Codex CLI and posts as the noslop App.
 
-The image builds on the Debian Bun base that `images/boxxy/versions.env` pins, with git, noslop and
-the Codex CLI added, and runs `bun /opt/boxxy/server.ts` as uid 65532 on a read-only root. The pod
-writes to `/data` and to a disk-backed `/tmp`.
+The image builds on the Debian Bun base that `images/boxxy/versions.env` pins, with git, noslop, the
+Codex CLI and bubblewrap added, and runs `bun /opt/boxxy/server.ts` as uid 65532 on a read-only
+root. The pod writes to `/data` and to a disk-backed `/tmp`.
+
+The `boxxy` namespace enforces the `privileged` Pod Security level, and the pod runs with an
+`Unconfined` seccomp profile, because bubblewrap needs user namespaces. The runtime's default
+seccomp profile refuses a user namespace to a process without `CAP_SYS_ADMIN`, and the `baseline`
+level that the other namespaces enforce refuses an `Unconfined` profile. The container keeps its
+non-root user, read-only root, dropped capabilities and no privilege escalation. To check that the
+pod can sandbox a process, run these in the pod, and expect both to exit 0:
+
+```bash
+bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev true
+unshare -rn true
+```
 
 The first boxxy server's worker path stays until a later change removes it, and the server here
 never uses it. That path is the host's `boxxy-worker-relay`, impd's `boxxy` secret, the
