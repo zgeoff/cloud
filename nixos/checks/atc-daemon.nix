@@ -503,7 +503,7 @@ let
         '';
     }
     {
-      title = "it links geoffcloud a config.json whose target names the agent image and its atc, boots each imp elastic at 1024 MiB up to 3072 MiB, and rebinds a session whose profiles changed, whose claude and boxxy sign in through the broker profiles, whose pepys-telemetry profile alone turns on telemetry and sets no variable, whose entries set no OpenTelemetry variable, whose boxxy loads the hook plug-in, the boxxy profile and the codex sign-in and commits as the owner, whose codex signs in through the ChatGPT subscription and selects the pepys-telemetry profile, whose claude, boxxy and boxxy-review turn the Artifact tool off in settings and env, whose boxxy-review loads the plug-in and takes the read-only clone token as its one GitHub profile, whose boxxy and nixie service clients may use the target, which clones its workspaces from the socket of the git mirror, and which gets the verify upload address and the op:// reference of the upload token";
+      title = "it links geoffcloud a config.json whose target names the agent image and its atc, boots each imp elastic at 1024 MiB up to 3072 MiB, and rebinds a session whose profiles changed, whose claude and boxxy sign in through the broker profiles, whose pepys-telemetry profile alone turns on telemetry and sets no variable, whose entries set no OpenTelemetry variable, whose boxxy loads the hook plug-in, the boxxy profile and the codex sign-in and commits as the owner, whose codex signs in through the ChatGPT subscription and selects the pepys-telemetry profile, whose claude, boxxy and boxxy-review turn the Artifact tool off in settings and env, whose boxxy-review loads the plug-in and takes the read-only clone token as its one GitHub profile, whose boxxy-build and boxxy-read load no plug-in and take no boxxy profile, the build entry with the github profile and the commit identity of the owner and the read entry with the read-only clone token, whose boxxy and nixie service clients may use the target, which clones its workspaces from the socket of the git mirror, and which gets the verify upload address and the op:// reference of the upload token";
       script = ''
         jq -S . > expected <<'EOF'
         {
@@ -522,6 +522,36 @@ let
                 "GIT_AUTHOR_NAME": "zgeoff",
                 "GIT_COMMITTER_EMAIL": "3013783+zgeoff@users.noreply.github.com",
                 "GIT_COMMITTER_NAME": "zgeoff"
+              },
+              "kind": "claude",
+              "settings": { "enableArtifact": false, "permissions": { "deny": ["Artifact"] } }
+            },
+            "boxxy-build": {
+              "auth": {
+                "mcpServers": { "linear": { "profile": "linear", "url": "https://mcp.linear.app/mcp" } },
+                "profiles": ["claude", "github", "linear", "op-connect", "pepys-telemetry", "codex"]
+              },
+              "env": {
+                "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
+                "CLOUD_FILES_TOKEN_REF": "op://imp/files-upload-token/credential",
+                "CLOUD_FILES_URL": "https://files.geoff.cloud/api/files",
+                "GIT_AUTHOR_EMAIL": "3013783+zgeoff@users.noreply.github.com",
+                "GIT_AUTHOR_NAME": "zgeoff",
+                "GIT_COMMITTER_EMAIL": "3013783+zgeoff@users.noreply.github.com",
+                "GIT_COMMITTER_NAME": "zgeoff"
+              },
+              "kind": "claude",
+              "settings": { "enableArtifact": false, "permissions": { "deny": ["Artifact"] } }
+            },
+            "boxxy-read": {
+              "auth": {
+                "mcpServers": { "linear": { "profile": "linear", "url": "https://mcp.linear.app/mcp" } },
+                "profiles": ["claude", "github-review", "linear", "op-connect", "pepys-telemetry"]
+              },
+              "env": {
+                "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
+                "CLOUD_FILES_TOKEN_REF": "op://imp/files-upload-token/credential",
+                "CLOUD_FILES_URL": "https://files.geoff.cloud/api/files"
               },
               "kind": "claude",
               "settings": { "enableArtifact": false, "permissions": { "deny": ["Artifact"] } }

@@ -55,6 +55,7 @@ in
   };
   # how long the host has run an older system or imp than the latest green main build
   services.host-build-lag.enable = true;
+  services.boxxy-skills.enable = true;
   # builds and checks the agent image of each commit on main that changes images/agent
   # (docs/runbooks/agent-image.md). Its impd token sits on host-secrets, staged by the runbook;
   # until it exists, the unit is skipped.
@@ -714,6 +715,38 @@ in
             GIT_COMMITTER_NAME = "zgeoff";
             GIT_COMMITTER_EMAIL = "3013783+zgeoff@users.noreply.github.com";
           };
+        };
+        # the agents that hq's recipes run on the boxxy server's atc plug-in: triage runs as
+        # boxxy-read and every other agent recipe as boxxy-build. Neither takes the boxxy profile,
+        # which reaches the old server's worker listener, and neither takes the hook plug-in args,
+        # which post to it. boxxy-build pushes its branch and opens the pull request through the
+        # github profile; boxxy-read swaps it for the read-only github-review profile.
+        boxxy-build = {
+          kind = "claude";
+          auth = claudeAuth // {
+            profiles = claudeProfiles ++ [ "codex" ];
+          };
+          settings = noArtifactSettings;
+          env = claudeEnv // {
+            GIT_AUTHOR_NAME = "zgeoff";
+            GIT_AUTHOR_EMAIL = "3013783+zgeoff@users.noreply.github.com";
+            GIT_COMMITTER_NAME = "zgeoff";
+            GIT_COMMITTER_EMAIL = "3013783+zgeoff@users.noreply.github.com";
+          };
+        };
+        boxxy-read = {
+          kind = "claude";
+          auth = claudeAuth // {
+            profiles = [
+              "claude"
+              "github-review"
+              "linear"
+              "op-connect"
+              "pepys-telemetry"
+            ];
+          };
+          settings = noArtifactSettings;
+          env = claudeEnv;
         };
         # a review session of the boxxy server: it runs noslop's command on the pull request and
         # sends the result as its close-out. It alone takes github-review, the read-only clone
