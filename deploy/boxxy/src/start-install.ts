@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import type { RunningServer } from '@boxxy/server';
+import type { RunningServer, ServerConfig } from '@boxxy/server';
 import { startServer } from '@boxxy/server';
 import { openSQLiteStore } from '@boxxy/server/adapters';
 import { buildInstallPaths } from './build-install-paths.ts';
@@ -19,6 +19,10 @@ export interface StartInstallDependencies {
 
   // the folder the plug-ins resolve from, which holds the install's node_modules
   readonly installFolder: string;
+
+  // the command each evaluator runs under; the image passes the bwrap sandbox, and a test on a
+  // host with no bwrap passes none
+  readonly evaluatorCommandPrefix?: ServerConfig['evaluatorCommandPrefix'];
 }
 
 // Starts the server with every part the install picks, or refuses with a message that names each
@@ -55,6 +59,7 @@ export async function startInstall(
       store,
       pluginEntries,
       fetch: dependencies.fetch,
+      evaluatorCommandPrefix: dependencies.evaluatorCommandPrefix,
     }),
   );
 

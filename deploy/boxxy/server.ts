@@ -1,10 +1,15 @@
 import type { RunningServer } from '@boxxy/server';
+import { buildEvaluatorCommandPrefix } from './src/build-evaluator-command-prefix.ts';
 import { startInstall } from './src/start-install.ts';
 
 // The cloud-boxxy image's entry: the owner's server install of @boxxy/server, run by Bun from
 // this folder and its node_modules. It reads its configuration and secrets from the environment,
 // and exits 1 with a message that names each missing variable, never a value.
-const started = await startInstall(process.env, { fetch, installFolder: import.meta.dir });
+const started = await startInstall(process.env, {
+  fetch,
+  installFolder: import.meta.dir,
+  evaluatorCommandPrefix: buildEvaluatorCommandPrefix(import.meta.dir),
+});
 
 if (started.kind === 'refused') {
   console.error(started.message);

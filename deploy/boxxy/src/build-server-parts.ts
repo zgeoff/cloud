@@ -21,11 +21,12 @@ export interface ServerPartsInputs {
   // each plug-in hq's deployment imports, by package name, to its declaration entry's file
   readonly pluginEntries: ReadonlyMap<string, string>;
   readonly fetch: typeof globalThis.fetch;
+  readonly evaluatorCommandPrefix: ServerParts['config']['evaluatorCommandPrefix'];
 }
 
-// Every part the server starts with. Drafts stay refused: the server spawns each evaluator itself,
-// so the install can't wrap it in a sandbox. The agent and noslop each get only the environment
-// named here.
+// Every part the server starts with. It accepts drafts, because the image's entry passes the bwrap
+// sandbox that each evaluator runs under. The agent and noslop each get only the environment named
+// here.
 export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
   const config = inputs.config;
 
@@ -41,7 +42,14 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
   });
 
   return {
-    config: { hostname: '0.0.0.0', port: config.port, drafts: 'refused' },
+    config: {
+      hostname: '0.0.0.0',
+      port: config.port,
+      drafts: 'accepted',
+      ...(inputs.evaluatorCommandPrefix && {
+        evaluatorCommandPrefix: inputs.evaluatorCommandPrefix,
+      }),
+    },
     store: inputs.store,
     bundler: createBunBundler({ plugins: inputs.pluginEntries }),
     middleware: [
