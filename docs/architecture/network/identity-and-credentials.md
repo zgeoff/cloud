@@ -57,9 +57,11 @@ the owner's lead agent and hq's deploy job. The server refuses a call with no to
 one, and refuses the deploy job's token every procedure but `versions.put`. Pulumi refuses two
 callers with the same token. Every agent session, process step and review runs as the server's own
 user in its pod, so any code there, including the deployment code that the evaluator runs, can read
-the server's variables through `/proc/1/environ`. Those hold the caller tokens, both GitHub App keys
-and the Claude token. The owner accepts this until agent steps run outside the pod. See
-[Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that hold each credential.
+the server's variables through `/proc/1/environ`. Those hold the caller tokens, the keys of both
+GitHub Apps, the changed-paths GitHub token and the Claude token. So an agent session can reach a
+GitHub credential, though none is set in its own environment. The owner accepts this until agent
+steps run outside the pod. See [Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the
+items that hold each credential.
 
 k3s issues tokens for the `nixie-verify` service account, whose role permits specific workload reads
 and a GET through the Kubernetes Service proxy. The API server strips the Kubernetes bearer before

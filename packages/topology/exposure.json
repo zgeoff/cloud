@@ -75,7 +75,7 @@
       "scope": "host",
       "interface": "podman0",
       "admission": true,
-      "reason": "imp-host's containers reach the boxxy worker Service through the host's relay, which inet cloud_host admits from podman0's subnet only"
+      "reason": "The first boxxy server's worker relay, which inet cloud_host admits from podman0's subnet only. No Service answers on its ClusterIP, and nothing uses it"
     },
     {
       "name": "preview-link",
@@ -235,7 +235,7 @@
       "kind": "tailnet-hostname",
       "hostname": "boxxy-api.geoff.cloud",
       "scope": "tailnet",
-      "reason": "The boxxy server's /rpc, for the owner, the owner's lead agent and hq's deploy job. nixie's Traefik serves it on the host's tailnet address, and hq's deploy job reaches the server through its NodePort instead (boxxy-server). The server checks each caller's bearer token, and the name stays off the tunnels"
+      "reason": "The boxxy server's /rpc, for the owner and the owner's lead agent. nixie's Traefik serves it on the host's tailnet address. hq's deploy job reaches the server through its NodePort (boxxy-server) and never through this name. The server checks each caller's bearer token, and the name stays off the tunnels"
     },
     {
       "name": "pepys-forwarder-tailnet",

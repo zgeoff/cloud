@@ -254,7 +254,7 @@ covers.
    [atc gateway](./atc-gateway.md#restore-gateway-state), [Boxxy](./boxxy.md#restore-from-a-backup),
    [files](./files.md#restore-the-live-claim) and [nixie](./nixie.md#restore-from-a-backup) restore
    procedures. Use the original nixie deployment key. Reapply any access revocations made after the
-   selected backups. Expect gateway sign-in, a known Boxxy task, a known file download and verified
+   selected backups. Expect gateway sign-in, a known Boxxy item, a known file download and verified
    nixie records while nixie is paused. Get the owner's approval before resuming nixie.
 2. Pause ingest and backups before you [restore the event log](./pepys.md#restore-the-event-log)
    because live ingest can overwrite recovered events. Expect a known event to replay into the query

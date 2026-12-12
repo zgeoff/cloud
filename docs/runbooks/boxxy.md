@@ -29,9 +29,11 @@ WebFetch and WebSearch, for the steps triage, design and build, and the repos in
 first.
 
 The `boxxy` agent's sessions run through the Claude Agent SDK in the pod, on a copy of a Claude
-slot's setup token, with no GitHub credential. An agent step that needs GitHub, such as a push,
-fails and holds its item until agent steps run outside the pod. noslop reviews each pull request
-through the Codex CLI and posts as the noslop App.
+slot's setup token. Their environment holds no GitHub credential, so an agent step that needs
+GitHub, such as a push, fails and holds its item until agent steps run outside the pod. Code in the
+pod can still read the server's own variables, as
+[identity and credentials](../architecture/network/identity-and-credentials.md#owner-and-service-access)
+says. noslop reviews each pull request through the Codex CLI and posts as the noslop App.
 
 The image builds on the Debian Bun base that `images/boxxy/versions.env` pins, with git, noslop and
 the Codex CLI added, and runs `bun /opt/boxxy/server.ts` as uid 65532 on a read-only root. The pod
@@ -51,7 +53,7 @@ never uses it. That path is the host's `boxxy-worker-relay`, impd's `boxxy` secr
 | `boxxy-deploy-token`      | the deploy job's bearer token                                                                                                       | Pulumi, hq's `release` secret |
 | `boxxy-claude-token`      | a copy of the Claude setup token in `fleet/claude-setup-token-2`                                                                    | Pulumi                        |
 | `boxxy-github-app`        | the boxxy App's `app-id` and `private-key`                                                                                          | Pulumi                        |
-| `boxxy-github-token`      | the read-only token for the changed-paths function and atc's clones                                                                 | Pulumi, impd                  |
+| `boxxy-github-token`      | the read-only token for the changed-paths function, atc's clones and the first server's `boxxy-review` agent                        | Pulumi, impd, the host        |
 | `noslop-github-app`       | the noslop App's `app-id`, `private-key` and `installation-id`                                                                      | Pulumi                        |
 | `boxxy-worker-token`      | the first server's worker token, which impd's broker adds to an imp's calls to `boxxy.imp.internal`; the server here never reads it | Pulumi, impd                  |
 | `boxxy-restic`            | the restic repository's password                                                                                                    | Pulumi, the backup            |
@@ -112,7 +114,8 @@ NodePort. That tag reaches no other port.
    `bun run check:boxxy-install` and `bun run test:boxxy-image`. Expect both to pass.
 2. Merge the change. The `store-images` job of the `Main` run publishes the new image, and the run
    opens a pull request that pins its digest. Merge that pull request: the `release` job of its run
-   rolls `boxxy-0`. The server is down for the restart.
+   rolls `boxxy-0`. The server is down for the restart. Expect the `release` job to pass and
+   `boxxy-0` to run the new image.
 3. When the guard holds the pin's run, answer it as
    [answer a held run](./prod-apply.md#answer-a-held-run) says.
 
@@ -180,6 +183,8 @@ ssh root@geoffcloud k3s kubectl -n boxxy create job --from=cronjob/boxxy-backup 
 ssh root@geoffcloud k3s kubectl -n boxxy logs -f job/<job-name>
 ```
 
+Take `<job-name>` from the `job.batch/<job-name> created` line that the first command prints.
+
 Expect the log to end with restic's retention table and `snapshot <id> saved` above it.
 
 ## Restore from a backup
@@ -199,7 +204,10 @@ server recorded after the snapshot is lost. Back up first if that state still ma
 
    Expect `pod/boxxy-0 condition met`.
 
-2. Restore. Set `args: ["ls"]` in the Job to list the snapshots first, and `SNAPSHOT` to pick one:
+2. Restore. To list the snapshots first, set `args: ["ls"]` in a copy of
+   `deploy/boxxy/restore-job.yaml`, and create that copy. To restore a snapshot other than the
+   latest, set the Job's `SNAPSHOT` variable to its ID. Take `<job-name>` from the line that
+   `create` prints:
 
    ```bash
    ssh root@geoffcloud k3s kubectl create -f - < deploy/boxxy/restore-job.yaml
@@ -214,3 +222,6 @@ server recorded after the snapshot is lost. Back up first if that state still ma
    ssh root@geoffcloud k3s kubectl -n boxxy scale statefulset/boxxy --replicas=1
    ssh root@geoffcloud k3s kubectl -n boxxy rollout status statefulset/boxxy --timeout=300s
    ```
+
+   Expect the rollout to report complete, and a [call](#call-the-server) to `item list` to show the
+   snapshot's items.
