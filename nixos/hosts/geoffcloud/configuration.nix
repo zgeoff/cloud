@@ -945,12 +945,14 @@ in
       # puts in each request's path
       routes = {
         fable-5-2 = anthropic "claude-fable-5-2" fable52;
+        # the same model on nixie's loop harness, at the same prices
+        fable-5-2-loop = anthropic "claude-fable-5-2" fable52;
         fable-5-1 = anthropic "claude-fable-5-1" fable51;
         opus-5-5 = anthropic "claude-opus-5-5" opus55;
         opus-4-6 = anthropic "claude-opus-4-6" opus4;
         opus-4-5 = anthropic "claude-opus-4-5" opus4;
         sonnet-5-5 = anthropic "claude-sonnet-5-5" sonnet55;
-        # the checker's profile, which has no prices in nixie's config
+        # no role uses it: nixie has no checker role, and its config lists no profile of this ID
         sonnet-5-5-high = anthropic "claude-sonnet-5-5" sonnet55;
         haiku-5-5 = anthropic "claude-haiku-5-5" haiku55;
         # no role uses it, but nixie's config still lists it, and with no prices there
