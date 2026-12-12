@@ -27,7 +27,7 @@ config:
     backupImage: ghcr.io/zgeoff/nixie-backup:0.158.0@sha256:7e62fbf6d77656b7ff79d0dde5655bacab57f8425e5580af00afa3eb155d821a
     hostname: nixie.geoff.cloud
   geoff-cloud:files:
-    image: ghcr.io/zgeoff/cloud-files:93ad9e02b6ea1b18fbf4d74ab3971558393c0e84@sha256:3d09b38f8ca650d7e1e63d759d6d22754aa4576c6e389642afbcc547c338961e
+    image: ghcr.io/zgeoff/cloud-files:8a6f1ae27fed06fff74c501d1adb1f30b2b2bb52@sha256:1fe427e3038d37769dbbc1b5ae0c2fc467145fec7d4221eed19143288709436e
     hostname: files.geoff.cloud
     agentTokenDigests:
       atc: e7029a3548b85f37a6f74abc94f0c64d37daa573fc2e85f2b39f447a17489784
@@ -54,7 +54,7 @@ config:
     serviceClientDigests:
       wringer-ro: bd9b7496b91be8979ea3f37cb5cdf55b3a35bc22b154846f671bb4e31cea3689
   geoff-cloud:boxxy:
-    image: ghcr.io/zgeoff/cloud-boxxy:93ad9e02b6ea1b18fbf4d74ab3971558393c0e84@sha256:9e9b67a2bc323f17bc78dda111929c224f15ba122fe0a6282540f2c5c6df4eac
+    image: ghcr.io/zgeoff/cloud-boxxy:8a6f1ae27fed06fff74c501d1adb1f30b2b2bb52@sha256:fa82cb1beadab1f7f342c197208e26e259263e261898bd4726cfb0eca487dadc
     tailnetHostname: boxxy-api.geoff.cloud
     repos:
       - zgeoff/hq
