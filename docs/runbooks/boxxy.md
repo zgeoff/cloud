@@ -14,12 +14,12 @@ callers, and [backup and recovery](../architecture/data/backup-and-recovery.md) 
 library, with the SQLite store at `/data/store.db`, the bundler, the built-in plug-ins
 `worker-agent-sdk`, `worker-process`, `github`, `reporter-jsonl` and `sink-jsonl`, and hq's plug-ins
 `@zgeoff/boxxy-noslop` and `@zgeoff/boxxy-paths`. It refuses to start, naming each variable, when
-one it needs is missing, before it writes anything to the volume. The server accepts drafts as well
-as versions through `versions.put`. Each version's evaluator, a draft's included, runs under a
-bubblewrap sandbox that the install passes to the server. The sandbox gives the evaluator no network
-and no file but a fresh `/proc`, `/dev`, an empty `/tmp`, and read-only `/usr`, the Bun runtime and
-`/opt/boxxy`. Keep secrets out of those folders, because a draft can read every file the sandbox
-binds.
+one it needs is missing, before it writes anything to the volume. The server accepts drafts, as well
+as versions that arrive through `versions.put`. Each version's evaluator, including a draft's, runs
+in a bubblewrap sandbox that the install passes to the server. In the sandbox, the evaluator has no
+network and sees only a fresh `/proc`, `/dev`, an empty `/tmp`, and read-only `/usr`, the Bun
+runtime and `/opt/boxxy`. Keep secrets out of those folders, because a draft can read every file the
+sandbox binds.
 
 The server keeps its live version in memory only. The install keeps the input of the last passing
 `versions.put` in `/data/live-put.json` and puts it again at each start, so a restart or a new image
@@ -45,13 +45,16 @@ root. The pod writes to `/data` and to a disk-backed `/tmp`.
 
 The `boxxy` namespace enforces the `privileged` Pod Security level, and the pod runs with an
 `Unconfined` seccomp profile in its own user namespace (`hostUsers: false`), with the container's
-`/proc` unmasked. bubblewrap needs all three: the runtime's default seccomp profile refuses a user
-namespace to a process without `CAP_SYS_ADMIN`, the `baseline` level refuses both an `Unconfined`
-profile and an unmasked `/proc`, and a masked `/proc` stops bubblewrap from mounting the fresh
-`/proc` that Bun needs to start. The container keeps its non-root user, read-only root, dropped
-capabilities and no privilege escalation. To check that the pod can sandbox a process, run these in
-the pod, and expect both to exit 0. When one fails, the pod's spec or namespace level has drifted
-from the install, so check them first:
+`/proc` unmasked. bubblewrap needs the `Unconfined` profile and the unmasked `/proc`, and the pod
+needs the rest to allow them. Kubernetes unmasks `/proc` only in a pod with its own user namespace.
+The runtime's default seccomp profile refuses a user namespace to a process without `CAP_SYS_ADMIN`,
+the `baseline` level refuses both an `Unconfined` profile and an unmasked `/proc`, and a masked
+`/proc` stops bubblewrap from mounting the fresh `/proc` that Bun needs to start. The container
+keeps its non-root user, read-only root, dropped capabilities and no privilege escalation.
+
+To check that the pod can sandbox a process, run the two commands below in the pod, and expect both
+to exit 0. When one fails, check first whether the pod's spec or the namespace's level has drifted
+from the install.
 
 ```bash
 bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib64 /lib64 --dev /dev --proc /proc /usr/local/bin/bun -e 'console.log(42)'
