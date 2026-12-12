@@ -18,6 +18,27 @@ test('#buildATCGatewayServiceTokenFile names the public URL and /mcp as the reso
   });
 });
 
+test('#buildATCGatewayServiceTokenFile gives the boxxy client its four scopes and its one token, beside nixie', () => {
+  const boxxyToken = `atcs_${'c'.repeat(40)}`;
+  const nixieToken = `atcs_${'a'.repeat(40)}`;
+
+  expect(
+    JSON.parse(
+      buildATCGatewayServiceTokenFile({
+        publicURL: 'https://atc.geoff.cloud',
+        tokens: { boxxy: boxxyToken, nixie: nixieToken },
+        secretDigests: {},
+      }),
+    ),
+  ).toStrictEqual({
+    resource: 'https://atc.geoff.cloud/mcp',
+    clients: {
+      boxxy: { scopes: ['read', 'spawn', 'message', 'kill'], tokens: [boxxyToken] },
+      nixie: { scopes: ['read', 'spawn', 'message', 'kill'], tokens: [nixieToken] },
+    },
+  });
+});
+
 test('#buildATCGatewayServiceTokenFile takes the origin of a public URL with a trailing slash, as atc does', () => {
   const token = `atcs_${'a'.repeat(40)}`;
 

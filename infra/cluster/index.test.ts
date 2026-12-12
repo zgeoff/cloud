@@ -434,6 +434,7 @@ test("it refuses boxxy's tailnet hostname without nixie, whose Traefik carries t
           claudeToken: output('claude-token'),
           githubApp: { appID: output('424242'), privateKey: output('app-key') },
           pathsToken: output('paths-token'),
+          atcToken: output('atc-token'),
           noslopApp: {
             appID: output('737373'),
             privateKey: output('noslop-key'),
