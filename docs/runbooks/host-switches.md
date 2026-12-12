@@ -2,7 +2,7 @@
 
 Switch the host from a clean checkout of `main`. The switch warns and goes on when the cluster runs
 an atc gateway or a nixie that the new host can't speak, or when the activation stops or restarts
-k3s, so expect downtime until the cluster catches up. Copy impd's database before changing imp. See
+k3s. Expect downtime until the cluster catches up. Copy impd's database before changing imp. See
 [how host switches work](../architecture/deployment/host-switches.md).
 
 ## Prepare and switch
@@ -14,9 +14,9 @@ To test NixOS on a pushed branch before merging, run
    the [release bump](./release-check.md#review-a-bump) pins the NixOS module, imp-host, imp-base
    and Pulumi provider to the intended release.
 
-2. The switch doesn't read the NixOS checks, so it can switch a commit whose `nixos-checks` job
-   failed. To see the job's result, find the merge's `Main` run with
-   `gh run list --workflow main.yml --branch main --event push`.
+2. Find the merge's `Main` run with `gh run list --workflow main.yml --branch main --event push`,
+   and read its `nixos-checks` job. The switch doesn't read that job, so it can switch a commit
+   whose NixOS checks failed.
 
 3. The gateway loses access to the daemon when the host runs another atc major, and nixie loses impd
    when the host runs an impd major it doesn't accept. To keep them up, roll the cluster out first.
@@ -29,8 +29,8 @@ To test NixOS on a pushed branch before merging, run
    When no nixie release accepts both impd majors, merge the nixie bump with the imp bump, and
    switch the host as soon as the `release` job of the merge's `Main` run starts its apply. The
    apply waits up to 30 minutes for the new nixie to report ready, and nixie reports ready only once
-   the host runs an impd it accepts. If the apply timed out first, recover it after the switch as
-   [a failed apply](./prod-apply.md#read-a-run) says.
+   the host runs an impd it accepts. If the apply timed out before the switch, follow the steps for
+   [a failed apply](./prod-apply.md#read-a-run) after the switch.
 
 4. An imp migration can prevent the previous impd from opening the database. Before an imp change,
    leave the old impd running and run

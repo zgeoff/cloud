@@ -38,8 +38,8 @@ can still serve requests after the workload specifies a new image. It checks bef
 again before activating because a rollout can change which images are running. When a check finds a
 mismatch, finds no pod, or can't read or identify a release, the command prints a warning that ends
 "switching anyway" and goes on. A switch past a real mismatch leaves the gateway or nixie unable to
-reach the host until the cluster catches up. A warning from a lookup that failed, such as a GitHub
-API error, says nothing about whether the releases match.
+reach the host until the cluster catches up. When a lookup fails, such as on a GitHub API error, you
+can't tell from its warning whether the releases match.
 
 For each reported gateway image, the atc major version must match the pinned daemon's atc major
 version, which defines the protocol boundary. For each reported nixie image, the command looks up

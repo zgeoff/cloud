@@ -128,8 +128,8 @@ preserves key deletions captured in that snapshot. See
 Choose versions for later deployment with [release pins](deployment/release-pins.md). Pulumi changes
 edge, tailnet, cluster and impd resources and keeps stack state in R2. The release job takes the
 production lock and applies every merged change except a tailnet policy change, which it holds for
-the owner. When you switch the host, the switch warns when the cluster can't speak the new build,
-and activates it anyway. Use [the deployed stack revision](deployment/pulumi-applies.md) and
+the owner. A host switch warns if the cluster can't speak the new build, and activates the build
+anyway. Use [the deployed stack revision](deployment/pulumi-applies.md) and
 [the deployed host revision](deployment/host-switches.md) to identify the last recorded deployments.
 Nixie's rollout waits for impd to have its [sandbox images](deployment/guest-images.md), so the
 existing pod can keep serving if the image import fails.

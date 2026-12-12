@@ -2,8 +2,8 @@
 
 The `release` job in `Main` applies eligible changes to the `prod` stack after the applicable checks
 for a push to `main` pass. It applies the code's state over whatever the live state holds, so the
-next apply overwrites drift. The guard holds a plan only when it changes the tailnet policy. After
-the apply, the job advances `deployed/prod`.
+next apply overwrites drift. The guard holds a plan only when the plan changes the tailnet policy.
+After the apply, the job advances `deployed/prod`.
 
 ```mermaid
 flowchart TD
@@ -43,19 +43,19 @@ checking nixie's API and running its doctor, so either check can fail after the 
 `bun run ci:check-prod-plan` holds a plan only when a step changes the tailnet policy: any operation
 other than a read, a refresh or no change on Tailscale's `Acl`. Have the owner review the `Acl`
 diff, because the `Acl` writes the whole policy file and can cut off access to every machine on the
-tailnet. The guard passes every other operation, deletes, replacements and unknown operations
-included, on every other resource, the VM, the cloud firewall, DNS records, tunnel configurations
-and Cloudflare Access included.
+tailnet. The guard passes every other step, including deletes, replacements and unknown operations.
+It passes steps on the VM, the cloud firewall, DNS records, tunnel configurations and Cloudflare
+Access too.
 
 Expect the apply to fail on a change to any VM input but its name, its IPv6 setting and its firewall
-group, such as its CPU count. Each of those inputs replaces the VM, and the VM sets `protect`, so
-Pulumi refuses the replacement. The VM also sets `retainOnDelete`, so a replacement without
-`protect` would leave the old VM running in Onidel.
+group, such as its CPU count. A change to any of those inputs replaces the VM, and the VM sets
+`protect`, so Pulumi refuses the replacement. The VM also sets `retainOnDelete`, so a replacement
+without `protect` would leave the old VM running in Onidel.
 
 pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. An object with a
 generated name gets a new name, so a workload can switch to the new object while the old one still
-exists. A replacement of an object with a fixed name, such as nixie's backup ConfigMap, fails on the
-taken name unless the object sets `deleteBeforeReplace`.
+exists. Set `deleteBeforeReplace` on an object with a fixed name, such as nixie's backup ConfigMap,
+or its replacement fails on the taken name.
 
 The job fails without deciding whether to apply when it cannot read the preview, when the preview
 reports an error, or when the plan has no step list, or has a step without an operation or without a
@@ -66,10 +66,10 @@ alert before failing.
 ## The refresh and the apply
 
 The job uses the JSON preview to decide whether to proceed. Wait for the guard to pass before
-running the refresh that writes state. If the job proceeds, it runs `pulumi up --skip-preview`
-against refreshed state without passing a saved plan. The job retries selected transient failures on
-previews and refreshes. Keep the apply outside that retry loop because it may have changed resources
-before failing.
+running the refresh that writes state, so a held run leaves the stack's state as it was. If the job
+proceeds, it runs `pulumi up --skip-preview` against refreshed state without passing a saved plan.
+The job retries selected transient failures on previews and refreshes. Keep the apply outside that
+retry loop because it may have changed resources before failing.
 
 `bun run drift` runs a refreshed preview that expects zero changes. The release job runs no drift
 check. The host timer runs `pulumi refresh --preview-only --expect-no-changes` against recorded

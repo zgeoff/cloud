@@ -137,12 +137,14 @@ docs/
   exact store path to the host and activate it. `--build-only` stops after the build.
 - Never use `nixos-rebuild build`, because the repo mounts read-only. Never switch by hand after a
   failed build, and never re-evaluate the flake to switch.
-- The script warns, and switches anyway, when the commit's atc daemon pin is of another atc major
-  than the running atc gateway's image, when the running nixie does not accept the commit's impd
-  major, when the commit's impd stores a secret kind its atc daemon pin does not accept, when the
-  activation would stop or restart k3s, and when it cannot read what one of those checks compares.
-  Expect downtime if the releases are incompatible or the activation stops or restarts k3s. To avoid
-  version skew, roll out a compatible gateway or nixie first when one is available.
+- The script warns, and switches anyway, in each of these cases:
+  - the commit's atc daemon pin is of another atc major than the running atc gateway's image;
+  - the running nixie does not accept the commit's impd major;
+  - the commit's impd stores a secret kind its atc daemon pin does not accept;
+  - the activation would stop or restart k3s;
+  - the script cannot read what one of those checks compares.
+- Expect downtime if the releases are incompatible or the activation stops or restarts k3s. When a
+  compatible gateway or nixie is available, roll it out first to avoid version skew.
 - The script fails the switch when nixie's `/health/ready` does not report every readiness part and
   dependency ready afterwards (an advisory part never fails it), when impd reports an artifact whose
   disk file is missing or unreadable, or when the host reserved less of its hugetlb pool than it
@@ -163,17 +165,17 @@ docs/
   test job of the run passed on `main`, over whatever the live state holds. See
   `docs/runbooks/prod-apply.md` for its runs. It applies every change, deletes and replacements
   included, except a change to the tailnet policy, which its guard holds for the owner's review of
-  the diff. It runs no drift check, so the apply reverts a change made by hand to a resource the
+  the diff. It runs no drift check, and its apply reverts a change made by hand to a resource the
   code declares. Make such a change in code. The host's scheduled drift check reports drift, but it
   skips every Onidel and Kubernetes resource, so nothing reports a hand change to one of those
   before the apply reverts it.
-- The VM sets `protect`, and a change to any VM input but its name, its IPv6 setting and its
-  firewall group replaces the VM. So such a VM change, such as a new CPU count, fails the apply.
-- pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. Pulumi generates the
-  names of nixie's Secrets, because the infra code sets no `metadata.name` on them, so their
-  replacement takes a new name. A replacement of an object whose `metadata.name` the code sets, such
-  as `nixie-backup-config`, the ConfigMap that keeps a copy of `deploy/nixie/config.yaml`, fails on
-  the taken name unless the object sets `deleteBeforeReplace: true`. For the reason, see
+- A change to any VM input but its name, its IPv6 setting and its firewall group, such as a new CPU
+  count, fails the apply. Each such change replaces the VM, and the VM sets `protect`.
+- pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. The infra code sets
+  no `metadata.name` on nixie's Secrets, so Pulumi generates their names, and each replacement takes
+  a new name. Set `deleteBeforeReplace: true` on an object whose `metadata.name` the code sets, such
+  as `nixie-backup-config`, the ConfigMap that keeps a copy of `deploy/nixie/config.yaml`. Without
+  it, the object's replacement fails on the taken name. For the reason, see
   [the plan guard](docs/architecture/deployment/pulumi-applies.md#the-plan-guard).
 - An apply, by the job or by hand, ships the images that `infra/Pulumi.prod.yaml` pins. The `Main`
   run opens a pull request that pins the files, pepys and boxxy images the run built, as
