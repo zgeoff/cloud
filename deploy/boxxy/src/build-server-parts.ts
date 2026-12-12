@@ -23,8 +23,9 @@ export interface ServerPartsInputs {
   readonly fetch: typeof globalThis.fetch;
 }
 
-// Every part the server starts with. Drafts stay refused: the host gives an evaluator no sandbox
-// of its own. The agent and noslop each get only the environment named here.
+// Every part the server starts with. Drafts stay refused: the server spawns each evaluator itself,
+// so the install can't wrap it in a sandbox. The agent and noslop each get only the environment
+// named here.
 export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
   const config = inputs.config;
 

@@ -2,9 +2,13 @@ import { expect, test } from 'bun:test';
 import { buildNamespaceMetadata } from './build-namespace-metadata.ts';
 import { clusterNamespaceNames } from './cluster-namespaces.ts';
 
-test('it gives every namespace but observability, nixie-ingress and kube-system the baseline enforce, warn and audit labels', () => {
+test('it gives every namespace but boxxy, observability, nixie-ingress and kube-system the baseline enforce, warn and audit labels', () => {
   const labelled = clusterNamespaceNames.filter(
-    (name) => name !== 'observability' && name !== 'nixie-ingress' && name !== 'kube-system',
+    (name) =>
+      name !== 'boxxy' &&
+      name !== 'observability' &&
+      name !== 'nixie-ingress' &&
+      name !== 'kube-system',
   );
 
   expect(labelled.map((name) => buildNamespaceMetadata(name))).toSatisfyAll(
@@ -22,6 +26,17 @@ test('it names a namespace and gives it the baseline enforce, warn and audit lab
       'pod-security.kubernetes.io/audit': 'baseline',
       'pod-security.kubernetes.io/enforce': 'baseline',
       'pod-security.kubernetes.io/warn': 'baseline',
+    },
+  });
+});
+
+test('it gives boxxy the privileged enforce, warn and audit labels', () => {
+  expect(buildNamespaceMetadata('boxxy')).toStrictEqual({
+    name: 'boxxy',
+    labels: {
+      'pod-security.kubernetes.io/audit': 'privileged',
+      'pod-security.kubernetes.io/enforce': 'privileged',
+      'pod-security.kubernetes.io/warn': 'privileged',
     },
   });
 });

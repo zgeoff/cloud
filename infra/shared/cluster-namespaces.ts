@@ -18,7 +18,7 @@ export type ClusterNamespace = (typeof clusterNamespaceNames)[number];
 
 interface ClusterNamespaceEntry {
   readonly owner: 'pulumi' | 'k3s';
-  readonly podSecurity: 'baseline' | 'exempt';
+  readonly podSecurity: 'baseline' | 'privileged' | 'exempt';
 
   // deny refuses the tailnet and Podman's subnet; deny-all refuses every address, so each pod
   // reaches only what a policy of its own lists
@@ -26,10 +26,11 @@ interface ClusterNamespaceEntry {
 }
 
 // exempt from Pod Security: node-exporter in observability needs hostNetwork, nixie's Traefik in
-// nixie-ingress a hostPort, and kube-system's local-path helper pods a hostPath
+// nixie-ingress a hostPort, and kube-system's local-path helper pods a hostPath. boxxy is
+// privileged: bubblewrap there needs user namespaces, which baseline's seccomp rule refuses
 export const clusterNamespaces = {
   atc: { owner: 'pulumi', podSecurity: 'baseline', egress: 'deny' },
-  boxxy: { owner: 'pulumi', podSecurity: 'baseline', egress: 'deny' },
+  boxxy: { owner: 'pulumi', podSecurity: 'privileged', egress: 'deny' },
   default: { owner: 'k3s', podSecurity: 'baseline', egress: 'deny' },
   files: { owner: 'pulumi', podSecurity: 'baseline', egress: 'deny' },
   ingress: { owner: 'pulumi', podSecurity: 'baseline', egress: 'deny' },

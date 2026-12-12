@@ -35,7 +35,10 @@ export function buildBoxxySpec(inputs: BoxxySpecInputs): input.apps.v1.StatefulS
         securityContext: {
           fsGroup: nonrootID,
           runAsNonRoot: true,
-          seccompProfile: { type: 'RuntimeDefault' },
+
+          // bubblewrap and unshare create user namespaces, which the runtime's default profile
+          // refuses to a process without CAP_SYS_ADMIN
+          seccompProfile: { type: 'Unconfined' },
         },
         automountServiceAccountToken: false,
         enableServiceLinks: false,
