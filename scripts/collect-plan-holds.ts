@@ -24,7 +24,7 @@ export function collectPlanHolds(digest: unknown): PlanHolds {
     const op = findJSONField(step, 'op');
     const urn = findJSONField(step, 'urn');
 
-    if (typeof op !== 'string' || typeof urn !== 'string') {
+    if (typeof op !== 'string' || op === '' || typeof urn !== 'string' || getURNType(urn) === '') {
       return {
         kind: 'malformed',
         reason: 'the plan holds a step without an op or a URN',

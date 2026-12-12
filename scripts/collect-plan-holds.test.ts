@@ -167,6 +167,21 @@ test.each([
     { steps: [{ op: 'update' }] },
     'the plan holds a step without an op or a URN',
   ],
+  [
+    'a blank op on the tailnet policy',
+    { steps: [{ op: '', urn: 'urn:pulumi:prod::geoff-cloud::tailscale:index/acl:Acl::tailnet' }] },
+    'the plan holds a step without an op or a URN',
+  ],
+  [
+    'a blank URN',
+    { steps: [{ op: 'update', urn: '' }] },
+    'the plan holds a step without an op or a URN',
+  ],
+  [
+    'a URN without a type',
+    { steps: [{ op: 'update', urn: 'tailnet' }] },
+    'the plan holds a step without an op or a URN',
+  ],
 ])('it reports a malformed plan with %s', (_label: string, digest: unknown, reason: string) => {
   expect(collectPlanHolds(digest)).toStrictEqual({
     kind: 'malformed',
