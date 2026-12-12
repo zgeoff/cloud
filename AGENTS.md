@@ -142,8 +142,6 @@ docs/
   major, when the commit's impd stores a secret kind its atc daemon pin does not accept, when the
   activation would stop or restart k3s, and when it cannot read what one of those checks compares.
   Expect downtime until the cluster catches up. To avoid it, roll the gateway or nixie out first.
-- The script needs no green `Main` run: it can switch a commit whose NixOS checks failed or never
-  ran. Read the `nixos-checks` job of the merge's `Main` run before you switch.
 - The script fails the switch when nixie's `/health/ready` does not report every part ready
   afterwards, when impd reports an artifact whose disk file is missing or unreadable, or when the
   host reserved less of its hugetlb pool than it configures.

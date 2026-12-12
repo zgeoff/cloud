@@ -14,9 +14,9 @@ To test NixOS on a pushed branch before merging, run
    the [release bump](./release-check.md#review-a-bump) pins the NixOS module, imp-host, imp-base
    and Pulumi provider to the intended release.
 
-2. The switch doesn't read the NixOS checks. Check the `nixos-checks` job of the merge's `Main` run
-   with `gh run list --workflow main.yml --branch main --event push`. When the job failed for a
-   fault in the commit, fix it in a pull request before you switch.
+2. The switch doesn't read the NixOS checks, so it can switch a commit whose `nixos-checks` job
+   failed. To see the job's result, find the merge's `Main` run with
+   `gh run list --workflow main.yml --branch main --event push`.
 
 3. The gateway loses access to the daemon when the host runs another atc major, and nixie loses impd
    when the host runs an impd major it doesn't accept. To keep them up, roll the cluster out first.
