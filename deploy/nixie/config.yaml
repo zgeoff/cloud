@@ -17,10 +17,25 @@ models:
     # (docs/runbooks/nixie.md). A profile holds no prices: with spendStop set, nixie refuses them,
     # and the model gateway prices each reply with the table of the route that has the profile's ID
     # (services.model-gateway in nixos/hosts/geoffcloud/configuration.nix). Each profile names its
-    # harness, the loop that runs its turns, with no default: agent-sdk, or codex for gpt-6-luna
-    # below.
+    # harness, the loop that runs its turns, with no default: agent-sdk, loop for fable-5-2-loop, or
+    # codex for gpt-6-luna below.
     #
-    # the task role's profile, also selectable for a task
+    # The conversation and task roles' profile, on nixie's own loop harness. A loop profile takes no
+    # auth_header: plan_login says the credential is a Claude plan token, which the broker sends as
+    # a bearer token, as it does for the agent-sdk profiles below.
+    fable-5-2-loop:
+      harness: loop
+      api: anthropic-messages
+      base_url: https://api.anthropic.com
+      credential: deployment:anthropic
+      plan_login: true
+      model: claude-fable-5-2
+      effort: medium
+      # nixie compacts at its threshold, 0.8 by default, of this number, so a long task compacts as
+      # it does on fable-5-2's 400k cap instead of near the model's full 1M window
+      context_window: 400000
+      cache_ttl: 1h
+    # selectable for a task
     fable-5-2:
       base_url: https://api.anthropic.com
       credential: deployment:anthropic
@@ -262,8 +277,8 @@ models:
       model: gpt-6-luna
       effort: medium
   roles:
-    conversation: fable-5-2
-    task: fable-5-2
+    conversation: fable-5-2-loop
+    task: fable-5-2-loop
     call: haiku-5-5
   # the models a started task can choose in place of the task role's profile; the conversation sees
   # each name and its description

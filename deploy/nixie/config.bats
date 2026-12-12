@@ -80,11 +80,11 @@ EOF
 
 @test "it shows the refusal of a context cap above the cli window" {
   local status=0
-  # a copy of the conversation's profile on an ID the CLI's catalog lacks, which gets the
-  # 200000-token window, with a 400000 cap
+  # a copy of the call role's profile, which runs on the Agent SDK, on an ID the CLI's catalog
+  # lacks, which gets the 200000-token window, with a 400000 cap
   (cd "$repo" && bun -e '
     const config = Bun.YAML.parse(await Bun.file("deploy/nixie/config.yaml").text());
-    const profile = config.models.profiles[config.models.roles.conversation];
+    const profile = config.models.profiles[config.models.roles.call];
     config.models.profiles["test-refused"] = { ...profile, model: "claude-test-1", context_tokens: 400000 };
     console.log(Bun.YAML.stringify(config, null, 2));
   ') > "$tree/source.yaml"
