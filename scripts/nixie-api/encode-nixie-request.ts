@@ -1,10 +1,7 @@
 import type { ContractClient, ContractInputs, ContractOutputs } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
-import {
-  StandardRPCJsonSerializer,
-  StandardRPCLinkCodec,
-  StandardRPCSerializer,
-} from '@orpc/client/standard';
+import { RPCLinkCodec } from '@orpc/client/standard';
+import { match } from 'ts-pattern';
 import { buildNixieHeaders } from '../build-nixie-headers.ts';
 
 // The procedures and their types come from nixie's contract package, so a procedure that nixie
@@ -48,8 +45,7 @@ export type NixieAnswer =
       readonly ok: false;
       readonly code: string | null;
 
-      // false when the body is no error that nixie's contract defines, for which oRPC makes the
-      // code up from the HTTP status, as for a proxy's own 401
+      // null and false when the body is no RPC error, such as a proxy's own 401
       readonly isDefined: boolean;
     };
 
@@ -58,27 +54,25 @@ interface NixieContext {
   readonly token: string | null;
 }
 
-// the procedure's path joins the base URL, so every call goes under rpc/ below the base URL's own
-// path, which a proxy such as the k3s API's service proxy puts in front of nixie's
-const codec = new StandardRPCLinkCodec<NixieContext>(
-  new StandardRPCSerializer(new StandardRPCJsonSerializer()),
-  {
-    url: (options) => new URL('rpc', toDirectoryURL(options.context.url)),
-    headers: (options) => buildNixieHeaders(options.context.token),
-  },
-);
+// oRPC's codec builds only the path, so the request joins it to the base URL's origin. The
+// procedure's path goes under rpc/ below the base URL's own path, which a proxy such as the k3s
+// API's service proxy puts in front of nixie's
+const codec = new RPCLinkCodec<NixieContext>({
+  url: (options) => toRPCPath(options.context.url),
+  headers: (options) => buildNixieHeaders(options.context.token),
+});
 
 export async function encodeNixieRequest<Procedure extends NixieProcedure>(
   request: Readonly<NixieRequest<Procedure>>,
 ): Promise<Request> {
-  const encoded = await codec.encode(request.procedure.split('/'), request.input, {
+  const encoded = await codec.encodeInput(request.input, request.procedure.split('/'), {
     context: { url: request.url, token: request.token },
     ...(request.signal === undefined ? {} : { signal: request.signal }),
   });
 
   // oRPC encodes an input with a file in it as a form, but the contract types every input that
   // these calls send as JSON
-  return new Request(encoded.url.href, {
+  return new Request(new URL(encoded.url, request.url).href, {
     method: encoded.method,
     headers: toHeaders(encoded.headers),
     body: JSON.stringify(encoded.body),
@@ -87,27 +81,38 @@ export async function encodeNixieRequest<Procedure extends NixieProcedure>(
 }
 
 export async function decodeNixieAnswer(status: number, text: string): Promise<NixieAnswer> {
-  try {
-    const output = await codec.decode({
+  const decoded = await codec
+    .decodeResponse({
       status,
       headers: {},
-      body: () => Promise.try(() => parseBody(text)),
-    });
+      resolveBody: () => Promise.try(() => parseBody(text)),
+    })
+    .catch((error: unknown) => ({ kind: 'error' as const, error }));
 
-    return { ok: true, output };
-  } catch (error) {
-    const code: unknown = error instanceof ORPCError ? error.code : null;
+  return match(decoded)
+    .with({ kind: 'output' }, (answer) => ({ ok: true as const, output: answer.output }))
+    .with({ kind: 'error' }, (answer) => toRefusal(answer.error))
+    .exhaustive();
+}
 
-    return {
-      ok: false,
-      code: typeof code === 'string' ? code : null,
-      isDefined: error instanceof ORPCError && error.defined,
-    };
-  }
+function toRPCPath(url: string): `/${string}` {
+  const base = new URL('rpc', toDirectoryURL(url));
+
+  return `/${base.pathname.slice(1)}${base.search}`;
 }
 
 function toDirectoryURL(url: string): string {
   return url.endsWith('/') ? url : `${url}/`;
+}
+
+function toRefusal(error: unknown): NixieAnswer {
+  if (!(error instanceof ORPCError)) {
+    return { ok: false, code: null, isDefined: false };
+  }
+
+  const code: unknown = error.code;
+
+  return { ok: false, code: typeof code === 'string' ? code : null, isDefined: error.defined };
 }
 
 function toHeaders(

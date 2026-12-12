@@ -47,7 +47,6 @@ test('it accepts each enrolment code once', async () => {
     json: {
       defined: true,
       code: 'ENROLMENT_CODE_INVALID',
-      status: 400,
       message: 'The enrolment code is unknown, used or lapsed',
     },
   });
@@ -161,8 +160,8 @@ test("it lists the live sessions and marks the caller's as current", async () =>
       ],
     },
     meta: [
-      [1, 'sessions', 0, 'createdAt'],
-      [1, 'sessions', 0, 'lastUsedAt'],
+      ['date', 'sessions', 0, 'createdAt'],
+      ['date', 'sessions', 0, 'lastUsedAt'],
     ],
   });
 });

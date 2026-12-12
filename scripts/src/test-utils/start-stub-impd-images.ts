@@ -34,8 +34,8 @@ type AddInput = z.infer<typeof addInputSchema>;
 const addBodySchema = z.object({ json: addInputSchema, meta: z.array(z.never()).optional() });
 
 // Routes follow imp 3.0.2's caller-contract.ts at POST <url>/rpc/<path>. The stub encodes oRPC 2's
-// body by hand, because the repo's own @orpc/client is 1.x for nixie's API: a Date's path sits in
-// `meta` under `date` (@orpc/client 2.0.0-beta.52, rpc-json-serializer.js)
+// body by hand: a Date's path sits in `meta` under `date` (@orpc/client 2.0.0-beta.52,
+// rpc-json-serializer.js)
 export function startStubImpdImages(options: Readonly<StubImpdImagesOptions>): StubImpdImages {
   const calls: string[] = [];
   const images: StubImpdImage[] = [...options.images];

@@ -52,6 +52,21 @@ test('#encodeNixieRequest builds a live/follow call with the session token', asy
   });
 });
 
+test('#encodeNixieRequest sends a call with no input without a body', async () => {
+  const request = await encodeNixieRequest({
+    url: 'https://nixie.test',
+    token: null,
+    procedure: 'sessions/list',
+    input: undefined,
+  });
+
+  expect({ method: request.method, url: request.url, body: await request.text() }).toStrictEqual({
+    method: 'POST',
+    url: 'https://nixie.test/rpc/sessions/list',
+    body: '',
+  });
+});
+
 test('#encodeNixieRequest keeps the path of a base URL that a proxy serves nixie under', async () => {
   const request = await encodeNixieRequest({
     url: 'http://127.0.0.1:41873/api/v1/namespaces/nixie/services/http:nixie:http/proxy',
@@ -84,7 +99,7 @@ test('#encodeNixieRequest builds a request that the caller can stop', async () =
 test('#decodeNixieAnswer decodes the output of a successful answer, with the types its meta names', async () => {
   const answer = await decodeNixieAnswer(
     200,
-    '{"json":{"sessionID":"6f1c2a9e-4d3b-4e8a-9c71-2b5d8e0f3a14","at":"2026-10-17T09:30:00.000Z"},"meta":[[1,"at"]]}',
+    '{"json":{"sessionID":"6f1c2a9e-4d3b-4e8a-9c71-2b5d8e0f3a14","at":"2026-10-17T09:30:00.000Z"},"meta":[["date","at"]]}',
   );
 
   expect(answer).toStrictEqual({
@@ -99,20 +114,30 @@ test('#decodeNixieAnswer decodes the output of a successful answer, with the typ
 test('#decodeNixieAnswer reads the code of an error nixie defines', async () => {
   const answer = await decodeNixieAnswer(
     400,
-    '{"json":{"defined":true,"code":"ENROLMENT_CODE_INVALID","status":400,"message":"The enrolment code is unknown, used or lapsed"}}',
+    '{"json":{"defined":true,"code":"ENROLMENT_CODE_INVALID","message":"The enrolment code is unknown, used or lapsed"}}',
   );
 
   expect(answer).toStrictEqual({ ok: false, code: 'ENROLMENT_CODE_INVALID', isDefined: true });
 });
 
-test('#decodeNixieAnswer marks as undefined the code that oRPC takes from the status of a body that is no RPC error', async () => {
+test('#decodeNixieAnswer reads the 401 that nixie 0.158.0 answers a call without a session as its own UNAUTHORIZED', async () => {
+  // the body nixie.geoff.cloud answered sessions/list with no session, on 2026-12-12
+  const answer = await decodeNixieAnswer(
+    401,
+    '{"json":{"defined":true,"code":"UNAUTHORIZED","message":"The device session is missing, lapsed or revoked"}}',
+  );
+
+  expect(answer).toStrictEqual({ ok: false, code: 'UNAUTHORIZED', isDefined: true });
+});
+
+test('#decodeNixieAnswer reports no code for an error body that is no RPC error', async () => {
   // the Status object that the Kubernetes API server answers a request it cannot authenticate with
   const answer = await decodeNixieAnswer(
     401,
     '{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"Unauthorized","reason":"Unauthorized","code":401}',
   );
 
-  expect(answer).toStrictEqual({ ok: false, code: 'UNAUTHORIZED', isDefined: false });
+  expect(answer).toStrictEqual({ ok: false, code: null, isDefined: false });
 });
 
 test('#decodeNixieAnswer reports no code for an error body that is not JSON', async () => {
