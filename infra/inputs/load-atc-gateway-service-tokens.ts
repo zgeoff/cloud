@@ -9,8 +9,10 @@ import type { Environment } from './types.ts';
 // the first atc release whose atc-gateway takes --service-token-file
 const serviceTokenRelease = '7.14.0';
 
-// the variable each client's token comes from; nixie reads its copy from its own secrets file
+// the variable each client's token comes from: the boxxy server also reads its one, and nixie
+// reads its copy from its own secrets file
 const variables = {
+  boxxy: 'BOXXY_ATC_TOKEN',
   nixie: 'NIXIE_ATC_TOKEN',
 } as const satisfies Record<ATCGatewayServiceClient, string>;
 

@@ -5,6 +5,7 @@ import path from 'node:path';
 import invariant from 'tiny-invariant';
 import type { LivePutReplay } from './run-live-put-replay.ts';
 import { startInstall } from './start-install.ts';
+import { buildMockAtcDeploymentFiles } from './test-utils/build-mock-atc-deployment-files.ts';
 import { buildMockDeploymentFiles } from './test-utils/build-mock-deployment-files.ts';
 import { buildMockInstallEnv } from './test-utils/build-mock-install-env.ts';
 import { callBoxxyRPC } from './test-utils/call-boxxy-rpc.ts';
@@ -56,6 +57,21 @@ test('it puts a version with every part hosted when the deploy caller calls vers
   const answer = await callBoxxyRPC(url, 'deploy-token-3333', 'versions/put', {
     commit: 'c0ffee',
     files: buildMockDeploymentFiles(['Read', 'Glob', 'Grep', 'Bash', 'Edit', 'Write']),
+  });
+
+  expect(answer).toStrictEqual({
+    status: 200,
+    body: { json: { hash: expect.any(String), manifest: expect.any(Object) } },
+  });
+});
+
+test('it puts a version whose recipe runs on the atc-session worker and reports to atc-message', async () => {
+  const ctx = await setupTest();
+  const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
+
+  const answer = await callBoxxyRPC(started.url, 'deploy-token-3333', 'versions/put', {
+    commit: 'c0ffee',
+    files: buildMockAtcDeploymentFiles(),
   });
 
   expect(answer).toStrictEqual({

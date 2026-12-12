@@ -122,3 +122,25 @@ On a later brokered launch, the daemon verifies the recorded imp identity and gr
 imp holds sessions for one agent entry. During automatic rebind, the daemon refuses to rebind if it
 finds a replacement imp with the same name or if a grant required by both bindings is missing. A
 running agent keeps its original settings and uses the revised settings at its next launch.
+
+## Skills folders
+
+A session that loads skills reads them from a folder on the daemon's host,
+`/var/lib/boxxy-skills/<commit>/`, which holds the public repo `zgeoff/skills` at that commit. hq
+pins a full commit hash of that repo's `main`, and the boxxy server gives the daemon the folder's
+path in its spawn request. The `boxxy-skills` unit keeps the folders, at boot and then on a timer,
+as a user of its own that writes only its state directory.
+
+Each run fetches `main` into a bare clone at `/var/lib/boxxy-skills/.repo.git`. It keeps a folder
+for every commit on `main` whose committer date falls in a recent window, and for the newest few
+commits, whatever their age. The window, the count and the interval are options of
+`nixos/modules/boxxy-skills.nix`. It exports each missing folder with `git archive` into a temporary
+folder and renames it to the commit's hash only after the export succeeds, so a folder under a
+commit's name is always whole. Folders and files are read-only and readable by every user. The unit
+removes each folder named for a commit it does not keep, and leaves everything else. A failed fetch
+leaves every folder as it is and fails the unit, and the timer retries at the next interval. After
+each run that succeeds, the unit writes the time as a node-exporter textfile metric, and the
+`BoxxySkillsStale` alert fires when an hour passes without one.
+
+A pin outside both rules has no folder, and a spawn that uses it fails with an error that shows the
+missing path. Each folder is a full checkout and counts toward the host's disk use.

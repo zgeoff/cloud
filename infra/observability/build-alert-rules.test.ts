@@ -59,6 +59,17 @@ test.each([
             },
           },
           {
+            alert: 'BoxxySkillsStale',
+            expr: 'time() - boxxy_skills_last_success_timestamp_seconds > 3600 or absent(boxxy_skills_last_success_timestamp_seconds)',
+            for: '5m',
+            labels: { severity: 'warning' },
+            annotations: {
+              summary:
+                'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+              description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+            },
+          },
+          {
             alert: 'TargetDown',
             expr: 'up == 0',
             for: '5m',
@@ -167,6 +178,17 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
               'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
             description:
               'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+          },
+        },
+        {
+          alert: 'BoxxySkillsStale',
+          expr: 'time() - boxxy_skills_last_success_timestamp_seconds > 3600 or absent(boxxy_skills_last_success_timestamp_seconds)',
+          for: '5m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+            description: 'Read journalctl -u boxxy-skills on geoffcloud.',
           },
         },
         {
@@ -294,6 +316,17 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
           },
         },
         {
+          alert: 'BoxxySkillsStale',
+          expr: 'time() - boxxy_skills_last_success_timestamp_seconds > 3600 or absent(boxxy_skills_last_success_timestamp_seconds)',
+          for: '5m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+            description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+          },
+        },
+        {
           alert: 'TargetDown',
           expr: 'up == 0',
           for: '5m',
@@ -413,6 +446,17 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
               'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
             description:
               'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+          },
+        },
+        {
+          alert: 'BoxxySkillsStale',
+          expr: 'time() - boxxy_skills_last_success_timestamp_seconds > 3600 or absent(boxxy_skills_last_success_timestamp_seconds)',
+          for: '5m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+            description: 'Read journalctl -u boxxy-skills on geoffcloud.',
           },
         },
         {

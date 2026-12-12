@@ -5,6 +5,7 @@ import { createBunBundler, tokenAuth } from '@boxxy/server/adapters';
 import { sinkJsonl } from '@boxxy/sink-jsonl/server';
 import { workerAgentSdk } from '@boxxy/worker-agent-sdk/server';
 import { workerProcess } from '@boxxy/worker-process/server';
+import { atc } from '@zgeoff/boxxy-atc/server';
 import { buildNoslopReviewBody } from '@zgeoff/boxxy-noslop/server';
 import { paths } from '@zgeoff/boxxy-paths/server';
 import type { InstallPaths } from './build-install-paths.ts';
@@ -76,6 +77,12 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
       workerProcess({ root: inputs.paths.processRoot, processes: [noslopReviewBody] }),
       github({ app: config.githubApp, repos: config.repos, fetch: inputs.fetch }),
       paths({ token: config.pathsToken }),
+      atc({
+        url: config.atc.url,
+        token: config.atc.token,
+        skillsRoot: config.atc.skillsRoot,
+        githubToken: config.pathsToken,
+      }),
       reporterJsonl({ path: inputs.paths.reports }),
       sinkJsonl({ path: inputs.paths.record }),
     ],

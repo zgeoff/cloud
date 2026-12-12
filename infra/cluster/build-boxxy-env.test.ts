@@ -10,6 +10,7 @@ test('it names each variable the server install reads, with the repos joined by 
   const appID = output('424242');
   const privateKey = output('app-key');
   const pathsToken = output('paths-token');
+  const atcToken = output('atc-token');
   const noslopID = output('737373');
   const noslopKey = output('noslop-key');
   const installationID = output('818181');
@@ -25,6 +26,7 @@ test('it names each variable the server install reads, with the repos joined by 
       claudeToken,
       githubApp: { appID, privateKey },
       pathsToken,
+      atcToken,
       noslopApp: { appID: noslopID, privateKey: noslopKey, installationID },
     },
   });
@@ -37,6 +39,7 @@ test('it names each variable the server install reads, with the repos joined by 
     BOXXY_GITHUB_APP_ID: appID,
     BOXXY_GITHUB_APP_PRIVATE_KEY: privateKey,
     BOXXY_PATHS_TOKEN: pathsToken,
+    BOXXY_ATC_TOKEN: atcToken,
     CLAUDE_CODE_OAUTH_TOKEN: claudeToken,
     NOSLOP_GITHUB_APP_ID: noslopID,
     NOSLOP_GITHUB_APP_PRIVATE_KEY: noslopKey,

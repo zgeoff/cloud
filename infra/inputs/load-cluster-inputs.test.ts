@@ -247,6 +247,7 @@ test("it runs the boxxy server's backup in the gateway's backup image", () => {
         publicKeyEncoding: { type: 'spki', format: 'pem' },
       }).privateKey,
       BOXXY_GITHUB_TOKEN: 'paths-token-for-tests',
+      BOXXY_ATC_TOKEN: `atcs_${'b'.repeat(40)}`,
       NOSLOP_GITHUB_APP_ID: '737373',
       NOSLOP_GITHUB_APP_PRIVATE_KEY: 'noslop-key-for-tests',
       NOSLOP_GITHUB_APP_INSTALLATION_ID: '818181',

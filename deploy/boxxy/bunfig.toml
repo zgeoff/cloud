@@ -6,8 +6,11 @@ exact = true
 minimumReleaseAge = 604800
 
 # The @boxxy packages release together, and hq's plug-ins release with the deployment that names
-# them, so each skips the gate on the day it publishes. The @zgeoff packages are first-party too.
+# them, so each skips the gate on the day it publishes. The @zgeoff and @atcx packages are
+# first-party too.
 minimumReleaseAgeExcludes = [
+  "@atcx/client",
+  "@atcx/contract",
   "@boxxy/auth-token",
   "@boxxy/bundler-bun",
   "@boxxy/content-hash",
@@ -26,6 +29,7 @@ minimumReleaseAgeExcludes = [
   "@boxxy/versions",
   "@boxxy/worker-agent-sdk",
   "@boxxy/worker-process",
+  "@zgeoff/boxxy-atc",
   "@zgeoff/boxxy-noslop",
   "@zgeoff/boxxy-paths",
   "@zgeoff/std",

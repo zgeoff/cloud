@@ -35,6 +35,10 @@ test('it runs the server as one nonroot replica on a read-only root, with every 
             image,
             ports: [{ name: 'rpc', containerPort: 8090 }],
             envFrom: [{ secretRef: { name: envSecret } }],
+            env: [
+              { name: 'BOXXY_ATC_URL', value: 'https://atc.geoff.cloud' },
+              { name: 'BOXXY_ATC_SKILLS_ROOT', value: '/var/lib/boxxy-skills' },
+            ],
             readinessProbe: { tcpSocket: { port: 8090 }, periodSeconds: 10, failureThreshold: 3 },
             livenessProbe: { tcpSocket: { port: 8090 }, periodSeconds: 30, failureThreshold: 3 },
             volumeMounts: [

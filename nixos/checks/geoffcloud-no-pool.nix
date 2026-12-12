@@ -68,9 +68,9 @@ pkgs.testers.runNixOSTest {
   testScript = ''
     services = ${builtins.toJSON stoppedServices}
     mount_paths = ${builtins.toJSON (lib.attrNames poolMounts)}
-    # the units that fail because the VM reaches no network; host-build-lag runs from a timer, so
-    # it may not have run yet
-    offline_failures = {"imp-host-image.service", "host-build-lag.service"}
+    # the units that fail because the VM reaches no network; host-build-lag and boxxy-skills run from
+    # timers, so they may not have run yet
+    offline_failures = {"imp-host-image.service", "host-build-lag.service", "boxxy-skills.service"}
 
 
     machine.wait_for_unit("multi-user.target")

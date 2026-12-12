@@ -184,6 +184,9 @@ export interface BoxxyInputs {
     // a read-only token for the changed-paths function
     readonly pathsToken: Output<string>;
 
+    // the token of the boxxy service client at the atc gateway
+    readonly atcToken: Output<string>;
+
     // the noslop App's keys, which noslop posts each review with
     readonly noslopApp: {
       readonly appID: Output<string>;

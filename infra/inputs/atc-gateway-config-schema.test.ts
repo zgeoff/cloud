@@ -530,7 +530,7 @@ test.each([
   [
     'the name of a token client',
     { nixie: '2'.repeat(64) },
-    'must not name a client that signs in with a token (nixie)',
+    'must not name a client that signs in with a token (boxxy, nixie)',
   ],
   [
     'one digest for two clients',

@@ -13,8 +13,9 @@
     "@boxxy/sink-jsonl": "0.9.12",
     "@boxxy/worker-agent-sdk": "0.9.12",
     "@boxxy/worker-process": "0.9.12",
+    "@zgeoff/boxxy-atc": "1.0.0",
     "@zgeoff/boxxy-noslop": "1.0.0",
-    "@zgeoff/boxxy-paths": "0.0.0"
+    "@zgeoff/boxxy-paths": "1.0.0"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",

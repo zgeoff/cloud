@@ -19,6 +19,11 @@ test('it reads each caller token, the Apps and the repos', () => {
       },
       githubApp: { id: 424_242, privateKey: 'app-private-key-4444' },
       pathsToken: 'paths-token-5555',
+      atc: {
+        url: 'http://127.0.0.1:9',
+        token: 'atc-token-7777',
+        skillsRoot: '/var/lib/boxxy-skills',
+      },
       claudeToken: 'claude-token-6666',
       noslopApp: {
         id: '737373',
@@ -35,6 +40,9 @@ test.each([
   'BOXXY_DEPLOY_TOKEN',
   'BOXXY_GITHUB_APP_PRIVATE_KEY',
   'BOXXY_PATHS_TOKEN',
+  'BOXXY_ATC_URL',
+  'BOXXY_ATC_TOKEN',
+  'BOXXY_ATC_SKILLS_ROOT',
   'CLAUDE_CODE_OAUTH_TOKEN',
   'NOSLOP_GITHUB_APP_PRIVATE_KEY',
 ])('it refuses to start without %s, and names it', (variable) => {

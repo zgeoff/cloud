@@ -405,6 +405,25 @@ test('it carries the nixie service token, as a secret, while NIXIE_ATC_TOKEN is 
   expect(value).toBe(token);
 });
 
+test('it carries the boxxy service token, as a secret, while BOXXY_ATC_TOKEN is set and the pinned release knows the flag', async () => {
+  const token = `atcs_${'d'.repeat(40)}`;
+
+  const serviceTokens = loadATCGatewayInputs(
+    buildMockATCGatewayStackConfig(),
+    buildMockATCGatewayEnvironment({ BOXXY_ATC_TOKEN: token }),
+    { readRelease: () => '7.14.0', warn: () => {} },
+  ).atcGateway?.secrets.serviceTokens;
+
+  invariant(serviceTokens?.['boxxy'] !== undefined, 'expected the boxxy service token');
+
+  const marked = await isSecret(serviceTokens['boxxy']);
+  const value = await resolveOutput(serviceTokens['boxxy']);
+
+  expect(Object.keys(serviceTokens)).toStrictEqual(['boxxy']);
+  expect(marked).toBe(true);
+  expect(value).toBe(token);
+});
+
 test.each(['7.14.0', '7.14.1', '7.15.0', '8.0.0', '10.0.0'])(
   'it carries the service token, with no warning, for the pinned release %s',
   (release) => {

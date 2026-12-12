@@ -57,12 +57,19 @@ job, each with a bearer token of its own. The server refuses a call with no toke
 and refuses the deploy job's token every procedure but `versions.put`. Pulumi refuses two callers
 with the same token.
 
-Every agent session, process step and review runs as the server's own user in its pod, so any code
-there can read the server's variables through `/proc/1/environ`. Those variables hold the caller
-tokens, the keys of both GitHub Apps, the changed-paths GitHub token and the Claude token. So an
-agent session can reach a GitHub credential, though none is set in its own environment. The owner
-accepts this until agent steps run outside the pod. An evaluator can't read the variables, because
-it runs in a bubblewrap sandbox with a `/proc` of its own. See
+The boxxy server reaches the atc gateway as the `boxxy` service client, with a token of its own,
+`boxxy-atc-token`. The gateway gives the client the read, spawn, message and kill scopes, and the
+atc daemon's principal `service:boxxy` limits it to the `geoffcloud` target. The owner sees every
+session it starts in atc.
+
+Each session of the install's own `boxxy` agent, each process step and each review runs as the
+server's own user in its pod, so any code there can read the server's variables through
+`/proc/1/environ`. A session that the atc plug-in starts runs on the atc daemon's host, outside the
+pod, and can't read them. Those variables hold the caller tokens, the keys of both GitHub Apps, the
+changed-paths GitHub token, the atc service token and the Claude token. So an agent session can
+reach a GitHub credential, though none is set in its own environment. The owner accepts this until
+agent steps run outside the pod. An evaluator can't read the variables, because it runs in a
+bubblewrap sandbox with a `/proc` of its own. See
 [Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that hold each credential.
 
 The boxxy pod runs with no seccomp profile and an unmasked `/proc`, in its own user namespace, in a

@@ -72,6 +72,22 @@ const hostBuildLagRules: readonly AlertRule[] = [
   },
 ];
 
+// written after each run of the host's skills folders timer that updated every folder
+// (nixos/modules/boxxy-skills.nix), every 10 minutes, so an hour is six missed or failed runs
+const boxxySkillsRules: readonly AlertRule[] = [
+  {
+    alert: 'BoxxySkillsStale',
+    expr: 'time() - boxxy_skills_last_success_timestamp_seconds > 3600 or absent(boxxy_skills_last_success_timestamp_seconds)',
+    for: '5m',
+    labels: { severity: 'warning' },
+    annotations: {
+      summary:
+        'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+      description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+    },
+  },
+];
+
 // written by the host's agent image build (nixos/modules/agent-image-build.sh): 1 for the newest
 // commit that changes images/agent while its build has a failed record, 0 once a build passes. A
 // newer commit takes the series over, so the alert resolves by itself when a build passes.
@@ -183,6 +199,7 @@ export function buildAlertRules(inputs: AlertRuleInputs = {}): readonly AlertRul
         ...impdRules,
         ...hostBuildLagRules,
         ...agentImageRules,
+        ...boxxySkillsRules,
         targetDownRule,
         cloudflaredRule,
         ...atcRules,

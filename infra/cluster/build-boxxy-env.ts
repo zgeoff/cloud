@@ -16,6 +16,7 @@ export function buildBoxxyEnv(
     BOXXY_GITHUB_APP_ID: secrets.githubApp.appID,
     BOXXY_GITHUB_APP_PRIVATE_KEY: secrets.githubApp.privateKey,
     BOXXY_PATHS_TOKEN: secrets.pathsToken,
+    BOXXY_ATC_TOKEN: secrets.atcToken,
     CLAUDE_CODE_OAUTH_TOKEN: secrets.claudeToken,
     NOSLOP_GITHUB_APP_ID: secrets.noslopApp.appID,
     NOSLOP_GITHUB_APP_PRIVATE_KEY: secrets.noslopApp.privateKey,
