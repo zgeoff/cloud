@@ -143,4 +143,4 @@ each run that succeeds, the unit writes the time as a node-exporter textfile met
 `BoxxySkillsStale` alert fires when an hour passes without one.
 
 A pin outside both rules has no folder, and a spawn that uses it fails with an error that shows the
-missing path. Each folder is a full checkout, so the host's disk use shows the folders.
+missing path. Each folder is a full checkout and counts toward the host's disk use.
