@@ -26,6 +26,12 @@ To test NixOS on a pushed branch before merging, run
    each [compatibility check](../architecture/deployment/host-switches.md#release-compatibility)
    that fails, and switches anyway.
 
+   When no nixie release accepts both impd majors, merge the nixie bump with the imp bump, and
+   switch the host as soon as the `release` job of the merge's `Main` run starts its apply. The
+   apply waits up to 30 minutes for the new nixie to report ready, and nixie reports ready only once
+   the host runs an impd it accepts. If the apply timed out first, recover it after the switch as
+   [a failed apply](./prod-apply.md#read-a-run) says.
+
 4. An imp migration can prevent the previous impd from opening the database. Before an imp change,
    leave the old impd running and run
    `bash scripts/copy-impd-db.sh imp-<old_version>-pre-<new_version>`. Check the copy's SQLite
