@@ -73,7 +73,7 @@ EOF
     ghcr.io/zgeoff/atc-gateway:2.27.0@sha256:b53896a326e7c407167a5973736526b68ca6f30500d00558f1a7350869d91867
 
   refute_output
-  assert_stderr 'the switch would run atc 4.5.0 on the host, but an atc gateway pod runs atc 2.27.0, and atc changes its daemon protocol in a major release; deploy an atc-gateway 4.x image first (docs/runbooks/workflows.md, Switch the host)'
+  assert_stderr 'the switch would run atc 4.5.0 on the host, but an atc gateway pod runs atc 2.27.0, and atc changes its daemon protocol in a major release; deploy an atc-gateway 4.x image first (docs/runbooks/host-switches.md, Prepare and switch)'
 }
 
 @test "it refuses a daemon a major release behind the gateway" {
@@ -88,7 +88,7 @@ EOF
     ghcr.io/zgeoff/atc-gateway:4.5.0
 
   refute_output
-  assert_stderr 'the switch would run atc 2.26.2 on the host, but an atc gateway pod runs atc 4.5.0, and atc changes its daemon protocol in a major release; deploy an atc-gateway 2.x image first (docs/runbooks/workflows.md, Switch the host)'
+  assert_stderr 'the switch would run atc 2.26.2 on the host, but an atc gateway pod runs atc 4.5.0, and atc changes its daemon protocol in a major release; deploy an atc-gateway 2.x image first (docs/runbooks/host-switches.md, Prepare and switch)'
 }
 
 @test "it refuses a gateway image from another repository" {
@@ -204,7 +204,7 @@ EOF
     ghcr.io/zgeoff/atc-gateway:4.5.0 ghcr.io/zgeoff/atc-gateway:2.27.0
 
   refute_output
-  assert_stderr 'the switch would run atc 4.5.0 on the host, but an atc gateway pod runs atc 2.27.0, and atc changes its daemon protocol in a major release; deploy an atc-gateway 4.x image first (docs/runbooks/workflows.md, Switch the host)'
+  assert_stderr 'the switch would run atc 4.5.0 on the host, but an atc gateway pod runs atc 2.27.0, and atc changes its daemon protocol in a major release; deploy an atc-gateway 4.x image first (docs/runbooks/host-switches.md, Prepare and switch)'
 }
 
 @test "it prints its usage without an atc nix" {
@@ -243,7 +243,7 @@ EOF
     ghcr.io/zgeoff/atc-gateway:9.3.0@sha256:b53896a326e7c407167a5973736526b68ca6f30500d00558f1a7350869d91867
 
   refute_output
-  assert_stderr 'the switch would run atc 10.0.0-rc.1 on the host, but an atc gateway pod runs atc 9.3.0, and atc changes its daemon protocol in a major release; deploy an atc-gateway 10.x image first (docs/runbooks/workflows.md, Switch the host)'
+  assert_stderr 'the switch would run atc 10.0.0-rc.1 on the host, but an atc gateway pod runs atc 9.3.0, and atc changes its daemon protocol in a major release; deploy an atc-gateway 10.x image first (docs/runbooks/host-switches.md, Prepare and switch)'
 }
 
 @test "it refuses a gateway image whose prerelease has an empty identifier" {

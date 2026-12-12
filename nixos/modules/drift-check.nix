@@ -1,4 +1,4 @@
-# The scheduled drift check (docs/runbooks/drift-check.md): a daily timer runs a preview-only
+# The scheduled drift check (docs/runbooks/prod-apply.md): a daily timer runs a preview-only
 # refresh of prod on the host, so the Pulumi passphrase and the state's read token never reach a
 # GitHub runner. scripts/run-host-drift-check.sh runs it, with the repo's check and alert scripts
 # beside it. The service reads its credentials file through systemd's credentials and starts only

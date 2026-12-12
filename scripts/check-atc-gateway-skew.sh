@@ -53,7 +53,7 @@ for image in "${images[@]}"; do
   if [ "${BASH_REMATCH[2]}" != "$daemon_major" ]; then
     echo "the switch would run atc $daemon on the host, but an atc gateway pod runs atc" \
       "$gateway, and atc changes its daemon protocol in a major release; deploy an" \
-      "atc-gateway $daemon_major.x image first (docs/runbooks/workflows.md, Switch the host)" >&2
+      "atc-gateway $daemon_major.x image first (docs/runbooks/host-switches.md, Prepare and switch)" >&2
     exit 1
   fi
   gateways+=("$gateway")

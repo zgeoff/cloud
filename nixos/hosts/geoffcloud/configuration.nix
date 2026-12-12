@@ -66,7 +66,7 @@ in
   # each slice's and unit's CPU time, the root cgroup's, and the kernel's, as node-exporter
   # textfile metrics
   services.host-cgroup-cpu.enable = true;
-  # the daily drift check of prod (docs/runbooks/drift-check.md). Its credentials file sits on
+  # the daily drift check of prod (docs/runbooks/prod-apply.md). Its credentials file sits on
   # host-secrets, installed by scripts/install-drift-check-credentials.sh; until it exists, the
   # unit is skipped.
   services.drift-check = {
@@ -302,7 +302,7 @@ in
     settings.IMP_API_HOST = topology.imp.apiHost;
     dnsApiTokenFile = "/var/lib/imp-host/secrets/dns-api-token";
     settings.IMP_DNS_PROVIDER = "cloudflare";
-    # image eviction, in percent of tank/imp (docs/architecture/host/imp.md). tank/imp sees the
+    # image eviction, in percent of tank/imp (docs/architecture/deployment/guest-images.md#agent-image-retention). tank/imp sees the
     # pool less ZFS's slop and the rancher zvol's reservation: its used and available space add up
     # to about 131.5 GiB, and impd's disk reserve is 5 % of that, about 6.6 GiB. At 79 % the 16
     # points above the reserve hold about 21 GiB, so a 20 GiB builder disk still fits (80 % would
@@ -323,7 +323,7 @@ in
     settings.IMP_MCP_PUBLIC_PORT = impdMCPListenerExposure.port;
     publicPorts = [ "127.0.0.1:${impdMCPListenerPort}:${impdMCPListenerPort}" ];
     # every imp of fixed memory runs on the host's pool of 2 MiB pages, restored and woken through
-    # a page handler (docs/architecture/host/imp.md)
+    # a page handler (docs/architecture/compute/guest-memory.md#huge-pages)
     settings.IMP_HUGE_PAGES = "2M";
     # the most data a slept imp's memory file may hold for impd to warm it into the page cache after
     # the sleep. A warm of an agent imp's file, about 1.8 GiB, would push most of the ZFS ARC out
@@ -347,7 +347,7 @@ in
     settings.IMP_IDENTITY_ISSUER = "geoffcloud";
   };
 
-  # the clients that sign in on impd's public MCP route with a secret (docs/architecture/host/imp.md).
+  # the clients that sign in on impd's public MCP route with a secret (docs/architecture/network/identity-and-credentials.md#owner-and-service-access).
   # Each secret stays in its owner's vault; this file holds only its sha256 digest. The module sets
   # impd's two service-file settings and names IMP_MCP_PUBLIC_URL's /mcp as the resource
   services.impd-service-clients = {
@@ -371,8 +371,8 @@ in
 
   # the kernel's default read-ahead on the root disk and on k3s's zvol, in place of the 8 MiB the
   # kernel derives for vda and the 64 MiB it derives for the zvol, at which Alloy's journal reads
-  # and Prometheus's TSDB reads thrash their memory cgroups
-  # (docs/architecture/host/host.md#disk-read-ahead). vdb keeps its own: ZFS prefetches
+  # and Prometheus's TSDB reads thrash their memory cgroups. vdb keeps its own read-ahead
+  # because ZFS prefetches.
   services.disk-read-ahead = {
     enable = true;
     devices = [
@@ -386,7 +386,7 @@ in
   # an MCP server where it refuses the host's own. The tunnel's rules, which pass only impd's MCP,
   # OAuth and discovery paths to the listener on loopback, are Pulumi's: cloudflared takes them from
   # Cloudflare. The token is the Pulumi stack output impdMCPTunnelToken, which the operator installs
-  # (docs/runbooks/workflows.md). The unit stays skipped until the file exists, so a switch before it
+  # (docs/runbooks/host-switches.md). The unit stays skipped until the file exists, so a switch before it
   # still succeeds. Cloudflare's proxy ends a response that stays silent past its read timeout:
   # impd's MCP stream sends a keepalive every 5 seconds.
   systemd.services.cloudflared-impz = {
@@ -439,7 +439,7 @@ in
     ];
   };
 
-  # imps yield CPU to k3s and its pods rather than hold a cap (docs/architecture/host/imp.md).
+  # imps yield CPU to k3s and its pods rather than hold a cap.
   # Rootful Podman puts each container's scope in machine.slice, and imp-host is the host's only
   # container.
   systemd.slices.machine.sliceConfig.CPUWeight = 10;
@@ -513,7 +513,7 @@ in
   # while it is missing, plain or locked
   services.imp-dataset-key.enable = true;
 
-  # atc's daemon for the atc gateway (docs/architecture/workloads/atc-gateway.md). The token
+  # atc's daemon for the atc gateway (docs/architecture/compute/coding-sessions.md#gateway-and-daemon). The token
   # files are root-only and staged by scripts/install-atc-gateway-credentials.ts; systemd passes them in as
   # credentials. principals lists each gateway client ID (`atc-gateway clients list`) with
   # the targets it may reach; a client not listed here is refused every request. The target,
@@ -600,7 +600,7 @@ in
         image = "agent";
         guestATC = "/usr/local/bin/atc";
         # a session on a repo that has a mirror clones its workspace from the git mirror
-        # (docs/architecture/workloads/git-mirror.md); the atc group reaches the socket
+        # (docs/architecture/compute/git-clone-sources.md); the atc group reaches the socket
         cloneMirror = {
           socket = topology.gitMirror.socket;
         };
@@ -692,7 +692,7 @@ in
           settings = noArtifactSettings;
           env = claudeEnv;
         };
-        # a worker session of the boxxy server (docs/architecture/workloads/boxxy.md): a Claude
+        # a worker session of the boxxy server (docs/architecture/compute/coding-sessions.md#agent-profiles-and-launch): a Claude
         # session with the boxxy profile beside the claude entry's, and the boxxy CLI's hook
         # plug-in, which the agent image holds. A stock entry's auth takes no args (only a gateway
         # entry's does), so the plug-in goes in the entry's args, which apply on an imp.
@@ -744,26 +744,26 @@ in
         # ChatGPT's connector, added 2026-10-04
         "0hpE6styFKfCcbWrvigzCp9HbZU5nVgY".targets = [ "geoffcloud" ];
         # the boxxy server's service token at the atc gateway
-        # (docs/architecture/workloads/atc-gateway.md#service-tokens)
+        # (docs/architecture/network/identity-and-credentials.md#owner-and-service-access)
         "service:boxxy".targets = [ "geoffcloud" ];
         # atc's verify read client, which holds the read scope alone
-        # (docs/architecture/workloads/atc-gateway.md#service-tokens)
+        # (docs/architecture/network/identity-and-credentials.md#owner-and-service-access)
         "service:wringer-ro".targets = [ "geoffcloud" ];
         # nixie's coding client at the atc gateway, which starts, joins and messages coding
-        # sessions (docs/architecture/workloads/atc-gateway.md#service-tokens)
+        # sessions (docs/architecture/network/identity-and-credentials.md#owner-and-service-access)
         "service:nixie".targets = [ "geoffcloud" ];
       };
     };
 
   # bare mirrors of the public repos a coding session clones, which git daemon serves to imps on a
-  # /32 on imp-host's loopback (docs/architecture/workloads/git-mirror.md); the atc daemon's group
+  # /32 on imp-host's loopback (docs/architecture/compute/git-clone-sources.md); the atc daemon's group
   # reaches the service's socket
   services.git-mirror = {
     enable = true;
     socketGroup = "atc";
   };
 
-  # The preview service (docs/architecture/workloads/preview.md, docs/runbooks/preview.md). Its
+  # The preview service (docs/architecture/compute/preview-lifecycle.md, docs/runbooks/preview.md). Its
   # secrets sit on host-secrets, staged by the runbook; until they exist, the unit is skipped.
   # A repository opts in with preview/compose.yaml and the preview GitHub App's installation,
   # which only the owner's account can install, so every repository of the owner is listed.

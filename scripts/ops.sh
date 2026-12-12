@@ -2,7 +2,7 @@
 # The operator verbs: one stable name for each action that an agent session takes on cloud, so a
 # change to a script, a workflow or an address changes this file and not the callers. Each verb
 # runs the script or command it wraps unchanged, with that script's own checks, and passes its
-# exit code through. docs/runbooks/ops.md lists each verb, what it wraps and its preconditions.
+# exit code through. See docs/runbooks/prod-apply.md#find-an-operator-command for the procedures.
 # Run a verb through its root package script:
 #
 #   bun run ops:switch-host [-- --build-only | --allow-k3s-restart | --stop-ordinary-page-imps]

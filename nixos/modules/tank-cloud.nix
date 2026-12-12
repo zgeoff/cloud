@@ -23,7 +23,7 @@
 # directory on the root disk; a service that names the bind in requiredBy then refuses to start.
 # The module never creates a bind's source directory: tmpfiles could run before the nofail
 # dataset mount and create it on the root disk, so the operator makes it on the dataset, as
-# docs/runbooks/reinstall-geoffcloud.md does.
+# docs/runbooks/restore-geoff-cloud.md does.
 {
   config,
   lib,

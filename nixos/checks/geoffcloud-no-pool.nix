@@ -1,5 +1,5 @@
 # geoffcloud's own NixOS configuration booted in a VM that has no pool disk, as the host is after it
-# loses vdb (docs/runbooks/lost-disk.md). The VM imports the host's modules as they are, and mounts
+# loses vdb (docs/runbooks/restore-geoff-cloud.md). The VM imports the host's modules as they are, and mounts
 # every entry of the host's fileSystems but the root disk's, so a mount or a unit that needs the
 # pool at boot fails the check. The runbook's starting state is the contract: the host boots and
 # answers SSH, with k3s, imp-host, the atc daemon and the preview service stopped, and nothing

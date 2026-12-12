@@ -1,4 +1,4 @@
-# The git mirror service (docs/architecture/workloads/git-mirror.md): bare mirrors of the public
+# The git mirror service (docs/architecture/compute/git-clone-sources.md): bare mirrors of the public
 # GitHub repos a coding session clones, kept on the ZFS dataset tank/git-mirror, and served to imps
 # by `git daemon` on a /32 on imp-host's loopback. The atc daemon asks the service, over a Unix
 # socket, which clone URL to use. Three units run beside imp-host:

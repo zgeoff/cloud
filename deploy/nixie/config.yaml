@@ -468,7 +468,7 @@ code: {}
 google: {}
 
 # coding sessions through the atc gateway as service:nixie, with connector_credentials.atc_token in the sops file; each
-# daemon grants these targets itself (docs/architecture/workloads/nixie.md#coding-sessions), and a
+# daemon grants these targets itself (docs/architecture/network/identity-and-credentials.md#owner-and-service-access), and a
 # start that names no target runs in an imp sandbox from the PC, the safer default
 coding:
   atc:

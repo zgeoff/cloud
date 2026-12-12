@@ -1,164 +1,140 @@
-# Architecture overview
+# geoff.cloud
 
-geoff.cloud is the owner's private cloud: one Onidel VM, `geoffcloud`, that runs NixOS, a
-single-node k3s cluster and imp, and that joins the owner's tailnet as its private network. Every
-cloud resource is declared in one Pulumi program, and the host itself is one NixOS flake, so this
-repo holds the whole estate and a change to it is a reviewed PR before it is a live change. The
-first workload is an agent platform: [atc](https://github.com/zgeoff/atc) manages agent sessions,
-and [imp](https://github.com/zgeoff/impz) runs each one in a Firecracker microVM. An assistant such
-as ChatGPT reaches two public MCP endpoints, each through its own Cloudflare tunnel: atc's and
-imp's. A few other routes are public, each with a reason stated in its PR and recorded in the
-exposure registry, and everything else stays on the host or on the tailnet.
+One Onidel VM runs a single-node k3s cluster and the imp microVMs. Cluster services coordinate work.
+Host processes start the guests and handle their access to services. The owner reaches private
+services over the tailnet. Cloudflare tunnels carry selected public requests to their origins. A
+host network change can cut the cluster off from the daemon that starts guests.
 
-## The path of a public call
+The tailnet is the private Tailscale network. An imp is a Firecracker guest, and impd is the daemon
+that manages its lifecycle. The broker adds credentials to outbound guest requests when a grant
+covers the request.
 
-An assistant's MCP call crosses the Cloudflare edge, an outbound tunnel, the atc gateway in k3s and
-an atc daemon before it reaches an agent session in an imp.
+The atc gateway accepts calls that manage coding sessions. Nixie runs conversations and tasks, Boxxy
+coordinates coding work, and Pepys turns events into records the owner can query.
 
-```mermaid
-flowchart LR
-  C["assistant"] -->|HTTPS| E["Cloudflare edge"]
-  E -->|tunnel| F["cloudflared<br>in k3s"]
-  F --> G["atc gateway<br>in k3s"]
-  G -->|"bearer per daemon"| D1["cloud daemon<br>on the host"]
-  G -->|"bearer per daemon,<br>over the tailnet"| D2["PC daemon<br>on the owner's PC"]
-  D1 -->|"loopback"| I["impd<br>in imp-host"]
-  D2 -->|"tailnet"| I
-  I --> H["imp"]
-```
-
-The host opens no inbound port for the call. cloudflared holds the tunnel open from inside the
-cluster, and the edge sends the gateway's hostname down it while every other hostname gets a 404
-([public ingress](./network/public-ingress.md)). The gateway is atc's MCP origin and its OAuth
-issuer, so it signs clients in and then dials the daemon a call names, or the default daemon when
-the call names none. A daemon owns its sessions and runs each one on an execution target. A target
-of the `imp` kind asks impd for a fresh imp per session, so both daemons can put sessions on this
-host's imps: the cloud daemon reaches impd on the host's loopback with a token confined to its own
-imps, and the PC daemon reaches impd's tailnet node from the owner's PC
-([the atc gateway](./workloads/atc-gateway.md)). The PC daemon's imps run the agent image this repo
-builds ([the agent image](./workloads/agent-image.md)).
-
-## The path of a change
-
-A change reaches the live estate along one of two paths, and both start from a merged PR on `main`.
+## Request paths
 
 ```mermaid
 flowchart LR
-  PR["merged PR"] --> P["preview"]
-  P --> DR["drift check"]
-  DR --> U["apply"]
-  U --> DR2["drift check"]
-  PR --> B["host build<br>in a container"]
-  B --> S["switch"]
+    GitHub --> Tunnel[Shared Cloudflare tunnel]
+    Client[Public client] --> Tunnel
+    Tunnel --> Ingest[Pepys ingest]
+    Tunnel --> Files[File service]
+    Tunnel --> API[Pepys API]
+    Tunnel --> Preview[Preview webhook]
+    Client --> Sidecars[Workload tunnels]
+    Sidecars --> Gateway[atc gateway]
+    Sidecars --> Boxxy[Boxxy public listener]
+    Client --> HostTunnel[Host tunnel]
+    HostTunnel --> MCP[impd public listener]
+    Owner[Owner on the tailnet] --> Traefik
+    Traefik --> Nixie
+    Traefik --> API
+    Traefik -->|Forwarder logs| Ingest
+    Owner --> Link[Preview link]
+    Link -->|Redirect to running guest| GuestProxy[impd guest proxy]
+    GuestProxy --> App[Preview app]
 ```
 
-Pulumi owns the cloud resources and the cluster's workloads. A preview shows a change before it
-applies, and a drift check, a refreshed preview that fails on any difference, proves before and
-after an apply that the live state matches the code
-([infrastructure as code](./infrastructure-as-code.md)). The host is outside Pulumi: a script builds
-the flake from the commit, copies that exact system to the host and activates it, so a failed build
-never touches the host ([the host](./host/host.md)). The apply job runs the Pulumi path on its own
-once CI passes, unless its guard holds the plan for a person. The owner or an agent the owner
-approved runs each host switch.
+Register each tunnel hostname as public in the exposure registry for Pulumi. Check callers
+separately. Cloudflare Access gates public browser sign-in for atc, Boxxy and Pepys. Those services
+authorize public MCP calls at their origins, and impd handles its own OAuth. Keep Pepys `/rpc`
+private because it has no credential check. Both webhook origins verify GitHub's signature. The file
+API checks role tokens. GitHub can show uploads using public file URLs. See
+[traffic](network/traffic.md) for the routes and
+[identity and credentials](network/identity-and-credentials.md) for the caller checks.
 
-## Topology
-
-Each workload runs in one of three places: k3s, the imp-host container, or a NixOS service on the
-host. An app that a Helm chart or a manifest describes runs on k3s, so Pulumi deploys it with the
-rest of the estate. Work that needs the kernel, the disks or the host's own network runs on the host
-instead: imp in its container, and the rest as NixOS services.
+## The host, cluster and guests
 
 ```mermaid
 flowchart TB
-  subgraph VM["geoffcloud"]
-    subgraph K["k3s"]
-      CF["cloudflared"]
-      GW["atc gateway"]
-      OP["1Password Connect"]
-      NX["nixie"]
-      OB["observability"]
+    subgraph VM[Onidel VM]
+        subgraph Cluster[k3s]
+            Gateway[atc gateway]
+            Nixie
+            Boxxy
+            Services[Cluster services]
+        end
+        subgraph Host[NixOS host services]
+            ATC[atc daemon]
+            Preview[Preview service]
+            Models[Model gateway and preview counting proxies]
+        end
+        subgraph Podman[imp-host container]
+            Impd[impd]
+            Broker
+            Guests[Firecracker guests]
+        end
+        Boxxy --> Gateway
+        Gateway --> ATC
+        ATC --> Impd
+        Nixie -->|impd tailnet address| Impd
+        Preview --> Impd
+        Impd --> Guests
+        Guests --> Broker
+        Broker --> Models
+        Podman -->|Host bridge relays| Services
     end
-    subgraph IH["imp-host container"]
-      IMPD["impd"] --> FC["imps"]
-    end
-    DAEMON["cloud daemon"]
-    TS["tailscaled"]
-  end
-  PC["owner's PC"]
-  CFE["Cloudflare"]
-  CFE --- CF
-  TS --- PC
-  NX -->|"tailnet HTTPS"| IMPD
 ```
 
-- **k3s** runs every workload that a Helm chart or a manifest describes: cloudflared, the gateway,
-  1Password Connect, nixie and the monitoring stack. It is there for that tooling alone: a single
-  node needs no scheduler.
-- **imp** runs as imp ships it, in one container under the host's rootful Podman, outside k3s,
-  because impd schedules its own microVMs and needs KVM and a ZFS pool on the host
-  ([imp on the host](./host/imp.md)).
-- **The cloud daemon** is a NixOS service on the host, beside imp-host, so it reaches impd on the
-  host's loopback.
-- **The preview service** is a NixOS service on the host for the same reason: it runs each pull
-  request's preview in an imp, behind a tailnet link ([previews](./workloads/preview.md)).
-- **The git mirror** is a NixOS service on the host too: it keeps bare mirrors of the public repos a
-  coding session clones, and `git daemon` serves them to imps on a fixed address in imp-host's
-  network ([the git mirror](./workloads/git-mirror.md)).
+Keep the cluster and guest networks apart. The host drops forwarded traffic from pod interfaces to
+the Podman subnet and from the imp bridge to cluster ranges. The broker reaches 1Password Connect,
+Pepys ingest and the Boxxy worker Service through host relays. When you change a listener or relay,
+update the shared topology and exposure registry so the firewall permits the caller's route to the
+origin. See [traffic](network/traffic.md) for the network boundaries and relay paths.
 
-The host's tailnet node carries every pod's tailnet traffic, so a pod reaches the tailnet with the
-host's identity. The tailnet policy therefore grants the host only the ports its workloads dial
-([the tailnet](./network/tailnet.md)). Four firewall layers keep the public internet off everything
-but Tailscale's own port ([firewalls](./network/firewalls.md)).
+Pepys and Boxxy verify guest identity on their ingest and worker routes. Pulumi refuses to deploy
+either without the trust document that carries impd's verification keys.
 
-## Data
+The atc daemon prepares the workspace for a [coding session](compute/coding-sessions.md). The
+[Git mirror service](compute/git-clone-sources.md) returns a clone source for a public repository
+only after it finds the requested commit. The [preview service](compute/preview-lifecycle.md)
+follows webhook updates to the head of each pull request with a preview stack. You can boot or wake
+a preview guest through its tailnet link. impd reserves [memory](compute/guest-memory.md) for Nixie
+sandboxes. The [model proxies](compute/model-spend.md) refuse new calls on routes where recorded
+spend has reached the limit.
 
-The estate keeps state in these places, each with its own backup or none:
+## Live state and recovery
 
-- **Pulumi state** sits in a Cloudflare R2 bucket, encrypted with a passphrase, and holds every
-  secret Pulumi generated, such as Grafana's admin password
-  ([infrastructure as code](./infrastructure-as-code.md)).
-- **impd's state** sits on its own encrypted ZFS dataset on the VM's second disk: its SQLite
-  database, its tokens and its secrets. impd backs the imps up to R2 itself. Copy the database
-  before each imp upgrade ([imp on the host](./host/imp.md)).
-- **The gateway's state**, two SQLite files with every OAuth client and grant, sits on a cluster
-  volume that outlives its claim, and a nightly job backs it up to R2. nixie's databases sit on a
-  volume of the same kind, with their own nightly backup
-  ([the atc gateway](./workloads/atc-gateway.md#state-and-backup)).
-- **The atc daemon's state** sits in plain form on the root disk, which each Onidel snapshot copies
-  whole ([the host](./host/host.md#disks)).
-- **Metrics and logs** sit on cluster volumes with no backup, because losing them loses history,
-  never service ([observability](./workloads/observability.md)).
-- **Deployment inputs** live in the owner's 1Password vault `cloud`, and the repo holds only
-  references to them ([secrets](./secrets.md)).
+The host keeps k3s server state and local volumes on an encrypted ZFS volume. imp-host mounts a
+separate encrypted dataset for impd state, guest disks and images. If the datasets fail to mount,
+you can boot the host for repair. Services that need the mounts stay down. systemd blocks k3s
+startup if its server CA certificate or SQLite datastore is missing. See
+[host storage](data/host-storage.md).
 
-The pool's data sits on the second disk and its key on the root disk, so neither disk alone exposes
-the pool's data. ZFS encrypts two dataset trees there: impd's dataset, and `tank/cloud`, which holds
-k3s's data directory, the host's secret files and the copies of impd's database. k3s's data
-directory holds the cluster's datastore and every cluster volume. Every Onidel snapshot copies the
-root disk, which keeps only the key, the host's tailnet identity, its SSH host keys and the atc
-daemon's state in plain form. Onidel never snapshots the second disk, so its data relies on each
-system's own backup ([protection at rest](./secrets.md#protection-at-rest)).
+The preview service keeps pull request heads and build status on the host, while the built apps live
+on guest disks. You can stop an idle proxy without losing its count because the spend records stay
+on the host.
 
-## Cross-cutting
+Pepys writes [events](data/event-ingest-and-queries.md) to an S2 log backed by Garage object
+storage. The Pepys processor and query API share a pod so the API can read the store that the
+processor builds from the log. Boxxy stores work state in SQLite and sends facts to Pepys. The file
+service backs up [upload bytes and SQLite records](data/uploaded-files.md) together because it needs
+both to serve an upload.
 
-- **Public by exception.** A new service stays on the host or on the tailnet. A public route needs
-  its own reason, stated in its PR and recorded in the exposure registry with its auth layer, and it
-  enters through a Cloudflare tunnel ([public ingress](./network/public-ingress.md)).
-- **Secrets never in the repo.** The repo is public. Every secret reaches its user through
-  1Password, Pulumi's encrypted state or a root-only file on the host, and never through a command
-  line, because the host's journal records each SSH command line ([secrets](./secrets.md)).
-- **A missing metric alerts.** Every rule built on a probe fires when the probe's metric is absent
-  as well as when it is bad, so a probe that stops reporting never reads as healthy. A check from
-  Cloudflare's edge covers the case where the host itself is down
-  ([observability](./workloads/observability.md)).
-- **Pod Security at baseline.** Every namespace in k3s except three exempt ones carries Pod
-  Security's `baseline` level in its enforce, warn and audit modes, so the API server refuses a pod
-  that asks for the host's network, a hostPath or a host port. A NetworkPolicy never applies to a
-  pod on the host's network, which is why the level matters. The exempt namespaces each hold one
-  kind of pod that needs the host: observability holds node-exporter, which reads the host's
-  network, nixie-ingress holds nixie's Traefik, which holds a host port, and kube-system holds the
-  local-path provisioner's helper pods, which mount a hostPath for each new volume. The program's
-  namespace registry holds every namespace with its level, and Pulumi patches the labels onto the
-  namespaces that k3s creates.
-- **Guards fail the preview.** An input that would make Pulumi plan to delete a whole subsystem
-  fails the run ([infrastructure as code](./infrastructure-as-code.md#guards)).
+Keep one writer per store when changing how the atc gateway, Boxxy, Pepys or the file service rolls
+out. When serving MCP, the gateway and Pepys API keep OAuth state on persistent volumes so pod
+replacement preserves client registrations. Nixie keeps conversation data and its encryption keys in
+separate databases.
+
+Find workload backups in Cloudflare R2 object storage and the pre-switch copy of impd's database on
+the host. Nixie restores data with the latest published key snapshot so that restoring older data
+preserves key deletions captured in that snapshot. See
+[backup and recovery](data/backup-and-recovery.md).
+
+## Deployments and health
+
+Choose versions for later deployment with [release pins](deployment/release-pins.md). Pulumi changes
+edge, tailnet, cluster and impd resources and keeps stack state in R2. The release job takes the
+production lock and holds applies for DNS changes or failed pre-apply drift checks. When you switch
+the host, you pass a separate gate before activating a checked NixOS build. Use
+[the deployed stack revision](deployment/pulumi-applies.md) and
+[the deployed host revision](deployment/host-switches.md) to identify the last recorded deployments.
+Nixie's rollout waits for impd to have its [sandbox images](deployment/guest-images.md), so the
+existing pod can keep serving if the image import fails.
+
+The Cloudflare Worker probes from outside the VM and stores its last result per target in R2. The
+cluster probes daemon reachability and workload readiness. The owner can use the cluster's metrics
+in Prometheus and logs in Loki to investigate a failed service even while the public route still
+responds. When you change a probe, keep [both views of health](operations/health-and-alerts.md)
+because the cluster cannot report an outage when the host goes down.

@@ -103,7 +103,7 @@ for image in "${images[@]}"; do
     accepted="${majors[*]}"
     echo "the switch would run impd $impd, but a nixie pod runs nixie $nixie (imp-client" \
       "$clients), which accepts impd ${accepted// /, } only; deploy a nixie that speaks impd" \
-      "$impd_major first (docs/runbooks/workflows.md, Switch the host)" >&2
+      "$impd_major first (docs/runbooks/host-switches.md, Prepare and switch)" >&2
     exit 1
   fi
   found+=("nixie $nixie (imp-client $clients)")
