@@ -141,7 +141,8 @@ docs/
   than the running atc gateway's image, when the running nixie does not accept the commit's impd
   major, when the commit's impd stores a secret kind its atc daemon pin does not accept, when the
   activation would stop or restart k3s, and when it cannot read what one of those checks compares.
-  Expect downtime until the cluster catches up. To avoid it, roll the gateway or nixie out first.
+  Expect downtime if the releases are incompatible or the activation stops or restarts k3s. To avoid
+  version skew, roll out a compatible gateway or nixie first when one is available.
 - The script fails the switch when nixie's `/health/ready` does not report every part ready
   afterwards, when impd reports an artifact whose disk file is missing or unreadable, or when the
   host reserved less of its hugetlb pool than it configures.

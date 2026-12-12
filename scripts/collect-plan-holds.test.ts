@@ -134,20 +134,20 @@ test.each([['same'], ['read'], ['refresh']])(
   },
 );
 
-test('it holds the tailnet policy under a parent component', () => {
+test('it holds the tailnet policy under a parent component with :: in the resource name', () => {
   expect(
     collectPlanHolds({
       steps: [
         {
           op: 'update',
-          urn: 'urn:pulumi:prod::geoff-cloud::cloud:index:Tailnet$tailscale:index/acl:Acl::tailnet',
+          urn: 'urn:pulumi:prod::geoff-cloud::cloud:index:Tailnet$tailscale:index/acl:Acl::::tailnet',
         },
       ],
     }),
   ).toStrictEqual({
     kind: 'holds',
     holds: [
-      'update of the tailnet policy urn:pulumi:prod::geoff-cloud::cloud:index:Tailnet$tailscale:index/acl:Acl::tailnet',
+      'update of the tailnet policy urn:pulumi:prod::geoff-cloud::cloud:index:Tailnet$tailscale:index/acl:Acl::::tailnet',
     ],
   });
 });
@@ -190,6 +190,21 @@ test.each([
   [
     'a URN without a name',
     { steps: [{ op: 'update', urn: 'urn:pulumi:prod::geoff-cloud::tailscale:index/acl:Acl' }] },
+    'the plan holds a step without an op or a URN',
+  ],
+  [
+    'a URN with an empty name',
+    { steps: [{ op: 'update', urn: 'urn:pulumi:stage::catalog::demo:example:Item::' }] },
+    'the plan holds a step without an op or a URN',
+  ],
+  [
+    'a URN with an empty stack',
+    { steps: [{ op: 'update', urn: 'urn:pulumi:::catalog::demo:example:Item::shelf' }] },
+    'the plan holds a step without an op or a URN',
+  ],
+  [
+    'a URN with an empty project',
+    { steps: [{ op: 'update', urn: 'urn:pulumi:stage::::demo:example:Item::shelf' }] },
     'the plan holds a step without an op or a URN',
   ],
 ])('it reports a malformed plan with %s', (_label: string, digest: unknown, reason: string) => {
