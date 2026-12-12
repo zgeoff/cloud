@@ -81,6 +81,7 @@ let
               serviceConfig = {
                 Type = "oneshot";
                 ExecStart = "${config.services.boxxy-skills.package}/bin/boxxy-skills";
+                ExecStartPost = "+${config.services.boxxy-skills.successPackage}/bin/boxxy-skills-success";
                 User = "boxxy-skills";
                 Group = "boxxy-skills";
                 UMask = "0022";
@@ -249,17 +250,19 @@ let
       '';
     }
     {
-      title = "it clears the temporary folders of an earlier run that did not finish, and leaves a folder named like one";
+      title = "it clears a read-only unpack that an earlier run left before its rename, and leaves folders named like one";
       script = ''
         ${setupTest}
         commit 1 notes > hash
-        mkdir -p state/.exporting/abc123/skills state/.export-notes
-        echo half > state/.exporting/abc123/skills/half.md
+        stale=.export-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        mkdir -p "state/$stale/skills" state/.export-notes state/.exporting
+        echo half > "state/$stale/skills/half.md"
+        chmod -R a-w "state/$stale"
 
         run_keep
 
         assert_equal "$status" 0
-        assert_equal "$(ls -A state | sort)" "$(printf '%s\n.export-notes\n.repo.git' "$(cat hash)" | sort)"
+        assert_equal "$(ls -A state | sort)" "$(printf '%s\n.export-notes\n.exporting\n.repo.git' "$(cat hash)" | sort)"
       '';
     }
     {

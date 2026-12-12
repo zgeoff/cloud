@@ -138,9 +138,9 @@ commits, whatever their age. The window, the count and the interval are options 
 folder and renames it to the commit's hash only after the export succeeds, so a folder under a
 commit's name is always whole. Folders and files are read-only and readable by every user. The unit
 removes each folder named for a commit it does not keep, and leaves everything else. A failed fetch
-leaves every folder as it is and fails the unit. Nothing alerts on that failure: it shows in
-`systemctl --failed` on the host and in the unit's journal, and the timer retries at the next
-interval.
+leaves every folder as it is and fails the unit, and the timer retries at the next interval. After
+each run that succeeds, the unit writes the time as a node-exporter textfile metric, and the
+`BoxxySkillsStale` alert fires when an hour passes without one.
 
 A pin outside both rules has no folder, and a spawn that uses it fails with an error that shows the
 missing path. Each folder is a full checkout, so the host's disk use shows the folders.

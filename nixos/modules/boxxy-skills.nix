@@ -24,6 +24,23 @@ let
     ];
     text = builtins.readFile ./boxxy-skills.sh;
   };
+
+  # node-exporter's textfile folder belongs to another unit's user, so this step runs as root, after
+  # a run that succeeded; the BoxxySkillsStale alert fires when the timestamp stops moving
+  writeSuccess = pkgs.writeShellApplication {
+    name = "boxxy-skills-success";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      tmp=$(mktemp -p "${cfg.textfileDir}" .boxxy_skills.XXXXXX)
+      cat > "$tmp" <<EOF
+      # HELP boxxy_skills_last_success_timestamp_seconds When the skills folders last updated without a failure.
+      # TYPE boxxy_skills_last_success_timestamp_seconds gauge
+      boxxy_skills_last_success_timestamp_seconds $(date +%s)
+      EOF
+      chmod 0644 "$tmp"
+      mv "$tmp" "${cfg.textfileDir}/boxxy_skills.prom"
+    '';
+  };
 in
 {
   options.services.boxxy-skills = {
@@ -59,11 +76,24 @@ in
       description = "How often the timer fetches.";
     };
 
+    textfileDir = lib.mkOption {
+      type = lib.types.str;
+      default = topology.nodeExporter.textfileDir;
+      description = "The directory node-exporter's textfile collector reads.";
+    };
+
     package = lib.mkOption {
       type = lib.types.package;
       default = keep;
       readOnly = true;
       description = "The script that keeps the folders, exposed for the flake check.";
+    };
+
+    successPackage = lib.mkOption {
+      type = lib.types.package;
+      default = writeSuccess;
+      readOnly = true;
+      description = "The script that records a run that succeeded, exposed for the flake check.";
     };
   };
 
@@ -100,6 +130,7 @@ in
       serviceConfig = {
         Type = "oneshot";
         ExecStart = lib.getExe keep;
+        ExecStartPost = "+${lib.getExe writeSuccess}";
         User = "boxxy-skills";
         Group = "boxxy-skills";
         UMask = "0022";
