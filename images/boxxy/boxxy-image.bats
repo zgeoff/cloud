@@ -8,8 +8,8 @@
 # user. What this proves: the server install starts on the base that images/boxxy/versions.env
 # pins, opens its store on the volume and keeps it and its live version across a restart, puts a deployment through the
 # deploy caller's token, so the bundler and the evaluator's child process run in the image, refuses
-# that caller anything else, exits 1 naming each missing variable, and carries git, noslop and
-# Codex at the agent image's pins. What it does not prove: k3s, an agent session, a review, a merge.
+# that caller anything else, exits 1 naming each missing variable, carries git, noslop and
+# Codex at the agent image's pins, and runs bwrap as its user. What it does not prove: k3s, an agent session, a review, a merge.
 #
 # images/boxxy/run-image-tests.sh builds the image under a tag that carries a random per-run id,
 # sets BOXXY_IMAGE and BOXXY_RUN, runs this suite, and removes the image. Each case starts its own
@@ -177,4 +177,12 @@ write_put() {
 
   assert_output "$noslop
 codex-cli $codex"
+}
+
+@test "it runs bwrap as its user" {
+  run -0 --separate-stderr docker run --rm --read-only --tmpfs /tmp:uid=65532,gid=65532 \
+    --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$image" \
+    -c 'id -u && bwrap --version'
+
+  assert_output --regexp $'^65532\nbubblewrap [0-9]+\\.[0-9]+\\.[0-9]+$'
 }
