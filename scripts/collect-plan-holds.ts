@@ -40,8 +40,13 @@ export function collectPlanHolds(digest: unknown): PlanHolds {
 }
 
 function getURNType(urn: string): string {
-  // urn:pulumi:<stack>::<project>::<parent types and the type, joined by $>::<name>
-  const qualifiedType = urn.split('::')[2] ?? '';
+  // urn:pulumi:<stack>::<project>::<parent types and the type, joined by $>::<name>, where the name
+  // may hold :: itself
+  const parts = urn.split('::');
 
-  return qualifiedType.split('$').at(-1) ?? '';
+  if (!urn.startsWith('urn:pulumi:') || parts.length < 4) {
+    return '';
+  }
+
+  return parts[2]?.split('$').at(-1) ?? '';
 }

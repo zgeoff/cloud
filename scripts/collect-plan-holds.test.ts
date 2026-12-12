@@ -182,6 +182,16 @@ test.each([
     { steps: [{ op: 'update', urn: 'tailnet' }] },
     'the plan holds a step without an op or a URN',
   ],
+  [
+    'a URN that is not a Pulumi URN',
+    { steps: [{ op: 'update', urn: 'garbage::garbage::garbage' }] },
+    'the plan holds a step without an op or a URN',
+  ],
+  [
+    'a URN without a name',
+    { steps: [{ op: 'update', urn: 'urn:pulumi:prod::geoff-cloud::tailscale:index/acl:Acl' }] },
+    'the plan holds a step without an op or a URN',
+  ],
 ])('it reports a malformed plan with %s', (_label: string, digest: unknown, reason: string) => {
   expect(collectPlanHolds(digest)).toStrictEqual({
     kind: 'malformed',
