@@ -27,10 +27,11 @@ The release applies the inputs at the tested commit, including the images descri
 ## The deployed revision
 
 The release job fetches `deployed/prod` when its turn in the queue comes so it can skip any
-candidate covered by the tag. Compare the candidate's Pulumi inputs with those at the tag so a later
-release can apply changes a previous run held or failed to apply. If the inputs match, the job keeps
-the tag in place. The job stops if it cannot resolve the tag, the candidate is off `main`, or the
-tag and candidate have diverged.
+candidate covered by the tag. The job applies when any commit after the tag changes a Pulumi input,
+so a later release applies what a previous run held or failed to apply. A revert of a failed apply
+applies too, even when its inputs match the tag's, so it undoes what the failed apply left live. If
+no commit after the tag changes a Pulumi input, the job keeps the tag in place. The job stops if it
+cannot resolve the tag, the candidate is off `main`, or the tag and candidate have diverged.
 
 Move the tag only forward in Git history during an automated release. A failed apply can leave some
 resources changed. If the apply succeeds and the tag move fails, the tag can still point to the
@@ -46,15 +47,21 @@ tailnet. The guard passes every other operation, deletes, replacements and unkno
 included, on every other resource, the VM, the cloud firewall, DNS records, tunnel configurations
 and Cloudflare Access included.
 
+Expect the apply to fail on a change to any VM input but its name, such as its CPU count. Each of
+those inputs replaces the VM, and the VM sets `protect`, so Pulumi refuses the replacement. The VM
+also sets `retainOnDelete`, so a replacement without `protect` would leave the old VM running in
+Onidel.
+
 pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. An object with a
 generated name gets a new name, so a workload can switch to the new object while the old one still
 exists. A replacement of an object with a fixed name, such as nixie's backup ConfigMap, fails on the
 taken name unless the object sets `deleteBeforeReplace`.
 
 The job fails without deciding whether to apply when it cannot read the preview, when the preview
-reports an error, or when the plan has no step list or a step without an operation or a URN. If the
-guard holds a plan, the job reports the held step and the candidate revision without exposing
-resource state. It then tries to clean up and send a Discord alert before failing.
+reports an error, or when the plan has no step list, or has a step without an operation or without a
+URN that names a resource type. If the guard holds a plan, the job reports the held step and the
+candidate revision without exposing resource state. It then tries to clean up and send a Discord
+alert before failing.
 
 ## The refresh and the apply
 

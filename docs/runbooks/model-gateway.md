@@ -60,15 +60,14 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
 1. Follow [the impd secret and grant procedure](./nixie.md#add-nixies-model-secrets-to-impd) because
    a profile can fail at startup if its secret is missing or the token cannot grant the secret.
    Expect the gateway upstream in the secret listing and the new name under the Nixie token.
-2. Land the host change and switch the host before you merge the client change, because the release
-   applies the client change with no hold, and the client fails until the route exists. In the idle
-   window, run `bun run ops:switch-host` from
-   [checked `main`](../architecture/deployment/host-switches.md#the-checked-commit). If the switch
-   fails, check the active config before proceeding. In [status](#check-gateway-status), check the
-   route's `provider` under `routes`. Verify any plan login before deploying the client.
-3. [Apply the client change](./prod-apply.md) and [check the deploy](./nixie.md#check-a-deploy).
-   Verify that Nixie reads spend through the relay and the next billable reply increases the route
-   and provider totals.
+2. Put the host route and the client change in one PR. After the merge, the release applies the
+   client change, and the client fails until the host switch adds the route. In an idle window,
+   merge the PR, [watch the apply](./prod-apply.md#read-a-run), then run `bun run ops:switch-host`
+   from [checked `main`](../architecture/deployment/host-switches.md#the-checked-commit). If the
+   switch fails, check the active config before proceeding. In [status](#check-gateway-status),
+   check the route's `provider` under `routes`, and verify any plan login.
+3. [Check the deploy](./nixie.md#check-a-deploy). Verify that Nixie reads spend through the relay
+   and the next billable reply increases the route and provider totals.
 
 ## Send Nixie's model requests through the gateway
 
@@ -154,8 +153,7 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
    with an incompatible gateway. If a client rollback would cross a declared database break, fix the
    gateway in place. Otherwise get the host revert merged and run
    `bun run ops:switch-host -- --build-only` from clean `main` at `origin/main`. Expect a system
-   path. Confirm [check coverage](../architecture/deployment/host-switches.md#the-checked-commit)
-   before stopping the service.
+   path before you stop the service.
 2. Restoring the pre-upgrade backup discards later spend and sandbox counts. Get the owner's
    approval before restoring. While work is idle, stop the gateway and save its current store in
    case you need to restart the newer gateway. Restore the pre-upgrade copy atomically with its

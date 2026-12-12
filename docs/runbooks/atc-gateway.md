@@ -31,9 +31,8 @@ gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.m
    major version to the pin in `nixos/packages/atc.nix`. Fix a stalled rollout before switching.
 
 4. A failed switch can leave the new generation active. From a clean checkout of `main` with the
-   intended daemon pin and [a passing host check](./host-switches.md#prepare-and-switch), run
-   `bun run ops:switch-host`. Expect the live checks to pass. If the command fails, follow
-   [Recover a failed switch](./host-switches.md#recover-a-failed-switch). Then
+   intended daemon pin, run `bun run ops:switch-host`. Expect the live checks to pass. If the
+   command fails, follow [Recover a failed switch](./host-switches.md#recover-a-failed-switch). Then
    [run the smoke turn](#run-a-brokered-smoke-turn). For a release rollout, verify that the guest
    uses atc from the image at the intended version.
 
