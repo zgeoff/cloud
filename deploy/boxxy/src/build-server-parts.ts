@@ -24,8 +24,8 @@ export interface ServerPartsInputs {
   readonly evaluatorCommandPrefix: ServerParts['config']['evaluatorCommandPrefix'];
 }
 
-// Every part the server starts with. It accepts drafts, because the image's entry passes the bwrap
-// sandbox that each evaluator runs under. The agent and noslop each get only the environment named
+// Every part the server starts with. It accepts drafts only with a sandbox to run each evaluator
+// under, which the image's entry passes. The agent and noslop each get only the environment named
 // here.
 export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
   const config = inputs.config;
@@ -42,14 +42,14 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
   });
 
   return {
-    config: {
-      hostname: '0.0.0.0',
-      port: config.port,
-      drafts: 'accepted',
-      ...(inputs.evaluatorCommandPrefix && {
-        evaluatorCommandPrefix: inputs.evaluatorCommandPrefix,
-      }),
-    },
+    config: inputs.evaluatorCommandPrefix
+      ? {
+          hostname: '0.0.0.0',
+          port: config.port,
+          drafts: 'accepted',
+          evaluatorCommandPrefix: inputs.evaluatorCommandPrefix,
+        }
+      : { hostname: '0.0.0.0', port: config.port, drafts: 'refused' },
     store: inputs.store,
     bundler: createBunBundler({ plugins: inputs.pluginEntries }),
     middleware: [

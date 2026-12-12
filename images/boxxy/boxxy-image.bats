@@ -4,14 +4,14 @@
 # cluster, no GitHub, no model and no cloud account.
 #
 # It runs the image as the cluster runs it: as uid 65532, on a read-only root with a writable
-# /tmp, with no capabilities and no privilege escalation, and its volume at /data owned by that
-# user. What this proves: the server install starts on the base that images/boxxy/versions.env
-# pins, opens its store on the volume and keeps it and its live version across a restart, puts a deployment through the
-# deploy caller's token, so the bundler and the evaluator's child process run in the image, refuses
-# that caller anything else, exits 1 naming each missing variable, carries git, noslop and
-# Codex at the agent image's pins, and runs bwrap as its user. What it does not prove: k3s, an
-# agent session, a review, a merge, or bwrap creating a namespace, because the cases keep Docker's
-# default seccomp profile, which the pod drops.
+# /tmp, with no capabilities, no privilege escalation and no seccomp profile, and its volume at
+# /data owned by that user. What this proves: the server install starts on the base that
+# images/boxxy/versions.env pins, opens its store on the volume and keeps it and its live version
+# across a restart, puts a deployment through the deploy caller's token, so the bundler and the
+# evaluator run in the image under the install's bwrap sandbox, refuses that caller anything else,
+# exits 1 naming each missing variable, carries git, noslop and Codex at the agent image's pins, and
+# runs bwrap as its user. What it does not prove: k3s, the pod's own user namespace and unmasked
+# /proc, an agent session, a review or a merge.
 #
 # images/boxxy/run-image-tests.sh builds the image under a tag that carries a random per-run id,
 # sets BOXXY_IMAGE and BOXXY_RUN, runs this suite, and removes the image. Each case starts its own
@@ -99,7 +99,8 @@ wait_until_serving() {
 setup_test() {
   create_volume "$name"
   docker run -d --name "$name" --read-only --tmpfs /tmp:uid=65532,gid=65532 --cap-drop ALL \
-    --security-opt no-new-privileges -v "$name-data:/data" -p 127.0.0.1::8090 "${secret_env[@]}" \
+    --security-opt no-new-privileges --security-opt seccomp=unconfined -v "$name-data:/data" \
+    -p 127.0.0.1::8090 "${secret_env[@]}" \
     "$image" > /dev/null
   wait_until_serving "$name" "$tree"
 }
