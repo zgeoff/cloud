@@ -97,11 +97,13 @@ binary in step with the daemon that reads its reports. See
 
 List the agent's profiles in `auth.profiles`, including any profile selected for an MCP server. For
 brokered launches, the daemon uses the selected profiles to set guest configuration and impd grants.
-For example, `boxxy` selects the GitHub profile it needs to push, while `boxxy-review` selects a
-read-only GitHub profile. When creating a binding, the daemon records the new imp's identity and
-refuses to grant credentials if an imp with that name already exists. A brokered sub-session on the
-same target can share its parent's imp if its binding matches the imp's ready binding. Keep grants
-at the imp boundary, because processes that share an imp can use its broker access.
+For example, the first boxxy server's `boxxy` agent selects the GitHub profile it needs to push,
+while its `boxxy-review` agent selects a read-only GitHub profile. Both stay on the cloud daemon,
+unused, until the change that removes the first server's worker path. When creating a binding, the
+daemon records the new imp's identity and refuses to grant credentials if an imp with that name
+already exists. A brokered sub-session on the same target can share its parent's imp if its binding
+matches the imp's ready binding. Keep grants at the imp boundary, because processes that share an
+imp can use its broker access.
 
 The daemon refuses brokered Claude launches when the project settings it checks are unreadable or
 can override the sign-in. At brokered launch, the daemon checks the binding again, so it cannot

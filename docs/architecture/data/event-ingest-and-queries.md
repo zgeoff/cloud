@@ -70,6 +70,9 @@ envelope or over its limits.
 
 ## boxxy facts
 
+The boxxy server that this repo runs sends no facts and calls no Pepys `/rpc`, so the route and the
+boxxy queries below describe the first server's contract, which Pepys still serves.
+
 boxxy commits work changes and their outbox facts in the same database transaction. The sender posts
 signed batches to `/boxxy/facts` and reuses the fact ID on a retry. If boxxy loses an
 acknowledgement, it can still have an unsent row for a fact Pepys has stored. Preserve the fact ID

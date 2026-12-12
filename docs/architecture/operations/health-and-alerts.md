@@ -71,13 +71,12 @@ probe itself can be down. Prometheus fires `TargetDown` when scrapes of a target
 the shared tunnel, Prometheus checks connections across replicas because one replica can still serve
 traffic when another goes down.
 
-Keep rules for failures that readiness can hide. Nixie and boxxy can keep serving their last good
-Git checkouts while their sync sidecars retry, so freshness rules look for recent successful
-fetches, including fetches with no changes. Prometheus alerts separately on host build lag and a
-stale lag check. It can alert on a recorded agent image build failure while the previous image stays
-in use. Container memory kills can alert without a sustained crash loop. Require a memory or I/O
-stall alongside major page faults before alerting because waking a guest can produce faults on its
-own.
+Keep rules for failures that readiness can hide. Nixie can keep serving its last good Git checkout
+while its sync sidecar retries, so freshness rules look for recent successful fetches, including
+fetches with no changes. Prometheus alerts separately on host build lag and a stale lag check. It
+can alert on a recorded agent image build failure while the previous image stays in use. Container
+memory kills can alert without a sustained crash loop. Require a memory or I/O stall alongside major
+page faults before alerting because waking a guest can produce faults on its own.
 
 ## Logs and sign-in events
 

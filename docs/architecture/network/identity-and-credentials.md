@@ -33,26 +33,33 @@ impd keeps broker secret values in private files and stores their bindings and g
 database. An upstream such as GitHub or ChatGPT issues its own credentials. impd can refresh an
 OAuth credential for a configured secret, so the guest can keep using the same grant across
 refreshes. impd owns the imp identity signing key. Pulumi reads the public trust document from impd
-and deploys it to Pepys and boxxy, so those services can verify signatures with the public keys
-alone. Distribute the staged public key and its retirement information before the signer switches
-keys. Keep `IMP_IDENTITY_ISSUER` stable because services use the issuer and imp ID together to
-identify the sender.
+and deploys it to Pepys, so Pepys can verify signatures with the public keys alone. Distribute the
+staged public key and its retirement information before the signer switches keys. Keep
+`IMP_IDENTITY_ISSUER` stable because services use the issuer and imp ID together to identify the
+sender.
 
 ## Owner and service access
 
 Cloudflare Access checks the owner's email through a one-time PIN on the browser sign-in routes for
-the atc gateway, the Pepys API and boxxy's public endpoint. On those routes, cloudflared checks the
-Access token against the application's audience. On protected routes for machine clients, the
-application checks tokens. An OAuth client can discover the service, exchange a code and call the
-service without an Access browser session. impd handles the owner's passkey sign-in on its public
-MCP endpoint.
+the atc gateway and the Pepys API. On those routes, cloudflared checks the Access token against the
+application's audience. On protected routes for machine clients, the application checks tokens. An
+OAuth client can discover the service, exchange a code and call the service without an Access
+browser session. impd handles the owner's passkey sign-in on its public MCP endpoint.
 
-Headless MCP clients can use service credentials tied to the service's public MCP URL. Pepys and
-boxxy configure read-only clients by digest. impd also limits a service client by imp name patterns.
-The atc gateway gives its configured service clients different scopes, including a message-only
-credential for boxxy notices. The owner provisions a separate shared bearer for requests from the
-gateway to the atc daemon. Even with a valid gateway bearer, a forwarded client gets an execution
-target only if the daemon finds that client in `principals`.
+Headless MCP clients can use service credentials tied to the service's public MCP URL. Pepys
+configures read-only clients by digest. impd also limits a service client by imp name patterns. The
+atc gateway gives its configured service clients different scopes. The owner provisions a separate
+shared bearer for requests from the gateway to the atc daemon. Even with a valid gateway bearer, a
+forwarded client gets an execution target only if the daemon finds that client in `principals`.
+
+The boxxy server takes three callers on the tailnet, each with a bearer token of its own: the owner,
+the owner's lead agent and hq's deploy job. The server refuses a call with no token or an unknown
+one, and refuses the deploy job's token every procedure but `versions.put`. Pulumi refuses two
+callers with the same token. Every agent session, process step and review runs as the server's own
+user in its pod, so any code there, including the deployment code that the evaluator runs, can read
+the server's variables through `/proc/1/environ`. Those hold the caller tokens, both GitHub App keys
+and the Claude token. The owner accepts this until agent steps run outside the pod. See
+[Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that hold each credential.
 
 k3s issues tokens for the `nixie-verify` service account, whose role permits specific workload reads
 and a GET through the Kubernetes Service proxy. The API server strips the Kubernetes bearer before
@@ -97,8 +104,7 @@ requires identity, impd adds a short-lived signed `imp-identity` token for the r
 Before using the signed imp ID, the verifier checks the signature, confirms it trusts the issuer and
 key, and checks the audience and time bounds. Pepys requires the telemetry bearer and signed imp
 identity for guest logs. The Pepys forwarder route uses signed proof with a separate audience and
-trust set, so forwarders can't claim a guest identity. Boxxy requires both the shared worker bearer
-and imp identity for session and hook calls. Boxxy uses the imp identity to identify the worker.
+trust set, so forwarders can't claim a guest identity.
 
 Preview and Pepys verify GitHub's signature against the request body before trusting a delivery.
 Preview ignores forks and repositories outside its allowlist to protect any GitHub grant it
