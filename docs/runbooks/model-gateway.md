@@ -43,8 +43,8 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
 ## Rotate the control token
 
 1. Keep the previous vault value recoverable until both copies agree. Prepare a PR that changes only
-   the encrypted token so the production guard can pass the Secret replacement. Expect the PR to be
-   ready to merge before restarting the gateway.
+   the encrypted token, so the release replaces only that Secret. Expect the PR to be ready to merge
+   before restarting the gateway.
 2. You can interrupt replies if you restart the gateway during model work. In one idle window,
    [stage the host copy](#set-up-the-control-token) using step 1 and run
    `bun run ops:host -- 'systemctl restart model-gateway' < /dev/null`. Expect
@@ -60,9 +60,9 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
 1. Follow [the impd secret and grant procedure](./nixie.md#add-nixies-model-secrets-to-impd) because
    a profile can fail at startup if its secret is missing or the token cannot grant the secret.
    Expect the gateway upstream in the secret listing and the new name under the Nixie token.
-2. Confirm the [apply is held](./prod-apply.md#answer-a-held-run) or land the host change first
-   because an automatic apply can deploy the client before the route exists. In the idle window, run
-   `bun run ops:switch-host` from
+2. Land the host change and switch the host before you merge the client change, because the release
+   applies the client change with no hold, and the client fails until the route exists. In the idle
+   window, run `bun run ops:switch-host` from
    [checked `main`](../architecture/deployment/host-switches.md#the-checked-commit). If the switch
    fails, check the active config before proceeding. In [status](#check-gateway-status), check the
    route's `provider` under `routes`. Verify any plan login before deploying the client.

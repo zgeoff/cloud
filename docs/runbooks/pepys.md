@@ -14,11 +14,10 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    through `tailnetHostname`, [deploy Nixie](./nixie.md#deploy-or-upgrade) and check the exposure
    registry. Run `bun run ops:preview` on the proposed stack change. Expect only the intended
    changes to exposure.
-2. If you remove the tailnet route, callers using that hostname lose access. After the approved PR
-   merges, expect the apply to wait for review of the DNS or tunnel change. Compare the held plan
-   with the reviewed preview and [apply the held revision](./prod-apply.md#answer-a-held-run).
-   Expect the intended routes to change. If the apply stops partway, review a refreshed plan before
-   retrying.
+2. If you remove the tailnet route, callers using that hostname lose access. The release applies the
+   DNS and tunnel changes with no hold once the approved PR merges.
+   [Read the run](./prod-apply.md#read-a-run). Expect the intended routes to change. If the apply
+   stops partway, review a refreshed plan before retrying.
 3. If the public route is enabled, send an unauthenticated `POST /mcp` to `pepys.geoff.cloud` from
    outside the tailnet. Run the query below against the same hostname. Expect `401` for `/mcp` and
    `404` for the query.

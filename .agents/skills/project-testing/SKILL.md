@@ -43,8 +43,8 @@ metadata:
   the suite's entry under `slow-tests` in [`ci.yml`](../../../.github/ci.yml), if it has one.
   `main.yml` runs a slow suite only when one of its paths changes.
 - Read the `nixos-checks` job of the `Main` run after you merge a change to a check's inputs. It
-  doesn't block the merge, but [`switch-geoffcloud.sh`](../../../scripts/switch-geoffcloud.sh)
-  refuses to deploy a commit unless a green run on main covers it.
+  blocks neither the merge nor [`switch-geoffcloud.sh`](../../../scripts/switch-geoffcloud.sh),
+  so a failed check reaches the host at the next switch.
 - Run `git config maintenance.auto false` in each git repository that a test in any language
   creates, a bare origin included. Git's background repack can write into the repository while the cleanup removes it.
 

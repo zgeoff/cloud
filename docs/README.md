@@ -33,7 +33,7 @@
   promotes and retains agent images.
 - Follow a [host switch](./architecture/deployment/host-switches.md) from the checked commit to the
   active NixOS build and deployed tag.
-- See where plan guards, drift checks and locks fit in a
+- See where the plan guard, the drift check and the locks fit in a
   [production Pulumi apply](./architecture/deployment/pulumi-applies.md).
 - Follow [release and image pins](./architecture/deployment/release-pins.md) from a build or
   upstream release to a deployment.

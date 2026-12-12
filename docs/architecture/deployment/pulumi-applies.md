@@ -1,22 +1,19 @@
 # Production Pulumi applies
 
 The `release` job in `Main` applies eligible changes to the `prod` stack after the applicable checks
-for a push to `main` pass. It checks production against the last deployed revision so the
-candidate's intended changes cannot mask existing drift. The guard can hold a plan for a failed
-baseline drift check or a protected change. After the apply and a clean drift check, the job
-advances `deployed/prod` so the next release checks against that revision.
+for a push to `main` pass. It applies the code's state over whatever the live state holds, so the
+next apply overwrites drift. The guard holds a plan only when it changes the tailnet policy. After
+the apply, the job advances `deployed/prod`.
 
 ```mermaid
 flowchart TD
   Push["Checked push to main"] --> Inputs{"Candidate needs an apply?"}
   Inputs -->|No| Skip["Keep deployed/prod"]
   Inputs -->|Yes| Lease["Take the prod lease"]
-  Lease --> Baseline["Drift check from deployed/prod"]
-  Baseline --> Guard{"Candidate preview and plan guard"}
-  Guard -->|Held| Hold["Owner review"]
+  Lease --> Guard{"Candidate preview and plan guard"}
+  Guard -->|Tailnet policy change| Hold["Owner review"]
   Guard -->|Passed| Apply["Refresh state and apply candidate"]
-  Apply --> Check["Drift check from candidate"]
-  Check -->|Clean| Tag["Advance deployed/prod"]
+  Apply --> Tag["Advance deployed/prod"]
 ```
 
 The stack is Pulumi's set of managed resources and their recorded state. A drift check compares live
@@ -36,58 +33,49 @@ the tag in place. The job stops if it cannot resolve the tag, the candidate is o
 tag and candidate have diverged.
 
 Move the tag only forward in Git history during an automated release. A failed apply can leave some
-resources changed. If the apply succeeds and the drift check or tag move fails, the tag can still
-point to the previous revision. Verify the live revision before correcting the tag. The job moves
-the tag before checking nixie's API and running its doctor, so either check can fail after the tag
-advances.
+resources changed. If the apply succeeds and the tag move fails, the tag can still point to the
+previous revision. Verify the live revision before correcting the tag. The job moves the tag before
+checking nixie's API and running its doctor, so either check can fail after the tag advances.
 
 ## The plan guard
 
-`bun run ci:check-prod-plan` allows routine creates and updates, plus reads, refreshes and unchanged
-resources. It holds creates and updates to the tailnet policy, the VM and cloud firewall, Cloudflare
-tunnel configurations, DNS records and Cloudflare Access applications, policies and identity
-providers. Have the owner review those changes because they can change who can reach production or
-cut off access. Have the owner review the Tailscale `Acl` diff before a manual apply because the
-`Acl` writes the whole policy.
+`bun run ci:check-prod-plan` holds a plan only when a step changes the tailnet policy: any operation
+other than a read, a refresh or no change on Tailscale's `Acl`. Have the owner review the `Acl`
+diff, because the `Acl` writes the whole policy file and can cut off access to every machine on the
+tailnet. The guard passes every other operation, deletes, replacements and unknown operations
+included, on every other resource, the VM, the cloud firewall, DNS records, tunnel configurations
+and Cloudflare Access included.
 
-The guard holds deletes and operations outside its allowlist, including unknown operations. It
-accepts a Secret or ConfigMap `replace` step if the old and new names differ and only data paths
-trigger the replacement. A workload can switch to the new object while the old one still exists.
-Have the owner review replacements of fixed-name objects. Use `deleteBeforeReplace` so Pulumi can
-reuse the name. Get a review before changing the data in nixie's backup ConfigMap because the
-restore job uses a fixed name for it.
+pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. An object with a
+generated name gets a new name, so a workload can switch to the new object while the old one still
+exists. A replacement of an object with a fixed name, such as nixie's backup ConfigMap, fails on the
+taken name unless the object sets `deleteBeforeReplace`.
 
-Check both the steps and the totals because the summary can include an operation absent from the
-steps. The guard holds plans with a missing step list, missing operations or URNs, or Pulumi's
-possible corruption flag. The job fails without deciding whether to apply if it cannot read the
-preview or the preview fails. If the guard holds a plan, the job reports the reasons and candidate
-revision without exposing resource state. It then tries to clean up and send a Discord alert before
-failing.
+The job fails without deciding whether to apply when it cannot read the preview, when the preview
+reports an error, or when the plan has no step list or a step without an operation or a URN. If the
+guard holds a plan, the job reports the held step and the candidate revision without exposing
+resource state. It then tries to clean up and send a Discord alert before failing.
 
-## Drift on either side of the apply
+## The refresh and the apply
 
-`bun run drift` runs a refreshed preview that expects zero changes. The job uses the tagged program
-and its dependencies for the first check. Even if that check fails, the job previews the candidate
-so the owner can see the proposed changes. Wait for the guard to pass before running the refresh
-that writes state, so the baseline check can see any live changes. The job uses the JSON preview to
-decide whether to proceed. If it proceeds, the job runs `pulumi up --skip-preview` against refreshed
-state without passing a saved plan.
+The job uses the JSON preview to decide whether to proceed. Wait for the guard to pass before
+running the refresh that writes state. If the job proceeds, it runs `pulumi up --skip-preview`
+against refreshed state without passing a saved plan. The job retries selected transient failures on
+previews and refreshes. Keep the apply outside that retry loop because it may have changed resources
+before failing.
 
-After the apply, the job checks for drift with the candidate program and advances the tag only if
-that check passes. The job retries selected transient failures on previews and refreshes. Keep the
-apply outside that retry loop because it may have changed resources before failing.
-
-The host timer runs `pulumi refresh --preview-only --expect-no-changes` against recorded state
-without evaluating the program. It uses read credentials for the state backend and skips Onidel and
-Kubernetes resources because refreshing them would use the full-account key and admin kubeconfig
-recorded for those providers. The timer reports detected drift separately from check failures, such
-as a failure to take the lease.
+`bun run drift` runs a refreshed preview that expects zero changes. The release job runs no drift
+check. The host timer runs `pulumi refresh --preview-only --expect-no-changes` against recorded
+state without evaluating the program, and reports drift that the next apply would overwrite. It uses
+read credentials for the state backend and skips Onidel and Kubernetes resources because refreshing
+them would use the full-account key and admin kubeconfig recorded for those providers. The timer
+reports detected drift separately from check failures, such as a failure to take the lease.
 
 ## The prod lease and the Pulumi update lock
 
 The release job and host timer use the `cloud-prod-state` Lease in `kube-system` so the timer cannot
-run during automated applies. Hold the lease for the release through both drift checks, the tag move
-and the nixie checks. The job and timer limit how long they wait for the lease. They check the
+run during automated applies. Hold the lease for the release through the preview, the apply, the tag
+move and the nixie checks. The job and timer limit how long they wait for the lease. They check the
 version when changing the Lease so a caller releasing it late cannot clear another caller's lease.
 If a holder disappears, its lease can expire. A rerun can reclaim its lease by run ID.
 
