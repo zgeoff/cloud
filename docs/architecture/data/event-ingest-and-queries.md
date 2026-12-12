@@ -70,9 +70,9 @@ envelope or over its limits.
 
 ## boxxy facts
 
-Pepys still serves the first boxxy server's facts route, `/boxxy/facts`, and its boxxy queries, and
-this section and the queries describe that server. The boxxy server that this repo runs sends no
-facts and calls no Pepys `/rpc`.
+Pepys still serves the first boxxy server's facts route, `/boxxy/facts`, and its boxxy queries.
+Everything in this section and in those queries applies only to that first server. The boxxy server
+that this repo runs sends no facts and calls no Pepys `/rpc`.
 
 The first server commits work changes and their outbox facts in the same database transaction. Its
 sender posts signed batches to `/boxxy/facts` and reuses the fact ID on a retry. If the server loses

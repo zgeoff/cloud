@@ -131,7 +131,7 @@
       "protocol": "tcp",
       "port": 30090,
       "scope": "tailnet",
-      "reason": "The boxxy server's NodePort, which k3s binds to the tailnet range only. It serves the server alone, so the tailnet policy grants hq's deploy job this port and no other, and the server checks each caller's bearer token"
+      "reason": "The boxxy server's NodePort, which k3s binds to the tailnet range only. It serves the server alone, so the tailnet policy grants hq's deploy job this port and no other. The server checks each caller's bearer token"
     },
     {
       "name": "grafana",
@@ -147,7 +147,7 @@
       "protocol": "tcp",
       "port": 443,
       "scope": "tailnet",
-      "reason": "nixie's Traefik ingress, which holds the host port on the host's tailnet address only and serves the Ingress objects of the nixie, pepys and boxxy namespaces: nixie.geoff.cloud, pepys-api.geoff.cloud, pepys-forwarder.geoff.cloud and boxxy-api.geoff.cloud point at that address"
+      "reason": "nixie's Traefik ingress, which holds the host port on the host's tailnet address only and serves the Ingress objects of the nixie, pepys and boxxy namespaces. nixie.geoff.cloud, pepys-api.geoff.cloud, pepys-forwarder.geoff.cloud and boxxy-api.geoff.cloud point at that address"
     },
     {
       "name": "impd-mcp-listener",

@@ -14,8 +14,8 @@ callers, and [backup and recovery](../architecture/data/backup-and-recovery.md) 
 library, with the SQLite store at `/data/store.db`, the bundler, the built-in plug-ins
 `worker-agent-sdk`, `worker-process`, `github`, `reporter-jsonl` and `sink-jsonl`, and hq's plug-ins
 `@zgeoff/boxxy-noslop` and `@zgeoff/boxxy-paths`. It refuses to start, naming each variable, when
-one it needs is missing, before it writes anything to the volume. Drafts are refused, so every
-version arrives through `versions.put`.
+one it needs is missing, before it writes anything to the volume. The server refuses drafts, so
+every version arrives through `versions.put`.
 
 The server keeps its live version in memory only. The install keeps the input of the last passing
 `versions.put` in `/data/live-put.json` and puts it again at each start, so a restart or a new image
@@ -25,7 +25,7 @@ keeps hq's deployment live. When that put fails, the install logs
 The server refuses a version of hq's that names an agent, a tool or a repo the install lacks. The
 install has one agent, `boxxy`, with the tools Read, Glob, Grep, Bash, Skill, Agent, Edit, Write,
 WebFetch and WebSearch, for the steps triage, design and build, and the repos in stack config
-`boxxy.repos`. A change to the agent, its tools, its steps or a plug-in package ships in this repo
+`boxxy.repos`. Ship a change to the agent, its tools, its steps or a plug-in package in this repo
 first.
 
 The `boxxy` agent's sessions run through the Claude Agent SDK in the pod, on a copy of a Claude
@@ -33,7 +33,7 @@ slot's setup token. Their environment holds no GitHub credential, so an agent st
 GitHub, such as a push, fails and holds its item until agent steps run outside the pod. Code in the
 pod can still read the server's own variables, as
 [identity and credentials](../architecture/network/identity-and-credentials.md#owner-and-service-access)
-says. noslop reviews each pull request through the Codex CLI and posts as the noslop App.
+explains. noslop reviews each pull request through the Codex CLI and posts as the noslop App.
 
 The image builds on the Debian Bun base that `images/boxxy/versions.env` pins, with git, noslop and
 the Codex CLI added, and runs `bun /opt/boxxy/server.ts` as uid 65532 on a read-only root. The pod
@@ -119,10 +119,10 @@ NodePort. That tag reaches no other port.
 3. When the guard holds the pin's run, answer it as
    [answer a held run](./prod-apply.md#answer-a-held-run) says.
 
-A change that also changes the variables the install reads ships in two revisions. The merge's own
-revision pairs the old image, which `infra/Pulumi.prod.yaml` still pins, with the new `boxxy-env`
-Secret, and the old server fails to start on it. The pin pull request's merge brings the image built
-from the change.
+When a change also changes the variables the install reads, it deploys in two revisions. The merge's
+own revision pairs the old image, which `infra/Pulumi.prod.yaml` still pins, with the new
+`boxxy-env` Secret, and the old server fails to start on it. The pin pull request's merge brings the
+image built from the change.
 
 - When the guard holds nothing in the merge's run, the `release` job applies the merge at once. The
   server stays down until the pin's run applies the new image.
