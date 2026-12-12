@@ -391,6 +391,11 @@ jobs:
           KEEP_IMAGE_AS: cloud/files-image
         run: bun run test:files-image
 
+      # Ubuntu's AppArmor gives an unconfined process's user namespace no mount rights, and the
+      # boxxy server sandboxes each evaluator in one; the cluster's host runs no AppArmor
+      - name: Allow user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Test boxxy Image
         env:
           KEEP_IMAGE_AS: cloud/boxxy-image
