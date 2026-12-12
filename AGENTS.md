@@ -163,8 +163,8 @@ docs/
   included, except a change to the tailnet policy, which its guard holds for the owner's review of
   the diff. It runs no drift check, so the apply overwrites drift. The host's scheduled drift check
   reports drift.
-- The VM sets `protect`, and a change to any VM input but its name replaces the VM. So a VM change,
-  such as a new CPU count, fails the apply.
+- The VM sets `protect`, and a change to any VM input but its name, its IPv6 setting and its
+  firewall group replaces the VM. So such a VM change, such as a new CPU count, fails the apply.
 - pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. Pulumi generates the
   names of nixie's Secrets, because the infra code sets no `metadata.name` on them, so their
   replacement takes a new name. A replacement of an object whose `metadata.name` the code sets, such

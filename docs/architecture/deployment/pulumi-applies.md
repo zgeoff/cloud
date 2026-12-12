@@ -47,10 +47,10 @@ tailnet. The guard passes every other operation, deletes, replacements and unkno
 included, on every other resource, the VM, the cloud firewall, DNS records, tunnel configurations
 and Cloudflare Access included.
 
-Expect the apply to fail on a change to any VM input but its name, such as its CPU count. Each of
-those inputs replaces the VM, and the VM sets `protect`, so Pulumi refuses the replacement. The VM
-also sets `retainOnDelete`, so a replacement without `protect` would leave the old VM running in
-Onidel.
+Expect the apply to fail on a change to any VM input but its name, its IPv6 setting and its firewall
+group, such as its CPU count. Each of those inputs replaces the VM, and the VM sets `protect`, so
+Pulumi refuses the replacement. The VM also sets `retainOnDelete`, so a replacement without
+`protect` would leave the old VM running in Onidel.
 
 pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. An object with a
 generated name gets a new name, so a workload can switch to the new object while the old one still

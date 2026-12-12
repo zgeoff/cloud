@@ -144,3 +144,26 @@ apply=true
 revision=$bump
 EOF
 }
+
+@test "it fails rather than skipping the apply when git cannot read the commits since the tag" {
+  local head tree_id
+  setup_test "$tree"
+  git -C "$tree/repo" tag deployed/prod
+  mkdir "$tree/repo/infra"
+  echo 'export {};' > "$tree/repo/infra/index.ts"
+  git -C "$tree/repo" add -A
+  git -C "$tree/repo" commit -qm 'change the program'
+  head="$(git -C "$tree/repo" rev-parse HEAD)"
+  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
+  # the head commit's root tree, which only the path-limited history walk reads: the ancestry checks
+  # read commits alone
+  tree_id="$(git -C "$tree/repo" rev-parse 'HEAD^{tree}')"
+  rm -f "$tree/repo/.git/objects/${tree_id:0:2}/${tree_id:2}"
+
+  run_script "$head"
+  assert_failure 128
+  refute_output
+  assert_stderr "fatal: unable to read tree ($tree_id)"
+  run -0 diff /dev/null "$tree/output"
+  run -0 diff /dev/null "$tree/summary"
+}

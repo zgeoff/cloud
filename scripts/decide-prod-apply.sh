@@ -11,7 +11,8 @@
 # apply is needed, it says so on stdout and in $GITHUB_STEP_SUMMARY.
 #
 # A commit off main and a tag that has left main fail the run with exit 1; a tag git cannot
-# resolve fails it with git's status, so the job never skips an apply it cannot decide. A missing
+# resolve, and a history git cannot read, fail it with git's status, so the job never skips an
+# apply it cannot decide. A missing
 # variable is a usage error (exit 2).
 #
 #   REVISION=<commit> bash scripts/decide-prod-apply.sh
@@ -46,7 +47,9 @@ else
   # the inputs of the Pulumi program; a change to anything else, such as the docs, leaves the tag.
   # It asks whether any commit touched them, not whether the trees differ, so a revert after a
   # failed apply, which leaves the tag behind, still applies over what that apply left live.
-  if [ -z "$(git rev-list --full-history -n 1 "$deployed..$revision" -- infra deploy provider sdk packages/topology)" ]; then
+  # a checked assignment, so a failing git stops the script (set -e) rather than reading as no change
+  touched="$(git rev-list --full-history -n 1 "$deployed..$revision" -- infra deploy provider sdk packages/topology)"
+  if [ -z "$touched" ]; then
     apply=false
   else
     apply=true
