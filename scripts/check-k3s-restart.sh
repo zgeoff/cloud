@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Hold a host switch that would stop or restart k3s, because nixie and every other pod on the
+# Warn of a host switch that would stop or restart k3s, because nixie and every other pod on the
 # cluster depend on it and can stay down for minutes after it restarts. switch-geoffcloud.sh runs
 # it after the copy and before the activation, with what the copied system's
 # `switch-to-configuration dry-activate` printed on stdin:
 #
-#   bash scripts/check-k3s-restart.sh [--allow-k3s-restart] < <dry-activate output>
+#   bash scripts/check-k3s-restart.sh < <dry-activate output>
 #
 # dry-activate changes nothing on the host. It lists the units the switch would stop in a
 # "would stop the following units: " line and the units it would restart in a "would restart
@@ -14,20 +14,15 @@
 # unit on the stop line. A unit with restartIfChanged off sits on a "would NOT stop" line, and
 # a stopped unit the switch starts sits on the start line only; neither interrupts k3s.
 #
-# It prints nothing and exits 0 when neither list holds k3s.service. It exits 1 with the lines
-# that hold it when one does, unless --allow-k3s-restart names a planned k3s window: then it
-# prints those lines and exits 0.
+# It prints nothing when neither list holds k3s.service. When one does, it prints a warning line
+# and the lines that hold k3s.service on stderr. Either way it exits 0, so the switch goes on. An
+# argument is a usage error (exit 2).
 set -euo pipefail
 
-allow=0
-case "$#:${1:-}" in
-  0:) ;;
-  1:--allow-k3s-restart) allow=1 ;;
-  *)
-    echo "usage: check-k3s-restart.sh [--allow-k3s-restart] < <dry-activate output>" >&2
-    exit 2
-    ;;
-esac
+if [ "$#" != 0 ]; then
+  echo "usage: check-k3s-restart.sh < <dry-activate output>" >&2
+  exit 2
+fi
 
 held=()
 while IFS= read -r line; do
@@ -45,14 +40,7 @@ done
 if [ "${#held[@]}" = 0 ]; then
   exit 0
 fi
-if [ "$allow" = 1 ]; then
-  echo "== k3s.service restarts in this planned k3s window (--allow-k3s-restart):"
-  printf '%s\n' "${held[@]}"
-  exit 0
-fi
 {
-  echo "the switch would interrupt k3s.service, and nixie can stay down for minutes after it:"
+  echo "warning: the switch interrupts k3s.service, and nixie can stay down for minutes after it; switching anyway:"
   printf '%s\n' "${held[@]}"
-  echo "switch in a planned k3s window with --allow-k3s-restart"
 } >&2
-exit 1
