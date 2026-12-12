@@ -16,7 +16,9 @@ library, with the SQLite store at `/data/store.db`, the bundler, the built-in pl
 `@zgeoff/boxxy-noslop` and `@zgeoff/boxxy-paths`. It refuses to start, naming each variable, when
 one it needs is missing, before it writes anything to the volume. The server refuses drafts, so
 every version arrives through `versions.put`. It refuses them because `@boxxy/server` spawns each
-draft's evaluator itself, and the install can't wrap that command in a bubblewrap sandbox.
+draft's evaluator itself, and the install can't wrap that command in a bubblewrap sandbox, so a
+draft would run unsandboxed. Once boxxy releases a way to prefix the evaluator command, one change
+here turns drafts on.
 
 The server keeps its live version in memory only. The install keeps the input of the last passing
 `versions.put` in `/data/live-put.json` and puts it again at each start, so a restart or a new image
@@ -40,12 +42,14 @@ The image builds on the Debian Bun base that `images/boxxy/versions.env` pins, w
 Codex CLI and bubblewrap added, and runs `bun /opt/boxxy/server.ts` as uid 65532 on a read-only
 root. The pod writes to `/data` and to a disk-backed `/tmp`.
 
+The image carries bubblewrap now, so the pod can sandbox each draft's evaluator once drafts are on.
 The `boxxy` namespace enforces the `privileged` Pod Security level, and the pod runs with an
 `Unconfined` seccomp profile, because bubblewrap needs user namespaces. The runtime's default
 seccomp profile refuses a user namespace to a process without `CAP_SYS_ADMIN`, and the `baseline`
 level refuses an `Unconfined` profile. The container keeps its non-root user, read-only root,
 dropped capabilities and no privilege escalation. To check that the pod can sandbox a process, run
-these in the pod, and expect both to exit 0:
+these in the pod, and expect both to exit 0. When one fails, the pod's seccomp profile or namespace
+level has drifted from the install, so check them first:
 
 ```bash
 bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev true
