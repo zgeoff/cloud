@@ -40,6 +40,10 @@ export function buildBoxxySpec(inputs: BoxxySpecInputs): input.apps.v1.StatefulS
           // refuses to a process without CAP_SYS_ADMIN
           seccompProfile: { type: 'Unconfined' },
         },
+
+        // the pod runs in its own user namespace, so the container's /proc can go unmasked and
+        // bwrap can mount a fresh /proc for each evaluator
+        hostUsers: false,
         automountServiceAccountToken: false,
         enableServiceLinks: false,
         imagePullSecrets: [{ name: inputs.pullSecret }],
@@ -88,6 +92,9 @@ function buildBoxxyContainer(inputs: BoxxySpecInputs): input.core.v1.Container {
       allowPrivilegeEscalation: false,
       readOnlyRootFilesystem: true,
       capabilities: { drop: ['ALL'] },
+
+      // a masked /proc stops bwrap mounting a fresh one, which Bun needs to start
+      procMount: 'Unmasked',
       runAsUser: nonrootID,
       runAsGroup: nonrootID,
     },

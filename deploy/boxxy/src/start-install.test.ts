@@ -64,6 +64,28 @@ test('it puts a version with every part hosted when the deploy caller calls vers
   });
 });
 
+test('it refuses a draft when it starts with no sandbox for the evaluator', async () => {
+  const ctx = await setupTest();
+  const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
+
+  const answer = await callBoxxyRPC(started.url, 'owner-token-1111', 'draft/put', {
+    baseCommit: 'c0ffee',
+    files: buildMockDeploymentFiles(['Read']),
+  });
+
+  expect(answer).toStrictEqual({
+    status: expect.any(Number),
+    body: {
+      json: {
+        defined: true,
+        code: 'draft_refused',
+        message: expect.any(String),
+        data: { next: 'boxxy check', family: 'refused' },
+      },
+    },
+  });
+});
+
 test('it refuses every call of the deploy caller but versions.put', async () => {
   const ctx = await setupTest();
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
