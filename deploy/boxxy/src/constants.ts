@@ -23,6 +23,7 @@ export const deploymentPlugins = [
   '@boxxy/github',
   '@boxxy/reporter-jsonl',
   '@boxxy/worker-agent-sdk',
+  '@zgeoff/boxxy-atc',
   '@zgeoff/boxxy-noslop',
   '@zgeoff/boxxy-paths',
 ] as const;
