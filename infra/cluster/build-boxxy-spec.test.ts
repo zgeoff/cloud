@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { output } from '@pulumi/pulumi';
 import { buildBoxxySpec } from './build-boxxy-spec.ts';
 
-test('it runs the server as one nonroot replica on a read-only root, with every variable from its Secret, a retained 1 GiB volume at /data and a disk-backed /tmp', () => {
+test('it runs the server as one nonroot replica on a read-only root, with every variable from its Secret, a retained 1 GiB volume at /data, a disk-backed /tmp and no seccomp profile, so it can create user namespaces', () => {
   const serviceName = output('boxxy');
   const envSecret = output('boxxy-env-0a1b2c3d');
 
@@ -21,7 +21,7 @@ test('it runs the server as one nonroot replica on a read-only root, with every 
         securityContext: {
           fsGroup: 65_532,
           runAsNonRoot: true,
-          seccompProfile: { type: 'RuntimeDefault' },
+          seccompProfile: { type: 'Unconfined' },
         },
         automountServiceAccountToken: false,
         enableServiceLinks: false,
