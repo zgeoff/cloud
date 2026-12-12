@@ -15,9 +15,8 @@ library, with the SQLite store at `/data/store.db`, the bundler, the built-in pl
 `worker-agent-sdk`, `worker-process`, `github`, `reporter-jsonl` and `sink-jsonl`, and hq's plug-ins
 `@zgeoff/boxxy-noslop` and `@zgeoff/boxxy-paths`. It refuses to start, naming each variable, when
 one it needs is missing, before it writes anything to the volume. The server refuses drafts, so
-every version arrives through `versions.put`. Drafts stay refused until the install can wrap each
-draft's evaluator in a bubblewrap sandbox: `@boxxy/server` spawns the evaluator itself, and no
-release yet lets the install wrap that command.
+every version arrives through `versions.put`. It refuses them because `@boxxy/server` spawns each
+draft's evaluator itself, and the install can't wrap that command in a bubblewrap sandbox.
 
 The server keeps its live version in memory only. The install keeps the input of the last passing
 `versions.put` in `/data/live-put.json` and puts it again at each start, so a restart or a new image
