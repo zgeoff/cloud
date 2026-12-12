@@ -63,7 +63,8 @@
     "serverPort": 8090,
     "serverNodePort": 30090,
     "workerPort": 8091,
-    "brokerHost": "boxxy.imp.internal"
+    "brokerHost": "boxxy.imp.internal",
+    "skillsRoot": "/var/lib/boxxy-skills"
   },
   "gitMirror": {
     "socket": "/run/git-mirror/rpc.sock",

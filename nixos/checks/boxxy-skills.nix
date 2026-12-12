@@ -249,17 +249,32 @@ let
       '';
     }
     {
-      title = "it clears the temporary folder of an earlier run that did not finish";
+      title = "it clears the temporary folders of an earlier run that did not finish, and leaves a folder named like one";
       script = ''
         ${setupTest}
         commit 1 notes > hash
-        mkdir -p state/.export-abc123/skills
-        echo half > state/.export-abc123/skills/half.md
+        mkdir -p state/.exporting/abc123/skills state/.export-notes
+        echo half > state/.exporting/abc123/skills/half.md
 
         run_keep
 
         assert_equal "$status" 0
-        assert_equal "$(ls -A state | sort)" "$(printf '%s\n.repo.git' "$(cat hash)" | sort)"
+        assert_equal "$(ls -A state | sort)" "$(printf '%s\n.export-notes\n.repo.git' "$(cat hash)" | sort)"
+      '';
+    }
+    {
+      title = "it keeps the executable bit of a file the repo marks executable";
+      script = ''
+        ${setupTest}
+        mkdir -p origin/skills
+        printf '#!/bin/sh\n' > origin/skills/run.sh
+        chmod 755 origin/skills/run.sh
+        hash=$(commit 1 notes)
+
+        run_keep
+
+        assert_equal "$status" 0
+        assert_equal "$(stat -c '%a' "state/$hash/skills/run.sh" "state/$hash/skills/notes.md")" "$(printf '555\n444')"
       '';
     }
     {

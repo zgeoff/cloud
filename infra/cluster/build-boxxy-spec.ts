@@ -75,9 +75,6 @@ export function buildBoxxySpec(inputs: BoxxySpecInputs): input.apps.v1.StatefulS
 // the gateway's public address, which nixie reaches too
 const boxxyATCURL = 'https://atc.geoff.cloud';
 
-// kept current by nixos/modules/boxxy-skills.nix
-const boxxyATCSkillsRoot = '/var/lib/boxxy-skills';
-
 export const boxxyPort = topology.boxxy.serverPort;
 
 function buildBoxxyContainer(inputs: BoxxySpecInputs): input.core.v1.Container {
@@ -91,7 +88,7 @@ function buildBoxxyContainer(inputs: BoxxySpecInputs): input.core.v1.Container {
     // skills source at each commit
     env: [
       { name: 'BOXXY_ATC_URL', value: boxxyATCURL },
-      { name: 'BOXXY_ATC_SKILLS_ROOT', value: boxxyATCSkillsRoot },
+      { name: 'BOXXY_ATC_SKILLS_ROOT', value: topology.boxxy.skillsRoot },
     ],
 
     // the server answers only under /rpc, so the probes check that it listens

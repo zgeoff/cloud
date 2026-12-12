@@ -71,14 +71,15 @@ export const topologySchema = z.strictObject({
   pepysIngest: z.strictObject({ clusterIP: z.ipv4(), port: portSchema }),
 
   // the boxxy server's one port, for /rpc, and its NodePort on the host's tailnet address; the
-  // worker address the host's relay dials, a ClusterIP and port; and the made-up host the broker
-  // serves that relay as
+  // worker address the host's relay dials, a ClusterIP and port; the made-up host the broker serves
+  // that relay as; and the atc daemon host's folder of skills sources, one per commit
   boxxy: z.strictObject({
     workerClusterIP: z.ipv4(),
     serverPort: portSchema,
     serverNodePort: portSchema,
     workerPort: portSchema,
     brokerHost: z.string().regex(/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/u),
+    skillsRoot: z.string().startsWith('/'),
   }),
 
   // the git mirror service (docs/architecture/compute/git-clone-sources.md): its oRPC socket, the /32 on

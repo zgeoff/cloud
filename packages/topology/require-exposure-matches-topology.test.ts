@@ -102,6 +102,7 @@ test('it accepts registry ports that equal their constants', () => {
           serverNodePort: 30_090,
           workerPort: 8091,
           brokerHost: 'boxxy.imp.internal',
+          skillsRoot: '/var/lib/boxxy-skills',
         },
         gitMirror: {
           socket: '/run/git-mirror/rpc.sock',
@@ -215,6 +216,7 @@ test('it names a git-mirror entry whose address differs from its constant', () =
           serverNodePort: 30_090,
           workerPort: 8091,
           brokerHost: 'boxxy.imp.internal',
+          skillsRoot: '/var/lib/boxxy-skills',
         },
         gitMirror: {
           socket: '/run/git-mirror/rpc.sock',
@@ -307,6 +309,7 @@ test('it names every registry port that differs from its constant, and a missing
           serverNodePort: 30_090,
           workerPort: 8091,
           brokerHost: 'boxxy.imp.internal',
+          skillsRoot: '/var/lib/boxxy-skills',
         },
         gitMirror: {
           socket: '/run/git-mirror/rpc.sock',

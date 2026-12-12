@@ -45,6 +45,7 @@ test('it accepts a complete topology as given', () => {
       serverNodePort: 30_090,
       workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
+      skillsRoot: '/var/lib/boxxy-skills',
     },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
@@ -101,6 +102,7 @@ test('it rejects a key that the schema does not name', () => {
       serverNodePort: 30_090,
       workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
+      skillsRoot: '/var/lib/boxxy-skills',
     },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
@@ -157,6 +159,7 @@ test('it rejects a port outside 1 to 65535', () => {
       serverNodePort: 30_090,
       workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
+      skillsRoot: '/var/lib/boxxy-skills',
     },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
@@ -213,6 +216,7 @@ test('it rejects a tag without the tag: prefix', () => {
       serverNodePort: 30_090,
       workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
+      skillsRoot: '/var/lib/boxxy-skills',
     },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
@@ -269,6 +273,7 @@ test('it rejects a CIDR without its prefix length', () => {
       serverNodePort: 30_090,
       workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
+      skillsRoot: '/var/lib/boxxy-skills',
     },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
@@ -325,6 +330,7 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
       serverNodePort: 30_090,
       workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
+      skillsRoot: '/var/lib/boxxy-skills',
     },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',

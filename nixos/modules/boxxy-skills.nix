@@ -10,6 +10,7 @@
 }:
 let
   cfg = config.services.boxxy-skills;
+  topology = import ../topology.nix;
 
   keep = pkgs.writeShellApplication {
     name = "boxxy-skills";
@@ -67,6 +68,13 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = dirOf topology.boxxy.skillsRoot == "/var/lib";
+        message = "topology boxxy.skillsRoot must sit directly under /var/lib, where StateDirectory puts it";
+      }
+    ];
+
     users.users.boxxy-skills = {
       isSystemUser = true;
       group = "boxxy-skills";
@@ -82,7 +90,7 @@ in
         BRANCH = cfg.branch;
         KEEP_DAYS = toString cfg.keepDays;
         KEEP_NEWEST = toString cfg.keepNewest;
-        STATE_DIR = "/var/lib/boxxy-skills";
+        STATE_DIR = topology.boxxy.skillsRoot;
         # git reads no config of the host
         HOME = "/var/empty";
         GIT_CONFIG_NOSYSTEM = "1";
@@ -95,7 +103,7 @@ in
         User = "boxxy-skills";
         Group = "boxxy-skills";
         UMask = "0022";
-        StateDirectory = "boxxy-skills";
+        StateDirectory = baseNameOf topology.boxxy.skillsRoot;
         StateDirectoryMode = "0755";
         NoNewPrivileges = true;
         CapabilityBoundingSet = "";
