@@ -63,9 +63,11 @@ credential, though none is set in its own environment. The owner accepts this un
 outside the pod. See [Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that
 hold each credential.
 
-The boxxy pod runs with no seccomp profile, in a namespace that enforces the `privileged` Pod
-Security level. Code in the pod can therefore make every system call the kernel allows a non-root
-user, which widens what it can do to the host's kernel. The owner accepts this.
+The boxxy pod runs with no seccomp profile and an unmasked `/proc`, in its own user namespace, in a
+namespace that enforces the `privileged` Pod Security level. Code in the pod can therefore make
+every system call the kernel allows a non-root user, which widens what it can do to the host's
+kernel. The owner accepts this, so that each draft's evaluator runs in a bubblewrap sandbox with no
+network and none of the pod's files but the runtime and the install.
 [Operate Boxxy](../../runbooks/boxxy.md#how-the-server-runs) says why the pod needs it.
 
 k3s issues tokens for the `nixie-verify` service account, whose role permits specific workload reads
