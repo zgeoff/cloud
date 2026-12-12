@@ -72,10 +72,19 @@ export async function encodeNixieRequest<Procedure extends NixieProcedure>(
 
   // oRPC encodes an input with a file in it as a form, but the contract types every input that
   // these calls send as JSON
-  return new Request(new URL(encoded.url, request.url).href, {
+  const body = encoded.body === undefined ? undefined : JSON.stringify(encoded.body);
+  const headers = toHeaders(encoded.headers);
+
+  // oRPC 2's own client sends a call with no input with neither a body nor a content type
+  if (body === undefined) {
+    headers.delete('content-type');
+  }
+
+  // the path joins the origin as text, because a path that starts with // would name another host
+  return new Request(`${new URL(request.url).origin}${encoded.url}`, {
     method: encoded.method,
-    headers: toHeaders(encoded.headers),
-    body: JSON.stringify(encoded.body),
+    headers,
+    ...(body === undefined ? {} : { body }),
     ...(encoded.signal === undefined ? {} : { signal: encoded.signal }),
   });
 }

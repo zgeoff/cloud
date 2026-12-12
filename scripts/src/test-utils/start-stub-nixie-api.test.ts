@@ -41,13 +41,15 @@ test('it accepts each enrolment code once', async () => {
   const second = await fetch('https://nixie.test/rpc/sessions/enrol', request);
   const refusal: unknown = await second.json();
 
-  expect(first.status).toBe(200);
-
-  expect(refusal).toStrictEqual({
-    json: {
-      defined: true,
-      code: 'ENROLMENT_CODE_INVALID',
-      message: 'The enrolment code is unknown, used or lapsed',
+  expect({ first: first.status, second: second.status, refusal }).toStrictEqual({
+    first: 200,
+    second: 400,
+    refusal: {
+      json: {
+        defined: true,
+        code: 'ENROLMENT_CODE_INVALID',
+        message: 'The enrolment code is unknown, used or lapsed',
+      },
     },
   });
 

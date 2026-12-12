@@ -60,11 +60,28 @@ test('#encodeNixieRequest sends a call with no input without a body', async () =
     input: undefined,
   });
 
-  expect({ method: request.method, url: request.url, body: await request.text() }).toStrictEqual({
+  expect({
+    method: request.method,
+    url: request.url,
+    headers: Object.fromEntries(request.headers),
+    body: await request.text(),
+  }).toStrictEqual({
     method: 'POST',
     url: 'https://nixie.test/rpc/sessions/list',
+    headers: { 'x-nixie-client': 'deploy-check' },
     body: '',
   });
+});
+
+test('#encodeNixieRequest keeps the host of a base URL whose path starts with two slashes', async () => {
+  const request = await encodeNixieRequest({
+    url: 'https://nixie.test//proxy',
+    token: 'a7c3e9f1-token',
+    procedure: 'sessions/list',
+    input: undefined,
+  });
+
+  expect(request.url).toBe('https://nixie.test//proxy/rpc/sessions/list');
 });
 
 test('#encodeNixieRequest keeps the path of a base URL that a proxy serves nixie under', async () => {
@@ -121,7 +138,6 @@ test('#decodeNixieAnswer reads the code of an error nixie defines', async () => 
 });
 
 test('#decodeNixieAnswer reads the 401 that nixie 0.158.0 answers a call without a session as its own UNAUTHORIZED', async () => {
-  // the body nixie.geoff.cloud answered sessions/list with no session, on 2026-12-12
   const answer = await decodeNixieAnswer(
     401,
     '{"json":{"defined":true,"code":"UNAUTHORIZED","message":"The device session is missing, lapsed or revoked"}}',
