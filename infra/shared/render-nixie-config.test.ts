@@ -44,19 +44,21 @@ test('it renders deploy/nixie/config.yaml as YAML holding the file’s keys and 
   expect(rendered).toStrictEqual({ ...file, ...sections });
 });
 
-test('it renders the task role on Fable 5.2 with a 400k context and a 1-hour cache', async () => {
+test('it renders the conversation and task roles on the loop profile of Fable 5.2 with a 400k window and a 1-hour cache', async () => {
   const text = await readFile(new URL('../../deploy/nixie/config.yaml', import.meta.url), 'utf8');
 
   const profileSchema = z.object({
     model: z.string(),
-    context_tokens: z.number().optional(),
+    harness: z.string(),
+    context_window: z.number().optional(),
+    plan_login: z.boolean().optional(),
     cache_ttl: z.string().optional(),
   });
 
   const modelsSchema = z.object({
     roles: z.record(z.string(), z.string()),
     profiles: z.object({
-      'fable-5-2': profileSchema,
+      'fable-5-2-loop': profileSchema,
     }),
   });
 
@@ -65,12 +67,18 @@ test('it renders the task role on Fable 5.2 with a 400k context and a 1-hour cac
 
   expect(z.object({ models: modelsSchema }).parse(rendered).models).toStrictEqual({
     roles: {
-      conversation: 'fable-5-2',
-      task: 'fable-5-2',
+      conversation: 'fable-5-2-loop',
+      task: 'fable-5-2-loop',
       call: 'haiku-5-5',
     },
     profiles: {
-      'fable-5-2': { model: 'claude-fable-5-2', context_tokens: 400_000, cache_ttl: '1h' },
+      'fable-5-2-loop': {
+        model: 'claude-fable-5-2',
+        harness: 'loop',
+        context_window: 400_000,
+        plan_login: true,
+        cache_ttl: '1h',
+      },
     },
   });
 });
