@@ -116,27 +116,14 @@ NodePort. That tag reaches no other port.
    opens a pull request that pins its digest. Merge that pull request: the `release` job of its run
    rolls `boxxy-0`. The server is down for the restart. Expect the `release` job to pass and
    `boxxy-0` to run the new image.
-3. When the guard holds the pin's run, answer it as
-   [answer a held run](./prod-apply.md#answer-a-held-run) says.
 
 When a change also changes the variables the install reads, it deploys in two revisions. The merge's
 own revision pairs the old image, which `infra/Pulumi.prod.yaml` still pins, with the new
 `boxxy-env` Secret, and the old server fails to start on it. The pin pull request's merge brings the
 image built from the change.
 
-- When the guard holds nothing in the merge's run, the `release` job applies the merge at once. The
-  server stays down until the pin's run applies the new image.
-- When the guard holds the merge's run, apply only the pin's revision, in these steps:
-
-1. Leave the merge's held run unanswered.
-2. Merge the pin pull request that its run opens. Expect its `Main` run to hold too, because its
-   plan holds every change since the `deployed/prod` tag.
-3. Answer that second held run, from a clean checkout of the pin's merge revision, as
-   [answer a held run](./prod-apply.md#answer-a-held-run) says. Never apply the first held revision:
-   it ships the old image with the new Secret. Expect the preview to show the new image's digest in
-   the `boxxy` StatefulSet.
-4. Rerun the first held run's failed jobs with `gh run rerun <run_id> --failed`. Expect it to find
-   the commit deployed and pass.
+The `release` job applies the merge at once, and the server stays down until the pin's run applies
+the new image.
 
 ## Rotate a token
 

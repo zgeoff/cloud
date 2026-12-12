@@ -2,7 +2,7 @@
 # bats file_tags=suite:scripts
 # Test for preview-and-guard-prod.sh: with a bun stand-in (scripts/src/test-utils/shell/create-stub-prod-apply-bun.sh)
 # answering the SDK build, the preview and the guard, it builds the SDK and previews into the
-# runner's plan file in the program checkout, runs the guard from its own checkout on that file and the drift outcome, shows the guard's text on
+# runner's plan file in the program checkout, runs the guard from its own checkout on that file, shows the guard's text on
 # stdout and in the step summary, and writes verdict=apply or verdict=hold; it fails after showing
 # the guard's text when the preview fails, fails with no verdict on any other guard status, stops
 # before the preview when the SDK build fails, and refuses a missing variable. Each case runs the
@@ -41,20 +41,20 @@ setup_test() {
   setup_test "$tree"
 
   run -0 --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_PLAN='{"steps":[{"op":"same"}]}' STUB_GUARD='The guard passes the plan: no held step.' \
-    PROGRAM="$tree/repo/program" RUNNER_TEMP="$tree/runner" DRIFT=success GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
+    STUB_PLAN='{"steps":[{"op":"same"}]}' STUB_GUARD='apply: the plan changes no tailnet policy' \
+    PROGRAM="$tree/repo/program" RUNNER_TEMP="$tree/runner" GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
     bash "$script"
 
-  assert_output 'The guard passes the plan: no held step.'
+  assert_output 'apply: the plan changes no tailnet policy'
   assert_stderr '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json'
 
   run -0 diff - "$tree/output" <<< 'verdict=apply'
-  run -0 diff - "$tree/summary" <<< 'The guard passes the plan: no held step.'
+  run -0 diff - "$tree/summary" <<< 'apply: the plan changes no tailnet policy'
   run -0 diff - "$tree/runner/plan.json" <<< '{"steps":[{"op":"same"}]}'
   run -0 diff - "$tree/calls" << EOF
 {"cwd":"$tree/repo/program","argv":["bun","run","sdk:build"]}
 {"cwd":"$tree/repo/program","argv":["bun","run","--silent","preview","--","--refresh","--json"]}
-{"cwd":"$tree/repo","argv":["bun","run","--silent","ci:check-prod-plan","$tree/runner/plan.json","success"]}
+{"cwd":"$tree/repo","argv":["bun","run","--silent","ci:check-prod-plan","$tree/runner/plan.json"]}
 EOF
 }
 
@@ -62,20 +62,20 @@ EOF
   setup_test "$tree"
 
   run -0 --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_PLAN='{"steps":[{"op":"replace"}]}' STUB_GUARD='Held: the drift check failed.' STUB_GUARD_EXIT=3 \
-    PROGRAM="$tree/repo/program" RUNNER_TEMP="$tree/runner" DRIFT=failure GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
+    STUB_PLAN='{"steps":[{"op":"update"}]}' STUB_GUARD='hold: update of the tailnet policy urn:a' STUB_GUARD_EXIT=3 \
+    PROGRAM="$tree/repo/program" RUNNER_TEMP="$tree/runner" GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
     bash "$script"
 
-  assert_output 'Held: the drift check failed.'
+  assert_output 'hold: update of the tailnet policy urn:a'
   assert_stderr '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json'
 
   run -0 diff - "$tree/output" <<< 'verdict=hold'
-  run -0 diff - "$tree/summary" <<< 'Held: the drift check failed.'
-  run -0 diff - "$tree/runner/plan.json" <<< '{"steps":[{"op":"replace"}]}'
+  run -0 diff - "$tree/summary" <<< 'hold: update of the tailnet policy urn:a'
+  run -0 diff - "$tree/runner/plan.json" <<< '{"steps":[{"op":"update"}]}'
   run -0 diff - "$tree/calls" << EOF
 {"cwd":"$tree/repo/program","argv":["bun","run","sdk:build"]}
 {"cwd":"$tree/repo/program","argv":["bun","run","--silent","preview","--","--refresh","--json"]}
-{"cwd":"$tree/repo","argv":["bun","run","--silent","ci:check-prod-plan","$tree/runner/plan.json","failure"]}
+{"cwd":"$tree/repo","argv":["bun","run","--silent","ci:check-prod-plan","$tree/runner/plan.json"]}
 EOF
 }
 
@@ -84,7 +84,7 @@ EOF
 
   run -1 --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
     STUB_PREVIEW_EXIT=255 STUB_GUARD='The plan is not JSON.' STUB_GUARD_EXIT=1 \
-    PROGRAM="$tree/repo/program" RUNNER_TEMP="$tree/runner" DRIFT=success GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
+    PROGRAM="$tree/repo/program" RUNNER_TEMP="$tree/runner" GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
     bash "$script"
 
   assert_output 'The plan is not JSON.'
@@ -99,7 +99,7 @@ EOF
   run -0 diff - "$tree/calls" << EOF
 {"cwd":"$tree/repo/program","argv":["bun","run","sdk:build"]}
 {"cwd":"$tree/repo/program","argv":["bun","run","--silent","preview","--","--refresh","--json"]}
-{"cwd":"$tree/repo","argv":["bun","run","--silent","ci:check-prod-plan","$tree/runner/plan.json","success"]}
+{"cwd":"$tree/repo","argv":["bun","run","--silent","ci:check-prod-plan","$tree/runner/plan.json"]}
 EOF
 }
 
@@ -107,19 +107,19 @@ EOF
   setup_test "$tree"
 
   run -1 --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_PLAN='{"steps":[]}' STUB_GUARD='usage: check-prod-plan.ts <plan> <drift outcome>' STUB_GUARD_EXIT=2 \
-    PROGRAM="$tree/repo/program" RUNNER_TEMP="$tree/runner" DRIFT=success GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
+    STUB_PLAN='{"steps":[]}' STUB_GUARD='usage: check-prod-plan.ts <preview digest>' STUB_GUARD_EXIT=2 \
+    PROGRAM="$tree/repo/program" RUNNER_TEMP="$tree/runner" GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
     bash "$script"
 
-  assert_output 'usage: check-prod-plan.ts <plan> <drift outcome>'
+  assert_output 'usage: check-prod-plan.ts <preview digest>'
   assert_stderr '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json'
 
   run -0 diff /dev/null "$tree/output"
-  run -0 diff - "$tree/summary" <<< 'usage: check-prod-plan.ts <plan> <drift outcome>'
+  run -0 diff - "$tree/summary" <<< 'usage: check-prod-plan.ts <preview digest>'
   run -0 diff - "$tree/calls" << EOF
 {"cwd":"$tree/repo/program","argv":["bun","run","sdk:build"]}
 {"cwd":"$tree/repo/program","argv":["bun","run","--silent","preview","--","--refresh","--json"]}
-{"cwd":"$tree/repo","argv":["bun","run","--silent","ci:check-prod-plan","$tree/runner/plan.json","success"]}
+{"cwd":"$tree/repo","argv":["bun","run","--silent","ci:check-prod-plan","$tree/runner/plan.json"]}
 EOF
 }
 
@@ -128,7 +128,7 @@ EOF
 
   run -2 --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
     STUB_SDK_BUILD_EXIT=2 \
-    PROGRAM="$tree/repo/program" RUNNER_TEMP="$tree/runner" DRIFT=success GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
+    PROGRAM="$tree/repo/program" RUNNER_TEMP="$tree/runner" GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
     bash "$script"
 
   refute_output
@@ -144,15 +144,15 @@ EOF
   run -0 diff - "$tree/calls" <<< "{\"cwd\":\"$tree/repo/program\",\"argv\":[\"bun\",\"run\",\"sdk:build\"]}"
 }
 
-@test "it refuses to run without the drift outcome" {
+@test "it refuses to run without the runner temp folder" {
   setup_test "$tree"
 
   run -2 --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    RUNNER_TEMP="$tree/runner" GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
+    PROGRAM="$tree/repo/program" GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
     bash "$script"
 
   refute_output
-  assert_stderr 'preview-and-guard-prod: set DRIFT'
+  assert_stderr 'preview-and-guard-prod: set RUNNER_TEMP'
 
   run -0 diff /dev/null "$tree/output"
   run -0 diff /dev/null "$tree/summary"
@@ -163,7 +163,7 @@ EOF
   setup_test "$tree"
 
   run -2 --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    RUNNER_TEMP="$tree/runner" DRIFT=success GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
+    RUNNER_TEMP="$tree/runner" GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" \
     bash "$script"
 
   refute_output

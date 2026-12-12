@@ -2,7 +2,7 @@
 # bats file_tags=suite:scripts
 # Test for decide-prod-apply.sh: against a real git repository in the case tree, with origin/main
 # and the deployed/prod tag set by each case, it decides whether the commit a main run tested needs
-# the prod apply, writes the decision and the tag's commit to the step output file, says in the step
+# the prod apply, writes the decision and the revision to the step output file, says in the step
 # summary when nothing applies, and refuses a commit off main, a missing tag and a tag that has left
 # main. Each case runs the script under `env -i` with git's global and system config off, and
 # compares its whole stdout, stderr, step output and step summary.
@@ -53,10 +53,9 @@ run_script() {
 }
 
 @test "it decides an apply of the commit when it changes a pulumi input" {
-  local deployed head
+  local head
   setup_test "$tree"
   git -C "$tree/repo" tag deployed/prod
-  deployed="$(git -C "$tree/repo" rev-parse HEAD)"
   mkdir "$tree/repo/infra"
   echo 'export {};' > "$tree/repo/infra/index.ts"
   git -C "$tree/repo" add -A
@@ -71,7 +70,6 @@ run_script() {
   run -0 diff - "$tree/output" << EOF
 apply=true
 revision=$head
-deployed=$deployed
 EOF
   run -0 diff /dev/null "$tree/summary"
 }
@@ -95,13 +93,36 @@ EOF
   run -0 diff - "$tree/output" << EOF
 apply=false
 revision=$head
-deployed=$deployed
 EOF
   run -0 diff - "$tree/summary" <<< "No commit after deployed/prod at $deployed up to $head changes a Pulumi input, so nothing applied."
 }
 
+@test "it decides an apply of a revert that restores the deployed pulumi inputs" {
+  local revert
+  setup_test "$tree"
+  mkdir "$tree/repo/infra"
+  echo 'example:cpu: 2' > "$tree/repo/infra/Pulumi.prod.yaml"
+  git -C "$tree/repo" add -A
+  git -C "$tree/repo" commit -qm 'add the program'
+  git -C "$tree/repo" tag deployed/prod
+  echo 'example:cpu: 4' > "$tree/repo/infra/Pulumi.prod.yaml"
+  git -C "$tree/repo" commit -qam 'resize the program'
+  git -C "$tree/repo" revert --no-edit HEAD > /dev/null
+  revert="$(git -C "$tree/repo" rev-parse HEAD)"
+  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
+
+  run_script "$revert"
+  assert_success
+  refute_output
+  refute_stderr
+  run -0 diff - "$tree/output" << EOF
+apply=true
+revision=$revert
+EOF
+}
+
 @test "it decides an apply of a pin bump that merges after a merge with no pulumi input" {
-  local deployed bump
+  local bump
   setup_test "$tree"
   mkdir "$tree/repo/infra" "$tree/repo/nixos"
   echo 'example:imageTag: 1.0.0' > "$tree/repo/infra/Pulumi.prod.yaml"
@@ -109,7 +130,6 @@ EOF
   git -C "$tree/repo" add -A
   git -C "$tree/repo" commit -qm 'add the program and the host'
   git -C "$tree/repo" tag deployed/prod
-  deployed="$(git -C "$tree/repo" rev-parse HEAD)"
   echo '{ version = "2.0.0"; }' > "$tree/repo/nixos/agent.nix"
   git -C "$tree/repo" commit -qam 'bump the host agent'
   echo 'example:imageTag: 1.1.0' > "$tree/repo/infra/Pulumi.prod.yaml"
@@ -122,6 +142,28 @@ EOF
   run -0 diff - "$tree/output" << EOF
 apply=true
 revision=$bump
-deployed=$deployed
 EOF
+}
+
+@test "it fails rather than skipping the apply when git cannot read the commits since the tag" {
+  local head tree_id
+  setup_test "$tree"
+  git -C "$tree/repo" tag deployed/prod
+  mkdir "$tree/repo/infra"
+  echo 'export {};' > "$tree/repo/infra/index.ts"
+  git -C "$tree/repo" add -A
+  git -C "$tree/repo" commit -qm 'change the program'
+  head="$(git -C "$tree/repo" rev-parse HEAD)"
+  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
+  # the head commit's root tree, which only the path-limited history walk reads: the ancestry checks
+  # read commits alone
+  tree_id="$(git -C "$tree/repo" rev-parse 'HEAD^{tree}')"
+  rm -f "$tree/repo/.git/objects/${tree_id:0:2}/${tree_id:2}"
+
+  run_script "$head"
+  assert_failure 128
+  refute_output
+  assert_stderr "fatal: unable to read tree ($tree_id)"
+  run -0 diff /dev/null "$tree/output"
+  run -0 diff /dev/null "$tree/summary"
 }

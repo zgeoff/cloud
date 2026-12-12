@@ -48,8 +48,7 @@ jobs:
       packages: read
     uses: ./.github/workflows/nix-lint.yml
 
-  # the flake's checks, several of which boot a VM; the host switch reads this job's result
-  # (scripts/find-nixos-check-run.sh)
+  # the flake's checks, several of which boot a VM
   nixos-checks:
     needs: [pick-tests, checks, nix-lint]
     if: >-
@@ -636,8 +635,8 @@ jobs:
           BOXXY_IMAGE: ${{ needs.store-images.outputs.boxxy-image }}
         run: bun run --silent ci:pin-cloud-images
 
-  # Applies the tested commit to the prod stack with no person involved, unless the guard holds the
-  # plan. It runs only on a push, after every test job passed or skipped for its files, and applies
+  # Applies the tested commit to the prod stack with no person involved, over whatever the live
+  # state holds, unless the plan changes the tailnet policy, which the guard holds. It runs only on a push, after every test job passed or skipped for its files, and applies
   # infra/Pulumi.prod.yaml as committed, with the images it pins; it builds nothing.
   # docs/runbooks/prod-apply.md covers a held run.
   release:
@@ -763,12 +762,6 @@ jobs:
         working-directory: program
         run: bun install --frozen-lockfile
 
-      - name: Check out the deployed revision
-        if: steps.decide.outputs.apply == 'true'
-        env:
-          DEPLOYED: ${{ steps.decide.outputs.deployed }}
-        run: bun run ci:check-out-deployed-revision
-
       # the prod lock, from the first Pulumi step to the last, so the scheduled drift check never
       # reads the state while this job uses it. It waits up to 3300 s for a check to release it, and
       # holds it for the job's 100 minutes at most, so a lock that a lost runner left runs out. The
@@ -781,32 +774,18 @@ jobs:
           KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig
         run: bun run ci:hold-deploy-prod-lock take
 
-      # a failure here holds the apply rather than failing the step, so the plan still shows. Each
-      # Pulumi step reads GITHUB_TOKEN, which Pulumi sends when it downloads a plugin from GitHub,
-      # because GitHub limits the runners' shared address to 60 calls an hour without it. The drift
-      # checks, the preview and the refresh before the apply run again after an ACME server's 5xx, a
-      # Cloudflare API 5xx to a read or a failed plugin download (retry-transient-pulumi.sh); the
-      # apply never does.
-      - name: Check drift from the deployed revision
-        id: drift
-        if: steps.decide.outputs.apply == 'true'
-        continue-on-error: true
-        env:
-          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-          GITHUB_TOKEN: ${{ github.token }}
-          DEPLOYED_DIR: ${{ runner.temp }}/deployed
-        run:
-          bun run ci:retry-transient-pulumi -C "$DEPLOYED_DIR" bun run drift -- --suppress-outputs
-
-      # the digest stays on the runner: the guard prints each held step's op and URN, never a
-      # resource's state
+      # the guard holds only a change to the tailnet policy, and prints its op and URN, never a
+      # resource's state. Each Pulumi step reads GITHUB_TOKEN, which Pulumi sends when it downloads a
+      # plugin from GitHub, because GitHub limits the runners' shared address to 60 calls an hour
+      # without it. The preview and the refresh before the apply run again after an ACME server's
+      # 5xx, a Cloudflare API 5xx to a read or a failed plugin download (retry-transient-pulumi.sh);
+      # the apply never does.
       - name: Preview and guard
         id: guard
         if: steps.decide.outputs.apply == 'true'
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
-          DRIFT: ${{ steps.drift.outcome }}
           PROGRAM: program
         run: bun run --silent ci:preview-and-guard-prod
 
@@ -838,13 +817,6 @@ jobs:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
         run: bun run up -- --yes --skip-preview --suppress-outputs
-
-      - name: Check drift after the apply
-        if: steps.outcome.outputs.outcome == 'apply'
-        env:
-          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: bun run ci:retry-transient-pulumi -C program bun run drift -- --suppress-outputs
 
       # the token is minted just before the move and used only there. It has workflows write,
       # which the move needs when the commits it crosses changed .github/workflows/ files

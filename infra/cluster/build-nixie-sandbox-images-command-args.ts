@@ -14,8 +14,8 @@ export function buildNixieSandboxImagesCommandArgs(
   inputs: NixieSandboxImagesCommandInputs,
 ): CommandArgs {
   return {
-    // a change to the payload is an update that runs the Job again; a trigger would replace the
-    // Command instead, which the prod deploy's guard holds
+    // a change to the payload is an update that runs the Job again, where a trigger would replace
+    // the Command at each change
     create: command,
     update: command,
     environment: { NIXIE_SANDBOX_IMAGES: inputs.payload },

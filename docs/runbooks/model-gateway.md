@@ -35,16 +35,16 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
    first. If the intended unit is installed and stopped, run
    `bun run ops:host -- 'systemctl start model-gateway' < /dev/null`. For a host change, run
    `bun run ops:switch-host` from
-   [checked `main`](../architecture/deployment/host-switches.md#the-checked-commit) while compatible
-   pods run. If the data disk is lost, [recover it](./restore-geoff-cloud.md#recover-the-data-disk).
-   Before deploying the pod, [check gateway status](#check-gateway-status) on the host. Then check
-   that Nixie can read status.
+   [a clean `main`](../architecture/deployment/host-switches.md#the-commit-it-switches) while
+   compatible pods run. If the data disk is lost,
+   [recover it](./restore-geoff-cloud.md#recover-the-data-disk). Before deploying the pod,
+   [check gateway status](#check-gateway-status) on the host. Then check that Nixie can read status.
 
 ## Rotate the control token
 
 1. Keep the previous vault value recoverable until both copies agree. Prepare a PR that changes only
-   the encrypted token so the production guard can pass the Secret replacement. Expect the PR to be
-   ready to merge before restarting the gateway.
+   the encrypted token, so the release replaces only that Secret. Expect the PR to be ready to merge
+   before restarting the gateway.
 2. You can interrupt replies if you restart the gateway during model work. In one idle window,
    [stage the host copy](#set-up-the-control-token) using step 1 and run
    `bun run ops:host -- 'systemctl restart model-gateway' < /dev/null`. Expect
@@ -60,15 +60,14 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
 1. Follow [the impd secret and grant procedure](./nixie.md#add-nixies-model-secrets-to-impd) because
    a profile can fail at startup if its secret is missing or the token cannot grant the secret.
    Expect the gateway upstream in the secret listing and the new name under the Nixie token.
-2. Confirm the [apply is held](./prod-apply.md#answer-a-held-run) or land the host change first
-   because an automatic apply can deploy the client before the route exists. In the idle window, run
-   `bun run ops:switch-host` from
-   [checked `main`](../architecture/deployment/host-switches.md#the-checked-commit). If the switch
-   fails, check the active config before proceeding. In [status](#check-gateway-status), check the
-   route's `provider` under `routes`. Verify any plan login before deploying the client.
-3. [Apply the client change](./prod-apply.md) and [check the deploy](./nixie.md#check-a-deploy).
-   Verify that Nixie reads spend through the relay and the next billable reply increases the route
-   and provider totals.
+2. Put the host route and the client change in one PR. After the merge, the release applies the
+   client change, and the client fails until the host switch adds the route. In an idle window,
+   merge the PR, [watch the apply](./prod-apply.md#read-a-run), then run `bun run ops:switch-host`
+   from [a clean `main`](../architecture/deployment/host-switches.md#the-commit-it-switches). If the
+   switch fails, check the active config before proceeding. In [status](#check-gateway-status),
+   check the route's `provider` under `routes`, and verify any plan login.
+3. [Check the deploy](./nixie.md#check-a-deploy). Verify that Nixie reads spend through the relay
+   and the next billable reply increases the route and provider totals.
 
 ## Send Nixie's model requests through the gateway
 
@@ -141,7 +140,7 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
 2. The upgraded gateway can migrate the store. While work is idle, back up
    `/var/lib/model-gateway/store.json` for rollback and preserve its owner and mode. Run
    `bun run ops:switch-host` from
-   [checked `main`](../architecture/deployment/host-switches.md#the-checked-commit). Expect
+   [a clean `main`](../architecture/deployment/host-switches.md#the-commit-it-switches). Expect
    [status](#check-gateway-status) to answer and the running Nixie release to accept the reply. If
    either check fails, decide whether to roll back while the old gateway is still usable.
 3. The new pod can close the rollback window on startup.
@@ -154,8 +153,7 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
    with an incompatible gateway. If a client rollback would cross a declared database break, fix the
    gateway in place. Otherwise get the host revert merged and run
    `bun run ops:switch-host -- --build-only` from clean `main` at `origin/main`. Expect a system
-   path. Confirm [check coverage](../architecture/deployment/host-switches.md#the-checked-commit)
-   before stopping the service.
+   path before you stop the service.
 2. Restoring the pre-upgrade backup discards later spend and sandbox counts. Get the owner's
    approval before restoring. While work is idle, stop the gateway and save its current store in
    case you need to restart the newer gateway. Restore the pre-upgrade copy atomically with its

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Refuse a host switch whose impd the running nixie cannot speak. switch-geoffcloud.sh runs it
-# before the build and again before the activation, with the configuration.nix of the commit it
-# switches to and the image of each nixie pod that the cluster runs:
+# Check that the running nixie can speak a host switch's impd. switch-geoffcloud.sh warns and
+# switches anyway when it fails. The switch runs it before the build and again before the
+# activation, with the configuration.nix of the commit it switches to and the image of each nixie
+# pod that the cluster runs:
 #
 #   bash scripts/check-nixie-impd-major.sh <configuration.nix> [<nixie image>...]
 #

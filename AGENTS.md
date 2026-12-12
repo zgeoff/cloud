@@ -137,22 +137,18 @@ docs/
   exact store path to the host and activate it. `--build-only` stops after the build.
 - Never use `nixos-rebuild build`, because the repo mounts read-only. Never switch by hand after a
   failed build, and never re-evaluate the flake to switch.
-- The script refuses an atc daemon pin of another atc major than the running atc gateway's image, so
-  roll the gateway out first. It refuses an impd major that the running nixie does not accept, so
-  deploy a nixie that accepts it first. It refuses an impd that stores a secret kind the atc daemon
-  pin does not accept, so pin an atc that accepts the kind first. It fails the switch when nixie's
-  `/health/ready` does not report every part ready afterwards, when impd reports an artifact whose
+- The script warns, and switches anyway, in each of these cases:
+  - the commit's atc daemon pin is of another atc major than the running atc gateway's image;
+  - the running nixie does not accept the commit's impd major;
+  - the commit's impd stores a secret kind its atc daemon pin does not accept;
+  - the activation would stop or restart k3s;
+  - the script cannot read what one of those checks compares.
+- Expect downtime if the releases are incompatible or the activation stops or restarts k3s. When a
+  compatible gateway or nixie is available, roll it out first to avoid version skew.
+- The script fails the switch when nixie's `/health/ready` does not report every readiness part and
+  dependency ready afterwards (an advisory part never fails it), when impd reports an artifact whose
   disk file is missing or unreadable, or when the host reserved less of its hugetlb pool than it
   configures.
-- The script holds a switch whose activation would stop or restart k3s, because nixie can stay down
-  for minutes after it. Pass `--allow-k3s-restart` only in a planned k3s window that the owner
-  approved.
-- The NixOS checks gate the switch, not the merge: the script refuses a commit unless a green push
-  or scheduled `Main` run on `main` covers it, which is the run of the commit, or of an ancestor
-  with no NixOS input changed since. The checks run in the `nixos-checks` job of that run, after the
-  merge, so a switch waits for the merge's run. A dispatched run covers nothing: when no run covers
-  the commit, follow [the host switch procedure](docs/runbooks/host-switches.md#prepare-and-switch),
-  and never switch around the gate.
 - Before a switch that changes imp, copy impd's database with
   `bash scripts/copy-impd-db.sh <label>`. It takes a `VACUUM INTO` copy inside imp-host while impd
   runs, and records its integrity check, schema migration and imp version in `COPY-INFO`. Never tar
@@ -166,29 +162,27 @@ docs/
 - Preview every live change first. Pulumi's `Acl` replaces the whole Tailscale policy file, so get
   the owner's review of the diff before an apply that changes it.
 - The `release` job of the `Main` workflow applies each merged change to a Pulumi input once every
-  test job of the run passed on `main`, bracketed by drift checks. See `docs/runbooks/prod-apply.md`
-  for its runs. Its guard holds a run for any of these:
-  - a delete, a replace, or any other operation that isn't a create, an update or a refresh, apart
-    from the one replace the next paragraph describes
-  - a change to the tailnet policy, the VM, the cloud firewall, a tunnel's routes, a DNS record or
-    the gateway's Access policy
-  - a failed drift check
-
-  A merge that changes only `deploy/nixie/secrets.sops.yaml` applies with no manual dispatch. Its
-  plan replaces nixie's Secrets. Pulumi generates their names, because the infra code sets no
-  `metadata.name` on them. The guard passes a replace of such an object when only its data changed.
-  The guard holds the same change to an object whose `metadata.name` the code sets, so it holds
-  every change to `deploy/nixie/config.yaml`: nixie's backup job keeps a copy of that file in
-  `nixie-backup-config`, a ConfigMap with a fixed name. Give such an object
-  `deleteBeforeReplace: true`, or its replacement fails on the taken name. For the reason, see
-  [the apply job](docs/architecture/deployment/pulumi-applies.md#the-plan-guard).
-
+  test job of the run passed on `main`, over whatever the live state holds. See
+  `docs/runbooks/prod-apply.md` for its runs. It applies every change, deletes and replacements
+  included, except a change to the tailnet policy, which its guard holds for the owner's review of
+  the diff. It runs no drift check, and its apply reverts a change made by hand to a resource the
+  code declares. Make such a change in code. The host's scheduled drift check reports drift, but it
+  skips every Onidel and Kubernetes resource, so nothing reports a hand change to one of those
+  before the apply reverts it.
+- A change to any VM input but its name, its IPv6 setting and its firewall group, such as a new CPU
+  count, fails the apply. Each such change replaces the VM, and the VM sets `protect`.
+- pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. The infra code sets
+  no `metadata.name` on nixie's Secrets, so Pulumi generates their names, and each replacement takes
+  a new name. Set `deleteBeforeReplace: true` on an object whose `metadata.name` the code sets, such
+  as `nixie-backup-config`, the ConfigMap that keeps a copy of `deploy/nixie/config.yaml`. Without
+  it, the object's replacement fails on the taken name. For the reason, see
+  [the plan guard](docs/architecture/deployment/pulumi-applies.md#the-plan-guard).
 - An apply, by the job or by hand, ships the images that `infra/Pulumi.prod.yaml` pins. The `Main`
   run opens a pull request that pins the files, pepys and boxxy images the run built, as
   [The images an apply ships](docs/runbooks/prod-apply.md#the-images-an-apply-ships) says.
 - Never apply while the `release` job of a `Main` run of a push is running. `bun run ops:up` refuses
   then.
-- Apply by hand inside the same bracket, in this order, and record both drift results:
+- Apply by hand inside a bracket of drift checks, in this order, and record both drift results:
   1. `bun run drift` from a clean checkout of the `deployed/prod` tag.
   2. `bun run ops:preview -- --refresh` from a clean `main`, or from the held revision when you
      answer a held run. Expect only the reviewed changes.

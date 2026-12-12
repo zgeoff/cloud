@@ -56,15 +56,15 @@ setup_test() {
 @test "it switch host runs switch geoffcloud with its flag and passes its failure through" {
   setup_test "$tree"
   echo 1 > "$tree/answers/switch-geoffcloud.sh/1.status"
-  echo 'no green NixOS checks run covers the commit' > "$tree/answers/switch-geoffcloud.sh/1.err"
+  echo 'the build printed no system path' > "$tree/answers/switch-geoffcloud.sh/1.err"
 
   run -1 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
-    bash repo/scripts/ops.sh switch-host --allow-k3s-restart
+    bash repo/scripts/ops.sh switch-host --stop-ordinary-page-imps
 
   refute_output
-  assert_stderr 'no green NixOS checks run covers the commit'
+  assert_stderr 'the build printed no system path'
 
-  run -0 diff - <(sed "s|$tree|<tree>|g" "$tree/calls") <<< '{"cwd":"<tree>/repo","argv":["switch-geoffcloud.sh","--allow-k3s-restart"]}'
+  run -0 diff - <(sed "s|$tree|<tree>|g" "$tree/calls") <<< '{"cwd":"<tree>/repo","argv":["switch-geoffcloud.sh","--stop-ordinary-page-imps"]}'
 }
 
 @test "it main run dispatches on main by default" {

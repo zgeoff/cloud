@@ -1,37 +1,36 @@
 # Switch the geoff.cloud host
 
-Before you activate NixOS on geoff.cloud, roll out compatible cluster workloads. Copy impd's
-database before changing imp. Agree with the owner on any service interruption or guest stops. See
+Switch the host from a clean checkout of `main`. The switch warns and goes on when the cluster runs
+an atc gateway or a nixie that the new host can't speak, or when the activation stops or restarts
+k3s. Expect downtime until the cluster catches up. Copy impd's database before changing imp. See
 [how host switches work](../architecture/deployment/host-switches.md).
 
 ## Prepare and switch
 
 To test NixOS on a pushed branch before merging, run
-`bun run ops:main-run -- --tests nixos-checks <branch>` with GitHub workflow access. You cannot use
-this dispatch to qualify the commit for a host switch.
+`bun run ops:main-run -- --tests nixos-checks <branch>` with GitHub workflow access.
 
 1. For an imp upgrade, review the release notes for database migrations and host changes. Check that
    the [release bump](./release-check.md#review-a-bump) pins the NixOS module, imp-host, imp-base
    and Pulumi provider to the intended release.
 
-2. From a clean checkout of `main` at `origin/main`, run
-   `bash scripts/find-nixos-check-run.sh HEAD`. Expect the URL of a successful push or scheduled
-   `Main` run that covers the commit. If there is no URL, use
-   `gh run list --workflow main.yml --branch main --event push` to find the push run for the merge.
-   If a newer push superseded that run, use the newer run. For a transient failure, run
-   `gh run rerun <run_id> --failed` on that push run. Fix checks broken by the commit in a pull
-   request. If the apply is held, wait for a successful scheduled run. Recheck coverage before
-   switching.
+2. Find the merge's `Main` run with `gh run list --workflow main.yml --branch main --event push`,
+   and read its `nixos-checks` job. The switch doesn't read that job, so it can switch a commit
+   whose NixOS checks failed.
 
-3. The gateway can lose access to the daemon during an atc major upgrade. Agree on a cutover window
-   with the owner. When you upgrade the gateway, follow
-   [the gateway rollout](./atc-gateway.md#roll-out-an-atc-release) through the pod image check.
-   Expect all old gateway pods to have exited. If the running nixie release doesn't support the
-   target impd major version, [deploy a nixie release](./nixie.md#deploy-or-upgrade) that accepts
-   both versions before you change impd's major version. If impd adds a secret kind, pin an atc
-   daemon that accepts it. Expect every pod to meet the
-   [compatibility checks](../architecture/deployment/host-switches.md#release-compatibility). Repeat
-   step 2 if `main` moved.
+3. The gateway loses access to the daemon when the host runs another atc major, and nixie loses impd
+   when the host runs an impd major it doesn't accept. To keep them up, roll the cluster out first.
+   Follow [the gateway rollout](./atc-gateway.md#roll-out-an-atc-release) through the pod image
+   check, and [deploy a nixie release](./nixie.md#deploy-or-upgrade) that accepts both impd majors.
+   If impd adds a secret kind, pin an atc daemon that accepts it. The switch prints a warning for
+   each [compatibility check](../architecture/deployment/host-switches.md#release-compatibility)
+   that fails, and switches anyway.
+
+   When no nixie release accepts both impd majors, merge the nixie bump with the imp bump, and
+   switch the host as soon as the `release` job of the merge's `Main` run starts its apply. The
+   apply waits up to 30 minutes for the new nixie to report ready, and nixie reports ready only once
+   the host runs an impd it accepts. If the apply timed out before the switch, follow the steps for
+   [a failed apply](./prod-apply.md#read-a-run) after the switch.
 
 4. An imp migration can prevent the previous impd from opening the database. Before an imp change,
    leave the old impd running and run
@@ -46,18 +45,19 @@ this dispatch to qualify the commit for a host switch.
    under that name in Onidel. If the command fails after submitting the request, look up the
    snapshot before retrying.
 
-6. Activation can restart services. If the switch reports a k3s stop or restart, get the owner's
-   approval for the outage window before using `--allow-k3s-restart`. Stopping guests discards their
-   running state and keeps their disks. For a huge page pool change that needs guest stops, run
+6. Activation can restart services. When the activation stops or restarts k3s, the switch prints a
+   warning with the dry-activate lines that name it, and switches anyway. nixie can stay down for
+   minutes after a k3s restart. Stopping guests discards their running state and keeps their disks.
+   For a huge page pool change that needs guest stops, run
    `bash scripts/stop-ordinary-page-imps.sh --plan root@geoffcloud`. Get the owner's approval for
    the listed stop order, if any, before using `--stop-ordinary-page-imps`. If an image builder
-   blocks the plan, wait for the build to finish. If both overrides are needed, agree on one window
-   and run `bash scripts/stop-ordinary-page-imps.sh root@geoffcloud` before switching with
-   `--allow-k3s-restart`. If stopping guests fails partway, review a fresh plan before resuming.
+   blocks the plan, wait for the build to finish. If stopping guests fails partway, review a fresh
+   plan before resuming.
 
-7. From the checkout you verified in step 2, run `bun run ops:switch-host`. Pass an approved
-   override after `--` when needed. Expect the live checks to pass and the `deployed/host` tag to
-   move. Review any failed units or nixie advisories even when the tag moves. After an imp upgrade,
+7. From a clean checkout of `main` at `origin/main`, run `bun run ops:switch-host`. Pass
+   `--stop-ordinary-page-imps` after `--` when step 6 needs it. Expect the live checks to pass and
+   the `deployed/host` tag to move. Read each warning the switch prints. Review any failed units or
+   nixie advisories even when the tag moves. After an imp upgrade,
    [check the host's agent image build](./agent-image.md#the-hosts-build) for the intended imp-base
    version.
 

@@ -104,7 +104,7 @@ token expires.
 1. If the sandbox image Job fails, some of the release's images can remain in impd. Read the Job log
    in the apply run. If the Job failed for lack of capacity, check
    [guest memory](../architecture/compute/guest-memory.md) before freeing capacity. Fix the reported
-   cause before retrying the held apply. Expect the image Job to complete before the workload rolls.
+   cause before retrying the apply. Expect the image Job to complete before the workload rolls.
 
 ## Back up now
 
@@ -166,12 +166,13 @@ token expires.
 ## Replace nixie's StatefulSet
 
 1. Replacing the StatefulSet takes nixie offline. Agree on the maintenance window with the owner.
-   Check that the [held plan](prod-apply.md#answer-a-held-run) keeps the claim `data-nixie-0` and
-   its volume. [Publish and verify a backup](#back-up-now). Record the claim UID and bound volume.
-   Expect storage class `local-path-retain` and volume reclaim policy `Retain`.
-2. Keep the claim in place because deleting it can leave the next pod on an empty volume. Apply the
-   held revision in the maintenance window. If the apply stops after removing the StatefulSet, keep
-   the claim, fix the failure and retry the held revision. Expect the replacement pod to use the
+   Check that the [preview](prod-apply.md#preview-a-change-before-merging) keeps the claim
+   `data-nixie-0` and its volume. [Publish and verify a backup](#back-up-now). Record the claim UID
+   and bound volume. Expect storage class `local-path-retain` and volume reclaim policy `Retain`.
+2. Keep the claim in place because deleting it can leave the next pod on an empty volume. Merge the
+   change in the maintenance window, because the release applies the replacement with no hold. If
+   the apply stops after removing the StatefulSet, keep the claim, fix the failure and
+   [apply the revision by hand](prod-apply.md#apply-by-hand). Expect the replacement pod to use the
    same claim UID and volume. Confirm both databases are present before you
    [check the deploy](#check-a-deploy).
 

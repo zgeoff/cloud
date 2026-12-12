@@ -59,7 +59,7 @@ turns. The cluster checks the report's top-level status separately from its advi
 body matches when changing how the report is serialized. To switch the host, nixie must report ready
 overall and for each reported readiness part and dependency. When the readiness check passes, the
 switch script prints any failed advisory parts. See [Host switches](../deployment/host-switches.md)
-for the activation gate.
+for the readiness check after the activation.
 
 ## Metrics and missing reports
 
@@ -114,5 +114,5 @@ check job failed after a successful apply. The scheduled drift check distinguish
 from a failed check and points to the host journal for the run. Look for failed posts in the
 workflow log or the host journal. If posting fails, the scheduled drift check keeps its own exit
 status. The workflow and the scheduled check post independently of Alertmanager and its routing
-flag. See [Pulumi applies](../deployment/pulumi-applies.md) for the checks and guards behind those
-outcomes.
+flag. See [Pulumi applies](../deployment/pulumi-applies.md) for the guard and the checks behind
+those outcomes.

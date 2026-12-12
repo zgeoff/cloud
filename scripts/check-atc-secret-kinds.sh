@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Refuse a host switch whose impd stores a secret kind that the host's atc daemon does not accept.
-# switch-geoffcloud.sh runs it before the build, with the configuration.nix and the atc.nix of the
-# commit it switches to:
+# Check that the host's atc daemon accepts each secret kind a host switch's impd stores.
+# switch-geoffcloud.sh warns and switches anyway when it fails. The switch runs it before the build,
+# with the configuration.nix and the atc.nix of the commit it switches to:
 #
 #   bash scripts/check-atc-secret-kinds.sh <configuration.nix> <atc.nix>
 #

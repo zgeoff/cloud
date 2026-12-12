@@ -93,7 +93,6 @@
     "lint:py": "bash scripts/lint.sh py",
     "lint:actions": "bash scripts/lint.sh actions",
     "ci:decide-prod-apply": "bash scripts/decide-prod-apply.sh",
-    "ci:check-out-deployed-revision": "bash scripts/check-out-deployed-revision.sh",
     "ci:preview-and-guard-prod": "bash scripts/preview-and-guard-prod.sh",
     "ci:refresh-prod": "bash scripts/refresh-prod.sh",
     "ci:hold-deploy-prod-lock": "bash scripts/hold-deploy-prod-lock.sh",

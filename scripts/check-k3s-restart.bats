@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
 # bats file_tags=suite:scripts
 # Test for check-k3s-restart.sh: it passes, with no output, a dry-activate that leaves
-# k3s.service alone, holds one whose stop or restart list holds k3s.service, lets a planned k3s
-# window through with --allow-k3s-restart, and never reads k3s.service on the start line, on the
+# k3s.service alone, warns of one whose stop or restart list holds k3s.service and still exits 0,
+# and never reads k3s.service on the start line, on the
 # "would NOT stop" line or inside another unit's name as a restart. Each case writes the
 # dry-activate text inline, in switch-to-configuration-ng's line forms (create-stub-nixos-ssh.sh
 # records their source), and runs the script under `env -i`.
@@ -46,10 +46,10 @@ EOF
   refute_stderr
 }
 
-@test "it holds a switch that would stop k3s" {
+@test "it warns of a switch that would stop k3s and passes it" {
   setup_test "$tree"
 
-  run -1 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" << 'EOF'
+  run -0 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" << 'EOF'
 would stop the following units: alloy.service, k3s.service, var-lib-rancher.mount
 would activate the configuration...
 would start the following units: alloy.service, k3s.service, var-lib-rancher.mount
@@ -57,44 +57,42 @@ EOF
 
   refute_output
   assert_stderr - << 'EOF'
-the switch would interrupt k3s.service, and nixie can stay down for minutes after it:
+warning: the switch interrupts k3s.service, and nixie can stay down for minutes after it; switching anyway:
 would stop the following units: alloy.service, k3s.service, var-lib-rancher.mount
-switch in a planned k3s window with --allow-k3s-restart
 EOF
 }
 
-@test "it holds a switch that would restart k3s" {
+@test "it warns of a switch that would restart k3s and passes it" {
   setup_test "$tree"
 
-  run -1 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" << 'EOF'
+  run -0 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" << 'EOF'
 would activate the configuration...
 would restart the following units: k3s.service
 EOF
 
   refute_output
   assert_stderr - << 'EOF'
-the switch would interrupt k3s.service, and nixie can stay down for minutes after it:
+warning: the switch interrupts k3s.service, and nixie can stay down for minutes after it; switching anyway:
 would restart the following units: k3s.service
-switch in a planned k3s window with --allow-k3s-restart
 EOF
 }
 
-@test "it lets a k3s restart through in a planned k3s window" {
+@test "it names both lines when the switch would stop and restart k3s" {
   setup_test "$tree"
 
-  run -0 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" --allow-k3s-restart << 'EOF'
+  run -0 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" << 'EOF'
 would stop the following units: k3s.service
 would activate the configuration...
 would restart the following units: atc-daemon.service, k3s.service
 would start the following units: k3s.service
 EOF
 
-  assert_output - << 'EOF'
-== k3s.service restarts in this planned k3s window (--allow-k3s-restart):
+  refute_output
+  assert_stderr - << 'EOF'
+warning: the switch interrupts k3s.service, and nixie can stay down for minutes after it; switching anyway:
 would stop the following units: k3s.service
 would restart the following units: atc-daemon.service, k3s.service
 EOF
-  refute_stderr
 }
 
 # a stopped k3s that the switch starts, and a changed k3s with restartIfChanged off, both keep
@@ -128,8 +126,8 @@ EOF
 @test "it rejects an unknown argument with its usage" {
   setup_test "$tree"
 
-  run -2 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" --allow-k3s < /dev/null
+  run -2 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" --allow-k3s-restart < /dev/null
 
   refute_output
-  assert_stderr 'usage: check-k3s-restart.sh [--allow-k3s-restart] < <dry-activate output>'
+  assert_stderr 'usage: check-k3s-restart.sh < <dry-activate output>'
 }

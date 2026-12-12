@@ -56,9 +56,8 @@ posting a test alert, or revoking the Grafana MCP token. See
 2. To enable Alertmanager delivery, set `geoff-cloud:discordAlerts` to `'true'` in
    `infra/Pulumi.prod.yaml`. To disable delivery, remove the key. Run `bun run ops:preview` with
    access to `cloud`. Expect changes to the Alertmanager config and webhook Secret. Land the change
-   through a pull request. If the release guard holds the run, follow
-   [Answer a held run](./prod-apply.md#answer-a-held-run). After the apply, expect Discord receivers
-   if you enabled delivery and only the `null` receiver if you disabled it.
+   through a pull request. After the apply, expect Discord receivers if you enabled delivery and
+   only the `null` receiver if you disabled it.
 3. For a webhook or mention ID change, update the `alert-webhook` item in `cloud` and
    `cloud-deploy`. Follow [Apply by hand](./prod-apply.md#apply-by-hand). Expect a Worker change for
    a new webhook and an Alertmanager Secret change if Discord delivery is enabled. Keep the old
