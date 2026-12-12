@@ -56,18 +56,18 @@ The boxxy server takes calls on the tailnet from the owner, the owner's lead age
 job, each with a bearer token of its own. The server refuses a call with no token or an unknown one,
 and refuses the deploy job's token every procedure but `versions.put`. Pulumi refuses two callers
 with the same token. Every agent session, process step and review runs as the server's own user in
-its pod, so any code there, including the deployment code that the evaluator runs, can read the
-server's variables through `/proc/1/environ`. Those hold the caller tokens, the keys of both GitHub
-Apps, the changed-paths GitHub token and the Claude token. So an agent session can reach a GitHub
-credential, though none is set in its own environment. The owner accepts this until agent steps run
-outside the pod. See [Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that
-hold each credential.
+its pod, so any code there can read the server's variables through `/proc/1/environ`. Those hold the
+caller tokens, the keys of both GitHub Apps, the changed-paths GitHub token and the Claude token. An
+evaluator can't read them, because it runs in a bubblewrap sandbox with a `/proc` of its own. So an
+agent session can reach a GitHub credential, though none is set in its own environment. The owner
+accepts this until agent steps run outside the pod. See
+[Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that hold each credential.
 
 The boxxy pod runs with no seccomp profile and an unmasked `/proc`, in its own user namespace, in a
 namespace that enforces the `privileged` Pod Security level. Code in the pod can therefore make
 every system call the kernel allows a non-root user, which widens what it can do to the host's
-kernel. The owner accepts this, so that each draft's evaluator runs in a bubblewrap sandbox with no
-network and none of the pod's files but the runtime and the install.
+kernel. The owner accepts this, so that each evaluator, a draft's included, runs in a bubblewrap
+sandbox with no network and none of the pod's files but `/usr`, the runtime and the install.
 [Operate Boxxy](../../runbooks/boxxy.md#how-the-server-runs) says why the pod needs it.
 
 k3s issues tokens for the `nixie-verify` service account, whose role permits specific workload reads
