@@ -121,8 +121,8 @@ RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/boxxy \
 # rg. The sum is the asset digest GitHub lists on the release:
 #   gh api repos/openai/codex/releases/tags/rust-v$VERSION \
 #     --jq '.assets[] | select(.name=="codex-package-x86_64-unknown-linux-musl.tar.gz") | .digest'
-ARG CODEX_VERSION=0.177.1
-ARG CODEX_SHA256=adddda54e486a41e38b700771d4bb0da1a1d51cc77a2b57dbd0ebfb08f06abf3
+ARG CODEX_VERSION=0.177.3
+ARG CODEX_SHA256=385ad23ba6e5c83fecd3dba8e01f03b1aa3f86d183e0828a0e7af8699f0db850
 RUN curl -fsSL ${CURL_RETRY} -o /tmp/codex.tar.gz \
       "https://github.com/openai/codex/releases/download/rust-v${CODEX_VERSION}/codex-package-x86_64-unknown-linux-musl.tar.gz" \
  && echo "${CODEX_SHA256}  /tmp/codex.tar.gz" | sha256sum -c - \
