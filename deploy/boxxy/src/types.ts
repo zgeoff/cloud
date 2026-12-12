@@ -21,6 +21,14 @@ export interface InstallConfig {
   // a read-only token for the changed-paths function
   readonly pathsToken: string;
 
+  // the atc plug-in's reach: the gateway's base URL, the boxxy service client's token, and the
+  // folder on the atc daemon's host that holds the skills source at each pinned commit
+  readonly atc: {
+    readonly url: string;
+    readonly token: string;
+    readonly skillsRoot: string;
+  };
+
   // the Claude setup token of the agent's sessions
   readonly claudeToken: string;
 

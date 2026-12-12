@@ -11,6 +11,9 @@ const variables = [
   'BOXXY_GITHUB_APP_ID',
   'BOXXY_GITHUB_APP_PRIVATE_KEY',
   'BOXXY_PATHS_TOKEN',
+  'BOXXY_ATC_URL',
+  'BOXXY_ATC_TOKEN',
+  'BOXXY_ATC_SKILLS_ROOT',
   'CLAUDE_CODE_OAUTH_TOKEN',
   'NOSLOP_GITHUB_APP_ID',
   'NOSLOP_GITHUB_APP_PRIVATE_KEY',
@@ -72,6 +75,11 @@ export function parseInstallEnv(
       },
       githubApp: { id: githubAppID, privateKey: valueOf('BOXXY_GITHUB_APP_PRIVATE_KEY') },
       pathsToken: valueOf('BOXXY_PATHS_TOKEN'),
+      atc: {
+        url: valueOf('BOXXY_ATC_URL'),
+        token: valueOf('BOXXY_ATC_TOKEN'),
+        skillsRoot: valueOf('BOXXY_ATC_SKILLS_ROOT'),
+      },
       claudeToken: valueOf('CLAUDE_CODE_OAUTH_TOKEN'),
       noslopApp: {
         id: valueOf('NOSLOP_GITHUB_APP_ID'),
