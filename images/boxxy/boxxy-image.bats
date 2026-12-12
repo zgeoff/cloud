@@ -77,6 +77,14 @@ call_rpc() {
   printf ' %s' "$(cat "$tree/answer")"
 }
 
+# require_put_passed <answer>: fails the case unless a put answered 200, with the answer and the
+# server's last log lines, where the evaluator's sandbox writes why it stopped
+require_put_passed() {
+  [ "${1%% *}" = 200 ] && return 0
+  fail "versions.put answered: $1
+$(docker logs "$name" 2>&1 | tail -20)"
+}
+
 # wait_until_serving <name> <tree>: waits for the owner's item list to answer 200, then writes the
 # loopback port to <tree>/port
 wait_until_serving() {
@@ -122,8 +130,7 @@ write_put() {
 
   answer="$(call_rpc "$(cat "$tree/port")" deploy-token-image-test versions/put "$tree/put.json")"
 
-  # the whole answer, so a refused put names its reason in the failure
-  [ "${answer%% *}" = 200 ] || fail "versions.put answered: $answer"
+  require_put_passed "$answer"
   assert_equal "$(jq -r '.json.manifest.recipes | map(.name) | sort | join(" ")' "$tree/answer")" \
     'build-v1 merge-v1 paths-v1 review-v1'
 }
@@ -142,7 +149,7 @@ write_put() {
   setup_test
   write_put "$tree/put.json"
   answer="$(call_rpc "$(cat "$tree/port")" deploy-token-image-test versions/put "$tree/put.json")"
-  [ "${answer%% *}" = 200 ] || fail "versions.put answered: $answer"
+  require_put_passed "$answer"
   answer=''
   echo '{"json":{"type":"chore","key":"tidy-the-readme","title":"Tidy the README","fields":{"repo":"acme/widgets"}}}' > "$tree/file.json"
   before="$(docker run --rm --entrypoint stat -v "$name-data:/data" "$image" -c %i /data/store.db)"
