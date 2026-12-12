@@ -4,14 +4,18 @@
 # cluster, no GitHub, no model and no cloud account.
 #
 # It runs the image as the cluster runs it: as uid 65532, on a read-only root with a writable
-# /tmp, with no capabilities, no privilege escalation and no seccomp profile, and its volume at
-# /data owned by that user. What this proves: the server install starts on the base that
+# /tmp, with no capabilities, no privilege escalation, no seccomp or AppArmor profile, and an
+# unmasked /proc, and its volume at /data owned by that user. Docker's default AppArmor profile
+# denies the mounts bwrap makes, and a masked /proc stops bwrap mounting a fresh one; the host has
+# no AppArmor, and the pod's /proc is unmasked. On an Ubuntu host, also set the sysctl
+# kernel.apparmor_restrict_unprivileged_userns to 0, as the CI job does, or bwrap's user namespace
+# gets no mount rights. What this proves: the server install starts on the base that
 # images/boxxy/versions.env pins, opens its store on the volume and keeps it and its live version
 # across a restart, puts a deployment through the deploy caller's token, so the bundler and the
 # evaluator run in the image under the install's bwrap sandbox, refuses that caller anything else,
 # exits 1 naming each missing variable, carries git, noslop and Codex at the agent image's pins, and
-# runs bwrap as its user. What it does not prove: k3s, the pod's own user namespace and unmasked
-# /proc, an agent session, a review or a merge.
+# runs bwrap as its user. What it does not prove: k3s, the pod's own user namespace, an agent
+# session, a review or a merge.
 #
 # images/boxxy/run-image-tests.sh builds the image under a tag that carries a random per-run id,
 # sets BOXXY_IMAGE and BOXXY_RUN, runs this suite, and removes the image. Each case starts its own
@@ -77,6 +81,13 @@ call_rpc() {
   printf ' %s' "$(cat "$tree/answer")"
 }
 
+# require_put_passed <answer>: the server's log holds why the evaluator's sandbox stopped
+require_put_passed() {
+  [ "${1%% *}" = 200 ] && return 0
+  fail "versions.put answered: $1
+$(docker logs "$name" 2>&1 | tail -20)"
+}
+
 # wait_until_serving <name> <tree>: waits for the owner's item list to answer 200, then writes the
 # loopback port to <tree>/port
 wait_until_serving() {
@@ -99,7 +110,8 @@ wait_until_serving() {
 setup_test() {
   create_volume "$name"
   docker run -d --name "$name" --read-only --tmpfs /tmp:uid=65532,gid=65532 --cap-drop ALL \
-    --security-opt no-new-privileges --security-opt seccomp=unconfined -v "$name-data:/data" \
+    --security-opt no-new-privileges --security-opt seccomp=unconfined \
+    --security-opt apparmor=unconfined --security-opt systempaths=unconfined -v "$name-data:/data" \
     -p 127.0.0.1::8090 "${secret_env[@]}" \
     "$image" > /dev/null
   wait_until_serving "$name" "$tree"
@@ -122,7 +134,7 @@ write_put() {
 
   answer="$(call_rpc "$(cat "$tree/port")" deploy-token-image-test versions/put "$tree/put.json")"
 
-  assert_equal "${answer%% *}" 200
+  require_put_passed "$answer"
   assert_equal "$(jq -r '.json.manifest.recipes | map(.name) | sort | join(" ")' "$tree/answer")" \
     'build-v1 merge-v1 paths-v1 review-v1'
 }
@@ -140,7 +152,9 @@ write_put() {
   local before after answer
   setup_test
   write_put "$tree/put.json"
-  call_rpc "$(cat "$tree/port")" deploy-token-image-test versions/put "$tree/put.json" > /dev/null
+  answer="$(call_rpc "$(cat "$tree/port")" deploy-token-image-test versions/put "$tree/put.json")"
+  require_put_passed "$answer"
+  answer=''
   echo '{"json":{"type":"chore","key":"tidy-the-readme","title":"Tidy the README","fields":{"repo":"acme/widgets"}}}' > "$tree/file.json"
   before="$(docker run --rm --entrypoint stat -v "$name-data:/data" "$image" -c %i /data/store.db)"
 
@@ -153,7 +167,9 @@ write_put() {
       -H 'Content-Type: application/json' --data-binary @$tree/file.json \
       http://127.0.0.1:$(cat "$tree/port")/rpc/item/file | grep -qx 200" || answer=unfiled
 
-  assert_equal "$after ${answer:-filed}" "$before filed"
+  # the server logs a refused replay of its kept version, which leaves it nothing to file against
+  assert_equal "$after ${answer:-filed}" "$before filed" ||
+    fail "$(docker logs "$name" 2>&1 | tail -20)"
 }
 
 @test "it exits 1 and names each missing variable" {
