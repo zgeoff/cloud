@@ -97,6 +97,30 @@ EOF
   run -0 diff - "$tree/summary" <<< "No commit after deployed/prod at $deployed up to $head changes a Pulumi input, so nothing applied."
 }
 
+@test "it decides an apply of a revert that restores the deployed pulumi inputs" {
+  local revert
+  setup_test "$tree"
+  mkdir "$tree/repo/infra"
+  echo 'example:cpu: 2' > "$tree/repo/infra/Pulumi.prod.yaml"
+  git -C "$tree/repo" add -A
+  git -C "$tree/repo" commit -qm 'add the program'
+  git -C "$tree/repo" tag deployed/prod
+  echo 'example:cpu: 4' > "$tree/repo/infra/Pulumi.prod.yaml"
+  git -C "$tree/repo" commit -qam 'resize the program'
+  git -C "$tree/repo" revert --no-edit HEAD > /dev/null
+  revert="$(git -C "$tree/repo" rev-parse HEAD)"
+  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
+
+  run_script "$revert"
+  assert_success
+  refute_output
+  refute_stderr
+  run -0 diff - "$tree/output" << EOF
+apply=true
+revision=$revert
+EOF
+}
+
 @test "it decides an apply of a pin bump that merges after a merge with no pulumi input" {
   local bump
   setup_test "$tree"
