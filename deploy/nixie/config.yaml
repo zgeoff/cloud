@@ -51,14 +51,6 @@ models:
       model: claude-haiku-5-5
       effort: low
       harness: agent-sdk
-    # the checker; high is Sonnet 5.5's default effort, and the schema needs a value
-    sonnet-5-5-high:
-      base_url: https://api.anthropic.com
-      credential: deployment:anthropic
-      auth_header: bearer
-      model: claude-sonnet-5-5
-      effort: high
-      harness: agent-sdk
     haiku-5-5:
       base_url: https://api.anthropic.com
       credential: deployment:anthropic
@@ -273,7 +265,6 @@ models:
     conversation: fable-5-2
     task: fable-5-2
     call: haiku-5-5
-    checker: sonnet-5-5-high
   # the models a started task can choose in place of the task role's profile; the conversation sees
   # each name and its description
   selectable:
@@ -416,13 +407,10 @@ memory:
 api:
   read_only_token_hashes:
     - 96fe0c2a5f7e772c5fd3a6db1a5d2f83bdea79de978eec4fd864b0ef81e6cf7a
-# the owner's name, which the conversation reads in place of "the owner", and the owner's pronouns
-# for the review sentences; both stay out of this public file, in the sops file's settings
+# the owner's name, which the conversation reads in place of "the owner"; it stays out of this
+# public file, in the sops file's settings
 owner:
   name: deployment:owner_name
-  pronouns:
-    they: deployment:owner_pronoun_they
-    their: deployment:owner_pronoun_their
 # the names the owner calls the agent by
 agent:
   names:
