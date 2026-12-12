@@ -49,7 +49,11 @@ function getURNType(urn: string): string {
   const [stack, project, qualifiedType, name, ...nameParts] = urn.slice(prefix.length).split('::');
 
   // The resource name may start with ::.
-  if (!stack || !project || (!name && nameParts.length === 0)) {
+  if (
+    (stack ?? '') === '' ||
+    (project ?? '') === '' ||
+    ((name ?? '') === '' && nameParts.length === 0)
+  ) {
     return '';
   }
 
