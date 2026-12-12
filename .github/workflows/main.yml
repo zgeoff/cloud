@@ -368,8 +368,6 @@ jobs:
       contents: read
     env:
       LEFTHOOK: 0
-      # read-only: the pepys build downloads its pinned host binary
-      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -400,6 +398,11 @@ jobs:
         env:
           KEEP_IMAGE_AS: cloud/boxxy-image
         run: bun run test:boxxy-image
+
+      # the later steps build the pepys image, which needs no user namespace
+      - name: Restrict user namespaces again
+        if: ${{ always() }}
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
 
       - name: Install the pepys deployment
         working-directory: deploy/pepys
@@ -432,6 +435,8 @@ jobs:
       - name: Test pepys Image
         env:
           KEEP_IMAGE_AS: cloud/pepys-image
+          # read-only: the pepys build downloads its pinned host binary
+          GH_TOKEN: ${{ github.token }}
         run: bun run test:pepys-image
 
       - name: Save the tested images

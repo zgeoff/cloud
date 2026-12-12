@@ -81,8 +81,7 @@ call_rpc() {
   printf ' %s' "$(cat "$tree/answer")"
 }
 
-# require_put_passed <answer>: fails the case unless a put answered 200, with the answer and the
-# server's last log lines, where the evaluator's sandbox writes why it stopped
+# require_put_passed <answer>: the server's log holds why the evaluator's sandbox stopped
 require_put_passed() {
   [ "${1%% *}" = 200 ] && return 0
   fail "versions.put answered: $1
@@ -168,7 +167,9 @@ write_put() {
       -H 'Content-Type: application/json' --data-binary @$tree/file.json \
       http://127.0.0.1:$(cat "$tree/port")/rpc/item/file | grep -qx 200" || answer=unfiled
 
-  assert_equal "$after ${answer:-filed}" "$before filed"
+  # the server logs a refused replay of its kept version, which leaves it nothing to file against
+  assert_equal "$after ${answer:-filed}" "$before filed" ||
+    fail "$(docker logs "$name" 2>&1 | tail -20)"
 }
 
 @test "it exits 1 and names each missing variable" {
