@@ -26,8 +26,8 @@ interface ClusterNamespaceEntry {
 }
 
 // exempt from Pod Security: node-exporter in observability needs hostNetwork, nixie's Traefik in
-// nixie-ingress a hostPort, and kube-system's local-path helper pods a hostPath. boxxy is
-// privileged: bubblewrap there needs user namespaces, which baseline's seccomp rule refuses
+// nixie-ingress a hostPort, and kube-system's local-path helper pods a hostPath. boxxy's pod runs
+// an Unconfined seccomp profile, which baseline refuses, so that bubblewrap can make namespaces
 export const clusterNamespaces = {
   atc: { owner: 'pulumi', podSecurity: 'baseline', egress: 'deny' },
   boxxy: { owner: 'pulumi', podSecurity: 'privileged', egress: 'deny' },

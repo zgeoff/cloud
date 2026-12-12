@@ -9,7 +9,9 @@
 # pins, opens its store on the volume and keeps it and its live version across a restart, puts a deployment through the
 # deploy caller's token, so the bundler and the evaluator's child process run in the image, refuses
 # that caller anything else, exits 1 naming each missing variable, carries git, noslop and
-# Codex at the agent image's pins, and runs bwrap as its user. What it does not prove: k3s, an agent session, a review, a merge.
+# Codex at the agent image's pins, and runs bwrap as its user. What it does not prove: k3s, an
+# agent session, a review, a merge, or bwrap creating a namespace, because the cases keep Docker's
+# default seccomp profile, which the pod drops.
 #
 # images/boxxy/run-image-tests.sh builds the image under a tag that carries a random per-run id,
 # sets BOXXY_IMAGE and BOXXY_RUN, runs this suite, and removes the image. Each case starts its own

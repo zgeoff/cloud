@@ -44,9 +44,9 @@ root. The pod writes to `/data` and to a disk-backed `/tmp`.
 The `boxxy` namespace enforces the `privileged` Pod Security level, and the pod runs with an
 `Unconfined` seccomp profile, because bubblewrap needs user namespaces. The runtime's default
 seccomp profile refuses a user namespace to a process without `CAP_SYS_ADMIN`, and the `baseline`
-level that the other namespaces enforce refuses an `Unconfined` profile. The container keeps its
-non-root user, read-only root, dropped capabilities and no privilege escalation. To check that the
-pod can sandbox a process, run these in the pod, and expect both to exit 0:
+level refuses an `Unconfined` profile. The container keeps its non-root user, read-only root,
+dropped capabilities and no privilege escalation. To check that the pod can sandbox a process, run
+these in the pod, and expect both to exit 0:
 
 ```bash
 bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev true
