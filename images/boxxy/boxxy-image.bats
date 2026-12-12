@@ -122,7 +122,8 @@ write_put() {
 
   answer="$(call_rpc "$(cat "$tree/port")" deploy-token-image-test versions/put "$tree/put.json")"
 
-  assert_equal "${answer%% *}" 200
+  # the whole answer, so a refused put names its reason in the failure
+  [ "${answer%% *}" = 200 ] || fail "versions.put answered: $answer"
   assert_equal "$(jq -r '.json.manifest.recipes | map(.name) | sort | join(" ")' "$tree/answer")" \
     'build-v1 merge-v1 paths-v1 review-v1'
 }
@@ -140,7 +141,9 @@ write_put() {
   local before after answer
   setup_test
   write_put "$tree/put.json"
-  call_rpc "$(cat "$tree/port")" deploy-token-image-test versions/put "$tree/put.json" > /dev/null
+  answer="$(call_rpc "$(cat "$tree/port")" deploy-token-image-test versions/put "$tree/put.json")"
+  [ "${answer%% *}" = 200 ] || fail "versions.put answered: $answer"
+  answer=''
   echo '{"json":{"type":"chore","key":"tidy-the-readme","title":"Tidy the README","fields":{"repo":"acme/widgets"}}}' > "$tree/file.json"
   before="$(docker run --rm --entrypoint stat -v "$name-data:/data" "$image" -c %i /data/store.db)"
 
