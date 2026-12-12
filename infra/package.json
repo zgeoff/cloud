@@ -5,7 +5,7 @@
   "type": "module",
   "main": "index.ts",
   "dependencies": {
-    "@heynixie/pulumi-k8s": "0.158.0",
+    "@heynixie/pulumi-k8s": "0.163.1",
     "@impz/pulumi": "9.0.0-rc",
     "@pulumi/cloudflare": "6.24.0",
     "@pulumi/command": "1.3.0",
