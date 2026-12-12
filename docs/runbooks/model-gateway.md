@@ -35,10 +35,10 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
    first. If the intended unit is installed and stopped, run
    `bun run ops:host -- 'systemctl start model-gateway' < /dev/null`. For a host change, run
    `bun run ops:switch-host` from
-   [checked `main`](../architecture/deployment/host-switches.md#the-checked-commit) while compatible
-   pods run. If the data disk is lost, [recover it](./restore-geoff-cloud.md#recover-the-data-disk).
-   Before deploying the pod, [check gateway status](#check-gateway-status) on the host. Then check
-   that Nixie can read status.
+   [a clean `main`](../architecture/deployment/host-switches.md#the-commit-it-switches) while
+   compatible pods run. If the data disk is lost,
+   [recover it](./restore-geoff-cloud.md#recover-the-data-disk). Before deploying the pod,
+   [check gateway status](#check-gateway-status) on the host. Then check that Nixie can read status.
 
 ## Rotate the control token
 
@@ -63,7 +63,7 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
 2. Put the host route and the client change in one PR. After the merge, the release applies the
    client change, and the client fails until the host switch adds the route. In an idle window,
    merge the PR, [watch the apply](./prod-apply.md#read-a-run), then run `bun run ops:switch-host`
-   from [checked `main`](../architecture/deployment/host-switches.md#the-checked-commit). If the
+   from [a clean `main`](../architecture/deployment/host-switches.md#the-commit-it-switches). If the
    switch fails, check the active config before proceeding. In [status](#check-gateway-status),
    check the route's `provider` under `routes`, and verify any plan login.
 3. [Check the deploy](./nixie.md#check-a-deploy). Verify that Nixie reads spend through the relay
@@ -140,7 +140,7 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
 2. The upgraded gateway can migrate the store. While work is idle, back up
    `/var/lib/model-gateway/store.json` for rollback and preserve its owner and mode. Run
    `bun run ops:switch-host` from
-   [checked `main`](../architecture/deployment/host-switches.md#the-checked-commit). Expect
+   [a clean `main`](../architecture/deployment/host-switches.md#the-commit-it-switches). Expect
    [status](#check-gateway-status) to answer and the running Nixie release to accept the reply. If
    either check fails, decide whether to roll back while the old gateway is still usable.
 3. The new pod can close the rollback window on startup.

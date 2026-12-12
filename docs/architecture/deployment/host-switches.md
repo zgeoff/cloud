@@ -18,7 +18,7 @@ flowchart LR
 See [Release pins](release-pins.md) for how release versions enter the commit and
 [Pulumi applies](pulumi-applies.md) for how cluster changes ship separately.
 
-## The checked commit
+## The commit it switches
 
 Run the command from `main` with no tracked edits. The branch must match the freshly fetched
 `origin/main`. The command builds from an archive of the whole commit, which includes shared inputs

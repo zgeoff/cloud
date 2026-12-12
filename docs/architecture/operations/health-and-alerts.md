@@ -59,7 +59,7 @@ turns. The cluster checks the report's top-level status separately from its advi
 body matches when changing how the report is serialized. To switch the host, nixie must report ready
 overall and for each reported readiness part and dependency. When the readiness check passes, the
 switch script prints any failed advisory parts. See [Host switches](../deployment/host-switches.md)
-for the activation gate.
+for the readiness check after the activation.
 
 ## Metrics and missing reports
 

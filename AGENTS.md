@@ -143,9 +143,10 @@ docs/
   activation would stop or restart k3s, and when it cannot read what one of those checks compares.
   Expect downtime if the releases are incompatible or the activation stops or restarts k3s. To avoid
   version skew, roll out a compatible gateway or nixie first when one is available.
-- The script fails the switch when nixie's `/health/ready` does not report every part ready
-  afterwards, when impd reports an artifact whose disk file is missing or unreadable, or when the
-  host reserved less of its hugetlb pool than it configures.
+- The script fails the switch when nixie's `/health/ready` does not report every readiness part and
+  dependency ready afterwards (an advisory part never fails it), when impd reports an artifact whose
+  disk file is missing or unreadable, or when the host reserved less of its hugetlb pool than it
+  configures.
 - Before a switch that changes imp, copy impd's database with
   `bash scripts/copy-impd-db.sh <label>`. It takes a `VACUUM INTO` copy inside imp-host while impd
   runs, and records its integrity check, schema migration and imp version in `COPY-INFO`. Never tar
