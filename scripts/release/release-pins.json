@@ -73,11 +73,11 @@
     "digest": "sha256:fa7095d76ccb7e19520908d5499e58f78ea5aeeba43307af91fffc5a365b5787"
   },
   "pepys-image": {
-    "tag": "0.4.6-93ad9e02b6ea",
-    "digest": "sha256:3a65480dcd70112d420f902260ba5be6e77734ad22c42e74ea50357dd6359499"
+    "tag": "0.5.0-b277b105ef06",
+    "digest": "sha256:2c704f578c6a9f2342d48625d0eb02996eef7368675850250bd56933582cadde"
   },
   "boxxy-image": {
-    "tag": "bb8453b27ec51d0a5ffad5b547c9bd3fe8652020",
-    "digest": "sha256:7670dbb383d66692476ee8b8a787b83fa49e48682e65b08f972528f0a022e5f4"
+    "tag": "b277b105ef06c796ca66a42e01cfd345bfaa12e0",
+    "digest": "sha256:17fe3f0ea80e97699532ef59ded0ff749d9ac741ddffaab89a3bd282f22bc7ac"
   }
 }
