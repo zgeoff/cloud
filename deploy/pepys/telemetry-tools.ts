@@ -13,7 +13,7 @@ export const telemetryTools = [
     handler: async (call: UsageCall) => {
       const tools = await readReports(call.db, call.input);
 
-      return tools.usage.handler(call);
+      return tools.usage.handler(call).catch(limitSenderError);
     },
   },
   {
@@ -21,10 +21,10 @@ export const telemetryTools = [
     handler: async (call: RequestCall) => {
       const tools = await readReports(call.db, call.input);
 
-      return tools.requests.handler(call);
+      return tools.requests.handler(call).catch(limitSenderError);
     },
   },
-];
+] as const;
 
 // Each imp has its own subject. Use only the verified origin columns from ingest.
 async function readReports(db: UsageCall['db'], input: UsageCall['input'] | RequestCall['input']) {
@@ -62,7 +62,8 @@ async function readReports(db: UsageCall['db'], input: UsageCall['input'] | Requ
     turns = turns.where('at', '<', end);
   }
 
-  const origins = await requests.union(turns).execute();
+  // Pepys prefixes each query with its shared views. Joining the builders emits UNION WITH.
+  const origins = [...(await requests.execute()), ...(await turns.execute())];
 
   const entries = origins.map((origin) => {
     const issuer = origin.origin_issuer;
@@ -72,10 +73,22 @@ async function readReports(db: UsageCall['db'], input: UsageCall['input'] | Requ
     return [name, { issuer, subject }] as const;
   });
 
-  if (input.sender === undefined && entries.map(([name]) => name).join(', ').length > 900)
-    throw new ToolInputError(
-      `Found ${entries.length} senders. Select one session or a narrower period, or pass sender such as ${entries[0]?.[0].slice(0, 200)}.`,
-    );
-
   return buildTelemetryTools(Object.fromEntries(entries));
+}
+
+// Only the report knows which senders match the exact timestamps and request filters.
+function limitSenderError(error: unknown): never {
+  const prompt = 'Choose a sender: ';
+
+  if (
+    error instanceof ToolInputError &&
+    error.message.startsWith(prompt) &&
+    error.message.length - prompt.length > 900
+  ) {
+    throw new ToolInputError(
+      'Too many senders to list. Select one session, a shorter period or a sender.',
+    );
+  }
+
+  throw error;
 }

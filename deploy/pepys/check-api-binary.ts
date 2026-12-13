@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { checkTelemetryTools } from './check-telemetry-tools.ts';
 
 // Compiles the entries as the image does, then runs the compiled API's `passkeys` command on an
 // empty auth folder. A bundle that stops at start, such as one whose bundler drops a library's
@@ -14,6 +15,7 @@ try {
   const authDirectory = join(workDirectory, 'auth');
 
   await mkdir(authDirectory);
+  await checkTelemetryTools(join(workDirectory, 'store'));
 
   const compile = Bun.spawnSync(
     [process.execPath, join(import.meta.dir, 'compile-entries.ts'), binDirectory],
