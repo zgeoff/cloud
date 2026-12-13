@@ -6,6 +6,7 @@ import { pepysWorkloads } from '../shared/pepys-workloads.ts';
 // Secret. The image sets BOXXY_DATA, BOXXY_PORT and PATH.
 export function buildBoxxyEnv(
   inputs: Pick<BoxxyInputs, 'config' | 'secrets'>,
+  hasReceiver: boolean,
 ): Record<string, string | Output<string>> {
   const secrets = inputs.secrets;
 
@@ -17,7 +18,7 @@ export function buildBoxxyEnv(
     BOXXY_GITHUB_APP_ID: secrets.githubApp.appID,
     BOXXY_GITHUB_APP_PRIVATE_KEY: secrets.githubApp.privateKey,
     BOXXY_PATHS_TOKEN: secrets.pathsToken,
-    BOXXY_PEPYS_URL: pepysWorkloads.ingest.url,
+    BOXXY_PEPYS_URL: hasReceiver ? pepysWorkloads.ingest.url : 'disabled',
     PEPYS_BOXXY_TOKEN: secrets.pepysToken,
     BOXXY_ATC_TOKEN: secrets.atcToken,
     CLAUDE_CODE_OAUTH_TOKEN: secrets.claudeToken,

@@ -117,9 +117,10 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    host and Pepys packages.
 2. After the package versions are available, run `(cd deploy/pepys && bun install)` and
    `bun run check:pepys-deployment`. Expect an updated lockfile and a passing check.
-3. When the two image pins arrive separately, roll out Pepys first. Boxxy stops forwarding after a
-   refusal. When both pins land together, Pulumi waits for the Pepys ingest deployment before
-   updating the Boxxy server.
+3. When the two image pins arrive separately, roll out Pepys first. On a Pepys image older than
+   0.5.0 the new Boxxy server leaves the sink disabled. Boxxy stops forwarding after a refusal. When
+   both pins land together, Pulumi waits for the Pepys ingest deployment before updating the Boxxy
+   server.
 4. After the release PR merges, check the published digest from its `Main` push run against the
    image pin PR. If publishing or pinning fails, fix the cause and rerun failed jobs on that push.
    After the image pin PR merges and the

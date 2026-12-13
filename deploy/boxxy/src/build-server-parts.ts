@@ -86,7 +86,7 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
       }),
       reporterJsonl({ path: inputs.paths.reports }),
       sinkJsonl({ path: inputs.paths.record }),
-      pepysSink(config.pepys),
+      ...(config.pepys.url === 'disabled' ? [] : [pepysSink(config.pepys)]),
     ],
   };
 }

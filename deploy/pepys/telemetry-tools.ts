@@ -72,9 +72,9 @@ async function readReports(db: UsageCall['db'], input: UsageCall['input'] | Requ
     return [name, { issuer, subject }] as const;
   });
 
-  if (input.sender === undefined && entries.length > 10)
+  if (input.sender === undefined && entries.map(([name]) => name).join(', ').length > 900)
     throw new ToolInputError(
-      `Found ${entries.length} senders. Select one session or a narrower period, or pass sender such as ${entries[0]?.[0]}.`,
+      `Found ${entries.length} senders. Select one session or a narrower period, or pass sender such as ${entries[0]?.[0].slice(0, 200)}.`,
     );
 
   return buildTelemetryTools(Object.fromEntries(entries));

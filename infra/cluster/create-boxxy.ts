@@ -41,7 +41,7 @@ export function createBoxxy(
   // which reads each secret once at start
   const env = new Secret(
     'boxxy-env',
-    { metadata: { namespace }, stringData: buildBoxxyEnv(inputs) },
+    { metadata: { namespace }, stringData: buildBoxxyEnv(inputs, ingest !== undefined) },
     { provider: cluster },
   );
 
