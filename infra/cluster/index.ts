@@ -158,7 +158,7 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
   const boxxy =
     inputs.boxxy === undefined || nixie === undefined
       ? undefined
-      : createBoxxy(cluster, inputs.boxxy, nixie.tailnetRoutes);
+      : createBoxxy(cluster, inputs.boxxy, nixie.tailnetRoutes, pepys?.ingest);
 
   return {
     onePasswordConnectServiceURL: connect.serviceURL,

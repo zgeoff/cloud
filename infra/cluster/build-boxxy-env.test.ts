@@ -10,6 +10,7 @@ test('it names each variable the server install reads, with the repos joined by 
   const appID = output('424242');
   const privateKey = output('app-key');
   const pathsToken = output('paths-token');
+  const pepysToken = output('quay-ingest-token');
   const atcToken = output('atc-token');
   const noslopID = output('737373');
   const noslopKey = output('noslop-key');
@@ -27,6 +28,7 @@ test('it names each variable the server install reads, with the repos joined by 
       githubApp: { appID, privateKey },
       pathsToken,
       atcToken,
+      pepysToken,
       noslopApp: { appID: noslopID, privateKey: noslopKey, installationID },
     },
   });
@@ -39,6 +41,8 @@ test('it names each variable the server install reads, with the repos joined by 
     BOXXY_GITHUB_APP_ID: appID,
     BOXXY_GITHUB_APP_PRIVATE_KEY: privateKey,
     BOXXY_PATHS_TOKEN: pathsToken,
+    BOXXY_PEPYS_URL: 'http://pepys-ingest.pepys.svc.cluster.local:8080',
+    PEPYS_BOXXY_TOKEN: pepysToken,
     BOXXY_ATC_TOKEN: atcToken,
     CLAUDE_CODE_OAUTH_TOKEN: claudeToken,
     NOSLOP_GITHUB_APP_ID: noslopID,

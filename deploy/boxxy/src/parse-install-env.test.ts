@@ -19,6 +19,7 @@ test('it reads each caller token, the Apps and the repos', () => {
       },
       githubApp: { id: 424_242, privateKey: 'app-private-key-4444' },
       pathsToken: 'paths-token-5555',
+      pepys: { url: 'http://127.0.0.1:9', token: 'quay-ingest-token' },
       atc: {
         url: 'http://127.0.0.1:9',
         token: 'atc-token-7777',
@@ -42,6 +43,8 @@ test.each([
   'BOXXY_PATHS_TOKEN',
   'BOXXY_ATC_URL',
   'BOXXY_ATC_TOKEN',
+  'BOXXY_PEPYS_URL',
+  'PEPYS_BOXXY_TOKEN',
   'BOXXY_ATC_SKILLS_ROOT',
   'CLAUDE_CODE_OAUTH_TOKEN',
   'NOSLOP_GITHUB_APP_PRIVATE_KEY',

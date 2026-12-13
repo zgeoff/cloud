@@ -1,4 +1,5 @@
 import type { Provider } from '@pulumi/kubernetes';
+import type { Deployment } from '@pulumi/kubernetes/apps/v1';
 import { StatefulSet } from '@pulumi/kubernetes/apps/v1';
 import { Secret, Service } from '@pulumi/kubernetes/core/v1';
 import { NetworkPolicy } from '@pulumi/kubernetes/networking/v1';
@@ -25,6 +26,7 @@ export function createBoxxy(
   cluster: Provider,
   inputs: BoxxyInputs,
   routes: NixieTailnetRoutes,
+  ingest: Deployment | undefined,
 ): BoxxyOutputs {
   const ns = createNamespace('boxxy', cluster);
   const namespace = ns.metadata.name;
@@ -54,7 +56,7 @@ export function createBoxxy(
     { provider: cluster },
   );
 
-  // the pod starts only once its ingress policy holds
+  // A refused sink stops until restart. Wait for the new receiver before switching the sender.
   const ingress = new NetworkPolicy(
     'boxxy-server',
     { metadata: { name: 'boxxy-server', namespace }, spec: buildBoxxyNetworkPolicySpec() },
@@ -72,7 +74,10 @@ export function createBoxxy(
         pullSecret: ghcrPullSecretName,
       }),
     },
-    { provider: cluster, dependsOn: [pull, ingress] },
+    {
+      provider: cluster,
+      dependsOn: ingest === undefined ? [pull, ingress] : [pull, ingress, ingest],
+    },
   );
 
   if (inputs.backup !== undefined) {

@@ -61,6 +61,7 @@ export function loadBoxxyInputs(
         githubApp: requireGithubApp(env),
         pathsToken: secret(requireVariable(env, 'BOXXY_GITHUB_TOKEN', need)),
         atcToken: secret(requireVariable(env, 'BOXXY_ATC_TOKEN', need)),
+        pepysToken: secret(requireVariable(env, 'PEPYS_BOXXY_TOKEN', need)),
         noslopApp: {
           appID: secret(requireVariable(env, 'NOSLOP_GITHUB_APP_ID', need)),
           privateKey: secret(requireVariable(env, 'NOSLOP_GITHUB_APP_PRIVATE_KEY', need)),

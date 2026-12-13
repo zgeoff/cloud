@@ -112,17 +112,20 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    build with mismatched packages. Bring the pin commit into the release PR, or run
    `bun scripts/release/run-release-pin.ts pepys <version>` from a clean contributor branch. Match
    the host release and checksum to the intended asset. Match every `@pepys/*` pin in
-   `deploy/pepys/package.json` to that release. Check whether the peer ranges of the pinned
-   `@boxxy/pepys` version accept the release. If a peer range excludes the release, pin a compatible
-   plug-in release. Expect one release across the host and Pepys packages.
+   `deploy/pepys/package.json` to that release. Check that the installed `@zgeoff/boxxy-pepys` uses
+   the same kit and that the Boxxy server installs the matching sink. Expect one release across the
+   host and Pepys packages.
 2. After the package versions are available, run `(cd deploy/pepys && bun install)` and
    `bun run check:pepys-deployment`. Expect an updated lockfile and a passing check.
-3. After the release PR merges, check the published digest from its `Main` push run against the
+3. When the two image pins arrive separately, roll out Pepys first. Boxxy stops forwarding after a
+   refusal. When both pins land together, Pulumi waits for the Pepys ingest deployment before
+   updating the Boxxy server.
+4. After the release PR merges, check the published digest from its `Main` push run against the
    image pin PR. If publishing or pinning fails, fix the cause and rerun failed jobs on that push.
    After the image pin PR merges and the
    [production apply finishes](./prod-apply.md#the-images-an-apply-ships), check the running pods.
    Expect the host, API and ingest containers to use that digest.
-4. Read the `host` container's startup log because a pod can report ready before replay. Expect
+5. Read the `host` container's startup log because a pod can report ready before replay. Expect
    every consumer to report `swapped` or `no swap, the version is current`. If the host restarts
    with fact log errors, check `deployment/pepys-s2` before retrying.
    [Trace a fresh model turn](#trace-a-model-turn) and expect its request in the query.

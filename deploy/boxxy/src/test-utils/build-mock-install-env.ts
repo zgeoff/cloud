@@ -14,6 +14,8 @@ export function buildMockInstallEnv(
     BOXXY_GITHUB_APP_ID: '424242',
     BOXXY_GITHUB_APP_PRIVATE_KEY: 'app-private-key-4444',
     BOXXY_PATHS_TOKEN: 'paths-token-5555',
+    BOXXY_PEPYS_URL: 'http://127.0.0.1:9',
+    PEPYS_BOXXY_TOKEN: 'quay-ingest-token',
     BOXXY_ATC_URL: 'http://127.0.0.1:9',
     BOXXY_ATC_TOKEN: 'atc-token-7777',
     BOXXY_ATC_SKILLS_ROOT: '/var/lib/boxxy-skills',
