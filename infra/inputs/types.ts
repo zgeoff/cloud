@@ -186,6 +186,7 @@ export interface BoxxyInputs {
 
     // the token of the boxxy service client at the atc gateway
     readonly atcToken: Output<string>;
+    readonly pepysToken: Output<string>;
 
     // the noslop App's keys, which noslop posts each review with
     readonly noslopApp: {

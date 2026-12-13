@@ -13,13 +13,19 @@ callers, and [backup and recovery](../architecture/data/backup-and-recovery.md) 
 `deploy/boxxy/` is the install: a package with its own lockfile that runs `@boxxy/server` as a
 library, with the SQLite store at `/data/store.db`, the bundler, the built-in plug-ins
 `worker-agent-sdk`, `worker-process`, `github`, `reporter-jsonl` and `sink-jsonl`, and hq's plug-ins
-`@zgeoff/boxxy-atc`, `@zgeoff/boxxy-noslop` and `@zgeoff/boxxy-paths`. It refuses to start, naming
-each variable, when one it needs is missing, before it writes anything to the volume. The server
-accepts drafts, as well as versions that arrive through `versions.put`. Each version's evaluator,
-including a draft's, runs in a bubblewrap sandbox that the install passes to the server. In the
-sandbox, the evaluator has no network and sees only a fresh `/proc`, `/dev`, an empty `/tmp`, and
-read-only `/usr`, the Bun runtime and `/opt/boxxy`. Keep secrets out of those folders, because a
-draft can read every file the sandbox binds.
+`@zgeoff/boxxy-atc`, `@zgeoff/boxxy-noslop`, `@zgeoff/boxxy-paths` and `@zgeoff/boxxy-pepys`. It
+refuses to start, naming each variable, when one it needs is missing, before it writes anything to
+the volume. The server accepts drafts, as well as versions that arrive through `versions.put`. Each
+version's evaluator, including a draft's, runs in a bubblewrap sandbox that the install passes to
+the server. In the sandbox, the evaluator has no network and sees only a fresh `/proc`, `/dev`, an
+empty `/tmp`, and read-only `/usr`, the Bun runtime and `/opt/boxxy`. Keep secrets out of those
+folders, because a draft can read every file the sandbox binds.
+
+Check the Pepys sink after a deploy. The server sends committed facts to the cluster ingest service
+at `BOXXY_PEPYS_URL`. Set `PEPYS_BOXXY_TOKEN` from `boxxy-pepys-ingest` in both vaults. Keep the
+JSONL sink for local history. If the server reports a refused sink or batch, check the ingest
+release and credentials before restarting the sender. See
+[the event log](../architecture/data/event-ingest-and-queries.md#boxxy-facts).
 
 The server keeps its live version in memory only. The install keeps the input of the last passing
 `versions.put` in `/data/live-put.json` and puts it again at each start, so a restart or a new image

@@ -11,18 +11,17 @@ flowchart LR
     GitHub["GitHub"] -->|Webhook and recovery reads| Ingest["Pepys ingest"]
     Agents["Agents in imps"] -->|Brokered logs| Ingest
     Forwarder["Telemetry forwarder"] -->|Signed sender identity| Ingest
-    Boxxy["first boxxy server"] -->|Signed outbox batches| Ingest
+    Boxxy["boxxy server"] -->|Outbox batches| Ingest
     Ingest --> Log["S2 event log in Garage"]
     Log --> Host["Pepys host"]
     Host --> Store["Consumer tables and links"]
     Store --> API["Pepys query API"]
-    API -->|RPC| Boxxy
     API -->|MCP| Clients["Owner and service clients"]
 ```
 
 A fact is a typed record with a stable ID, the entity it describes and a source time. A fact stream
 holds the facts for one family of records in order. A consumer turns facts into rows and links. The
-first boxxy server queues facts in the outbox in its own database until it can send them.
+boxxy server queues facts in the outbox in its own database until it can send them.
 
 See [traffic](../network/traffic.md) for how senders reach ingest and
 [identity and credentials](../network/identity-and-credentials.md) for how the broker and services
@@ -70,22 +69,14 @@ envelope or over its limits.
 
 ## boxxy facts
 
-Pepys still serves the first boxxy server's facts route, `/boxxy/facts`, and its boxxy queries.
-Everything in this section and in those queries applies only to that first server. The boxxy server
-that this repo runs sends no facts and calls no Pepys `/rpc`.
+Boxxy sends committed facts in sequence order to `/boxxy/facts` through the cluster service. Give
+the sender and Pepys ingest the same dedicated `PEPYS_BOXXY_TOKEN`. Boxxy also keeps its local JSONL
+record. A successful write advances the Pepys sink's cursor. When ingest refuses a batch, check the
+server logs and the installed fact schemas before restarting Boxxy.
 
-The first server commits work changes and their outbox facts in the same database transaction. Its
-sender posts signed batches to `/boxxy/facts` and reuses the fact ID on a retry. If the server loses
-an acknowledgement, it can still have an unsent row for a fact Pepys has stored. Preserve the fact
-ID when changing how a sender groups facts into a batch.
-
-When Pepys refuses the batch contents, the first server can split the batch and park a failing fact
-so it can send the other facts. The sender cannot proceed when the destination refuses writes
-because splitting cannot fix a bad credential or a refusal from the log. After a timeout or
-retryable failure, the first server keeps the facts queued for another send. The Pepys work consumer
-rebuilds the affected item's attempts, session bindings and links to the pull requests those
-attempts produced. It can include a missing work fact when that fact arrives later. Pepys keeps
-runner pause and resume facts in a separate stream that the work consumer does not read.
+The owner can read attempt, item and version facts separately from the first server's work and
+runner streams. Preserve fact sequence numbers on retry. The attempt consumer records ended attempts
+and the outside entities each worker reports touching.
 
 ## Event log and consumer progress
 
@@ -99,40 +90,31 @@ the cache expires or ingest restarts.
 
 The Pepys host commits derived changes and the stream offset together, so a consumer resumes from
 the last committed position after a failure. Each consumer records a fact ID once per version. A
-consumer that rebuilds a scope, such as a boxxy item, can read that scope's facts and replace the
-rows and links it owns. The host allows one writer per consumer's current store and replays the log
-into a separate store when it builds a consumer version. Keep corrections in the source facts
-because a rebuild can replace the derived rows. See [backup and recovery](backup-and-recovery.md)
-for which state to recover.
+consumer that rebuilds a scope, can read that scope's facts and replace the rows and links it owns.
+The host allows one writer per consumer's current store and replays the log into a separate store
+when it builds a consumer version. Keep corrections in the source facts because a rebuild can
+replace the derived rows. See [backup and recovery](backup-and-recovery.md) for which state to
+recover.
 
 ## Query consumers
 
 The query API runs beside the Pepys host and opens the current store of each consumer a query
 declares. The API returns `SERVICE_UNAVAILABLE` if a required consumer has no current version.
 Consumers advance separately, so a successful query can still join rows at different points in the
-log. The tailnet API route serves RPC. The public API exposes the same read operations through
-`/mcp` with a read-scoped bearer token. Keep `/rpc` off the public route because access depends on
-who can reach it over the network.
+log. The tailnet API route serves RPC. The public API exposes selected tools through `/mcp` with a
+read-scoped bearer token. Keep `/rpc` off the public route because access depends on who can reach
+it over the network.
 
 - `github_pull_request_delivery` matches a merge to a published release by repository and commit
   time. When commit facts are missing, it uses merge and release creation times. To find a
   deployment, it follows a merged release-pin pull request into the repository that deployed to the
   requested environment. The query prefers a deploy tag that matches the repository, environment and
-  any requested target over deployment status. boxxy's stage times use that same evidence.
+  any requested target over deployment status.
 - `telemetry_session_model_requests` filters by session, issuer and subject so the result excludes
   requests from another sender that supplied the same session ID.
-- `boxxy_cost_to_land` assigns usage to an attempt by session binding time and then checks the
-  issuer and subject against that attempt's caller. Keep Claude Code's reported request cost
-  separate from Codex turn cost, which covers usage reported without a price on individual requests.
-  The report counts requests with no cost evidence. With costs missing, the total can be a lower
-  bound. The query uses the first merge of a linked pull request as the landing time.
-- `boxxy_stage_time` measures work time from settled attempts, subtracts sleep and excludes capacity
-  refusals. It uses the same delivery SQL as the GitHub query to measure merge, release and deploy
-  for linked pull requests. Those durations stay null when a start or end time is missing. The item
-  can still have phase times before a pull request exists.
-
-The first boxxy server counts the item's unsent facts in its own outbox, including parked facts, and
-returns the count as `behind`. A zero count means boxxy sees no unsent facts for the item. Pepys can
-still be processing the log or waiting for GitHub or telemetry. boxxy returns `PEPYS_UNAVAILABLE`
-when the API fails, times out or returns a response boxxy cannot read. Use that error to distinguish
-a failed read from a report with missing evidence.
+- Use `pepys_boxxy_cost` for charged and estimated amounts, `pepys_boxxy_timeline` for ended
+  attempts and `pepys_boxxy_compare` for work in a UTC period. Check the number of unpriced attempts
+  before interpreting any amount as a total. An item can still be running.
+- Use `pepys_telemetry_usage` to summarise a session and `pepys_telemetry_requests` to inspect a
+  page of individual requests. Choose the verified issuer and subject shown together as a sender
+  when several report the same session. Keep request prices and turn costs separate.

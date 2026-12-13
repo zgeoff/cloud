@@ -13,6 +13,8 @@ const variables = [
   'BOXXY_PATHS_TOKEN',
   'BOXXY_ATC_URL',
   'BOXXY_ATC_TOKEN',
+  'BOXXY_PEPYS_URL',
+  'PEPYS_BOXXY_TOKEN',
   'BOXXY_ATC_SKILLS_ROOT',
   'CLAUDE_CODE_OAUTH_TOKEN',
   'NOSLOP_GITHUB_APP_ID',
@@ -75,6 +77,7 @@ export function parseInstallEnv(
       },
       githubApp: { id: githubAppID, privateKey: valueOf('BOXXY_GITHUB_APP_PRIVATE_KEY') },
       pathsToken: valueOf('BOXXY_PATHS_TOKEN'),
+      pepys: { url: valueOf('BOXXY_PEPYS_URL'), token: valueOf('PEPYS_BOXXY_TOKEN') },
       atc: {
         url: valueOf('BOXXY_ATC_URL'),
         token: valueOf('BOXXY_ATC_TOKEN'),

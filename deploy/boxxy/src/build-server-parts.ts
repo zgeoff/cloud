@@ -8,6 +8,7 @@ import { workerProcess } from '@boxxy/worker-process/server';
 import { atc } from '@zgeoff/boxxy-atc/server';
 import { buildNoslopReviewBody } from '@zgeoff/boxxy-noslop/server';
 import { paths } from '@zgeoff/boxxy-paths/server';
+import { pepysSink } from '@zgeoff/boxxy-pepys/server';
 import type { InstallPaths } from './build-install-paths.ts';
 import { agentName, agentSteps, agentTools } from './constants.ts';
 import { makeLivePutKeeper } from './make-live-put-keeper.ts';
@@ -85,6 +86,7 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
       }),
       reporterJsonl({ path: inputs.paths.reports }),
       sinkJsonl({ path: inputs.paths.record }),
+      ...(config.pepys.url === 'disabled' ? [] : [pepysSink(config.pepys)]),
     ],
   };
 }

@@ -155,10 +155,16 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
             }),
         });
 
+  const release = /:(?<version>\d+\.\d+\.\d+)-[\da-f]+@/u.exec(inputs.pepys?.config.image ?? '')
+    ?.groups?.['version'];
+
+  const receiver =
+    release !== undefined && Bun.semver.satisfies(release, '>=0.5.0') ? pepys?.ingest : undefined;
+
   const boxxy =
     inputs.boxxy === undefined || nixie === undefined
       ? undefined
-      : createBoxxy(cluster, inputs.boxxy, nixie.tailnetRoutes);
+      : createBoxxy(cluster, inputs.boxxy, nixie.tailnetRoutes, receiver);
 
   return {
     onePasswordConnectServiceURL: connect.serviceURL,

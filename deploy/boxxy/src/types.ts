@@ -20,6 +20,7 @@ export interface InstallConfig {
 
   // a read-only token for the changed-paths function
   readonly pathsToken: string;
+  readonly pepys: { readonly url: string; readonly token: string };
 
   // the atc plug-in's reach: the gateway's base URL, the boxxy service client's token, and the
   // folder on the atc daemon's host that holds the skills source at each pinned commit

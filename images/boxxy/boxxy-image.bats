@@ -61,6 +61,8 @@ secret_env=(
   -e BOXXY_PATHS_TOKEN=paths-token-image-test
   -e BOXXY_ATC_URL=http://127.0.0.1:9
   -e BOXXY_ATC_TOKEN=atc-token-image-test
+  -e BOXXY_PEPYS_URL=http://127.0.0.1:9
+  -e PEPYS_BOXXY_TOKEN=quay-ingest-token
   -e BOXXY_ATC_SKILLS_ROOT=/var/lib/boxxy-skills
   -e CLAUDE_CODE_OAUTH_TOKEN=claude-token-image-test
   -e NOSLOP_GITHUB_APP_ID=737373
@@ -185,7 +187,7 @@ write_put() {
 
   assert_equal "$status" 1
   diff /dev/null "$tree/out"
-  diff - "$tree/err" <<< "the boxxy server can't start without these variables, which are missing or empty: BOXXY_OWNER_TOKEN, BOXXY_LEAD_AGENT_TOKEN, BOXXY_DEPLOY_TOKEN, BOXXY_GITHUB_APP_ID, BOXXY_GITHUB_APP_PRIVATE_KEY, BOXXY_PATHS_TOKEN, BOXXY_ATC_URL, BOXXY_ATC_TOKEN, BOXXY_ATC_SKILLS_ROOT, CLAUDE_CODE_OAUTH_TOKEN, NOSLOP_GITHUB_APP_ID, NOSLOP_GITHUB_APP_PRIVATE_KEY, NOSLOP_GITHUB_APP_INSTALLATION_ID"
+  diff - "$tree/err" <<< "the boxxy server can't start without these variables, which are missing or empty: BOXXY_OWNER_TOKEN, BOXXY_LEAD_AGENT_TOKEN, BOXXY_DEPLOY_TOKEN, BOXXY_GITHUB_APP_ID, BOXXY_GITHUB_APP_PRIVATE_KEY, BOXXY_PATHS_TOKEN, BOXXY_ATC_URL, BOXXY_ATC_TOKEN, BOXXY_PEPYS_URL, PEPYS_BOXXY_TOKEN, BOXXY_ATC_SKILLS_ROOT, CLAUDE_CODE_OAUTH_TOKEN, NOSLOP_GITHUB_APP_ID, NOSLOP_GITHUB_APP_PRIVATE_KEY, NOSLOP_GITHUB_APP_INSTALLATION_ID"
 }
 
 @test "it carries git, and noslop and Codex at the agent image's pins" {

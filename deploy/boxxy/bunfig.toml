@@ -30,6 +30,8 @@ minimumReleaseAgeExcludes = [
   "@boxxy/worker-agent-sdk",
   "@boxxy/worker-process",
   "@zgeoff/boxxy-atc",
+  "@zgeoff/boxxy-pepys",
+  "@pepys/kit",
   "@zgeoff/boxxy-noslop",
   "@zgeoff/boxxy-paths",
   "@zgeoff/std",
