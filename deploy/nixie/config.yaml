@@ -16,9 +16,8 @@ models:
     # needs its own model secret in impd, whose name hashes the ID and the base URL's host
     # (docs/runbooks/nixie.md). A profile holds no prices: with spendStop set, nixie refuses them,
     # and the model gateway prices each reply with the table of the route that has the profile's ID
-    # (services.model-gateway in nixos/hosts/geoffcloud/configuration.nix). Each profile names its
-    # harness, the loop that runs its turns, with no default: agent-sdk, loop for fable-5-2-loop, or
-    # codex for gpt-6-luna below.
+    # (services.model-gateway in nixos/hosts/geoffcloud/configuration.nix). Set the harness on each
+    # profile. Choose loop for fable-5-2-loop and gpt-6-luna, and agent-sdk for the rest.
     #
     # The conversation and task roles' profile, on nixie's own loop harness. A loop profile takes no
     # auth_header: plan_login says the credential is a Claude plan token, which the broker sends as
@@ -263,19 +262,21 @@ models:
       outside_claude: true
       provider_pin: deepinfra/fp4
       context_tokens: 200000
-    # Codex tasks on the owner's ChatGPT plan login, selectable for a task. Its requests go through
+    # Select GPT-6 Luna for a task to use the owner's ChatGPT plan. Requests go through
     # the model gateway's plan route of the same ID (services.model-gateway in
     # nixos/hosts/geoffcloud/configuration.nix), which holds the login and sets its token on each
     # request. Its model secret in impd holds the route key, not a model credential
     # (docs/runbooks/model-gateway.md#add-the-chatgpt-plan-route). The route's prices are OpenAI's
     # API prices for the model, which the spending stop counts.
     gpt-6-luna:
-      harness: codex
+      harness: loop
+      api: openai-responses
       base_url: https://chatgpt.com
       credential: deployment:gpt-6-luna
-      chatgpt_login: true
+      plan_login: true
       model: gpt-6-luna
       effort: medium
+      context_window: 272000
   roles:
     conversation: fable-5-2-loop
     task: fable-5-2-loop
@@ -386,9 +387,7 @@ models:
         productivity tasks.
     gpt-6-luna:
       profile: gpt-6-luna
-      description:
-        OpenAI's GPT-6 Luna in Codex, on the owner's ChatGPT plan. A coding agent for work in code
-        and files.
+      description: Use OpenAI's GPT-6 Luna on the owner's ChatGPT plan for work in code and files.
   # a started task's dollar limits, which Fable 5.1 spends in a few turns at nixie's old defaults of
   # $2 and $10. No turn limit is set, because nixie sets none unless the config does
   limits:
