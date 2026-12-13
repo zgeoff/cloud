@@ -10,6 +10,8 @@ server:
   hostname: 0.0.0.0
   port: 8080
   secrets_file: /etc/nixie/secrets.yaml
+conversation:
+  wake_after: 15m
 models:
   profiles:
     # A profile's ID names its model and, when a role needs another effort, that effort. Each profile
