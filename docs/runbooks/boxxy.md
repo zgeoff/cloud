@@ -21,6 +21,19 @@ the server. In the sandbox, the evaluator has no network and sees only a fresh `
 empty `/tmp`, and read-only `/usr`, the Bun runtime and `/opt/boxxy`. Keep secrets out of those
 folders, because a draft can read every file the sandbox binds.
 
+While stack config `boxxy.publicDoor` is set, the install also serves the server's MCP tools on a
+public door at `https://boxxy.geoff.cloud/mcp`, for the owner's Claude Code. The `boxxy-env` Secret
+carries `BOXXY_DOOR_PUBLIC_URL` and `BOXXY_DOOR_PORT`, and the install refuses to start, naming the
+other, when only one is set. The door is `@boxxy/auth-oauth`'s OAuth server on that port, with its
+database at `/data/door.db`, which the nightly backup copies with the store. The shared tunnel's
+cloudflared reaches it through the `boxxy-door` Service, a ClusterIP, and the server's network
+policy admits cloudflared to that port alone. The tunnel carries `/mcp`, the OAuth token and revoke
+paths and the `.well-known` metadata as they are, and puts the sign-in pages behind the owner-only
+Cloudflare Access application. A token the door issued reaches the server only through the passkey
+and door middleware: the passkey middleware names the owner for the grant he approved with his
+passkey. A restart ends the sign-ins in progress, and a restore from an older backup rolls back the
+door's clients, passkeys and grants. After either, [sign in again](#sign-in-from-claude-code).
+
 Check the Pepys sink after a deploy. The server sends committed facts to the cluster ingest service
 at `BOXXY_PEPYS_URL`. Set `PEPYS_BOXXY_TOKEN` from `boxxy-pepys-ingest` in both vaults. Keep the
 JSONL sink for local history. If the server reports a refused sink or batch, check the ingest
@@ -146,11 +159,44 @@ Expect a JSON list of items. hq's deploy job runs `boxxy versions put` with the 
 runner tagged `tag:boxxy-deploy`, against `http://boxxy-api.geoff.cloud:30090`, the server's
 NodePort. That tag reaches no other port.
 
+## Sign in from Claude Code
+
+Do this once after the first deploy that sets `boxxy.publicDoor`, and again after a restore from a
+backup that predates the owner's passkey. Only the install's owner token can run `boxxy auth`: a
+token the door issued gets `door_token_refused`.
+
+1. On a tailnet device, set the owner token and the server's tailnet address, then enroll a passkey:
+
+   ```bash
+   export BOXXY_URL=https://boxxy-api.geoff.cloud
+   export BOXXY_TOKEN="$(op read op://cloud/boxxy-owner-token/credential)"
+   bunx @boxxy/cli@0.9.13 auth enroll
+   ```
+
+   Open the printed link, sign in through Cloudflare Access with the owner's address, and create a
+   passkey.
+
+2. Register Claude Code as a client:
+
+   ```bash
+   bunx @boxxy/cli@0.9.13 auth clients add claude-code --redirect-uri http://localhost:33418/callback
+   ```
+
+   Expect the command to print a client ID.
+
+3. In Claude Code's `boxxy` MCP server entry, set `url` to `https://boxxy.geoff.cloud/mcp`,
+   `oauth.clientId` to the printed client ID and `oauth.callbackPort` to `33418`.
+
+4. Run `/mcp` in Claude Code, pick `boxxy` and sign in with the passkey. Expect the server's tools
+   to appear.
+
 ## Upgrade the server
 
-1. Bump every `@boxxy/*` package in `deploy/boxxy/package.json` to the same version, or bump a
-   plug-in that hq's deployment names. Run `bun install` in `deploy/boxxy/`, then run
-   `bun run check:boxxy-install` and `bun run test:boxxy-image`. Expect both to pass.
+1. Bump each `@boxxy/*` package in `deploy/boxxy/package.json` that has a new release, keeping
+   `@boxxy/server` and `@boxxy/auth-oauth` at the same version, or bump a plug-in that hq's
+   deployment names. boxxy publishes only the packages a release changed. Run `bun install` in
+   `deploy/boxxy/`, then run `bun run check:boxxy-install` and `bun run test:boxxy-image`. Expect
+   both to pass.
 2. Merge the change. The `store-images` job of the `Main` run publishes the new image, and the run
    opens a pull request that pins its digest. Merge that pull request: the `release` job of its run
    rolls `boxxy-0`. The server is down for the restart. Expect the `release` job to pass and

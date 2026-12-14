@@ -46,7 +46,11 @@ to the preview webhook on the VM's tailnet address through a firewall rule that 
 The files service receives requests for its whole hostname and checks which requests to serve. The
 preview tunnel routes only `/webhook`, and the listener requires a signed POST. Pepys exposes only
 the ingest paths marked public and the API's MCP and OAuth endpoints. Keep the API's `/rpc` off that
-tunnel because the API does not check a credential there.
+tunnel because the API does not check a credential there. The boxxy server's public door, which
+stack config `boxxy.publicDoor` turns on, takes the same route: the connector reaches the door's
+ClusterIP Service on its own port, and the tunnel carries only `/mcp`, the OAuth paths and the
+`.well-known` metadata at `boxxy.geoff.cloud`. Keep the server's `/rpc` off that tunnel, because the
+door answers only its own routes.
 
 The atc gateway has a separate connector beside it and receives tunnel requests over pod loopback.
 The gateway also serves in-cluster callers, so keep its trust of forwarded client addresses
@@ -57,9 +61,9 @@ Keep the public MCP listener separate from impd's private API.
 Cloudflared uses the first matching rule and returns `404` when none matches. Anchor any path
 pattern at both ends. Keep the gateway's `/rpc/<procedure>` rule restricted to its permitted path
 segments. Cloudflared validates Cloudflare Access tokens on the owner-only browser sign-in routes
-for the gateway and Pepys. Each service checks requests to its machine routes. impd handles its own
-sign-in. Pulumi requires the owner's address for an Access-protected route and a tunnel for a
-dedicated route.
+for the gateway, Pepys and the boxxy door. Each service checks requests to its machine routes. impd
+handles its own sign-in. Pulumi requires the owner's address for an Access-protected route and a
+tunnel for a dedicated route.
 
 ## Tailnet ingress and host ports
 
@@ -75,7 +79,9 @@ Traefik also serves `boxxy-api.geoff.cloud` and sends every path to the boxxy se
 Service is a NodePort too, 30090, which k3s binds to the VM's tailnet address only. hq's deploy job
 calls the server there, from a GitHub runner on the tailnet. The server's ingress policy admits
 Traefik's pods and the tailnet's address range to its port, because kube-router filters a NodePort's
-traffic before kube-proxy masquerades it.
+traffic before kube-proxy masquerades it. The public door has a ClusterIP Service of its own,
+because a NodePort Service opens a node port for each of its ports, and the policy admits only the
+shared tunnel's cloudflared to the door's port.
 
 impd publishes DNS-only A records for `dash.impz.geoff.cloud` and `*.impz.geoff.cloud` at imp-host's
 separate tailnet address. imp-host serves the dashboard and routes each guest hostname to that

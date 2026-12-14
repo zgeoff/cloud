@@ -287,6 +287,7 @@ test('it starts the public door and answers auth.listClients to the owner token'
   const metadata = await fetch(`${started.doorURL}/.well-known/oauth-authorization-server`, {
     headers,
   });
+
   const unsigned = await fetch(`${started.doorURL}/mcp`, { method: 'POST', headers });
   const answer = await callBoxxyRPC(started.url, 'owner-token-1111', 'auth/listClients', {});
 
@@ -300,7 +301,6 @@ test('it starts the public door and answers auth.listClients to the owner token'
 test('it refuses auth.listClients to a token the door never issued', async () => {
   const ctx = await setupTest();
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder, doorEnv));
-
   const answer = await callBoxxyRPC(started.url, 'lead-agent-token-2222', 'auth/listClients', {});
 
   expect(answer.status).not.toBe(200);
@@ -325,13 +325,13 @@ test('it stops the public door with the server', async () => {
 test('it starts with no door when neither door variable is set', async () => {
   const ctx = await setupTest();
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
-
   const answer = await callBoxxyRPC(started.url, 'owner-token-1111', 'auth/listClients', {});
 
-  expect({ doorURL: started.doorURL, doorFolder: await ctx.readDataFolder() }).toMatchObject({
-    doorURL: undefined,
-    doorFolder: expect.not.arrayContaining(['door']),
-  });
+  expect({
+    doorURL: started.doorURL,
+    hasDoorDatabase: (await ctx.readDataFolder()).includes('door.db'),
+  }).toStrictEqual({ doorURL: undefined, hasDoorDatabase: false });
+
   expect(answer.status).not.toBe(200);
 });
 
@@ -349,5 +349,6 @@ test.each([
     kind: 'refused',
     message: `the boxxy server can't start without these variables, which are missing or empty: ${missing}`,
   });
+
   expect(await ctx.readDataFolder()).toStrictEqual([]);
 });

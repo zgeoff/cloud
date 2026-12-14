@@ -41,10 +41,11 @@ sender.
 ## Owner and service access
 
 Cloudflare Access checks the owner's email through a one-time PIN on the browser sign-in routes for
-the atc gateway and the Pepys API. On those routes, cloudflared checks the Access token against the
-application's audience. On protected routes for machine clients, the application checks tokens. An
-OAuth client can discover the service, exchange a code and call the service without an Access
-browser session. impd handles the owner's passkey sign-in on its public MCP endpoint.
+the atc gateway, the Pepys API and the boxxy door. On those routes, cloudflared checks the Access
+token against the application's audience. On protected routes for machine clients, the application
+checks tokens. An OAuth client can discover the service, exchange a code and call the service
+without an Access browser session. impd handles the owner's passkey sign-in on its public MCP
+endpoint.
 
 Headless MCP clients can use service credentials tied to the service's public MCP URL. Pepys
 configures read-only clients by digest. impd also limits a service client by imp name patterns. The
@@ -56,6 +57,12 @@ The boxxy server takes calls on the tailnet from the owner, the owner's lead age
 job, each with a bearer token of its own. The server refuses a call with no token or an unknown one,
 and refuses the deploy job's token every procedure but `versions.put`. Pulumi refuses two callers
 with the same token.
+
+The owner's Claude Code reaches the server's MCP tools on the public door at
+`boxxy.geoff.cloud/mcp`, with a scoped OAuth token that the owner approved with his passkey. The
+door checks the token on every call, and the passkey middleware names the caller `owner`. Only the
+install's owner token can run `boxxy auth`, which manages the door's passkeys and clients: the
+server refuses it to a token the door issued.
 
 The boxxy server reaches the atc gateway as the `boxxy` service client, with a token of its own,
 `boxxy-atc-token`. The gateway gives the client the read, spawn, message and kill scopes, and the
