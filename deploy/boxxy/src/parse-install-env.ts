@@ -77,7 +77,7 @@ export function parseInstallEnv(
   if (unreadable.length > 0) {
     return {
       kind: 'refused',
-      message: `the boxxy server can't read these variables: ${unreadable.join(', ')}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https address`,
+      message: `the boxxy server can't read these variables: ${unreadable.join(', ')}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path`,
     };
   }
 
@@ -114,7 +114,8 @@ export function parseInstallEnv(
   };
 }
 
-// the door's own rule for its public address: https, or http on a loopback host
+// The door's public address: an https origin alone, with no path, query, fragment or sign-in.
+// The listener binds 0.0.0.0, where the door refuses an http address, even a loopback one.
 function isDoorPublicURL(value: string): boolean {
   if (!URL.canParse(value)) {
     return false;
@@ -122,9 +123,5 @@ function isDoorPublicURL(value: string): boolean {
 
   const url = new URL(value);
 
-  const loopback =
-    url.hostname === 'localhost' ||
-    /^(127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\])$/u.test(url.hostname);
-
-  return url.protocol === 'https:' || (url.protocol === 'http:' && loopback);
+  return url.protocol === 'https:' && (value === url.origin || value === `${url.origin}/`);
 }
