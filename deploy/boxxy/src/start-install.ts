@@ -1,15 +1,16 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import type { PublicDoor } from '@boxxy/auth-oauth';
 import type { RunningServer, ServerConfig } from '@boxxy/server';
 import { startServer } from '@boxxy/server';
 import { openSQLiteStore } from '@boxxy/server/adapters';
 import { buildInstallPaths } from './build-install-paths.ts';
 import { buildServerParts } from './build-server-parts.ts';
 import { deploymentPlugins } from './constants.ts';
+import { openPublicDoor } from './open-public-door.ts';
 import { parseInstallEnv } from './parse-install-env.ts';
 import type { LivePutReplay } from './run-live-put-replay.ts';
 import { runLivePutReplay } from './run-live-put-replay.ts';
-import { openPublicDoor } from './start-public-door.ts';
 
 export type StartedInstall =
   | {
@@ -21,6 +22,9 @@ export type StartedInstall =
 
       // the loopback URL the public door listens on, or undefined with the door off
       readonly doorURL: string | undefined;
+
+      // the door itself, for a caller that signs in to it
+      readonly door: PublicDoor | undefined;
     }
   | { readonly kind: 'refused'; readonly message: string };
 
@@ -106,5 +110,6 @@ export async function startInstall(
       : server,
     replay,
     doorURL: serving?.url,
+    door: opened?.door,
   };
 }

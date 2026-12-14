@@ -25,14 +25,15 @@ While stack config `boxxy.publicDoor` is set, the install also serves the server
 public door at `https://boxxy.geoff.cloud/mcp`, for the owner's Claude Code. The `boxxy-env` Secret
 carries `BOXXY_DOOR_PUBLIC_URL` and `BOXXY_DOOR_PORT`, and the install refuses to start, naming the
 other, when only one is set. The door is `@boxxy/auth-oauth`'s OAuth server on that port, with its
-database at `/data/door.db`, which the nightly backup copies with the store. The shared tunnel's
-cloudflared reaches it through the `boxxy-door` Service, a ClusterIP, and the server's network
-policy admits cloudflared to that port alone. The tunnel carries `/mcp`, the OAuth token and revoke
-paths and the `.well-known` metadata as they are, and puts the sign-in pages behind the owner-only
-Cloudflare Access application. A token the door issued reaches the server only through the passkey
-and door middleware: the passkey middleware names the owner for the grant he approved with his
-passkey. A restart ends the sign-ins in progress, and a restore from an older backup rolls back the
-door's clients, passkeys and grants. After either, [sign in again](#sign-in-from-claude-code).
+database at `/data/door/mcp-auth.db`, which the nightly backup leaves out, so a restore never rolls
+back a passkey or a revocation. The shared tunnel's cloudflared reaches it through the `boxxy-door`
+Service, a ClusterIP, and the server's network policy admits cloudflared to that port alone. The
+tunnel carries `/mcp`, the OAuth token and revoke paths and the `.well-known` metadata as they are,
+and puts the sign-in pages behind the owner-only Cloudflare Access application. A token the door
+issued reaches the server only through the passkey and door middleware: the passkey middleware names
+the owner for the grant he approved with his passkey. A restart ends the sign-ins in progress, and a
+lost volume loses the door's clients, passkeys and grants. After either,
+[sign in again](#sign-in-from-claude-code).
 
 Check the Pepys sink after a deploy. The server sends committed facts to the cluster ingest service
 at `BOXXY_PEPYS_URL`. Set `PEPYS_BOXXY_TOKEN` from `boxxy-pepys-ingest` in both vaults. Keep the
@@ -161,9 +162,10 @@ NodePort. That tag reaches no other port.
 
 ## Sign in from Claude Code
 
-Do this once after the first deploy that sets `boxxy.publicDoor`, and again after a restore from a
-backup that predates the owner's passkey. Only the install's owner token can run `boxxy auth`: a
-token the door issued gets `door_token_refused`.
+Do this once after the first deploy that sets `boxxy.publicDoor` and once the image that serves the
+door is running (until then `https://boxxy.geoff.cloud/mcp` answers 502), and again after the volume
+is lost. A restore from a backup keeps the door's database, so it needs no new sign-in. Only the
+install's owner token can run `boxxy auth`: a token the door issued gets `door_token_refused`.
 
 1. On a tailnet device, set the owner token and the server's tailnet address, then enroll a passkey:
 

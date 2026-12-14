@@ -42,6 +42,7 @@ export function parseInstallEnv(
   // the public door's two variables go together: both set turns it on, neither leaves it off, and
   // one alone is a missing variable
   const doorVariablesSet = doorVariables.filter((name) => (env[name] ?? '') !== '');
+
   const doorMissing =
     doorVariablesSet.length === 1 ? doorVariables.filter((name) => (env[name] ?? '') === '') : [];
 
@@ -68,7 +69,7 @@ export function parseInstallEnv(
     ...(!doorEnabled || (Number.isInteger(doorPort) && doorPort >= 0 && doorPort <= 65_535)
       ? []
       : ['BOXXY_DOOR_PORT']),
-    ...(!doorEnabled || URL.canParse(valueOf('BOXXY_DOOR_PUBLIC_URL'))
+    ...(!doorEnabled || isDoorPublicURL(valueOf('BOXXY_DOOR_PUBLIC_URL'))
       ? []
       : ['BOXXY_DOOR_PUBLIC_URL']),
   ];
@@ -111,4 +112,19 @@ export function parseInstallEnv(
       },
     },
   };
+}
+
+// the door's own rule for its public address: https, or http on a loopback host
+function isDoorPublicURL(value: string): boolean {
+  if (!URL.canParse(value)) {
+    return false;
+  }
+
+  const url = new URL(value);
+
+  const loopback =
+    url.hostname === 'localhost' ||
+    /^(127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\])$/u.test(url.hostname);
+
+  return url.protocol === 'https:' || (url.protocol === 'http:' && loopback);
 }

@@ -61,6 +61,7 @@
   "boxxy": {
     "workerClusterIP": "10.43.0.80",
     "serverPort": 8090,
+    "doorPort": 8092,
     "serverNodePort": 30090,
     "workerPort": 8091,
     "brokerHost": "boxxy.imp.internal",

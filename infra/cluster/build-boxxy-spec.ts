@@ -81,7 +81,7 @@ const boxxyATCURL = 'https://atc.geoff.cloud';
 export const boxxyPort = topology.boxxy.serverPort;
 
 // the public door's port, which only the shared tunnel's connector reaches
-export const boxxyDoorPort = 8092;
+export const boxxyDoorPort = topology.boxxy.doorPort;
 
 function buildBoxxyContainer(inputs: BoxxySpecInputs): input.core.v1.Container {
   return {

@@ -13,8 +13,9 @@ export interface InstallPaths {
   // the JSONL reporter's file, where the owner reads each report and hold
   readonly reports: string;
 
-  // the public door's authorization database: its clients, passkeys and grants; at the volume's top,
-  // so the backup job copies it with the store
+  // the public door's authorization database: its clients, passkeys and grants; in a folder of its
+  // own, so the backup job, which copies each *.db at the volume's top, never copies it, and a
+  // restore never rolls back a revocation
   readonly doorDatabase: string;
 
   // the SDK worker's mirrors, worktrees, skills and sessions
@@ -41,7 +42,7 @@ export function buildInstallPaths(dataFolder: string): InstallPaths {
     livePut: at('live-put.json'),
     record: at('jsonl', 'record.jsonl'),
     reports: at('jsonl', 'reports.jsonl'),
-    doorDatabase: at('door.db'),
+    doorDatabase: at('door', 'mcp-auth.db'),
     agentRoot: at('worker-agent-sdk'),
     processRoot: at('worker-process'),
     agentHome: at('home', 'agent'),

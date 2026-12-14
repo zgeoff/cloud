@@ -2,6 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { PublicDoor } from '@boxxy/auth-oauth';
+import { authorizeTestClient } from '@boxxy/auth-oauth/test-utils/authorize-test-client';
 import invariant from 'tiny-invariant';
 import type { LivePutReplay } from './run-live-put-replay.ts';
 import { startInstall } from './start-install.ts';
@@ -26,6 +28,7 @@ async function setupTest() {
     stop: () => Promise<void>;
     replay: LivePutReplay;
     doorURL: string | undefined;
+    door: PublicDoor | undefined;
   }> => {
     const started = await startInstall(env, { fetch, installFolder });
 
@@ -41,6 +44,7 @@ async function setupTest() {
       stop,
       replay: started.replay,
       doorURL: started.doorURL,
+      door: started.door,
     };
   };
 
@@ -273,11 +277,15 @@ test('it keeps serving and reports the failure when the kept put is refused', as
   });
 });
 
-const doorEnv = { BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.example.test', BOXXY_DOOR_PORT: '0' };
-
 test('it starts the public door and answers auth.listClients to the owner token', async () => {
   const ctx = await setupTest();
-  const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder, doorEnv));
+
+  const started = await ctx.start(
+    buildMockInstallEnv(ctx.dataFolder, {
+      BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.example.test',
+      BOXXY_DOOR_PORT: '0',
+    }),
+  );
 
   invariant(started.doorURL !== undefined, 'the door did not start');
 
@@ -298,17 +306,94 @@ test('it starts the public door and answers auth.listClients to the owner token'
   });
 });
 
+test('it keeps the door database out of the files the backup copies', async () => {
+  const ctx = await setupTest();
+
+  await ctx.start(
+    buildMockInstallEnv(ctx.dataFolder, {
+      BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.example.test',
+      BOXXY_DOOR_PORT: '0',
+    }),
+  );
+
+  const names = await ctx.readDataFolder();
+
+  expect({
+    doorFolder: names.includes('door'),
+    backedUp: names.filter((name) => name.endsWith('.db')),
+  }).toStrictEqual({ doorFolder: true, backedUp: ['store.db'] });
+});
+
+test('it answers an item list tool call to a token the door issued after a passkey sign-in', async () => {
+  const ctx = await setupTest();
+
+  const started = await ctx.start(
+    buildMockInstallEnv(ctx.dataFolder, {
+      BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.example.test',
+      BOXXY_DOOR_PORT: '0',
+    }),
+  );
+
+  invariant(started.doorURL !== undefined && started.door !== undefined, 'the door did not start');
+
+  const authorized = await authorizeTestClient(started.door.auth, { scopes: ['read'] });
+
+  const answer = await fetch(`${started.doorURL}/mcp`, {
+    method: 'POST',
+    headers: {
+      host: 'boxxy.example.test',
+      authorization: `Bearer ${authorized.accessToken}`,
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'boxxy_item_list', arguments: {} },
+    }),
+  });
+
+  expect({ status: answer.status, body: await answer.text() }).toStrictEqual({
+    status: 200,
+    body: 'event: message\ndata: {"result":{"content":[{"type":"text","text":"{\\"items\\":[]}"}],"structuredContent":{"items":[]}},"jsonrpc":"2.0","id":1}\n\n',
+  });
+});
+
 test('it refuses auth.listClients to a token the door never issued', async () => {
   const ctx = await setupTest();
-  const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder, doorEnv));
+
+  const started = await ctx.start(
+    buildMockInstallEnv(ctx.dataFolder, {
+      BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.example.test',
+      BOXXY_DOOR_PORT: '0',
+    }),
+  );
+
   const answer = await callBoxxyRPC(started.url, 'lead-agent-token-2222', 'auth/listClients', {});
 
-  expect(answer.status).not.toBe(200);
+  expect(answer).toStrictEqual({
+    status: 400,
+    body: {
+      json: {
+        defined: true,
+        code: 'owner_only',
+        message: "Only the owner manages the public door's sign-in.",
+        data: { family: 'refused', next: 'boxxy --help' },
+      },
+    },
+  });
 });
 
 test('it stops the public door with the server', async () => {
   const ctx = await setupTest();
-  const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder, doorEnv));
+
+  const started = await ctx.start(
+    buildMockInstallEnv(ctx.dataFolder, {
+      BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.example.test',
+      BOXXY_DOOR_PORT: '0',
+    }),
+  );
 
   invariant(started.doorURL !== undefined, 'the door did not start');
 
@@ -329,21 +414,28 @@ test('it starts with no door when neither door variable is set', async () => {
 
   expect({
     doorURL: started.doorURL,
-    hasDoorDatabase: (await ctx.readDataFolder()).includes('door.db'),
+    hasDoorDatabase: (await ctx.readDataFolder()).includes('door'),
   }).toStrictEqual({ doorURL: undefined, hasDoorDatabase: false });
 
-  expect(answer.status).not.toBe(200);
+  expect(answer).toStrictEqual({
+    status: 400,
+    body: {
+      json: {
+        defined: true,
+        code: 'auth_not_configured',
+        message: 'This server runs without a public door.',
+        data: { family: 'unavailable', next: 'boxxy --help' },
+      },
+    },
+  });
 });
 
 test.each([
-  ['BOXXY_DOOR_PUBLIC_URL', 'BOXXY_DOOR_PORT'],
-  ['BOXXY_DOOR_PORT', 'BOXXY_DOOR_PUBLIC_URL'],
-])('it refuses to start with only %s set, and names %s', async (set, missing) => {
+  ['BOXXY_DOOR_PUBLIC_URL', 'https://boxxy.example.test', 'BOXXY_DOOR_PORT'],
+  ['BOXXY_DOOR_PORT', '0', 'BOXXY_DOOR_PUBLIC_URL'],
+])('it refuses to start with only %s set, and names %s', async (set, value, missing) => {
   const ctx = await setupTest();
-
-  const started = await ctx.startInstall(
-    buildMockInstallEnv(ctx.dataFolder, { [set]: doorEnv[set as keyof typeof doorEnv] }),
-  );
+  const started = await ctx.startInstall(buildMockInstallEnv(ctx.dataFolder, { [set]: value }));
 
   expect(started).toStrictEqual({
     kind: 'refused',

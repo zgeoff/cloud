@@ -238,13 +238,18 @@ test.each([
   ).toThrow('stack config "boxxy.publicDoor.hostname" must name a host under geoff.cloud');
 });
 
-test("it refuses a public door on the server's tailnet name", () => {
+test.each([
+  ["the server's tailnet name", 'boxxy-api.geoff.cloud'],
+  ["the file drop's name", 'files.geoff.cloud'],
+])('it refuses a public door on %s', (_reason: string, hostname: string) => {
   const ctx = setupTest();
-  const boxxy = { ...ctx.boxxy, publicDoor: { hostname: ctx.boxxy.tailnetHostname } };
+  const boxxy = { ...ctx.boxxy, publicDoor: { hostname } };
 
   expect(() =>
     loadBoxxyInputs(buildStubConfig({ boxxy: JSON.stringify(boxxy) }), ctx.env, undefined),
-  ).toThrow('stack config "boxxy.publicDoor.hostname" must differ from "boxxy.tailnetHostname"');
+  ).toThrow(
+    `stack config "boxxy.publicDoor.hostname" needs the boxxy-door tunnel-hostname entry for ${hostname} in packages/topology/exposure.json`,
+  );
 });
 
 test('it refuses a repo that is not owner/name', () => {

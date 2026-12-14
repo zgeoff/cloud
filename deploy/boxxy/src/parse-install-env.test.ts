@@ -91,9 +91,79 @@ test('it reads the public door when both door variables are set', () => {
     }),
   );
 
-  expect(parsed).toMatchObject({
+  expect(parsed).toStrictEqual({
     kind: 'ok',
-    config: { door: { publicURL: 'https://boxxy.example.test', port: 7411 } },
+    config: {
+      dataFolder: '/data',
+      port: 0,
+      repos: ['acme/widgets', 'acme/gadgets'],
+      path: '/usr/local/bin:/usr/bin:/bin',
+      callerTokens: {
+        owner: 'owner-token-1111',
+        'lead-agent': 'lead-agent-token-2222',
+        deploy: 'deploy-token-3333',
+      },
+      githubApp: { id: 424_242, privateKey: 'app-private-key-4444' },
+      pathsToken: 'paths-token-5555',
+      pepys: { url: 'http://127.0.0.1:9', token: 'quay-ingest-token' },
+      atc: {
+        url: 'http://127.0.0.1:9',
+        token: 'atc-token-7777',
+        skillsRoot: '/var/lib/boxxy-skills',
+      },
+      door: { publicURL: 'https://boxxy.example.test', port: 7_411 },
+      claudeToken: 'claude-token-6666',
+      noslopApp: { id: '737373', privateKey: 'noslop-key', installationID: '818181' },
+    },
+  });
+});
+
+test('it refuses a door public URL that is not https without quoting it', () => {
+  const parsed = parseInstallEnv(
+    buildMockInstallEnv('/data', {
+      BOXXY_DOOR_PUBLIC_URL: 'http://boxxy.example.test',
+      BOXXY_DOOR_PORT: '7411',
+    }),
+  );
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    message: `the boxxy server can't read these variables: BOXXY_DOOR_PUBLIC_URL. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https address`,
+  });
+});
+
+test('it reads a door public URL on a loopback host over http', () => {
+  const parsed = parseInstallEnv(
+    buildMockInstallEnv('/data', {
+      BOXXY_DOOR_PUBLIC_URL: 'http://127.0.0.1:7411',
+      BOXXY_DOOR_PORT: '7411',
+    }),
+  );
+
+  expect(parsed).toStrictEqual({
+    kind: 'ok',
+    config: {
+      dataFolder: '/data',
+      port: 0,
+      repos: ['acme/widgets', 'acme/gadgets'],
+      path: '/usr/local/bin:/usr/bin:/bin',
+      callerTokens: {
+        owner: 'owner-token-1111',
+        'lead-agent': 'lead-agent-token-2222',
+        deploy: 'deploy-token-3333',
+      },
+      githubApp: { id: 424_242, privateKey: 'app-private-key-4444' },
+      pathsToken: 'paths-token-5555',
+      pepys: { url: 'http://127.0.0.1:9', token: 'quay-ingest-token' },
+      atc: {
+        url: 'http://127.0.0.1:9',
+        token: 'atc-token-7777',
+        skillsRoot: '/var/lib/boxxy-skills',
+      },
+      door: { publicURL: 'http://127.0.0.1:7411', port: 7_411 },
+      claudeToken: 'claude-token-6666',
+      noslopApp: { id: '737373', privateKey: 'noslop-key', installationID: '818181' },
+    },
   });
 });
 
@@ -119,8 +189,8 @@ test.each([
     }),
   );
 
-  expect(parsed).toMatchObject({
+  expect(parsed).toStrictEqual({
     kind: 'refused',
-    message: expect.stringContaining(`these variables: ${variable}.`),
+    message: `the boxxy server can't read these variables: ${variable}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https address`,
   });
 });

@@ -5,6 +5,7 @@ import { findResticBackup } from './find-restic-backup.ts';
 import { parseStackObject } from './parse-stack-object.ts';
 import { requireGeoffCloudHostname } from './require-geoff-cloud-hostname.ts';
 import { requireGHCRPullCredential } from './require-ghcr-pull-credential.ts';
+import { requireListedBoxxyDoorHostname } from './require-listed-boxxy-door-hostname.ts';
 import { requireListedTailnetHostname } from './require-listed-tailnet-hostname.ts';
 import { requirePinnedImage } from './require-pinned-image.ts';
 import { requireVariable } from './require-variable.ts';
@@ -48,12 +49,7 @@ export function loadBoxxyInputs(
 
   if (config.publicDoor !== undefined) {
     requireGeoffCloudHostname('boxxy.publicDoor.hostname', publicDoorHostname);
-
-    if (publicDoorHostname === config.tailnetHostname) {
-      throw new Error(
-        'stack config "boxxy.publicDoor.hostname" must differ from "boxxy.tailnetHostname"',
-      );
-    }
+    requireListedBoxxyDoorHostname('boxxy.publicDoor.hostname', publicDoorHostname);
   }
 
   const callerTokens = requireCallerTokens(env);
