@@ -58,5 +58,7 @@ config:
     tailnetHostname: boxxy-api.geoff.cloud
     repos:
       - zgeoff/hq
+    publicDoor:
+      hostname: boxxy.geoff.cloud
   geoff-cloud:atcGatewayOwnerEmail:
     secure: v1:qtn2w/XR0+liFzQ/:W1+yrhJlqaefFrlRSnptVnSirINfeT8elzOilqkmF0VmHbE=

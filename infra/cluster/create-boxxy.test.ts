@@ -1,0 +1,221 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { output, runtime } from '@pulumi/pulumi';
+import { z } from 'zod';
+import type { BoxxyInputs } from '../inputs/index.ts';
+import { buildStubResourceMocks } from '../src/test-utils/build-stub-resource-mocks.ts';
+import { resolveOutput } from '../src/test-utils/resolve-output.ts';
+import { createCluster, createClusterProvider } from './index.ts';
+
+async function setupTest() {
+  const stub = buildStubResourceMocks([], {
+    'acme:index/certificate:Certificate::nixie': {
+      certificatePem: 'leaf-pem',
+      issuerPem: 'issuer-pem',
+    },
+    'acme:index/certificate:Certificate::boxxy-tailnet': {
+      certificatePem: 'leaf-pem',
+      issuerPem: 'issuer-pem',
+    },
+    'kubernetes:core/v1:Secret::nixie-secrets': {
+      metadata: { name: 'nixie-secrets-5e6f7a8b', namespace: 'nixie' },
+    },
+    'kubernetes:core/v1:Secret::nixie-sandbox-images-secrets': {
+      metadata: { name: 'nixie-sandbox-images-secrets-1a2b3c4d', namespace: 'nixie' },
+    },
+  });
+
+  await runtime.setMocks(stub.mocks, 'geoff-cloud', 'test');
+
+  onTestFinished(() => {
+    stub.release();
+    runtime.resetOptions('', '', -1, '', '', false, '');
+  });
+
+  const cluster = createClusterProvider('k3s', { kubeconfig: output('kubeconfig-for-tests') });
+
+  // boxxy's tailnet route goes through nixie's Traefik, so the cluster needs nixie beside it
+  const deploy = (publicDoor: BoxxyInputs['config']['publicDoor']) =>
+    createCluster(cluster, {
+      onePasswordConnect: { credentials: output('{}') },
+      nixie: {
+        config: {
+          image:
+            'ghcr.io/zgeoff/nixie:0.43.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
+          webImage:
+            'ghcr.io/zgeoff/nixie-web:0.43.0@sha256:1111111111111111111111111111111111111111111111111111111111111111',
+          hostname: 'chat.example.test',
+        },
+        secrets: {
+          ageHostKey: output('AGE-SECRET-KEY-FAKE0FOR0TESTS'),
+          definitionsDeployKey: output('fake-deploy-key'),
+          dnsToken: output('fake-dns-token'),
+        },
+      },
+      boxxy: {
+        config: {
+          image:
+            'ghcr.io/zgeoff/cloud-boxxy:0123456@sha256:4444444444444444444444444444444444444444444444444444444444444444',
+          tailnetHostname: 'boxxy-api.geoff.cloud',
+          repos: ['acme/widgets'],
+          ...(publicDoor === undefined ? {} : { publicDoor }),
+        },
+        pullCredential: {
+          username: 'octo-puller',
+          token: output('ghp_fake0token0for0tests0only0000000000'),
+        },
+        secrets: {
+          callerTokens: {
+            owner: output('owner-token'),
+            leadAgent: output('lead-agent-token'),
+            deploy: output('deploy-token'),
+          },
+          claudeToken: output('claude-token'),
+          githubApp: { appID: output('424242'), privateKey: output('app-key') },
+          pathsToken: output('paths-token'),
+          atcToken: output('atc-token'),
+          pepysToken: output('quay-ingest-token'),
+          noslopApp: {
+            appID: output('737373'),
+            privateKey: output('noslop-key'),
+            installationID: output('818181'),
+          },
+        },
+      },
+      zoneID: output('zone'),
+      kubeconfig: output('kubeconfig-for-tests'),
+    });
+
+  // the mock keeps a secret value under `value`, beside Pulumi's secret signature
+  const secretValues = z.record(z.string(), z.string());
+  const envSecretSchema = z.object({ stringData: z.object({ value: secretValues }) });
+  const portSchema = z.object({ containerPort: z.number(), name: z.string() });
+  const containerSchema = z.object({ name: z.string(), ports: z.array(portSchema) });
+  const podSpecSchema = z.object({ containers: z.array(containerSchema) });
+  const templateSchema = z.object({ spec: podSpecSchema });
+  const podSchema = z.object({ template: templateSchema });
+
+  const readDoorVariables = () => {
+    const secret = envSecretSchema.parse(stub.inputs.get('kubernetes:core/v1:Secret::boxxy-env'));
+    const entries = Object.entries(secret.stringData.value);
+
+    return Object.fromEntries(entries.filter(([name]) => name.startsWith('BOXXY_DOOR_')));
+  };
+
+  const readContainerPorts = () => {
+    const spec = stub.inputs.get('kubernetes:apps/v1:StatefulSet::boxxy')?.['spec'];
+
+    return podSchema.parse(spec).template.spec.containers;
+  };
+
+  const readPolicy = () =>
+    stub.inputs.get('kubernetes:networking.k8s.io/v1:NetworkPolicy::boxxy-server')?.['spec'];
+
+  return { stub, deploy, readDoorVariables, readContainerPorts, readPolicy };
+}
+
+test('it wires the door into the Service, the Secret, the policy, the pod and the route when publicDoor is set', async () => {
+  const ctx = await setupTest();
+
+  const workloads = ctx.deploy({ hostname: 'boxxy.geoff.cloud' });
+
+  await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::boxxy');
+
+  const route = workloads.boxxyDoorRoute;
+
+  // the RPC port, which nixie's Traefik and the tailnet reach
+  const rpcIngress = {
+    from: [
+      {
+        namespaceSelector: { matchLabels: { 'kubernetes.io/metadata.name': 'nixie-ingress' } },
+        podSelector: { matchLabels: { 'app.kubernetes.io/name': 'traefik' } },
+      },
+      { ipBlock: { cidr: '100.64.0.0/10' } },
+    ],
+    ports: [{ port: 8090, protocol: 'TCP' }],
+  };
+
+  // the door's port, which only the shared tunnel's cloudflared reaches
+  const doorIngress = {
+    from: [
+      {
+        namespaceSelector: { matchLabels: { 'kubernetes.io/metadata.name': 'ingress' } },
+        podSelector: { matchLabels: { app: 'cloudflared' } },
+      },
+    ],
+    ports: [{ port: 8092, protocol: 'TCP' }],
+  };
+
+  expect(ctx.stub.inputs.get('kubernetes:core/v1:Service::boxxy-door')?.['spec']).toStrictEqual({
+    type: 'ClusterIP',
+    selector: { app: 'boxxy-server' },
+    ports: [{ name: 'door', port: 8092, targetPort: 'door' }],
+  });
+
+  expect({
+    policy: ctx.readPolicy(),
+    variables: ctx.readDoorVariables(),
+    containers: ctx.readContainerPorts(),
+  }).toStrictEqual({
+    policy: {
+      ingress: [rpcIngress, doorIngress],
+      podSelector: { matchLabels: { app: 'boxxy-server' } },
+      policyTypes: ['Ingress'],
+    },
+    variables: { BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.geoff.cloud', BOXXY_DOOR_PORT: '8092' },
+    containers: [
+      {
+        name: 'boxxy',
+        ports: [
+          { containerPort: 8090, name: 'rpc' },
+          { containerPort: 8092, name: 'door' },
+        ],
+      },
+    ],
+  });
+
+  expect({
+    hostname: route?.hostname,
+    service: route === undefined ? undefined : await resolveOutput(route.service),
+  }).toStrictEqual({
+    hostname: 'boxxy.geoff.cloud',
+    service: 'http://boxxy-door.boxxy.svc.cluster.local:8092',
+  });
+});
+
+test('it creates no door Service, route or variable when publicDoor is unset', async () => {
+  const ctx = await setupTest();
+
+  const workloads = ctx.deploy(undefined);
+
+  await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::boxxy');
+
+  // the RPC port, which nixie's Traefik and the tailnet reach
+  const rpcIngress = {
+    from: [
+      {
+        namespaceSelector: { matchLabels: { 'kubernetes.io/metadata.name': 'nixie-ingress' } },
+        podSelector: { matchLabels: { 'app.kubernetes.io/name': 'traefik' } },
+      },
+      { ipBlock: { cidr: '100.64.0.0/10' } },
+    ],
+    ports: [{ port: 8090, protocol: 'TCP' }],
+  };
+
+  expect(workloads.boxxyDoorRoute).toBeUndefined();
+
+  expect({
+    doorService: ctx.stub.registered.includes('kubernetes:core/v1:Service::boxxy-door'),
+    policy: ctx.readPolicy(),
+    variables: ctx.readDoorVariables(),
+    containers: ctx.readContainerPorts(),
+  }).toStrictEqual({
+    doorService: false,
+    policy: {
+      ingress: [rpcIngress],
+      podSelector: { matchLabels: { app: 'boxxy-server' } },
+      policyTypes: ['Ingress'],
+    },
+    variables: {},
+    containers: [{ name: 'boxxy', ports: [{ containerPort: 8090, name: 'rpc' }] }],
+  });
+});

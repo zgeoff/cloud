@@ -30,6 +30,10 @@ export interface InstallConfig {
     readonly skillsRoot: string;
   };
 
+  // the public door that serves the MCP tools: the https origin clients reach it at, and the port
+  // it listens on; undefined leaves the door off
+  readonly door: { readonly publicURL: string; readonly port: number } | undefined;
+
   // the Claude setup token of the agent's sessions
   readonly claudeToken: string;
 

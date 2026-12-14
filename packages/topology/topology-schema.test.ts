@@ -42,6 +42,7 @@ test('it accepts a complete topology as given', () => {
     boxxy: {
       workerClusterIP: '10.43.0.80',
       serverPort: 8090,
+      doorPort: 8092,
       serverNodePort: 30_090,
       workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
@@ -99,6 +100,7 @@ test('it rejects a key that the schema does not name', () => {
     boxxy: {
       workerClusterIP: '10.43.0.80',
       serverPort: 8090,
+      doorPort: 8092,
       serverNodePort: 30_090,
       workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
@@ -156,6 +158,7 @@ test('it rejects a port outside 1 to 65535', () => {
     boxxy: {
       workerClusterIP: '10.43.0.80',
       serverPort: 8090,
+      doorPort: 8092,
       serverNodePort: 30_090,
       workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
@@ -213,6 +216,7 @@ test('it rejects a tag without the tag: prefix', () => {
     boxxy: {
       workerClusterIP: '10.43.0.80',
       serverPort: 8090,
+      doorPort: 8092,
       serverNodePort: 30_090,
       workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
@@ -270,6 +274,7 @@ test('it rejects a CIDR without its prefix length', () => {
     boxxy: {
       workerClusterIP: '10.43.0.80',
       serverPort: 8090,
+      doorPort: 8092,
       serverNodePort: 30_090,
       workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
@@ -327,6 +332,7 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
     boxxy: {
       workerClusterIP: '10.43.0.80',
       serverPort: 8090,
+      doorPort: 8092,
       serverNodePort: 30_090,
       workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',

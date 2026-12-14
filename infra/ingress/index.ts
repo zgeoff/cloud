@@ -7,6 +7,7 @@ import type { Provider } from '@pulumi/kubernetes';
 import type { Output } from '@pulumi/pulumi';
 import { secret } from '@pulumi/pulumi';
 import { atcGatewayPaths } from './atc-gateway-paths.ts';
+import { boxxyDoorPaths } from './boxxy-door-paths.ts';
 import type { TunnelRoute } from './build-tunnel-ingresses.ts';
 import type { GatewayIngress, ImpdMCPIngress, SignInIngress } from './build-tunnel-route-specs.ts';
 import { createCloudflared } from './create-cloudflared.ts';
@@ -47,6 +48,9 @@ interface IngressInputs {
 
   // set only with pepys, while its API serves /mcp on its public hostname
   readonly pepysAPIRoute: TunnelRoute | undefined;
+
+  // set only with the boxxy server, while its public door serves /mcp on its public hostname
+  readonly boxxyDoorRoute?: TunnelRoute | undefined;
 }
 
 interface IngressOutputs {
@@ -59,6 +63,7 @@ interface IngressOutputs {
   readonly filesURL?: Output<string>;
   readonly pepysWebhookURL?: Output<string>;
   readonly pepysAPIURL?: Output<string>;
+  readonly boxxyDoorURL?: Output<string>;
   readonly previewWebhookURL: Output<string>;
 }
 
@@ -80,7 +85,9 @@ export function createIngress(inputs: IngressInputs): IngressOutputs {
   }
 
   const identityProviderID =
-    inputs.atcRoute === undefined && inputs.pepysAPIRoute === undefined
+    inputs.atcRoute === undefined &&
+    inputs.pepysAPIRoute === undefined &&
+    inputs.boxxyDoorRoute === undefined
       ? undefined
       : createOneTimePin(inputs.accountID);
 
@@ -93,6 +100,7 @@ export function createIngress(inputs: IngressInputs): IngressOutputs {
     files: inputs.filesRoute,
     pepys: inputs.pepysRoute,
     pepysAPI: createPepysAPIIngress(inputs, identityProviderID),
+    boxxyDoor: createBoxxyDoorIngress(inputs, identityProviderID),
   });
 
   return {
@@ -109,6 +117,7 @@ export function createIngress(inputs: IngressInputs): IngressOutputs {
     ...(routes.filesURL === undefined ? {} : { filesURL: routes.filesURL }),
     ...(routes.pepysURL === undefined ? {} : { pepysWebhookURL: routes.pepysURL }),
     ...(routes.pepysAPIURL === undefined ? {} : { pepysAPIURL: routes.pepysAPIURL }),
+    ...(routes.boxxyDoorURL === undefined ? {} : { boxxyDoorURL: routes.boxxyDoorURL }),
     previewWebhookURL: routes.previewWebhookURL,
   };
 }
@@ -204,6 +213,38 @@ function createPepysAPIIngress(
       displayName: 'pepys API',
       hostname: route.hostname,
       browserPaths: pepysAPIPaths.browser,
+      identityProviderID,
+      ownerEmail,
+    }),
+  };
+}
+
+// the boxxy server deploys only beside the gateway, so its door shares the gateway's owner address
+function createBoxxyDoorIngress(
+  inputs: IngressInputs,
+  identityProviderID: Output<string> | undefined,
+): SignInIngress | undefined {
+  const route = inputs.boxxyDoorRoute;
+  const ownerEmail = inputs.ownerEmail;
+
+  if (route === undefined || identityProviderID === undefined) {
+    return undefined;
+  }
+
+  if (ownerEmail === undefined) {
+    throw new Error(
+      "the boxxy door's route has no owner address for its Access policy; it takes the atc gateway's",
+    );
+  }
+
+  return {
+    route,
+    access: createOwnerAccess({
+      accountID: inputs.accountID,
+      resourceName: 'boxxy-door',
+      displayName: 'boxxy door',
+      hostname: route.hostname,
+      browserPaths: boxxyDoorPaths.browser,
       identityProviderID,
       ownerEmail,
     }),

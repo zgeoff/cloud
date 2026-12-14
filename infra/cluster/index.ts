@@ -17,6 +17,7 @@ import { buildPepysForwarderIngress } from './build-pepys-forwarder-ingress.ts';
 import { buildPepysTailnetIngressSpec } from './build-pepys-tailnet-ingress-spec.ts';
 import { createATCGateway } from './create-atc-gateway.ts';
 import { createBoxxy } from './create-boxxy.ts';
+import type { BoxxyDoorRoute } from './create-boxxy.ts';
 import type { FilesRoute } from './create-files.ts';
 import { createFiles } from './create-files.ts';
 import { createNixie } from './create-nixie.ts';
@@ -77,6 +78,9 @@ interface ClusterOutputs {
 
   // the boxxy server's /rpc on the host's tailnet address, through nixie's Traefik
   readonly boxxyTailnetURL?: Output<string>;
+
+  // the boxxy server's public door, set while stack config "boxxy.publicDoor" is set
+  readonly boxxyDoorRoute?: BoxxyDoorRoute;
 }
 
 export function createCluster(cluster: Provider, inputs: ClusterInputs): ClusterOutputs {
@@ -174,6 +178,7 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
     ...(pepysTailnetURL === undefined ? {} : { pepysTailnetURL }),
     ...(pepysForwarderURL === undefined ? {} : { pepysForwarderURL }),
     ...(boxxy === undefined ? {} : { boxxyTailnetURL: boxxy.tailnetURL }),
+    ...(boxxy?.doorRoute === undefined ? {} : { boxxyDoorRoute: boxxy.doorRoute }),
     ...(nixie === undefined ? {} : { nixieURL: nixie.url, nixieReadinessURL }),
     ...(gateway === undefined ? {} : buildATCGatewayRouteOutputs(gateway)),
   };

@@ -99,6 +99,7 @@ test('it accepts registry ports that equal their constants', () => {
         boxxy: {
           workerClusterIP: '10.43.0.80',
           serverPort: 8090,
+          doorPort: 8092,
           serverNodePort: 30_090,
           workerPort: 8091,
           brokerHost: 'boxxy.imp.internal',
@@ -213,6 +214,7 @@ test('it names a git-mirror entry whose address differs from its constant', () =
         boxxy: {
           workerClusterIP: '10.43.0.80',
           serverPort: 8090,
+          doorPort: 8092,
           serverNodePort: 30_090,
           workerPort: 8091,
           brokerHost: 'boxxy.imp.internal',
@@ -306,6 +308,7 @@ test('it names every registry port that differs from its constant, and a missing
         boxxy: {
           workerClusterIP: '10.43.0.80',
           serverPort: 8090,
+          doorPort: 8092,
           serverNodePort: 30_090,
           workerPort: 8091,
           brokerHost: 'boxxy.imp.internal',

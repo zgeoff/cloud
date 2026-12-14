@@ -35,6 +35,10 @@
         "scripts/src/test-utils/run-stub-kubectl-proxy.ts"
       ],
       "project": ["scripts/**/*.ts", "scripts/e2e/**/*.ts"]
+    },
+    "deploy/boxxy": {
+      "entry": ["server.ts"],
+      "project": ["**/*.ts"]
     }
   },
   "ignoreDependencies": [

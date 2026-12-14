@@ -16,6 +16,9 @@ export interface BoxxySpecInputs {
   // the Secret that holds every variable the server install reads, by its own name
   readonly envSecret: Output<string>;
   readonly pullSecret: string;
+
+  // stack config "boxxy.publicDoor" is set, so the container serves the door
+  readonly hasPublicDoor?: boolean;
 }
 
 export function buildBoxxySpec(inputs: BoxxySpecInputs): input.apps.v1.StatefulSetSpec {
@@ -77,11 +80,17 @@ const boxxyATCURL = 'https://atc.geoff.cloud';
 
 export const boxxyPort = topology.boxxy.serverPort;
 
+// the public door's port, which only the shared tunnel's connector reaches
+export const boxxyDoorPort = topology.boxxy.doorPort;
+
 function buildBoxxyContainer(inputs: BoxxySpecInputs): input.core.v1.Container {
   return {
     name: 'boxxy',
     image: inputs.image,
-    ports: [{ name: 'rpc', containerPort: boxxyPort }],
+    ports: [
+      { name: 'rpc', containerPort: boxxyPort },
+      ...(inputs.hasPublicDoor === true ? [{ name: 'door', containerPort: boxxyDoorPort }] : []),
+    ],
     envFrom: [{ secretRef: { name: inputs.envSecret } }],
 
     // not secret: the gateway's address, and the folder on the atc daemon's host that holds the

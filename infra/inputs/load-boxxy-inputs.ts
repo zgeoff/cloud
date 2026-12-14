@@ -5,6 +5,7 @@ import { findResticBackup } from './find-restic-backup.ts';
 import { parseStackObject } from './parse-stack-object.ts';
 import { requireGeoffCloudHostname } from './require-geoff-cloud-hostname.ts';
 import { requireGHCRPullCredential } from './require-ghcr-pull-credential.ts';
+import { requireListedBoxxyDoorHostname } from './require-listed-boxxy-door-hostname.ts';
 import { requireListedTailnetHostname } from './require-listed-tailnet-hostname.ts';
 import { requirePinnedImage } from './require-pinned-image.ts';
 import { requireVariable } from './require-variable.ts';
@@ -23,6 +24,7 @@ const boxxyConfigSchema = z.strictObject({
   image: z.string().optional(),
   tailnetHostname: z.string().optional(),
   repos: z.array(z.string().regex(/^[\w.-]+\/[\w.-]+$/u, 'a repo as owner/name')).min(1),
+  publicDoor: z.strictObject({ hostname: z.string().optional() }).optional(),
 });
 
 // setting stack config "boxxy" approves the deploy; BOXXY_RESTIC_* and BOXXY_R2_* add the backup
@@ -43,13 +45,27 @@ export function loadBoxxyInputs(
   requireGeoffCloudHostname('boxxy.tailnetHostname', config.tailnetHostname);
   requireListedTailnetHostname('boxxy.tailnetHostname', config.tailnetHostname);
 
+  const publicDoorHostname = config.publicDoor?.hostname;
+
+  if (config.publicDoor !== undefined) {
+    requireGeoffCloudHostname('boxxy.publicDoor.hostname', publicDoorHostname);
+    requireListedBoxxyDoorHostname('boxxy.publicDoor.hostname', publicDoorHostname);
+  }
+
   const callerTokens = requireCallerTokens(env);
   const pull = requireGHCRPullCredential(env);
   const backup = findBackup(env, backupImage);
 
   return {
     boxxy: {
-      config: { image: config.image, tailnetHostname: config.tailnetHostname, repos: config.repos },
+      config: {
+        image: config.image,
+        tailnetHostname: config.tailnetHostname,
+        repos: config.repos,
+        ...(publicDoorHostname === undefined
+          ? {}
+          : { publicDoor: { hostname: publicDoorHostname } }),
+      },
       pullCredential: { username: pull.username, token: secret(pull.token) },
       secrets: {
         callerTokens: {

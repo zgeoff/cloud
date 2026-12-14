@@ -204,6 +204,54 @@ test('it refuses a tailnet host name that the exposure registry does not keep on
   );
 });
 
+test('it reads the public door hostname, and leaves the door out while it is unset', () => {
+  const ctx = setupTest();
+  const publicDoor = { hostname: 'boxxy.geoff.cloud' };
+
+  const open = loadBoxxyInputs(
+    buildStubConfig({ boxxy: JSON.stringify({ ...ctx.boxxy, publicDoor }) }),
+    ctx.env,
+    undefined,
+  );
+
+  const closed = loadBoxxyInputs(
+    buildStubConfig({ boxxy: JSON.stringify(ctx.boxxy) }),
+    ctx.env,
+    undefined,
+  );
+
+  expect({
+    open: open.boxxy?.config.publicDoor,
+    closed: closed.boxxy?.config.publicDoor,
+  }).toStrictEqual({ open: publicDoor, closed: undefined });
+});
+
+test.each([
+  ['names a host outside geoff.cloud', 'boxxy.example.com'],
+  ['names no host', undefined],
+])('it refuses a public door that %s', (_reason: string, hostname: string | undefined) => {
+  const ctx = setupTest();
+  const boxxy = { ...ctx.boxxy, publicDoor: { hostname } };
+
+  expect(() =>
+    loadBoxxyInputs(buildStubConfig({ boxxy: JSON.stringify(boxxy) }), ctx.env, undefined),
+  ).toThrow('stack config "boxxy.publicDoor.hostname" must name a host under geoff.cloud');
+});
+
+test.each([
+  ["the server's tailnet name", 'boxxy-api.geoff.cloud'],
+  ["the file drop's name", 'files.geoff.cloud'],
+])('it refuses a public door on %s', (_reason: string, hostname: string) => {
+  const ctx = setupTest();
+  const boxxy = { ...ctx.boxxy, publicDoor: { hostname } };
+
+  expect(() =>
+    loadBoxxyInputs(buildStubConfig({ boxxy: JSON.stringify(boxxy) }), ctx.env, undefined),
+  ).toThrow(
+    `stack config "boxxy.publicDoor.hostname" needs the boxxy-door tunnel-hostname entry for ${hostname} in packages/topology/exposure.json`,
+  );
+});
+
 test('it refuses a repo that is not owner/name', () => {
   const ctx = setupTest();
   const boxxy = { ...ctx.boxxy, repos: ['widgets'] };

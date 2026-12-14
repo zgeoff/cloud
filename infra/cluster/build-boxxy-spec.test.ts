@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { output } from '@pulumi/pulumi';
+import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { buildBoxxySpec } from './build-boxxy-spec.ts';
 
 test('it runs the server as one nonroot replica on a read-only root, with every variable from its Secret, a retained 1 GiB volume at /data, a disk-backed /tmp and no seccomp profile, so it can create user namespaces', () => {
@@ -72,4 +73,26 @@ test('it runs the server as one nonroot replica on a read-only root, with every 
       },
     ],
   });
+});
+
+test("it opens the door's container port only when the public door is on", async () => {
+  const inputs = {
+    image: 'ghcr.io/zgeoff/cloud-boxxy:0123456@sha256:abc',
+    serviceName: output('boxxy'),
+    envSecret: output('boxxy-env'),
+    pullSecret: 'ghcr-pull',
+  };
+
+  const rpc = { name: 'rpc', containerPort: 8090 };
+  const open = buildBoxxySpec({ ...inputs, hasPublicDoor: true });
+  const closed = buildBoxxySpec({ ...inputs, hasPublicDoor: false });
+
+  expect({
+    open: await resolveOutput(
+      output(open.template).apply((template) => template.spec?.containers[0]?.ports),
+    ),
+    closed: await resolveOutput(
+      output(closed.template).apply((template) => template.spec?.containers[0]?.ports),
+    ),
+  }).toStrictEqual({ open: [rpc, { name: 'door', containerPort: 8092 }], closed: [rpc] });
 });

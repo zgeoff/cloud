@@ -23,6 +23,9 @@ const variables = [
   'PATH',
 ] as const;
 
+// The public door's variables, which are both set or both left out.
+const doorVariables = ['BOXXY_DOOR_PUBLIC_URL', 'BOXXY_DOOR_PORT'] as const;
+
 type Variable = (typeof variables)[number];
 
 export type ParsedInstallEnv =
@@ -36,7 +39,14 @@ const repoPattern = /^[\w.-]+\/[\w.-]+$/u;
 export function parseInstallEnv(
   env: Readonly<Record<string, string | undefined>>,
 ): ParsedInstallEnv {
-  const missing = variables.filter((name) => (env[name] ?? '') === '');
+  // the public door's two variables go together: both set turns it on, neither leaves it off, and
+  // one alone is a missing variable
+  const doorVariablesSet = doorVariables.filter((name) => (env[name] ?? '') !== '');
+
+  const doorMissing =
+    doorVariablesSet.length === 1 ? doorVariables.filter((name) => (env[name] ?? '') === '') : [];
+
+  const missing = [...variables.filter((name) => (env[name] ?? '') === ''), ...doorMissing];
 
   if (missing.length > 0) {
     return {
@@ -45,21 +55,29 @@ export function parseInstallEnv(
     };
   }
 
-  const valueOf = (name: Variable): string => env[name] ?? '';
+  const valueOf = (name: Variable | (typeof doorVariables)[number]): string => env[name] ?? '';
   const port = Number(valueOf('BOXXY_PORT'));
   const githubAppID = Number(valueOf('BOXXY_GITHUB_APP_ID'));
   const repos = valueOf('BOXXY_REPOS').split(',');
+  const doorPort = Number(valueOf('BOXXY_DOOR_PORT'));
+  const doorEnabled = doorVariablesSet.length === doorVariables.length;
 
   const unreadable = [
     ...(Number.isInteger(port) && port >= 0 && port <= 65_535 ? [] : ['BOXXY_PORT']),
     ...(Number.isInteger(githubAppID) && githubAppID > 0 ? [] : ['BOXXY_GITHUB_APP_ID']),
     ...(repos.every((repo) => repoPattern.test(repo)) ? [] : ['BOXXY_REPOS']),
+    ...(!doorEnabled || (Number.isInteger(doorPort) && doorPort >= 0 && doorPort <= 65_535)
+      ? []
+      : ['BOXXY_DOOR_PORT']),
+    ...(!doorEnabled || isDoorPublicURL(valueOf('BOXXY_DOOR_PUBLIC_URL'))
+      ? []
+      : ['BOXXY_DOOR_PUBLIC_URL']),
   ];
 
   if (unreadable.length > 0) {
     return {
       kind: 'refused',
-      message: `the boxxy server can't read these variables: ${unreadable.join(', ')}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas`,
+      message: `the boxxy server can't read these variables: ${unreadable.join(', ')}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path`,
     };
   }
 
@@ -83,6 +101,9 @@ export function parseInstallEnv(
         token: valueOf('BOXXY_ATC_TOKEN'),
         skillsRoot: valueOf('BOXXY_ATC_SKILLS_ROOT'),
       },
+      door: doorEnabled
+        ? { publicURL: valueOf('BOXXY_DOOR_PUBLIC_URL'), port: doorPort }
+        : undefined,
       claudeToken: valueOf('CLAUDE_CODE_OAUTH_TOKEN'),
       noslopApp: {
         id: valueOf('NOSLOP_GITHUB_APP_ID'),
@@ -91,4 +112,16 @@ export function parseInstallEnv(
       },
     },
   };
+}
+
+// The door's public address: an https origin alone, with no path, query, fragment or sign-in.
+// The listener binds 0.0.0.0, where the door refuses an http address, even a loopback one.
+function isDoorPublicURL(value: string): boolean {
+  if (!URL.canParse(value)) {
+    return false;
+  }
+
+  const url = new URL(value);
+
+  return url.protocol === 'https:' && (value === url.origin || value === `${url.origin}/`);
 }
