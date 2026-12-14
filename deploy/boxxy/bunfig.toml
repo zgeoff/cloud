@@ -11,6 +11,7 @@ minimumReleaseAge = 604800
 minimumReleaseAgeExcludes = [
   "@atcx/client",
   "@atcx/contract",
+  "@boxxy/auth-oauth",
   "@boxxy/auth-token",
   "@boxxy/bundler-bun",
   "@boxxy/content-hash",
@@ -33,7 +34,9 @@ minimumReleaseAgeExcludes = [
   "@zgeoff/boxxy-pepys",
   "@pepys/kit",
   "@zgeoff/boxxy-noslop",
+  "@zgeoff/boxxy-passkey",
   "@zgeoff/boxxy-paths",
+  "@zgeoff/mcp-auth",
   "@zgeoff/std",
   "@zgeoff/kysely-bun-sqlite",
 ]

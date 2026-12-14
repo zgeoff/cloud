@@ -25,6 +25,7 @@ test('it reads each caller token, the Apps and the repos', () => {
         token: 'atc-token-7777',
         skillsRoot: '/var/lib/boxxy-skills',
       },
+      door: undefined,
       claudeToken: 'claude-token-6666',
       noslopApp: {
         id: '737373',
@@ -78,6 +79,48 @@ test.each([
 
   expect(parsed).toStrictEqual({
     kind: 'refused',
-    message: `the boxxy server can't read these variables: ${variable}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas`,
+    message: `the boxxy server can't read these variables: ${variable}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https address`,
+  });
+});
+
+test('it reads the public door when both door variables are set', () => {
+  const parsed = parseInstallEnv(
+    buildMockInstallEnv('/data', {
+      BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.example.test',
+      BOXXY_DOOR_PORT: '7411',
+    }),
+  );
+
+  expect(parsed).toMatchObject({
+    kind: 'ok',
+    config: { door: { publicURL: 'https://boxxy.example.test', port: 7411 } },
+  });
+});
+
+test('it names the door variable that is missing when only one is set', () => {
+  const parsed = parseInstallEnv(buildMockInstallEnv('/data', { BOXXY_DOOR_PORT: '7411' }));
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    message:
+      "the boxxy server can't start without these variables, which are missing or empty: BOXXY_DOOR_PUBLIC_URL",
+  });
+});
+
+test.each([
+  ['BOXXY_DOOR_PORT', 'eighty'],
+  ['BOXXY_DOOR_PUBLIC_URL', 'not a url'],
+])('it refuses an unreadable %s without quoting it', (variable, value) => {
+  const parsed = parseInstallEnv(
+    buildMockInstallEnv('/data', {
+      BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.example.test',
+      BOXXY_DOOR_PORT: '7411',
+      [variable]: value,
+    }),
+  );
+
+  expect(parsed).toMatchObject({
+    kind: 'refused',
+    message: expect.stringContaining(`these variables: ${variable}.`),
   });
 });

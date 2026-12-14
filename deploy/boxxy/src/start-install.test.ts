@@ -21,7 +21,12 @@ async function setupTest() {
   // a stop that a test may call before the end, and the replay of the kept put.
   const start = async (
     env: Record<string, string | undefined>,
-  ): Promise<{ url: string; stop: () => Promise<void>; replay: LivePutReplay }> => {
+  ): Promise<{
+    url: string;
+    stop: () => Promise<void>;
+    replay: LivePutReplay;
+    doorURL: string | undefined;
+  }> => {
     const started = await startInstall(env, { fetch, installFolder });
 
     invariant(started.kind === 'started', 'the install refused to start');
@@ -35,6 +40,7 @@ async function setupTest() {
       url: started.server.url.replace('0.0.0.0', '127.0.0.1'),
       stop,
       replay: started.replay,
+      doorURL: started.doorURL,
     };
   };
 
@@ -265,4 +271,83 @@ test('it keeps serving and reports the failure when the kept put is refused', as
     },
     answer: { status: 200, body: { json: { items: [] } } },
   });
+});
+
+const doorEnv = { BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.example.test', BOXXY_DOOR_PORT: '0' };
+
+test('it starts the public door and answers auth.listClients to the owner token', async () => {
+  const ctx = await setupTest();
+  const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder, doorEnv));
+
+  invariant(started.doorURL !== undefined, 'the door did not start');
+
+  // the door answers only to its public host
+  const headers = { host: 'boxxy.example.test' };
+
+  const metadata = await fetch(`${started.doorURL}/.well-known/oauth-authorization-server`, {
+    headers,
+  });
+  const unsigned = await fetch(`${started.doorURL}/mcp`, { method: 'POST', headers });
+  const answer = await callBoxxyRPC(started.url, 'owner-token-1111', 'auth/listClients', {});
+
+  expect({ metadata: metadata.status, unsigned: unsigned.status, answer }).toStrictEqual({
+    metadata: 200,
+    unsigned: 401,
+    answer: { status: 200, body: { json: { clients: [] } } },
+  });
+});
+
+test('it refuses auth.listClients to a token the door never issued', async () => {
+  const ctx = await setupTest();
+  const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder, doorEnv));
+
+  const answer = await callBoxxyRPC(started.url, 'lead-agent-token-2222', 'auth/listClients', {});
+
+  expect(answer.status).not.toBe(200);
+});
+
+test('it stops the public door with the server', async () => {
+  const ctx = await setupTest();
+  const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder, doorEnv));
+
+  invariant(started.doorURL !== undefined, 'the door did not start');
+
+  await started.stop();
+
+  const reached = await fetch(`${started.doorURL}/.well-known/oauth-authorization-server`).then(
+    () => true,
+    () => false,
+  );
+
+  expect(reached).toBe(false);
+});
+
+test('it starts with no door when neither door variable is set', async () => {
+  const ctx = await setupTest();
+  const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
+
+  const answer = await callBoxxyRPC(started.url, 'owner-token-1111', 'auth/listClients', {});
+
+  expect({ doorURL: started.doorURL, doorFolder: await ctx.readDataFolder() }).toMatchObject({
+    doorURL: undefined,
+    doorFolder: expect.not.arrayContaining(['door']),
+  });
+  expect(answer.status).not.toBe(200);
+});
+
+test.each([
+  ['BOXXY_DOOR_PUBLIC_URL', 'BOXXY_DOOR_PORT'],
+  ['BOXXY_DOOR_PORT', 'BOXXY_DOOR_PUBLIC_URL'],
+])('it refuses to start with only %s set, and names %s', async (set, missing) => {
+  const ctx = await setupTest();
+
+  const started = await ctx.startInstall(
+    buildMockInstallEnv(ctx.dataFolder, { [set]: doorEnv[set as keyof typeof doorEnv] }),
+  );
+
+  expect(started).toStrictEqual({
+    kind: 'refused',
+    message: `the boxxy server can't start without these variables, which are missing or empty: ${missing}`,
+  });
+  expect(await ctx.readDataFolder()).toStrictEqual([]);
 });

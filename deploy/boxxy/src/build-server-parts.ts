@@ -1,3 +1,4 @@
+import type { PublicDoor } from '@boxxy/auth-oauth';
 import { github } from '@boxxy/github/server';
 import { reporterJsonl } from '@boxxy/reporter-jsonl/server';
 import type { ServerParts } from '@boxxy/server';
@@ -7,6 +8,7 @@ import { workerAgentSdk } from '@boxxy/worker-agent-sdk/server';
 import { workerProcess } from '@boxxy/worker-process/server';
 import { atc } from '@zgeoff/boxxy-atc/server';
 import { buildNoslopReviewBody } from '@zgeoff/boxxy-noslop/server';
+import { makePasskeyMiddleware } from '@zgeoff/boxxy-passkey/server';
 import { paths } from '@zgeoff/boxxy-paths/server';
 import { pepysSink } from '@zgeoff/boxxy-pepys/server';
 import type { InstallPaths } from './build-install-paths.ts';
@@ -24,6 +26,9 @@ export interface ServerPartsInputs {
   readonly pluginEntries: ReadonlyMap<string, string>;
   readonly fetch: typeof globalThis.fetch;
   readonly evaluatorCommandPrefix: ServerParts['config']['evaluatorCommandPrefix'];
+
+  // the public door that serves the MCP tools; undefined leaves the door off
+  readonly door?: PublicDoor;
 }
 
 // Every part the server starts with. It accepts drafts only with a sandbox to run each evaluator
@@ -54,8 +59,12 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
       : { hostname: '0.0.0.0', port: config.port, drafts: 'refused' },
     store: inputs.store,
     bundler: createBunBundler({ plugins: inputs.pluginEntries }),
+    // tokenAuth passes a token it doesn't know, so the door's OAuth tokens reach the two door
+    // entries, which pass every other call on
+    ...(inputs.door ? { authDoor: inputs.door } : {}),
     middleware: [
       tokenAuth({ tokens: config.callerTokens }),
+      ...(inputs.door ? [makePasskeyMiddleware(inputs.door), inputs.door.middleware] : []),
       refuseDeployBeyondPut,
       makeLivePutKeeper(inputs.paths.livePut),
     ],
