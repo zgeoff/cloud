@@ -49,8 +49,8 @@
     "version": "0.167.0"
   },
   "pepys-host": {
-    "version": "0.5.2",
-    "sum": "0134aa516945f7845704b9ee24d2ea34d186fca1802dc06f2678bf1be28b5d26"
+    "version": "0.5.3",
+    "sum": "3bcdde4b39c4f11d9d67d15befcbc05bd08057f5d26896a3f1fa9c4b6c8b8987"
   },
   "boxxy-cli": {
     "version": "0.3.14",
