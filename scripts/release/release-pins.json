@@ -73,8 +73,8 @@
     "digest": "sha256:fa7095d76ccb7e19520908d5499e58f78ea5aeeba43307af91fffc5a365b5787"
   },
   "pepys-image": {
-    "tag": "0.5.1-0e5d55b04c33",
-    "digest": "sha256:eec10dd385424300d0fa80193ba254eae1fc421df9e880db38fa09ba57ce98ac"
+    "tag": "0.5.2-3e886ef1b5ea",
+    "digest": "sha256:a77c446a8d0eaa0903f8973227cd743147d24aa86cfe79546b7e91bec122e060"
   },
   "boxxy-image": {
     "tag": "b277b105ef06c796ca66a42e01cfd345bfaa12e0",
