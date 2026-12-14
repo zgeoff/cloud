@@ -76,12 +76,12 @@ whole hostname, including `/rpc`. On the forwarder hostname, Traefik accepts onl
 rule that admits Traefik to the ingest port, keep the path restriction in Traefik.
 
 Traefik also serves `boxxy-api.geoff.cloud` and sends every path to the boxxy server. The `boxxy`
-Service is a NodePort too, 30090, which k3s binds to the VM's tailnet address only. hq's deploy job
-calls the server there, from a GitHub runner on the tailnet. The server's ingress policy admits
-Traefik's pods and the tailnet's address range to its port, because kube-router filters a NodePort's
-traffic before kube-proxy masquerades it. The public door has a ClusterIP Service of its own,
-because a NodePort Service opens a node port for each of its ports. The policy admits only the
-shared tunnel's cloudflared to the door's port.
+Service is a NodePort too, 30090, which k3s binds to the tailnet range only. hq's deploy job calls
+the server there, from a GitHub runner on the tailnet. The server's ingress policy admits Traefik's
+pods and the tailnet's address range to its port, because kube-router filters a NodePort's traffic
+before kube-proxy masquerades it. The public door has a ClusterIP Service of its own, because a
+NodePort Service opens a node port for each of its ports. The policy admits only the shared tunnel's
+cloudflared to the door's port.
 
 impd publishes DNS-only A records for `dash.impz.geoff.cloud` and `*.impz.geoff.cloud` at imp-host's
 separate tailnet address. imp-host serves the dashboard and routes each guest hostname to that

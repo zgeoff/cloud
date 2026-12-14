@@ -89,7 +89,7 @@ function buildBoxxyContainer(inputs: BoxxySpecInputs): input.core.v1.Container {
     image: inputs.image,
     ports: [
       { name: 'rpc', containerPort: boxxyPort },
-      ...(inputs.hasPublicDoor ? [{ name: 'door', containerPort: boxxyDoorPort }] : []),
+      ...(inputs.hasPublicDoor === true ? [{ name: 'door', containerPort: boxxyDoorPort }] : []),
     ],
     envFrom: [{ secretRef: { name: inputs.envSecret } }],
 
