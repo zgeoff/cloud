@@ -22,17 +22,20 @@ empty `/tmp`, and read-only `/usr`, the Bun runtime and `/opt/boxxy`. Keep secre
 folders, because a draft can read every file the sandbox binds.
 
 While stack config `boxxy.publicDoor` is set, the install also serves the server's MCP tools on a
-public door at `https://boxxy.geoff.cloud/mcp`, for the owner's Claude Code. The `boxxy-env` Secret
-carries `BOXXY_DOOR_PUBLIC_URL` and `BOXXY_DOOR_PORT`, and the install refuses to start, naming the
-other, when only one is set. The door is `@boxxy/auth-oauth`'s OAuth server on that port, with its
-database at `/data/door/mcp-auth.db`, which the nightly backup leaves out, so a restore never rolls
-back a passkey or a revocation. The shared tunnel's cloudflared reaches it through the `boxxy-door`
-Service, a ClusterIP, and the server's network policy admits cloudflared to that port alone. The
-tunnel carries `/mcp`, the OAuth token and revoke paths and the `.well-known` metadata as they are,
-and puts the sign-in pages behind the owner-only Cloudflare Access application. A token the door
-issued reaches the server only through the passkey and door middleware: the passkey middleware names
-the owner for the grant he approved with his passkey. A restart ends the sign-ins in progress, and a
-lost volume loses the door's clients, passkeys and grants. After either,
+public door at `https://boxxy.geoff.cloud/mcp`, for the owner's Claude Code. Every MCP call there
+needs a scoped token that the door issued. In the `boxxy-env` Secret, set `BOXXY_DOOR_PUBLIC_URL`, a
+bare https origin with no path, and `BOXXY_DOOR_PORT` together, or set neither: the install refuses
+to start, naming the other, when only one is set. The door, `@boxxy/auth-oauth`'s OAuth server on
+that port, keeps its database on the boxxy volume at `/data/door/mcp-auth.db`, which the nightly
+backup leaves out, so a restore never rolls back a passkey or a revocation. The door lifts the idle
+timeout on `/mcp` requests, so a long tool call finishes.
+
+The shared tunnel reaches the door through the `boxxy-door` Service. It passes `/mcp`, the OAuth
+token and revoke paths and the `.well-known` metadata straight through, and puts the browser sign-in
+pages behind the owner-only Cloudflare Access application. The server runs each call through its
+middleware in this order: the owner, lead and deploy token check, then hq's passkey middleware,
+which names a passkey sign-in `owner`, then the door's middleware. A restart ends the sign-ins in
+progress: start those again. A lost volume loses the door's clients, passkeys and grants:
 [sign in again](#sign-in-from-claude-code).
 
 Check the Pepys sink after a deploy. The server sends committed facts to the cluster ingest service
@@ -162,10 +165,10 @@ NodePort. That tag reaches no other port.
 
 ## Sign in from Claude Code
 
-Do this once after the first deploy that sets `boxxy.publicDoor` and once the image that serves the
-door is running (until then `https://boxxy.geoff.cloud/mcp` answers 502), and again after the volume
-is lost. A restore from a backup keeps the door's database, so it needs no new sign-in. Only the
-install's owner token can run `boxxy auth`: a token the door issued gets `door_token_refused`.
+Sign in once the image that serves the door runs, and again after the volume is lost. Between the
+merge that sets `boxxy.publicDoor` and the apply of the pull request that pins the new image,
+`https://boxxy.geoff.cloud/mcp` answers 502. Only the install's owner token can run `boxxy auth`: a
+token the door issued gets `door_token_refused`.
 
 1. On a tailnet device, set the owner token and the server's tailnet address, then enroll a passkey:
 
@@ -175,30 +178,26 @@ install's owner token can run `boxxy auth`: a token the door issued gets `door_t
    bunx @boxxy/cli@0.9.13 auth enroll
    ```
 
-   Open the printed link, sign in through Cloudflare Access with the owner's address, and create a
-   passkey.
+   Open the printed link, sign in to Cloudflare Access as the owner, and create a passkey.
 
-2. Register Claude Code as a client:
+2. Register Claude Code as a client, and copy the client ID the command prints:
 
    ```bash
    bunx @boxxy/cli@0.9.13 auth clients add claude-code --redirect-uri http://localhost:33418/callback
    ```
 
-   Expect the command to print a client ID.
-
 3. In Claude Code's `boxxy` MCP server entry, set `url` to `https://boxxy.geoff.cloud/mcp`,
    `oauth.clientId` to the printed client ID and `oauth.callbackPort` to `33418`.
 
-4. Run `/mcp` in Claude Code, pick `boxxy` and sign in with the passkey. Expect the server's tools
-   to appear.
+4. Run `/mcp` in Claude Code, pick `boxxy` and sign in with the passkey. Expect its tools to appear.
 
 ## Upgrade the server
 
 1. Bump each `@boxxy/*` package in `deploy/boxxy/package.json` that has a new release, keeping
-   `@boxxy/server` and `@boxxy/auth-oauth` at the same version, or bump a plug-in that hq's
-   deployment names. boxxy publishes only the packages a release changed. Run `bun install` in
-   `deploy/boxxy/`, then run `bun run check:boxxy-install` and `bun run test:boxxy-image`. Expect
-   both to pass.
+   `@boxxy/server` and `@boxxy/auth-oauth` at the same version, because the server calls the door
+   that `@boxxy/auth-oauth` builds. Bump any plug-in that hq's deployment names too. Run
+   `bun install` in `deploy/boxxy/`, then run `bun run check:boxxy-install` and
+   `bun run test:boxxy-image`. Expect both to pass.
 2. Merge the change. The `store-images` job of the `Main` run publishes the new image, and the run
    opens a pull request that pins its digest. Merge that pull request: the `release` job of its run
    rolls `boxxy-0`. The server is down for the restart. Expect the `release` job to pass and

@@ -59,10 +59,12 @@ and refuses the deploy job's token every procedure but `versions.put`. Pulumi re
 with the same token.
 
 The owner's Claude Code reaches the server's MCP tools on the public door at
-`boxxy.geoff.cloud/mcp`, with a scoped OAuth token that the owner approved with his passkey. The
-door checks the token on every call, and the passkey middleware names the caller `owner`. Only the
-install's owner token can run `boxxy auth`, which manages the door's passkeys and clients: the
-server refuses it to a token the door issued.
+`boxxy.geoff.cloud/mcp`, with a scoped OAuth token that the door issued after the owner approved the
+grant with a passkey. Every MCP call needs such a token. The server checks each call with its
+middleware in this order: the owner, lead and deploy token check, then hq's passkey middleware,
+which names a passkey sign-in `owner`, then the door's middleware. Only the install's owner token
+can run `boxxy auth`, which manages the door's passkeys and clients: the server refuses a token the
+door issued, with `door_token_refused`.
 
 The boxxy server reaches the atc gateway as the `boxxy` service client, with a token of its own,
 `boxxy-atc-token`. The gateway gives the client the read, spawn, message and kill scopes, and the

@@ -49,8 +49,8 @@ the ingest paths marked public and the API's MCP and OAuth endpoints. Keep the A
 tunnel because the API does not check a credential there. The boxxy server's public door, which
 stack config `boxxy.publicDoor` turns on, takes the same route: the connector reaches the door's
 ClusterIP Service on its own port, and the tunnel carries only `/mcp`, the OAuth paths and the
-`.well-known` metadata at `boxxy.geoff.cloud`. Keep the server's `/rpc` off that tunnel, because the
-door answers only its own routes.
+`.well-known` metadata at `boxxy.geoff.cloud`. Keep the server's `/rpc` off that tunnel: the door
+answers only its own routes.
 
 The atc gateway has a separate connector beside it and receives tunnel requests over pod loopback.
 The gateway also serves in-cluster callers, so keep its trust of forwarded client addresses
@@ -80,7 +80,7 @@ Service is a NodePort too, 30090, which k3s binds to the VM's tailnet address on
 calls the server there, from a GitHub runner on the tailnet. The server's ingress policy admits
 Traefik's pods and the tailnet's address range to its port, because kube-router filters a NodePort's
 traffic before kube-proxy masquerades it. The public door has a ClusterIP Service of its own,
-because a NodePort Service opens a node port for each of its ports, and the policy admits only the
+because a NodePort Service opens a node port for each of its ports. The policy admits only the
 shared tunnel's cloudflared to the door's port.
 
 impd publishes DNS-only A records for `dash.impz.geoff.cloud` and `*.impz.geoff.cloud` at imp-host's
