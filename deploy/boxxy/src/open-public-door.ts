@@ -8,6 +8,10 @@ export interface PublicDoorInputs {
 
   // the file of the door's authorization database, on the volume
   readonly dbPath: string;
+
+  // seconds a connection may sit idle before the listener closes it, Bun's 10 by default; `/mcp`
+  // takes no limit
+  readonly idleTimeoutSeconds?: number;
 }
 
 export interface OpenedPublicDoor {
@@ -15,7 +19,7 @@ export interface OpenedPublicDoor {
 
   // Starts the listener once the server runs. It answers the door's address.
   readonly serve: (
-    server: RunningServer,
+    server: Pick<RunningServer, 'serveMCP'>,
     port: number,
   ) => { readonly url: string; readonly stop: () => Promise<void> };
 }
@@ -23,7 +27,7 @@ export interface OpenedPublicDoor {
 // Opens the public door. Its `/mcp` route waits for the running server, which needs the door for
 // its own middleware chain, so the two start in turn.
 export async function openPublicDoor(inputs: PublicDoorInputs): Promise<OpenedPublicDoor> {
-  const started = Promise.withResolvers<RunningServer>();
+  const started = Promise.withResolvers<Pick<RunningServer, 'serveMCP'>>();
   let listener: Bun.Server<undefined> | undefined;
 
   const door = await createPublicDoor({
@@ -55,7 +59,22 @@ export async function openPublicDoor(inputs: PublicDoorInputs): Promise<OpenedPu
     serve: (server, port) => {
       started.resolve(server);
 
-      listener = Bun.serve({ hostname: '0.0.0.0', port, fetch: door.answerRequest });
+      listener = Bun.serve({
+        hostname: '0.0.0.0',
+        port,
+        ...(inputs.idleTimeoutSeconds === undefined
+          ? {}
+          : { idleTimeout: inputs.idleTimeoutSeconds }),
+        fetch: (request, bun) => {
+          // a tool call's event stream stays quiet while the tool runs, and an idle close would
+          // drop its answer while the tool finishes
+          if (new URL(request.url).pathname === '/mcp') {
+            bun.timeout(request, 0);
+          }
+
+          return door.answerRequest(request);
+        },
+      });
 
       const serving = listener;
 
