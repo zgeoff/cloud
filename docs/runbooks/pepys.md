@@ -196,8 +196,8 @@ builds, follow
 
 1. Restoring an older log can lose later events, and the R2 copy can contain objects from different
    times. Get the owner's approval for the source, outage and data you will replace. Pick a known
-   event to verify after replay. Expect an approved source and a query you can run against the
-   rebuilt store.
+   event to verify after replay. Include permanent deletion of any restored `facts.boxxy.work` and
+   `facts.boxxy.runner` streams in that approval. Leave the R2 copy intact.
 2. Pause deploys because a deploy can restart a writer during restore. If `cronjob/pepys-backup`
    exists, suspend it. Wait for any active backup to finish. Scale `deployment/pepys-ingest` to zero
    and wait for its pods to exit. Scale `statefulset/pepys-host` and `deployment/pepys-s2` to zero.
@@ -209,12 +209,40 @@ builds, follow
    `rclone check --download` on the same paths and expect no differences. If this step is
    interrupted, keep the workloads stopped and retry from the same source. If unexpected objects
    remain, stop and get approval for a clean target before proceeding.
-4. Start s2-lite first, then start the Pepys host with an empty derived store. If you reuse the old
-   query store, you can get old rows without replaying the restored log. Keep the old store until
-   you verify recovery. Expect the consumers to finish replay and the known event to appear through
-   a typed query. If replay or the query fails, keep ingest and backups paused while you check
-   s2-lite and the host logs.
-5. After replay passes, restart ingest and trace a fresh turn. Expect its model request to appear.
+4. Start s2-lite and keep the host, ingest and backups stopped. An older backup can restore deleted
+   streams. On the host, run
+   `k3s kubectl -n pepys port-forward --address 127.0.0.1 svc/pepys-s2 18080:8080`.
+
+   After forwarding starts, run these checks in another shell on the same host. Record the tails of
+   the first three streams. Stop on any unexpected error, including a missing active stream. For the
+   last two, skip deletion if you see `stream_not_found`. While deletion is pending, repeat the
+   checks without sending another delete.
+
+   ```sh
+   streams=http://127.0.0.1:18080/v1/streams
+   basin='s2-basin: pepys-facts'
+   for name in attempt item version work runner; do
+     echo "facts.boxxy.$name"
+     curl -sS -H "$basin" "$streams/facts.boxxy.$name/records/tail"
+     echo
+   done
+   ```
+
+   Run only the approved line for each retired stream that returned a tail, even if it was empty.
+
+   ```sh
+   curl -fsS -X DELETE -H "$basin" "$streams/facts.boxxy.work"
+   curl -fsS -X DELETE -H "$basin" "$streams/facts.boxxy.runner"
+   ```
+
+   Repeat the tail checks. Proceed only when both retired names return `stream_not_found` and all
+   three active tails match your record. Stop the port forward with Ctrl+C.
+
+5. Start the Pepys host with an empty derived store. If you reuse the old query store, you can get
+   old rows without replaying the restored log. Keep the old store until you verify recovery. Expect
+   the consumers to finish replay and the known event to appear through a typed query. If replay or
+   the query fails, keep ingest and backups paused while you check s2-lite and the host logs.
+6. After replay passes, restart ingest and trace a fresh turn. Expect its model request to appear.
    If the OAuth volume was lost,
    [sign clients in again](#sign-the-owner-in-to-pepys-from-claude-code).
    [Import the backup key](#import-the-garage-backup-key) if Garage lost it.
