@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { PublicDoor } from '@boxxy/auth-oauth';
 import { authorizeTestClient } from '@boxxy/auth-oauth/test-utils/authorize-test-client';
+import { openSQLiteStore } from '@boxxy/server/adapters';
 import invariant from 'tiny-invariant';
+import { buildInstallPaths } from './build-install-paths.ts';
 import type { LivePutReplay } from './run-live-put-replay.ts';
 import { startInstall } from './start-install.ts';
 import { buildMockAtcDeploymentFiles } from './test-utils/build-mock-atc-deployment-files.ts';
@@ -54,6 +56,20 @@ async function setupTest() {
     startInstall: (env: Record<string, string | undefined>) =>
       startInstall(env, { fetch, installFolder }),
     readDataFolder: () => readdir(dataFolder),
+
+    // who filed each item of this key, from the facts in the server's store
+    readFiledBy: async (key: string) => {
+      const store = await openSQLiteStore(buildInstallPaths(dataFolder).store);
+
+      const facts = await store.withTransaction((transaction) =>
+        transaction.readFacts({ after: 0, through: null, limit: 100 }),
+      );
+
+      return facts.flatMap((fact) =>
+        fact.type === 'item.filed' && fact.item === key ? [fact.filedBy] : [],
+      );
+    },
+
     writeKeptPut: (text: string) => Bun.write(path.join(dataFolder, 'live-put.json'), text),
   };
 }
@@ -324,7 +340,7 @@ test('it keeps the door database out of the files the backup copies', async () =
   }).toStrictEqual({ doorFolder: true, backedUp: ['store.db'] });
 });
 
-test('it answers an item list tool call to a token the door issued after a passkey sign-in', async () => {
+test('it files an item as the owner through a tool call with a token from a passkey sign-in', async () => {
   const ctx = await setupTest();
 
   const started = await ctx.start(
@@ -336,7 +352,12 @@ test('it answers an item list tool call to a token the door issued after a passk
 
   invariant(started.doorURL !== undefined && started.door !== undefined, 'the door did not start');
 
-  const authorized = await authorizeTestClient(started.door.auth, { scopes: ['read'] });
+  await callBoxxyRPC(started.url, 'deploy-token-3333', 'versions/put', {
+    commit: 'c0ffee',
+    files: buildMockDeploymentFiles(['Read', 'Bash']),
+  });
+
+  const authorized = await authorizeTestClient(started.door.auth, { scopes: ['read', 'write'] });
 
   const answer = await fetch(`${started.doorURL}/mcp`, {
     method: 'POST',
@@ -350,13 +371,25 @@ test('it answers an item list tool call to a token the door issued after a passk
       jsonrpc: '2.0',
       id: 1,
       method: 'tools/call',
-      params: { name: 'boxxy_item_list', arguments: {} },
+      params: {
+        name: 'boxxy_item_file',
+        arguments: {
+          type: 'chore',
+          key: 'tidy-the-readme',
+          title: 'Tidy the README',
+          fields: { repo: 'acme/widgets' },
+        },
+      },
     }),
   });
 
-  expect({ status: answer.status, body: await answer.text() }).toStrictEqual({
+  const body = await answer.text();
+  const filed = await ctx.readFiledBy('tidy-the-readme');
+
+  expect({ status: answer.status, body, filed }).toStrictEqual({
     status: 200,
-    body: 'event: message\ndata: {"result":{"content":[{"type":"text","text":"{\\"items\\":[]}"}],"structuredContent":{"items":[]}},"jsonrpc":"2.0","id":1}\n\n',
+    body: 'event: message\ndata: {"result":{"content":[{"type":"text","text":"{\\"item\\":\\"tidy-the-readme\\",\\"filed\\":true}"}],"structuredContent":{"item":"tidy-the-readme","filed":true}},"jsonrpc":"2.0","id":1}\n\n',
+    filed: [{ by: 'person', who: 'owner' }],
   });
 });
 
