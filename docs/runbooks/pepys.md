@@ -131,6 +131,40 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    with fact log errors, check `deployment/pepys-s2` before retrying.
    [Trace a fresh model turn](#trace-a-model-turn) and expect its request in the query.
 
+## Retire a consumer
+
+Use Pepys 0.5.3 or later. First deploy a manifest without the consumer. If a replacement needs any
+of its tables, deploy the replacement separately after retirement. Otherwise the whole host stops at
+startup because two consumers claim a table. If this happens, revert the image pin through a pull
+request, then deploy without either consumer.
+
+Wait for the previous pod to stop and check that no other process is using the consumer. Leave the
+new host running for the other consumers. Replace `harbour_vessel` with the unlisted consumer's
+name.
+
+1. Release the tables and keep the databases for rollback. Expect `retired`.
+
+   ```sh
+   bun run ops:host -- 'k3s kubectl -n pepys exec pepys-host-0 -c host -- /usr/local/bin/pepys-host retire harbour_vessel'
+   ```
+
+2. Check the host log and run a query against a remaining consumer. If you need rollback, release
+   any conflicting tables and redeploy the original build before purging. Match its version hash to
+   reuse the kept database. A new hash starts a full replay.
+3. Once the owner approves permanent removal of these derived versions, expect `purged` and a count
+   from the following command. You keep the source facts and backups. A rollback that lists a purged
+   hash stops the whole host at startup. If that happens, deploy without that consumer, then use a
+   new build to replay its facts.
+
+   ```sh
+   bun run ops:host -- 'k3s kubectl -n pepys exec pepys-host-0 -c host -- /usr/local/bin/pepys-host purge harbour_vessel'
+   ```
+
+If interrupted, repeat the same command. If the host refuses an active or listed consumer, check the
+deployed manifest and stop any remaining users of that consumer before retrying. For unfinished
+builds, follow
+[Pepys retirement recovery](https://github.com/zgeoff/pepys/blob/v0.5.3/docs/architecture/consumers/versions.md#retire-a-consumer).
+
 ## Import the Garage backup key
 
 1. Before the first backup or after Garage loses its metadata, make sure `pepys-garage-backup`
