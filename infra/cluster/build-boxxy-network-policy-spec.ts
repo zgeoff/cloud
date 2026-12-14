@@ -1,6 +1,7 @@
 import type { input } from '@pulumi/kubernetes/types';
 import { topology } from '@zgeoff/cloud-topology';
-import { boxxyLabels, boxxyPort } from './build-boxxy-spec.ts';
+import { boxxyDoorPort, boxxyLabels, boxxyPort } from './build-boxxy-spec.ts';
+import { cloudflaredPeer } from './build-pepys-network-policy-specs.ts';
 
 // one peer with both selectors: as two peers, they would admit every pod of the namespace; nixie's
 // Traefik chart sets the label
@@ -15,7 +16,9 @@ const tailnetPeer: input.networking.v1.NetworkPolicyPeer = {
   ipBlock: { cidr: topology.tailnet.cidr },
 };
 
-export function buildBoxxyNetworkPolicySpec(): input.networking.v1.NetworkPolicySpec {
+export function buildBoxxyNetworkPolicySpec(
+  hasPublicDoor = false,
+): input.networking.v1.NetworkPolicySpec {
   return {
     podSelector: { matchLabels: boxxyLabels },
 
@@ -27,6 +30,11 @@ export function buildBoxxyNetworkPolicySpec(): input.networking.v1.NetworkPolicy
     // only; a port-forward connects on the pod's loopback, which no policy filters
     ingress: [
       { from: [nixieTraefikPeer, tailnetPeer], ports: [{ protocol: 'TCP', port: boxxyPort }] },
+
+      // the shared tunnel's connector carries the public door, and reaches no other port
+      ...(hasPublicDoor
+        ? [{ from: [cloudflaredPeer], ports: [{ protocol: 'TCP', port: boxxyDoorPort }] }]
+        : []),
     ],
   };
 }

@@ -73,3 +73,24 @@ test('it runs the server as one nonroot replica on a read-only root, with every 
     ],
   });
 });
+
+test("it opens the door's container port only when the public door is on", () => {
+  const inputs = {
+    image: 'ghcr.io/zgeoff/cloud-boxxy:0123456@sha256:abc',
+    serviceName: output('boxxy'),
+    envSecret: output('boxxy-env'),
+    pullSecret: 'ghcr-pull',
+  };
+
+  const rpc = { name: 'rpc', containerPort: 8090 };
+
+  expect(buildBoxxySpec({ ...inputs, hasPublicDoor: true })).toMatchObject({
+    template: {
+      spec: { containers: [{ ports: [rpc, { name: 'door', containerPort: 8092 }] }] },
+    },
+  });
+
+  expect(buildBoxxySpec({ ...inputs, hasPublicDoor: false })).toMatchObject({
+    template: { spec: { containers: [{ ports: [rpc] }] } },
+  });
+});

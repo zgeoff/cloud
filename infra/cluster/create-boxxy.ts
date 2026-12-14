@@ -8,8 +8,8 @@ import type { BoxxyInputs } from '../inputs/index.ts';
 import { createNamespace } from '../shared/create-namespace.ts';
 import { buildBoxxyEnv } from './build-boxxy-env.ts';
 import { buildBoxxyNetworkPolicySpec } from './build-boxxy-network-policy-spec.ts';
-import { buildBoxxyServiceSpec } from './build-boxxy-service-spec.ts';
-import { boxxyPort, buildBoxxySpec } from './build-boxxy-spec.ts';
+import { buildBoxxyDoorServiceSpec, buildBoxxyServiceSpec } from './build-boxxy-service-spec.ts';
+import { boxxyDoorPort, boxxyPort, buildBoxxySpec } from './build-boxxy-spec.ts';
 import { ghcrPullSecretName } from './build-ghcr-pull-secret-args.ts';
 import { buildPepysTailnetIngressSpec } from './build-pepys-tailnet-ingress-spec.ts';
 import { createBoxxyBackupJob } from './create-boxxy-backup-job.ts';
@@ -17,9 +17,24 @@ import { createGHCRPullSecret } from './create-ghcr-pull-secret.ts';
 import type { NixieTailnetRoutes } from './create-nixie-ingress.ts';
 import { createPepysTailnetRoute } from './create-pepys-tailnet-route.ts';
 
+// the door's /mcp and OAuth paths, which the shared tunnel carries with Access on the browser paths
+export interface BoxxyDoorRoute {
+  readonly hostname: string;
+
+  // resolves once the StatefulSet has rolled out, so the tunnel's rules wait for a pod that runs
+  // the door
+  readonly service: Output<string>;
+}
+
+const boxxyDoorServiceName = 'boxxy-door';
+const boxxyDoorServiceURL = `http://${boxxyDoorServiceName}.boxxy.svc.cluster.local:${boxxyDoorPort}`;
+
 interface BoxxyOutputs {
   // the server's /rpc on its tailnet name
   readonly tailnetURL: Output<string>;
+
+  // unset while stack config "boxxy.publicDoor" is unset
+  readonly doorRoute?: BoxxyDoorRoute;
 }
 
 export function createBoxxy(
@@ -30,6 +45,7 @@ export function createBoxxy(
 ): BoxxyOutputs {
   const ns = createNamespace('boxxy', cluster);
   const namespace = ns.metadata.name;
+  const publicDoor = inputs.config.publicDoor;
 
   const pull = createGHCRPullSecret(cluster, {
     resourceName: 'boxxy-ghcr-pull',
@@ -56,10 +72,30 @@ export function createBoxxy(
     { provider: cluster },
   );
 
+  // the door's own Service: the shared tunnel's connector reaches it by name
+  const doorService =
+    publicDoor === undefined
+      ? undefined
+      : new Service(
+          'boxxy-door',
+          {
+            metadata: {
+              name: boxxyDoorServiceName,
+              namespace,
+              annotations: { 'pulumi.com/skipAwait': 'true' },
+            },
+            spec: buildBoxxyDoorServiceSpec(),
+          },
+          { provider: cluster },
+        );
+
   // A refused sink stops until restart. Wait for the new receiver before switching the sender.
   const ingress = new NetworkPolicy(
     'boxxy-server',
-    { metadata: { name: 'boxxy-server', namespace }, spec: buildBoxxyNetworkPolicySpec() },
+    {
+      metadata: { name: 'boxxy-server', namespace },
+      spec: buildBoxxyNetworkPolicySpec(publicDoor !== undefined),
+    },
     { provider: cluster },
   );
 
@@ -72,11 +108,17 @@ export function createBoxxy(
         serviceName: service.metadata.name,
         envSecret: env.metadata.name,
         pullSecret: ghcrPullSecretName,
+        hasPublicDoor: publicDoor !== undefined,
       }),
     },
     {
       provider: cluster,
-      dependsOn: ingest === undefined ? [pull, ingress] : [pull, ingress, ingest],
+      dependsOn: [
+        pull,
+        ingress,
+        ...(ingest === undefined ? [] : [ingest]),
+        ...(doorService === undefined ? [] : [doorService]),
+      ],
     },
   );
 
@@ -101,5 +143,15 @@ export function createBoxxy(
     }),
   });
 
-  return { tailnetURL };
+  return {
+    tailnetURL,
+    ...(publicDoor === undefined
+      ? {}
+      : {
+          doorRoute: {
+            hostname: publicDoor.hostname,
+            service: statefulSet.metadata.name.apply(() => boxxyDoorServiceURL),
+          },
+        }),
+  };
 }

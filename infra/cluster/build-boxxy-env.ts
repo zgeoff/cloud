@@ -1,6 +1,7 @@
 import type { Output } from '@pulumi/pulumi';
 import type { BoxxyInputs } from '../inputs/index.ts';
 import { pepysWorkloads } from '../shared/pepys-workloads.ts';
+import { boxxyDoorPort } from './build-boxxy-spec.ts';
 
 // The server install's variables, by the name it reads each one (deploy/boxxy), for the pod's one
 // Secret. The image sets BOXXY_DATA, BOXXY_PORT and PATH.
@@ -8,6 +9,7 @@ export function buildBoxxyEnv(
   inputs: Pick<BoxxyInputs, 'config' | 'secrets'>,
   hasReceiver: boolean,
 ): Record<string, string | Output<string>> {
+  const publicDoor = inputs.config.publicDoor;
   const secrets = inputs.secrets;
 
   return {
@@ -25,5 +27,11 @@ export function buildBoxxyEnv(
     NOSLOP_GITHUB_APP_ID: secrets.noslopApp.appID,
     NOSLOP_GITHUB_APP_PRIVATE_KEY: secrets.noslopApp.privateKey,
     NOSLOP_GITHUB_APP_INSTALLATION_ID: secrets.noslopApp.installationID,
+    ...(publicDoor === undefined
+      ? {}
+      : {
+          BOXXY_DOOR_PUBLIC_URL: `https://${publicDoor.hostname}`,
+          BOXXY_DOOR_PORT: String(boxxyDoorPort),
+        }),
   };
 }

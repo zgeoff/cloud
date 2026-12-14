@@ -84,6 +84,7 @@ const ingress = createIngress({
   filesRoute: workloads?.filesRoute,
   pepysRoute: workloads?.pepysRoute,
   pepysAPIRoute: workloads?.pepysAPIRoute,
+  boxxyDoorRoute: workloads?.boxxyDoorRoute,
 });
 
 export const tunnelToken = ingress.tunnelToken;
@@ -97,6 +98,7 @@ export const previewWebhookURL = ingress.previewWebhookURL;
 export const filesURL = ingress.filesURL;
 export const pepysWebhookURL = ingress.pepysWebhookURL;
 export const pepysAPIURL = ingress.pepysAPIURL;
+export const boxxyDoorURL = ingress.boxxyDoorURL;
 export const onePasswordConnectServiceURL = workloads?.onePasswordConnectServiceURL;
 export const atcGatewayServiceURL = workloads?.atcGatewayServiceURL;
 export const nixieURL = workloads?.nixieURL;

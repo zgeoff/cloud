@@ -1,5 +1,6 @@
 import type { Output } from '@pulumi/pulumi';
 import { buildATCTunnelIngresses } from './build-atc-tunnel-ingresses.ts';
+import { buildBoxxyDoorRoutes } from './build-boxxy-door-routes.ts';
 import { buildImpdMCPIngresses } from './build-impd-mcp-ingresses.ts';
 import { buildPepysAPIRoutes } from './build-pepys-api-routes.ts';
 import { buildPreviewWebhookRoute } from './build-preview-webhook-route.ts';
@@ -41,6 +42,7 @@ export interface TunnelRouteSpecs {
   readonly filesRecord?: TunnelRecordSpec;
   readonly pepysRecord?: TunnelRecordSpec;
   readonly pepysAPIRecord?: TunnelRecordSpec;
+  readonly boxxyDoorRecord?: TunnelRecordSpec;
   readonly atc?: SidecarTunnelSpec;
   readonly impdMCP?: SidecarTunnelSpec;
 }
@@ -51,6 +53,7 @@ interface ServiceRoutes {
   readonly files?: TunnelRoute | undefined;
   readonly pepys?: TunnelRoute | undefined;
   readonly pepysAPI?: SignInIngress | undefined;
+  readonly boxxyDoor?: SignInIngress | undefined;
   readonly impdMCP?: ImpdMCPIngress | undefined;
 }
 
@@ -62,6 +65,7 @@ export function buildTunnelRouteSpecs(
   const files = routes.files;
   const pepys = routes.pepys;
   const pepysAPI = routes.pepysAPI;
+  const boxxyDoor = routes.boxxyDoor;
   const impdMCP = routes.impdMCP;
   const previewWebhookRoute = buildPreviewWebhookRoute();
 
@@ -71,6 +75,7 @@ export function buildTunnelRouteSpecs(
       ...(files === undefined ? [] : [files]),
       ...(pepys === undefined ? [] : [pepys]),
       ...(pepysAPI === undefined ? [] : buildPepysAPIRoutes(pepysAPI.route, pepysAPI.access)),
+      ...(boxxyDoor === undefined ? [] : buildBoxxyDoorRoutes(boxxyDoor.route, boxxyDoor.access)),
     ]),
     previewWebhookRecord: { hostname: previewWebhookRoute.hostname, tunnelID: sharedTunnelID },
     ...(files === undefined
@@ -82,6 +87,9 @@ export function buildTunnelRouteSpecs(
     ...(pepysAPI === undefined
       ? {}
       : { pepysAPIRecord: { hostname: pepysAPI.route.hostname, tunnelID: sharedTunnelID } }),
+    ...(boxxyDoor === undefined
+      ? {}
+      : { boxxyDoorRecord: { hostname: boxxyDoor.route.hostname, tunnelID: sharedTunnelID } }),
     ...(gateway === undefined
       ? {}
       : {

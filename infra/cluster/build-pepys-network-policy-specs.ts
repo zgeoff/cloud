@@ -13,8 +13,8 @@ const boxxyServerPeer: NetworkPolicyPeer = {
   podSelector: { matchLabels: boxxyLabels },
 };
 
-// the shared tunnel's connector, which carries every public route of pepys
-const cloudflaredPeer: NetworkPolicyPeer = {
+// the shared tunnel's connector, which carries every public route of pepys and of the boxxy door
+export const cloudflaredPeer: NetworkPolicyPeer = {
   namespaceSelector: { matchLabels: { 'kubernetes.io/metadata.name': 'ingress' } },
   podSelector: { matchLabels: podLabels.cloudflared },
 };

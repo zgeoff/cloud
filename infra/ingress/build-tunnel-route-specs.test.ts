@@ -196,6 +196,46 @@ test("it routes the pepys API's paths to the API on the shared tunnel, browser p
   });
 });
 
+test("it routes the boxxy door's paths to the door on the shared tunnel, browser paths with Access, before the catch-all", () => {
+  const sharedTunnelID = output('11111111-1111-4111-8111-111111111111');
+  const teamName = output('example-team');
+  const audience = output('0123456789abcdef');
+
+  expect(
+    buildTunnelRouteSpecs(sharedTunnelID, {
+      boxxyDoor: {
+        route: {
+          hostname: 'boxxy.geoff.cloud',
+          service: 'http://boxxy-door.boxxy.svc.cluster.local:8092',
+        },
+        access: { teamName, audience },
+      },
+    }),
+  ).toStrictEqual({
+    sharedIngresses: [
+      {
+        hostname: 'preview-webhook.geoff.cloud',
+        path: '^/webhook$',
+        service: 'http://100.69.47.33:8418',
+      },
+      {
+        hostname: 'boxxy.geoff.cloud',
+        path: '^(?:/oauth2/authorize|/login|/enroll|/consent|/error)$',
+        service: 'http://boxxy-door.boxxy.svc.cluster.local:8092',
+        originRequest: { access: { required: true, teamName, audTags: [audience] } },
+      },
+      {
+        hostname: 'boxxy.geoff.cloud',
+        path: String.raw`^(?:/mcp|/oauth2/token|/oauth2/revoke|/\.well-known/oauth-authorization-server|/\.well-known/oauth-protected-resource|/\.well-known/oauth-protected-resource/mcp)$`,
+        service: 'http://boxxy-door.boxxy.svc.cluster.local:8092',
+      },
+      { service: 'http_status:404' },
+    ],
+    previewWebhookRecord: { hostname: 'preview-webhook.geoff.cloud', tunnelID: sharedTunnelID },
+    boxxyDoorRecord: { hostname: 'boxxy.geoff.cloud', tunnelID: sharedTunnelID },
+  });
+});
+
 test("it points impd's CNAME at its own tunnel and leaves the shared tunnel the preview webhook alone", () => {
   const sharedTunnelID = output('11111111-1111-4111-8111-111111111111');
   const impdTunnelID = output('33333333-3333-4333-8333-333333333333');

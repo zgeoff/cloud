@@ -150,6 +150,13 @@ interface BoxxyConfig {
 
   // the repos, as owner/name, that the merge job may write to and the agent may run in
   readonly repos: readonly string[];
+
+  // Set to serve the server's MCP tools on a public door, through the shared tunnel. While it is
+  // unset, the server has no public route.
+  readonly publicDoor?: {
+    // the public DNS name of the door's /mcp and OAuth paths
+    readonly hostname: string;
+  };
 }
 
 // a nightly restic backup of the boxxy store to its own repository in R2, run by the atc gateway's

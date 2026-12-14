@@ -56,3 +56,33 @@ test.each([
     NOSLOP_GITHUB_APP_INSTALLATION_ID: installationID,
   });
 });
+
+test('it sets the public door variables when stack config boxxy.publicDoor is set, and none when it is unset', () => {
+  const secrets = {
+    callerTokens: { owner: output('o'), leadAgent: output('l'), deploy: output('d') },
+    claudeToken: output('c'),
+    githubApp: { appID: output('1'), privateKey: output('k') },
+    pathsToken: output('p'),
+    atcToken: output('a'),
+    pepysToken: output('q'),
+    noslopApp: { appID: output('2'), privateKey: output('nk'), installationID: output('3') },
+  };
+
+  const base = {
+    image: 'ghcr.io/zgeoff/cloud-boxxy:0123456@sha256:abc',
+    tailnetHostname: 'boxxy-api.geoff.cloud',
+    repos: ['acme/widgets'],
+  };
+
+  const open = buildBoxxyEnv(
+    { config: { ...base, publicDoor: { hostname: 'boxxy.geoff.cloud' } }, secrets },
+    false,
+  );
+
+  const closed = buildBoxxyEnv({ config: base, secrets }, false);
+
+  expect({
+    open: [open['BOXXY_DOOR_PUBLIC_URL'], open['BOXXY_DOOR_PORT']],
+    closed: Object.keys(closed).filter((name) => name.startsWith('BOXXY_DOOR_')),
+  }).toStrictEqual({ open: ['https://boxxy.geoff.cloud', '8092'], closed: [] });
+});
