@@ -72,12 +72,13 @@ setup() {
   tree="$BATS_TEST_TMPDIR"
 }
 
-# activate_call <commit> [<host>]: the activation call that the ssh stand-in logs, for the built
-# system and the host, which is root@geoffcloud by default. The script is on stdin, not in the call. The gaps are what a line continuation inside the double-quoted
-# command leaves.
+# activate_call <commit> [<host> [<expected commit>]]: the activation call that the ssh stand-in
+# logs, for the built system and the host, which is root@geoffcloud by default, with the commit that
+# origin's deployed/host tag named when the switch started, none by default. The script is on
+# stdin, not in the call.
 activate_call() {
   local built=/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
-  jq -cn --arg command "NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE   -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK --collect --no-ask-password --wait --pipe --quiet   --service-type=exec --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service   bash -c \"\$(cat)\" activate-system '$built' '$1' ''" --arg host "${2:-root@geoffcloud}" \
+  jq -cn --arg command "script=\"\$(cat)\"; since=\"\$(date +%s)\"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK --collect --no-ask-password --wait --quiet --service-type=exec --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system '$built' '$1' '${3:-}'; status=\$?; journalctl --sync; journalctl -q -o cat --since \"@\$since\" _SYSTEMD_UNIT=switch-geoffcloud.service >&2; exit \"\$status\"" --arg host "${2:-root@geoffcloud}" \
     '["ssh","-o","BatchMode=yes",$host,$command]'
 }
 
@@ -280,7 +281,7 @@ EOF
 To $tree/origin.git
  ! [remote rejected] $commit -> deployed/host (pre-receive hook declined)
 error: failed to push some refs to '$tree/origin.git'
-root@geoffcloud runs ${commit:0:7}, but deployed/host did not move; move it with \`git push --force origin $commit:refs/tags/deployed/host\`
+root@geoffcloud runs ${commit:0:7}, but deployed/host did not move from $earlier; check that no newer switch moved it, then move it with \`git push --force origin $commit:refs/tags/deployed/host\`
 EOF
   assert_output - << EOF
 == atc 2.26.2 on the host, 2.27.0 in the gateway
@@ -300,6 +301,190 @@ EOF
 
   git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
   run -0 diff - "$tree/deployed-host" <<< "$earlier"
+}
+
+@test "it hands the host's lock the commit deployed host named before the build" {
+  local commit earlier
+  setup_test "$tree"
+  earlier="$(git -C "$tree/clone" rev-parse HEAD)"
+  git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
+  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
+  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
+  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" push -q origin main
+  commit="$(git -C "$tree/clone" rev-parse HEAD)"
+
+  run -0 --separate-stderr env -C "$tree/clone" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
+    TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" \
+    STUB_BUILD_SAW="$tree/build-saw" STUB_GATEWAY_IMAGES=ghcr.io/zgeoff/atc-gateway:2.27.0 \
+    STUB_NIXIE_IMAGES=ghcr.io/zgeoff/nixie:0.31.4 STUB_NIXIE_REPORTS="$nixie_ready" \
+    STUB_BUILD_OUT=/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test \
+    STUB_CURRENT=/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test \
+    bash scripts/switch-geoffcloud.sh
+
+  refute_stderr
+  assert_output - << EOF
+== atc 2.26.2 on the host, 2.27.0 in the gateway
+== impd 3.4.0 on the host, nixie 0.31.4 (imp-client 3.2.1) in the cluster
+$kinds_line
+== build ${commit:0:7}
+built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
+== copy to root@geoffcloud
+== atc 2.26.2 on the host, 2.27.0 in the gateway
+== impd 3.4.0 on the host, nixie 0.31.4 (imp-client 3.2.1) in the cluster
+== switch root@geoffcloud
+== root@geoffcloud runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
+== nixie ready: store, imp_host
+== impd reports no bad artifact
+== root@geoffcloud configures no hugetlb pool
+== deployed/host moved to $commit
+EOF
+  sed -E "s|$tree/tmp/tmp\.[A-Za-z0-9]+|SNAPSHOT|" "$tree/calls" > "$tree/calls-masked"
+  run -0 diff - "$tree/calls-masked" << EOF
+["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'"]
+["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'"]
+$nixie_lock_call
+$kinds_calls
+["docker","run","--rm","--network","host","-v","geoffcloud-nix-store:/nix","-v","SNAPSHOT:/src:ro","-w","/src","$NIX_IMAGE","nix","--extra-experimental-features","nix-command flakes","build","--no-link","--print-out-paths","path:.?dir=nixos#nixosConfigurations.geoffcloud.config.system.build.toplevel"]
+["docker","run","--rm","--network","host","-v","geoffcloud-nix-store:/nix","-v","$tree/home/.ssh/known_hosts:/root/.ssh/known_hosts:ro","-e","NIX_SSHOPTS=-o BatchMode=yes","$NIX_IMAGE","nix","--extra-experimental-features","nix-command","copy","--to","ssh://root@geoffcloud","/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test"]
+$dry_activate_call
+["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'"]
+["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'"]
+$nixie_lock_call
+$(activate_call "$commit" root@geoffcloud "$earlier")
+["ssh","-o","BatchMode=yes","root@geoffcloud","readlink","/run/current-system"]
+["ssh","-o","BatchMode=yes","root@geoffcloud","systemctl","--failed","--no-legend","--plain"]
+$nixie_ready_call
+$images_call
+$pool_call
+EOF
+  git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
+  run -0 diff - "$tree/deployed-host" <<< "$commit"
+}
+
+@test "it fails with the host's refusal and how to get past it when the host records another commit" {
+  local commit earlier
+  setup_test "$tree"
+  earlier="$(git -C "$tree/clone" rev-parse HEAD)"
+  git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
+  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
+  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
+  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" push -q origin main
+  commit="$(git -C "$tree/clone" rev-parse HEAD)"
+
+  run -70 --separate-stderr env -C "$tree/clone" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
+    TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" \
+    STUB_BUILD_SAW="$tree/build-saw" STUB_GATEWAY_IMAGES=ghcr.io/zgeoff/atc-gateway:2.27.0 \
+    STUB_NIXIE_IMAGES=ghcr.io/zgeoff/nixie:0.31.4 STUB_NIXIE_REPORTS="$nixie_ready" \
+    STUB_BUILD_OUT=/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test \
+    STUB_CURRENT=/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test \
+    STUB_ACTIVATE_REFUSED=70 bash scripts/switch-geoffcloud.sh
+
+  assert_stderr - << 'EOF'
+refused: the host rejected the switch
+the host records another commit for its running system than deployed/host; when the host runs the tag's commit, record it, or move the tag to the commit the host records, then switch again (docs/runbooks/host-switches.md)
+EOF
+  assert_output - << EOF
+== atc 2.26.2 on the host, 2.27.0 in the gateway
+== impd 3.4.0 on the host, nixie 0.31.4 (imp-client 3.2.1) in the cluster
+$kinds_line
+== build ${commit:0:7}
+built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
+== copy to root@geoffcloud
+== atc 2.26.2 on the host, 2.27.0 in the gateway
+== impd 3.4.0 on the host, nixie 0.31.4 (imp-client 3.2.1) in the cluster
+== switch root@geoffcloud
+EOF
+  sed -E "s|$tree/tmp/tmp\.[A-Za-z0-9]+|SNAPSHOT|" "$tree/calls" > "$tree/calls-masked"
+  run -0 diff - "$tree/calls-masked" << EOF
+["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'"]
+["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'"]
+$nixie_lock_call
+$kinds_calls
+["docker","run","--rm","--network","host","-v","geoffcloud-nix-store:/nix","-v","SNAPSHOT:/src:ro","-w","/src","$NIX_IMAGE","nix","--extra-experimental-features","nix-command flakes","build","--no-link","--print-out-paths","path:.?dir=nixos#nixosConfigurations.geoffcloud.config.system.build.toplevel"]
+["docker","run","--rm","--network","host","-v","geoffcloud-nix-store:/nix","-v","$tree/home/.ssh/known_hosts:/root/.ssh/known_hosts:ro","-e","NIX_SSHOPTS=-o BatchMode=yes","$NIX_IMAGE","nix","--extra-experimental-features","nix-command","copy","--to","ssh://root@geoffcloud","/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test"]
+$dry_activate_call
+["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'"]
+["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'"]
+$nixie_lock_call
+$(activate_call "$commit" root@geoffcloud "$earlier")
+EOF
+  git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
+  run -0 diff - "$tree/deployed-host" <<< "$earlier"
+}
+
+@test "it leaves a tag that a newer switch moved during the activation, and fails" {
+  local commit earlier newer
+  setup_test "$tree"
+  earlier="$(git -C "$tree/clone" rev-parse HEAD)"
+  git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
+  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
+  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
+  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" push -q origin main
+  commit="$(git -C "$tree/clone" rev-parse HEAD)"
+  git -C "$tree/clone" commit -q --allow-empty -m 'a newer commit that a switch-host run switched'
+  newer="$(git -C "$tree/clone" rev-parse HEAD)"
+  git -C "$tree/clone" push -q origin "$newer:refs/heads/newer"
+  git -C "$tree/clone" reset -q --hard "$commit"
+
+  run -1 --separate-stderr env -C "$tree/clone" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
+    TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" \
+    STUB_BUILD_SAW="$tree/build-saw" STUB_GATEWAY_IMAGES=ghcr.io/zgeoff/atc-gateway:2.27.0 \
+    STUB_NIXIE_IMAGES=ghcr.io/zgeoff/nixie:0.31.4 STUB_NIXIE_REPORTS="$nixie_ready" \
+    STUB_BUILD_OUT=/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test \
+    STUB_CURRENT=/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test \
+    STUB_ACTIVATE_MOVES_TAG="$tree/origin.git $newer" bash scripts/switch-geoffcloud.sh
+
+  assert_stderr - << EOF
+To $tree/origin.git
+ ! [rejected]        $commit -> deployed/host (stale info)
+error: failed to push some refs to '$tree/origin.git'
+root@geoffcloud runs ${commit:0:7}, but deployed/host did not move from $earlier; check that no newer switch moved it, then move it with \`git push --force origin $commit:refs/tags/deployed/host\`
+EOF
+  assert_output - << EOF
+== atc 2.26.2 on the host, 2.27.0 in the gateway
+== impd 3.4.0 on the host, nixie 0.31.4 (imp-client 3.2.1) in the cluster
+$kinds_line
+== build ${commit:0:7}
+built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
+== copy to root@geoffcloud
+== atc 2.26.2 on the host, 2.27.0 in the gateway
+== impd 3.4.0 on the host, nixie 0.31.4 (imp-client 3.2.1) in the cluster
+== switch root@geoffcloud
+== root@geoffcloud runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
+== nixie ready: store, imp_host
+== impd reports no bad artifact
+== root@geoffcloud configures no hugetlb pool
+EOF
+  sed -E "s|$tree/tmp/tmp\.[A-Za-z0-9]+|SNAPSHOT|" "$tree/calls" > "$tree/calls-masked"
+  run -0 diff - "$tree/calls-masked" << EOF
+["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'"]
+["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'"]
+$nixie_lock_call
+$kinds_calls
+["docker","run","--rm","--network","host","-v","geoffcloud-nix-store:/nix","-v","SNAPSHOT:/src:ro","-w","/src","$NIX_IMAGE","nix","--extra-experimental-features","nix-command flakes","build","--no-link","--print-out-paths","path:.?dir=nixos#nixosConfigurations.geoffcloud.config.system.build.toplevel"]
+["docker","run","--rm","--network","host","-v","geoffcloud-nix-store:/nix","-v","$tree/home/.ssh/known_hosts:/root/.ssh/known_hosts:ro","-e","NIX_SSHOPTS=-o BatchMode=yes","$NIX_IMAGE","nix","--extra-experimental-features","nix-command","copy","--to","ssh://root@geoffcloud","/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test"]
+$dry_activate_call
+["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'"]
+["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'"]
+$nixie_lock_call
+$(activate_call "$commit" root@geoffcloud "$earlier")
+["ssh","-o","BatchMode=yes","root@geoffcloud","readlink","/run/current-system"]
+["ssh","-o","BatchMode=yes","root@geoffcloud","systemctl","--failed","--no-legend","--plain"]
+$nixie_ready_call
+$images_call
+$pool_call
+EOF
+  git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
+  run -0 diff - "$tree/deployed-host" <<< "$newer"
 }
 
 @test "it prints the failed units the host reports after the switch" {
@@ -1438,7 +1623,7 @@ $imps_call
 $pages_call
 ["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host impz stop anvil"]
 ["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host impz stop teapot"]
-$(activate_call "$commit")
+$(activate_call "$commit" root@geoffcloud "$earlier")
 $pool_call
 EOF
   git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
@@ -1493,7 +1678,7 @@ $dry_activate_call
 ["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'"]
 ["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'"]
 $nixie_lock_call
-$(activate_call "$commit")
+$(activate_call "$commit" root@geoffcloud "$earlier")
 ["ssh","-o","BatchMode=yes","root@geoffcloud","readlink","/run/current-system"]
 ["ssh","-o","BatchMode=yes","root@geoffcloud","systemctl","--failed","--no-legend","--plain"]
 $(for _ in $(seq 1 30); do printf '%s\n' "$nixie_ready_call"; done)
@@ -2072,6 +2257,8 @@ EOF
 
   assert_stderr - << EOF
 warning: the following units failed: atc-daemon.service
+× atc-daemon.service - atc daemon
+     Active: failed (Result: exit-code)
 EOF
   assert_output - << EOF
 == atc 2.26.2 on the host, 2.27.0 in the gateway
@@ -2083,8 +2270,6 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == atc 2.26.2 on the host, 2.27.0 in the gateway
 == impd 3.4.0 on the host, nixie 0.31.4 (imp-client 3.2.1) in the cluster
 == switch root@geoffcloud
-× atc-daemon.service - atc daemon
-     Active: failed (Result: exit-code)
 EOF
 
   sed -E "s|$tree/tmp/tmp\.[A-Za-z0-9]+|SNAPSHOT|" "$tree/calls" > "$tree/calls-masked"
@@ -2099,7 +2284,7 @@ $dry_activate_call
 ["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'"]
 ["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'"]
 $nixie_lock_call
-$(activate_call "$commit")
+$(activate_call "$commit" root@geoffcloud "$earlier")
 EOF
   git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
   run -0 diff - "$tree/deployed-host" <<< "$earlier"
@@ -2207,7 +2392,7 @@ $dry_activate_call
 ["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'"]
 ["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'"]
 $nixie_lock_call
-$(activate_call "$commit")
+$(activate_call "$commit" root@geoffcloud "$earlier")
 ["ssh","-o","BatchMode=yes","root@geoffcloud","readlink","/run/current-system"]
 EOF
   git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"

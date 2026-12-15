@@ -21,7 +21,7 @@
 #
 # It exits 75 without waiting when another switch holds the lock, and with the failure's status
 # when a step fails. A failed run alerts from the host (nixos/modules/switch-alert.nix). With no
-# expected commit, as for the owner's switch, step 1 is skipped. A wrong argument count is a usage
+# expected commit, as when origin has no deployed/host tag, step 1 is skipped. A wrong argument count is a usage
 # error (exit 2).
 #
 # Inputs, set by the unit's environment or the defaults: STATE_DIR (/var/lib/host-build-lag),

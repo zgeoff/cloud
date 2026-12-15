@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # create_stub_nixos_ssh <bin>: writes <bin>/ssh, a stand-in for ssh to the NixOS host that
 # switch-geoffcloud.sh switches. It logs each call's argv as a JSON line to STUB_LOG and
-# answers the seventeen remote commands the switch runs:
+# answers the eighteen remote commands the switch runs:
 #
 # - the kubectl query for the atc gateway pods' images: prints STUB_GATEWAY_IMAGES (images
 #   separated by spaces, as jsonpath joins an `[*]` list) with no newline, as kubectl's jsonpath
@@ -23,14 +23,20 @@
 #   or with STUB_DRY_ACTIVATE_LOCKED fails as switch-to-configuration-ng does while another
 #   switch holds its lock: "Could not acquire lock" on stderr and exit 11;
 # - the activation, the systemd-run of host/activate-system.sh under the unit switch-geoffcloud,
-#   whose script arrives on stdin and is saved to STUB_LOG with ".activate" appended: prints
-#   nothing, or with STUB_ACTIVATE_REFUSED (the exit status, 70 for a stale record and 75 for a
-#   held lock) fails as that script does, with its "refused: …" line on stderr, or with
-#   STUB_ACTIVATE_FAILED_UNITS (unit names separated by spaces) fails as
-#   switch-to-configuration-ng does when units failed: "warning: the following units
-#   failed: <units>" on stderr, the units sorted by their lower-case names and joined with
-#   ", "; then STUB_ACTIVATE_STATUS, the `systemctl status` text of those units, on stdout,
-#   when set; then exit 4, which systemd-run --wait --pipe passes back;
+#   whose script arrives on stdin and is saved to STUB_LOG with ".activate" appended. The unit
+#   writes to the host's journal, and the session prints the unit's journal lines on stderr, so
+#   every line below is on stderr. It prints nothing, or with STUB_ACTIVATE_REFUSED (the exit
+#   status, 70 for a stale record and 75 for a held lock) fails as that script does, with its
+#   "refused: …" line, or with STUB_ACTIVATE_FAILED_UNITS (unit names separated by spaces) fails
+#   as switch-to-configuration-ng does when units failed: "warning: the following units failed:
+#   <units>", the units sorted by their lower-case names and joined with ", "; then
+#   STUB_ACTIVATE_STATUS, the `systemctl status` text of those units, when set; then exit 4, which
+#   systemd-run --wait passes back. With STUB_ACTIVATE_MOVES_TAG ("<bare repository> <commit>") it
+#   first points that repository's deployed/host tag at the commit, as a switch-host run that
+#   finished meanwhile would;
+# - `systemctl show -p LoadState --value switch-geoffcloud-alert.service`: prints
+#   STUB_ALERT_LOAD_STATE, and `loaded` when that is unset; systemd prints `not-found` for a unit
+#   with no file;
 # - `bash -s -- <system>`, host/read-system-manifest.sh on stdin: prints the file that
 #   STUB_MANIFEST_RUNNING names for /run/current-system and STUB_MANIFEST_NEW for a store path,
 #   and one default manifest for either when it is unset, or with STUB_MANIFEST_FAILED fails as
@@ -41,8 +47,11 @@
 #   "<destination>: Permission denied (publickey)." on stderr and exit 255, the form of the fatal
 #   that OpenSSH's sshconnect2.c prints, "%s@%s: Permission denied (%s).", with the host's name;
 #   not run against a real sshd;
-# - `df -B1 --output=avail /`: prints df's "Avail" header line, then STUB_ROOT_FREE, the free
-#   bytes, and 107374182400 when that is unset;
+# - `df -B1 --output=target,avail / /boot`: prints df's "Mounted on" and "Avail" header line, then
+#   `/` with STUB_ROOT_FREE, the free bytes, 107374182400 when that is unset, then STUB_BOOT_TARGET
+#   (/boot when unset; `/` stands for an unmounted /boot, which df reports as the root file system)
+#   with STUB_BOOT_FREE, 805306368 when that is unset, each line padded with spaces as df pads its
+#   columns;
 # - `readlink /run/current-system`: prints STUB_CURRENT, or with STUB_SSH_DROP_AT_READLINK
 #   drops the connection as OpenSSH reports a closed session (exit 255);
 # - `systemctl --failed --no-legend --plain`: prints STUB_FAILED_UNITS, or with
@@ -165,8 +174,12 @@ case "${*:4}" in
     fi
     printf '%s\n' "${STUB_DRY_ACTIVATE:-would activate the configuration...}" >&2
     ;;
-  "NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH "*"--unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service"*)
+  'script="$(cat)"; since="$(date +%s)"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH '*'--unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c "$script" activate-system '*)
     cat > "$STUB_LOG.activate"
+    if [ -n "${STUB_ACTIVATE_MOVES_TAG:-}" ]; then
+      read -r tag_repo tag_commit <<< "$STUB_ACTIVATE_MOVES_TAG"
+      git --git-dir="$tag_repo" update-ref refs/tags/deployed/host "$tag_commit"
+    fi
     if [ -n "${STUB_ACTIVATE_REFUSED:-}" ]; then
       echo "refused: the host rejected the switch" >&2
       exit "$STUB_ACTIVATE_REFUSED"
@@ -176,9 +189,12 @@ case "${*:4}" in
       sorted="$(for unit in "${failed[@]}"; do printf '%s\t%s\n' "${unit,,}" "$unit"; done |
         LC_ALL=C sort -s -t $'\t' -k1,1 | cut -f2 | paste -sd, - | sed 's/,/, /g')"
       echo "warning: the following units failed: $sorted" >&2
-      if [ -n "${STUB_ACTIVATE_STATUS:-}" ]; then printf '%s\n' "$STUB_ACTIVATE_STATUS"; fi
+      if [ -n "${STUB_ACTIVATE_STATUS:-}" ]; then printf '%s\n' "$STUB_ACTIVATE_STATUS" >&2; fi
       exit 4
     fi
+    ;;
+  "systemctl show -p LoadState --value switch-geoffcloud-alert.service")
+    printf '%s\n' "${STUB_ALERT_LOAD_STATE:-loaded}"
     ;;
   "bash -s -- /run/current-system"|"bash -s -- '/nix/store/"*"'")
     cat > /dev/null
@@ -211,8 +227,9 @@ MANIFEST
       exit 255
     fi
     ;;
-  "df -B1 --output=avail /")
-    printf 'Avail\n%s\n' "${STUB_ROOT_FREE:-107374182400}"
+  "df -B1 --output=target,avail / /boot")
+    printf 'Mounted on        Avail\n/          %s\n%-10s %s\n' "${STUB_ROOT_FREE:-107374182400}" \
+      "${STUB_BOOT_TARGET:-/boot}" "${STUB_BOOT_FREE:-805306368}"
     ;;
   "readlink /run/current-system")
     if [ -n "${STUB_SSH_DROP_AT_READLINK:-}" ]; then

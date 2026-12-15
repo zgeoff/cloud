@@ -39,14 +39,16 @@
 # The unattended switch takes the commit to build and the commit the deployed/host tag held when
 # the job started. It builds from the same `git archive` snapshot, and it turns every warning above
 # into a hold, and holds further when: the commits since the host's commit move the imp pin or touch
-# the disk layout (check-switch-sources.sh), the root file system has less free space than the
-# closure needs, the copied system's dry-activate output cannot be read or would stop or restart a
-# unit outside the allowlist (check-switch-plan.sh), or the new system differs from the running one
-# in kernel, initrd, kernel parameters, huge page pool, sshd, Tailscale or nftables
-# (compare-system-manifests.sh). It never stops guests, and it never moves the tag: the job does,
-# with the deploy tag app's token. Every switch, the operator's included, activates under a
-# host-side lock (host/activate-system.sh), and the unattended one refuses when the host records
-# another commit for its running system than the tag held. A failed activation alerts from the host.
+# the disk layout (check-switch-sources.sh), the host has no switch alert unit loaded, the root file
+# system has less free space than the closure needs or /boot less than its floor, the copied
+# system's dry-activate output cannot be read or would stop, restart or reload a unit outside the
+# allowlist (check-switch-plan.sh), or the new system differs from the running one in boot, mounts,
+# activation script, huge page pool, sshd, Tailscale or nftables (compare-system-manifests.sh). It
+# never stops guests, and it never moves the tag: the job does, with the deploy tag app's token.
+# Every switch activates under a host-side lock (host/activate-system.sh), and refuses when the host
+# records another commit for its running system than the tag held when the switch started. The
+# operator's switch reads the tag before its build and moves it with a lease on that value, so a
+# slow switch by hand never undoes a newer switch-host run. A failed activation alerts from the host.
 # The switch runs only after the build exits 0: a failed build stops the script before anything
 # reaches the host. The build reads a `git archive` snapshot of the checked commit, not the working
 # tree, so an edit made while the script runs changes nothing. The snapshot's root is the flake's
@@ -63,6 +65,7 @@ stop_ordinary_page_imps=
 unattended=
 revision=
 recorded_commit=
+tag_value=
 host="${GEOFFCLOUD_HOST:-root@geoffcloud}"
 usage="usage: switch-geoffcloud.sh [--build-only | --stop-ordinary-page-imps | --unattended <revision> <deployed/host commit>]"
 
@@ -121,6 +124,20 @@ require_clean_main() {
     exit 1
   fi
   verified_commit="$head"
+  read_deployed_host
+}
+
+# Sets tag_value, the value of origin's deployed/host tag ref, and recorded_commit, the commit it
+# names, both empty when origin has no such tag. The operator's switch reads them before its build:
+# the host's lock then refuses the activation when the host records another commit than the tag,
+# so a slow build never replaces the system of a newer switch, and the tag push is a lease on
+# tag_value. ls-remote prints a "^{}" line with the commit after an annotated tag's own line.
+read_deployed_host() {
+  local refs
+  refs="$(git -C "$repo" ls-remote origin refs/tags/deployed/host 'refs/tags/deployed/host^{}')"
+  tag_value="$(awk '$2 == "refs/tags/deployed/host" { print $1 }' <<< "$refs")"
+  recorded_commit="$(awk '$2 == "refs/tags/deployed/host^{}" { print $1 }' <<< "$refs")"
+  recorded_commit="${recorded_commit:-$tag_value}"
 }
 
 # Sets verified_commit for the unattended switch: the commit the Main run tested, which must be on
@@ -271,25 +288,55 @@ check_system_manifests() {
 }
 
 # The copy adds at most the closure to the host's root file system, and the activation then writes
-# the generation's boot files and the journal. The floor is the closure's size plus 2 GiB for those,
-# so a copy never fills the disk that sshd and the journal need. `nix path-info -S` prints the path, a
-# tab and the closure's bytes padded with spaces to 11 columns, as the pinned image's nix 2.35.2
-# printed it on 2026-12-16.
+# the generation's boot files and the journal. The root floor is the closure's size plus 2 GiB for
+# those, so a copy never fills the disk that sshd and the journal need. `nix path-info -S` prints the
+# path, a tab and the closure's bytes padded with spaces to 11 columns, as the pinned image's nix
+# 2.35.2 printed it on 2026-12-16.
+# /boot is its own 1 GiB vfat file system (nixos/hosts/geoffcloud/disko.nix), which systemd-boot's
+# installer writes during the activation, after the profile moved. The unattended switch holds a new
+# kernel or initrd, so its install writes only a loader entry and the systemd-boot binary, each under
+# 1 MiB; the 128 MiB floor also leaves room for one kernel and initrd pair, so the owner's next switch
+# that brings one never fills /boot halfway through an install. df names /boot's own mount point
+# only while /boot is mounted, so a /boot that reads as / holds too.
 check_free_space() {
-  local closure free headroom=$((2 * 1024 * 1024 * 1024))
+  local closure root_target root_free boot_target boot_free headroom=$((2 * 1024 * 1024 * 1024))
+  local boot_floor=$((128 * 1024 * 1024)) usage
   closure="$(docker run --rm --network host -v geoffcloud-nix-store:/nix "$NIX_IMAGE" nix \
     --extra-experimental-features "nix-command flakes" path-info -S "$built" | cut -f2 | tr -d ' ')" || return
   if [[ ! "$closure" =~ ^[0-9]+$ ]]; then
     echo "nix path-info printed no closure size: $closure" >&2
     return 1
   fi
-  free="$(ssh -o BatchMode=yes "$host" "df -B1 --output=avail /" | tail -n 1 | tr -d ' ')" || return
-  if [[ ! "$free" =~ ^[0-9]+$ ]]; then
-    echo "df printed no free space: $free" >&2
+  usage="$(ssh -o BatchMode=yes "$host" "df -B1 --output=target,avail / /boot")" || return
+  { read -r _ && read -r root_target root_free && read -r boot_target boot_free; } <<< "$usage" || true
+  if [ "${root_target:-}" != / ] || [[ ! "${root_free:-}" =~ ^[0-9]+$ ]] ||
+    [[ ! "${boot_free:-}" =~ ^[0-9]+$ ]]; then
+    echo "df printed no free space for / and /boot: $usage" >&2
     return 1
   fi
-  if [ "$free" -lt $((closure + headroom)) ]; then
-    echo "the host's root file system has $free bytes free, less than the closure's $closure bytes and 2 GiB of headroom" >&2
+  if [ "$boot_target" != /boot ]; then
+    echo "the host has no /boot file system mounted (df reads /boot as $boot_target)" >&2
+    return 1
+  fi
+  if [ "$root_free" -lt $((closure + headroom)) ]; then
+    echo "the host's root file system has $root_free bytes free, less than the closure's $closure bytes and 2 GiB of headroom" >&2
+    return 1
+  fi
+  if [ "$boot_free" -lt "$boot_floor" ]; then
+    echo "the host's /boot has $boot_free bytes free, less than its floor of $boot_floor bytes; remove old generations with nix-collect-garbage -d and switch by hand" >&2
+    return 1
+  fi
+}
+
+# A failed unattended activation alerts from the host through the unit that
+# nixos/modules/switch-alert.nix adds. A host that runs a system from before that module has no such
+# unit, so the switch holds until the owner switches once by hand and the running system has it.
+check_switch_alert() {
+  local state
+  state="$(ssh -o BatchMode=yes "$host" "systemctl show -p LoadState --value switch-geoffcloud-alert.service")" || return
+  state="${state%$'\r'}"
+  if [ "$state" != loaded ]; then
+    echo "the host has no switch-geoffcloud-alert unit loaded (LoadState ${state:-empty}), so a failed activation would not alert; switch by hand once to install it (docs/runbooks/prod-apply.md#set-up-the-host-switch-identity)" >&2
     return 1
   fi
 }
@@ -310,6 +357,7 @@ if [[ "$mode" == switch ]]; then
   # what the owner prepares by hand before a switch (imp's pin, the disk layout), read from git
   if [ -n "$unattended" ]; then
     hold_on_failure bash "$(dirname "${BASH_SOURCE[0]}")/check-switch-sources.sh" "$recorded_commit" "$commit"
+    hold_on_failure check_switch_alert
   fi
   check_compatibility check_gateway_major
   check_compatibility check_nixie_impd_major
@@ -368,14 +416,28 @@ if [ -n "$stop_ordinary_page_imps" ]; then
   bash "$(dirname "${BASH_SOURCE[0]}")/stop-ordinary-page-imps.sh" "$host"
 fi
 echo "== switch $host"
-# The script travels on ssh's stdin, which the host's shell reads whole before systemd-run starts,
-# so a lost connection leaves the unit to finish. PATH reaches the unit, which runs nix-env and
-# flock. OnFailure runs the alert, which reaches the owner when the runner is gone.
-ssh -o BatchMode=yes "$host" "NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE \
-  -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK --collect --no-ask-password --wait --pipe --quiet \
-  --service-type=exec --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service \
-  bash -c \"\$(cat)\" activate-system '$built' '$commit' '$recorded_commit'" \
-  < "$(dirname "${BASH_SOURCE[0]}")/host/activate-system.sh"
+# The script travels on ssh's stdin, which the host's shell reads whole before systemd-run starts.
+# The unit writes its output to the host's journal, never to the ssh session, so a lost connection
+# leaves it to finish: with --pipe, a closed session would end its next write with a broken pipe
+# partway through the activation. systemd-run --wait returns the unit's exit status; then the
+# session prints the unit's own journal lines since it started, on stderr, and exits with that
+# status. PATH reaches the unit, which runs nix-env and flock. OnFailure runs the alert, which
+# reaches the owner when the runner is gone.
+activate_status=0
+ssh -o BatchMode=yes "$host" "script=\"\$(cat)\"; since=\"\$(date +%s)\"; NIXOS_INSTALL_BOOTLOADER=0 \
+systemd-run -E PATH -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK --collect \
+--no-ask-password --wait --quiet --service-type=exec --unit=switch-geoffcloud \
+-p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system '$built' '$commit' \
+'$recorded_commit'; status=\$?; journalctl --sync; journalctl -q -o cat --since \"@\$since\" \
+_SYSTEMD_UNIT=switch-geoffcloud.service >&2; exit \"\$status\"" \
+  < "$(dirname "${BASH_SOURCE[0]}")/host/activate-system.sh" || activate_status=$?
+if [ "$activate_status" != 0 ]; then
+  # the host's lock refused the activation (host/activate-system.sh)
+  if [ "$activate_status" = 70 ] && [ -z "$unattended" ]; then
+    echo "the host records another commit for its running system than deployed/host; when the host runs the tag's commit, record it, or move the tag to the commit the host records, then switch again (docs/runbooks/host-switches.md)" >&2
+  fi
+  exit "$activate_status"
+fi
 
 current="$(ssh -o BatchMode=yes "$host" readlink /run/current-system)"
 if [[ "$current" != "$built" ]]; then
@@ -394,14 +456,17 @@ if [ -n "$unattended" ]; then
   exit 0
 fi
 
-# The tag records the commit the host runs, and the last activation decides that, so the push forces
-# the tag even when an earlier switch left it on a later commit. A failed push fails the switch with
-# git's exit code and the command that moves the tag by hand, because the host runs the commit.
+# The tag records the commit the host runs, and this activation decides that, so the push moves the
+# tag even when it names a later commit. The push is a lease on the value the switch read before its
+# build, like the switch-host job's (move-deployed-host.sh): when a switch-host run moved the tag
+# since, the push fails rather than undo it. A failed push fails the switch with git's exit code and
+# the command that moves the tag by hand, because the host runs the commit.
 push_status=0
-git -C "$repo" push -q --force origin "$commit:refs/tags/deployed/host" || push_status=$?
+git -C "$repo" push -q --force-with-lease="refs/tags/deployed/host:$tag_value" origin \
+  "$commit:refs/tags/deployed/host" || push_status=$?
 if [[ "$push_status" != 0 ]]; then
-  echo "$host runs ${commit:0:7}, but deployed/host did not move; move it with" \
-    "\`git push --force origin $commit:refs/tags/deployed/host\`" >&2
+  echo "$host runs ${commit:0:7}, but deployed/host did not move from ${tag_value:-no tag}; check that no" \
+    "newer switch moved it, then move it with \`git push --force origin $commit:refs/tags/deployed/host\`" >&2
   exit "$push_status"
 fi
 echo "== deployed/host moved to $commit"

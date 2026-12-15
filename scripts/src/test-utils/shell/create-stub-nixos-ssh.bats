@@ -25,7 +25,7 @@ setup() {
   umask 022
   tree="$BATS_TEST_TMPDIR"
   # the activation the switch sends: the script arrives on stdin, so the command holds only its arguments
-  activate_command="NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c \"\$(cat)\" activate-system '/nix/store/x' 'abc' ''"
+  activate_command="script=\"\$(cat)\"; since=\"\$(date +%s)\"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system '/nix/store/x' 'abc' ''; status=\$?; exit \"\$status\""
   activate_call="$(jq -cn --arg command "$activate_command" '["ssh","-o","BatchMode=yes","root@geoffcloud",$command]')"
 }
 
@@ -111,11 +111,12 @@ CALLS
     ssh -o BatchMode=yes root@geoffcloud \
     "$activate_command" <<< "echo activate"
 
-  assert_output - << 'OUT'
+  refute_output
+  assert_stderr - << 'OUT'
+warning: the following units failed: alloy.service, Atc-daemon.service, zram.service
 × alloy.service - Alloy
      Active: failed (Result: exit-code)
 OUT
-  assert_stderr 'warning: the following units failed: alloy.service, Atc-daemon.service, zram.service'
   diff - "$tree/calls" <<< "$activate_call"
 }
 
@@ -127,6 +128,42 @@ OUT
 
   refute_output
   assert_stderr 'refused: the host rejected the switch'
+  diff - "$tree/calls" <<< "$activate_call"
+  diff - "$tree/calls.activate" <<< "echo activate"
+}
+
+@test "it moves the named repository's deployed host tag during the activation" {
+  local first second
+  setup_test "$tree"
+  git init -q --bare "$tree/origin.git"
+  git -C "$tree/origin.git" config maintenance.auto false
+  first="$(git -C "$tree/origin.git" -c user.name=test -c user.email=test@example.invalid commit-tree \
+    "$(git -C "$tree/origin.git" hash-object -t tree -w /dev/null)" -m first)"
+  second="$(git -C "$tree/origin.git" -c user.name=test -c user.email=test@example.invalid commit-tree \
+    "$(git -C "$tree/origin.git" hash-object -t tree -w /dev/null)" -p "$first" -m second)"
+  git -C "$tree/origin.git" update-ref refs/tags/deployed/host "$first"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_ACTIVATE_MOVES_TAG="$tree/origin.git $second" ssh -o BatchMode=yes root@geoffcloud "$activate_command" <<< "echo activate"
+
+  refute_output
+  refute_stderr
+  git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
+  diff - "$tree/deployed-host" <<< "$second"
+}
+
+@test "it prints the named load state of the switch alert unit, and loaded by default" {
+  setup_test "$tree"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_ALERT_LOAD_STATE=not-found ssh -o BatchMode=yes root@geoffcloud "systemctl show -p LoadState --value switch-geoffcloud-alert.service"
+  assert_output not-found
+  refute_stderr
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    ssh -o BatchMode=yes root@geoffcloud "systemctl show -p LoadState --value switch-geoffcloud-alert.service"
+
+  assert_output loaded
+  refute_stderr
 }
 
 @test "it prints one default manifest for the running system and for a store path" {
@@ -202,28 +239,32 @@ CALLS
   assert_stderr 'root@geoffcloud: Permission denied (publickey).'
 }
 
-@test "it prints the named free bytes under df's header" {
+@test "it prints the named free bytes and boot mount under df's header" {
   setup_test "$tree"
 
   run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_ROOT_FREE=1234 ssh -o BatchMode=yes root@geoffcloud "df -B1 --output=avail /"
+    STUB_ROOT_FREE=1234 STUB_BOOT_FREE=5678 STUB_BOOT_TARGET=/ \
+    ssh -o BatchMode=yes root@geoffcloud "df -B1 --output=target,avail / /boot"
 
   refute_stderr
   assert_output - << 'OUT'
-Avail
-1234
+Mounted on        Avail
+/          1234
+/          5678
 OUT
 }
 
-@test "it prints 100 GiB free when no free bytes are named" {
+@test "it prints 100 GiB free on root and 768 MiB on boot when no free bytes are named" {
   setup_test "$tree"
 
   run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    ssh -o BatchMode=yes root@geoffcloud "df -B1 --output=avail /"
+    ssh -o BatchMode=yes root@geoffcloud "df -B1 --output=target,avail / /boot"
 
+  refute_stderr
   assert_output - << 'OUT'
-Avail
-107374182400
+Mounted on        Avail
+/          107374182400
+/boot      805306368
 OUT
 }
 
