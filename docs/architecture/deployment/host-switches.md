@@ -143,8 +143,8 @@ fixes that state. The switch holds when:
 - the commits since the host's commit move the imp pin, which needs
   [a copy of impd's database](../../runbooks/host-switches.md#prepare-and-switch), or touch the disk
   layout or the ZFS datasets, which need a disk snapshot;
-- the host has no `switch-geoffcloud-alert` unit loaded, so a failed activation could not alert from
-  the host;
+- the host has no `switch-geoffcloud-alert` unit loaded, or no readable file where the unit's
+  credentials condition points, so a failed activation could not alert from the host;
 - a compatibility check warns or cannot read what it compares: the atc major, the nixie impd major,
   the atc secret kinds;
 - the host's root file system has less free space than the closure and a margin for the boot files
@@ -182,6 +182,8 @@ unit's journal and exits with its status. When the unit fails, systemd starts
 Once the checks after the activation pass, the job moves `deployed/host` with the deploy tag app's
 token, as `release` moves `deployed/prod`. The push leases the tag on the value the job read at the
 start, so a manual switch that moved the tag meanwhile keeps its tag, and the job fails with an
-alert. The owner's switch leases the tag the same way, on the value it read before its build. A
-runner lost between the activation and the push leaves the tag behind the running system. The next
-run's lock check refuses and alerts, and the owner moves the tag by hand.
+alert. The owner's switch leases the tag the same way, on the value it read before its build. It
+refuses before the build when the tag names a commit that `main` does not hold, because a newer
+`switch-host` run may have moved it: pull `main` and switch again. A runner lost between the
+activation and the push leaves the tag behind the running system. The next run's lock check refuses
+and alerts, and the owner moves the tag by hand.

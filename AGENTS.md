@@ -142,7 +142,9 @@ docs/
   it needs the owner's judgement. A held switch exits 3 and leaves the profile untouched. When the
   hold is on what the commits change, every later run holds too, until the owner switches by hand.
   Every switch activates under a lock on the host, and refuses when the host records another commit
-  than `deployed/host` held at the switch's start. Every switch moves the tag with a lease. See
+  than `deployed/host` held at the switch's start. Every switch moves the tag with a lease. A switch
+  by hand refuses before its build when the tag names a commit that `main` does not hold, because a
+  newer `switch-host` run may have moved it: pull `main` and switch again. See
   `docs/architecture/deployment/host-switches.md`.
 - Never use `nixos-rebuild build`, because the repo mounts read-only. Never switch by hand after a
   failed build, and never re-evaluate the flake to switch.

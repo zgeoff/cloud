@@ -290,7 +290,12 @@ Do these in order, so the job never runs before its access exists. Until step 6 
 4. [Switch the host by hand](./host-switches.md#prepare-and-switch) once from `main`, so the host
    runs the unit that alerts on a failed activation. Then run
    `bun run ops:host -- 'systemctl show -p LoadState switch-geoffcloud-alert.service' < /dev/null`.
-   Expect `LoadState=loaded`. Until then, the unattended switch holds.
+   Expect `LoadState=loaded`. Then check that the alert's credentials file exists, without reading
+   it: run
+   `bun run ops:host -- 'test -r /var/lib/tank-cloud/host-secrets/drift-check/credentials && echo present' < /dev/null`,
+   and expect `present`. When it prints nothing, install the file with
+   `bash scripts/install-drift-check-credentials.sh`. Until both checks pass, the unattended switch
+   holds.
 5. In `host-switch`, set the `DEPLOY_TAG_APP_CLIENT_ID`, `DEPLOY_TAG_APP_PRIVATE_KEY` and
    `DISCORD_WEBHOOK_URL` secrets. The first two are those of `release`, which move `deployed/host`.
    The third is the production alert webhook, which the drift check uses too. Set no
