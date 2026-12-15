@@ -5,7 +5,7 @@
 # revision, copies it, and activates it under the host's lock with the held commit as the one the
 # host must record, and it never moves the tag. It holds, with exit 3 and "held: <why>" on stderr,
 # before it touches the profile, when: the commits since the host's commit move the imp pin; the
-# host has no switch alert unit loaded; a compatibility check warns or cannot read what it
+# host has no switch alert unit loaded, or no readable credentials file for it; a compatibility check warns or cannot read what it
 # compares; the root file system or /boot has too little free space, or /boot is not mounted,
 # before the copy; the dry-activate output cannot be read or would stop, restart or reload a unit
 # outside the allowlist; the new system differs from the running one in boot, storage or access,

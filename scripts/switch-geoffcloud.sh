@@ -39,7 +39,8 @@
 # The unattended switch takes the commit to build and the commit the deployed/host tag held when
 # the job started. It builds from the same `git archive` snapshot, and it turns every warning above
 # into a hold, and holds further when: the commits since the host's commit move the imp pin or touch
-# the disk layout (check-switch-sources.sh), the host has no switch alert unit loaded, the root file
+# the disk layout (check-switch-sources.sh), the host has no switch alert unit loaded or no
+# readable file where that unit's credentials condition points, the root file
 # system has less free space than the closure needs or /boot less than its floor, the copied
 # system's dry-activate output cannot be read or would stop, restart or reload a unit outside the
 # allowlist (check-switch-plan.sh), or the new system differs from the running one in boot, mounts,
