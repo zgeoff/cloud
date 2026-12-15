@@ -68,6 +68,9 @@ secret_env=(
   -e NOSLOP_GITHUB_APP_ID=737373
   -e NOSLOP_GITHUB_APP_PRIVATE_KEY=noslop-key-image-test
   -e NOSLOP_GITHUB_APP_INSTALLATION_ID=818181
+  -e BOXXY_IMP_AUDIENCE=boxxy.imp.example
+  -e 'BOXXY_IMP_ISSUERS=[{"issuer":"imp-host-test","keys":[{"kty":"EC","crv":"P-256","x":"u8_A6Vi8NHgjsucmVwap6IwFZp9gweACQbkU7iN00c8","y":"QhpnP2KkHisKTOuBf4nBY3chK5MuQvPvy4nXa6qmBlE","kid":"imp-host-test-key-1","alg":"ES256","use":"sig"}],"retire":[]}]'
+  -e 'BOXXY_IMP_CALLERS=[]'
 )
 
 # create_volume <name>: a volume owned by the image's nonroot uid, as the pod's fsGroup leaves it
@@ -187,7 +190,7 @@ write_put() {
 
   assert_equal "$status" 1
   diff /dev/null "$tree/out"
-  diff - "$tree/err" <<< "the boxxy server can't start without these variables, which are missing or empty: BOXXY_OWNER_TOKEN, BOXXY_LEAD_AGENT_TOKEN, BOXXY_DEPLOY_TOKEN, BOXXY_GITHUB_APP_ID, BOXXY_GITHUB_APP_PRIVATE_KEY, BOXXY_PATHS_TOKEN, BOXXY_ATC_URL, BOXXY_ATC_TOKEN, BOXXY_PEPYS_URL, PEPYS_BOXXY_TOKEN, BOXXY_ATC_SKILLS_ROOT, CLAUDE_CODE_OAUTH_TOKEN, NOSLOP_GITHUB_APP_ID, NOSLOP_GITHUB_APP_PRIVATE_KEY, NOSLOP_GITHUB_APP_INSTALLATION_ID"
+  diff - "$tree/err" <<< "the boxxy server can't start without these variables, which are missing or empty: BOXXY_OWNER_TOKEN, BOXXY_LEAD_AGENT_TOKEN, BOXXY_DEPLOY_TOKEN, BOXXY_GITHUB_APP_ID, BOXXY_GITHUB_APP_PRIVATE_KEY, BOXXY_PATHS_TOKEN, BOXXY_ATC_URL, BOXXY_ATC_TOKEN, BOXXY_PEPYS_URL, PEPYS_BOXXY_TOKEN, BOXXY_ATC_SKILLS_ROOT, CLAUDE_CODE_OAUTH_TOKEN, NOSLOP_GITHUB_APP_ID, NOSLOP_GITHUB_APP_PRIVATE_KEY, NOSLOP_GITHUB_APP_INSTALLATION_ID, BOXXY_IMP_AUDIENCE, BOXXY_IMP_ISSUERS, BOXXY_IMP_CALLERS"
 }
 
 @test "it carries git, and noslop and Codex at the agent image's pins" {

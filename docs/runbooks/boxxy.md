@@ -7,6 +7,7 @@ restic to a `boxxy` repository in R2. Set the stack config `boxxy` to deploy the
 unset, the server stays out of the cluster. See [traffic](../architecture/network/traffic.md) for
 its routes, [identity and credentials](../architecture/network/identity-and-credentials.md) for its
 callers, and [backup and recovery](../architecture/data/backup-and-recovery.md) for its backup.
+Follow this runbook to deploy, sign in to, upgrade, back up or restore the server.
 
 ## How the server runs
 
@@ -33,10 +34,11 @@ timeout on `/mcp` requests, so a long tool call finishes.
 The shared tunnel reaches the door through the `boxxy-door` Service. It passes `/mcp`, the OAuth
 token and revoke paths and the `.well-known` metadata straight through, and puts the browser sign-in
 pages behind the owner-only Cloudflare Access application. The server runs each call through its
-middleware in this order: the owner, lead and deploy token check, then hq's passkey middleware,
-which names a passkey sign-in `owner`, then the door's middleware. A restart ends the sign-ins in
-progress: start those again. A lost volume loses the door's clients, passkeys and grants:
-[sign in again](#sign-in-from-claude-code).
+middleware in this order: the owner, lead and deploy token check, then
+[hq's imp door](./boxxy-imp-door.md), which names each imp that stack config `boxxy.impCallers`
+lists, then hq's passkey middleware, which names a passkey sign-in `owner`, then the door's
+middleware. A restart ends the sign-ins in progress: start those again. A lost volume loses the
+door's clients, passkeys and grants: [sign in again](#sign-in-from-claude-code).
 
 Check the Pepys sink after a deploy. The server sends committed facts to the cluster ingest service
 at `BOXXY_PEPYS_URL`. Set `PEPYS_BOXXY_TOKEN` from `boxxy-pepys-ingest` in both vaults. Keep the
@@ -105,6 +107,7 @@ unshare -rn true
 | `boxxy-github-app`        | the boxxy App's `app-id` and `private-key`                                                                                          | Pulumi                        |
 | `boxxy-github-token`      | the read-only token for the changed-paths function, the atc plug-in's default-branch reads, atc's clones and the `boxxy-read` agent | Pulumi, impd, the host        |
 | `boxxy-atc-token`         | the token of the `boxxy` service client at the atc gateway                                                                          | Pulumi                        |
+| `boxxy-imp-door-token`    | the filler bearer of impd's `boxxy-imp-door` secret, which names no caller                                                          | Pulumi, impd                  |
 | `noslop-github-app`       | the noslop App's `app-id`, `private-key` and `installation-id`                                                                      | Pulumi                        |
 | `boxxy-restic`            | the restic repository's password                                                                                                    | Pulumi, the backup            |
 | `r2-boxxy-backup`         | the R2 key, endpoint and bucket of the restic repository                                                                            | Pulumi, the backup            |
@@ -113,11 +116,8 @@ The prod apply job reads the same items from the `cloud-deploy` vault, so copy e
 the same name. A `.env` line whose item is missing fails every preview and apply, so create the
 items, with their copies, before the PR that adds the lines merges.
 
-Nothing reads the `boxxy-worker-token` item in the `cloud` or `cloud-deploy` vault: archive both
-copies after the release apply. The apply leaves impd's retired `boxxy` secret, with its broker
-binding on `boxxy.imp.internal`, as it leaves every secret the program stops declaring. Before
-anything else claims that host, delete it with
-`bun run ops:host -- 'podman exec imp-host impz secret rm boxxy'`.
+Archive both copies of `boxxy-worker-token`, which nothing reads, and delete impd's retired `boxxy`
+secret: `bun run ops:host -- 'podman exec imp-host impz secret rm boxxy'`.
 
 `boxxy-claude-token` is a copy, because the apply reads only the `cloud` and `cloud-deploy` vaults.
 When slot 2's setup token changes, copy the new value into both items and [rotate](#rotate-a-token).
@@ -161,7 +161,7 @@ bunx @boxxy/cli item list
 
 Expect a JSON list of items. hq's deploy job runs `boxxy versions put` with the deploy token, from a
 runner tagged `tag:boxxy-deploy`, against `http://boxxy-api.geoff.cloud:30090`, the server's
-NodePort. That tag reaches no other port.
+NodePort on the host's tailnet address, never through Traefik. That tag reaches no other port.
 
 ## Sign in from Claude Code
 

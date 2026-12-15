@@ -1,4 +1,5 @@
 import type { RunningServer } from '@boxxy/server';
+import { systemClock } from '@zgeoff/std';
 import { buildEvaluatorCommandPrefix } from './src/build-evaluator-command-prefix.ts';
 import { startInstall } from './src/start-install.ts';
 
@@ -9,6 +10,7 @@ const started = await startInstall(process.env, {
   fetch,
   installFolder: import.meta.dir,
   evaluatorCommandPrefix: buildEvaluatorCommandPrefix(import.meta.dir),
+  clock: systemClock,
 });
 
 if (started.kind === 'refused') {

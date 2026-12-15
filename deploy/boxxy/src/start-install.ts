@@ -4,6 +4,7 @@ import type { PublicDoor } from '@boxxy/auth-oauth';
 import type { RunningServer, ServerConfig } from '@boxxy/server';
 import { startServer } from '@boxxy/server';
 import { openSQLiteStore } from '@boxxy/server/adapters';
+import type { Clock } from '@zgeoff/std';
 import { buildInstallPaths } from './build-install-paths.ts';
 import { buildServerParts } from './build-server-parts.ts';
 import { deploymentPlugins } from './constants.ts';
@@ -37,6 +38,9 @@ export interface StartInstallDependencies {
   // the command each evaluator runs under; the image passes the bwrap sandbox, and a test on a
   // host with no bwrap passes none
   readonly evaluatorCommandPrefix?: ServerConfig['evaluatorCommandPrefix'];
+
+  // the time the imp door checks each identity token's expiry against
+  readonly clock: Pick<Clock, 'now'>;
 }
 
 // Starts the server with every part the install picks, or refuses with a message that names each
@@ -83,6 +87,7 @@ export async function startInstall(
       fetch: dependencies.fetch,
       evaluatorCommandPrefix: dependencies.evaluatorCommandPrefix,
       door: opened?.door,
+      clock: dependencies.clock,
     }),
   );
 

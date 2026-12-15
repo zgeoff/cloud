@@ -27,7 +27,8 @@ export function buildBoxxyNetworkPolicySpec(
     policyTypes: ['Ingress'],
 
     // nixie's Traefik carries the tailnet route, and k3s binds the NodePort to the tailnet range
-    // only; a port-forward connects on the pod's loopback, which no policy filters
+    // only; a port-forward connects on the pod's loopback, which no policy filters. The host's imp
+    // relay needs no peer: kube-router admits the node's own addresses before any policy.
     ingress: [
       { from: [nixieTraefikPeer, tailnetPeer], ports: [{ protocol: 'TCP', port: boxxyPort }] },
 
