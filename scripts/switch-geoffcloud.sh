@@ -338,12 +338,23 @@ check_free_space() {
 # A failed unattended activation alerts from the host through the unit that
 # nixos/modules/switch-alert.nix adds. A host that runs a system from before that module has no such
 # unit, so the switch holds until the owner switches once by hand and the running system has it.
+# systemd skips a loaded unit whose ConditionPathExists file is missing, so the switch also holds
+# until the credentials file that condition names exists and root can read it. The query reads the
+# path from the unit, never the file's content.
+# shellcheck disable=SC2016 # $credentials is the remote shell's variable
+alert_query='systemctl show -p LoadState --value switch-geoffcloud-alert.service; credentials="$(systemctl cat switch-geoffcloud-alert.service 2> /dev/null | sed -n "s/^ConditionPathExists=//p" | tail -n 1)"; if [ -n "$credentials" ] && [ -f "$credentials" ] && [ -r "$credentials" ]; then echo "readable $credentials"; else echo "unreadable ${credentials:-none}"; fi'
 check_switch_alert() {
-  local state
-  state="$(ssh -o BatchMode=yes "$host" "systemctl show -p LoadState --value switch-geoffcloud-alert.service")" || return
-  state="${state%$'\r'}"
+  local said state credentials
+  said="$(ssh -o BatchMode=yes "$host" "$alert_query")" || return
+  said="${said//$'\r'/}"
+  state="$(sed -n 1p <<< "$said")"
+  credentials="$(sed -n 2p <<< "$said")"
   if [ "$state" != loaded ]; then
     echo "the host has no switch-geoffcloud-alert unit loaded (LoadState ${state:-empty}), so a failed activation would not alert; switch by hand once to install it (docs/runbooks/prod-apply.md#set-up-the-host-switch-identity)" >&2
+    return 1
+  fi
+  if [[ "$credentials" != "readable "* ]]; then
+    echo "the host's switch-geoffcloud-alert unit has no readable credentials file at ${credentials#unreadable }, so systemd would skip the alert of a failed activation; install the drift check's credentials with scripts/install-drift-check-credentials.sh (docs/runbooks/prod-apply.md#set-up-the-host-switch-identity)" >&2
     return 1
   fi
 }

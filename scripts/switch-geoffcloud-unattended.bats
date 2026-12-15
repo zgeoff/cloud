@@ -185,7 +185,9 @@ masked_calls() {
 # before the copy, the copy, the manifests of the running and the new system, and the activation
 define_calls() {
   built=/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
-  alert_call='["ssh","-o","BatchMode=yes","root@geoffcloud","systemctl show -p LoadState --value switch-geoffcloud-alert.service"]'
+  # shellcheck disable=SC2016 # $credentials is the remote shell's variable, as the call log records it
+  alert_call="$(jq -cn --arg command 'systemctl show -p LoadState --value switch-geoffcloud-alert.service; credentials="$(systemctl cat switch-geoffcloud-alert.service 2> /dev/null | sed -n "s/^ConditionPathExists=//p" | tail -n 1)"; if [ -n "$credentials" ] && [ -f "$credentials" ] && [ -r "$credentials" ]; then echo "readable $credentials"; else echo "unreadable ${credentials:-none}"; fi' \
+    '["ssh","-o","BatchMode=yes","root@geoffcloud",$command]')"
   gateway_call='["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o '"'"'jsonpath={.items[*].spec.containers[0].image}'"'"'"]'
   nixie_call='["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n nixie get pods -l app=nixie -o '"'"'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'"'"'"]'
   build_call='["docker","run","--rm","--network","host","-v","geoffcloud-nix-store:/nix","-v","SNAPSHOT:/src:ro","-w","/src","'"$NIX_IMAGE"'","nix","--extra-experimental-features","nix-command flakes","build","--no-link","--print-out-paths","path:.?dir=nixos#nixosConfigurations.geoffcloud.config.system.build.toplevel"]'
@@ -493,6 +495,21 @@ EOF
   assert_failure 3
   refute_output
   assert_stderr "held: the host has no switch-geoffcloud-alert unit loaded (LoadState not-found), so a failed activation would not alert; switch by hand once to install it (docs/runbooks/prod-apply.md#set-up-the-host-switch-identity)"
+  run -0 diff - "$tree/calls" <<< "$alert_call"
+  assert_held_without_activation
+}
+
+@test "it holds before the build when the switch alert unit's credentials file is missing" {
+  local commit recorded
+  setup_test "$tree"
+  arrange_revision
+  define_calls
+
+  run_unattended STUB_ALERT_CREDENTIALS_MISSING=1
+
+  assert_failure 3
+  refute_output
+  assert_stderr "held: the host's switch-geoffcloud-alert unit has no readable credentials file at /var/lib/tank-cloud/host-secrets/drift-check/credentials, so systemd would skip the alert of a failed activation; install the drift check's credentials with scripts/install-drift-check-credentials.sh (docs/runbooks/prod-apply.md#set-up-the-host-switch-identity)"
   run -0 diff - "$tree/calls" <<< "$alert_call"
   assert_held_without_activation
 }

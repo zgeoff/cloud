@@ -34,9 +34,13 @@
 #   systemd-run --wait passes back. With STUB_ACTIVATE_MOVES_TAG ("<bare repository> <commit>") it
 #   first points that repository's deployed/host tag at the commit, as a switch-host run that
 #   finished meanwhile would;
-# - `systemctl show -p LoadState --value switch-geoffcloud-alert.service`: prints
-#   STUB_ALERT_LOAD_STATE, and `loaded` when that is unset; systemd prints `not-found` for a unit
-#   with no file;
+# - the query of the switch alert unit, `systemctl show -p LoadState --value
+#   switch-geoffcloud-alert.service`, then the line the query's own shell prints for the file that
+#   the unit's ConditionPathExists names: prints STUB_ALERT_LOAD_STATE, and `loaded` when that is
+#   unset (systemd prints `not-found` for a unit with no file), then `unreadable none` for a unit
+#   that is not loaded, as `systemctl cat` prints nothing then, `unreadable <file>` with
+#   STUB_ALERT_CREDENTIALS_MISSING, and `readable <file>` otherwise, for the drift check's
+#   credentials file that nixos/hosts/geoffcloud/configuration.nix names;
 # - `bash -s -- <system>`, host/read-system-manifest.sh on stdin: prints the file that
 #   STUB_MANIFEST_RUNNING names for /run/current-system and STUB_MANIFEST_NEW for a store path,
 #   and one default manifest for either when it is unset, or with STUB_MANIFEST_FAILED fails as
@@ -193,8 +197,17 @@ case "${*:4}" in
       exit 4
     fi
     ;;
-  "systemctl show -p LoadState --value switch-geoffcloud-alert.service")
-    printf '%s\n' "${STUB_ALERT_LOAD_STATE:-loaded}"
+  'systemctl show -p LoadState --value switch-geoffcloud-alert.service; credentials="$(systemctl cat switch-geoffcloud-alert.service 2> /dev/null | sed -n "s/^ConditionPathExists=//p" | tail -n 1)"; '*)
+    state="${STUB_ALERT_LOAD_STATE:-loaded}"
+    credentials=/var/lib/tank-cloud/host-secrets/drift-check/credentials
+    printf '%s\n' "$state"
+    if [ "$state" != loaded ]; then
+      echo 'unreadable none'
+    elif [ -n "${STUB_ALERT_CREDENTIALS_MISSING:-}" ]; then
+      echo "unreadable $credentials"
+    else
+      echo "readable $credentials"
+    fi
     ;;
   "bash -s -- /run/current-system"|"bash -s -- '/nix/store/"*"'")
     cat > /dev/null
