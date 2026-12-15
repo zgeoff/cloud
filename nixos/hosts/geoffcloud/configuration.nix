@@ -55,6 +55,7 @@ in
   };
   # how long the host has run an older system or imp than the latest green main build
   services.host-build-lag.enable = true;
+  services.boxxy-skills.enable = true;
   # builds and checks the agent image of each commit on main that changes images/agent
   # (docs/runbooks/agent-image.md). Its impd token sits on host-secrets, staged by the runbook;
   # until it exists, the unit is skipped.
@@ -66,7 +67,7 @@ in
   # each slice's and unit's CPU time, the root cgroup's, and the kernel's, as node-exporter
   # textfile metrics
   services.host-cgroup-cpu.enable = true;
-  # the daily drift check of prod (docs/runbooks/drift-check.md). Its credentials file sits on
+  # the daily drift check of prod (docs/runbooks/prod-apply.md). Its credentials file sits on
   # host-secrets, installed by scripts/install-drift-check-credentials.sh; until it exists, the
   # unit is skipped.
   services.drift-check = {
@@ -219,9 +220,10 @@ in
       ];
 
   # Services for imps, relayed from podman0 to each Service's pinned ClusterIP: 1Password Connect,
-  # pepys ingest for the sessions' telemetry, and the boxxy worker Service. The module admits
-  # podman0's subnet to each relay in cloud_host and opens its port on podman0. kube-router admits
-  # the node's own addresses before any network policy, so a relay needs no policy of its own.
+  # pepys ingest for the sessions' telemetry, and the boxxy server's /rpc for hq's imp door. The
+  # module admits podman0's subnet to each relay in cloud_host and opens its port on podman0.
+  # kube-router admits the node's own addresses before any network policy, so a relay needs no
+  # policy of its own.
   services.bridge-relays =
     let
       relay = name: target: {
@@ -239,7 +241,7 @@ in
           label = "the Connect relay";
         };
       pepys-ingest-relay = relay "pepys-ingest-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
-      boxxy-worker-relay = relay "boxxy-worker-relay" "${topology.boxxy.workerClusterIP}:${toString topology.boxxy.workerPort}";
+      boxxy-imp-relay = relay "boxxy-imp-relay" "${topology.boxxy.impClusterIP}:${toString topology.boxxy.serverPort}";
     };
 
   services.openssh = {
@@ -285,7 +287,7 @@ in
     backupPasswordFile = "/var/lib/imp-host/secrets/backup-password";
     # pinned by digest: the module's default names only its release's tag, which a later push
     # could move
-    image = "ghcr.io/zgeoff/imp-host:8.25.0@sha256:530b5b41191cb4039e10731036cfa4e505a72abb835b7dcfd089df524bccd441";
+    image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.1@sha256:b5f608195148faf0227ce0a7e77ae7979ba74379cd42968bd109c9345c16cbe2";
     # the module's default ("imp") is taken in the tailnet
     settings.IMP_TAILSCALE_HOSTNAME = topology.tailnet.nodes.imp.hostname;
     # the git mirror's git daemon port, which imps reach in imp-host's network
@@ -302,7 +304,7 @@ in
     settings.IMP_API_HOST = topology.imp.apiHost;
     dnsApiTokenFile = "/var/lib/imp-host/secrets/dns-api-token";
     settings.IMP_DNS_PROVIDER = "cloudflare";
-    # image eviction, in percent of tank/imp (docs/architecture/host/imp.md). tank/imp sees the
+    # image eviction, in percent of tank/imp (docs/architecture/deployment/guest-images.md#agent-image-retention). tank/imp sees the
     # pool less ZFS's slop and the rancher zvol's reservation: its used and available space add up
     # to about 131.5 GiB, and impd's disk reserve is 5 % of that, about 6.6 GiB. At 79 % the 16
     # points above the reserve hold about 21 GiB, so a 20 GiB builder disk still fits (80 % would
@@ -323,7 +325,7 @@ in
     settings.IMP_MCP_PUBLIC_PORT = impdMCPListenerExposure.port;
     publicPorts = [ "127.0.0.1:${impdMCPListenerPort}:${impdMCPListenerPort}" ];
     # every imp of fixed memory runs on the host's pool of 2 MiB pages, restored and woken through
-    # a page handler (docs/architecture/host/imp.md)
+    # a page handler (docs/architecture/compute/guest-memory.md#huge-pages)
     settings.IMP_HUGE_PAGES = "2M";
     # the most data a slept imp's memory file may hold for impd to warm it into the page cache after
     # the sleep. A warm of an agent imp's file, about 1.8 GiB, would push most of the ZFS ARC out
@@ -347,7 +349,7 @@ in
     settings.IMP_IDENTITY_ISSUER = "geoffcloud";
   };
 
-  # the clients that sign in on impd's public MCP route with a secret (docs/architecture/host/imp.md).
+  # the clients that sign in on impd's public MCP route with a secret (docs/architecture/network/identity-and-credentials.md#owner-and-service-access).
   # Each secret stays in its owner's vault; this file holds only its sha256 digest. The module sets
   # impd's two service-file settings and names IMP_MCP_PUBLIC_URL's /mcp as the resource
   services.impd-service-clients = {
@@ -371,8 +373,8 @@ in
 
   # the kernel's default read-ahead on the root disk and on k3s's zvol, in place of the 8 MiB the
   # kernel derives for vda and the 64 MiB it derives for the zvol, at which Alloy's journal reads
-  # and Prometheus's TSDB reads thrash their memory cgroups
-  # (docs/architecture/host/host.md#disk-read-ahead). vdb keeps its own: ZFS prefetches
+  # and Prometheus's TSDB reads thrash their memory cgroups. vdb keeps its own read-ahead
+  # because ZFS prefetches.
   services.disk-read-ahead = {
     enable = true;
     devices = [
@@ -386,7 +388,7 @@ in
   # an MCP server where it refuses the host's own. The tunnel's rules, which pass only impd's MCP,
   # OAuth and discovery paths to the listener on loopback, are Pulumi's: cloudflared takes them from
   # Cloudflare. The token is the Pulumi stack output impdMCPTunnelToken, which the operator installs
-  # (docs/runbooks/workflows.md). The unit stays skipped until the file exists, so a switch before it
+  # (docs/runbooks/host-switches.md). The unit stays skipped until the file exists, so a switch before it
   # still succeeds. Cloudflare's proxy ends a response that stays silent past its read timeout:
   # impd's MCP stream sends a keepalive every 5 seconds.
   systemd.services.cloudflared-impz = {
@@ -439,7 +441,7 @@ in
     ];
   };
 
-  # imps yield CPU to k3s and its pods rather than hold a cap (docs/architecture/host/imp.md).
+  # imps yield CPU to k3s and its pods rather than hold a cap.
   # Rootful Podman puts each container's scope in machine.slice, and imp-host is the host's only
   # container.
   systemd.slices.machine.sliceConfig.CPUWeight = 10;
@@ -513,7 +515,7 @@ in
   # while it is missing, plain or locked
   services.imp-dataset-key.enable = true;
 
-  # atc's daemon for the atc gateway (docs/architecture/workloads/atc-gateway.md). The token
+  # atc's daemon for the atc gateway (docs/architecture/compute/coding-sessions.md#gateway-and-daemon). The token
   # files are root-only and staged by scripts/install-atc-gateway-credentials.ts; systemd passes them in as
   # credentials. principals lists each gateway client ID (`atc-gateway clients list`) with
   # the targets it may reach; a client not listed here is refused every request. The target,
@@ -570,11 +572,6 @@ in
         CLOUD_FILES_URL = "https://${filesExposure.hostname}/api/files";
         CLOUD_FILES_TOKEN_REF = "op://imp/files-upload-token/credential";
       };
-      # the plug-in folder in the agent image that a boxxy session's hooks run from
-      boxxyPluginArgs = [
-        "--plugin-dir"
-        "/opt/boxxy/hook-plugin"
-      ];
     in
     {
       enable = true;
@@ -600,7 +597,7 @@ in
         image = "agent";
         guestATC = "/usr/local/bin/atc";
         # a session on a repo that has a mirror clones its workspace from the git mirror
-        # (docs/architecture/workloads/git-mirror.md); the atc group reaches the socket
+        # (docs/architecture/compute/git-clone-sources.md); the atc group reaches the socket
         cloneMirror = {
           socket = topology.gitMirror.socket;
         };
@@ -632,7 +629,7 @@ in
           kind = "github";
         };
         # the read-only clone token, with Contents: read and Pull requests: read on the boxxy repos:
-        # the boxxy-review agent alone selects it
+        # the boxxy-read agent alone selects it
         github-review = {
           secret = "boxxy-github-token";
           kind = "github";
@@ -674,15 +671,6 @@ in
           header = "authorization";
           scheme = "bearer";
         };
-        # the boxxy server's worker listener, through the host's relay. The broker adds the worker
-        # token and the imp identity token; the boxxy CLI in the session reads BOXXY_URL.
-        boxxy = {
-          secret = "boxxy";
-          host = topology.boxxy.brokerHost;
-          header = "authorization";
-          scheme = "bearer";
-          env.BOXXY_URL = "https://${topology.boxxy.brokerHost}";
-        };
       };
       agents = {
         claude = {
@@ -692,21 +680,15 @@ in
           settings = noArtifactSettings;
           env = claudeEnv;
         };
-        # a worker session of the boxxy server (docs/architecture/workloads/boxxy.md): a Claude
-        # session with the boxxy profile beside the claude entry's, and the boxxy CLI's hook
-        # plug-in, which the agent image holds. A stock entry's auth takes no args (only a gateway
-        # entry's does), so the plug-in goes in the entry's args, which apply on an imp.
-        boxxy = {
+        # the agents that hq's recipes run on the boxxy server's atc plug-in: triage runs as
+        # boxxy-read and every other agent recipe as boxxy-build. boxxy-build pushes its branch and
+        # opens the pull request through the github profile; boxxy-read swaps it for the read-only
+        # github-review profile.
+        boxxy-build = {
           kind = "claude";
-          args = boxxyPluginArgs;
           auth = claudeAuth // {
-            profiles = claudeProfiles ++ [
-              "boxxy"
-              "codex"
-            ];
+            profiles = claudeProfiles ++ [ "codex" ];
           };
-          # a worker image has no git config, so a build session's commit fails without these:
-          # the session commits as the owner's GitHub login
           settings = noArtifactSettings;
           env = claudeEnv // {
             GIT_AUTHOR_NAME = "zgeoff";
@@ -715,22 +697,19 @@ in
             GIT_COMMITTER_EMAIL = "3013783+zgeoff@users.noreply.github.com";
           };
         };
-        # a review session of the boxxy server: it runs noslop's command on the pull request and
-        # sends the result as its close-out. It alone takes github-review, the read-only clone
-        # token, which noslop reads as GH_TOKEN, and no other GitHub profile; the server's
-        # spawn.agents scopes it to the review phase, so the rules load only when review recipes
-        # alone name it.
-        boxxy-review = {
+        boxxy-read = {
           kind = "claude";
-          args = boxxyPluginArgs;
-          auth.profiles = [
-            "claude"
-            "github-review"
-            "pepys-telemetry"
-            "boxxy"
-          ];
+          auth = claudeAuth // {
+            profiles = [
+              "claude"
+              "github-review"
+              "linear"
+              "op-connect"
+              "pepys-telemetry"
+            ];
+          };
           settings = noArtifactSettings;
-          env = noArtifactEnv;
+          env = claudeEnv;
         };
         # a Codex session signs in with the ChatGPT subscription through the codex profile, and
         # sends its log records to pepys through the pepys-telemetry profile
@@ -744,26 +723,26 @@ in
         # ChatGPT's connector, added 2026-10-04
         "0hpE6styFKfCcbWrvigzCp9HbZU5nVgY".targets = [ "geoffcloud" ];
         # the boxxy server's service token at the atc gateway
-        # (docs/architecture/workloads/atc-gateway.md#service-tokens)
+        # (docs/architecture/network/identity-and-credentials.md#owner-and-service-access)
         "service:boxxy".targets = [ "geoffcloud" ];
         # atc's verify read client, which holds the read scope alone
-        # (docs/architecture/workloads/atc-gateway.md#service-tokens)
+        # (docs/architecture/network/identity-and-credentials.md#owner-and-service-access)
         "service:wringer-ro".targets = [ "geoffcloud" ];
         # nixie's coding client at the atc gateway, which starts, joins and messages coding
-        # sessions (docs/architecture/workloads/atc-gateway.md#service-tokens)
+        # sessions (docs/architecture/network/identity-and-credentials.md#owner-and-service-access)
         "service:nixie".targets = [ "geoffcloud" ];
       };
     };
 
   # bare mirrors of the public repos a coding session clones, which git daemon serves to imps on a
-  # /32 on imp-host's loopback (docs/architecture/workloads/git-mirror.md); the atc daemon's group
+  # /32 on imp-host's loopback (docs/architecture/compute/git-clone-sources.md); the atc daemon's group
   # reaches the service's socket
   services.git-mirror = {
     enable = true;
     socketGroup = "atc";
   };
 
-  # The preview service (docs/architecture/workloads/preview.md, docs/runbooks/preview.md). Its
+  # The preview service (docs/architecture/compute/preview-lifecycle.md, docs/runbooks/preview.md). Its
   # secrets sit on host-secrets, staged by the runbook; until they exist, the unit is skipped.
   # A repository opts in with preview/compose.yaml and the preview GitHub App's installation,
   # which only the owner's account can install, so every repository of the owner is listed.
@@ -809,7 +788,7 @@ in
       };
     };
     # the imp-base release that images/agent/Dockerfile builds on; the imp release pin moves both
-    impRegistryImage = "ghcr.io/zgeoff/imp-base:8.25.0@sha256:47552be26fd4c15147a56510553bb16a521e94c910c21ad720225d33f9105758";
+    impRegistryImage = "ghcr.io/zgeoff/imp-base:9.0.0-rc.1@sha256:aac59f7a3d4321e69edfec4dff33c2a5972c4355b233b758543bf8e49ccef2c0";
     webhookSecretFile = "/var/lib/tank-cloud/host-secrets/preview/webhook-secret";
     githubAppClientIDFile = "/var/lib/tank-cloud/host-secrets/preview/github-app-client-id";
     githubAppKeyFile = "/var/lib/tank-cloud/host-secrets/preview/github-app-key";
@@ -871,7 +850,6 @@ in
         cached_input = 0.2;
         output = 20;
       };
-      # Opus 4.6 and Opus 4.5 share one price row
       opus4 = {
         input = 5;
         cache_write = 6.25;
@@ -945,12 +923,13 @@ in
       # puts in each request's path
       routes = {
         fable-5-2 = anthropic "claude-fable-5-2" fable52;
+        # the same model on nixie's loop harness, at the same prices
+        fable-5-2-loop = anthropic "claude-fable-5-2" fable52;
         fable-5-1 = anthropic "claude-fable-5-1" fable51;
         opus-5-5 = anthropic "claude-opus-5-5" opus55;
         opus-4-6 = anthropic "claude-opus-4-6" opus4;
-        opus-4-5 = anthropic "claude-opus-4-5" opus4;
         sonnet-5-5 = anthropic "claude-sonnet-5-5" sonnet55;
-        # the checker's profile, which has no prices in nixie's config
+        # no role uses it: nixie has no checker role, and its config lists no profile of this ID
         sonnet-5-5-high = anthropic "claude-sonnet-5-5" sonnet55;
         haiku-5-5 = anthropic "claude-haiku-5-5" haiku55;
         # no role uses it, but nixie's config still lists it, and with no prices there
@@ -1042,6 +1021,21 @@ in
             output = 60;
           };
         };
+        gpt-6-3-astra = openrouter "openai/gpt-6.3-astra" "openai" {
+          input = 8;
+          cache_write = 10;
+          cache_write_1h = 10;
+          cached_input = 0.4;
+          output = 40;
+          long_prompt = {
+            over_tokens = 272000;
+            input = 16;
+            cache_write = 20;
+            cache_write_1h = 20;
+            cached_input = 0.8;
+            output = 60;
+          };
+        };
         gemini-4-hydrogen = openrouter "google/gemini-4-hydrogen" "google-vertex/global" {
           input = 1.5;
           cache_write = 1.5833333333333333;
@@ -1071,13 +1065,6 @@ in
               month = 200;
             };
           };
-        hy4 = openrouter "tencent/hy4" "deepinfra/fp4" {
-          input = 0.834;
-          cache_write = 0.834;
-          cache_write_1h = 0.834;
-          cached_input = 0.042;
-          output = 2.501;
-        };
         # the Codex tasks' plan route (docs/runbooks/model-gateway.md#add-the-chatgpt-plan-route):
         # the gateway holds the owner's ChatGPT plan login and sets its access token on each request,
         # so neither nixie nor a sandbox holds a plan token. The prices and the largest output are

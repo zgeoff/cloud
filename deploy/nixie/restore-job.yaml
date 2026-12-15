@@ -6,7 +6,7 @@
 # restic restores keys.db from the key repository's one snapshot and nixie.db from the data snapshot
 # of the same backup set, and nixie's own restore command replaces nixie's databases with them. Stop
 # nixie first and create the Job with nixie's image in place of NIXIE_IMAGE
-# (docs/runbooks/nixie-backup.md). To list the snapshots instead, set the fetch container's args to
+# (docs/runbooks/nixie.md). To list the snapshots instead, set the fetch container's args to
 # ['ls'], and nixie's restore then finds no backup and changes nothing; to restore an older nixie.db,
 # set SNAPSHOT to its data snapshot's ID. The claim is data-nixie-0, nixie's own; the restore test
 # swaps in its scratch claim, nixie-restore-check. The script, nixie's config and the Secret come
@@ -34,7 +34,7 @@ spec:
         - name: ghcr-pull
       initContainers:
         - name: fetch
-          image: ghcr.io/zgeoff/nixie-backup:0.152.0@sha256:422ca58561cad0980fa286be0fc97f06bee30d2dcecca2d35c7234dde65a7c5a
+          image: ghcr.io/zgeoff/nixie-backup:0.174.0@sha256:58989af68e29820f360c1edfc7b7553be1f46029758654e185b58e3ac73f5a4d
           command:
             - /bin/sh
             - /opt/nixie-backup/restore.sh

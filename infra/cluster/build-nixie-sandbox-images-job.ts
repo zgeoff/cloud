@@ -16,8 +16,8 @@ export const nixieSandboxImagesConfigMap = 'nixie-sandbox-images';
 export const nixieSandboxImagesScriptKey = 'add-sandbox-images.js';
 const scriptDirectory = '/opt/nixie-sandbox-images';
 
-// Kubernetes refuses a change to a Job's pod template, so a Job that Pulumi owned would be replaced
-// at each nixie release, and the prod deploy's guard holds every replace
+// Kubernetes refuses a change to a Job's pod template, so Pulumi would replace a Job it owned at
+// each nixie release
 export function buildNixieSandboxImagesJob(
   inputs: NixieSandboxImagesJobInputs,
 ): NixieSandboxImagesJob {

@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { startStubNixieStream } from './start-stub-nixie-stream.ts';
 
-test('it opens with an empty comment and writes each live event as a message event, a record with its sequence as the id, as oRPC 1.15.4 does', async () => {
+test('it opens with an empty comment and writes each live event as a message event, a record with its sequence as the id, as oRPC 2.0.0-beta.52 does', async () => {
   const stream = startStubNixieStream({
     keepaliveMs: null,
     closeAfterMs: null,
@@ -23,7 +23,7 @@ test('it opens with an empty comment and writes each live event as a message eve
     [
       ': \n\n',
       'event: message\ndata: {"json":{"kind":"opened"}}\n\n',
-      'event: message\nid: 4\ndata: {"json":{"kind":"record","record":{"kind":"message","message":{"text":"record 4"},"recordedAt":"2026-10-12T00:00:04.000Z","sequence":4,"thread":"conversation"}},"meta":[[1,"record","recordedAt"]]}\n\n',
+      'event: message\nid: 4\ndata: {"json":{"kind":"record","record":{"kind":"message","message":{"text":"record 4"},"recordedAt":"2026-10-12T00:00:04.000Z","sequence":4,"thread":"conversation"}},"meta":[["date","record","recordedAt"]]}\n\n',
       'event: message\ndata: {"json":{"kind":"changed","topics":["tasks"]}}\n\n',
     ].join(''),
   );

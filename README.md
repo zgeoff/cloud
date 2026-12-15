@@ -9,7 +9,7 @@
   <p>
     <a href="./docs/README.md">Documentation</a> •
     <a href="./docs/architecture/overview.md">Architecture overview</a> •
-    <a href="./docs/runbooks/development.md">Development setup</a>
+    <a href="./docs/runbooks/prod-apply.md#preview-a-change-before-merging">Preview a change</a>
   </p>
 </div>
 
@@ -18,11 +18,11 @@
 
 ## What runs here
 
-- [atc](https://github.com/zgeoff/atc) and its coding agents, each session in its own imp
+- [atc](https://github.com/zgeoff/atc) and its coding agents, whose sessions can share an imp
 - [nixie](https://github.com/zgeoff/nixie), the assistant
 - [pepys](https://github.com/zgeoff/pepys) and the [boxxy](https://github.com/zgeoff/boxxy) server
-- [files.geoff.cloud](./docs/architecture/workloads/files.md), and a
-  [preview](./docs/architecture/workloads/preview.md) of every pull request
+- [files.geoff.cloud](./docs/architecture/data/uploaded-files.md), and a
+  [preview](./docs/architecture/compute/preview-lifecycle.md) for eligible pull requests
 
 ## Work on it
 
@@ -34,8 +34,10 @@ bun run preview
 bun run drift
 ```
 
-You need the tailnet and the 1Password `cloud` vault. See the
-[development setup](./docs/runbooks/development.md) for the rest.
+Check the
+[production access requirements](./docs/runbooks/prod-apply.md#preview-a-change-before-merging).
+[Review the production plan](./docs/runbooks/prod-apply.md#preview-a-change-before-merging) before
+merging.
 
 ## Run it
 
@@ -44,22 +46,22 @@ bun run ops:switch-host
 bun run ops:cancel-prod-lock -- --dry-run --yes
 ```
 
-Every [operator verb](./docs/runbooks/ops.md) takes `--dry-run`.
+Preview any [operator command](./scripts/ops.sh) with `--dry-run`.
 
 ## Features
 
-- **[Every change is a PR](./docs/architecture/infrastructure-as-code.md):** one Pulumi program
-  declares the cloud and the cluster, and one NixOS flake declares the host.
-- **[Private by default](./docs/architecture/network/public-ingress.md):** a public route needs a
-  reason and a line in the [exposure registry](./docs/reference/exposure.md).
-- **[Drift fails loudly](./docs/runbooks/drift-check.md):** a check before and after each apply
-  fails on any difference from the live APIs.
-- **[A host switch that can't half-happen](./docs/architecture/host/host.md):** the host activates a
-  system only after it builds.
+- **[Every change is a PR](./docs/architecture/overview.md#deployments-and-health):** one Pulumi
+  program declares the cloud and the cluster, and one NixOS flake declares the host.
+- **[Private by default](./docs/architecture/network/traffic.md#public-https):** a public route
+  needs a reason and a line in the [exposure registry](./docs/reference/exposure.md).
+- **[Production drift checks](./docs/runbooks/prod-apply.md#resolve-production-drift):** the release
+  job fails on drift Pulumi detects before or after an apply.
+- **[Build before switching](./docs/architecture/deployment/host-switches.md#the-active-system):**
+  the host activates a system only after it builds.
 - **[An Onidel provider](./provider/README.md):** nobody else had written one, so this repo has a
   Pulumi provider in Go.
-- **[Silence is an alert](./docs/architecture/workloads/observability.md):** a missing metric
-  alerts, so a dead probe never reads as healthy.
+- **[Silence is an alert](./docs/architecture/operations/health-and-alerts.md):** Prometheus alerts
+  when reachability probe results go missing.
 
 ## Documentation
 

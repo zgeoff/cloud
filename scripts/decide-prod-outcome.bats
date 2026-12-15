@@ -56,11 +56,11 @@ setup_test() {
     VERDICT=hold REVISION=2222222222222222222222222222222222222222 \
     bash "$script"
 
-  assert_output '::notice::The guard held the apply. To apply this plan, apply revision 2222222222222222222222222222222222222222 by hand: docs/runbooks/workflows.md#apply-by-hand.'
+  assert_output '::notice::The guard held the apply. To apply this plan, apply revision 2222222222222222222222222222222222222222 by hand: docs/runbooks/prod-apply.md#apply-by-hand.'
   refute_stderr
 
   run -0 diff - "$tree/output" <<< 'outcome=held'
-  run -0 diff - "$tree/summary" <<< 'The guard held the apply. To apply this plan, apply revision 2222222222222222222222222222222222222222 by hand: docs/runbooks/workflows.md#apply-by-hand.'
+  run -0 diff - "$tree/summary" <<< 'The guard held the apply. To apply this plan, apply revision 2222222222222222222222222222222222222222 by hand: docs/runbooks/prod-apply.md#apply-by-hand.'
 }
 
 @test "it fails when the guard gave no verdict" {

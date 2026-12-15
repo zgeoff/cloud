@@ -59,6 +59,17 @@ test.each([
             },
           },
           {
+            alert: 'BoxxySkillsStale',
+            expr: 'time() - boxxy_skills_last_success_timestamp_seconds > 3600 or absent(boxxy_skills_last_success_timestamp_seconds)',
+            for: '5m',
+            labels: { severity: 'warning' },
+            annotations: {
+              summary:
+                'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+              description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+            },
+          },
+          {
             alert: 'TargetDown',
             expr: 'up == 0',
             for: '5m',
@@ -167,6 +178,17 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
               'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
             description:
               'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+          },
+        },
+        {
+          alert: 'BoxxySkillsStale',
+          expr: 'time() - boxxy_skills_last_success_timestamp_seconds > 3600 or absent(boxxy_skills_last_success_timestamp_seconds)',
+          for: '5m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+            description: 'Read journalctl -u boxxy-skills on geoffcloud.',
           },
         },
         {
@@ -294,6 +316,17 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
           },
         },
         {
+          alert: 'BoxxySkillsStale',
+          expr: 'time() - boxxy_skills_last_success_timestamp_seconds > 3600 or absent(boxxy_skills_last_success_timestamp_seconds)',
+          for: '5m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+            description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+          },
+        },
+        {
           alert: 'TargetDown',
           expr: 'up == 0',
           for: '5m',
@@ -416,6 +449,17 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
           },
         },
         {
+          alert: 'BoxxySkillsStale',
+          expr: 'time() - boxxy_skills_last_success_timestamp_seconds > 3600 or absent(boxxy_skills_last_success_timestamp_seconds)',
+          for: '5m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+            description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+          },
+        },
+        {
           alert: 'TargetDown',
           expr: 'up == 0',
           for: '5m',
@@ -495,34 +539,4 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
     },
     buildATCSignInRules(),
   ]);
-});
-
-test("it alerts on the boxxy rules sidecar's stale checkout, after the imp health rule, when the boxxy server deploys", () => {
-  const fetches =
-    'git_sync_count_total{namespace="boxxy", container="rules-sync", status=~"success|noop"}';
-
-  expect(
-    buildAlertRules({ boxxyRulesSync: true })[0]?.rules.filter(
-      (rule) => rule.alert === 'BoxxyRulesStale' || rule.alert === 'ImpHealthUnreachable',
-    ),
-  ).toStrictEqual([
-    expect.objectContaining({ alert: 'ImpHealthUnreachable' }),
-    {
-      alert: 'BoxxyRulesStale',
-      expr: `sum(increase(${fetches}[10m])) == 0 or absent(${fetches})`,
-      for: '5m',
-      labels: { severity: 'warning' },
-      annotations: {
-        summary: `The boxxy server's rules sidecar reports no good fetch of the rules repository in the last 10 minutes, so the server loads the checkout of its last good fetch: {{ with query \`max(max_over_time(timestamp(increase(${fetches}[2m]) > 0)[1d:1m]))\` }}{{ . | first | value | humanizeTimestamp }}{{ else }}none in the last day{{ end }}.`,
-      },
-    },
-  ]);
-});
-
-test('it adds no boxxy rules alert when the boxxy server does not deploy', () => {
-  expect(
-    buildAlertRules({ boxxyRulesSync: false })
-      .flatMap((group) => group.rules)
-      .some((rule) => rule.alert === 'BoxxyRulesStale'),
-  ).toBeFalse();
 });

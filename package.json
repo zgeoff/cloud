@@ -15,8 +15,8 @@
       "workers/*"
     ],
     "catalog": {
-      "@impz/client": "7.7.0",
-      "@impz/testing": "7.7.0",
+      "@impz/client": "9.0.0-rc.1",
+      "@impz/testing": "9.0.0-rc.1",
       "bats": "1.13.0",
       "bats-assert": "2.2.4",
       "bats-support": "0.3.0"
@@ -53,6 +53,7 @@
     "check:pepys-deployment": "cd deploy/pepys && bun install --frozen-lockfile && bun run typecheck",
     "check:pepys-api-binary": "bun deploy/pepys/check-api-binary.ts",
     "test:boxxy-image": "bash images/boxxy/run-image-tests.sh",
+    "check:boxxy-install": "cd deploy/boxxy && bun install --frozen-lockfile && bun run typecheck && bun test",
     "test:agent-image": "docker build -t cloud/agent-image images/agent && bun scripts/check-agent-image.ts --docker cloud/agent-image && bash scripts/run-bats.sh agent-image",
     "typecheck": "bun run sdk:build && tsrs --fast -p tsconfig.json --noEmit && tsrs --fast -p workers/health-check/tsconfig.json --noEmit",
     "format": "oxfmt . && format-codemod --quiet .",
@@ -92,7 +93,6 @@
     "lint:py": "bash scripts/lint.sh py",
     "lint:actions": "bash scripts/lint.sh actions",
     "ci:decide-prod-apply": "bash scripts/decide-prod-apply.sh",
-    "ci:check-out-deployed-revision": "bash scripts/check-out-deployed-revision.sh",
     "ci:preview-and-guard-prod": "bash scripts/preview-and-guard-prod.sh",
     "ci:refresh-prod": "bash scripts/refresh-prod.sh",
     "ci:hold-deploy-prod-lock": "bash scripts/hold-deploy-prod-lock.sh",
@@ -133,18 +133,14 @@
     "ci:publish-agent-image": "bun scripts/publish-image.ts agent",
     "test:alert-rules": "rig alert-rules"
   },
-  "dependencies": {
-    "@boxxy/server": "0.3.14",
-    "@pepys/kit": "0.1.1"
-  },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
     "@faker-js/faker": "10.6.0",
-    "@heynixie/contract": "0.152.0",
+    "@heynixie/contract": "0.174.0",
     "@impz/client": "catalog:",
     "@impz/testing": "catalog:",
     "@mswjs/interceptors": "0.45.12",
-    "@orpc/client": "1.16.2",
+    "@orpc/client": "2.0.0-beta.52",
     "@stylistic/eslint-plugin": "5.10.0",
     "@tsconfig/strictest": "2.0.9",
     "@types/bun": "1.4.4",
@@ -152,12 +148,12 @@
     "@zgeoff/bun-test-extended": "0.2.4",
     "@zgeoff/chex": "0.9.5",
     "@zgeoff/cloud-topology": "workspace:*",
-    "@zgeoff/diet": "0.3.10",
+    "@zgeoff/diet": "0.3.13",
     "@zgeoff/format-codemod": "0.4.0",
-    "@zgeoff/oxlint-config": "0.11.4",
+    "@zgeoff/oxlint-config": "0.16.11",
     "@zgeoff/rig": "0.3.17",
     "@zgeoff/std": "0.8.2",
-    "@zgeoff/testing": "0.5.5",
+    "@zgeoff/testing": "0.5.8",
     "bats": "catalog:",
     "bats-assert": "catalog:",
     "bats-support": "catalog:",

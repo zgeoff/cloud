@@ -1,0 +1,237 @@
+import { expect, test } from 'bun:test';
+import { parseInstallEnv } from './parse-install-env.ts';
+import { buildMockInstallEnv } from './test-utils/build-mock-install-env.ts';
+
+test('it reads each caller token, the Apps and the repos', () => {
+  const parsed = parseInstallEnv(buildMockInstallEnv('/data'));
+
+  expect(parsed).toStrictEqual({
+    kind: 'ok',
+    config: {
+      dataFolder: '/data',
+      port: 0,
+      repos: ['acme/widgets', 'acme/gadgets'],
+      path: '/usr/local/bin:/usr/bin:/bin',
+      callerTokens: {
+        owner: 'owner-token-1111',
+        'lead-agent': 'lead-agent-token-2222',
+        deploy: 'deploy-token-3333',
+      },
+      githubApp: { id: 424_242, privateKey: 'app-private-key-4444' },
+      pathsToken: 'paths-token-5555',
+      pepys: { url: 'http://127.0.0.1:9', token: 'quay-ingest-token' },
+      atc: {
+        url: 'http://127.0.0.1:9',
+        token: 'atc-token-7777',
+        skillsRoot: '/var/lib/boxxy-skills',
+      },
+      door: undefined,
+      impDoor: {
+        audience: 'boxxy.imp.example',
+        issuers: [
+          {
+            issuer: 'imp-host-test',
+            keys: [
+              {
+                kty: 'EC',
+                crv: 'P-256',
+                x: 'u8_A6Vi8NHgjsucmVwap6IwFZp9gweACQbkU7iN00c8',
+                y: 'QhpnP2KkHisKTOuBf4nBY3chK5MuQvPvy4nXa6qmBlE',
+                kid: 'imp-host-test-key-1',
+                alg: 'ES256',
+                use: 'sig',
+              },
+            ],
+            retire: [],
+          },
+        ],
+        imps: [],
+      },
+      claudeToken: 'claude-token-6666',
+      noslopApp: {
+        id: '737373',
+        privateKey: 'noslop-key',
+        installationID: '818181',
+      },
+    },
+  });
+});
+
+test.each([
+  'BOXXY_OWNER_TOKEN',
+  'BOXXY_LEAD_AGENT_TOKEN',
+  'BOXXY_DEPLOY_TOKEN',
+  'BOXXY_GITHUB_APP_PRIVATE_KEY',
+  'BOXXY_PATHS_TOKEN',
+  'BOXXY_ATC_URL',
+  'BOXXY_ATC_TOKEN',
+  'BOXXY_PEPYS_URL',
+  'PEPYS_BOXXY_TOKEN',
+  'BOXXY_ATC_SKILLS_ROOT',
+  'CLAUDE_CODE_OAUTH_TOKEN',
+  'NOSLOP_GITHUB_APP_PRIVATE_KEY',
+  'BOXXY_IMP_AUDIENCE',
+  'BOXXY_IMP_ISSUERS',
+  'BOXXY_IMP_CALLERS',
+])('it refuses to start without %s, and names it', (variable) => {
+  const parsed = parseInstallEnv(buildMockInstallEnv('/data', { [variable]: undefined }));
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    message: `the boxxy server can't start without these variables, which are missing or empty: ${variable}`,
+  });
+});
+
+test('it names every missing variable in one message', () => {
+  const parsed = parseInstallEnv(
+    buildMockInstallEnv('/data', { BOXXY_DEPLOY_TOKEN: '', NOSLOP_GITHUB_APP_ID: undefined }),
+  );
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    message:
+      "the boxxy server can't start without these variables, which are missing or empty: BOXXY_DEPLOY_TOKEN, NOSLOP_GITHUB_APP_ID",
+  });
+});
+
+test.each([
+  ['BOXXY_PORT', 'eighty'],
+  ['BOXXY_GITHUB_APP_ID', 'zgeoff-boxxy'],
+  ['BOXXY_REPOS', 'acme/widgets,widgets'],
+])('it refuses an unreadable %s without quoting it', (variable, value) => {
+  const parsed = parseInstallEnv(buildMockInstallEnv('/data', { [variable]: value }));
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    message: `the boxxy server can't read these variables: ${variable}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
+  });
+});
+
+test('it reads the public door when both door variables are set', () => {
+  const parsed = parseInstallEnv(
+    buildMockInstallEnv('/data', {
+      BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.example.test',
+      BOXXY_DOOR_PORT: '7411',
+    }),
+  );
+
+  expect(parsed).toStrictEqual({
+    kind: 'ok',
+    config: {
+      dataFolder: '/data',
+      port: 0,
+      repos: ['acme/widgets', 'acme/gadgets'],
+      path: '/usr/local/bin:/usr/bin:/bin',
+      callerTokens: {
+        owner: 'owner-token-1111',
+        'lead-agent': 'lead-agent-token-2222',
+        deploy: 'deploy-token-3333',
+      },
+      githubApp: { id: 424_242, privateKey: 'app-private-key-4444' },
+      pathsToken: 'paths-token-5555',
+      pepys: { url: 'http://127.0.0.1:9', token: 'quay-ingest-token' },
+      atc: {
+        url: 'http://127.0.0.1:9',
+        token: 'atc-token-7777',
+        skillsRoot: '/var/lib/boxxy-skills',
+      },
+      door: { publicURL: 'https://boxxy.example.test', port: 7_411 },
+      impDoor: {
+        audience: 'boxxy.imp.example',
+        issuers: [expect.any(Object)],
+        imps: [],
+      },
+      claudeToken: 'claude-token-6666',
+      noslopApp: { id: '737373', privateKey: 'noslop-key', installationID: '818181' },
+    },
+  });
+});
+
+test.each([
+  ['http', 'http://boxxy.example.test'],
+  ['http on a loopback host', 'http://127.0.0.1:7411'],
+  ['a path', 'https://boxxy.example.test/private'],
+  ['a query', 'https://boxxy.example.test/?next=1'],
+  ['a fragment', 'https://boxxy.example.test/#top'],
+  ['a sign-in', 'https://user:secret-9999@boxxy.example.test'],
+  ['text that is no URL', 'not a url at all'],
+])('it refuses a door public URL with %s, naming the variable and not its value', (_, value) => {
+  const parsed = parseInstallEnv(
+    buildMockInstallEnv('/data', { BOXXY_DOOR_PUBLIC_URL: value, BOXXY_DOOR_PORT: '7411' }),
+  );
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    message: `the boxxy server can't read these variables: BOXXY_DOOR_PUBLIC_URL. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
+  });
+});
+
+test('it names the door variable that is missing when only one is set', () => {
+  const parsed = parseInstallEnv(buildMockInstallEnv('/data', { BOXXY_DOOR_PORT: '7411' }));
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    message:
+      "the boxxy server can't start without these variables, which are missing or empty: BOXXY_DOOR_PUBLIC_URL",
+  });
+});
+
+test.each([
+  ['BOXXY_DOOR_PORT', 'eighty'],
+  ['BOXXY_DOOR_PUBLIC_URL', 'not a url'],
+])('it refuses an unreadable %s without quoting it', (variable, value) => {
+  const parsed = parseInstallEnv(
+    buildMockInstallEnv('/data', {
+      BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.example.test',
+      BOXXY_DOOR_PORT: '7411',
+      [variable]: value,
+    }),
+  );
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    message: `the boxxy server can't read these variables: ${variable}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
+  });
+});
+
+test('it reads each listed imp and the caller it gets', () => {
+  const parsed = parseInstallEnv(
+    buildMockInstallEnv('/data', {
+      BOXXY_IMP_CALLERS: JSON.stringify([
+        { issuer: 'imp-host-test', id: 'imp-0001', caller: 'lead-agent' },
+      ]),
+    }),
+  );
+
+  expect(parsed.kind === 'ok' ? parsed.config.impDoor : parsed).toStrictEqual({
+    audience: 'boxxy.imp.example',
+    issuers: [expect.any(Object)],
+    imps: [{ issuer: 'imp-host-test', id: 'imp-0001', caller: 'lead-agent' }],
+  });
+});
+
+test.each([
+  ['BOXXY_IMP_ISSUERS', 'text that is not JSON', 'not { json'],
+  ['BOXXY_IMP_ISSUERS', 'an empty list', '[]'],
+  ['BOXXY_IMP_ISSUERS', 'a list of strings', '["imp-host-test"]'],
+  ['BOXXY_IMP_ISSUERS', 'one document alone, not in a list', '{"issuer":"imp-host-test"}'],
+  ['BOXXY_IMP_CALLERS', 'text that is not JSON', 'not { json'],
+  [
+    'BOXXY_IMP_CALLERS',
+    'an imp mapped to owner',
+    '[{"issuer":"imp-host-test","id":"imp-0001","caller":"owner"}]',
+  ],
+  ['BOXXY_IMP_CALLERS', 'an imp with no id', '[{"issuer":"imp-host-test","caller":"lead-agent"}]'],
+  [
+    'BOXXY_IMP_CALLERS',
+    'an imp listed by its name',
+    '[{"issuer":"imp-host-test","id":"imp-0001","name":"lead","caller":"lead-agent"}]',
+  ],
+])('it refuses %s holding %s, naming the variable', (variable, _, value) => {
+  const parsed = parseInstallEnv(buildMockInstallEnv('/data', { [variable]: value }));
+
+  expect(parsed).toStrictEqual({
+    kind: 'refused',
+    message: `the boxxy server can't read these variables: ${variable}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
+  });
+});

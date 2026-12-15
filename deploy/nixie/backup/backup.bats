@@ -15,7 +15,7 @@
 # both repos, records the receipt and removes the copies; the key repo keeps only the newest set;
 # a restore takes keys.db from the key repo's highest set, read from the snapshots' tags, and the
 # nixie.db of the same set, or the one SNAPSHOT names; the refusals, ls and the usage. What it does not prove: R2, k3s, and nixie's staging and
-# commands, which the restore test in docs/runbooks/nixie-backup.md covers.
+# commands, which the restore test in docs/runbooks/nixie.md covers.
 #
 # `bun run test:nixie-backup-fixture` runs it; one case alone:
 #

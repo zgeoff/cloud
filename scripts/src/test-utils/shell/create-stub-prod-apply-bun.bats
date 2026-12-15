@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # bats file_tags=suite:scripts
-# Test for create-stub-prod-apply-bun.sh: the bun stand-in answers the install, the SDK build, the
-# preview and the guard that the prod apply job's scripts run, with the output and exit status
+# Test for create-stub-prod-apply-bun.sh: the bun stand-in answers the SDK build, the preview and
+# the guard that the prod apply job's preview-and-guard-prod.sh runs, with the output and exit status
 # each case sets, echoes the SDK build's script line as bun does (the line the root package.json
 # holds), logs every call with its working directory, and fails closed on any other call.
 #
@@ -34,29 +34,6 @@ setup_test() {
   mkdir -p "$tree/bin" "$tree/home" "$tree/tmp"
   : > "$tree/calls"
   create_stub_prod_apply_bun "$tree/bin"
-}
-
-@test "it answers an install with exit 0 and logs the directory it ran in" {
-  setup_test "$tree"
-  mkdir "$tree/work"
-
-  run -0 --separate-stderr in_dir "$tree/work" env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    bun install --frozen-lockfile
-
-  refute_output
-  refute_stderr
-  diff - "$tree/calls" <<< "{\"cwd\":\"$tree/work\",\"argv\":[\"bun\",\"install\",\"--frozen-lockfile\"]}"
-}
-
-@test "it fails an install with the exit the case sets" {
-  setup_test "$tree"
-
-  run -1 --separate-stderr in_dir "$tree" env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_INSTALL_EXIT=1 bun install --frozen-lockfile
-
-  refute_output
-  refute_stderr
-  diff - "$tree/calls" <<< "{\"cwd\":\"$tree\",\"argv\":[\"bun\",\"install\",\"--frozen-lockfile\"]}"
 }
 
 @test "it echoes the sdk build script line that the root package json holds" {
@@ -100,22 +77,22 @@ EOF
   setup_test "$tree"
 
   run -3 --separate-stderr in_dir "$tree" env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_GUARD='held: replace urn:a' STUB_GUARD_EXIT=3 bun run --silent ci:check-prod-plan /tmp/plan.json failure
+    STUB_GUARD='hold: update of the tailnet policy urn:a' STUB_GUARD_EXIT=3 bun run --silent ci:check-prod-plan /tmp/plan.json
 
-  assert_output 'held: replace urn:a'
+  assert_output 'hold: update of the tailnet policy urn:a'
   refute_stderr
-  diff - "$tree/calls" <<< "{\"cwd\":\"$tree\",\"argv\":[\"bun\",\"run\",\"--silent\",\"ci:check-prod-plan\",\"/tmp/plan.json\",\"failure\"]}"
+  diff - "$tree/calls" <<< "{\"cwd\":\"$tree\",\"argv\":[\"bun\",\"run\",\"--silent\",\"ci:check-prod-plan\",\"/tmp/plan.json\"]}"
 }
 
-@test "it fails closed with exit 97 on a guard call without its two arguments" {
+@test "it fails closed with exit 97 on a guard call with an extra argument" {
   setup_test "$tree"
 
   run -97 --separate-stderr in_dir "$tree" env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    bun run --silent ci:check-prod-plan /tmp/plan.json
+    bun run --silent ci:check-prod-plan /tmp/plan.json failure
 
   refute_output
-  assert_stderr 'unexpected: run --silent ci:check-prod-plan /tmp/plan.json'
-  diff - "$tree/calls" <<< "{\"cwd\":\"$tree\",\"argv\":[\"bun\",\"run\",\"--silent\",\"ci:check-prod-plan\",\"/tmp/plan.json\"]}"
+  assert_stderr 'unexpected: run --silent ci:check-prod-plan /tmp/plan.json failure'
+  diff - "$tree/calls" <<< "{\"cwd\":\"$tree\",\"argv\":[\"bun\",\"run\",\"--silent\",\"ci:check-prod-plan\",\"/tmp/plan.json\",\"failure\"]}"
 }
 
 @test "it fails closed with exit 97 on any other call" {

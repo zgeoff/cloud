@@ -8,6 +8,24 @@
   "rules": {
     "zgeoff/function-verb": "error",
 
+    // Tailscale's policy file names a grant's sources `src`
+    "zgeoff/no-abbreviated-names": [
+      "error",
+      {
+        "allowedKeys": [
+          {
+            "key": "src",
+            "files": [
+              "infra/tailnet/tailnet-policy.ts",
+              "infra/tailnet/tailnet-policy.test.ts",
+              "infra/src/test-utils/build-stub-tailnet-filter.ts",
+              "infra/src/test-utils/build-stub-tailnet-filter.test.ts"
+            ]
+          }
+        ]
+      }
+    ],
+
     "zgeoff/file-named-for-export": "error",
 
     // the import boundaries: no relative import into another workspace package, and the direction
@@ -122,9 +140,16 @@
   },
   // sdk/ is generated code (regenerate it with bun run sdk:gen), so no rule, including
   // file-named-for-export, applies to it
-  // the pepys deployment installs on its own, so the repo's type-aware lint cannot resolve its
-  // imports; its image job type-checks it
-  "ignorePatterns": ["sdk/**", "provider/**", ".claude/**", ".agents/**", "deploy/pepys/*.ts"],
+  // the pepys deployment and the boxxy server install each install on their own, so the repo's
+  // type-aware lint cannot resolve their imports; pepys's image job and check:boxxy-install check them
+  "ignorePatterns": [
+    "sdk/**",
+    "provider/**",
+    ".claude/**",
+    ".agents/**",
+    "deploy/pepys/*.ts",
+    "deploy/boxxy/**/*.ts"
+  ],
   "overrides": [
     {
       "files": ["infra/**/*.ts", "workers/**/*.ts"],

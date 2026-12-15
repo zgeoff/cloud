@@ -1,4 +1,3 @@
-/* oxlint-disable zgeoff/no-abbreviated-names -- the git mirror design names the topology key dir */
 import { expect, test } from 'bun:test';
 import { requireExposureMatchesTopology } from './require-exposure-matches-topology.ts';
 
@@ -35,6 +34,14 @@ test('it accepts registry ports that equal their constants', () => {
             reason: 'the cluster API',
           },
           {
+            name: 'boxxy-server',
+            kind: 'host-port',
+            protocol: 'tcp',
+            port: 30_090,
+            scope: 'tailnet',
+            reason: 'the boxxy server',
+          },
+          {
             name: 'grafana',
             kind: 'host-port',
             protocol: 'tcp',
@@ -66,6 +73,7 @@ test('it accepts registry ports that equal their constants', () => {
           directPort: 41_641,
           tags: {
             cloud: 'tag:cloud',
+            boxxyDeploy: 'tag:boxxy-deploy',
             cloudDeploy: 'tag:cloud-deploy',
             imp: 'tag:imp',
           },
@@ -88,17 +96,18 @@ test('it accepts registry ports that equal their constants', () => {
         onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
         pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
         boxxy: {
-          workerClusterIP: '10.43.0.80',
-          ownerPort: 8090,
-          workerPort: 8091,
+          impClusterIP: '10.43.0.80',
+          serverPort: 8090,
           doorPort: 8092,
+          serverNodePort: 30_090,
           brokerHost: 'boxxy.imp.internal',
+          skillsRoot: '/var/lib/boxxy-skills',
         },
         gitMirror: {
           socket: '/run/git-mirror/rpc.sock',
           address: '169.254.77.1',
           port: 9418,
-          dir: '/var/lib/git-mirror',
+          directory: '/var/lib/git-mirror',
         },
         nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
       },
@@ -139,6 +148,14 @@ test('it names a git-mirror entry whose address differs from its constant', () =
             reason: 'the cluster API',
           },
           {
+            name: 'boxxy-server',
+            kind: 'host-port',
+            protocol: 'tcp',
+            port: 30_090,
+            scope: 'tailnet',
+            reason: 'the boxxy server',
+          },
+          {
             name: 'grafana',
             kind: 'host-port',
             protocol: 'tcp',
@@ -170,6 +187,7 @@ test('it names a git-mirror entry whose address differs from its constant', () =
           directPort: 41_641,
           tags: {
             cloud: 'tag:cloud',
+            boxxyDeploy: 'tag:boxxy-deploy',
             cloudDeploy: 'tag:cloud-deploy',
             imp: 'tag:imp',
           },
@@ -192,17 +210,18 @@ test('it names a git-mirror entry whose address differs from its constant', () =
         onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
         pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
         boxxy: {
-          workerClusterIP: '10.43.0.80',
-          ownerPort: 8090,
-          workerPort: 8091,
+          impClusterIP: '10.43.0.80',
+          serverPort: 8090,
           doorPort: 8092,
+          serverNodePort: 30_090,
           brokerHost: 'boxxy.imp.internal',
+          skillsRoot: '/var/lib/boxxy-skills',
         },
         gitMirror: {
           socket: '/run/git-mirror/rpc.sock',
           address: '169.254.77.1',
           port: 9418,
-          dir: '/var/lib/git-mirror',
+          directory: '/var/lib/git-mirror',
         },
         nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
       },
@@ -261,6 +280,7 @@ test('it names every registry port that differs from its constant, and a missing
           directPort: 41_641,
           tags: {
             cloud: 'tag:cloud',
+            boxxyDeploy: 'tag:boxxy-deploy',
             cloudDeploy: 'tag:cloud-deploy',
             imp: 'tag:imp',
           },
@@ -283,17 +303,18 @@ test('it names every registry port that differs from its constant, and a missing
         onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
         pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
         boxxy: {
-          workerClusterIP: '10.43.0.80',
-          ownerPort: 8090,
-          workerPort: 8091,
+          impClusterIP: '10.43.0.80',
+          serverPort: 8090,
           doorPort: 8092,
+          serverNodePort: 30_090,
           brokerHost: 'boxxy.imp.internal',
+          skillsRoot: '/var/lib/boxxy-skills',
         },
         gitMirror: {
           socket: '/run/git-mirror/rpc.sock',
           address: '169.254.77.1',
           port: 9418,
-          dir: '/var/lib/git-mirror',
+          directory: '/var/lib/git-mirror',
         },
         nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
       },
@@ -303,6 +324,7 @@ test('it names every registry port that differs from its constant, and a missing
     'exposure entry tailscale has port 41642, but tailnet.directPort is 41641\n' +
       'exposure entry git-mirror has port undefined, but gitMirror.port is 9418\n' +
       'exposure entry k3s-api has port 6444, but k3s.apiPort is 6443\n' +
+      'exposure entry boxxy-server has port undefined, but boxxy.serverNodePort is 30090\n' +
       'exposure entry grafana has port undefined, but k3s.grafanaNodePort is 30300',
   );
 });

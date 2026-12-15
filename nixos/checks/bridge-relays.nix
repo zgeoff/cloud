@@ -38,9 +38,9 @@ let
       port = 18083;
       target = "10.43.82.200:8080";
     };
-    boxxy-worker-relay = relay // {
+    boxxy-imp-relay = relay // {
       port = 18084;
-      target = "10.43.0.80:8091";
+      target = "10.43.0.80:8090";
     };
   };
 
@@ -151,7 +151,7 @@ let
         '';
     }
     {
-      title = "it gives the pepys ingest and boxxy worker relays units of their own, each dialing its Service";
+      title = "it gives the pepys ingest and boxxy imp relays units of their own, each dialing its Service";
       script =
         let
           system = buildModuleSystem relayModule {
@@ -169,33 +169,33 @@ let
           ${builtins.toJSON {
             sockets = {
               pepys-ingest-relay = [ "10.88.0.1:18083" ];
-              boxxy-worker-relay = [ "10.88.0.1:18084" ];
+              boxxy-imp-relay = [ "10.88.0.1:18084" ];
             };
             proxies = {
               pepys-ingest-relay = "${proxy} 10.43.82.200:8080";
-              boxxy-worker-relay = "${proxy} 10.43.0.80:8091";
+              boxxy-imp-relay = "${proxy} 10.43.0.80:8090";
             };
             listens = {
               pepys-ingest-relay = {
                 description = "the relay pepys-ingest-relay's socket on its listen address";
                 after = [ "pepys-ingest-relay.socket" ];
               };
-              boxxy-worker-relay = {
-                description = "the relay boxxy-worker-relay's socket on its listen address";
-                after = [ "boxxy-worker-relay.socket" ];
+              boxxy-imp-relay = {
+                description = "the relay boxxy-imp-relay's socket on its listen address";
+                after = [ "boxxy-imp-relay.socket" ];
               };
             };
           }}
           EOF
           jq -S . > actual <<'EOF'
           ${builtins.toJSON {
-            sockets = lib.genAttrs [ "pepys-ingest-relay" "boxxy-worker-relay" ] (
+            sockets = lib.genAttrs [ "pepys-ingest-relay" "boxxy-imp-relay" ] (
               name: units.sockets.${name}.listenStreams
             );
-            proxies = lib.genAttrs [ "pepys-ingest-relay" "boxxy-worker-relay" ] (
+            proxies = lib.genAttrs [ "pepys-ingest-relay" "boxxy-imp-relay" ] (
               name: units.services.${name}.serviceConfig.ExecStart
             );
-            listens = lib.genAttrs [ "pepys-ingest-relay" "boxxy-worker-relay" ] (name: {
+            listens = lib.genAttrs [ "pepys-ingest-relay" "boxxy-imp-relay" ] (name: {
               inherit (units.services."${name}-listen") description after;
             });
           }}
@@ -255,7 +255,7 @@ let
           assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} ${
             lib.escapeShellArg (
               builtins.toJSON [
-                "the relay boxxy-worker-relay assumes imp-host on podman0; services.imp.ipv6.enable moves it to br-imphost"
+                "the relay boxxy-imp-relay assumes imp-host on podman0; services.imp.ipv6.enable moves it to br-imphost"
                 "the Connect relay assumes imp-host on podman0; services.imp.ipv6.enable moves it to br-imphost"
                 "the relay pepys-ingest-relay assumes imp-host on podman0; services.imp.ipv6.enable moves it to br-imphost"
               ]

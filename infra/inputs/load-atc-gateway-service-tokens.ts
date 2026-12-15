@@ -9,11 +9,10 @@ import type { Environment } from './types.ts';
 // the first atc release whose atc-gateway takes --service-token-file
 const serviceTokenRelease = '7.14.0';
 
-// the variable each client's token comes from: the boxxy server also reads its two, and nixie
+// the variable each client's token comes from: the boxxy server also reads its one, and nixie
 // reads its copy from its own secrets file
 const variables = {
   boxxy: 'BOXXY_ATC_TOKEN',
-  'boxxy-notices': 'BOXXY_ATC_NOTICE_TOKEN',
   nixie: 'NIXIE_ATC_TOKEN',
 } as const satisfies Record<ATCGatewayServiceClient, string>;
 
@@ -71,11 +70,6 @@ export function loadATCGatewayServiceTokens(
     }
   }
 
-  // atc refuses a file that holds one token twice, which stops every client of the gateway
-  if (new Set(found.map((entry) => entry.token)).size < found.length) {
-    throw new Error(`${found.map((entry) => entry.variable).join(' and ')} must differ`);
-  }
-
   return Object.fromEntries(found.map((entry) => [entry.name, secret(entry.token)]));
 }
 
@@ -103,8 +97,9 @@ function findReleaseFault(release: string, image: string): string | undefined {
   return undefined;
 }
 
+// a prerelease, such as `10.0.0-rc.1`, counts as its release
 function isReleaseAtLeast(release: string, minimum: string): boolean {
-  const parts = release.split('.').map(Number);
+  const parts = release.replace(/-.*$/u, '').split('.').map(Number);
   const floor = minimum.split('.').map(Number);
 
   for (const [index, part] of parts.entries()) {
@@ -120,5 +115,7 @@ function isReleaseAtLeast(release: string, minimum: string): boolean {
 
 // the release tag of a pinned image such as `ghcr.io/zgeoff/atc-gateway:7.14.0@sha256:...`
 function parseImageRelease(image: string): string | undefined {
-  return /:(?<release>\d+\.\d+\.\d+)@/u.exec(image)?.groups?.['release'];
+  return /:(?<release>\d+\.\d+\.\d+)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?@/u.exec(
+    image,
+  )?.groups?.['release'];
 }

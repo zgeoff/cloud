@@ -45,9 +45,9 @@ that `main.yml` picks.
   check app, and merge them through `release-bump-merge.yml`. Never commit to `main` from a push
   run, so each pin is a reviewed change that CI runs on, and the `release` job applies what `main`
   holds.
-- Fail the push run of `main.yml` when the `release` job's guard holds the prod apply, in its last
-  step, `Fail the held run`. This departs from failing a job only over its own work: a later push
-  holds on an earlier commit's unanswered change, or on drift from a failed apply, and fails too.
+- Fail the push run of `main.yml` when the `release` job's guard holds a change to the tailnet
+  policy, in its last step, `Fail the held run`. This departs from failing a job only over its own
+  work: a later push holds on an earlier commit's unanswered tailnet policy change, and fails too.
   A held run that passed looked like a deployed commit while prod stayed behind main.
 - Move the `deployed/prod` tag in the `release` job with a token minted from the `zgeoff-cloud-deploy-tag`
   app (`DEPLOY_TAG_APP_CLIENT_ID` and `DEPLOY_TAG_APP_PRIVATE_KEY`, in the `release` environment),

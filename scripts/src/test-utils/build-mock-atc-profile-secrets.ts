@@ -38,12 +38,6 @@ export function buildMockATCProfileSecrets(): Record<string, unknown>[] {
     },
     {
       ...buildMockImpSecret({
-        name: 'boxxy',
-        rules: [{ host: 'boxxy.imp.internal', header: 'authorization', scheme: 'bearer' }],
-      }),
-    },
-    {
-      ...buildMockImpSecret({
         name: 'boxxy-github-token',
         rules: [
           { host: 'github.com', header: 'authorization', scheme: 'basic' },
