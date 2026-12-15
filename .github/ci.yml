@@ -13,6 +13,7 @@ scripts:
   - deadcode
   - check:pulumi-pins
   - check:topology
+  - check:model-routes
   - check:release-pins
   - check:restore-job
   # the Pulumi CLI, at infra's pin, that the preview test of the port-forward guard runs
