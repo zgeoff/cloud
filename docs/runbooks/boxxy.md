@@ -94,8 +94,6 @@ bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/lib /lib
 unshare -rn true
 ```
 
-hq's atc plug-in reaches the atc gateway as the `service:boxxy` principal.
-
 ## What holds what
 
 | Item in the `cloud` vault | Holds                                                                                                                               | Read by                       |
@@ -117,7 +115,12 @@ items, with their copies, before the PR that adds the lines merges.
 
 Nothing reads the `boxxy-worker-token` item in the `cloud` or `cloud-deploy` vault. Archive both
 copies after the release apply that drops impd's `boxxy` secret from the stack. The apply leaves
-that secret in impd, as it leaves every secret the program stops declaring, and no token grants it.
+that secret in impd, as it leaves every secret the program stops declaring, with its broker binding
+on `boxxy.imp.internal`. Delete it after the apply, before anything else claims that host:
+
+```bash
+bun run ops:host -- 'podman exec imp-host impz secret rm boxxy'
+```
 
 `boxxy-claude-token` is a copy, because the apply reads only the `cloud` and `cloud-deploy` vaults.
 When slot 2's setup token changes, copy the new value into both items and [rotate](#rotate-a-token).
