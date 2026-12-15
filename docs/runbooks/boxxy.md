@@ -113,14 +113,11 @@ The prod apply job reads the same items from the `cloud-deploy` vault, so copy e
 the same name. A `.env` line whose item is missing fails every preview and apply, so create the
 items, with their copies, before the PR that adds the lines merges.
 
-Nothing reads the `boxxy-worker-token` item in the `cloud` or `cloud-deploy` vault. Archive both
-copies after the release apply that drops impd's `boxxy` secret from the stack. The apply leaves
-that secret in impd, as it leaves every secret the program stops declaring, with its broker binding
-on `boxxy.imp.internal`. Delete it after the apply, before anything else claims that host:
-
-```bash
-bun run ops:host -- 'podman exec imp-host impz secret rm boxxy'
-```
+Nothing reads the `boxxy-worker-token` item in the `cloud` or `cloud-deploy` vault: archive both
+copies after the release apply. The apply leaves impd's retired `boxxy` secret, with its broker
+binding on `boxxy.imp.internal`, as it leaves every secret the program stops declaring. Before
+anything else claims that host, delete it with
+`bun run ops:host -- 'podman exec imp-host impz secret rm boxxy'`.
 
 `boxxy-claude-token` is a copy, because the apply reads only the `cloud` and `cloud-deploy` vaults.
 When slot 2's setup token changes, copy the new value into both items and [rotate](#rotate-a-token).
