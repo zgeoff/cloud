@@ -195,9 +195,9 @@ models:
       effort: medium
       provider_pin: azure
       context_window: 200000
-    # TODO: OpenAI's own endpoint, the model's one standard endpoint on the ZDR list (read 15 Dec
-    # 2026), since Azure doesn't serve it and Bedrock isn't on the list. Confirm that the pin
-    # `openai` never matches the `openai/fast` endpoint, which costs twice as much.
+    # OpenAI's own endpoint, the model's one standard endpoint on the ZDR list (read 15 Dec 2026),
+    # since Azure doesn't serve it and Bedrock isn't on the list. The base slug never matches the
+    # `openai/fast` priority endpoint, which a request opts into only with a service tier.
     gpt-6-3-astra:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
