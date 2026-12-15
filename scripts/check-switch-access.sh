@@ -20,6 +20,13 @@ if [ "$#" != 0 ]; then
 fi
 host="${GEOFFCLOUD_HOST:-root@geoffcloud}"
 
+# A fresh runner has no known_hosts, and the switch's copy step mounts it, so the job's ssh calls
+# learn the host's key on first use (accept-new), starting with the one below. Trusting it on first
+# use is safe here: the job reaches the host only inside the tailnet, whose keys already prove which
+# node answers.
+mkdir -p "$HOME/.ssh"
+echo 'StrictHostKeyChecking accept-new' >> "$HOME/.ssh/config"
+
 status=0
 said="$(timeout 120 ssh -o BatchMode=yes "$host" true 2>&1)" || status=$?
 if [ "$status" != 0 ]; then

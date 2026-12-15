@@ -49,6 +49,15 @@ setup_test() {
 EOF
 }
 
+@test "it tells ssh to learn the host's key on first use" {
+  setup_test "$tree"
+
+  run -0 env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" bash "$script"
+
+  run -0 cat "$tree/home/.ssh/config"
+  assert_output 'StrictHostKeyChecking accept-new'
+}
+
 @test "it reaches the host that GEOFFCLOUD_HOST names" {
   setup_test "$tree"
 
