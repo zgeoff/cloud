@@ -698,7 +698,8 @@ jobs:
       - name: Decide whether the commit needs a host switch
         id: decide
         env:
-          SWITCH_ENABLED: ${{ vars.TS_SWITCH_CLIENT_ID != '' }}
+          TS_SWITCH_CLIENT_ID: ${{ vars.TS_SWITCH_CLIENT_ID }}
+          TS_SWITCH_AUDIENCE: ${{ vars.TS_SWITCH_AUDIENCE }}
         run: bash scripts/decide-host-switch.sh
 
       - name: Join the tailnet

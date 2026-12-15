@@ -56,13 +56,13 @@ commit_file() {
   git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
 }
 
-# run_script <revision>: the script at <revision>, in the case's repository, with the switch
-# identity set unless the case sets switch_enabled
+# run_script <revision>: the script at <revision>, in the case's repository, with both halves of
+# the switch identity set unless the case sets client_id or audience
 run_script() {
   run --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
     GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
     GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" REVISION="$1" \
-    SWITCH_ENABLED="${switch_enabled-true}" \
+    TS_SWITCH_CLIENT_ID="${client_id-example-client}" TS_SWITCH_AUDIENCE="${audience-example-audience}" \
     bash "$script"
 }
 
@@ -194,20 +194,38 @@ tag=$tag
 EOF
 }
 
-@test "it stays inert and says so while the switch identity is unset" {
+@test "it stays inert and says so while the switch identity's client ID is unset" {
   local head
   setup_test "$tree"
   commit_file nixos/modules/model-gateway.nix
-  switch_enabled=
+  client_id=
 
   run_script "$head"
   assert_success
-  assert_output "The host-switch identity is not set (TS_SWITCH_CLIENT_ID is empty), so the host was not switched. Set it up as docs/runbooks/prod-apply.md#set-up-the-host-switch-identity says."
+  assert_output "The host-switch identity is not set (TS_SWITCH_CLIENT_ID or TS_SWITCH_AUDIENCE is empty), so the host was not switched. Set it up as docs/runbooks/prod-apply.md#set-up-the-host-switch-identity says."
+  refute_stderr
   run -0 diff - "$tree/output" << EOF
 enabled=false
 switch=false
 EOF
-  run -0 diff - "$tree/summary" <<< "The host-switch identity is not set (TS_SWITCH_CLIENT_ID is empty), so the host was not switched. Set it up as docs/runbooks/prod-apply.md#set-up-the-host-switch-identity says."
+  run -0 diff - "$tree/summary" <<< "The host-switch identity is not set (TS_SWITCH_CLIENT_ID or TS_SWITCH_AUDIENCE is empty), so the host was not switched. Set it up as docs/runbooks/prod-apply.md#set-up-the-host-switch-identity says."
+}
+
+@test "it stays inert while only the switch identity's audience is unset" {
+  local head
+  setup_test "$tree"
+  commit_file nixos/modules/model-gateway.nix
+  audience=
+
+  run_script "$head"
+  assert_success
+  assert_output "The host-switch identity is not set (TS_SWITCH_CLIENT_ID or TS_SWITCH_AUDIENCE is empty), so the host was not switched. Set it up as docs/runbooks/prod-apply.md#set-up-the-host-switch-identity says."
+  refute_stderr
+  run -0 diff - "$tree/output" << EOF
+enabled=false
+switch=false
+EOF
+  run -0 diff - "$tree/summary" <<< "The host-switch identity is not set (TS_SWITCH_CLIENT_ID or TS_SWITCH_AUDIENCE is empty), so the host was not switched. Set it up as docs/runbooks/prod-apply.md#set-up-the-host-switch-identity says."
 }
 
 @test "it fails when the revision is not on main" {
