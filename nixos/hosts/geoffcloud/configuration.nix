@@ -904,7 +904,6 @@ in
         cached_input = 0.2;
         output = 20;
       };
-      # Opus 4.6 and Opus 4.5 share one price row
       opus4 = {
         input = 5;
         cache_write = 6.25;
@@ -983,7 +982,6 @@ in
         fable-5-1 = anthropic "claude-fable-5-1" fable51;
         opus-5-5 = anthropic "claude-opus-5-5" opus55;
         opus-4-6 = anthropic "claude-opus-4-6" opus4;
-        opus-4-5 = anthropic "claude-opus-4-5" opus4;
         sonnet-5-5 = anthropic "claude-sonnet-5-5" sonnet55;
         # no role uses it: nixie has no checker role, and its config lists no profile of this ID
         sonnet-5-5-high = anthropic "claude-sonnet-5-5" sonnet55;
@@ -1106,13 +1104,6 @@ in
               month = 200;
             };
           };
-        hy4 = openrouter "tencent/hy4" "deepinfra/fp4" {
-          input = 0.834;
-          cache_write = 0.834;
-          cache_write_1h = 0.834;
-          cached_input = 0.042;
-          output = 2.501;
-        };
         # the Codex tasks' plan route (docs/runbooks/model-gateway.md#add-the-chatgpt-plan-route):
         # the gateway holds the owner's ChatGPT plan login and sets its access token on each request,
         # so neither nixie nor a sandbox holds a plan token. The prices and the largest output are
