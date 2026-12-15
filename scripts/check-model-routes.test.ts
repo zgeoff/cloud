@@ -181,3 +181,26 @@ test('#parseGatewayRoutes reads a pin from an entry that wraps its helper onto t
     { id: 'gpt-6-luna', providerPin: 'chatgpt' },
   ]);
 });
+
+test('#parseGatewayRoutes reads no pin, and no entry, from a comment', () => {
+  const nix = `      routes = {
+        sample = {
+          # providerPin = "expected";
+          providerPin = "actual";
+        };
+        # ghost = { providerPin = "expected"; };
+        wrapped = /* openrouter "x/y" "expected" { }; */ openrouter "x/y" "actual" { # "expected"
+        };
+        /*
+        hidden = { providerPin = "expected"; };
+        */
+        hashed = { providerPin = "pin#1"; };
+      };
+`;
+
+  expect(parseGatewayRoutes(nix)).toStrictEqual([
+    { id: 'sample', providerPin: 'actual' },
+    { id: 'wrapped', providerPin: 'actual' },
+    { id: 'hashed', providerPin: 'pin#1' },
+  ]);
+});
