@@ -8,6 +8,22 @@
   "rules": {
     "zgeoff/function-verb": "error",
 
+    // Tailscale's policy file names a grant's sources `src`
+    "zgeoff/no-abbreviated-names": [
+      "error",
+      {
+        "allowedKeys": [
+          {
+            "key": "src",
+            "files": [
+              "infra/tailnet/tailnet-policy*.ts",
+              "infra/src/test-utils/build-stub-tailnet-filter*.ts"
+            ]
+          }
+        ]
+      }
+    ],
+
     "zgeoff/file-named-for-export": "error",
 
     // the import boundaries: no relative import into another workspace package, and the direction

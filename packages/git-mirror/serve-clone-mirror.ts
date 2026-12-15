@@ -26,7 +26,6 @@ export async function serveCloneMirror(
 
   const server = Bun.serve({
     unix: socketPath,
-    // oxlint-disable-next-line zgeoff/function-verb -- Bun.serve names its handler fetch
     fetch: async (request) => {
       const handled = await handler.handle(request, { context: {} });
 

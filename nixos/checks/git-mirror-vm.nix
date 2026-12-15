@@ -13,7 +13,7 @@ let
   topology = import ../topology.nix;
   address = topology.gitMirror.address;
   port = toString topology.gitMirror.port;
-  directory = topology.gitMirror.dir;
+  directory = topology.gitMirror.directory;
   socket = topology.gitMirror.socket;
   textfileDir = "/var/lib/textfile";
 in
