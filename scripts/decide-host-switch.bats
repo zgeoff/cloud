@@ -56,6 +56,17 @@ commit_file() {
   git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
 }
 
+# commit_stack_config <text> <message>: commits <text> as infra/Pulumi.prod.yaml and returns its
+# commit in head
+commit_stack_config() {
+  mkdir -p "$tree/repo/infra"
+  printf '%s' "$1" > "$tree/repo/infra/Pulumi.prod.yaml"
+  git -C "$tree/repo" add -A
+  git -C "$tree/repo" commit -qm "$2"
+  head="$(git -C "$tree/repo" rev-parse HEAD)"
+  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
+}
+
 # run_script <revision>: the script at <revision>, in the case's repository, with both halves of
 # the switch identity set unless the case sets client_id or audience
 run_script() {
@@ -99,16 +110,10 @@ EOF
 @test "it decides a switch of a change to the stack's encryption salt, which the drift check embeds" {
   local head recorded
   setup_test "$tree"
-  mkdir -p "$tree/repo/infra"
-  printf 'encryptionsalt: v1:old\nconfig:\n  example:cpu: 2\n' > "$tree/repo/infra/Pulumi.prod.yaml"
-  git -C "$tree/repo" add -A
-  git -C "$tree/repo" commit -qm 'add the stack config'
+  commit_stack_config $'encryptionsalt: v1:old\nconfig:\n  example:cpu: 2\n' 'add the stack config'
   git -C "$tree/repo" tag -f deployed/host > /dev/null
-  recorded="$(git -C "$tree/repo" rev-parse HEAD)"
-  printf 'encryptionsalt: v1:new\nconfig:\n  example:cpu: 2\n' > "$tree/repo/infra/Pulumi.prod.yaml"
-  git -C "$tree/repo" commit -qam 'rotate the salt'
-  head="$(git -C "$tree/repo" rev-parse HEAD)"
-  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
+  recorded="$head"
+  commit_stack_config $'encryptionsalt: v1:new\nconfig:\n  example:cpu: 2\n' 'rotate the salt'
 
   run_script "$head"
   assert_success
@@ -127,16 +132,10 @@ EOF
 @test "it decides no switch of a change to any other line of the stack config" {
   local head recorded
   setup_test "$tree"
-  mkdir -p "$tree/repo/infra"
-  printf 'encryptionsalt: v1:old\nconfig:\n  example:cpu: 2\n' > "$tree/repo/infra/Pulumi.prod.yaml"
-  git -C "$tree/repo" add -A
-  git -C "$tree/repo" commit -qm 'add the stack config'
+  commit_stack_config $'encryptionsalt: v1:old\nconfig:\n  example:cpu: 2\n' 'add the stack config'
   git -C "$tree/repo" tag -f deployed/host > /dev/null
-  recorded="$(git -C "$tree/repo" rev-parse HEAD)"
-  printf 'encryptionsalt: v1:old\nconfig:\n  example:cpu: 4\n' > "$tree/repo/infra/Pulumi.prod.yaml"
-  git -C "$tree/repo" commit -qam 'resize'
-  head="$(git -C "$tree/repo" rev-parse HEAD)"
-  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
+  recorded="$head"
+  commit_stack_config $'encryptionsalt: v1:old\nconfig:\n  example:cpu: 4\n' 'resize'
 
   run_script "$head"
   assert_success
