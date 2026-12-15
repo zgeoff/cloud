@@ -28,3 +28,28 @@ test('it posts the input under json with the bearer token, and answers the statu
     received: [{ authorization: 'Bearer token-a', body: { json: {} } }],
   });
 });
+
+test('it sends each header given beside the bearer token', async () => {
+  const received: unknown[] = [];
+
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    routes: {
+      '/rpc/item/list': (request) => {
+        received.push({
+          authorization: request.headers.get('authorization'),
+          identity: request.headers.get('imp-identity'),
+        });
+
+        return Response.json({ json: { items: [] } }, { status: 200 });
+      },
+    },
+  });
+
+  onTestFinished(() => server.stop(true));
+
+  await callBoxxyRPC(server.url.origin, 'token-a', 'item/list', {}, { 'imp-identity': 'jwt-b' });
+
+  expect(received).toStrictEqual([{ authorization: 'Bearer token-a', identity: 'jwt-b' }]);
+});

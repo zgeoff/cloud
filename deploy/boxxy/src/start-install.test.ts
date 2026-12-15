@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { PublicDoor } from '@boxxy/auth-oauth';
 import { authorizeTestClient } from '@boxxy/auth-oauth/test-utils/authorize-test-client';
 import { openSQLiteStore } from '@boxxy/server/adapters';
+import { createTestIdentityIssuer } from '@impz/testing/identity';
 import invariant from 'tiny-invariant';
 import { buildInstallPaths } from './build-install-paths.ts';
 import type { LivePutReplay } from './run-live-put-replay.ts';
@@ -19,6 +20,10 @@ async function setupTest() {
 
   const installFolder = path.join(import.meta.dir, '..');
 
+  // the time the imp door reads, which a test sets
+  let nowMs = 0;
+  const clock = { now: () => nowMs };
+
   onTestFinished(() => rm(dataFolder, { recursive: true, force: true }));
 
   // Starts the install, stops it when the test ends, and answers the loopback URL it serves on,
@@ -32,7 +37,7 @@ async function setupTest() {
     doorURL: string | undefined;
     door: PublicDoor | undefined;
   }> => {
-    const started = await startInstall(env, { fetch, installFolder });
+    const started = await startInstall(env, { fetch, installFolder, clock });
 
     invariant(started.kind === 'started', 'the install refused to start');
 
@@ -54,7 +59,10 @@ async function setupTest() {
     dataFolder,
     start,
     startInstall: (env: Record<string, string | undefined>) =>
-      startInstall(env, { fetch, installFolder }),
+      startInstall(env, { fetch, installFolder, clock }),
+    setNow: (value: number) => {
+      nowMs = value;
+    },
     readDataFolder: () => readdir(dataFolder),
 
     // who filed each item of this key, from the facts in the server's store
@@ -476,4 +484,177 @@ test.each([
   });
 
   expect(await ctx.readDataFolder()).toStrictEqual([]);
+});
+
+test('it files an item as the caller the imp door gives an imp, under the broker filler bearer', async () => {
+  const ctx = await setupTest();
+  const impd = await createTestIdentityIssuer({ issuer: 'imp-host-a' });
+
+  const started = await ctx.start(
+    buildMockInstallEnv(ctx.dataFolder, {
+      BOXXY_IMP_AUDIENCE: 'boxxy.imp.example',
+      BOXXY_IMP_ISSUERS: JSON.stringify([impd.document]),
+      BOXXY_IMP_CALLERS: JSON.stringify([
+        { issuer: 'imp-host-a', id: 'imp-0001', caller: 'lead-agent' },
+      ]),
+    }),
+  );
+
+  await callBoxxyRPC(started.url, 'deploy-token-3333', 'versions/put', {
+    commit: 'c0ffee',
+    files: buildMockDeploymentFiles(['Read', 'Bash']),
+  });
+
+  ctx.setNow(1_800_000_010_000);
+
+  const token = await impd.signToken({
+    id: 'imp-0001',
+    name: 'lead',
+    audience: 'boxxy.imp.example',
+    iat: 1_800_000_000,
+    exp: 1_800_000_055,
+  });
+
+  const answer = await callBoxxyRPC(
+    started.url,
+    'broker-filler-token',
+    'item/file',
+    {
+      type: 'chore',
+      key: 'tidy-the-readme',
+      title: 'Tidy the README',
+      fields: { repo: 'acme/widgets' },
+    },
+    { 'imp-identity': token },
+  );
+
+  const filed = await ctx.readFiledBy('tidy-the-readme');
+
+  expect({ status: answer.status, filed }).toStrictEqual({
+    status: 200,
+    filed: [{ by: 'person', who: 'lead-agent' }],
+  });
+});
+
+test('it files an item as the owner when the owner token comes with a listed imp identity', async () => {
+  const ctx = await setupTest();
+  const impd = await createTestIdentityIssuer({ issuer: 'imp-host-a' });
+
+  const started = await ctx.start(
+    buildMockInstallEnv(ctx.dataFolder, {
+      BOXXY_IMP_AUDIENCE: 'boxxy.imp.example',
+      BOXXY_IMP_ISSUERS: JSON.stringify([impd.document]),
+      BOXXY_IMP_CALLERS: JSON.stringify([
+        { issuer: 'imp-host-a', id: 'imp-0001', caller: 'lead-agent' },
+      ]),
+    }),
+  );
+
+  await callBoxxyRPC(started.url, 'deploy-token-3333', 'versions/put', {
+    commit: 'c0ffee',
+    files: buildMockDeploymentFiles(['Read', 'Bash']),
+  });
+
+  ctx.setNow(1_800_000_010_000);
+
+  const token = await impd.signToken({
+    id: 'imp-0001',
+    name: 'lead',
+    audience: 'boxxy.imp.example',
+    iat: 1_800_000_000,
+    exp: 1_800_000_055,
+  });
+
+  const answer = await callBoxxyRPC(
+    started.url,
+    'owner-token-1111',
+    'item/file',
+    {
+      type: 'chore',
+      key: 'tidy-the-readme',
+      title: 'Tidy the README',
+      fields: { repo: 'acme/widgets' },
+    },
+    { 'imp-identity': token },
+  );
+
+  const filed = await ctx.readFiledBy('tidy-the-readme');
+
+  expect({ status: answer.status, filed }).toStrictEqual({
+    status: 200,
+    filed: [{ by: 'person', who: 'owner' }],
+  });
+});
+
+test('it names no caller for a verified imp that the imp list leaves out', async () => {
+  const ctx = await setupTest();
+  const impd = await createTestIdentityIssuer({ issuer: 'imp-host-a' });
+
+  const started = await ctx.start(
+    buildMockInstallEnv(ctx.dataFolder, {
+      BOXXY_IMP_AUDIENCE: 'boxxy.imp.example',
+      BOXXY_IMP_ISSUERS: JSON.stringify([impd.document]),
+      BOXXY_IMP_CALLERS: JSON.stringify([
+        { issuer: 'imp-host-a', id: 'imp-0001', caller: 'lead-agent' },
+      ]),
+    }),
+  );
+
+  ctx.setNow(1_800_000_010_000);
+
+  const token = await impd.signToken({
+    id: 'imp-0002',
+    name: 'lead',
+    audience: 'boxxy.imp.example',
+    iat: 1_800_000_000,
+    exp: 1_800_000_055,
+  });
+
+  const answer = await callBoxxyRPC(
+    started.url,
+    'broker-filler-token',
+    'item/list',
+    {},
+    { 'imp-identity': token },
+  );
+
+  expect(answer).toMatchObject({ status: 400, body: { json: { code: 'call_refused' } } });
+});
+
+test.each([
+  ['expired', { audience: 'boxxy.imp.example', iat: 1_799_999_900, exp: 1_799_999_955 }],
+  [
+    'addressed to another host',
+    { audience: 'boxxy.example.test', iat: 1_800_000_000, exp: 1_800_000_055 },
+  ],
+])('it refuses a call whose imp identity token is %s', async (_, claims) => {
+  const ctx = await setupTest();
+  const impd = await createTestIdentityIssuer({ issuer: 'imp-host-a' });
+
+  const started = await ctx.start(
+    buildMockInstallEnv(ctx.dataFolder, {
+      BOXXY_IMP_AUDIENCE: 'boxxy.imp.example',
+      BOXXY_IMP_ISSUERS: JSON.stringify([impd.document]),
+      BOXXY_IMP_CALLERS: JSON.stringify([
+        { issuer: 'imp-host-a', id: 'imp-0001', caller: 'lead-agent' },
+      ]),
+    }),
+  );
+
+  ctx.setNow(1_800_000_010_000);
+
+  const token = await impd.signToken({ id: 'imp-0001', name: 'lead', ...claims });
+
+  const answer = await callBoxxyRPC(
+    started.url,
+    'broker-filler-token',
+    'item/list',
+    {},
+    { 'imp-identity': token },
+  );
+
+  expect(answer).toMatchObject({
+    status: 400,
+    body: { json: { code: 'call_refused', message: 'the imp identity token did not verify' } },
+  });
 });

@@ -7,10 +7,12 @@ import { sinkJsonl } from '@boxxy/sink-jsonl/server';
 import { workerAgentSdk } from '@boxxy/worker-agent-sdk/server';
 import { workerProcess } from '@boxxy/worker-process/server';
 import { atc } from '@zgeoff/boxxy-atc/server';
+import { makeImpAuthMiddleware } from '@zgeoff/boxxy-imp-auth/server';
 import { buildNoslopReviewBody } from '@zgeoff/boxxy-noslop/server';
 import { makePasskeyMiddleware } from '@zgeoff/boxxy-passkey/server';
 import { paths } from '@zgeoff/boxxy-paths/server';
 import { pepysSink } from '@zgeoff/boxxy-pepys/server';
+import type { Clock } from '@zgeoff/std';
 import type { InstallPaths } from './build-install-paths.ts';
 import { agentName, agentSteps, agentTools } from './constants.ts';
 import { makeLivePutKeeper } from './make-live-put-keeper.ts';
@@ -29,6 +31,9 @@ export interface ServerPartsInputs {
 
   // the public door that serves the MCP tools; undefined leaves the door off
   readonly door?: PublicDoor;
+
+  // the time the imp door checks each identity token's expiry against
+  readonly clock: Pick<Clock, 'now'>;
 }
 
 // Every part the server starts with. It accepts drafts only with a sandbox to run each evaluator
@@ -59,11 +64,13 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
       : { hostname: '0.0.0.0', port: config.port, drafts: 'refused' },
     store: inputs.store,
     bundler: createBunBundler({ plugins: inputs.pluginEntries }),
-    // tokenAuth passes a token it doesn't know, so the door's OAuth tokens reach the two door
-    // entries, which pass every other call on
+    // tokenAuth passes a token it doesn't know, so the imp door sees each call that no caller
+    // token names, and the door's OAuth tokens reach the two door entries. Each entry skips a call
+    // an earlier one named, and the broker's filler bearer names no caller.
     ...(inputs.door ? { authDoor: inputs.door } : {}),
     middleware: [
       tokenAuth({ tokens: config.callerTokens }),
+      makeImpAuthMiddleware(config.impDoor, inputs.clock),
       ...(inputs.door ? [makePasskeyMiddleware(inputs.door), inputs.door.middleware] : []),
       refuseDeployBeyondPut,
       makeLivePutKeeper(inputs.paths.livePut),
