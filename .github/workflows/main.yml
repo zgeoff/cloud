@@ -424,7 +424,7 @@ jobs:
           version: 0.16.0
 
       - name: Install wasm-tools
-        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: wasm-tools@1.262.0
 
@@ -742,9 +742,9 @@ jobs:
       # the CLI release that matches the program's @pulumi/pulumi
       - name: Setup Pulumi
         if: steps.decide.outputs.apply == 'true'
-        uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
+        uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
         with:
-          pulumi-version: 3.278.0
+          pulumi-version: 3.279.0
 
       - name: Setup 1Password CLI
         if: steps.decide.outputs.apply == 'true'
