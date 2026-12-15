@@ -247,6 +247,7 @@ models:
   roles:
     conversation: fable-5-2-loop
     task: fable-5-2-loop
+    activity: haiku-5-5
   # the models a started task can choose in place of the task role's profile; the conversation sees
   # each name and its description
   selectable:
