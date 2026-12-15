@@ -30,14 +30,9 @@ for what the door names, refuses and passes on.
 
 ## Map an imp
 
-1. Revoke the imp's grant of any other secret on `boxxy.imp.internal`, because impd gives an imp one
-   secret per host and refuses a second grant. Then delete the retired `boxxy` secret, which impd
-   keeps on that host until you remove it. Run the delete once, and skip it when `impz secret ls` no
-   longer lists `boxxy`:
-
-   ```bash
-   bun run ops:host -- 'podman exec imp-host impz secret rm boxxy'
-   ```
+1. Revoke the imp's grant of any other secret on `boxxy.imp.internal`, such as the retired `boxxy`
+   secret, because impd gives an imp one secret per host and refuses a second grant.
+   `impz grants <imp>` lists what the imp holds.
 
 2. Grant the secret to the imp:
 
@@ -69,7 +64,19 @@ for what the door names, refuses and passes on.
    ```
 
 5. Merge the pull request. The `release` job of its `Main` run applies the new list and rolls
-   `boxxy-0`. Expect a call from the imp, such as `boxxy item list`, to answer as that caller.
+   `boxxy-0`.
+6. Check the call from a fresh session. A shell or session opened before the grant has no broker
+   settings, so its call never reaches boxxy. Expect the call to answer as the mapped caller:
+
+   ```bash
+   bun run ops:host -- 'podman exec imp-host impz exec <imp> --require broker -- env BOXXY_URL=https://boxxy.imp.internal boxxy item list'
+   ```
+
+   Restart the agent's session in the imp, so it picks up the broker settings.
+
+impd's identity keys reach the pod only at an apply. After impd switches to new keys, run an apply
+before an imp calls again: until then the door refuses every imp's call, because the token's key is
+not in the pinned trust document.
 
 To unmap an imp, remove its entry through a pull request, and revoke its grant with
 `impz revoke <imp> boxxy-imp-door`.

@@ -160,8 +160,8 @@ bunx @boxxy/cli item list
 ```
 
 Expect a JSON list of items. hq's deploy job runs `boxxy versions put` with the deploy token, from a
-runner tagged `tag:boxxy-deploy`, against `http://geoffcloud:30090`, the server's NodePort on the
-host's tailnet address, and never through `boxxy-api.geoff.cloud`. That tag reaches no other port.
+runner tagged `tag:boxxy-deploy`, against `http://boxxy-api.geoff.cloud:30090`, the server's
+NodePort on the host's tailnet address, never through Traefik. That tag reaches no other port.
 
 ## Sign in from Claude Code
 
