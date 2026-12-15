@@ -22,17 +22,18 @@ for what the door names, refuses and passes on.
 - `boxxy.impCallers` lists each imp by the issuer that signs its tokens and its id, never by its
   name, because impz frees a name when it destroys the imp. The list is empty by default, so the
   door names no imp until you map one.
-- The deploy and the server both refuse an imp mapped to `owner`. Only the passkey door names the
-  owner.
+- The apply and the server both refuse an imp mapped to `owner`. Only a call with the owner token or
+  a passkey sign-in on the public door acts as `owner`.
 - The broker sends `boxxy-imp-door`'s value as the call's bearer token. That value is a filler that
   no caller holds, so it never names a caller. The pod's `BOXXY_IMP_AUDIENCE` is
   `boxxy.imp.internal`, the host that the secret binds, never the relay's address.
 
 ## Map an imp
 
-1. If the imp holds a grant of another secret on `boxxy.imp.internal`, revoke it first. impd gives
-   an imp one secret per host and refuses the second grant. impd keeps the retired `boxxy` secret on
-   that host until you delete it:
+1. Revoke the imp's grant of any other secret on `boxxy.imp.internal`, because impd gives an imp one
+   secret per host and refuses a second grant. Then delete the retired `boxxy` secret, which impd
+   keeps on that host until you remove it. Run the delete once, and skip it when `impz secret ls` no
+   longer lists `boxxy`:
 
    ```bash
    bun run ops:host -- 'podman exec imp-host impz secret rm boxxy'

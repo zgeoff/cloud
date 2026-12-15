@@ -70,8 +70,9 @@ An agent in an imp on geoffcloud calls the server at `boxxy.imp.internal` with n
 impd's broker adds the imp's identity token, and hq's imp door names the caller that stack config
 `boxxy.impCallers` gives the imp, by its issuer and id. The door checks the token against impd's
 trust document, which the apply reads from impd and pins in the pod. It passes an unlisted imp on
-unnamed, and the server refuses that call. The deploy and the server both refuse an imp mapped to
-`owner`. See [Map an imp to a boxxy caller](../../runbooks/boxxy-imp-door.md) to add one.
+unnamed, and the server refuses that call. The apply and the server both refuse an imp mapped to
+`owner`, which only the owner token and a passkey sign-in act as. See
+[Map an imp to a boxxy caller](../../runbooks/boxxy-imp-door.md) to add one.
 
 The boxxy server reaches the atc gateway as the `boxxy` service client, with a token of its own,
 `boxxy-atc-token`. The gateway gives the client the read, spawn, message and kill scopes, and the

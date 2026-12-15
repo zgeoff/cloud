@@ -7,6 +7,7 @@ restic to a `boxxy` repository in R2. Set the stack config `boxxy` to deploy the
 unset, the server stays out of the cluster. See [traffic](../architecture/network/traffic.md) for
 its routes, [identity and credentials](../architecture/network/identity-and-credentials.md) for its
 callers, and [backup and recovery](../architecture/data/backup-and-recovery.md) for its backup.
+Follow this runbook to deploy, sign in to, upgrade, back up or restore the server.
 
 ## How the server runs
 
@@ -159,8 +160,8 @@ bunx @boxxy/cli item list
 ```
 
 Expect a JSON list of items. hq's deploy job runs `boxxy versions put` with the deploy token, from a
-runner tagged `tag:boxxy-deploy`, against `http://boxxy-api.geoff.cloud:30090`, the server's
-NodePort. That tag reaches no other port.
+runner tagged `tag:boxxy-deploy`, against `http://geoffcloud:30090`, the server's NodePort on the
+host's tailnet address, and never through `boxxy-api.geoff.cloud`. That tag reaches no other port.
 
 ## Sign in from Claude Code
 
