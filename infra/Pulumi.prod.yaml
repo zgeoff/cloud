@@ -2,8 +2,9 @@ encryptionsalt: v1:IZU5eGP5z8k=:v1:ZIBFHCpd0Fqri8LX:iUY4gNrIwy1GR7K9bXZO2IQozBcu
 config:
   geoff-cloud:cluster: managed
   geoff-cloud:hostOnTailnet: 'true'
+  geoff-cloud:impd: 'true'
   geoff-cloud:atcGateway:
-    image: ghcr.io/zgeoff/atc-gateway:7.12.1@sha256:af2b029a75334067de81a8128c30d8dfa1eb5dc82c569cc3065bfac42539c5b0
+    image: ghcr.io/zgeoff/atc-gateway:10.0.0-rc.1@sha256:2e93632d33d602f454d439337b1dda5ab6af953ee8bbbb6744de07936a5b9be1
     backupImage: ghcr.io/zgeoff/atc-gateway-backup:2.24.0-r2@sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377
     publicURL: https://atc.geoff.cloud
     daemons:
@@ -17,14 +18,47 @@ config:
     defaultDaemon: geoffcloud
     trustForwardedFrom:
       - 127.0.0.1
+    serviceClientDigests:
+      wringer-ro: 103b0b349a550d29ba54f9f0a4d16efc66c661f9f073198e0ff9675d3d45ef30
   geoff-cloud:discordAlerts: 'true'
   geoff-cloud:nixie:
-    image: ghcr.io/zgeoff/nixie:0.70.1@sha256:61407954a181aa427480ae5d41d8f0afe2b188063bb8d943522ab04b5866c547
-    webImage: ghcr.io/zgeoff/nixie-web:0.70.1@sha256:ea2b8ff5bd96c244a4ecc35104afd71c291e097bc33be7dbdcd020a0043cc884
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.70.1@sha256:2a4dda166834196d895c0e2716ed0fe874b94bbe8ab4fc950dfa38fe2bcf9fa3
+    image: ghcr.io/zgeoff/nixie:0.174.0@sha256:2b1f8c190fb6c3b5b96359b879edfd806c4a7e1409d2425d3b313690b04d8cc6
+    webImage: ghcr.io/zgeoff/nixie-web:0.174.0@sha256:d04eba2cb6755a96af134fe57e237b973065494c04e09259c5b03c1fbc2c676f
+    backupImage: ghcr.io/zgeoff/nixie-backup:0.174.0@sha256:58989af68e29820f360c1edfc7b7553be1f46029758654e185b58e3ac73f5a4d
     hostname: nixie.geoff.cloud
   geoff-cloud:files:
-    image: ghcr.io/zgeoff/cloud-files:33830cac231f4295a03516fe081d1a0cbd790452@sha256:0c3ecdf88e7a02ce1b80d17e3017757b79f49b9abc1986af7c3674e7574334f9
+    image: ghcr.io/zgeoff/cloud-files:d5ab4714c221ea4dd6cad1fda78b0ca3e79821b5@sha256:57c554d928bf9beed7cad6b1803ec849674eb1d3fb018529b5c9328febe3573f
     hostname: files.geoff.cloud
+    agentTokenDigests:
+      atc: e7029a3548b85f37a6f74abc94f0c64d37daa573fc2e85f2b39f447a17489784
+      boxxy: 06f2e2a3957a36081c8b2b86d18014e1f0808deff6c78374cb7e502ad9da05ba
+      cloud: 664cb070173696ea256f447e064b60e9f78c2bed5f9ea07e4e278794163512f2
+      imp: 683e02c486f91c96f8795fccd4d230e59a1097befdcd28f605d9f58006597bc0
+      imp-e2e: 7c2c850ec0d5957a14392ca9c17f264dfbe211a49305c8424e4954ee4c7278cb
+      nixie: 226b9bc6f29e052a8532ff73669a2e02302cb5ac50c2400409a1805100fe17e6
+      noslop: 1f0387dca65e4fdbd9d585e77cfdc1ea3297de28f0cb8454aedefb47653cce30
+      osrs: d0da9157491c7435fab06cb542943e17b765368fb09e5c327c81a5a53fb947a7
+      pepys: 2c50df308294a16994b878e1e8fe19ce822b6bbf3ca1e1496a678ff76804696c
+      vers: e852b1336d8364f650e8b30898d5adb23f69bc23ec13aebf3c1264f00e1ba127
+      wow-forever: 9c7ec1cfaf6ac25bea1f2f4d7c38be8894b79cb4b34cca4430679f7dd21a8bce
+      zgeoff: 8b0c70a3aa87a41fc5b4180a19391b26e7480f14fbe5df862281d734804687f7
+  geoff-cloud:pepys:
+    image: ghcr.io/zgeoff/cloud-pepys:0.5.3-6b0ddb116137@sha256:59e7c0f27d90d5a45f4cace11c0be927f4585ca3cbd3a7f11ab9c6b67471eede
+    apiHostname: pepys.geoff.cloud
+    tailnetHostname: pepys-api.geoff.cloud
+    webhookHostname: pepys-webhook.geoff.cloud
+    impIdentityAudience: pepys.imp.internal
+    forwarder:
+      hostname: pepys-forwarder.geoff.cloud
+      audience: pepys.forwarder.internal
+    serviceClientDigests:
+      wringer-ro: bd9b7496b91be8979ea3f37cb5cdf55b3a35bc22b154846f671bb4e31cea3689
+  geoff-cloud:boxxy:
+    image: ghcr.io/zgeoff/cloud-boxxy:91fbee8337dfc085c8db82247469e7288aab282d@sha256:4a6e40581a4bf1dcc145b68cd82cb8e68d20dd875c411f16ad70d667451a39c2
+    tailnetHostname: boxxy-api.geoff.cloud
+    repos:
+      - zgeoff/hq
+    publicDoor:
+      hostname: boxxy.geoff.cloud
   geoff-cloud:atcGatewayOwnerEmail:
     secure: v1:qtn2w/XR0+liFzQ/:W1+yrhJlqaefFrlRSnptVnSirINfeT8elzOilqkmF0VmHbE=

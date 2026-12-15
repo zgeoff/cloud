@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { installATCGatewayCredentials } from './install-atc-gateway-credentials.ts';
 import { readHostScript } from './read-host-script.ts';
-import { buildMockATCProfileSecrets } from './test-utils/build-mock-atc-profile-secrets.ts';
-import { buildMockCredentialsHostScenario } from './test-utils/build-mock-credentials-host-scenario.ts';
-import { buildStubCredentialTools } from './test-utils/build-stub-credential-tools.ts';
+import { buildMockATCProfileSecrets } from './src/test-utils/build-mock-atc-profile-secrets.ts';
+import { buildMockCredentialsHostScenario } from './src/test-utils/build-mock-credentials-host-scenario.ts';
+import { buildStubCredentialTools } from './src/test-utils/build-stub-credential-tools.ts';
 
 async function setupTest() {
   const out: string[] = [];
@@ -55,12 +55,12 @@ skip: glm exists with the expected rules
 == 2/3 daemon bearer: 1Password cloud/atc-daemon-token and root@geoffcloud:/var/lib/atc-daemon-secrets/gateway-token
 skip: both exist and match
 
-== 3/3 impd token atc-cloud (manage, harness-*, grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect) to root@geoffcloud:/var/lib/atc-daemon-secrets/imp-token
+== 3/3 impd token atc-cloud (manage, harness-*, grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,boxxy-github-token,codex-chatgpt) to root@geoffcloud:/var/lib/atc-daemon-secrets/imp-token
 skip: both exist, atc-cloud has the expected limits, and the file authenticates as it
 
 == check
 {"name":"glm","kind":"static","rules":[{"host":"api.z.ai","header":"authorization","scheme":"bearer"}],"imps":[]}
-{"name":"atc-cloud","scope":"manage","imps":["harness-*"],"grantable":["claude-setup-token","github-imp-agents","glm","linear-imp-agents","op-connect"]}
+{"name":"atc-cloud","scope":"manage","imps":["harness-*"],"grantable":["claude-setup-token","github-imp-agents","glm","linear-imp-agents","op-connect","pepys-telemetry","boxxy-github-token","codex-chatgpt"]}
 /var/lib/atc-daemon-secrets root 700 4096 bytes
 /var/lib/atc-daemon-secrets/gateway-token root 400 15 bytes
 /var/lib/atc-daemon-secrets/imp-token root 400 18 bytes

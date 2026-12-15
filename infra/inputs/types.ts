@@ -1,5 +1,6 @@
 import type { Output } from '@pulumi/pulumi';
 import type { z } from 'zod';
+import type { ATCGatewayServiceClient } from '../shared/atc-gateway-service-clients.ts';
 import type { atcGatewayConfigSchema } from './atc-gateway-config-schema.ts';
 
 // .env's values, resolved by `op run`
@@ -55,6 +56,10 @@ export interface ATCGatewayInputs {
 
     // the one address the Access policy in front of the gateway's sign-in pages lets in
     readonly ownerEmail: Output<string>;
+
+    // the fixed bearer token of each service client of /mcp, by client name. Present only while
+    // the gateway image knows --service-token-file (atc 7.14.0 and later)
+    readonly serviceTokens?: Readonly<Partial<Record<ATCGatewayServiceClient, Output<string>>>>;
   };
 }
 
@@ -124,7 +129,8 @@ export interface FilesInputs {
 
   readonly pullCredential: GHCRPullCredential;
 
-  // the SHA-256 of each role token, as hex; the cluster never holds a token
+  // the SHA-256 of each role token, as hex, the agent hashes split by commas; the cluster never
+  // holds a token
   readonly tokenHashes: {
     readonly agent: Output<string>;
     readonly owner: Output<string>;
@@ -134,9 +140,173 @@ export interface FilesInputs {
   readonly backup?: FilesBackupInputs;
 }
 
+// what the boxxy server takes from the stack config
+interface BoxxyConfig {
+  // by tag and digest
+  readonly image: string;
+
+  // the server's name on the tailnet, served by nixie's Traefik on the host's tailnet address
+  readonly tailnetHostname: string;
+
+  // the repos, as owner/name, that the merge job may write to and the agent may run in
+  readonly repos: readonly string[];
+
+  // Set to serve the server's MCP tools on a public door, through the shared tunnel. While it is
+  // unset, the server has no public route.
+  readonly publicDoor?: {
+    // the public DNS name of the door's /mcp and OAuth paths
+    readonly hostname: string;
+  };
+
+  // the caller that hq's imp door names each listed imp, by the issuer that signs its identity
+  // tokens and its id; never owner, which only the owner token and a passkey sign-in act as
+  readonly impCallers: readonly BoxxyImpCaller[];
+}
+
+interface BoxxyImpCaller {
+  readonly issuer: string;
+  readonly id: string;
+  readonly caller: string;
+}
+
+// a nightly restic backup of the boxxy store to its own repository in R2, run by the atc gateway's
+// backup image
+export interface BoxxyBackupInputs {
+  readonly image: string;
+  readonly secrets: {
+    readonly repository: Output<string>;
+    readonly password: Output<string>;
+    readonly accessKeyID: Output<string>;
+    readonly secretAccessKey: Output<string>;
+  };
+}
+
+export interface BoxxyInputs {
+  readonly config: BoxxyConfig;
+  readonly pullCredential: GHCRPullCredential;
+  readonly secrets: {
+    // each caller's bearer token: the owner, his lead agent, and hq's deploy job
+    readonly callerTokens: {
+      readonly owner: Output<string>;
+      readonly leadAgent: Output<string>;
+      readonly deploy: Output<string>;
+    };
+
+    // the Claude setup token the agent's sessions run on
+    readonly claudeToken: Output<string>;
+
+    // the zgeoff-boxxy App's ID and key, which the merge job mints its installation token from
+    readonly githubApp: { readonly appID: Output<string>; readonly privateKey: Output<string> };
+
+    // a read-only token for the changed-paths function
+    readonly pathsToken: Output<string>;
+
+    // the token of the boxxy service client at the atc gateway
+    readonly atcToken: Output<string>;
+    readonly pepysToken: Output<string>;
+
+    // the noslop App's keys, which noslop posts each review with
+    readonly noslopApp: {
+      readonly appID: Output<string>;
+      readonly privateKey: Output<string>;
+      readonly installationID: Output<string>;
+    };
+  };
+
+  // without it there is no backup CronJob
+  readonly backup?: BoxxyBackupInputs;
+}
+
 export interface AlertWebhook {
   readonly url: string;
 
   // the Discord user a critical alert mentions, so the message pushes a notification
   readonly mentionUserID: string;
+}
+
+interface PepysConfig {
+  // the cloud-pepys image, by tag and digest: ingest, the host and the API run its binaries
+  readonly image: string;
+
+  // the public DNS name of ingest's public routes, which the shared tunnel serves
+  readonly webhookHostname: string;
+
+  // the public DNS name of the API's /mcp and OAuth paths, which the shared tunnel serves; while it
+  // is unset, the API serves /rpc alone and nothing of it is public
+  readonly apiHostname?: string;
+
+  // the DNS name of every API path, /rpc included, which nixie's Traefik serves on the host's
+  // tailnet address; while it is unset, the API has no tailnet route
+  readonly tailnetHostname?: string;
+
+  // the audience that a telemetry sender's identity token must name; while it is unset, ingest
+  // refuses every telemetry export
+  readonly impIdentityAudience?: string;
+
+  // the telemetry forwarders' sender route, which nixie's Traefik serves on the host's tailnet
+  // address; while it is unset, the route has no name and ingest trusts no forwarder
+  readonly forwarder?: PepysForwarderConfig;
+
+  // the sha256 digest of each service client's secret, by client name; each client signs in at
+  // the API's /mcp with the read scope. A digest is no secret, so the stack config holds it.
+  readonly serviceClientDigests?: Readonly<Record<string, string>>;
+}
+
+interface PepysForwarderConfig {
+  // the DNS name whose one path, /forwarded/v1/logs, reaches ingest
+  readonly hostname: string;
+
+  // the audience that a forwarder's identity token must name; never the imps' audience
+  readonly audience: string;
+}
+
+// a nightly rclone copy of the Garage buckets to an R2 bucket
+export interface PepysBackupInputs {
+  readonly secrets: {
+    readonly garageAccessKeyID: Output<string>;
+    readonly garageSecretAccessKey: Output<string>;
+    readonly r2Endpoint: Output<string>;
+    readonly r2Bucket: Output<string>;
+    readonly r2AccessKeyID: Output<string>;
+    readonly r2SecretAccessKey: Output<string>;
+  };
+}
+
+export interface PepysInputs {
+  readonly config: PepysConfig;
+
+  readonly pullCredential: GHCRPullCredential;
+
+  readonly secrets: {
+    readonly garageRPCSecret: Output<string>;
+    readonly garageAdminToken: Output<string>;
+
+    // s2-lite's key on the facts bucket, which Garage imports at its start
+    readonly s2GarageAccessKeyID: Output<string>;
+    readonly s2GarageSecretAccessKey: Output<string>;
+    readonly s2AccessToken: Output<string>;
+
+    // each secret that a route of the deployment checks, by the variable ingest reads
+    readonly ingest: Readonly<Record<string, Output<string>>>;
+  };
+
+  // without it there is no backup CronJob
+  readonly backup?: PepysBackupInputs;
+}
+
+// the secrets in impd that the Pulumi program owns, by their name in impd
+export type ImpdSecretName =
+  | 'boxxy-imp-door'
+  | 'boxxy-github-token'
+  | 'pepys-telemetry'
+  | 'op-connect'
+  | 'preview-model-counted'
+  | 'github-imp-agents'
+  | 'linear-imp-agents';
+
+export interface ImpdInputs {
+  // a host-wide manage token for impd's API, which the provider refuses for any narrower token
+  readonly token: Output<string>;
+
+  readonly secretValues: Readonly<Record<ImpdSecretName, Output<string>>>;
 }

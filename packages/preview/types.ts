@@ -1,3 +1,4 @@
+import type { Clock } from '@zgeoff/std';
 import type { GitHubClient } from './build-github-client.ts';
 import type { ImpdClient } from './build-impd-client.ts';
 import type { PreviewStore } from './create-preview-store.ts';
@@ -17,7 +18,11 @@ export interface PreviewSettings {
   // impd's HTTPS domain, under which each imp answers at https://<name>.<domain>
   readonly impDomain: string;
   readonly impImage: string;
+
+  // each imp boots elastic at impMemoryMib and grows to impMaxMemoryMib under pressure, so it runs on
+  // the host's base pages; impd runs an imp of fixed memory on the huge-page pool
   readonly impMemoryMib: number;
+  readonly impMaxMemoryMib: number;
 
   // the impd secret the service grants each preview imp, so its clone goes through the broker;
   // null clones without a credential, which reaches public repositories only
@@ -31,21 +36,6 @@ export interface PreviewSettings {
 
   readonly healthTimeoutMs: number;
   readonly healthPollMs: number;
-
-  readonly contract: ContractSettings | null;
-}
-
-export interface ContractSettings {
-  readonly repos: ReadonlySet<string>;
-
-  // the impd secret that carries the model credential, which the broker adds to each request the
-  // suite sends to the model's API
-  readonly modelSecret: string;
-
-  readonly timeoutMs: number;
-
-  // how long a running preview goes unused before a waiting run puts it to sleep to take its slot
-  readonly idleMs: number;
 }
 
 export interface SpendSettings {
@@ -81,7 +71,7 @@ export interface SpendPrices extends SpendRates {
   readonly long_prompt?: (SpendRates & { readonly over_tokens: number }) | undefined;
 }
 
-export interface PreviewDeps {
+export interface PreviewDeps extends Pick<Clock, 'now' | 'sleep'> {
   readonly settings: PreviewSettings;
 
   // the counting proxies on each preview's model route; null runs the previews without a spend cap
@@ -94,11 +84,6 @@ export interface PreviewDeps {
   // the boots in flight, which a caller awaits to know the service is idle
   readonly pendingBoots: Set<Promise<void>>;
 
-  // the SDK contract runs in flight, apart from the boots, because the link waits on a boot alone
-  readonly pendingRuns: Set<Promise<void>>;
-
   readonly withSlotLock: <T>(run: () => Promise<T>) => Promise<T>;
-  readonly now: () => Date;
-  readonly sleep: (durationMs: number) => Promise<void>;
   readonly log: (line: string) => void;
 }

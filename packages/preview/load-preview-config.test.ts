@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { KeyObject } from 'node:crypto';
 import { loadPreviewConfig } from './load-preview-config.ts';
-import { stubApp, stubAppKeyPEM } from './mocks/github-app.ts';
+import { stubApp, stubAppKeyPEM } from './src/test-utils/stub-app.ts';
 
 test('it reads the settings from the environment and the secrets from the credential files', async () => {
   const files = new Map([
@@ -36,13 +36,13 @@ test('it reads the settings from the environment and the secrets from the creden
       idleMs: 1_800_000,
       impDomain: 'imps.example.test',
       impImage: 'base',
-      impMemoryMib: 2048,
+      impMemoryMib: 1024,
+      impMaxMemoryMib: 2048,
       impGitHubSecret: 'gh',
       impModelSecret: 'preview-model',
       healthTimeoutMs: 600_000,
       healthPollMs: 2000,
       buildTimeoutMs: 1_800_000,
-      contract: null,
     },
     linkListener: { hostname: '100.64.0.10', port: 8417 },
     webhookListener: { hostname: '100.64.0.10', port: 8418 },
@@ -284,6 +284,60 @@ test('it rejects a slot count that is not a positive integer', () => {
   ).rejects.toThrowWithMessage(Error, 'PREVIEW_SLOTS is 0, not a positive integer');
 });
 
+test('it reads the boot and max memory of an elastic imp', async () => {
+  const config = await loadPreviewConfig(
+    {
+      CREDENTIALS_DIRECTORY: '/run/credentials/preview.service',
+      PREVIEW_REPOS: 'acme/greenhouse',
+      PREVIEW_BASE_URL: 'http://geoffcloud:8417',
+      PREVIEW_LINK_LISTEN: '100.64.0.10:8417',
+      PREVIEW_WEBHOOK_LISTEN: '100.64.0.10:8418',
+      PREVIEW_IMPD_URL: 'http://127.0.0.1:7070',
+      PREVIEW_IMP_DOMAIN: 'imps.example.test',
+      PREVIEW_IMP_IMAGE: 'base',
+      PREVIEW_IMP_MEMORY_MIB: '512',
+      PREVIEW_IMP_MAX_MEMORY_MIB: '1536',
+      PREVIEW_DATABASE: '/var/lib/preview/previews.sqlite',
+    },
+    (path) =>
+      Promise.resolve(
+        new Map([['/run/credentials/preview.service/github-app-key', stubAppKeyPEM]]).get(path) ??
+          'a-secret',
+      ),
+  );
+
+  expect([config.settings.impMemoryMib, config.settings.impMaxMemoryMib]).toStrictEqual([
+    512, 1536,
+  ]);
+});
+
+test.each([
+  ['below the boot memory', '512'],
+  ['past 4 times the boot memory', '4608'],
+])('it rejects a max memory %s', (_label, maxMemory) => {
+  expect(
+    loadPreviewConfig(
+      {
+        CREDENTIALS_DIRECTORY: '/run/credentials/preview.service',
+        PREVIEW_REPOS: 'acme/greenhouse',
+        PREVIEW_BASE_URL: 'http://geoffcloud:8417',
+        PREVIEW_LINK_LISTEN: '100.64.0.10:8417',
+        PREVIEW_WEBHOOK_LISTEN: '100.64.0.10:8418',
+        PREVIEW_IMPD_URL: 'http://127.0.0.1:7070',
+        PREVIEW_IMP_DOMAIN: 'imps.example.test',
+        PREVIEW_IMP_IMAGE: 'base',
+        PREVIEW_IMP_MEMORY_MIB: '1024',
+        PREVIEW_IMP_MAX_MEMORY_MIB: maxMemory,
+        PREVIEW_DATABASE: '/var/lib/preview/previews.sqlite',
+      },
+      () => Promise.resolve('a-secret'),
+    ),
+  ).rejects.toThrowWithMessage(
+    Error,
+    `PREVIEW_IMP_MAX_MEMORY_MIB is ${maxMemory}, not between PREVIEW_IMP_MEMORY_MIB (1024) and 4 times it`,
+  );
+});
+
 test('it rejects a listener without a port', () => {
   expect(
     loadPreviewConfig(
@@ -301,132 +355,6 @@ test('it rejects a listener without a port', () => {
       () => Promise.resolve('a-secret'),
     ),
   ).rejects.toThrowWithMessage(Error, '100.64.0.10 is not host:port');
-});
-
-test('it reads the SDK contract settings when the environment names a contract repository', async () => {
-  const config = await loadPreviewConfig(
-    {
-      CREDENTIALS_DIRECTORY: '/run/credentials/preview.service',
-      PREVIEW_REPOS: 'acme/greenhouse',
-      PREVIEW_BASE_URL: 'http://geoffcloud:8417',
-      PREVIEW_LINK_LISTEN: '100.64.0.10:8417',
-      PREVIEW_WEBHOOK_LISTEN: '100.64.0.10:8418',
-      PREVIEW_IMPD_URL: 'http://127.0.0.1:7070',
-      PREVIEW_IMP_DOMAIN: 'imps.example.test',
-      PREVIEW_IMP_IMAGE: 'base',
-      PREVIEW_DATABASE: '/var/lib/preview/previews.sqlite',
-      PREVIEW_CONTRACT_REPOS: 'acme/greenhouse, nursery/*',
-      PREVIEW_CONTRACT_MODEL_SECRET: 'model-haiku',
-      PREVIEW_CONTRACT_TIMEOUT_MINUTES: '15',
-      PREVIEW_CONTRACT_IDLE_MINUTES: '7',
-    },
-    (path) =>
-      Promise.resolve(
-        new Map([['/run/credentials/preview.service/github-app-key', stubAppKeyPEM]]).get(path) ??
-          'a-secret',
-      ),
-  );
-
-  expect(config.settings.contract).toStrictEqual({
-    repos: new Set(['acme/greenhouse', 'nursery/*']),
-    modelSecret: 'model-haiku',
-    timeoutMs: 900_000,
-    idleMs: 420_000,
-  });
-});
-
-test('it lets an SDK contract run take the slot of a preview unused for five minutes by default', async () => {
-  const config = await loadPreviewConfig(
-    {
-      CREDENTIALS_DIRECTORY: '/run/credentials/preview.service',
-      PREVIEW_REPOS: 'acme/greenhouse',
-      PREVIEW_BASE_URL: 'http://geoffcloud:8417',
-      PREVIEW_LINK_LISTEN: '100.64.0.10:8417',
-      PREVIEW_WEBHOOK_LISTEN: '100.64.0.10:8418',
-      PREVIEW_IMPD_URL: 'http://127.0.0.1:7070',
-      PREVIEW_IMP_DOMAIN: 'imps.example.test',
-      PREVIEW_IMP_IMAGE: 'base',
-      PREVIEW_DATABASE: '/var/lib/preview/previews.sqlite',
-      PREVIEW_CONTRACT_REPOS: 'acme/greenhouse',
-      PREVIEW_CONTRACT_MODEL_SECRET: 'model-haiku',
-    },
-    (path) =>
-      Promise.resolve(
-        new Map([['/run/credentials/preview.service/github-app-key', stubAppKeyPEM]]).get(path) ??
-          'a-secret',
-      ),
-  );
-
-  expect(config.settings.contract?.idleMs).toBe(300_000);
-});
-
-test('it gives an SDK contract run ten minutes by default', async () => {
-  const config = await loadPreviewConfig(
-    {
-      CREDENTIALS_DIRECTORY: '/run/credentials/preview.service',
-      PREVIEW_REPOS: 'acme/greenhouse',
-      PREVIEW_BASE_URL: 'http://geoffcloud:8417',
-      PREVIEW_LINK_LISTEN: '100.64.0.10:8417',
-      PREVIEW_WEBHOOK_LISTEN: '100.64.0.10:8418',
-      PREVIEW_IMPD_URL: 'http://127.0.0.1:7070',
-      PREVIEW_IMP_DOMAIN: 'imps.example.test',
-      PREVIEW_IMP_IMAGE: 'base',
-      PREVIEW_DATABASE: '/var/lib/preview/previews.sqlite',
-      PREVIEW_CONTRACT_REPOS: 'acme/greenhouse',
-      PREVIEW_CONTRACT_MODEL_SECRET: 'model-haiku',
-    },
-    (path) =>
-      Promise.resolve(
-        new Map([['/run/credentials/preview.service/github-app-key', stubAppKeyPEM]]).get(path) ??
-          'a-secret',
-      ),
-  );
-
-  expect(config.settings.contract?.timeoutMs).toBe(600_000);
-});
-
-test('it rejects contract repositories without a model secret', () => {
-  expect(
-    loadPreviewConfig(
-      {
-        CREDENTIALS_DIRECTORY: '/run/credentials/preview.service',
-        PREVIEW_REPOS: 'acme/greenhouse',
-        PREVIEW_BASE_URL: 'http://geoffcloud:8417',
-        PREVIEW_LINK_LISTEN: '100.64.0.10:8417',
-        PREVIEW_WEBHOOK_LISTEN: '100.64.0.10:8418',
-        PREVIEW_IMPD_URL: 'http://127.0.0.1:7070',
-        PREVIEW_IMP_DOMAIN: 'imps.example.test',
-        PREVIEW_IMP_IMAGE: 'base',
-        PREVIEW_DATABASE: '/var/lib/preview/previews.sqlite',
-        PREVIEW_CONTRACT_REPOS: 'acme/greenhouse',
-      },
-      () => Promise.resolve('a-secret'),
-    ),
-  ).rejects.toThrowWithMessage(Error, 'PREVIEW_CONTRACT_MODEL_SECRET is not set');
-});
-
-test('it rejects a contract repository that is not owner/name', () => {
-  expect(
-    loadPreviewConfig(
-      {
-        CREDENTIALS_DIRECTORY: '/run/credentials/preview.service',
-        PREVIEW_REPOS: 'acme/greenhouse',
-        PREVIEW_BASE_URL: 'http://geoffcloud:8417',
-        PREVIEW_LINK_LISTEN: '100.64.0.10:8417',
-        PREVIEW_WEBHOOK_LISTEN: '100.64.0.10:8418',
-        PREVIEW_IMPD_URL: 'http://127.0.0.1:7070',
-        PREVIEW_IMP_DOMAIN: 'imps.example.test',
-        PREVIEW_IMP_IMAGE: 'base',
-        PREVIEW_DATABASE: '/var/lib/preview/previews.sqlite',
-        PREVIEW_CONTRACT_REPOS: 'greenhouse',
-        PREVIEW_CONTRACT_MODEL_SECRET: 'model-haiku',
-      },
-      () => Promise.resolve('a-secret'),
-    ),
-  ).rejects.toThrowWithMessage(
-    Error,
-    'PREVIEW_CONTRACT_REPOS names greenhouse, which is not owner/name or owner/*',
-  );
 });
 
 test('it rejects a missing setting', () => {

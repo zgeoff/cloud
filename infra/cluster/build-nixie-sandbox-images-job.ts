@@ -1,7 +1,7 @@
 import type { input } from '@pulumi/kubernetes/types';
 import { topology } from '@zgeoff/cloud-topology';
 import { podLabels } from '../shared/pod-labels.ts';
-import { nixieAgeKeyKey, nixieSecretsFileKey } from './build-nixie-spec.ts';
+import { nixieAgeKeyKey, nixieSecretsFileKey } from './constants.ts';
 
 export interface NixieSandboxImagesJobInputs {
   readonly image: string;
@@ -16,8 +16,8 @@ export const nixieSandboxImagesConfigMap = 'nixie-sandbox-images';
 export const nixieSandboxImagesScriptKey = 'add-sandbox-images.js';
 const scriptDirectory = '/opt/nixie-sandbox-images';
 
-// Kubernetes refuses a change to a Job's pod template, so a Job that Pulumi owned would be replaced
-// at each nixie release, and the prod deploy's guard holds every replace
+// Kubernetes refuses a change to a Job's pod template, so Pulumi would replace a Job it owned at
+// each nixie release
 export function buildNixieSandboxImagesJob(
   inputs: NixieSandboxImagesJobInputs,
 ): NixieSandboxImagesJob {
@@ -71,7 +71,7 @@ export function buildNixieSandboxImagesJob(
               image: inputs.image,
               command: ['bun', `${scriptDirectory}/${nixieSandboxImagesScriptKey}`],
               env: [
-                { name: 'IMPD_URL', value: `https://${topology.imp.domain}` },
+                { name: 'IMPD_URL', value: `https://${topology.imp.apiHost}` },
                 { name: 'NIXIE_SECRETS_FILE', value: `/etc/nixie/secrets/${nixieSecretsFileKey}` },
                 { name: 'SOPS_AGE_KEY_FILE', value: `/etc/nixie/secrets/${nixieAgeKeyKey}` },
 

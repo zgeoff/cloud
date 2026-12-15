@@ -11,6 +11,7 @@
     "cidrIPv6": "fd7a:115c:a1e0::/48",
     "directPort": 41641,
     "tags": {
+      "boxxyDeploy": "tag:boxxy-deploy",
       "cloud": "tag:cloud",
       "cloudDeploy": "tag:cloud-deploy",
       "imp": "tag:imp"
@@ -45,12 +46,31 @@
     "gatewayPort": 8414
   },
   "imp": {
-    "domain": "imps.geoff.cloud",
+    "domain": "impz.geoff.cloud",
+    "apiHost": "dash.impz.geoff.cloud",
     "apiPort": 7070
   },
   "onePasswordConnect": {
     "clusterIP": "10.43.82.198",
     "port": 8000
+  },
+  "pepysIngest": {
+    "clusterIP": "10.43.82.200",
+    "port": 8080
+  },
+  "boxxy": {
+    "impClusterIP": "10.43.0.80",
+    "serverPort": 8090,
+    "doorPort": 8092,
+    "serverNodePort": 30090,
+    "brokerHost": "boxxy.imp.internal",
+    "skillsRoot": "/var/lib/boxxy-skills"
+  },
+  "gitMirror": {
+    "socket": "/run/git-mirror/rpc.sock",
+    "address": "169.254.77.1",
+    "port": 9418,
+    "directory": "/var/lib/git-mirror"
   },
   "nodeExporter": {
     "textfileDir": "/var/lib/node-exporter/textfile"

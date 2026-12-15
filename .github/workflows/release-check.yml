@@ -1,6 +1,6 @@
 name: release check
 
-# Finds new atc, imp, nixie and auto-mode releases and opens one bump pull request per dependency, so the
+# Finds new atc, imp, nixie, pepys, boxxy CLI, auto-mode and noslop releases and opens one bump pull request per dependency, so the
 # release repositories know nothing about cloud. The check job runs on the 1-core runner, reads the
 # newest releases and the pins (scripts/release/release-registry.ts), and ends: a run that finds nothing
 # bills 1 minute. The bump job runs only when a pin is older than its newest release; it opens the
@@ -55,7 +55,7 @@ jobs:
     steps:
       - name: Mint the release check app token
         id: app-token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.RELEASE_CHECK_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_CHECK_APP_PRIVATE_KEY }}

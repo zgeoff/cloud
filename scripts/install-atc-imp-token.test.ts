@@ -3,9 +3,9 @@ import { installATCImpToken } from './install-atc-imp-token.ts';
 import { loadATCCredentialsContext } from './load-atc-credentials-context.ts';
 import { readHostScript } from './read-host-script.ts';
 import type { Runner } from './run-process.ts';
-import { buildMockCredentialsHostScenario } from './test-utils/build-mock-credentials-host-scenario.ts';
-import { buildMockImpToken } from './test-utils/build-mock-imp-token.ts';
-import { buildStubCredentialTools } from './test-utils/build-stub-credential-tools.ts';
+import { buildMockCredentialsHostScenario } from './src/test-utils/build-mock-credentials-host-scenario.ts';
+import { buildMockImpToken } from './src/test-utils/build-mock-imp-token.ts';
+import { buildStubCredentialTools } from './src/test-utils/build-stub-credential-tools.ts';
 
 interface SetupConfig {
   readonly run: Runner;
@@ -59,7 +59,7 @@ test('it skips a token with the expected limits whose saved file authenticates a
   });
 
   expect(ctx.out.join('')).toBe(
-    '\n== 3/3 impd token atc-cloud (manage, harness-*, grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect) to root@geoffcloud:/var/lib/atc-daemon-secrets/imp-token\nskip: both exist, atc-cloud has the expected limits, and the file authenticates as it\n',
+    '\n== 3/3 impd token atc-cloud (manage, harness-*, grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,boxxy-github-token,codex-chatgpt) to root@geoffcloud:/var/lib/atc-daemon-secrets/imp-token\nskip: both exist, atc-cloud has the expected limits, and the file authenticates as it\n',
   );
 
   expect(tools.calls.map((call) => [call.argv.join(' '), call.stdin])).toStrictEqual([
@@ -256,7 +256,7 @@ test.each([
     ).rejects.toMatchObject({
       exitCode: 1,
       message:
-        "atc-cloud exists with another scope, imps or grantable list; fix it by hand, such as with\n'impz token set atc-cloud --grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect' in imp-host, then rerun",
+        "atc-cloud exists with another scope, imps or grantable list; fix it by hand, such as with\n'impz token set atc-cloud --grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,boxxy-github-token,codex-chatgpt' in imp-host, then rerun",
     });
 
     expect(tools.calls).toStrictEqual([]);

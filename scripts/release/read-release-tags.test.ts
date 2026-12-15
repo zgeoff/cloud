@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { buildStubReleaseGH } from '../test-utils/build-stub-release-gh.ts';
-import { buildStubRunner } from '../test-utils/build-stub-runner.ts';
+import { buildStubReleaseGH } from '../src/test-utils/build-stub-release-gh.ts';
+import { buildStubRunner } from '../src/test-utils/build-stub-runner.ts';
 import { readReleaseTags } from './read-release-tags.ts';
 
 test('it reads the tags of the latest published releases, newest first', async () => {
@@ -49,4 +49,12 @@ test('it gives the gh error when the list fails', async () => {
   expect(tags).toStrictEqual(
     new Error('HTTP 401: Bad credentials (https://api.github.com/graphql)'),
   );
+});
+
+test('it asks gh for as many releases as the caller names', async () => {
+  const stub = buildStubRunner(buildStubReleaseGH({ releases: { 'zgeoff/boxxy': [] } }));
+
+  await readReleaseTags(stub.run, 'zgeoff/boxxy', 300);
+
+  expect(stub.calls.map((call) => call.argv.slice(7, 9))).toStrictEqual([['--limit', '300']]);
 });

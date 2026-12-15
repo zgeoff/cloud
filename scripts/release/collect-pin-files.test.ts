@@ -15,10 +15,13 @@ test.each([
   [
     'release-check/imp',
     [
+      'bun.lock',
       'images/agent/Dockerfile',
+      'infra/package.json',
       'nixos/flake.lock',
       'nixos/flake.nix',
       'nixos/hosts/geoffcloud/configuration.nix',
+      'nixos/packages/impz-pulumi-plugin.nix',
       'scripts/release/release-pins.json',
     ],
   ],
@@ -28,6 +31,7 @@ test.each([
       'bun.lock',
       'deploy/nixie/restore-job.yaml',
       'infra/Pulumi.prod.yaml',
+      'infra/package.json',
       'package.json',
       'scripts/release/release-pins.json',
     ],
@@ -35,6 +39,7 @@ test.each([
   [
     'release-check/atc-gateway-images',
     [
+      'deploy/boxxy/restore-job.yaml',
       'deploy/files/restore-job.yaml',
       'images/atc-gateway/restore-job.yaml',
       'infra/Pulumi.prod.yaml',

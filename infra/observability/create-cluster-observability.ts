@@ -8,9 +8,9 @@ import { topology } from '@zgeoff/cloud-topology';
 import type { AlertWebhook } from '../inputs/index.ts';
 import { createNamespace } from '../shared/create-namespace.ts';
 import { alloyChart } from './alloy-chart.ts';
-import { buildAlloyValues } from './alloy-values.ts';
 import type { AlertRuleInputs } from './build-alert-rules.ts';
 import { buildAlloyConfigMapArgs } from './build-alloy-config-map-args.ts';
+import { buildAlloyValues } from './build-alloy-values.ts';
 import { createDashboards } from './create-dashboards.ts';
 import { createMCPServiceAccount } from './create-mcp-service-account.ts';
 import { createMetrics } from './create-metrics.ts';
@@ -47,9 +47,8 @@ export function createClusterObservability(
     'loki',
     {
       namespace: ns.metadata.name,
-      chart: 'loki',
+      chart: 'oci://ghcr.io/grafana/helm-charts/loki',
       version: '7.3.0',
-      repositoryOpts: { repo: 'https://grafana.github.io/helm-charts' },
       values: lokiValues,
     },
     opts,

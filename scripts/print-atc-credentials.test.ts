@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { loadATCCredentialsContext } from './load-atc-credentials-context.ts';
 import { printATCCredentials } from './print-atc-credentials.ts';
 import type { Runner } from './run-process.ts';
-import { buildMockCredentialsHostScenario } from './test-utils/build-mock-credentials-host-scenario.ts';
-import { buildStubCredentialTools } from './test-utils/build-stub-credential-tools.ts';
+import { buildMockCredentialsHostScenario } from './src/test-utils/build-mock-credentials-host-scenario.ts';
+import { buildStubCredentialTools } from './src/test-utils/build-stub-credential-tools.ts';
 
 interface SetupConfig {
   readonly run: Runner;
@@ -43,7 +43,7 @@ test('it prints glm’s and atc-cloud’s names and limits, and each file’s ow
   expect(ctx.out.join('')).toBe(`
 == check
 {"name":"glm","kind":"static","rules":[{"host":"api.z.ai","header":"authorization","scheme":"bearer"}],"imps":[]}
-{"name":"atc-cloud","scope":"manage","imps":["harness-*"],"grantable":["claude-setup-token","github-imp-agents","glm","linear-imp-agents","op-connect"]}
+{"name":"atc-cloud","scope":"manage","imps":["harness-*"],"grantable":["claude-setup-token","github-imp-agents","glm","linear-imp-agents","op-connect","pepys-telemetry","boxxy-github-token","codex-chatgpt"]}
 /var/lib/atc-daemon-secrets root 700 4096 bytes
 /var/lib/atc-daemon-secrets/gateway-token root 400 15 bytes
 /var/lib/atc-daemon-secrets/imp-token root 400 18 bytes

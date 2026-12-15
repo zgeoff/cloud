@@ -5,9 +5,9 @@
 #
 # No case reaches the internet: the state is a local backend in the store, the random provider's
 # plugin sits in the state directory as a download leaves it, and kubectl is
-# test-support/shell/create-stub-kubectl.sh, whose store under /run/stub-kube holds the prod lock.
+# scripts/src/test-utils/shell/create-stub-kubectl.sh, whose store under /run/stub-kube holds the prod lock.
 # The check runs the module's tree with one change: its stack file holds the fixture's salt, which
-# matches the fixture's passphrase. Discord is test-support/shell/start-stub-discord-webhook.sh on loopback.
+# matches the fixture's passphrase. Discord is scripts/src/test-utils/shell/start-stub-discord-webhook.sh on loopback.
 # It needs KVM: run `bun run test:nixos drift-check-vm`.
 { nixpkgs }:
 let
@@ -16,18 +16,18 @@ let
   # the Discord stand-in and the wait it sources, apart from the shared helpers of
   # test-utils/build-shell-lib-source.nix, which every other check reads
   stubDiscord = lib.fileset.toSource {
-    root = ../../test-support/shell;
+    root = ../../scripts/src/test-utils/shell;
     fileset = lib.fileset.unions [
-      ../../test-support/shell/start-stub-discord-webhook.sh
-      ../../test-support/shell/wait-for.sh
+      ../../scripts/src/test-utils/shell/start-stub-discord-webhook.sh
+      ../../scripts/src/test-utils/shell/wait-for.sh
     ];
   };
   # the kubectl stand-in, with the tools it runs on its PATH, since the unit's PATH has no flock
   stubKubectl =
     let
       source = lib.fileset.toSource {
-        root = ../../test-support/shell;
-        fileset = ../../test-support/shell/create-stub-kubectl.sh;
+        root = ../../scripts/src/test-utils/shell;
+        fileset = ../../scripts/src/test-utils/shell/create-stub-kubectl.sh;
       };
     in
     pkgs.runCommand "stub-kubectl" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
@@ -242,9 +242,9 @@ pkgs.testers.runNixOSTest {
         machine.succeed("rm -r /run/stub-discord/requests /run/stub-discord/bodies")
 
 
-    with subtest("it waits while a Deploy prod run holds the prod lock, then checks and posts no drift alert"):
+    with subtest("it waits while a `release` job run holds the prod lock, then checks and posts no drift alert"):
         machine.succeed(f"chmod 0755 {plugin}")
-        # a Deploy prod run's hold that runs out 10 s from now, so the check's first ask finds it held
+        # a `release` job run's hold that runs out 10 s from now, so the check's first ask finds it held
         machine.succeed(
             "${pkgs.jq}/bin/jq --arg now \"$(date -u -d '-5990 seconds' +%Y-%m-%dT%H:%M:%S.000000Z)\" "
             "'.spec = {holderIdentity: \"deploy-prod 4321\", leaseDurationSeconds: 6000, acquireTime: $now, renewTime: $now}' "

@@ -1,6 +1,8 @@
 import type { Runner } from '../run-process.ts';
 import type { ReleaseValues } from './plan-pin-edits.ts';
+import { readAssetDigestsValues } from './read-asset-digests-values.ts';
 import { readImageDigestValues } from './read-image-digest-values.ts';
+import { readNPMPackageValues } from './read-npm-package-values.ts';
 import { readNPMTarballValues } from './read-npm-tarball-values.ts';
 import { readReleaseNotesValues } from './read-release-notes-values.ts';
 import type { ReleaseRecord } from './release-registry.ts';
@@ -43,9 +45,12 @@ type SourceReaders = {
 // match
 const sourceReaders: SourceReaders = {
   sha256sums: (read) => readSHA256SumsValues(read),
-  'image-digests': (read, source) => readImageDigestValues(read, source.images),
+  'asset-digests': (read) => readAssetDigestsValues(read),
+  'image-digests': (read, source) =>
+    readImageDigestValues(read, source.images, source.assetDigests === true),
   'release-notes': (read) => readReleaseNotesValues(read),
   'npm-tarball': (read, source) => readNPMTarballValues(read, source.packageName),
+  'npm-package': (read, source) => readNPMPackageValues(read, source.packageName),
   'published-images': (read) =>
     Promise.resolve(
       new Error(

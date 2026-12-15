@@ -97,6 +97,16 @@ done
 echo "== versions"
 check_tool claude "$CLAUDE_CODE_VERSION" claude --version
 check_tool atc "$ATC_VERSION" /usr/local/bin/atc --version
+# boxxy's compiled Bun binary stops on a CPU that lacks the instructions its build targets, so this
+# line run in an imp is the check that it runs on the agent hosts' CPU
+check_tool boxxy "$BOXXY_CLI_VERSION" /usr/local/bin/boxxy --version
+# noslop prints its bare version, so the check compares the whole line: check_tool's substring match
+# would pass 0.4.290 for a pin of 0.4.29
+if out=$(/usr/local/bin/noslop --version 2>&1) && [[ "$out" == "$NOSLOP_VERSION" ]]; then
+  pass noslop "$out"
+else
+  fail noslop "\`/usr/local/bin/noslop --version\` gave '${out%%$'\n'*}', want $NOSLOP_VERSION"
+fi
 check_tool codex "$CODEX_VERSION" codex --version
 check_tool gh "$GH_VERSION" gh --version
 check_package git "$GIT_VERSION"
@@ -105,6 +115,8 @@ check_tool git "${git_upstream%%-*}" git --version
 check_package jq "$JQ_VERSION"
 # Ubuntu's jq 1.7.1 calls itself jq-1.7, so the deb pin above is the version check
 check_tool jq "jq-" jq --version
+check_package sqlite3 "$SQLITE3_VERSION"
+check_tool sqlite3 "" sqlite3 --version
 check_package bash "$BASH_VERSION"
 check_tool bash "${BASH_VERSION%%-*}" bash --version
 check_tool node "v$NODE_VERSION" node --version
@@ -179,6 +191,27 @@ if [[ -f /opt/auto-mode/mods/auto-mode/.claude-plugin/plugin.json ]]; then
 else
   fail auto-mode-mod "/opt/auto-mode/mods/auto-mode/.claude-plugin/plugin.json is missing"
 fi
+# boxxy's hook plug-in, which only a session that passes --plugin-dir loads: no managed setting
+# names it, and its session-start hook refuses to run without the boxxy server's address
+plugin=/opt/boxxy/hook-plugin
+if [[ "$(jq -r .name "$plugin/.claude-plugin/plugin.json" 2> /dev/null)" == boxxy-hooks ]] &&
+  [[ "$(jq -c '[.hooks[][].hooks[].command]' "$plugin/hooks/hooks.json" 2> /dev/null)" == '["boxxy hook session-start","boxxy hook post-tool-use"]' ]]; then
+  pass boxxy-plugin "$plugin"
+else
+  fail boxxy-plugin "$plugin is missing, or its hooks do not run boxxy hook session-start and post-tool-use"
+fi
+if grep -rqs boxxy /etc/claude-code; then
+  fail boxxy-managed "a file under /etc/claude-code names boxxy, so sessions that are not boxxy's would run its hooks"
+else
+  pass boxxy-managed "no managed setting names boxxy"
+fi
+out=$(env -u BOXXY_URL /usr/local/bin/boxxy hook session-start < /dev/null 2>&1)
+status=$?
+if [[ "$status" == 2 && "$out" == "error: BOXXY_URL is not set" ]]; then
+  pass boxxy-hook "session-start without BOXXY_URL exits 2"
+else
+  fail boxxy-hook "session-start without BOXXY_URL exited $status with '$out', want 2 and 'error: BOXXY_URL is not set'"
+fi
 # the boot service that lets oxc's allocator reserve its buffers on a small imp
 overcommit=/etc/imp/services.d/overcommit.json
 if [[ "$(jq -c '[.argv, .user, .restart]' "$overcommit" 2> /dev/null)" == '[["sysctl","-w","vm.overcommit_memory=1"],"root","never"]' ]] &&
@@ -240,6 +273,54 @@ if [[ "$(jq -c '[.hooks.SessionStart[].hooks[] | [.type, .command]]' "$session_s
 else
   fail session-start "$session_start is missing or does not run /usr/local/sbin/install-checkout-packages"
 fi
+# the managed setting that turns Claude Code's auto memory off for every session
+auto_memory=/etc/claude-code/managed-settings.d/disable-auto-memory.json
+if [[ "$(jq -c .autoMemoryEnabled "$auto_memory" 2> /dev/null)" == false ]]; then
+  pass auto-memory-file "$auto_memory"
+else
+  fail auto-memory-file "$auto_memory is missing or does not set autoMemoryEnabled to false"
+fi
+# and that claude applies it: `claude -p` sends a stand-in Messages API on loopback a system prompt
+# with no auto-memory section. The stand-in records each request body and answers 400, so no model
+# runs. The run gets its own HOME, so the login-state check and the secret scan never see its files.
+# Both read /dev/null, because bash reads this script from stdin.
+memory_dir=$(mktemp -d)
+mkdir "$memory_dir/home" "$memory_dir/work"
+# shellcheck disable=SC2016 # the script is Bun's, so bash expands nothing in it
+bun -e '
+  const dir = process.argv[1];
+  let count = 0;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      await Bun.write(`${dir}/request-${count++}`, await request.text());
+      const error = { type: "invalid_request_error", message: "stand-in" };
+      return Response.json({ type: "error", error }, { status: 400 });
+    },
+  });
+  await Bun.write(`${dir}/port`, String(server.port));
+' "$memory_dir" < /dev/null &
+stand_in=$!
+for _ in $(seq 100); do
+  [[ -s "$memory_dir/port" ]] && break
+  sleep 0.1
+done
+(cd "$memory_dir/work" &&
+  env -u CLAUDE_CODE_DISABLE_AUTO_MEMORY HOME="$memory_dir/home" CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
+    ANTHROPIC_BASE_URL="http://127.0.0.1:$(cat "$memory_dir/port" 2> /dev/null)" ANTHROPIC_API_KEY=stand-in \
+    timeout 120 claude -p hi --max-turns 1 < /dev/null > /dev/null 2>&1)
+kill "$stand_in" 2> /dev/null
+wait "$stand_in" 2> /dev/null
+# Claude Code's auto-memory section opens with this sentence
+if ! grep -qs '"system"' "$memory_dir"/request-*; then
+  fail auto-memory "claude -p sent the stand-in API no request with a system prompt"
+elif grep -qs 'You have a persistent file-based memory' "$memory_dir"/request-*; then
+  fail auto-memory "claude -p's system prompt offers auto memory"
+else
+  pass auto-memory "claude -p's system prompt offers no auto memory"
+fi
+rm -rf "$memory_dir"
 if [[ "${DISABLE_UPDATES:-}" == 1 ]]; then
   pass DISABLE_UPDATES "1"
 else

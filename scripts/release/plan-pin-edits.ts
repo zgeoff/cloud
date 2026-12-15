@@ -1,12 +1,17 @@
+import { expandAssetName } from './expand-asset-name.ts';
 import { findAssetSum } from './find-asset-sum.ts';
 import type { PinMatch } from './find-pin-match.ts';
 import { findPinMatch } from './find-pin-match.ts';
+import { getOldestVersion } from './get-oldest-version.ts';
 import { isNewerVersion } from './is-newer-version.ts';
 import { parseReleaseVersion } from './parse-release-version.ts';
 import type { Pin, PinPart, ReleaseRecord } from './release-registry.ts';
 
 export interface ReleaseValues {
   readonly sha256sums?: string;
+
+  // each asset's sha256, for a release that ships no SHA256SUMS
+  readonly assetSums?: Readonly<Record<string, string>>;
   readonly digests?: Readonly<Record<string, string>>;
   readonly commit?: string;
   readonly tarballSum?: string;
@@ -43,7 +48,14 @@ interface PinStep {
 }
 
 export function planPinEdits(input: PinEditsInput): PinPlan | Error {
-  if (parseReleaseVersion(input.version) === undefined) {
+  // a record whose pins carry no version or tag, such as built images, has no release version
+  const usesVersion = input.record.pins.some((pin) =>
+    pin.lines.some((line) =>
+      Object.values(line.parts).some((part) => part.kind === 'version' || part.kind === 'tag'),
+    ),
+  );
+
+  if (usesVersion && parseReleaseVersion(input.version) === undefined) {
     return new Error(`not a release version: '${input.version}'`);
   }
 
@@ -163,19 +175,29 @@ function resolvePart<Kind extends keyof PartByKind>(
 
 function resolveSum(asset: Extract<PinPart, { kind: 'sum' }>['asset'], input: PinEditsInput) {
   if (typeof asset === 'string') {
-    return findAssetSum(input.values.sha256sums ?? '', asset);
+    return findSum(input.values, expandAssetName(asset, input.version));
   }
 
   const named = findPinMatch(input.files, asset);
 
-  return named instanceof Error
-    ? named
-    : findAssetSum(input.values.sha256sums ?? '', named.groups['asset'] ?? '');
+  return named instanceof Error ? named : findSum(input.values, named.groups['asset'] ?? '');
 }
 
+function findSum(values: ReleaseValues, asset: string) {
+  return values.assetSums === undefined
+    ? findAssetSum(values.sha256sums ?? '', asset)
+    : ((Object.hasOwn(values.assetSums, asset) ? values.assetSums[asset] : undefined) ??
+        new Error(`the release lists no sha256 digest for ${asset}`));
+}
+
+// a pin may hold the sums of two assets of one release, so a sum named by its asset keys apart
 function toPartKey(part: PinPart) {
-  return part.kind === 'digest' || part.kind === 'image-tag'
-    ? `${part.kind}:${part.image}`
+  if (part.kind === 'digest' || part.kind === 'image-tag') {
+    return `${part.kind}:${part.image}`;
+  }
+
+  return part.kind === 'sum' && typeof part.asset === 'string'
+    ? `${part.kind}:${part.asset}`
     : part.kind;
 }
 
@@ -186,6 +208,16 @@ function collectHeldParts(pin: Pin, matches: readonly PinMatch[]) {
     for (const [group, part] of Object.entries(line.parts)) {
       const value = matches[index]?.groups[group] ?? '';
       const known = held[toPartKey(part)];
+
+      if (
+        known !== undefined &&
+        known !== value &&
+        part.kind === 'version' &&
+        pin.repairsMismatch === true
+      ) {
+        held[toPartKey(part)] = getOldestVersion(known, value);
+        continue;
+      }
 
       if (known !== undefined && known !== value && part.kind !== 'tag' && part.kind !== 'commit') {
         return new Error(

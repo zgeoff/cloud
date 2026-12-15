@@ -1,7 +1,9 @@
 import { Config, secret } from '@pulumi/pulumi';
+import { exposure } from '@zgeoff/cloud-topology';
 import { createCluster, createClusterProvider } from './cluster/index.ts';
 import { createEdge } from './edge/index.ts';
-import { createATCTunnel, createIngress } from './ingress/index.ts';
+import { createImpd } from './impd/index.ts';
+import { createIngress, createSidecarTunnel } from './ingress/index.ts';
 import { buildATCDaemonEndpoints, loadInputs } from './inputs/index.ts';
 import { createObservability } from './observability/index.ts';
 import { createTailnet } from './tailnet/index.ts';
@@ -24,6 +26,9 @@ export const hostAuthKey = tailnet.hostAuthKey;
 export const impKeySyncID = tailnet.impKeySyncID;
 export const impHostAuthKey = tailnet.impHostAuthKey;
 
+// impd's secrets and tokens, through impd's API with the apply's own manage token
+const impd = inputs.impd === undefined ? undefined : createImpd(inputs.impd);
+
 // Pulumi reaches the k3s API over the tailnet with the kubeconfig from op://cloud/k3s-kubeconfig
 const k3s =
   inputs.cluster === undefined
@@ -34,7 +39,17 @@ const k3s =
       };
 
 // the atc tunnel's connector runs in the gateway's pod, so the tunnel comes before the cluster
-const atcTunnel = k3s?.inputs.atcGateway === undefined ? undefined : createATCTunnel(accountID);
+const atcTunnel =
+  k3s?.inputs.atcGateway === undefined
+    ? undefined
+    : createSidecarTunnel(accountID, { resourceName: 'atc', tunnelName: 'geoff-cloud-atc' });
+
+// impd's public MCP route has a tunnel of its own, whose connector is a service on the host, not a
+// pod: the host reads its token from the stack output, so the name resolves to Cloudflare
+const impdMCPTunnel = createSidecarTunnel(accountID, {
+  resourceName: 'impz',
+  tunnelName: 'geoff-cloud-impz',
+});
 
 const workloads =
   k3s === undefined
@@ -50,6 +65,9 @@ const workloads =
         },
         ...(k3s.inputs.nixie === undefined ? {} : { nixie: k3s.inputs.nixie }),
         ...(k3s.inputs.files === undefined ? {} : { files: k3s.inputs.files }),
+        ...(k3s.inputs.pepys === undefined ? {} : { pepys: k3s.inputs.pepys }),
+        ...(k3s.inputs.boxxy === undefined ? {} : { boxxy: k3s.inputs.boxxy }),
+        ...(impd === undefined ? {} : { impdTrustDocument: impd.identityTrustDocument }),
         zoneID: edge.zoneID,
         kubeconfig: secret(k3s.inputs.kubeconfig),
       });
@@ -59,20 +77,33 @@ const ingress = createIngress({
   zoneID: edge.zoneID,
   cluster: k3s?.provider,
   atcRoute: workloads?.atcGatewayRoute,
-  atcOwnerEmail: k3s?.inputs.atcGateway?.secrets.ownerEmail,
+  ownerEmail: k3s?.inputs.atcGateway?.secrets.ownerEmail,
   atcTunnel,
+  impdMCPHostname: readImpdMCPHostname(),
+  impdMCPTunnel,
   filesRoute: workloads?.filesRoute,
+  pepysRoute: workloads?.pepysRoute,
+  pepysAPIRoute: workloads?.pepysAPIRoute,
+  boxxyDoorRoute: workloads?.boxxyDoorRoute,
 });
 
 export const tunnelToken = ingress.tunnelToken;
 export const tunnelConfigVersion = ingress.tunnelConfigVersion;
 export const atcTunnelConfigVersion = ingress.atcTunnelConfigVersion;
 export const atcURL = ingress.atcURL;
+export const impdMCPTunnelToken = impdMCPTunnel.tunnelToken;
+export const impdMCPConfigVersion = ingress.impdMCPConfigVersion;
+export const impdMCPURL = ingress.impdMCPURL;
 export const previewWebhookURL = ingress.previewWebhookURL;
 export const filesURL = ingress.filesURL;
+export const pepysWebhookURL = ingress.pepysWebhookURL;
+export const pepysAPIURL = ingress.pepysAPIURL;
+export const boxxyDoorURL = ingress.boxxyDoorURL;
 export const onePasswordConnectServiceURL = workloads?.onePasswordConnectServiceURL;
 export const atcGatewayServiceURL = workloads?.atcGatewayServiceURL;
 export const nixieURL = workloads?.nixieURL;
+export const pepysTailnetURL = workloads?.pepysTailnetURL;
+export const boxxyTailnetURL = workloads?.boxxyTailnetURL;
 
 const observability = await createObservability({
   accountID,
@@ -92,3 +123,13 @@ const observability = await createObservability({
 export const grafanaURL = observability.grafanaURL;
 export const grafanaAdminPassword = observability.grafanaAdminPassword;
 export const healthCheckCron = observability.healthCheckCron;
+
+function readImpdMCPHostname(): string {
+  const entry = exposure.entries.find((candidate) => candidate.name === 'impd-mcp');
+
+  if (entry?.kind !== 'tunnel-hostname') {
+    throw new Error('the exposure registry has no tunnel-hostname entry named impd-mcp');
+  }
+
+  return entry.hostname;
+}

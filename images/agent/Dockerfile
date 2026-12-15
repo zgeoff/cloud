@@ -11,7 +11,7 @@
 
 # imp-base, pinned to the multi-arch index digest. Check a bump with:
 #   gh attestation verify oci://ghcr.io/zgeoff/imp-base:X.Y.Z --repo zgeoff/impz
-FROM ghcr.io/zgeoff/imp-base:6.11.5@sha256:93683107e42902ae89ea4ff3342fcdd5528c4b52b77b87061ba999a3d47bba37
+FROM ghcr.io/zgeoff/imp-base:9.0.0-rc.1@sha256:aac59f7a3d4321e69edfec4dff33c2a5972c4355b233b758543bf8e49ccef2c0
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -23,10 +23,11 @@ ARG DEBIAN_FRONTEND=noninteractive
 # the versions together; read the candidates with
 #   apt-get update --snapshot <stamp> && apt-cache --snapshot <stamp> policy <package>
 # docker-compose-plugin comes from Docker's repository, which keeps old builds.
-ARG UBUNTU_SNAPSHOT=20261106T120000Z
-ARG GIT_VERSION=1:2.53.0-1ubuntu1.1
+ARG UBUNTU_SNAPSHOT=20261202T120000Z
+ARG GIT_VERSION=1:2.53.0-1ubuntu1.2
 ARG BASH_VERSION=5.3-2ubuntu1
-ARG JQ_VERSION=1.8.1-4ubuntu2
+ARG JQ_VERSION=1.8.1-4ubuntu2.1
+ARG SQLITE3_VERSION=3.46.1-9ubuntu0.5
 ARG BUILD_ESSENTIAL_VERSION=12.12ubuntu2.26.04.2
 ARG PKG_CONFIG_VERSION=2.5.1-4
 ARG PYTHON3_VERSION=3.14.3-0ubuntu2
@@ -37,10 +38,12 @@ ARG XZ_UTILS_VERSION=5.8.3-1ubuntu0.1
 ARG DOCKER_COMPOSE_VERSION=5.7.0-1~ubuntu.26.04~resolute
 
 # build-essential: native npm modules and Python wheels without a binary build
-# need a compiler. docker-compose-plugin: dev stacks use compose.
+# need a compiler. sqlite3: the CLI that tests of exported databases run, as GitHub's runners
+# ship it. docker-compose-plugin: dev stacks use compose.
 COPY sbin/install-ubuntu-packages /tmp/install-ubuntu-packages
 RUN /tmp/install-ubuntu-packages "https://snapshot.ubuntu.com/ubuntu/$UBUNTU_SNAPSHOT/" \
       "git=$GIT_VERSION" "bash=$BASH_VERSION" "jq=$JQ_VERSION" \
+      "sqlite3=$SQLITE3_VERSION" \
       "build-essential=$BUILD_ESSENTIAL_VERSION" "pkg-config=$PKG_CONFIG_VERSION" \
       "python3=$PYTHON3_VERSION" "python3-venv=$PYTHON3_VERSION" \
       "python3-pip=$PYTHON3_PIP_VERSION" "python-is-python3=$PYTHON_IS_PYTHON3_VERSION" \
@@ -50,7 +53,8 @@ RUN /tmp/install-ubuntu-packages "https://snapshot.ubuntu.com/ubuntu/$UBUNTU_SNA
 
 # Each download below is checked against a sha256 taken from its publisher's
 # signed or attested release. The comment above each pin says where the sum
-# comes from; a bump repeats that check.
+# comes from; a bump repeats that check. noslop's install instead checks each
+# npm package against the sha512 that its bun.lock records.
 
 # Every download retries. Plain --retry skips a dropped connection (curl exit 56)
 # and an HTTP/2 stream that did not close cleanly (exit 92), so it needs
@@ -85,19 +89,40 @@ ENV DISABLE_UPDATES=1
 # own binary in. The sum is atc-linux-x64's line in the release's SHA256SUMS:
 #   gh release download "@zgeoff/atc@$VERSION" -R zgeoff/atc -p SHA256SUMS -p atc-linux-x64
 #   sha256sum -c --ignore-missing SHA256SUMS
-ARG ATC_VERSION=7.12.1
-ARG ATC_SHA256=846a7752216c7b1b7f3593f534173895762d9d104797fc55c78c7a764eeff9d1
+ARG ATC_VERSION=10.0.0-rc.1
+ARG ATC_SHA256=4b08156f0ce8ecbd047f1bb4448aca3450be40152619960279b8a6e62bf73fc1
 RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/atc \
       "https://github.com/zgeoff/atc/releases/download/%40zgeoff/atc%40${ATC_VERSION}/atc-linux-x64" \
  && echo "${ATC_SHA256}  /usr/local/bin/atc" | sha256sum -c - \
  && chmod 0755 /usr/local/bin/atc
 
+# boxxy's compiled linux-x64 CLI and its Claude Code hook plug-in. The plug-in's
+# hooks run `boxxy hook ...`, so the CLI sits on PATH. Only a session that passes
+# --plugin-dir /opt/boxxy/hook-plugin loads the plug-in. No atc daemon agent and
+# no managed setting passes it now, so no session runs its hooks.
+# The sums are the two assets' lines in the release's SHA256SUMS:
+#   gh release download "@boxxy/cli@$VERSION" -R zgeoff/boxxy
+#   sha256sum -c SHA256SUMS
+ARG BOXXY_CLI_VERSION=0.3.14
+ARG BOXXY_CLI_SHA256=96f93e2cbe15e6d8f2b3617abfa72b921b8cee0f621aed2e50115756721102d3
+ARG BOXXY_HOOK_PLUGIN_SHA256=ab8f281102a71182e1465fb8c5a254b012adfc7766737da88acf3dd5adcd4153
+RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/boxxy \
+      "https://github.com/zgeoff/boxxy/releases/download/%40boxxy/cli%40${BOXXY_CLI_VERSION}/boxxy-linux-x64" \
+ && echo "${BOXXY_CLI_SHA256}  /usr/local/bin/boxxy" | sha256sum -c - \
+ && chmod 0755 /usr/local/bin/boxxy \
+ && curl -fsSL ${CURL_RETRY} -o /tmp/boxxy-hook-plugin.tar.gz \
+      "https://github.com/zgeoff/boxxy/releases/download/%40boxxy/cli%40${BOXXY_CLI_VERSION}/boxxy-hook-plugin.tar.gz" \
+ && echo "${BOXXY_HOOK_PLUGIN_SHA256}  /tmp/boxxy-hook-plugin.tar.gz" | sha256sum -c - \
+ && mkdir -p /opt/boxxy \
+ && tar -xzf /tmp/boxxy-hook-plugin.tar.gz -C /opt/boxxy --no-same-owner \
+ && rm /tmp/boxxy-hook-plugin.tar.gz
+
 # Codex's full linux package: the codex binary, its bwrap sandbox helper and
 # rg. The sum is the asset digest GitHub lists on the release:
 #   gh api repos/openai/codex/releases/tags/rust-v$VERSION \
 #     --jq '.assets[] | select(.name=="codex-package-x86_64-unknown-linux-musl.tar.gz") | .digest'
-ARG CODEX_VERSION=0.160.1
-ARG CODEX_SHA256=340801565906a7028f6baaa9ab6853addaef221f0016a1417a7c1ffdd96c21f0
+ARG CODEX_VERSION=0.177.4
+ARG CODEX_SHA256=5723c51c71532ed4b14f842a1378b1662ec893164613f639aa61a6bdb13248e9
 RUN curl -fsSL ${CURL_RETRY} -o /tmp/codex.tar.gz \
       "https://github.com/openai/codex/releases/download/rust-v${CODEX_VERSION}/codex-package-x86_64-unknown-linux-musl.tar.gz" \
  && echo "${CODEX_SHA256}  /tmp/codex.tar.gz" | sha256sum -c - \
@@ -191,6 +216,11 @@ COPY sbin/install-checkout-packages /usr/local/sbin/install-checkout-packages
 COPY claude-code/managed-settings.d/install-checkout-packages.json \
      /etc/claude-code/managed-settings.d/install-checkout-packages.json
 
+# Auto memory off for every session: a session writes nothing to Claude Code's own memory folder,
+# and its system prompt offers no memory. Managed settings sit above every other settings level.
+COPY claude-code/managed-settings.d/disable-auto-memory.json \
+     /etc/claude-code/managed-settings.d/disable-auto-memory.json
+
 # Go from the GitHub release of actions/go-versions, because the host's path to
 # go.dev's download CDN can run at tens of KB/s. That release repacks go.dev's
 # linux-amd64 tarball without its go/ folder and adds the Actions installer
@@ -247,8 +277,8 @@ RUN curl -fsSL ${CURL_RETRY} -o /tmp/op.zip \
 # for --plugin-dir. The sum is the tarball's. The release bump (scripts/release/) checks the
 # tarball against npm's dist.integrity, its sha512, and writes this pin:
 #   npm view auto-mode@$VERSION dist.tarball dist.integrity
-ARG AUTO_MODE_VERSION=4.0.0
-ARG AUTO_MODE_SHA256=b4f876ed5c586abd72ef3bf47b1a4ace3eefe81fb589397fd5be0c3307cfa58b
+ARG AUTO_MODE_VERSION=4.0.7
+ARG AUTO_MODE_SHA256=c471124e1919d9efd73a886e9b4291379f94a19c3314a2fc5dc9fa84a27abbe5
 RUN curl -fsSL ${CURL_RETRY} -o /tmp/auto-mode.tgz \
       "https://registry.npmjs.org/auto-mode/-/auto-mode-${AUTO_MODE_VERSION}.tgz" \
  && echo "${AUTO_MODE_SHA256}  /tmp/auto-mode.tgz" | sha256sum -c - \
@@ -257,6 +287,20 @@ RUN curl -fsSL ${CURL_RETRY} -o /tmp/auto-mode.tgz \
  && chmod 0755 /opt/auto-mode/dist/cli.js \
  && ln -s /opt/auto-mode/dist/cli.js /usr/local/bin/auto-mode \
  && rm /tmp/auto-mode.tgz
+
+# noslop, the pull request reviewer, from the npm package @noslop/cli. It needs
+# its npm dependencies, so noslop/ holds a package.json and the bun.lock that
+# pins every package with its sha512, and the build installs that lock with no
+# lifecycle scripts. noslop/bunfig.toml carries the repository's release-age
+# gate. NOSLOP_VERSION repeats the version noslop/package.json pins, so the
+# image check knows it, and the build fails when the two differ. The release
+# bump (scripts/release/) writes both and regenerates the lock:
+#   cd images/agent/noslop && bun install --lockfile-only --no-cache
+# bin/noslop runs the CLI on /opt/bun/default, whatever Bun a checkout pins.
+ARG NOSLOP_VERSION=0.4.31
+COPY noslop/package.json noslop/bun.lock noslop/bunfig.toml /opt/noslop/
+RUN jq -e --arg version "$NOSLOP_VERSION" '.dependencies["@noslop/cli"] == $version'       /opt/noslop/package.json > /dev/null  && cd /opt/noslop  && BUN_INSTALL_CACHE_DIR=/tmp/noslop-cache /opt/bun/default/bun install       --frozen-lockfile --production --ignore-scripts  && rm -rf /tmp/noslop-cache
+COPY bin/noslop /usr/local/bin/noslop
 
 # gitleaks, which the zgeoff repos' pre-commit hooks run on every commit. The sum
 # is the linux_x64 tarball's line in the release's gitleaks_<version>_checksums.txt:
@@ -324,7 +368,7 @@ ARG LIBNSS3_VERSION=2:3.120-1ubuntu2.2
 ARG LIBATK_BRIDGE_VERSION=2.60.4-0ubuntu0.1
 ARG LIBCUPS2_VERSION=2.4.16-1ubuntu1.3
 ARG LIBGBM1_VERSION=26.0.8-1ubuntu0.3
-ARG LIBASOUND2_VERSION=1.2.15.3-1ubuntu1.1
+ARG LIBASOUND2_VERSION=1.2.15.3-1ubuntu1.2
 ARG LIBXKBCOMMON0_VERSION=1.13.1-1
 ARG LIBXCOMPOSITE1_VERSION=1:0.4.6-1build1
 ARG LIBXDAMAGE1_VERSION=1:1.1.7-1

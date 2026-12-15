@@ -2,55 +2,68 @@
   <h1>cloud</h1>
 
   <p>
-    <a href="https://github.com/zgeoff/cloud/actions/workflows/ci.yml"><img src="https://github.com/zgeoff/cloud/actions/workflows/ci.yml/badge.svg" alt="CI workflow status"></a>
+    <a href="https://github.com/zgeoff/cloud/actions/workflows/main.yml"><img src="https://github.com/zgeoff/cloud/actions/workflows/main.yml/badge.svg?branch=main" alt="Main workflow status"></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
   <p>
     <a href="./docs/README.md">Documentation</a> •
     <a href="./docs/architecture/overview.md">Architecture overview</a> •
-    <a href="./docs/runbooks/development.md">Development setup</a>
+    <a href="./docs/runbooks/prod-apply.md#preview-a-change-before-merging">Preview a change</a>
   </p>
 </div>
 
-The infrastructure for `geoff.cloud`, a private cloud on a tailnet.
+**cloud** is the whole of `geoff.cloud`, a private cloud on a tailnet. One VM runs NixOS, k3s and
+[impz](https://github.com/zgeoff/impz), and everything on it is code in this repo.
 
-One Onidel VM runs NixOS, k3s and [imp](https://github.com/zgeoff/impz), and hosts coding agents
-that [atc](https://github.com/zgeoff/atc) runs, each session in its own imp. Pulumi manages the
-cloud resources and the cluster, and a NixOS flake manages the host.
+## What runs here
 
-## Quick start
+- [atc](https://github.com/zgeoff/atc) and its coding agents, whose sessions can share an imp
+- [nixie](https://github.com/zgeoff/nixie), the assistant
+- [pepys](https://github.com/zgeoff/pepys) and the [boxxy](https://github.com/zgeoff/boxxy) server
+- [files.geoff.cloud](./docs/architecture/data/uploaded-files.md), and a
+  [preview](./docs/architecture/compute/preview-lifecycle.md) for eligible pull requests
 
-Set up the tools and secrets that the development setup lists, then run:
+## Work on it
 
-```bash
+```sh
 bun install
 bun run sdk:build
-bun run preview   # changes nothing; needs the tailnet and the 1Password `cloud` vault
+
+bun run preview
+bun run drift
 ```
 
-## Checks
+Check the
+[production access requirements](./docs/runbooks/prod-apply.md#preview-a-change-before-merging).
+[Review the production plan](./docs/runbooks/prod-apply.md#preview-a-change-before-merging) before
+merging.
 
-```bash
-bun run format:check
-bun run lint
-bun run typecheck
-bun run test
-bun run test:scripts
+## Run it
+
+```sh
+bun run ops:switch-host
+bun run ops:cancel-prod-lock -- --dry-run --yes
 ```
 
-CI runs these plus the type-aware lint, gitleaks, the Go checks and the Docker-based linters. The
-NixOS checks run nightly and gate the host switch.
+Preview any [operator command](./scripts/ops.sh) with `--dry-run`.
 
-## Layout
+## Features
 
-- `infra/`, `nixos/`: the Pulumi program and the host flake
-- `provider/`, `sdk/onidel/`: the Onidel Pulumi provider and its generated SDK
-- `packages/`: the shared topology constants and the preview and files services
-- `images/`, `deploy/`: the container images and the cluster's workload manifests
-- `workers/`: the external health-check Worker
-- `scripts/`: repo and host tooling
+- **[Every change is a PR](./docs/architecture/overview.md#deployments-and-health):** one Pulumi
+  program declares the cloud and the cluster, and one NixOS flake declares the host.
+- **[Private by default](./docs/architecture/network/traffic.md#public-https):** a public route
+  needs a reason and a line in the [exposure registry](./docs/reference/exposure.md).
+- **[Production drift checks](./docs/runbooks/prod-apply.md#resolve-production-drift):** the release
+  job fails on drift Pulumi detects before or after an apply.
+- **[Build before switching](./docs/architecture/deployment/host-switches.md#the-active-system):**
+  the host activates a system only after it builds.
+- **[An Onidel provider](./provider/README.md):** nobody else had written one, so this repo has a
+  Pulumi provider in Go.
+- **[Silence is an alert](./docs/architecture/operations/health-and-alerts.md):** Prometheus alerts
+  when reachability probe results go missing.
 
 ## Documentation
 
-[docs/](./docs/README.md) covers the architecture and the runbooks.
+Read [docs/](./docs/README.md) for the architecture and the runbooks, and [AGENTS.md](./AGENTS.md)
+for the checks and the rules for working in this repo.

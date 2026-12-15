@@ -60,12 +60,27 @@ test('it accepts one entry of each kind as given', () => {
         auth: 'a bearer token',
       },
       {
+        name: 'notes-tailnet',
+        kind: 'tailnet-hostname',
+        hostname: 'notes-tailnet.example.org',
+        scope: 'tailnet',
+        reason: 'the notes API on the tailnet',
+      },
+      {
         name: 'funnel',
         kind: 'tailnet-capability',
         attr: 'funnel',
         scope: 'public',
         reason: 'funnel',
         auth: 'a bearer token',
+      },
+      {
+        name: 'mirror',
+        kind: 'imp-host-port',
+        port: 9418,
+        address: '169.254.77.1',
+        scope: 'imps',
+        reason: 'the mirror',
       },
       {
         name: 'worker',
@@ -307,6 +322,18 @@ test.each([
     'auth',
   ],
   [
+    'a public tailnet hostname',
+    {
+      name: 'notes-tailnet',
+      kind: 'tailnet-hostname',
+      hostname: 'notes-tailnet.example.org',
+      scope: 'public',
+      reason: 'the notes API',
+      auth: 'a bearer token',
+    },
+    'scope',
+  ],
+  [
     'a reserved host port',
     { name: 'ssh', kind: 'host-port', protocol: 'tcp', port: 22, scope: 'reserved', reason: 'ssh' },
     'scope',
@@ -315,4 +342,31 @@ test.each([
   const result = exposureSchema.safeParse({ entries: [entry] });
 
   expect(result.error?.issues).toPartiallyContain({ path: ['entries', 0, field] });
+});
+
+test('it rejects an imp-host port of another scope than imps', () => {
+  const result = exposureSchema.safeParse({
+    entries: [
+      {
+        name: 'mirror',
+        kind: 'imp-host-port',
+        port: 9418,
+        address: '169.254.77.1',
+        scope: 'public',
+        reason: 'the mirror',
+      },
+    ],
+  });
+
+  expect(result.error?.issues).toPartiallyContain({ path: ['entries', 0, 'scope'] });
+});
+
+test('it rejects an imp-host port without an address', () => {
+  const result = exposureSchema.safeParse({
+    entries: [
+      { name: 'mirror', kind: 'imp-host-port', port: 9418, scope: 'imps', reason: 'the mirror' },
+    ],
+  });
+
+  expect(result.error?.issues).toPartiallyContain({ path: ['entries', 0, 'address'] });
 });

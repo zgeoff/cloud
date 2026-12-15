@@ -1,15 +1,15 @@
 import { expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
-import { server } from '../mocks/node.ts';
-import { buildRealProgramHandler } from '../test-utils/build-real-program-handler.ts';
-import { buildStubBunInstall } from '../test-utils/build-stub-bun-install.ts';
-import { buildStubNPMRegistry } from '../test-utils/build-stub-npm-registry.ts';
-import { buildStubReleaseDocker } from '../test-utils/build-stub-release-docker.ts';
-import { buildStubReleaseGH } from '../test-utils/build-stub-release-gh.ts';
-import { buildStubRunner } from '../test-utils/build-stub-runner.ts';
-import { createCloudCheckout } from '../test-utils/create-cloud-checkout.ts';
-import { createNPMTarball } from '../test-utils/create-npm-tarball.ts';
-import { createRestoreJobFiles } from '../test-utils/create-restore-job-files.ts';
+import { buildRealProgramHandler } from '../src/test-utils/build-real-program-handler.ts';
+import { buildStubBunInstall } from '../src/test-utils/build-stub-bun-install.ts';
+import { buildStubNPMRegistry } from '../src/test-utils/build-stub-npm-registry.ts';
+import { buildStubReleaseDocker } from '../src/test-utils/build-stub-release-docker.ts';
+import { buildStubReleaseGH } from '../src/test-utils/build-stub-release-gh.ts';
+import { buildStubRunner } from '../src/test-utils/build-stub-runner.ts';
+import { createCloudCheckout } from '../src/test-utils/create-cloud-checkout.ts';
+import { createNPMTarball } from '../src/test-utils/create-npm-tarball.ts';
+import { createRestoreJobFiles } from '../src/test-utils/create-restore-job-files.ts';
+import { network } from '../src/test-utils/network.ts';
 import { runReleaseBump } from './run-release-bump.ts';
 
 async function setupTest() {
@@ -95,7 +95,7 @@ test('it opens an atc bump that waits for review on a major release', async () =
     ],
     [
       'gh pr create --repo zgeoff/cloud --base main --head release-check/atc --title chore(atc): bump atc to 5.0.0 --body-file - --label update:major,needs-review',
-      "Bumps atc to [5.0.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%405.0.0). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the agent image (`images/agent/Dockerfile`) | 4.2.0 | 5.0.0 |\n| the host's atc daemon (`nixos/packages/atc.nix`) | 2.26.2 | 5.0.0 |\n| the atc-gateway images (`images/atc-gateway/versions.env`) | 2.27.0 | 5.0.0 |\n\nIt waits for a review, because:\n\n- it is a major release.\n\nAfter the merge: Rebuild the agent image (`docs/runbooks/agent-image.md`). The atc-gateway images workflow publishes the gateway images and opens the pull request that pins their digests, which the `Deploy prod` workflow applies once it merges (`docs/runbooks/prod-apply.md`). Then switch the host (`docs/runbooks/workflows.md`), which refuses while the deployed gateway runs another atc major than the daemon pin.\n",
+      "Bumps atc to [5.0.0](https://github.com/zgeoff/atc/releases/tag/%40zgeoff/atc%405.0.0). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| the agent image (`images/agent/Dockerfile`) | 4.2.0 | 5.0.0 |\n| the host's atc daemon (`nixos/packages/atc.nix`) | 2.26.2 | 5.0.0 |\n| the atc-gateway images (`images/atc-gateway/versions.env`) | 2.27.0 | 5.0.0 |\n\nIt waits for a review, because:\n\n- it is a major release.\n\nAfter the merge: Rebuild the agent image (`docs/runbooks/agent-image.md`). The `Main` workflow publishes the gateway images and opens the pull request that pins their digests, which the `release` job of the `Main` workflow applies once it merges (`docs/runbooks/prod-apply.md`). Then switch the host (`docs/runbooks/host-switches.md`), which refuses while the deployed gateway runs another atc major than the daemon pin.\n",
     ],
   ]);
 });
@@ -110,6 +110,10 @@ test('it opens an imp patch bump that merges on its own', async () => {
     'nixos/flake.lock':
       '{"nodes":{"imp":{"locked":{"rev":"4211437b337cc691e4e7a24785ec7cc21db6dfc3"}}}}\n',
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'7'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'6'.repeat(64)}";\n`,
+    'infra/package.json': '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.0"\n  }\n}\n',
+    'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.0";\n  sha256 = "${'a'.repeat(64)}";\n`,
+    'bun.lock':
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@impz/pulumi": ["@impz/pulumi@1.0.0", "", {}, "sha512-old"],\n  },\n}\n',
   });
 
   const docker = buildStubReleaseDocker({
@@ -121,9 +125,20 @@ test('it opens an imp patch bump that merges on its own', async () => {
   });
 
   const stub = buildStubRunner(
+    buildStubBunInstall({
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@impz/pulumi": ["@impz/pulumi@1.0.1", "", {}, "sha512-new"],\n  },\n}\n',
+    }),
     buildStubReleaseGH({
       releases: {
-        'zgeoff/impz': [{ tag: 'v1.0.1', commit: 'c5bea94080fdde9e21e9720295c1ca727302662e' }],
+        'zgeoff/impz': [
+          {
+            tag: 'v1.0.1',
+            commit: 'c5bea94080fdde9e21e9720295c1ca727302662e',
+            digests: {
+              'pulumi-resource-impz-v1.0.1-linux-amd64.tar.gz': `sha256:${'5'.repeat(64)}`,
+            },
+          },
+        ],
       },
     }),
     docker.answer,
@@ -132,13 +147,13 @@ test('it opens an imp patch bump that merges on its own', async () => {
 
   const status = await runReleaseBump(
     { cwd: checkout.clone, env: checkout.env, run: stub.run, ...ctx },
-    ['imp', '1.0.1', '1.0.0', '1.0.0'],
+    ['imp', '1.0.1', '1.0.0', '1.0.0', '1.0.0'],
   );
 
   expect(status).toBe(0);
 
   expect(ctx.printOut.mock.calls).toStrictEqual([
-    ['pinned imp-host 1.0.1\npinned imp-base 1.0.1\n'],
+    ['pinned imp-host 1.0.1\npinned imp-base 1.0.1\npinned imp-pulumi-plugin 1.0.1\n'],
     ['https://github.com/zgeoff/cloud/pull/200\n'],
   ]);
 
@@ -158,10 +173,12 @@ test('it opens an imp patch bump that merges on its own', async () => {
       'docker buildx imagetools inspect ghcr.io/zgeoff/imp-base:1.0.1 --format {{json .Manifest}}',
       '',
     ],
+    ['gh api repos/zgeoff/impz/releases/tags/v1.0.1 --jq [.assets[] | {name, digest}]', ''],
     [
       `docker run --rm -v ${checkout.clone}/nixos:/src -w /src ${ctx.nixImage} sh -c nix --extra-experimental-features 'nix-command flakes' flake lock && chown ${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0} flake.lock`,
       '',
     ],
+    ['bun install --lockfile-only', ''],
     [
       'gh pr list --repo zgeoff/cloud --head release-check/imp --state open --json number,url,autoMergeRequest,labels,headRefOid,isCrossRepository',
       '',
@@ -176,7 +193,7 @@ test('it opens an imp patch bump that merges on its own', async () => {
     ],
     [
       'gh pr create --repo zgeoff/cloud --base main --head release-check/imp --title chore(imp): bump imp to 1.0.1 --body-file - --label update:patch,auto-merge',
-      "Bumps imp to [1.0.1](https://github.com/zgeoff/impz/releases/tag/v1.0.1). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| imp's NixOS module and the imp-host image (`nixos/`) | 1.0.0 | 1.0.1 |\n| the imp-base image (`images/agent/Dockerfile`) | 1.0.0 | 1.0.1 |\n\nIt merges on its own once every check on its head passes. A change to `nixos/` gets its NixOS checks on `main`, which the host switch waits for.\n\nAfter the merge: Copy impd's database, then switch the host, as `docs/runbooks/workflows.md` (Upgrade imp) describes; rebuild the agent image for imp-base (`docs/runbooks/agent-image.md`).\n",
+      "Bumps imp to [1.0.1](https://github.com/zgeoff/impz/releases/tag/v1.0.1). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| imp's NixOS module and the imp-host image (`nixos/`) | 1.0.0 | 1.0.1 |\n| the imp-base image (`images/agent/Dockerfile`) | 1.0.0 | 1.0.1 |\n| imp's Pulumi provider and its plugin for the drift check (`infra/package.json`, `nixos/packages/impz-pulumi-plugin.nix`) | 1.0.0 | 1.0.1 |\n\nIt merges on its own once every check on its head passes. A change to `nixos/` gets its NixOS checks on `main`, which the host switch waits for.\n\nAfter the merge: Copy impd's database, then switch the host, as `docs/runbooks/host-switches.md` (Prepare and switch) describes; rebuild the agent image for imp-base (`docs/runbooks/agent-image.md`).\n",
     ],
   ]);
 });
@@ -191,6 +208,8 @@ test('it locks the imp commit with the github token by name, never in an argv', 
     'nixos/flake.lock':
       '{"nodes":{"imp":{"locked":{"rev":"4211437b337cc691e4e7a24785ec7cc21db6dfc3"}}}}\n',
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'7'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'6'.repeat(64)}";\n`,
+    'infra/package.json': '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.1"\n  }\n}\n',
+    'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.1";\n  sha256 = "${'5'.repeat(64)}";\n`,
   });
 
   const docker = buildStubReleaseDocker({
@@ -204,7 +223,15 @@ test('it locks the imp commit with the github token by name, never in an argv', 
   const stub = buildStubRunner(
     buildStubReleaseGH({
       releases: {
-        'zgeoff/impz': [{ tag: 'v1.0.1', commit: 'c5bea94080fdde9e21e9720295c1ca727302662e' }],
+        'zgeoff/impz': [
+          {
+            tag: 'v1.0.1',
+            commit: 'c5bea94080fdde9e21e9720295c1ca727302662e',
+            digests: {
+              'pulumi-resource-impz-v1.0.1-linux-amd64.tar.gz': `sha256:${'5'.repeat(64)}`,
+            },
+          },
+        ],
       },
     }),
     docker.answer,
@@ -218,7 +245,7 @@ test('it locks the imp commit with the github token by name, never in an argv', 
       run: stub.run,
       ...ctx,
     },
-    ['imp', '1.0.1', '1.0.0', '1.0.0'],
+    ['imp', '1.0.1', '1.0.0', '1.0.0', '1.0.1'],
   );
 
   const flake = await checkout.git([
@@ -259,14 +286,15 @@ test('it flags a nixie bump with the migrations of a release between, with the r
     'scripts/release/release-pins.json': '{}\n',
     'infra/Pulumi.prod.yaml': stack,
     'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+    'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
-      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n  },\n}\n',
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
     ...(await createRestoreJobFiles(stack)),
   });
 
   const stub = buildStubRunner(
     buildStubBunInstall({
-      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.2", "", {}, "sha512-new"],\n  },\n}\n',
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.2", "", {}, "sha512-new"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
     }),
     buildStubReleaseGH({
       releases: {
@@ -323,7 +351,7 @@ test('it flags a nixie bump with the migrations of a release between, with the r
   expect(ctx.printErr.mock.calls).toStrictEqual([]);
 
   expect(stat).toBe(
-    'bun.lock                          |  2 +-\n deploy/nixie/restore-job.yaml     |  2 +-\n infra/Pulumi.prod.yaml            |  6 +++---\n package.json                      |  2 +-\n scripts/release/release-pins.json | 18 +++++++++++++++++-\n 5 files changed, 23 insertions(+), 7 deletions(-)',
+    'bun.lock                          |  4 ++--\n deploy/nixie/restore-job.yaml     |  2 +-\n infra/Pulumi.prod.yaml            |  6 +++---\n infra/package.json                |  2 +-\n package.json                      |  2 +-\n scripts/release/release-pins.json | 18 +++++++++++++++++-\n 6 files changed, 25 insertions(+), 9 deletions(-)',
   );
 
   expect(manifest).toBe('{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.2"\n  }\n}');
@@ -363,7 +391,7 @@ test('it flags a nixie bump with the migrations of a release between, with the r
     ],
     [
       'gh pr create --repo zgeoff/cloud --base main --head release-check/nixie --title chore(nixie): bump nixie to 0.7.2 --body-file - --label update:patch,migrations,needs-review',
-      'Bumps nixie to [0.7.2](https://github.com/zgeoff/nixie/releases/tag/v0.7.2). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| nixie (`infra/Pulumi.prod.yaml`) | 0.7.0 | 0.7.2 |\n| nixie-web (`infra/Pulumi.prod.yaml`) | 0.7.0 | 0.7.2 |\n| the nixie-backup image (`infra/Pulumi.prod.yaml`) | 0.7.0 | 0.7.2 |\n| the nixie contract package (`package.json`) | 0.7.0 | 0.7.2 |\n\nIt waits for a review, because:\n\n- a release in the bump adds database migrations, which a revert does not undo.\n\nAfter the merge: The `Deploy prod` workflow applies the stack config once CI passes on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). Check the deploy (`docs/runbooks/nixie.md`).\n',
+      'Bumps nixie to [0.7.2](https://github.com/zgeoff/nixie/releases/tag/v0.7.2). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| nixie (`infra/Pulumi.prod.yaml`) | 0.7.0 | 0.7.2 |\n| nixie-web (`infra/Pulumi.prod.yaml`) | 0.7.0 | 0.7.2 |\n| the nixie-backup image (`infra/Pulumi.prod.yaml`) | 0.7.0 | 0.7.2 |\n| the nixie contract and Pulumi kit packages (`package.json`, `infra/package.json`) | 0.7.0 | 0.7.2 |\n\nIt waits for a review, because:\n\n- a release in the bump adds database migrations, which a revert does not undo.\n\nAfter the merge: The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). Check the deploy (`docs/runbooks/nixie.md`).\n',
     ],
   ]);
 });
@@ -373,12 +401,12 @@ test('it opens an auto mode patch bump that merges on its own', async () => {
 
   const checkout = await createCloudCheckout({
     'scripts/release/release-pins.json': '{}\n',
-    'images/agent/Dockerfile': `ARG AUTO_MODE_VERSION=0.19.3\nARG AUTO_MODE_SHA256=${'d'.repeat(64)}\n`,
+    'images/agent/Dockerfile': `ARG BOXXY_CLI_VERSION=0.2.0\nARG AUTO_MODE_VERSION=0.19.3\nARG AUTO_MODE_SHA256=${'d'.repeat(64)}\n`,
   });
 
   const tarball = await createNPMTarball({ name: 'auto-mode', version: '0.19.4' });
 
-  server.use(...buildStubNPMRegistry({ 'auto-mode': { '0.19.4': { tarball } } }));
+  network.use(...buildStubNPMRegistry({ 'auto-mode': { '0.19.4': { tarball } } }));
 
   const stub = buildStubRunner(
     buildStubReleaseGH({}),
@@ -428,12 +456,12 @@ test('it pins the auto mode tarball sum that the registry serves', async () => {
 
   const checkout = await createCloudCheckout({
     'scripts/release/release-pins.json': '{}\n',
-    'images/agent/Dockerfile': `ARG AUTO_MODE_VERSION=0.19.3\nARG AUTO_MODE_SHA256=${'d'.repeat(64)}\n`,
+    'images/agent/Dockerfile': `ARG BOXXY_CLI_VERSION=0.2.0\nARG AUTO_MODE_VERSION=0.19.3\nARG AUTO_MODE_SHA256=${'d'.repeat(64)}\n`,
   });
 
   const tarball = await createNPMTarball({ name: 'auto-mode', version: '0.19.4' });
 
-  server.use(...buildStubNPMRegistry({ 'auto-mode': { '0.19.4': { tarball } } }));
+  network.use(...buildStubNPMRegistry({ 'auto-mode': { '0.19.4': { tarball } } }));
 
   const stub = buildStubRunner(
     buildStubReleaseGH({}),
@@ -453,14 +481,14 @@ test('it pins the auto mode tarball sum that the registry serves', async () => {
   ]);
 
   expect(dockerfile).toBe(
-    `ARG AUTO_MODE_VERSION=0.19.4\nARG AUTO_MODE_SHA256=${new Bun.CryptoHasher('sha256').update(tarball).digest('hex')}`,
+    `ARG BOXXY_CLI_VERSION=0.2.0\nARG AUTO_MODE_VERSION=0.19.4\nARG AUTO_MODE_SHA256=${new Bun.CryptoHasher('sha256').update(tarball).digest('hex')}`,
   );
 });
 
 test('it fails without a pull request when npm lacks the auto mode release', async () => {
   const ctx = await setupTest();
 
-  server.use(...buildStubNPMRegistry({}));
+  network.use(...buildStubNPMRegistry({}));
 
   const stub = buildStubRunner(buildStubReleaseGH({}));
 
@@ -482,7 +510,7 @@ test('it fails without a pull request when npm lacks the auto mode release', asy
 test('it refuses an auto mode tarball away from where the image fetches it', async () => {
   const ctx = await setupTest();
 
-  server.use(
+  network.use(
     ...buildStubNPMRegistry({
       'auto-mode': {
         '0.19.4': {
@@ -531,6 +559,103 @@ test('it fails without a pull request when the release lacks its sums', async ()
   expect(stub.calls.map((call) => call.argv.join(' '))).toStrictEqual([
     'gh release download @zgeoff/atc@5.0.0 -R zgeoff/atc -p SHA256SUMS -O -',
   ]);
+});
+
+test('it opens a codex minor bump that merges on its own, pinned at the asset digest', async () => {
+  const ctx = await setupTest();
+
+  const asset = 'codex-package-x86_64-unknown-linux-musl.tar.gz';
+
+  const checkout = await createCloudCheckout({
+    'scripts/release/release-pins.json': '{}\n',
+    'images/agent/Dockerfile': `ARG CODEX_VERSION=0.160.1\nARG CODEX_SHA256=${'1'.repeat(64)}\n`,
+  });
+
+  const stub = buildStubRunner(
+    buildStubReleaseGH({
+      releases: {
+        'openai/codex': [
+          { tag: 'rust-v0.172.0', digests: { [asset]: `sha256:${'a'.repeat(64)}` } },
+        ],
+      },
+    }),
+    buildRealProgramHandler(['git'], checkout.env),
+  );
+
+  const status = await runReleaseBump(
+    { cwd: checkout.clone, env: checkout.env, run: stub.run, ...ctx },
+    ['codex', '0.172.0', '0.160.1'],
+  );
+
+  const dockerfile = await checkout.git([
+    `--git-dir=${checkout.origin}`,
+    'show',
+    'release-check/codex:images/agent/Dockerfile',
+  ]);
+
+  expect(status).toBe(0);
+  expect(ctx.printErr.mock.calls).toStrictEqual([]);
+  expect(dockerfile).toBe(`ARG CODEX_VERSION=0.172.0\nARG CODEX_SHA256=${'a'.repeat(64)}`);
+
+  expect(
+    stub.calls
+      .filter((call) => call.argv.join(' ').startsWith('gh pr create'))
+      .map((call) => call.argv.join(' ')),
+  ).toStrictEqual([
+    'gh pr create --repo zgeoff/cloud --base main --head release-check/codex --title chore(codex): bump codex to 0.172.0 --body-file - --label update:minor,auto-merge',
+  ]);
+});
+
+test.each([
+  ['no digest', null],
+  ['a digest of another algorithm', `sha512:${'b'.repeat(64)}`],
+])('it leaves the checkout alone when the codex release lists %s', async (_title, digest) => {
+  const ctx = await setupTest();
+
+  const dockerfile = `ARG CODEX_VERSION=0.160.1\nARG CODEX_SHA256=${'1'.repeat(64)}\n`;
+
+  const checkout = await createCloudCheckout({
+    'scripts/release/release-pins.json': '{}\n',
+    'images/agent/Dockerfile': dockerfile,
+  });
+
+  const stub = buildStubRunner(
+    buildStubReleaseGH({
+      releases: {
+        'openai/codex': [
+          {
+            tag: 'rust-v0.172.0',
+            digests: { 'codex-package-x86_64-unknown-linux-musl.tar.gz': digest },
+          },
+        ],
+      },
+    }),
+    buildRealProgramHandler(['git'], checkout.env),
+  );
+
+  const status = await runReleaseBump(
+    { cwd: checkout.clone, env: checkout.env, run: stub.run, ...ctx },
+    ['codex', '0.172.0', '0.160.1'],
+  );
+
+  expect(status).toBe(1);
+
+  expect(ctx.printErr.mock.calls).toStrictEqual([
+    ['the release lists no sha256 digest for codex-package-x86_64-unknown-linux-musl.tar.gz\n'],
+  ]);
+
+  expect(stub.calls.filter((call) => call.argv[0] === 'git')).toStrictEqual([]);
+
+  const changes = await checkout.git(['-C', checkout.clone, 'status', '--porcelain']);
+  const dockerfileAfter = await Bun.file(join(checkout.clone, 'images/agent/Dockerfile')).text();
+
+  const pinsAfter = await Bun.file(
+    join(checkout.clone, 'scripts/release/release-pins.json'),
+  ).text();
+
+  expect(changes).toBe('');
+  expect(dockerfileAfter).toBe(dockerfile);
+  expect(pinsAfter).toBe('{}\n');
 });
 
 test('it refuses a dependency it does not know', async () => {

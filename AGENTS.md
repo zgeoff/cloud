@@ -2,15 +2,31 @@
 
 Infrastructure as code for `geoff.cloud`, the owner's general-purpose private cloud on the tailnet:
 one Onidel VM running a single-node k3s cluster, with imp microVMs on the host as the first
-workload. `docs/architecture/overview.md` describes the system, and Linear holds the planned work.
+workload. Read `docs/architecture/overview.md` for how the system fits together. Linear holds the
+planned work.
+
+## Vision
+
+Aim every design, build and review decision at these goals:
+
+- geoff.cloud runs your projects and the agents that build them, and running something new takes one
+  PR.
+- Every machine you own joins the same cloud: the VM today, the home host next, and whatever comes
+  after.
+- The cloud keeps itself current: it picks up each release of your projects and applies it without a
+  step from you.
+- The whole estate is code in this repo, so an agent can change anything you can, through the same
+  PR.
 
 ## Required reading
 
-The rules a task needs are not repeated here. Load the skill for the work before starting it.
+Each skill below holds the rules for one kind of work, and this file doesn't repeat them. Load the
+skill for the work before starting it. The rest of this file holds the rules that cover the whole
+repo.
 
 | Skill                | Load before                                                                                |
 | -------------------- | ------------------------------------------------------------------------------------------ |
-| `code-style`         | writing, reviewing, or renaming any TypeScript — the shared function-verb taxonomy         |
+| `code-style`         | writing, reviewing, or renaming any TypeScript: it holds the function-name verb table      |
 | `project-code-style` | the same as `code-style`: cloud adds and replaces no code-style rule                       |
 | `testing`            | designing, writing, or reviewing tests                                                     |
 | `project-testing`    | the same as `testing`: cloud's lanes, harnesses and stand-ins, and the rules it replaces   |
@@ -23,14 +39,10 @@ The rules a task needs are not repeated here. Load the skill for the work before
 
 When you write or edit a skill:
 
-1. Load the `skill-writing`, `cold-read` and `deslop` skills from `.claude/skills/`. repo-sync
-   delivers them there at the `zgeoff/skills` commit that `zgeoff/tools` pins, so install none of
-   them yourself.
-2. Do every step in the "Check it" section of `.claude/skills/skill-writing/SKILL.md`.
-3. In the PR description, after the sections of the repo's PR template, add three `##` headings:
-   - "Skill checks": the check output.
-   - "Cold read": each cold-read finding, and how you answered it.
-   - "Deslop": each change deslop made, or "none".
+1. Load the `skill-writing`, `cold-read` and `deslop` skills from your agent's own install. This
+   repo keeps no copy of them.
+2. Do every step in the "Check it" section of the `skill-writing` skill. In its last step, fill in
+   the `## Checks` section of the PR template.
 
 ## Repo structure
 
@@ -45,6 +57,8 @@ sdk/onidel/        the provider's generated TypeScript SDK: never edit it by han
 packages/topology/ the constants that the host, infra, the scripts and the images share, such as
                    ports, CIDRs, tailnet addresses and tags: change one here, never at a reader
 packages/preview/  the preview service: one tailnet link per pull request, running in its own imp
+packages/git-mirror/ the git mirror service: bare mirrors of the public repos a coding session
+                   clones, and the oRPC endpoint that names each clone source
 packages/files/    the file drop at files.geoff.cloud: token-gated uploads, public reads by an
                    unguessable ID, and expiry
 workers/           Cloudflare Workers: the external health check
@@ -52,18 +66,19 @@ images/            container images: the agent image, the atc gateway and the fi
 nixos/             the host flake
 deploy/            the manifests and config of the workloads the cluster runs, such as nixie
 scripts/           repo tooling, run through the root package.json scripts
-test-support/      the shell suites' assertions and stand-ins
-e2e/               journeys that drive real containers from outside
+  src/test-utils/  the test helpers; shell/ holds the shell suites' assertions and stand-ins
+  e2e/             journeys that drive real containers from outside
 docs/
   architecture/    what is built
+  design/          designs not built yet
   runbooks/        operator and contributor procedures
   reference/       generated reference
 ```
 
 ## Packages
 
-- Pin exact versions, with no `^` or `~` ranges. `bun add` saves exact versions, so the rule covers
-  hand-written edits.
+- Pin exact versions, with no `^` or `~` ranges. `bun add` saves exact versions. Check each version
+  you write by hand.
 
 ## Import boundaries
 
@@ -78,12 +93,14 @@ docs/
 - lefthook runs the light checks before a commit and a push. Leave the heavier checks to CI, because
   the host may have little memory.
 - An agent session runs an operator action, such as a host switch, a workflow dispatch or an apply,
-  through its `bun run ops:<verb>` script, never the script or workflow behind it.
-  [`docs/runbooks/ops.md`](docs/runbooks/ops.md) lists each verb, what it wraps and its
-  preconditions.
+  through its `bun run ops:<verb>` script, never the script or workflow behind it. Find each verb,
+  what it wraps and its preconditions in
+  [the operator command reference](docs/runbooks/prod-apply.md#find-an-operator-command).
 - `bun run lint` is plain oxlint. `bun run lint:full` adds the type-aware pass and the type check.
-  oxlint runs both through tsrslint (`@maschwenk/tsrslint`), a Rust port of tsgolint, in tsgolint's
-  place, because stock tsgolint runs out of memory under 2 GiB. `lint:full` is CI-only: never run it
+  oxlint runs both through `tsrs-lint` in tsgolint's place, because stock tsgolint runs out of
+  memory under 2 GiB. The `tsrs` package ships `tsrs-lint`, and oxlint finds it on its own. The
+  script builds the SDK first, so the type check reads its declarations and not its generated
+  sources. Then it sets `TSRS_FAST=1`, tsrs's fast mode. `lint:full` is CI-only: never run it
   locally.
 
 ## Public repo and secrets
@@ -91,80 +108,87 @@ docs/
 - This repo is public. Secrets live in the 1Password `cloud` vault. `.env` holds only `op://`
   references, resolved with `op run --env-file=.env -- <command>`.
 - Never print a secret, and never log a whole Onidel VM object: the API returns the root password.
-- A new service in the cloud stays host-local or on the tailnet by default. A public route, such as
-  a tunnel hostname or a public DNS record, needs a stated reason in its PR.
+- Keep a new service in the cloud host-local or on the tailnet by default. To give it a public
+  route, such as a tunnel hostname or a public DNS record, state the reason in its PR.
 
 ## Host safety
 
 - Never write to `/dev/vdb` on the host directly. It holds the ZFS pool `tank`, which holds imp's
   data. ZFS commands on `tank`, such as `zpool trim tank`, are fine.
-- The host's firewall is NixOS's table `inet nixos-fw`, plus `inet cloud_host` for the atc daemon's
-  port and the Connect relay. imp's module adds `inet imp-forward`, and k3s and netavark (Podman)
-  add their own tables. imp's `inet imp_egress` lives inside the imp-host container. Never
-  `flush ruleset`, and keep `networking.nftables.flushRuleset` off.
+- The host's firewall is NixOS's table `inet nixos-fw`, plus `inet cloud_host`, which admits each
+  host port in `packages/topology/exposure.json`, such as the atc daemon's port and the bridge
+  relays. imp's module adds `inet imp-forward`, and k3s and netavark (Podman) add their own tables.
+  imp's `inet imp_egress` lives inside the imp-host container. Never `flush ruleset`, and keep
+  `networking.nftables.flushRuleset` off.
 - Tailscale SSH logs each session's full remote command line in `tailscaled.service`'s journal, and
   Alloy ships the host journal to Loki. So never put a secret in the command line of an SSH session
   to the host, including the `kubectl` arguments and inline scripts it runs. Send the secret on
   SSH's stdin, as `scripts/install-atc-gateway-credentials.ts` does, or read it from a root-only
   file on the host.
-- impd owns the DNS records `imps.geoff.cloud`, `*.imps.geoff.cloud` and
-  `_acme-challenge.imps.geoff.cloud`. Pulumi never declares them.
+- impd owns the DNS records `dash.impz.geoff.cloud`, `*.impz.geoff.cloud` and
+  `_acme-challenge.impz.geoff.cloud`. Never declare them in Pulumi. The bare `impz.geoff.cloud` is
+  the tunnel's CNAME, and only Pulumi writes it: impd never writes a record for it.
 
 ## Host switches
 
-- Switch the host with `bash scripts/switch-geoffcloud.sh` from a clean checkout of `main`. It
-  builds a `git archive` snapshot of the commit with `nix build --no-link` in a `nixos/nix`
-  container, and only after the build exits 0 copies that exact store path to the host and activates
-  it. `--build-only` stops after the build.
+- Switch the host with `bun run ops:switch-host`, which runs `scripts/switch-geoffcloud.sh`, from a
+  clean checkout of `main`. The script builds a `git archive` snapshot of the commit with
+  `nix build --no-link` in a `nixos/nix` container. Only after the build exits 0 does it copy that
+  exact store path to the host and activate it. `--build-only` stops after the build.
 - Never use `nixos-rebuild build`, because the repo mounts read-only. Never switch by hand after a
   failed build, and never re-evaluate the flake to switch.
-- The script refuses an atc daemon pin of another atc major than the running atc gateway's image, so
-  roll the gateway out first. It refuses an impd major that the running nixie does not accept, so
-  deploy a nixie that accepts it first. It refuses an impd that stores a secret kind the atc daemon
-  pin does not accept, so pin an atc that accepts the kind first. It fails the switch when nixie's
-  `/health/ready` does not report every part ready afterwards, when an impd image record's build
-  folder is gone, or when the host reserved less of its hugetlb pool than it configures.
-- The script holds a switch whose activation would stop or restart k3s, because nixie can stay down
-  for minutes after it. Pass `--allow-k3s-restart` only in a planned k3s window that the owner
-  approved.
-- The NixOS checks gate the switch, not the merge: the script refuses a commit that no green
-  `NixOS checks` run on `main` covers. Dispatch one with
-  `gh workflow run nixos-checks.yml --ref main` when the nightly run has not covered the commit, and
-  never switch around the gate.
+- The script warns, and switches anyway, in each of these cases:
+  - the commit's atc daemon pin is of another atc major than the running atc gateway's image;
+  - the running nixie does not accept the commit's impd major;
+  - the commit's impd stores a secret kind its atc daemon pin does not accept;
+  - the activation would stop or restart k3s;
+  - the script cannot read what one of those checks compares.
+- Expect downtime if the releases are incompatible or the activation stops or restarts k3s. When a
+  compatible gateway or nixie is available, roll it out first to avoid version skew.
+- The script fails the switch when nixie's `/health/ready` does not report every readiness part and
+  dependency ready afterwards (an advisory part never fails it), when impd reports an artifact whose
+  disk file is missing or unreadable, or when the host reserved less of its hugetlb pool than it
+  configures.
 - Before a switch that changes imp, copy impd's database with
   `bash scripts/copy-impd-db.sh <label>`. It takes a `VACUUM INTO` copy inside imp-host while impd
   runs, and records its integrity check, schema migration and imp version in `COPY-INFO`. Never tar
   the live `imp.sqlite*` files: impd runs in WAL mode, so such a copy can tear.
-- A restore of impd's database is one-way, because migrations run forward only. It needs the owner's
-  approval and follows `docs/runbooks/restore-geoff-cloud.md`. The host's `/var/lib/imp` is empty:
-  `tank/imp` has a legacy mountpoint inside imp-host.
+- A restore of impd's database is one-way, because migrations run forward only. Get the owner's
+  approval first, and follow `docs/runbooks/restore-geoff-cloud.md`. The host's `/var/lib/imp` is
+  empty: `tank/imp` has a legacy mountpoint inside imp-host.
 
 ## Pulumi applies
 
-- Preview every live change first. Pulumi's `Acl` replaces the whole Tailscale policy file, so the
-  owner reviews the diff before an apply that changes it.
-- The `Deploy prod` workflow applies each merged change to a Pulumi input once CI passes on `main`,
-  bracketed by drift checks. `docs/runbooks/prod-apply.md` covers its runs. Its guard holds a run
-  for any of these:
-  - any operation other than a create, an update or a refresh, such as a delete or a replace
-  - a change to the tailnet policy, the VM, the cloud firewall, a tunnel's routes, a DNS record or
-    the gateway's Access policy
-  - a failed drift check, for a manual dispatch
-
-  A merge that changes only `deploy/nixie/secrets.sops.yaml` applies with no manual dispatch. Its
-  plan replaces nixie's Secrets, whose names Pulumi generates, because the infra code sets no
-  `metadata.name` on them, and the guard passes a replace of such an object when only its data
-  changed. The guard holds the same change to an object whose `metadata.name` the code sets, so it
-  holds every change to `deploy/nixie/config.yaml`: nixie's backup job keeps a copy of that file in
-  `nixie-backup-config`, a ConfigMap with a fixed name. Give such an object
-  `deleteBeforeReplace: true`, or its replacement fails on the taken name.
-  [The apply job](docs/architecture/infrastructure-as-code.md#the-apply-job) gives the reason.
-
-- Never run `bun run up` while a `Deploy prod` run is in progress.
-- An apply by hand follows the same bracket, in order: `bun run drift` from a clean checkout of the
-  `deployed/prod` tag, `bun run preview -- --refresh` from a clean `main` that shows only the
-  reviewed changes, `bun run up`, `bun run drift` again, then move the tag. Record both drift
-  results.
+- Preview every live change first. Pulumi's `Acl` replaces the whole Tailscale policy file, so get
+  the owner's review of the diff before an apply that changes it.
+- The `release` job of the `Main` workflow applies each merged change to a Pulumi input once every
+  test job of the run passed on `main`, over whatever the live state holds. See
+  `docs/runbooks/prod-apply.md` for its runs. It applies every change, deletes and replacements
+  included, except a change to the tailnet policy, which its guard holds for the owner's review of
+  the diff. It runs no drift check, and its apply reverts a change made by hand to a resource the
+  code declares. Make such a change in code. The host's scheduled drift check reports drift, but it
+  skips every Onidel and Kubernetes resource, so nothing reports a hand change to one of those
+  before the apply reverts it.
+- A change to any VM input but its name, its IPv6 setting and its firewall group, such as a new CPU
+  count, fails the apply. Each such change replaces the VM, and the VM sets `protect`.
+- pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. The infra code sets
+  no `metadata.name` on nixie's Secrets, so Pulumi generates their names, and each replacement takes
+  a new name. Set `deleteBeforeReplace: true` on an object whose `metadata.name` the code sets, such
+  as `nixie-backup-config`, the ConfigMap that keeps a copy of `deploy/nixie/config.yaml`. Without
+  it, the object's replacement fails on the taken name. For the reason, see
+  [the plan guard](docs/architecture/deployment/pulumi-applies.md#the-plan-guard).
+- An apply, by the job or by hand, ships the images that `infra/Pulumi.prod.yaml` pins. The `Main`
+  run opens a pull request that pins the files, pepys and boxxy images the run built, as
+  [The images an apply ships](docs/runbooks/prod-apply.md#the-images-an-apply-ships) says.
+- Never apply while the `release` job of a `Main` run of a push is running. `bun run ops:up` refuses
+  then.
+- Apply by hand inside a bracket of drift checks, in this order, and record both drift results:
+  1. `bun run drift` from a clean checkout of the `deployed/prod` tag.
+  2. `bun run ops:preview -- --refresh` from a clean `main`, or from the held revision when you
+     answer a held run. Expect only the reviewed changes.
+  3. `bun run ops:up -- --yes`.
+  4. `bun run drift` again.
+  5. Move the tag.
 
 ## Choices that need the owner
 
@@ -174,5 +198,5 @@ owner's sign-off.
 - Escalate anything you doubt through the coordinating agent, which brings the owner in.
 - Before an action that costs money, deletes data or cannot be undone, state its exact effect to the
   coordinating agent. Act only on its approval of that statement, not of a summary.
-- A permission-check block needs the owner in person. Tell the coordinating agent, so it can bring
-  the owner in.
+- When a permission check blocks you, only the owner in person can clear it. Tell the coordinating
+  agent, so it can bring the owner in.

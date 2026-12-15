@@ -14,6 +14,7 @@ async function setupTest() {
   await mkdir(join(root, 'images', 'atc-gateway'), { recursive: true });
   await mkdir(join(root, 'deploy', 'nixie'), { recursive: true });
   await mkdir(join(root, 'deploy', 'files'), { recursive: true });
+  await mkdir(join(root, 'deploy', 'boxxy'), { recursive: true });
 
   const printOut = mock<(text: string) => void>();
   const printErr = mock<(text: string) => void>();
@@ -60,7 +61,7 @@ test("it writes the gateway's restore Job from its backup pod and the stack's ba
       # edit it by hand. \`bun run check:restore-job\` fails when it differs.
       #
       # One-off restore of the atc gateway's state. Stop the gateway first
-      # (docs/runbooks/atc-gateway-backup-restore.md), then:
+      # (docs/runbooks/atc-gateway.md), then:
       #   ssh root@geoffcloud k3s kubectl create -f - < images/atc-gateway/restore-job.yaml
       # To list the snapshots instead, set args to ['ls']; to restore another snapshot, set SNAPSHOT.
       apiVersion: batch/v1
@@ -152,7 +153,7 @@ test("it writes nixie's restore Job from its restore pod, the stack's nixie.back
     # restic restores keys.db from the key repository's one snapshot and nixie.db from the data snapshot
     # of the same backup set, and nixie's own restore command replaces nixie's databases with them. Stop
     # nixie first and create the Job with nixie's image in place of NIXIE_IMAGE
-    # (docs/runbooks/nixie-backup.md). To list the snapshots instead, set the fetch container's args to
+    # (docs/runbooks/nixie.md). To list the snapshots instead, set the fetch container's args to
     # ['ls'], and nixie's restore then finds no backup and changes nothing; to restore an older nixie.db,
     # set SNAPSHOT to its data snapshot's ID. The claim is data-nixie-0, nixie's own; the restore test
     # swaps in its scratch claim, nixie-restore-check. The script, nixie's config and the Secret come
@@ -370,6 +371,7 @@ test('it names each file it writes', async () => {
     ['write-restore-jobs: wrote images/atc-gateway/restore-job.yaml\n'],
     ['write-restore-jobs: wrote deploy/nixie/restore-job.yaml\n'],
     ['write-restore-jobs: wrote deploy/files/restore-job.yaml\n'],
+    ['write-restore-jobs: wrote deploy/boxxy/restore-job.yaml\n'],
   ]);
 });
 
@@ -531,6 +533,9 @@ test('it fails the check when a restore Job is missing', async () => {
     [
       "write-restore-jobs: deploy/files/restore-job.yaml differs from its builder's output; run bun run write:restore-job\n",
     ],
+    [
+      "write-restore-jobs: deploy/boxxy/restore-job.yaml differs from its builder's output; run bun run write:restore-job\n",
+    ],
   ]);
 });
 
@@ -666,6 +671,9 @@ test('it reports each file it cannot format and exits 1 when oxfmt is missing', 
     ],
     [
       `write-restore-jobs: cannot format deploy/files/restore-job.yaml: ENOENT: no such file or directory, posix_spawn '${join(ctx.root, 'oxfmt')}'\n`,
+    ],
+    [
+      `write-restore-jobs: cannot format deploy/boxxy/restore-job.yaml: ENOENT: no such file or directory, posix_spawn '${join(ctx.root, 'oxfmt')}'\n`,
     ],
   ]);
 });

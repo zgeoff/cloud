@@ -16,6 +16,7 @@ test('it accepts a complete topology as given', () => {
       directPort: 41_641,
       tags: {
         cloud: 'tag:cloud',
+        boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
         imp: 'tag:imp',
       },
@@ -34,8 +35,23 @@ test('it accepts a complete topology as given', () => {
     },
     podman: { bridge: 'podman0', bridgeAddress: '10.88.0.1', subnet: '10.88.0.0/16' },
     atc: { daemonPort: 8415, gatewayPort: 8414 },
-    imp: { domain: 'imps.geoff.cloud', apiPort: 7070 },
+    imp: { domain: 'impz.geoff.cloud', apiHost: 'dash.impz.geoff.cloud', apiPort: 7070 },
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
+    pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
+    boxxy: {
+      impClusterIP: '10.43.0.80',
+      serverPort: 8090,
+      doorPort: 8092,
+      serverNodePort: 30_090,
+      brokerHost: 'boxxy.imp.internal',
+      skillsRoot: '/var/lib/boxxy-skills',
+    },
+    gitMirror: {
+      socket: '/run/git-mirror/rpc.sock',
+      address: '169.254.77.1',
+      port: 9418,
+      directory: '/var/lib/git-mirror',
+    },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   };
 
@@ -57,6 +73,7 @@ test('it rejects a key that the schema does not name', () => {
       directPort: 41_641,
       tags: {
         cloud: 'tag:cloud',
+        boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
         imp: 'tag:imp',
       },
@@ -75,8 +92,23 @@ test('it rejects a key that the schema does not name', () => {
     },
     podman: { bridge: 'podman0', bridgeAddress: '10.88.0.1', subnet: '10.88.0.0/16' },
     atc: { daemonPort: 8415, gatewayPort: 8414, gatwayPort: 8414 },
-    imp: { domain: 'imps.geoff.cloud', apiPort: 7070 },
+    imp: { domain: 'impz.geoff.cloud', apiHost: 'dash.impz.geoff.cloud', apiPort: 7070 },
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
+    pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
+    boxxy: {
+      impClusterIP: '10.43.0.80',
+      serverPort: 8090,
+      doorPort: 8092,
+      serverNodePort: 30_090,
+      brokerHost: 'boxxy.imp.internal',
+      skillsRoot: '/var/lib/boxxy-skills',
+    },
+    gitMirror: {
+      socket: '/run/git-mirror/rpc.sock',
+      address: '169.254.77.1',
+      port: 9418,
+      directory: '/var/lib/git-mirror',
+    },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
@@ -98,6 +130,7 @@ test('it rejects a port outside 1 to 65535', () => {
       directPort: 41_641,
       tags: {
         cloud: 'tag:cloud',
+        boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
         imp: 'tag:imp',
       },
@@ -116,8 +149,23 @@ test('it rejects a port outside 1 to 65535', () => {
     },
     podman: { bridge: 'podman0', bridgeAddress: '10.88.0.1', subnet: '10.88.0.0/16' },
     atc: { daemonPort: 8415, gatewayPort: 8414 },
-    imp: { domain: 'imps.geoff.cloud', apiPort: 70_700 },
+    imp: { domain: 'impz.geoff.cloud', apiHost: 'dash.impz.geoff.cloud', apiPort: 70_700 },
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
+    pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
+    boxxy: {
+      impClusterIP: '10.43.0.80',
+      serverPort: 8090,
+      doorPort: 8092,
+      serverNodePort: 30_090,
+      brokerHost: 'boxxy.imp.internal',
+      skillsRoot: '/var/lib/boxxy-skills',
+    },
+    gitMirror: {
+      socket: '/run/git-mirror/rpc.sock',
+      address: '169.254.77.1',
+      port: 9418,
+      directory: '/var/lib/git-mirror',
+    },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
@@ -139,6 +187,7 @@ test('it rejects a tag without the tag: prefix', () => {
       directPort: 41_641,
       tags: {
         cloud: 'cloud',
+        boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
         imp: 'tag:imp',
       },
@@ -157,8 +206,23 @@ test('it rejects a tag without the tag: prefix', () => {
     },
     podman: { bridge: 'podman0', bridgeAddress: '10.88.0.1', subnet: '10.88.0.0/16' },
     atc: { daemonPort: 8415, gatewayPort: 8414 },
-    imp: { domain: 'imps.geoff.cloud', apiPort: 7070 },
+    imp: { domain: 'impz.geoff.cloud', apiHost: 'dash.impz.geoff.cloud', apiPort: 7070 },
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
+    pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
+    boxxy: {
+      impClusterIP: '10.43.0.80',
+      serverPort: 8090,
+      doorPort: 8092,
+      serverNodePort: 30_090,
+      brokerHost: 'boxxy.imp.internal',
+      skillsRoot: '/var/lib/boxxy-skills',
+    },
+    gitMirror: {
+      socket: '/run/git-mirror/rpc.sock',
+      address: '169.254.77.1',
+      port: 9418,
+      directory: '/var/lib/git-mirror',
+    },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
@@ -180,6 +244,7 @@ test('it rejects a CIDR without its prefix length', () => {
       directPort: 41_641,
       tags: {
         cloud: 'tag:cloud',
+        boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
         imp: 'tag:imp',
       },
@@ -198,8 +263,23 @@ test('it rejects a CIDR without its prefix length', () => {
     },
     podman: { bridge: 'podman0', bridgeAddress: '10.88.0.1', subnet: '10.88.0.0/16' },
     atc: { daemonPort: 8415, gatewayPort: 8414 },
-    imp: { domain: 'imps.geoff.cloud', apiPort: 7070 },
+    imp: { domain: 'impz.geoff.cloud', apiHost: 'dash.impz.geoff.cloud', apiPort: 7070 },
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
+    pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
+    boxxy: {
+      impClusterIP: '10.43.0.80',
+      serverPort: 8090,
+      doorPort: 8092,
+      serverNodePort: 30_090,
+      brokerHost: 'boxxy.imp.internal',
+      skillsRoot: '/var/lib/boxxy-skills',
+    },
+    gitMirror: {
+      socket: '/run/git-mirror/rpc.sock',
+      address: '169.254.77.1',
+      port: 9418,
+      directory: '/var/lib/git-mirror',
+    },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
@@ -221,6 +301,7 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
       directPort: 41_641,
       tags: {
         cloud: 'tag:cloud',
+        boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
         imp: 'tag:imp',
       },
@@ -239,8 +320,23 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
     },
     podman: { bridge: 'podman0', bridgeAddress: '10.88.0.1', subnet: '10.88.0.0/16' },
     atc: { daemonPort: 8415, gatewayPort: 8414 },
-    imp: { domain: 'imps.geoff.cloud', apiPort: 7070 },
+    imp: { domain: 'impz.geoff.cloud', apiHost: 'dash.impz.geoff.cloud', apiPort: 7070 },
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
+    pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
+    boxxy: {
+      impClusterIP: '10.43.0.80',
+      serverPort: 8090,
+      doorPort: 8092,
+      serverNodePort: 30_090,
+      brokerHost: 'boxxy.imp.internal',
+      skillsRoot: '/var/lib/boxxy-skills',
+    },
+    gitMirror: {
+      socket: '/run/git-mirror/rpc.sock',
+      address: '169.254.77.1',
+      port: 9418,
+      directory: '/var/lib/git-mirror',
+    },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
 

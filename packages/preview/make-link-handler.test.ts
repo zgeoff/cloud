@@ -2,18 +2,23 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { systemClock } from '@zgeoff/std';
+import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { buildGitHubClient } from './build-github-client.ts';
 import { buildImpdClient } from './build-impd-client.ts';
 import { createPreviewStore } from './create-preview-store.ts';
 import { makeLinkHandler } from './make-link-handler.ts';
 import { makeSlotLock } from './make-slot-lock.ts';
-import { githubAPIURL } from './mocks/github-api-url.ts';
-import { stubApp } from './mocks/github-app.ts';
-import { composeFiles } from './mocks/github-state.ts';
-import { startStubImpd } from './test-utils/start-stub-impd.ts';
+import { composeFiles } from './src/test-utils/constants.ts';
+import { githubAPIURL } from './src/test-utils/github-api-url.ts';
+import { startPreviewImpd } from './src/test-utils/start-preview-impd.ts';
+import { startStubImpd } from './src/test-utils/start-stub-impd.ts';
+import { stubApp } from './src/test-utils/stub-app.ts';
 import type { PreviewDeps } from './types.ts';
 
-async function setupTest() {
+async function setupTest<Impd extends { readonly url: string; readonly token: string }>(
+  impd: Impd,
+) {
   const directory = await mkdtemp(join(tmpdir(), 'preview-link-'));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
@@ -24,11 +29,9 @@ async function setupTest() {
     store.close();
   });
 
-  const impd = startStubImpd();
-
   const pendingBoots = new Set<Promise<void>>();
 
-  const clock = { now: new Date('2026-10-15T09:00:00Z').getTime() };
+  const clock = createFakeClock({ startMs: Date.parse('2026-10-15T09:00:00Z') });
 
   const deps: PreviewDeps = {
     settings: {
@@ -42,35 +45,32 @@ async function setupTest() {
 
       impImage: 'base',
       impMemoryMib: 2048,
+      impMaxMemoryMib: 2048,
       impGitHubSecret: 'gh',
       impModelSecret: null,
       healthTimeoutMs: 60_000,
       healthPollMs: 1000,
       buildTimeoutMs: 1_800_000,
-      contract: null,
     },
     spendProxies: null,
     store,
     impd: buildImpdClient(impd.url, impd.token),
-    github: buildGitHubClient(githubAPIURL, stubApp, () => new Date()),
+    github: buildGitHubClient(githubAPIURL, stubApp, systemClock.now),
     webhookSecret: 'stub-webhook-secret',
     pendingBoots,
-    pendingRuns: new Set(),
     withSlotLock: makeSlotLock(),
-    now: () => new Date(clock.now),
-    sleep: (durationMs) => {
-      clock.now += durationMs;
-
-      return Promise.resolve();
-    },
+    now: clock.now,
+    sleep: clock.sleep,
     log: () => {},
   };
 
-  return { handler: makeLinkHandler(deps), store, impd, pendingBoots };
+  return { handler: makeLinkHandler(deps), store, impd, pendingBoots, clock };
 }
 
 test('it sleeps the running preview when a second one opens with one slot', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -86,18 +86,7 @@ test('it sleeps the running preview when a second one opens with one slot', asyn
     builtSHA: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   });
 
-  ctx.impd.imps.set('pv-0a1b2c3d-17', {
-    name: 'pv-0a1b2c3d-17',
-    state: 'running',
-    createdAt: '2026-09-01T00:00:00.000Z',
-    lastActiveAt: '2026-10-15T08:55:00.000Z',
-    lastRequestAt: '2026-10-15T08:55:00.000Z',
-    httpPort: 8080,
-    image: 'base',
-    memoryMib: 2048,
-    backup: false,
-    grants: ['gh'],
-  });
+  await ctx.impd.seedImp({ name: 'pv-0a1b2c3d-17', grants: ['gh'] });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -109,14 +98,37 @@ test('it sleeps the running preview when a second one opens with one slot', asyn
   composeFiles.set('acme/greenhouse@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'services: {}\n');
 
   await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/18'));
-  await Promise.all(ctx.pendingBoots);
 
-  expect(ctx.impd.imps.get('pv-0a1b2c3d-17')?.state).toBe('sleeping');
-  expect(ctx.impd.imps.get('pv-0a1b2c3d-18')?.state).toBe('running');
+  const pendingJob = Promise.all(ctx.pendingBoots);
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
+
+  const slept = await ctx.impd.client.imps.get({ name: 'pv-0a1b2c3d-17' });
+  const opened = await ctx.impd.client.imps.get({ name: 'pv-0a1b2c3d-18' });
+
+  expect(slept.state).toBe('sleeping');
+  expect(opened.state).toBe('running');
 });
 
 test('it runs one preview when two first opens with one slot arrive at once', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
+
+  await ctx.impd.seedSecret('gh');
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -140,15 +152,32 @@ test('it runs one preview when two first opens with one slot arrive at once', as
     ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/18')),
   ]);
 
-  await Promise.all(ctx.pendingBoots);
+  const pendingJob = Promise.all(ctx.pendingBoots);
+  let pendingSettled = false;
 
-  const running = [...ctx.impd.imps.values()].filter((imp) => imp.state === 'running');
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
+
+  const imps = await ctx.impd.client.imps.list({});
+
+  const running = imps.filter((imp) => imp.state === 'running');
 
   expect(running).toBeArrayOfSize(1);
 });
 
 test('it keeps both previews running when two slots fit them', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   ctx.impd.imps.set('pv-0a1b2c3d-17', {
     name: 'pv-0a1b2c3d-17',
@@ -184,35 +213,49 @@ test('it keeps both previews running when two slots fit them', async () => {
       impDomain: 'imps.example.test',
       impImage: 'base',
       impMemoryMib: 2048,
+      impMaxMemoryMib: 2048,
       impGitHubSecret: 'gh',
       impModelSecret: null,
       healthTimeoutMs: 60_000,
       healthPollMs: 1000,
       buildTimeoutMs: 1_800_000,
-      contract: null,
     },
     spendProxies: null,
     store: ctx.store,
     impd: buildImpdClient(ctx.impd.url, ctx.impd.token),
-    github: buildGitHubClient(githubAPIURL, stubApp, () => new Date()),
+    github: buildGitHubClient(githubAPIURL, stubApp, systemClock.now),
     webhookSecret: 'stub-webhook-secret',
     pendingBoots: ctx.pendingBoots,
-    pendingRuns: new Set(),
     withSlotLock: makeSlotLock(),
-    now: () => new Date('2026-10-15T09:00:00Z'),
-    sleep: async () => {},
+    now: ctx.clock.now,
+    sleep: ctx.clock.sleep,
     log: () => {},
   });
 
   await handler(new Request('http://geoffcloud:8417/acme/greenhouse/18'));
 
-  await Promise.all(ctx.pendingBoots);
+  const pendingJob = Promise.all(ctx.pendingBoots);
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
 
   expect(ctx.impd.imps.get('pv-0a1b2c3d-17')?.state).toBe('running');
 });
 
 test('it answers a first open with the booting page and boots the head commit', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -230,7 +273,22 @@ test('it answers a first open with the booting page and boots the head commit', 
 
   const response = await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/18'));
 
-  await Promise.all(ctx.pendingBoots);
+  const pendingJob = Promise.all(ctx.pendingBoots);
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
 
   const text = await response.text();
 
@@ -249,7 +307,9 @@ test('it answers a first open with the booting page and boots the head commit', 
 });
 
 test('it answers a ready preview with a waiting page while another preview boots', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -265,18 +325,7 @@ test('it answers a ready preview with a waiting page while another preview boots
     builtSHA: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   });
 
-  ctx.impd.imps.set('pv-0a1b2c3d-17', {
-    name: 'pv-0a1b2c3d-17',
-    state: 'sleeping',
-    createdAt: '2026-09-01T00:00:00.000Z',
-    lastActiveAt: '2026-10-15T08:00:00.000Z',
-    lastRequestAt: '2026-10-15T08:00:00.000Z',
-    httpPort: 8080,
-    image: 'base',
-    memoryMib: 2048,
-    backup: false,
-    grants: ['gh'],
-  });
+  await ctx.impd.seedImp({ name: 'pv-0a1b2c3d-17', state: 'sleeping', grants: ['gh'] });
 
   const otherBoot = Promise.withResolvers<void>();
 
@@ -291,11 +340,14 @@ test('it answers a ready preview with a waiting page while another preview boots
 
   expect(response.status).toBe(202);
   expect(text).toInclude('Another preview is booting.');
-  expect(ctx.impd.imps.get('pv-0a1b2c3d-17')?.state).toBe('sleeping');
+
+  const heldImp = await ctx.impd.client.imps.get({ name: 'pv-0a1b2c3d-17' });
+
+  expect(heldImp.state).toBe('sleeping');
 });
 
 test('it wakes a sleeping ready preview, checks its health and redirects to its imp', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   composeFiles.set(
     'acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
@@ -343,7 +395,7 @@ test('it wakes a sleeping ready preview, checks its health and redirects to its 
 test.each(['running', 'sleeping'] as const)(
   'it puts a %s ready preview under the public egress policy before it redirects or wakes it',
   async (state) => {
-    const ctx = await setupTest();
+    const ctx = await setupTest(startStubImpd());
 
     composeFiles.set(
       'acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
@@ -393,7 +445,7 @@ test.each(['running', 'sleeping'] as const)(
 );
 
 test('it boots a woken preview again when its stack never answers', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   composeFiles.set(
     'acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
@@ -429,16 +481,47 @@ test('it boots a woken preview again when its stack never answers', async () => 
 
   // a cold boot left the stack down, so no app answers impd's proxy
 
-  const response = await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/17'));
+  const responseJob = ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/17'));
+  let responseSettled = false;
 
-  await Promise.all(ctx.pendingBoots);
+  const responseWatch = (async () => {
+    try {
+      await responseJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    responseSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => responseSettled, { maxMs: 3_600_000 });
+  await responseWatch;
+
+  const response = await responseJob;
+
+  const pending2Job = Promise.all(ctx.pendingBoots);
+  let pending2Settled = false;
+
+  const pending2Watch = (async () => {
+    try {
+      await pending2Job;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pending2Settled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pending2Settled, { maxMs: 3_600_000 });
+  await pending2Watch;
+  await pending2Job;
 
   expect(response.status).toBe(202);
   expect(ctx.impd.commands.map((command) => command.argv[0])).toContain('timeout');
 });
 
 test('it rebuilds a ready preview once a push moved its head', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -479,7 +562,22 @@ test('it rebuilds a ready preview once a push moved its head', async () => {
 
   const response = await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/17'));
 
-  await Promise.all(ctx.pendingBoots);
+  const pendingJob = Promise.all(ctx.pendingBoots);
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
 
   expect(response.status).toBe(202);
 
@@ -489,7 +587,9 @@ test('it rebuilds a ready preview once a push moved its head', async () => {
 });
 
 test('it says the preview ended once its pull request closed', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -508,7 +608,9 @@ test('it says the preview ended once its pull request closed', async () => {
 });
 
 test('it shows a failed boot with a retry link and boots nothing', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -533,7 +635,7 @@ test('it shows a failed boot with a retry link and boots nothing', async () => {
 });
 
 test('it boots a failed preview again when the retry link opens', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -553,13 +655,29 @@ test('it boots a failed preview again when the retry link opens', async () => {
   ctx.impd.apps.set('pv-0a1b2c3d-17', { address: '0.0.0.0', port: 8080 });
 
   await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/17?retry=1'));
-  await Promise.all(ctx.pendingBoots);
+
+  const pendingJob = Promise.all(ctx.pendingBoots);
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
 
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })?.phase).toBe('ready');
 });
 
 test('it shows the failure page and boots nothing more when the booting page reloads after a failed retry', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
 
@@ -585,7 +703,22 @@ test('it shows the failure page and boots nothing more when the booting page rel
 
   const retriedText = await retried.text();
 
-  await Promise.all(ctx.pendingBoots);
+  const pendingJob = Promise.all(ctx.pendingBoots);
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
 
   // a browser reloads the refresh's URL, or the page's own URL when the refresh names none
   const reloadPath =
@@ -596,7 +729,22 @@ test('it shows the failure page and boots nothing more when the booting page rel
 
   const reloaded = await ctx.handler(new Request(`http://geoffcloud:8417${reloadPath}`));
 
-  await Promise.all(ctx.pendingBoots);
+  const pending2Job = Promise.all(ctx.pendingBoots);
+  let pending2Settled = false;
+
+  const pending2Watch = (async () => {
+    try {
+      await pending2Job;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pending2Settled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pending2Settled, { maxMs: 3_600_000 });
+  await pending2Watch;
+  await pending2Job;
 
   expect(reloaded.status).toBe(502);
   expect(ctx.pendingBoots.size).toBe(0);
@@ -604,7 +752,9 @@ test('it shows the failure page and boots nothing more when the booting page rel
 });
 
 test('it answers 404 for a pull request the service has not seen', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
   const response = await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/99'));
   const text = await response.text();
 
@@ -613,7 +763,9 @@ test('it answers 404 for a pull request the service has not seen', async () => {
 });
 
 test('it answers 404 for a path that names no pull request', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
   const response = await ctx.handler(new Request('http://geoffcloud:8417/acme'));
 
   expect(response.status).toBe(404);

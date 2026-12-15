@@ -9,7 +9,7 @@
     };
     # imp's host module (zgeoff/impz docs/guides/nixos.md); pinned by flake.lock
     imp = {
-      url = "github:zgeoff/impz/25156a14";
+      url = "github:zgeoff/impz/091d533e";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -28,15 +28,19 @@
         disko.nixosModules.disko
         imp.nixosModules.imp
         ./modules/impd-local-health.nix
+        ./modules/impd-service-clients.nix
         ./modules/host-build-lag.nix
+        ./modules/boxxy-skills.nix
         ./modules/agent-image-build.nix
         ./modules/host-cgroup-cpu.nix
         ./modules/disk-read-ahead.nix
         ./modules/drift-check.nix
         ./modules/atc-daemon.nix
         ./modules/cloud-host-firewall.nix
-        ./modules/onepassword-connect-relay.nix
+        ./modules/bridge-relays.nix
         ./modules/preview.nix
+        ./modules/git-mirror.nix
+        ./modules/model-gateway.nix
         ./modules/public-front.nix
         ./modules/tank-cloud.nix
         ./modules/imp-dataset-key.nix
@@ -54,7 +58,7 @@
       # compares its firewall with the exposure registry (packages/topology/exposure.json), and
       # imp-pin compares the imp input's release with its imp-host image tag, and podman-network
       # compares its Podman default network with the topology. Every other
-      # check reads ../test-support/shell (checks/test-utils/build-shell-lib-source.nix), so they
+      # check reads ../scripts/src/test-utils/shell (checks/test-utils/build-shell-lib-source.nix), so they
       # build only with the repo root as the flake's source (path:.?dir=nixos); the impd-restore
       # checks boot one VM each, from checks/test-utils/build-restore-rehearsal.nix, and need KVM.
       # impd-restore-reset tests that rehearsal's own reset. tank-cloud-unlock, tank-cloud-host-secrets
@@ -67,11 +71,11 @@
       # booted VM's cgroups through node-exporter, and drift-check-vm, which runs the drift check's
       # unit in its own sandbox, and public-front-vm, which sends requests through the TLS front to
       # a stand-in upstream, and atc-daemon-vm, which starts the atc daemon on its gateway token as
-      # the host does, and onepassword-connect-relay-vm, which switches the Connect relay to another
+      # the host does, and bridge-relays-vm, which switches the relays to another
       # bridge, and preview-image-vm, which starts the preview-image unit under real Podman before
       # a stand-in imp-host container exists, and agent-image-build-switch-vm, which starts the agent image
       # build while a switch recreates imp-host, and disk-read-ahead-vm, which sets a disk's read-ahead
-      # through sysfs. onidel-provider-vendor builds the provider's vendored Go modules, which CI's
+      # through sysfs, and git-mirror-vm, which runs the git mirror service and its git daemon in a stand-in imp-host network. onidel-provider-vendor builds the provider's vendored Go modules, which CI's
       # checks job also runs on a Go change
       checks.x86_64-linux.geoffcloud-eval = import ./checks/geoffcloud-eval.nix {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
@@ -89,6 +93,10 @@
         inherit nixpkgs imp;
         geoffcloud = self.nixosConfigurations.geoffcloud;
       };
+      checks.x86_64-linux.cloudflared-impz = import ./checks/cloudflared-impz.nix {
+        inherit nixpkgs imp;
+        geoffcloud = self.nixosConfigurations.geoffcloud;
+      };
       checks.x86_64-linux.impd-settings = import ./checks/impd-settings.nix {
         inherit nixpkgs imp;
         geoffcloud = self.nixosConfigurations.geoffcloud;
@@ -102,25 +110,26 @@
         inherit nixpkgs imp;
         geoffcloud = self.nixosConfigurations.geoffcloud;
       };
+      checks.x86_64-linux.git-mirror = import ./checks/git-mirror.nix { inherit nixpkgs imp; };
+      checks.x86_64-linux.git-mirror-vm = import ./checks/git-mirror-vm.nix { inherit nixpkgs; };
       checks.x86_64-linux.preview = import ./checks/preview.nix { inherit nixpkgs imp; };
       checks.x86_64-linux.geoffcloud-spend-cap = import ./checks/geoffcloud-spend-cap.nix {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
         inherit imp;
         geoffcloud = self.nixosConfigurations.geoffcloud;
       };
-      checks.x86_64-linux.public-front = import ./checks/public-front.nix {
+      checks.x86_64-linux.model-gateway = import ./checks/model-gateway.nix {
         inherit nixpkgs imp;
         geoffcloud = self.nixosConfigurations.geoffcloud;
       };
+      checks.x86_64-linux.public-front = import ./checks/public-front.nix { inherit nixpkgs imp; };
       checks.x86_64-linux.public-front-vm = import ./checks/public-front-vm.nix { inherit nixpkgs; };
-      checks.x86_64-linux.onepassword-connect-relay = import ./checks/onepassword-connect-relay.nix {
+      checks.x86_64-linux.bridge-relays = import ./checks/bridge-relays.nix {
         inherit nixpkgs imp;
       };
-      checks.x86_64-linux.onepassword-connect-relay-vm =
-        import ./checks/onepassword-connect-relay-vm.nix
-          {
-            inherit nixpkgs;
-          };
+      checks.x86_64-linux.bridge-relays-vm = import ./checks/bridge-relays-vm.nix {
+        inherit nixpkgs;
+      };
       checks.x86_64-linux.preview-image-vm = import ./checks/preview-image-vm.nix {
         inherit nixpkgs;
       };
@@ -132,7 +141,13 @@
       checks.x86_64-linux.impd-local-health = import ./checks/impd-local-health.nix {
         inherit nixpkgs imp;
       };
+      checks.x86_64-linux.impd-service-clients = import ./checks/impd-service-clients.nix {
+        inherit nixpkgs imp;
+      };
       checks.x86_64-linux.host-build-lag = import ./checks/host-build-lag.nix {
+        inherit nixpkgs imp;
+      };
+      checks.x86_64-linux.boxxy-skills = import ./checks/boxxy-skills.nix {
         inherit nixpkgs imp;
       };
       checks.x86_64-linux.agent-image-build = import ./checks/agent-image-build.nix {

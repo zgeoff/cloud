@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs a Pulumi command that changes no resource, a preview, a drift check or a refresh, and runs it
-# again when it fails on an error that a later try can pass. The prod apply job's drift checks, its
-# preview and the refresh before its apply run through it; the apply never does, because a second
+# again when it fails on an error that a later try can pass. The prod apply job's preview and
+# the refresh before its apply run through it; the apply never does, because a second
 # apply is not the same as the first.
 #
 # An error a later try can pass is one of these, matched in the command's output:

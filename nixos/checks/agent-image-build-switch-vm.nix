@@ -52,7 +52,11 @@ pkgs.testers.runNixOSTest {
       ];
       ExecStart = lib.mkForce "${pkgs.bash}/bin/bash -c 'echo c0ffee02 > ${impdState}/container-ids; exec ${pkgs.coreutils}/bin/sleep infinity'";
     };
-    systemd.tmpfiles.rules = [ "d ${impdState} 0755 root root -" ];
+    systemd.tmpfiles.rules = [
+      "d ${impdState} 0755 root root -"
+      # node-exporter's textfile directory, which the host has, so the build writes its metric
+      "d ${(import ../topology.nix).nodeExporter.textfileDir} 0755 root root -"
+    ];
     environment.systemPackages = [
       pkgs.git
       pkgs.jq
@@ -73,7 +77,7 @@ pkgs.testers.runNixOSTest {
     pin = machine.succeed("git -C /var/lib/fixture-origin rev-parse HEAD").strip()
     image = "agent-" + machine.succeed("git -C /var/lib/fixture-origin rev-parse --short HEAD").strip()
     machine.succeed(
-        f"jq -n --arg name {image} '[{{id: \"img-1\", name: $name, ref: \"\", digest: \"imp-build-aa\", source: \"build\", createdAt: \"2026-01-01T00:00:00.000Z\", sizeBytes: 0, pinned: true}}]' > ${impdState}/images.json"
+        f"jq -n --arg name {image} '[{{id: \"img-1\", name: $name, ref: \"\", digest: \"imp-build-aa\", source: \"build\", createdAt: \"2026-01-01T00:00:00.000Z\", sizeBytes: 0, pinned: true, aliases: [\"agent\"]}}]' > ${impdState}/images.json"
     )
 
 

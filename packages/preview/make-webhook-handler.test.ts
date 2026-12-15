@@ -4,24 +4,22 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setImmediate as waitForImmediate } from 'node:timers/promises';
+import { systemClock } from '@zgeoff/std';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildGitHubClient } from './build-github-client.ts';
 import { buildImpdClient } from './build-impd-client.ts';
 import { createPreviewStore } from './create-preview-store.ts';
 import { makeSlotLock } from './make-slot-lock.ts';
 import { makeWebhookHandler } from './make-webhook-handler.ts';
-import { githubAPIURL } from './mocks/github-api-url.ts';
-import { stubApp } from './mocks/github-app.ts';
-import {
-  commitStatuses,
-  composeFiles,
-  installationTokens,
-  issueComments,
-  pullRequestFiles,
-} from './mocks/github-state.ts';
-import { startStubImpd } from './test-utils/start-stub-impd.ts';
+import { composeFiles, installationTokens, issueComments } from './src/test-utils/constants.ts';
+import { githubAPIURL } from './src/test-utils/github-api-url.ts';
+import { startPreviewImpd } from './src/test-utils/start-preview-impd.ts';
+import { stubApp } from './src/test-utils/stub-app.ts';
 import type { PreviewDeps } from './types.ts';
 
-async function setupTest() {
+async function setupTest<Impd extends { readonly url: string; readonly token: string }>(
+  impd: Impd,
+) {
   const directory = await mkdtemp(join(tmpdir(), 'preview-webhook-'));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
@@ -32,7 +30,7 @@ async function setupTest() {
     store.close();
   });
 
-  const impd = startStubImpd();
+  const clock = createFakeClock({ startMs: Date.parse('2026-10-15T09:00:00Z') });
 
   const deps: PreviewDeps = {
     settings: {
@@ -46,32 +44,23 @@ async function setupTest() {
       impDomain: 'imps.example.test',
       impImage: 'base',
       impMemoryMib: 2048,
+      impMaxMemoryMib: 2048,
       impGitHubSecret: 'gh',
       impModelSecret: null,
       healthTimeoutMs: 60_000,
       healthPollMs: 1000,
       buildTimeoutMs: 1_800_000,
-
-      contract: {
-        repos: new Set(['acme/greenhouse']),
-        modelSecret: 'model-haiku',
-        timeoutMs: 600_000,
-        idleMs: 300_000,
-      },
     },
     spendProxies: null,
     store,
     impd: buildImpdClient(impd.url, impd.token),
-    github: buildGitHubClient(githubAPIURL, stubApp, () => new Date()),
+    github: buildGitHubClient(githubAPIURL, stubApp, systemClock.now),
 
     webhookSecret: 'stub-webhook-secret',
     pendingBoots: new Set(),
-    pendingRuns: new Set(),
     withSlotLock: makeSlotLock(),
-    now: () => new Date('2026-10-15T09:00:00Z'),
-
-    // a contract run's deadline never passes, so each run ends with its guest command
-    sleep: () => Promise.withResolvers<void>().promise,
+    now: clock.now,
+    sleep: clock.sleep,
     log: () => {},
   };
 
@@ -79,7 +68,9 @@ async function setupTest() {
 }
 
 test('it posts one comment with the tailnet link when a pull request opens', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   composeFiles.set(
     'acme/greenhouse@4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
@@ -123,7 +114,9 @@ test('it posts one comment with the tailnet link when a pull request opens', asy
 });
 
 test('it edits the same comment when a push moves the head of the pull request', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
   composeFiles.set('acme/greenhouse@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'services: {}\n');
@@ -186,7 +179,9 @@ test('it edits the same comment when a push moves the head of the pull request',
 });
 
 test('it keeps a preview ended when a push arrives after its pull request closed', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   composeFiles.set('acme/greenhouse@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'services: {}\n');
 
@@ -231,7 +226,9 @@ test('it keeps a preview ended when a push arrives after its pull request closed
 });
 
 test('it keeps the newer head when an older push still reads GitHub as a newer one arrives', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
   composeFiles.set('acme/greenhouse@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'services: {}\n');
@@ -324,7 +321,9 @@ test('it keeps the newer head when an older push still reads GitHub as a newer o
 });
 
 test('it keeps a pull request ended when a push arrives after a close it saw before any head', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   composeFiles.set('acme/greenhouse@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'services: {}\n');
 
@@ -379,7 +378,9 @@ test('it keeps a pull request ended when a push arrives after a close it saw bef
 });
 
 test('it posts the ended comment again when GitHub redelivers a close', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -426,7 +427,9 @@ test('it posts the ended comment again when GitHub redelivers a close', async ()
 });
 
 test('it refuses an unsigned delivery', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   composeFiles.set('acme/greenhouse@4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c', 'services: {}\n');
 
@@ -454,7 +457,9 @@ test('it refuses an unsigned delivery', async () => {
 });
 
 test('it refuses a delivery signed with another secret', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   composeFiles.set('acme/greenhouse@4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c', 'services: {}\n');
 
@@ -487,7 +492,9 @@ test('it refuses a delivery signed with another secret', async () => {
 });
 
 test('it refuses a delivery whose body changed after it was signed', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   composeFiles.set('acme/greenhouse@4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c', 'services: {}\n');
 
@@ -519,7 +526,9 @@ test('it refuses a delivery whose body changed after it was signed', async () =>
 });
 
 test('it posts nothing for a repository the service does not list', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   composeFiles.set('acme/orchard@4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c', 'services: {}\n');
 
@@ -551,7 +560,9 @@ test('it posts nothing for a repository the service does not list', async () => 
 });
 
 test('it posts the link for a repository its owner wildcard lists', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   composeFiles.set('nursery/seedlings@4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c', 'services: {}\n');
 
@@ -590,7 +601,9 @@ test('it posts the link for a repository its owner wildcard lists', async () => 
 });
 
 test('it posts nothing for a pull request from a fork', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   composeFiles.set('acme/greenhouse@4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c', 'services: {}\n');
 
@@ -621,7 +634,9 @@ test('it posts nothing for a pull request from a fork', async () => {
 });
 
 test('it posts nothing for a head commit without preview/compose.yaml', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   const body = JSON.stringify({
     action: 'opened',
@@ -650,7 +665,9 @@ test('it posts nothing for a head commit without preview/compose.yaml', async ()
 });
 
 test('it removes the imp and says the preview ended when the pull request closes', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -659,18 +676,7 @@ test('it removes the imp and says the preview ended when the pull request closes
     headSHA: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
   });
 
-  ctx.impd.imps.set('pv-0bcd7c17-17', {
-    name: 'pv-0bcd7c17-17',
-    state: 'running',
-    createdAt: '2026-09-01T00:00:00.000Z',
-    lastActiveAt: '2026-10-15T08:00:00.000Z',
-    lastRequestAt: '2026-10-15T08:00:00.000Z',
-    httpPort: 8080,
-    image: 'base',
-    memoryMib: 2048,
-    backup: false,
-    grants: ['gh'],
-  });
+  await ctx.impd.seedImp({ name: 'pv-0bcd7c17-17', grants: ['gh'] });
 
   const body = JSON.stringify({
     action: 'closed',
@@ -695,7 +701,9 @@ test('it removes the imp and says the preview ended when the pull request closes
     }),
   );
 
-  expect(ctx.impd.imps.has('pv-0bcd7c17-17')).toBeFalse();
+  const heldImps = await ctx.impd.client.imps.list({});
+
+  expect(heldImps).toStrictEqual([]);
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })?.phase).toBe('ended');
 
   expect(issueComments).toStrictEqual([
@@ -710,7 +718,9 @@ test('it removes the imp and says the preview ended when the pull request closes
 });
 
 test('it removes the counting proxy and its count with the imp when the pull request closes', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   const removeProxy = mock(async () => {});
 
@@ -758,20 +768,11 @@ test('it removes the counting proxy and its count with the imp when the pull req
 });
 
 test('it removes the imp of a closed pull request it holds no record of, and posts nothing', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
 
-  ctx.impd.imps.set('pv-0bcd7c17-17', {
-    name: 'pv-0bcd7c17-17',
-    state: 'sleeping',
-    createdAt: '2026-09-01T00:00:00.000Z',
-    lastActiveAt: '2026-10-15T08:00:00.000Z',
-    lastRequestAt: '2026-10-15T08:00:00.000Z',
-    httpPort: 8080,
-    image: 'base',
-    memoryMib: 2048,
-    backup: false,
-    grants: ['gh'],
-  });
+  const ctx = await setupTest(impd);
+
+  await ctx.impd.seedImp({ name: 'pv-0bcd7c17-17', state: 'sleeping', grants: ['gh'] });
 
   const body = JSON.stringify({
     action: 'closed',
@@ -796,12 +797,16 @@ test('it removes the imp of a closed pull request it holds no record of, and pos
     }),
   );
 
-  expect(ctx.impd.imps.has('pv-0bcd7c17-17')).toBeFalse();
+  const heldImps = await ctx.impd.client.imps.list({});
+
+  expect(heldImps).toStrictEqual([]);
   expect(issueComments).toStrictEqual([]);
 });
 
 test('it answers a ping with no change', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   const body = JSON.stringify({ zen: 'Keep it logically awesome.', hook_id: 1 });
 
@@ -821,7 +826,9 @@ test('it answers a ping with no change', async () => {
 });
 
 test("it answers the App's installation delivery with no change and mints no token", async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   // GitHub sends every App this event when an account installs it, whatever events it subscribes to
   const body = JSON.stringify({
@@ -845,243 +852,10 @@ test("it answers the App's installation delivery with no change and mints no tok
   expect(installationTokens).toStrictEqual([]);
 });
 
-test('it runs the SDK contract suite once for a pull request that changes the SDK pin', async () => {
-  const ctx = await setupTest();
-
-  pullRequestFiles.set('acme/greenhouse#21', [
-    {
-      filename: 'package.json',
-      patch:
-        '@@ -20 +20 @@\n-      "@anthropic-ai/claude-agent-sdk": "0.3.290",\n+      "@anthropic-ai/claude-agent-sdk": "0.3.301",',
-    },
-  ]);
-
-  ctx.impd.answerCommand = () => ({ code: 0, stdout: ' 18 pass\n 0 fail\n' });
-
-  const body = JSON.stringify({
-    action: 'opened',
-    number: 21,
-    repository: { full_name: 'acme/greenhouse' },
-    pull_request: {
-      head: {
-        sha: 'cccccccccccccccccccccccccccccccccccccccc',
-        repo: { full_name: 'acme/greenhouse' },
-      },
-    },
-  });
-
-  const response = await ctx.handler(
-    new Request('http://preview.test/webhook', {
-      method: 'POST',
-      headers: {
-        'x-github-event': 'pull_request',
-        'x-hub-signature-256': `sha256=${createHmac('sha256', 'stub-webhook-secret').update(body).digest('hex')}`,
-      },
-      body,
-    }),
-  );
-
-  await Promise.all(ctx.deps.pendingRuns);
-
-  expect(response.status).toBe(204);
-
-  expect(commitStatuses).toStrictEqual([
-    {
-      repo: 'acme/greenhouse',
-      sha: 'cccccccccccccccccccccccccccccccccccccccc',
-      state: 'pending',
-      context: 'sdk-contract',
-      description: 'Running the SDK contract suite',
-    },
-    {
-      repo: 'acme/greenhouse',
-      sha: 'cccccccccccccccccccccccccccccccccccccccc',
-      state: 'success',
-      context: 'sdk-contract',
-      description: '18 pass, 0 fail',
-    },
-  ]);
-
-  expect(ctx.impd.commands).toHaveLength(1);
-});
-
-test('it runs no SDK contract suite for a pull request that leaves the SDK pin alone', async () => {
-  const ctx = await setupTest();
-
-  pullRequestFiles.set('acme/greenhouse#21', [
-    {
-      filename: 'package.json',
-      patch: '@@ -21 +21 @@\n-      "@babel/core": "8.0.6",\n+      "@babel/core": "8.0.7",',
-    },
-  ]);
-
-  const body = JSON.stringify({
-    action: 'opened',
-    number: 21,
-    repository: { full_name: 'acme/greenhouse' },
-    pull_request: {
-      head: {
-        sha: 'cccccccccccccccccccccccccccccccccccccccc',
-        repo: { full_name: 'acme/greenhouse' },
-      },
-    },
-  });
-
-  await ctx.handler(
-    new Request('http://preview.test/webhook', {
-      method: 'POST',
-      headers: {
-        'x-github-event': 'pull_request',
-        'x-hub-signature-256': `sha256=${createHmac('sha256', 'stub-webhook-secret').update(body).digest('hex')}`,
-      },
-      body,
-    }),
-  );
-
-  await Promise.all(ctx.deps.pendingRuns);
-
-  expect(commitStatuses).toStrictEqual([]);
-  expect(ctx.impd.calls).toStrictEqual([]);
-
-  expect(
-    ctx.store.findContractRun({
-      repo: 'acme/greenhouse',
-      headSHA: 'cccccccccccccccccccccccccccccccccccccccc',
-    }),
-  ).toBeNull();
-});
-
-test('it starts no second SDK contract run for a second delivery of the same head commit', async () => {
-  const ctx = await setupTest();
-
-  pullRequestFiles.set('acme/greenhouse#21', [{ filename: 'bun.lock' }]);
-
-  ctx.impd.answerCommand = () => ({ code: 0, stdout: ' 18 pass\n 0 fail\n' });
-
-  const opened = JSON.stringify({
-    action: 'opened',
-    number: 21,
-    repository: { full_name: 'acme/greenhouse' },
-    pull_request: {
-      head: {
-        sha: 'cccccccccccccccccccccccccccccccccccccccc',
-        repo: { full_name: 'acme/greenhouse' },
-      },
-    },
-  });
-
-  await ctx.handler(
-    new Request('http://preview.test/webhook', {
-      method: 'POST',
-      headers: {
-        'x-github-event': 'pull_request',
-        'x-hub-signature-256': `sha256=${createHmac('sha256', 'stub-webhook-secret').update(opened).digest('hex')}`,
-      },
-      body: opened,
-    }),
-  );
-
-  await Promise.all(ctx.deps.pendingRuns);
-
-  const reopened = JSON.stringify({
-    action: 'reopened',
-    number: 21,
-    repository: { full_name: 'acme/greenhouse' },
-    pull_request: {
-      head: {
-        sha: 'cccccccccccccccccccccccccccccccccccccccc',
-        repo: { full_name: 'acme/greenhouse' },
-      },
-    },
-  });
-
-  await ctx.handler(
-    new Request('http://preview.test/webhook', {
-      method: 'POST',
-      headers: {
-        'x-github-event': 'pull_request',
-        'x-hub-signature-256': `sha256=${createHmac('sha256', 'stub-webhook-secret').update(reopened).digest('hex')}`,
-      },
-      body: reopened,
-    }),
-  );
-
-  await Promise.all(ctx.deps.pendingRuns);
-
-  expect(ctx.impd.commands).toHaveLength(1);
-  expect(commitStatuses.map((status) => status.state)).toStrictEqual(['pending', 'success']);
-});
-
-test('it runs no SDK contract suite for a pull request from a fork', async () => {
-  const ctx = await setupTest();
-
-  pullRequestFiles.set('acme/greenhouse#21', [{ filename: 'bun.lock' }]);
-
-  const body = JSON.stringify({
-    action: 'opened',
-    number: 21,
-    repository: { full_name: 'acme/greenhouse' },
-    pull_request: {
-      head: {
-        sha: 'cccccccccccccccccccccccccccccccccccccccc',
-        repo: { full_name: 'stranger/greenhouse' },
-      },
-    },
-  });
-
-  await ctx.handler(
-    new Request('http://preview.test/webhook', {
-      method: 'POST',
-      headers: {
-        'x-github-event': 'pull_request',
-        'x-hub-signature-256': `sha256=${createHmac('sha256', 'stub-webhook-secret').update(body).digest('hex')}`,
-      },
-      body,
-    }),
-  );
-
-  await Promise.all(ctx.deps.pendingRuns);
-
-  expect(commitStatuses).toStrictEqual([]);
-  expect(ctx.impd.calls).toStrictEqual([]);
-});
-
-test('it runs no SDK contract suite for a listed repository that the contract settings leave out', async () => {
-  const ctx = await setupTest();
-
-  pullRequestFiles.set('nursery/seedlings#21', [{ filename: 'bun.lock' }]);
-
-  const body = JSON.stringify({
-    action: 'opened',
-    number: 21,
-    repository: { full_name: 'nursery/seedlings' },
-    pull_request: {
-      head: {
-        sha: 'cccccccccccccccccccccccccccccccccccccccc',
-        repo: { full_name: 'nursery/seedlings' },
-      },
-    },
-  });
-
-  await ctx.handler(
-    new Request('http://preview.test/webhook', {
-      method: 'POST',
-      headers: {
-        'x-github-event': 'pull_request',
-        'x-hub-signature-256': `sha256=${createHmac('sha256', 'stub-webhook-secret').update(body).digest('hex')}`,
-      },
-      body,
-    }),
-  );
-
-  await Promise.all(ctx.deps.pendingRuns);
-
-  expect(commitStatuses).toStrictEqual([]);
-  expect(ctx.impd.calls).toStrictEqual([]);
-});
-
 test('it answers 404 on any path but /webhook', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
   const response = await ctx.handler(new Request('http://preview.test/acme/greenhouse/17'));
 
   expect(response.status).toBe(404);

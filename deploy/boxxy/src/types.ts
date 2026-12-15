@@ -1,0 +1,52 @@
+import type { ImpAuthConfig } from '@zgeoff/boxxy-imp-auth/server';
+
+// The server install's configuration, read once at start-up, each secret as its plain value.
+export interface InstallConfig {
+  // the volume that holds the store, the JSONL files, the workers' folders and each home folder
+  readonly dataFolder: string;
+
+  // 0 takes a free port
+  readonly port: number;
+
+  // the repos, as owner/name, that the merge job may write to and the agent may run in
+  readonly repos: readonly string[];
+
+  // the server's own PATH, which the agent and noslop get too
+  readonly path: string;
+
+  // each caller's name, as hq's flows know the owner and his lead agent, and its token
+  readonly callerTokens: Readonly<Record<'owner' | 'lead-agent' | 'deploy', string>>;
+
+  // the zgeoff-boxxy App, which merges
+  readonly githubApp: { readonly id: number; readonly privateKey: string };
+
+  // a read-only token for the changed-paths function
+  readonly pathsToken: string;
+  readonly pepys: { readonly url: string; readonly token: string };
+
+  // the atc plug-in's reach: the gateway's base URL, the boxxy service client's token, and the
+  // folder on the atc daemon's host that holds the skills source at each pinned commit
+  readonly atc: {
+    readonly url: string;
+    readonly token: string;
+    readonly skillsRoot: string;
+  };
+
+  // the public door that serves the MCP tools: the https origin clients reach it at, and the port
+  // it listens on; undefined leaves the door off
+  readonly door: { readonly publicURL: string; readonly port: number } | undefined;
+
+  // hq's imp door: the host name the imps call the server at, which impd's broker sets as each
+  // identity token's audience; impd's trust documents; and the caller each listed imp gets
+  readonly impDoor: ImpAuthConfig;
+
+  // the Claude setup token of the agent's sessions
+  readonly claudeToken: string;
+
+  // the noslop App's keys, which noslop posts its review with
+  readonly noslopApp: {
+    readonly id: string;
+    readonly privateKey: string;
+    readonly installationID: string;
+  };
+}

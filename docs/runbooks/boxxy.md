@@ -1,0 +1,300 @@
+# Operate Boxxy
+
+The boxxy server runs hq's deployment: it takes each work item through the flows that hq's
+`deployment/` folder declares. It runs as the `boxxy` StatefulSet in k3s, on a retained local-path
+volume that holds its SQLite store. The `boxxy-backup` CronJob backs the store up every night with
+restic to a `boxxy` repository in R2. Set the stack config `boxxy` to deploy the server; while it is
+unset, the server stays out of the cluster. See [traffic](../architecture/network/traffic.md) for
+its routes, [identity and credentials](../architecture/network/identity-and-credentials.md) for its
+callers, and [backup and recovery](../architecture/data/backup-and-recovery.md) for its backup.
+Follow this runbook to deploy, sign in to, upgrade, back up or restore the server.
+
+## How the server runs
+
+`deploy/boxxy/` is the install: a package with its own lockfile that runs `@boxxy/server` as a
+library, with the SQLite store at `/data/store.db`, the bundler, the built-in plug-ins
+`worker-agent-sdk`, `worker-process`, `github`, `reporter-jsonl` and `sink-jsonl`, and hq's plug-ins
+`@zgeoff/boxxy-atc`, `@zgeoff/boxxy-noslop`, `@zgeoff/boxxy-paths` and `@zgeoff/boxxy-pepys`. It
+refuses to start, naming each variable, when one it needs is missing, before it writes anything to
+the volume. The server accepts drafts, as well as versions that arrive through `versions.put`. Each
+version's evaluator, including a draft's, runs in a bubblewrap sandbox that the install passes to
+the server. In the sandbox, the evaluator has no network and sees only a fresh `/proc`, `/dev`, an
+empty `/tmp`, and read-only `/usr`, the Bun runtime and `/opt/boxxy`. Keep secrets out of those
+folders, because a draft can read every file the sandbox binds.
+
+While stack config `boxxy.publicDoor` is set, the install also serves the server's MCP tools on a
+public door at `https://boxxy.geoff.cloud/mcp`, for the owner's Claude Code. Every MCP call there
+needs a scoped token that the door issued. In the `boxxy-env` Secret, set `BOXXY_DOOR_PUBLIC_URL`, a
+bare https origin with no path, and `BOXXY_DOOR_PORT` together, or set neither: the install refuses
+to start, naming the other, when only one is set. The door, `@boxxy/auth-oauth`'s OAuth server on
+that port, keeps its database on the boxxy volume at `/data/door/mcp-auth.db`, which the nightly
+backup leaves out, so a restore never rolls back a passkey or a revocation. The door lifts the idle
+timeout on `/mcp` requests, so a long tool call finishes.
+
+The shared tunnel reaches the door through the `boxxy-door` Service. It passes `/mcp`, the OAuth
+token and revoke paths and the `.well-known` metadata straight through, and puts the browser sign-in
+pages behind the owner-only Cloudflare Access application. The server runs each call through its
+middleware in this order: the owner, lead and deploy token check, then
+[hq's imp door](./boxxy-imp-door.md), which names each imp that stack config `boxxy.impCallers`
+lists, then hq's passkey middleware, which names a passkey sign-in `owner`, then the door's
+middleware. A restart ends the sign-ins in progress: start those again. A lost volume loses the
+door's clients, passkeys and grants: [sign in again](#sign-in-from-claude-code).
+
+Check the Pepys sink after a deploy. The server sends committed facts to the cluster ingest service
+at `BOXXY_PEPYS_URL`. Set `PEPYS_BOXXY_TOKEN` from `boxxy-pepys-ingest` in both vaults. Keep the
+JSONL sink for local history. If the server reports a refused sink or batch, check the ingest
+release and credentials before restarting the sender. See
+[the event log](../architecture/data/event-ingest-and-queries.md#boxxy-facts).
+
+The server keeps its live version in memory only. The install keeps the input of the last passing
+`versions.put` in `/data/live-put.json` and puts it again at each start, so a restart or a new image
+keeps hq's deployment live. When that put fails, the install logs
+`boxxy server kept no live version`, and the server serves with no live version until hq's next put.
+
+The server refuses a version of hq's that names an agent, a tool or a repo the install lacks. The
+install has one agent of its own, `boxxy`, which runs in the pod with the tools Read, Glob, Grep,
+Bash, Skill, Agent, Edit, Write, WebFetch and WebSearch, for the steps triage, design and build, and
+the repos in stack config `boxxy.repos`. Ship a change to the agent, its tools, its steps or a
+plug-in package in this repo first. The steps that hq runs through the atc plug-in run outside the
+pod, on the atc daemon's agents.
+
+The `@zgeoff/boxxy-atc` plug-in runs hq's `atc-session` worker and its `atc-message` reporter. The
+server reaches the atc gateway at `https://atc.geoff.cloud`, the address nixie uses, as the `boxxy`
+service client, with the token in `BOXXY_ATC_TOKEN`. The client holds the read, spawn, message and
+kill scopes, and the daemon's principal `service:boxxy` limits it to the `geoffcloud` target. The
+worker spawns each agent session there as the daemon's `boxxy-read` agent, for triage, or its
+`boxxy-build` agent. The pod's `BOXXY_ATC_SKILLS_ROOT` is `/var/lib/boxxy-skills`, a path on the
+daemon's host that holds each pinned skills commit, as
+[coding sessions](../architecture/compute/coding-sessions.md#skills-folders) explains.
+
+The `boxxy` agent's sessions run through the Claude Agent SDK in the pod, on a copy of a Claude
+slot's setup token. Their environment holds no GitHub credential, so an agent step that needs
+GitHub, such as a push, fails and holds its item until agent steps run outside the pod. Code in the
+pod can still read the server's own variables, as
+[identity and credentials](../architecture/network/identity-and-credentials.md#owner-and-service-access)
+explains. noslop reviews each pull request through the Codex CLI and posts as the noslop App.
+
+The image builds on the Debian Bun base that `images/boxxy/versions.env` pins, with git, noslop, the
+Codex CLI and bubblewrap added, and runs `bun /opt/boxxy/server.ts` as uid 65532 on a read-only
+root. The pod writes to `/data` and to a disk-backed `/tmp`.
+
+The `boxxy` namespace enforces the `privileged` Pod Security level, and the pod runs with an
+`Unconfined` seccomp profile in its own user namespace (`hostUsers: false`), with the container's
+`/proc` unmasked. bubblewrap needs the `Unconfined` profile and the unmasked `/proc`, and the pod
+needs the rest to allow them. Kubernetes unmasks `/proc` only in a pod with its own user namespace.
+The runtime's default seccomp profile refuses a user namespace to a process without `CAP_SYS_ADMIN`,
+the `baseline` level refuses both an `Unconfined` profile and an unmasked `/proc`, and a masked
+`/proc` stops bubblewrap from mounting the fresh `/proc` that Bun needs to start. The container
+keeps its non-root user, read-only root, dropped capabilities and no privilege escalation.
+
+To check that the pod can sandbox a process, run the two commands below in the pod, and expect both
+to exit 0. When one fails, check first whether the pod's spec or the namespace's level has drifted
+from the install.
+
+```bash
+bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib64 /lib64 --dev /dev --proc /proc /usr/local/bin/bun -e 'console.log(42)'
+unshare -rn true
+```
+
+## What holds what
+
+| Item in the `cloud` vault | Holds                                                                                                                               | Read by                       |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `boxxy-owner-token`       | the owner's bearer token                                                                                                            | Pulumi, the owner's CLI       |
+| `boxxy-lead-agent-token`  | the lead agent's bearer token                                                                                                       | Pulumi, the lead agent        |
+| `boxxy-deploy-token`      | the deploy job's bearer token                                                                                                       | Pulumi, hq's `release` secret |
+| `boxxy-claude-token`      | a copy of the Claude setup token in `fleet/claude-setup-token-2`                                                                    | Pulumi                        |
+| `boxxy-github-app`        | the boxxy App's `app-id` and `private-key`                                                                                          | Pulumi                        |
+| `boxxy-github-token`      | the read-only token for the changed-paths function, the atc plug-in's default-branch reads, atc's clones and the `boxxy-read` agent | Pulumi, impd, the host        |
+| `boxxy-atc-token`         | the token of the `boxxy` service client at the atc gateway                                                                          | Pulumi                        |
+| `boxxy-imp-door-token`    | the filler bearer of impd's `boxxy-imp-door` secret, which names no caller                                                          | Pulumi, impd                  |
+| `noslop-github-app`       | the noslop App's `app-id`, `private-key` and `installation-id`                                                                      | Pulumi                        |
+| `boxxy-restic`            | the restic repository's password                                                                                                    | Pulumi, the backup            |
+| `r2-boxxy-backup`         | the R2 key, endpoint and bucket of the restic repository                                                                            | Pulumi, the backup            |
+
+The prod apply job reads the same items from the `cloud-deploy` vault, so copy each item there under
+the same name. A `.env` line whose item is missing fails every preview and apply, so create the
+items, with their copies, before the PR that adds the lines merges.
+
+Archive both copies of `boxxy-worker-token`, which nothing reads, and delete impd's retired `boxxy`
+secret: `bun run ops:host -- 'podman exec imp-host impz secret rm boxxy'`.
+
+`boxxy-claude-token` is a copy, because the apply reads only the `cloud` and `cloud-deploy` vaults.
+When slot 2's setup token changes, copy the new value into both items and [rotate](#rotate-a-token).
+
+Mint each caller token as 32 random bytes in hex, and pipe it into its item, so the value never
+reaches a command line. Then copy the item into `cloud-deploy` the same way:
+
+```bash
+item() { jq -Rs --arg title "$1" '{title: $title, category: "API_CREDENTIAL", fields: [{id: "credential", label: "credential", type: "CONCEALED", value: rtrimstr("\n")}]}'; }
+openssl rand -hex 32 | item boxxy-deploy-token | op item create --vault cloud -
+op read op://cloud/boxxy-deploy-token/credential | item boxxy-deploy-token | op item create --vault cloud-deploy -
+```
+
+## Sign Codex in
+
+noslop's reviews fail until Codex holds a ChatGPT sign-in on the volume. Sign it in once after the
+first deploy, and again when the sign-in expires or a review fails with a Codex auth error.
+
+1. Start the device login in the server's pod:
+
+   ```bash
+   ssh -t root@geoffcloud k3s kubectl exec -it -n boxxy boxxy-0 -c boxxy -- env CODEX_HOME=/data/codex HOME=/data/home/noslop codex login --device-auth
+   ```
+
+   Expect a URL and a one-time code.
+
+2. Open the URL on your device, sign in to ChatGPT, and enter the code. Expect Codex to print that
+   it signed in.
+
+The sign-in lives in `/data/codex/auth.json`, so it survives a restart and a new image.
+
+## Call the server
+
+From a tailnet device, call the server through the boxxy CLI, with its URL and a caller's token:
+
+```bash
+export BOXXY_URL=https://boxxy-api.geoff.cloud
+export BOXXY_TOKEN="$(op read op://cloud/boxxy-owner-token/credential)"
+bunx @boxxy/cli item list
+```
+
+Expect a JSON list of items. hq's deploy job runs `boxxy versions put` with the deploy token, from a
+runner tagged `tag:boxxy-deploy`, against `http://boxxy-api.geoff.cloud:30090`, the server's
+NodePort on the host's tailnet address, never through Traefik. That tag reaches no other port.
+
+## Sign in from Claude Code
+
+Sign in once the image that serves the door runs, and again after the volume is lost. Between the
+merge that sets `boxxy.publicDoor` and the apply of the pull request that pins the new image,
+`https://boxxy.geoff.cloud/mcp` answers 502. Only the install's owner token can run `boxxy auth`: a
+token the door issued gets `door_token_refused`.
+
+1. On a tailnet device, set the owner token and the server's tailnet address, then enroll a passkey:
+
+   ```bash
+   export BOXXY_URL=https://boxxy-api.geoff.cloud
+   export BOXXY_TOKEN="$(op read op://cloud/boxxy-owner-token/credential)"
+   bunx @boxxy/cli@0.9.13 auth enroll
+   ```
+
+   Open the printed link, sign in to Cloudflare Access as the owner, and create a passkey.
+
+2. Register Claude Code as a client, and copy the client ID the command prints:
+
+   ```bash
+   bunx @boxxy/cli@0.9.13 auth clients add claude-code --redirect-uri http://localhost:33418/callback
+   ```
+
+3. In Claude Code's `boxxy` MCP server entry, set `url` to `https://boxxy.geoff.cloud/mcp`,
+   `oauth.clientId` to the printed client ID and `oauth.callbackPort` to `33418`.
+
+4. Run `/mcp` in Claude Code, pick `boxxy` and sign in with the passkey. Expect its tools to appear.
+
+## Upgrade the server
+
+1. Bump each `@boxxy/*` package in `deploy/boxxy/package.json` that has a new release, keeping
+   `@boxxy/server` and `@boxxy/auth-oauth` at the same version, because the server calls the door
+   that `@boxxy/auth-oauth` builds. Bump any plug-in that hq's deployment names too. Run
+   `bun install` in `deploy/boxxy/`, then run `bun run check:boxxy-install` and
+   `bun run test:boxxy-image`. Expect both to pass.
+2. Merge the change. The `store-images` job of the `Main` run publishes the new image, and the run
+   opens a pull request that pins its digest. Merge that pull request: the `release` job of its run
+   rolls `boxxy-0`. The server is down for the restart. Expect the `release` job to pass and
+   `boxxy-0` to run the new image.
+
+When a change also changes the variables the install reads, it deploys in two revisions. The merge's
+own revision pairs the old image, which `infra/Pulumi.prod.yaml` still pins, with the new
+`boxxy-env` Secret, and the old server fails to start on it. The pin pull request's merge brings the
+image built from the change.
+
+The `release` job applies the merge at once, and the server stays down until the pin's run applies
+the new image.
+
+## Rotate a token
+
+1. Put the new value in the item in `cloud` and in its `cloud-deploy` copy. For the deploy token,
+   also set hq's `release` environment secret `BOXXY_DEPLOY_TOKEN` to it.
+2. [Apply by hand](./prod-apply.md#apply-by-hand) from `main`. The `release` job of the `Main`
+   workflow applies only a new commit, so it never runs for a change in 1Password alone. Expect the
+   preview to replace the `boxxy-env` Secret and nothing else.
+3. Wait for the new Secret to roll `boxxy-0`. The old token stops working once the new pod is ready.
+
+## The daemon's clone token
+
+The atc daemon on the host clones a session's git workspace itself, before the session exists, so
+the session's GitHub broker profile does not apply. For a private repo it reads the clone token from
+the environment variable that the spawn's `source.credentialRef.name` names, `ATC_GIT_CLONE_TOKEN`,
+and atc runs `git ls-remote` on the host with the same token to resolve the ref. Without the
+variable, a spawn of a private repo fails with `clone_failed` and git's `could not read Username`
+message. atc uses the variable only because geoffcloud's
+`services.atc-daemon.workspaces.gitCredentials` lists it for `github.com`. atc refuses a spawn that
+names another variable, or that would send the token to another host, with `bad_args`.
+
+- The token is the read-only fine-grained GitHub token in the item `boxxy-github-token`, field
+  `credential`, in the `cloud` vault. The boxxy server's changed-paths function reads the same item.
+- The host keeps it in `/var/lib/atc-daemon-secrets/git-clone-token`, mode 0400, owned by root. The
+  NixOS option `services.atc-daemon.environmentCredentials` passes the file in as a systemd
+  credential and sets the variable in the daemon's process only. atc withholds the variable from
+  every harness it starts. Before the daemon starts, a check unit reports a missing or empty file.
+- Install or refresh the file with the repo name that the token must read, which stays out of the
+  repo:
+
+  ```bash
+  ATC_GIT_CLONE_CHECK_REPO=<owner>/<repo> bun scripts/install-atc-git-clone-token.ts
+  ```
+
+  The script sends the token on SSH's stdin. It skips when the file's token already reads that repo,
+  and otherwise writes it and checks it again.
+
+- A new token reaches the daemon only after `systemctl restart atc-daemon`.
+
+## Back up now
+
+```bash
+ssh root@geoffcloud k3s kubectl -n boxxy create job --from=cronjob/boxxy-backup boxxy-backup-manual-$(date +%s)
+ssh root@geoffcloud k3s kubectl -n boxxy logs -f job/<job-name>
+```
+
+Take `<job-name>` from the `job.batch/<job-name> created` line that the first command prints.
+
+Expect the log to end with restic's retention table and `snapshot <id> saved` above it.
+
+## Restore from a backup
+
+`deploy/boxxy/restore-job.yaml` restores the store from a snapshot. It checks each database copy in
+the snapshot, then replaces each database on the volume and removes their WAL files.
+
+**CAUTION:** A restore replaces the store with the snapshot's. Every item, version and run the
+server recorded after the snapshot is lost. Back up first if that state still matters.
+
+1. Stop the server, so nothing writes during the restore:
+
+   ```bash
+   ssh root@geoffcloud k3s kubectl -n boxxy scale statefulset/boxxy --replicas=0
+   ssh root@geoffcloud k3s kubectl -n boxxy wait --for=delete pod/boxxy-0 --timeout=120s
+   ```
+
+   Expect `pod/boxxy-0 condition met`.
+
+2. Restore. To list the snapshots first, set `args: ["ls"]` in a copy of
+   `deploy/boxxy/restore-job.yaml`, and create that copy. To restore a snapshot other than the
+   latest, set the Job's `SNAPSHOT` variable to its ID. Take `<job-name>` from the line that
+   `create` prints:
+
+   ```bash
+   ssh root@geoffcloud k3s kubectl create -f - < deploy/boxxy/restore-job.yaml
+   ssh root@geoffcloud k3s kubectl -n boxxy logs -f job/<job-name>
+   ```
+
+   Expect restic's `Summary: Restored` line and no error.
+
+3. Start the server, and check that it is up:
+
+   ```bash
+   ssh root@geoffcloud k3s kubectl -n boxxy scale statefulset/boxxy --replicas=1
+   ssh root@geoffcloud k3s kubectl -n boxxy rollout status statefulset/boxxy --timeout=300s
+   ```
+
+   Expect the rollout to report complete, and a [call](#call-the-server) to `item list` to show the
+   snapshot's items.

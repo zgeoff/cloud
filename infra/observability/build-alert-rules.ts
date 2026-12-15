@@ -15,7 +15,7 @@ export interface AlertRule {
   // notice, not info: the chart's InfoInhibitor silences an info alert while no warning fires
   // beside it
   readonly labels: { readonly severity: 'critical' | 'warning' | 'notice' };
-  readonly annotations: { readonly summary: string };
+  readonly annotations: { readonly summary: string; readonly description?: string };
 }
 
 export interface AlertRuleGroup {
@@ -72,6 +72,43 @@ const hostBuildLagRules: readonly AlertRule[] = [
   },
 ];
 
+// written after each run of the host's skills folders timer that updated every folder
+// (nixos/modules/boxxy-skills.nix), every 10 minutes, so an hour is six missed or failed runs
+const boxxySkillsRules: readonly AlertRule[] = [
+  {
+    alert: 'BoxxySkillsStale',
+    expr: 'time() - boxxy_skills_last_success_timestamp_seconds > 3600 or absent(boxxy_skills_last_success_timestamp_seconds)',
+    for: '5m',
+    labels: { severity: 'warning' },
+    annotations: {
+      summary:
+        'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+      description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+    },
+  },
+];
+
+// written by the host's agent image build (nixos/modules/agent-image-build.sh): 1 for the newest
+// commit that changes images/agent while its build has a failed record, 0 once a build passes. A
+// newer commit takes the series over, so the alert resolves by itself when a build passes.
+const agentImageRules: readonly AlertRule[] = [
+  {
+    alert: 'AgentImageBuildFailed',
+    expr: 'agent_image_build_failed == 1',
+
+    // the build records a failure once and skips that commit until a person removes the record, so
+    // the hold only keeps a briefly stale series from paging
+    for: '15m',
+    labels: { severity: 'warning' },
+    annotations: {
+      summary:
+        'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
+      description:
+        'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+    },
+  },
+];
+
 // per target, so one dead exporter is named; replaces the chart's ratio-based TargetDown
 const targetDownRule: AlertRule = {
   alert: 'TargetDown',
@@ -104,7 +141,7 @@ const impHealthRule: AlertRule = {
   for: '5m',
   labels: { severity: 'critical' },
   annotations: {
-    summary: `https://${topology.imp.domain}/health fails from the cluster over the tailnet.`,
+    summary: `https://${topology.imp.apiHost}/health fails from the cluster over the tailnet.`,
   },
 };
 
@@ -122,6 +159,24 @@ const oomKilledRule: AlertRule = {
   annotations: {
     summary:
       'Container {{ $labels.namespace }}/{{ $labels.pod }} {{ $labels.container }} was OOM-killed.',
+  },
+};
+
+// The chart's rule fires on the fault rate alone, and each imp wake takes a burst of faults that
+// the ZFS cache serves, so this one needs a memory or IO stall beside the faults. The chart's 15m
+// hold would miss a 12-minute memory stall.
+const majorPageFaultsRule: AlertRule = {
+  alert: 'NodeMemoryMajorPagesFaults',
+  expr: [
+    'rate(node_vmstat_pgmajfault{job="node-exporter"}[5m]) > 500 and on (instance)',
+    '(rate(node_pressure_memory_waiting_seconds_total{job="node-exporter"}[5m]) > 0.1',
+    'or rate(node_pressure_io_stalled_seconds_total{job="node-exporter"}[5m]) > 0.1)',
+  ].join(' '),
+  for: '5m',
+  labels: { severity: 'warning' },
+  annotations: {
+    summary:
+      'geoffcloud takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
   },
 };
 
@@ -143,12 +198,15 @@ export function buildAlertRules(inputs: AlertRuleInputs = {}): readonly AlertRul
       rules: [
         ...impdRules,
         ...hostBuildLagRules,
+        ...agentImageRules,
+        ...boxxySkillsRules,
         targetDownRule,
         cloudflaredRule,
         ...atcRules,
         impHealthRule,
         ...nixieRules,
         oomKilledRule,
+        majorPageFaultsRule,
       ],
     },
     buildATCSignInRules(),

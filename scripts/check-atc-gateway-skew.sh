@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Refuse a host switch that would leave the running atc gateway on a daemon protocol the host's
-# atc daemon no longer speaks. switch-geoffcloud.sh runs it before the build and again before the
-# activation, with the atc.nix of the commit it switches to and the image of each atc gateway pod
-# that the cluster runs:
+# Check that a host switch keeps the running atc gateway on a daemon protocol the host's atc daemon
+# speaks. switch-geoffcloud.sh warns and switches anyway when it fails. The switch runs it before
+# the build and again before the activation, with the atc.nix of the commit it switches to and the
+# image of each atc gateway pod that the cluster runs:
 #
 #   bash scripts/check-atc-gateway-skew.sh <atc.nix> [<gateway image>...]
 #
@@ -12,7 +12,7 @@
 # `report.get` to `note.get`, and its protocol version (PROTOCOL_V) stayed 4 from 2.26.2 to 4.5.0.
 # atc names a protocol break as a major release (its CHANGELOG.md: 2.0.0 renamed every wire
 # event, 4.0.0 renamed `report.get`), so a minor or patch apart, such as daemon 2.26.2 beside
-# gateway 2.27.0, still switches.
+# gateway 2.27.0, passes.
 set -euo pipefail
 
 if [ "$#" -lt 1 ]; then
@@ -21,7 +21,7 @@ if [ "$#" -lt 1 ]; then
 fi
 nix="$1"
 images=("${@:2}")
-version='([0-9]+)\.[0-9]+\.[0-9]+'
+version='([0-9]+)\.[0-9]+\.[0-9]+(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?'
 
 if [ ! -f "$nix" ]; then
   echo "$nix is missing, so the switch has no atc daemon pin to compare" >&2
@@ -53,7 +53,7 @@ for image in "${images[@]}"; do
   if [ "${BASH_REMATCH[2]}" != "$daemon_major" ]; then
     echo "the switch would run atc $daemon on the host, but an atc gateway pod runs atc" \
       "$gateway, and atc changes its daemon protocol in a major release; deploy an" \
-      "atc-gateway $daemon_major.x image first (docs/runbooks/workflows.md, Switch the host)" >&2
+      "atc-gateway $daemon_major.x image first (docs/runbooks/host-switches.md, Prepare and switch)" >&2
     exit 1
   fi
   gateways+=("$gateway")
