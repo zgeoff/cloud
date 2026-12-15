@@ -28,6 +28,7 @@ setup() {
   activate_command="script=\"\$(cat)\"; since=\"\$(date +%s)\"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system '/nix/store/x' 'abc' ''; status=\$?; exit \"\$status\""
   activate_call="$(jq -cn --arg command "$activate_command" '["ssh","-o","BatchMode=yes","root@geoffcloud",$command]')"
   # the switch's query of the alert unit's load state and of the credentials file its condition names
+  # shellcheck disable=SC2016 # $credentials is the remote shell's variable
   alert_command='systemctl show -p LoadState --value switch-geoffcloud-alert.service; credentials="$(systemctl cat switch-geoffcloud-alert.service 2> /dev/null | sed -n "s/^ConditionPathExists=//p" | tail -n 1)"; if [ -n "$credentials" ] && [ -f "$credentials" ] && [ -r "$credentials" ]; then echo "readable $credentials"; else echo "unreadable ${credentials:-none}"; fi'
 }
 
