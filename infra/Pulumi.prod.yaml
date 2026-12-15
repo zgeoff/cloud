@@ -54,10 +54,6 @@ config:
     serviceClientDigests:
       wringer-ro: bd9b7496b91be8979ea3f37cb5cdf55b3a35bc22b154846f671bb4e31cea3689
   geoff-cloud:boxxy:
-    impCallers:
-      - issuer: geoffcloud
-        id: 01a27906-3f89-74d5-a31f-d4f33498c36d
-        caller: lead-agent
     image: ghcr.io/zgeoff/cloud-boxxy:328046557604896be4e5357a3978862146237f42@sha256:ba5fb199b141553d3b7ca8d976d362cef80187d6fc798828ff19b773744ad0bd
     tailnetHostname: boxxy-api.geoff.cloud
     repos:
