@@ -198,7 +198,7 @@ let
         ${writeGitHub {
           status = "ahead";
           files = [
-            { filename = "docs/runbooks/workflows.md"; }
+            { filename = "docs/runbooks/host-switches.md"; }
             { filename = "nixos/hosts/geoffcloud/configuration.nix"; }
           ];
         }}
@@ -312,7 +312,7 @@ let
         ${writeGitHub {
           status = "ahead";
           files = [
-            { filename = "docs/runbooks/workflows.md"; }
+            { filename = "docs/runbooks/host-switches.md"; }
             { filename = "nixos/checks/preview.nix"; }
             { filename = "infra/index.ts"; }
             { filename = "infra/Pulumi.prod.yaml"; }
@@ -377,7 +377,7 @@ let
         ${writeGitHub {
           status = "ahead";
           files = [
-            { filename = "docs/runbooks/drift-check.md"; }
+            { filename = "docs/runbooks/prod-apply.md"; }
             { filename = "scripts/check-scheduled-drift.sh"; }
           ];
         }}

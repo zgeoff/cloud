@@ -117,7 +117,10 @@ function makeRoute(
       return new HttpResponse('the client header is missing', { status: 403 });
     }
 
-    const body: unknown = await info.request.json();
+    // oRPC 2 sends no body for an undefined input
+    const text = await info.request.text();
+
+    const body: unknown = text === '' ? undefined : JSON.parse(text);
 
     // every procedure but enrol needs a live session
     if (procedure !== 'sessions/enrol' && findSession(state, info.request) === undefined) {
@@ -135,8 +138,9 @@ function findSession(state: StubState, request: Request) {
 }
 
 function buildError(status: number, code: string, message: string): Response {
-  // a defined error in the RPC protocol of @orpc/server 1.15.4
-  return HttpResponse.json({ json: { defined: true, code, status, message } }, { status });
+  // a defined error in the RPC protocol of @orpc/server 2.0.0-beta.52, which carries the status
+  // only in the HTTP status
+  return HttpResponse.json({ json: { defined: true, code, message } }, { status });
 }
 
 function createSession(state: StubState, input: Input): Response {
@@ -172,7 +176,7 @@ function updateRevoked(state: StubState, input: Input): Response {
 
   return HttpResponse.json({
     json: { revokedAt: new Date().toISOString() },
-    meta: [[1, 'revokedAt']],
+    meta: [['date', 'revokedAt']],
   });
 }
 
@@ -181,7 +185,7 @@ function buildNixieResponse(state: StubState): Response {
 
   return HttpResponse.json({
     json: { paused },
-    meta: paused === null ? [] : [[1, 'paused', 'since']],
+    meta: paused === null ? [] : [['date', 'paused', 'since']],
   });
 }
 
@@ -200,8 +204,8 @@ function buildSessionsResponse(state: StubState, request: Request): Response {
       })),
     },
     meta: live.flatMap((_row, index) => [
-      [1, 'sessions', index, 'createdAt'],
-      [1, 'sessions', index, 'lastUsedAt'],
+      ['date', 'sessions', index, 'createdAt'],
+      ['date', 'sessions', index, 'lastUsedAt'],
     ]),
   });
 }
@@ -220,7 +224,7 @@ function buildReadResponse(state: StubState, input: Input): Response {
       readAtSequence: state.sequences.at(-1) ?? 0,
       records: page.map((sequence) => buildStubNixieRecord(sequence)),
     },
-    meta: page.map((_sequence, index) => [1, 'records', index, 'recordedAt']),
+    meta: page.map((_sequence, index) => ['date', 'records', index, 'recordedAt']),
   });
 }
 

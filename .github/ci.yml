@@ -27,6 +27,8 @@ scripts:
   - test:preview
   - test:files
   - test:git-mirror
+  # the boxxy server install, which installs on its own from its own lockfile
+  - check:boxxy-install
   - test:scripts
 timeout-minutes: 15
 

@@ -159,7 +159,6 @@ export const proxyMachine = setup({
     },
     starting: {
       invoke: {
-        // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate names the invoked actor `src`
         src: 'start',
         input: (entered) => entered.context.input,
         onDone: [
@@ -211,7 +210,6 @@ export const proxyMachine = setup({
     },
     stopping: {
       invoke: {
-        // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate names the invoked actor `src`
         src: 'kill',
         input: (entered) => entered.context.running,
         onDone: { target: 'stopped' },

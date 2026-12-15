@@ -16,9 +16,6 @@ interface TunnelRoutesInputs {
 
   readonly gateway?: GatewayIngress | undefined;
 
-  // set only with the boxxy server's public door
-  readonly boxxyDoor?: GatewayIngress | undefined;
-
   // impd's public MCP route, on a tunnel whose connector runs on the host
   readonly impdMCP?: ImpdMCPIngress | undefined;
 
@@ -30,19 +27,21 @@ interface TunnelRoutesInputs {
 
   // set only while pepys's API serves /mcp on its public hostname
   readonly pepysAPI?: SignInIngress | undefined;
+
+  // set only while the boxxy server's public door serves /mcp on its public hostname
+  readonly boxxyDoor?: SignInIngress | undefined;
 }
 
 interface TunnelRoutesOutputs {
   readonly configVersion: Output<number>;
   readonly atcConfigVersion?: Output<number>;
   readonly atcURL?: Output<string>;
-  readonly boxxyDoorConfigVersion?: Output<number>;
-  readonly boxxyDoorURL?: Output<string>;
   readonly impdMCPConfigVersion?: Output<number>;
   readonly impdMCPURL?: Output<string>;
   readonly filesURL?: Output<string>;
   readonly pepysURL?: Output<string>;
   readonly pepysAPIURL?: Output<string>;
+  readonly boxxyDoorURL?: Output<string>;
 
   // the payload URL each opted-in repository's webhook posts to
   readonly previewWebhookURL: Output<string>;
@@ -61,18 +60,6 @@ export function createTunnelRoutes(inputs: TunnelRoutesInputs): TunnelRoutesOutp
             config: { ingresses: specs.atc.ingresses },
           }),
           record: createRecord('atc', inputs.zoneID, specs.atc.record),
-        };
-
-  const boxxyDoor =
-    specs.boxxyDoor === undefined
-      ? undefined
-      : {
-          config: new ZeroTrustTunnelCloudflaredConfig('boxxy', {
-            accountId: inputs.accountID,
-            tunnelId: specs.boxxyDoor.record.tunnelID,
-            config: { ingresses: specs.boxxyDoor.ingresses },
-          }),
-          record: createRecord('boxxy', inputs.zoneID, specs.boxxyDoor.record),
         };
 
   const impdMCP =
@@ -116,23 +103,23 @@ export function createTunnelRoutes(inputs: TunnelRoutesInputs): TunnelRoutesOutp
       ? undefined
       : createRecord('pepys-api', inputs.zoneID, specs.pepysAPIRecord);
 
+  const boxxyDoor =
+    specs.boxxyDoorRecord === undefined
+      ? undefined
+      : createRecord('boxxy-door', inputs.zoneID, specs.boxxyDoorRecord);
+
   return {
     configVersion: config.version,
     ...(atc === undefined
       ? {}
       : { atcConfigVersion: atc.config.version, atcURL: toURL(atc.record) }),
-    ...(boxxyDoor === undefined
-      ? {}
-      : {
-          boxxyDoorConfigVersion: boxxyDoor.config.version,
-          boxxyDoorURL: toURL(boxxyDoor.record),
-        }),
     ...(impdMCP === undefined
       ? {}
       : { impdMCPConfigVersion: impdMCP.config.version, impdMCPURL: toURL(impdMCP.record) }),
     ...(files === undefined ? {} : { filesURL: toURL(files) }),
     ...(pepys === undefined ? {} : { pepysURL: toURL(pepys) }),
     ...(pepysAPI === undefined ? {} : { pepysAPIURL: toURL(pepysAPI) }),
+    ...(boxxyDoor === undefined ? {} : { boxxyDoorURL: toURL(boxxyDoor) }),
     previewWebhookURL: toURL(previewWebhook).apply((url) => `${url}/webhook`),
   };
 }

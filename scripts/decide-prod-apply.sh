@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The release job's decision, its first step once the job holds the release concurrency group, so no
 # other apply moves the deployed/prod tag under it: whether the commit this run tested needs an
-# apply at all. It writes apply (true or false), revision and deployed, the tag's commit, to
-# $GITHUB_OUTPUT, for the job's later steps.
+# apply at all. It writes apply (true or false) and revision to $GITHUB_OUTPUT, for the job's
+# later steps.
 #
 # The revision is REVISION, the commit the main run tested, and must be on origin/main. A commit
 # the tag already holds or descends from, as for a rerun of an old run or a run that waited behind
@@ -11,7 +11,8 @@
 # apply is needed, it says so on stdout and in $GITHUB_STEP_SUMMARY.
 #
 # A commit off main and a tag that has left main fail the run with exit 1; a tag git cannot
-# resolve fails it with git's status, so the job never skips an apply it cannot decide. A missing
+# resolve, and a history git cannot read, fail it with git's status, so the job never skips an
+# apply it cannot decide. A missing
 # variable is a usage error (exit 2).
 #
 #   REVISION=<commit> bash scripts/decide-prod-apply.sh
@@ -43,8 +44,12 @@ elif ! git merge-base --is-ancestor "$deployed" "$revision"; then
   echo "decide-prod-apply: deployed/prod at $deployed is not an ancestor of $revision; set the tag by hand at the live revision" >&2
   exit 1
 else
-  # the inputs of the Pulumi program; a change to anything else, such as the docs, leaves the tag
-  if git diff --quiet "$deployed" "$revision" -- infra deploy provider sdk packages/topology; then
+  # the inputs of the Pulumi program; a change to anything else, such as the docs, leaves the tag.
+  # It asks whether any commit touched them, not whether the trees differ, so a revert after a
+  # failed apply, which leaves the tag behind, still applies over what that apply left live.
+  # a checked assignment, so a failing git stops the script (set -e) rather than reading as no change
+  touched="$(git rev-list --full-history -n 1 "$deployed..$revision" -- infra deploy provider sdk packages/topology)"
+  if [ -z "$touched" ]; then
     apply=false
   else
     apply=true
@@ -54,7 +59,6 @@ fi
 {
   echo "apply=$apply"
   echo "revision=$revision"
-  echo "deployed=$deployed"
 } >> "$GITHUB_OUTPUT"
 if [ "$apply" = false ]; then
   echo "$reason" | tee -a "$GITHUB_STEP_SUMMARY"

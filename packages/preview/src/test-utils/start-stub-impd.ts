@@ -184,8 +184,9 @@ function createExecSocket(
 }
 
 function buildRPCError(status: number, code: string, message: string): Response {
-  // oRPC's error body: the error's JSON in the envelope, with its status as the HTTP status
-  return Response.json({ json: { defined: true, code, status, message } }, { status });
+  // oRPC 2's error body: the error's JSON in the envelope, with its status as the HTTP status
+  // only; a client refuses a body whose JSON holds any key past defined, code, message and data
+  return Response.json({ json: { defined: true, code, message } }, { status });
 }
 
 // the version system.info reports: the impd the host pins
@@ -350,9 +351,9 @@ function encodeRPCValue(
   meta: (string | number)[][],
 ): unknown {
   if (value instanceof Date) {
-    // oRPC's RPC serializer sends a Date as its ISO string, with its path in `meta` under type 1,
-    // oRPC's DATE
-    meta.push([1, ...path]);
+    // oRPC 2's RPC serializer sends a Date as its ISO string, with its path in `meta` under the
+    // type `date`
+    meta.push(['date', ...path]);
 
     return value.toISOString();
   }

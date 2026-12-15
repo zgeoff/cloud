@@ -41,6 +41,7 @@ export interface PepysAPIRoute {
 }
 
 interface PepysOutputs {
+  readonly ingest: Deployment;
   readonly namespace: Output<string>;
 
   // the host's Service, once the host's StatefulSet has rolled out
@@ -92,6 +93,7 @@ export function createPepys(
 
   return {
     namespace,
+    ingest,
     apiService: host.metadata.name.apply(() => pepysWorkloads.host.name),
     ingestService: ingest.metadata.name.apply(() => pepysWorkloads.ingest.name),
     ...(path === undefined

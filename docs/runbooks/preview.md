@@ -1,274 +1,131 @@
-# Previews
+# Operate pull request previews
 
-These steps set up the preview service on geoffcloud, opt a repository in, and check a preview live.
-[Previews](../architecture/workloads/preview.md) explains how the service works. The service's unit
-is skipped until its four secret files exist, so a host switch before the setup leaves it stopped
-and changes nothing else.
+Before enabling previews, ask the owner to grant the GitHub App access to the repository. For a
+private repository, get a separate grant to clone it. On a new or restored host, stage the
+credentials before starting the preview service. If you can't find the bot's preview link, check the
+App's webhook deliveries first. Before removing App access, verify that each preview guest is gone
+after you close its pull request. See the
+[preview lifecycle](../architecture/compute/preview-lifecycle.md).
 
-The steps use one helper, which runs imp's CLI in imp-host as impd's root. It sends its standard
-input over SSH, so a secret piped into it never reaches the host's journal:
+## Enable previews for a repository
 
-```bash
-host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
-```
+1. If the repository is missing from the host's `services.preview.repos`, add it, land the change
+   and [switch the host](./host-switches.md#prepare-and-switch). Ask the owner to
+   [install the preview GitHub App or update its installation](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app)
+   for only the repositories where you want to enable previews. Check that the repository is on the
+   host allowlist and in the App installation.
+2. Every preview guest can use the broker's shared `gh` grant. For a private repository, tell the
+   owner which guests gain read access. Ask the owner to grant the `gh` token **Contents** read
+   access to that repository. Expect the repository in the token's access list.
+3. Your first visit to the link can start a build that runs the pull request's code. Use a pull
+   request whose branch is in the same repository. Check that the code is approved for the shared
+   grants and that the head commit contains `preview/compose.yaml`. Open the bot link from the
+   tailnet. Expect the app to load.
 
 ## Set the service up
 
-1. Check that impd holds a GitHub secret named `gh` for the broker, which each preview imp clones
-   through:
+1. Before writing any credentials, [check that ZFS is mounted](./tank-cloud.md#switch-and-check) at
+   `/var/lib/tank-cloud/host-secrets`. If the mount is missing, you can write credentials to the
+   root disk.
+2. When you restore the service, reuse the App and its saved credentials. If you replace the App,
+   the bot gets a new identity and the old bot's comments stay in place. For a fresh install, ask
+   the owner to register a private GitHub App with **Contents** read access and **Pull requests**
+   read and write access. Subscribe to **Pull request** events and set the webhook URL to
+   `https://preview-webhook.geoff.cloud/webhook`. Save the matching webhook secret, client ID and
+   PEM key in the `cloud` vault items in step 4. Check that you can read all three vault entries
+   before staging the credentials.
+3. If you revoke an impd token, its saved value stops working immediately. Before minting a token,
+   run `impz secret ls` inside imp-host to check for `gh` and `preview-model-counted`. Restore
+   missing secrets with `impz secret add` through standard input. Use the approved read-only GitHub
+   token with `--kind github` for `gh`. For `preview-model-counted`, use `NIXIE_MODEL_CREDENTIAL`
+   from `.env` and the binding in `infra/impd/`. Reuse a saved `imp-token` that still authenticates.
+   If the value is lost and the record remains, get owner approval before revoking the record with
+   `bun run ops:host -- 'podman exec imp-host impz token rm preview'`. Move any unusable token file
+   aside on the encrypted dataset. Mint the token once the name is free and the file is absent.
 
    ```bash
-   host_imp secret ls < /dev/null
+   bun run ops:host -- 'set -eu
+     mountpoint -q /var/lib/tank-cloud/host-secrets
+     dir=/var/lib/tank-cloud/host-secrets/preview
+     install -d -m 0700 "$dir"
+     test ! -e "$dir/imp-token"
+     umask 077
+     token=$(podman exec imp-host impz token new preview --scope manage --imps "pv-*" --grantable gh,preview-model-counted)
+     test -n "$token"
+     printf "%s\n" "$token" > "$dir/imp-token.new"
+     mv "$dir/imp-token.new" "$dir/imp-token"'
    ```
 
-   Expect a line for `gh` of kind `static` with the hosts `github.com` and `api.github.com`. Without
-   it, add a fine-grained token with Contents read-only on the opted-in repositories and no other
-   permission: `op read op://cloud/<github_item>/credential | host_imp secret add gh --kind github`.
+   Run `impz token ls` inside imp-host and check that the `preview` record has both grants. Check
+   that `imp-token` is nonempty. After minting, if the record exists without a usable token file,
+   check for a usable staged file before revoking the record.
 
-2. Check that impd holds the model secret that each preview imp is granted, `preview-model-counted`.
-   The Pulumi program declares it from the model credential that nixie uses, with the service's
-   model route listener as its upstream, which counts each preview's spend as
-   [the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes
-   ([imp on the host](../architecture/host/imp.md#secrets-and-tokens-in-pulumi)). The apply writes
-   its value from the item. An apply fails at the import of a secret that impd lacks, which is a
-   recovery that
-   [Add a declared secret by hand](../architecture/host/imp.md#add-a-declared-secret-by-hand)
-   covers. Check that impd holds it:
+4. If you copy only some of the App credentials, you can leave them out of sync. Run the block in
+   Bash with tracing off and access to the `cloud` vault. Pass the credentials over SSH standard
+   input.
 
    ```bash
-   host_imp secret ls < /dev/null
+   (
+     set -e -o pipefail
+     put() {
+       local name=$1 value
+       shift
+       value=$("$@") || return
+       test -n "$value" || return
+       printf '%s\n' "$value" | bun run ops:host -- "set -eu
+         mountpoint -q /var/lib/tank-cloud/host-secrets
+         cd /var/lib/tank-cloud/host-secrets
+         install -d -m 0700 preview
+         cd preview
+         umask 077
+         cat > '$name.new'
+         test -s '$name.new'
+         mv '$name.new' '$name'"
+     }
+     put webhook-secret op read --no-newline op://cloud/preview-webhook-secret/password
+     put github-app-client-id op read --no-newline op://cloud/preview-github-app/client-id
+     put github-app-key op document get preview-github-app-key --vault cloud
+   )
    ```
 
-   Expect `preview-model-counted` with `api.anthropic.com -> http://10.88.0.1:18082`.
+   Expect all three copies to succeed. If one fails, fix the cause and rerun the block before
+   starting preview.
 
-3. Mint the service's impd token, which manages only the imps named `pv-*` and grants only `gh` and
-   `preview-model-counted`, and write it to the host's encrypted secrets dataset without printing
-   it:
+5. Restarting preview can interrupt builds. Once all four files are staged, follow
+   [Switch the host](./host-switches.md#prepare-and-switch) if the unit is missing. If the unit is
+   installed, run `bun run ops:host -- 'systemctl restart preview && systemctl is-active preview'`.
+   Expect `active`. Once the webhook route is in [production](./prod-apply.md), expect HTTP `204`
+   when you redeliver the App's ping. If the ping has expired, check for a bot comment on the next
+   eligible pull request.
 
-   ```bash
-   ssh root@geoffcloud 'install -d -m 0700 /var/lib/tank-cloud/host-secrets/preview && podman exec imp-host impz token new preview --scope manage --imps "pv-*" --grantable gh,preview-model-counted | (umask 077 && cat > /var/lib/tank-cloud/host-secrets/preview/imp-token) && test -s /var/lib/tank-cloud/host-secrets/preview/imp-token && echo ok' < /dev/null
-   ```
+## Recover a failed preview
 
-   Expect `ok`. The Pulumi program owns the token's grantable list: change the list in
-   `infra/impd/build-impd-token-specs.ts`, never with `impz token set`.
+1. If you replay an older event, the link can point to a stale commit again. If the bot comment is
+   missing or stale, check the App's **Recent deliveries** and run
+   `bun run ops:host -- 'journalctl -u preview -n 50 --no-pager'`. If GitHub sent nothing, check the
+   App subscription and repository selection. If GitHub reports a connection failure, check the
+   production route and whether preview is active. For HTTP `401` with `signature mismatch`, check
+   that the App and host use the same webhook secret. For a GitHub installation lookup that returns
+   `404`, check the repository selection. If an event from opening a pull request or pushing a
+   commit returns `204` without a comment, check the host allowlist, the head repository and the
+   Compose file at the delivered commit. After the fix,
+   [redeliver the event for the current head of the open pull request](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks#redelivering-github-app-webhooks).
+   If the delivery expired, check the next push. Expect the bot comment to show the current head.
+2. Rebuilding can delete the old Compose volumes. If the link shows **Preview failed**, read the
+   build output on that page. If the guest cannot clone a private commit, check the broker grant and
+   the repository access on `gh`. Push a code fix and reopen the link. For a host or credential fix,
+   use **Retry the boot**. Expect the app to load.
 
-4. Make the webhook secret, store it in the 1Password item `preview-webhook-secret` of the `cloud`
-   vault, and send it to the host on SSH's standard input. Skip the `op item create` line when the
-   item exists:
+## Disable previews for a repository
 
-   ```bash
-   op item create --vault cloud --category password --title preview-webhook-secret \
-     "password=$(openssl rand -hex 32)" > /dev/null
-   op read --no-newline op://cloud/preview-webhook-secret/password | ssh root@geoffcloud \
-     'cd /var/lib/tank-cloud/host-secrets/preview && (umask 077 && cat > webhook-secret.new) && test -s webhook-secret.new \
-       && mv webhook-secret.new webhook-secret && echo ok'
-   ```
-
-   The host keeps the old file when the read sends nothing, and the command prints `ok` only after
-   it replaces the file.
-
-5. Create the preview GitHub App on the owner's account, under Settings, Developer settings, GitHub
-   Apps, New GitHub App:
-   - Webhook: active, with the URL `https://preview-webhook.geoff.cloud/webhook`, which the stack
-     exports as `previewWebhookURL`, and the secret from step 4. Copy the secret from the 1Password
-     item into the form.
-   - Repository permissions: Contents read-only, and Pull requests read and write. GitHub adds
-     Metadata read-only itself. The service reads `preview/compose.yaml` and writes one comment per
-     pull request.
-   - Subscribe to events: Pull request, and no other event.
-   - Where can this GitHub App be installed: Only on this account.
-
-   Create the App, then copy the client ID from its General page.
-
-6. Generate the App's private key on the same page. GitHub downloads it as a `.pem` file. Store the
-   client ID and the key in the `cloud` vault, delete the downloaded file, and send both to the
-   host:
-
-   ```bash
-   op item create --vault cloud --category "API Credential" --title preview-github-app \
-     'client-id[text]=<client_id>' > /dev/null
-   op document create <downloaded_pem> --vault cloud --title preview-github-app-key > /dev/null \
-     && rm <downloaded_pem>
-   op read --no-newline op://cloud/preview-github-app/client-id | ssh root@geoffcloud \
-     'cd /var/lib/tank-cloud/host-secrets/preview && (umask 077 && cat > github-app-client-id.new) \
-       && test -s github-app-client-id.new && mv github-app-client-id.new github-app-client-id && echo ok'
-   op document get preview-github-app-key --vault cloud | ssh root@geoffcloud \
-     'cd /var/lib/tank-cloud/host-secrets/preview && (umask 077 && cat > github-app-key.new) \
-       && test -s github-app-key.new && mv github-app-key.new github-app-key && echo ok'
-   ```
-
-   Expect `ok` twice. The service refuses to start on a key file that is not a PEM private key, and
-   logs `the credential github-app-key is not a PEM private key`.
-
-7. Switch the host from a clean checkout of `main` that a green `Main` run covers:
-   `bash scripts/switch-geoffcloud.sh`, which `bun run ops:switch-host` wraps. Then start the unit,
-   which the switch skipped while its secrets were missing, and read its first line:
-
-   ```bash
-   ssh root@geoffcloud 'systemctl restart preview && sleep 2 && journalctl -u preview -n 5 --no-pager'
-   ```
-
-   Expect `previews: links on 100.69.47.33:8417, webhook on 100.69.47.33:8418`.
-
-8. Check the public route, which the Pulumi program declares: `preview-webhook.geoff.cloud` passes
-   only the path `/webhook` to the webhook listener. Once the apply has run, an unsigned call gets
-   the service's refusal, and any other path gets the tunnel's 404:
-
-   ```bash
-   curl -s -o /dev/null -w '%{http_code}\n' -X POST https://preview-webhook.geoff.cloud/webhook
-   curl -s -o /dev/null -w '%{http_code}\n' https://preview-webhook.geoff.cloud/
-   ```
-
-   Expect `401`, then `404`.
-
-9. Open the App's Advanced page and redeliver its ping from Recent Deliveries. Expect the redelivery
-   to get a 204.
-
-## Cap each preview's model spend
-
-The spend cap puts a counting proxy on each preview's model route, as
-[the spend cap](../architecture/workloads/preview.md#the-spend-cap) describes. The host config sets
-`services.preview.impModelSecret` to `preview-model-counted`, and turns on
-`services.preview.spendCap` with the model, its prices, the limit and the `counting-proxy-linux-x64`
-package of a nixie release, pinned by its sha256. After the switch in step 7 of
-[Set the service up](#set-the-service-up), expect the unit's log to hold
-`previews: model routes on 10.88.0.1:18082`, with the limit after it.
-
-To check the cap, open a preview of a repository whose stack takes the route, and ask its app for a
-model reply. Expect `journalctl -u preview` to hold the proxy's `proxy.started` line under the imp's
-name.
-
-A preview past its limit gets a 403 from its proxy on every later model call until its pull request
-closes. Raise `limitDollars` and switch the host to let it go on; the count keeps what it spent.
-
-## Opt a repository in
-
-To opt a repository in, add a `preview/` folder to it and install the preview GitHub App on it. The
-host's `services.preview.repos` lists every repository of the owner, and the App installs only on
-the owner's account, so the install is the only switch. Install the App from its public page, under
-Install App, and add the repository to the installation's repository list. Add a private repository
-to the `gh` token's repository list too, so that each preview imp can clone it. Put one Compose file
-in the folder, whose services start the app, seed it with invented data, and publish the app's HTTP
-port on the guest:
-
-```yaml
-x-preview:
-  port: 8080 # the guest port the app publishes; impd forwards each request there
-  health: /healthz # a path that answers 2xx once the app is ready
-services:
-  db:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_PASSWORD: preview-only
-    healthcheck:
-      test: [CMD, pg_isready, -U, postgres]
-      interval: 1s
-      retries: 30
-  seed:
-    image: postgres:17-alpine
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      PGPASSWORD: preview-only
-    command: [psql, -h, db, -U, postgres, -f, /seed/invented.sql]
-    volumes:
-      - ./seed:/seed:ro
-  web:
-    build: ..
-    depends_on:
-      seed:
-        condition: service_completed_successfully
-    ports:
-      - '8080:8080'
-```
-
-Seed only data written for the preview, never a copy of production data. Each boot starts the stack
-on empty volumes, so the seed runs once per build. A preview of a push builds the new commit's
-`preview/compose.yaml`, so a pull request can change its own preview.
-
-## Check a preview live
-
-Run these checks from a device on the tailnet, a phone among them, after the setup.
-
-1. Open a pull request in an opted-in repository whose head has `preview/compose.yaml`. Expect one
-   comment from the App's bot, `<app_slug>[bot]`, that starts with
-   `**Preview:** http://geoffcloud:8417/<owner>/<repo>/<number>`.
-2. Open the link on the phone. Expect the page "Preview booting", which reloads, and then a redirect
-   to `https://pv-<hash>-<number>.impz.geoff.cloud/` that shows the app with its invented data.
-3. Push a commit to the pull request. Expect the comment to name the new commit, and the link to
-   boot again on its next open.
-4. Put the preview to sleep, then open the link again:
-
-   ```bash
-   host_imp sleep pv-<hash>-<number> < /dev/null
-   ```
-
-   Expect the app back in seconds with the state it had, and `host_imp ls` to show the imp
-   `running`.
-
-5. With one slot, open the link of a second pull request. Expect `host_imp ls` to show the first
-   preview `sleeping` once the second one boots.
-6. Close the pull request. Expect the comment to start with `**Preview ended.**`, the link to answer
-   "Preview ended", and `host_imp ls` to list no imp of that pull request.
-
-## Retire the fine-grained token and the repository webhooks
-
-A host that ran the service before the preview GitHub App holds a fine-grained token,
-`preview-github-token`, and each opted-in repository has a webhook to the same URL as the App's. Run
-these steps once the switch to the App is done and the live check passes on one repository:
-
-1. Install the App on every repository that has a webhook to
-   `https://preview-webhook.geoff.cloud/webhook`. Until you remove the webhook, the service gets
-   each event twice and applies it twice, which posts nothing new.
-2. Remove each repository's webhook. List them, then remove the one whose `config.url` is the
-   preview URL:
-
-   ```bash
-   gh api repos/<owner>/<repo>/hooks --jq '.[] | [.id, .config.url] | @tsv'
-   gh api -X DELETE repos/<owner>/<repo>/hooks/<hook_id>
-   ```
-
-   Expect the second command to print nothing and exit 0.
-
-3. Delete the token in GitHub, under Settings, Developer settings, Personal access tokens,
-   Fine-grained tokens. Then delete its 1Password item and its host file:
-
-   ```bash
-   op item delete preview-github-token --vault cloud
-   ssh root@geoffcloud 'rm -f /var/lib/tank-cloud/host-secrets/preview/github-token && echo ok' < /dev/null
-   ```
-
-   Expect `ok`.
-
-A pull request that was open before the switch keeps the token's comment, and the App's bot posts a
-comment of its own on the next event, because GitHub lets the App edit only its own comments. Delete
-the old comment by hand.
-
-## When a preview fails
-
-The link shows the tail of the build output and a retry link. The service's journal holds each phase
-change:
-
-```bash
-ssh root@geoffcloud journalctl -u preview -n 50 --no-pager
-```
-
-A journal line that ends `/installation: HTTP 404: Not Found` comes from a repository that the App
-is not installed on, such as one removed from the installation's repository list while a preview of
-it ran. Add the repository to the installation again before you close its pull requests. GitHub
-sends no delivery for a repository the App is not installed on, so a close without the installation
-never reaches the service, and the preview's record and imp stay. To retire such a repository,
-restore the installation, close or merge its open pull requests, and only then remove the repository
-from the installation.
-
-A boot that fails on `PRECONDITION_FAILED` ran without the broker: check step 1 and the token's
-grantable secret. A boot that times out reached `docker compose up` but never got an answer on the
-health path: run
-`host_imp exec pv-<hash>-<number> -- docker compose -f /srv/preview/preview/compose.yaml ps` to see
-which service stopped.
-
-A boot that fails because the port did not answer through impd's proxy built and started its stack,
-but nothing listens on the imp's own address. The failure quotes the proxy's last answer, such as
-`502 Nothing answers in the imp`. Publish the port on every address of the guest (`'8080:8080'`,
-never `'127.0.0.1:8080:8080'`), and make the app listen on `0.0.0.0` inside its container.
+1. Get the owner's approval before you close a pull request, because closing it can delete its
+   preview guest and disk. Keep the repository on the host allowlist and in the App installation
+   until cleanup finishes. Restore either entry first if it was removed. Close the pull requests
+   with previews. Check each link for HTTP `410`. The link can return `410` before cleanup finishes,
+   so also check that each guest is absent from `impz ls` inside imp-host. If either check fails,
+   fix the delivery or cleanup error and redeliver the close event. If GitHub no longer offers the
+   close delivery, ask the owner before reopening and closing the pull request to send a fresh one.
+2. Once the owner removes the repository from the App, GitHub stops sending events for that
+   repository. After both cleanup checks pass for every preview, ask the owner to remove the
+   repository from the installation and withdraw any `gh` access granted solely for previews. Expect
+   the repository to disappear from the installation and the token's repository access.

@@ -44,20 +44,22 @@ test('it renders deploy/nixie/config.yaml as YAML holding the file’s keys and 
   expect(rendered).toStrictEqual({ ...file, ...sections });
 });
 
-test('it renders the task role on Fable 5.2 with a 400k context and a 1-hour cache, and the checker with neither', async () => {
+test('it renders the conversation and task roles on the loop profile of Fable 5.2 with a 400k window and a 1-hour cache', async () => {
   const text = await readFile(new URL('../../deploy/nixie/config.yaml', import.meta.url), 'utf8');
 
   const profileSchema = z.object({
     model: z.string(),
-    context_tokens: z.number().optional(),
+    api: z.string(),
+    harness: z.never().optional(),
+    context_window: z.number().optional(),
+    plan_login: z.boolean().optional(),
     cache_ttl: z.string().optional(),
   });
 
   const modelsSchema = z.object({
     roles: z.record(z.string(), z.string()),
     profiles: z.object({
-      'fable-5-2': profileSchema,
-      'sonnet-5-5-high': profileSchema,
+      'fable-5-2-loop': profileSchema,
     }),
   });
 
@@ -66,15 +68,77 @@ test('it renders the task role on Fable 5.2 with a 400k context and a 1-hour cac
 
   expect(z.object({ models: modelsSchema }).parse(rendered).models).toStrictEqual({
     roles: {
-      conversation: 'fable-5-2',
-      task: 'fable-5-2',
-      call: 'haiku-5-5',
-      checker: 'sonnet-5-5-high',
+      conversation: 'fable-5-2-loop',
+      task: 'fable-5-2-loop',
     },
     profiles: {
-      'fable-5-2': { model: 'claude-fable-5-2', context_tokens: 400_000, cache_ttl: '1h' },
-      'sonnet-5-5-high': { model: 'claude-sonnet-5-5' },
+      'fable-5-2-loop': {
+        model: 'claude-fable-5-2',
+        api: 'anthropic-messages',
+        context_window: 400_000,
+        plan_login: true,
+        cache_ttl: '1h',
+      },
     },
+  });
+});
+
+test('it uses a dedicated voice key and pins every selectable OpenRouter model', async () => {
+  const text = await readFile(new URL('../../deploy/nixie/config.yaml', import.meta.url), 'utf8');
+
+  const rendered: unknown = Bun.YAML.parse(renderNixieConfig(text, setupTest().sections));
+
+  const profile = z.object({
+    base_url: z.string(),
+    provider_pin: z.string().min(1).optional(),
+  });
+
+  const profiles = z.record(z.string(), profile);
+  const selectable = z.record(z.string(), z.object({ profile: z.string() }));
+
+  const schema = z.object({
+    voice: z.object({ provider: z.string(), credential: z.string() }),
+    models: z.object({ profiles, selectable }),
+  });
+
+  const config = schema.parse(rendered);
+
+  expect(config.voice).toStrictEqual({
+    provider: 'grok-voice',
+    credential: 'deployment:xai_voice',
+  });
+
+  const choices = Object.entries(config.models.selectable).map(([name, choice]) => {
+    const entry = config.models.profiles[choice.profile];
+
+    invariant(entry, 'every model choice names a configured profile');
+
+    const endpoint = entry.base_url === 'https://openrouter.ai' ? entry.provider_pin : null;
+
+    return [name, [choice.profile, endpoint]];
+  });
+
+  expect(Object.fromEntries(choices)).toStrictEqual({
+    'haiku-5-5': ['haiku-5-5', null],
+    'sonnet-5-5': ['sonnet-5-5', null],
+    'opus-5-5': ['opus-5-5', null],
+    'opus-4-6': ['opus-4-6', null],
+    'fable-5-1': ['fable-5-1', null],
+    'fable-5-2': ['fable-5-2', null],
+    'gemini-4-carbon': ['gemini-4-carbon', 'google-vertex/global'],
+    'gpt-6-2-sol': ['gpt-6-2-sol', 'azure'],
+    'kimi-k3-1-pro': ['kimi-k3-1-pro', 'fireworks'],
+    'glm-5-3': ['glm-5-3', 'tenstorrent/fp8'],
+    'grok-4-7': ['grok-4-7', 'xai/zdr'],
+    'mistral-large-4': ['mistral-large-4', 'mistral/zdr'],
+    'inkling-2-small': ['inkling-2-small', 'together'],
+    'deepseek-v4-1-flash': ['deepseek-v4-1-flash', 'inference-net/fp8'],
+    'gpt-6-2-astra': ['gpt-6-2-astra', 'azure'],
+    'gpt-6-3-astra': ['gpt-6-3-astra', 'openai'],
+    'gemini-4-hydrogen': ['gemini-4-hydrogen', 'google-vertex/global'],
+    'muse-wonder': ['muse-wonder', 'google-vertex/global'],
+    'muse-spark-1-3': ['muse-spark-1-3', 'google-vertex/global'],
+    'gpt-6-luna': ['gpt-6-luna', null],
   });
 });
 

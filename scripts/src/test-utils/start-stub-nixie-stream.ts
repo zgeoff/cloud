@@ -41,7 +41,7 @@ export function startStubNixieStream(options: StubStreamOptions): StubStream {
     start: (controller) => {
       state.controller = controller;
 
-      // oRPC 1.15.4 writes an empty comment at the open and at each keepalive
+      // oRPC 2.0.0-beta.52 writes an empty comment at the open and at each keepalive
       sendText(state, ': \n\n');
     },
     cancel: () => {
@@ -127,9 +127,10 @@ function renderRecordEvent(sequence: number): string {
 
   const data = JSON.stringify({
     json: { kind: 'record', record },
-    meta: [[1, 'record', 'recordedAt']],
+    meta: [['date', 'record', 'recordedAt']],
   });
 
-  // oRPC 1.15.4's server-sent event: the record's sequence as its id, the event as {json, meta}
+  // oRPC 2.0.0-beta.52's server-sent event: the record's sequence as its id, the event as
+  // {json, meta}
   return `event: message\nid: ${sequence}\ndata: ${data}\n\n`;
 }

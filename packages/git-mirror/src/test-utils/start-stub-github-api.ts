@@ -22,7 +22,6 @@ export function startStubGitHubAPI(): StubGitHubAPI {
   const server = Bun.serve({
     port: 0,
     hostname: '127.0.0.1',
-    // oxlint-disable-next-line zgeoff/function-verb -- Bun.serve names its handler fetch
     fetch: async (request) => {
       await Bun.sleep(delayMs);
 
