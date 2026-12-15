@@ -130,10 +130,9 @@ Service ranges. For a granted request to 1Password Connect or Pepys ingest, the 
 relay on the VM's Podman bridge address. The relay opens a new TCP connection from the host to a
 fixed ClusterIP. Keep those Service addresses stable. k3s admits traffic from its own node ahead of
 pod ingress policies, so the relay still works where a direct pod connection would be refused. The
-host runs the first boxxy server's worker relay, though no Service answers on its ClusterIP; it
-stays until the change that removes the first server's worker path. The Git mirror serves guests
-inside imp-host's network, through a port that impd admits with `IMP_HOST_TCP_PORTS`. See
-[Git clone sources](../compute/git-clone-sources.md) for when a session uses that path.
+Git mirror serves guests inside imp-host's network, through a port that impd admits with
+`IMP_HOST_TCP_PORTS`. See [Git clone sources](../compute/git-clone-sources.md) for when a session
+uses that path.
 
 The bridge firewall rules can match imp-host's source subnet. Guest traffic that imp-host
 masquerades can appear to come from the broker. For preview guests, impd's `public` egress policy

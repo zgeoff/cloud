@@ -94,30 +94,30 @@ bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/lib /lib
 unshare -rn true
 ```
 
-The first boxxy server's worker path stays until a later change removes it, and the server here
-never uses it. That path is the host's `boxxy-worker-relay`, impd's `boxxy` secret, the
-`boxxy-worker-token` item, and the cloud daemon's `boxxy` and `boxxy-review` agents. The
-`service:boxxy` principal serves the atc plug-in.
+hq's atc plug-in reaches the atc gateway as the `service:boxxy` principal.
 
 ## What holds what
 
-| Item in the `cloud` vault | Holds                                                                                                                                                                  | Read by                       |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `boxxy-owner-token`       | the owner's bearer token                                                                                                                                               | Pulumi, the owner's CLI       |
-| `boxxy-lead-agent-token`  | the lead agent's bearer token                                                                                                                                          | Pulumi, the lead agent        |
-| `boxxy-deploy-token`      | the deploy job's bearer token                                                                                                                                          | Pulumi, hq's `release` secret |
-| `boxxy-claude-token`      | a copy of the Claude setup token in `fleet/claude-setup-token-2`                                                                                                       | Pulumi                        |
-| `boxxy-github-app`        | the boxxy App's `app-id` and `private-key`                                                                                                                             | Pulumi                        |
-| `boxxy-github-token`      | the read-only token for the changed-paths function, the atc plug-in's default-branch reads, atc's clones and the `boxxy-read` and first server's `boxxy-review` agents | Pulumi, impd, the host        |
-| `boxxy-atc-token`         | the token of the `boxxy` service client at the atc gateway                                                                                                             | Pulumi                        |
-| `noslop-github-app`       | the noslop App's `app-id`, `private-key` and `installation-id`                                                                                                         | Pulumi                        |
-| `boxxy-worker-token`      | the first server's worker token, which impd's broker adds to an imp's calls to `boxxy.imp.internal`; the server here never reads it                                    | Pulumi, impd                  |
-| `boxxy-restic`            | the restic repository's password                                                                                                                                       | Pulumi, the backup            |
-| `r2-boxxy-backup`         | the R2 key, endpoint and bucket of the restic repository                                                                                                               | Pulumi, the backup            |
+| Item in the `cloud` vault | Holds                                                                                                                               | Read by                       |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `boxxy-owner-token`       | the owner's bearer token                                                                                                            | Pulumi, the owner's CLI       |
+| `boxxy-lead-agent-token`  | the lead agent's bearer token                                                                                                       | Pulumi, the lead agent        |
+| `boxxy-deploy-token`      | the deploy job's bearer token                                                                                                       | Pulumi, hq's `release` secret |
+| `boxxy-claude-token`      | a copy of the Claude setup token in `fleet/claude-setup-token-2`                                                                    | Pulumi                        |
+| `boxxy-github-app`        | the boxxy App's `app-id` and `private-key`                                                                                          | Pulumi                        |
+| `boxxy-github-token`      | the read-only token for the changed-paths function, the atc plug-in's default-branch reads, atc's clones and the `boxxy-read` agent | Pulumi, impd, the host        |
+| `boxxy-atc-token`         | the token of the `boxxy` service client at the atc gateway                                                                          | Pulumi                        |
+| `noslop-github-app`       | the noslop App's `app-id`, `private-key` and `installation-id`                                                                      | Pulumi                        |
+| `boxxy-restic`            | the restic repository's password                                                                                                    | Pulumi, the backup            |
+| `r2-boxxy-backup`         | the R2 key, endpoint and bucket of the restic repository                                                                            | Pulumi, the backup            |
 
 The prod apply job reads the same items from the `cloud-deploy` vault, so copy each item there under
 the same name. A `.env` line whose item is missing fails every preview and apply, so create the
 items, with their copies, before the PR that adds the lines merges.
+
+Nothing reads the `boxxy-worker-token` item in the `cloud` or `cloud-deploy` vault. Archive both
+copies after the release apply that drops impd's `boxxy` secret from the stack. The apply leaves
+that secret in impd, as it leaves every secret the program stops declaring, and no token grants it.
 
 `boxxy-claude-token` is a copy, because the apply reads only the `cloud` and `cloud-deploy` vaults.
 When slot 2's setup token changes, copy the new value into both items and [rotate](#rotate-a-token).

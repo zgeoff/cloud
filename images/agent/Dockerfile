@@ -98,8 +98,8 @@ RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/atc \
 
 # boxxy's compiled linux-x64 CLI and its Claude Code hook plug-in. The plug-in's
 # hooks run `boxxy hook ...`, so the CLI sits on PATH. Only a session that passes
-# --plugin-dir /opt/boxxy/hook-plugin loads the plug-in: atc's `boxxy` agent
-# entry does, and no managed setting does, so other sessions never run its hooks.
+# --plugin-dir /opt/boxxy/hook-plugin loads the plug-in. No atc daemon agent and
+# no managed setting passes it now, so no session runs its hooks.
 # The sums are the two assets' lines in the release's SHA256SUMS:
 #   gh release download "@boxxy/cli@$VERSION" -R zgeoff/boxxy
 #   sha256sum -c SHA256SUMS
