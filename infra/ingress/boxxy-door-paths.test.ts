@@ -18,7 +18,8 @@ test('it lists the door paths that the OAuth server serves, leaving out the root
 
 // The door the image ships resolves mcp-auth from the install's own lockfile, and the test above
 // reads infra's copy, so the two must be the same release for the test to check the door's paths.
-test("it pins the mcp-auth release that the boxxy install's lockfile resolves", async () => {
+// The lockfile can hold other mcp-auth releases for test tools, so read the door package's pin.
+test("it pins the mcp-auth release that the boxxy install's door resolves", async () => {
   const lockfile = await Bun.file(
     path.join(import.meta.dir, '..', '..', 'deploy', 'boxxy', 'bun.lock'),
   ).text();
@@ -31,9 +32,10 @@ test("it pins the mcp-auth release that the boxxy install's lockfile resolves", 
     .object({ devDependencies: z.object({ '@zgeoff/mcp-auth': z.string() }) })
     .parse(packageFile);
 
-  const resolved = /^ {4}"@zgeoff\/mcp-auth": \["@zgeoff\/mcp-auth@(?<version>[^"]+)"/mu.exec(
-    lockfile,
-  )?.groups?.['version'];
+  const resolved =
+    /^ {4}"@boxxy\/auth-oauth": \["@boxxy\/auth-oauth@[^"]+", "", \{ "dependencies": \{[^}]*"@zgeoff\/mcp-auth": "(?<version>[^"]+)"/mu.exec(
+      lockfile,
+    )?.groups?.['version'];
 
   expect(resolved).toBe(infraPackage.devDependencies['@zgeoff/mcp-auth']);
 });
