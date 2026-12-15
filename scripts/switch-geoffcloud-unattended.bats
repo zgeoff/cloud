@@ -143,6 +143,23 @@ arrange_revision() {
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 }
 
+# write_manifest <file>: a manifest of the host's running system, in the form
+# host/read-system-manifest.sh prints, for a case that changes one of its lines
+write_manifest() {
+  cat > "$1" << 'EOF'
+kernel /nix/store/kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk-linux-6.18/bzImage
+initrd /nix/store/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii-initrd/initrd
+kernel-params init=/nix/store/system/init console=ttyS0
+nr-hugepages none
+bootloader /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-install-systemd-boot.sh
+activate 1111111111111111111111111111111111111111111111111111111111111111
+file fstab 5555555555555555555555555555555555555555555555555555555555555555
+unit sshd.service 2222222222222222222222222222222222222222222222222222222222222222
+unit tailscaled.service 3333333333333333333333333333333333333333333333333333333333333333
+unit nftables.service 4444444444444444444444444444444444444444444444444444444444444444
+EOF
+}
+
 # run_unattended [VAR=value…]: the unattended switch of <commit>, with <recorded> as the commit the
 # tag held, in the case's clone. The variables after the name reach the stand-ins.
 run_unattended() {
@@ -320,23 +337,16 @@ EOF
   local commit recorded
   setup_test "$tree"
   arrange_revision
-  cat > "$tree/running-manifest" << 'EOF'
-kernel /nix/store/kkkk-linux-6.18/bzImage
-initrd /nix/store/iiii-initrd/initrd
-kernel-params console=ttyS0
-unit sshd.service 2222
-unit tailscaled.service 3333
-unit nftables.service 4444
-EOF
+  write_manifest "$tree/running-manifest"
   sed 's/6.18/6.19/' "$tree/running-manifest" > "$tree/new-manifest"
 
   run_unattended STUB_MANIFEST_RUNNING="$tree/running-manifest" STUB_MANIFEST_NEW="$tree/new-manifest"
 
   assert_failure 3
   assert_stderr - << 'EOF'
-held: the new system changes boot or access to the host (< running, > new):
-  < kernel /nix/store/kkkk-linux-6.18/bzImage
-  > kernel /nix/store/kkkk-linux-6.19/bzImage
+held: the new system changes boot, storage or access on the host (< running, > new):
+  < kernel /nix/store/kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk-linux-6.18/bzImage
+  > kernel /nix/store/kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk-linux-6.19/bzImage
 EOF
   assert_held_without_activation
 }
@@ -345,23 +355,16 @@ EOF
   local commit recorded
   setup_test "$tree"
   arrange_revision
-  cat > "$tree/running-manifest" << 'EOF'
-kernel /nix/store/kkkk-linux-6.18/bzImage
-initrd /nix/store/iiii-initrd/initrd
-kernel-params console=ttyS0
-unit sshd.service 2222
-unit tailscaled.service 3333
-unit nftables.service 4444
-EOF
+  write_manifest "$tree/running-manifest"
   sed 's/nftables.service 4444/nftables.service 5555/' "$tree/running-manifest" > "$tree/new-manifest"
 
   run_unattended STUB_MANIFEST_RUNNING="$tree/running-manifest" STUB_MANIFEST_NEW="$tree/new-manifest"
 
   assert_failure 3
   assert_stderr - << 'EOF'
-held: the new system changes boot or access to the host (< running, > new):
-  < unit nftables.service 4444
-  > unit nftables.service 5555
+held: the new system changes boot, storage or access on the host (< running, > new):
+  < unit nftables.service 4444444444444444444444444444444444444444444444444444444444444444
+  > unit nftables.service 5555444444444444444444444444444444444444444444444444444444444444
 EOF
   assert_held_without_activation
 }

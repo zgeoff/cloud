@@ -2,10 +2,12 @@
 # bats file_tags=suite:scripts
 # Test for compare-system-manifests.sh: it passes, with no output, two manifests that agree, and
 # holds with exit 3, naming each differing line, when the kernel, the initrd, the kernel parameters,
-# the huge page pool or a file that decides access differs, even when no unit restarts. It also holds
-# a manifest it cannot compare: a missing or empty file, and one without the sshd, tailscaled or
-# nftables unit. Each case writes both manifests, in the form host/read-system-manifest.sh prints,
-# and runs the script under `env -i`.
+# the huge page pool, the bootloader installer, the activation script, the mount table or a file
+# that decides access differs, even when no unit restarts. It also holds a manifest it cannot
+# compare: a missing, empty or unreadable file, one without a required line, one whose required
+# value is empty, and one with a line of no known form. Each case writes both manifests, in the
+# form host/read-system-manifest.sh prints, and runs the script under `env -i`; the unreadable case
+# runs it through run_with_file_modes, so the mode binds root too.
 #
 #   bash scripts/run-bats.sh
 
@@ -15,6 +17,7 @@ setup_file() {
 
 setup() {
   load 'src/test-utils/bats/setup'
+  load 'src/test-utils/shell/run-with-file-modes.sh'
   # fixed, so the files the cases write do not depend on the caller's umask
   umask 022
   script="$BATS_TEST_DIRNAME/compare-system-manifests.sh"
@@ -34,11 +37,14 @@ kernel /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-linux-6.18/bzImage
 initrd /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-initrd/initrd
 kernel-params init=/nix/store/cccc-nixos-system/init console=ttyS0
 nr-hugepages 4096
+bootloader /nix/store/dddddddddddddddddddddddddddddddd-install-systemd-boot.sh
+activate eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+file fstab ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 file ssh/sshd_config 1111111111111111111111111111111111111111111111111111111111111111
 unit sshd.service 2222222222222222222222222222222222222222222222222222222222222222
 unit tailscaled.service 3333333333333333333333333333333333333333333333333333333333333333
 unit nftables.service 4444444444444444444444444444444444444444444444444444444444444444
-unit model-gateway.service 5555555555555555555555555555555555555555555555555555555555555555
+unit var-lib-rancher.mount 5555555555555555555555555555555555555555555555555555555555555555
 EOF
 }
 
@@ -69,6 +75,18 @@ compare() {
   refute_stderr
 }
 
+@test "it passes two systems that set no huge page pool" {
+  setup_test "$tree"
+  sed -i 's|^nr-hugepages 4096$|nr-hugepages none|' "$tree/running"
+  cp "$tree/running" "$tree/new"
+
+  compare
+
+  assert_success
+  refute_output
+  refute_stderr
+}
+
 @test "it holds a new kernel" {
   setup_test "$tree"
   sed 's|linux-6.18|linux-6.19|' "$tree/running" > "$tree/new"
@@ -78,7 +96,7 @@ compare() {
   assert_failure 3
   refute_output
   assert_stderr - << 'EOF'
-held: the new system changes boot or access to the host (< running, > new):
+held: the new system changes boot, storage or access on the host (< running, > new):
   < kernel /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-linux-6.18/bzImage
   > kernel /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-linux-6.19/bzImage
 EOF
@@ -91,8 +109,9 @@ EOF
   compare
 
   assert_failure 3
+  refute_output
   assert_stderr - << 'EOF'
-held: the new system changes boot or access to the host (< running, > new):
+held: the new system changes boot, storage or access on the host (< running, > new):
   < initrd /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-initrd/initrd
   > initrd /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-initrd2/initrd
   < kernel-params init=/nix/store/cccc-nixos-system/init console=ttyS0
@@ -107,10 +126,59 @@ EOF
   compare
 
   assert_failure 3
+  refute_output
   assert_stderr - << 'EOF'
-held: the new system changes boot or access to the host (< running, > new):
+held: the new system changes boot, storage or access on the host (< running, > new):
   < nr-hugepages 4096
   > nr-hugepages 8192
+EOF
+}
+
+@test "it holds a new bootloader installer, as for a moved EFI mount point" {
+  setup_test "$tree"
+  sed 's|dddddddddddddddddddddddddddddddd-install|9999999999999999999999999999999d-install|' "$tree/running" > "$tree/new"
+
+  compare
+
+  assert_failure 3
+  refute_output
+  assert_stderr - << 'EOF'
+held: the new system changes boot, storage or access on the host (< running, > new):
+  < bootloader /nix/store/dddddddddddddddddddddddddddddddd-install-systemd-boot.sh
+  > bootloader /nix/store/9999999999999999999999999999999d-install-systemd-boot.sh
+EOF
+}
+
+@test "it holds a changed activation script" {
+  setup_test "$tree"
+  sed 's|^activate eeee|activate 0000|' "$tree/running" > "$tree/new"
+
+  compare
+
+  assert_failure 3
+  refute_output
+  assert_stderr - << 'EOF'
+held: the new system changes boot, storage or access on the host (< running, > new):
+  < activate eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+  > activate 0000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+EOF
+}
+
+@test "it holds a changed mount table and a changed mount unit" {
+  setup_test "$tree"
+  sed -e 's|^file fstab ffff|file fstab 0000|' -e 's|^unit var-lib-rancher.mount 5555|unit var-lib-rancher.mount 0000|' \
+    "$tree/running" > "$tree/new"
+
+  compare
+
+  assert_failure 3
+  refute_output
+  assert_stderr - << 'EOF'
+held: the new system changes boot, storage or access on the host (< running, > new):
+  < file fstab ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+  > file fstab 0000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+  < unit var-lib-rancher.mount 5555555555555555555555555555555555555555555555555555555555555555
+  > unit var-lib-rancher.mount 0000555555555555555555555555555555555555555555555555555555555555
 EOF
 }
 
@@ -121,8 +189,9 @@ EOF
   compare
 
   assert_failure 3
+  refute_output
   assert_stderr - << 'EOF'
-held: the new system changes boot or access to the host (< running, > new):
+held: the new system changes boot, storage or access on the host (< running, > new):
   < unit nftables.service 4444444444444444444444444444444444444444444444444444444444444444
   > unit nftables.service 9999444444444444444444444444444444444444444444444444444444444444
 EOF
@@ -136,8 +205,9 @@ EOF
   compare
 
   assert_failure 3
+  refute_output
   assert_stderr - << 'EOF'
-held: the new system changes boot or access to the host (< running, > new):
+held: the new system changes boot, storage or access on the host (< running, > new):
   < file ssh/sshd_config 1111111111111111111111111111111111111111111111111111111111111111
   > file ssh/sshd_config 8888111111111111111111111111111111111111111111111111111111111111
   < unit tailscaled.service 3333333333333333333333333333333333333333333333333333333333333333
@@ -155,23 +225,10 @@ EOF
   compare
 
   assert_failure 3
+  refute_output
   assert_stderr - << 'EOF'
-held: the new system changes boot or access to the host (< running, > new):
+held: the new system changes boot, storage or access on the host (< running, > new):
   > file ssh/authorized_keys.d/root 6666666666666666666666666666666666666666666666666666666666666666
-EOF
-}
-
-@test "it holds a change to any unit the manifest lists, as the manifest lists only access units" {
-  setup_test "$tree"
-  sed 's|^unit model-gateway.service 5555|unit model-gateway.service 0000|' "$tree/running" > "$tree/new"
-
-  compare
-
-  assert_failure 3
-  assert_stderr - << 'EOF'
-held: the new system changes boot or access to the host (< running, > new):
-  < unit model-gateway.service 5555555555555555555555555555555555555555555555555555555555555555
-  > unit model-gateway.service 0000555555555555555555555555555555555555555555555555555555555555
 EOF
 }
 
@@ -186,6 +243,54 @@ EOF
   assert_stderr "held: $tree/new has no \"unit sshd.service\" line, so the switch cannot compare the systems"
 }
 
+@test "it holds a manifest that lacks the mount table" {
+  setup_test "$tree"
+  grep -v '^file fstab' "$tree/running" > "$tree/new"
+
+  compare
+
+  assert_failure 3
+  refute_output
+  assert_stderr "held: $tree/new has no \"file fstab\" line, so the switch cannot compare the systems"
+}
+
+@test "it holds two manifests that both carry an empty kernel" {
+  setup_test "$tree"
+  sed -i 's|^kernel .*|kernel |' "$tree/running"
+  cp "$tree/running" "$tree/new"
+
+  compare
+
+  assert_failure 3
+  refute_output
+  assert_stderr "held: $tree/running has a line of no form the switch knows, so it cannot compare the systems: \"kernel \""
+}
+
+@test "it holds a hash that is not a sha256" {
+  setup_test "$tree"
+  sed 's|^unit sshd.service .*|unit sshd.service 2222|' "$tree/running" > "$tree/new"
+
+  compare
+
+  assert_failure 3
+  refute_output
+  assert_stderr "held: $tree/new has a line of no form the switch knows, so it cannot compare the systems: \"unit sshd.service 2222\""
+}
+
+@test "it holds a manifest that names the kernel twice" {
+  setup_test "$tree"
+  {
+    cat "$tree/running"
+    echo 'kernel /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-linux-6.19/bzImage'
+  } > "$tree/new"
+
+  compare
+
+  assert_failure 3
+  refute_output
+  assert_stderr "held: $tree/new has 2 \"kernel\" lines, not one, so the switch cannot compare the systems"
+}
+
 @test "it holds an empty manifest" {
   setup_test "$tree"
   : > "$tree/new"
@@ -193,6 +298,7 @@ EOF
   compare
 
   assert_failure 3
+  refute_output
   assert_stderr "held: $tree/new holds no manifest, so the switch cannot compare the systems"
 }
 
@@ -202,7 +308,24 @@ EOF
   compare
 
   assert_failure 3
+  refute_output
   assert_stderr "held: $tree/new holds no manifest, so the switch cannot compare the systems"
+}
+
+@test "it holds a manifest file it cannot read" {
+  setup_test "$tree"
+  cp "$tree/running" "$tree/new"
+  chmod 000 "$tree/new"
+
+  run --separate-stderr run_with_file_modes env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" \
+    bash "$script" "$tree/running" "$tree/new"
+
+  assert_failure 3
+  refute_output
+  assert_stderr - << EOF
+cat: $tree/new: Permission denied
+held: $tree/new cannot be read, so the switch cannot compare the systems
+EOF
 }
 
 @test "it fails with a usage error when it gets one argument" {
@@ -210,5 +333,6 @@ EOF
 
   run -2 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" "$tree/running"
 
+  refute_output
   assert_stderr 'usage: compare-system-manifests.sh <running manifest> <new manifest>'
 }

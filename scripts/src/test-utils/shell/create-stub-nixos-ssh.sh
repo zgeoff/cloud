@@ -195,7 +195,10 @@ case "${*:4}" in
 kernel /nix/store/kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk-linux-6.18/bzImage
 initrd /nix/store/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii-initrd/initrd
 kernel-params init=/nix/store/system/init console=ttyS0
-nr-hugepages 
+nr-hugepages none
+bootloader /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-install-systemd-boot.sh
+activate 1111111111111111111111111111111111111111111111111111111111111111
+file fstab 5555555555555555555555555555555555555555555555555555555555555555
 unit sshd.service 2222222222222222222222222222222222222222222222222222222222222222
 unit tailscaled.service 3333333333333333333333333333333333333333333333333333333333333333
 unit nftables.service 4444444444444444444444444444444444444444444444444444444444444444
