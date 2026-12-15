@@ -5,6 +5,13 @@
 #   bash scripts/switch-geoffcloud.sh               # build, then switch
 #   bash scripts/switch-geoffcloud.sh --build-only  # build and print the system path
 #   bash scripts/switch-geoffcloud.sh --stop-ordinary-page-imps  # the hugetlb pool's window
+#   bash scripts/switch-geoffcloud.sh --unattended <revision> <deployed/host commit>  # the Main run's
+#
+# The first three are the operator's switch, from a clean checkout of main, as the paragraphs below
+# say. --unattended is the switch-host job's of the Main workflow, which runs it on a checkout of the
+# commit the run tested. It switches only a change that interrupts nothing the owner must see, and
+# otherwise holds: it prints "held: <why>" on stderr and exits 3, with the profile untouched. See
+# the unattended switch paragraph below.
 #
 # Before the build, and again before the activation, it compares the commit with what runs in the
 # cluster: the atc daemon pin against each running atc gateway pod's atc major, since atc breaks its
@@ -29,6 +36,17 @@
 # Once every check after the activation passes, it moves origin's deployed/host tag to the switched
 # commit, so a change that reaches the host only through a switch counts as shipped once the host
 # runs it. A failed switch leaves the tag where it was.
+# The unattended switch takes the commit to build and the commit the deployed/host tag held when
+# the job started. It builds from the same `git archive` snapshot, and it turns every warning above
+# into a hold, and holds further when: the commits since the host's commit move the imp pin or touch
+# the disk layout (check-switch-sources.sh), the root file system has less free space than the
+# closure needs, the copied system's dry-activate output cannot be read or would stop or restart a
+# unit outside the allowlist (check-switch-plan.sh), or the new system differs from the running one
+# in kernel, initrd, kernel parameters, huge page pool, sshd, Tailscale or nftables
+# (compare-system-manifests.sh). It never stops guests, and it never moves the tag: the job does,
+# with the deploy tag app's token. Every switch, the operator's included, activates under a
+# host-side lock (host/activate-system.sh), and the unattended one refuses when the host records
+# another commit for its running system than the tag held. A failed activation alerts from the host.
 # The switch runs only after the build exits 0: a failed build stops the script before anything
 # reaches the host. The build reads a `git archive` snapshot of the checked commit, not the working
 # tree, so an edit made while the script runs changes nothing. The snapshot's root is the flake's
@@ -42,24 +60,40 @@ source "$(dirname "${BASH_SOURCE[0]}")/nix-image.sh"
 
 mode=switch
 stop_ordinary_page_imps=
+unattended=
+revision=
+recorded_commit=
 host="${GEOFFCLOUD_HOST:-root@geoffcloud}"
+usage="usage: switch-geoffcloud.sh [--build-only | --stop-ordinary-page-imps | --unattended <revision> <deployed/host commit>]"
 
 case "${1:-switch}" in
   switch) ;;
   --build-only) mode=--build-only ;;
   --stop-ordinary-page-imps) stop_ordinary_page_imps=1 ;;
+  --unattended)
+    if [ "$#" != 3 ] || [ -z "$2" ] || [ -z "$3" ]; then
+      echo "$usage" >&2
+      exit 2
+    fi
+    unattended=1
+    revision="$2"
+    recorded_commit="$3"
+    ;;
   *)
-    echo "usage: switch-geoffcloud.sh [--build-only | --stop-ordinary-page-imps]" >&2
+    echo "$usage" >&2
     exit 2
     ;;
 esac
+
+# the status of a held unattended switch, which the job tells from a failed one
+held_status=3
 
 repo="$(git rev-parse --show-toplevel)"
 snapshot="$(mktemp -d)"
 
 # the archive and a check's captured stderr sit beside the snapshot, so neither reaches the build
 teardown() {
-  rm -rf "$snapshot" "$snapshot.tar" "$snapshot.said"
+  rm -rf "$snapshot" "$snapshot.tar" "$snapshot.said" "$snapshot.running" "$snapshot.new"
 }
 trap teardown EXIT
 
@@ -89,6 +123,22 @@ require_clean_main() {
   verified_commit="$head"
 }
 
+# Sets verified_commit for the unattended switch: the commit the Main run tested, which must be on
+# origin/main and a descendant of the commit that deployed/host held when the job started, so that
+# the switch only moves the host forward. A commit off main is a failure (exit 1). A tag that is no
+# ancestor of the commit holds, because the owner must say what the host runs.
+require_unattended_revision() {
+  git -C "$repo" cat-file -e "$revision^{commit}"
+  if ! git -C "$repo" merge-base --is-ancestor "$revision" origin/main; then
+    echo "$revision is not on main" >&2
+    exit 1
+  fi
+  if ! git -C "$repo" merge-base --is-ancestor "$recorded_commit" "$revision"; then
+    hold "deployed/host at $recorded_commit is not an ancestor of $revision, so the switch cannot say what the host runs"
+  fi
+  verified_commit="$revision"
+}
+
 # warn_on_failure <command…>: runs one of the checks before the activation, with its stdout
 # passed through. When the check fails, it prints what the check said on stderr as
 # "warning: <what it said>; switching anyway" and returns 0, so the switch goes on; a check that
@@ -104,6 +154,43 @@ warn_on_failure() {
     return 0
   fi
   printf 'warning: %s; switching anyway\n' "${said:-$* exited $status}" >&2
+}
+
+# hold <why>: ends an unattended switch that must not go on. It prints why on stderr, with the
+# profile untouched, and exits with the held status, which the job tells from a failure.
+hold() {
+  printf 'held: %s\n' "$1" >&2
+  exit "$held_status"
+}
+
+# hold_on_failure <command…>: the unattended counterpart of warn_on_failure. A check that fails
+# holds the switch with what the check said, or its exit code when it said nothing, so a check that
+# cannot read what it compares holds as well.
+hold_on_failure() {
+  local said status=0
+  "$@" 2> "$snapshot.said" || status=$?
+  said="$(tr -d '\r' < "$snapshot.said")"
+  rm -f "$snapshot.said"
+  if [ "$status" = 0 ]; then
+    if [ -n "$said" ]; then printf '%s\n' "$said" >&2; fi
+    return 0
+  fi
+  # a check of this repo that holds says "held: …" itself
+  if [[ "$said" == "held: "* ]]; then
+    printf '%s\n' "$said" >&2
+    exit "$held_status"
+  fi
+  hold "${said:-$* exited $status}"
+}
+
+# check_compatibility <command…>: runs a check that warns in an operator's switch and holds in an
+# unattended one
+check_compatibility() {
+  if [ -n "$unattended" ]; then
+    hold_on_failure "$@"
+  else
+    warn_on_failure "$@"
+  fi
 }
 
 # The running atc gateway dials the host's atc daemon, so an atc daemon pin of another atc major
@@ -136,13 +223,12 @@ check_nixie_impd_major() {
     "$snapshot/nixos/hosts/geoffcloud/configuration.nix" $images
 }
 
-# A k3s restart can keep nixie down for minutes, so the switch asks the copied system which units
-# its activation would stop or restart, and warns when k3s.service is one of them
-# (scripts/check-k3s-restart.sh). It runs switch-to-configuration dry-activate as nixos-rebuild
+# read_dry_activate: asks the copied system which units its activation would stop or restart, and
+# prints the plan on stdout. It runs switch-to-configuration dry-activate as nixos-rebuild
 # dry-activate does (nix.py: switch_to_configuration), which changes nothing on the host and
-# prints its lists on stderr. An ssh or dry-activate failure returns its output and exit code, so
-# warn_on_failure names it rather than reading it as no restart.
-check_k3s_restart() {
+# prints its lists on stderr. An ssh or dry-activate failure prints its output on stderr and
+# returns its exit code, so a caller names it rather than reads it as no restart.
+read_dry_activate() {
   local plan status=0
   plan="$(ssh -o BatchMode=yes "$host" "NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E LOCALE_ARCHIVE \
     -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK --collect --no-ask-password --wait --pipe --quiet \
@@ -152,11 +238,67 @@ check_k3s_restart() {
     printf '%s\n' "$plan" >&2
     return "$status"
   fi
+  printf '%s\n' "$plan"
+}
+
+# A k3s restart can keep nixie down for minutes, so the operator's switch warns when the plan's
+# stop or restart lists hold k3s.service (scripts/check-k3s-restart.sh).
+check_k3s_restart() {
+  local plan
+  plan="$(read_dry_activate)" || return
   bash "$(dirname "${BASH_SOURCE[0]}")/check-k3s-restart.sh" <<< "$plan"
 }
 
+# The unattended switch holds on any unit outside the allowlist, k3s among them
+# (scripts/check-switch-plan.sh), before it sets the profile.
+check_switch_plan() {
+  local plan
+  plan="$(read_dry_activate)" || return
+  bash "$(dirname "${BASH_SOURCE[0]}")/check-switch-plan.sh" <<< "$plan"
+}
+
+# The unattended switch holds on a new kernel, initrd, kernel parameters, huge page pool, or any
+# change to what decides access to the host, even one that restarts no unit
+# (scripts/compare-system-manifests.sh). host/read-system-manifest.sh runs on the host as root and
+# arrives on ssh's stdin. The new system's manifest is read after the copy, from the copied path.
+check_system_manifests() {
+  local script
+  script="$(dirname "${BASH_SOURCE[0]}")/host/read-system-manifest.sh"
+  ssh -o BatchMode=yes "$host" "bash -s -- /run/current-system" < "$script" > "$snapshot.running" || return
+  ssh -o BatchMode=yes "$host" "bash -s -- '$built'" < "$script" > "$snapshot.new" || return
+  bash "$(dirname "${BASH_SOURCE[0]}")/compare-system-manifests.sh" "$snapshot.running" "$snapshot.new"
+}
+
+# The copy adds at most the closure to the host's root file system, and the activation then writes
+# the generation's boot files and the journal. The floor is the closure's size plus 2 GiB for those,
+# so a copy never fills the disk that sshd and the journal need. `nix path-info -S` prints the path, a
+# tab and the closure's bytes padded with spaces to 11 columns, as the pinned image's nix 2.35.2
+# printed it on 2026-12-16.
+check_free_space() {
+  local closure free headroom=$((2 * 1024 * 1024 * 1024))
+  closure="$(docker run --rm --network host -v geoffcloud-nix-store:/nix "$NIX_IMAGE" nix \
+    --extra-experimental-features "nix-command flakes" path-info -S "$built" | cut -f2 | tr -d ' ')" || return
+  if [[ ! "$closure" =~ ^[0-9]+$ ]]; then
+    echo "nix path-info printed no closure size: $closure" >&2
+    return 1
+  fi
+  free="$(ssh -o BatchMode=yes "$host" "df -B1 --output=avail /" | tail -n 1 | tr -d ' ')" || return
+  if [[ ! "$free" =~ ^[0-9]+$ ]]; then
+    echo "df printed no free space: $free" >&2
+    return 1
+  fi
+  if [ "$free" -lt $((closure + headroom)) ]; then
+    echo "the host's root file system has $free bytes free, less than the closure's $closure bytes and 2 GiB of headroom" >&2
+    return 1
+  fi
+}
+
 verified_commit=""
-require_clean_main
+if [ -n "$unattended" ]; then
+  require_unattended_revision
+else
+  require_clean_main
+fi
 commit="$verified_commit"
 git -C "$repo" archive -o "$snapshot.tar" "$commit"
 tar -x -f "$snapshot.tar" -C "$snapshot"
@@ -164,10 +306,14 @@ rm -f "$snapshot.tar"
 
 # --build-only reaches no host, so it runs none of the checks
 if [[ "$mode" == switch ]]; then
-  warn_on_failure check_gateway_major
-  warn_on_failure check_nixie_impd_major
+  # what the owner prepares by hand before a switch (imp's pin, the disk layout), read from git
+  if [ -n "$unattended" ]; then
+    hold_on_failure bash "$(dirname "${BASH_SOURCE[0]}")/check-switch-sources.sh" "$recorded_commit" "$commit"
+  fi
+  check_compatibility check_gateway_major
+  check_compatibility check_nixie_impd_major
   # both pins come from the snapshot, which the copy cannot change, so this check runs once
-  warn_on_failure bash "$(dirname "${BASH_SOURCE[0]}")/check-atc-secret-kinds.sh" \
+  check_compatibility bash "$(dirname "${BASH_SOURCE[0]}")/check-atc-secret-kinds.sh" \
     "$snapshot/nixos/hosts/geoffcloud/configuration.nix" "$snapshot/nixos/packages/atc.nix"
 fi
 echo "== build ${commit:0:7}"
@@ -187,32 +333,48 @@ if [[ "$mode" == --build-only ]]; then
   exit 0
 fi
 
+# before the copy, so a full disk holds the switch before anything reaches the host
+if [ -n "$unattended" ]; then
+  hold_on_failure check_free_space
+fi
 echo "== copy to $host"
+# the image's own ssh, which nix copy runs: nothing is fetched at run time, so the copy runs only
+# what the pinned image holds. The image holds OpenSSH (10.3p1 in nixos/nix 2.35.2, checked
+# 2026-12-16 with `ssh -V` in the container).
 docker run --rm --network host -v geoffcloud-nix-store:/nix \
   -v ~/.ssh/known_hosts:/root/.ssh/known_hosts:ro -e NIX_SSHOPTS="-o BatchMode=yes" \
-  "$NIX_IMAGE" nix --extra-experimental-features "nix-command flakes" shell nixpkgs#openssh \
-  -c nix --extra-experimental-features nix-command copy --to "ssh://$host" "$built"
+  "$NIX_IMAGE" nix --extra-experimental-features nix-command copy --to "ssh://$host" "$built"
 
-warn_on_failure check_k3s_restart
+if [ -n "$unattended" ]; then
+  hold_on_failure check_switch_plan
+  hold_on_failure check_system_manifests
+else
+  warn_on_failure check_k3s_restart
+fi
 
 # as nixos-rebuild 26.11 (nix.py: set_profile, switch_to_configuration): the profile first, so a
 # boot after a failed activation still picks the new system, then switch-to-configuration in its
 # own unit, so it survives a dropped SSH. Between
 # them it records which commit the system was built from, which the host's build lag check
-# (nixos/modules/host-build-lag.sh) reads, because the store path does not hold the commit.
-warn_on_failure check_gateway_major
-warn_on_failure check_nixie_impd_major
+# (nixos/modules/host-build-lag.sh) reads, because the store path does not hold the commit. All of
+# it runs under the host's switch lock (host/activate-system.sh), which the unattended switch gives
+# the commit that deployed/host held at the start to compare with what the host records.
+check_compatibility check_gateway_major
+check_compatibility check_nixie_impd_major
 # before the activation reserves the pool, so a pool that comes up short leaves no guest running
 # on ordinary pages beside it
 if [ -n "$stop_ordinary_page_imps" ]; then
   bash "$(dirname "${BASH_SOURCE[0]}")/stop-ordinary-page-imps.sh" "$host"
 fi
 echo "== switch $host"
-ssh -o BatchMode=yes "$host" "nix-env -p /nix/var/nix/profiles/system --set '$built' \
-  && mkdir -p /var/lib/host-build-lag && echo '$commit $built' >> /var/lib/host-build-lag/switches \
-  && NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER \
-    -E NIXOS_NO_CHECK --collect --no-ask-password --wait --pipe --quiet \
-    --service-type=exec --unit=switch-geoffcloud '$built/bin/switch-to-configuration' switch"
+# The script travels on ssh's stdin, which the host's shell reads whole before systemd-run starts,
+# so a lost connection leaves the unit to finish. PATH reaches the unit, which runs nix-env and
+# flock. OnFailure runs the alert, which reaches the owner when the runner is gone.
+ssh -o BatchMode=yes "$host" "NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE \
+  -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK --collect --no-ask-password --wait --pipe --quiet \
+  --service-type=exec --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service \
+  bash -c \"\$(cat)\" activate-system '$built' '$commit' '$recorded_commit'" \
+  < "$(dirname "${BASH_SOURCE[0]}")/host/activate-system.sh"
 
 current="$(ssh -o BatchMode=yes "$host" readlink /run/current-system)"
 if [[ "$current" != "$built" ]]; then
@@ -224,6 +386,12 @@ ssh -o BatchMode=yes "$host" systemctl --failed --no-legend --plain
 bash "$(dirname "${BASH_SOURCE[0]}")/check-nixie-ready.sh" "$host"
 bash "$(dirname "${BASH_SOURCE[0]}")/check-impd-artifacts.sh" "$host"
 bash "$(dirname "${BASH_SOURCE[0]}")/check-hugetlb-pool.sh" "$host"
+
+if [ -n "$unattended" ]; then
+  # the job moves the tag, with the deploy tag app's token and a lease on the value it read
+  echo "== $host runs ${commit:0:7}"
+  exit 0
+fi
 
 # The tag records the commit the host runs, and the last activation decides that, so the push forces
 # the tag even when an earlier switch left it on a later commit. A failed push fails the switch with

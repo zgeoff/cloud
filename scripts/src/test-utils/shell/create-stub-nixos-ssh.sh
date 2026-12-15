@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # create_stub_nixos_ssh <bin>: writes <bin>/ssh, a stand-in for ssh to the NixOS host that
 # switch-geoffcloud.sh switches. It logs each call's argv as a JSON line to STUB_LOG and
-# answers the twelve remote commands the switch runs:
+# answers the seventeen remote commands the switch runs:
 #
 # - the kubectl query for the atc gateway pods' images: prints STUB_GATEWAY_IMAGES (images
 #   separated by spaces, as jsonpath joins an `[*]` list) with no newline, as kubectl's jsonpath
@@ -22,12 +22,27 @@
 #   when that is unset, the one line a dry-activate with no unit to change prints, then exits 0;
 #   or with STUB_DRY_ACTIVATE_LOCKED fails as switch-to-configuration-ng does while another
 #   switch holds its lock: "Could not acquire lock" on stderr and exit 11;
-# - the profile set, the switch record and switch-to-configuration: prints nothing, or with
+# - the activation, the systemd-run of host/activate-system.sh under the unit switch-geoffcloud,
+#   whose script arrives on stdin and is saved to STUB_LOG with ".activate" appended: prints
+#   nothing, or with STUB_ACTIVATE_REFUSED (the exit status, 70 for a stale record and 75 for a
+#   held lock) fails as that script does, with its "refused: …" line on stderr, or with
 #   STUB_ACTIVATE_FAILED_UNITS (unit names separated by spaces) fails as
 #   switch-to-configuration-ng does when units failed: "warning: the following units
 #   failed: <units>" on stderr, the units sorted by their lower-case names and joined with
 #   ", "; then STUB_ACTIVATE_STATUS, the `systemctl status` text of those units, on stdout,
 #   when set; then exit 4, which systemd-run --wait --pipe passes back;
+# - `bash -s -- <system>`, host/read-system-manifest.sh on stdin: prints the file that
+#   STUB_MANIFEST_RUNNING names for /run/current-system and STUB_MANIFEST_NEW for a store path,
+#   and one default manifest for either when it is unset, or with STUB_MANIFEST_FAILED fails as
+#   the script does for a path that is no system: "read-system-manifest: no NixOS system at
+#   '<path>'" on stderr and exit 1;
+# - `true`, the access check of check-switch-access.sh: prints nothing, or with
+#   STUB_ACCESS_DENIED fails as OpenSSH does for a host that refuses the key:
+#   "<destination>: Permission denied (publickey)." on stderr and exit 255, the form of the fatal
+#   that OpenSSH's sshconnect2.c prints, "%s@%s: Permission denied (%s).", with the host's name;
+#   not run against a real sshd;
+# - `df -B1 --output=avail /`: prints df's "Avail" header line, then STUB_ROOT_FREE, the free
+#   bytes, and 107374182400 when that is unset;
 # - `readlink /run/current-system`: prints STUB_CURRENT, or with STUB_SSH_DROP_AT_READLINK
 #   drops the connection as OpenSSH reports a closed session (exit 255);
 # - `systemctl --failed --no-legend --plain`: prints STUB_FAILED_UNITS, or with
@@ -150,7 +165,12 @@ case "${*:4}" in
     fi
     printf '%s\n' "${STUB_DRY_ACTIVATE:-would activate the configuration...}" >&2
     ;;
-  "nix-env -p /nix/var/nix/profiles/system --set "*"/bin/switch-to-configuration' switch")
+  "NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH "*"--unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service"*)
+    cat > "$STUB_LOG.activate"
+    if [ -n "${STUB_ACTIVATE_REFUSED:-}" ]; then
+      echo "refused: the host rejected the switch" >&2
+      exit "$STUB_ACTIVATE_REFUSED"
+    fi
     if [ -n "${STUB_ACTIVATE_FAILED_UNITS:-}" ]; then
       read -ra failed <<< "$STUB_ACTIVATE_FAILED_UNITS"
       sorted="$(for unit in "${failed[@]}"; do printf '%s\t%s\n' "${unit,,}" "$unit"; done |
@@ -159,6 +179,37 @@ case "${*:4}" in
       if [ -n "${STUB_ACTIVATE_STATUS:-}" ]; then printf '%s\n' "$STUB_ACTIVATE_STATUS"; fi
       exit 4
     fi
+    ;;
+  "bash -s -- /run/current-system"|"bash -s -- '/nix/store/"*"'")
+    cat > /dev/null
+    if [ -n "${STUB_MANIFEST_FAILED:-}" ]; then
+      system="${4##* }"
+      echo "read-system-manifest: no NixOS system at '${system//\'/}'" >&2
+      exit 1
+    fi
+    if [ "${*:4}" = "bash -s -- /run/current-system" ]; then manifest="${STUB_MANIFEST_RUNNING:-}"; else manifest="${STUB_MANIFEST_NEW:-}"; fi
+    if [ -n "$manifest" ]; then
+      cat "$manifest"
+    else
+      cat << 'MANIFEST'
+kernel /nix/store/kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk-linux-6.18/bzImage
+initrd /nix/store/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii-initrd/initrd
+kernel-params init=/nix/store/system/init console=ttyS0
+nr-hugepages 
+unit sshd.service 2222222222222222222222222222222222222222222222222222222222222222
+unit tailscaled.service 3333333333333333333333333333333333333333333333333333333333333333
+unit nftables.service 4444444444444444444444444444444444444444444444444444444444444444
+MANIFEST
+    fi
+    ;;
+  "true")
+    if [ -n "${STUB_ACCESS_DENIED:-}" ]; then
+      echo "$3: Permission denied (publickey)." >&2
+      exit 255
+    fi
+    ;;
+  "df -B1 --output=avail /")
+    printf 'Avail\n%s\n' "${STUB_ROOT_FREE:-107374182400}"
     ;;
   "readlink /run/current-system")
     if [ -n "${STUB_SSH_DROP_AT_READLINK:-}" ]; then

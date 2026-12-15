@@ -37,7 +37,7 @@ teardown() {
     OUTCOME= HOST_HELD=true REVISION=2222222222222222222222222222222222222222 \
     bash "$script"
 
-  assert_output '::error::The apply of revision 2222222222222222222222222222222222222222 is held until the host is switched, so prod is behind main. Follow docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch.'
+  assert_output '::error::Revision 2222222222222222222222222222222222222222 is held until the host is switched, so prod is behind main. Follow docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch.'
   refute_stderr
 }
 

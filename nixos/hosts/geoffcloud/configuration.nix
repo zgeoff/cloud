@@ -74,6 +74,12 @@ in
     enable = true;
     credentialsFile = "/var/lib/tank-cloud/host-secrets/drift-check/credentials";
   };
+  # the alert of a switch whose activation failed (scripts/host/activate-system.sh), through the
+  # drift check's webhook, so the owner hears of it when the runner that started the switch is gone
+  services.switch-alert = {
+    enable = true;
+    inherit (config.services.drift-check) credentialsFile;
+  };
   networking.hostName = "geoffcloud";
   # ZFS host ID: the one imp's pool was created under on Ubuntu (/etc/hostid),
   # so NixOS imports tank without -f

@@ -192,7 +192,7 @@ arrange_infra_and_host_change() {
   git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
 }
 
-@test "it holds the apply when a host input after deployed host needs a switch first" {
+@test "it holds the run when a host input after deployed host needs a switch first" {
   local first head
   arrange_infra_and_host_change nixos/modules/model-gateway.nix
   first="$(git -C "$tree/repo" rev-parse deployed/host)"
@@ -201,8 +201,8 @@ arrange_infra_and_host_change() {
   run_script "$head"
   assert_success
   assert_output - << EOF
-::error::deployed/host at $first lacks a host input that $head changes, so the apply is held until the host is switched: docs/runbooks/host-switches.md.
-deployed/host at $first lacks a host input that $head changes, so the apply is held until the host is switched: docs/runbooks/host-switches.md.
+::error::deployed/host at $first lacks a host input that $head changes, so the run is held until the host is switched: docs/runbooks/host-switches.md.
+deployed/host at $first lacks a host input that $head changes, so the run is held until the host is switched: docs/runbooks/host-switches.md.
 EOF
   refute_stderr
   run -0 diff - "$tree/output" << EOF
@@ -210,7 +210,34 @@ apply=false
 revision=$head
 host_held=true
 EOF
-  run -0 diff - "$tree/summary" <<< "deployed/host at $first lacks a host input that $head changes, so the apply is held until the host is switched: docs/runbooks/host-switches.md."
+  run -0 diff - "$tree/summary" <<< "deployed/host at $first lacks a host input that $head changes, so the run is held until the host is switched: docs/runbooks/host-switches.md."
+}
+
+@test "it holds a run that changes no pulumi input while a held switch leaves the host behind" {
+  local first head
+  setup_test "$tree"
+  git -C "$tree/repo" tag deployed/prod
+  git -C "$tree/repo" tag deployed/host
+  first="$(git -C "$tree/repo" rev-parse HEAD)"
+  mkdir -p "$tree/repo/nixos/modules" "$tree/repo/docs"
+  echo '{ }' > "$tree/repo/nixos/modules/model-gateway.nix"
+  git -C "$tree/repo" add -A
+  git -C "$tree/repo" commit -qm 'add a gateway route'
+  echo notes > "$tree/repo/docs/notes.md"
+  git -C "$tree/repo" add -A
+  git -C "$tree/repo" commit -qm 'change the docs'
+  head="$(git -C "$tree/repo" rev-parse HEAD)"
+  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
+  host_switch_enabled=true
+
+  run_script "$head"
+  assert_success
+  run -0 diff - "$tree/output" << EOF
+apply=false
+revision=$head
+host_held=true
+EOF
+  run -0 grep -c "deployed/host at $first lacks a host input that $head changes" "$tree/summary"
 }
 
 @test "it applies when deployed host already holds the revision with a host input" {
@@ -259,7 +286,7 @@ host_held=false
 EOF
 }
 
-@test "it holds the apply when deployed host is no ancestor of the revision" {
+@test "it holds the run when deployed host is no ancestor of the revision" {
   local head side
   arrange_infra_and_host_change ''
   git -C "$tree/repo" checkout -q -b side deployed/prod
@@ -271,8 +298,8 @@ EOF
   run_script "$head"
   assert_success
   assert_output - << EOF
-::error::deployed/host at $side is not an ancestor of $head, so the host may run something else; the apply is held. Switch the host by hand: docs/runbooks/host-switches.md.
-deployed/host at $side is not an ancestor of $head, so the host may run something else; the apply is held. Switch the host by hand: docs/runbooks/host-switches.md.
+::error::deployed/host at $side is not an ancestor of $head, so the host may run something else; the run is held. Switch the host by hand: docs/runbooks/host-switches.md.
+deployed/host at $side is not an ancestor of $head, so the host may run something else; the run is held. Switch the host by hand: docs/runbooks/host-switches.md.
 EOF
   run -0 diff - "$tree/output" << EOF
 apply=false

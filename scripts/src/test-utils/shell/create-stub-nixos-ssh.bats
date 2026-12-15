@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # bats file_tags=suite:scripts
-# Test for create-stub-nixos-ssh.sh: the ssh stand-in logs every call, answers the twelve
+# Test for create-stub-nixos-ssh.sh: the ssh stand-in logs every call, answers the seventeen
 # remote commands of a switch, fails closed on anything else, and hands a loopback call to
 # the real ssh when asked. The pass-through case pins what the switch suite assumes about
 # the real ssh: a refused connection exits 255 with "ssh: connect to host … port …:
@@ -24,6 +24,9 @@ setup() {
   # fixed, so the modes the cases assert do not depend on the caller's umask
   umask 022
   tree="$BATS_TEST_TMPDIR"
+  # the activation the switch sends: the script arrives on stdin, so the command holds only its arguments
+  activate_command="NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c \"\$(cat)\" activate-system '/nix/store/x' 'abc' ''"
+  activate_call="$(jq -cn --arg command "$activate_command" '["ssh","-o","BatchMode=yes","root@geoffcloud",$command]')"
 }
 
 teardown() {
@@ -41,17 +44,16 @@ setup_test() {
   require_remote_tool_stubs "$tree/bin"
 }
 
-@test "it answers the switch with nothing" {
+@test "it answers the activation with nothing and keeps the script it got on stdin" {
   setup_test "$tree"
 
   run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" ssh -o BatchMode=yes root@geoffcloud \
-    "nix-env -p /nix/var/nix/profiles/system --set '/nix/store/x' && systemd-run '/nix/store/x/bin/switch-to-configuration' switch"
+    "$activate_command" <<< "echo activate"
 
   refute_output
   refute_stderr
-  diff - "$tree/calls" << 'CALLS'
-["ssh","-o","BatchMode=yes","root@geoffcloud","nix-env -p /nix/var/nix/profiles/system --set '/nix/store/x' && systemd-run '/nix/store/x/bin/switch-to-configuration' switch"]
-CALLS
+  diff - "$tree/calls" <<< "$activate_call"
+  diff - "$tree/calls.activate" <<< "echo activate"
 }
 
 @test "it prints the named unit lists on stderr for the dry activate" {
@@ -107,16 +109,111 @@ CALLS
     STUB_ACTIVATE_FAILED_UNITS="zram.service Atc-daemon.service alloy.service" \
     STUB_ACTIVATE_STATUS=$'× alloy.service - Alloy\n     Active: failed (Result: exit-code)' \
     ssh -o BatchMode=yes root@geoffcloud \
-    "nix-env -p /nix/var/nix/profiles/system --set '/nix/store/x' && systemd-run '/nix/store/x/bin/switch-to-configuration' switch"
+    "$activate_command" <<< "echo activate"
 
   assert_output - << 'OUT'
 × alloy.service - Alloy
      Active: failed (Result: exit-code)
 OUT
   assert_stderr 'warning: the following units failed: alloy.service, Atc-daemon.service, zram.service'
+  diff - "$tree/calls" <<< "$activate_call"
+}
+
+@test "it refuses the activation with the named status and keeps the script" {
+  setup_test "$tree"
+
+  run -70 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_ACTIVATE_REFUSED=70 ssh -o BatchMode=yes root@geoffcloud "$activate_command" <<< "echo activate"
+
+  refute_output
+  assert_stderr 'refused: the host rejected the switch'
+}
+
+@test "it prints one default manifest for the running system and for a store path" {
+  setup_test "$tree"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    ssh -o BatchMode=yes root@geoffcloud "bash -s -- /run/current-system" <<< "echo manifest"
+  running="$output"
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    ssh -o BatchMode=yes root@geoffcloud "bash -s -- '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test'" <<< "echo manifest"
+
+  refute_stderr
+  [ "$output" = "$running" ]
+  assert_output --partial 'unit sshd.service 2222'
+}
+
+@test "it prints the named manifest for each system" {
+  setup_test "$tree"
+  echo 'kernel /running' > "$tree/running"
+  echo 'kernel /new' > "$tree/new"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_MANIFEST_RUNNING="$tree/running" STUB_MANIFEST_NEW="$tree/new" \
+    ssh -o BatchMode=yes root@geoffcloud "bash -s -- /run/current-system" <<< "echo manifest"
+  assert_output 'kernel /running'
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_MANIFEST_RUNNING="$tree/running" STUB_MANIFEST_NEW="$tree/new" \
+    ssh -o BatchMode=yes root@geoffcloud "bash -s -- '/nix/store/x'" <<< "echo manifest"
+  assert_output 'kernel /new'
+}
+
+@test "it fails the manifest as the script does for a path that is no system" {
+  setup_test "$tree"
+
+  run -1 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_MANIFEST_FAILED=1 ssh -o BatchMode=yes root@geoffcloud "bash -s -- /run/current-system" <<< "echo manifest"
+
+  refute_output
+  assert_stderr "read-system-manifest: no NixOS system at '/run/current-system'"
+}
+
+@test "it answers the access check with nothing" {
+  setup_test "$tree"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    ssh -o BatchMode=yes root@geoffcloud true
+
+  refute_output
+  refute_stderr
   diff - "$tree/calls" << 'CALLS'
-["ssh","-o","BatchMode=yes","root@geoffcloud","nix-env -p /nix/var/nix/profiles/system --set '/nix/store/x' && systemd-run '/nix/store/x/bin/switch-to-configuration' switch"]
+["ssh","-o","BatchMode=yes","root@geoffcloud","true"]
 CALLS
+}
+
+@test "it fails the access check as openssh does for a refused key" {
+  setup_test "$tree"
+
+  run -255 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_ACCESS_DENIED=1 ssh -o BatchMode=yes root@geoffcloud true
+
+  refute_output
+  assert_stderr 'root@geoffcloud: Permission denied (publickey).'
+}
+
+@test "it prints the named free bytes under df's header" {
+  setup_test "$tree"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_ROOT_FREE=1234 ssh -o BatchMode=yes root@geoffcloud "df -B1 --output=avail /"
+
+  refute_stderr
+  assert_output - << 'OUT'
+Avail
+1234
+OUT
+}
+
+@test "it prints 100 GiB free when no free bytes are named" {
+  setup_test "$tree"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    ssh -o BatchMode=yes root@geoffcloud "df -B1 --output=avail /"
+
+  assert_output - << 'OUT'
+Avail
+107374182400
+OUT
 }
 
 @test "it prints no status text for failed units when none is given" {
@@ -125,13 +222,11 @@ CALLS
   run -4 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
     STUB_ACTIVATE_FAILED_UNITS="alloy.service" \
     ssh -o BatchMode=yes root@geoffcloud \
-    "nix-env -p /nix/var/nix/profiles/system --set '/nix/store/x' && systemd-run '/nix/store/x/bin/switch-to-configuration' switch"
+    "$activate_command" <<< "echo activate"
 
   refute_output
   assert_stderr 'warning: the following units failed: alloy.service'
-  diff - "$tree/calls" << 'CALLS'
-["ssh","-o","BatchMode=yes","root@geoffcloud","nix-env -p /nix/var/nix/profiles/system --set '/nix/store/x' && systemd-run '/nix/store/x/bin/switch-to-configuration' switch"]
-CALLS
+  diff - "$tree/calls" <<< "$activate_call"
 }
 
 @test "it prints the named gateway images without a newline for the kubectl query" {
