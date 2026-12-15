@@ -163,7 +163,7 @@ interface BoxxyConfig {
   readonly impCallers: readonly BoxxyImpCaller[];
 }
 
-export interface BoxxyImpCaller {
+interface BoxxyImpCaller {
   readonly issuer: string;
   readonly id: string;
   readonly caller: string;
