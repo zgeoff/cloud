@@ -26,7 +26,7 @@ let
     address = "10.88.0.1";
     allowedSubnet = "10.88.0.0/16";
   };
-  # the host's two relays, the Connect relay with the label and the values it had as the module's
+  # the host's three relays, the Connect relay with the label and the values it had as the module's
   # only relay
   relays = {
     onepassword-connect-relay = relay // {
@@ -37,6 +37,10 @@ let
     pepys-ingest-relay = relay // {
       port = 18083;
       target = "10.43.82.200:8080";
+    };
+    boxxy-imp-relay = relay // {
+      port = 18084;
+      target = "10.43.0.80:8090";
     };
   };
 
@@ -136,17 +140,18 @@ let
           assert_equal ${lib.escapeShellArg (builtins.toJSON system.config.networking.cloudHost.admissions)} ${
             lib.escapeShellArg (
               builtins.toJSON [
+                (admission 18084)
                 (admission 18081)
                 (admission 18083)
               ]
             )
           }
           # the ports nixos-fw opens on podman0
-          assert_equal ${lib.escapeShellArg (builtins.toJSON system.config.networking.firewall.interfaces.podman0.allowedTCPPorts)} '[18081,18083]'
+          assert_equal ${lib.escapeShellArg (builtins.toJSON system.config.networking.firewall.interfaces.podman0.allowedTCPPorts)} '[18081,18083,18084]'
         '';
     }
     {
-      title = "it gives the pepys ingest relay units of its own, dialing its Service";
+      title = "it gives the pepys ingest and boxxy imp relays units of their own, each dialing its Service";
       script =
         let
           system = buildModuleSystem relayModule {
@@ -164,25 +169,35 @@ let
           ${builtins.toJSON {
             sockets = {
               pepys-ingest-relay = [ "10.88.0.1:18083" ];
+              boxxy-imp-relay = [ "10.88.0.1:18084" ];
             };
             proxies = {
               pepys-ingest-relay = "${proxy} 10.43.82.200:8080";
+              boxxy-imp-relay = "${proxy} 10.43.0.80:8090";
             };
             listens = {
               pepys-ingest-relay = {
                 description = "the relay pepys-ingest-relay's socket on its listen address";
                 after = [ "pepys-ingest-relay.socket" ];
               };
+              boxxy-imp-relay = {
+                description = "the relay boxxy-imp-relay's socket on its listen address";
+                after = [ "boxxy-imp-relay.socket" ];
+              };
             };
           }}
           EOF
           jq -S . > actual <<'EOF'
           ${builtins.toJSON {
-            sockets.pepys-ingest-relay = units.sockets.pepys-ingest-relay.listenStreams;
-            proxies.pepys-ingest-relay = units.services.pepys-ingest-relay.serviceConfig.ExecStart;
-            listens.pepys-ingest-relay = {
-              inherit (units.services.pepys-ingest-relay-listen) description after;
-            };
+            sockets = lib.genAttrs [ "pepys-ingest-relay" "boxxy-imp-relay" ] (
+              name: units.sockets.${name}.listenStreams
+            );
+            proxies = lib.genAttrs [ "pepys-ingest-relay" "boxxy-imp-relay" ] (
+              name: units.services.${name}.serviceConfig.ExecStart
+            );
+            listens = lib.genAttrs [ "pepys-ingest-relay" "boxxy-imp-relay" ] (name: {
+              inherit (units.services."${name}-listen") description after;
+            });
           }}
           EOF
 
@@ -240,6 +255,7 @@ let
           assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} ${
             lib.escapeShellArg (
               builtins.toJSON [
+                "the relay boxxy-imp-relay assumes imp-host on podman0; services.imp.ipv6.enable moves it to br-imphost"
                 "the Connect relay assumes imp-host on podman0; services.imp.ipv6.enable moves it to br-imphost"
                 "the relay pepys-ingest-relay assumes imp-host on podman0; services.imp.ipv6.enable moves it to br-imphost"
               ]

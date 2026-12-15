@@ -1,6 +1,6 @@
 # Relays from imp-host's bridge, Podman's podman0, to Services in k3s. Each instance of
 # services.bridge-relays is one relay: the imp broker in imp-host forwards granted requests for a
-# made-up host name (op-connect.imp.internal, pepys.imp.internal) to the relay's
+# made-up host name (op-connect.imp.internal, pepys.imp.internal, boxxy.imp.internal) to the relay's
 # port on the host's address on the bridge, and the relay dials the Service. imp-forward drops
 # imp-host's traffic to the k3s ranges, so the container cannot reach a Service itself: the host
 # dials its ClusterIP instead, and each Service pins that ClusterIP (infra/cluster/).
