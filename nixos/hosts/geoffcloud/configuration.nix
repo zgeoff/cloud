@@ -1077,6 +1077,21 @@ in
             output = 60;
           };
         };
+        gpt-6-3-astra = openrouter "openai/gpt-6.3-astra" "openai" {
+          input = 8;
+          cache_write = 10;
+          cache_write_1h = 10;
+          cached_input = 0.4;
+          output = 40;
+          long_prompt = {
+            over_tokens = 272000;
+            input = 16;
+            cache_write = 20;
+            cache_write_1h = 20;
+            cached_input = 0.8;
+            output = 60;
+          };
+        };
         gemini-4-hydrogen = openrouter "google/gemini-4-hydrogen" "google-vertex/global" {
           input = 1.5;
           cache_write = 1.5833333333333333;
