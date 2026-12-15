@@ -137,16 +137,17 @@ docs/
   exact store path to the host and activate it. `--build-only` stops after the build.
 - The `switch-host` job of the `Main` workflow switches the host to the revision it applies, before
   the `release` job, when a commit after `deployed/host` touches a host input
-  (`scripts/host-inputs.txt`). It runs `scripts/switch-geoffcloud.sh --unattended`, which holds,
-  with exit 3 and the profile untouched, a switch that could take nixie down, change boot, mounts or
-  access, move the imp pin or needs the owner's judgement. A hold on what the commits change holds
-  every later run until the owner switches by hand. Every switch activates under a host-side lock,
-  which refuses when the host records another commit than `deployed/host` held at the switch's
-  start, and moves the tag with a lease. See `docs/architecture/deployment/host-switches.md`.
+  (`scripts/host-inputs.txt`). It runs `scripts/switch-geoffcloud.sh --unattended`, which holds the
+  switch when it could take nixie down, change boot, mounts or access, or move the imp pin, or when
+  it needs the owner's judgement. A held switch exits 3 and leaves the profile untouched. When the
+  hold is on what the commits change, every later run holds too, until the owner switches by hand.
+  Every switch activates under a lock on the host, and refuses when the host records another commit
+  than `deployed/host` held at the switch's start. Every switch moves the tag with a lease. See
+  `docs/architecture/deployment/host-switches.md`.
 - Never use `nixos-rebuild build`, because the repo mounts read-only. Never switch by hand after a
   failed build, and never re-evaluate the flake to switch.
-- In a switch by hand, the script warns, and switches anyway, in each of these cases. The unattended
-  switch holds in each of them.
+- When you switch by hand, the script warns, and switches anyway, in each of these cases. The
+  `switch-host` job holds in each of them.
   - the commit's atc daemon pin is of another atc major than the running atc gateway's image;
   - the running nixie does not accept the commit's impd major;
   - the commit's impd stores a secret kind its atc daemon pin does not accept;
@@ -173,17 +174,18 @@ docs/
 - The `release` job of the `Main` workflow applies each merged change to a Pulumi input once every
   test job of the run passed on `main`, over whatever the live state holds. See
   `docs/runbooks/prod-apply.md` for its runs. It applies every change, deletes and replacements
-  included, except a change to the tailnet policy, which its guard holds for the owner's review of
-  the diff, and a change that waits on a host switch, as the next bullet says. It runs no drift
-  check, and its apply reverts a change made by hand to a resource the code declares. Make such a
-  change in code. The host's scheduled drift check reports drift, but it skips every Onidel and
-  Kubernetes resource, so nothing reports a hand change to one of those before the apply reverts it.
-- A held or failed `switch-host` job fails the run, and GitHub skips `release`, so nothing applies.
-  Once the host-switch identity is set up, `release` also holds the run itself, and applies nothing,
-  when `deployed/host` lacks a host input of the revision, so an apply never runs against an older
-  host than the revision needs. While the identity is not set up, `release` applies as if no host
-  switch existed. A new nixie model profile, its gateway route and its grant ship in one PR: `Main`
-  switches the host, then applies.
+  included, but holds two kinds. Its guard holds a change to the tailnet policy for the owner's
+  review of the diff, and the job holds a change that waits on a host switch, as the next bullet
+  says. It runs no drift check, and its apply reverts a change made by hand to a resource the code
+  declares. Make such a change in code. The host's scheduled drift check reports drift, but it skips
+  every Onidel and Kubernetes resource, so nothing reports a hand change to one of those before the
+  apply reverts it.
+- When the `switch-host` job holds or fails, it fails the run, and GitHub skips `release`, so
+  nothing applies. Once the host-switch identity is set up, `release` also holds the run itself, and
+  applies nothing, when `deployed/host` lacks a host input of the revision, so an apply never runs
+  against an older host than the revision needs. While the identity is not set up, `release` applies
+  as if no host switch existed. Ship a new nixie model profile, its gateway route and its grant in
+  one PR, and `Main` switches the host before it applies them.
 - A change to any VM input but its name, its IPv6 setting and its firewall group, such as a new CPU
   count, fails the apply. Each such change replaces the VM, and the VM sets `protect`.
 - pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. The infra code sets

@@ -85,9 +85,10 @@ backup and restore design.
    git revert. Record the data snapshot ID and publication number before releasing the hold.
 2. Before merging a profile change, verify the broker grants, and put the profile's gateway route in
    the same PR, as [Add a model profile](model-gateway.md#add-a-model-profile) says. The `Main` run
-   switches the host to the route first, and then applies the profile, so the profile never goes
-   live without its route. Follow the [production apply run](prod-apply.md#read-a-run) once the
-   change merges. Expect the intended release to pass [the deploy checks](#check-a-deploy).
+   switches the host to add the route first, and then applies the profile, so the profile never goes
+   live without its route. Once the change merges, read its
+   [production apply run](prod-apply.md#read-a-run). Expect the intended release to pass
+   [the deploy checks](#check-a-deploy).
 
 ## Check a deploy
 

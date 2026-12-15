@@ -62,7 +62,7 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
    Expect the gateway upstream in the secret listing and the new name under the Nixie token.
 2. Put the profile in `deploy/nixie/config.yaml`, its route in
    `nixos/hosts/geoffcloud/configuration.nix` under `services.model-gateway.routes`, and the grant
-   from step 1 in one PR. The route has the profile's ID, and its `providerPin` matches the
+   from step 1 in one PR. Give the route the profile's ID, and set its `providerPin` to the
    profile's `provider_pin`. The `check:model-routes` check fails the PR when a profile has no route
    or a pin differs. After the merge, the `Main` run switches the host to the merge's commit and
    then applies the profile, so the profile never reaches nixie before its route. A switch that

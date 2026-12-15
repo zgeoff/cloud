@@ -1,11 +1,12 @@
 # Host switches
 
 The `Main` workflow switches the NixOS host before it applies a change that touches a host input,
-and the owner switches it by hand with `bun run ops:switch-host` when the workflow holds. Both build
-the commit and activate that exact build. The host and the cluster can ship changes separately, so
-the switch checks that they can still work together. The owner's command warns when they can't, and
-the workflow holds. Either one publishes the commit in `deployed/host` after it verifies the running
-build and its dependencies. See [the unattended switch](#the-unattended-switch).
+and the owner switches it by hand with `bun run ops:switch-host` when the workflow's switch holds.
+Both build the commit and activate that exact build. The host and the cluster can ship changes
+separately, so the switch checks that they can still work together. The owner's command warns when
+they can't, and the workflow's switch holds. Either one moves `deployed/host` to the commit after it
+verifies the running build and its dependencies. See
+[the unattended switch](#the-unattended-switch).
 
 ```mermaid
 flowchart LR
@@ -70,10 +71,10 @@ use the pool.
 
 The command takes the host's switch lock, sets the system profile to the copied store path and
 records the commit beside that path for the host's build lag check. It then activates the same path
-in a systemd unit that can continue if SSH drops. A second switch while one runs is refused. Keep
-the build, plan and activation tied to that path. Once the profile changes, the host can boot into
-the new build even if activation fails. The lag check looks up the latest commit recorded for the
-running path.
+in a systemd unit that can continue if SSH drops. The lock refuses a second switch while one runs.
+Keep the build, plan and activation tied to that path. Once the profile changes, the host can boot
+into the new build even if activation fails. The lag check looks up the latest commit recorded for
+the running path.
 
 ## The deployed host tag
 
@@ -84,12 +85,12 @@ restore artifacts. If the system configures a huge page pool, the kernel must re
 many pages. The command reports failed systemd units and nixie advisory failures and can still
 complete when it finds them.
 
-After those checks pass, the owner's command moves `deployed/host` on `origin`, and the job moves it
-after the unattended switch, as [The tag](#the-tag) says. The push can move the tag backward in Git
-history. If a check or the tag push fails, the host can run the new build while the tag still points
-to the previous commit. Check the running system before using the tag to diagnose a failed switch.
-The [guest image retention code](guest-images.md) protects agent images named in the tagged
-configuration and skips unpinning if the initial fetch or read fails.
+After those checks pass, the owner's command moves `deployed/host` on `origin`. After an unattended
+switch, the `switch-host` job moves it, as [The tag](#the-tag) says. The push can move the tag
+backward in Git history. If a check or the tag push fails, the host can run the new build while the
+tag still points to the previous commit. Check the running system before using the tag to diagnose a
+failed switch. The [guest image retention code](guest-images.md) protects agent images named in the
+tagged configuration and skips unpinning if the initial fetch or read fails.
 
 ## The unattended switch
 
@@ -111,10 +112,11 @@ flowchart TD
 
 The job runs in its own GitHub environment, `host-switch`, so its OpenID Connect token has a subject
 that no other job's token matches. It joins the tailnet as `tag:cloud-host-switch`, the only tag the
-tailnet policy lets SSH to the host, and only as root. Until the owner sets up that identity, the
-job is inert: it says so in its summary, and `release` runs as before. The job runs only the switch,
-from the pinned Nix image and the flake lock, and no code it fetches at run time. The nixie doctor
-and every other check stay in `release`, whose runner has no SSH access.
+tailnet policy lets SSH to the host, and only as root. Until the owner sets up this host-switch
+identity, the job switches nothing and says so in its summary, and `release` applies without waiting
+for a host switch. The job runs only the switch, from the pinned Nix image and the flake lock, and
+no code it fetches at run time. The nixie doctor and every other check stay in `release`, whose
+runner has no SSH access.
 
 ### What decides a switch
 
@@ -130,13 +132,13 @@ input of the commit, so an apply never runs against an older host than the commi
 
 ### What holds a switch
 
-A held switch exits with status 3 and prints why. It has not touched the system profile, so the host
-keeps what it ran. The job fails and alerts, and GitHub skips the `release` job. `deployed/host`
-stays behind, so each later push runs the checks again over every commit from the tag to its own
-revision. A hold on what those commits change, such as a moved imp pin or a new kernel, holds every
-later push until the owner switches the host by hand. A hold on the host's state, such as too little
-free space or no SSH access, clears on the first push after the owner fixes that state. The switch
-holds when:
+A held switch exits with status 3 and prints why. It leaves the system profile untouched, so the
+host keeps running its current system. The job fails and alerts, and GitHub skips the `release` job.
+`deployed/host` stays behind, so each later push runs the checks again over every commit from the
+tag to its own revision. A hold on what those commits change, such as a moved imp pin or a new
+kernel, holds every later push until the owner switches the host by hand. A hold on the host's
+state, such as too little free space or no SSH access, clears on the first push after the owner
+fixes that state. The switch holds when:
 
 - the commits since the host's commit move the imp pin, which needs
   [a copy of impd's database](../../runbooks/host-switches.md#prepare-and-switch), or touch the disk
@@ -152,9 +154,9 @@ holds when:
 - the dry activation cannot be read, or would stop, restart or reload a unit outside an allowlist in
   `scripts/check-switch-plan.sh`, or would restart systemd or stop a swap device. The list holds
   only the model gateway, whose restart ends the replies in progress and leaves the client to retry
-  them. k3s and its mounts, sshd, tailscaled, the firewall and impd are outside it. The check holds
-  a line it does not know, and output that does not end with the end line its caller adds once the
-  dry activation exits 0;
+  them. k3s and its mounts, sshd, tailscaled, the firewall and impd are outside it. The check also
+  holds on a line it does not know, and on output that does not end with the marker line its caller
+  adds once the dry activation exits 0;
 - the new system differs from the running one in kernel, initrd, kernel parameters, huge page pool,
   boot loader installer, mount table or mount units, which need a reboot, a snapshot or a guest stop
   plan;
@@ -170,16 +172,16 @@ the host and refuses while another switch holds it. Under the lock, each switch 
 that the host records for its running system with the commit that `deployed/host` held when the
 switch started. It refuses when they differ, so a switch for an older commit never replaces a newer
 one, whether the job or the owner started either. Each switch records its commit on the host under
-the lock. The activation runs as a transient unit that writes to the host's journal, so it finishes
-when the SSH session or the runner is lost. The session waits for the unit, then prints the unit's
-journal and exits with its status. The unit's failure runs `switch-geoffcloud-alert.service`, which
-posts to the drift check's Discord webhook from the host.
+the lock. The activation runs as a transient unit, so it finishes even when the SSH session or the
+runner is lost, and it writes to the host's journal. The session waits for the unit, then prints the
+unit's journal and exits with its status. When the unit fails, systemd starts
+`switch-geoffcloud-alert.service`, which posts to the drift check's Discord webhook from the host.
 
 ### The tag
 
-After the checks following the activation pass, the job moves `deployed/host` with the deploy tag
-app's token, as `release` moves `deployed/prod`. The push leases the tag on the value the job read
-at the start, so a manual switch that moved the tag meanwhile keeps its tag, and the job fails with
-an alert. The owner's switch leases the tag the same way, on the value it read before its build. A
+Once the checks after the activation pass, the job moves `deployed/host` with the deploy tag app's
+token, as `release` moves `deployed/prod`. The push leases the tag on the value the job read at the
+start, so a manual switch that moved the tag meanwhile keeps its tag, and the job fails with an
+alert. The owner's switch leases the tag the same way, on the value it read before its build. A
 runner lost between the activation and the push leaves the tag behind the running system. The next
 run's lock check refuses and alerts, and the owner moves the tag by hand.
