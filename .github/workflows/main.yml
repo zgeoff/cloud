@@ -709,6 +709,13 @@ jobs:
           oauth-client-id: ${{ vars.TS_SWITCH_CLIENT_ID }}
           audience: ${{ vars.TS_SWITCH_AUDIENCE }}
           tags: tag:cloud-host-switch
+          # This job's tailnet identity reaches the host as root, so it runs only the reviewed
+          # tarball: no cached binaries, and a checksum pinned here, not fetched beside the tarball.
+          # The sum is of tailscale_1.104.4_amd64.tgz from pkgs.tailscale.com/stable, the action's
+          # default version on ubuntu-latest's x64, and matched the published .sha256 on 2026-12-16.
+          use-cache: false
+          version: 1.104.4
+          sha256sum: 624ea093d47d62cf56f17b8332d74b8decda4a1faa610ebc60a1de334b2b3dc9
 
       - name: Check ssh access
         id: access
@@ -889,6 +896,8 @@ jobs:
           oauth-client-id: ${{ vars.TS_DEPLOY_CLIENT_ID }}
           audience: ${{ vars.TS_DEPLOY_AUDIENCE }}
           tags: tag:cloud-deploy
+          # a release job restores no cache: a branch can write the cache it would read
+          use-cache: false
 
       # a new node reaches its peers only once the tailnet has spread its key; any HTTP answer, a
       # 401 included, shows the route is open
