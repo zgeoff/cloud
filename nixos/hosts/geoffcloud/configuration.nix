@@ -219,10 +219,11 @@ in
         "flannel.1"
       ];
 
-  # Services for imps, relayed from podman0 to each Service's pinned ClusterIP: 1Password Connect
-  # and pepys ingest for the sessions' telemetry. The module admits
-  # podman0's subnet to each relay in cloud_host and opens its port on podman0. kube-router admits
-  # the node's own addresses before any network policy, so a relay needs no policy of its own.
+  # Services for imps, relayed from podman0 to each Service's pinned ClusterIP: 1Password Connect,
+  # pepys ingest for the sessions' telemetry, and the boxxy server's /rpc for hq's imp door. The
+  # module admits podman0's subnet to each relay in cloud_host and opens its port on podman0.
+  # kube-router admits the node's own addresses before any network policy, so a relay needs no
+  # policy of its own.
   services.bridge-relays =
     let
       relay = name: target: {
@@ -240,6 +241,7 @@ in
           label = "the Connect relay";
         };
       pepys-ingest-relay = relay "pepys-ingest-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
+      boxxy-imp-relay = relay "boxxy-imp-relay" "${topology.boxxy.impClusterIP}:${toString topology.boxxy.serverPort}";
     };
 
   services.openssh = {

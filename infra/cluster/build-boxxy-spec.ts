@@ -19,6 +19,11 @@ export interface BoxxySpecInputs {
 
   // stack config "boxxy.publicDoor" is set, so the container serves the door
   readonly hasPublicDoor?: boolean;
+
+  // hq's imp door: a JSON list of the impd trust documents it pins, and a JSON list of the imps it
+  // names, each as { issuer, id, caller }
+  readonly impIssuers: Output<string>;
+  readonly impCallers: string;
 }
 
 export function buildBoxxySpec(inputs: BoxxySpecInputs): input.apps.v1.StatefulSetSpec {
@@ -93,11 +98,15 @@ function buildBoxxyContainer(inputs: BoxxySpecInputs): input.core.v1.Container {
     ],
     envFrom: [{ secretRef: { name: inputs.envSecret } }],
 
-    // not secret: the gateway's address, and the folder on the atc daemon's host that holds the
-    // skills source at each commit
+    // not secret: the gateway's address, the folder on the atc daemon's host that holds the skills
+    // source at each commit, and the imp door's configuration. The door's audience is the host
+    // name impd's boxxy-imp-door secret binds, never the relay's address.
     env: [
       { name: 'BOXXY_ATC_URL', value: boxxyATCURL },
       { name: 'BOXXY_ATC_SKILLS_ROOT', value: topology.boxxy.skillsRoot },
+      { name: 'BOXXY_IMP_AUDIENCE', value: topology.boxxy.brokerHost },
+      { name: 'BOXXY_IMP_ISSUERS', value: inputs.impIssuers },
+      { name: 'BOXXY_IMP_CALLERS', value: inputs.impCallers },
     ],
 
     // the server answers only under /rpc, so the probes check that it listens

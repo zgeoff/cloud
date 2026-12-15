@@ -48,7 +48,7 @@ interface ClusterInputs {
   readonly pepys?: PepysInputs;
   readonly boxxy?: BoxxyInputs;
 
-  // impd's identity trust document, which pepys trusts: required while it deploys
+  // impd's identity trust document, which pepys and boxxy trust: required while either deploys
   readonly impdTrustDocument?: Output<string>;
 
   // geoff.cloud's zone, for nixie's DNS record
@@ -89,6 +89,11 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
     inputs.pepys === undefined
       ? undefined
       : requireImpdTrustDocument('pepys', inputs.impdTrustDocument);
+
+  const boxxyTrust =
+    inputs.boxxy === undefined
+      ? undefined
+      : requireImpdTrustDocument('boxxy', inputs.impdTrustDocument);
 
   createK3sNamespacePatches(cluster);
   createK3sNamespaceEgressDenies(cluster);
@@ -166,9 +171,12 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
     release !== undefined && Bun.semver.satisfies(release, '>=0.5.0') ? pepys?.ingest : undefined;
 
   const boxxy =
-    inputs.boxxy === undefined || nixie === undefined
+    inputs.boxxy === undefined || nixie === undefined || boxxyTrust === undefined
       ? undefined
-      : createBoxxy(cluster, inputs.boxxy, nixie.tailnetRoutes, receiver);
+      : createBoxxy(cluster, inputs.boxxy, nixie.tailnetRoutes, {
+          ingest: receiver,
+          impdTrustDocument: boxxyTrust,
+        });
 
   return {
     onePasswordConnectServiceURL: connect.serviceURL,

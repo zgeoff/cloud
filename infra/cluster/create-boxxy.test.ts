@@ -58,6 +58,7 @@ async function setupTest() {
           tailnetHostname: 'boxxy-api.geoff.cloud',
           repos: ['acme/widgets'],
           ...(publicDoor === undefined ? {} : { publicDoor }),
+          impCallers: [{ issuer: 'geoffcloud', id: 'imp-0001', caller: 'lead-agent' }],
         },
         pullCredential: {
           username: 'octo-puller',
@@ -81,6 +82,7 @@ async function setupTest() {
           },
         },
       },
+      impdTrustDocument: output('{"issuer":"geoffcloud","keys":[],"retire":[]}'),
       zoneID: output('zone'),
       kubeconfig: output('kubeconfig-for-tests'),
     });
@@ -107,11 +109,61 @@ async function setupTest() {
     return podSchema.parse(spec).template.spec.containers;
   };
 
+  const envVarSchema = z.object({ name: z.string(), value: z.unknown() });
+  const envContainerSchema = z.object({ env: z.array(envVarSchema) });
+  const envPodSpecSchema = z.object({ containers: z.array(envContainerSchema) });
+  const envPodSchema = z.object({ template: z.object({ spec: envPodSpecSchema }) });
+
+  const readImpDoorVariables = () => {
+    const spec = stub.inputs.get('kubernetes:apps/v1:StatefulSet::boxxy')?.['spec'];
+    const env = envPodSchema.parse(spec).template.spec.containers.flatMap((item) => item.env);
+
+    return Object.fromEntries(
+      env
+        .filter((entry) => entry.name.startsWith('BOXXY_IMP_'))
+        .map((entry) => [entry.name, entry.value]),
+    );
+  };
+
   const readPolicy = () =>
     stub.inputs.get('kubernetes:networking.k8s.io/v1:NetworkPolicy::boxxy-server')?.['spec'];
 
-  return { stub, deploy, readDoorVariables, readContainerPorts, readPolicy };
+  return { stub, deploy, readDoorVariables, readContainerPorts, readImpDoorVariables, readPolicy };
 }
+
+test("it serves the server to the imp relay on its pinned ClusterIP, and hands the pod impd's trust document and the imp list", async () => {
+  const ctx = await setupTest();
+
+  ctx.deploy(undefined);
+
+  await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::boxxy');
+
+  expect({
+    service: ctx.stub.inputs.get('kubernetes:core/v1:Service::boxxy-imp'),
+    variables: ctx.readImpDoorVariables(),
+  }).toStrictEqual({
+    service: {
+      apiVersion: 'v1',
+      kind: 'Service',
+      metadata: {
+        name: 'boxxy-imp',
+        namespace: 'boxxy',
+        annotations: { 'pulumi.com/skipAwait': 'true' },
+      },
+      spec: {
+        type: 'ClusterIP',
+        clusterIP: '10.43.0.80',
+        selector: { app: 'boxxy-server' },
+        ports: [{ name: 'rpc', port: 8090, targetPort: 'rpc' }],
+      },
+    },
+    variables: {
+      BOXXY_IMP_AUDIENCE: 'boxxy.imp.internal',
+      BOXXY_IMP_ISSUERS: '[{"issuer":"geoffcloud","keys":[],"retire":[]}]',
+      BOXXY_IMP_CALLERS: '[{"issuer":"geoffcloud","id":"imp-0001","caller":"lead-agent"}]',
+    },
+  });
+});
 
 test('it wires the door into the Service, the Secret, the policy, the pod and the route when publicDoor is set', async () => {
   const ctx = await setupTest();

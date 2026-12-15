@@ -8,6 +8,7 @@ import type { BoxxyInputs } from '../inputs/index.ts';
 import { createNamespace } from '../shared/create-namespace.ts';
 import { buildBoxxyDoorServiceSpec } from './build-boxxy-door-service-spec.ts';
 import { buildBoxxyEnv } from './build-boxxy-env.ts';
+import { buildBoxxyImpServiceSpec } from './build-boxxy-imp-service-spec.ts';
 import { buildBoxxyNetworkPolicySpec } from './build-boxxy-network-policy-spec.ts';
 import { buildBoxxyServiceSpec } from './build-boxxy-service-spec.ts';
 import { boxxyDoorPort, boxxyPort, buildBoxxySpec } from './build-boxxy-spec.ts';
@@ -38,12 +39,22 @@ interface BoxxyOutputs {
   readonly doorRoute?: BoxxyDoorRoute;
 }
 
+// what the server reaches beside the cluster's routes
+interface BoxxyPeers {
+  // pepys ingest, the sink's receiver; undefined turns the sink off
+  readonly ingest: Deployment | undefined;
+
+  // impd's identity trust document, which the imp door pins
+  readonly impdTrustDocument: Output<string>;
+}
+
 export function createBoxxy(
   cluster: Provider,
   inputs: BoxxyInputs,
   routes: NixieTailnetRoutes,
-  ingest: Deployment | undefined,
+  peers: BoxxyPeers,
 ): BoxxyOutputs {
+  const ingest = peers.ingest;
   const ns = createNamespace('boxxy', cluster);
   const namespace = ns.metadata.name;
   const publicDoor = inputs.config.publicDoor;
@@ -90,6 +101,16 @@ export function createBoxxy(
           { provider: cluster },
         );
 
+  // the imps' route: the host's imp relay dials this Service's pinned ClusterIP
+  const impService = new Service(
+    'boxxy-imp',
+    {
+      metadata: { name: 'boxxy-imp', namespace, annotations: { 'pulumi.com/skipAwait': 'true' } },
+      spec: buildBoxxyImpServiceSpec(),
+    },
+    { provider: cluster },
+  );
+
   // A refused sink stops until restart. Wait for the new receiver before switching the sender.
   const ingress = new NetworkPolicy(
     'boxxy-server',
@@ -110,6 +131,10 @@ export function createBoxxy(
         envSecret: env.metadata.name,
         pullSecret: ghcrPullSecretName,
         hasPublicDoor: publicDoor !== undefined,
+
+        // impd's one trust document, as the list the imp door pins
+        impIssuers: peers.impdTrustDocument.apply((document) => `[${document}]`),
+        impCallers: JSON.stringify(inputs.config.impCallers),
       }),
     },
     {
@@ -117,6 +142,7 @@ export function createBoxxy(
       dependsOn: [
         pull,
         ingress,
+        impService,
         ...(ingest === undefined ? [] : [ingest]),
         ...(doorService === undefined ? [] : [doorService]),
       ],

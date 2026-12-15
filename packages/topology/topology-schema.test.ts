@@ -39,6 +39,7 @@ test('it accepts a complete topology as given', () => {
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
+      impClusterIP: '10.43.0.80',
       serverPort: 8090,
       doorPort: 8092,
       serverNodePort: 30_090,
@@ -95,6 +96,7 @@ test('it rejects a key that the schema does not name', () => {
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
+      impClusterIP: '10.43.0.80',
       serverPort: 8090,
       doorPort: 8092,
       serverNodePort: 30_090,
@@ -151,6 +153,7 @@ test('it rejects a port outside 1 to 65535', () => {
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
+      impClusterIP: '10.43.0.80',
       serverPort: 8090,
       doorPort: 8092,
       serverNodePort: 30_090,
@@ -207,6 +210,7 @@ test('it rejects a tag without the tag: prefix', () => {
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
+      impClusterIP: '10.43.0.80',
       serverPort: 8090,
       doorPort: 8092,
       serverNodePort: 30_090,
@@ -263,6 +267,7 @@ test('it rejects a CIDR without its prefix length', () => {
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
+      impClusterIP: '10.43.0.80',
       serverPort: 8090,
       doorPort: 8092,
       serverNodePort: 30_090,
@@ -319,6 +324,7 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
+      impClusterIP: '10.43.0.80',
       serverPort: 8090,
       doorPort: 8092,
       serverNodePort: 30_090,

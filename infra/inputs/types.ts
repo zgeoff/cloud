@@ -157,6 +157,16 @@ interface BoxxyConfig {
     // the public DNS name of the door's /mcp and OAuth paths
     readonly hostname: string;
   };
+
+  // the caller that hq's imp door names each listed imp, by the issuer that signs its identity
+  // tokens and its id; never owner, which only the owner token and a passkey sign-in act as
+  readonly impCallers: readonly BoxxyImpCaller[];
+}
+
+interface BoxxyImpCaller {
+  readonly issuer: string;
+  readonly id: string;
+  readonly caller: string;
 }
 
 // a nightly restic backup of the boxxy store to its own repository in R2, run by the atc gateway's
@@ -286,6 +296,7 @@ export interface PepysInputs {
 
 // the secrets in impd that the Pulumi program owns, by their name in impd
 export type ImpdSecretName =
+  | 'boxxy-imp-door'
   | 'boxxy-github-token'
   | 'pepys-telemetry'
   | 'op-connect'
