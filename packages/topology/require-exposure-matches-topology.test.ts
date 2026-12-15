@@ -1,4 +1,3 @@
-/* oxlint-disable zgeoff/no-abbreviated-names -- the git mirror design names the topology key dir */
 import { expect, test } from 'bun:test';
 import { requireExposureMatchesTopology } from './require-exposure-matches-topology.ts';
 
@@ -109,7 +108,7 @@ test('it accepts registry ports that equal their constants', () => {
           socket: '/run/git-mirror/rpc.sock',
           address: '169.254.77.1',
           port: 9418,
-          dir: '/var/lib/git-mirror',
+          directory: '/var/lib/git-mirror',
         },
         nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
       },
@@ -224,7 +223,7 @@ test('it names a git-mirror entry whose address differs from its constant', () =
           socket: '/run/git-mirror/rpc.sock',
           address: '169.254.77.1',
           port: 9418,
-          dir: '/var/lib/git-mirror',
+          directory: '/var/lib/git-mirror',
         },
         nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
       },
@@ -318,7 +317,7 @@ test('it names every registry port that differs from its constant, and a missing
           socket: '/run/git-mirror/rpc.sock',
           address: '169.254.77.1',
           port: 9418,
-          dir: '/var/lib/git-mirror',
+          directory: '/var/lib/git-mirror',
         },
         nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
       },

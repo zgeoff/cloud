@@ -71,7 +71,7 @@
     "socket": "/run/git-mirror/rpc.sock",
     "address": "169.254.77.1",
     "port": 9418,
-    "dir": "/var/lib/git-mirror"
+    "directory": "/var/lib/git-mirror"
   },
   "nodeExporter": {
     "textfileDir": "/var/lib/node-exporter/textfile"
