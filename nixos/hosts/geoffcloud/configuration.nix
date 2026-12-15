@@ -1024,7 +1024,6 @@ in
         gpt-6-3-astra = openrouter "openai/gpt-6.3-astra" "openai" {
           input = 8;
           cache_write = 10;
-          # TODO: OpenRouter lists one cache write price, so this copies gpt-6-2-astra's 1-hour price
           cache_write_1h = 10;
           cached_input = 0.4;
           output = 40;
