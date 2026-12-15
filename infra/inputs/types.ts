@@ -159,7 +159,7 @@ interface BoxxyConfig {
   };
 
   // the caller that hq's imp door names each listed imp, by the issuer that signs its identity
-  // tokens and its id; never owner, which only the passkey door names
+  // tokens and its id; never owner, which only the owner token and a passkey sign-in act as
   readonly impCallers: readonly BoxxyImpCaller[];
 }
 

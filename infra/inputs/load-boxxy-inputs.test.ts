@@ -279,7 +279,7 @@ test.each([
   [
     'an imp mapped to owner',
     { issuer: 'imp-host-a', id: 'imp-0001', caller: 'owner' },
-    'stack config "boxxy.impCallers.0.caller" never names owner: only the passkey door does',
+    'stack config "boxxy.impCallers.0.caller" never names owner: only the owner token and a passkey sign-in act as owner',
   ],
   [
     'an imp with no id',
@@ -293,7 +293,12 @@ test.each([
   ],
   [
     'an imp listed by its name',
-    { issuer: 'imp-host-a', id: 'imp-0001', name: 'lead', caller: 'lead-agent' },
+    {
+      issuer: 'imp-host-a',
+      id: 'imp-0001',
+      name: 'lead',
+      caller: 'lead-agent',
+    },
     'name',
   ],
 ])('it refuses %s in the imp list, naming the field', (_, entry, message) => {
@@ -303,6 +308,23 @@ test.each([
   expect(() =>
     loadBoxxyInputs(buildStubConfig({ boxxy: JSON.stringify(boxxy) }), ctx.env, undefined),
   ).toThrow(message);
+});
+
+test('it refuses an imp listed twice, naming the second entry', () => {
+  const ctx = setupTest();
+
+  const impCallers = [
+    { issuer: 'imp-host-a', id: 'imp-0001', caller: 'lead-agent' },
+    { issuer: 'imp-host-a', id: 'imp-0001', caller: 'build-agent' },
+  ];
+
+  const boxxy = { ...ctx.boxxy, impCallers };
+
+  expect(() =>
+    loadBoxxyInputs(buildStubConfig({ boxxy: JSON.stringify(boxxy) }), ctx.env, undefined),
+  ).toThrow(
+    'stack config "boxxy.impCallers.1" lists the imp imp-host-a/imp-0001 twice; give each imp one entry',
+  );
 });
 
 test("it refuses a key of v1's configuration, which the server no longer takes", () => {
