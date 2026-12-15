@@ -20,13 +20,6 @@ export function buildImpdSecretSpecs(
     `http://${topology.podman.bridgeAddress}:${getExposurePort(exposure, entry)}`;
 
   const bindings: readonly (readonly [ImpdSecretName, SecretArgs['binding']])[] = [
-    [
-      'boxxy',
-      buildBearerBinding('boxxy.imp.internal', {
-        upstream: relayURL('boxxy-worker-relay'),
-        identity: true,
-      }),
-    ],
     ['boxxy-github-token', { preset: 'github' }],
     [
       'pepys-telemetry',

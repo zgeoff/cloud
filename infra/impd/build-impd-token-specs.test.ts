@@ -16,7 +16,6 @@ test("it declares each token with impd's scope, imps and image ref prefix, and a
         { name: 'linear-imp-agents', generation: 'generation-of-linear-imp-agents' },
         { name: 'op-connect', generation: 'generation-of-op-connect' },
         { name: 'pepys-telemetry', generation: 'generation-of-pepys-telemetry' },
-        { name: 'boxxy', generation: 'generation-of-boxxy' },
         { name: 'boxxy-github-token', generation: 'generation-of-boxxy-github-token' },
         'codex-chatgpt',
       ],

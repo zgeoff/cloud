@@ -401,7 +401,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      "Rebuild the agent image (`docs/runbooks/agent-image.md`). Sessions that atc's `boxxy` agent entry starts run the new CLI and plug-in once they start on the new image.",
+      'Rebuild the agent image (`docs/runbooks/agent-image.md`). No atc daemon agent passes `--plugin-dir /opt/boxxy/hook-plugin` now, so no session loads the plug-in.',
   },
   {
     name: 'auto-mode',

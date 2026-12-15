@@ -47,14 +47,6 @@ test('it builds the eight secrets that the daemon’s auth profiles name', () =>
       createdAt: '2026-10-07T12:00:00.000Z',
     },
     {
-      name: 'boxxy',
-      kind: 'static',
-      rules: [{ host: 'boxxy.imp.internal', header: 'authorization', scheme: 'bearer' }],
-      env: [],
-      imps: [],
-      createdAt: '2026-10-07T12:00:00.000Z',
-    },
-    {
       name: 'boxxy-github-token',
       kind: 'static',
       rules: [
@@ -81,5 +73,5 @@ test('it builds fresh secrets on each call, so one test’s changes never reach 
 
   first.pop();
 
-  expect(buildMockATCProfileSecrets()).toHaveLength(8);
+  expect(buildMockATCProfileSecrets()).toHaveLength(7);
 });
