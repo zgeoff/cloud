@@ -64,9 +64,8 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
       : { hostname: '0.0.0.0', port: config.port, drafts: 'refused' },
     store: inputs.store,
     bundler: createBunBundler({ plugins: inputs.pluginEntries }),
-    // tokenAuth passes a token it doesn't know, so the imp door sees each call that no caller
-    // token names, and the door's OAuth tokens reach the two door entries. Each entry skips a call
-    // an earlier one named, and the broker's filler bearer names no caller.
+    // tokenAuth passes a token it doesn't know, such as the broker's filler bearer or the door's
+    // OAuth tokens. The imp door skips a call that tokenAuth named, so a caller token wins.
     ...(inputs.door ? { authDoor: inputs.door } : {}),
     middleware: [
       tokenAuth({ tokens: config.callerTokens }),

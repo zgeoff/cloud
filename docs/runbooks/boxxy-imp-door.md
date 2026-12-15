@@ -13,9 +13,9 @@ for what the door names, refuses and passes on.
 ## What names an imp
 
 - The server runs each call through its middleware in this order: the owner, lead and deploy token
-  check, then the imp door, then hq's passkey middleware, then the public door's middleware. A call
-  that one of them names skips the rest, so a call with the owner token stays `owner` whatever imp
-  sent it.
+  check, then the imp door, then hq's passkey middleware, then the public door's middleware. The imp
+  door skips a call that the token check named, so a call with the owner token stays `owner`
+  whatever imp sent it.
 - The imp door names a verified imp only when `boxxy.impCallers` lists it. It passes a call from an
   unlisted imp on unnamed, and the server refuses that call. It refuses a call whose token fails to
   verify, such as an expired token.
