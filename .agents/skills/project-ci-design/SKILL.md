@@ -37,6 +37,15 @@ that `main.yml` picks.
   merge, in the push run of `main.yml`.
 - Keep each job that applies or publishes in `main.yml`, gated on `github.event_name == 'push'`.
   The `release` job runs in the `release` environment and needs every test job.
+- Switch the host in the `switch-host` job of `main.yml`, before `release`, in its own environment,
+  `host-switch`, which admits `main` alone. The tailnet lets only that job's identity SSH to the
+  host as root, so its OIDC subject, `repo:zgeoff/cloud:environment:host-switch`, must match no
+  other job's. `release` can't read another environment's variables, so it reads whether the
+  switch identity is set up from the `enabled` output of `switch-host`.
+- Run each step script of `switch-host` as `bash scripts/<name>.sh`, not as
+  `bun run --silent ci:<name>`. The job installs no Bun and no packages, and runs only bash, git,
+  ssh and the pinned Nix image, so no code it fetches at run time shares its root access to the
+  host.
 - Publish the atc gateway images in the `store-images` job, from the checked-in tag in
   `images/atc-gateway/versions.env`, and not from the run's commit. The gateway's tag is an atc
   release, which the restore Jobs and the host switch read, and the registry holds each tag once.
