@@ -22,9 +22,9 @@ config:
       wringer-ro: 103b0b349a550d29ba54f9f0a4d16efc66c661f9f073198e0ff9675d3d45ef30
   geoff-cloud:discordAlerts: 'true'
   geoff-cloud:nixie:
-    image: ghcr.io/zgeoff/nixie:0.176.0@sha256:3982453a13191a8debe73b971f17a391d2a43a39969b8a684d942c99f988b0aa
-    webImage: ghcr.io/zgeoff/nixie-web:0.176.0@sha256:d027067719c03e864d96dcb24fb0d9f67adf9086b466c7e6c30c118276a3ee53
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.176.0@sha256:1b2988bc9fc85d4f4fc0020ba89b66a9d43633ed3e148bef44536e5cc1d9218d
+    image: ghcr.io/zgeoff/nixie:0.178.0@sha256:29099bdd28ec1b21dbf0c110ff8701a862aa51da402c52f086f66271fc32505c
+    webImage: ghcr.io/zgeoff/nixie-web:0.178.0@sha256:88f20915afa121c20552a5de8665037401b7e3187ba66cf3579137a5d9c2a4e6
+    backupImage: ghcr.io/zgeoff/nixie-backup:0.178.0@sha256:1b2988bc9fc85d4f4fc0020ba89b66a9d43633ed3e148bef44536e5cc1d9218d
     hostname: nixie.geoff.cloud
   geoff-cloud:files:
     image: ghcr.io/zgeoff/cloud-files:29cc46e1c6a40053ceb8bb741455bdd857c5a78e@sha256:c8af8fe9f5c9710bdee62c4fae0bea92b311e867d034c80706587e686ea5e1a8
