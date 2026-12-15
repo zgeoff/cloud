@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildHostImpArgv } from '../imp-cli.ts';
 import { runProcess } from '../run-process.ts';
-import { createStubImpPodman } from '../test-utils/create-stub-imp-podman.ts';
+import { createStubImpPodman } from '../src/test-utils/create-stub-imp-podman.ts';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'mint-atc-imp-token-'));
@@ -74,7 +74,7 @@ test('it runs impz token new once with atc-cloud’s limits, and passes imp’s 
   );
 
   expect(calls).toBe(
-    '["podman","exec","imp-host","impz","token","new","atc-cloud","--scope","manage","--imps","harness-*","--grantable","glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,boxxy,boxxy-github-token"]\n',
+    '["podman","exec","imp-host","impz","token","new","atc-cloud","--scope","manage","--imps","harness-*","--grantable","glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,boxxy-github-token,codex-chatgpt"]\n',
   );
 });
 

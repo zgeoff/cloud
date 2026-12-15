@@ -2,7 +2,7 @@
 # ZFS pool on an empty disk, imported at boot as geoffcloud imports tank, and the datasets made
 # with the commands of docs/runbooks/tank-cloud.md and a throwaway key, and the bind mounts of
 # geoffcloud's own services.tank-cloud.binds on directories made on the datasets, as
-# docs/runbooks/reinstall-geoffcloud.md makes them. A stand-in for each service in
+# docs/runbooks/restore-geoff-cloud.md makes them. A stand-in for each service in
 # geoffcloud's own services.tank-cloud.requiredBy needs the datasets and binds that it names, and
 # writes a marker into every one of them when it starts, so a start on the root disk's empty mount
 # points would leave a file there. The subtests are one journey and run in order: datasets made, a
@@ -185,7 +185,7 @@ pkgs.testers.runNixOSTest {
             "${mountPoint "rancher"}": ["data", "etc-rancher", "k3s-started", "lost+found"],
             "/var/lib/atc-daemon-secrets": ["atc-daemon-started"],
             "/etc/rancher": ["k3s-started"],
-            "/var/lib/imp-host/secrets": ["imp-host-dns-token-started", "imp-host-started"],
+            "/var/lib/imp-host/secrets": ["cloudflared-impz-started", "imp-host-dns-token-started", "imp-host-started"],
             "/root/imp-db-backups": ["data"],
         }, f"the datasets hold {listing}"
 

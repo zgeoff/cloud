@@ -1,8 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { output, runtime } from '@pulumi/pulumi';
 import invariant from 'tiny-invariant';
-import { buildStubResourceMocks } from '../test-utils/build-stub-resource-mocks.ts';
-import { resolveOutput } from '../test-utils/resolve-output.ts';
+import { buildStubResourceMocks } from '../src/test-utils/build-stub-resource-mocks.ts';
+import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { createTunnelRoutes } from './create-tunnel-routes.ts';
 
 test("it renders the gateway's loopback rules on the atc tunnel and points its CNAME at the atc tunnel", async () => {
@@ -48,6 +48,11 @@ test("it renders the gateway's loopback rules on the atc tunnel and points its C
         {
           hostname: 'atc.geoff.cloud',
           path: String.raw`^(?:/|/mcp|/oauth2/token|/oauth2/revoke|/\.well-known/oauth-authorization-server|/\.well-known/oauth-protected-resource|/\.well-known/oauth-protected-resource/mcp)$`,
+          service: 'http://127.0.0.1:8414',
+        },
+        {
+          hostname: 'atc.geoff.cloud',
+          path: '^/rpc(?:/[A-Za-z0-9_-]+)+$',
           service: 'http://127.0.0.1:8414',
         },
         { service: 'http_status:404' },
@@ -163,7 +168,7 @@ test("it holds the shared tunnel's rules while the gateway's CNAME is still regi
   );
 });
 
-test("it renders the boxxy door's loopback rules on its own tunnel, points its CNAME there and returns its URL", async () => {
+test("it renders impd's rules on its own tunnel, points its proxied CNAME there and returns its URL", async () => {
   const stub = buildStubResourceMocks();
 
   await runtime.setMocks(stub.mocks, 'geoff-cloud', 'test');
@@ -177,52 +182,40 @@ test("it renders the boxxy door's loopback rules on its own tunnel, points its C
     accountID: 'account',
     zoneID: output('zone'),
     tunnelID: output('shared-tunnel'),
-    boxxyDoor: {
-      hostname: 'boxxy.geoff.cloud',
-      access: { teamName: output('example-team'), audience: output('fedcba9876543210') },
-      tunnelID: output('boxxy-tunnel'),
-    },
+    impdMCP: { hostname: 'impz.geoff.cloud', tunnelID: output('impz-tunnel') },
   });
 
-  invariant(routes.boxxyDoorURL);
+  invariant(routes.impdMCPURL);
 
-  const boxxyDoorURL = await resolveOutput(routes.boxxyDoorURL);
+  const impdMCPURL = await resolveOutput(routes.impdMCPURL);
 
   expect(
     stub.inputs.get(
-      'cloudflare:index/zeroTrustTunnelCloudflaredConfig:ZeroTrustTunnelCloudflaredConfig::boxxy',
+      'cloudflare:index/zeroTrustTunnelCloudflaredConfig:ZeroTrustTunnelCloudflaredConfig::impz',
     ),
   ).toStrictEqual({
     accountId: 'account',
-    tunnelId: 'boxxy-tunnel',
+    tunnelId: 'impz-tunnel',
     config: {
       ingresses: [
         {
-          hostname: 'boxxy.geoff.cloud',
-          path: '^(?:/oauth2/authorize|/login|/enroll|/consent|/error)$',
-          service: 'http://127.0.0.1:8092',
-          originRequest: {
-            access: { required: true, teamName: 'example-team', audTags: ['fedcba9876543210'] },
-          },
-        },
-        {
-          hostname: 'boxxy.geoff.cloud',
-          path: String.raw`^(?:/mcp|/oauth2/token|/oauth2/revoke|/\.well-known/oauth-authorization-server|/\.well-known/oauth-protected-resource|/\.well-known/oauth-protected-resource/mcp)$`,
-          service: 'http://127.0.0.1:8092',
+          hostname: 'impz.geoff.cloud',
+          path: String.raw`^(?:/mcp|/\.well-known/oauth-authorization-server|/\.well-known/oauth-protected-resource|/\.well-known/oauth-protected-resource/mcp|/oauth2/authorize|/oauth2/token|/oauth2/revoke|/login|/enroll|/consent|/error)$`,
+          service: 'http://127.0.0.1:7071',
         },
         { service: 'http_status:404' },
       ],
     },
   });
 
-  expect(stub.inputs.get('cloudflare:index/dnsRecord:DnsRecord::boxxy')).toStrictEqual({
+  expect(stub.inputs.get('cloudflare:index/dnsRecord:DnsRecord::impz')).toStrictEqual({
     zoneId: 'zone',
-    name: 'boxxy.geoff.cloud',
+    name: 'impz.geoff.cloud',
     type: 'CNAME',
-    content: 'boxxy-tunnel.cfargotunnel.com',
+    content: 'impz-tunnel.cfargotunnel.com',
     proxied: true,
     ttl: 1,
   });
 
-  expect(boxxyDoorURL).toBe('https://boxxy.geoff.cloud');
+  expect(impdMCPURL).toBe('https://impz.geoff.cloud');
 });

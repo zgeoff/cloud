@@ -9,20 +9,25 @@ import type {
 } from '../inputs/index.ts';
 import { createK3sNamespaceEgressDenies } from '../shared/create-k3s-namespace-egress-denies.ts';
 import { createK3sNamespacePatches } from '../shared/create-k3s-namespace-patches.ts';
-import { createATCGateway } from './atc-gateway.ts';
+import { pepysWorkloads } from '../shared/pepys-workloads.ts';
 import type { ATCGatewayRoute } from './build-atc-gateway-route-outputs.ts';
 import { buildATCGatewayRouteOutputs } from './build-atc-gateway-route-outputs.ts';
 import { buildNixieRoutesNamespaces } from './build-nixie-routes-namespaces.ts';
+import { buildPepysForwarderIngress } from './build-pepys-forwarder-ingress.ts';
+import { buildPepysTailnetIngressSpec } from './build-pepys-tailnet-ingress-spec.ts';
+import { createATCGateway } from './create-atc-gateway.ts';
 import { createBoxxy } from './create-boxxy.ts';
+import type { BoxxyDoorRoute } from './create-boxxy.ts';
 import type { FilesRoute } from './create-files.ts';
 import { createFiles } from './create-files.ts';
+import { createNixie } from './create-nixie.ts';
+import type { OnePasswordConnectInputs } from './create-one-password-connect.ts';
+import { createOnePasswordConnect } from './create-one-password-connect.ts';
 import { createPepysTailnetRoute } from './create-pepys-tailnet-route.ts';
 import type { PepysAPIRoute, PepysRoute } from './create-pepys.ts';
 import { createPepys } from './create-pepys.ts';
 import { nixieReadinessURL } from './nixie-readiness-url.ts';
-import { createNixie } from './nixie.ts';
-import type { OnePasswordConnectInputs } from './onepassword-connect.ts';
-import { createOnePasswordConnect } from './onepassword-connect.ts';
+import { requireImpdTrustDocument } from './require-impd-trust-document.ts';
 
 export { createClusterProvider } from './create-cluster-provider.ts';
 
@@ -43,9 +48,8 @@ interface ClusterInputs {
   readonly pepys?: PepysInputs;
   readonly boxxy?: BoxxyInputs;
 
-  // set with the boxxy server's public door: the token of the door's tunnel, whose connector runs
-  // in the server's pod
-  readonly boxxyDoorTunnelToken?: Output<string>;
+  // impd's identity trust document, which pepys and boxxy trust: required while either deploys
+  readonly impdTrustDocument?: Output<string>;
 
   // geoff.cloud's zone, for nixie's DNS record
   readonly zoneID: Output<string>;
@@ -69,11 +73,28 @@ interface ClusterOutputs {
   // the API's every path on the host's tailnet address, through nixie's Traefik
   readonly pepysTailnetURL?: Output<string>;
 
-  // the boxxy server's owner listener in the cluster
-  readonly boxxyServiceURL?: Output<string>;
+  // ingest's /forwarded/v1/logs alone on the host's tailnet address, through nixie's Traefik
+  readonly pepysForwarderURL?: Output<string>;
+
+  // the boxxy server's /rpc on the host's tailnet address, through nixie's Traefik
+  readonly boxxyTailnetURL?: Output<string>;
+
+  // the boxxy server's public door, set while stack config "boxxy.publicDoor" is set
+  readonly boxxyDoorRoute?: BoxxyDoorRoute;
 }
 
 export function createCluster(cluster: Provider, inputs: ClusterInputs): ClusterOutputs {
+  // before every other check, so a stack with impd off names impd first
+  const pepysTrust =
+    inputs.pepys === undefined
+      ? undefined
+      : requireImpdTrustDocument('pepys', inputs.impdTrustDocument);
+
+  const boxxyTrust =
+    inputs.boxxy === undefined
+      ? undefined
+      : requireImpdTrustDocument('boxxy', inputs.impdTrustDocument);
+
   createK3sNamespacePatches(cluster);
   createK3sNamespaceEgressDenies(cluster);
 
@@ -83,7 +104,9 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
       : createATCGateway(cluster, inputs.atcGateway.inputs, inputs.atcGateway.tunnelToken);
 
   const connect = createOnePasswordConnect(cluster, inputs.onePasswordConnect);
-  const pepysTailnetHostname = requireNixieRoutes(inputs);
+  const pepysTailnetHostnames = requireNixieRoutes(inputs);
+  const pepysTailnetHostname = pepysTailnetHostnames.api;
+  const pepysForwarderHostname = pepysTailnetHostnames.forwarder;
 
   const nixie =
     inputs.nixie === undefined
@@ -91,31 +114,69 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
       : createNixie(cluster, inputs.nixie, {
           zoneID: inputs.zoneID,
           kubeconfig: inputs.kubeconfig,
-          routesNamespaces: buildNixieRoutesNamespaces(pepysTailnetHostname),
+          routesNamespaces: buildNixieRoutesNamespaces({
+            pepys: pepysTailnetHostname !== undefined || pepysForwarderHostname !== undefined,
+            boxxy: inputs.boxxy !== undefined,
+          }),
         });
 
   const files = inputs.files === undefined ? undefined : createFiles(cluster, inputs.files);
-  const pepys = inputs.pepys === undefined ? undefined : createPepys(cluster, inputs.pepys);
+
+  const pepys =
+    inputs.pepys === undefined || pepysTrust === undefined
+      ? undefined
+      : createPepys(cluster, inputs.pepys, pepysTrust);
 
   const pepysTailnetURL =
     pepys === undefined || nixie === undefined || pepysTailnetHostname === undefined
       ? undefined
       : createPepysTailnetRoute(cluster, {
+          name: 'pepys-api-tailnet',
           hostname: pepysTailnetHostname,
           namespace: pepys.namespace,
-          service: pepys.apiService,
           routes: nixie.tailnetRoutes,
+          buildIngress: (tlsSecret) => ({
+            spec: buildPepysTailnetIngressSpec({
+              hostname: pepysTailnetHostname,
+              ingressClass: nixie.tailnetRoutes.ingressClass,
+              tlsSecret,
+              service: pepys.apiService,
+              port: pepysWorkloads.host.apiPort,
+            }),
+          }),
         });
 
-  const boxxy =
-    inputs.boxxy === undefined
+  const pepysForwarderURL =
+    pepys === undefined || nixie === undefined || pepysForwarderHostname === undefined
       ? undefined
-      : createBoxxy(
-          cluster,
-          requirePepys(inputs.boxxy, pepys),
-          requireGateway(gateway),
-          inputs.boxxyDoorTunnelToken,
-        );
+      : createPepysTailnetRoute(cluster, {
+          name: 'pepys-forwarder-tailnet',
+          hostname: pepysForwarderHostname,
+          namespace: pepys.namespace,
+          routes: nixie.tailnetRoutes,
+          buildIngress: (tlsSecret) =>
+            buildPepysForwarderIngress({
+              hostname: pepysForwarderHostname,
+              ingressClass: nixie.tailnetRoutes.ingressClass,
+              tlsSecret,
+              service: pepys.ingestService,
+              port: pepysWorkloads.ingest.port,
+            }),
+        });
+
+  const release = /:(?<version>\d+\.\d+\.\d+)-[\da-f]+@/u.exec(inputs.pepys?.config.image ?? '')
+    ?.groups?.['version'];
+
+  const receiver =
+    release !== undefined && Bun.semver.satisfies(release, '>=0.5.0') ? pepys?.ingest : undefined;
+
+  const boxxy =
+    inputs.boxxy === undefined || nixie === undefined || boxxyTrust === undefined
+      ? undefined
+      : createBoxxy(cluster, inputs.boxxy, nixie.tailnetRoutes, {
+          ingest: receiver,
+          impdTrustDocument: boxxyTrust,
+        });
 
   return {
     onePasswordConnectServiceURL: connect.serviceURL,
@@ -123,43 +184,40 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
     ...(pepys?.route === undefined ? {} : { pepysRoute: pepys.route }),
     ...(pepys?.apiRoute === undefined ? {} : { pepysAPIRoute: pepys.apiRoute }),
     ...(pepysTailnetURL === undefined ? {} : { pepysTailnetURL }),
-    ...(boxxy === undefined ? {} : { boxxyServiceURL: boxxy.ownerServiceURL }),
+    ...(pepysForwarderURL === undefined ? {} : { pepysForwarderURL }),
+    ...(boxxy === undefined ? {} : { boxxyTailnetURL: boxxy.tailnetURL }),
+    ...(boxxy?.doorRoute === undefined ? {} : { boxxyDoorRoute: boxxy.doorRoute }),
     ...(nixie === undefined ? {} : { nixieURL: nixie.url, nixieReadinessURL }),
     ...(gateway === undefined ? {} : buildATCGatewayRouteOutputs(gateway)),
   };
 }
 
-// the API's tailnet route goes through nixie's Traefik, which alone holds the host's tailnet 443
-function requireNixieRoutes(inputs: ClusterInputs): string | undefined {
-  const hostname = inputs.pepys?.config.tailnetHostname;
-
-  if (hostname !== undefined && inputs.nixie === undefined) {
-    throw new Error(
-      'stack config "pepys.tailnetHostname" needs stack config "nixie": the route goes through nixie\'s Traefik',
-    );
-  }
-
-  return hostname;
+interface PepysTailnetHostnames {
+  readonly api: string | undefined;
+  readonly forwarder: string | undefined;
 }
 
-// the server's facts and reports go to the pepys in this cluster, so its section needs pepys here
-function requirePepys(boxxy: BoxxyInputs, pepys: unknown): BoxxyInputs {
-  if (boxxy.config.pepys !== undefined && pepys === undefined) {
-    throw new Error(
-      'stack config "boxxy.pepys" needs stack config "pepys": the boxxy server sends its facts to the pepys in the cluster',
-    );
+// pepys's and boxxy's tailnet routes go through nixie's Traefik, which alone holds the host's
+// tailnet 443
+function requireNixieRoutes(inputs: ClusterInputs): PepysTailnetHostnames {
+  const hostnames = {
+    api: inputs.pepys?.config.tailnetHostname,
+    forwarder: inputs.pepys?.config.forwarder?.hostname,
+  };
+
+  const keys = [
+    ['pepys.tailnetHostname', hostnames.api],
+    ['pepys.forwarder', hostnames.forwarder],
+    ['boxxy.tailnetHostname', inputs.boxxy?.config.tailnetHostname],
+  ] as const;
+
+  for (const [key, hostname] of keys) {
+    if (hostname !== undefined && inputs.nixie === undefined) {
+      throw new Error(
+        `stack config "${key}" needs stack config "nixie": the route goes through nixie's Traefik`,
+      );
+    }
   }
 
-  return boxxy;
-}
-
-// the boxxy server calls atc through the gateway's Service, so it deploys only beside the gateway
-function requireGateway<Gateway>(gateway: Gateway | undefined): Gateway {
-  if (gateway === undefined) {
-    throw new Error(
-      'stack config "boxxy" needs stack config "atcGateway": the boxxy server calls atc through the gateway',
-    );
-  }
-
-  return gateway;
+  return hostnames;
 }

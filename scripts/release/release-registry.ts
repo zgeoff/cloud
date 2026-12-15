@@ -1,6 +1,9 @@
 // This file imports nothing outside Bun, because the release workflows run it without node_modules.
+import { cloudImagesRecord } from './cloud-images-record.ts';
+import { impRecord } from './imp-record.ts';
 
-export interface PublishedImage {
+// an image whose tag a checked-in file names, such as the atc gateway's
+export interface TaggedImage {
   readonly image: string;
   readonly file: string;
 
@@ -8,17 +11,41 @@ export interface PublishedImage {
   readonly pattern: string;
 }
 
+// an image that the push run built and stored under its own commit, so the run names its tag
+export interface BuiltImage {
+  readonly image: string;
+
+  // the environment variable that holds the stored reference, `<repository>:<tag>@sha256:<digest>`
+  readonly reference: string;
+
+  // the paths the image builds from, as git pathspecs: a push that changes none of them since the
+  // commit the pin names opens no pull request
+  readonly inputs: readonly string[];
+}
+
+export type PublishedImage = TaggedImage | BuiltImage;
+
 type ReleaseSource =
   | { readonly kind: 'sha256sums' }
-  | { readonly kind: 'image-digests'; readonly images: readonly string[] }
+
+  // for releases that ship no SHA256SUMS: GitHub lists each asset's sha256 as its `digest`
+  | { readonly kind: 'asset-digests' }
+
+  // the images' digests from GHCR, and the tag's commit; `assetDigests` also reads each pinned
+  // asset's sha256 from the release's `digest` field, for a release that pins both
+  | {
+      readonly kind: 'image-digests';
+      readonly images: readonly string[];
+      readonly assetDigests?: boolean;
+    }
   | { readonly kind: 'release-notes' }
   | { readonly kind: 'npm-tarball'; readonly packageName: string }
 
   // a package that a bun.lock installs, which pins its version and each package's sha512
   | { readonly kind: 'npm-package'; readonly packageName: string }
 
-  // the workflow that publishes the images opens their pull request, and the first image's tag is
-  // the bump's version
+  // the workflow that publishes the images opens their pull request; the first tagged image's tag
+  // is the bump's version, and built images have none
   | { readonly kind: 'published-images'; readonly images: readonly PublishedImage[] };
 
 export interface PinAssetLine {
@@ -34,7 +61,7 @@ export type PinPart =
   | { readonly kind: 'commit'; readonly length: number }
 
   // a sum, a digest or a tarball sum is the release's own value, which a pin at its version must
-  // hold
+  // hold; a string asset's `{version}` stands for the release's version
   | { readonly kind: 'sum'; readonly asset: string | PinAssetLine }
   | { readonly kind: 'digest'; readonly image: string }
   | { readonly kind: 'tarball-sum' }
@@ -52,7 +79,7 @@ export interface PinLine {
 }
 
 // runs after the pin's lines are written: a flake lock must lock the input at the pinned commit,
-// a bun lock, written in its own folder, must lock the package at the pinned version, and the
+// a bun lock, written in its own folder, must lock each package at the pinned version, and the
 // restore Jobs must name the pinned backup image, which CI's check:restore-job compares
 export type PinLock =
   | {
@@ -61,7 +88,11 @@ export type PinLock =
       readonly input: string;
       readonly lockFile: string;
     }
-  | { readonly kind: 'bun-lock'; readonly packageName: string; readonly lockFile: string }
+  | {
+      readonly kind: 'bun-lock';
+      readonly packageNames: readonly string[];
+      readonly lockFile: string;
+    }
   | { readonly kind: 'restore-jobs'; readonly lockFiles: readonly string[] };
 
 export interface Pin {
@@ -71,6 +102,11 @@ export interface Pin {
   readonly title: string;
   readonly lines: readonly PinLine[];
   readonly lock?: PinLock;
+
+  // lines that name different versions are a fault to repair: the pin reports its oldest version,
+  // so the release check sees it as behind, and a bump writes every line; without this, a pin
+  // whose lines disagree is an error
+  readonly repairsMismatch?: true;
 }
 
 export interface ReleaseRecord {
@@ -90,6 +126,10 @@ export interface ReleaseRecord {
   // how many of the repository's newest releases the check lists to find this record's newest one,
   // when other packages' releases share the repository; 30 when unset
   readonly releaseLimit?: number;
+
+  // lets a minor bump of a 0.x release merge on its own, as it does from 1.0 on; majors still wait
+  // for review. Unset, a 0.x minor bump waits, because most 0.x minors break.
+  readonly mergeZeroMinors?: boolean;
 }
 
 const version = { kind: 'version' } as const;
@@ -107,7 +147,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         lines: [
           {
             file: 'images/agent/Dockerfile',
-            pattern: String.raw`^ARG ATC_VERSION=(?<version>\d+\.\d+\.\d+)$`,
+            pattern: String.raw`^ARG ATC_VERSION=(?<version>\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?)$`,
             parts: { version },
           },
           {
@@ -123,7 +163,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         lines: [
           {
             file: 'nixos/packages/atc.nix',
-            pattern: String.raw`^ {2}version = "(?<version>\d+\.\d+\.\d+)";$`,
+            pattern: String.raw`^ {2}version = "(?<version>\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?)";$`,
             parts: { version },
           },
           {
@@ -139,7 +179,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         lines: [
           {
             file: 'images/atc-gateway/versions.env',
-            pattern: String.raw`^ATC_RELEASE=@zgeoff\/atc@(?<version>\d+\.\d+\.\d+)$`,
+            pattern: String.raw`^ATC_RELEASE=@zgeoff\/atc@(?<version>\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?)$`,
             parts: { version },
           },
           {
@@ -166,7 +206,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      'Rebuild the agent image (`docs/runbooks/agent-image.md`). The atc-gateway images workflow publishes the gateway images and opens the pull request that pins their digests, which the `Deploy prod` workflow applies once it merges (`docs/runbooks/prod-apply.md`). Then switch the host (`docs/runbooks/workflows.md`), which refuses while the deployed gateway runs another atc major than the daemon pin.',
+      'Rebuild the agent image (`docs/runbooks/agent-image.md`). The `Main` workflow publishes the gateway images and opens the pull request that pins their digests, which the `release` job of the `Main` workflow applies once it merges (`docs/runbooks/prod-apply.md`). Then switch the host (`docs/runbooks/host-switches.md`), which refuses while the deployed gateway runs another atc major than the daemon pin.',
   },
   {
     name: 'atc-gateway-images',
@@ -178,7 +218,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         {
           image: 'atc-gateway',
           file: 'images/atc-gateway/versions.env',
-          pattern: String.raw`^GATEWAY_IMAGE_TAG=(?<tag>\d+\.\d+\.\d+)$`,
+          pattern: String.raw`^GATEWAY_IMAGE_TAG=(?<tag>\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?)$`,
         },
         {
           image: 'atc-gateway-backup',
@@ -194,7 +234,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         lines: [
           {
             file: 'infra/Pulumi.prod.yaml',
-            pattern: String.raw`^ +image: ghcr\.io\/zgeoff\/atc-gateway:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$`,
+            pattern: String.raw`^ +image: ghcr\.io\/zgeoff\/atc-gateway:(?<version>\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?)@(?<digest>sha256:[0-9a-f]{64})$`,
             parts: { version, digest: { kind: 'digest', image: 'atc-gateway' } },
           },
         ],
@@ -225,59 +265,9 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      'The `Deploy prod` workflow applies the stack config once CI passes on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). For an atc major release, switch the host after the gateway runs it (`docs/runbooks/workflows.md`).',
+      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). For an atc major release, switch the host after the gateway runs it (`docs/runbooks/host-switches.md`).',
   },
-  {
-    name: 'imp',
-    repo: 'zgeoff/impz',
-    tagPrefix: 'v',
-    source: { kind: 'image-digests', images: ['imp-host', 'imp-base'] },
-    pins: [
-      // imp's NixOS module and the imp-host image move together
-      {
-        id: 'imp-host',
-        title: "imp's NixOS module and the imp-host image (`nixos/`)",
-        lines: [
-          {
-            file: 'nixos/hosts/geoffcloud/configuration.nix',
-            pattern: String.raw`^ {4}image = "ghcr\.io\/zgeoff\/imp-host:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})";$`,
-            parts: { version, digest: { kind: 'digest', image: 'imp-host' } },
-          },
-          {
-            file: 'nixos/flake.nix',
-            pattern: String.raw`^ {6}url = "github:zgeoff\/impz\/(?<commit>[0-9a-f]+)";$`,
-            parts: { commit: { kind: 'commit', length: 8 } },
-          },
-        ],
-        lock: {
-          kind: 'nix-flake-lock',
-          flake: 'nixos',
-          input: 'imp',
-          lockFile: 'nixos/flake.lock',
-        },
-      },
-
-      // the agent image builds on imp-base, and the host's preview service boots its imps from it
-      {
-        id: 'imp-base',
-        title: 'the imp-base image (`images/agent/Dockerfile`)',
-        lines: [
-          {
-            file: 'images/agent/Dockerfile',
-            pattern: String.raw`^FROM ghcr\.io\/zgeoff\/imp-base:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$`,
-            parts: { version, digest: { kind: 'digest', image: 'imp-base' } },
-          },
-          {
-            file: 'nixos/hosts/geoffcloud/configuration.nix',
-            pattern: String.raw`^ {4}impRegistryImage = "ghcr\.io\/zgeoff\/imp-base:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})";$`,
-            parts: { version, digest: { kind: 'digest', image: 'imp-base' } },
-          },
-        ],
-      },
-    ],
-    rollout:
-      "Copy impd's database, then switch the host, as `docs/runbooks/workflows.md` (Upgrade imp) describes; rebuild the agent image for imp-base (`docs/runbooks/agent-image.md`).",
-  },
+  impRecord,
   {
     name: 'nixie',
     repo: 'zgeoff/nixie',
@@ -320,19 +310,28 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
       {
         id: 'nixie-contract',
-        title: 'the nixie contract package (`package.json`)',
+        title: 'the nixie contract and Pulumi kit packages (`package.json`, `infra/package.json`)',
         lines: [
           {
             file: 'package.json',
             pattern: String.raw`^ {4}"@heynixie\/contract": "(?<version>\d+\.\d+\.\d+)",?$`,
             parts: { version },
           },
+          {
+            file: 'infra/package.json',
+            pattern: String.raw`^ {4}"@heynixie\/pulumi-k8s": "(?<version>\d+\.\d+\.\d+)",?$`,
+            parts: { version },
+          },
         ],
-        lock: { kind: 'bun-lock', packageName: '@heynixie/contract', lockFile: 'bun.lock' },
+        lock: {
+          kind: 'bun-lock',
+          packageNames: ['@heynixie/contract', '@heynixie/pulumi-k8s'],
+          lockFile: 'bun.lock',
+        },
       },
     ],
     rollout:
-      'The `Deploy prod` workflow applies the stack config once CI passes on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). Check the deploy (`docs/runbooks/nixie.md`).',
+      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). Check the deploy (`docs/runbooks/nixie.md`).',
   },
   {
     name: 'pepys',
@@ -366,7 +365,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      'Build and publish the cloud-pepys image from the new release, then pin its digest in the stack config (`docs/architecture/workloads/pepys.md`).',
+      'Build and publish the cloud-pepys image from the new release, then pin its digest in the stack config (`docs/architecture/deployment/release-pins.md#published-images`).',
   },
   {
     name: 'boxxy-cli',
@@ -402,7 +401,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      "Rebuild the agent image (`docs/runbooks/agent-image.md`). Sessions that atc's `boxxy` agent entry starts run the new CLI and plug-in once they start on the new image.",
+      'Rebuild the agent image (`docs/runbooks/agent-image.md`). No atc daemon agent passes `--plugin-dir /opt/boxxy/hook-plugin` now, so no session loads the plug-in.',
   },
   {
     name: 'auto-mode',
@@ -454,7 +453,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         ],
         lock: {
           kind: 'bun-lock',
-          packageName: '@noslop/cli',
+          packageNames: ['@noslop/cli'],
           lockFile: 'images/agent/noslop/bun.lock',
         },
       },
@@ -462,4 +461,34 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
     rollout:
       'Rebuild the agent image (`docs/runbooks/agent-image.md`). Sessions run the new noslop once they start on the new image.',
   },
+  {
+    name: 'codex',
+    repo: 'openai/codex',
+    tagPrefix: 'rust-v',
+    source: { kind: 'asset-digests' },
+    mergeZeroMinors: true,
+    pins: [
+      {
+        id: 'codex',
+        title: 'Codex in the agent image (`images/agent/Dockerfile`)',
+        lines: [
+          {
+            file: 'images/agent/Dockerfile',
+            pattern: String.raw`^ARG CODEX_VERSION=(?<version>\d+\.\d+\.\d+)$`,
+            parts: { version },
+          },
+          {
+            file: 'images/agent/Dockerfile',
+            pattern: String.raw`^ARG CODEX_SHA256=(?<sum>[0-9a-f]{64})$`,
+            parts: {
+              sum: { kind: 'sum', asset: 'codex-package-x86_64-unknown-linux-musl.tar.gz' },
+            },
+          },
+        ],
+      },
+    ],
+    rollout:
+      "Rebuild the agent image (`docs/runbooks/agent-image.md`). New sessions run the new Codex once the host's build moves the `agent` alias.",
+  },
+  cloudImagesRecord,
 ];

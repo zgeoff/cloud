@@ -9,7 +9,7 @@ test.each([
   ],
   [
     'a bun lock',
-    { kind: 'bun-lock', packageName: '@heynixie/contract', lockFile: 'bun.lock' } as const,
+    { kind: 'bun-lock', packageNames: ['@heynixie/contract'], lockFile: 'bun.lock' } as const,
     ['bun.lock'],
   ],
   [

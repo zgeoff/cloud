@@ -1,4 +1,5 @@
-import { encodeNixieRequest } from './nixie-api/nixie-rpc.ts';
+import { findJSONField } from './find-json-field.ts';
+import { encodeNixieRequest } from './nixie-api/encode-nixie-request.ts';
 import type { RPCResult } from './send-nixie-rpc.ts';
 
 export interface StreamHold {
@@ -13,8 +14,16 @@ export interface StreamReport {
   readonly openMs: number;
   readonly keepalives: number;
 
+  // every keepalive, record and change, plus the opened event: any of them shows the stream alive
+  readonly events: number;
+
+  // the longest wait with no event of any kind, from the start, between events and to the hold's end
   readonly longestGapMs: number;
+
+  // whether the stream's first event was the opened event that says it listens for commits
+  readonly opened: boolean;
   readonly records: number;
+  readonly changes: number;
 
   readonly end: 'held' | 'closed' | `failed: ${string}`;
 }
@@ -22,21 +31,33 @@ export interface StreamReport {
 export async function readNixieStream(
   hold: Readonly<StreamHold>,
 ): Promise<RPCResult<StreamReport>> {
-  const opened = await startStream(hold);
+  const stopping = new AbortController();
+
+  // the wait for headers has its own deadline, so the hold below watches a full hold of open stream
+  const headerTimer = setTimeout(() => {
+    stopping.abort();
+  }, hold.holdMs);
+
+  const opened = await startStream(hold, stopping.signal);
+
+  clearTimeout(headerTimer);
 
   if (!opened.ok) {
     return opened;
   }
 
   const timer = setTimeout(() => {
-    opened.value.stop();
+    stopping.abort();
   }, hold.holdMs);
 
   const report = await readEvents(opened.value, {
     openedAt: performance.now(),
     buffer: '',
-    keepaliveTimes: [],
+    eventTimes: [],
+    keepalives: 0,
+    opened: false,
     records: 0,
+    changes: 0,
   });
 
   clearTimeout(timer);
@@ -48,26 +69,30 @@ export async function readNixieStream(
 interface StreamSource {
   readonly next: () => Promise<{ readonly done: boolean; readonly value?: string | undefined }>;
   readonly cancel: () => Promise<void>;
-  readonly stop: () => void;
   readonly isHeld: () => boolean;
 }
 
-async function startStream(hold: Readonly<StreamHold>): Promise<RPCResult<StreamSource>> {
-  const stopping = new AbortController();
-
+async function startStream(
+  hold: Readonly<StreamHold>,
+  stopping: AbortSignal,
+): Promise<RPCResult<StreamSource>> {
   // the request goes through the adapter, and the body is read here, because the check counts the
   // keepalive comments that oRPC's own stream reader drops
   const request = await encodeNixieRequest({
     url: hold.url,
     token: hold.token,
-    procedure: 'log/follow',
+    procedure: 'live/follow',
     input: { afterSequence: hold.afterSequence, thread: 'conversation' },
-    signal: stopping.signal,
+    signal: stopping,
   });
 
-  const response = await fetch(request).catch(
-    (error: unknown) => new Error(`log/follow failed: ${String(error)}`),
-  );
+  const response = await fetch(request).catch((error: unknown) => {
+    const cause = stopping.aborted
+      ? `never opened: no response within ${hold.holdMs} ms`
+      : `failed: ${String(error)}`;
+
+    return new Error(`live/follow ${cause}`);
+  });
 
   if (response instanceof Error) {
     return { ok: false, error: response.message };
@@ -78,7 +103,7 @@ async function startStream(hold: Readonly<StreamHold>): Promise<RPCResult<Stream
   if (!response.ok || !type.startsWith('text/event-stream') || response.body === null) {
     await response.body?.cancel();
 
-    return { ok: false, error: `log/follow answered ${response.status} ${type}`.trim() };
+    return { ok: false, error: `live/follow answered ${response.status} ${type}`.trim() };
   }
 
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -88,10 +113,7 @@ async function startStream(hold: Readonly<StreamHold>): Promise<RPCResult<Stream
     value: {
       next: () => reader.read(),
       cancel: () => reader.cancel(),
-      stop: () => {
-        stopping.abort();
-      },
-      isHeld: () => stopping.signal.aborted,
+      isHeld: () => stopping.aborted,
     },
   };
 }
@@ -101,8 +123,11 @@ interface Tally {
 
   readonly buffer: string;
 
-  readonly keepaliveTimes: readonly number[];
+  readonly eventTimes: readonly number[];
+  readonly keepalives: number;
+  readonly opened: boolean;
   readonly records: number;
+  readonly changes: number;
 }
 
 async function readEvents(source: StreamSource, tally: Tally): Promise<StreamReport> {
@@ -128,13 +153,16 @@ async function readEvents(source: StreamSource, tally: Tally): Promise<StreamRep
 
 function buildReport(tally: Tally, end: StreamReport['end']): StreamReport {
   const openMs = performance.now() - tally.openedAt;
-  const times = [0, ...tally.keepaliveTimes, openMs];
+  const times = [0, ...tally.eventTimes, openMs];
 
   return {
     openMs,
-    keepalives: tally.keepaliveTimes.length,
+    keepalives: tally.keepalives,
+    events: tally.eventTimes.length,
     longestGapMs: Math.max(...times.slice(1).map((time, index) => time - (times[index] ?? 0))),
+    opened: tally.opened,
     records: tally.records,
+    changes: tally.changes,
     end,
   };
 }
@@ -151,7 +179,7 @@ function countChunk(tally: Tally, text: string): TallyStep {
   const buffer = blocks.pop() ?? '';
 
   return blocks.reduce<TallyStep>(
-    (step, block) => (step.failure === null ? countEvent(step.tally, block) : step),
+    (step, block) => (step.failure === null ? countEvent(stampEvent(step.tally), block) : step),
     { tally: { ...tally, buffer }, failure: null },
   );
 }
@@ -159,23 +187,76 @@ function countChunk(tally: Tally, text: string): TallyStep {
 function countEvent(tally: Tally, block: string): TallyStep {
   const lines = block.split('\n').filter((line) => line !== '');
 
-  // oRPC sends a keepalive as an SSE comment, and a record as a `message` event
+  // oRPC sends a keepalive as an SSE comment, and each live event as a `message` event
   if (lines.length > 0 && lines.every((line) => line.startsWith(':'))) {
-    const keepaliveTimes = [...tally.keepaliveTimes, performance.now() - tally.openedAt];
-
-    return { tally: { ...tally, keepaliveTimes }, failure: null };
+    return { tally: { ...tally, keepalives: tally.keepalives + 1 }, failure: null };
   }
 
-  const event = lines
-    .find((line) => line.startsWith('event:'))
-    ?.slice('event:'.length)
-    .trim();
+  const event = readField(lines, 'event');
 
-  if (event === 'message') {
+  if (event !== 'message') {
+    const name = event === undefined ? 'an event with no name' : `a ${event} event`;
+
+    return { tally, failure: `the stream sent ${name}` };
+  }
+
+  return countLiveEvent(tally, readLiveKind(lines));
+}
+
+function readField(lines: readonly string[], name: string): string | undefined {
+  return lines
+    .find((line) => line.startsWith(`${name}:`))
+    ?.slice(name.length + 1)
+    .trim();
+}
+
+function countLiveEvent(tally: Tally, kind: string | undefined): TallyStep {
+  // nixie sends opened once, first, when the stream listens for commits
+  if (kind === 'opened' && !tally.opened && tally.records === 0 && tally.changes === 0) {
+    return { tally: { ...tally, opened: true }, failure: null };
+  }
+
+  if (kind === 'opened') {
+    return { tally, failure: 'the stream sent opened after another event' };
+  }
+
+  if (!tally.opened) {
+    return { tally, failure: `the stream sent ${formatKind(kind)} before opened` };
+  }
+
+  if (kind === 'record') {
     return { tally: { ...tally, records: tally.records + 1 }, failure: null };
   }
 
-  const name = event === undefined ? 'an event with no name' : `a ${event} event`;
+  if (kind === 'changed') {
+    return { tally: { ...tally, changes: tally.changes + 1 }, failure: null };
+  }
 
-  return { tally, failure: `the stream sent ${name}` };
+  return { tally, failure: `the stream sent ${formatKind(kind)}` };
+}
+
+function formatKind(kind: string | undefined): string {
+  return kind === undefined ? 'an event with no kind' : `a ${kind} event`;
+}
+
+function readLiveKind(lines: readonly string[]): string | undefined {
+  // an SSE event's data lines join with newlines, and oRPC writes the event as {json, meta}
+  const data = lines
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice('data:'.length).replace(/^ /u, ''))
+    .join('\n');
+
+  try {
+    const parsed: unknown = JSON.parse(data);
+    const kind = findJSONField(findJSONField(parsed, 'json'), 'kind');
+
+    return typeof kind === 'string' ? kind : undefined;
+  } catch {
+    // data that is not JSON names no kind, which fails the check
+    return undefined;
+  }
+}
+
+function stampEvent(tally: Tally): Tally {
+  return { ...tally, eventTimes: [...tally.eventTimes, performance.now() - tally.openedAt] };
 }

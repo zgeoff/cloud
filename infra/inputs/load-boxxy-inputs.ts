@@ -1,70 +1,64 @@
 import { createPrivateKey } from 'node:crypto';
-import type { Output } from '@pulumi/pulumi';
 import { secret } from '@pulumi/pulumi';
 import { z } from 'zod';
 import { findResticBackup } from './find-restic-backup.ts';
-import { findVariable } from './find-variable.ts';
-import { boxxyReposKey, parseBoxxyRepos } from './parse-boxxy-repos.ts';
 import { parseStackObject } from './parse-stack-object.ts';
+import { requireGeoffCloudHostname } from './require-geoff-cloud-hostname.ts';
 import { requireGHCRPullCredential } from './require-ghcr-pull-credential.ts';
+import { requireListedBoxxyDoorHostname } from './require-listed-boxxy-door-hostname.ts';
+import { requireListedTailnetHostname } from './require-listed-tailnet-hostname.ts';
 import { requirePinnedImage } from './require-pinned-image.ts';
 import { requireVariable } from './require-variable.ts';
 import type {
   BackupImage,
   BoxxyBackupInputs,
   BoxxyInputs,
-  BoxxyRepos,
   Environment,
   StackConfig,
 } from './types.ts';
 
-const tokenNeed = 'the boxxy server needs it while stack config "boxxy" is set';
+const need = 'the boxxy server needs it while stack config "boxxy" is set';
 
-const pepysNeed =
-  'the boxxy server signs its facts with it while stack config "boxxy.pepys" is set';
+// the server refuses to start on an imp mapped to owner, so the deploy refuses it first
+const impCallerSchema = z.strictObject({
+  issuer: z.string().min(1),
+  id: z.string().min(1),
+  caller: z
+    .string()
+    .min(1)
+    .refine(
+      (caller) => caller !== 'owner',
+      'never names owner: only the owner token and a passkey sign-in act as owner',
+    ),
+});
 
-const name = z.string().min(1);
-
-const publicURLMessage =
-  'must be the https:// origin clients reach, with no path, such as https://boxxy.example.com';
-
-const folders = z.array(name);
-
-// the image reaches its own check below, which names what the field must hold
+// the image and the host name reach their own checks below, which name what each must hold
 const boxxyConfigSchema = z.strictObject({
   image: z.string().optional(),
-  runner: name,
-  atc: z.strictObject({ trustedFolders: z.record(name, folders) }),
-  spawn: z.strictObject({
-    target: name,
+  tailnetHostname: z.string().optional(),
+  repos: z.array(z.string().regex(/^[\w.-]+\/[\w.-]+$/u, 'a repo as owner/name')).min(1),
+  publicDoor: z.strictObject({ hostname: z.string().optional() }).optional(),
 
-    // the atc agents whose broker profile holds the read-only clone token; with one, the server
-    // runs its review gate, which needs the noslop App's keys and the github section
-    reviewAgents: z.array(name).optional(),
-  }),
-
-  // the environment whose deploy the stage times count; the cluster sets pepys's addresses
-  pepys: z.strictObject({ environment: name }).optional(),
-
-  // GitHub's REST root, which the pull request watch and the hook's link read
-  github: z.strictObject({ baseUrl: z.url() }).optional(),
-
-  // the owner's MCP tools behind OAuth, on a tunnel of its own; the cluster sets the port
-  publicDoor: z
-    .strictObject({
-      publicURL: z
-        .url({ protocol: /^https$/u, error: publicURLMessage })
-        .refine((url) => new URL(url).origin === url, publicURLMessage),
-
-      // the socket peers whose forwarded client address the door's security events trust
-      trustForwardedFrom: z.array(name),
-    })
-    .optional(),
+  // one entry per imp: a second entry for the same imp would lose to the first, unseen
+  impCallers: z
+    .array(impCallerSchema)
+    .default([])
+    .superRefine((imps, ctx) => {
+      imps.forEach((imp, index) => {
+        if (imps.findIndex((other) => other.issuer === imp.issuer && other.id === imp.id) < index) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [index],
+            message: `lists the imp ${imp.issuer}/${imp.id} twice; give each imp one entry`,
+          });
+        }
+      });
+    }),
 });
 
 // setting stack config "boxxy" approves the deploy; BOXXY_RESTIC_* and BOXXY_R2_* add the backup
 export function loadBoxxyInputs(
-  stackConfig: Pick<StackConfig, 'getObject' | 'getSecret'>,
+  stackConfig: Pick<StackConfig, 'getObject'>,
   env: Environment,
   backupImage: BackupImage | undefined,
 ): { readonly boxxy?: BoxxyInputs } {
@@ -77,25 +71,17 @@ export function loadBoxxyInputs(
   const config = parseStackObject('boxxy', raw, boxxyConfigSchema);
 
   requirePinnedImage('boxxy.image', config.image);
+  requireGeoffCloudHostname('boxxy.tailnetHostname', config.tailnetHostname);
+  requireListedTailnetHostname('boxxy.tailnetHostname', config.tailnetHostname);
 
-  const spawnRepos = requireRepos(stackConfig);
-  const workerToken = requireVariable(env, 'BOXXY_WORKER_TOKEN', tokenNeed);
-  const atcToken = requireVariable(env, 'BOXXY_ATC_TOKEN', tokenNeed);
+  const publicDoorHostname = config.publicDoor?.hostname;
 
-  if (workerToken === atcToken) {
-    throw new Error('BOXXY_WORKER_TOKEN and BOXXY_ATC_TOKEN must differ');
+  if (config.publicDoor !== undefined) {
+    requireGeoffCloudHostname('boxxy.publicDoor.hostname', publicDoorHostname);
+    requireListedBoxxyDoorHostname('boxxy.publicDoor.hostname', publicDoorHostname);
   }
 
-  const noticeToken = findNoticeToken(env, [workerToken, atcToken]);
-
-  // the server signs each batch of facts with it; pepys ingest holds the same item
-  const pepysSigningSecret =
-    config.pepys === undefined
-      ? undefined
-      : requireVariable(env, 'BOXXY_PEPYS_SIGNING_SECRET', pepysNeed);
-
-  const githubApp = config.github === undefined ? undefined : requireGithubApp(env);
-  const reviewApp = findReviewApp(config, env);
+  const callerTokens = requireCallerTokens(env);
   const pull = requireGHCRPullCredential(env);
   const backup = findBackup(env, backupImage);
 
@@ -103,135 +89,58 @@ export function loadBoxxyInputs(
     boxxy: {
       config: {
         image: config.image,
-        runner: config.runner,
-        atc: config.atc,
-        spawn: {
-          target: config.spawn.target,
-          ...(config.spawn.reviewAgents === undefined
-            ? {}
-            : { reviewAgents: config.spawn.reviewAgents }),
-        },
-        ...(config.pepys === undefined ? {} : { pepys: config.pepys }),
-        ...(config.github === undefined ? {} : { github: config.github }),
-        ...(config.publicDoor === undefined ? {} : { publicDoor: config.publicDoor }),
+        tailnetHostname: config.tailnetHostname,
+        repos: config.repos,
+        ...(publicDoorHostname === undefined
+          ? {}
+          : { publicDoor: { hostname: publicDoorHostname } }),
+        impCallers: config.impCallers,
       },
-      repos: spawnRepos,
       pullCredential: { username: pull.username, token: secret(pull.token) },
       secrets: {
-        workerToken: secret(workerToken),
-        atcToken: secret(atcToken),
-        ...(pepysSigningSecret === undefined
-          ? {}
-          : { pepysSigningSecret: secret(pepysSigningSecret) }),
-        ...(githubApp === undefined ? {} : { githubApp }),
-        ...(reviewApp === undefined ? {} : { reviewApp }),
-        ...(noticeToken === undefined ? {} : { noticeToken: secret(noticeToken) }),
+        callerTokens: {
+          owner: secret(callerTokens.owner),
+          leadAgent: secret(callerTokens.leadAgent),
+          deploy: secret(callerTokens.deploy),
+        },
+        claudeToken: secret(requireVariable(env, 'BOXXY_CLAUDE_TOKEN', need)),
+        githubApp: requireGithubApp(env),
+        pathsToken: secret(requireVariable(env, 'BOXXY_GITHUB_TOKEN', need)),
+        atcToken: secret(requireVariable(env, 'BOXXY_ATC_TOKEN', need)),
+        pepysToken: secret(requireVariable(env, 'PEPYS_BOXXY_TOKEN', need)),
+        noslopApp: {
+          appID: secret(requireVariable(env, 'NOSLOP_GITHUB_APP_ID', need)),
+          privateKey: secret(requireVariable(env, 'NOSLOP_GITHUB_APP_PRIVATE_KEY', need)),
+          installationID: secret(requireVariable(env, 'NOSLOP_GITHUB_APP_INSTALLATION_ID', need)),
+        },
       },
       ...(backup === undefined ? {} : { backup }),
     },
   };
 }
 
-function requireRepos(stackConfig: Pick<StackConfig, 'getSecret'>): Output<BoxxyRepos> {
-  const raw = stackConfig.getSecret(boxxyReposKey);
-
-  if (raw === undefined) {
-    throw new Error(
-      `stack config "${boxxyReposKey}" is unset; the boxxy server spawns only in the repos it names: run \`pulumi config set --secret ${boxxyReposKey} < <file of JSON>\` in infra/`,
-    );
-  }
-
-  return raw.apply(parseBoxxyRepos);
+interface CallerTokens {
+  readonly owner: string;
+  readonly leadAgent: string;
+  readonly deploy: string;
 }
 
-const noticeTokenVariable = 'BOXXY_ATC_NOTICE_TOKEN';
-
-// atc refuses a token file that holds one token twice, and every worker session holds the worker
-// token, so the notice token is its own
-function findNoticeToken(env: Environment, otherTokens: readonly string[]): string | undefined {
-  const token = findVariable(env, noticeTokenVariable);
-
-  if (token !== undefined && otherTokens.includes(token)) {
-    throw new Error(
-      `${noticeTokenVariable} must differ from BOXXY_WORKER_TOKEN and BOXXY_ATC_TOKEN`,
-    );
-  }
-
-  return token;
-}
-
-const githubAppNeed =
-  'the boxxy server calls GitHub as the boxxy App with it while stack config "boxxy.github" is set';
-
-const installationIDPattern = /^[1-9]\d*$/u;
-const clientIDPattern = /^\S+$/u;
-
-// The pod has no broker to add a GitHub credential, so the github section needs the App's keys. A
-// server refuses to start on a key of the wrong shape, which leaves the StatefulSet with no pod, so
-// the deploy checks the shapes the server checks first, naming the variable and never its value.
-function requireGithubApp(env: Environment): NonNullable<BoxxyInputs['secrets']['githubApp']> {
-  const clientID = requireVariable(env, 'BOXXY_GITHUB_APP_CLIENT_ID', githubAppNeed);
-  const privateKey = requireVariable(env, 'BOXXY_GITHUB_APP_PRIVATE_KEY', githubAppNeed);
-  const installationID = requireVariable(env, 'BOXXY_GITHUB_APP_INSTALLATION_ID', githubAppNeed);
-
-  if (!clientIDPattern.test(clientID)) {
-    throw new Error("BOXXY_GITHUB_APP_CLIENT_ID must be the App's client ID, with no whitespace");
-  }
-
-  if (
-    !installationIDPattern.test(installationID) ||
-    !Number.isSafeInteger(Number(installationID))
-  ) {
-    throw new Error("BOXXY_GITHUB_APP_INSTALLATION_ID must be the App installation's numeric ID");
-  }
-
-  if (!isRSAPrivateKey(privateKey)) {
-    throw new Error("BOXXY_GITHUB_APP_PRIVATE_KEY must be the App's RSA private key, in PEM form");
-  }
-
-  return {
-    clientID: secret(clientID),
-    privateKey: secret(privateKey),
-    installationID: secret(installationID),
+// The server refuses to start when two callers share a token, which leaves the StatefulSet with no
+// pod, so the deploy refuses it first, naming the variables and never a value.
+function requireCallerTokens(env: Environment): CallerTokens {
+  const tokens = {
+    owner: requireVariable(env, 'BOXXY_OWNER_TOKEN', need),
+    leadAgent: requireVariable(env, 'BOXXY_LEAD_AGENT_TOKEN', need),
+    deploy: requireVariable(env, 'BOXXY_DEPLOY_TOKEN', need),
   };
-}
 
-// GitHub takes only an RS256 JWT, so a key of any other type can't sign it
-function isRSAPrivateKey(pem: string): boolean {
-  try {
-    return createPrivateKey(pem).asymmetricKeyType === 'rsa';
-  } catch {
-    return false;
-  }
-}
-
-const reviewAppNeed =
-  'the boxxy server posts each review as the noslop App with it while stack config "boxxy.spawn.reviewAgents" lists an agent';
-
-// The noslop App's keys, which only the server's pod holds: the review gate checks and posts each
-// review session's result with them. A server with review agents and no keys or no github section
-// rejects every review close-out, so the deploy refuses that pairing.
-function findReviewApp(
-  config: z.infer<typeof boxxyConfigSchema>,
-  env: Environment,
-): NonNullable<BoxxyInputs['secrets']['reviewApp']> | undefined {
-  if ((config.spawn.reviewAgents ?? []).length === 0) {
-    return undefined;
-  }
-
-  if (config.github === undefined) {
+  if (new Set(Object.values(tokens)).size < 3) {
     throw new Error(
-      'stack config "boxxy.spawn.reviewAgents" needs stack config "boxxy.github": the review gate reads the pull request\'s changes through it',
+      'BOXXY_OWNER_TOKEN, BOXXY_LEAD_AGENT_TOKEN and BOXXY_DEPLOY_TOKEN must each hold a token of its own',
     );
   }
 
-  return {
-    appID: secret(requireVariable(env, 'NOSLOP_GITHUB_APP_ID', reviewAppNeed)),
-    privateKey: secret(requireVariable(env, 'NOSLOP_GITHUB_APP_PRIVATE_KEY', reviewAppNeed)),
-    installationID: secret(
-      requireVariable(env, 'NOSLOP_GITHUB_APP_INSTALLATION_ID', reviewAppNeed),
-    ),
-  };
+  return tokens;
 }
 
 function findBackup(
@@ -263,4 +172,32 @@ function findBackup(
       secretAccessKey: secret(backup.secretAccessKey),
     },
   };
+}
+
+const appIDPattern = /^[1-9]\d*$/u;
+
+// The merge job signs a JWT with the key at each call, so a key of the wrong shape fails every
+// merge; the deploy checks the shapes first, naming the variable and never its value.
+function requireGithubApp(env: Environment): BoxxyInputs['secrets']['githubApp'] {
+  const appID = requireVariable(env, 'BOXXY_GITHUB_APP_ID', need);
+  const privateKey = requireVariable(env, 'BOXXY_GITHUB_APP_PRIVATE_KEY', need);
+
+  if (!appIDPattern.test(appID) || !Number.isSafeInteger(Number(appID))) {
+    throw new Error("BOXXY_GITHUB_APP_ID must be the App's numeric ID");
+  }
+
+  if (!isRSAPrivateKey(privateKey)) {
+    throw new Error("BOXXY_GITHUB_APP_PRIVATE_KEY must be the App's RSA private key, in PEM form");
+  }
+
+  return { appID: secret(appID), privateKey: secret(privateKey) };
+}
+
+// GitHub takes only an RS256 JWT, so a key of any other type can't sign it
+function isRSAPrivateKey(pem: string): boolean {
+  try {
+    return createPrivateKey(pem).asymmetricKeyType === 'rsa';
+  } catch {
+    return false;
+  }
 }

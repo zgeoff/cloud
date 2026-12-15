@@ -17,7 +17,7 @@ export type TargetsResult =
   | { readonly ok: false; readonly error: string };
 
 // impd's API, which nixie's config names by this host
-const impdHost = topology.imp.domain;
+const impdHost = topology.imp.apiHost;
 
 export async function loadSandboxTargets(
   runRemote: (command: string) => Promise<RemoteResult>,

@@ -90,7 +90,9 @@ function renderRow(entry: ExposureEntry): readonly string[] {
     formatExposes(entry),
     entry.scope,
     formatCell(entry.reason),
-    entry.kind === 'host-port' ? '' : formatCell(entry.auth ?? ''),
+    entry.kind === 'host-port' || entry.kind === 'imp-host-port'
+      ? ''
+      : formatCell(entry.auth ?? ''),
     entry.ticket ?? '',
   ];
 }
@@ -103,6 +105,10 @@ function formatExposes(entry: ExposureEntry): string {
 
       return hostPort.interface === undefined ? port : `${port} on \`${hostPort.interface}\``;
     })
+    .with(
+      { kind: 'imp-host-port' },
+      (hostPort) => `tcp ${hostPort.port} on \`${hostPort.address}\`, in imp-host's network`,
+    )
     .with({ kind: 'tunnel-hostname' }, (route) => `\`${route.hostname}\``)
     .with(
       { kind: 'front-route' },

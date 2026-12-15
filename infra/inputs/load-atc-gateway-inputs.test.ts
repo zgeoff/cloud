@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { Output, isSecret } from '@pulumi/pulumi';
 import invariant from 'tiny-invariant';
-import { buildMockATCGatewayConfig } from '../test-utils/build-mock-atc-gateway-config.ts';
-import { buildMockATCGatewayEnvironment } from '../test-utils/build-mock-atc-gateway-environment.ts';
-import { buildMockATCGatewayStackConfig } from '../test-utils/build-mock-atc-gateway-stack-config.ts';
-import { buildStubConfig } from '../test-utils/build-stub-config.ts';
-import { resolveOutput } from '../test-utils/resolve-output.ts';
+import { buildMockATCGatewayConfig } from '../src/test-utils/build-mock-atc-gateway-config.ts';
+import { buildMockATCGatewayEnvironment } from '../src/test-utils/build-mock-atc-gateway-environment.ts';
+import { buildMockATCGatewayStackConfig } from '../src/test-utils/build-mock-atc-gateway-stack-config.ts';
+import { buildStubConfig } from '../src/test-utils/build-stub-config.ts';
+import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { loadATCGatewayInputs } from './load-atc-gateway-inputs.ts';
 
 test('it returns no gateway while the stack config leaves atcGateway unset', () => {
@@ -386,8 +386,27 @@ test("it throws naming the config command when the owner's address is unset", ()
   );
 });
 
-test('it carries the boxxy service token, as a secret, while BOXXY_ATC_TOKEN is set and the pinned release knows the flag', async () => {
+test('it carries the nixie service token, as a secret, while NIXIE_ATC_TOKEN is set and the pinned release knows the flag', async () => {
   const token = `atcs_${'b'.repeat(40)}`;
+
+  const serviceTokens = loadATCGatewayInputs(
+    buildMockATCGatewayStackConfig(),
+    buildMockATCGatewayEnvironment({ NIXIE_ATC_TOKEN: token }),
+    { readRelease: () => '7.14.0', warn: () => {} },
+  ).atcGateway?.secrets.serviceTokens;
+
+  invariant(serviceTokens?.['nixie'] !== undefined, 'expected the nixie service token');
+
+  const marked = await isSecret(serviceTokens['nixie']);
+  const value = await resolveOutput(serviceTokens['nixie']);
+
+  expect(Object.keys(serviceTokens)).toStrictEqual(['nixie']);
+  expect(marked).toBe(true);
+  expect(value).toBe(token);
+});
+
+test('it carries the boxxy service token, as a secret, while BOXXY_ATC_TOKEN is set and the pinned release knows the flag', async () => {
+  const token = `atcs_${'d'.repeat(40)}`;
 
   const serviceTokens = loadATCGatewayInputs(
     buildMockATCGatewayStackConfig(),
@@ -405,84 +424,6 @@ test('it carries the boxxy service token, as a secret, while BOXXY_ATC_TOKEN is 
   expect(value).toBe(token);
 });
 
-test('it carries the notice token as the boxxy-notices client, as a secret, beside the boxxy token', async () => {
-  const token = `atcs_${'b'.repeat(40)}`;
-  const noticeToken = `atcs_${'n'.repeat(40)}`;
-
-  const serviceTokens = loadATCGatewayInputs(
-    buildMockATCGatewayStackConfig(),
-    buildMockATCGatewayEnvironment({ BOXXY_ATC_TOKEN: token, BOXXY_ATC_NOTICE_TOKEN: noticeToken }),
-    { readRelease: () => '7.14.0', warn: () => {} },
-  ).atcGateway?.secrets.serviceTokens;
-
-  invariant(serviceTokens?.['boxxy-notices'] !== undefined, 'expected the notice token');
-
-  const marked = await isSecret(serviceTokens['boxxy-notices']);
-  const value = await resolveOutput(serviceTokens['boxxy-notices']);
-
-  expect(Object.keys(serviceTokens)).toStrictEqual(['boxxy', 'boxxy-notices']);
-  expect(marked).toBe(true);
-  expect(value).toBe(noticeToken);
-});
-
-test('it leaves both tokens out, with one warning for each, while the pinned release lacks the flag', () => {
-  const warnings: string[] = [];
-
-  const result = loadATCGatewayInputs(
-    buildMockATCGatewayStackConfig(),
-    buildMockATCGatewayEnvironment({
-      BOXXY_ATC_TOKEN: `atcs_${'b'.repeat(40)}`,
-      BOXXY_ATC_NOTICE_TOKEN: `atcs_${'n'.repeat(40)}`,
-    }),
-    {
-      readRelease: () => '7.13.9',
-      warn: (line) => {
-        warnings.push(line);
-      },
-    },
-  );
-
-  expect(result.atcGateway?.secrets).not.toHaveProperty('serviceTokens');
-
-  expect(warnings).toStrictEqual([
-    'BOXXY_ATC_TOKEN is set, but images/atc-gateway/versions.env pins atc 7.13.9, and --service-token-file needs 7.14.0: the gateway deploys without the boxxy service token',
-    'BOXXY_ATC_NOTICE_TOKEN is set, but images/atc-gateway/versions.env pins atc 7.13.9, and --service-token-file needs 7.14.0: the gateway deploys without the boxxy-notices service token',
-  ]);
-});
-
-test('it refuses a BOXXY_ATC_NOTICE_TOKEN equal to BOXXY_ATC_TOKEN, which the gateway would refuse at start', () => {
-  const token = `atcs_${'b'.repeat(40)}`;
-
-  const env = buildMockATCGatewayEnvironment({
-    BOXXY_ATC_TOKEN: token,
-    BOXXY_ATC_NOTICE_TOKEN: token,
-  });
-
-  expect(() =>
-    loadATCGatewayInputs(buildMockATCGatewayStackConfig(), env, {
-      readRelease: () => '7.14.0',
-      warn: () => {},
-    }),
-  ).toThrowWithMessage(Error, 'BOXXY_ATC_TOKEN and BOXXY_ATC_NOTICE_TOKEN must differ');
-});
-
-test('it refuses a BOXXY_ATC_NOTICE_TOKEN that lacks the atcs_ prefix, without printing it', () => {
-  const env = buildMockATCGatewayEnvironment({
-    BOXXY_ATC_TOKEN: `atcs_${'b'.repeat(40)}`,
-    BOXXY_ATC_NOTICE_TOKEN: 'f'.repeat(64),
-  });
-
-  expect(() =>
-    loadATCGatewayInputs(buildMockATCGatewayStackConfig(), env, {
-      readRelease: () => '7.14.0',
-      warn: () => {},
-    }),
-  ).toThrowWithMessage(
-    Error,
-    'BOXXY_ATC_NOTICE_TOKEN must be atcs_ followed by 32 or more of A-Z, a-z, 0-9, _ and -, the shape of an atc service token',
-  );
-});
-
 test.each(['7.14.0', '7.14.1', '7.15.0', '8.0.0', '10.0.0'])(
   'it carries the service token, with no warning, for the pinned release %s',
   (release) => {
@@ -490,7 +431,7 @@ test.each(['7.14.0', '7.14.1', '7.15.0', '8.0.0', '10.0.0'])(
 
     const result = loadATCGatewayInputs(
       buildMockATCGatewayStackConfig(),
-      buildMockATCGatewayEnvironment({ BOXXY_ATC_TOKEN: `atcs_${'b'.repeat(40)}` }),
+      buildMockATCGatewayEnvironment({ NIXIE_ATC_TOKEN: `atcs_${'b'.repeat(40)}` }),
       {
         readRelease: () => release,
         warn: (line) => {
@@ -512,7 +453,7 @@ test.each(['7.12.1', '7.13.9', '6.99.99', '2.24.0'])(
 
     const result = loadATCGatewayInputs(
       buildMockATCGatewayStackConfig(),
-      buildMockATCGatewayEnvironment({ BOXXY_ATC_TOKEN: token }),
+      buildMockATCGatewayEnvironment({ NIXIE_ATC_TOKEN: token }),
       {
         readRelease: () => release,
         warn: (line) => {
@@ -524,7 +465,7 @@ test.each(['7.12.1', '7.13.9', '6.99.99', '2.24.0'])(
     expect(result.atcGateway?.secrets).not.toHaveProperty('serviceTokens');
 
     expect(warnings).toStrictEqual([
-      `BOXXY_ATC_TOKEN is set, but images/atc-gateway/versions.env pins atc ${release}, and --service-token-file needs 7.14.0: the gateway deploys without the boxxy service token`,
+      `NIXIE_ATC_TOKEN is set, but images/atc-gateway/versions.env pins atc ${release}, and --service-token-file needs 7.14.0: the gateway deploys without the nixie service token`,
     ]);
   },
 );
@@ -539,7 +480,7 @@ test.each(['7.12.1', '7.13.9'])(
       buildMockATCGatewayStackConfig({
         image: `ghcr.io/zgeoff/atc-gateway:${imageRelease}@sha256:${'c'.repeat(64)}`,
       }),
-      buildMockATCGatewayEnvironment({ BOXXY_ATC_TOKEN: token }),
+      buildMockATCGatewayEnvironment({ NIXIE_ATC_TOKEN: token }),
       {
         readRelease: () => '7.14.0',
         warn: (line) => {
@@ -551,7 +492,7 @@ test.each(['7.12.1', '7.13.9'])(
     expect(result.atcGateway?.secrets).not.toHaveProperty('serviceTokens');
 
     expect(warnings).toStrictEqual([
-      `BOXXY_ATC_TOKEN is set, but the stack's atcGateway.image is release ${imageRelease}, and --service-token-file needs 7.14.0: the gateway deploys without the boxxy service token`,
+      `NIXIE_ATC_TOKEN is set, but the stack's atcGateway.image is release ${imageRelease}, and --service-token-file needs 7.14.0: the gateway deploys without the nixie service token`,
     ]);
   },
 );
@@ -563,7 +504,7 @@ test('it leaves the service token out, with one warning, while the configured im
     buildMockATCGatewayStackConfig({
       image: `ghcr.io/zgeoff/atc-gateway:latest-build@sha256:${'c'.repeat(64)}`,
     }),
-    buildMockATCGatewayEnvironment({ BOXXY_ATC_TOKEN: `atcs_${'b'.repeat(40)}` }),
+    buildMockATCGatewayEnvironment({ NIXIE_ATC_TOKEN: `atcs_${'b'.repeat(40)}` }),
     {
       readRelease: () => '7.14.0',
       warn: (line) => {
@@ -577,12 +518,12 @@ test('it leaves the service token out, with one warning, while the configured im
   expect(warnings[0]).toContain('is not a release tag');
 });
 
-test('it loads, with the warning, a BOXXY_ATC_TOKEN of the older shape while the pinned release lacks the flag', () => {
+test('it loads, with the warning, a NIXIE_ATC_TOKEN of the older shape while the pinned release lacks the flag', () => {
   const warnings: string[] = [];
 
   const result = loadATCGatewayInputs(
     buildMockATCGatewayStackConfig(),
-    buildMockATCGatewayEnvironment({ BOXXY_ATC_TOKEN: 'f'.repeat(64) }),
+    buildMockATCGatewayEnvironment({ NIXIE_ATC_TOKEN: 'f'.repeat(64) }),
     {
       readRelease: () => '7.12.1',
       warn: (line) => {
@@ -599,13 +540,13 @@ test.each([
   ['unset', undefined],
   ['blank', '  '],
 ])(
-  'it carries no service token and prints no warning while BOXXY_ATC_TOKEN is %s',
+  'it carries no service token and prints no warning while NIXIE_ATC_TOKEN is %s',
   (_name, value) => {
     const warnings: string[] = [];
 
     const result = loadATCGatewayInputs(
       buildMockATCGatewayStackConfig(),
-      buildMockATCGatewayEnvironment({ BOXXY_ATC_TOKEN: value }),
+      buildMockATCGatewayEnvironment({ NIXIE_ATC_TOKEN: value }),
       {
         readRelease: () => '7.14.0',
         warn: (line) => {
@@ -624,16 +565,16 @@ test.each([
   ['is shorter than 32 characters after the prefix', `atcs_${'b'.repeat(31)}`],
   ['holds a character outside A-Z, a-z, 0-9, _ and -', `atcs_${'b'.repeat(40)}!`],
   ['holds whitespace', `atcs_${'b'.repeat(20)} ${'b'.repeat(20)}`],
-])('it refuses a BOXXY_ATC_TOKEN that %s, without printing it', (_name, token) => {
+])('it refuses a NIXIE_ATC_TOKEN that %s, without printing it', (_name, token) => {
   const load = () =>
     loadATCGatewayInputs(
       buildMockATCGatewayStackConfig(),
-      buildMockATCGatewayEnvironment({ BOXXY_ATC_TOKEN: token }),
+      buildMockATCGatewayEnvironment({ NIXIE_ATC_TOKEN: token }),
       { readRelease: () => '7.14.0', warn: () => {} },
     );
 
   expect(load).toThrowWithMessage(
     Error,
-    'BOXXY_ATC_TOKEN must be atcs_ followed by 32 or more of A-Z, a-z, 0-9, _ and -, the shape of an atc service token',
+    'NIXIE_ATC_TOKEN must be atcs_ followed by 32 or more of A-Z, a-z, 0-9, _ and -, the shape of an atc service token',
   );
 });

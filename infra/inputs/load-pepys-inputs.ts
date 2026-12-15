@@ -1,11 +1,11 @@
 import { secret } from '@pulumi/pulumi';
 import type { Output } from '@pulumi/pulumi';
-import { exposure } from '@zgeoff/cloud-topology';
 import { z } from 'zod';
 import { findVariable } from './find-variable.ts';
 import { parseStackObject } from './parse-stack-object.ts';
 import { requireGeoffCloudHostname } from './require-geoff-cloud-hostname.ts';
 import { requireGHCRPullCredential } from './require-ghcr-pull-credential.ts';
+import { requireListedTailnetHostname } from './require-listed-tailnet-hostname.ts';
 import { requirePinnedImage } from './require-pinned-image.ts';
 import { requireVariable } from './require-variable.ts';
 import type { Environment, PepysBackupInputs, PepysInputs, StackConfig } from './types.ts';
@@ -17,6 +17,20 @@ const pepysConfigSchema = z.object({
   apiHostname: z.string().optional(),
   tailnetHostname: z.string().optional(),
   impIdentityAudience: z.string().min(1).optional(),
+  forwarder: z.object({ hostname: z.string(), audience: z.string().min(1) }).optional(),
+
+  // what the API's service-token file takes: the API refuses to start on a file it rejects
+  serviceClientDigests: z
+    .record(
+      z.string().regex(/^[a-z][\da-z-]{0,31}$/u, 'a client name of [a-z][a-z0-9-]{0,31}'),
+      z.string().regex(/^[\da-f]{64}$/u, 'a sha256 digest in hex'),
+    )
+    .refine((clients) => Object.keys(clients).length > 0, 'at least one client')
+    .refine(
+      (clients) => new Set(Object.values(clients)).size === Object.keys(clients).length,
+      'a digest of its own for each client',
+    )
+    .optional(),
 });
 
 // setting stack config "pepys" approves the deploy; the PEPYS_BACKUP_* and PEPYS_R2_* variables
@@ -45,6 +59,19 @@ export function loadPepysInputs(
     requireTailnetHostname(config.tailnetHostname, [config.webhookHostname, config.apiHostname]);
   }
 
+  if (config.forwarder !== undefined) {
+    requireForwarder(config.forwarder, {
+      webhookHostname: config.webhookHostname,
+      apiHostname: config.apiHostname,
+      tailnetHostname: config.tailnetHostname,
+      impIdentityAudience: config.impIdentityAudience,
+    });
+  }
+
+  if (config.serviceClientDigests !== undefined) {
+    requireServiceClientRelease(config.apiHostname, config.image);
+  }
+
   const pull = requireGHCRPullCredential(env);
   const backup = findBackup(env);
 
@@ -62,6 +89,10 @@ export function loadPepysInputs(
         ...(config.impIdentityAudience === undefined
           ? {}
           : { impIdentityAudience: config.impIdentityAudience }),
+        ...(config.forwarder === undefined ? {} : { forwarder: config.forwarder }),
+        ...(config.serviceClientDigests === undefined
+          ? {}
+          : { serviceClientDigests: config.serviceClientDigests }),
       },
       pullCredential: { username: pull.username, token: secret(pull.token) },
       secrets: {
@@ -90,13 +121,17 @@ function requireAPIHostname(apiHostname: string, webhookHostname: string, image:
     throw new Error('stack config "pepys.apiHostname" must differ from "pepys.webhookHostname"');
   }
 
-  const release = /:(?<release>\d+\.\d+\.\d+)-[\da-f]+@/u.exec(image)?.groups?.['release'];
+  const release = findRelease(image);
 
   if (release === undefined || !isReleaseAtLeast(release, mcpAuthRelease)) {
     throw new Error(
       `stack config "pepys.apiHostname" needs a "pepys.image" of pepys ${mcpAuthRelease} or later, whose API checks a token on /mcp; the image is ${release === undefined ? 'not a release tag' : `pepys ${release}`}`,
     );
   }
+}
+
+function findRelease(image: string): string | undefined {
+  return /:(?<release>\d+\.\d+\.\d+)-[\da-f]+@/u.exec(image)?.groups?.['release'];
 }
 
 function isReleaseAtLeast(release: string, minimum: string): boolean {
@@ -127,13 +162,57 @@ function requireTailnetHostname(
     );
   }
 
-  const isListed = exposure.entries.some(
-    (entry) => entry.kind === 'tailnet-hostname' && entry.hostname === tailnetHostname,
-  );
+  requireListedTailnetHostname('pepys.tailnetHostname', tailnetHostname);
+}
 
-  if (!isListed) {
+interface PepysHostnames {
+  readonly webhookHostname: string;
+  readonly apiHostname?: string | undefined;
+  readonly tailnetHostname?: string | undefined;
+  readonly impIdentityAudience?: string | undefined;
+}
+
+// The route checks only a forwarder's identity token, and ingest reads a whole body before it, so
+// the name must be one the registry keeps on the tailnet. Ingest refuses to start when the two
+// audiences are equal, so the check fails the preview first.
+function requireForwarder(
+  forwarder: Readonly<{ hostname: string; audience: string }>,
+  config: PepysHostnames,
+): void {
+  requireGeoffCloudHostname('pepys.forwarder.hostname', forwarder.hostname);
+
+  const others = [config.webhookHostname, config.apiHostname, config.tailnetHostname];
+
+  if (others.includes(forwarder.hostname)) {
     throw new Error(
-      `stack config "pepys.tailnetHostname" needs a tailnet-hostname entry for ${tailnetHostname} in packages/topology/exposure.json`,
+      'stack config "pepys.forwarder.hostname" must differ from "pepys.webhookHostname", "pepys.apiHostname" and "pepys.tailnetHostname"',
+    );
+  }
+
+  requireListedTailnetHostname('pepys.forwarder.hostname', forwarder.hostname);
+
+  if (forwarder.audience === config.impIdentityAudience) {
+    throw new Error(
+      'stack config "pepys.forwarder.audience" must differ from "pepys.impIdentityAudience"',
+    );
+  }
+}
+
+// the first pepys release whose API reads PEPYS_API_SERVICE_TOKENS_FILE; an older API ignores the
+// variable, so its service clients would fail to sign in with no error at the deploy
+const serviceClientRelease = '0.4.3';
+
+// the clients sign in at the API's /mcp, which only an API hostname serves
+function requireServiceClientRelease(apiHostname: string | undefined, image: string): void {
+  if (apiHostname === undefined) {
+    throw new Error('stack config "pepys.serviceClientDigests" needs "pepys.apiHostname"');
+  }
+
+  const release = findRelease(image);
+
+  if (release === undefined || !isReleaseAtLeast(release, serviceClientRelease)) {
+    throw new Error(
+      `stack config "pepys.serviceClientDigests" needs a "pepys.image" of pepys ${serviceClientRelease} or later, whose API reads the service-token file; the image is ${release === undefined ? 'not a release tag' : `pepys ${release}`}`,
     );
   }
 }

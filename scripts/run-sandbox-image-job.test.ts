@@ -2,10 +2,10 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { runSandboxImageJob } from './run-sandbox-image-job.ts';
-import { buildStubClock } from './test-utils/build-stub-clock.ts';
-import { buildStubKubectlJob } from './test-utils/build-stub-kubectl-job.ts';
-import { buildStubRunner } from './test-utils/build-stub-runner.ts';
+import { buildStubKubectlJob } from './src/test-utils/build-stub-kubectl-job.ts';
+import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
 
 async function setupTest() {
   const tempRoot = await mkdtemp(join(tmpdir(), 'sandbox-image-job-'));
@@ -21,7 +21,7 @@ async function setupTest() {
 test('it creates the script ConfigMap and the Job, waits for the Job to complete, and removes the ConfigMap', async () => {
   const ctx = await setupTest();
 
-  const clock = buildStubClock(0);
+  const clock = createFakeClock();
 
   const kubectl = buildStubKubectlJob({
     jobName: 'nixie-sandbox-images-x7k2p',
@@ -31,7 +31,7 @@ test('it creates the script ConfigMap and the Job, waits for the Job to complete
 
   const runner = buildStubRunner(kubectl.handler);
 
-  const exitCode = await runSandboxImageJob({
+  const exitCodeJob = runSandboxImageJob({
     env: {
       NIXIE_SANDBOX_IMAGES: JSON.stringify({
         namespace: 'nixie',
@@ -44,11 +44,27 @@ test('it creates the script ConfigMap and the Job, waits for the Job to complete
     run: runner.run,
     readScript: () => Promise.resolve('console.log("bundled");\n'),
     tempRoot: ctx.tempRoot,
-    now: clock.now,
-    sleep: clock.sleep,
+    clock,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
+
+  let exitCodeSettled = false;
+
+  const exitCodeWatch = (async () => {
+    try {
+      await exitCodeJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    exitCodeSettled = true;
+  })();
+
+  await runClockUntil(clock, () => exitCodeSettled, { maxMs: 1_000_000 });
+  await exitCodeWatch;
+
+  const exitCode = await exitCodeJob;
 
   expect(exitCode).toBe(0);
 
@@ -130,7 +146,7 @@ test('it creates the script ConfigMap and the Job, waits for the Job to complete
 test('it hands kubectl the kubeconfig in a file only its user reads, and removes the file after', async () => {
   const ctx = await setupTest();
 
-  const clock = buildStubClock(0);
+  const clock = createFakeClock();
 
   const kubectl = buildStubKubectlJob({
     jobName: 'nixie-sandbox-images-x7k2p',
@@ -140,7 +156,7 @@ test('it hands kubectl the kubeconfig in a file only its user reads, and removes
 
   const runner = buildStubRunner(kubectl.handler);
 
-  await runSandboxImageJob({
+  const pendingJob = runSandboxImageJob({
     env: {
       NIXIE_SANDBOX_IMAGES: JSON.stringify({
         namespace: 'nixie',
@@ -154,11 +170,26 @@ test('it hands kubectl the kubeconfig in a file only its user reads, and removes
     run: runner.run,
     readScript: () => Promise.resolve(''),
     tempRoot: ctx.tempRoot,
-    now: clock.now,
-    sleep: clock.sleep,
+    clock,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
+
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(clock, () => pendingSettled, { maxMs: 1_000_000 });
+  await pendingWatch;
+  await pendingJob;
 
   const leftover = await readdir(ctx.tempRoot);
 
@@ -181,7 +212,7 @@ test('it hands kubectl the kubeconfig in a file only its user reads, and removes
 test('it exits 1, prints the logs, and removes the ConfigMap when the Job fails', async () => {
   const ctx = await setupTest();
 
-  const clock = buildStubClock(0);
+  const clock = createFakeClock();
 
   const kubectl = buildStubKubectlJob({
     jobName: 'nixie-sandbox-images-x7k2p',
@@ -191,7 +222,7 @@ test('it exits 1, prints the logs, and removes the ConfigMap when the Job fails'
 
   const runner = buildStubRunner(kubectl.handler);
 
-  const exitCode = await runSandboxImageJob({
+  const exitCodeJob = runSandboxImageJob({
     env: {
       NIXIE_SANDBOX_IMAGES: JSON.stringify({
         namespace: 'nixie',
@@ -204,11 +235,27 @@ test('it exits 1, prints the logs, and removes the ConfigMap when the Job fails'
     run: runner.run,
     readScript: () => Promise.resolve(''),
     tempRoot: ctx.tempRoot,
-    now: clock.now,
-    sleep: clock.sleep,
+    clock,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
+
+  let exitCodeSettled = false;
+
+  const exitCodeWatch = (async () => {
+    try {
+      await exitCodeJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    exitCodeSettled = true;
+  })();
+
+  await runClockUntil(clock, () => exitCodeSettled, { maxMs: 1_000_000 });
+  await exitCodeWatch;
+
+  const exitCode = await exitCodeJob;
 
   expect(exitCode).toBe(1);
 
@@ -225,7 +272,7 @@ test('it exits 1, prints the logs, and removes the ConfigMap when the Job fails'
 test("it reports a refused removal of the ConfigMap with kubectl's exit and error, and keeps the Job's outcome", async () => {
   const ctx = await setupTest();
 
-  const clock = buildStubClock(0);
+  const clock = createFakeClock();
 
   const kubectl = buildStubKubectlJob({
     jobName: 'nixie-sandbox-images-x7k2p',
@@ -236,7 +283,7 @@ test("it reports a refused removal of the ConfigMap with kubectl's exit and erro
 
   const runner = buildStubRunner(kubectl.handler);
 
-  const exitCode = await runSandboxImageJob({
+  const exitCodeJob = runSandboxImageJob({
     env: {
       NIXIE_SANDBOX_IMAGES: JSON.stringify({
         namespace: 'nixie',
@@ -249,11 +296,27 @@ test("it reports a refused removal of the ConfigMap with kubectl's exit and erro
     run: runner.run,
     readScript: () => Promise.resolve(''),
     tempRoot: ctx.tempRoot,
-    now: clock.now,
-    sleep: clock.sleep,
+    clock,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
+
+  let exitCodeSettled = false;
+
+  const exitCodeWatch = (async () => {
+    try {
+      await exitCodeJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    exitCodeSettled = true;
+  })();
+
+  await runClockUntil(clock, () => exitCodeSettled, { maxMs: 1_000_000 });
+  await exitCodeWatch;
+
+  const exitCode = await exitCodeJob;
 
   expect(exitCode).toBe(0);
 
@@ -269,7 +332,7 @@ test("it reports a refused removal of the ConfigMap with kubectl's exit and erro
 test('it exits 1 once the wait outlasts the Job deadline with no outcome', async () => {
   const ctx = await setupTest();
 
-  const clock = buildStubClock(0);
+  const clock = createFakeClock();
 
   const kubectl = buildStubKubectlJob({
     jobName: 'nixie-sandbox-images-x7k2p',
@@ -279,7 +342,7 @@ test('it exits 1 once the wait outlasts the Job deadline with no outcome', async
 
   const runner = buildStubRunner(kubectl.handler);
 
-  const exitCode = await runSandboxImageJob({
+  const exitCodeJob = runSandboxImageJob({
     env: {
       NIXIE_SANDBOX_IMAGES: JSON.stringify({
         namespace: 'nixie',
@@ -292,11 +355,27 @@ test('it exits 1 once the wait outlasts the Job deadline with no outcome', async
     run: runner.run,
     readScript: () => Promise.resolve(''),
     tempRoot: ctx.tempRoot,
-    now: clock.now,
-    sleep: clock.sleep,
+    clock,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
+
+  let exitCodeSettled = false;
+
+  const exitCodeWatch = (async () => {
+    try {
+      await exitCodeJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    exitCodeSettled = true;
+  })();
+
+  await runClockUntil(clock, () => exitCodeSettled, { maxMs: 1_000_000 });
+  await exitCodeWatch;
+
+  const exitCode = await exitCodeJob;
 
   expect(exitCode).toBe(1);
   expect(clock.now()).toBe(960_000);
@@ -309,7 +388,7 @@ test('it exits 1 once the wait outlasts the Job deadline with no outcome', async
 test("it reports a failed read of the Job with kubectl's exit and error, and waits on for the outcome", async () => {
   const ctx = await setupTest();
 
-  const clock = buildStubClock(0);
+  const clock = createFakeClock();
 
   const kubectl = buildStubKubectlJob({
     jobName: 'nixie-sandbox-images-x7k2p',
@@ -320,7 +399,7 @@ test("it reports a failed read of the Job with kubectl's exit and error, and wai
 
   const runner = buildStubRunner(kubectl.handler);
 
-  const exitCode = await runSandboxImageJob({
+  const exitCodeJob = runSandboxImageJob({
     env: {
       NIXIE_SANDBOX_IMAGES: JSON.stringify({
         namespace: 'nixie',
@@ -333,11 +412,27 @@ test("it reports a failed read of the Job with kubectl's exit and error, and wai
     run: runner.run,
     readScript: () => Promise.resolve(''),
     tempRoot: ctx.tempRoot,
-    now: clock.now,
-    sleep: clock.sleep,
+    clock,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
+
+  let exitCodeSettled = false;
+
+  const exitCodeWatch = (async () => {
+    try {
+      await exitCodeJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    exitCodeSettled = true;
+  })();
+
+  await runClockUntil(clock, () => exitCodeSettled, { maxMs: 1_000_000 });
+  await exitCodeWatch;
+
+  const exitCode = await exitCodeJob;
 
   expect(exitCode).toBe(0);
 
@@ -347,13 +442,13 @@ test("it reports a failed read of the Job with kubectl's exit and error, and wai
     ],
   ]);
 
-  expect(clock.sleeps).toStrictEqual([5000]);
+  expect(clock.delays).toStrictEqual([5000]);
 });
 
 test('it exits 1 after three failed reads of the Job in a row, with no wait to the deadline', async () => {
   const ctx = await setupTest();
 
-  const clock = buildStubClock(0);
+  const clock = createFakeClock();
 
   const kubectl = buildStubKubectlJob({
     jobName: 'nixie-sandbox-images-x7k2p',
@@ -364,7 +459,7 @@ test('it exits 1 after three failed reads of the Job in a row, with no wait to t
 
   const runner = buildStubRunner(kubectl.handler);
 
-  const exitCode = await runSandboxImageJob({
+  const exitCodeJob = runSandboxImageJob({
     env: {
       NIXIE_SANDBOX_IMAGES: JSON.stringify({
         namespace: 'nixie',
@@ -377,14 +472,30 @@ test('it exits 1 after three failed reads of the Job in a row, with no wait to t
     run: runner.run,
     readScript: () => Promise.resolve(''),
     tempRoot: ctx.tempRoot,
-    now: clock.now,
-    sleep: clock.sleep,
+    clock,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
 
+  let exitCodeSettled = false;
+
+  const exitCodeWatch = (async () => {
+    try {
+      await exitCodeJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    exitCodeSettled = true;
+  })();
+
+  await runClockUntil(clock, () => exitCodeSettled, { maxMs: 1_000_000 });
+  await exitCodeWatch;
+
+  const exitCode = await exitCodeJob;
+
   expect(exitCode).toBe(1);
-  expect(clock.sleeps).toStrictEqual([5000, 5000]);
+  expect(clock.delays).toStrictEqual([5000, 5000]);
 
   expect(ctx.printErr.mock.calls.at(-1)).toStrictEqual([
     'run-sandbox-image-job: job.batch/nixie-sandbox-images-x7k2p could not be read (exit 1): Error from server (InternalError): an error on the server ("etcdserver: request timed out") has prevented the request from succeeding (get jobs.batch nixie-sandbox-images-x7k2p), so nixie\'s sandbox images are not all in impd and nixie does not roll\n',
@@ -394,7 +505,7 @@ test('it exits 1 after three failed reads of the Job in a row, with no wait to t
 test('it exits 1 with no Job when kubectl cannot create the ConfigMap', async () => {
   const ctx = await setupTest();
 
-  const clock = buildStubClock(0);
+  const clock = createFakeClock();
 
   const runner = buildStubRunner(
     (call) => (call.argv[1] === 'delete' ? { stdout: '' } : undefined),
@@ -408,7 +519,7 @@ test('it exits 1 with no Job when kubectl cannot create the ConfigMap', async ()
         : undefined,
   );
 
-  const exitCode = await runSandboxImageJob({
+  const exitCodeJob = runSandboxImageJob({
     env: {
       NIXIE_SANDBOX_IMAGES: JSON.stringify({
         namespace: 'nixie',
@@ -421,11 +532,27 @@ test('it exits 1 with no Job when kubectl cannot create the ConfigMap', async ()
     run: runner.run,
     readScript: () => Promise.resolve(''),
     tempRoot: ctx.tempRoot,
-    now: clock.now,
-    sleep: clock.sleep,
+    clock,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
+
+  let exitCodeSettled = false;
+
+  const exitCodeWatch = (async () => {
+    try {
+      await exitCodeJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    exitCodeSettled = true;
+  })();
+
+  await runClockUntil(clock, () => exitCodeSettled, { maxMs: 1_000_000 });
+  await exitCodeWatch;
+
+  const exitCode = await exitCodeJob;
 
   expect(exitCode).toBe(1);
   expect(runner.calls).toHaveLength(2);
@@ -440,7 +567,7 @@ test('it exits 1 with no Job when kubectl cannot create the ConfigMap', async ()
 test('it exits 1, removes the ConfigMap, and reads no Job when kubectl cannot create the Job', async () => {
   const ctx = await setupTest();
 
-  const clock = buildStubClock(0);
+  const clock = createFakeClock();
 
   const kubectl = buildStubKubectlJob({
     jobName: 'nixie-sandbox-images-x7k2p',
@@ -452,7 +579,7 @@ test('it exits 1, removes the ConfigMap, and reads no Job when kubectl cannot cr
 
   const runner = buildStubRunner(kubectl.handler);
 
-  const exitCode = await runSandboxImageJob({
+  const exitCodeJob = runSandboxImageJob({
     env: {
       NIXIE_SANDBOX_IMAGES: JSON.stringify({
         namespace: 'nixie',
@@ -465,11 +592,27 @@ test('it exits 1, removes the ConfigMap, and reads no Job when kubectl cannot cr
     run: runner.run,
     readScript: () => Promise.resolve(''),
     tempRoot: ctx.tempRoot,
-    now: clock.now,
-    sleep: clock.sleep,
+    clock,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
+
+  let exitCodeSettled = false;
+
+  const exitCodeWatch = (async () => {
+    try {
+      await exitCodeJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    exitCodeSettled = true;
+  })();
+
+  await runClockUntil(clock, () => exitCodeSettled, { maxMs: 1_000_000 });
+  await exitCodeWatch;
+
+  const exitCode = await exitCodeJob;
 
   expect(exitCode).toBe(1);
 
@@ -488,16 +631,16 @@ test('it exits 1, removes the ConfigMap, and reads no Job when kubectl cannot cr
     'delete',
   ]);
 
-  expect(clock.sleeps).toStrictEqual([]);
+  expect(clock.delays).toStrictEqual([]);
 });
 
 test('it exits 2 with no kubectl call when the payload names no Job', async () => {
   const ctx = await setupTest();
 
-  const clock = buildStubClock(0);
+  const clock = createFakeClock();
   const runner = buildStubRunner();
 
-  const exitCode = await runSandboxImageJob({
+  const exitCodeJob = runSandboxImageJob({
     env: {
       NIXIE_SANDBOX_IMAGES: JSON.stringify({
         namespace: 'nixie',
@@ -509,11 +652,27 @@ test('it exits 2 with no kubectl call when the payload names no Job', async () =
     run: runner.run,
     readScript: () => Promise.resolve(''),
     tempRoot: ctx.tempRoot,
-    now: clock.now,
-    sleep: clock.sleep,
+    clock,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
+
+  let exitCodeSettled = false;
+
+  const exitCodeWatch = (async () => {
+    try {
+      await exitCodeJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    exitCodeSettled = true;
+  })();
+
+  await runClockUntil(clock, () => exitCodeSettled, { maxMs: 1_000_000 });
+  await exitCodeWatch;
+
+  const exitCode = await exitCodeJob;
 
   expect(exitCode).toBe(2);
   expect(runner.calls).toStrictEqual([]);
@@ -528,10 +687,10 @@ test('it exits 2 with no kubectl call when the payload names no Job', async () =
 test('it exits 2 with no kubectl call when stdin holds no kubeconfig', async () => {
   const ctx = await setupTest();
 
-  const clock = buildStubClock(0);
+  const clock = createFakeClock();
   const runner = buildStubRunner();
 
-  const exitCode = await runSandboxImageJob({
+  const exitCodeJob = runSandboxImageJob({
     env: {
       NIXIE_SANDBOX_IMAGES: JSON.stringify({
         namespace: 'nixie',
@@ -544,11 +703,27 @@ test('it exits 2 with no kubectl call when stdin holds no kubeconfig', async () 
     run: runner.run,
     readScript: () => Promise.resolve(''),
     tempRoot: ctx.tempRoot,
-    now: clock.now,
-    sleep: clock.sleep,
+    clock,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
+
+  let exitCodeSettled = false;
+
+  const exitCodeWatch = (async () => {
+    try {
+      await exitCodeJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    exitCodeSettled = true;
+  })();
+
+  await runClockUntil(clock, () => exitCodeSettled, { maxMs: 1_000_000 });
+  await exitCodeWatch;
+
+  const exitCode = await exitCodeJob;
 
   expect(exitCode).toBe(2);
   expect(runner.calls).toStrictEqual([]);

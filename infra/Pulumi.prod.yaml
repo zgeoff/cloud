@@ -2,8 +2,9 @@ encryptionsalt: v1:IZU5eGP5z8k=:v1:ZIBFHCpd0Fqri8LX:iUY4gNrIwy1GR7K9bXZO2IQozBcu
 config:
   geoff-cloud:cluster: managed
   geoff-cloud:hostOnTailnet: 'true'
+  geoff-cloud:impd: 'true'
   geoff-cloud:atcGateway:
-    image: ghcr.io/zgeoff/atc-gateway:7.16.0@sha256:ba4026b799ef0a6e2f08ba30aa6e580865f8655784e3fc09acbf9605f21952db
+    image: ghcr.io/zgeoff/atc-gateway:10.0.0-rc.1@sha256:2e93632d33d602f454d439337b1dda5ab6af953ee8bbbb6744de07936a5b9be1
     backupImage: ghcr.io/zgeoff/atc-gateway-backup:2.24.0-r2@sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377
     publicURL: https://atc.geoff.cloud
     daemons:
@@ -17,38 +18,47 @@ config:
     defaultDaemon: geoffcloud
     trustForwardedFrom:
       - 127.0.0.1
+    serviceClientDigests:
+      wringer-ro: 103b0b349a550d29ba54f9f0a4d16efc66c661f9f073198e0ff9675d3d45ef30
   geoff-cloud:discordAlerts: 'true'
   geoff-cloud:nixie:
-    image: ghcr.io/zgeoff/nixie:0.70.2@sha256:95b384c453f7cedb8f234d6f787faade14946a0695e684c99e64d1a72a59edd5
-    webImage: ghcr.io/zgeoff/nixie-web:0.70.2@sha256:523b3e6d56842a0be888611c029c845004463459ba14f3d3e1023b439bc3a4f7
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.70.2@sha256:6e633f524ee6301326e4a5669fd3bfcc0a937b1bca05e601c3fffc97f8605bb6
+    image: ghcr.io/zgeoff/nixie:0.174.0@sha256:2b1f8c190fb6c3b5b96359b879edfd806c4a7e1409d2425d3b313690b04d8cc6
+    webImage: ghcr.io/zgeoff/nixie-web:0.174.0@sha256:d04eba2cb6755a96af134fe57e237b973065494c04e09259c5b03c1fbc2c676f
+    backupImage: ghcr.io/zgeoff/nixie-backup:0.174.0@sha256:58989af68e29820f360c1edfc7b7553be1f46029758654e185b58e3ac73f5a4d
     hostname: nixie.geoff.cloud
   geoff-cloud:files:
-    image: ghcr.io/zgeoff/cloud-files:33830cac231f4295a03516fe081d1a0cbd790452@sha256:0c3ecdf88e7a02ce1b80d17e3017757b79f49b9abc1986af7c3674e7574334f9
+    image: ghcr.io/zgeoff/cloud-files:d5ab4714c221ea4dd6cad1fda78b0ca3e79821b5@sha256:57c554d928bf9beed7cad6b1803ec849674eb1d3fb018529b5c9328febe3573f
     hostname: files.geoff.cloud
+    agentTokenDigests:
+      atc: e7029a3548b85f37a6f74abc94f0c64d37daa573fc2e85f2b39f447a17489784
+      boxxy: 06f2e2a3957a36081c8b2b86d18014e1f0808deff6c78374cb7e502ad9da05ba
+      cloud: 664cb070173696ea256f447e064b60e9f78c2bed5f9ea07e4e278794163512f2
+      imp: 683e02c486f91c96f8795fccd4d230e59a1097befdcd28f605d9f58006597bc0
+      imp-e2e: 7c2c850ec0d5957a14392ca9c17f264dfbe211a49305c8424e4954ee4c7278cb
+      nixie: 226b9bc6f29e052a8532ff73669a2e02302cb5ac50c2400409a1805100fe17e6
+      noslop: 1f0387dca65e4fdbd9d585e77cfdc1ea3297de28f0cb8454aedefb47653cce30
+      osrs: d0da9157491c7435fab06cb542943e17b765368fb09e5c327c81a5a53fb947a7
+      pepys: 2c50df308294a16994b878e1e8fe19ce822b6bbf3ca1e1496a678ff76804696c
+      vers: e852b1336d8364f650e8b30898d5adb23f69bc23ec13aebf3c1264f00e1ba127
+      wow-forever: 9c7ec1cfaf6ac25bea1f2f4d7c38be8894b79cb4b34cca4430679f7dd21a8bce
+      zgeoff: 8b0c70a3aa87a41fc5b4180a19391b26e7480f14fbe5df862281d734804687f7
   geoff-cloud:pepys:
-    image: ghcr.io/zgeoff/cloud-pepys:0.4.2-509afb93883e@sha256:601ef6b556c051d29a6b77c27c6b7c902a59ead80f9a5c092823d647e20d5150
+    image: ghcr.io/zgeoff/cloud-pepys:0.5.3-6b0ddb116137@sha256:59e7c0f27d90d5a45f4cace11c0be927f4585ca3cbd3a7f11ab9c6b67471eede
     apiHostname: pepys.geoff.cloud
     tailnetHostname: pepys-api.geoff.cloud
     webhookHostname: pepys-webhook.geoff.cloud
     impIdentityAudience: pepys.imp.internal
+    forwarder:
+      hostname: pepys-forwarder.geoff.cloud
+      audience: pepys.forwarder.internal
+    serviceClientDigests:
+      wringer-ro: bd9b7496b91be8979ea3f37cb5cdf55b3a35bc22b154846f671bb4e31cea3689
   geoff-cloud:boxxy:
-    image: ghcr.io/zgeoff/cloud-boxxy:5fb30903921008ebe4de22c98eec1c5eb74e08e1@sha256:c6949002b10685b6cb8c47c518852e4b59c8926cfa58fd79d8e4e905b4bd5e8f
-    runner: geoffcloud
-    atc:
-      trustedFolders: {}
-    spawn:
-      target: geoffcloud
-      reviewAgents: [boxxy-review]
-    pepys:
-      environment: production
-    github:
-      baseUrl: https://api.github.com
+    image: ghcr.io/zgeoff/cloud-boxxy:91fbee8337dfc085c8db82247469e7288aab282d@sha256:4a6e40581a4bf1dcc145b68cd82cb8e68d20dd875c411f16ad70d667451a39c2
+    tailnetHostname: boxxy-api.geoff.cloud
+    repos:
+      - zgeoff/hq
     publicDoor:
-      publicURL: https://boxxy.geoff.cloud
-      trustForwardedFrom:
-        - 127.0.0.1
+      hostname: boxxy.geoff.cloud
   geoff-cloud:atcGatewayOwnerEmail:
     secure: v1:qtn2w/XR0+liFzQ/:W1+yrhJlqaefFrlRSnptVnSirINfeT8elzOilqkmF0VmHbE=
-  geoff-cloud:boxxySpawnRepos:
-    secure: v1:1isRIgK8KzQu0Ypy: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

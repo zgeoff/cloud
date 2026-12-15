@@ -1,8 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { output, runtime } from '@pulumi/pulumi';
-import invariant from 'tiny-invariant';
-import { buildStubResourceMocks } from '../test-utils/build-stub-resource-mocks.ts';
-import { resolveOutput } from '../test-utils/resolve-output.ts';
+import { buildStubResourceMocks } from '../src/test-utils/build-stub-resource-mocks.ts';
+import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { createIngress } from './index.ts';
 
 test("it puts the files service's route on the shared tunnel and points a proxied CNAME at it", async () => {
@@ -315,6 +314,156 @@ test("it puts the pepys API's paths on the shared tunnel, fronts its browser pat
   expect(pepysAPIURL).toBe('https://pepys.geoff.cloud');
 });
 
+test("it puts the boxxy door's paths on the shared tunnel, fronts its browser paths with an owner-only Access application, and points a proxied CNAME at it", async () => {
+  const stub = buildStubResourceMocks([], {
+    'cloudflare:index/zeroTrustAccessApplication:ZeroTrustAccessApplication::boxxy-door-sign-in': {
+      aud: 'boxxy-door-audience',
+    },
+  });
+
+  await runtime.setMocks(
+    { ...stub.mocks, call: () => ({ authDomain: 'example-team.cloudflareaccess.com' }) },
+    'geoff-cloud',
+    'test',
+  );
+
+  onTestFinished(() => {
+    stub.release();
+    runtime.resetOptions('', '', -1, '', '', false, '');
+  });
+
+  const ingress = createIngress({
+    accountID: 'account',
+    zoneID: output('zone'),
+    cluster: undefined,
+    atcRoute: undefined,
+    ownerEmail: output('owner@example.test'),
+    atcTunnel: undefined,
+    filesRoute: undefined,
+    pepysRoute: undefined,
+    pepysAPIRoute: undefined,
+    boxxyDoorRoute: {
+      hostname: 'boxxy.geoff.cloud',
+      service: 'http://boxxy-door.boxxy.svc.cluster.local:8092',
+    },
+  });
+
+  if (ingress.boxxyDoorURL === undefined) {
+    throw new Error('the ingress returned no boxxy door URL');
+  }
+
+  const boxxyDoorURL = await resolveOutput(ingress.boxxyDoorURL);
+
+  await resolveOutput(ingress.tunnelConfigVersion);
+
+  expect(
+    stub.inputs.get(
+      'cloudflare:index/zeroTrustTunnelCloudflaredConfig:ZeroTrustTunnelCloudflaredConfig::edge',
+    ),
+  ).toStrictEqual({
+    accountId: 'account',
+    tunnelId: 'edge-id',
+    config: {
+      ingresses: [
+        {
+          hostname: 'preview-webhook.geoff.cloud',
+          path: '^/webhook$',
+          service: 'http://100.69.47.33:8418',
+        },
+        {
+          hostname: 'boxxy.geoff.cloud',
+          path: '^(?:/oauth2/authorize|/login|/enroll|/consent|/error)$',
+          service: 'http://boxxy-door.boxxy.svc.cluster.local:8092',
+          originRequest: {
+            access: {
+              required: true,
+              teamName: 'example-team',
+              audTags: ['boxxy-door-audience'],
+            },
+          },
+        },
+        {
+          hostname: 'boxxy.geoff.cloud',
+          path: String.raw`^(?:/mcp|/oauth2/token|/oauth2/revoke|/\.well-known/oauth-authorization-server|/\.well-known/oauth-protected-resource|/\.well-known/oauth-protected-resource/mcp)$`,
+          service: 'http://boxxy-door.boxxy.svc.cluster.local:8092',
+        },
+        { service: 'http_status:404' },
+      ],
+    },
+  });
+
+  expect(
+    stub.inputs.get(
+      'cloudflare:index/zeroTrustAccessApplication:ZeroTrustAccessApplication::boxxy-door-sign-in',
+    ),
+  ).toStrictEqual({
+    accountId: 'account',
+    name: 'boxxy door sign-in',
+    type: 'self_hosted',
+    domain: 'boxxy.geoff.cloud/oauth2/authorize',
+    destinations: [
+      { type: 'public', uri: 'boxxy.geoff.cloud/oauth2/authorize' },
+      { type: 'public', uri: 'boxxy.geoff.cloud/login' },
+      { type: 'public', uri: 'boxxy.geoff.cloud/enroll' },
+      { type: 'public', uri: 'boxxy.geoff.cloud/consent' },
+      { type: 'public', uri: 'boxxy.geoff.cloud/error' },
+    ],
+    policies: [{ id: 'boxxy-door-owner-id', precedence: 1 }],
+    allowedIdps: ['one-time-pin-id'],
+    autoRedirectToIdentity: true,
+    appLauncherVisible: false,
+    sessionDuration: '1h',
+    httpOnlyCookieAttribute: true,
+    sameSiteCookieAttribute: 'lax',
+  });
+
+  expect(
+    stub.inputs.get(
+      'cloudflare:index/zeroTrustAccessPolicy:ZeroTrustAccessPolicy::boxxy-door-owner',
+    ),
+  ).toStrictEqual({
+    accountId: 'account',
+    name: 'boxxy door owner',
+    decision: 'allow',
+    includes: [{ email: { email: 'owner@example.test' } }],
+    requires: [{ loginMethod: { id: 'one-time-pin-id' } }],
+  });
+
+  expect(stub.inputs.get('cloudflare:index/dnsRecord:DnsRecord::boxxy-door')).toStrictEqual({
+    zoneId: 'zone',
+    name: 'boxxy.geoff.cloud',
+    type: 'CNAME',
+    content: 'edge-id.cfargotunnel.com',
+    proxied: true,
+    ttl: 1,
+  });
+
+  expect(boxxyDoorURL).toBe('https://boxxy.geoff.cloud');
+});
+
+test("it refuses the boxxy door's route without an owner address for its Access policy", () => {
+  expect(() =>
+    createIngress({
+      accountID: 'account',
+      zoneID: output('zone'),
+      cluster: undefined,
+      atcRoute: undefined,
+      ownerEmail: undefined,
+      atcTunnel: undefined,
+      filesRoute: undefined,
+      pepysRoute: undefined,
+      pepysAPIRoute: undefined,
+      boxxyDoorRoute: {
+        hostname: 'boxxy.geoff.cloud',
+        service: 'http://boxxy-door.boxxy.svc.cluster.local:8092',
+      },
+    }),
+  ).toThrowWithMessage(
+    Error,
+    "the boxxy door's route has no owner address for its Access policy; it takes the atc gateway's",
+  );
+});
+
 test('it gives the atc gateway and the pepys API one one-time PIN login between them', async () => {
   const stub = buildStubResourceMocks();
 
@@ -375,125 +524,4 @@ test("it refuses the pepys API's route without an owner address for its Access p
     Error,
     "the pepys API's route has no owner address for its Access policy; it takes the atc gateway's",
   );
-});
-
-test("it fronts the gateway's and the boxxy door's sign-in pages with an owner-only application each, on the one one-time PIN login", async () => {
-  const stub = buildStubResourceMocks();
-
-  await runtime.setMocks(
-    {
-      ...stub.mocks,
-
-      // the account's Zero Trust organization, which names the team that cloudflared checks
-      // Access tokens against
-      call: (args: runtime.MockCallArgs) =>
-        args.token === 'cloudflare:index/getZeroTrustOrganization:getZeroTrustOrganization'
-          ? { authDomain: 'example-team.cloudflareaccess.com' }
-          : stub.mocks.call(args),
-    },
-    'geoff-cloud',
-    'test',
-  );
-
-  onTestFinished(() => {
-    stub.release();
-    runtime.resetOptions('', '', -1, '', '', false, '');
-  });
-
-  const ingress = createIngress({
-    accountID: 'account',
-    zoneID: output('zone'),
-    cluster: undefined,
-    atcRoute: {
-      hostname: 'atc.geoff.cloud',
-      service: output('http://atc-gateway.atc.svc.cluster.local:8414'),
-    },
-    ownerEmail: output('owner@example.test'),
-    atcTunnel: { tunnelID: output('atc-tunnel'), tunnelToken: output('atc-tunnel-token') },
-    boxxyDoorHostname: 'boxxy.geoff.cloud',
-    boxxyTunnel: { tunnelID: output('boxxy-tunnel'), tunnelToken: output('boxxy-tunnel-token') },
-    filesRoute: undefined,
-    pepysRoute: undefined,
-    pepysAPIRoute: undefined,
-  });
-
-  invariant(ingress.boxxyDoorConfigVersion);
-
-  await resolveOutput(ingress.boxxyDoorConfigVersion);
-
-  expect({
-    identityProviders: stub.registered.filter((key) =>
-      key.startsWith(
-        'cloudflare:index/zeroTrustAccessIdentityProvider:ZeroTrustAccessIdentityProvider::',
-      ),
-    ),
-    policy: stub.inputs.get(
-      'cloudflare:index/zeroTrustAccessPolicy:ZeroTrustAccessPolicy::boxxy-door-owner',
-    ),
-    application: stub.inputs.get(
-      'cloudflare:index/zeroTrustAccessApplication:ZeroTrustAccessApplication::boxxy-door-sign-in',
-    ),
-    gatewayApplication: stub.inputs.get(
-      'cloudflare:index/zeroTrustAccessApplication:ZeroTrustAccessApplication::atc-gateway-sign-in',
-    )?.['name'],
-  }).toStrictEqual({
-    identityProviders: [
-      'cloudflare:index/zeroTrustAccessIdentityProvider:ZeroTrustAccessIdentityProvider::one-time-pin',
-    ],
-    policy: {
-      accountId: 'account',
-      name: 'boxxy door owner',
-      decision: 'allow',
-      includes: [{ email: { email: 'owner@example.test' } }],
-      requires: [{ loginMethod: { id: 'one-time-pin-id' } }],
-    },
-    application: {
-      accountId: 'account',
-      name: 'boxxy door sign-in',
-      type: 'self_hosted',
-      domain: 'boxxy.geoff.cloud/oauth2/authorize',
-      destinations: [
-        { type: 'public', uri: 'boxxy.geoff.cloud/oauth2/authorize' },
-        { type: 'public', uri: 'boxxy.geoff.cloud/login' },
-        { type: 'public', uri: 'boxxy.geoff.cloud/enroll' },
-        { type: 'public', uri: 'boxxy.geoff.cloud/consent' },
-        { type: 'public', uri: 'boxxy.geoff.cloud/error' },
-      ],
-      policies: [{ id: 'boxxy-door-owner-id', precedence: 1 }],
-      allowedIdps: ['one-time-pin-id'],
-      autoRedirectToIdentity: true,
-      appLauncherVisible: false,
-      sessionDuration: '1h',
-      httpOnlyCookieAttribute: true,
-      sameSiteCookieAttribute: 'lax',
-    },
-    gatewayApplication: 'atc gateway sign-in',
-  });
-});
-
-test("it refuses the boxxy door's route without the owner address", async () => {
-  const stub = buildStubResourceMocks();
-
-  await runtime.setMocks(stub.mocks, 'geoff-cloud', 'test');
-
-  onTestFinished(() => {
-    stub.release();
-    runtime.resetOptions('', '', -1, '', '', false, '');
-  });
-
-  expect(() =>
-    createIngress({
-      accountID: 'account',
-      zoneID: output('zone'),
-      cluster: undefined,
-      atcRoute: undefined,
-      ownerEmail: undefined,
-      atcTunnel: undefined,
-      boxxyDoorHostname: 'boxxy.geoff.cloud',
-      boxxyTunnel: { tunnelID: output('boxxy-tunnel'), tunnelToken: output('boxxy-tunnel-token') },
-      filesRoute: undefined,
-      pepysRoute: undefined,
-      pepysAPIRoute: undefined,
-    }),
-  ).toThrowWithMessage(Error, "the boxxy door's route has no owner address for its Access policy");
 });

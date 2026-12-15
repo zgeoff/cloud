@@ -3,7 +3,7 @@ import { createPrivateKey } from 'node:crypto';
 import { join } from 'node:path';
 import type { GitHubApp } from './build-github-client.ts';
 import { spendPricesSchema } from './counting-proxy-config-schema.ts';
-import type { ContractSettings, PreviewSettings, SpendPrices, SpendSettings } from './types.ts';
+import type { PreviewSettings, SpendPrices, SpendSettings } from './types.ts';
 
 interface Listener {
   readonly hostname: string;
@@ -58,13 +58,12 @@ export async function loadPreviewConfig(
       idleMs: requireInteger(env, 'PREVIEW_IDLE_MINUTES', '30') * 60_000,
       impDomain: requireValue(env, 'PREVIEW_IMP_DOMAIN'),
       impImage: requireValue(env, 'PREVIEW_IMP_IMAGE'),
-      impMemoryMib: requireInteger(env, 'PREVIEW_IMP_MEMORY_MIB', '2048'),
+      ...parseImpMemory(env),
       impGitHubSecret: env['PREVIEW_IMP_GITHUB_SECRET'] ?? null,
       impModelSecret: env['PREVIEW_IMP_MODEL_SECRET'] ?? null,
       buildTimeoutMs: requireInteger(env, 'PREVIEW_BUILD_TIMEOUT_SECONDS', '1800') * 1000,
       healthTimeoutMs: requireInteger(env, 'PREVIEW_HEALTH_TIMEOUT_SECONDS', '600') * 1000,
       healthPollMs: 2000,
-      contract: parseContractSettings(env),
     },
     linkListener: parseListener(requireValue(env, 'PREVIEW_LINK_LISTEN')),
     webhookListener: parseListener(requireValue(env, 'PREVIEW_WEBHOOK_LISTEN')),
@@ -130,23 +129,19 @@ function requireInteger(
   return value;
 }
 
-function parseContractSettings(
-  env: Readonly<Record<string, string | undefined>>,
-): ContractSettings | null {
-  const repos = parseRepos(env['PREVIEW_CONTRACT_REPOS'] ?? '', 'PREVIEW_CONTRACT_REPOS');
+// impd refuses a max below the boot size or past 4 times it, so the service fails at start instead
+// of at each imp's create
+function parseImpMemory(env: Readonly<Record<string, string | undefined>>) {
+  const impMemoryMib = requireInteger(env, 'PREVIEW_IMP_MEMORY_MIB', '1024');
+  const impMaxMemoryMib = requireInteger(env, 'PREVIEW_IMP_MAX_MEMORY_MIB', '2048');
 
-  if (repos.size === 0) {
-    return null;
+  if (impMaxMemoryMib < impMemoryMib || impMaxMemoryMib > impMemoryMib * 4) {
+    throw new Error(
+      `PREVIEW_IMP_MAX_MEMORY_MIB is ${impMaxMemoryMib}, not between PREVIEW_IMP_MEMORY_MIB (${impMemoryMib}) and 4 times it`,
+    );
   }
 
-  return {
-    repos,
-
-    // a run without the model secret would only fail
-    modelSecret: requireValue(env, 'PREVIEW_CONTRACT_MODEL_SECRET'),
-    timeoutMs: requireInteger(env, 'PREVIEW_CONTRACT_TIMEOUT_MINUTES', '10') * 60_000,
-    idleMs: requireInteger(env, 'PREVIEW_CONTRACT_IDLE_MINUTES', '5') * 60_000,
-  };
+  return { impMemoryMib, impMaxMemoryMib };
 }
 
 function parseListener(address: string): Listener {

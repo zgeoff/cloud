@@ -3,16 +3,16 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveMainCommit } from './resolve-main-commit.ts';
-import { buildRealProgramHandler } from './test-utils/build-real-program-handler.ts';
-import { buildStubRunner } from './test-utils/build-stub-runner.ts';
-import { createGitOrigin } from './test-utils/create-git-origin.ts';
+import { buildRealProgramHandler } from './src/test-utils/build-real-program-handler.ts';
+import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
+import { createSeededGitOrigin } from './src/test-utils/create-seeded-git-origin.ts';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'resolve-main-commit-'));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
-  const repo = await createGitOrigin(directory);
+  const repo = await createSeededGitOrigin(directory);
 
   const stub = buildStubRunner(buildRealProgramHandler(['git'], repo.env));
 

@@ -1,5 +1,6 @@
 import { findPinMatch } from './find-pin-match.ts';
-import type { PinPart, ReleaseRecord } from './release-registry.ts';
+import { getOldestVersion } from './get-oldest-version.ts';
+import type { Pin, PinLine, PinPart, ReleaseRecord } from './release-registry.ts';
 
 export function findPinnedVersions(
   record: ReleaseRecord,
@@ -8,23 +9,48 @@ export function findPinnedVersions(
   const versions: string[] = [];
 
   for (const pin of record.pins) {
-    const line = pin.lines.find((each) =>
+    const lines = pin.lines.filter((each) =>
       Object.values(each.parts).some((part) => part.kind === 'version'),
     );
 
-    const group = Object.entries(line?.parts ?? {}).find(
+    // a pin that repairs a mismatch reads every version line and reports the oldest
+    const wanted = pin.repairsMismatch === true ? lines : lines.slice(0, 1);
+    const found = collectLineVersions(pin, wanted, files);
+
+    if (found instanceof Error) {
+      return found;
+    }
+
+    versions.push(found.reduce((left, right) => getOldestVersion(left, right)));
+  }
+
+  return versions;
+}
+
+function collectLineVersions(
+  pin: Pin,
+  lines: readonly PinLine[],
+  files: Readonly<Record<string, string>>,
+): string[] | Error {
+  if (lines.length === 0) {
+    return new Error(`${pin.id} has no version part`);
+  }
+
+  const found: string[] = [];
+
+  for (const line of lines) {
+    const group = Object.entries(line.parts).find(
       (entry: readonly [string, PinPart]) => entry[1].kind === 'version',
     )?.[0];
 
-    const match =
-      line === undefined ? new Error(`${pin.id} has no version part`) : findPinMatch(files, line);
+    const match = findPinMatch(files, line);
 
     if (match instanceof Error) {
       return match;
     }
 
-    versions.push(match.groups[group ?? ''] ?? '');
+    found.push(match.groups[group ?? ''] ?? '');
   }
 
-  return versions;
+  return found;
 }

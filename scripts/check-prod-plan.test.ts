@@ -15,14 +15,17 @@ async function setupTest() {
   return { directory, printOut, printErr };
 }
 
-test('it allows the apply of a plan that only updates a workload, after a clean drift check', async () => {
+test('it allows the apply of a plan that only updates a workload', async () => {
   const ctx = await setupTest();
 
   await writeFile(
     join(ctx.directory, 'plan.json'),
     JSON.stringify({
       steps: [
-        { op: 'same', urn: 'urn:pulumi:prod::geoff-cloud::pulumi:pulumi:Stack::geoff-cloud-prod' },
+        {
+          op: 'same',
+          urn: 'urn:pulumi:prod::geoff-cloud::pulumi:pulumi:Stack::geoff-cloud-prod',
+        },
         {
           op: 'update',
           urn: 'urn:pulumi:prod::geoff-cloud::kubernetes:apps/v1:StatefulSet::nixie',
@@ -34,17 +37,13 @@ test('it allows the apply of a plan that only updates a workload, after a clean 
   );
 
   const exitCode = await checkProdPlan({
-    args: [join(ctx.directory, 'plan.json'), 'success'],
+    args: [join(ctx.directory, 'plan.json')],
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
 
   expect(exitCode).toBe(0);
-
-  expect(ctx.printOut.mock.calls).toStrictEqual([
-    ['apply: the plan holds no delete, held replace or guarded change\n'],
-  ]);
-
+  expect(ctx.printOut.mock.calls).toStrictEqual([['apply: the plan changes no tailnet policy\n']]);
   expect(ctx.printErr).not.toHaveBeenCalled();
 });
 
@@ -55,16 +54,23 @@ test('it allows the apply of a plan whose one change is new data in nixie-secret
     join(ctx.directory, 'plan.json'),
     JSON.stringify({
       steps: [
-        { op: 'same', urn: 'urn:pulumi:prod::geoff-cloud::pulumi:pulumi:Stack::geoff-cloud-prod' },
+        {
+          op: 'same',
+          urn: 'urn:pulumi:prod::geoff-cloud::pulumi:pulumi:Stack::geoff-cloud-prod',
+        },
         {
           op: 'replace',
           urn: 'urn:pulumi:prod::geoff-cloud::kubernetes:core/v1:Secret::nixie-secrets',
           replaceReasons: ['data["secrets.yaml"]'],
           oldState: {
-            inputs: { metadata: { name: 'nixie-secrets-4c1d09ae', namespace: 'nixie' } },
+            inputs: {
+              metadata: { name: 'nixie-secrets-4c1d09ae', namespace: 'nixie' },
+            },
           },
           newState: {
-            inputs: { metadata: { name: 'nixie-secrets-e83b5f27', namespace: 'nixie' } },
+            inputs: {
+              metadata: { name: 'nixie-secrets-e83b5f27', namespace: 'nixie' },
+            },
           },
         },
         {
@@ -78,75 +84,80 @@ test('it allows the apply of a plan whose one change is new data in nixie-secret
   );
 
   const exitCode = await checkProdPlan({
-    args: [join(ctx.directory, 'plan.json'), 'success'],
+    args: [join(ctx.directory, 'plan.json')],
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
 
   expect(exitCode).toBe(0);
-
-  expect(ctx.printOut.mock.calls).toStrictEqual([
-    ['apply: the plan holds no delete, held replace or guarded change\n'],
-  ]);
-
+  expect(ctx.printOut.mock.calls).toStrictEqual([['apply: the plan changes no tailnet policy\n']]);
   expect(ctx.printErr).not.toHaveBeenCalled();
 });
 
-test('it holds a plan with a replace and names the step', async () => {
+test('it allows the apply of a plan that deletes and replaces resources other than the tailnet policy', async () => {
   const ctx = await setupTest();
 
   await writeFile(
     join(ctx.directory, 'plan.json'),
     JSON.stringify({
       steps: [
-        { op: 'same', urn: 'urn:pulumi:prod::geoff-cloud::pulumi:pulumi:Stack::geoff-cloud-prod' },
+        {
+          op: 'same',
+          urn: 'urn:pulumi:prod::geoff-cloud::pulumi:pulumi:Stack::geoff-cloud-prod',
+        },
         {
           op: 'replace',
-          urn: 'urn:pulumi:prod::geoff-cloud::tailscale:index/tailnetKey:TailnetKey::imp',
-          replaceReasons: ['expiry'],
+          urn: 'urn:pulumi:prod::geoff-cloud::onidel:index:Vm::geoffcloud',
+          replaceReasons: ['image'],
+        },
+        {
+          op: 'delete',
+          urn: 'urn:pulumi:prod::geoff-cloud::cloudflare:index/dnsRecord:DnsRecord::atc',
         },
       ],
-      changeSummary: { same: 1, replace: 1 },
+      changeSummary: { same: 1, replace: 1, delete: 1 },
     }),
   );
 
   const exitCode = await checkProdPlan({
-    args: [join(ctx.directory, 'plan.json'), 'success'],
+    args: [join(ctx.directory, 'plan.json')],
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
 
-  expect(exitCode).toBe(3);
-
-  expect(ctx.printOut.mock.calls).toStrictEqual([
-    [
-      "hold: \n- replace urn:pulumi:prod::geoff-cloud::tailscale:index/tailnetKey:TailnetKey::imp\n- the plan's summary counts 1 replace\n",
-    ],
-  ]);
-
+  expect(exitCode).toBe(0);
+  expect(ctx.printOut.mock.calls).toStrictEqual([['apply: the plan changes no tailnet policy\n']]);
   expect(ctx.printErr).not.toHaveBeenCalled();
 });
 
-test('it holds a plan that only moves a CNAME to another tunnel', async () => {
+test('it holds a plan that changes the tailnet policy and names the step', async () => {
   const ctx = await setupTest();
 
   await writeFile(
     join(ctx.directory, 'plan.json'),
     JSON.stringify({
       steps: [
-        { op: 'same', urn: 'urn:pulumi:prod::geoff-cloud::pulumi:pulumi:Stack::geoff-cloud-prod' },
+        {
+          op: 'same',
+          urn: 'urn:pulumi:prod::geoff-cloud::pulumi:pulumi:Stack::geoff-cloud-prod',
+        },
         {
           op: 'update',
-          urn: 'urn:pulumi:prod::geoff-cloud::cloudflare:index/dnsRecord:DnsRecord::atc',
-          diffReasons: ['content'],
+          urn: 'urn:pulumi:prod::geoff-cloud::tailscale:index/acl:Acl::tailnet',
+          diffReasons: ['acl'],
+        },
+        {
+          op: 'update',
+          urn: 'urn:pulumi:prod::geoff-cloud::kubernetes:apps/v1:StatefulSet::nixie',
+          diffReasons: ['spec'],
         },
       ],
-      changeSummary: { same: 1, update: 1 },
+      changeSummary: { same: 1, update: 2 },
     }),
   );
 
   const exitCode = await checkProdPlan({
-    args: [join(ctx.directory, 'plan.json'), 'success'],
+    args: [join(ctx.directory, 'plan.json')],
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
@@ -155,36 +166,56 @@ test('it holds a plan that only moves a CNAME to another tunnel', async () => {
 
   expect(ctx.printOut.mock.calls).toStrictEqual([
     [
-      'hold: \n- update of a guarded resource urn:pulumi:prod::geoff-cloud::cloudflare:index/dnsRecord:DnsRecord::atc\n',
+      'hold: update of the tailnet policy urn:pulumi:prod::geoff-cloud::tailscale:index/acl:Acl::tailnet\n',
     ],
   ]);
 
   expect(ctx.printErr).not.toHaveBeenCalled();
 });
 
-test('it holds a clean plan after a failed drift check', async () => {
+test('it fails on a plan that lists no steps', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.directory, 'plan.json'), JSON.stringify({ changeSummary: { same: 1 } }));
+
+  const exitCode = await checkProdPlan({
+    args: [join(ctx.directory, 'plan.json')],
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  expect(exitCode).toBe(1);
+  expect(ctx.printErr.mock.calls).toStrictEqual([['check-prod-plan: the plan lists no steps\n']]);
+  expect(ctx.printOut).not.toHaveBeenCalled();
+});
+
+test('it fails on a plan with a step without an op', async () => {
   const ctx = await setupTest();
 
   await writeFile(
     join(ctx.directory, 'plan.json'),
     JSON.stringify({
       steps: [
-        { op: 'same', urn: 'urn:pulumi:prod::geoff-cloud::pulumi:pulumi:Stack::geoff-cloud-prod' },
+        {
+          urn: 'urn:pulumi:prod::geoff-cloud::tailscale:index/acl:Acl::tailnet',
+        },
       ],
     }),
   );
 
   const exitCode = await checkProdPlan({
-    args: [join(ctx.directory, 'plan.json'), 'failure'],
+    args: [join(ctx.directory, 'plan.json')],
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
 
-  expect(exitCode).toBe(3);
+  expect(exitCode).toBe(1);
 
-  expect(ctx.printOut.mock.calls).toStrictEqual([
-    ['hold: \n- the drift check from the deployed revision failed\n'],
+  expect(ctx.printErr.mock.calls).toStrictEqual([
+    ['check-prod-plan: the plan holds a step without an op or a URN\n'],
   ]);
+
+  expect(ctx.printOut).not.toHaveBeenCalled();
 });
 
 test('it fails on a preview that reported an error, and prints the error', async () => {
@@ -194,7 +225,10 @@ test('it fails on a preview that reported an error, and prints the error', async
     join(ctx.directory, 'plan.json'),
     JSON.stringify({
       steps: [
-        { op: 'same', urn: 'urn:pulumi:prod::geoff-cloud::pulumi:pulumi:Stack::geoff-cloud-prod' },
+        {
+          op: 'same',
+          urn: 'urn:pulumi:prod::geoff-cloud::pulumi:pulumi:Stack::geoff-cloud-prod',
+        },
       ],
       diagnostics: [
         { message: 'Previewing update (prod)', severity: 'info' },
@@ -208,7 +242,7 @@ test('it fails on a preview that reported an error, and prints the error', async
   );
 
   const exitCode = await checkProdPlan({
-    args: [join(ctx.directory, 'plan.json'), 'success'],
+    args: [join(ctx.directory, 'plan.json')],
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
@@ -228,7 +262,7 @@ test('it fails on a digest that is not JSON', async () => {
   await writeFile(join(ctx.directory, 'plan.json'), 'error: failed to load the stack\n');
 
   const exitCode = await checkProdPlan({
-    args: [join(ctx.directory, 'plan.json'), 'success'],
+    args: [join(ctx.directory, 'plan.json')],
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
@@ -244,7 +278,7 @@ test('it fails on a digest file that does not exist', async () => {
   const ctx = await setupTest();
 
   const exitCode = await checkProdPlan({
-    args: [join(ctx.directory, 'missing.json'), 'success'],
+    args: [join(ctx.directory, 'missing.json')],
     printOut: ctx.printOut,
     printErr: ctx.printErr,
   });
@@ -258,8 +292,7 @@ test('it fails on a digest file that does not exist', async () => {
 
 test.each([
   ['no arguments', []],
-  ['a drift outcome it does not know', ['plan.json', 'skipped']],
-  ['an extra argument', ['plan.json', 'success', 'extra']],
+  ['an extra argument', ['plan.json', 'success']],
 ])('it rejects %s with its usage', async (_label: string, args: readonly string[]) => {
   const ctx = await setupTest();
 
@@ -270,8 +303,5 @@ test.each([
   });
 
   expect(exitCode).toBe(2);
-
-  expect(ctx.printErr.mock.calls).toStrictEqual([
-    ['usage: check-prod-plan.ts <preview digest> <drift outcome: success|failure>\n'],
-  ]);
+  expect(ctx.printErr.mock.calls).toStrictEqual([['usage: check-prod-plan.ts <preview digest>\n']]);
 });

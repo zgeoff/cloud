@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Refuse a host switch whose impd stores a secret kind that the host's atc daemon does not accept.
-# switch-geoffcloud.sh runs it before the build, with the configuration.nix and the atc.nix of the
-# commit it switches to:
+# Check that the host's atc daemon accepts each secret kind a host switch's impd stores.
+# switch-geoffcloud.sh warns and switches anyway when it fails. The switch runs it before the build,
+# with the configuration.nix and the atc.nix of the commit it switches to:
 #
 #   bash scripts/check-atc-secret-kinds.sh <configuration.nix> <atc.nix>
 #
@@ -10,8 +10,8 @@
 # `static`, which atc 7.3.0 lacks. The impd release is the imp-host image's tag, and impd's kinds
 # are its SecretKindSchema enum, in packages/api/src/schemas/secret-schema.ts of zgeoff/impz at the
 # release's tag. atc's kinds are its BrokerSecretKind union, in
-# packages/plugin-api/src/credential-broker.ts of zgeoff/atc at the pin's tag. The check reads both
-# files through gh.
+# packages/plugin-api/src/credentials/credential-broker.ts of zgeoff/atc at the pin's tag. The check
+# reads both files through gh.
 # It prints one line and exits 0 when atc accepts every kind impd stores. It exits 1 when atc lacks
 # one, when a pin holds no release version, or when a file holds no one kind list; a gh failure
 # stops it with gh's exit code.
@@ -23,7 +23,7 @@ if [ "$#" -ne 2 ]; then
 fi
 config="$1"
 nix="$2"
-version='[0-9]+\.[0-9]+\.[0-9]+'
+version='[0-9]+\.[0-9]+\.[0-9]+(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?'
 
 for file in "$config" "$nix"; do
   if [ ! -f "$file" ]; then
@@ -47,17 +47,21 @@ fi
 # impd's one line, `export const SecretKindSchema = z.enum(['static', 'oauth']);`
 schema="$(gh api -H 'Accept: application/vnd.github.raw' \
   "repos/zgeoff/impz/contents/packages/api/src/schemas/secret-schema.ts?ref=v$impd")"
-stored="$(sed -nE "s/^export const SecretKindSchema = z\.enum\(\[('[a-z]+'(, '[a-z]+')*)\]\);\$/\\1/p" <<< "$schema")"
+stored="$(sed -nE "s/^export const SecretKindSchema = z\.enum\(\[('[a-z-]+'(, '[a-z-]+')*)\]\);\$/\\1/p" <<< "$schema")"
 if [[ ! "$stored" =~ ^\'[a-z] ]] || [ "$(wc -l <<< "$stored")" != 1 ]; then
   echo "impd $impd's secret-schema.ts names no one SecretKindSchema enum" >&2
   exit 1
 fi
 read -ra stored_kinds <<< "$(tr -d "'," <<< "$stored")"
 
-# atc's one line, `export type BrokerSecretKind = 'anthropic' | 'custom' | 'oauth';`
+# atc's one union, `export type BrokerSecretKind = 'anthropic' | 'custom' | 'oauth';`, on one line
+# or, from atc 10, one member a line with a leading `|`; awk joins each declaration onto one line
 broker="$(gh api -H 'Accept: application/vnd.github.raw' \
-  "repos/zgeoff/atc/contents/packages/plugin-api/src/credential-broker.ts?ref=%40zgeoff/atc%40$atc")"
-accepted="$(sed -nE "s/^export type BrokerSecretKind = ('[a-z]+'( \| '[a-z]+')*);\$/\\1/p" <<< "$broker")"
+  "repos/zgeoff/atc/contents/packages/plugin-api/src/credentials/credential-broker.ts?ref=%40zgeoff/atc%40$atc")"
+declarations="$(awk '/^export type BrokerSecretKind =/ { joined = ""; open = 1 }
+  open { sub(/^ +/, ""); joined = joined (joined == "" ? "" : " ") $0 }
+  open && /;$/ { print joined; open = 0 }' <<< "$broker")"
+accepted="$(sed -nE "s/^export type BrokerSecretKind = (\| )?('[a-z-]+'( \| '[a-z-]+')*);\$/\\2/p" <<< "$declarations")"
 if [[ ! "$accepted" =~ ^\'[a-z] ]] || [ "$(wc -l <<< "$accepted")" != 1 ]; then
   echo "atc $atc's credential-broker.ts names no one BrokerSecretKind union" >&2
   exit 1

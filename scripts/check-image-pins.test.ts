@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HttpResponse, http } from 'msw';
 import { checkImagePins } from './check-image-pins.ts';
-import { server } from './mocks/node.ts';
-import { buildStubRunner } from './test-utils/build-stub-runner.ts';
+import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
+import { network } from './src/test-utils/network.ts';
 
 async function setupTest() {
   const root = await mkdtemp(join(tmpdir(), 'check-image-pins-'));
@@ -19,6 +19,7 @@ async function setupTest() {
       'images/atc-gateway',
       'images/boxxy',
       'images/agent',
+      'images/nixie-doctor',
       'deploy/nixie',
       'nixos/hosts/geoffcloud',
       'scripts',
@@ -34,10 +35,11 @@ async function setupTest() {
       'images/atc-gateway/restore-job.yaml',
       'images/boxxy/versions.env',
       'images/agent/Dockerfile',
+      'images/nixie-doctor/Dockerfile',
       'deploy/nixie/restore-job.yaml',
       'nixos/hosts/geoffcloud/configuration.nix',
       'scripts/nix-image.sh',
-      'infra/observability/test-nixie-alerts.sh',
+      'infra/observability/nixie-alerts.bats',
       'infra/shared/pepys-images.ts',
     ].map((file) => writeFile(join(root, file), '')),
   );
@@ -73,7 +75,7 @@ test('it passes when a release tag names its pinned digest, asking once for a pi
 
   let requests = 0;
 
-  server.use(
+  network.use(
     http.head('https://ghcr.io/v2/zgeoff/backup/manifests/1.0.0-r2', () => {
       requests += 1;
 
@@ -109,7 +111,7 @@ test('it fails a release pin whose tag names another digest at the registry', as
     `FROM ghcr.io/zgeoff/base:2.0.0@sha256:${'2'.repeat(64)}\n`,
   );
 
-  server.use(
+  network.use(
     http.head(
       'https://ghcr.io/v2/zgeoff/base/manifests/2.0.0',
       () =>
@@ -144,7 +146,7 @@ test('it reads a pin from a TypeScript key that ends in Image', async () => {
     `export const pepysImages = {\n  storeImage: 'ghcr.io/zgeoff/store:1.4.0@sha256:${'5'.repeat(64)}',\n} as const;\n`,
   );
 
-  server.use(
+  network.use(
     http.head(
       'https://ghcr.io/v2/zgeoff/store/manifests/1.4.0',
       () =>
@@ -177,7 +179,7 @@ test('it fails a release pin whose tag the registry does not have', async () => 
     `FROM ghcr.io/zgeoff/base:2.0.0@sha256:${'2'.repeat(64)}\n`,
   );
 
-  server.use(
+  network.use(
     http.head('https://ghcr.io/v2/zgeoff/base/manifests/2.0.0', () =>
       HttpResponse.json(
         { errors: [{ code: 'MANIFEST_UNKNOWN', message: 'manifest unknown' }] },
@@ -209,7 +211,7 @@ test('it passes an upstream pin whose tag moved, while the registry still serves
   );
 
   // the publisher rebuilt nonroot, so the tag names a newer digest than the pin
-  server.use(
+  network.use(
     http.head(
       'https://gcr.io/v2/distroless/cc/manifests/nonroot',
       () =>
@@ -252,7 +254,7 @@ test('it fails an upstream pin whose digest the registry no longer serves', asyn
     `BASE_IMAGE=gcr.io/distroless/cc:nonroot@sha256:${'6'.repeat(64)}\n`,
   );
 
-  server.use(
+  network.use(
     http.head(`https://gcr.io/v2/distroless/cc/manifests/sha256:${'6'.repeat(64)}`, () =>
       HttpResponse.json(
         { errors: [{ code: 'MANIFEST_UNKNOWN', message: 'manifest unknown' }] },
@@ -285,7 +287,7 @@ test('it fails a pin whose registry answers with an error', async () => {
     `    image = "gcr.io/distroless/cc:nonroot@sha256:${'6'.repeat(64)}";\n`,
   );
 
-  server.use(
+  network.use(
     http.head(
       `https://gcr.io/v2/distroless/cc/manifests/sha256:${'6'.repeat(64)}`,
       () => new HttpResponse(null, { status: 503 }),
@@ -447,7 +449,7 @@ test('it reads a quoted Nix image and a tag-only key, which is not an image refe
     'GATEWAY_IMAGE_TAG=4.0.0\n',
   );
 
-  server.use(
+  network.use(
     http.head(
       `https://example.org:5000/v2/team/host/manifests/sha256:${'5'.repeat(64)}`,
       () =>
@@ -478,6 +480,29 @@ test('it skips an imp agent image name, which impd holds and no registry does', 
   await writeFile(
     join(ctx.root, 'nixos', 'hosts', 'geoffcloud', 'configuration.nix'),
     '      image = "agent-dd6b98c";\n',
+  );
+
+  const exitCode = await checkImagePins({
+    args: [ctx.root],
+    run: ctx.stub.run,
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  expect(exitCode).toBe(0);
+  expect(ctx.printErr).not.toHaveBeenCalled();
+
+  expect(ctx.printOut).toHaveBeenCalledExactlyOnceWith(
+    'check-image-pins: 0 pins hold: 0 release tags name their pinned digests, and 0 upstream digests are still served\n',
+  );
+});
+
+test('it skips the imp agent alias, which impd holds and no registry does', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    join(ctx.root, 'nixos', 'hosts', 'geoffcloud', 'configuration.nix'),
+    '      image = "agent";\n',
   );
 
   const exitCode = await checkImagePins({

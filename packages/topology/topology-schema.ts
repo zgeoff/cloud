@@ -14,6 +14,7 @@ const vmSchema = z.strictObject({
 const tagSchema = z.string().regex(/^tag:[a-z][\da-z-]*$/u);
 
 const tagsSchema = z.strictObject({
+  boxxyDeploy: tagSchema,
   cloud: tagSchema,
   cloudDeploy: tagSchema,
   imp: tagSchema,
@@ -61,7 +62,7 @@ export const topologySchema = z.strictObject({
   atc: z.strictObject({ daemonPort: portSchema, gatewayPort: portSchema }),
 
   // impd's tailnet HTTPS domain, and its API port on loopback and between impd nodes
-  imp: z.strictObject({ domain: z.hostname(), apiPort: portSchema }),
+  imp: z.strictObject({ domain: z.hostname(), apiHost: z.hostname(), apiPort: portSchema }),
 
   // the Connect Service's pinned ClusterIP and port, which the host's relay dials
   onePasswordConnect: z.strictObject({ clusterIP: z.ipv4(), port: portSchema }),
@@ -69,15 +70,26 @@ export const topologySchema = z.strictObject({
   // pepys ingest's pinned ClusterIP and port, which the host's telemetry relay dials
   pepysIngest: z.strictObject({ clusterIP: z.ipv4(), port: portSchema }),
 
-  // the boxxy server's three listeners, the public door on the pod's loopback only; the worker
-  // Service's pinned ClusterIP, which the host's relay dials; and the made-up host the broker serves
-  // it as, which every imp identity token names as its audience
+  // the imp relay's pinned ClusterIP; the server's /rpc port, door port and tailnet NodePort; the
+  // made-up host name boxxy has among the broker's .imp.internal hosts; and the atc daemon host's
+  // folder of skills sources, one per commit
   boxxy: z.strictObject({
-    workerClusterIP: z.ipv4(),
-    ownerPort: portSchema,
-    workerPort: portSchema,
+    impClusterIP: z.ipv4(),
+    serverPort: portSchema,
     doorPort: portSchema,
+    serverNodePort: portSchema,
     brokerHost: z.string().regex(/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/u),
+    skillsRoot: z.string().startsWith('/'),
+  }),
+
+  // the git mirror service (docs/architecture/compute/git-clone-sources.md): its oRPC socket, the /32 on
+  // imp-host's loopback and the port where git daemon serves imps, and the mountpoint of the
+  // dataset that holds the mirrors
+  gitMirror: z.strictObject({
+    socket: z.string().startsWith('/'),
+    address: z.ipv4(),
+    port: portSchema,
+    directory: z.string().startsWith('/'),
   }),
   nodeExporter: z.strictObject({ textfileDir: z.string().startsWith('/') }),
 });

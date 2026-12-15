@@ -4,6 +4,7 @@ import type { TunnelRoute } from './build-tunnel-ingresses.ts';
 import { buildTunnelRouteSpecs } from './build-tunnel-route-specs.ts';
 import type {
   GatewayIngress,
+  ImpdMCPIngress,
   SignInIngress,
   TunnelRecordSpec,
 } from './build-tunnel-route-specs.ts';
@@ -15,8 +16,8 @@ interface TunnelRoutesInputs {
 
   readonly gateway?: GatewayIngress | undefined;
 
-  // set only with the boxxy server's public door
-  readonly boxxyDoor?: GatewayIngress | undefined;
+  // impd's public MCP route, on a tunnel whose connector runs on the host
+  readonly impdMCP?: ImpdMCPIngress | undefined;
 
   // set only with the files service
   readonly files?: TunnelRoute | undefined;
@@ -26,17 +27,21 @@ interface TunnelRoutesInputs {
 
   // set only while pepys's API serves /mcp on its public hostname
   readonly pepysAPI?: SignInIngress | undefined;
+
+  // set only while the boxxy server's public door serves /mcp on its public hostname
+  readonly boxxyDoor?: SignInIngress | undefined;
 }
 
 interface TunnelRoutesOutputs {
   readonly configVersion: Output<number>;
   readonly atcConfigVersion?: Output<number>;
   readonly atcURL?: Output<string>;
-  readonly boxxyDoorConfigVersion?: Output<number>;
-  readonly boxxyDoorURL?: Output<string>;
+  readonly impdMCPConfigVersion?: Output<number>;
+  readonly impdMCPURL?: Output<string>;
   readonly filesURL?: Output<string>;
   readonly pepysURL?: Output<string>;
   readonly pepysAPIURL?: Output<string>;
+  readonly boxxyDoorURL?: Output<string>;
 
   // the payload URL each opted-in repository's webhook posts to
   readonly previewWebhookURL: Output<string>;
@@ -57,16 +62,16 @@ export function createTunnelRoutes(inputs: TunnelRoutesInputs): TunnelRoutesOutp
           record: createRecord('atc', inputs.zoneID, specs.atc.record),
         };
 
-  const boxxyDoor =
-    specs.boxxyDoor === undefined
+  const impdMCP =
+    specs.impdMCP === undefined
       ? undefined
       : {
-          config: new ZeroTrustTunnelCloudflaredConfig('boxxy', {
+          config: new ZeroTrustTunnelCloudflaredConfig('impz', {
             accountId: inputs.accountID,
-            tunnelId: specs.boxxyDoor.record.tunnelID,
-            config: { ingresses: specs.boxxyDoor.ingresses },
+            tunnelId: specs.impdMCP.record.tunnelID,
+            config: { ingresses: specs.impdMCP.ingresses },
           }),
-          record: createRecord('boxxy', inputs.zoneID, specs.boxxyDoor.record),
+          record: createRecord('impz', inputs.zoneID, specs.impdMCP.record),
         };
 
   // after the gateway's CNAME, so a hostname the shared tunnel drops already points elsewhere; a
@@ -98,20 +103,23 @@ export function createTunnelRoutes(inputs: TunnelRoutesInputs): TunnelRoutesOutp
       ? undefined
       : createRecord('pepys-api', inputs.zoneID, specs.pepysAPIRecord);
 
+  const boxxyDoor =
+    specs.boxxyDoorRecord === undefined
+      ? undefined
+      : createRecord('boxxy-door', inputs.zoneID, specs.boxxyDoorRecord);
+
   return {
     configVersion: config.version,
     ...(atc === undefined
       ? {}
       : { atcConfigVersion: atc.config.version, atcURL: toURL(atc.record) }),
-    ...(boxxyDoor === undefined
+    ...(impdMCP === undefined
       ? {}
-      : {
-          boxxyDoorConfigVersion: boxxyDoor.config.version,
-          boxxyDoorURL: toURL(boxxyDoor.record),
-        }),
+      : { impdMCPConfigVersion: impdMCP.config.version, impdMCPURL: toURL(impdMCP.record) }),
     ...(files === undefined ? {} : { filesURL: toURL(files) }),
     ...(pepys === undefined ? {} : { pepysURL: toURL(pepys) }),
     ...(pepysAPI === undefined ? {} : { pepysAPIURL: toURL(pepysAPI) }),
+    ...(boxxyDoor === undefined ? {} : { boxxyDoorURL: toURL(boxxyDoor) }),
     previewWebhookURL: toURL(previewWebhook).apply((url) => `${url}/webhook`),
   };
 }

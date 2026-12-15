@@ -1,11 +1,11 @@
-# The scheduled drift check (docs/runbooks/drift-check.md): a daily timer runs a preview-only
+# The scheduled drift check (docs/runbooks/prod-apply.md): a daily timer runs a preview-only
 # refresh of prod on the host, so the Pulumi passphrase and the state's read token never reach a
 # GitHub runner. scripts/run-host-drift-check.sh runs it, with the repo's check and alert scripts
 # beside it. The service reads its credentials file through systemd's credentials and starts only
 # once that file exists, so a switch before scripts/install-drift-check-credentials.sh installs
 # it skips the check instead of failing it.
 #
-# The check holds the prod lock, which Deploy prod also takes, so neither uses the state while the
+# The check holds the prod lock, which the `release` job also takes, so neither uses the state while the
 # other does (scripts/hold-prod-lock.sh). The dynamic user cannot read k3s's admin kubeconfig, so
 # root takes the lock before the check and releases it after, with scripts/hold-host-prod-lock.sh
 # in ExecStartPre and ExecStopPost. The take writes its status to the service's runtime directory,
@@ -17,7 +17,8 @@
 # with the project file and a stack file that holds only the state's encryption salt, and
 # provider/bin with the Onidel provider that the project file names. A refresh that runs no
 # program reads no other stack setting, so a change to the stack's config leaves the tree as it
-# is. Pulumi keeps the plugins it downloads under the service's state directory.
+# is. Pulumi keeps the plugins it downloads under the service's state directory, and starts imp's
+# provider plugin from the unit's PATH, because the release's binary cannot start on NixOS.
 #
 # systemd mounts a dynamic user's state directory as an ID-mapped mount with noexec, so a plugin
 # there fails to start with `fork/exec …: permission denied`. ExecPaths clears noexec on that mount,
@@ -93,6 +94,12 @@ in
       description = "The Pulumi CLI the check runs.";
     };
 
+    impzPlugin = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ../packages/impz-pulumi-plugin.nix { };
+      description = "imp's provider plugin, which the engine starts from PATH for the state's impd provider.";
+    };
+
     onidelProvider = lib.mkOption {
       type = lib.types.package;
       default = pkgs.callPackage ../packages/onidel-provider.nix { };
@@ -119,6 +126,7 @@ in
       wants = [ "network-online.target" ];
       path = [
         cfg.pulumi
+        cfg.impzPlugin
         pkgs.bash
         pkgs.coreutils
         pkgs.curl

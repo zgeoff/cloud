@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildMockATCDaemonEndpoint } from '../test-utils/build-mock-atc-daemon-endpoint.ts';
+import { buildMockATCDaemonEndpoint } from '../src/test-utils/build-mock-atc-daemon-endpoint.ts';
 import { buildAlertRules } from './build-alert-rules.ts';
 import { buildATCSignInRules } from './build-atc-sign-in-rules.ts';
 
@@ -47,6 +47,29 @@ test.each([
             annotations: { summary: 'The host build lag check has not reported for over 3 hours.' },
           },
           {
+            alert: 'AgentImageBuildFailed',
+            expr: 'agent_image_build_failed == 1',
+            for: '15m',
+            labels: { severity: 'warning' },
+            annotations: {
+              summary:
+                'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
+              description:
+                'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+            },
+          },
+          {
+            alert: 'BoxxySkillsStale',
+            expr: 'time() - boxxy_skills_last_success_timestamp_seconds > 3600 or absent(boxxy_skills_last_success_timestamp_seconds)',
+            for: '5m',
+            labels: { severity: 'warning' },
+            annotations: {
+              summary:
+                'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+              description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+            },
+          },
+          {
             alert: 'TargetDown',
             expr: 'up == 0',
             for: '5m',
@@ -68,7 +91,8 @@ test.each([
             for: '5m',
             labels: { severity: 'critical' },
             annotations: {
-              summary: 'https://imps.geoff.cloud/health fails from the cluster over the tailnet.',
+              summary:
+                'https://dash.impz.geoff.cloud/health fails from the cluster over the tailnet.',
             },
           },
           {
@@ -79,6 +103,16 @@ test.each([
             annotations: {
               summary:
                 'Container {{ $labels.namespace }}/{{ $labels.pod }} {{ $labels.container }} was OOM-killed.',
+            },
+          },
+          {
+            alert: 'NodeMemoryMajorPagesFaults',
+            expr: 'rate(node_vmstat_pgmajfault{job="node-exporter"}[5m]) > 500 and on (instance) (rate(node_pressure_memory_waiting_seconds_total{job="node-exporter"}[5m]) > 0.1 or rate(node_pressure_io_stalled_seconds_total{job="node-exporter"}[5m]) > 0.1)',
+            for: '5m',
+            labels: { severity: 'warning' },
+            annotations: {
+              summary:
+                'geoffcloud takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
             },
           },
         ],
@@ -135,6 +169,29 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
           annotations: { summary: 'The host build lag check has not reported for over 3 hours.' },
         },
         {
+          alert: 'AgentImageBuildFailed',
+          expr: 'agent_image_build_failed == 1',
+          for: '15m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
+            description:
+              'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+          },
+        },
+        {
+          alert: 'BoxxySkillsStale',
+          expr: 'time() - boxxy_skills_last_success_timestamp_seconds > 3600 or absent(boxxy_skills_last_success_timestamp_seconds)',
+          for: '5m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+            description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+          },
+        },
+        {
           alert: 'TargetDown',
           expr: 'up == 0',
           for: '5m',
@@ -165,7 +222,8 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
           for: '5m',
           labels: { severity: 'critical' },
           annotations: {
-            summary: 'https://imps.geoff.cloud/health fails from the cluster over the tailnet.',
+            summary:
+              'https://dash.impz.geoff.cloud/health fails from the cluster over the tailnet.',
           },
         },
         {
@@ -176,6 +234,16 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
           annotations: {
             summary:
               'Container {{ $labels.namespace }}/{{ $labels.pod }} {{ $labels.container }} was OOM-killed.',
+          },
+        },
+        {
+          alert: 'NodeMemoryMajorPagesFaults',
+          expr: 'rate(node_vmstat_pgmajfault{job="node-exporter"}[5m]) > 500 and on (instance) (rate(node_pressure_memory_waiting_seconds_total{job="node-exporter"}[5m]) > 0.1 or rate(node_pressure_io_stalled_seconds_total{job="node-exporter"}[5m]) > 0.1)',
+          for: '5m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'geoffcloud takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
           },
         },
       ],
@@ -236,6 +304,29 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
           annotations: { summary: 'The host build lag check has not reported for over 3 hours.' },
         },
         {
+          alert: 'AgentImageBuildFailed',
+          expr: 'agent_image_build_failed == 1',
+          for: '15m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
+            description:
+              'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+          },
+        },
+        {
+          alert: 'BoxxySkillsStale',
+          expr: 'time() - boxxy_skills_last_success_timestamp_seconds > 3600 or absent(boxxy_skills_last_success_timestamp_seconds)',
+          for: '5m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+            description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+          },
+        },
+        {
           alert: 'TargetDown',
           expr: 'up == 0',
           for: '5m',
@@ -275,7 +366,8 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
           for: '5m',
           labels: { severity: 'critical' },
           annotations: {
-            summary: 'https://imps.geoff.cloud/health fails from the cluster over the tailnet.',
+            summary:
+              'https://dash.impz.geoff.cloud/health fails from the cluster over the tailnet.',
           },
         },
         {
@@ -286,6 +378,16 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
           annotations: {
             summary:
               'Container {{ $labels.namespace }}/{{ $labels.pod }} {{ $labels.container }} was OOM-killed.',
+          },
+        },
+        {
+          alert: 'NodeMemoryMajorPagesFaults',
+          expr: 'rate(node_vmstat_pgmajfault{job="node-exporter"}[5m]) > 500 and on (instance) (rate(node_pressure_memory_waiting_seconds_total{job="node-exporter"}[5m]) > 0.1 or rate(node_pressure_io_stalled_seconds_total{job="node-exporter"}[5m]) > 0.1)',
+          for: '5m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'geoffcloud takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
           },
         },
       ],
@@ -335,6 +437,29 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
           annotations: { summary: 'The host build lag check has not reported for over 3 hours.' },
         },
         {
+          alert: 'AgentImageBuildFailed',
+          expr: 'agent_image_build_failed == 1',
+          for: '15m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
+            description:
+              'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+          },
+        },
+        {
+          alert: 'BoxxySkillsStale',
+          expr: 'time() - boxxy_skills_last_success_timestamp_seconds > 3600 or absent(boxxy_skills_last_success_timestamp_seconds)',
+          for: '5m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+            description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+          },
+        },
+        {
           alert: 'TargetDown',
           expr: 'up == 0',
           for: '5m',
@@ -356,7 +481,8 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
           for: '5m',
           labels: { severity: 'critical' },
           annotations: {
-            summary: 'https://imps.geoff.cloud/health fails from the cluster over the tailnet.',
+            summary:
+              'https://dash.impz.geoff.cloud/health fails from the cluster over the tailnet.',
           },
         },
         {
@@ -399,38 +525,18 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
               'Container {{ $labels.namespace }}/{{ $labels.pod }} {{ $labels.container }} was OOM-killed.',
           },
         },
+        {
+          alert: 'NodeMemoryMajorPagesFaults',
+          expr: 'rate(node_vmstat_pgmajfault{job="node-exporter"}[5m]) > 500 and on (instance) (rate(node_pressure_memory_waiting_seconds_total{job="node-exporter"}[5m]) > 0.1 or rate(node_pressure_io_stalled_seconds_total{job="node-exporter"}[5m]) > 0.1)',
+          for: '5m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'geoffcloud takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
+          },
+        },
       ],
     },
     buildATCSignInRules(),
   ]);
-});
-
-test("it alerts on the boxxy rules sidecar's stale checkout, after the imp health rule, when the boxxy server deploys", () => {
-  const fetches =
-    'git_sync_count_total{namespace="boxxy", container="rules-sync", status=~"success|noop"}';
-
-  expect(
-    buildAlertRules({ boxxyRulesSync: true })[0]?.rules.filter(
-      (rule) => rule.alert === 'BoxxyRulesStale' || rule.alert === 'ImpHealthUnreachable',
-    ),
-  ).toStrictEqual([
-    expect.objectContaining({ alert: 'ImpHealthUnreachable' }),
-    {
-      alert: 'BoxxyRulesStale',
-      expr: `sum(increase(${fetches}[10m])) == 0 or absent(${fetches})`,
-      for: '5m',
-      labels: { severity: 'warning' },
-      annotations: {
-        summary: `The boxxy server's rules sidecar reports no good fetch of the rules repository in the last 10 minutes, so the server loads the checkout of its last good fetch: {{ with query \`max(max_over_time(timestamp(increase(${fetches}[2m]) > 0)[1d:1m]))\` }}{{ . | first | value | humanizeTimestamp }}{{ else }}none in the last day{{ end }}.`,
-      },
-    },
-  ]);
-});
-
-test('it adds no boxxy rules alert when the boxxy server does not deploy', () => {
-  expect(
-    buildAlertRules({ boxxyRulesSync: false })
-      .flatMap((group) => group.rules)
-      .some((rule) => rule.alert === 'BoxxyRulesStale'),
-  ).toBeFalse();
 });

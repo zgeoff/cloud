@@ -60,7 +60,12 @@ export function loadClusterInputs(
     ...atcGateway,
     ...loadNixieInputs(stackConfig, env, backupImage?.pullCredential),
     ...loadFilesInputs(stackConfig, env, backupImage),
-    ...loadPepysInputs(stackConfig, env, readPepysRouteTable().secretVariables),
+
+    // The previous image stays pinned until the new image passes its build and the pin lands.
+    ...loadPepysInputs(stackConfig, env, [
+      ...readPepysRouteTable().secretVariables,
+      'PEPYS_BOXXY_SIGNING_SECRET',
+    ]),
     ...loadBoxxyInputs(stackConfig, env, backupImage),
   };
 }

@@ -3,9 +3,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runAgentImageCheck } from './run-agent-image-check.ts';
-import { buildStubCheckAgentImage } from './test-utils/build-stub-check-agent-image.ts';
-import { buildStubImp } from './test-utils/build-stub-imp.ts';
-import { buildStubRunner } from './test-utils/build-stub-runner.ts';
+import { buildStubCheckAgentImage } from './src/test-utils/build-stub-check-agent-image.ts';
+import { buildStubImp } from './src/test-utils/build-stub-imp.ts';
+import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
 
 async function setupTest() {
   const work = await mkdtemp(join(tmpdir(), 'run-agent-image-check-'));
@@ -34,7 +34,17 @@ test('it runs the source’s check on a fresh imp, with a long timeout, and remo
   expect(passed).toBe(true);
 
   expect(stub.calls.map((call) => call.argv)).toStrictEqual([
-    ['impz', 'new', 'agent-check-abc1234', '--image', 'agent-abc1234'],
+    [
+      'impz',
+      'new',
+      'agent-check-abc1234',
+      '--image',
+      'agent-abc1234',
+      '--memory',
+      '1024',
+      '--max-memory',
+      '2048',
+    ],
     ['bun', join(ctx.source, 'scripts/check-agent-image.ts'), '--imp', 'agent-check-abc1234'],
     ['impz', 'rm', 'agent-check-abc1234'],
   ]);

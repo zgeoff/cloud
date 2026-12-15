@@ -1,7 +1,6 @@
 import { topology } from '@zgeoff/cloud-topology';
 import { cloudflaredNames } from '../ingress/index.ts';
 import type { ATCDaemonEndpoint } from '../inputs/index.ts';
-import { boxxyRulesSyncNames } from '../shared/boxxy-rules-sync-names.ts';
 import { nixieGitSyncNames } from '../shared/nixie-git-sync-names.ts';
 import { buildATCSignInRules } from './build-atc-sign-in-rules.ts';
 import { impHealthProbeTarget } from './imp-health-probe-target.ts';
@@ -16,7 +15,7 @@ export interface AlertRule {
   // notice, not info: the chart's InfoInhibitor silences an info alert while no warning fires
   // beside it
   readonly labels: { readonly severity: 'critical' | 'warning' | 'notice' };
-  readonly annotations: { readonly summary: string };
+  readonly annotations: { readonly summary: string; readonly description?: string };
 }
 
 export interface AlertRuleGroup {
@@ -28,9 +27,6 @@ export interface AlertRuleInputs {
   readonly atcDaemons?: readonly ATCDaemonEndpoint[] | undefined;
 
   readonly nixieReadinessURL?: string | undefined;
-
-  // true when the boxxy server deploys, with its rules sidecar
-  readonly boxxyRulesSync?: boolean | undefined;
 }
 
 // written every minute by a host timer to node-exporter's textfile collector
@@ -76,6 +72,43 @@ const hostBuildLagRules: readonly AlertRule[] = [
   },
 ];
 
+// written after each run of the host's skills folders timer that updated every folder
+// (nixos/modules/boxxy-skills.nix), every 10 minutes, so an hour is six missed or failed runs
+const boxxySkillsRules: readonly AlertRule[] = [
+  {
+    alert: 'BoxxySkillsStale',
+    expr: 'time() - boxxy_skills_last_success_timestamp_seconds > 3600 or absent(boxxy_skills_last_success_timestamp_seconds)',
+    for: '5m',
+    labels: { severity: 'warning' },
+    annotations: {
+      summary:
+        'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+      description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+    },
+  },
+];
+
+// written by the host's agent image build (nixos/modules/agent-image-build.sh): 1 for the newest
+// commit that changes images/agent while its build has a failed record, 0 once a build passes. A
+// newer commit takes the series over, so the alert resolves by itself when a build passes.
+const agentImageRules: readonly AlertRule[] = [
+  {
+    alert: 'AgentImageBuildFailed',
+    expr: 'agent_image_build_failed == 1',
+
+    // the build records a failure once and skips that commit until a person removes the record, so
+    // the hold only keeps a briefly stale series from paging
+    for: '15m',
+    labels: { severity: 'warning' },
+    annotations: {
+      summary:
+        'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
+      description:
+        'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+    },
+  },
+];
+
 // per target, so one dead exporter is named; replaces the chart's ratio-based TargetDown
 const targetDownRule: AlertRule = {
   alert: 'TargetDown',
@@ -108,7 +141,7 @@ const impHealthRule: AlertRule = {
   for: '5m',
   labels: { severity: 'critical' },
   annotations: {
-    summary: `https://${topology.imp.domain}/health fails from the cluster over the tailnet.`,
+    summary: `https://${topology.imp.apiHost}/health fails from the cluster over the tailnet.`,
   },
 };
 
@@ -129,6 +162,24 @@ const oomKilledRule: AlertRule = {
   },
 };
 
+// The chart's rule fires on the fault rate alone, and each imp wake takes a burst of faults that
+// the ZFS cache serves, so this one needs a memory or IO stall beside the faults. The chart's 15m
+// hold would miss a 12-minute memory stall.
+const majorPageFaultsRule: AlertRule = {
+  alert: 'NodeMemoryMajorPagesFaults',
+  expr: [
+    'rate(node_vmstat_pgmajfault{job="node-exporter"}[5m]) > 500 and on (instance)',
+    '(rate(node_pressure_memory_waiting_seconds_total{job="node-exporter"}[5m]) > 0.1',
+    'or rate(node_pressure_io_stalled_seconds_total{job="node-exporter"}[5m]) > 0.1)',
+  ].join(' '),
+  for: '5m',
+  labels: { severity: 'warning' },
+  annotations: {
+    summary:
+      'geoffcloud takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
+  },
+};
+
 export function buildAlertRules(inputs: AlertRuleInputs = {}): readonly AlertRuleGroup[] {
   const atcRules = (inputs.atcDaemons ?? []).map((daemon) => buildATCDaemonRule(daemon));
 
@@ -141,21 +192,21 @@ export function buildAlertRules(inputs: AlertRuleInputs = {}): readonly AlertRul
           buildNixieDefinitionsStaleRule(),
         ];
 
-  const boxxyRules = inputs.boxxyRulesSync === true ? [buildBoxxyRulesStaleRule()] : [];
-
   return [
     {
       name: 'geoff-cloud',
       rules: [
         ...impdRules,
         ...hostBuildLagRules,
+        ...agentImageRules,
+        ...boxxySkillsRules,
         targetDownRule,
         cloudflaredRule,
         ...atcRules,
         impHealthRule,
         ...nixieRules,
-        ...boxxyRules,
         oomKilledRule,
+        majorPageFaultsRule,
       ],
     },
     buildATCSignInRules(),
@@ -229,26 +280,6 @@ function buildNixieDefinitionsStaleRule(): AlertRule {
     labels: { severity: 'warning' },
     annotations: {
       summary: `nixie's git-sync reports no good fetch of the definitions in the last 10 minutes, so nixie serves the checkout of its last good fetch: {{ with query \`${lastFetch}\` }}{{ . | first | value | humanizeTimestamp }}{{ else }}none in the last day{{ end }}.`,
-    },
-  };
-}
-
-function buildBoxxyRulesStaleRule(): AlertRule {
-  const fetches = `git_sync_count_total{namespace="${boxxyRulesSyncNames.namespace}", container="${boxxyRulesSyncNames.container}", status=~"success|noop"}`;
-
-  // the last minute in a day that ended within 2 minutes of a good fetch; a series holds no
-  // timestamp of its last increase
-  const lastFetch = `max(max_over_time(timestamp(increase(${fetches}[2m]) > 0)[1d:1m]))`;
-
-  return {
-    // git-sync retries a failed fetch and keeps its last checkout, and the server cannot see the
-    // fetch, so neither pod readiness nor runner.status shows a stale checkout
-    alert: 'BoxxyRulesStale',
-    expr: `sum(increase(${fetches}[10m])) == 0 or absent(${fetches})`,
-    for: '5m',
-    labels: { severity: 'warning' },
-    annotations: {
-      summary: `The boxxy server's rules sidecar reports no good fetch of the rules repository in the last 10 minutes, so the server loads the checkout of its last good fetch: {{ with query \`${lastFetch}\` }}{{ . | first | value | humanizeTimestamp }}{{ else }}none in the last day{{ end }}.`,
     },
   };
 }

@@ -1,63 +1,83 @@
 {
   "atc-agent": {
-    "version": "7.16.0",
-    "sum": "d23040026892e89ee159c889d50d0950358ef0f10ca04e83de055640b6fdf608"
+    "version": "10.0.0-rc.1",
+    "sum": "4b08156f0ce8ecbd047f1bb4448aca3450be40152619960279b8a6e62bf73fc1"
   },
   "atc-daemon": {
-    "version": "7.16.0",
-    "sum": "d23040026892e89ee159c889d50d0950358ef0f10ca04e83de055640b6fdf608"
+    "version": "10.0.0-rc.1",
+    "sum": "4b08156f0ce8ecbd047f1bb4448aca3450be40152619960279b8a6e62bf73fc1"
   },
   "atc-gateway": {
-    "version": "7.16.0",
-    "sum": "c8ed801de9754fb518d4867929c10c23827a44c8a8bb044428318d74f10ffd5b",
-    "tag": "7.16.0"
+    "version": "10.0.0-rc.1",
+    "sum": "44f55dbff22095419be1ebf98b87e6909139cd05ac16296d2e56f7d6852e4362",
+    "tag": "10.0.0-rc.1"
   },
   "atc-gateway-image": {
-    "version": "7.16.0",
-    "digest": "sha256:ba4026b799ef0a6e2f08ba30aa6e580865f8655784e3fc09acbf9605f21952db"
+    "version": "10.0.0-rc.1",
+    "digest": "sha256:2e93632d33d602f454d439337b1dda5ab6af953ee8bbbb6744de07936a5b9be1"
   },
   "atc-gateway-backup-image": {
     "tag": "2.24.0-r2",
     "digest": "sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377"
   },
   "imp-host": {
-    "version": "7.1.0",
-    "digest": "sha256:c0fed55b721cf5362f77fddcf5cf95dc284e86d0ee849b83ee424267d36f06bc",
-    "commit": "bae1fc57"
+    "version": "9.0.0-rc.1",
+    "digest": "sha256:b5f608195148faf0227ce0a7e77ae7979ba74379cd42968bd109c9345c16cbe2",
+    "commit": "091d533e"
   },
   "imp-base": {
-    "version": "7.1.0",
-    "digest": "sha256:20b7a2cae8e4e922f5cf39f61b66e1a4aced1da29a380993af45780f156817a3"
+    "version": "9.0.0-rc.1",
+    "digest": "sha256:aac59f7a3d4321e69edfec4dff33c2a5972c4355b233b758543bf8e49ccef2c0"
+  },
+  "imp-pulumi-plugin": {
+    "version": "9.0.0-rc.1",
+    "sum": "f15ed8b66cbbd462015e23f412967ac8f774c034e2fbcf9bea3d498cbab850ac"
   },
   "nixie": {
-    "version": "0.70.2",
-    "digest": "sha256:95b384c453f7cedb8f234d6f787faade14946a0695e684c99e64d1a72a59edd5"
+    "version": "0.174.0",
+    "digest": "sha256:2b1f8c190fb6c3b5b96359b879edfd806c4a7e1409d2425d3b313690b04d8cc6"
   },
   "nixie-web": {
-    "version": "0.70.2",
-    "digest": "sha256:523b3e6d56842a0be888611c029c845004463459ba14f3d3e1023b439bc3a4f7"
+    "version": "0.174.0",
+    "digest": "sha256:d04eba2cb6755a96af134fe57e237b973065494c04e09259c5b03c1fbc2c676f"
   },
   "nixie-backup": {
-    "version": "0.70.2",
-    "digest": "sha256:6e633f524ee6301326e4a5669fd3bfcc0a937b1bca05e601c3fffc97f8605bb6"
+    "version": "0.174.0",
+    "digest": "sha256:58989af68e29820f360c1edfc7b7553be1f46029758654e185b58e3ac73f5a4d"
   },
   "nixie-contract": {
-    "version": "0.70.2"
+    "version": "0.174.0"
   },
   "pepys-host": {
-    "version": "0.4.2",
-    "sum": "bb7f9f9dab6f59ca051929cc76f13ea162652e89d5867a3f87745750ed680f6a"
+    "version": "0.5.3",
+    "sum": "3bcdde4b39c4f11d9d67d15befcbc05bd08057f5d26896a3f1fa9c4b6c8b8987"
   },
   "boxxy-cli": {
-    "version": "0.2.8",
-    "sum": "693b835431a28c33134400637c403e0d6fcfa0d25d7dca1d42d56aee3d6ca090",
+    "version": "0.3.14",
+    "sum": "96f93e2cbe15e6d8f2b3617abfa72b921b8cee0f621aed2e50115756721102d3",
     "pluginSum": "ab8f281102a71182e1465fb8c5a254b012adfc7766737da88acf3dd5adcd4153"
   },
   "auto-mode": {
-    "version": "4.0.1",
-    "sum": "338aaa9a6de3f1fe6576a48b788f45f6eacee96315078035fb5021ad9dd57b10"
+    "version": "4.0.7",
+    "sum": "c471124e1919d9efd73a886e9b4291379f94a19c3314a2fc5dc9fa84a27abbe5"
   },
   "noslop": {
-    "version": "0.4.29"
+    "version": "0.4.31"
+  },
+  "codex": {
+    "version": "0.177.4",
+    "sum": "5723c51c71532ed4b14f842a1378b1662ec893164613f639aa61a6bdb13248e9"
+  },
+  "files-image": {
+    "tag": "d5ab4714c221ea4dd6cad1fda78b0ca3e79821b5",
+    "digest": "sha256:57c554d928bf9beed7cad6b1803ec849674eb1d3fb018529b5c9328febe3573f"
+  },
+  "pepys-image": {
+    "tag": "0.5.3-6b0ddb116137",
+    "digest": "sha256:59e7c0f27d90d5a45f4cace11c0be927f4585ca3cbd3a7f11ab9c6b67471eede"
+  },
+  "boxxy-image": {
+    "tag": "91fbee8337dfc085c8db82247469e7288aab282d",
+    "digest": "sha256:4a6e40581a4bf1dcc145b68cd82cb8e68d20dd875c411f16ad70d667451a39c2"
   }
 }

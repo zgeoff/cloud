@@ -4,20 +4,24 @@
   "description": "The pepys deployment that the cloud-pepys image builds and runs, installed on its own, apart from the repo's workspaces",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsrs --fast -p tsconfig.json"
   },
   "dependencies": {
-    "@boxxy/pepys": "0.2.5",
-    "@pepys/api": "0.4.2",
-    "@pepys/cli": "0.4.2",
-    "@pepys/ingest": "0.4.2",
-    "@pepys/kit": "0.4.2",
-    "@pepys/source-github": "0.4.2",
-    "@pepys/source-telemetry": "0.4.2"
+    "@pepys/api": "0.5.3",
+    "@pepys/cli": "0.5.3",
+    "@pepys/ingest": "0.5.3",
+    "@pepys/kit": "0.5.3",
+    "@pepys/source-github": "0.5.3",
+    "@pepys/source-telemetry": "0.5.3",
+    "@zgeoff/boxxy-pepys": "1.1.0"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
+    "tsrs": "0.25.0-ts7.1.0-beta",
     "typescript": "7.0.2"
+  },
+  "overrides": {
+    "@pepys/kit": "0.5.3"
   },
   "trustedDependencies": [
     "scriptc"

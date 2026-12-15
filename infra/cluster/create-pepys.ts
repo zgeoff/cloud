@@ -11,16 +11,19 @@ import { pepysImages } from '../shared/pepys-images.ts';
 import { pepysWorkloads } from '../shared/pepys-workloads.ts';
 import { readPepysRouteTable } from '../shared/read-pepys-route-table.ts';
 import { ghcrPullSecretName } from './build-ghcr-pull-secret-args.ts';
+import { buildImpdTrustDocuments } from './build-impd-trust-documents.ts';
 import { buildPepysGarageSpec } from './build-pepys-garage-spec.ts';
 import { buildPepysHostSpec } from './build-pepys-host-spec.ts';
 import { buildPepysIngestSpec } from './build-pepys-ingest-spec.ts';
-import type { PepysAPIRoutes } from './build-pepys-network-policy-specs.ts';
+import type { PepysRoutes } from './build-pepys-network-policy-specs.ts';
 import { buildPepysNetworkPolicySpecs } from './build-pepys-network-policy-specs.ts';
 import { buildPepysPublicPath } from './build-pepys-public-path.ts';
 import { buildPepysS2Spec } from './build-pepys-s2-spec.ts';
+import { buildPepysServiceTokenFile } from './build-pepys-service-token-file.ts';
+import { checkPepysForwarderTrust } from './check-pepys-forwarder-trust.ts';
 import { createGHCRPullSecret } from './create-ghcr-pull-secret.ts';
 import { createPepysBackupJob } from './create-pepys-backup-job.ts';
-import { readPepysIssuerDocuments } from './read-pepys-issuer-documents.ts';
+import { readPepysTrustDocuments } from './read-pepys-trust-documents.ts';
 
 // the routes of ingest that the shared tunnel carries, by one anchored path pattern
 export interface PepysRoute {
@@ -38,10 +41,14 @@ export interface PepysAPIRoute {
 }
 
 interface PepysOutputs {
+  readonly ingest: Deployment;
   readonly namespace: Output<string>;
 
   // the host's Service, once the host's StatefulSet has rolled out
   readonly apiService: Output<string>;
+
+  // ingest's Service, once ingest's Deployment has rolled out
+  readonly ingestService: Output<string>;
 
   // unset while no route of the deployment is public
   readonly route?: PepysRoute;
@@ -50,7 +57,11 @@ interface PepysOutputs {
   readonly apiRoute?: PepysAPIRoute;
 }
 
-export function createPepys(cluster: Provider, inputs: PepysInputs): PepysOutputs {
+export function createPepys(
+  cluster: Provider,
+  inputs: PepysInputs,
+  impdTrustDocument: Output<string>,
+): PepysOutputs {
   const ns = createNamespace('pepys', cluster);
   const namespace = ns.metadata.name;
 
@@ -65,12 +76,13 @@ export function createPepys(cluster: Provider, inputs: PepysInputs): PepysOutput
   createNetworkPolicies(cluster, namespace, {
     isPublic: apiHostname !== undefined,
     isTailnetRouted: inputs.config.tailnetHostname !== undefined,
+    isForwarderRouted: inputs.config.forwarder !== undefined,
   });
 
   createGarage(cluster, namespace, inputs);
   createS2(cluster, namespace, inputs);
-  createIngest(cluster, namespace, inputs, pull);
 
+  const ingest = createIngest(cluster, namespace, inputs, { pull, impdTrustDocument });
   const host = createHost(cluster, namespace, inputs, pull);
 
   if (inputs.backup !== undefined) {
@@ -81,7 +93,9 @@ export function createPepys(cluster: Provider, inputs: PepysInputs): PepysOutput
 
   return {
     namespace,
+    ingest,
     apiService: host.metadata.name.apply(() => pepysWorkloads.host.name),
+    ingestService: ingest.metadata.name.apply(() => pepysWorkloads.ingest.name),
     ...(path === undefined
       ? {}
       : {
@@ -109,9 +123,9 @@ export function createPepys(cluster: Provider, inputs: PepysInputs): PepysOutput
 function createNetworkPolicies(
   cluster: Provider,
   namespace: Output<string>,
-  apiRoutes: PepysAPIRoutes,
+  routes: PepysRoutes,
 ): NetworkPolicy[] {
-  const specs = { ...buildPepysNetworkPolicySpecs(apiRoutes), ...buildPepysEgressPolicySpecs() };
+  const specs = { ...buildPepysNetworkPolicySpecs(routes), ...buildPepysEgressPolicySpecs() };
 
   return Object.entries(specs).map(
     ([name, spec]) =>
@@ -227,11 +241,18 @@ function createS2(cluster: Provider, namespace: Output<string>, inputs: PepysInp
   );
 }
 
+interface IngestDependencies {
+  readonly pull: Secret;
+
+  // impd's identity trust document, which ingest trusts beside the folder's
+  readonly impdTrustDocument: Output<string>;
+}
+
 function createIngest(
   cluster: Provider,
   namespace: Output<string>,
   inputs: PepysInputs,
-  pull: Secret,
+  deps: IngestDependencies,
 ): Deployment {
   const ingest = pepysWorkloads.ingest;
 
@@ -242,11 +263,16 @@ function createIngest(
     ...inputs.secrets.ingest,
   });
 
+  const folderImpDocuments = readPepysTrustDocuments('imp-issuers');
+  const impDocuments = buildImpdTrustDocuments(folderImpDocuments, deps.impdTrustDocument);
+
   const issuers = new ConfigMap(
     'pepys-imp-issuers',
-    { metadata: { namespace }, data: readPepysIssuerDocuments() },
+    { metadata: { namespace }, data: impDocuments },
     { provider: cluster },
   );
+
+  const forwarder = inputs.config.forwarder;
 
   return new Deployment(
     ingest.name,
@@ -259,11 +285,48 @@ function createIngest(
           : { impIdentityAudience: inputs.config.impIdentityAudience }),
         envSecret: env.metadata.name,
         issuersConfigMap: issuers.metadata.name,
+        ...(forwarder === undefined
+          ? {}
+          : {
+              forwarder: {
+                audience: forwarder.audience,
+                issuersConfigMap: createForwarderIssuers(
+                  cluster,
+                  namespace,
+                  folderImpDocuments,
+                  deps.impdTrustDocument,
+                ),
+              },
+            }),
         pullSecret: ghcrPullSecretName,
       }),
     },
-    { provider: cluster, dependsOn: [pull] },
+    { provider: cluster, dependsOn: [deps.pull] },
   );
+}
+
+// Pulumi names the ConfigMap, so a change of documents replaces it and rolls ingest, which reads
+// the folder at start only. Ingest exits at start on a document it refuses, so the check fails the
+// preview first.
+function createForwarderIssuers(
+  cluster: Provider,
+  namespace: Output<string>,
+  impDocuments: Readonly<Record<string, string>>,
+  impdTrustDocument: Output<string>,
+): Output<string> {
+  const checked = checkPepysForwarderTrust(
+    readPepysTrustDocuments('forwarder-issuers'),
+    impDocuments,
+    impdTrustDocument,
+  );
+
+  const issuers = new ConfigMap(
+    'pepys-forwarder-issuers',
+    { metadata: { namespace }, data: checked },
+    { provider: cluster },
+  );
+
+  return issuers.metadata.name;
 }
 
 function createHost(
@@ -280,6 +343,7 @@ function createHost(
   });
 
   const apiHostname = inputs.config.apiHostname;
+  const digests = inputs.config.serviceClientDigests;
 
   const mcp =
     apiHostname === undefined
@@ -287,6 +351,16 @@ function createHost(
       : {
           publicURL: `https://${apiHostname}`,
           authClaim: createAuthClaim(cluster, namespace),
+          ...(digests === undefined
+            ? {}
+            : {
+                serviceTokensConfigMap: createServiceTokens(
+                  cluster,
+                  namespace,
+                  `https://${apiHostname}/mcp`,
+                  digests,
+                ),
+              }),
         };
 
   return new StatefulSet(
@@ -323,4 +397,23 @@ function createAuthClaim(cluster: Provider, namespace: Output<string>): Output<s
   );
 
   return claim.metadata.name;
+}
+
+// Pulumi names the ConfigMap, so a change of digests replaces it and rolls the pod onto the new one
+function createServiceTokens(
+  cluster: Provider,
+  namespace: Output<string>,
+  resource: string,
+  digests: Readonly<Record<string, string>>,
+): Output<string> {
+  const tokens = new ConfigMap(
+    'pepys-service-tokens',
+    {
+      metadata: { namespace },
+      data: { 'service-tokens.json': buildPepysServiceTokenFile(resource, digests) },
+    },
+    { provider: cluster },
+  );
+
+  return tokens.metadata.name;
 }

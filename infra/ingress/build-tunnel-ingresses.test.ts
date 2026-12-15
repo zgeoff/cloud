@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { output } from '@pulumi/pulumi';
-import { buildMockTunnelRoute } from '../test-utils/build-mock-tunnel-route.ts';
+import { buildMockTunnelRoute } from '../src/test-utils/build-mock-tunnel-route.ts';
 import { buildTunnelIngresses } from './build-tunnel-ingresses.ts';
 
 test("it sends the atc gateway's hostname to its service, with the 404 catch-all last", () => {
@@ -34,12 +34,12 @@ test('it keeps each route in order and limits a route with a path to that path',
   ]);
 });
 
-test("it refuses a hostname that the exposure registry lists for the host's TLS front", () => {
+test('it refuses a hostname that the exposure registry lists for the tailnet only', () => {
   expect(() =>
-    buildTunnelIngresses([buildMockTunnelRoute({ hostname: 'imp.geoff.cloud' })]),
+    buildTunnelIngresses([buildMockTunnelRoute({ hostname: 'pepys-api.geoff.cloud' })]),
   ).toThrowWithMessage(
     Error,
-    'tunnel hostname imp.geoff.cloud is a front-route entry in packages/topology/exposure.json; a route needs a public tunnel-hostname entry',
+    'tunnel hostname pepys-api.geoff.cloud is a tailnet-hostname entry in packages/topology/exposure.json; a route needs a public tunnel-hostname entry',
   );
 });
 

@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
-import { buildStubReleaseGH } from '../test-utils/build-stub-release-gh.ts';
-import { buildStubRunner } from '../test-utils/build-stub-runner.ts';
-import { createCloudCheckout } from '../test-utils/create-cloud-checkout.ts';
+import { buildStubReleaseGH } from '../src/test-utils/build-stub-release-gh.ts';
+import { buildStubRunner } from '../src/test-utils/build-stub-runner.ts';
+import { createCloudCheckout } from '../src/test-utils/create-cloud-checkout.ts';
 import { runReleasePin } from './run-release-pin.ts';
 
 function setupTest() {
@@ -109,7 +109,9 @@ test('it prints its usage for a dependency the registry lacks', async () => {
   expect(ctx.printOut.mock.calls).toStrictEqual([]);
 
   expect(ctx.printErr.mock.calls).toStrictEqual([
-    ['usage: run-release-pin.ts <atc|imp|nixie|pepys|boxxy-cli|auto-mode|noslop> <version>\n'],
+    [
+      'usage: run-release-pin.ts <atc|imp|nixie|pepys|boxxy-cli|auto-mode|noslop|codex> <version>\n',
+    ],
   ]);
 
   expect(stub.calls).toStrictEqual([]);

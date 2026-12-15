@@ -2,7 +2,7 @@ import type { Provider } from '@pulumi/kubernetes';
 import type { Output } from '@pulumi/pulumi';
 import type { ATCDaemonEndpoint, AlertWebhook } from '../inputs/index.ts';
 import { createClusterObservability } from './create-cluster-observability.ts';
-import { createHealthCheck } from './health-check.ts';
+import { createHealthCheck } from './create-health-check.ts';
 
 interface ClusterObservabilityInputs {
   readonly provider: Provider;
@@ -14,9 +14,6 @@ interface ClusterObservabilityInputs {
   readonly atcDaemons: readonly ATCDaemonEndpoint[] | undefined;
 
   readonly nixieReadinessURL: string | undefined;
-
-  // true when the boxxy server deploys, with its rules sidecar
-  readonly boxxyRulesSync: boolean;
 }
 
 interface ObservabilityInputs {
@@ -45,7 +42,6 @@ export async function createObservability(
       : createClusterObservability(inputs.cluster.provider, inputs.cluster.alertWebhook, {
           atcDaemons: inputs.cluster.atcDaemons,
           nixieReadinessURL: inputs.cluster.nixieReadinessURL,
-          boxxyRulesSync: inputs.cluster.boxxyRulesSync,
         });
 
   const healthCheck = await createHealthCheck({

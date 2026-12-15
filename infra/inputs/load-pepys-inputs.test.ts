@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { Output, isSecret } from '@pulumi/pulumi';
 import invariant from 'tiny-invariant';
-import { buildStubConfig } from '../test-utils/build-stub-config.ts';
-import { resolveOutput } from '../test-utils/resolve-output.ts';
+import { buildStubConfig } from '../src/test-utils/build-stub-config.ts';
+import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { loadPepysInputs } from './load-pepys-inputs.ts';
 
 function setupTest() {
@@ -375,3 +375,173 @@ test.each([
     ),
   ).toThrowWithMessage(Error, message);
 });
+
+test('it carries the service client digests on an image of pepys 0.4.3 with an API hostname', () => {
+  const fixture = setupTest();
+
+  const image =
+    'ghcr.io/zgeoff/cloud-pepys:0.4.3-3f9c1d2a7b10@sha256:4444444444444444444444444444444444444444444444444444444444444444';
+
+  const config = buildStubConfig({
+    pepys: JSON.stringify({
+      image,
+      webhookHostname: 'pepys-webhook.geoff.cloud',
+      apiHostname: 'pepys.geoff.cloud',
+      serviceClientDigests: {
+        'lighthouse-ro': '1111111111111111111111111111111111111111111111111111111111111111',
+      },
+    }),
+  });
+
+  expect(
+    loadPepysInputs(config, fixture.coreEnv, ['PEPYS_WIDGET_SECRET']).pepys?.config,
+  ).toStrictEqual({
+    image,
+    webhookHostname: 'pepys-webhook.geoff.cloud',
+    apiHostname: 'pepys.geoff.cloud',
+    serviceClientDigests: {
+      'lighthouse-ro': '1111111111111111111111111111111111111111111111111111111111111111',
+    },
+  });
+});
+
+test.each([
+  [
+    'with no API hostname',
+    'ghcr.io/zgeoff/cloud-pepys:0.4.3-3f9c1d2a7b10@sha256:4444444444444444444444444444444444444444444444444444444444444444',
+    undefined,
+    'stack config "pepys.serviceClientDigests" needs "pepys.apiHostname"',
+  ],
+  [
+    'on an image of pepys 0.4.2, whose API ignores the file',
+    'ghcr.io/zgeoff/cloud-pepys:0.4.2-3f9c1d2a7b10@sha256:4444444444444444444444444444444444444444444444444444444444444444',
+    'pepys.geoff.cloud',
+    'stack config "pepys.serviceClientDigests" needs a "pepys.image" of pepys 0.4.3 or later, whose API reads the service-token file; the image is pepys 0.4.2',
+  ],
+])(
+  'it refuses service client digests %s',
+  (_label: string, image: string, apiHostname: string | undefined, message: string) => {
+    const fixture = setupTest();
+
+    expect(() =>
+      loadPepysInputs(
+        buildStubConfig({
+          pepys: JSON.stringify({
+            image,
+            webhookHostname: 'pepys-webhook.geoff.cloud',
+            apiHostname,
+            serviceClientDigests: {
+              'lighthouse-ro': '1111111111111111111111111111111111111111111111111111111111111111',
+            },
+          }),
+        }),
+        fixture.coreEnv,
+        [],
+      ),
+    ).toThrowWithMessage(Error, message);
+  },
+);
+
+test.each([
+  ['a digest that is not 64 hex digits', { 'lighthouse-ro': 'not-a-digest' }],
+  [
+    'a client name the API refuses',
+    { Lighthouse_RO: 'bd9b7496b91be8979ea3f37cb5cdf55b3a35bc22b154846f671bb4e31cea3689' },
+  ],
+  ['with no client', {}],
+  [
+    'two clients of one digest',
+    {
+      'lighthouse-ro': 'bd9b7496b91be8979ea3f37cb5cdf55b3a35bc22b154846f671bb4e31cea3689',
+      'harbour-ro': 'bd9b7496b91be8979ea3f37cb5cdf55b3a35bc22b154846f671bb4e31cea3689',
+    },
+  ],
+])('it refuses service client digests with %s', (_case, serviceClientDigests) => {
+  const fixture = setupTest();
+
+  expect(() =>
+    loadPepysInputs(
+      buildStubConfig({
+        pepys: JSON.stringify({
+          image:
+            'ghcr.io/zgeoff/cloud-pepys:0.4.3-3f9c1d2a7b10@sha256:4444444444444444444444444444444444444444444444444444444444444444',
+          webhookHostname: 'pepys-webhook.geoff.cloud',
+          apiHostname: 'pepys.geoff.cloud',
+          serviceClientDigests,
+        }),
+      }),
+      fixture.coreEnv,
+      [],
+    ),
+  ).toThrowWithMessage(Error, /serviceClientDigests/u);
+});
+
+test("it carries the forwarders' hostname and audience", () => {
+  const fixture = setupTest();
+  const forwarder = { hostname: 'pepys-forwarder.geoff.cloud', audience: 'pepys-forwarders-test' };
+
+  const config = buildStubConfig({
+    pepys: JSON.stringify({
+      image: fixture.image,
+      webhookHostname: 'pepys-webhook.geoff.cloud',
+      impIdentityAudience: 'pepys-imps-test',
+      forwarder,
+    }),
+  });
+
+  expect(loadPepysInputs(config, fixture.coreEnv, []).pepys?.config).toStrictEqual({
+    image: fixture.image,
+    webhookHostname: 'pepys-webhook.geoff.cloud',
+    impIdentityAudience: 'pepys-imps-test',
+    forwarder,
+  });
+});
+
+test.each([
+  [
+    'a hostname outside geoff.cloud',
+    { hostname: 'pepys-forwarder.example.test', audience: 'pepys-forwarders-test' },
+    'stack config "pepys.forwarder.hostname" must name a host under geoff.cloud',
+  ],
+  [
+    "the API's tailnet hostname",
+    { hostname: 'pepys-api.geoff.cloud', audience: 'pepys-forwarders-test' },
+    'stack config "pepys.forwarder.hostname" must differ from "pepys.webhookHostname", "pepys.apiHostname" and "pepys.tailnetHostname"',
+  ],
+  [
+    "ingest's webhook hostname",
+    { hostname: 'pepys-webhook.geoff.cloud', audience: 'pepys-forwarders-test' },
+    'stack config "pepys.forwarder.hostname" must differ from "pepys.webhookHostname", "pepys.apiHostname" and "pepys.tailnetHostname"',
+  ],
+  [
+    'a hostname that the exposure registry does not list',
+    { hostname: 'pepys-relay.geoff.cloud', audience: 'pepys-forwarders-test' },
+    'stack config "pepys.forwarder.hostname" needs a tailnet-hostname entry for pepys-relay.geoff.cloud in packages/topology/exposure.json',
+  ],
+  [
+    "the imps' audience",
+    { hostname: 'pepys-forwarder.geoff.cloud', audience: 'pepys-imps-test' },
+    'stack config "pepys.forwarder.audience" must differ from "pepys.impIdentityAudience"',
+  ],
+])(
+  "it refuses a forwarders' section with %s",
+  (_label: string, forwarder: Readonly<Record<string, string>>, message: string) => {
+    const fixture = setupTest();
+
+    expect(() =>
+      loadPepysInputs(
+        buildStubConfig({
+          pepys: JSON.stringify({
+            image: fixture.image,
+            webhookHostname: 'pepys-webhook.geoff.cloud',
+            tailnetHostname: 'pepys-api.geoff.cloud',
+            impIdentityAudience: 'pepys-imps-test',
+            forwarder,
+          }),
+        }),
+        fixture.coreEnv,
+        [],
+      ),
+    ).toThrowWithMessage(Error, message);
+  },
+);

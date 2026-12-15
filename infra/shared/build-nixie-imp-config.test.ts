@@ -4,7 +4,7 @@ import { buildNixieImpConfig } from './build-nixie-imp-config.ts';
 
 test('it builds the imp section that nixie ran with from packages/topology', () => {
   expect(buildNixieImpConfig(topology)).toStrictEqual({
-    url: 'https://imps.geoff.cloud',
+    url: 'https://dash.impz.geoff.cloud',
     host_addresses: [
       '104.250.100.18/24',
       '2401:a4a0:4:17f::1/64',
@@ -42,11 +42,11 @@ test('it moves each address with the constant it comes from', () => {
       nodePodCIDR: '10.52.3.0/24',
     },
     podman: { bridge: 'podman1', bridgeAddress: '172.18.0.1', subnet: '172.18.0.0/16' },
-    imp: { ...topology.imp, domain: 'imps.example.test' },
+    imp: { ...topology.imp, apiHost: 'dash.example.test' },
   };
 
   expect(buildNixieImpConfig(moved)).toStrictEqual({
-    url: 'https://imps.example.test',
+    url: 'https://dash.example.test',
     host_addresses: [
       '203.0.113.7/25',
       '2001:db8::7/56',

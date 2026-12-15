@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test';
 import { checkATCCredentialsPreflight } from './check-atc-credentials-preflight.ts';
 import { loadATCCredentialsContext } from './load-atc-credentials-context.ts';
 import type { Runner } from './run-process.ts';
-import { buildMockCredentialsHostScenario } from './test-utils/build-mock-credentials-host-scenario.ts';
-import { buildMockImpSecret } from './test-utils/build-mock-imp-secret.ts';
-import { buildStubCredentialTools } from './test-utils/build-stub-credential-tools.ts';
+import { buildMockCredentialsHostScenario } from './src/test-utils/build-mock-credentials-host-scenario.ts';
+import { buildMockImpSecret } from './src/test-utils/build-mock-imp-secret.ts';
+import { buildStubCredentialTools } from './src/test-utils/build-stub-credential-tools.ts';
 
 interface SetupConfig {
   readonly run: Runner;
@@ -185,7 +185,7 @@ test('it stops before any change when impd lacks a secret that atc-cloud may gra
   expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({
     exitCode: 1,
     message:
-      "impd lacks github-imp-agents, linear-imp-agents, pepys-telemetry, boxxy, boxxy-github-token, which atc-cloud may grant; add each with\n'impz secret add' in imp-host, then rerun. Nothing changed",
+      "impd lacks github-imp-agents, linear-imp-agents, pepys-telemetry, boxxy-github-token, codex-chatgpt, which atc-cloud may grant; add each with\n'impz secret add' in imp-host, then rerun. Nothing changed",
   });
 
   expect(tools.calls.at(-1)?.argv.slice(4)).toStrictEqual([

@@ -8,10 +8,25 @@
   "rules": {
     "zgeoff/function-verb": "error",
 
-    "zgeoff/file-named-for-export": [
+    // Tailscale's policy file names a grant's sources `src`
+    "zgeoff/no-abbreviated-names": [
       "error",
-      { "pending": [".", "infra", "packages/preview", "workers/health-check"] }
+      {
+        "allowedKeys": [
+          {
+            "key": "src",
+            "files": [
+              "infra/tailnet/tailnet-policy.ts",
+              "infra/tailnet/tailnet-policy.test.ts",
+              "infra/src/test-utils/build-stub-tailnet-filter.ts",
+              "infra/src/test-utils/build-stub-tailnet-filter.test.ts"
+            ]
+          }
+        ]
+      }
     ],
+
+    "zgeoff/file-named-for-export": "error",
 
     // the import boundaries: no relative import into another workspace package, and the direction
     // between infra's groups
@@ -23,14 +38,14 @@
           "package": ["infra/**", "packages/**", "sdk/**", "workers/**"],
           "infra": ["infra/**"],
           "infra-root": ["infra/index.ts"],
-          "infra-group": ["infra/{inputs,edge,tailnet,ingress,cluster,observability}/**"],
+          "infra-group": ["infra/{inputs,edge,tailnet,ingress,cluster,impd,observability}/**"],
           "infra-entry": ["infra/*/index.ts"],
           "infra-shared": ["infra/shared/**"],
           "infra-inputs": ["infra/inputs/**"],
-          "infra-layer": ["infra/{edge,tailnet,ingress,cluster}/**"],
+          "infra-layer": ["infra/{edge,tailnet,ingress,cluster,impd}/**"],
           "infra-observability": ["infra/observability/**"],
           "infra-ingress": ["infra/ingress/**"],
-          "infra-test-utils": ["infra/test-utils/**"]
+          "infra-test-utils": ["infra/src/test-utils/**"]
         },
         "extensions": [".ts", ".js", ".mjs", ".cjs", ".d.ts", ".json"],
         "edges": [
@@ -109,7 +124,7 @@
           {
             "name": "infra-test-utils-only-in-tests",
             "from": ["infra"],
-            "ignore": ["**/*.test.ts", "infra/test-utils/**"],
+            "ignore": ["**/*.test.ts", "infra/src/test-utils/**"],
             "to": ["infra-test-utils"],
             "reason": "the Pulumi program never loads the test utils"
           }
@@ -123,9 +138,18 @@
       }
     ]
   },
-  // the pepys deployment installs on its own, so the repo's type-aware lint cannot resolve its
-  // imports; its image job type-checks it
-  "ignorePatterns": ["sdk/**", "provider/**", ".claude/**", "deploy/pepys/*.ts"],
+  // sdk/ is generated code (regenerate it with bun run sdk:gen), so no rule, including
+  // file-named-for-export, applies to it
+  // the pepys deployment and the boxxy server install each install on their own, so the repo's
+  // type-aware lint cannot resolve their imports; pepys's image job and check:boxxy-install check them
+  "ignorePatterns": [
+    "sdk/**",
+    "provider/**",
+    ".claude/**",
+    ".agents/**",
+    "deploy/pepys/*.ts",
+    "deploy/boxxy/**/*.ts"
+  ],
   "overrides": [
     {
       "files": ["infra/**/*.ts", "workers/**/*.ts"],
@@ -253,7 +277,7 @@
     },
     {
       // the guard's preview test hands this fixture program its case directory through the env
-      "files": ["infra/test-utils/port-forward-guard-program/index.ts"],
+      "files": ["infra/src/test-utils/port-forward-guard-program/index.ts"],
       "rules": { "no-restricted-properties": "off" }
     }
   ]

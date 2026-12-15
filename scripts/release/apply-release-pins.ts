@@ -237,22 +237,28 @@ async function runBunLock(options: Readonly<ApplyReleasePinsOptions>, lock: BunL
 async function checkLockedVersion(options: Readonly<ApplyReleasePinsOptions>, lock: BunLock) {
   const text = await options.readText(join(options.root, lock.lockFile));
 
-  // bun.lock is JSON with trailing commas, which JSON.parse refuses; each package's entry starts
-  // with the name and version it resolved to
+  // bun.lock is JSON with trailing commas, which JSON.parse refuses
   const packages = findJSONField(Bun.JSONC.parse(text), 'packages');
-  const entry = findJSONField(packages, lock.packageName);
-  const resolved: unknown = Array.isArray(entry) ? entry.at(0) : undefined;
 
-  const version =
-    typeof resolved === 'string' && resolved.startsWith(`${lock.packageName}@`)
-      ? resolved.slice(lock.packageName.length + 1)
-      : undefined;
+  const wrong = lock.packageNames
+    .map((packageName) => ({ packageName, version: findLockedVersion(packages, packageName) }))
+    .find((locked) => locked.version !== options.version);
 
-  return version === options.version
+  return wrong === undefined
     ? undefined
     : new Error(
-        `${lock.lockFile} locks ${lock.packageName} at ${version ?? 'no version'}, want ${options.version}`,
+        `${lock.lockFile} locks ${wrong.packageName} at ${wrong.version ?? 'no version'}, want ${options.version}`,
       );
+}
+
+// each package's entry starts with the name and version it resolved to
+function findLockedVersion(packages: unknown, packageName: string): string | undefined {
+  const entry = findJSONField(packages, packageName);
+  const resolved: unknown = Array.isArray(entry) ? entry.at(0) : undefined;
+
+  return typeof resolved === 'string' && resolved.startsWith(`${packageName}@`)
+    ? resolved.slice(packageName.length + 1)
+    : undefined;
 }
 
 // the writer runs from this repo, whose node_modules hold its zod and oxfmt, on the checkout at the

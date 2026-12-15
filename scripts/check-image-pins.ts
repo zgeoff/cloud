@@ -21,10 +21,11 @@ const pinFiles = [
   'images/atc-gateway/restore-job.yaml',
   'images/boxxy/versions.env',
   'images/agent/Dockerfile',
+  'images/nixie-doctor/Dockerfile',
   'deploy/nixie/restore-job.yaml',
   'nixos/hosts/geoffcloud/configuration.nix',
   'scripts/nix-image.sh',
-  'infra/observability/test-nixie-alerts.sh',
+  'infra/observability/nixie-alerts.bats',
   'infra/shared/pepys-images.ts',
 ];
 
@@ -101,8 +102,9 @@ async function loadPins(
 const referencePattern =
   /^\s*(?:from\s+(?:--platform=\S+\s+)?|(?:-\s+)?[\w-]*image\s*[:=]\s*)["']?(?<reference>[^\s"']+)/iu;
 
-// an imp image lives in impd and no registry, so it has no digest to pin
-const agentImagePattern = /^agent-[\da-f]{7,40}$/u;
+// an imp image lives in impd and no registry, so it has no digest to pin: an agent-<short sha>
+// image, or the agent alias that impd moves to each one that passes its check
+const agentImagePattern = /^agent(?:-[\da-f]{7,40})?$/u;
 
 // a runbook fills in a placeholder before it creates the manifest, and Docker refuses an uppercase
 // image name, so a placeholder left in place never pulls an unpinned image

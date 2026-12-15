@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
+import { generateKeyPairSync } from 'node:crypto';
 import { Output, isSecret } from '@pulumi/pulumi';
 import invariant from 'tiny-invariant';
-import { buildMockATCGatewayConfig } from '../test-utils/build-mock-atc-gateway-config.ts';
-import { buildStubConfig } from '../test-utils/build-stub-config.ts';
-import { resolveOutput } from '../test-utils/resolve-output.ts';
+import { buildMockATCGatewayConfig } from '../src/test-utils/build-mock-atc-gateway-config.ts';
+import { buildStubConfig } from '../src/test-utils/build-stub-config.ts';
+import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { loadClusterInputs } from './load-cluster-inputs.ts';
 
 test('it returns nothing when the stack config leaves the cluster out', () => {
@@ -182,6 +183,9 @@ test("it runs the files service's backup in the gateway's backup image", () => {
         image:
           'ghcr.io/zgeoff/cloud-files:0123456@sha256:3333333333333333333333333333333333333333333333333333333333333333',
         hostname: 'files.geoff.cloud',
+        agentTokenDigests: {
+          nixie: '1111111111111111111111111111111111111111111111111111111111111111',
+        },
       }),
     }),
     {
@@ -190,7 +194,6 @@ test("it runs the files service's backup in the gateway's backup image", () => {
       ATC_GATEWAY_TOKEN_GEOFFCLOUD: 'g'.repeat(32),
       GHCR_PULL_USERNAME: 'octo-puller',
       GHCR_PULL_TOKEN: 'ghp_fake0token0for0tests0only0000000000',
-      FILES_AGENT_TOKEN: 'agent-token-for-tests',
       FILES_OWNER_TOKEN: 'owner-token-for-tests',
       FILES_RESTIC_PASSWORD: 'p'.repeat(32),
       FILES_R2_ACCESS_KEY_ID: 'a'.repeat(32),
@@ -221,11 +224,9 @@ test("it runs the boxxy server's backup in the gateway's backup image", () => {
       boxxy: JSON.stringify({
         image:
           'ghcr.io/zgeoff/cloud-boxxy:0123456@sha256:4444444444444444444444444444444444444444444444444444444444444444',
-        runner: 'runner-for-tests',
-        atc: { trustedFolders: {} },
-        spawn: { target: 'target-for-tests' },
+        tailnetHostname: 'boxxy-api.geoff.cloud',
+        repos: ['acme/widgets'],
       }),
-      boxxySpawnRepos: '{}',
     }),
     {
       K3S_KUBECONFIG: 'apiVersion: v1',
@@ -233,11 +234,24 @@ test("it runs the boxxy server's backup in the gateway's backup image", () => {
       ATC_GATEWAY_TOKEN_GEOFFCLOUD: 'g'.repeat(32),
       GHCR_PULL_USERNAME: 'octo-puller',
       GHCR_PULL_TOKEN: 'ghp_fake0token0for0tests0only0000000000',
-      BOXXY_WORKER_TOKEN: 'worker-token-for-tests',
+      BOXXY_OWNER_TOKEN: 'owner-token-for-tests',
+      BOXXY_LEAD_AGENT_TOKEN: 'lead-agent-token-for-tests',
+      BOXXY_DEPLOY_TOKEN: 'deploy-token-for-tests',
+      BOXXY_CLAUDE_TOKEN: 'claude-token-for-tests',
+      BOXXY_GITHUB_APP_ID: '424242',
 
-      // the shape atc takes: the mock gateway image's tag is random, and from 7.14.0 the loader
-      // checks the token's shape
-      BOXXY_ATC_TOKEN: `atcs_${'t'.repeat(32)}`,
+      // made here, so the repo holds no private key
+      BOXXY_GITHUB_APP_PRIVATE_KEY: generateKeyPairSync('rsa', {
+        modulusLength: 1024,
+        privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
+        publicKeyEncoding: { type: 'spki', format: 'pem' },
+      }).privateKey,
+      BOXXY_GITHUB_TOKEN: 'paths-token-for-tests',
+      PEPYS_BOXXY_TOKEN: 'quay-ingest-token',
+      BOXXY_ATC_TOKEN: `atcs_${'b'.repeat(40)}`,
+      NOSLOP_GITHUB_APP_ID: '737373',
+      NOSLOP_GITHUB_APP_PRIVATE_KEY: 'noslop-key-for-tests',
+      NOSLOP_GITHUB_APP_INSTALLATION_ID: '818181',
       BOXXY_RESTIC_PASSWORD: 'p'.repeat(32),
       BOXXY_R2_ACCESS_KEY_ID: 'a'.repeat(32),
       BOXXY_R2_SECRET_ACCESS_KEY: 's'.repeat(64),

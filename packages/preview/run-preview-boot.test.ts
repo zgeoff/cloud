@@ -2,20 +2,25 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { systemClock } from '@zgeoff/std';
+import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { buildGitHubClient } from './build-github-client.ts';
 import { buildImpdClient } from './build-impd-client.ts';
 import { createPreviewStore } from './create-preview-store.ts';
 import { makeSlotLock } from './make-slot-lock.ts';
-import { githubAPIURL } from './mocks/github-api-url.ts';
-import { stubApp } from './mocks/github-app.ts';
-import { composeFiles } from './mocks/github-state.ts';
 import { runPreviewBoot } from './run-preview-boot.ts';
-import { processDeps } from './test-utils/process-deps.ts';
-import { runBoundedProcess } from './test-utils/run-bounded-process.ts';
-import { startStubImpd } from './test-utils/start-stub-impd.ts';
+import { composeFiles } from './src/test-utils/constants.ts';
+import { githubAPIURL } from './src/test-utils/github-api-url.ts';
+import { processDeps } from './src/test-utils/process-deps.ts';
+import { runBoundedProcess } from './src/test-utils/run-bounded-process.ts';
+import { startPreviewImpd } from './src/test-utils/start-preview-impd.ts';
+import { startStubImpd } from './src/test-utils/start-stub-impd.ts';
+import { stubApp } from './src/test-utils/stub-app.ts';
 import type { PreviewDeps } from './types.ts';
 
-async function setupTest() {
+async function setupTest<Impd extends { readonly url: string; readonly token: string }>(
+  impd: Impd,
+) {
   const stack = new AsyncDisposableStack();
 
   onTestFinished(() => stack.disposeAsync());
@@ -30,8 +35,7 @@ async function setupTest() {
     store.close();
   });
 
-  const impd = startStubImpd();
-  const clock = { now: new Date('2026-10-15T09:00:00Z').getTime() };
+  const clock = createFakeClock({ startMs: Date.parse('2026-10-15T09:00:00Z') });
 
   const deps: PreviewDeps = {
     settings: {
@@ -43,6 +47,7 @@ async function setupTest() {
 
       impImage: 'base',
       impMemoryMib: 2048,
+      impMaxMemoryMib: 2048,
       impGitHubSecret: 'gh',
       impModelSecret: null,
 
@@ -52,30 +57,24 @@ async function setupTest() {
 
       // half an hour bounds the build, the first argument of its timeout
       buildTimeoutMs: 1_800_000,
-      contract: null,
     },
     spendProxies: null,
     store,
     impd: buildImpdClient(impd.url, impd.token),
-    github: buildGitHubClient(githubAPIURL, stubApp, () => new Date()),
+    github: buildGitHubClient(githubAPIURL, stubApp, systemClock.now),
     webhookSecret: 'stub-webhook-secret',
     pendingBoots: new Set(),
-    pendingRuns: new Set(),
     withSlotLock: makeSlotLock(),
-    now: () => new Date(clock.now),
-    sleep: (durationMs) => {
-      clock.now += durationMs;
-
-      return Promise.resolve();
-    },
+    now: clock.now,
+    sleep: clock.sleep,
     log: () => {},
   };
 
-  return { deps, store, impd, directory, stack };
+  return { deps, store, impd, directory, stack, clock };
 }
 
 test('it creates the imp with the contract port and the grant, then builds and probes the head commit', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   composeFiles.set(
     'acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
@@ -94,7 +93,7 @@ test('it creates the imp with the contract port and the grant, then builds and p
   // the app listens on the imp's own address, so impd's proxy reaches it
   ctx.impd.apps.set('pv-0a1b2c3d-17', { address: '0.0.0.0', port: 3000 });
 
-  await runPreviewBoot(ctx.deps, {
+  const pendingJob = runPreviewBoot(ctx.deps, {
     repo: 'acme/greenhouse',
     number: 17,
     imp: 'pv-0a1b2c3d-17',
@@ -103,6 +102,22 @@ test('it creates the imp with the contract port and the grant, then builds and p
     phase: 'booting',
     detail: null,
   });
+
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
 
   expect(ctx.impd.imps.get('pv-0a1b2c3d-17')).toStrictEqual({
     name: 'pv-0a1b2c3d-17',
@@ -113,6 +128,7 @@ test('it creates the imp with the contract port and the grant, then builds and p
     httpPort: 3000,
     image: 'base',
     memoryMib: 2048,
+    maxMemoryMib: 2048,
     backup: false,
     grants: ['gh'],
   });
@@ -142,7 +158,7 @@ test('it creates the imp with the contract port and the grant, then builds and p
 });
 
 test("it starts the stack with compose.yaml and compose.broker.yaml, with the broker's CA bundle, when the commit has the broker file", async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
 
@@ -155,7 +171,7 @@ test("it starts the stack with compose.yaml and compose.broker.yaml, with the br
 
   ctx.store.updatePhase({ repo: 'acme/greenhouse', number: 17 }, ['waiting'], { phase: 'booting' });
 
-  await runPreviewBoot(ctx.deps, {
+  const pendingJob = runPreviewBoot(ctx.deps, {
     repo: 'acme/greenhouse',
     number: 17,
     imp: 'pv-0a1b2c3d-17',
@@ -164,6 +180,22 @@ test("it starts the stack with compose.yaml and compose.broker.yaml, with the br
     phase: 'booting',
     detail: null,
   });
+
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
 
   expect(ctx.impd.commands).toStrictEqual([
     {
@@ -197,7 +229,12 @@ test("it starts the stack with compose.yaml and compose.broker.yaml, with the br
 });
 
 test('it grants the model secret beside the GitHub secret, so the stack reaches the broker', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
+
+  await impd.seedSecret('gh');
+  await impd.seedSecret('preview-model');
 
   composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
 
@@ -210,7 +247,7 @@ test('it grants the model secret beside the GitHub secret, so the stack reaches 
 
   ctx.store.updatePhase({ repo: 'acme/greenhouse', number: 17 }, ['waiting'], { phase: 'booting' });
 
-  await runPreviewBoot(
+  const pendingJob = runPreviewBoot(
     { ...ctx.deps, settings: { ...ctx.deps.settings, impModelSecret: 'preview-model' } },
     {
       repo: 'acme/greenhouse',
@@ -223,11 +260,29 @@ test('it grants the model secret beside the GitHub secret, so the stack reaches 
     },
   );
 
-  expect(ctx.impd.imps.get('pv-0a1b2c3d-17')?.grants).toStrictEqual(['gh', 'preview-model']);
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
+
+  const grants = await ctx.impd.client.grants.list({ name: 'pv-0a1b2c3d-17' });
+
+  expect(grants).toStrictEqual(['gh', 'preview-model']);
 });
 
 test('it grants the model secret for the preview own route only, and passes the route to the stack, when the previews have counting proxies', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
 
@@ -240,7 +295,7 @@ test('it grants the model secret for the preview own route only, and passes the 
 
   ctx.store.updatePhase({ repo: 'acme/greenhouse', number: 17 }, ['waiting'], { phase: 'booting' });
 
-  await runPreviewBoot(
+  const pendingJob = runPreviewBoot(
     {
       ...ctx.deps,
       settings: { ...ctx.deps.settings, impModelSecret: 'preview-model-counted' },
@@ -261,6 +316,22 @@ test('it grants the model secret for the preview own route only, and passes the 
       detail: null,
     },
   );
+
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
 
   expect(ctx.impd.imps.get('pv-0a1b2c3d-17')?.grants).toStrictEqual([
     'gh',
@@ -291,7 +362,7 @@ test('it grants the model secret for the preview own route only, and passes the 
 });
 
 test('it swaps the uncounted model grant of an imp that booted before the counting proxies for the counted one, which impd refuses beside it', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
 
@@ -321,7 +392,7 @@ test('it swaps the uncounted model grant of an imp that booted before the counti
   ctx.impd.secretHosts.set('preview-model-counted', 'api.anthropic.com');
   ctx.impd.apps.set('pv-0a1b2c3d-17', { address: '0.0.0.0', port: 8080 });
 
-  await runPreviewBoot(
+  const pendingJob = runPreviewBoot(
     {
       ...ctx.deps,
       settings: { ...ctx.deps.settings, impModelSecret: 'preview-model-counted' },
@@ -343,6 +414,22 @@ test('it swaps the uncounted model grant of an imp that booted before the counti
     },
   );
 
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
+
   expect(ctx.impd.imps.get('pv-0a1b2c3d-17')?.grants).toStrictEqual([
     'gh',
     'preview-model-counted',
@@ -356,7 +443,7 @@ test('it swaps the uncounted model grant of an imp that booted before the counti
 });
 
 test('it swaps the counted model grant of an imp for the uncounted one once the previews run without counting proxies', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
 
@@ -386,7 +473,7 @@ test('it swaps the counted model grant of an imp for the uncounted one once the 
   ctx.impd.secretHosts.set('preview-model-counted', 'api.anthropic.com');
   ctx.impd.apps.set('pv-0a1b2c3d-17', { address: '0.0.0.0', port: 8080 });
 
-  await runPreviewBoot(
+  const pendingJob = runPreviewBoot(
     { ...ctx.deps, settings: { ...ctx.deps.settings, impModelSecret: 'preview-model' } },
     {
       repo: 'acme/greenhouse',
@@ -399,12 +486,28 @@ test('it swaps the counted model grant of an imp for the uncounted one once the 
     },
   );
 
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
+
   expect(ctx.impd.imps.get('pv-0a1b2c3d-17')?.grants).toStrictEqual(['gh', 'preview-model']);
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })?.phase).toBe('ready');
 });
 
 test("it writes the route into the stack's .env after the commit's own lines, so a compose run started by hand keeps it", async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   const origin = join(ctx.directory, 'origin');
   const gitConfig = join(ctx.directory, 'gitconfig');
@@ -439,7 +542,7 @@ test("it writes the route into the stack's .env after the commit's own lines, so
   ctx.store.upsertHead({ repo: 'acme/greenhouse', number: 17, imp: 'pv-0a1b2c3d-17', headSHA });
   ctx.store.updatePhase({ repo: 'acme/greenhouse', number: 17 }, ['waiting'], { phase: 'booting' });
 
-  await runPreviewBoot(
+  const pendingJob = runPreviewBoot(
     {
       ...ctx.deps,
       settings: { ...ctx.deps.settings, impModelSecret: 'preview-model-counted' },
@@ -461,6 +564,22 @@ test("it writes the route into the stack's .env after the commit's own lines, so
     },
   );
 
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
+
   const guest = await runBoundedProcess(processDeps, {
     name: "the boot's guest script",
     argv: [...(ctx.impd.commands[0]?.argv.slice(3, -1) ?? []), checkout],
@@ -479,7 +598,7 @@ test("it writes the route into the stack's .env after the commit's own lines, so
 test.skipIf(Bun.which('docker') === null)(
   "it keeps the route in nixie's environment for a compose command run without the boot's variables",
   async () => {
-    const ctx = await setupTest();
+    const ctx = await setupTest(startStubImpd());
 
     const origin = join(ctx.directory, 'origin');
     const gitConfig = join(ctx.directory, 'gitconfig');
@@ -517,7 +636,7 @@ test.skipIf(Bun.which('docker') === null)(
       phase: 'booting',
     });
 
-    await runPreviewBoot(
+    const pending2Job = runPreviewBoot(
       {
         ...ctx.deps,
         settings: { ...ctx.deps.settings, impModelSecret: 'preview-model-counted' },
@@ -538,6 +657,22 @@ test.skipIf(Bun.which('docker') === null)(
         detail: null,
       },
     );
+
+    let pending2Settled = false;
+
+    const pending2Watch = (async () => {
+      try {
+        await pending2Job;
+      } catch {
+        // the await of the job below throws it
+      }
+
+      pending2Settled = true;
+    })();
+
+    await runClockUntil(ctx.clock, () => pending2Settled, { maxMs: 3_600_000 });
+    await pending2Watch;
+    await pending2Job;
 
     // `docker compose config` has taken from 0.2 s to over 3.5 s on CI runners, and the guest
     // script's git work from under 0.1 s to over 0.5 s on a small host, so the two steps share one
@@ -570,7 +705,7 @@ test.skipIf(Bun.which('docker') === null)(
 );
 
 test("it leaves no route in the stack's .env once the previews run without counting proxies", async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   const origin = join(ctx.directory, 'origin');
   const gitConfig = join(ctx.directory, 'gitconfig');
@@ -605,7 +740,7 @@ test("it leaves no route in the stack's .env once the previews run without count
   ctx.store.upsertHead({ repo: 'acme/greenhouse', number: 17, imp: 'pv-0a1b2c3d-17', headSHA });
   ctx.store.updatePhase({ repo: 'acme/greenhouse', number: 17 }, ['waiting'], { phase: 'booting' });
 
-  await runPreviewBoot(
+  const pendingJob = runPreviewBoot(
     { ...ctx.deps, settings: { ...ctx.deps.settings, impModelSecret: 'preview-model' } },
     {
       repo: 'acme/greenhouse',
@@ -617,6 +752,22 @@ test("it leaves no route in the stack's .env once the previews run without count
       detail: null,
     },
   );
+
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
 
   const guest = await runBoundedProcess(processDeps, {
     name: "the boot's guest script",
@@ -632,7 +783,7 @@ test("it leaves no route in the stack's .env once the previews run without count
 });
 
 test('it requires the broker for the build when the model secret is the only grant', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
 
@@ -645,7 +796,7 @@ test('it requires the broker for the build when the model secret is the only gra
 
   ctx.store.updatePhase({ repo: 'acme/greenhouse', number: 17 }, ['waiting'], { phase: 'booting' });
 
-  await runPreviewBoot(
+  const pendingJob = runPreviewBoot(
     {
       ...ctx.deps,
       settings: { ...ctx.deps.settings, impGitHubSecret: null, impModelSecret: 'preview-model' },
@@ -661,12 +812,28 @@ test('it requires the broker for the build when the model secret is the only gra
     },
   );
 
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
+
   expect(ctx.impd.imps.get('pv-0a1b2c3d-17')?.grants).toStrictEqual(['preview-model']);
   expect(ctx.impd.commands).toPartiallyContain({ imp: 'pv-0a1b2c3d-17', require: ['broker'] });
 });
 
 test('it records the tail of the build output when the build fails', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
 
@@ -684,7 +851,7 @@ test('it records the tail of the build output when the build fails', async () =>
     stdout: 'service "seed" didn\'t complete successfully: exit 1\n',
   });
 
-  await runPreviewBoot(ctx.deps, {
+  const pendingJob = runPreviewBoot(ctx.deps, {
     repo: 'acme/greenhouse',
     number: 17,
     imp: 'pv-0a1b2c3d-17',
@@ -694,6 +861,22 @@ test('it records the tail of the build output when the build fails', async () =>
     detail: null,
   });
 
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
+
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })).toMatchObject({
     phase: 'failed',
     detail: 'the build exited 1:\nservice "seed" didn\'t complete successfully: exit 1\n',
@@ -701,7 +884,7 @@ test('it records the tail of the build output when the build fails', async () =>
 });
 
 test('it leaves a newer head waiting, not failed, when the older head it booted fails', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
 
@@ -727,7 +910,7 @@ test('it leaves a newer head waiting, not failed, when the older head it booted 
     return { code: 1 };
   };
 
-  await runPreviewBoot(ctx.deps, {
+  const pendingJob = runPreviewBoot(ctx.deps, {
     repo: 'acme/greenhouse',
     number: 17,
     imp: 'pv-0a1b2c3d-17',
@@ -736,6 +919,22 @@ test('it leaves a newer head waiting, not failed, when the older head it booted 
     phase: 'booting',
     detail: null,
   });
+
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
 
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })).toStrictEqual({
     repo: 'acme/greenhouse',
@@ -749,7 +948,7 @@ test('it leaves a newer head waiting, not failed, when the older head it booted 
 });
 
 test("it fails the boot, naming the port, when the app listens on the guest's loopback alone", async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   composeFiles.set(
     'acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
@@ -768,7 +967,7 @@ test("it fails the boot, naming the port, when the app listens on the guest's lo
   // the build succeeds and the app answers inside the guest, but on 127.0.0.1 only
   ctx.impd.apps.set('pv-0a1b2c3d-17', { address: '127.0.0.1', port: 3000 });
 
-  await runPreviewBoot(ctx.deps, {
+  const pendingJob = runPreviewBoot(ctx.deps, {
     repo: 'acme/greenhouse',
     number: 17,
     imp: 'pv-0a1b2c3d-17',
@@ -777,6 +976,22 @@ test("it fails the boot, naming the port, when the app listens on the guest's lo
     phase: 'booting',
     detail: null,
   });
+
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
 
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })).toStrictEqual({
     repo: 'acme/greenhouse',
@@ -796,7 +1011,7 @@ test("it fails the boot, naming the port, when the app listens on the guest's lo
 });
 
 test('it rebuilds an existing imp in place and takes the port of the new commit', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   composeFiles.set(
     'acme/greenhouse@cccccccccccccccccccccccccccccccccccccccc',
@@ -825,7 +1040,7 @@ test('it rebuilds an existing imp in place and takes the port of the new commit'
     grants: ['gh'],
   });
 
-  await runPreviewBoot(ctx.deps, {
+  const pendingJob = runPreviewBoot(ctx.deps, {
     repo: 'acme/greenhouse',
     number: 17,
     imp: 'pv-0a1b2c3d-17',
@@ -834,6 +1049,22 @@ test('it rebuilds an existing imp in place and takes the port of the new commit'
     phase: 'booting',
     detail: null,
   });
+
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
 
   expect(ctx.impd.calls).toStrictEqual([
     'imps/get pv-0a1b2c3d-17',
@@ -851,7 +1082,9 @@ test('it rebuilds an existing imp in place and takes the port of the new commit'
 });
 
 test('it puts a sleeping existing imp under the public egress policy before it wakes the imp', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   composeFiles.set(
     'acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
@@ -867,20 +1100,14 @@ test('it puts a sleeping existing imp under the public egress policy before it w
 
   ctx.store.updatePhase({ repo: 'acme/greenhouse', number: 17 }, ['waiting'], { phase: 'booting' });
 
-  ctx.impd.imps.set('pv-0a1b2c3d-17', {
+  await ctx.impd.seedImp({
     name: 'pv-0a1b2c3d-17',
     state: 'sleeping',
-    createdAt: '2026-09-01T00:00:00.000Z',
-    lastActiveAt: '2026-10-15T08:00:00.000Z',
-    lastRequestAt: '2026-10-15T08:00:00.000Z',
     httpPort: 3000,
-    image: 'base',
-    memoryMib: 2048,
-    backup: false,
     grants: ['gh'],
   });
 
-  await runPreviewBoot(ctx.deps, {
+  const pendingJob = runPreviewBoot(ctx.deps, {
     repo: 'acme/greenhouse',
     number: 17,
     imp: 'pv-0a1b2c3d-17',
@@ -890,6 +1117,22 @@ test('it puts a sleeping existing imp under the public egress policy before it w
     detail: null,
   });
 
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
+
   expect(ctx.impd.calls.slice(0, 5)).toStrictEqual([
     'imps/get pv-0a1b2c3d-17',
     'imps/list',
@@ -898,11 +1141,13 @@ test('it puts a sleeping existing imp under the public egress policy before it w
     'imps/wake pv-0a1b2c3d-17',
   ]);
 
-  expect(ctx.impd.egressModes).toStrictEqual(new Map([['pv-0a1b2c3d-17', 'public']]));
+  const modes = await ctx.impd.readEgressModes();
+
+  expect(modes).toStrictEqual(new Map([['pv-0a1b2c3d-17', 'public']]));
 });
 
 test('it adds the grant to an existing imp that lacks it, even after an earlier build', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(startStubImpd());
 
   composeFiles.set(
     'acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
@@ -931,7 +1176,7 @@ test('it adds the grant to an existing imp that lacks it, even after an earlier 
     grants: [],
   });
 
-  await runPreviewBoot(ctx.deps, {
+  const pendingJob = runPreviewBoot(ctx.deps, {
     repo: 'acme/greenhouse',
     number: 17,
     imp: 'pv-0a1b2c3d-17',
@@ -940,6 +1185,22 @@ test('it adds the grant to an existing imp that lacks it, even after an earlier 
     phase: 'booting',
     detail: null,
   });
+
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
 
   expect(ctx.impd.calls).toStrictEqual([
     'imps/get pv-0a1b2c3d-17',
@@ -958,7 +1219,9 @@ test('it adds the grant to an existing imp that lacks it, even after an earlier 
 });
 
 test('it leaves a preview ended when its pull request closed during the boot', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
 
@@ -971,7 +1234,7 @@ test('it leaves a preview ended when its pull request closed during the boot', a
 
   ctx.store.updatePhase({ repo: 'acme/greenhouse', number: 17 }, ['waiting'], { phase: 'ended' });
 
-  await runPreviewBoot(ctx.deps, {
+  const pendingJob = runPreviewBoot(ctx.deps, {
     repo: 'acme/greenhouse',
     number: 17,
     imp: 'pv-0a1b2c3d-17',
@@ -980,12 +1243,32 @@ test('it leaves a preview ended when its pull request closed during the boot', a
     phase: 'booting',
     detail: null,
   });
+
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
 
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })?.phase).toBe('ended');
 });
 
 test('it removes the imp it started when the pull request closed before the imp existed', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
+
+  await impd.seedSecret('gh');
 
   composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
 
@@ -998,7 +1281,7 @@ test('it removes the imp it started when the pull request closed before the imp 
 
   ctx.store.updatePhase({ repo: 'acme/greenhouse', number: 17 }, ['waiting'], { phase: 'ended' });
 
-  await runPreviewBoot(ctx.deps, {
+  const pendingJob = runPreviewBoot(ctx.deps, {
     repo: 'acme/greenhouse',
     number: 17,
     imp: 'pv-0a1b2c3d-17',
@@ -1008,12 +1291,32 @@ test('it removes the imp it started when the pull request closed before the imp 
     detail: null,
   });
 
-  expect(ctx.impd.imps.has('pv-0a1b2c3d-17')).toBeFalse();
-  expect(ctx.impd.commands).toStrictEqual([]);
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
+
+  const heldImps = await ctx.impd.client.imps.list({});
+
+  expect(heldImps).toStrictEqual([]);
+  expect(ctx.impd.calls.filter((call) => call.startsWith('exec/'))).toStrictEqual([]);
 });
 
 test('it fails the boot when the head commit has no preview/compose.yaml', async () => {
-  const ctx = await setupTest();
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -1024,7 +1327,7 @@ test('it fails the boot when the head commit has no preview/compose.yaml', async
 
   ctx.store.updatePhase({ repo: 'acme/greenhouse', number: 17 }, ['waiting'], { phase: 'booting' });
 
-  await runPreviewBoot(ctx.deps, {
+  const pendingJob = runPreviewBoot(ctx.deps, {
     repo: 'acme/greenhouse',
     number: 17,
     imp: 'pv-0a1b2c3d-17',
@@ -1033,6 +1336,22 @@ test('it fails the boot when the head commit has no preview/compose.yaml', async
     phase: 'booting',
     detail: null,
   });
+
+  let pendingSettled = false;
+
+  const pendingWatch = (async () => {
+    try {
+      await pendingJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    pendingSettled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => pendingSettled, { maxMs: 3_600_000 });
+  await pendingWatch;
+  await pendingJob;
 
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })).toMatchObject({
     phase: 'failed',

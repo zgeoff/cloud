@@ -2,7 +2,7 @@ import type { input } from '@pulumi/kubernetes/types';
 import { cloudflaredImage } from '../shared/cloudflared-image.ts';
 
 // the pod's volume of the tunnel's token Secret, which only this container mounts
-export const tunnelTokenVolume = 'tunnel-token';
+const tunnelTokenVolume = 'tunnel-token';
 const tunnelTokenDir = '/etc/cloudflared';
 
 // The connector of a tunnel of the workload's own, which reaches the workload on the pod's

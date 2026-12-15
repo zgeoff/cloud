@@ -2,8 +2,7 @@
 # checks the service, the config.json it links and the module's assertions; one case reads the
 # config.json that geoffcloud's own config links instead. Each other case evaluates its own config
 # through test-utils/build-module-system.nix, most as buildDaemonSystem's valid config with the
-# options the case sets. Each runs on its own, in a fresh directory, under
-# test-support/shell/run-cases.sh, which reports each case and fails the check when any case fails.
+# options the case sets. Each runs on its own, in a fresh directory, as a bats test, which reports each case and fails the check when any case fails.
 # No case starts atc, so a token file that atc refuses at start passes here: atc-daemon-vm starts
 # the daemon as the host does.
 # Run: bun run test:nixos atc-daemon
@@ -15,12 +14,12 @@
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
-  testLib = import ./test-utils/build-shell-lib-source.nix { inherit lib; };
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
   collectFailedAssertions = import ./test-utils/collect-failed-assertions.nix;
 
+  topology = import ../topology.nix;
   atc = pkgs.callPackage ../packages/atc.nix { };
   # the first of a service's ExecStartPre: the script that links config.json
   linkScriptOf = service: builtins.head service.serviceConfig.ExecStartPre;
@@ -129,7 +128,7 @@ let
           }}
           EOF
 
-          assert_files_equal expected actual
+          diff -u expected actual
         '';
     }
     {
@@ -147,8 +146,9 @@ let
           rest=''${start#* }
           grep -q 'export ATC_GIT_CLONE_TOKEN=' "$wrapper"
           grep -q 'CREDENTIALS_DIRECTORY/env-ATC_GIT_CLONE_TOKEN' "$wrapper"
-          assert_equals '${atc}/bin/atc daemon --listen 100.64.0.1:8415 --token-file /run/atc-daemon/gateway-token' "$rest" "the atc command line"
-          assert_equals ${
+          assert_equal "$rest" '${atc}/bin/atc daemon --listen 100.64.0.1:8415 --token-file /run/atc-daemon/gateway-token'
+          # credentials
+          assert_equal ${lib.escapeShellArg (builtins.toJSON service.serviceConfig.LoadCredential)} ${
             lib.escapeShellArg (
               builtins.toJSON [
                 "gateway-token:/run/fixture/gateway-token"
@@ -156,7 +156,7 @@ let
                 "env-ATC_GIT_CLONE_TOKEN:/run/fixture/git-clone-token"
               ]
             )
-          } ${lib.escapeShellArg (builtins.toJSON service.serviceConfig.LoadCredential)} "credentials"
+          }
         '';
     }
     {
@@ -175,7 +175,7 @@ let
           printf 'fixture-value\n' > "$dir/env-value"
           actual=$(CREDENTIALS_DIRECTORY="$dir" "$wrapper" sh -c 'printf %s "''${value-absent}"')
 
-          assert_equals 'fixture-value' "$actual" "the value variable"
+          assert_equal "$actual" 'fixture-value'
         '';
     }
     {
@@ -187,13 +187,31 @@ let
           };
         in
         ''
-          assert_equals ${
+          assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} ${
             lib.escapeShellArg (
               builtins.toJSON [
                 "services.atc-daemon.environmentCredentials names variables that are not valid environment variable names (^[A-Za-z_][A-Za-z0-9_]*$): BAD-NAME"
               ]
             )
-          } ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} "failed assertions"
+          }
+        '';
+    }
+    {
+      title = "it rejects a clone credential that no environment credential sets";
+      script =
+        let
+          system = buildDaemonSystem {
+            workspaces.gitCredentials.FIXTURE_CLONE_TOKEN.hosts = [ "github.com" ];
+          };
+        in
+        ''
+          assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} ${
+            lib.escapeShellArg (
+              builtins.toJSON [
+                "services.atc-daemon.workspaces.gitCredentials lists variables that services.atc-daemon.environmentCredentials does not set: FIXTURE_CLONE_TOKEN"
+              ]
+            )
+          }
         '';
     }
     {
@@ -205,7 +223,7 @@ let
         ''
           actual=$(PATH='${service.environment.PATH}' git --version)
 
-          assert_equals 'git version ${pkgs.git.version}' "$actual" "git on the service's PATH"
+          assert_equal "$actual" 'git version ${pkgs.git.version}'
         '';
     }
     {
@@ -217,11 +235,11 @@ let
         ''
           actual=$(PATH='${service.environment.PATH}' tar --version | head -n 1)
 
-          assert_equals 'tar (GNU tar) ${pkgs.gnutar.version}' "$actual" "tar on the service's PATH"
+          assert_equal "$actual" 'tar (GNU tar) ${pkgs.gnutar.version}'
         '';
     }
     {
-      title = "it links a config.json of the targets, principals, default target, agents and auth profiles where atc reads it";
+      title = "it links a config.json of the targets, principals, default target, agents, auth profiles and workspaces where atc reads it";
       script =
         let
           system = buildDaemonSystem {
@@ -236,6 +254,8 @@ let
                 "gpt-5"
               ];
             };
+            environmentCredentials.FIXTURE_CLONE_TOKEN = "/run/fixture/clone-token";
+            workspaces.gitCredentials.FIXTURE_CLONE_TOKEN.hosts = [ "github.com" ];
           };
         in
         ''
@@ -262,7 +282,8 @@ let
                 "tokenFile": "/run/credentials/atc-daemon.service/imp-token",
                 "url": "http://127.0.0.1:7070"
               }
-            }
+            },
+            "workspaces": { "gitCredentials": { "FIXTURE_CLONE_TOKEN": { "hosts": ["github.com"] } } }
           }
           EOF
 
@@ -271,8 +292,8 @@ let
           sed "s|$config|CONFIG|" "$script" > actual-script
           jq -S . "$config" > actual
 
-          assert_files_equal expected-script actual-script
-          assert_files_equal expected actual
+          diff -u expected-script actual-script
+          diff -u expected actual
         '';
     }
     {
@@ -323,11 +344,11 @@ let
           ${builtins.toJSON system.config.systemd.services.atc-daemon.serviceConfig}
           EOF
 
-          assert_files_equal expected actual
+          diff -u expected actual
         '';
     }
     {
-      title = "it leaves defaultTarget, agents and authProfiles out of config.json, and fails no assertion, when they are unset";
+      title = "it leaves defaultTarget, agents, authProfiles and workspaces out of config.json, and fails no assertion, when they are unset";
       script =
         let
           system = buildDaemonSystem { defaultTarget = null; };
@@ -350,8 +371,8 @@ let
           config=$(sed -n 's|^ln -sfn \(/nix/store/[a-z0-9]\{32\}-atc-daemon-config\.json\) .*$|\1|p' ${linkScriptOf system.config.systemd.services.atc-daemon})
           jq -S . "$config" > actual
 
-          assert_files_equal expected actual
-          assert_equals '[]' ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} "failed assertions"
+          diff -u expected actual
+          assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} '[]'
         '';
     }
     {
@@ -361,7 +382,7 @@ let
           system = buildDaemonSystem { };
         in
         ''
-          assert_equals '[]' ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} "failed assertions"
+          assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} '[]'
         '';
     }
     {
@@ -376,13 +397,13 @@ let
           };
         in
         ''
-          assert_equals ${
+          assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} ${
             lib.escapeShellArg (
               builtins.toJSON [
                 "services.atc-daemon.principals grants targets that services.atc-daemon.targets does not define: fixture-client -> elsewhere"
               ]
             )
-          } ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} "failed assertions"
+          }
         '';
     }
     {
@@ -399,13 +420,13 @@ let
           };
         in
         ''
-          assert_equals ${
+          assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} ${
             lib.escapeShellArg (
               builtins.toJSON [
                 "services.atc-daemon.principals grants targets that services.atc-daemon.targets does not define: alpha-client -> nowhere, beta-client -> elsewhere, beta-client -> faraway"
               ]
             )
-          } ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} "failed assertions"
+          }
         '';
     }
     {
@@ -415,13 +436,13 @@ let
           system = buildDaemonSystem { defaultTarget = "elsewhere"; };
         in
         ''
-          assert_equals ${
+          assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} ${
             lib.escapeShellArg (
               builtins.toJSON [
                 "services.atc-daemon.defaultTarget must name one of services.atc-daemon.targets"
               ]
             )
-          } ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} "failed assertions"
+          }
         '';
     }
     {
@@ -444,13 +465,13 @@ let
           };
         in
         ''
-          assert_equals ${
+          assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} ${
             lib.escapeShellArg (
               builtins.toJSON [
                 "services.atc-daemon.agents select auth profiles that services.atc-daemon.authProfiles does not define: claude -> claude, codex -> codex"
               ]
             )
-          } ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} "failed assertions"
+          }
         '';
     }
     {
@@ -472,49 +493,50 @@ let
           };
         in
         ''
-          assert_equals ${
+          assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} ${
             lib.escapeShellArg (
               builtins.toJSON [
                 "services.atc-daemon.agents select auth profiles that services.atc-daemon.authProfiles does not define: claude mcpServers.linear -> linear"
               ]
             )
-          } ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} "failed assertions"
+          }
         '';
     }
     {
-      title = "it links geoffcloud a config.json whose target names the agent image and its atc, whose claude and boxxy sign in through the broker profiles and send telemetry to pepys, whose boxxy loads the hook plug-in and the boxxy profile and commits as the owner, whose boxxy-review loads the plug-in and takes the read-only clone token as its one GitHub profile, whose boxxy service client may use the target, and which gets the pr-evidence file host address and the token path with no op:// prefix";
+      title = "it links geoffcloud a config.json whose target names the agent image and its atc, boots each imp elastic at 1024 MiB up to 3072 MiB, and rebinds a session whose profiles changed, whose claude, boxxy-build and boxxy-read sign in through the broker profiles, whose pepys-telemetry profile alone turns on telemetry and sets no variable, whose entries set no OpenTelemetry variable, whose codex signs in through the ChatGPT subscription and selects the pepys-telemetry profile, whose claude, boxxy-build and boxxy-read turn the Artifact tool off in settings and env, whose boxxy-build and boxxy-read load no plug-in, the build entry with the github profile, the codex sign-in and the commit identity of the owner and the read entry with the read-only clone token as its one GitHub profile, whose boxxy and nixie service clients may use the target, which clones its workspaces from the socket of the git mirror, and which gets the verify upload address and the op:// reference of the upload token";
       script = ''
         jq -S . > expected <<'EOF'
         {
           "agents": {
-            "boxxy": {
-              "args": ["--plugin-dir", "/opt/boxxy/hook-plugin"],
+            "boxxy-build": {
               "auth": {
                 "mcpServers": { "linear": { "profile": "linear", "url": "https://mcp.linear.app/mcp" } },
-                "profiles": ["claude", "github", "linear", "op-connect", "pepys-telemetry", "boxxy"]
+                "profiles": ["claude", "github", "linear", "op-connect", "pepys-telemetry", "codex"]
               },
               "env": {
-                "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
+                "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
+                "CLOUD_FILES_TOKEN_REF": "op://imp/files-upload-token/credential",
+                "CLOUD_FILES_URL": "https://files.geoff.cloud/api/files",
                 "GIT_AUTHOR_EMAIL": "3013783+zgeoff@users.noreply.github.com",
                 "GIT_AUTHOR_NAME": "zgeoff",
                 "GIT_COMMITTER_EMAIL": "3013783+zgeoff@users.noreply.github.com",
-                "GIT_COMMITTER_NAME": "zgeoff",
-                "OTEL_EXPORTER_OTLP_PROTOCOL": "http/json",
-                "OTEL_LOGS_EXPORTER": "otlp",
-                "PR_EVIDENCE_TOKEN_PATH": "imp/files-agent-token/credential",
-                "PR_EVIDENCE_URL": "https://files.geoff.cloud/api/files"
+                "GIT_COMMITTER_NAME": "zgeoff"
               },
-              "kind": "claude"
+              "kind": "claude",
+              "settings": { "enableArtifact": false, "permissions": { "deny": ["Artifact"] } }
             },
-            "boxxy-review": {
-              "args": ["--plugin-dir", "/opt/boxxy/hook-plugin"],
-              "auth": { "profiles": ["claude", "github-review", "pepys-telemetry", "boxxy"] },
-              "env": {
-                "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
-                "OTEL_EXPORTER_OTLP_PROTOCOL": "http/json",
-                "OTEL_LOGS_EXPORTER": "otlp"
+            "boxxy-read": {
+              "auth": {
+                "mcpServers": { "linear": { "profile": "linear", "url": "https://mcp.linear.app/mcp" } },
+                "profiles": ["claude", "github-review", "linear", "op-connect", "pepys-telemetry"]
               },
-              "kind": "claude"
+              "env": {
+                "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
+                "CLOUD_FILES_TOKEN_REF": "op://imp/files-upload-token/credential",
+                "CLOUD_FILES_URL": "https://files.geoff.cloud/api/files"
+              },
+              "kind": "claude",
+              "settings": { "enableArtifact": false, "permissions": { "deny": ["Artifact"] } }
             },
             "claude": {
               "auth": {
@@ -522,28 +544,27 @@ let
                 "profiles": ["claude", "github", "linear", "op-connect", "pepys-telemetry"]
               },
               "env": {
-                "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
-                "OTEL_EXPORTER_OTLP_PROTOCOL": "http/json",
-                "OTEL_LOGS_EXPORTER": "otlp",
-                "PR_EVIDENCE_TOKEN_PATH": "imp/files-agent-token/credential",
-                "PR_EVIDENCE_URL": "https://files.geoff.cloud/api/files"
-              }
+                "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
+                "CLOUD_FILES_TOKEN_REF": "op://imp/files-upload-token/credential",
+                "CLOUD_FILES_URL": "https://files.geoff.cloud/api/files"
+              },
+              "settings": { "enableArtifact": false, "permissions": { "deny": ["Artifact"] } }
             },
-            "codex": {}
+            "codex": { "auth": { "profiles": ["codex", "github", "pepys-telemetry"] } }
           },
           "authProfiles": {
-            "boxxy": {
-              "env": { "BOXXY_URL": "https://boxxy.imp.internal" },
-              "header": "authorization",
-              "host": "boxxy.imp.internal",
-              "scheme": "bearer",
-              "secret": "boxxy"
-            },
             "claude": {
               "header": "authorization",
               "host": "api.anthropic.com",
               "scheme": "bearer",
               "secret": "claude-setup-token"
+            },
+            "codex": {
+              "header": "authorization",
+              "host": "chatgpt.com",
+              "kind": "oauth",
+              "scheme": "bearer",
+              "secret": "codex-chatgpt"
             },
             "github": { "kind": "github", "secret": "github-imp-agents" },
             "github-review": { "kind": "github", "secret": "boxxy-github-token" },
@@ -564,35 +585,42 @@ let
               "secret": "op-connect"
             },
             "pepys-telemetry": {
-              "env": { "OTEL_EXPORTER_OTLP_ENDPOINT": "https://pepys.imp.internal" },
               "header": "authorization",
               "host": "pepys.imp.internal",
               "scheme": "bearer",
-              "secret": "pepys-telemetry"
+              "secret": "pepys-telemetry",
+              "telemetry": { "logs": true }
             }
           },
           "defaultTarget": "geoffcloud",
           "principals": {
             "0hpE6styFKfCcbWrvigzCp9HbZU5nVgY": { "targets": ["geoffcloud"] },
-            "service:boxxy": { "targets": ["geoffcloud"] }
+            "service:boxxy": { "targets": ["geoffcloud"] },
+            "service:nixie": { "targets": ["geoffcloud"] },
+            "service:wringer-ro": { "targets": ["geoffcloud"] }
           },
           "targets": {
             "geoffcloud": {
+              "cloneMirror": { "socket": "${topology.gitMirror.socket}" },
               "guestATC": "/usr/local/bin/atc",
-              "image": "agent-923a556",
+              "image": "agent",
               "impPrefix": "harness-",
+              "maxMemoryMib": 3072,
+              "memoryMib": 1024,
               "provider": "imp",
+              "rebindChangedAuth": true,
               "tokenFile": "/run/credentials/atc-daemon.service/imp-token",
               "url": "http://127.0.0.1:7070"
             }
-          }
+          },
+          "workspaces": { "gitCredentials": { "ATC_GIT_CLONE_TOKEN": { "hosts": ["github.com"] } } }
         }
         EOF
 
         config=$(sed -n 's|^ln -sfn \(/nix/store/[a-z0-9]\{32\}-atc-daemon-config\.json\) .*$|\1|p' ${linkScriptOf geoffcloud.config.systemd.services.atc-daemon})
         jq -S . "$config" > actual
 
-        assert_files_equal expected actual
+        diff -u expected actual
       '';
     }
     {
@@ -606,15 +634,8 @@ let
           };
         in
         ''
-          assert_equals ${
-            lib.escapeShellArg (
-              builtins.toJSON {
-                service = false;
-                user = false;
-                group = false;
-              }
-            )
-          } ${
+          # what the module adds
+          assert_equal ${
             lib.escapeShellArg (
               builtins.toJSON {
                 service = system.config.systemd.services ? atc-daemon;
@@ -622,8 +643,17 @@ let
                 group = system.config.users.groups ? atc;
               }
             )
-          } "what the module adds"
-          assert_equals '[]' ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} "failed assertions"
+          } ${
+            lib.escapeShellArg (
+              builtins.toJSON {
+                service = false;
+                user = false;
+                group = false;
+              }
+            )
+          }
+          # failed assertions
+          assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} '[]'
         '';
     }
   ];
@@ -631,6 +661,10 @@ in
 pkgs.runCommand "atc-daemon-check"
   {
     nativeBuildInputs = [
+      (pkgs.bats.withLibraries (p: [
+        p.bats-support
+        p.bats-assert
+      ]))
       pkgs.diffutils
       pkgs.gnused
       pkgs.jq
@@ -639,10 +673,6 @@ pkgs.runCommand "atc-daemon-check"
     inherit testUtilsCheck;
   }
   ''
-    source ${testLib}/run-cases.sh
-    source ${testLib}/assert-equals.sh
-    source ${testLib}/assert-files-equal.sh
-    source ${pkgs.writeText "atc-daemon-cases.sh" (renderCases cases)}
-    run_cases
+    bats --timing --print-output-on-failure ${pkgs.writeText "atc-daemon.bats" (renderCases cases)}
     touch $out
   ''

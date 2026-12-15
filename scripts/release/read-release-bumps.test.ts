@@ -2,8 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildStubReleaseGH } from '../test-utils/build-stub-release-gh.ts';
-import { buildStubRunner } from '../test-utils/build-stub-runner.ts';
+import { buildStubReleaseGH } from '../src/test-utils/build-stub-release-gh.ts';
+import { buildStubRunner } from '../src/test-utils/build-stub-runner.ts';
 import { readReleaseBumps } from './read-release-bumps.ts';
 
 async function setupTest() {
@@ -30,6 +30,17 @@ async function setupTest() {
     '{\n  "dependencies": {\n    "@noslop/cli": "0.4.0"\n  }\n}\n',
   );
 
+  // the imp plugin pin at the imp release most cases name; a case that moves imp rewrites it
+  await writeFile(
+    join(root, 'infra/package.json'),
+    '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.1"\n  }\n}\n',
+  );
+
+  await writeFile(
+    join(root, 'nixos/packages/impz-pulumi-plugin.nix'),
+    `  version = "1.0.1";\n  sha256 = "${'a'.repeat(64)}";\n`,
+  );
+
   return { root };
 }
 
@@ -38,7 +49,7 @@ test('it finds nothing when every pin holds its newest release', async () => {
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -73,6 +84,7 @@ test('it finds nothing when every pin holds its newest release', async () => {
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
+        'openai/codex': [{ tag: 'rust-v0.172.0' }],
       },
     }),
   );
@@ -89,6 +101,7 @@ test('it finds nothing when every pin holds its newest release', async () => {
     ['gh', 'release', 'list', '-R', 'zgeoff/boxxy'],
     ['gh', 'release', 'list', '-R', 'zgeoff/auto-mode'],
     ['gh', 'release', 'list', '-R', 'zgeoff/noslop'],
+    ['gh', 'release', 'list', '-R', 'openai/codex'],
   ]);
 });
 
@@ -97,7 +110,7 @@ test('it finds the atc line with every pinned version when one pin is older', as
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "2.26.2";\n');
@@ -132,6 +145,7 @@ test('it finds the atc line with every pinned version when one pin is older', as
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
+        'openai/codex': [{ tag: 'rust-v0.172.0' }],
       },
     }),
   );
@@ -146,7 +160,17 @@ test('it finds the imp and nixie lines when their pins are older', async () => {
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\n`,
+    `FROM ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
+  );
+
+  await writeFile(
+    join(ctx.root, 'infra/package.json'),
+    '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.0"\n  }\n}\n',
+  );
+
+  await writeFile(
+    join(ctx.root, 'nixos/packages/impz-pulumi-plugin.nix'),
+    `  version = "1.0.0";\n  sha256 = "${'a'.repeat(64)}";\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -181,13 +205,17 @@ test('it finds the imp and nixie lines when their pins are older', async () => {
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
+        'openai/codex': [{ tag: 'rust-v0.172.0' }],
       },
     }),
   );
 
   const bumps = await readReleaseBumps(ctx.root, stub.run);
 
-  expect(bumps).toStrictEqual(['imp 1.0.1 1.0.0 0.33.0', 'nixie 0.7.0 0.6.2 0.6.2 0.6.2 0.6.2']);
+  expect(bumps).toStrictEqual([
+    'imp 1.0.1 1.0.0 0.33.0 1.0.0',
+    'nixie 0.7.0 0.6.2 0.6.2 0.6.2 0.6.2',
+  ]);
 });
 
 test('it finds the auto-mode line when the agent image pin is older', async () => {
@@ -195,7 +223,7 @@ test('it finds the auto-mode line when the agent image pin is older', async () =
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.17.0\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.17.0\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -230,6 +258,7 @@ test('it finds the auto-mode line when the agent image pin is older', async () =
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
+        'openai/codex': [{ tag: 'rust-v0.172.0' }],
       },
     }),
   );
@@ -244,7 +273,7 @@ test('it finds the noslop line when its image and package pins are older', async
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.3.0\nARG AUTO_MODE_VERSION=0.19.3\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.3.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -284,6 +313,7 @@ test('it finds the noslop line when its image and package pins are older', async
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
+        'openai/codex': [{ tag: 'rust-v0.172.0' }],
       },
     }),
   );
@@ -298,7 +328,7 @@ test('it finds the boxxy CLI line behind more than 30 newer releases of other bo
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -338,6 +368,7 @@ test('it finds the boxxy CLI line behind more than 30 newer releases of other bo
         'zgeoff/boxxy': [...servers, { tag: '@boxxy/cli@0.3.0' }, { tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
+        'openai/codex': [{ tag: 'rust-v0.172.0' }],
       },
     }),
   );
@@ -358,6 +389,7 @@ test('it finds the boxxy CLI line behind more than 30 newer releases of other bo
     ['zgeoff/boxxy', '300'],
     ['zgeoff/auto-mode', '30'],
     ['zgeoff/noslop', '30'],
+    ['openai/codex', '30'],
   ]);
 });
 
@@ -366,7 +398,7 @@ test('it takes the highest version among the tags of the dependency own form', a
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.2.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.2.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.2.0";\n');
@@ -406,6 +438,7 @@ test('it takes the highest version among the tags of the dependency own form', a
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
+        'openai/codex': [{ tag: 'rust-v0.172.0' }],
       },
     }),
   );
@@ -420,7 +453,7 @@ test('it finds nothing for a pin newer than the newest release', async () => {
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.4.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.4.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -455,6 +488,7 @@ test('it finds nothing for a pin newer than the newest release', async () => {
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
+        'openai/codex': [{ tag: 'rust-v0.172.0' }],
       },
     }),
   );
@@ -500,7 +534,7 @@ test('it fails on a missing pin before it reads a release', async () => {
 
   expect(bumps).toStrictEqual(
     new Error(
-      String.raw`images/agent/Dockerfile has 0 lines that match '^ARG ATC_VERSION=(?<version>\d+\.\d+\.\d+)$', want 1`,
+      String.raw`images/agent/Dockerfile has 0 lines that match '^ARG ATC_VERSION=(?<version>\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?)$', want 1`,
     ),
   );
 
@@ -512,7 +546,7 @@ test('it fails on a doubled pin', async () => {
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -557,7 +591,7 @@ test('it fails when a repository has no release of its form', async () => {
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
@@ -601,7 +635,7 @@ test('it gives the gh error when a release list fails', async () => {
 
   await writeFile(
     join(ctx.root, 'images/agent/Dockerfile'),
-    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\n`,
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.3.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
   );
 
   await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.3.0";\n');
