@@ -195,6 +195,17 @@ models:
       effort: medium
       provider_pin: azure
       context_window: 200000
+    # TODO: OpenAI's own endpoint, the model's one standard endpoint on the ZDR list (read 15 Dec
+    # 2026), since Azure doesn't serve it and Bedrock isn't on the list. Confirm that the pin
+    # `openai` never matches the `openai/fast` endpoint, which costs twice as much.
+    gpt-6-3-astra:
+      base_url: https://openrouter.ai
+      credential: deployment:openrouter
+      api: anthropic-messages
+      model: openai/gpt-6.3-astra
+      effort: medium
+      provider_pin: openai
+      context_window: 200000
     gemini-4-hydrogen:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
@@ -315,6 +326,11 @@ models:
       description:
         OpenAI's GPT-6.2 Astra, released November 2026, through OpenRouter. OpenAI's flagship for
         the hardest engineering, professional and scientific work.
+    gpt-6-3-astra:
+      profile: gpt-6-3-astra
+      description:
+        OpenAI's GPT-6.3 Astra, released December 2026, through OpenRouter. OpenAI's flagship for
+        agentic coding and the hardest professional work.
     gemini-4-hydrogen:
       profile: gemini-4-hydrogen
       description:
