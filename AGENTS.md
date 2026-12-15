@@ -135,6 +135,13 @@ docs/
   clean checkout of `main`. The script builds a `git archive` snapshot of the commit with
   `nix build --no-link` in a `nixos/nix` container. Only after the build exits 0 does it copy that
   exact store path to the host and activate it. `--build-only` stops after the build.
+- The `switch-host` job of the `Main` workflow switches the host to the revision it applies, before
+  the `release` job, when a commit after `deployed/host` touches a host input
+  (`scripts/host-inputs.txt`). It runs `scripts/switch-geoffcloud.sh --unattended`, which holds,
+  with exit 3 and the profile untouched, a switch that could take nixie down, change boot or access,
+  move the imp pin or needs the owner's judgement, and a held switch holds every later run until the
+  owner switches by hand. Every switch activates under a host-side lock. See
+  `docs/architecture/deployment/host-switches.md`.
 - Never use `nixos-rebuild build`, because the repo mounts read-only. Never switch by hand after a
   failed build, and never re-evaluate the flake to switch.
 - The script warns, and switches anyway, in each of these cases:
@@ -169,6 +176,10 @@ docs/
   code declares. Make such a change in code. The host's scheduled drift check reports drift, but it
   skips every Onidel and Kubernetes resource, so nothing reports a hand change to one of those
   before the apply reverts it.
+- The `release` job holds the run, and applies nothing, when `deployed/host` lacks a host input of
+  the revision, so an apply never runs against an older host than the revision needs. A new nixie
+  model profile, its gateway route and its grant ship in one PR: `Main` switches the host, then
+  applies.
 - A change to any VM input but its name, its IPv6 setting and its firewall group, such as a new CPU
   count, fails the apply. Each such change replaces the VM, and the VM sets `protect`.
 - pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. The infra code sets

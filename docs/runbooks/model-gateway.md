@@ -60,12 +60,17 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
 1. Follow [the impd secret and grant procedure](./nixie.md#add-nixies-model-secrets-to-impd) because
    a profile can fail at startup if its secret is missing or the token cannot grant the secret.
    Expect the gateway upstream in the secret listing and the new name under the Nixie token.
-2. Put the host route and the client change in one PR. After the merge, the release applies the
-   client change, and the client fails until the host switch adds the route. In an idle window,
-   merge the PR, [watch the apply](./prod-apply.md#read-a-run), then run `bun run ops:switch-host`
-   from [a clean `main`](../architecture/deployment/host-switches.md#the-commit-it-switches). If the
-   switch fails, check the active config before proceeding. In [status](#check-gateway-status),
-   check the route's `provider` under `routes`, and verify any plan login.
+2. Put the profile in `deploy/nixie/config.yaml`, its route in
+   `nixos/hosts/geoffcloud/configuration.nix` under `services.model-gateway.routes`, and the grant
+   from step 1 in one PR. The route has the profile's ID, and its `providerPin` matches the
+   profile's `provider_pin`. The `check:model-routes` check fails the PR when a profile has no route
+   or a pin differs. After the merge, the `Main` run switches the host to the merge's commit and
+   then applies the profile, so the profile never reaches nixie before its route. A switch that
+   restarts the gateway interrupts replies in progress for up to 30 seconds, so merge in an idle
+   window. If the switch holds, follow
+   [Read a held, failed or skipped switch](./prod-apply.md#read-a-held-failed-or-skipped-switch).
+   When the run ends, check the route's `provider` under `routes` in
+   [status](#check-gateway-status), and verify any plan login.
 3. [Check the deploy](./nixie.md#check-a-deploy). Verify that Nixie reads spend through the relay
    and the next billable reply increases the route and provider totals.
 

@@ -3,7 +3,11 @@
 The `release` job in `Main` applies eligible changes to the `prod` stack after the applicable checks
 for a push to `main` pass. It applies the code's state over whatever the live state holds, so the
 next apply overwrites drift. The guard holds a plan only when the plan changes the tailnet policy.
-After the apply, the job advances `deployed/prod`.
+The job also holds the run, and applies nothing, when a commit it covers touches a host input that
+`deployed/host` lacks, because the apply must never run against an older host than the commit needs.
+The `switch-host` job switches the host first, as
+[Host switches](host-switches.md#the-unattended-switch) says. After the apply, the job advances
+`deployed/prod`.
 
 ```mermaid
 flowchart TD
