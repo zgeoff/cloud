@@ -1,6 +1,6 @@
 // A file the flake reads only part of: a commit touches it when it adds or removes a line that the
 // pattern matches.
-export interface HostLineInput {
+interface HostLineInput {
   readonly path: string;
   readonly pattern: string;
 }
