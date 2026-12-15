@@ -219,6 +219,19 @@ held: the dry-activate output has a unit list with an empty name, so the plan ca
 EOF
 }
 
+@test "it holds a list that names one unit twice" {
+  setup_test "$tree"
+
+  run -3 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" << 'EOF'
+would activate the configuration...
+would restart the following units: model-gateway.service, model-gateway.service
+dry-activate exited 0
+EOF
+
+  refute_output
+  assert_stderr 'held: the dry-activate output has a unit list that names a unit twice, so the plan cannot be read: would restart the following units: model-gateway.service, model-gateway.service'
+}
+
 @test "it holds a plan with the activate line twice" {
   setup_test "$tree"
 

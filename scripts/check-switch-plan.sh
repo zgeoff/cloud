@@ -21,9 +21,9 @@
 #   would start the following units: <units>                interrupts nothing
 #
 # Any other line that starts with "would" holds, and so does a list that is not names joined by
-# ", ", and an activate line or a kind of unit list that appears more than once. A line that
-# does not start with "would" is the output of the system's own dry-activate script or a notice,
-# and counts for nothing. dry-activate prints no line after its last list, so a plan cut short
+# ", ", a list that names a unit twice, and an activate line or a kind of unit list that appears
+# more than once. A line that does not start with "would" is the output of the system's own
+# dry-activate script or a notice, and counts for nothing. dry-activate prints no line after its last list, so a plan cut short
 # reads the same as one that changes no unit; it exits 0 only after it printed every list, so the
 # end line tells the two apart, and its absence holds.
 #
@@ -87,13 +87,17 @@ while IFS= read -r line; do
       problems+=("held: the dry-activate output has a unit list with an empty name, so the plan cannot be read: $line")
       continue
     fi
-    if [ "$verb" = start ] || [ "$verb" = "NOT stop" ]; then continue; fi
     units=()
     while [[ "$list" == *", "* ]]; do
       units+=("${list%%, *}")
       list="${list#*, }"
     done
     units+=("$list")
+    if [ -n "$(printf '%s\n' "${units[@]}" | LC_ALL=C sort | uniq -d)" ]; then
+      problems+=("held: the dry-activate output has a unit list that names a unit twice, so the plan cannot be read: $line")
+      continue
+    fi
+    if [ "$verb" = start ] || [ "$verb" = "NOT stop" ]; then continue; fi
     for unit in "${units[@]}"; do
       if ! is_allowed "$unit"; then
         held_units+=("$unit ($line)")
