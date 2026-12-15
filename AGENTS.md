@@ -138,10 +138,11 @@ docs/
 - The `switch-host` job of the `Main` workflow switches the host to the revision it applies, before
   the `release` job, when a commit after `deployed/host` touches a host input
   (`scripts/host-inputs.txt`). It runs `scripts/switch-geoffcloud.sh --unattended`, which holds,
-  with exit 3 and the profile untouched, a switch that could take nixie down, change boot or access,
-  move the imp pin or needs the owner's judgement, and a held switch holds every later run until the
-  owner switches by hand. Every switch activates under a host-side lock. See
-  `docs/architecture/deployment/host-switches.md`.
+  with exit 3 and the profile untouched, a switch that could take nixie down, change boot, mounts or
+  access, move the imp pin or needs the owner's judgement. A hold on what the commits change holds
+  every later run until the owner switches by hand. Every switch activates under a host-side lock,
+  which refuses when the host records another commit than `deployed/host` held at the switch's
+  start, and moves the tag with a lease. See `docs/architecture/deployment/host-switches.md`.
 - Never use `nixos-rebuild build`, because the repo mounts read-only. Never switch by hand after a
   failed build, and never re-evaluate the flake to switch.
 - The script warns, and switches anyway, in each of these cases:

@@ -96,16 +96,18 @@ To test NixOS on a pushed branch before merging, run
    owner's approval before restoring the database.
 
 3. If only the tag push failed, confirm that the host still runs the verified build and that no
-   other switch is underway. A force push can overwrite the tag from a later switch. Run the push
-   command printed by the switch. Expect `git ls-remote origin refs/tags/deployed/host` to show that
-   commit. When the workflow's tag move failed because the tag no longer held the value the job
-   read, a newer switch moved it. Check which commit the host records for its running system with
-   `bun run ops:host -- 'tail -n 1 /var/lib/host-build-lag/switches'`, and leave the tag on that
-   commit.
-4. If the workflow's switch refused because the host records another commit than `deployed/host`
-   held, a switch ran between the job's start and its activation, or a runner lost after an
+   other switch is underway. Both your switch and the workflow's push the tag as a lease on the
+   value they read at the start, so a failed push can mean that a newer switch moved the tag. Check
+   which commit the host records for its running system with
+   `bun run ops:host -- 'tail -n 1 /var/lib/host-build-lag/switches'`. When the host records the
+   switch's commit, run the push command printed by the switch. Expect
+   `git ls-remote origin refs/tags/deployed/host` to show that commit. Otherwise leave the tag on
+   the recorded commit. A force push can overwrite the tag from a later switch.
+4. If a switch refused with exit 70, the host records another commit than `deployed/host` held when
+   the switch started. A switch ran between that start and the activation, or a runner lost after an
    activation left the tag behind. Compare the host's last recorded commit with the tag as in
-   step 3. Move the tag to the recorded commit when the host runs it, then rerun the failed job.
+   step 3. Move the tag to the recorded commit when the host runs it. Then switch again, or rerun
+   the failed job.
 
 ## Install impd's tunnel token
 

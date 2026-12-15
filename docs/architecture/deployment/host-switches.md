@@ -129,23 +129,33 @@ never runs against an older host than the commit needs.
 ### What holds a switch
 
 A held switch exits with status 3 and prints why. It has not touched the system profile, so the host
-keeps what it ran. The job fails before the apply and alerts, and each later push holds the same
-way, because `deployed/host` stays behind, until the owner switches the host by hand. The switch
-holds when:
+keeps what it ran. The job fails before the apply and alerts. `deployed/host` stays behind, so each
+later push runs the checks again over every commit from the tag to its own revision. A hold on what
+those commits change, such as a moved imp pin or a new kernel, holds every later push until the
+owner switches the host by hand. A hold on the host's state, such as too little free space or no SSH
+access, clears on the first push after the owner fixes that state. The switch holds when:
 
-- a compatibility check warns or cannot read what it compares: the atc major, the nixie impd major,
-  the atc secret kinds;
 - the commits since the host's commit move the imp pin, which needs
   [a copy of impd's database](../../runbooks/host-switches.md#prepare-and-switch), or touch the disk
   layout or the ZFS datasets, which need a disk snapshot;
+- the host has no `switch-geoffcloud-alert` unit loaded, so a failed activation could not alert from
+  the host;
+- a compatibility check warns or cannot read what it compares: the atc major, the nixie impd major,
+  the atc secret kinds;
 - the host's root file system has less free space than the closure and a margin for the boot files
-  and the journal, which the switch checks before the copy;
-- the dry activation cannot be read, or would stop or restart a unit outside an allowlist in
-  `scripts/check-switch-plan.sh`. The list holds only the model gateway, whose restart ends the
-  replies in progress and leaves the client to retry them. k3s and its mounts, sshd, tailscaled, the
-  firewall and impd are outside it;
-- the new system differs from the running one in kernel, initrd, kernel parameters or huge page
-  pool, which need a reboot, a snapshot or a guest stop plan;
+  and the journal, or `/boot` has less free space than its floor or is not mounted, which the switch
+  checks before the copy. The boot loader writes `/boot` after the profile moves, so a full `/boot`
+  would fail the switch halfway;
+- the dry activation cannot be read, or would stop, restart or reload a unit outside an allowlist in
+  `scripts/check-switch-plan.sh`, or would restart systemd or stop a swap device. The list holds
+  only the model gateway, whose restart ends the replies in progress and leaves the client to retry
+  them. k3s and its mounts, sshd, tailscaled, the firewall and impd are outside it. The check holds
+  a line it does not know, and output that does not end with the end line its caller adds once the
+  dry activation exits 0;
+- the new system differs from the running one in kernel, initrd, kernel parameters, huge page pool,
+  boot loader installer, mount table or mount units, which need a reboot, a snapshot or a guest stop
+  plan;
+- the new system's activation script differs other than in store paths;
 - the new system changes the sshd configuration, the Tailscale settings or the nftables rules, even
   when no unit restarts, because nftables reloads its rules in place. The switch compares a hash of
   each such file and unit on both systems, and holds when it cannot read one.
@@ -153,18 +163,20 @@ holds when:
 ### The lock
 
 Every switch activates through `scripts/host/activate-system.sh`, which takes an exclusive lock on
-the host and refuses while another switch holds it. Under the lock, an unattended switch compares
-the commit that the host records for its running system with the commit that `deployed/host` held
-when the job started. It refuses when they differ, so a run for an older commit never replaces a
-newer switch, and a manual switch is never undone. Each switch records its commit on the host under
-the lock. The activation runs as a transient unit, so it finishes when the runner is lost, and the
-unit's failure runs `switch-geoffcloud-alert.service`, which posts to the drift check's Discord
-webhook from the host.
+the host and refuses while another switch holds it. Under the lock, each switch compares the commit
+that the host records for its running system with the commit that `deployed/host` held when the
+switch started. It refuses when they differ, so a switch for an older commit never replaces a newer
+one, whether the job or the owner started either. Each switch records its commit on the host under
+the lock. The activation runs as a transient unit that writes to the host's journal, so it finishes
+when the SSH session or the runner is lost. The session waits for the unit, then prints the unit's
+journal and exits with its status. The unit's failure runs `switch-geoffcloud-alert.service`, which
+posts to the drift check's Discord webhook from the host.
 
 ### The tag
 
 After the checks following the activation pass, the job moves `deployed/host` with the deploy tag
 app's token, as `release` moves `deployed/prod`. The push leases the tag on the value the job read
 at the start, so a manual switch that moved the tag meanwhile keeps its tag, and the job fails with
-an alert. A runner lost between the activation and the push leaves the tag behind the running
-system. The next run's lock check refuses and alerts, and the owner moves the tag by hand.
+an alert. The owner's switch leases the tag the same way, on the value it read before its build. A
+runner lost between the activation and the push leaves the tag behind the running system. The next
+run's lock check refuses and alerts, and the owner moves the tag by hand.

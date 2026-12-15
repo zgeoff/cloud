@@ -93,9 +93,12 @@ production. Check again at the applied revision before moving `deployed/prod`. S
    [set it up](#set-up-the-host-switch-identity), and `release` behaves as before.
 2. A held switch fails the job with `held:` and its reason in the log, posts "The host switch is
    held for a manual switch" to Discord, and skips the apply. The `release` job holds the run in its
-   last step, and each later push holds too until the host is switched. Do what the reason names,
-   then [switch the host by hand](./host-switches.md#switch-a-held-change). Expect the next push run
-   to apply.
+   last step. Each later push checks every commit since `deployed/host` again. A reason about the
+   change, such as a moved imp pin or a new kernel, holds every later push until you switch the host
+   by hand. A reason about the host, such as free space or SSH access, clears on the next push after
+   you fix it. Do what the reason names, then
+   [switch the host by hand](./host-switches.md#switch-a-held-change) when the change needs it.
+   Expect the next push run to apply.
 3. A failed switch fails the job before the apply, and posts "The host switch failed" to Discord.
    Read the first error in the job. If the activation unit failed, the host posted its own alert
    too. Follow [Recover a failed switch](./host-switches.md#recover-a-failed-switch) before you
@@ -265,23 +268,34 @@ production. Check again at the applied revision before moving `deployed/prod`. S
 
 ## Set up the host-switch identity
 
-Do these in order, so the job never runs before its access exists. Until step 4 sets
-`TS_SWITCH_CLIENT_ID`, the `switch-host` job is inert and `release` behaves as before.
+Do these in order, so the job never runs before its access exists. Until step 6 sets both
+`TS_SWITCH_CLIENT_ID` and `TS_SWITCH_AUDIENCE`, the `switch-host` job is inert and `release` behaves
+as before.
 
 1. Get the owner's review of the tailnet policy change that adds `tag:cloud-host-switch`, and
    [apply it by hand](#apply-by-hand), because the release holds a change to the policy. Expect that
    tag to be the only one that may SSH to `tag:cloud`, as root, and the `tag:cloud-deploy` tag to
    have no SSH.
-2. Create the GitHub environment `host-switch`, and restrict it to `main`. No other job uses it.
-3. Create the Tailscale GitHub OpenID Connect credential for
-   `repo:zgeoff/cloud:environment:host-switch` with Auth Keys write access and only
-   `tag:cloud-host-switch`.
-4. In `host-switch`, set the `TS_SWITCH_CLIENT_ID` and `TS_SWITCH_AUDIENCE` variables, and the
-   `DEPLOY_TAG_APP_CLIENT_ID`, `DEPLOY_TAG_APP_PRIVATE_KEY` and `OP_SERVICE_ACCOUNT_TOKEN` secrets.
-   The first two secrets are those of `release`, which move `deployed/host`. The third is the
-   release account's token, which reads the Discord webhook for the switch's alert. Expect the job
-   to leave its inert state on the next push.
-5. On the next push that touches a host input, [read the run](#read-a-run). Expect the `switch-host`
+2. Create the GitHub environment `host-switch`, and restrict it to the branch `main`. No other job
+   uses it. Check the rule with
+   `gh api repos/zgeoff/cloud/environments/host-switch/deployment-branch-policies --jq '[.branch_policies[] | {name,type}]'`.
+   Expect one rule, `{"name":"main","type":"branch"}`.
+3. Create the Tailscale GitHub OpenID Connect credential with Auth Keys write access and only
+   `tag:cloud-host-switch`. Set its subject to `repo:zgeoff/cloud:environment:host-switch`, and add
+   the claims `ref` = `refs/heads/main`, `event_name` = `push` and `workflow_ref` =
+   `zgeoff/cloud/.github/workflows/main.yml@refs/heads/main`. Expect a token from any other branch,
+   event or workflow to fail the exchange.
+4. [Switch the host by hand](./host-switches.md#prepare-and-switch) once from `main`, so the host
+   runs the unit that alerts on a failed activation. Then run
+   `bun run ops:host -- 'systemctl show -p LoadState switch-geoffcloud-alert.service' < /dev/null`.
+   Expect `LoadState=loaded`. Until then, the unattended switch holds.
+5. In `host-switch`, set the `DEPLOY_TAG_APP_CLIENT_ID`, `DEPLOY_TAG_APP_PRIVATE_KEY` and
+   `DISCORD_WEBHOOK_URL` secrets. The first two are those of `release`, which move `deployed/host`.
+   The third is the production alert webhook, which the drift check uses too. Set no
+   `OP_SERVICE_ACCOUNT_TOKEN` in `host-switch`: the job reads no 1Password vault.
+6. In `host-switch`, set the `TS_SWITCH_CLIENT_ID` and `TS_SWITCH_AUDIENCE` variables. Expect the
+   job to leave its inert state on the next push.
+7. On the next push that touches a host input, [read the run](#read-a-run). Expect the `switch-host`
    job to switch the host and move `deployed/host`, and `release` to apply after it.
 
 ## Rotate the GHCR pull token
