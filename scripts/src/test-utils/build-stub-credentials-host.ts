@@ -275,6 +275,8 @@ const mintGrantable = [
   'linear-imp-agents',
   'op-connect',
   'pepys-telemetry',
+  'boxxy-github-token',
+  'codex-chatgpt',
 ];
 
 function createImpToken(state: HostState) {
@@ -304,6 +306,8 @@ function createImpToken(state: HostState) {
       'linear-imp-agents',
       'op-connect',
       'pepys-telemetry',
+      'boxxy-github-token',
+      'codex-chatgpt',
     ],
     createdAt: '2026-10-07T12:00:00.000Z',
   });
