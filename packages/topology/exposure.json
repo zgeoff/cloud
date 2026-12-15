@@ -68,6 +68,16 @@
       "reason": "imp-host's containers send their sessions' telemetry to pepys ingest through the host's relay, which inet cloud_host admits from podman0's subnet only"
     },
     {
+      "name": "boxxy-imp-relay",
+      "kind": "host-port",
+      "protocol": "tcp",
+      "port": 18084,
+      "scope": "host",
+      "interface": "podman0",
+      "admission": true,
+      "reason": "imp-host's containers call the boxxy server's /rpc through the host's relay, which inet cloud_host admits from podman0's subnet only. impd's broker adds the imp's identity token, and the server names only the imps its config lists"
+    },
+    {
       "name": "preview-link",
       "kind": "host-port",
       "protocol": "tcp",
