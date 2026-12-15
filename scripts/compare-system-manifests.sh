@@ -16,8 +16,8 @@
 #
 # It exits 0 and prints nothing when the two manifests are the same. It exits 3 and prints
 # "held: <why>" on stderr, with each differing line, when they differ, and when it cannot compare:
-# a missing, empty or unreadable manifest, one that lacks a line every manifest of this host holds
-# or holds one of them twice, and one with a line of no known form, such as an empty value or a hash
+# a missing, empty or unreadable manifest, one that lacks a line every manifest of this host holds,
+# one that holds a key twice, such as "kernel" or "unit sshd.service", and one with a line of no known form, such as an empty value or a hash
 # that is no sha256. Anything else is a usage error (exit 2).
 set -euo pipefail
 
@@ -81,6 +81,13 @@ for file in "$1" "$2"; do
       hold "$file has no \"$key\" line, so the switch cannot compare the systems"
     fi
   done
+  # every form above checked that a file or unit line has three fields, the first two its key
+  repeated="$(grep -E '^(file|unit) ' "$work/$side" | cut -d ' ' -f 1-2 | LC_ALL=C sort | uniq -c |
+    awk '$1 != 1 { print $1 " \"" $2 " " $3 "\""; exit }')" ||
+    hold "cannot count the file and unit lines of $file"
+  if [ -n "$repeated" ]; then
+    hold "$file has ${repeated%% *} ${repeated#* } lines, not one, so the switch cannot compare the systems"
+  fi
   LC_ALL=C sort "$work/$side" > "$work/$side.sorted" || hold "cannot sort $file"
 done
 

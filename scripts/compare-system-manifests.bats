@@ -291,6 +291,30 @@ EOF
   assert_stderr "held: $tree/new has 2 \"kernel\" lines, not one, so the switch cannot compare the systems"
 }
 
+@test "it holds two equal manifests that both name the sshd unit twice" {
+  setup_test "$tree"
+  echo 'unit sshd.service 6666666666666666666666666666666666666666666666666666666666666666' >> "$tree/running"
+  cp "$tree/running" "$tree/new"
+
+  compare
+
+  assert_failure 3
+  refute_output
+  assert_stderr "held: $tree/running has 2 \"unit sshd.service\" lines, not one, so the switch cannot compare the systems"
+}
+
+@test "it holds a manifest that repeats a file line" {
+  setup_test "$tree"
+  cp "$tree/running" "$tree/new"
+  echo 'file ssh/sshd_config 1111111111111111111111111111111111111111111111111111111111111111' >> "$tree/new"
+
+  compare
+
+  assert_failure 3
+  refute_output
+  assert_stderr "held: $tree/new has 2 \"file ssh/sshd_config\" lines, not one, so the switch cannot compare the systems"
+}
+
 @test "it holds an empty manifest" {
   setup_test "$tree"
   : > "$tree/new"
