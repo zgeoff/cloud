@@ -249,12 +249,13 @@ check_k3s_restart() {
   bash "$(dirname "${BASH_SOURCE[0]}")/check-k3s-restart.sh" <<< "$plan"
 }
 
-# The unattended switch holds on any unit outside the allowlist, k3s among them
-# (scripts/check-switch-plan.sh), before it sets the profile.
+# The unattended switch holds on any unit outside the allowlist, k3s among them, and on a plan it
+# cannot read (scripts/check-switch-plan.sh), before it sets the profile. The end line goes after
+# the plan only here, once dry-activate exited 0, so a plan cut short holds.
 check_switch_plan() {
   local plan
   plan="$(read_dry_activate)" || return
-  bash "$(dirname "${BASH_SOURCE[0]}")/check-switch-plan.sh" <<< "$plan"
+  bash "$(dirname "${BASH_SOURCE[0]}")/check-switch-plan.sh" <<< "$plan"$'\n'"dry-activate exited 0"
 }
 
 # The unattended switch holds on a new kernel, initrd, kernel parameters, huge page pool, or any

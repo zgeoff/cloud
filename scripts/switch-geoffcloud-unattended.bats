@@ -271,7 +271,7 @@ $(build_lines)
 == copy to root@geoffcloud
 EOF
   assert_stderr - << 'EOF'
-held: the activation would stop or restart a unit outside the allowlist, which can interrupt what the owner must see:
+held: the activation would stop, restart or reload a unit outside the allowlist, which can interrupt what the owner must see:
   k3s.service (would stop the following units: k3s.service, model-gateway.service)
 EOF
   assert_held_without_activation
@@ -286,7 +286,7 @@ EOF
 
   assert_failure 3
   assert_stderr - << 'EOF'
-held: the activation would stop or restart a unit outside the allowlist, which can interrupt what the owner must see:
+held: the activation would stop, restart or reload a unit outside the allowlist, which can interrupt what the owner must see:
   sshd.service (would restart the following units: sshd.service)
 EOF
   assert_held_without_activation
