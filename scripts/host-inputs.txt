@@ -1,0 +1,28 @@
+# The git pathspecs of the files that decide the system that scripts/switch-geoffcloud.sh builds:
+# the flake and every file it reads from outside nixos/. A commit that touches one of them needs a
+# host switch before the apply that ships it (scripts/decide-host-switch.sh).
+# host-inputs.test.ts fails when the flake reads a path that no line here covers, and when a path
+# here is no input of the nixos-checks job in .github/ci.yml.
+#
+# The flake and its modules. The checks only test the host, and no system holds them.
+nixos
+:(exclude)nixos/checks
+# the shared constants that nixos/topology.nix and nixos/exposure.nix read
+packages/topology
+# the services whose packages the host builds from source
+packages/preview
+packages/git-mirror
+# the Onidel provider that the drift check runs, and the lock file that the services' dependencies
+# come from
+provider
+bun.lock
+# the drift check's tree (nixos/modules/drift-check.nix) copies these. The check reads only the
+# encryption salt of infra/Pulumi.prod.yaml, which an image pin bump never changes, so that file is
+# no input here, as nixos/modules/host-build-lag.sh counts it.
+infra/Pulumi.yaml
+scripts/run-host-drift-check.sh
+scripts/check-scheduled-drift.sh
+scripts/retry-transient-pulumi.sh
+scripts/alert-scheduled-drift.sh
+scripts/hold-prod-lock.sh
+scripts/hold-host-prod-lock.sh

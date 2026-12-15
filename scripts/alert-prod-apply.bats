@@ -122,6 +122,63 @@ EOF
 EOF
 }
 
+@test "it posts that the host switch is held when the switch job held" {
+  setup_test "$tree"
+  mkdir -p "$tree/vault/cloud-deploy/alert-webhook"
+  printf '%s' https://discord.example/api/webhooks/1/secret > "$tree/vault/cloud-deploy/alert-webhook/credential"
+  printf 'ALERT_WEBHOOK_URL=op://cloud-deploy/alert-webhook/credential\n' > "$tree/.env"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" OP_SERVICE_ACCOUNT_TOKEN=ops_stub \
+    ALERT_KIND=host-switch OUTCOME=held RUN_URL=https://github.com/zgeoff/cloud/actions/runs/7 \
+    bash "$script" "$tree/.env"
+
+  assert_output '::add-mask::https://discord.example/api/webhooks/1/secret'
+  refute_stderr
+  run -0 diff - "$tree/webhook-body" << 'EOF'
+{
+  "content": "The host switch is held for a manual switch: https://github.com/zgeoff/cloud/actions/runs/7"
+}
+EOF
+}
+
+@test "it posts that the host switch failed when the switch job failed" {
+  setup_test "$tree"
+  mkdir -p "$tree/vault/cloud-deploy/alert-webhook"
+  printf '%s' https://discord.example/api/webhooks/1/secret > "$tree/vault/cloud-deploy/alert-webhook/credential"
+  printf 'ALERT_WEBHOOK_URL=op://cloud-deploy/alert-webhook/credential\n' > "$tree/.env"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" OP_SERVICE_ACCOUNT_TOKEN=ops_stub \
+    ALERT_KIND=host-switch OUTCOME=failed RUN_URL=https://github.com/zgeoff/cloud/actions/runs/7 \
+    bash "$script" "$tree/.env"
+
+  assert_output '::add-mask::https://discord.example/api/webhooks/1/secret'
+  refute_stderr
+  run -0 diff - "$tree/webhook-body" << 'EOF'
+{
+  "content": "The host switch failed: https://github.com/zgeoff/cloud/actions/runs/7"
+}
+EOF
+}
+
+@test "it posts that the apply is held until the host is switched when the host is behind" {
+  setup_test "$tree"
+  mkdir -p "$tree/vault/cloud-deploy/alert-webhook"
+  printf '%s' https://discord.example/api/webhooks/1/secret > "$tree/vault/cloud-deploy/alert-webhook/credential"
+  printf 'ALERT_WEBHOOK_URL=op://cloud-deploy/alert-webhook/credential\n' > "$tree/.env"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" OP_SERVICE_ACCOUNT_TOKEN=ops_stub \
+    ALERT_KIND=host-behind OUTCOME=held RUN_URL=https://github.com/zgeoff/cloud/actions/runs/7 \
+    bash "$script" "$tree/.env"
+
+  assert_output '::add-mask::https://discord.example/api/webhooks/1/secret'
+  refute_stderr
+  run -0 diff - "$tree/webhook-body" << 'EOF'
+{
+  "content": "The prod apply is held until the host is switched: https://github.com/zgeoff/cloud/actions/runs/7"
+}
+EOF
+}
+
 @test "it fails with curls status when the webhook refuses the post" {
   setup_test "$tree"
   mkdir -p "$tree/vault/cloud-deploy/alert-webhook"
@@ -191,7 +248,7 @@ EOF
     bash "$script" "$tree/.env"
 
   refute_output
-  assert_stderr "$script: line 24: RUN_URL: parameter null or not set"
+  assert_stderr "$script: line 29: RUN_URL: parameter null or not set"
 
   run -0 diff /dev/null "$tree/calls"
 }

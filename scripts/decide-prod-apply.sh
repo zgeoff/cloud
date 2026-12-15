@@ -10,12 +10,20 @@
 # changes a Pulumi input: a path under infra, deploy, provider, sdk or packages/topology. When no
 # apply is needed, it says so on stdout and in $GITHUB_STEP_SUMMARY.
 #
+# With HOST_SWITCH_ENABLED=true, a commit that needs an apply also needs the host switched first
+# when a commit after deployed/host touches a host input (scripts/host-inputs.txt), because the
+# apply must never run against a host older than the revision it needs. When deployed/host does
+# not hold the revision and that is so, or when the tag is no ancestor of the revision, the apply
+# is held: it writes apply=false and host_held=true, and says so in $GITHUB_STEP_SUMMARY. The
+# switch-host job's own inert state (no switch identity) leaves HOST_SWITCH_ENABLED unset, and the
+# check does not run.
+#
 # A commit off main and a tag that has left main fail the run with exit 1; a tag git cannot
 # resolve, and a history git cannot read, fail it with git's status, so the job never skips an
 # apply it cannot decide. A missing
 # variable is a usage error (exit 2).
 #
-#   REVISION=<commit> bash scripts/decide-prod-apply.sh
+#   HOST_SWITCH_ENABLED=<true|false> REVISION=<commit> bash scripts/decide-prod-apply.sh
 #
 # It also reads GITHUB_OUTPUT and GITHUB_STEP_SUMMARY, and runs in the checkout, with the full
 # history and tags.
@@ -56,9 +64,31 @@ else
   fi
   reason="No commit after deployed/prod at $deployed up to $revision changes a Pulumi input, so nothing applied."
 fi
+host_held=false
+if [ "$apply" = true ] && [ "${HOST_SWITCH_ENABLED:-}" = true ]; then
+  host_recorded="$(git rev-parse --verify 'deployed/host^{commit}')"
+  if git merge-base --is-ancestor "$revision" "$host_recorded"; then
+    :
+  elif ! git merge-base --is-ancestor "$host_recorded" "$revision"; then
+    host_held=true
+    reason="deployed/host at $host_recorded is not an ancestor of $revision, so the host may run something else; the apply is held. Switch the host by hand: docs/runbooks/host-switches.md."
+  else
+    # a checked assignment, as above
+    host_touched="$(bash "$(dirname "${BASH_SOURCE[0]}")/find-host-input-change.sh" "$host_recorded" "$revision")"
+    if [ -n "$host_touched" ]; then
+      host_held=true
+      reason="deployed/host at $host_recorded lacks a host input that $revision changes, so the apply is held until the host is switched: docs/runbooks/host-switches.md."
+    fi
+  fi
+  if [ "$host_held" = true ]; then
+    apply=false
+    echo "::error::$reason"
+  fi
+fi
 {
   echo "apply=$apply"
   echo "revision=$revision"
+  echo "host_held=$host_held"
 } >> "$GITHUB_OUTPUT"
 if [ "$apply" = false ]; then
   echo "$reason" | tee -a "$GITHUB_STEP_SUMMARY"

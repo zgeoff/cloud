@@ -8,6 +8,11 @@
 # {"content": …}, sent with curl -f, so a webhook that refuses it fails the run with curl's
 # exit status.
 #
+# With ALERT_KIND=host-switch it posts the switch-host job's alert instead: "The host switch is held
+# for a manual switch: <run>" when OUTCOME is held, else "The host switch failed: <run>". With
+# ALERT_KIND=host-behind it posts "The prod apply is held until the host is switched: <run>", for a
+# release job whose apply waits on a host switch that did not happen.
+#
 # It reads OUTCOME (the apply job's outcome, empty when that job never reached it), CHECK_RESULT
 # (the check job's result, which runs only after an apply job that applied and passed) and RUN_URL
 # (the run's page), and op reads its token from OP_SERVICE_ACCOUNT_TOKEN. An env file with no ALERT_WEBHOOK_URL, or an empty token, fails
@@ -23,7 +28,15 @@ fi
 file="$1"
 : "${RUN_URL:?}"
 
-if [ "${OUTCOME:-}" = held ]; then
+if [ "${ALERT_KIND:-}" = host-behind ]; then
+  what="The prod apply is held until the host is switched"
+elif [ "${ALERT_KIND:-}" = host-switch ]; then
+  if [ "${OUTCOME:-}" = held ]; then
+    what="The host switch is held for a manual switch"
+  else
+    what="The host switch failed"
+  fi
+elif [ "${OUTCOME:-}" = held ]; then
   what="The prod apply is held for a manual apply"
 elif [ "${CHECK_RESULT:-}" = failure ]; then
   what="The prod apply passed, but a check of nixie after it failed"

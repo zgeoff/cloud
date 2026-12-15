@@ -1,0 +1,86 @@
+import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Glob } from 'bun';
+import { z } from 'zod';
+import { collectFlakeOutsidePaths } from './collect-flake-outside-paths.ts';
+import { parseHostInputs } from './parse-host-inputs.ts';
+
+function setupTest() {
+  const root = join(import.meta.dir, '..');
+  const hostInputs = parseHostInputs(readFileSync(join(root, 'scripts/host-inputs.txt'), 'utf8'));
+  const globsSchema = z.object({ 'run-when-changed': z.array(z.string()) });
+  const nixosChecksSchema = z.object({ 'nixos-checks': globsSchema });
+  const ciSchema = z.object({ 'slow-tests': nixosChecksSchema });
+  const ciText = readFileSync(join(root, '.github/ci.yml'), 'utf8');
+  const ci = ciSchema.parse(Bun.YAML.parse(ciText));
+  const nixPaths = [...new Glob('nixos/**/*.nix').scanSync({ cwd: root })];
+
+  const nixFiles = nixPaths
+    .filter((path) => !path.startsWith('nixos/checks/'))
+    .map((path) => ({ path, text: readFileSync(join(root, path), 'utf8') }));
+
+  return { hostInputs, checkGlobs: ci['slow-tests']['nixos-checks']['run-when-changed'], nixFiles };
+}
+
+test('#parseHostInputs splits the pathspecs into inputs and exclusions and drops comments', () => {
+  const inputs = parseHostInputs('# a comment\nnixos\n:(exclude)nixos/checks\n\n  provider  \n');
+
+  expect(inputs).toStrictEqual({ includes: ['nixos', 'provider'], excludes: ['nixos/checks'] });
+});
+
+test('#collectFlakeOutsidePaths names the paths beyond nixos a module reads and skips comments', () => {
+  const paths = collectFlakeOutsidePaths([
+    {
+      path: 'nixos/modules/drift-check.nix',
+      text: [
+        `cp \${../../scripts/run.sh} $out`,
+        'root = ../../provider;',
+        'import ../topology.nix;',
+        '# the checks read ../scripts/src/test-utils/shell',
+        'callPackage ../packages/pulumi.nix',
+      ].join('\n'),
+    },
+    {
+      path: 'nixos/hosts/geoffcloud/configuration.nix',
+      text: 'keyFiles = [ ../../keys/owner.pub ];',
+    },
+  ]);
+
+  expect(paths).toStrictEqual(['provider', 'scripts/run.sh']);
+});
+
+// The drift check copies only the encryption salt line of infra/Pulumi.prod.yaml, which an image pin
+// bump never changes, and a switch for every pin bump would build the same system again. Any other
+// path the flake reads beyond nixos must be a host input, or a change to it ships with no switch.
+test('it covers every path the flake reads beyond nixos with a host input', () => {
+  const ctx = setupTest();
+
+  const missed = collectFlakeOutsidePaths(ctx.nixFiles).filter((path) => {
+    const covered = ctx.hostInputs.includes.some(
+      (input) => path === input || path.startsWith(`${input}/`),
+    );
+
+    return !covered && path !== 'infra/Pulumi.prod.yaml';
+  });
+
+  expect(missed).toStrictEqual([]);
+});
+
+test('it leaves the files that only test the host out of the host inputs', () => {
+  const ctx = setupTest();
+
+  expect(ctx.hostInputs.excludes).toStrictEqual(['nixos/checks']);
+});
+
+test('it lists only host inputs that the nixos-checks job reruns on', () => {
+  const ctx = setupTest();
+
+  const watched = new Set(ctx.checkGlobs);
+
+  const unwatched = ctx.hostInputs.includes.filter(
+    (input) => !watched.has(input) && !watched.has(`${input}/**`),
+  );
+
+  expect(unwatched).toStrictEqual([]);
+});
