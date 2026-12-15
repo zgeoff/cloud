@@ -9,7 +9,7 @@ build and its dependencies. See [the unattended switch](#the-unattended-switch).
 
 ```mermaid
 flowchart LR
-    Main["Commit at the head of main"] --> Build["NixOS build"]
+    Main["Commit on main"] --> Build["NixOS build"]
     Build --> Copy["Build copied to the host"]
     Copy --> Active["Active system"]
     Active --> Verified["Live checks pass"]
@@ -58,8 +58,8 @@ impd can store. Creating or adopting a session with an unsupported kind can fail
 The build must succeed and return a valid Nix store path before the command copies the system and
 its dependencies. The command runs a dry activation of that copy because the effect depends on what
 the host is running. When the plan stops or restarts `k3s.service`, or the dry activation fails, the
-command warns and activates anyway. The single-node cluster can lose nixie for minutes while k3s
-recovers.
+owner's command warns and activates anyway, and the unattended switch holds. The single-node cluster
+can lose nixie for minutes while k3s recovers.
 
 During a window to change the huge page pool, pass `--stop-ordinary-page-imps` to stop the running
 and sleeping guests that the command finds on ordinary pages before activation reserves the pool.
@@ -84,11 +84,12 @@ restore artifacts. If the system configures a huge page pool, the kernel must re
 many pages. The command reports failed systemd units and nixie advisory failures and can still
 complete when it finds them.
 
-After those checks pass, the command force-updates `deployed/host` on `origin` so the tag can move
-backward in Git history. If a check or the tag push fails, the host can run the new build while the
-tag still points to the previous commit. Check the running system before using the tag to diagnose a
-failed switch. The [guest image retention code](guest-images.md) protects agent images named in the
-tagged configuration and skips unpinning if the initial fetch or read fails.
+After those checks pass, the owner's command moves `deployed/host` on `origin`, and the job moves it
+after the unattended switch, as [The tag](#the-tag) says. The push can move the tag backward in Git
+history. If a check or the tag push fails, the host can run the new build while the tag still points
+to the previous commit. Check the running system before using the tag to diagnose a failed switch.
+The [guest image retention code](guest-images.md) protects agent images named in the tagged
+configuration and skips unpinning if the initial fetch or read fails.
 
 ## The unattended switch
 
@@ -123,17 +124,19 @@ check copies. A test fails when the flake reads a path that the list lacks, and 
 is no input of the `nixos-checks` job in `.github/ci.yml`. The job compares the commit the run
 tested with the commit that `deployed/host` holds. It does nothing when the tag already holds the
 commit. It fails when the tag is no ancestor of the commit, because the owner must say what the host
-runs. Before the apply, `release` holds when the host lacks a host input of the commit, so an apply
-never runs against an older host than the commit needs.
+runs. A held or failed switch fails the job, and GitHub skips `release`. Once the identity is set
+up, `release` also checks the host itself before the apply, and holds when the host lacks a host
+input of the commit, so an apply never runs against an older host than the commit needs.
 
 ### What holds a switch
 
 A held switch exits with status 3 and prints why. It has not touched the system profile, so the host
-keeps what it ran. The job fails before the apply and alerts. `deployed/host` stays behind, so each
-later push runs the checks again over every commit from the tag to its own revision. A hold on what
-those commits change, such as a moved imp pin or a new kernel, holds every later push until the
-owner switches the host by hand. A hold on the host's state, such as too little free space or no SSH
-access, clears on the first push after the owner fixes that state. The switch holds when:
+keeps what it ran. The job fails and alerts, and GitHub skips the `release` job. `deployed/host`
+stays behind, so each later push runs the checks again over every commit from the tag to its own
+revision. A hold on what those commits change, such as a moved imp pin or a new kernel, holds every
+later push until the owner switches the host by hand. A hold on the host's state, such as too little
+free space or no SSH access, clears on the first push after the owner fixes that state. The switch
+holds when:
 
 - the commits since the host's commit move the imp pin, which needs
   [a copy of impd's database](../../runbooks/host-switches.md#prepare-and-switch), or touch the disk

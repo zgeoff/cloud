@@ -42,11 +42,13 @@ To test NixOS on a pushed branch before merging, run
    each [compatibility check](../architecture/deployment/host-switches.md#release-compatibility)
    that fails, and switches anyway.
 
-   When no nixie release accepts both impd majors, merge the nixie bump with the imp bump, and
-   switch the host as soon as the `release` job of the merge's `Main` run starts its apply. The
-   apply waits up to 30 minutes for the new nixie to report ready, and nixie reports ready only once
-   the host runs an impd it accepts. If the apply timed out before the switch, follow the steps for
-   [a failed apply](./prod-apply.md#read-a-run) after the switch.
+   When no nixie release accepts both impd majors, merge the nixie bump with the imp bump. The
+   `switch-host` job of the merge's `Main` run holds the imp pin move, and GitHub skips `release`,
+   so the old nixie keeps running. Switch the host by hand as
+   [Switch a held change](#switch-a-held-change) says, then rerun the run's failed jobs with
+   `gh run rerun <run_id> --failed`. Nixie can't reach impd from the switch until the rerun's apply
+   rolls out the new nixie. The apply waits up to 30 minutes for the new nixie to report ready. If
+   the apply times out, follow the steps for [a failed apply](./prod-apply.md#read-a-run).
 
 4. An imp migration can prevent the previous impd from opening the database. Before an imp change,
    leave the old impd running and run
@@ -103,7 +105,8 @@ To test NixOS on a pushed branch before merging, run
    `bun run ops:host -- 'tail -n 1 /var/lib/host-build-lag/switches'`. When the host records the
    switch's commit, run the push command printed by the switch. Expect
    `git ls-remote origin refs/tags/deployed/host` to show that commit. Otherwise leave the tag on
-   the recorded commit. A force push can overwrite the tag from a later switch.
+   the recorded commit. The printed command is a force push, so it can overwrite the tag from a
+   later switch.
 4. If a switch refused with exit 70, the host records another commit than `deployed/host` held when
    the switch started. A switch ran between that start and the activation, or a runner lost after an
    activation left the tag behind. Compare the host's last recorded commit with the tag as in
