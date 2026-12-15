@@ -1,4 +1,3 @@
-/* oxlint-disable zgeoff/no-abbreviated-names -- the git mirror design names the topology key dir */
 import { expect, test } from 'bun:test';
 import { topologySchema } from './topology-schema.ts';
 
@@ -40,10 +39,10 @@ test('it accepts a complete topology as given', () => {
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
-      workerClusterIP: '10.43.0.80',
+      impClusterIP: '10.43.0.80',
       serverPort: 8090,
+      doorPort: 8092,
       serverNodePort: 30_090,
-      workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
       skillsRoot: '/var/lib/boxxy-skills',
     },
@@ -51,7 +50,7 @@ test('it accepts a complete topology as given', () => {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
       port: 9418,
-      dir: '/var/lib/git-mirror',
+      directory: '/var/lib/git-mirror',
     },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   };
@@ -97,10 +96,10 @@ test('it rejects a key that the schema does not name', () => {
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
-      workerClusterIP: '10.43.0.80',
+      impClusterIP: '10.43.0.80',
       serverPort: 8090,
+      doorPort: 8092,
       serverNodePort: 30_090,
-      workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
       skillsRoot: '/var/lib/boxxy-skills',
     },
@@ -108,7 +107,7 @@ test('it rejects a key that the schema does not name', () => {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
       port: 9418,
-      dir: '/var/lib/git-mirror',
+      directory: '/var/lib/git-mirror',
     },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
@@ -154,10 +153,10 @@ test('it rejects a port outside 1 to 65535', () => {
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
-      workerClusterIP: '10.43.0.80',
+      impClusterIP: '10.43.0.80',
       serverPort: 8090,
+      doorPort: 8092,
       serverNodePort: 30_090,
-      workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
       skillsRoot: '/var/lib/boxxy-skills',
     },
@@ -165,7 +164,7 @@ test('it rejects a port outside 1 to 65535', () => {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
       port: 9418,
-      dir: '/var/lib/git-mirror',
+      directory: '/var/lib/git-mirror',
     },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
@@ -211,10 +210,10 @@ test('it rejects a tag without the tag: prefix', () => {
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
-      workerClusterIP: '10.43.0.80',
+      impClusterIP: '10.43.0.80',
       serverPort: 8090,
+      doorPort: 8092,
       serverNodePort: 30_090,
-      workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
       skillsRoot: '/var/lib/boxxy-skills',
     },
@@ -222,7 +221,7 @@ test('it rejects a tag without the tag: prefix', () => {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
       port: 9418,
-      dir: '/var/lib/git-mirror',
+      directory: '/var/lib/git-mirror',
     },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
@@ -268,10 +267,10 @@ test('it rejects a CIDR without its prefix length', () => {
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
-      workerClusterIP: '10.43.0.80',
+      impClusterIP: '10.43.0.80',
       serverPort: 8090,
+      doorPort: 8092,
       serverNodePort: 30_090,
-      workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
       skillsRoot: '/var/lib/boxxy-skills',
     },
@@ -279,7 +278,7 @@ test('it rejects a CIDR without its prefix length', () => {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
       port: 9418,
-      dir: '/var/lib/git-mirror',
+      directory: '/var/lib/git-mirror',
     },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
@@ -325,10 +324,10 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
     onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
     pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
     boxxy: {
-      workerClusterIP: '10.43.0.80',
+      impClusterIP: '10.43.0.80',
       serverPort: 8090,
+      doorPort: 8092,
       serverNodePort: 30_090,
-      workerPort: 8091,
       brokerHost: 'boxxy.imp.internal',
       skillsRoot: '/var/lib/boxxy-skills',
     },
@@ -336,7 +335,7 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
       port: 9418,
-      dir: '/var/lib/git-mirror',
+      directory: '/var/lib/git-mirror',
     },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });

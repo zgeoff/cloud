@@ -1,4 +1,3 @@
-/* oxlint-disable zgeoff/no-abbreviated-names -- Tailscale's policy file names a grant's sources src */
 import { expect, test } from 'bun:test';
 import { buildStubTailnetFilter } from '../src/test-utils/build-stub-tailnet-filter.ts';
 import { tailnetPolicy } from './tailnet-policy.ts';

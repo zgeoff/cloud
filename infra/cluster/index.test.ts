@@ -420,6 +420,7 @@ test("it refuses boxxy's tailnet hostname without nixie, whose Traefik carries t
             'ghcr.io/zgeoff/cloud-boxxy:0123456@sha256:4444444444444444444444444444444444444444444444444444444444444444',
           tailnetHostname: 'boxxy-api.geoff.cloud',
           repos: ['acme/widgets'],
+          impCallers: [],
         },
         pullCredential: {
           username: 'octo-puller',
@@ -435,6 +436,60 @@ test("it refuses boxxy's tailnet hostname without nixie, whose Traefik carries t
           githubApp: { appID: output('424242'), privateKey: output('app-key') },
           pathsToken: output('paths-token'),
           atcToken: output('atc-token'),
+          pepysToken: output('quay-ingest-token'),
+          noslopApp: {
+            appID: output('737373'),
+            privateKey: output('noslop-key'),
+            installationID: output('818181'),
+          },
+        },
+      },
+      impdTrustDocument: output('{"keys":[]}'),
+      zoneID: output('zone'),
+      kubeconfig: output('kubeconfig-for-tests'),
+    }),
+  ).toThrowWithMessage(
+    Error,
+    'stack config "boxxy.tailnetHostname" needs stack config "nixie": the route goes through nixie\'s Traefik',
+  );
+});
+
+test('it refuses boxxy while impd is off, before any other boxxy check', async () => {
+  const stub = buildStubResourceMocks();
+
+  await runtime.setMocks(stub.mocks, 'geoff-cloud', 'test');
+
+  onTestFinished(() => {
+    stub.release();
+    runtime.resetOptions('', '', -1, '', '', false, '');
+  });
+
+  expect(() =>
+    createCluster(createClusterProvider('k3s', { kubeconfig: output('kubeconfig-for-tests') }), {
+      onePasswordConnect: { credentials: output('{}') },
+      boxxy: {
+        config: {
+          image:
+            'ghcr.io/zgeoff/cloud-boxxy:0123456@sha256:4444444444444444444444444444444444444444444444444444444444444444',
+          tailnetHostname: 'boxxy-api.geoff.cloud',
+          repos: ['acme/widgets'],
+          impCallers: [],
+        },
+        pullCredential: {
+          username: 'octo-puller',
+          token: output('ghp_fake0token0for0tests0only0000000000'),
+        },
+        secrets: {
+          callerTokens: {
+            owner: output('owner-token'),
+            leadAgent: output('lead-agent-token'),
+            deploy: output('deploy-token'),
+          },
+          claudeToken: output('claude-token'),
+          githubApp: { appID: output('424242'), privateKey: output('app-key') },
+          pathsToken: output('paths-token'),
+          atcToken: output('atc-token'),
+          pepysToken: output('quay-ingest-token'),
           noslopApp: {
             appID: output('737373'),
             privateKey: output('noslop-key'),
@@ -445,10 +500,7 @@ test("it refuses boxxy's tailnet hostname without nixie, whose Traefik carries t
       zoneID: output('zone'),
       kubeconfig: output('kubeconfig-for-tests'),
     }),
-  ).toThrowWithMessage(
-    Error,
-    'stack config "boxxy.tailnetHostname" needs stack config "nixie": the route goes through nixie\'s Traefik',
-  );
+  ).toThrow('stack config "impd" must be true while boxxy deploys');
 });
 
 test("it refuses the forwarders' route without nixie, whose Traefik carries the route", async () => {

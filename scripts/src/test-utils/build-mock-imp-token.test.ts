@@ -14,7 +14,6 @@ test('it builds a default imp token', () => {
       'linear-imp-agents',
       'op-connect',
       'pepys-telemetry',
-      'boxxy',
       'boxxy-github-token',
       'codex-chatgpt',
     ],

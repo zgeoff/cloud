@@ -1,3 +1,5 @@
+import { impAuthConfigSchema } from '@zgeoff/boxxy-imp-auth/server';
+import { isRecord } from '@zgeoff/std';
 import type { InstallConfig } from './types.ts';
 
 // Each variable the install reads, the secrets among them.
@@ -13,13 +15,21 @@ const variables = [
   'BOXXY_PATHS_TOKEN',
   'BOXXY_ATC_URL',
   'BOXXY_ATC_TOKEN',
+  'BOXXY_PEPYS_URL',
+  'PEPYS_BOXXY_TOKEN',
   'BOXXY_ATC_SKILLS_ROOT',
   'CLAUDE_CODE_OAUTH_TOKEN',
   'NOSLOP_GITHUB_APP_ID',
   'NOSLOP_GITHUB_APP_PRIVATE_KEY',
   'NOSLOP_GITHUB_APP_INSTALLATION_ID',
+  'BOXXY_IMP_AUDIENCE',
+  'BOXXY_IMP_ISSUERS',
+  'BOXXY_IMP_CALLERS',
   'PATH',
 ] as const;
+
+// The public door's variables, which are both set or both left out.
+const doorVariables = ['BOXXY_DOOR_PUBLIC_URL', 'BOXXY_DOOR_PORT'] as const;
 
 type Variable = (typeof variables)[number];
 
@@ -34,7 +44,14 @@ const repoPattern = /^[\w.-]+\/[\w.-]+$/u;
 export function parseInstallEnv(
   env: Readonly<Record<string, string | undefined>>,
 ): ParsedInstallEnv {
-  const missing = variables.filter((name) => (env[name] ?? '') === '');
+  // the public door's two variables go together: both set turns it on, neither leaves it off, and
+  // one alone is a missing variable
+  const doorVariablesSet = doorVariables.filter((name) => (env[name] ?? '') !== '');
+
+  const doorMissing =
+    doorVariablesSet.length === 1 ? doorVariables.filter((name) => (env[name] ?? '') === '') : [];
+
+  const missing = [...variables.filter((name) => (env[name] ?? '') === ''), ...doorMissing];
 
   if (missing.length > 0) {
     return {
@@ -43,21 +60,37 @@ export function parseInstallEnv(
     };
   }
 
-  const valueOf = (name: Variable): string => env[name] ?? '';
+  const valueOf = (name: Variable | (typeof doorVariables)[number]): string => env[name] ?? '';
   const port = Number(valueOf('BOXXY_PORT'));
   const githubAppID = Number(valueOf('BOXXY_GITHUB_APP_ID'));
   const repos = valueOf('BOXXY_REPOS').split(',');
+  const doorPort = Number(valueOf('BOXXY_DOOR_PORT'));
+  const doorEnabled = doorVariablesSet.length === doorVariables.length;
+  const impIssuers = readTrustDocuments(valueOf('BOXXY_IMP_ISSUERS'));
+
+  const impCallers = impAuthConfigSchema.shape.imps.safeParse(
+    parseJSON(valueOf('BOXXY_IMP_CALLERS')),
+  );
 
   const unreadable = [
     ...(Number.isInteger(port) && port >= 0 && port <= 65_535 ? [] : ['BOXXY_PORT']),
     ...(Number.isInteger(githubAppID) && githubAppID > 0 ? [] : ['BOXXY_GITHUB_APP_ID']),
     ...(repos.every((repo) => repoPattern.test(repo)) ? [] : ['BOXXY_REPOS']),
+    ...(!doorEnabled || (Number.isInteger(doorPort) && doorPort >= 0 && doorPort <= 65_535)
+      ? []
+      : ['BOXXY_DOOR_PORT']),
+    ...(!doorEnabled || isDoorPublicURL(valueOf('BOXXY_DOOR_PUBLIC_URL'))
+      ? []
+      : ['BOXXY_DOOR_PUBLIC_URL']),
+    ...(impIssuers === undefined ? ['BOXXY_IMP_ISSUERS'] : []),
+    ...(impCallers.success ? [] : ['BOXXY_IMP_CALLERS']),
   ];
 
-  if (unreadable.length > 0) {
+  // the two imp checks repeat the list's, so the type check knows both values were read
+  if (unreadable.length > 0 || impIssuers === undefined || !impCallers.success) {
     return {
       kind: 'refused',
-      message: `the boxxy server can't read these variables: ${unreadable.join(', ')}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas`,
+      message: `the boxxy server can't read these variables: ${unreadable.join(', ')}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
     };
   }
 
@@ -75,10 +108,19 @@ export function parseInstallEnv(
       },
       githubApp: { id: githubAppID, privateKey: valueOf('BOXXY_GITHUB_APP_PRIVATE_KEY') },
       pathsToken: valueOf('BOXXY_PATHS_TOKEN'),
+      pepys: { url: valueOf('BOXXY_PEPYS_URL'), token: valueOf('PEPYS_BOXXY_TOKEN') },
       atc: {
         url: valueOf('BOXXY_ATC_URL'),
         token: valueOf('BOXXY_ATC_TOKEN'),
         skillsRoot: valueOf('BOXXY_ATC_SKILLS_ROOT'),
+      },
+      door: doorEnabled
+        ? { publicURL: valueOf('BOXXY_DOOR_PUBLIC_URL'), port: doorPort }
+        : undefined,
+      impDoor: {
+        audience: valueOf('BOXXY_IMP_AUDIENCE'),
+        issuers: impIssuers,
+        imps: impCallers.data,
       },
       claudeToken: valueOf('CLAUDE_CODE_OAUTH_TOKEN'),
       noslopApp: {
@@ -88,4 +130,41 @@ export function parseInstallEnv(
       },
     },
   };
+}
+
+// impd's trust documents, as `impz identity jwks` prints each: a JSON list of one or more objects;
+// the imp door checks each document's keys when it starts
+function readTrustDocuments(value: string): Record<string, unknown>[] | undefined {
+  const parsed = parseJSON(value);
+
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    return undefined;
+  }
+
+  const documents = parsed.filter((document) => isRecord(document));
+
+  return documents.length === parsed.length ? documents : undefined;
+}
+
+// undefined for text that isn't JSON, which no JSON text parses to
+function parseJSON(value: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(value);
+
+    return parsed;
+  } catch {
+    return undefined;
+  }
+}
+
+// The door's public address: an https origin alone, with no path, query, fragment or sign-in.
+// The listener binds 0.0.0.0, where the door refuses an http address, even a loopback one.
+function isDoorPublicURL(value: string): boolean {
+  if (!URL.canParse(value)) {
+    return false;
+  }
+
+  const url = new URL(value);
+
+  return url.protocol === 'https:' && (value === url.origin || value === `${url.origin}/`);
 }

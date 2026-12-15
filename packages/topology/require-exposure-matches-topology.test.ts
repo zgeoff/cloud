@@ -1,4 +1,3 @@
-/* oxlint-disable zgeoff/no-abbreviated-names -- the git mirror design names the topology key dir */
 import { expect, test } from 'bun:test';
 import { requireExposureMatchesTopology } from './require-exposure-matches-topology.ts';
 
@@ -97,10 +96,10 @@ test('it accepts registry ports that equal their constants', () => {
         onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
         pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
         boxxy: {
-          workerClusterIP: '10.43.0.80',
+          impClusterIP: '10.43.0.80',
           serverPort: 8090,
+          doorPort: 8092,
           serverNodePort: 30_090,
-          workerPort: 8091,
           brokerHost: 'boxxy.imp.internal',
           skillsRoot: '/var/lib/boxxy-skills',
         },
@@ -108,7 +107,7 @@ test('it accepts registry ports that equal their constants', () => {
           socket: '/run/git-mirror/rpc.sock',
           address: '169.254.77.1',
           port: 9418,
-          dir: '/var/lib/git-mirror',
+          directory: '/var/lib/git-mirror',
         },
         nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
       },
@@ -211,10 +210,10 @@ test('it names a git-mirror entry whose address differs from its constant', () =
         onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
         pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
         boxxy: {
-          workerClusterIP: '10.43.0.80',
+          impClusterIP: '10.43.0.80',
           serverPort: 8090,
+          doorPort: 8092,
           serverNodePort: 30_090,
-          workerPort: 8091,
           brokerHost: 'boxxy.imp.internal',
           skillsRoot: '/var/lib/boxxy-skills',
         },
@@ -222,7 +221,7 @@ test('it names a git-mirror entry whose address differs from its constant', () =
           socket: '/run/git-mirror/rpc.sock',
           address: '169.254.77.1',
           port: 9418,
-          dir: '/var/lib/git-mirror',
+          directory: '/var/lib/git-mirror',
         },
         nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
       },
@@ -304,10 +303,10 @@ test('it names every registry port that differs from its constant, and a missing
         onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
         pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
         boxxy: {
-          workerClusterIP: '10.43.0.80',
+          impClusterIP: '10.43.0.80',
           serverPort: 8090,
+          doorPort: 8092,
           serverNodePort: 30_090,
-          workerPort: 8091,
           brokerHost: 'boxxy.imp.internal',
           skillsRoot: '/var/lib/boxxy-skills',
         },
@@ -315,7 +314,7 @@ test('it names every registry port that differs from its constant, and a missing
           socket: '/run/git-mirror/rpc.sock',
           address: '169.254.77.1',
           port: 9418,
-          dir: '/var/lib/git-mirror',
+          directory: '/var/lib/git-mirror',
         },
         nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
       },

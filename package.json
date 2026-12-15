@@ -15,8 +15,8 @@
       "workers/*"
     ],
     "catalog": {
-      "@impz/client": "9.0.0-rc",
-      "@impz/testing": "9.0.0-rc",
+      "@impz/client": "9.0.0-rc.1",
+      "@impz/testing": "9.0.0-rc.1",
       "bats": "1.13.0",
       "bats-assert": "2.2.4",
       "bats-support": "0.3.0"
@@ -136,7 +136,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
     "@faker-js/faker": "10.6.0",
-    "@heynixie/contract": "0.163.2",
+    "@heynixie/contract": "0.174.0",
     "@impz/client": "catalog:",
     "@impz/testing": "catalog:",
     "@mswjs/interceptors": "0.45.12",
@@ -148,12 +148,12 @@
     "@zgeoff/bun-test-extended": "0.2.4",
     "@zgeoff/chex": "0.9.5",
     "@zgeoff/cloud-topology": "workspace:*",
-    "@zgeoff/diet": "0.3.10",
+    "@zgeoff/diet": "0.3.13",
     "@zgeoff/format-codemod": "0.4.0",
-    "@zgeoff/oxlint-config": "0.11.4",
+    "@zgeoff/oxlint-config": "0.16.11",
     "@zgeoff/rig": "0.3.17",
     "@zgeoff/std": "0.8.2",
-    "@zgeoff/testing": "0.5.5",
+    "@zgeoff/testing": "0.5.8",
     "bats": "catalog:",
     "bats-assert": "catalog:",
     "bats-support": "catalog:",

@@ -1,6 +1,7 @@
 import type { input } from '@pulumi/kubernetes/types';
 import { topology } from '@zgeoff/cloud-topology';
-import { boxxyLabels, boxxyPort } from './build-boxxy-spec.ts';
+import { boxxyDoorPort, boxxyLabels, boxxyPort } from './build-boxxy-spec.ts';
+import { cloudflaredPeer } from './build-pepys-network-policy-specs.ts';
 
 // one peer with both selectors: as two peers, they would admit every pod of the namespace; nixie's
 // Traefik chart sets the label
@@ -15,7 +16,9 @@ const tailnetPeer: input.networking.v1.NetworkPolicyPeer = {
   ipBlock: { cidr: topology.tailnet.cidr },
 };
 
-export function buildBoxxyNetworkPolicySpec(): input.networking.v1.NetworkPolicySpec {
+export function buildBoxxyNetworkPolicySpec(
+  hasPublicDoor = false,
+): input.networking.v1.NetworkPolicySpec {
   return {
     podSelector: { matchLabels: boxxyLabels },
 
@@ -24,9 +27,15 @@ export function buildBoxxyNetworkPolicySpec(): input.networking.v1.NetworkPolicy
     policyTypes: ['Ingress'],
 
     // nixie's Traefik carries the tailnet route, and k3s binds the NodePort to the tailnet range
-    // only; a port-forward connects on the pod's loopback, which no policy filters
+    // only; a port-forward connects on the pod's loopback, which no policy filters. The host's imp
+    // relay needs no peer: kube-router admits the node's own addresses before any policy.
     ingress: [
       { from: [nixieTraefikPeer, tailnetPeer], ports: [{ protocol: 'TCP', port: boxxyPort }] },
+
+      // the shared tunnel's connector carries the public door, and reaches no other port
+      ...(hasPublicDoor
+        ? [{ from: [cloudflaredPeer], ports: [{ protocol: 'TCP', port: boxxyDoorPort }] }]
+        : []),
     ],
   };
 }

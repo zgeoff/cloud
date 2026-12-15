@@ -21,36 +21,36 @@
     "digest": "sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377"
   },
   "imp-host": {
-    "version": "9.0.0-rc",
-    "digest": "sha256:ce55183fbc295957634e301a719990c45511c06bb18f2394dd827e00a533faa3",
-    "commit": "e4afbfee"
+    "version": "9.0.0-rc.1",
+    "digest": "sha256:b5f608195148faf0227ce0a7e77ae7979ba74379cd42968bd109c9345c16cbe2",
+    "commit": "091d533e"
   },
   "imp-base": {
-    "version": "9.0.0-rc",
-    "digest": "sha256:6cc0bb6ff898c9416f18bfde99f5546a284291af24fb5022bcab35bffc807136"
+    "version": "9.0.0-rc.1",
+    "digest": "sha256:aac59f7a3d4321e69edfec4dff33c2a5972c4355b233b758543bf8e49ccef2c0"
   },
   "imp-pulumi-plugin": {
-    "version": "9.0.0-rc",
-    "sum": "2a016bb841df6ee9aa4c81af616041b5782cbb09670afdbd3d38b8304498ef91"
+    "version": "9.0.0-rc.1",
+    "sum": "f15ed8b66cbbd462015e23f412967ac8f774c034e2fbcf9bea3d498cbab850ac"
   },
   "nixie": {
-    "version": "0.163.2",
-    "digest": "sha256:f98dce9611d82ddf1cfaf368a1df62a894216d3526de0dab347357c0d14185e9"
+    "version": "0.174.0",
+    "digest": "sha256:2b1f8c190fb6c3b5b96359b879edfd806c4a7e1409d2425d3b313690b04d8cc6"
   },
   "nixie-web": {
-    "version": "0.163.2",
-    "digest": "sha256:0bb7c4a4e97c8a3e689700d02bf2e7949c577fb5c6ab3dfa2579897e5b22898f"
+    "version": "0.174.0",
+    "digest": "sha256:d04eba2cb6755a96af134fe57e237b973065494c04e09259c5b03c1fbc2c676f"
   },
   "nixie-backup": {
-    "version": "0.163.2",
-    "digest": "sha256:7e62fbf6d77656b7ff79d0dde5655bacab57f8425e5580af00afa3eb155d821a"
+    "version": "0.174.0",
+    "digest": "sha256:58989af68e29820f360c1edfc7b7553be1f46029758654e185b58e3ac73f5a4d"
   },
   "nixie-contract": {
-    "version": "0.163.2"
+    "version": "0.174.0"
   },
   "pepys-host": {
-    "version": "0.4.6",
-    "sum": "9e69f84d1a8b6e74273cae9a22e56478dc8aa6bf342d8d5974d211e82b88f85f"
+    "version": "0.5.3",
+    "sum": "3bcdde4b39c4f11d9d67d15befcbc05bd08057f5d26896a3f1fa9c4b6c8b8987"
   },
   "boxxy-cli": {
     "version": "0.3.14",
@@ -69,15 +69,15 @@
     "sum": "5723c51c71532ed4b14f842a1378b1662ec893164613f639aa61a6bdb13248e9"
   },
   "files-image": {
-    "tag": "ef3596446b069db323339ec890715167127005a8",
-    "digest": "sha256:9d8c4f909cf981211a4ebd29333dd028e0cbeefe3944ef5bc77a74fb97b5f45d"
+    "tag": "d5ab4714c221ea4dd6cad1fda78b0ca3e79821b5",
+    "digest": "sha256:57c554d928bf9beed7cad6b1803ec849674eb1d3fb018529b5c9328febe3573f"
   },
   "pepys-image": {
-    "tag": "0.4.6-93ad9e02b6ea",
-    "digest": "sha256:3a65480dcd70112d420f902260ba5be6e77734ad22c42e74ea50357dd6359499"
+    "tag": "0.5.3-6b0ddb116137",
+    "digest": "sha256:59e7c0f27d90d5a45f4cace11c0be927f4585ca3cbd3a7f11ab9c6b67471eede"
   },
   "boxxy-image": {
-    "tag": "bb8453b27ec51d0a5ffad5b547c9bd3fe8652020",
-    "digest": "sha256:7670dbb383d66692476ee8b8a787b83fa49e48682e65b08f972528f0a022e5f4"
+    "tag": "91fbee8337dfc085c8db82247469e7288aab282d",
+    "digest": "sha256:4a6e40581a4bf1dcc145b68cd82cb8e68d20dd875c411f16ad70d667451a39c2"
   }
 }

@@ -148,7 +148,7 @@ in
 
     directory = lib.mkOption {
       type = lib.types.str;
-      default = topology.gitMirror.dir;
+      default = topology.gitMirror.directory;
       description = "The mountpoint of the mirrors' dataset.";
     };
 

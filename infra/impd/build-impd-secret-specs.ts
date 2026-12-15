@@ -2,11 +2,16 @@ import type { SecretArgs } from '@impz/pulumi';
 import type { Exposure, Topology } from '@zgeoff/cloud-topology';
 import type { ImpdInputs, ImpdSecretName } from '../inputs/index.ts';
 import { getExposurePort } from '../shared/get-exposure-port.ts';
+import type { ImpdResourceOrigin } from './build-impd-resource-options.ts';
 
 interface ImpdSecretSpec {
   readonly name: ImpdSecretName;
   readonly args: SecretArgs;
+  readonly origin: ImpdResourceOrigin;
 }
+
+// the secrets the program created in impd; it adopted every other one from impd
+const createdSecrets: ReadonlySet<ImpdSecretName> = new Set(['boxxy-imp-door']);
 
 // Each binding matches the one impd holds, rule for rule: a change to any field, an upstream's port
 // included, rebinds the secret, which deletes its grants on every imp outside the program.
@@ -20,10 +25,12 @@ export function buildImpdSecretSpecs(
     `http://${topology.podman.bridgeAddress}:${getExposurePort(exposure, entry)}`;
 
   const bindings: readonly (readonly [ImpdSecretName, SecretArgs['binding']])[] = [
+    // The value is a filler bearer that no caller holds, and the server ignores it: only the
+    // imp-identity header the broker adds names the imp.
     [
-      'boxxy',
-      buildBearerBinding('boxxy.imp.internal', {
-        upstream: relayURL('boxxy-worker-relay'),
+      'boxxy-imp-door',
+      buildBearerBinding(topology.boxxy.brokerHost, {
+        upstream: relayURL('boxxy-imp-relay'),
         identity: true,
       }),
     ],
@@ -52,6 +59,7 @@ export function buildImpdSecretSpecs(
   return bindings.map(([name, binding]) => ({
     name,
     args: { name, value: values[name], binding },
+    origin: createdSecrets.has(name) ? 'created' : 'adopted',
   }));
 }
 

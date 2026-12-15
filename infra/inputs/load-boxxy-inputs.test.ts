@@ -29,6 +29,7 @@ function setupTest() {
     BOXXY_GITHUB_APP_ID: '424242',
     BOXXY_GITHUB_APP_PRIVATE_KEY: appKey,
     BOXXY_GITHUB_TOKEN: 'paths-token-for-tests',
+    PEPYS_BOXXY_TOKEN: 'quay-ingest-token',
     BOXXY_ATC_TOKEN: 'atc-token-for-tests',
     NOSLOP_GITHUB_APP_ID: '737373',
     NOSLOP_GITHUB_APP_PRIVATE_KEY: 'noslop-key-for-tests',
@@ -86,6 +87,7 @@ test('it returns the config, the pull credential and every secret by its use whe
       secrets.githubApp.privateKey,
       secrets.pathsToken,
       secrets.atcToken,
+      secrets.pepysToken,
       secrets.noslopApp.appID,
       secrets.noslopApp.privateKey,
       secrets.noslopApp.installationID,
@@ -101,7 +103,7 @@ test('it returns the config, the pull credential and every secret by its use whe
     backup: inputs.boxxy.backup,
     values,
   }).toStrictEqual({
-    config: ctx.boxxy,
+    config: { ...ctx.boxxy, impCallers: [] },
     username: 'octo-puller',
     backup: undefined,
     values: [
@@ -113,6 +115,7 @@ test('it returns the config, the pull credential and every secret by its use whe
       { value: ctx.appKey, isSecret: true },
       { value: 'paths-token-for-tests', isSecret: true },
       { value: 'atc-token-for-tests', isSecret: true },
+      { value: 'quay-ingest-token', isSecret: true },
       { value: '737373', isSecret: true },
       { value: 'noslop-key-for-tests', isSecret: true },
       { value: '818181', isSecret: true },
@@ -129,6 +132,7 @@ test.each([
   'BOXXY_GITHUB_APP_PRIVATE_KEY',
   'BOXXY_GITHUB_TOKEN',
   'BOXXY_ATC_TOKEN',
+  'PEPYS_BOXXY_TOKEN',
   'NOSLOP_GITHUB_APP_ID',
   'NOSLOP_GITHUB_APP_PRIVATE_KEY',
   'NOSLOP_GITHUB_APP_INSTALLATION_ID',
@@ -200,6 +204,54 @@ test('it refuses a tailnet host name that the exposure registry does not keep on
   );
 });
 
+test('it reads the public door hostname, and leaves the door out while it is unset', () => {
+  const ctx = setupTest();
+  const publicDoor = { hostname: 'boxxy.geoff.cloud' };
+
+  const open = loadBoxxyInputs(
+    buildStubConfig({ boxxy: JSON.stringify({ ...ctx.boxxy, publicDoor }) }),
+    ctx.env,
+    undefined,
+  );
+
+  const closed = loadBoxxyInputs(
+    buildStubConfig({ boxxy: JSON.stringify(ctx.boxxy) }),
+    ctx.env,
+    undefined,
+  );
+
+  expect({
+    open: open.boxxy?.config.publicDoor,
+    closed: closed.boxxy?.config.publicDoor,
+  }).toStrictEqual({ open: publicDoor, closed: undefined });
+});
+
+test.each([
+  ['names a host outside geoff.cloud', 'boxxy.example.com'],
+  ['names no host', undefined],
+])('it refuses a public door that %s', (_reason: string, hostname: string | undefined) => {
+  const ctx = setupTest();
+  const boxxy = { ...ctx.boxxy, publicDoor: { hostname } };
+
+  expect(() =>
+    loadBoxxyInputs(buildStubConfig({ boxxy: JSON.stringify(boxxy) }), ctx.env, undefined),
+  ).toThrow('stack config "boxxy.publicDoor.hostname" must name a host under geoff.cloud');
+});
+
+test.each([
+  ["the server's tailnet name", 'boxxy-api.geoff.cloud'],
+  ["the file drop's name", 'files.geoff.cloud'],
+])('it refuses a public door on %s', (_reason: string, hostname: string) => {
+  const ctx = setupTest();
+  const boxxy = { ...ctx.boxxy, publicDoor: { hostname } };
+
+  expect(() =>
+    loadBoxxyInputs(buildStubConfig({ boxxy: JSON.stringify(boxxy) }), ctx.env, undefined),
+  ).toThrow(
+    `stack config "boxxy.publicDoor.hostname" needs the boxxy-door tunnel-hostname entry for ${hostname} in packages/topology/exposure.json`,
+  );
+});
+
 test('it refuses a repo that is not owner/name', () => {
   const ctx = setupTest();
   const boxxy = { ...ctx.boxxy, repos: ['widgets'] };
@@ -207,6 +259,72 @@ test('it refuses a repo that is not owner/name', () => {
   expect(() =>
     loadBoxxyInputs(buildStubConfig({ boxxy: JSON.stringify(boxxy) }), ctx.env, undefined),
   ).toThrow('a repo as owner/name');
+});
+
+test('it reads each imp the imp door names', () => {
+  const ctx = setupTest();
+  const impCallers = [{ issuer: 'imp-host-a', id: 'imp-0001', caller: 'lead-agent' }];
+  const boxxy = { ...ctx.boxxy, impCallers };
+
+  const inputs = loadBoxxyInputs(
+    buildStubConfig({ boxxy: JSON.stringify(boxxy) }),
+    ctx.env,
+    undefined,
+  );
+
+  expect(inputs.boxxy?.config.impCallers).toStrictEqual(impCallers);
+});
+
+test.each([
+  [
+    'an imp mapped to owner',
+    { issuer: 'imp-host-a', id: 'imp-0001', caller: 'owner' },
+    'stack config "boxxy.impCallers.0.caller" never names owner: only the owner token and a passkey sign-in act as owner',
+  ],
+  [
+    'an imp with no id',
+    { issuer: 'imp-host-a', caller: 'lead-agent' },
+    'stack config "boxxy.impCallers.0.id"',
+  ],
+  [
+    'an imp with no issuer',
+    { id: 'imp-0001', caller: 'lead-agent' },
+    'stack config "boxxy.impCallers.0.issuer"',
+  ],
+  [
+    'an imp listed by its name',
+    {
+      issuer: 'imp-host-a',
+      id: 'imp-0001',
+      name: 'lead',
+      caller: 'lead-agent',
+    },
+    'name',
+  ],
+])('it refuses %s in the imp list, naming the field', (_, entry, message) => {
+  const ctx = setupTest();
+  const boxxy = { ...ctx.boxxy, impCallers: [entry] };
+
+  expect(() =>
+    loadBoxxyInputs(buildStubConfig({ boxxy: JSON.stringify(boxxy) }), ctx.env, undefined),
+  ).toThrow(message);
+});
+
+test('it refuses an imp listed twice, naming the second entry', () => {
+  const ctx = setupTest();
+
+  const impCallers = [
+    { issuer: 'imp-host-a', id: 'imp-0001', caller: 'lead-agent' },
+    { issuer: 'imp-host-a', id: 'imp-0001', caller: 'build-agent' },
+  ];
+
+  const boxxy = { ...ctx.boxxy, impCallers };
+
+  expect(() =>
+    loadBoxxyInputs(buildStubConfig({ boxxy: JSON.stringify(boxxy) }), ctx.env, undefined),
+  ).toThrow(
+    'stack config "boxxy.impCallers.1" lists the imp imp-host-a/imp-0001 twice; give each imp one entry',
+  );
 });
 
 test("it refuses a key of v1's configuration, which the server no longer takes", () => {

@@ -220,9 +220,10 @@ in
       ];
 
   # Services for imps, relayed from podman0 to each Service's pinned ClusterIP: 1Password Connect,
-  # pepys ingest for the sessions' telemetry, and the boxxy worker Service. The module admits
-  # podman0's subnet to each relay in cloud_host and opens its port on podman0. kube-router admits
-  # the node's own addresses before any network policy, so a relay needs no policy of its own.
+  # pepys ingest for the sessions' telemetry, and the boxxy server's /rpc for hq's imp door. The
+  # module admits podman0's subnet to each relay in cloud_host and opens its port on podman0.
+  # kube-router admits the node's own addresses before any network policy, so a relay needs no
+  # policy of its own.
   services.bridge-relays =
     let
       relay = name: target: {
@@ -240,7 +241,7 @@ in
           label = "the Connect relay";
         };
       pepys-ingest-relay = relay "pepys-ingest-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
-      boxxy-worker-relay = relay "boxxy-worker-relay" "${topology.boxxy.workerClusterIP}:${toString topology.boxxy.workerPort}";
+      boxxy-imp-relay = relay "boxxy-imp-relay" "${topology.boxxy.impClusterIP}:${toString topology.boxxy.serverPort}";
     };
 
   services.openssh = {
@@ -286,7 +287,7 @@ in
     backupPasswordFile = "/var/lib/imp-host/secrets/backup-password";
     # pinned by digest: the module's default names only its release's tag, which a later push
     # could move
-    image = "ghcr.io/zgeoff/imp-host:9.0.0-rc@sha256:ce55183fbc295957634e301a719990c45511c06bb18f2394dd827e00a533faa3";
+    image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.1@sha256:b5f608195148faf0227ce0a7e77ae7979ba74379cd42968bd109c9345c16cbe2";
     # the module's default ("imp") is taken in the tailnet
     settings.IMP_TAILSCALE_HOSTNAME = topology.tailnet.nodes.imp.hostname;
     # the git mirror's git daemon port, which imps reach in imp-host's network
@@ -571,11 +572,6 @@ in
         CLOUD_FILES_URL = "https://${filesExposure.hostname}/api/files";
         CLOUD_FILES_TOKEN_REF = "op://imp/files-upload-token/credential";
       };
-      # the plug-in folder in the agent image that a boxxy session's hooks run from
-      boxxyPluginArgs = [
-        "--plugin-dir"
-        "/opt/boxxy/hook-plugin"
-      ];
     in
     {
       enable = true;
@@ -633,7 +629,7 @@ in
           kind = "github";
         };
         # the read-only clone token, with Contents: read and Pull requests: read on the boxxy repos:
-        # the boxxy-review agent alone selects it
+        # the boxxy-read agent alone selects it
         github-review = {
           secret = "boxxy-github-token";
           kind = "github";
@@ -675,15 +671,6 @@ in
           header = "authorization";
           scheme = "bearer";
         };
-        # the boxxy server's worker listener, through the host's relay. The broker adds the worker
-        # token and the imp identity token; the boxxy CLI in the session reads BOXXY_URL.
-        boxxy = {
-          secret = "boxxy";
-          host = topology.boxxy.brokerHost;
-          header = "authorization";
-          scheme = "bearer";
-          env.BOXXY_URL = "https://${topology.boxxy.brokerHost}";
-        };
       };
       agents = {
         claude = {
@@ -693,34 +680,10 @@ in
           settings = noArtifactSettings;
           env = claudeEnv;
         };
-        # a worker session of the boxxy server (docs/architecture/compute/coding-sessions.md#agent-profiles-and-launch): a Claude
-        # session with the boxxy profile beside the claude entry's, and the boxxy CLI's hook
-        # plug-in, which the agent image holds. A stock entry's auth takes no args (only a gateway
-        # entry's does), so the plug-in goes in the entry's args, which apply on an imp.
-        boxxy = {
-          kind = "claude";
-          args = boxxyPluginArgs;
-          auth = claudeAuth // {
-            profiles = claudeProfiles ++ [
-              "boxxy"
-              "codex"
-            ];
-          };
-          # a worker image has no git config, so a build session's commit fails without these:
-          # the session commits as the owner's GitHub login
-          settings = noArtifactSettings;
-          env = claudeEnv // {
-            GIT_AUTHOR_NAME = "zgeoff";
-            GIT_AUTHOR_EMAIL = "3013783+zgeoff@users.noreply.github.com";
-            GIT_COMMITTER_NAME = "zgeoff";
-            GIT_COMMITTER_EMAIL = "3013783+zgeoff@users.noreply.github.com";
-          };
-        };
         # the agents that hq's recipes run on the boxxy server's atc plug-in: triage runs as
-        # boxxy-read and every other agent recipe as boxxy-build. Neither takes the boxxy profile,
-        # which reaches the old server's worker listener, and neither takes the hook plug-in args,
-        # which post to it. boxxy-build pushes its branch and opens the pull request through the
-        # github profile; boxxy-read swaps it for the read-only github-review profile.
+        # boxxy-read and every other agent recipe as boxxy-build. boxxy-build pushes its branch and
+        # opens the pull request through the github profile; boxxy-read swaps it for the read-only
+        # github-review profile.
         boxxy-build = {
           kind = "claude";
           auth = claudeAuth // {
@@ -747,23 +710,6 @@ in
           };
           settings = noArtifactSettings;
           env = claudeEnv;
-        };
-        # a review session of the boxxy server: it runs noslop's command on the pull request and
-        # sends the result as its close-out. It alone takes github-review, the read-only clone
-        # token, which noslop reads as GH_TOKEN, and no other GitHub profile; the server's
-        # spawn.agents scopes it to the review phase, so the rules load only when review recipes
-        # alone name it.
-        boxxy-review = {
-          kind = "claude";
-          args = boxxyPluginArgs;
-          auth.profiles = [
-            "claude"
-            "github-review"
-            "pepys-telemetry"
-            "boxxy"
-          ];
-          settings = noArtifactSettings;
-          env = noArtifactEnv;
         };
         # a Codex session signs in with the ChatGPT subscription through the codex profile, and
         # sends its log records to pepys through the pepys-telemetry profile
@@ -842,7 +788,7 @@ in
       };
     };
     # the imp-base release that images/agent/Dockerfile builds on; the imp release pin moves both
-    impRegistryImage = "ghcr.io/zgeoff/imp-base:9.0.0-rc@sha256:6cc0bb6ff898c9416f18bfde99f5546a284291af24fb5022bcab35bffc807136";
+    impRegistryImage = "ghcr.io/zgeoff/imp-base:9.0.0-rc.1@sha256:aac59f7a3d4321e69edfec4dff33c2a5972c4355b233b758543bf8e49ccef2c0";
     webhookSecretFile = "/var/lib/tank-cloud/host-secrets/preview/webhook-secret";
     githubAppClientIDFile = "/var/lib/tank-cloud/host-secrets/preview/github-app-client-id";
     githubAppKeyFile = "/var/lib/tank-cloud/host-secrets/preview/github-app-key";
@@ -904,7 +850,6 @@ in
         cached_input = 0.2;
         output = 20;
       };
-      # Opus 4.6 and Opus 4.5 share one price row
       opus4 = {
         input = 5;
         cache_write = 6.25;
@@ -983,7 +928,6 @@ in
         fable-5-1 = anthropic "claude-fable-5-1" fable51;
         opus-5-5 = anthropic "claude-opus-5-5" opus55;
         opus-4-6 = anthropic "claude-opus-4-6" opus4;
-        opus-4-5 = anthropic "claude-opus-4-5" opus4;
         sonnet-5-5 = anthropic "claude-sonnet-5-5" sonnet55;
         # no role uses it: nixie has no checker role, and its config lists no profile of this ID
         sonnet-5-5-high = anthropic "claude-sonnet-5-5" sonnet55;
@@ -1077,6 +1021,21 @@ in
             output = 60;
           };
         };
+        gpt-6-3-astra = openrouter "openai/gpt-6.3-astra" "openai" {
+          input = 8;
+          cache_write = 10;
+          cache_write_1h = 10;
+          cached_input = 0.4;
+          output = 40;
+          long_prompt = {
+            over_tokens = 272000;
+            input = 16;
+            cache_write = 20;
+            cache_write_1h = 20;
+            cached_input = 0.8;
+            output = 60;
+          };
+        };
         gemini-4-hydrogen = openrouter "google/gemini-4-hydrogen" "google-vertex/global" {
           input = 1.5;
           cache_write = 1.5833333333333333;
@@ -1106,13 +1065,6 @@ in
               month = 200;
             };
           };
-        hy4 = openrouter "tencent/hy4" "deepinfra/fp4" {
-          input = 0.834;
-          cache_write = 0.834;
-          cache_write_1h = 0.834;
-          cached_input = 0.042;
-          output = 2.501;
-        };
         # the Codex tasks' plan route (docs/runbooks/model-gateway.md#add-the-chatgpt-plan-route):
         # the gateway holds the owner's ChatGPT plan login and sets its access token on each request,
         # so neither nixie nor a sandbox holds a plan token. The prices and the largest output are

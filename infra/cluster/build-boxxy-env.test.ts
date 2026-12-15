@@ -2,7 +2,10 @@ import { expect, test } from 'bun:test';
 import { output } from '@pulumi/pulumi';
 import { buildBoxxyEnv } from './build-boxxy-env.ts';
 
-test('it names each variable the server install reads, with the repos joined by commas', () => {
+test.each([
+  { active: true, url: 'http://pepys-ingest.pepys.svc.cluster.local:8080' },
+  { active: false, url: 'disabled' },
+])('it sets the Pepys destination to $url and supplies the other server inputs', (row) => {
   const owner = output('owner-token');
   const leadAgent = output('lead-agent-token');
   const deploy = output('deploy-token');
@@ -10,26 +13,32 @@ test('it names each variable the server install reads, with the repos joined by 
   const appID = output('424242');
   const privateKey = output('app-key');
   const pathsToken = output('paths-token');
+  const pepysToken = output('quay-ingest-token');
   const atcToken = output('atc-token');
   const noslopID = output('737373');
   const noslopKey = output('noslop-key');
   const installationID = output('818181');
 
-  const env = buildBoxxyEnv({
-    config: {
-      image: 'ghcr.io/zgeoff/cloud-boxxy:0123456@sha256:abc',
-      tailnetHostname: 'boxxy-api.geoff.cloud',
-      repos: ['acme/widgets', 'acme/gadgets'],
+  const env = buildBoxxyEnv(
+    {
+      config: {
+        image: 'ghcr.io/zgeoff/cloud-boxxy:0123456@sha256:abc',
+        tailnetHostname: 'boxxy-api.geoff.cloud',
+        repos: ['acme/widgets', 'acme/gadgets'],
+        impCallers: [],
+      },
+      secrets: {
+        callerTokens: { owner, leadAgent, deploy },
+        claudeToken,
+        githubApp: { appID, privateKey },
+        pathsToken,
+        atcToken,
+        pepysToken,
+        noslopApp: { appID: noslopID, privateKey: noslopKey, installationID },
+      },
     },
-    secrets: {
-      callerTokens: { owner, leadAgent, deploy },
-      claudeToken,
-      githubApp: { appID, privateKey },
-      pathsToken,
-      atcToken,
-      noslopApp: { appID: noslopID, privateKey: noslopKey, installationID },
-    },
-  });
+    row.active,
+  );
 
   expect(env).toStrictEqual({
     BOXXY_REPOS: 'acme/widgets,acme/gadgets',
@@ -39,10 +48,43 @@ test('it names each variable the server install reads, with the repos joined by 
     BOXXY_GITHUB_APP_ID: appID,
     BOXXY_GITHUB_APP_PRIVATE_KEY: privateKey,
     BOXXY_PATHS_TOKEN: pathsToken,
+    BOXXY_PEPYS_URL: row.url,
+    PEPYS_BOXXY_TOKEN: pepysToken,
     BOXXY_ATC_TOKEN: atcToken,
     CLAUDE_CODE_OAUTH_TOKEN: claudeToken,
     NOSLOP_GITHUB_APP_ID: noslopID,
     NOSLOP_GITHUB_APP_PRIVATE_KEY: noslopKey,
     NOSLOP_GITHUB_APP_INSTALLATION_ID: installationID,
   });
+});
+
+test('it sets the public door variables when stack config boxxy.publicDoor is set, and none when it is unset', () => {
+  const secrets = {
+    callerTokens: { owner: output('o'), leadAgent: output('l'), deploy: output('d') },
+    claudeToken: output('c'),
+    githubApp: { appID: output('1'), privateKey: output('k') },
+    pathsToken: output('p'),
+    atcToken: output('a'),
+    pepysToken: output('q'),
+    noslopApp: { appID: output('2'), privateKey: output('nk'), installationID: output('3') },
+  };
+
+  const base = {
+    image: 'ghcr.io/zgeoff/cloud-boxxy:0123456@sha256:abc',
+    tailnetHostname: 'boxxy-api.geoff.cloud',
+    repos: ['acme/widgets'],
+    impCallers: [],
+  };
+
+  const open = buildBoxxyEnv(
+    { config: { ...base, publicDoor: { hostname: 'boxxy.geoff.cloud' } }, secrets },
+    false,
+  );
+
+  const closed = buildBoxxyEnv({ config: base, secrets }, false);
+
+  expect({
+    open: [open['BOXXY_DOOR_PUBLIC_URL'], open['BOXXY_DOOR_PORT']],
+    closed: Object.keys(closed).filter((name) => name.startsWith('BOXXY_DOOR_')),
+  }).toStrictEqual({ open: ['https://boxxy.geoff.cloud', '8092'], closed: [] });
 });

@@ -17,6 +17,7 @@ import { buildPepysForwarderIngress } from './build-pepys-forwarder-ingress.ts';
 import { buildPepysTailnetIngressSpec } from './build-pepys-tailnet-ingress-spec.ts';
 import { createATCGateway } from './create-atc-gateway.ts';
 import { createBoxxy } from './create-boxxy.ts';
+import type { BoxxyDoorRoute } from './create-boxxy.ts';
 import type { FilesRoute } from './create-files.ts';
 import { createFiles } from './create-files.ts';
 import { createNixie } from './create-nixie.ts';
@@ -47,7 +48,7 @@ interface ClusterInputs {
   readonly pepys?: PepysInputs;
   readonly boxxy?: BoxxyInputs;
 
-  // impd's identity trust document, which pepys trusts: required while it deploys
+  // impd's identity trust document, which pepys and boxxy trust: required while either deploys
   readonly impdTrustDocument?: Output<string>;
 
   // geoff.cloud's zone, for nixie's DNS record
@@ -77,6 +78,9 @@ interface ClusterOutputs {
 
   // the boxxy server's /rpc on the host's tailnet address, through nixie's Traefik
   readonly boxxyTailnetURL?: Output<string>;
+
+  // the boxxy server's public door, set while stack config "boxxy.publicDoor" is set
+  readonly boxxyDoorRoute?: BoxxyDoorRoute;
 }
 
 export function createCluster(cluster: Provider, inputs: ClusterInputs): ClusterOutputs {
@@ -85,6 +89,11 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
     inputs.pepys === undefined
       ? undefined
       : requireImpdTrustDocument('pepys', inputs.impdTrustDocument);
+
+  const boxxyTrust =
+    inputs.boxxy === undefined
+      ? undefined
+      : requireImpdTrustDocument('boxxy', inputs.impdTrustDocument);
 
   createK3sNamespacePatches(cluster);
   createK3sNamespaceEgressDenies(cluster);
@@ -155,10 +164,19 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
             }),
         });
 
+  const release = /:(?<version>\d+\.\d+\.\d+)-[\da-f]+@/u.exec(inputs.pepys?.config.image ?? '')
+    ?.groups?.['version'];
+
+  const receiver =
+    release !== undefined && Bun.semver.satisfies(release, '>=0.5.0') ? pepys?.ingest : undefined;
+
   const boxxy =
-    inputs.boxxy === undefined || nixie === undefined
+    inputs.boxxy === undefined || nixie === undefined || boxxyTrust === undefined
       ? undefined
-      : createBoxxy(cluster, inputs.boxxy, nixie.tailnetRoutes);
+      : createBoxxy(cluster, inputs.boxxy, nixie.tailnetRoutes, {
+          ingest: receiver,
+          impdTrustDocument: boxxyTrust,
+        });
 
   return {
     onePasswordConnectServiceURL: connect.serviceURL,
@@ -168,6 +186,7 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
     ...(pepysTailnetURL === undefined ? {} : { pepysTailnetURL }),
     ...(pepysForwarderURL === undefined ? {} : { pepysForwarderURL }),
     ...(boxxy === undefined ? {} : { boxxyTailnetURL: boxxy.tailnetURL }),
+    ...(boxxy?.doorRoute === undefined ? {} : { boxxyDoorRoute: boxxy.doorRoute }),
     ...(nixie === undefined ? {} : { nixieURL: nixie.url, nixieReadinessURL }),
     ...(gateway === undefined ? {} : buildATCGatewayRouteOutputs(gateway)),
   };

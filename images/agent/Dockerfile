@@ -11,7 +11,7 @@
 
 # imp-base, pinned to the multi-arch index digest. Check a bump with:
 #   gh attestation verify oci://ghcr.io/zgeoff/imp-base:X.Y.Z --repo zgeoff/impz
-FROM ghcr.io/zgeoff/imp-base:9.0.0-rc@sha256:6cc0bb6ff898c9416f18bfde99f5546a284291af24fb5022bcab35bffc807136
+FROM ghcr.io/zgeoff/imp-base:9.0.0-rc.1@sha256:aac59f7a3d4321e69edfec4dff33c2a5972c4355b233b758543bf8e49ccef2c0
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -98,8 +98,8 @@ RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/atc \
 
 # boxxy's compiled linux-x64 CLI and its Claude Code hook plug-in. The plug-in's
 # hooks run `boxxy hook ...`, so the CLI sits on PATH. Only a session that passes
-# --plugin-dir /opt/boxxy/hook-plugin loads the plug-in: atc's `boxxy` agent
-# entry does, and no managed setting does, so other sessions never run its hooks.
+# --plugin-dir /opt/boxxy/hook-plugin loads the plug-in. No atc daemon agent and
+# no managed setting passes it now, so no session runs its hooks.
 # The sums are the two assets' lines in the release's SHA256SUMS:
 #   gh release download "@boxxy/cli@$VERSION" -R zgeoff/boxxy
 #   sha256sum -c SHA256SUMS

@@ -7,19 +7,44 @@ restic to a `boxxy` repository in R2. Set the stack config `boxxy` to deploy the
 unset, the server stays out of the cluster. See [traffic](../architecture/network/traffic.md) for
 its routes, [identity and credentials](../architecture/network/identity-and-credentials.md) for its
 callers, and [backup and recovery](../architecture/data/backup-and-recovery.md) for its backup.
+Follow this runbook to deploy, sign in to, upgrade, back up or restore the server.
 
 ## How the server runs
 
 `deploy/boxxy/` is the install: a package with its own lockfile that runs `@boxxy/server` as a
 library, with the SQLite store at `/data/store.db`, the bundler, the built-in plug-ins
 `worker-agent-sdk`, `worker-process`, `github`, `reporter-jsonl` and `sink-jsonl`, and hq's plug-ins
-`@zgeoff/boxxy-atc`, `@zgeoff/boxxy-noslop` and `@zgeoff/boxxy-paths`. It refuses to start, naming
-each variable, when one it needs is missing, before it writes anything to the volume. The server
-accepts drafts, as well as versions that arrive through `versions.put`. Each version's evaluator,
-including a draft's, runs in a bubblewrap sandbox that the install passes to the server. In the
-sandbox, the evaluator has no network and sees only a fresh `/proc`, `/dev`, an empty `/tmp`, and
-read-only `/usr`, the Bun runtime and `/opt/boxxy`. Keep secrets out of those folders, because a
-draft can read every file the sandbox binds.
+`@zgeoff/boxxy-atc`, `@zgeoff/boxxy-noslop`, `@zgeoff/boxxy-paths` and `@zgeoff/boxxy-pepys`. It
+refuses to start, naming each variable, when one it needs is missing, before it writes anything to
+the volume. The server accepts drafts, as well as versions that arrive through `versions.put`. Each
+version's evaluator, including a draft's, runs in a bubblewrap sandbox that the install passes to
+the server. In the sandbox, the evaluator has no network and sees only a fresh `/proc`, `/dev`, an
+empty `/tmp`, and read-only `/usr`, the Bun runtime and `/opt/boxxy`. Keep secrets out of those
+folders, because a draft can read every file the sandbox binds.
+
+While stack config `boxxy.publicDoor` is set, the install also serves the server's MCP tools on a
+public door at `https://boxxy.geoff.cloud/mcp`, for the owner's Claude Code. Every MCP call there
+needs a scoped token that the door issued. In the `boxxy-env` Secret, set `BOXXY_DOOR_PUBLIC_URL`, a
+bare https origin with no path, and `BOXXY_DOOR_PORT` together, or set neither: the install refuses
+to start, naming the other, when only one is set. The door, `@boxxy/auth-oauth`'s OAuth server on
+that port, keeps its database on the boxxy volume at `/data/door/mcp-auth.db`, which the nightly
+backup leaves out, so a restore never rolls back a passkey or a revocation. The door lifts the idle
+timeout on `/mcp` requests, so a long tool call finishes.
+
+The shared tunnel reaches the door through the `boxxy-door` Service. It passes `/mcp`, the OAuth
+token and revoke paths and the `.well-known` metadata straight through, and puts the browser sign-in
+pages behind the owner-only Cloudflare Access application. The server runs each call through its
+middleware in this order: the owner, lead and deploy token check, then
+[hq's imp door](./boxxy-imp-door.md), which names each imp that stack config `boxxy.impCallers`
+lists, then hq's passkey middleware, which names a passkey sign-in `owner`, then the door's
+middleware. A restart ends the sign-ins in progress: start those again. A lost volume loses the
+door's clients, passkeys and grants: [sign in again](#sign-in-from-claude-code).
+
+Check the Pepys sink after a deploy. The server sends committed facts to the cluster ingest service
+at `BOXXY_PEPYS_URL`. Set `PEPYS_BOXXY_TOKEN` from `boxxy-pepys-ingest` in both vaults. Keep the
+JSONL sink for local history. If the server reports a refused sink or batch, check the ingest
+release and credentials before restarting the sender. See
+[the event log](../architecture/data/event-ingest-and-queries.md#boxxy-facts).
 
 The server keeps its live version in memory only. The install keeps the input of the last passing
 `versions.put` in `/data/live-put.json` and puts it again at each start, so a restart or a new image
@@ -71,30 +96,28 @@ bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/lib /lib
 unshare -rn true
 ```
 
-The first boxxy server's worker path stays until a later change removes it, and the server here
-never uses it. That path is the host's `boxxy-worker-relay`, impd's `boxxy` secret, the
-`boxxy-worker-token` item, and the cloud daemon's `boxxy` and `boxxy-review` agents. The
-`service:boxxy` principal serves the atc plug-in.
-
 ## What holds what
 
-| Item in the `cloud` vault | Holds                                                                                                                                                                  | Read by                       |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `boxxy-owner-token`       | the owner's bearer token                                                                                                                                               | Pulumi, the owner's CLI       |
-| `boxxy-lead-agent-token`  | the lead agent's bearer token                                                                                                                                          | Pulumi, the lead agent        |
-| `boxxy-deploy-token`      | the deploy job's bearer token                                                                                                                                          | Pulumi, hq's `release` secret |
-| `boxxy-claude-token`      | a copy of the Claude setup token in `fleet/claude-setup-token-2`                                                                                                       | Pulumi                        |
-| `boxxy-github-app`        | the boxxy App's `app-id` and `private-key`                                                                                                                             | Pulumi                        |
-| `boxxy-github-token`      | the read-only token for the changed-paths function, the atc plug-in's default-branch reads, atc's clones and the `boxxy-read` and first server's `boxxy-review` agents | Pulumi, impd, the host        |
-| `boxxy-atc-token`         | the token of the `boxxy` service client at the atc gateway                                                                                                             | Pulumi                        |
-| `noslop-github-app`       | the noslop App's `app-id`, `private-key` and `installation-id`                                                                                                         | Pulumi                        |
-| `boxxy-worker-token`      | the first server's worker token, which impd's broker adds to an imp's calls to `boxxy.imp.internal`; the server here never reads it                                    | Pulumi, impd                  |
-| `boxxy-restic`            | the restic repository's password                                                                                                                                       | Pulumi, the backup            |
-| `r2-boxxy-backup`         | the R2 key, endpoint and bucket of the restic repository                                                                                                               | Pulumi, the backup            |
+| Item in the `cloud` vault | Holds                                                                                                                               | Read by                       |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `boxxy-owner-token`       | the owner's bearer token                                                                                                            | Pulumi, the owner's CLI       |
+| `boxxy-lead-agent-token`  | the lead agent's bearer token                                                                                                       | Pulumi, the lead agent        |
+| `boxxy-deploy-token`      | the deploy job's bearer token                                                                                                       | Pulumi, hq's `release` secret |
+| `boxxy-claude-token`      | a copy of the Claude setup token in `fleet/claude-setup-token-2`                                                                    | Pulumi                        |
+| `boxxy-github-app`        | the boxxy App's `app-id` and `private-key`                                                                                          | Pulumi                        |
+| `boxxy-github-token`      | the read-only token for the changed-paths function, the atc plug-in's default-branch reads, atc's clones and the `boxxy-read` agent | Pulumi, impd, the host        |
+| `boxxy-atc-token`         | the token of the `boxxy` service client at the atc gateway                                                                          | Pulumi                        |
+| `boxxy-imp-door-token`    | the filler bearer of impd's `boxxy-imp-door` secret, which names no caller                                                          | Pulumi, impd                  |
+| `noslop-github-app`       | the noslop App's `app-id`, `private-key` and `installation-id`                                                                      | Pulumi                        |
+| `boxxy-restic`            | the restic repository's password                                                                                                    | Pulumi, the backup            |
+| `r2-boxxy-backup`         | the R2 key, endpoint and bucket of the restic repository                                                                            | Pulumi, the backup            |
 
 The prod apply job reads the same items from the `cloud-deploy` vault, so copy each item there under
 the same name. A `.env` line whose item is missing fails every preview and apply, so create the
 items, with their copies, before the PR that adds the lines merges.
+
+Archive both copies of `boxxy-worker-token`, which nothing reads, and delete impd's retired `boxxy`
+secret: `bun run ops:host -- 'podman exec imp-host impz secret rm boxxy'`.
 
 `boxxy-claude-token` is a copy, because the apply reads only the `cloud` and `cloud-deploy` vaults.
 When slot 2's setup token changes, copy the new value into both items and [rotate](#rotate-a-token).
@@ -138,13 +161,43 @@ bunx @boxxy/cli item list
 
 Expect a JSON list of items. hq's deploy job runs `boxxy versions put` with the deploy token, from a
 runner tagged `tag:boxxy-deploy`, against `http://boxxy-api.geoff.cloud:30090`, the server's
-NodePort. That tag reaches no other port.
+NodePort on the host's tailnet address, never through Traefik. That tag reaches no other port.
+
+## Sign in from Claude Code
+
+Sign in once the image that serves the door runs, and again after the volume is lost. Between the
+merge that sets `boxxy.publicDoor` and the apply of the pull request that pins the new image,
+`https://boxxy.geoff.cloud/mcp` answers 502. Only the install's owner token can run `boxxy auth`: a
+token the door issued gets `door_token_refused`.
+
+1. On a tailnet device, set the owner token and the server's tailnet address, then enroll a passkey:
+
+   ```bash
+   export BOXXY_URL=https://boxxy-api.geoff.cloud
+   export BOXXY_TOKEN="$(op read op://cloud/boxxy-owner-token/credential)"
+   bunx @boxxy/cli@0.9.13 auth enroll
+   ```
+
+   Open the printed link, sign in to Cloudflare Access as the owner, and create a passkey.
+
+2. Register Claude Code as a client, and copy the client ID the command prints:
+
+   ```bash
+   bunx @boxxy/cli@0.9.13 auth clients add claude-code --redirect-uri http://localhost:33418/callback
+   ```
+
+3. In Claude Code's `boxxy` MCP server entry, set `url` to `https://boxxy.geoff.cloud/mcp`,
+   `oauth.clientId` to the printed client ID and `oauth.callbackPort` to `33418`.
+
+4. Run `/mcp` in Claude Code, pick `boxxy` and sign in with the passkey. Expect its tools to appear.
 
 ## Upgrade the server
 
-1. Bump every `@boxxy/*` package in `deploy/boxxy/package.json` to the same version, or bump a
-   plug-in that hq's deployment names. Run `bun install` in `deploy/boxxy/`, then run
-   `bun run check:boxxy-install` and `bun run test:boxxy-image`. Expect both to pass.
+1. Bump each `@boxxy/*` package in `deploy/boxxy/package.json` that has a new release, keeping
+   `@boxxy/server` and `@boxxy/auth-oauth` at the same version, because the server calls the door
+   that `@boxxy/auth-oauth` builds. Bump any plug-in that hq's deployment names too. Run
+   `bun install` in `deploy/boxxy/`, then run `bun run check:boxxy-install` and
+   `bun run test:boxxy-image`. Expect both to pass.
 2. Merge the change. The `store-images` job of the `Main` run publishes the new image, and the run
    opens a pull request that pins its digest. Merge that pull request: the `release` job of its run
    rolls `boxxy-0`. The server is down for the restart. Expect the `release` job to pass and

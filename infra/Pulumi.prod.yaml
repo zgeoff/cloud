@@ -22,12 +22,12 @@ config:
       wringer-ro: 103b0b349a550d29ba54f9f0a4d16efc66c661f9f073198e0ff9675d3d45ef30
   geoff-cloud:discordAlerts: 'true'
   geoff-cloud:nixie:
-    image: ghcr.io/zgeoff/nixie:0.163.2@sha256:f98dce9611d82ddf1cfaf368a1df62a894216d3526de0dab347357c0d14185e9
-    webImage: ghcr.io/zgeoff/nixie-web:0.163.2@sha256:0bb7c4a4e97c8a3e689700d02bf2e7949c577fb5c6ab3dfa2579897e5b22898f
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.163.2@sha256:7e62fbf6d77656b7ff79d0dde5655bacab57f8425e5580af00afa3eb155d821a
+    image: ghcr.io/zgeoff/nixie:0.174.0@sha256:2b1f8c190fb6c3b5b96359b879edfd806c4a7e1409d2425d3b313690b04d8cc6
+    webImage: ghcr.io/zgeoff/nixie-web:0.174.0@sha256:d04eba2cb6755a96af134fe57e237b973065494c04e09259c5b03c1fbc2c676f
+    backupImage: ghcr.io/zgeoff/nixie-backup:0.174.0@sha256:58989af68e29820f360c1edfc7b7553be1f46029758654e185b58e3ac73f5a4d
     hostname: nixie.geoff.cloud
   geoff-cloud:files:
-    image: ghcr.io/zgeoff/cloud-files:ef3596446b069db323339ec890715167127005a8@sha256:9d8c4f909cf981211a4ebd29333dd028e0cbeefe3944ef5bc77a74fb97b5f45d
+    image: ghcr.io/zgeoff/cloud-files:d5ab4714c221ea4dd6cad1fda78b0ca3e79821b5@sha256:57c554d928bf9beed7cad6b1803ec849674eb1d3fb018529b5c9328febe3573f
     hostname: files.geoff.cloud
     agentTokenDigests:
       atc: e7029a3548b85f37a6f74abc94f0c64d37daa573fc2e85f2b39f447a17489784
@@ -43,7 +43,7 @@ config:
       wow-forever: 9c7ec1cfaf6ac25bea1f2f4d7c38be8894b79cb4b34cca4430679f7dd21a8bce
       zgeoff: 8b0c70a3aa87a41fc5b4180a19391b26e7480f14fbe5df862281d734804687f7
   geoff-cloud:pepys:
-    image: ghcr.io/zgeoff/cloud-pepys:0.4.6-93ad9e02b6ea@sha256:3a65480dcd70112d420f902260ba5be6e77734ad22c42e74ea50357dd6359499
+    image: ghcr.io/zgeoff/cloud-pepys:0.5.3-6b0ddb116137@sha256:59e7c0f27d90d5a45f4cace11c0be927f4585ca3cbd3a7f11ab9c6b67471eede
     apiHostname: pepys.geoff.cloud
     tailnetHostname: pepys-api.geoff.cloud
     webhookHostname: pepys-webhook.geoff.cloud
@@ -54,9 +54,11 @@ config:
     serviceClientDigests:
       wringer-ro: bd9b7496b91be8979ea3f37cb5cdf55b3a35bc22b154846f671bb4e31cea3689
   geoff-cloud:boxxy:
-    image: ghcr.io/zgeoff/cloud-boxxy:bb8453b27ec51d0a5ffad5b547c9bd3fe8652020@sha256:7670dbb383d66692476ee8b8a787b83fa49e48682e65b08f972528f0a022e5f4
+    image: ghcr.io/zgeoff/cloud-boxxy:91fbee8337dfc085c8db82247469e7288aab282d@sha256:4a6e40581a4bf1dcc145b68cd82cb8e68d20dd875c411f16ad70d667451a39c2
     tailnetHostname: boxxy-api.geoff.cloud
     repos:
       - zgeoff/hq
+    publicDoor:
+      hostname: boxxy.geoff.cloud
   geoff-cloud:atcGatewayOwnerEmail:
     secure: v1:qtn2w/XR0+liFzQ/:W1+yrhJlqaefFrlRSnptVnSirINfeT8elzOilqkmF0VmHbE=

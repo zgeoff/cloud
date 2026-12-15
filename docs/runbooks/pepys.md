@@ -112,20 +112,58 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    build with mismatched packages. Bring the pin commit into the release PR, or run
    `bun scripts/release/run-release-pin.ts pepys <version>` from a clean contributor branch. Match
    the host release and checksum to the intended asset. Match every `@pepys/*` pin in
-   `deploy/pepys/package.json` to that release. Check whether the peer ranges of the pinned
-   `@boxxy/pepys` version accept the release. If a peer range excludes the release, pin a compatible
-   plug-in release. Expect one release across the host and Pepys packages.
+   `deploy/pepys/package.json` to that release. Check that the installed `@zgeoff/boxxy-pepys` uses
+   the same kit and that the Boxxy server installs the matching sink. Expect one release across the
+   host and Pepys packages.
 2. After the package versions are available, run `(cd deploy/pepys && bun install)` and
    `bun run check:pepys-deployment`. Expect an updated lockfile and a passing check.
-3. After the release PR merges, check the published digest from its `Main` push run against the
+3. When the two image pins arrive separately, roll out Pepys first. On a Pepys image older than
+   0.5.0 the new Boxxy server leaves the sink disabled. Boxxy stops forwarding after a refusal. When
+   both pins land together, Pulumi waits for the Pepys ingest deployment before updating the Boxxy
+   server.
+4. After the release PR merges, check the published digest from its `Main` push run against the
    image pin PR. If publishing or pinning fails, fix the cause and rerun failed jobs on that push.
    After the image pin PR merges and the
    [production apply finishes](./prod-apply.md#the-images-an-apply-ships), check the running pods.
    Expect the host, API and ingest containers to use that digest.
-4. Read the `host` container's startup log because a pod can report ready before replay. Expect
+5. Read the `host` container's startup log because a pod can report ready before replay. Expect
    every consumer to report `swapped` or `no swap, the version is current`. If the host restarts
    with fact log errors, check `deployment/pepys-s2` before retrying.
    [Trace a fresh model turn](#trace-a-model-turn) and expect its request in the query.
+
+## Retire a consumer
+
+Use Pepys 0.5.3 or later. First deploy a manifest without the consumer. If a replacement needs any
+of its tables, deploy the replacement separately after retirement. Otherwise the whole host stops at
+startup because two consumers claim a table. If this happens, revert the image pin through a pull
+request, then deploy without either consumer.
+
+Wait for the previous pod to stop and check that no other process is using the consumer. Leave the
+new host running for the other consumers. Replace `harbour_vessel` with the unlisted consumer's
+name.
+
+1. Release the tables and keep the databases for rollback. Expect `retired`.
+
+   ```sh
+   bun run ops:host -- 'k3s kubectl -n pepys exec pepys-host-0 -c host -- /usr/local/bin/pepys-host retire harbour_vessel'
+   ```
+
+2. Check the host log and run a query against a remaining consumer. If you need rollback, release
+   any conflicting tables and redeploy the original build before purging. Match its version hash to
+   reuse the kept database. A new hash starts a full replay.
+3. Once the owner approves permanent removal of these derived versions, expect `purged` and a count
+   from the following command. You keep the source facts and backups. A rollback that lists a purged
+   hash stops the whole host at startup. If that happens, deploy without that consumer, then use a
+   new build to replay its facts.
+
+   ```sh
+   bun run ops:host -- 'k3s kubectl -n pepys exec pepys-host-0 -c host -- /usr/local/bin/pepys-host purge harbour_vessel'
+   ```
+
+If interrupted, repeat the same command. If the host refuses an active or listed consumer, check the
+deployed manifest and stop any remaining users of that consumer before retrying. For unfinished
+builds, follow
+[Pepys retirement recovery](https://github.com/zgeoff/pepys/blob/v0.5.3/docs/architecture/consumers/versions.md#retire-a-consumer).
 
 ## Import the Garage backup key
 
@@ -158,8 +196,8 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 
 1. Restoring an older log can lose later events, and the R2 copy can contain objects from different
    times. Get the owner's approval for the source, outage and data you will replace. Pick a known
-   event to verify after replay. Expect an approved source and a query you can run against the
-   rebuilt store.
+   event to verify after replay. Include permanent deletion of any restored `facts.boxxy.work` and
+   `facts.boxxy.runner` streams in that approval. Leave the R2 copy intact.
 2. Pause deploys because a deploy can restart a writer during restore. If `cronjob/pepys-backup`
    exists, suspend it. Wait for any active backup to finish. Scale `deployment/pepys-ingest` to zero
    and wait for its pods to exit. Scale `statefulset/pepys-host` and `deployment/pepys-s2` to zero.
@@ -171,12 +209,40 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    `rclone check --download` on the same paths and expect no differences. If this step is
    interrupted, keep the workloads stopped and retry from the same source. If unexpected objects
    remain, stop and get approval for a clean target before proceeding.
-4. Start s2-lite first, then start the Pepys host with an empty derived store. If you reuse the old
-   query store, you can get old rows without replaying the restored log. Keep the old store until
-   you verify recovery. Expect the consumers to finish replay and the known event to appear through
-   a typed query. If replay or the query fails, keep ingest and backups paused while you check
-   s2-lite and the host logs.
-5. After replay passes, restart ingest and trace a fresh turn. Expect its model request to appear.
+4. Start s2-lite and keep the host, ingest and backups stopped. An older backup can restore deleted
+   streams. On the host, run
+   `k3s kubectl -n pepys port-forward --address 127.0.0.1 svc/pepys-s2 18080:8080`.
+
+   After forwarding starts, run these checks in another shell on the same host. Record the tails of
+   the first three streams. Stop on any unexpected error, including a missing active stream. For the
+   last two, skip deletion if you see `stream_not_found`. While deletion is pending, repeat the
+   checks without sending another delete.
+
+   ```sh
+   streams=http://127.0.0.1:18080/v1/streams
+   basin='s2-basin: pepys-facts'
+   for name in attempt item version work runner; do
+     echo "facts.boxxy.$name"
+     curl -sS -H "$basin" "$streams/facts.boxxy.$name/records/tail"
+     echo
+   done
+   ```
+
+   Run only the approved line for each retired stream that returned a tail, even if it was empty.
+
+   ```sh
+   curl -fsS -X DELETE -H "$basin" "$streams/facts.boxxy.work"
+   curl -fsS -X DELETE -H "$basin" "$streams/facts.boxxy.runner"
+   ```
+
+   Repeat the tail checks. Proceed only when both retired names return `stream_not_found` and all
+   three active tails match your record. Stop the port forward with Ctrl+C.
+
+5. Start the Pepys host with an empty derived store. If you reuse the old query store, you can get
+   old rows without replaying the restored log. Keep the old store until you verify recovery. Expect
+   the consumers to finish replay and the known event to appear through a typed query. If replay or
+   the query fails, keep ingest and backups paused while you check s2-lite and the host logs.
+6. After replay passes, restart ingest and trace a fresh turn. Expect its model request to appear.
    If the OAuth volume was lost,
    [sign clients in again](#sign-the-owner-in-to-pepys-from-claude-code).
    [Import the backup key](#import-the-garage-backup-key) if Garage lost it.
