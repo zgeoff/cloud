@@ -44,7 +44,13 @@ export function parseGatewayRoutes(nixText: string): readonly GatewayRoute[] | u
   }));
 }
 
-type NixScanState = 'code' | 'string' | 'indented-string' | 'line-comment' | 'block-comment';
+type NixScanState =
+  | 'code'
+  | 'identifier'
+  | 'string'
+  | 'indented-string'
+  | 'line-comment'
+  | 'block-comment';
 
 // The text with each comment's characters turned into spaces, its line breaks kept, so the lines and
 // their indentation stay where the parser looks for them. A # or /* inside a string is no comment.
@@ -69,6 +75,11 @@ interface NixScanStep {
   readonly text: string;
   readonly taken: number;
 }
+
+// Nix's lexer reads an identifier as [a-zA-Z_][a-zA-Z0-9_'-]*, so '' inside or right after one,
+// as in sample'', belongs to the identifier and opens no indented string.
+const identifierStartPattern = /^[A-Za-z_]$/u;
+const identifierPartPattern = /^[\w'-]$/u;
 
 // What the scanner keeps of the next characters, how many it takes, and the state after them.
 // ahead holds the next three characters, or fewer at the end of the text.
@@ -99,7 +110,16 @@ function pickNixScanStep(state: NixScanState, ahead: string): NixScanStep {
         ? { state, text: ahead, taken: 3 }
         : { state: 'code' as const, text: pair, taken: 2 };
     })
+    .with('identifier', () =>
+      identifierPartPattern.test(char)
+        ? { state, text: char, taken: 1 }
+        : pickNixScanStep('code', ahead),
+    )
     .with('code', () => {
+      if (identifierStartPattern.test(char)) {
+        return { state: 'identifier' as const, text: char, taken: 1 };
+      }
+
       if (char === '#') {
         return { state: 'line-comment' as const, text: ' ', taken: 1 };
       }

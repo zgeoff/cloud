@@ -204,3 +204,19 @@ test('#parseGatewayRoutes reads no pin, and no entry, from a comment', () => {
     { id: 'hashed', providerPin: 'pin#1' },
   ]);
 });
+
+test("#parseGatewayRoutes reads past a comment after an identifier that ends in ''", () => {
+  const nix = `      routes = {
+        sample = let sample'' = 1; in {
+          # providerPin = "expected";
+          providerPin = "actual";
+        };
+        quoted = { note = ''a # in an indented string''; providerPin = "actual"; };
+      };
+`;
+
+  expect(parseGatewayRoutes(nix)).toStrictEqual([
+    { id: 'sample', providerPin: 'actual' },
+    { id: 'quoted', providerPin: 'actual' },
+  ]);
+});
