@@ -753,28 +753,19 @@ jobs:
           TAG: ${{ steps.decide.outputs.tag }}
         run: bash scripts/run-switch-step.sh bash scripts/move-deployed-host.sh "$REVISION" "$TAG"
 
-      # a held or failed switch posts to Discord
-      - name: Point .env at the deploy vault for the alert
-        if: failure()
-        run: bash scripts/write-deploy-env.sh .env
-
-      - name: Setup 1Password CLI for the alert
-        if: failure()
-        uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50 # v4.1.0
-        with:
-          version: 2.40.0
-
+      # A held or failed switch posts to Discord. The job holds only the webhook, never the deploy
+      # vault's token, because the alert is all it reads from there.
       - name: Alert on Discord
         if: failure()
         env:
-          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           ALERT_KIND: host-switch
           OUTCOME:
             ${{ (steps.access.outputs.outcome == 'held' || steps.switch.outputs.outcome == 'held')
             && 'held' || 'failed' }}
           RUN_URL:
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash scripts/alert-prod-apply.sh .env
+        run: bash scripts/alert-prod-apply.sh
 
   # Applies the tested commit to the prod stack with no person involved, over whatever the live
   # state holds, unless the plan changes the tailnet policy, which the guard holds. It runs only on a push, after every test job passed or skipped for its files, and applies
