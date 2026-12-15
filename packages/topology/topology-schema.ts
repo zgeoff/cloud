@@ -71,8 +71,8 @@ export const topologySchema = z.strictObject({
   pepysIngest: z.strictObject({ clusterIP: z.ipv4(), port: portSchema }),
 
   // the boxxy server's port for /rpc, the port of its public door, and its NodePort on the host's
-  // tailnet address; the made-up host name that impd's broker serves boxxy as; and the atc daemon
-  // host's folder of skills sources, one per commit
+  // tailnet address; boxxy's made-up host name among the broker's .imp.internal hosts; and the atc
+  // daemon host's folder of skills sources, one per commit
   boxxy: z.strictObject({
     serverPort: portSchema,
     doorPort: portSchema,
