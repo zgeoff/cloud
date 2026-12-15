@@ -25,7 +25,7 @@ export function createImpd(inputs: ImpdInputs): ImpdResources {
   const secrets = new Map(
     buildImpdSecretSpecs(inputs.secretValues, topology, exposure).map((spec) => [
       spec.name,
-      new Secret(spec.name, spec.args, buildImpdResourceOptions(provider, spec.name)),
+      new Secret(spec.name, spec.args, buildImpdResourceOptions(provider, spec.name, spec.origin)),
     ]),
   );
 
@@ -40,7 +40,7 @@ export function createImpd(inputs: ImpdInputs): ImpdResources {
   };
 
   const tokens = buildImpdTokenSpecs(getRef).map(
-    (spec) => new Token(spec.name, spec, buildImpdResourceOptions(provider, spec.name)),
+    (spec) => new Token(spec.name, spec, buildImpdResourceOptions(provider, spec.name, 'adopted')),
   );
 
   const identityTrustDocument = getIdentityJwksOutput({ provider }).apply((result) =>

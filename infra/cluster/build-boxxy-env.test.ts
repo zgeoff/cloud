@@ -25,6 +25,7 @@ test.each([
         image: 'ghcr.io/zgeoff/cloud-boxxy:0123456@sha256:abc',
         tailnetHostname: 'boxxy-api.geoff.cloud',
         repos: ['acme/widgets', 'acme/gadgets'],
+        impCallers: [],
       },
       secrets: {
         callerTokens: { owner, leadAgent, deploy },
@@ -72,6 +73,7 @@ test('it sets the public door variables when stack config boxxy.publicDoor is se
     image: 'ghcr.io/zgeoff/cloud-boxxy:0123456@sha256:abc',
     tailnetHostname: 'boxxy-api.geoff.cloud',
     repos: ['acme/widgets'],
+    impCallers: [],
   };
 
   const open = buildBoxxyEnv(

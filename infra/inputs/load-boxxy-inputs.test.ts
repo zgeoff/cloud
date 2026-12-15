@@ -103,7 +103,7 @@ test('it returns the config, the pull credential and every secret by its use whe
     backup: inputs.boxxy.backup,
     values,
   }).toStrictEqual({
-    config: ctx.boxxy,
+    config: { ...ctx.boxxy, impCallers: [] },
     username: 'octo-puller',
     backup: undefined,
     values: [
@@ -259,6 +259,50 @@ test('it refuses a repo that is not owner/name', () => {
   expect(() =>
     loadBoxxyInputs(buildStubConfig({ boxxy: JSON.stringify(boxxy) }), ctx.env, undefined),
   ).toThrow('a repo as owner/name');
+});
+
+test('it reads each imp the imp door names', () => {
+  const ctx = setupTest();
+  const impCallers = [{ issuer: 'imp-host-a', id: 'imp-0001', caller: 'lead-agent' }];
+  const boxxy = { ...ctx.boxxy, impCallers };
+
+  const inputs = loadBoxxyInputs(
+    buildStubConfig({ boxxy: JSON.stringify(boxxy) }),
+    ctx.env,
+    undefined,
+  );
+
+  expect(inputs.boxxy?.config.impCallers).toStrictEqual(impCallers);
+});
+
+test.each([
+  [
+    'an imp mapped to owner',
+    { issuer: 'imp-host-a', id: 'imp-0001', caller: 'owner' },
+    'stack config "boxxy.impCallers.0.caller" never names owner: only the passkey door does',
+  ],
+  [
+    'an imp with no id',
+    { issuer: 'imp-host-a', caller: 'lead-agent' },
+    'stack config "boxxy.impCallers.0.id"',
+  ],
+  [
+    'an imp with no issuer',
+    { id: 'imp-0001', caller: 'lead-agent' },
+    'stack config "boxxy.impCallers.0.issuer"',
+  ],
+  [
+    'an imp listed by its name',
+    { issuer: 'imp-host-a', id: 'imp-0001', name: 'lead', caller: 'lead-agent' },
+    'name',
+  ],
+])('it refuses %s in the imp list, naming the field', (_, entry, message) => {
+  const ctx = setupTest();
+  const boxxy = { ...ctx.boxxy, impCallers: [entry] };
+
+  expect(() =>
+    loadBoxxyInputs(buildStubConfig({ boxxy: JSON.stringify(boxxy) }), ctx.env, undefined),
+  ).toThrow(message);
 });
 
 test("it refuses a key of v1's configuration, which the server no longer takes", () => {

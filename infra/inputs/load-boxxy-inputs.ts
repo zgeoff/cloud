@@ -19,12 +19,24 @@ import type {
 
 const need = 'the boxxy server needs it while stack config "boxxy" is set';
 
+// the server refuses to start on an imp mapped to owner, so the deploy refuses it first
+const impCallerSchema = z.strictObject({
+  issuer: z.string().min(1),
+  id: z.string().min(1),
+  caller: z
+    .string()
+    .min(1)
+    .refine((caller) => caller !== 'owner', 'never names owner: only the passkey door does'),
+});
+
 // the image and the host name reach their own checks below, which name what each must hold
 const boxxyConfigSchema = z.strictObject({
   image: z.string().optional(),
   tailnetHostname: z.string().optional(),
   repos: z.array(z.string().regex(/^[\w.-]+\/[\w.-]+$/u, 'a repo as owner/name')).min(1),
   publicDoor: z.strictObject({ hostname: z.string().optional() }).optional(),
+
+  impCallers: z.array(impCallerSchema).default([]),
 });
 
 // setting stack config "boxxy" approves the deploy; BOXXY_RESTIC_* and BOXXY_R2_* add the backup
@@ -65,6 +77,7 @@ export function loadBoxxyInputs(
         ...(publicDoorHostname === undefined
           ? {}
           : { publicDoor: { hostname: publicDoorHostname } }),
+        impCallers: config.impCallers,
       },
       pullCredential: { username: pull.username, token: secret(pull.token) },
       secrets: {
