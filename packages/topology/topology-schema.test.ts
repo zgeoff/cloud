@@ -18,6 +18,7 @@ test('it accepts a complete topology as given', () => {
         cloud: 'tag:cloud',
         boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
+        cloudHostSwitch: 'tag:cloud-host-switch',
         imp: 'tag:imp',
       },
       nodes: {
@@ -75,6 +76,7 @@ test('it rejects a key that the schema does not name', () => {
         cloud: 'tag:cloud',
         boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
+        cloudHostSwitch: 'tag:cloud-host-switch',
         imp: 'tag:imp',
       },
       nodes: {
@@ -132,6 +134,7 @@ test('it rejects a port outside 1 to 65535', () => {
         cloud: 'tag:cloud',
         boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
+        cloudHostSwitch: 'tag:cloud-host-switch',
         imp: 'tag:imp',
       },
       nodes: {
@@ -189,6 +192,7 @@ test('it rejects a tag without the tag: prefix', () => {
         cloud: 'cloud',
         boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
+        cloudHostSwitch: 'tag:cloud-host-switch',
         imp: 'tag:imp',
       },
       nodes: {
@@ -246,6 +250,7 @@ test('it rejects a CIDR without its prefix length', () => {
         cloud: 'tag:cloud',
         boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
+        cloudHostSwitch: 'tag:cloud-host-switch',
         imp: 'tag:imp',
       },
       nodes: {
@@ -303,6 +308,7 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
         cloud: 'tag:cloud',
         boxxyDeploy: 'tag:boxxy-deploy',
         cloudDeploy: 'tag:cloud-deploy',
+        cloudHostSwitch: 'tag:cloud-host-switch',
         imp: 'tag:imp',
       },
       nodes: {

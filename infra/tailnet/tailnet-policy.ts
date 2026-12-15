@@ -33,6 +33,7 @@ const allButK3sAPI = [
 const impAPIPort = `tcp:${topology.imp.apiPort}`;
 const grafanaNodePort = `tcp:${topology.k3s.grafanaNodePort}`;
 const boxxyServerNodePort = `tcp:${topology.boxxy.serverNodePort}`;
+const sshPort = 'tcp:22';
 
 export const tailnetPolicy = {
   hosts: {
@@ -50,6 +51,11 @@ export const tailnetPolicy = {
     // the prod apply job's runner, an ephemeral node that joins through the deploy workflow's
     // federated identity (tag:cloud-deploy); owns itself, so that identity may mint keys for it
     [tags.cloudDeploy]: ['autogroup:admin', tags.cloudDeploy],
+
+    // the switch-host job's runner, an ephemeral node that joins through a federated identity of its
+    // own (environment host-switch); owns itself for the same reason. Only this tag may ssh to the
+    // host, so the prod apply job's runner, which holds the cluster's credentials, cannot
+    [tags.cloudHostSwitch]: ['autogroup:admin', tags.cloudHostSwitch],
 
     // the tag that a federated identity of its own gives the boxxy deploy job's runner; owns itself
     // for the same reason
@@ -110,6 +116,10 @@ export const tailnetPolicy = {
     // alone. Never the host's 443: nixie's Traefik serves nixie's and pepys's names there too.
     // Last, so adding it shifts no other grant
     { src: [tags.boxxyDeploy], dst: ['geoffcloud'], ip: [boxxyServerNodePort] },
+
+    // the switch-host job → the host's sshd, which its SSH rule below lets in as root. Last, so
+    // adding it shifts no other grant
+    { src: [tags.cloudHostSwitch], dst: [tags.cloud], ip: [sshPort] },
   ],
   ssh: [
     {
@@ -126,6 +136,16 @@ export const tailnetPolicy = {
       src: ['autogroup:admin'],
       dst: [tags.cloud],
       users: ['autogroup:nonroot', 'root'],
+    },
+
+    // the switch-host job → root on cloud hosts, to copy the build and activate it
+    // (scripts/switch-geoffcloud.sh --unattended). The only rule for a tagged source: the prod apply
+    // job's tag gets no SSH. accept, since the job is unattended
+    {
+      action: 'accept',
+      src: [tags.cloudHostSwitch],
+      dst: [tags.cloud],
+      users: ['root'],
     },
   ],
 };
