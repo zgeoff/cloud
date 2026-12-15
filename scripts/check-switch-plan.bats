@@ -4,8 +4,8 @@
 # reload lists hold only allowlisted units or none, and holds with exit 3 one that would stop,
 # restart or reload any other unit (k3s, a mount, sshd, tailscaled, the firewall and impd among
 # them), restart systemd or stop a swap device. It also holds a plan it cannot read: no activate
-# line, no end line from its caller, a "would" line it does not know, or an empty unit list. Each
-# case writes the dry-activate text inline, in switch-to-configuration-ng's line forms
+# line, no end line from its caller, a "would" line it does not know, a unit list with an empty
+# name, or an activate line or a kind of unit list that appears twice. Each case writes the dry-activate text inline, in switch-to-configuration-ng's line forms
 # (create-stub-nixos-ssh.sh records their source), and runs the script under `env -i`.
 #
 #   bash scripts/run-bats.sh
@@ -198,6 +198,52 @@ EOF
 held: the dry-activate output has a unit list with an empty name, so the plan cannot be read: would restart the following units:
 held: the dry-activate output has a unit list with an empty name, so the plan cannot be read: would reload the following units: dbus.service, , model-gateway.service
 EOF
+}
+
+@test "it holds a list with an empty name at its end or between names" {
+  setup_test "$tree"
+
+  run -3 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" << 'EOF'
+would activate the configuration...
+would start the following units: model-gateway.service,
+would stop the following units: ,model-gateway.service
+would restart the following units: model-gateway.service,  model-gateway.service
+dry-activate exited 0
+EOF
+
+  refute_output
+  assert_stderr - << 'EOF'
+held: the dry-activate output has a unit list with an empty name, so the plan cannot be read: would start the following units: model-gateway.service,
+held: the dry-activate output has a unit list with an empty name, so the plan cannot be read: would stop the following units: ,model-gateway.service
+held: the dry-activate output has a unit list with an empty name, so the plan cannot be read: would restart the following units: model-gateway.service,  model-gateway.service
+EOF
+}
+
+@test "it holds a plan with the activate line twice" {
+  setup_test "$tree"
+
+  run -3 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" << 'EOF'
+would activate the configuration...
+would activate the configuration...
+dry-activate exited 0
+EOF
+
+  refute_output
+  assert_stderr 'held: the dry-activate output has a line it prints once more than once, so the plan cannot be read: would activate the configuration...'
+}
+
+@test "it holds a plan with a unit list of the same kind twice" {
+  setup_test "$tree"
+
+  run -3 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" bash "$script" << 'EOF'
+would stop the following units: model-gateway.service
+would activate the configuration...
+would stop the following units: model-gateway.service
+dry-activate exited 0
+EOF
+
+  refute_output
+  assert_stderr 'held: the dry-activate output has a line it prints once more than once, so the plan cannot be read: would stop the following units: model-gateway.service'
 }
 
 @test "it holds a plan with no activate line" {

@@ -20,7 +20,8 @@
 #   would restart the following units: <units>              a unit outside the allowlist holds
 #   would start the following units: <units>                interrupts nothing
 #
-# Any other line that starts with "would" holds, and so does a list with an empty name. A line that
+# Any other line that starts with "would" holds, and so does a list that is not names joined by
+# ", ", and an activate line or a kind of unit list that appears more than once. A line that
 # does not start with "would" is the output of the system's own dry-activate script or a notice,
 # and counts for nothing. dry-activate prints no line after its last list, so a plan cut short
 # reads the same as one that changes no unit; it exits 0 only after it printed every list, so the
@@ -51,6 +52,20 @@ is_allowed() {
   return 1
 }
 
+seen=()
+# note_once <kind>: returns 1, and records a problem for the current line, when a line of this kind
+# came before. dry-activate prints the activate line and each kind of unit list at most once.
+note_once() {
+  local kind
+  for kind in "${seen[@]}"; do
+    if [ "$kind" = "$1" ]; then
+      problems+=("held: the dry-activate output has a line it prints once more than once, so the plan cannot be read: $line")
+      return 1
+    fi
+  done
+  seen+=("$1")
+}
+
 complete=
 last=
 problems=()
@@ -67,25 +82,25 @@ while IFS= read -r line; do
       continue
     fi
     list="${BASH_REMATCH[4]}"
-    IFS=, read -ra units <<< "$list"
-    empty=
-    if [ -z "$list" ] || [[ "$list" == *, ]]; then empty=1; fi
-    for unit in "${units[@]}"; do
-      unit="${unit# }"
-      if [ -z "$unit" ]; then empty=1; fi
-    done
-    if [ -n "$empty" ]; then
+    if ! note_once "$verb"; then continue; fi
+    if [[ ! "$list" =~ ^[^\ ,]+(,\ [^\ ,]+)*$ ]]; then
       problems+=("held: the dry-activate output has a unit list with an empty name, so the plan cannot be read: $line")
       continue
     fi
     if [ "$verb" = start ] || [ "$verb" = "NOT stop" ]; then continue; fi
+    units=()
+    while [[ "$list" == *", "* ]]; do
+      units+=("${list%%, *}")
+      list="${list#*, }"
+    done
+    units+=("$list")
     for unit in "${units[@]}"; do
-      unit="${unit# }"
       if ! is_allowed "$unit"; then
         held_units+=("$unit ($line)")
       fi
     done
   elif [ "$line" = "would activate the configuration..." ]; then
+    if ! note_once activate; then continue; fi
     complete=1
   elif [ "$line" = "would restart systemd" ]; then
     problems+=("held: the activation would restart systemd, which re-executes the service manager of every unit")
