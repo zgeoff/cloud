@@ -122,6 +122,7 @@ EOF
   setup_test "$tree"
   flock "$tree/run/lock" sleep 60 &
   holder=$!
+  # shellcheck disable=SC2016 # $0 is the inner shell's first argument, the lock file
   wait_for 5 'the holder to take the lock' bash -c '! flock -n "$0" true' "$tree/run/lock"
 
   run_script "$tree/store/new" bbbb aaaa

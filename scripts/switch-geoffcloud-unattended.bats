@@ -55,10 +55,6 @@ setup() {
   kinds_line='== impd 3.4.0 stores the secret kinds github, anthropic, npm, custom, oauth, which atc 2.26.2 accepts'
   # the info report check-impd-artifacts.sh reads after nixie reports ready
   images_call='["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host impz info --json"]'
-  # the imp listing and the page-size loop stop-ordinary-page-imps.sh runs in the pool's window
-  imps_call='["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host impz ls --json --builders"]'
-  # shellcheck disable=SC2016 # $d, $s and $v are the remote shell's variables, as the call log records them
-  pages_call='["ssh","-o","BatchMode=yes","root@geoffcloud","podman exec imp-host sh -c '"'"'cd /var/lib/imp/imps && for d in *; do s=4K; v=4K; grep -qs \"\\\"hugePages\\\": \\\"2M\\\"\" \"$d/snapshot/meta.json\" && s=2M; grep -qs \"\\\"hugePages\\\": \\\"2M\\\"\" \"$d/vm.json\" && v=2M; echo \"$d $s $v\"; done'"'"'"]'
   # the pool query check-hugetlb-pool.sh runs after the image check
   pool_call='["ssh","-o","BatchMode=yes","root@geoffcloud","sysctl -n vm.nr_hugepages; sed -n '"'"'s/^vm\\.nr_hugepages=//p'"'"' /etc/sysctl.d/60-nixos.conf"]'
   # the dry-activate of the built system on root@geoffcloud, which every switch that copies runs

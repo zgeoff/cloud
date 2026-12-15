@@ -10,6 +10,8 @@
 #   bash scripts/run-bats.sh
 #   CASE='pin bump' bash scripts/run-bats.sh
 
+# shellcheck disable=SC2030,SC2031 # each case sets head in the arrange helper, and reads it in the case
+
 setup_file() {
   load 'src/test-utils/bats/setup'
 }

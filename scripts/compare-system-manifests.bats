@@ -147,7 +147,10 @@ EOF
 
 @test "it holds a file that the new system adds beside the sshd configuration" {
   setup_test "$tree"
-  { cat "$tree/running"; echo 'file ssh/authorized_keys.d/root 6666666666666666666666666666666666666666666666666666666666666666'; } > "$tree/new"
+  {
+    cat "$tree/running"
+    echo 'file ssh/authorized_keys.d/root 6666666666666666666666666666666666666666666666666666666666666666'
+  } > "$tree/new"
 
   compare
 
