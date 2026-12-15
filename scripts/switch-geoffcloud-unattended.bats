@@ -451,7 +451,7 @@ EOF
 
   assert_failure 3
   assert_output "$(build_lines)"
-  assert_stderr "held: the host's /boot has 134217727 bytes free, less than its floor of 134217728 bytes; remove old generations with nix-collect-garbage -d and switch by hand"
+  assert_stderr "held: the host's /boot has 134217727 bytes free, less than its floor of 134217728 bytes; keep the last two generations with nix-env -p /nix/var/nix/profiles/system --delete-generations +2, so a rollback stays possible, then switch by hand, whose boot loader install removes the old entries"
   masked_calls
   run -0 diff - "$tree/calls-masked" << EOF
 $(pre_build_calls)

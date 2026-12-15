@@ -88,12 +88,13 @@ To test NixOS on a pushed branch before merging, run
    switch. If SSH stays down, use the Onidel console. Identify what is running and what will boot
    before retrying. Wait for any activation in progress to finish.
 
-2. If the new system is running but a live check failed, fix the reported fault and rerun the
-   switch. If the huge page pool is short, get approval for a reboot after checking the boot
-   profile. Expect the pool check to pass on retry. Restoring impd's database discards changes made
-   after the copy. If you need to roll back, follow
-   [Restore geoff.cloud](./restore-geoff-cloud.md#3-roll-the-host-back-one-generation). Get the
-   owner's approval before restoring the database.
+2. If the new system is running but a live check failed, the host records the switch's commit and
+   `deployed/host` stays behind, so a rerun refuses with exit 70. Fix the reported fault, move the
+   tag to the recorded commit as step 4 says, and rerun the switch. If the huge page pool is short,
+   get approval for a reboot after checking the boot profile. Expect the pool check to pass on
+   retry. Restoring impd's database discards changes made after the copy. If you need to roll back,
+   follow [Restore geoff.cloud](./restore-geoff-cloud.md#3-roll-the-host-back-one-generation). Get
+   the owner's approval before restoring the database.
 
 3. If only the tag push failed, confirm that the host still runs the verified build and that no
    other switch is underway. Both your switch and the workflow's push the tag as a lease on the
@@ -106,8 +107,10 @@ To test NixOS on a pushed branch before merging, run
 4. If a switch refused with exit 70, the host records another commit than `deployed/host` held when
    the switch started. A switch ran between that start and the activation, or a runner lost after an
    activation left the tag behind. Compare the host's last recorded commit with the tag as in
-   step 3. Move the tag to the recorded commit when the host runs it. Then switch again, or rerun
-   the failed job.
+   step 3. Move the tag to the recorded commit when the host runs it. When the host records no
+   commit for its running system and runs the tag's commit, record it with
+   `bun run ops:host -- 'echo "<tag_commit> $(readlink -f /run/current-system)" >> /var/lib/host-build-lag/switches' < /dev/null`.
+   Then switch again, or rerun the failed job.
 
 ## Install impd's tunnel token
 

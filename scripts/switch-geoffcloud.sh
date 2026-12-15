@@ -323,7 +323,7 @@ check_free_space() {
     return 1
   fi
   if [ "$boot_free" -lt "$boot_floor" ]; then
-    echo "the host's /boot has $boot_free bytes free, less than its floor of $boot_floor bytes; remove old generations with nix-collect-garbage -d and switch by hand" >&2
+    echo "the host's /boot has $boot_free bytes free, less than its floor of $boot_floor bytes; keep the last two generations with nix-env -p /nix/var/nix/profiles/system --delete-generations +2, so a rollback stays possible, then switch by hand, whose boot loader install removes the old entries" >&2
     return 1
   fi
 }

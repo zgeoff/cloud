@@ -303,6 +303,38 @@ EOF
   run -0 diff - "$tree/deployed-host" <<< "$earlier"
 }
 
+# The ssh stand-in answers the activation by its text, so this case runs the remote command itself
+# under bash, with stand-ins for systemd-run, journalctl and date on PATH.
+@test "it sends a remote activation that prints the unit's journal and exits with the unit's status" {
+  setup_test "$tree"
+  mkdir -p "$tree/remote"
+  # each stand-in logs its name and each argument in brackets, so an empty argument shows
+  cat > "$tree/remote/systemd-run" << 'EOF'
+#!/usr/bin/env bash
+{ printf 'systemd-run'; printf ' [%s]' "$@"; echo; } >> "$REMOTE_LOG"
+exit 4
+EOF
+  cat > "$tree/remote/journalctl" << 'EOF'
+#!/usr/bin/env bash
+{ printf 'journalctl'; printf ' [%s]' "$@"; echo; } >> "$REMOTE_LOG"
+if [ "$1" = -q ]; then echo 'warning: the following units failed: alloy.service'; fi
+EOF
+  printf '#!/usr/bin/env bash\necho 1700000000\n' > "$tree/remote/date"
+  chmod +x "$tree/remote/systemd-run" "$tree/remote/journalctl" "$tree/remote/date"
+  jq -r '.[4]' <<< "$(activate_call abc)" > "$tree/remote/command"
+
+  run -4 --separate-stderr env -i PATH="$tree/remote:/usr/bin:/bin" REMOTE_LOG="$tree/remote/calls" \
+    bash -c "$(cat "$tree/remote/command")" <<< "echo activate"
+
+  refute_output
+  assert_stderr 'warning: the following units failed: alloy.service'
+  run -0 diff - "$tree/remote/calls" << 'EOF'
+systemd-run [-E] [PATH] [-E] [LOCALE_ARCHIVE] [-E] [NIXOS_INSTALL_BOOTLOADER] [-E] [NIXOS_NO_CHECK] [--collect] [--no-ask-password] [--wait] [--quiet] [--service-type=exec] [--unit=switch-geoffcloud] [-p] [OnFailure=switch-geoffcloud-alert.service] [bash] [-c] [echo activate] [activate-system] [/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test] [abc] []
+journalctl [--sync]
+journalctl [-q] [-o] [cat] [--since] [@1700000000] [_SYSTEMD_UNIT=switch-geoffcloud.service]
+EOF
+}
+
 @test "it hands the host's lock the commit deployed host named before the build" {
   local commit earlier
   setup_test "$tree"
