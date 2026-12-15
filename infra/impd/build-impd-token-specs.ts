@@ -36,6 +36,8 @@ const nixieModelSecretNames = [
   'nixie-model-aed2940e98589ec609c',
   'nixie-model-ec71464646636f257fb',
   'nixie-model-cd392d4737fe7ebd639',
+  'nixie-model-14a585dc0fb674cc899',
+  'nixie-model-1fe11bf3daaf474c4b7',
 ];
 
 // A change to a token's scope or imps replaces it, and each holder of the old one fails. A ref, in
@@ -55,7 +57,6 @@ export function buildImpdTokenSpecs(getRef: (name: ImpdSecretName) => SecretRef)
         getRef('linear-imp-agents'),
         getRef('op-connect'),
         getRef('pepys-telemetry'),
-        getRef('boxxy'),
         getRef('boxxy-github-token'),
         'codex-chatgpt',
       ],

@@ -1,0 +1,99 @@
+# Production Pulumi applies
+
+The `release` job in `Main` applies eligible changes to the `prod` stack after the applicable checks
+for a push to `main` pass. It applies the code's state over whatever the live state holds, so the
+next apply overwrites drift. The guard holds a plan only when the plan changes the tailnet policy.
+After the apply, the job advances `deployed/prod`.
+
+```mermaid
+flowchart TD
+  Push["Checked push to main"] --> Inputs{"Candidate needs an apply?"}
+  Inputs -->|No| Skip["Keep deployed/prod"]
+  Inputs -->|Yes| Lease["Take the prod lease"]
+  Lease --> Guard{"Candidate preview and plan guard"}
+  Guard -->|Tailnet policy change| Hold["Owner review"]
+  Guard -->|Passed| Apply["Refresh state and apply candidate"]
+  Apply --> Tag["Advance deployed/prod"]
+```
+
+The stack is Pulumi's set of managed resources and their recorded state. A drift check compares live
+resources with recorded state or with the configuration at a Git revision. A plan is the preview's
+report of proposed operations. The prod lease is a Kubernetes record that lets one caller at a time
+work with the stack.
+
+The release applies the inputs at the tested commit, including the images described in
+[Release pins](release-pins.md).
+
+## The deployed revision
+
+The release job fetches `deployed/prod` when its turn in the queue comes so it can skip any
+candidate covered by the tag. The job applies when any commit after the tag changes a Pulumi input,
+so a later release applies what a previous run held or failed to apply. A revert of a failed apply
+applies too, even when its inputs match the tag's, so it undoes what the failed apply left live. If
+no commit after the tag changes a Pulumi input, the job keeps the tag in place. The job stops if it
+cannot resolve the tag, the candidate is off `main`, or the tag and candidate have diverged.
+
+Move the tag only forward in Git history during an automated release. A failed apply can leave some
+resources changed. If the apply succeeds and the tag move fails, the tag can still point to the
+previous revision. Verify the live revision before correcting the tag. The job moves the tag before
+checking nixie's API and running its doctor, so either check can fail after the tag advances.
+
+## The plan guard
+
+`bun run ci:check-prod-plan` holds a plan only when a step changes the tailnet policy: any operation
+other than a read, a refresh or no change on Tailscale's `Acl`. Have the owner review the `Acl`
+diff, because the `Acl` writes the whole policy file and can cut off access to every machine on the
+tailnet. The guard passes every other step, including deletes, replacements and unknown operations.
+It passes steps on the VM, the cloud firewall, DNS records, tunnel configurations and Cloudflare
+Access too.
+
+Expect the apply to fail on a change to any VM input but its name, its IPv6 setting and its firewall
+group, such as its CPU count. A change to any of those inputs replaces the VM, and the VM sets
+`protect`, so Pulumi refuses the replacement. The VM also sets `retainOnDelete`, so a replacement
+without `protect` would leave the old VM running in Onidel.
+
+pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. An object with a
+generated name gets a new name, so a workload can switch to the new object while the old one still
+exists. Set `deleteBeforeReplace` on an object with a fixed name, such as nixie's backup ConfigMap,
+or its replacement fails on the taken name.
+
+The job fails without deciding whether to apply when it cannot read the preview, when the preview
+reports an error, or when the plan has no step list, or has a step without an operation or without a
+URN that names a resource type. If the guard holds a plan, the job reports the held step and the
+candidate revision without exposing resource state. It then tries to clean up and send a Discord
+alert before failing.
+
+## The refresh and the apply
+
+The job uses the JSON preview to decide whether to proceed. Wait for the guard to pass before
+running the refresh that writes state, so a held run leaves the stack's state as it was. If the job
+proceeds, it runs `pulumi up --skip-preview` against refreshed state without passing a saved plan.
+The job retries selected transient failures on previews and refreshes. Keep the apply outside that
+retry loop because it may have changed resources before failing.
+
+`bun run drift` runs a refreshed preview that expects zero changes. The release job runs no drift
+check. The host timer runs `pulumi refresh --preview-only --expect-no-changes` against recorded
+state without evaluating the program, and reports drift that the next apply would overwrite. It uses
+read credentials for the state backend and skips Onidel and Kubernetes resources because refreshing
+them would use the full-account key and admin kubeconfig recorded for those providers. The timer
+reports detected drift separately from check failures, such as a failure to take the lease.
+
+## The prod lease and the Pulumi update lock
+
+The release job and host timer use the `cloud-prod-state` Lease in `kube-system` so the timer cannot
+run during automated applies. Hold the lease for the release through the preview, the apply, the tag
+move and the nixie checks. The job and timer limit how long they wait for the lease. They check the
+version when changing the Lease so a caller releasing it late cannot clear another caller's lease.
+If a holder disappears, its lease can expire. A rerun can reclaim its lease by run ID.
+
+Pulumi keeps a separate lock on state writes. A stopped refresh or apply can leave that lock behind
+after the Kubernetes lease expires. During cleanup, the job calls `pulumi cancel` only if the
+refresh or apply step was cancelled and the lease check finds that run, even after expiry. After a
+failed write, the job leaves the lock alone because another writer may own it. If the runner
+disappears before cleanup, the owner can clear the abandoned update with
+`bun run ops:cancel-prod-lock`.
+
+Both `bun run ops:up` and `bun run ops:cancel-prod-lock` check GitHub for unfinished `Main` push
+runs. The manual commands take no Kubernetes lease. Keep the owner's drift checks and preview around
+a manual apply because the manual commands depend on the owner for those checks and leave the tag in
+place.

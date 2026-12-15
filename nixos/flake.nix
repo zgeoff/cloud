@@ -9,7 +9,7 @@
     };
     # imp's host module (zgeoff/impz docs/guides/nixos.md); pinned by flake.lock
     imp = {
-      url = "github:zgeoff/impz/d8d24620";
+      url = "github:zgeoff/impz/091d533e";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -30,6 +30,7 @@
         ./modules/impd-local-health.nix
         ./modules/impd-service-clients.nix
         ./modules/host-build-lag.nix
+        ./modules/boxxy-skills.nix
         ./modules/agent-image-build.nix
         ./modules/host-cgroup-cpu.nix
         ./modules/disk-read-ahead.nix
@@ -144,6 +145,9 @@
         inherit nixpkgs imp;
       };
       checks.x86_64-linux.host-build-lag = import ./checks/host-build-lag.nix {
+        inherit nixpkgs imp;
+      };
+      checks.x86_64-linux.boxxy-skills = import ./checks/boxxy-skills.nix {
         inherit nixpkgs imp;
       };
       checks.x86_64-linux.agent-image-build = import ./checks/agent-image-build.nix {

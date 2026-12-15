@@ -32,7 +32,8 @@ minimumReleaseAge = 604800
 minimumReleaseAgeExcludes = [
   "@boxxy/content-hash",
   "@boxxy/model",
-  "@boxxy/pepys",
+  "@boxxy/kit",
+  "@zgeoff/boxxy-pepys",
   "@pepys/api",
   "@pepys/cli",
   "@pepys/contract",

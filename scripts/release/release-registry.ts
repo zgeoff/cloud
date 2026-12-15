@@ -147,7 +147,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         lines: [
           {
             file: 'images/agent/Dockerfile',
-            pattern: String.raw`^ARG ATC_VERSION=(?<version>\d+\.\d+\.\d+)$`,
+            pattern: String.raw`^ARG ATC_VERSION=(?<version>\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?)$`,
             parts: { version },
           },
           {
@@ -163,7 +163,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         lines: [
           {
             file: 'nixos/packages/atc.nix',
-            pattern: String.raw`^ {2}version = "(?<version>\d+\.\d+\.\d+)";$`,
+            pattern: String.raw`^ {2}version = "(?<version>\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?)";$`,
             parts: { version },
           },
           {
@@ -179,7 +179,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         lines: [
           {
             file: 'images/atc-gateway/versions.env',
-            pattern: String.raw`^ATC_RELEASE=@zgeoff\/atc@(?<version>\d+\.\d+\.\d+)$`,
+            pattern: String.raw`^ATC_RELEASE=@zgeoff\/atc@(?<version>\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?)$`,
             parts: { version },
           },
           {
@@ -206,7 +206,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      'Rebuild the agent image (`docs/runbooks/agent-image.md`). The `Main` workflow publishes the gateway images and opens the pull request that pins their digests, which the `release` job of the `Main` workflow applies once it merges (`docs/runbooks/prod-apply.md`). Then switch the host (`docs/runbooks/workflows.md`), which refuses while the deployed gateway runs another atc major than the daemon pin.',
+      'Rebuild the agent image (`docs/runbooks/agent-image.md`). The `Main` workflow publishes the gateway images and opens the pull request that pins their digests, which the `release` job of the `Main` workflow applies once it merges (`docs/runbooks/prod-apply.md`). Then switch the host (`docs/runbooks/host-switches.md`), which refuses while the deployed gateway runs another atc major than the daemon pin.',
   },
   {
     name: 'atc-gateway-images',
@@ -218,7 +218,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         {
           image: 'atc-gateway',
           file: 'images/atc-gateway/versions.env',
-          pattern: String.raw`^GATEWAY_IMAGE_TAG=(?<tag>\d+\.\d+\.\d+)$`,
+          pattern: String.raw`^GATEWAY_IMAGE_TAG=(?<tag>\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?)$`,
         },
         {
           image: 'atc-gateway-backup',
@@ -234,7 +234,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         lines: [
           {
             file: 'infra/Pulumi.prod.yaml',
-            pattern: String.raw`^ +image: ghcr\.io\/zgeoff\/atc-gateway:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$`,
+            pattern: String.raw`^ +image: ghcr\.io\/zgeoff\/atc-gateway:(?<version>\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?)@(?<digest>sha256:[0-9a-f]{64})$`,
             parts: { version, digest: { kind: 'digest', image: 'atc-gateway' } },
           },
         ],
@@ -265,7 +265,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). For an atc major release, switch the host after the gateway runs it (`docs/runbooks/workflows.md`).',
+      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). For an atc major release, switch the host after the gateway runs it (`docs/runbooks/host-switches.md`).',
   },
   impRecord,
   {
@@ -365,7 +365,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      'Build and publish the cloud-pepys image from the new release, then pin its digest in the stack config (`docs/architecture/workloads/pepys.md`).',
+      'Build and publish the cloud-pepys image from the new release, then pin its digest in the stack config (`docs/architecture/deployment/release-pins.md#published-images`).',
   },
   {
     name: 'boxxy-cli',
@@ -401,7 +401,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      "Rebuild the agent image (`docs/runbooks/agent-image.md`). Sessions that atc's `boxxy` agent entry starts run the new CLI and plug-in once they start on the new image.",
+      'Rebuild the agent image (`docs/runbooks/agent-image.md`). No atc daemon agent passes `--plugin-dir /opt/boxxy/hook-plugin` now, so no session loads the plug-in.',
   },
   {
     name: 'auto-mode',

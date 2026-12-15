@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Refuse a host switch whose impd the running nixie cannot speak. switch-geoffcloud.sh runs it
-# before the build and again before the activation, with the configuration.nix of the commit it
-# switches to and the image of each nixie pod that the cluster runs:
+# Check that the running nixie can speak a host switch's impd. switch-geoffcloud.sh warns and
+# switches anyway when it fails. The switch runs it before the build and again before the
+# activation, with the configuration.nix of the commit it switches to and the image of each nixie
+# pod that the cluster runs:
 #
 #   bash scripts/check-nixie-impd-major.sh <configuration.nix> [<nixie image>...]
 #
@@ -29,7 +30,7 @@ if [ "$#" -lt 1 ]; then
 fi
 config="$1"
 images=("${@:2}")
-version='([0-9]+)\.[0-9]+\.[0-9]+'
+version='([0-9]+)\.[0-9]+\.[0-9]+(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?'
 
 if [ ! -f "$config" ]; then
   echo "$config is missing, so the switch has no impd pin to compare" >&2
@@ -91,7 +92,7 @@ for image in "${images[@]}"; do
   clients=""
   for package in @impz/client @zgeoff/imp-client; do
     clients="$(grep -oE "\"$package\": \[\"$package@$version\"" <<< "$lock" |
-      sed -E 's/.*@([0-9.]+)"$/\1/' || true)"
+      sed -E 's/.*@([0-9A-Za-z.-]+)"$/\1/' || true)"
     if [ -n "$clients" ]; then break; fi
   done
   if [[ ! "$clients" =~ ^$version$ ]]; then
@@ -103,7 +104,7 @@ for image in "${images[@]}"; do
     accepted="${majors[*]}"
     echo "the switch would run impd $impd, but a nixie pod runs nixie $nixie (imp-client" \
       "$clients), which accepts impd ${accepted// /, } only; deploy a nixie that speaks impd" \
-      "$impd_major first (docs/runbooks/workflows.md, Switch the host)" >&2
+      "$impd_major first (docs/runbooks/host-switches.md, Prepare and switch)" >&2
     exit 1
   fi
   found+=("nixie $nixie (imp-client $clients)")

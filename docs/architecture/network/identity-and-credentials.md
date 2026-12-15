@@ -1,0 +1,149 @@
+# Identity and credentials
+
+The owner, cloud services and imp guests prove who they are when they connect to different parts of
+the cloud. Each application checks what a caller can do even after the caller connects to the
+tailnet or signs in through a browser. When a guest makes an approved request, the credential broker
+in impd adds the upstream credential outside the guest. A service that needs to tell guests apart
+checks a signed imp identity as well as any shared credential it requires.
+
+With a grant, one imp can use a named broker secret under that secret's rules. The audience is the
+service a signed token is meant for. A verifier uses the trust document to check which public keys
+belong to an issuer and when to stop trusting a retiring key.
+
+See [Network traffic](./traffic.md) for how callers reach these checks and
+[Coding sessions](../compute/coding-sessions.md) for how atc starts a guest with its selected
+profiles.
+
+## Credential issuers and stores
+
+Tailscale issues tagged keys to enroll the host and imp-host as separate nodes. Each node enrolls
+with a single-use key and keeps its own identity state for later connections. Pulumi syncs the
+reusable enrollment key for ephemeral imp nodes to 1Password. You can renew that key while both
+long-lived nodes keep their identities.
+
+The owner commits references to deployment credentials kept in 1Password. The deploy command
+resolves the references with `op run`, and Pulumi passes cluster workload secrets through Kubernetes
+Secrets. To decrypt Nixie's SOPS-encrypted inputs from the public checkout, supply the age key
+separately at deploy time. systemd reads the atc daemon's root-only source files from encrypted host
+storage and passes runtime copies to the daemon. Restart the daemon after changing a source
+credential so systemd stages a fresh copy. See [Host storage](../data/host-storage.md) for the
+mounts that make these copies available.
+
+impd keeps broker secret values in private files and stores their bindings and grants in its
+database. An upstream such as GitHub or ChatGPT issues its own credentials. impd can refresh an
+OAuth credential for a configured secret, so the guest can keep using the same grant across
+refreshes. impd owns the imp identity signing key. Pulumi reads the public trust document from impd
+and deploys it to Pepys, so Pepys can verify signatures with the public keys alone. Distribute the
+staged public key and its retirement information before the signer switches keys. Keep
+`IMP_IDENTITY_ISSUER` stable because services use the issuer and imp ID together to identify the
+sender.
+
+## Owner and service access
+
+Cloudflare Access checks the owner's email through a one-time PIN on the browser sign-in routes for
+the atc gateway, the Pepys API and the boxxy door. On those routes, cloudflared checks the Access
+token against the application's audience. On protected routes for machine clients, the application
+checks tokens. An OAuth client can discover the service, exchange a code and call the service
+without an Access browser session. impd handles the owner's passkey sign-in on its public MCP
+endpoint.
+
+Headless MCP clients can use service credentials tied to the service's public MCP URL. Pepys
+configures read-only clients by digest. impd also limits a service client by imp name patterns. The
+atc gateway gives its configured service clients different scopes. The owner provisions a separate
+shared bearer for requests from the gateway to the atc daemon. Even with a valid gateway bearer, a
+forwarded client gets an execution target only if the daemon finds that client in `principals`.
+
+The boxxy server takes calls on the tailnet from the owner, the owner's lead agent and hq's deploy
+job, each with a bearer token of its own. The server refuses a call that no token and no imp
+identity names, and refuses the deploy job's token every procedure but `versions.put`. Pulumi
+refuses two callers with the same token.
+
+The owner's Claude Code reaches the server's MCP tools on the public door at
+`boxxy.geoff.cloud/mcp`, with a scoped OAuth token that the door issued after the owner approved the
+grant with a passkey. Every MCP call needs such a token. The server checks each call with its
+middleware in this order: the owner, lead and deploy token check, then hq's imp door, then hq's
+passkey middleware, which names a passkey sign-in `owner`, then the door's middleware. Only the
+install's owner token can run `boxxy auth`, which manages the door's passkeys and clients: the
+server refuses a token the door issued, with `door_token_refused`.
+
+An agent in an imp on geoffcloud calls the server at `boxxy.imp.internal` with no token of its own.
+impd's broker adds the imp's identity token, and hq's imp door names the caller that stack config
+`boxxy.impCallers` gives the imp, by its issuer and id. The door checks the token against impd's
+trust document, which the apply reads from impd and pins in the pod. It passes an unlisted imp on
+unnamed, and the server refuses that call. The apply and the server both refuse an imp mapped to
+`owner`, which only the owner token and a passkey sign-in act as. See
+[Map an imp to a boxxy caller](../../runbooks/boxxy-imp-door.md) to add one.
+
+The boxxy server reaches the atc gateway as the `boxxy` service client, with a token of its own,
+`boxxy-atc-token`. The gateway gives the client the read, spawn, message and kill scopes, and the
+atc daemon's principal `service:boxxy` limits it to the `geoffcloud` target. The owner sees every
+session it starts in atc.
+
+Each session of the install's own `boxxy` agent, each process step and each review runs as the
+server's own user in its pod, so any code there can read the server's variables through
+`/proc/1/environ`. A session that the atc plug-in starts runs on the atc daemon's host, outside the
+pod, and can't read them. Those variables hold the caller tokens, the keys of both GitHub Apps, the
+changed-paths GitHub token, the atc service token and the Claude token. So an agent session can
+reach a GitHub credential, though none is set in its own environment. The owner accepts this until
+agent steps run outside the pod. An evaluator can't read the variables, because it runs in a
+bubblewrap sandbox with a `/proc` of its own. See
+[Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that hold each credential.
+
+The boxxy pod runs with no seccomp profile and an unmasked `/proc`, in its own user namespace, in a
+namespace that enforces the `privileged` Pod Security level. Code in the pod can therefore make
+every system call the kernel allows a non-root user, which widens what it can do to the host's
+kernel. The owner accepts this, so that each evaluator, including a draft's, runs in a bubblewrap
+sandbox with no network and none of the pod's files but `/usr`, the runtime and the install. For why
+the pod needs these settings, see [Operate Boxxy](../../runbooks/boxxy.md#how-the-server-runs).
+
+k3s issues tokens for the `nixie-verify` service account, whose role permits specific workload reads
+and a GET through the Kubernetes Service proxy. The API server strips the Kubernetes bearer before
+proxying. Nixie still requires its own session token for protected API calls.
+
+## Guest grants
+
+```mermaid
+flowchart LR
+    Launcher["Guest launcher"] -->|Requests grant| Impd["impd"]
+    Impd -->|Stores grant| Broker["Credential broker"]
+    Guest["imp guest"] -->|Makes request| Broker
+    Broker -->|Adds credential| Service["Receiving service"]
+```
+
+Use an atc auth profile to select a named impd secret and configure the guest client to use the
+broker. Before starting a session that uses the broker, atc checks that its impd credential can make
+the requested grants. atc, Nixie and the preview service can grant access within their assigned
+guests. For each restricted launcher, impd enforces its management scope, imp name patterns and list
+of permitted secrets. Use a separate host-side credential for a private workspace clone. The daemon
+clones the workspace on the host and sends the credential only to configured hosts.
+
+The broker identifies the guest from its connection and checks the grant against the destination and
+any method or path filter before attaching the upstream credential. A guest can open an ordinary
+tunnel to a public host without a grant if the egress policy allows it. Keep the preview model route
+filter tied to the preview's imp name because the counting proxy uses the route to decide whose
+spend to count. See [Model spend](../compute/model-spend.md) for the proxy and its limits.
+
+When you add a vault item, check which guests can read it through a 1Password Connect grant. The
+broker attaches the Connect bearer, and the guest gets the item's value if the read is authorized.
+For example, a session can read its upload bearer this way and send it to the files API.
+
+Rotate a secret's value under the same binding to preserve existing grants. If you change where or
+how the broker sends a credential, you change the binding. When you explicitly rebind the secret,
+impd drops the old grants, so changing a broker upstream can interrupt guests even if the credential
+value stays the same.
+
+## Proof at the receiving service
+
+On requests that use a credential, the broker strips guest-supplied identity headers. If the binding
+requires identity, impd adds a short-lived signed `imp-identity` token for the requested host.
+Before using the signed imp ID, the verifier checks the signature, confirms it trusts the issuer and
+key, and checks the audience and time bounds. Pepys requires the telemetry bearer and signed imp
+identity for guest logs. The Pepys forwarder route uses signed proof with a separate audience and
+trust set, so forwarders can't claim a guest identity.
+
+Preview and Pepys verify GitHub's signature against the request body before trusting a delivery.
+Preview ignores forks and repositories outside its allowlist to protect any GitHub grant it
+installs. The files API compares bearer digests to assign the owner or agent role. Anyone with a
+file's unguessable link can download it. Agents can look up and remove agent uploads. An agent gets
+the same missing response for an owner's upload as for an unknown ID. See
+[Uploaded files](../data/uploaded-files.md) for the lifetime of a download link.

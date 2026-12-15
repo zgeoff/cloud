@@ -1,43 +1,60 @@
-# Onidel Pulumi provider
+<div align="center">
+  <h1>@zgeoff/pulumi-onidel</h1>
+  <p><a href="https://github.com/zgeoff/cloud/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a></p>
+  <p><a href="https://github.com/zgeoff/cloud/tree/main/docs">Documentation</a></p>
+</div>
 
-A partial Pulumi provider for the [Onidel](https://onidel.com) cloud API, written in Go with pulumi-go-provider's `infer` package. No Pulumi or Terraform provider for Onidel exists. This one covers only what the repo uses: VMs, and firewall groups with their rules. Pulumi generates its TypeScript SDK into `sdk/onidel/` as the workspace package `@zgeoff/pulumi-onidel`, which `infra/` imports ([infrastructure as code](../docs/architecture/infrastructure-as-code.md)).
+**@zgeoff/pulumi-onidel** is a Pulumi provider for Onidel VMs, firewall groups and firewall rules.
 
-`spec/onidel.yaml` is Onidel's OpenAPI spec as published, and `spec/onidel.overlay.yaml` is an OpenAPI Overlay of the changes the client needs, each with its source. oapi-codegen generates the client in `internal/onidelapi` from both, for only the operations in its config. `internal/client` wraps that client with retries, waits for a VM to settle, and error mapping. `internal/onidel` holds the resources, with each resource's update and replace rules beside its schema. `cmd/onidel` runs one-off actions on the same client, such as the snapshot before a risky host change.
+## Install
 
-The provider is frozen: add no resource and no API call. Change it only to bump a dependency, or to fix the overlay or the config of a call it already makes, then regenerate as below. Replacing it waits on whether the estate needs a second VM ([infrastructure as code](../docs/architecture/infrastructure-as-code.md)).
+1. Install the Pulumi CLI, the Bun version in `.bun-version` and the Go version in `provider/go.mod`. Build the SDK and provider binary from the root of a [cloud checkout](https://github.com/zgeoff/cloud).
 
-## Build and regenerate
+   ```sh
+   bun install
+   bun run provider:build
+   bun run sdk:build
+   ```
 
-From the repo root:
+2. Install the SDK from your checkout because it has no release in the public npm registry. From your TypeScript Pulumi project, run `npm install /path/to/cloud/sdk/onidel`. Replace `/path/to/cloud` with the path to your checkout.
+3. In your project's `Pulumi.yaml`, set the provider path to the directory that contains the binary in the same checkout.
 
-```bash
-bun run provider:build   # builds provider/bin/pulumi-resource-onidel
-bun run provider:check   # generated client freshness, gofmt, go vet, golangci-lint, deadcode, go test
-op run --env-file=.env -- bun run onidel:snapshot pre-<change>   # snapshot geoffcloud's system disk
-bun run sdk:gen          # rebuilds the binary, regenerates sdk/onidel/ and links it
-bun run check:sdk        # fails when the committed SDK differs from a fresh sdk:gen
-bun run check:onidel-vendor   # fails when nixos/packages/onidel-provider.nix's vendorHash is stale
+   ```yaml
+   plugins:
+     providers:
+       - name: onidel
+         path: /path/to/cloud/provider/bin
+   ```
+
+## Usage
+
+Before you preview this VM, set `osTemplateId` in your project config to a numeric Onidel OS template ID.
+
+```typescript
+import { Config } from '@pulumi/pulumi';
+import { Vm } from '@zgeoff/pulumi-onidel';
+
+const os = new Config().requireNumber('osTemplateId');
+const vm = new Vm('web', { name: 'web', location: 'Melbourne', cpu: 2, ram: 2048, disk: 40, os });
 ```
 
-`provider:check` runs golangci-lint with staticcheck and unused, and deadcode with the tests as roots, so code that nothing reaches fails the check. Both linters are Go tools pinned in `tools.mod`, separate from the provider's own `go.mod`.
+## Features
 
-Never edit `internal/onidelapi/onidelapi.gen.go` by hand: change the overlay or the config, run `go generate ./internal/onidelapi` in `provider/`, and commit the result. `provider:check` fails on a stale copy. Never edit `sdk/onidel/` by hand. Regenerate it after any schema change and commit the result. The SDK takes its version from the schema, which carries the provider's `Version` in `cmd/pulumi-resource-onidel/main.go`. Its package name and dev dependencies come from the schema's language settings in `internal/onidel/provider.go`. Its `@pulumi/pulumi` dependency is the pin in `infra/package.json`, which `sdk:gen` copies in, so the repo pins Pulumi in one place. `check:pulumi-pins` fails when the two differ. The provider is not published: `infra/Pulumi.yaml` loads the local binary from `../provider/bin`.
+- Import an existing VM by ID. Check the preview for replacements when you change a VM's size or image.
+- Attach a firewall group to a VM and manage its rules as separate resources. See the [firewall example](https://github.com/zgeoff/cloud/tree/main/infra/edge).
 
 ## Configuration
 
-The provider reads its API key from `onidel:apiKey`, or from `ONIDEL_API_KEY`, which `op run` fills from 1Password through `.env`. It needs no other setting for this repo's stack.
+Set `onidel:apiKey` as a Pulumi stack secret or supply `ONIDEL_API_KEY`. If you can access multiple teams with your key, set `onidel:teamId`. See the [provider configuration](https://github.com/zgeoff/cloud/blob/main/sdk/onidel/provider.ts).
 
-## How it behaves
+## Maintain the provider
 
-- **The root password never reaches state.** Onidel returns the VM's root password in every VM object. The overlay removes the field, so no generated type has one and decoding drops it. A test checks every generated type for it. Never log a VM response body.
-- **Most VM inputs replace the VM.** The API cannot resize a VM. A changed OS replaces the VM too, although the API could reinstall in place, so that the preview shows the data loss. The repo's VM is protected for that reason.
-- **Each update is one call per setting**, as the API requires, and the provider waits for the VM to settle before and after each one.
-- **A create finds its VM by listing** when the create call returns no body, as the spec documents.
-- **An import adopts unreported fields.** The API never reports some create-time inputs, so an imported VM takes the program's values for them without a replace.
-- **Only idempotent calls retry.** Bursts of reads get 503 responses, so GET, PUT and DELETE retry with backoff. POST and PATCH never retry, because a retried create or update could act twice.
+Keep the provider's resources and API calls as they are. Update dependencies or fix the overlay or generator config for an existing call. Keep raw VM responses out of logs because they can contain the root password.
 
-## Known API gaps
+1. Correct the API spec in `provider/spec/onidel.overlay.yaml` or change the generator config in `provider/internal/onidelapi/oapi-codegen.yaml`. From the repo root, run `(cd provider && go generate ./internal/onidelapi)` and `bun run provider:check`.
+2. Install `jq`. Match the Pulumi CLI version to the version of `@pulumi/pulumi` pinned in `infra/package.json`. From the repo root, run `bun run sdk:gen` to replace `sdk/onidel/`. Include the generated Go client and SDK changes in your pull request. CI compares the SDK with fresh output.
+3. With Docker running, run `bun run check:onidel-vendor`. If Nix reports a mismatch, set `vendorHash` in `nixos/packages/onidel-provider.nix` to the computed hash and rerun the check.
 
-- No block volume calls, so the host's second disk is a manual step.
-- No VM start, so the provider never stops a VM.
-- A preview can omit a change whose input is still unknown, such as a VM's firewall group when that group is created in the same update. The update itself applies it.
+## Documentation
+
+See the [cloud docs](https://github.com/zgeoff/cloud/tree/main/docs) and the [Pulumi deployment architecture](https://github.com/zgeoff/cloud/blob/main/docs/architecture/deployment/pulumi-applies.md).

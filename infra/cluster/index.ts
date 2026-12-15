@@ -17,6 +17,7 @@ import { buildPepysForwarderIngress } from './build-pepys-forwarder-ingress.ts';
 import { buildPepysTailnetIngressSpec } from './build-pepys-tailnet-ingress-spec.ts';
 import { createATCGateway } from './create-atc-gateway.ts';
 import { createBoxxy } from './create-boxxy.ts';
+import type { BoxxyDoorRoute } from './create-boxxy.ts';
 import type { FilesRoute } from './create-files.ts';
 import { createFiles } from './create-files.ts';
 import { createNixie } from './create-nixie.ts';
@@ -47,10 +48,6 @@ interface ClusterInputs {
   readonly pepys?: PepysInputs;
   readonly boxxy?: BoxxyInputs;
 
-  // set with the boxxy server's public door: the token of the door's tunnel, whose connector runs
-  // in the server's pod
-  readonly boxxyDoorTunnelToken?: Output<string>;
-
   // impd's identity trust document, which pepys and boxxy trust: required while either deploys
   readonly impdTrustDocument?: Output<string>;
 
@@ -79,8 +76,11 @@ interface ClusterOutputs {
   // ingest's /forwarded/v1/logs alone on the host's tailnet address, through nixie's Traefik
   readonly pepysForwarderURL?: Output<string>;
 
-  // the boxxy server's owner listener in the cluster
-  readonly boxxyServiceURL?: Output<string>;
+  // the boxxy server's /rpc on the host's tailnet address, through nixie's Traefik
+  readonly boxxyTailnetURL?: Output<string>;
+
+  // the boxxy server's public door, set while stack config "boxxy.publicDoor" is set
+  readonly boxxyDoorRoute?: BoxxyDoorRoute;
 }
 
 export function createCluster(cluster: Provider, inputs: ClusterInputs): ClusterOutputs {
@@ -114,9 +114,10 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
       : createNixie(cluster, inputs.nixie, {
           zoneID: inputs.zoneID,
           kubeconfig: inputs.kubeconfig,
-          routesNamespaces: buildNixieRoutesNamespaces(
-            pepysTailnetHostname !== undefined || pepysForwarderHostname !== undefined,
-          ),
+          routesNamespaces: buildNixieRoutesNamespaces({
+            pepys: pepysTailnetHostname !== undefined || pepysForwarderHostname !== undefined,
+            boxxy: inputs.boxxy !== undefined,
+          }),
         });
 
   const files = inputs.files === undefined ? undefined : createFiles(cluster, inputs.files);
@@ -163,11 +164,17 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
             }),
         });
 
+  const release = /:(?<version>\d+\.\d+\.\d+)-[\da-f]+@/u.exec(inputs.pepys?.config.image ?? '')
+    ?.groups?.['version'];
+
+  const receiver =
+    release !== undefined && Bun.semver.satisfies(release, '>=0.5.0') ? pepys?.ingest : undefined;
+
   const boxxy =
-    inputs.boxxy === undefined || boxxyTrust === undefined
+    inputs.boxxy === undefined || nixie === undefined || boxxyTrust === undefined
       ? undefined
-      : createBoxxy(cluster, requirePepys(inputs.boxxy, pepys), requireGateway(gateway), {
-          doorTunnelToken: inputs.boxxyDoorTunnelToken,
+      : createBoxxy(cluster, inputs.boxxy, nixie.tailnetRoutes, {
+          ingest: receiver,
           impdTrustDocument: boxxyTrust,
         });
 
@@ -178,7 +185,8 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
     ...(pepys?.apiRoute === undefined ? {} : { pepysAPIRoute: pepys.apiRoute }),
     ...(pepysTailnetURL === undefined ? {} : { pepysTailnetURL }),
     ...(pepysForwarderURL === undefined ? {} : { pepysForwarderURL }),
-    ...(boxxy === undefined ? {} : { boxxyServiceURL: boxxy.ownerServiceURL }),
+    ...(boxxy === undefined ? {} : { boxxyTailnetURL: boxxy.tailnetURL }),
+    ...(boxxy?.doorRoute === undefined ? {} : { boxxyDoorRoute: boxxy.doorRoute }),
     ...(nixie === undefined ? {} : { nixieURL: nixie.url, nixieReadinessURL }),
     ...(gateway === undefined ? {} : buildATCGatewayRouteOutputs(gateway)),
   };
@@ -189,7 +197,8 @@ interface PepysTailnetHostnames {
   readonly forwarder: string | undefined;
 }
 
-// pepys's tailnet routes go through nixie's Traefik, which alone holds the host's tailnet 443
+// pepys's and boxxy's tailnet routes go through nixie's Traefik, which alone holds the host's
+// tailnet 443
 function requireNixieRoutes(inputs: ClusterInputs): PepysTailnetHostnames {
   const hostnames = {
     api: inputs.pepys?.config.tailnetHostname,
@@ -199,6 +208,7 @@ function requireNixieRoutes(inputs: ClusterInputs): PepysTailnetHostnames {
   const keys = [
     ['pepys.tailnetHostname', hostnames.api],
     ['pepys.forwarder', hostnames.forwarder],
+    ['boxxy.tailnetHostname', inputs.boxxy?.config.tailnetHostname],
   ] as const;
 
   for (const [key, hostname] of keys) {
@@ -210,26 +220,4 @@ function requireNixieRoutes(inputs: ClusterInputs): PepysTailnetHostnames {
   }
 
   return hostnames;
-}
-
-// the server's facts and reports go to the pepys in this cluster, so its section needs pepys here
-function requirePepys(boxxy: BoxxyInputs, pepys: unknown): BoxxyInputs {
-  if (boxxy.config.pepys !== undefined && pepys === undefined) {
-    throw new Error(
-      'stack config "boxxy.pepys" needs stack config "pepys": the boxxy server sends its facts to the pepys in the cluster',
-    );
-  }
-
-  return boxxy;
-}
-
-// the boxxy server calls atc through the gateway's Service, so it deploys only beside the gateway
-function requireGateway<Gateway>(gateway: Gateway | undefined): Gateway {
-  if (gateway === undefined) {
-    throw new Error(
-      'stack config "boxxy" needs stack config "atcGateway": the boxxy server calls atc through the gateway',
-    );
-  }
-
-  return gateway;
 }

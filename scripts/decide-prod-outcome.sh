@@ -30,7 +30,7 @@ esac
 
 echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
 if [ "$outcome" = held ]; then
-  line="The guard held the apply. To apply this plan, apply revision $REVISION by hand: docs/runbooks/workflows.md#apply-by-hand."
+  line="The guard held the apply. To apply this plan, apply revision $REVISION by hand: docs/runbooks/prod-apply.md#apply-by-hand."
   echo "::notice::$line"
   echo "$line" >> "$GITHUB_STEP_SUMMARY"
 fi

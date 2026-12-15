@@ -6,7 +6,6 @@ export const atcCloudGrantable: readonly string[] = [
   'linear-imp-agents',
   'op-connect',
   'pepys-telemetry',
-  'boxxy',
   'boxxy-github-token',
   'codex-chatgpt',
 ];

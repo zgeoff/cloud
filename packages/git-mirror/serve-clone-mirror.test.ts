@@ -20,7 +20,6 @@ async function setupTest() {
 
   const link = new RPCLink({
     url: 'http://git-mirror',
-    // oxlint-disable-next-line zgeoff/function-verb -- RPCLink names its transport option fetch
     fetch: (request) => fetch(request, { unix: socketPath }),
   });
 

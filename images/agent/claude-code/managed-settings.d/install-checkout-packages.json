@@ -6,7 +6,8 @@
           {
             "type": "command",
             "command": "/usr/local/sbin/install-checkout-packages",
-            "timeout": 600
+            "timeout": 600,
+            "async": true
           }
         ]
       }

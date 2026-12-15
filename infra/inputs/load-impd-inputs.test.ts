@@ -14,8 +14,8 @@ test('it returns nothing while the stack config leaves impd out', () => {
 test("it reads each secret's value from its variable, trimmed, with the model credential behind both preview secrets", async () => {
   const inputs = loadImpdInputs(buildStubConfig({ impd: 'true' }), {
     IMPD_TOKEN: 'imp_apply-token-for-tests\n',
-    BOXXY_WORKER_TOKEN: 'boxxy-worker-token-for-tests',
     BOXXY_GITHUB_TOKEN: 'ghs_boxxy0token0for0tests',
+    BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests ',
     PEPYS_TELEMETRY_TOKEN: 'pepys-telemetry-token-for-tests',
     ONEPASSWORD_CONNECT_TOKEN: ' connect-token-for-tests ',
     NIXIE_MODEL_CREDENTIAL: 'sk-ant-model-credential-for-tests\n',
@@ -29,7 +29,7 @@ test("it reads each secret's value from its variable, trimmed, with the model cr
 
   const resolved = await Promise.all([
     resolveOutput(inputs.impd.token),
-    resolveOutput(values.boxxy),
+    resolveOutput(values['boxxy-imp-door']),
     resolveOutput(values['boxxy-github-token']),
     resolveOutput(values['pepys-telemetry']),
     resolveOutput(values['op-connect']),
@@ -40,7 +40,7 @@ test("it reads each secret's value from its variable, trimmed, with the model cr
 
   expect(resolved).toStrictEqual([
     'imp_apply-token-for-tests',
-    'boxxy-worker-token-for-tests',
+    'boxxy-imp-door-filler-for-tests',
     'ghs_boxxy0token0for0tests',
     'pepys-telemetry-token-for-tests',
     'connect-token-for-tests',
@@ -53,8 +53,8 @@ test("it reads each secret's value from its variable, trimmed, with the model cr
 test('it marks the token and each value secret', async () => {
   const inputs = loadImpdInputs(buildStubConfig({ impd: 'true' }), {
     IMPD_TOKEN: 'imp_apply-token-for-tests',
-    BOXXY_WORKER_TOKEN: 'boxxy-worker-token-for-tests',
     BOXXY_GITHUB_TOKEN: 'ghs_boxxy0token0for0tests',
+    BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests ',
     PEPYS_TELEMETRY_TOKEN: 'pepys-telemetry-token-for-tests',
     ONEPASSWORD_CONNECT_TOKEN: 'connect-token-for-tests',
     NIXIE_MODEL_CREDENTIAL: 'sk-ant-model-credential-for-tests',
@@ -82,8 +82,8 @@ test('it throws a clear error when impd is on and a secret variable is unset', (
   expect(() =>
     loadImpdInputs(buildStubConfig({ impd: 'true' }), {
       IMPD_TOKEN: 'imp_apply-token-for-tests',
-      BOXXY_WORKER_TOKEN: 'boxxy-worker-token-for-tests',
       BOXXY_GITHUB_TOKEN: 'ghs_boxxy0token0for0tests',
+      BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests',
       PEPYS_TELEMETRY_TOKEN: 'pepys-telemetry-token-for-tests',
       ONEPASSWORD_CONNECT_TOKEN: 'connect-token-for-tests',
       GITHUB_IMP_AGENTS_TOKEN: 'ghp_agents0token0for0tests',

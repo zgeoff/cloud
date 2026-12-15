@@ -1,5 +1,6 @@
-// From the route table of the boxxy server's public door, in @boxxy/auth-oauth. It has no alias at
-// `/`, unlike atc's gateway.
+// From the route table of the boxxy server's public door, in @boxxy/auth-oauth. The door also
+// answers `/`, as an alias of `/mcp`, but the tunnel leaves that out, so only `/mcp` reaches it.
+// The door takes no dynamic client registration, so it serves no register path.
 export const boxxyDoorPaths = {
   browser: ['/oauth2/authorize', '/login', '/enroll', '/consent', '/error'],
   machine: [

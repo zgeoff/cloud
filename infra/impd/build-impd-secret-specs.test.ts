@@ -3,9 +3,9 @@ import { output } from '@pulumi/pulumi';
 import { exposure, topology } from '@zgeoff/cloud-topology';
 import { buildImpdSecretSpecs } from './build-impd-secret-specs.ts';
 
-test("it declares each secret with impd's name, its value and the binding impd holds", () => {
+test("it declares each secret with impd's name, its value, the binding impd holds and whether the program created it", () => {
   const values = {
-    boxxy: output('boxxy-worker-token-for-tests'),
+    'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
     'boxxy-github-token': output('ghs_boxxy0token0for0tests'),
     'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
     'op-connect': output('connect-token-for-tests'),
@@ -16,10 +16,10 @@ test("it declares each secret with impd's name, its value and the binding impd h
 
   expect(buildImpdSecretSpecs(values, topology, exposure)).toStrictEqual([
     {
-      name: 'boxxy',
+      name: 'boxxy-imp-door',
       args: {
-        name: 'boxxy',
-        value: values.boxxy,
+        name: 'boxxy-imp-door',
+        value: values['boxxy-imp-door'],
         binding: {
           kind: 'static',
           rules: [
@@ -33,6 +33,7 @@ test("it declares each secret with impd's name, its value and the binding impd h
           ],
         },
       },
+      origin: 'created',
     },
     {
       name: 'boxxy-github-token',
@@ -41,6 +42,7 @@ test("it declares each secret with impd's name, its value and the binding impd h
         value: values['boxxy-github-token'],
         binding: { preset: 'github' },
       },
+      origin: 'adopted',
     },
     {
       name: 'pepys-telemetry',
@@ -60,6 +62,7 @@ test("it declares each secret with impd's name, its value and the binding impd h
           ],
         },
       },
+      origin: 'adopted',
     },
     {
       name: 'op-connect',
@@ -78,6 +81,7 @@ test("it declares each secret with impd's name, its value and the binding impd h
           ],
         },
       },
+      origin: 'adopted',
     },
     {
       name: 'preview-model-counted',
@@ -96,6 +100,7 @@ test("it declares each secret with impd's name, its value and the binding impd h
           ],
         },
       },
+      origin: 'adopted',
     },
     {
       name: 'github-imp-agents',
@@ -104,6 +109,7 @@ test("it declares each secret with impd's name, its value and the binding impd h
         value: values['github-imp-agents'],
         binding: { preset: 'github' },
       },
+      origin: 'adopted',
     },
     {
       name: 'linear-imp-agents',
@@ -115,6 +121,7 @@ test("it declares each secret with impd's name, its value and the binding impd h
           rules: [{ host: 'mcp.linear.app', header: 'authorization', scheme: 'bearer' }],
         },
       },
+      origin: 'adopted',
     },
   ]);
 });

@@ -11,7 +11,7 @@
 
 # imp-base, pinned to the multi-arch index digest. Check a bump with:
 #   gh attestation verify oci://ghcr.io/zgeoff/imp-base:X.Y.Z --repo zgeoff/impz
-FROM ghcr.io/zgeoff/imp-base:8.25.0@sha256:47552be26fd4c15147a56510553bb16a521e94c910c21ad720225d33f9105758
+FROM ghcr.io/zgeoff/imp-base:9.0.0-rc.1@sha256:aac59f7a3d4321e69edfec4dff33c2a5972c4355b233b758543bf8e49ccef2c0
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -89,8 +89,8 @@ ENV DISABLE_UPDATES=1
 # own binary in. The sum is atc-linux-x64's line in the release's SHA256SUMS:
 #   gh release download "@zgeoff/atc@$VERSION" -R zgeoff/atc -p SHA256SUMS -p atc-linux-x64
 #   sha256sum -c --ignore-missing SHA256SUMS
-ARG ATC_VERSION=9.3.0
-ARG ATC_SHA256=625f5ab5ca72879315a98eafdcba4450a3a4f7f4005d223c7c288585d632c1a5
+ARG ATC_VERSION=10.0.0-rc.1
+ARG ATC_SHA256=4b08156f0ce8ecbd047f1bb4448aca3450be40152619960279b8a6e62bf73fc1
 RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/atc \
       "https://github.com/zgeoff/atc/releases/download/%40zgeoff/atc%40${ATC_VERSION}/atc-linux-x64" \
  && echo "${ATC_SHA256}  /usr/local/bin/atc" | sha256sum -c - \
@@ -98,8 +98,8 @@ RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/atc \
 
 # boxxy's compiled linux-x64 CLI and its Claude Code hook plug-in. The plug-in's
 # hooks run `boxxy hook ...`, so the CLI sits on PATH. Only a session that passes
-# --plugin-dir /opt/boxxy/hook-plugin loads the plug-in: atc's `boxxy` agent
-# entry does, and no managed setting does, so other sessions never run its hooks.
+# --plugin-dir /opt/boxxy/hook-plugin loads the plug-in. No atc daemon agent and
+# no managed setting passes it now, so no session runs its hooks.
 # The sums are the two assets' lines in the release's SHA256SUMS:
 #   gh release download "@boxxy/cli@$VERSION" -R zgeoff/boxxy
 #   sha256sum -c SHA256SUMS
@@ -121,8 +121,8 @@ RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/boxxy \
 # rg. The sum is the asset digest GitHub lists on the release:
 #   gh api repos/openai/codex/releases/tags/rust-v$VERSION \
 #     --jq '.assets[] | select(.name=="codex-package-x86_64-unknown-linux-musl.tar.gz") | .digest'
-ARG CODEX_VERSION=0.174.0
-ARG CODEX_SHA256=c354d08714521549f1b7f68de00c1eceab1672ef621f421e803ba056a7a51013
+ARG CODEX_VERSION=0.177.4
+ARG CODEX_SHA256=5723c51c71532ed4b14f842a1378b1662ec893164613f639aa61a6bdb13248e9
 RUN curl -fsSL ${CURL_RETRY} -o /tmp/codex.tar.gz \
       "https://github.com/openai/codex/releases/download/rust-v${CODEX_VERSION}/codex-package-x86_64-unknown-linux-musl.tar.gz" \
  && echo "${CODEX_SHA256}  /tmp/codex.tar.gz" | sha256sum -c - \
@@ -277,8 +277,8 @@ RUN curl -fsSL ${CURL_RETRY} -o /tmp/op.zip \
 # for --plugin-dir. The sum is the tarball's. The release bump (scripts/release/) checks the
 # tarball against npm's dist.integrity, its sha512, and writes this pin:
 #   npm view auto-mode@$VERSION dist.tarball dist.integrity
-ARG AUTO_MODE_VERSION=4.0.6
-ARG AUTO_MODE_SHA256=00790eecc6d2a034d7a7ff770c28bd180cf0988bd2f4721cad32a28132491042
+ARG AUTO_MODE_VERSION=4.0.7
+ARG AUTO_MODE_SHA256=c471124e1919d9efd73a886e9b4291379f94a19c3314a2fc5dc9fa84a27abbe5
 RUN curl -fsSL ${CURL_RETRY} -o /tmp/auto-mode.tgz \
       "https://registry.npmjs.org/auto-mode/-/auto-mode-${AUTO_MODE_VERSION}.tgz" \
  && echo "${AUTO_MODE_SHA256}  /tmp/auto-mode.tgz" | sha256sum -c - \
@@ -297,7 +297,7 @@ RUN curl -fsSL ${CURL_RETRY} -o /tmp/auto-mode.tgz \
 # bump (scripts/release/) writes both and regenerates the lock:
 #   cd images/agent/noslop && bun install --lockfile-only --no-cache
 # bin/noslop runs the CLI on /opt/bun/default, whatever Bun a checkout pins.
-ARG NOSLOP_VERSION=0.4.30
+ARG NOSLOP_VERSION=0.4.31
 COPY noslop/package.json noslop/bun.lock noslop/bunfig.toml /opt/noslop/
 RUN jq -e --arg version "$NOSLOP_VERSION" '.dependencies["@noslop/cli"] == $version'       /opt/noslop/package.json > /dev/null  && cd /opt/noslop  && BUN_INSTALL_CACHE_DIR=/tmp/noslop-cache /opt/bun/default/bun install       --frozen-lockfile --production --ignore-scripts  && rm -rf /tmp/noslop-cache
 COPY bin/noslop /usr/local/bin/noslop

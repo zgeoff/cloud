@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # bats file_tags=suite:atc-gateway-fixture
 # End-to-end journey: an operator restores the atc gateway's state from a backup, as
-# docs/runbooks/atc-gateway-backup-restore.md describes, run locally with Docker. It
+# docs/runbooks/atc-gateway.md describes, run locally with Docker. It
 # touches no cluster and no cloud account.
 #
 # The gateway runs as the Deployment runs it (infra/cluster/build-atc-gateway-spec.ts), and the

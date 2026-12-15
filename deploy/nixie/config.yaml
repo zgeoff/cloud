@@ -10,26 +10,37 @@ server:
   hostname: 0.0.0.0
   port: 8080
   secrets_file: /etc/nixie/secrets.yaml
+conversation:
+  wake_after: 15m
 models:
   profiles:
     # A profile's ID names its model and, when a role needs another effort, that effort. Each profile
     # needs its own model secret in impd, whose name hashes the ID and the base URL's host
     # (docs/runbooks/nixie.md). A profile holds no prices: with spendStop set, nixie refuses them,
     # and the model gateway prices each reply with the table of the route that has the profile's ID
-    # (services.model-gateway in nixos/hosts/geoffcloud/configuration.nix). Each profile names its
-    # harness, the loop that runs its turns, with no default: agent-sdk, or codex for gpt-6-luna
-    # below.
-    #
-    # the task role's profile, also selectable for a task
+    # (services.model-gateway in nixos/hosts/geoffcloud/configuration.nix).
+    # The conversation and task roles share the same Claude plan and cache lifetime.
+    fable-5-2-loop:
+      api: anthropic-messages
+      base_url: https://api.anthropic.com
+      credential: deployment:anthropic
+      plan_login: true
+      model: claude-fable-5-2
+      effort: medium
+      # nixie compacts at its threshold, 0.8 by default, of this number, so a long task compacts as
+      # it does on fable-5-2's 400k cap instead of near the model's full 1M window
+      context_window: 400000
+      cache_ttl: 1h
+    # selectable for a task
     fable-5-2:
       base_url: https://api.anthropic.com
       credential: deployment:anthropic
-      auth_header: bearer
+      api: anthropic-messages
       model: claude-fable-5-2
       effort: medium
-      harness: agent-sdk
+      plan_login: true
       # compact a long task at 400k tokens instead of near the full 1M window
-      context_tokens: 400000
+      context_window: 400000
       # keep the cached prompt for an hour, for a task on this model; a profile without cache_ttl
       # keeps the 5m default
       cache_ttl: 1h
@@ -37,63 +48,53 @@ models:
     opus-5-5:
       base_url: https://api.anthropic.com
       credential: deployment:anthropic
-      auth_header: bearer
+      api: anthropic-messages
       model: claude-opus-5-5
       effort: medium
-      harness: agent-sdk
-      context_tokens: 400000
+      plan_login: true
+      context_window: 400000
       cache_ttl: 1h
     # Haiku at low effort; no role uses it since nixie 0.73.0 deleted the memory writer
     haiku-5-5-low:
       base_url: https://api.anthropic.com
       credential: deployment:anthropic
-      auth_header: bearer
+      api: anthropic-messages
       model: claude-haiku-5-5
       effort: low
-      harness: agent-sdk
-    # the checker; high is Sonnet 5.5's default effort, and the schema needs a value
-    sonnet-5-5-high:
-      base_url: https://api.anthropic.com
-      credential: deployment:anthropic
-      auth_header: bearer
-      model: claude-sonnet-5-5
-      effort: high
-      harness: agent-sdk
+      plan_login: true
+      context_window: 1000000
     haiku-5-5:
       base_url: https://api.anthropic.com
       credential: deployment:anthropic
-      auth_header: bearer
+      api: anthropic-messages
       model: claude-haiku-5-5
       effort: medium
-      harness: agent-sdk
+      plan_login: true
+      context_window: 1000000
     sonnet-5-5:
       base_url: https://api.anthropic.com
       credential: deployment:anthropic
-      auth_header: bearer
+      api: anthropic-messages
       model: claude-sonnet-5-5
       effort: medium
-      harness: agent-sdk
-    opus-4-5:
-      base_url: https://api.anthropic.com
-      credential: deployment:anthropic
-      auth_header: bearer
-      model: claude-opus-4-5
-      effort: medium
-      harness: agent-sdk
+      plan_login: true
+      context_window: 1000000
     opus-4-6:
       base_url: https://api.anthropic.com
       credential: deployment:anthropic
-      auth_header: bearer
+      api: anthropic-messages
       model: claude-opus-4-6
       effort: medium
-      harness: agent-sdk
+      plan_login: true
+      context_window: 1000000
     fable-5-1:
       base_url: https://api.anthropic.com
       credential: deployment:anthropic
-      auth_header: bearer
+      api: anthropic-messages
       model: claude-fable-5-1
       effort: medium
-      harness: agent-sdk
+      plan_login: true
+      context_window: 1000000
     # Models outside Claude, through OpenRouter's Messages endpoint. The model gateway's route of
     # each profile sends to https://openrouter.ai/api, since nixie refuses a base URL with a path
     # while spendStop is set. Each profile's model secret holds the OpenRouter key from vault cloud,
@@ -117,166 +118,135 @@ models:
     # https://openrouter.ai/api/v1/models/<model>/endpoints (read 3 Dec 2026). A closed model's
     # priority endpoint, such as google-vertex/global/priority, never matches its standard sibling's
     # pin. An endpoint that lists no cache write price bills cache writes as input, and a Gemini
-    # cache write costs the input price plus the listed storage price. The cap of 200,000 tokens is
-    # the window the Claude CLI assumes for a model outside its catalog. gryphe/mythomax-l2-13b stays
-    # out: its 8,192-token window is below the 100,000-token floor of context_tokens, and it has no
-    # tool calls.
+    # cache write costs the input price plus storage. Keep the existing 200,000-token window.
+    # Vertex's global endpoint is the model's standard endpoint on the ZDR list.
     # Vertex's global endpoint, the model's one standard endpoint on the ZDR list
     gemini-4-carbon:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
-      auth_header: bearer
+      api: anthropic-messages
       model: google/gemini-4-carbon
       effort: medium
-      harness: agent-sdk
-      outside_claude: true
       provider_pin: google-vertex/global
-      context_tokens: 200000
+      context_window: 200000
     gpt-6-2-sol:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
-      auth_header: bearer
+      api: anthropic-messages
       model: openai/gpt-6.2-sol
       effort: medium
-      harness: agent-sdk
-      outside_claude: true
       provider_pin: azure
-      context_tokens: 200000
+      context_window: 200000
     # Fireworks, whose pin also matches its US endpoint; Moonshot AI serves the model only at mxfp4
     # precision and is not on the ZDR list
     kimi-k3-1-pro:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
-      auth_header: bearer
+      api: anthropic-messages
       model: moonshotai/kimi-k3.1-pro
       effort: medium
-      harness: agent-sdk
-      outside_claude: true
       provider_pin: fireworks
-      context_tokens: 200000
+      context_window: 200000
     glm-5-3:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
-      auth_header: bearer
+      api: anthropic-messages
       model: z-ai/glm-5.3
       effort: medium
-      harness: agent-sdk
-      outside_claude: true
       provider_pin: tenstorrent/fp8
-      context_tokens: 200000
+      context_window: 200000
     grok-4-7:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
-      auth_header: bearer
+      api: anthropic-messages
       model: x-ai/grok-4.7
       effort: medium
-      harness: agent-sdk
-      outside_claude: true
       provider_pin: xai/zdr
-      context_tokens: 200000
+      context_window: 200000
     mistral-large-4:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
-      auth_header: bearer
+      api: anthropic-messages
       model: mistralai/mistral-large-4-0
       effort: medium
-      harness: agent-sdk
-      outside_claude: true
       provider_pin: mistral/zdr
-      context_tokens: 200000
+      context_window: 200000
     inkling-2-small:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
-      auth_header: bearer
+      api: anthropic-messages
       model: thinkingmachines/inkling-2-small
       effort: medium
-      harness: agent-sdk
-      outside_claude: true
       provider_pin: together
-      context_tokens: 200000
+      context_window: 200000
     deepseek-v4-1-flash:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
-      auth_header: bearer
+      api: anthropic-messages
       model: deepseek/deepseek-v4.1-flash-1017
       effort: medium
-      harness: agent-sdk
-      outside_claude: true
       provider_pin: inference-net/fp8
-      context_tokens: 200000
+      context_window: 200000
     gpt-6-2-astra:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
-      auth_header: bearer
+      api: anthropic-messages
       model: openai/gpt-6.2-astra
       effort: medium
-      harness: agent-sdk
-      outside_claude: true
       provider_pin: azure
-      context_tokens: 200000
+      context_window: 200000
+    # OpenAI's own endpoint, the model's one standard endpoint on the ZDR list (read 15 Dec 2026),
+    # since Azure doesn't serve it and Bedrock isn't on the list. The base slug never matches the
+    # `openai/fast` priority endpoint, which a request opts into only with a service tier.
+    gpt-6-3-astra:
+      base_url: https://openrouter.ai
+      credential: deployment:openrouter
+      api: anthropic-messages
+      model: openai/gpt-6.3-astra
+      effort: medium
+      provider_pin: openai
+      context_window: 200000
     gemini-4-hydrogen:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
-      auth_header: bearer
+      api: anthropic-messages
       model: google/gemini-4-hydrogen
       effort: medium
-      harness: agent-sdk
-      outside_claude: true
       provider_pin: google-vertex/global
-      context_tokens: 200000
+      context_window: 200000
     muse-wonder:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
-      auth_header: bearer
+      api: anthropic-messages
       model: meta/muse-wonder
       effort: medium
-      harness: agent-sdk
-      outside_claude: true
       provider_pin: google-vertex/global
-      context_tokens: 200000
+      context_window: 200000
     muse-spark-1-3:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
-      auth_header: bearer
+      api: anthropic-messages
       model: meta/muse-spark-1.3
       effort: medium
-      harness: agent-sdk
-      outside_claude: true
       provider_pin: google-vertex/global
-      context_tokens: 200000
-    # DeepInfra, at full uptime and the fp4 precision of Tencent's own endpoint, which is not on the
-    # ZDR list
-    hy4:
-      base_url: https://openrouter.ai
-      credential: deployment:openrouter
-      auth_header: bearer
-      model: tencent/hy4
-      effort: medium
-      harness: agent-sdk
-      outside_claude: true
-      provider_pin: deepinfra/fp4
-      context_tokens: 200000
-    # Codex tasks on the owner's ChatGPT plan login, selectable for a task. Its requests go through
+      context_window: 200000
+    # Select GPT-6 Luna for a task to use the owner's ChatGPT plan. Requests go through
     # the model gateway's plan route of the same ID (services.model-gateway in
     # nixos/hosts/geoffcloud/configuration.nix), which holds the login and sets its token on each
     # request. Its model secret in impd holds the route key, not a model credential
     # (docs/runbooks/model-gateway.md#add-the-chatgpt-plan-route). The route's prices are OpenAI's
     # API prices for the model, which the spending stop counts.
     gpt-6-luna:
-      harness: codex
+      api: openai-responses
       base_url: https://chatgpt.com
       credential: deployment:gpt-6-luna
-      chatgpt_login: true
+      plan_login: true
       model: gpt-6-luna
       effort: medium
+      context_window: 272000
   roles:
-    conversation: fable-5-2
-    task: fable-5-2
-    call: haiku-5-5
-    checker: sonnet-5-5-high
-    # the profile that runs a worker.run, whose cost the gateway's count of its sandbox holds
-    # against its dollar limit. The worker run limits keep nixie's defaults (10 minutes, $2)
-    worker: sonnet-5-5
+    conversation: fable-5-2-loop
+    task: fable-5-2-loop
   # the models a started task can choose in place of the task role's profile; the conversation sees
   # each name and its description
   selectable:
@@ -295,11 +265,6 @@ models:
       description:
         Claude Opus 5.5, released September 2026. Good for a second opinion or a longer
         conversation.
-    opus-4-5:
-      profile: opus-4-5
-      description:
-        Claude Opus 4.5, released November 2025. An Opus from an earlier generation. Talk with it to
-        hear how an older Claude sees something.
     opus-4-6:
       profile: opus-4-6
       description:
@@ -361,6 +326,11 @@ models:
       description:
         OpenAI's GPT-6.2 Astra, released November 2026, through OpenRouter. OpenAI's flagship for
         the hardest engineering, professional and scientific work.
+    gpt-6-3-astra:
+      profile: gpt-6-3-astra
+      description:
+        OpenAI's GPT-6.3 Astra, released December 2026, through OpenRouter. OpenAI's flagship for
+        agentic coding and the hardest professional work.
     gemini-4-hydrogen:
       profile: gemini-4-hydrogen
       description:
@@ -376,16 +346,9 @@ models:
       description:
         Meta's Muse Spark 1.3, released September 2026, through OpenRouter. A multimodal reasoning
         model for long-running agentic and coding work, at a fraction of Muse Wonder's price.
-    hy4:
-      profile: hy4
-      description:
-        Tencent's Hy4, released November 2026, through OpenRouter. Strong at agentic, long-horizon
-        productivity tasks.
     gpt-6-luna:
       profile: gpt-6-luna
-      description:
-        OpenAI's GPT-6 Luna in Codex, on the owner's ChatGPT plan. A coding agent for work in code
-        and files.
+      description: Use OpenAI's GPT-6 Luna on the owner's ChatGPT plan for work in code and files.
   # a started task's dollar limits, which Fable 5.1 spends in a few turns at nixie's old defaults of
   # $2 and $10. No turn limit is set, because nixie sets none unless the config does
   limits:
@@ -419,13 +382,10 @@ memory:
 api:
   read_only_token_hashes:
     - 96fe0c2a5f7e772c5fd3a6db1a5d2f83bdea79de978eec4fd864b0ef81e6cf7a
-# the owner's name, which the conversation reads in place of "the owner", and the owner's pronouns
-# for the review sentences; both stay out of this public file, in the sops file's settings
+# the owner's name, which the conversation reads in place of "the owner"; it stays out of this
+# public file, in the sops file's settings
 owner:
   name: deployment:owner_name
-  pronouns:
-    they: deployment:owner_pronoun_they
-    their: deployment:owner_pronoun_their
 # the names the owner calls the agent by
 agent:
   names:
@@ -471,7 +431,7 @@ code: {}
 google: {}
 
 # coding sessions through the atc gateway as service:nixie, with connector_credentials.atc_token in the sops file; each
-# daemon grants these targets itself (docs/architecture/workloads/nixie.md#coding-sessions), and a
+# daemon grants these targets itself (docs/architecture/network/identity-and-credentials.md#owner-and-service-access), and a
 # start that names no target runs in an imp sandbox from the PC, the safer default
 coding:
   atc:
@@ -485,19 +445,15 @@ coding:
     defaultTarget: home-pc/cloud
     agent: claude
 
-# outside MCP servers, each through its public door (docs/reference/exposure.md: boxxy-door,
-# pepys-api, impd-mcp). Each client ID is a public client that `boxxy auth clients add`,
-# `pepys-api clients add` and `impz oauth client add` made for nixie, with nixie's one OAuth return
-# as its redirect URI. A new server waits on Geoff's approval in Proposals, then a sign-in from
-# Settings → MCP servers. Since nixie 0.128.0 each tool is available at its first listing, and the
-# allow rules in zgeoff/nixie-definitions' rules/mcp-servers.yaml run every tool of boxxy, pepys and
-# impz without asking, because Geoff limits each server through its OAuth scopes
+# outside MCP servers, each through its public door (docs/reference/exposure.md: pepys-api,
+# impd-mcp). Each client ID is a public client that `pepys-api clients add` and
+# `impz oauth client add` made for nixie, with nixie's one OAuth return as its redirect URI. A new
+# server waits on Geoff's approval in Proposals, then a sign-in from Settings → MCP servers. Since
+# nixie 0.128.0 each tool is available at its first listing, and the allow rules in
+# zgeoff/nixie-definitions' rules/mcp-servers.yaml run every tool of pepys and impz without asking,
+# because Geoff limits each server through its OAuth scopes
 mcp:
   servers:
-    boxxy:
-      url: https://boxxy.geoff.cloud/mcp
-      clientID: Hd2bCvpKbDt8t3sKlde97Jc44nprlNN1
-      scope: read write offline_access
     pepys:
       url: https://pepys.geoff.cloud/mcp
       clientID: mizWGGRbQIZVD6puahvNdlL7C8TUpCaB
@@ -507,13 +463,10 @@ mcp:
       clientID: urJ7Gpl3pvMkdahwLyevyeJk2CpU9Whs
       scope: manage offline_access
 
-# voice calls through GPT-Live: the key is the sops file's connector_credentials entry speech. The
-# price per minute lives in zgeoff/nixie-definitions' voice/voice.yaml, and calls spend against
-# nixie's built-in call budgets ($5 a day, $50 a month). Since nixie 0.124.0 calls run only when
-# this section is here
+# Set the voice model and minute price in voice/voice.yaml in nixie-definitions.
 voice:
-  provider: gpt-live
-  credential: deployment:speech
+  provider: grok-voice
+  credential: deployment:xai_voice
 
 # the owner's devices: since nixie 0.124.0 they run only when this section is here, and the empty
 # section keeps nixie's defaults
