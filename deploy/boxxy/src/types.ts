@@ -1,3 +1,5 @@
+import type { ImpAuthConfig } from '@zgeoff/boxxy-imp-auth/server';
+
 // The server install's configuration, read once at start-up, each secret as its plain value.
 export interface InstallConfig {
   // the volume that holds the store, the JSONL files, the workers' folders and each home folder
@@ -33,6 +35,10 @@ export interface InstallConfig {
   // the public door that serves the MCP tools: the https origin clients reach it at, and the port
   // it listens on; undefined leaves the door off
   readonly door: { readonly publicURL: string; readonly port: number } | undefined;
+
+  // hq's imp door: the host name the imps call the server at, which impd's broker sets as each
+  // identity token's audience; impd's trust documents; and the caller each listed imp gets
+  readonly impDoor: ImpAuthConfig;
 
   // the Claude setup token of the agent's sessions
   readonly claudeToken: string;

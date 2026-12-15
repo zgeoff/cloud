@@ -96,6 +96,7 @@ test('it accepts registry ports that equal their constants', () => {
         onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
         pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
         boxxy: {
+          impClusterIP: '10.43.0.80',
           serverPort: 8090,
           doorPort: 8092,
           serverNodePort: 30_090,
@@ -209,6 +210,7 @@ test('it names a git-mirror entry whose address differs from its constant', () =
         onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
         pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
         boxxy: {
+          impClusterIP: '10.43.0.80',
           serverPort: 8090,
           doorPort: 8092,
           serverNodePort: 30_090,
@@ -301,6 +303,7 @@ test('it names every registry port that differs from its constant, and a missing
         onePasswordConnect: { clusterIP: '10.43.82.198', port: 8000 },
         pepysIngest: { clusterIP: '10.43.82.200', port: 8080 },
         boxxy: {
+          impClusterIP: '10.43.0.80',
           serverPort: 8090,
           doorPort: 8092,
           serverNodePort: 30_090,

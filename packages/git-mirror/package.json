@@ -12,6 +12,6 @@
     "@orpc/client": "1.17.3",
     "@types/bun": "1.4.5",
     "@zgeoff/bun-test-extended": "0.2.4",
-    "@zgeoff/testing": "0.5.7"
+    "@zgeoff/testing": "0.5.8"
   }
 }

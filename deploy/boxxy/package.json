@@ -7,20 +7,23 @@
     "typecheck": "tsrs --fast -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@boxxy/auth-oauth": "0.9.15",
-    "@boxxy/github": "0.9.15",
-    "@boxxy/reporter-jsonl": "0.9.15",
-    "@boxxy/server": "0.9.15",
-    "@boxxy/sink-jsonl": "0.9.15",
-    "@boxxy/worker-agent-sdk": "0.9.15",
-    "@boxxy/worker-process": "0.9.15",
+    "@boxxy/auth-oauth": "0.9.16",
+    "@boxxy/github": "0.9.16",
+    "@boxxy/reporter-jsonl": "0.9.16",
+    "@boxxy/server": "0.9.16",
+    "@boxxy/sink-jsonl": "0.9.16",
+    "@boxxy/worker-agent-sdk": "0.9.16",
+    "@boxxy/worker-process": "0.9.16",
     "@zgeoff/boxxy-atc": "1.0.0",
+    "@zgeoff/boxxy-imp-auth": "1.0.0",
     "@zgeoff/boxxy-noslop": "1.0.0",
     "@zgeoff/boxxy-passkey": "1.0.0",
     "@zgeoff/boxxy-paths": "1.0.0",
-    "@zgeoff/boxxy-pepys": "1.1.0"
+    "@zgeoff/boxxy-pepys": "1.1.0",
+    "@zgeoff/std": "0.8.2"
   },
   "devDependencies": {
+    "@impz/testing": "8.25.0",
     "@types/bun": "1.4.5",
     "tiny-invariant": "1.3.3",
     "tsrs": "0.25.0-ts7.1.0-beta",

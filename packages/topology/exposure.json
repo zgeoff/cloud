@@ -68,6 +68,16 @@
       "reason": "imp-host's containers send their sessions' telemetry to pepys ingest through the host's relay, which inet cloud_host admits from podman0's subnet only"
     },
     {
+      "name": "boxxy-imp-relay",
+      "kind": "host-port",
+      "protocol": "tcp",
+      "port": 18084,
+      "scope": "host",
+      "interface": "podman0",
+      "admission": true,
+      "reason": "imp-host's containers call the boxxy server's /rpc through the host's relay, which inet cloud_host admits from podman0's subnet only. impd's broker adds the imp's identity token, and the server names only the imps its config lists"
+    },
+    {
       "name": "preview-link",
       "kind": "host-port",
       "protocol": "tcp",
@@ -233,7 +243,7 @@
       "kind": "tailnet-hostname",
       "hostname": "boxxy-api.geoff.cloud",
       "scope": "tailnet",
-      "reason": "The boxxy server's /rpc, for the owner and the owner's lead agent. nixie's Traefik serves it on the host's tailnet address. hq's deploy job reaches the server through its NodePort (boxxy-server) and never through this name. The server checks each caller's bearer token, and the name stays off the tunnels"
+      "reason": "The boxxy server's /rpc, for the owner and the owner's lead agent. nixie's Traefik serves it on the host's tailnet address. hq's deploy job resolves this name and calls the server's NodePort (boxxy-server) at port 30090, never through Traefik. The server checks each caller's bearer token, and the name stays off the tunnels"
     },
     {
       "name": "pepys-forwarder-tailnet",

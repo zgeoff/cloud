@@ -54,17 +54,25 @@ shared bearer for requests from the gateway to the atc daemon. Even with a valid
 forwarded client gets an execution target only if the daemon finds that client in `principals`.
 
 The boxxy server takes calls on the tailnet from the owner, the owner's lead agent and hq's deploy
-job, each with a bearer token of its own. The server refuses a call with no token or an unknown one,
-and refuses the deploy job's token every procedure but `versions.put`. Pulumi refuses two callers
-with the same token.
+job, each with a bearer token of its own. The server refuses a call that no token and no imp
+identity names, and refuses the deploy job's token every procedure but `versions.put`. Pulumi
+refuses two callers with the same token.
 
 The owner's Claude Code reaches the server's MCP tools on the public door at
 `boxxy.geoff.cloud/mcp`, with a scoped OAuth token that the door issued after the owner approved the
 grant with a passkey. Every MCP call needs such a token. The server checks each call with its
-middleware in this order: the owner, lead and deploy token check, then hq's passkey middleware,
-which names a passkey sign-in `owner`, then the door's middleware. Only the install's owner token
-can run `boxxy auth`, which manages the door's passkeys and clients: the server refuses a token the
-door issued, with `door_token_refused`.
+middleware in this order: the owner, lead and deploy token check, then hq's imp door, then hq's
+passkey middleware, which names a passkey sign-in `owner`, then the door's middleware. Only the
+install's owner token can run `boxxy auth`, which manages the door's passkeys and clients: the
+server refuses a token the door issued, with `door_token_refused`.
+
+An agent in an imp on geoffcloud calls the server at `boxxy.imp.internal` with no token of its own.
+impd's broker adds the imp's identity token, and hq's imp door names the caller that stack config
+`boxxy.impCallers` gives the imp, by its issuer and id. The door checks the token against impd's
+trust document, which the apply reads from impd and pins in the pod. It passes an unlisted imp on
+unnamed, and the server refuses that call. The apply and the server both refuse an imp mapped to
+`owner`, which only the owner token and a passkey sign-in act as. See
+[Map an imp to a boxxy caller](../../runbooks/boxxy-imp-door.md) to add one.
 
 The boxxy server reaches the atc gateway as the `boxxy` service client, with a token of its own,
 `boxxy-atc-token`. The gateway gives the client the read, spawn, message and kill scopes, and the
