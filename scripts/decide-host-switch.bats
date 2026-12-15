@@ -96,6 +96,62 @@ EOF
   run -0 grep -x 'switch=true' "$tree/output"
 }
 
+@test "it decides a switch of a change to the stack's encryption salt, which the drift check embeds" {
+  local head recorded
+  setup_test "$tree"
+  mkdir -p "$tree/repo/infra"
+  printf 'encryptionsalt: v1:old\nconfig:\n  example:cpu: 2\n' > "$tree/repo/infra/Pulumi.prod.yaml"
+  git -C "$tree/repo" add -A
+  git -C "$tree/repo" commit -qm 'add the stack config'
+  git -C "$tree/repo" tag -f deployed/host > /dev/null
+  recorded="$(git -C "$tree/repo" rev-parse HEAD)"
+  printf 'encryptionsalt: v1:new\nconfig:\n  example:cpu: 2\n' > "$tree/repo/infra/Pulumi.prod.yaml"
+  git -C "$tree/repo" commit -qam 'rotate the salt'
+  head="$(git -C "$tree/repo" rev-parse HEAD)"
+  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
+
+  run_script "$head"
+  assert_success
+  refute_output
+  refute_stderr
+  run -0 diff - "$tree/output" << EOF
+enabled=true
+switch=true
+revision=$head
+recorded=$recorded
+tag=$recorded
+EOF
+  run -0 diff /dev/null "$tree/summary"
+}
+
+@test "it decides no switch of a change to any other line of the stack config" {
+  local head recorded
+  setup_test "$tree"
+  mkdir -p "$tree/repo/infra"
+  printf 'encryptionsalt: v1:old\nconfig:\n  example:cpu: 2\n' > "$tree/repo/infra/Pulumi.prod.yaml"
+  git -C "$tree/repo" add -A
+  git -C "$tree/repo" commit -qm 'add the stack config'
+  git -C "$tree/repo" tag -f deployed/host > /dev/null
+  recorded="$(git -C "$tree/repo" rev-parse HEAD)"
+  printf 'encryptionsalt: v1:old\nconfig:\n  example:cpu: 4\n' > "$tree/repo/infra/Pulumi.prod.yaml"
+  git -C "$tree/repo" commit -qam 'resize'
+  head="$(git -C "$tree/repo" rev-parse HEAD)"
+  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
+
+  run_script "$head"
+  assert_success
+  assert_output "No commit after deployed/host at $recorded up to $head changes a host input, so nothing switched."
+  refute_stderr
+  run -0 diff - "$tree/output" << EOF
+enabled=true
+switch=false
+revision=$head
+recorded=$recorded
+tag=$recorded
+EOF
+  run -0 diff - "$tree/summary" <<< "No commit after deployed/host at $recorded up to $head changes a host input, so nothing switched."
+}
+
 @test "it decides no switch and says so when no host input changed" {
   local head recorded
   setup_test "$tree"

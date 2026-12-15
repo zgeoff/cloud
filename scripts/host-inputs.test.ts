@@ -23,10 +23,16 @@ function setupTest() {
   return { hostInputs, checkGlobs: ci['slow-tests']['nixos-checks']['run-when-changed'], nixFiles };
 }
 
-test('#parseHostInputs splits the pathspecs into inputs and exclusions and drops comments', () => {
-  const inputs = parseHostInputs('# a comment\nnixos\n:(exclude)nixos/checks\n\n  provider  \n');
+test('#parseHostInputs splits the lines into pathspecs, exclusions and line inputs and drops comments', () => {
+  const inputs = parseHostInputs(
+    '# a comment\nnixos\n:(exclude)nixos/checks\n\n  provider  \ninfra/stack.yaml =~ ^salt:\n',
+  );
 
-  expect(inputs).toStrictEqual({ includes: ['nixos', 'provider'], excludes: ['nixos/checks'] });
+  expect(inputs).toStrictEqual({
+    includes: ['nixos', 'provider'],
+    excludes: ['nixos/checks'],
+    lines: [{ path: 'infra/stack.yaml', pattern: '^salt:' }],
+  });
 });
 
 test('#collectFlakeOutsidePaths names the paths beyond nixos a module reads and skips comments', () => {
@@ -50,9 +56,6 @@ test('#collectFlakeOutsidePaths names the paths beyond nixos a module reads and 
   expect(paths).toStrictEqual(['provider', 'scripts/run.sh']);
 });
 
-// The drift check copies only the encryption salt line of infra/Pulumi.prod.yaml, which an image pin
-// bump never changes, and a switch for every pin bump would build the same system again. Any other
-// path the flake reads beyond nixos must be a host input, or a change to it ships with no switch.
 test('it covers every path the flake reads beyond nixos with a host input', () => {
   const ctx = setupTest();
 
@@ -61,10 +64,18 @@ test('it covers every path the flake reads beyond nixos with a host input', () =
       (input) => path === input || path.startsWith(`${input}/`),
     );
 
-    return !covered && path !== 'infra/Pulumi.prod.yaml';
+    return !covered && !ctx.hostInputs.lines.some((input) => input.path === path);
   });
 
   expect(missed).toStrictEqual([]);
+});
+
+test('it counts a change to the encryption salt line that the drift check embeds', () => {
+  const ctx = setupTest();
+
+  expect(ctx.hostInputs.lines).toStrictEqual([
+    { path: 'infra/Pulumi.prod.yaml', pattern: '^encryptionsalt:' },
+  ]);
 });
 
 test('it leaves the files that only test the host out of the host inputs', () => {
