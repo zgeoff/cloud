@@ -16,8 +16,10 @@
           {
             "key": "src",
             "files": [
-              "infra/tailnet/tailnet-policy*.ts",
-              "infra/src/test-utils/build-stub-tailnet-filter*.ts"
+              "infra/tailnet/tailnet-policy.ts",
+              "infra/tailnet/tailnet-policy.test.ts",
+              "infra/src/test-utils/build-stub-tailnet-filter.ts",
+              "infra/src/test-utils/build-stub-tailnet-filter.test.ts"
             ]
           }
         ]
