@@ -69,7 +69,6 @@ test('it adopts each secret and token by its name in impd, through the impd prov
   const impd = ctx.createImpd({
     token: output('imp_apply-token-for-tests'),
     secretValues: {
-      boxxy: output('boxxy-worker-token-for-tests'),
       'boxxy-github-token': output('ghs_boxxy0token0for0tests'),
       'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
       'op-connect': output('connect-token-for-tests'),
@@ -88,7 +87,6 @@ test('it adopts each secret and token by its name in impd, through the impd prov
 
   expect(Object.fromEntries(ctx.registrations)).toStrictEqual({
     impd: { type: 'pulumi:providers:impz', id: '', provider: '' },
-    boxxy: { type: 'impz:index:Secret', id: 'boxxy', provider },
     'boxxy-github-token': { type: 'impz:index:Secret', id: 'boxxy-github-token', provider },
     'pepys-telemetry': { type: 'impz:index:Secret', id: 'pepys-telemetry', provider },
     'op-connect': { type: 'impz:index:Secret', id: 'op-connect', provider },
@@ -108,7 +106,6 @@ test("it points each token's grantable entry at the ref of the secret it names",
   const impd = ctx.createImpd({
     token: output('imp_apply-token-for-tests'),
     secretValues: {
-      boxxy: output('boxxy-worker-token-for-tests'),
       'boxxy-github-token': output('ghs_boxxy0token0for0tests'),
       'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
       'op-connect': output('connect-token-for-tests'),
@@ -137,7 +134,6 @@ test("it returns impd's trust document as JSON in the shape that impz identity j
   const impd = ctx.createImpd({
     token: output('imp_apply-token-for-tests'),
     secretValues: {
-      boxxy: output('boxxy-worker-token-for-tests'),
       'boxxy-github-token': output('ghs_boxxy0token0for0tests'),
       'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
       'op-connect': output('connect-token-for-tests'),

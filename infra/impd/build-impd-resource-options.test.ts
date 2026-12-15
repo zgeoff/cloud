@@ -16,9 +16,9 @@ test('it imports the resource by its name in impd through the provider, and reta
 
   const provider = new Provider('impd', { url: 'https://dash.impz.example.net' });
 
-  expect(buildImpdResourceOptions(provider, 'boxxy')).toStrictEqual({
+  expect(buildImpdResourceOptions(provider, 'boxxy-github-token')).toStrictEqual({
     provider,
-    import: 'boxxy',
+    import: 'boxxy-github-token',
     retainOnDelete: true,
   });
 });

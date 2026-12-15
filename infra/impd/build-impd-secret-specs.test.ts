@@ -5,7 +5,6 @@ import { buildImpdSecretSpecs } from './build-impd-secret-specs.ts';
 
 test("it declares each secret with impd's name, its value and the binding impd holds", () => {
   const values = {
-    boxxy: output('boxxy-worker-token-for-tests'),
     'boxxy-github-token': output('ghs_boxxy0token0for0tests'),
     'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
     'op-connect': output('connect-token-for-tests'),
@@ -15,25 +14,6 @@ test("it declares each secret with impd's name, its value and the binding impd h
   };
 
   expect(buildImpdSecretSpecs(values, topology, exposure)).toStrictEqual([
-    {
-      name: 'boxxy',
-      args: {
-        name: 'boxxy',
-        value: values.boxxy,
-        binding: {
-          kind: 'static',
-          rules: [
-            {
-              host: 'boxxy.imp.internal',
-              header: 'authorization',
-              scheme: 'bearer',
-              upstream: 'http://10.88.0.1:18084',
-              identity: true,
-            },
-          ],
-        },
-      },
-    },
     {
       name: 'boxxy-github-token',
       args: {

@@ -286,7 +286,6 @@ export interface PepysInputs {
 
 // the secrets in impd that the Pulumi program owns, by their name in impd
 export type ImpdSecretName =
-  | 'boxxy'
   | 'boxxy-github-token'
   | 'pepys-telemetry'
   | 'op-connect'

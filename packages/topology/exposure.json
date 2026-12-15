@@ -68,16 +68,6 @@
       "reason": "imp-host's containers send their sessions' telemetry to pepys ingest through the host's relay, which inet cloud_host admits from podman0's subnet only"
     },
     {
-      "name": "boxxy-worker-relay",
-      "kind": "host-port",
-      "protocol": "tcp",
-      "port": 18084,
-      "scope": "host",
-      "interface": "podman0",
-      "admission": true,
-      "reason": "The first boxxy server's worker relay, which inet cloud_host admits from podman0's subnet only. No Service answers on its ClusterIP, and nothing uses it"
-    },
-    {
       "name": "preview-link",
       "kind": "host-port",
       "protocol": "tcp",

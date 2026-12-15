@@ -219,8 +219,8 @@ in
         "flannel.1"
       ];
 
-  # Services for imps, relayed from podman0 to each Service's pinned ClusterIP: 1Password Connect,
-  # pepys ingest for the sessions' telemetry, and the boxxy worker Service. The module admits
+  # Services for imps, relayed from podman0 to each Service's pinned ClusterIP: 1Password Connect
+  # and pepys ingest for the sessions' telemetry. The module admits
   # podman0's subnet to each relay in cloud_host and opens its port on podman0. kube-router admits
   # the node's own addresses before any network policy, so a relay needs no policy of its own.
   services.bridge-relays =
@@ -240,7 +240,6 @@ in
           label = "the Connect relay";
         };
       pepys-ingest-relay = relay "pepys-ingest-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
-      boxxy-worker-relay = relay "boxxy-worker-relay" "${topology.boxxy.workerClusterIP}:${toString topology.boxxy.workerPort}";
     };
 
   services.openssh = {
@@ -571,11 +570,6 @@ in
         CLOUD_FILES_URL = "https://${filesExposure.hostname}/api/files";
         CLOUD_FILES_TOKEN_REF = "op://imp/files-upload-token/credential";
       };
-      # the plug-in folder in the agent image that a boxxy session's hooks run from
-      boxxyPluginArgs = [
-        "--plugin-dir"
-        "/opt/boxxy/hook-plugin"
-      ];
     in
     {
       enable = true;
@@ -633,7 +627,7 @@ in
           kind = "github";
         };
         # the read-only clone token, with Contents: read and Pull requests: read on the boxxy repos:
-        # the boxxy-review agent alone selects it
+        # the boxxy-read agent alone selects it
         github-review = {
           secret = "boxxy-github-token";
           kind = "github";
@@ -675,15 +669,6 @@ in
           header = "authorization";
           scheme = "bearer";
         };
-        # the boxxy server's worker listener, through the host's relay. The broker adds the worker
-        # token and the imp identity token; the boxxy CLI in the session reads BOXXY_URL.
-        boxxy = {
-          secret = "boxxy";
-          host = topology.boxxy.brokerHost;
-          header = "authorization";
-          scheme = "bearer";
-          env.BOXXY_URL = "https://${topology.boxxy.brokerHost}";
-        };
       };
       agents = {
         claude = {
@@ -693,34 +678,10 @@ in
           settings = noArtifactSettings;
           env = claudeEnv;
         };
-        # a worker session of the boxxy server (docs/architecture/compute/coding-sessions.md#agent-profiles-and-launch): a Claude
-        # session with the boxxy profile beside the claude entry's, and the boxxy CLI's hook
-        # plug-in, which the agent image holds. A stock entry's auth takes no args (only a gateway
-        # entry's does), so the plug-in goes in the entry's args, which apply on an imp.
-        boxxy = {
-          kind = "claude";
-          args = boxxyPluginArgs;
-          auth = claudeAuth // {
-            profiles = claudeProfiles ++ [
-              "boxxy"
-              "codex"
-            ];
-          };
-          # a worker image has no git config, so a build session's commit fails without these:
-          # the session commits as the owner's GitHub login
-          settings = noArtifactSettings;
-          env = claudeEnv // {
-            GIT_AUTHOR_NAME = "zgeoff";
-            GIT_AUTHOR_EMAIL = "3013783+zgeoff@users.noreply.github.com";
-            GIT_COMMITTER_NAME = "zgeoff";
-            GIT_COMMITTER_EMAIL = "3013783+zgeoff@users.noreply.github.com";
-          };
-        };
         # the agents that hq's recipes run on the boxxy server's atc plug-in: triage runs as
-        # boxxy-read and every other agent recipe as boxxy-build. Neither takes the boxxy profile,
-        # which reaches the old server's worker listener, and neither takes the hook plug-in args,
-        # which post to it. boxxy-build pushes its branch and opens the pull request through the
-        # github profile; boxxy-read swaps it for the read-only github-review profile.
+        # boxxy-read and every other agent recipe as boxxy-build. boxxy-build pushes its branch and
+        # opens the pull request through the github profile; boxxy-read swaps it for the read-only
+        # github-review profile.
         boxxy-build = {
           kind = "claude";
           auth = claudeAuth // {
@@ -747,23 +708,6 @@ in
           };
           settings = noArtifactSettings;
           env = claudeEnv;
-        };
-        # a review session of the boxxy server: it runs noslop's command on the pull request and
-        # sends the result as its close-out. It alone takes github-review, the read-only clone
-        # token, which noslop reads as GH_TOKEN, and no other GitHub profile; the server's
-        # spawn.agents scopes it to the review phase, so the rules load only when review recipes
-        # alone name it.
-        boxxy-review = {
-          kind = "claude";
-          args = boxxyPluginArgs;
-          auth.profiles = [
-            "claude"
-            "github-review"
-            "pepys-telemetry"
-            "boxxy"
-          ];
-          settings = noArtifactSettings;
-          env = noArtifactEnv;
         };
         # a Codex session signs in with the ChatGPT subscription through the codex profile, and
         # sends its log records to pepys through the pepys-telemetry profile
