@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildMockATCProfileSecrets } from './build-mock-atc-profile-secrets.ts';
 
-test('it builds the eight secrets that the daemon’s auth profiles name', () => {
+test('it builds the seven secrets that the daemon’s auth profiles name', () => {
   expect(buildMockATCProfileSecrets()).toStrictEqual([
     {
       name: 'claude-setup-token',
