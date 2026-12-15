@@ -339,7 +339,7 @@ if [ -n "$unattended" ]; then
 fi
 echo "== copy to $host"
 # the image's own ssh, which nix copy runs: nothing is fetched at run time, so the copy runs only
-# what the pinned image holds. The image holds OpenSSH (10.3p1 in nixos/nix 2.35.2, checked
+# what the pinned image holds. The image holds OpenSSH (10.3p1 in the pinned Nix 2.35.2, checked
 # 2026-12-16 with `ssh -V` in the container).
 docker run --rm --network host -v geoffcloud-nix-store:/nix \
   -v ~/.ssh/known_hosts:/root/.ssh/known_hosts:ro -e NIX_SSHOPTS="-o BatchMode=yes" \
