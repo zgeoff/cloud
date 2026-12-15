@@ -47,8 +47,9 @@
 # never stops guests, and it never moves the tag: the job does, with the deploy tag app's token.
 # Every switch activates under a host-side lock (host/activate-system.sh), and refuses when the host
 # records another commit for its running system than the tag held when the switch started. The
-# operator's switch reads the tag before its build and moves it with a lease on that value, so a
-# slow switch by hand never undoes a newer switch-host run. A failed activation alerts from the host.
+# operator's switch reads the tag before its build, refuses when the tag names a commit that main
+# does not hold, and moves it with a lease on that value, so a slow switch by hand never undoes a
+# newer switch-host run. A failed activation alerts from the host.
 # The switch runs only after the build exits 0: a failed build stops the script before anything
 # reaches the host. The build reads a `git archive` snapshot of the checked commit, not the working
 # tree, so an edit made while the script runs changes nothing. The snapshot's root is the flake's
@@ -125,6 +126,12 @@ require_clean_main() {
   fi
   verified_commit="$head"
   read_deployed_host
+  # A switch-host run can move the tag to a newer commit between the fetch and the tag read; the
+  # lease would then let this switch move the tag back. A commit this clone lacks is no ancestor.
+  if [ -n "$recorded_commit" ] && ! git -C "$repo" merge-base --is-ancestor "$recorded_commit" "$head" 2> /dev/null; then
+    echo "deployed/host names ${recorded_commit:0:7}, which main at ${head:0:7} does not hold, so a newer switch may have moved it; pull main and switch again" >&2
+    exit 1
+  fi
 }
 
 # Sets tag_value, the value of origin's deployed/host tag ref, and recorded_commit, the commit it

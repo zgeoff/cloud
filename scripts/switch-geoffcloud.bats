@@ -1956,6 +1956,51 @@ EOF
   run -0 diff /dev/null "$tree/calls-masked"
 }
 
+@test "it never builds when deployed host names a commit that main lacks" {
+  local newer
+  setup_test "$tree"
+  git -C "$tree/clone" commit -q --allow-empty -m newer
+  newer="$(git -C "$tree/clone" rev-parse HEAD)"
+  git -C "$tree/clone" push -q origin "$newer:refs/tags/deployed/host"
+  git -C "$tree/clone" reset -q --hard HEAD~1
+
+  run -1 --separate-stderr env -C "$tree/clone" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
+    TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" \
+    STUB_BUILD_SAW="$tree/build-saw" \
+    bash scripts/switch-geoffcloud.sh
+
+  assert_stderr - << EOF
+deployed/host names ${newer:0:7}, which main at $(git -C "$tree/clone" rev-parse --short=7 HEAD) does not hold, so a newer switch may have moved it; pull main and switch again
+EOF
+  refute_output
+  sed -E "s|$tree/tmp/tmp\.[A-Za-z0-9]+|SNAPSHOT|" "$tree/calls" > "$tree/calls-masked"
+  run -0 diff /dev/null "$tree/calls-masked"
+  git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
+  run -0 diff - "$tree/deployed-host" <<< "$newer"
+}
+
+@test "it never builds when deployed host names a commit the clone has never fetched" {
+  local newer
+  setup_test "$tree"
+  git clone -q "$tree/origin.git" "$tree/other"
+  git -C "$tree/other" config maintenance.auto false
+  git -C "$tree/other" commit -q --allow-empty -m newer
+  newer="$(git -C "$tree/other" rev-parse HEAD)"
+  git -C "$tree/other" push -q origin "$newer:refs/tags/deployed/host"
+
+  run -1 --separate-stderr env -C "$tree/clone" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
+    TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" \
+    STUB_BUILD_SAW="$tree/build-saw" \
+    bash scripts/switch-geoffcloud.sh
+
+  assert_stderr - << EOF
+deployed/host names ${newer:0:7}, which main at $(git -C "$tree/clone" rev-parse --short=7 HEAD) does not hold, so a newer switch may have moved it; pull main and switch again
+EOF
+  refute_output
+  sed -E "s|$tree/tmp/tmp\.[A-Za-z0-9]+|SNAPSHOT|" "$tree/calls" > "$tree/calls-masked"
+  run -0 diff /dev/null "$tree/calls-masked"
+}
+
 @test "it never builds main with an unpushed commit" {
   setup_test "$tree"
   git -C "$tree/clone" commit -q --allow-empty -m unpushed
