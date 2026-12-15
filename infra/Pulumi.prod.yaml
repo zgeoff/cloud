@@ -27,7 +27,7 @@ config:
     backupImage: ghcr.io/zgeoff/nixie-backup:0.174.0@sha256:58989af68e29820f360c1edfc7b7553be1f46029758654e185b58e3ac73f5a4d
     hostname: nixie.geoff.cloud
   geoff-cloud:files:
-    image: ghcr.io/zgeoff/cloud-files:e0697114fe4ef14b4fc907f47ae04eaaaef8f598@sha256:2e7b131e99648c1f32dc3f0c2475a4c59ebd9a2a9d9503b7e83bc917dbaf6711
+    image: ghcr.io/zgeoff/cloud-files:d5ab4714c221ea4dd6cad1fda78b0ca3e79821b5@sha256:57c554d928bf9beed7cad6b1803ec849674eb1d3fb018529b5c9328febe3573f
     hostname: files.geoff.cloud
     agentTokenDigests:
       atc: e7029a3548b85f37a6f74abc94f0c64d37daa573fc2e85f2b39f447a17489784
