@@ -30,8 +30,14 @@ for what the door names, refuses and passes on.
 
 ## Map an imp
 
-1. If the imp holds a grant of another secret on `boxxy.imp.internal`, such as the retired `boxxy`
-   secret, revoke it first. impd gives an imp one secret per host and refuses the second grant.
+1. If the imp holds a grant of another secret on `boxxy.imp.internal`, revoke it first. impd gives
+   an imp one secret per host and refuses the second grant. impd keeps the retired `boxxy` secret on
+   that host until you delete it:
+
+   ```bash
+   bun run ops:host -- 'podman exec imp-host impz secret rm boxxy'
+   ```
+
 2. Grant the secret to the imp:
 
    ```bash
@@ -48,7 +54,7 @@ for what the door names, refuses and passes on.
    bun run ops:host -- 'podman exec imp-host impz info <imp> --json'
    ```
 
-   Expect `identity    geoffcloud` and an `"id"` such as `01a222bd-8a1a-774b-83ba-14bda93236a3`.
+   Expect `identity    geoffcloud` and an `"id"` such as `0193c4d2-5e6f-7a8b-9c0d-1e2f3a4b5c6d`.
 
 4. Add the imp to `boxxy.impCallers` in `infra/Pulumi.prod.yaml` through a pull request, with the
    caller it acts as, such as `lead-agent`:
@@ -57,7 +63,7 @@ for what the door names, refuses and passes on.
    geoff-cloud:boxxy:
      impCallers:
        - issuer: geoffcloud
-         id: 01a222bd-8a1a-774b-83ba-14bda93236a3
+         id: 0193c4d2-5e6f-7a8b-9c0d-1e2f3a4b5c6d
          caller: lead-agent
    ```
 

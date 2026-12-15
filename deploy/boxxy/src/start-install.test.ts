@@ -658,3 +658,55 @@ test.each([
     body: { json: { code: 'call_refused', message: 'the imp identity token did not verify' } },
   });
 });
+
+test('it files an item as the caller the imp door gives an imp while the public door is on', async () => {
+  const ctx = await setupTest();
+  const impd = await createTestIdentityIssuer({ issuer: 'imp-host-a' });
+
+  const started = await ctx.start(
+    buildMockInstallEnv(ctx.dataFolder, {
+      BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.example.test',
+      BOXXY_DOOR_PORT: '0',
+      BOXXY_IMP_AUDIENCE: 'boxxy.imp.example',
+      BOXXY_IMP_ISSUERS: JSON.stringify([impd.document]),
+      BOXXY_IMP_CALLERS: JSON.stringify([
+        { issuer: 'imp-host-a', id: 'imp-0001', caller: 'lead-agent' },
+      ]),
+    }),
+  );
+
+  await callBoxxyRPC(started.url, 'deploy-token-3333', 'versions/put', {
+    commit: 'c0ffee',
+    files: buildMockDeploymentFiles(['Read', 'Bash']),
+  });
+
+  ctx.setNow(1_800_000_010_000);
+
+  const token = await impd.signToken({
+    id: 'imp-0001',
+    name: 'lead',
+    audience: 'boxxy.imp.example',
+    iat: 1_800_000_000,
+    exp: 1_800_000_055,
+  });
+
+  const answer = await callBoxxyRPC(
+    started.url,
+    'broker-filler-token',
+    'item/file',
+    {
+      type: 'chore',
+      key: 'tidy-the-readme',
+      title: 'Tidy the README',
+      fields: { repo: 'acme/widgets' },
+    },
+    { 'imp-identity': token },
+  );
+
+  const filed = await ctx.readFiledBy('tidy-the-readme');
+
+  expect({ status: answer.status, filed }).toStrictEqual({
+    status: 200,
+    filed: [{ by: 'person', who: 'lead-agent' }],
+  });
+});

@@ -54,9 +54,9 @@ shared bearer for requests from the gateway to the atc daemon. Even with a valid
 forwarded client gets an execution target only if the daemon finds that client in `principals`.
 
 The boxxy server takes calls on the tailnet from the owner, the owner's lead agent and hq's deploy
-job, each with a bearer token of its own. The server refuses a call with no token or an unknown one,
-and refuses the deploy job's token every procedure but `versions.put`. Pulumi refuses two callers
-with the same token.
+job, each with a bearer token of its own. The server refuses a call that no token and no imp
+identity names, and refuses the deploy job's token every procedure but `versions.put`. Pulumi
+refuses two callers with the same token.
 
 The owner's Claude Code reaches the server's MCP tools on the public door at
 `boxxy.geoff.cloud/mcp`, with a scoped OAuth token that the door issued after the owner approved the
