@@ -67,6 +67,29 @@ commit_stack_config() {
   git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
 }
 
+# merge_with_resolution <path> <text>: merges a side branch that touches only docs/side.md into
+# main, which touched only docs/main.md, and writes <text> to <path> in the merge's resolution
+# alone, then returns the merge in head
+merge_with_resolution() {
+  git -C "$tree/repo" switch -qc side
+  mkdir -p "$tree/repo/docs"
+  echo side > "$tree/repo/docs/side.md"
+  git -C "$tree/repo" add -A
+  git -C "$tree/repo" commit -qm 'add the side note'
+  git -C "$tree/repo" switch -q main
+  mkdir -p "$tree/repo/docs"
+  echo main > "$tree/repo/docs/main.md"
+  git -C "$tree/repo" add -A
+  git -C "$tree/repo" commit -qm 'add the main note'
+  git -C "$tree/repo" merge -q --no-ff --no-commit side > /dev/null 2>&1
+  mkdir -p "$tree/repo/$(dirname "$1")"
+  printf '%s' "$2" > "$tree/repo/$1"
+  git -C "$tree/repo" add -A
+  git -C "$tree/repo" commit -qm 'merge the side branch'
+  head="$(git -C "$tree/repo" rev-parse HEAD)"
+  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
+}
+
 # run_script <revision>: the script at <revision>, in the case's repository, with both halves of
 # the switch identity set unless the case sets client_id or audience
 run_script() {
@@ -149,6 +172,48 @@ recorded=$recorded
 tag=$recorded
 EOF
   run -0 diff - "$tree/summary" <<< "No commit after deployed/host at $recorded up to $head changes a host input, so nothing switched."
+}
+
+@test "it decides a switch of a merge whose resolution alone changes a host file" {
+  local head recorded
+  setup_test "$tree"
+  recorded="$(git -C "$tree/repo" rev-parse HEAD)"
+  merge_with_resolution nixos/modules/model-gateway.nix $'{ }\n'
+
+  run_script "$head"
+  assert_success
+  refute_output
+  refute_stderr
+  run -0 diff - "$tree/output" << EOF
+enabled=true
+switch=true
+revision=$head
+recorded=$recorded
+tag=$recorded
+EOF
+  run -0 diff /dev/null "$tree/summary"
+}
+
+@test "it decides a switch of a merge whose resolution alone changes the encryption salt" {
+  local head recorded
+  setup_test "$tree"
+  commit_stack_config $'encryptionsalt: v1:old\nconfig:\n  example:cpu: 2\n' 'add the stack config'
+  git -C "$tree/repo" tag -f deployed/host > /dev/null
+  recorded="$head"
+  merge_with_resolution infra/Pulumi.prod.yaml $'encryptionsalt: v1:new\nconfig:\n  example:cpu: 2\n'
+
+  run_script "$head"
+  assert_success
+  refute_output
+  refute_stderr
+  run -0 diff - "$tree/output" << EOF
+enabled=true
+switch=true
+revision=$head
+recorded=$recorded
+tag=$recorded
+EOF
+  run -0 diff /dev/null "$tree/summary"
 }
 
 @test "it decides no switch and says so when no host input changed" {

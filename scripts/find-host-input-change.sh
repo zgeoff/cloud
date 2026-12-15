@@ -33,7 +33,10 @@ found=()
 newest="$(git rev-list --full-history -n 1 "$1..$2" -- "${specs[@]}")"
 if [ -n "$newest" ]; then found+=("$newest"); fi
 for index in "${!line_paths[@]}"; do
-  newest="$(git log --format=%H --full-history -n 1 -G "${line_patterns[$index]}" "$1..$2" -- "${line_paths[$index]}")"
+  # git log diffs no merge for -G unless told to, so a change made only in a merge's resolution
+  # would go unseen; the path check above lists such a merge without this, as it is no parent's tree
+  newest="$(git log --format=%H --no-patch --full-history --diff-merges=first-parent -n 1 -G "${line_patterns[$index]}" \
+    "$1..$2" -- "${line_paths[$index]}")"
   if [ -n "$newest" ]; then found+=("$newest"); fi
 done
 if [ "${#found[@]}" != 0 ]; then
