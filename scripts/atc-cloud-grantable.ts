@@ -7,5 +7,7 @@ export const atcCloudGrantable: readonly string[] = [
   'op-connect',
   'pepys-telemetry',
   'boxxy-github-token',
+  'gh-read',
+  'gh-build',
   'codex-chatgpt',
 ];

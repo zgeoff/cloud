@@ -157,6 +157,8 @@ test('it mints atc-cloud into imp-token and impd’s tokens, with imp’s notice
       'op-connect',
       'pepys-telemetry',
       'boxxy-github-token',
+      'gh-read',
+      'gh-build',
       'codex-chatgpt',
     ],
   });

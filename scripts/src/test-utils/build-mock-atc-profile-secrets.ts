@@ -47,6 +47,26 @@ export function buildMockATCProfileSecrets(): Record<string, unknown>[] {
     },
     {
       ...buildMockImpSecret({
+        name: 'gh-read',
+        kind: 'github-app',
+        rules: [
+          { host: 'github.com', header: 'authorization', scheme: 'basic' },
+          { host: 'api.github.com', header: 'authorization', scheme: 'bearer' },
+        ],
+      }),
+    },
+    {
+      ...buildMockImpSecret({
+        name: 'gh-build',
+        kind: 'github-app',
+        rules: [
+          { host: 'github.com', header: 'authorization', scheme: 'basic' },
+          { host: 'api.github.com', header: 'authorization', scheme: 'bearer' },
+        ],
+      }),
+    },
+    {
+      ...buildMockImpSecret({
         name: 'codex-chatgpt',
         kind: 'oauth',
         rules: [{ host: 'chatgpt.com', header: 'authorization', scheme: 'bearer' }],

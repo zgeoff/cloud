@@ -71,6 +71,28 @@ test('it builds a default credentials host scenario', () => {
         createdAt: '2026-10-07T12:00:00.000Z',
       },
       {
+        name: 'gh-read',
+        kind: 'github-app',
+        rules: [
+          { host: 'github.com', header: 'authorization', scheme: 'basic' },
+          { host: 'api.github.com', header: 'authorization', scheme: 'bearer' },
+        ],
+        env: [],
+        imps: [],
+        createdAt: '2026-10-07T12:00:00.000Z',
+      },
+      {
+        name: 'gh-build',
+        kind: 'github-app',
+        rules: [
+          { host: 'github.com', header: 'authorization', scheme: 'basic' },
+          { host: 'api.github.com', header: 'authorization', scheme: 'bearer' },
+        ],
+        env: [],
+        imps: [],
+        createdAt: '2026-10-07T12:00:00.000Z',
+      },
+      {
         name: 'codex-chatgpt',
         kind: 'oauth',
         rules: [{ host: 'chatgpt.com', header: 'authorization', scheme: 'bearer' }],
@@ -93,6 +115,8 @@ test('it builds a default credentials host scenario', () => {
           'op-connect',
           'pepys-telemetry',
           'boxxy-github-token',
+          'gh-read',
+          'gh-build',
           'codex-chatgpt',
         ],
         createdAt: '2026-10-07T12:00:00.000Z',
@@ -124,6 +148,6 @@ test('it builds fresh state on each call, so one test’s changes never reach an
 
   first.files['extra'] = { content: '', mode: '600' };
 
-  expect(second.secrets).toHaveLength(8);
+  expect(second.secrets).toHaveLength(10);
   expect(Object.keys(second.files)).toStrictEqual(['gateway-token', 'imp-token']);
 });
