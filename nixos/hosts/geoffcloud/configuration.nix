@@ -648,8 +648,7 @@ in
           repos = "all";
         };
         # impd's gh-build GitHub App role, which atc scopes to the session's own repo, its default:
-        # the boxxy-build agent selects it to clone, fetch pinned skills, push its branch and open
-        # the pull request
+        # the boxxy-build agent selects it to push its branch and open the pull request
         github-build = {
           secret = "gh-build";
           kind = "github-app";
