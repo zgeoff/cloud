@@ -3,13 +3,12 @@
 # Test for decide-host-switch.sh: against a real git repository in the case tree, with origin/main
 # and the deployed/host tag set by each case, it decides whether the commit a main run tested needs
 # a host switch, writes the decision, the revision, the commit the tag holds and the tag's own value
-# to the step output file, says in the step summary when nothing switches, stays inert while the
-# host-switch identity is unset, and refuses a commit off main and a tag that is no ancestor of the
-# revision. Each case runs the script under `env -i` with git's global and system config off, and
+# to the step output file, says in the step summary when nothing switches, and refuses a commit off
+# main and a tag that is no ancestor of the revision. Each case runs the script under `env -i` with git's global and system config off, and
 # compares its whole stdout, stderr, step output and step summary.
 #
 #   bash scripts/run-bats.sh
-#   CASE='inert' bash scripts/run-bats.sh
+#   CASE='drift check' bash scripts/run-bats.sh
 
 setup_file() {
   load 'src/test-utils/bats/setup'
@@ -90,13 +89,11 @@ merge_with_resolution() {
   git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
 }
 
-# run_script <revision>: the script at <revision>, in the case's repository, with both halves of
-# the switch identity set unless the case sets client_id or audience
+# run_script <revision>: the script at <revision>, in the case's repository
 run_script() {
   run --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
     GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
     GITHUB_OUTPUT="$tree/output" GITHUB_STEP_SUMMARY="$tree/summary" REVISION="$1" \
-    TS_SWITCH_CLIENT_ID="${client_id-example-client}" TS_SWITCH_AUDIENCE="${audience-example-audience}" \
     bash "$script"
 }
 
@@ -111,7 +108,6 @@ run_script() {
   refute_output
   refute_stderr
   run -0 diff - "$tree/output" << EOF
-enabled=true
 switch=true
 revision=$head
 recorded=$recorded
@@ -143,7 +139,6 @@ EOF
   refute_output
   refute_stderr
   run -0 diff - "$tree/output" << EOF
-enabled=true
 switch=true
 revision=$head
 recorded=$recorded
@@ -165,7 +160,6 @@ EOF
   assert_output "No commit after deployed/host at $recorded up to $head changes a host input, so nothing switched."
   refute_stderr
   run -0 diff - "$tree/output" << EOF
-enabled=true
 switch=false
 revision=$head
 recorded=$recorded
@@ -185,7 +179,6 @@ EOF
   refute_output
   refute_stderr
   run -0 diff - "$tree/output" << EOF
-enabled=true
 switch=true
 revision=$head
 recorded=$recorded
@@ -207,7 +200,6 @@ EOF
   refute_output
   refute_stderr
   run -0 diff - "$tree/output" << EOF
-enabled=true
 switch=true
 revision=$head
 recorded=$recorded
@@ -228,7 +220,6 @@ EOF
   assert_output "No commit after deployed/host at $recorded up to $head changes a host input, so nothing switched."
   refute_stderr
   run -0 diff - "$tree/output" << EOF
-enabled=true
 switch=false
 revision=$head
 recorded=$recorded
@@ -247,7 +238,6 @@ EOF
   assert_success
   assert_output "deployed/host at $head already holds every host input of $head, so nothing switched."
   run -0 diff - "$tree/output" << EOF
-enabled=true
 switch=false
 revision=$head
 recorded=$head
@@ -267,7 +257,6 @@ EOF
   assert_success
   assert_output "deployed/host at $head already holds every host input of $earlier, so nothing switched."
   run -0 diff - "$tree/output" << EOF
-enabled=true
 switch=false
 revision=$earlier
 recorded=$head
@@ -286,7 +275,6 @@ EOF
   run_script "$tested"
   assert_success
   run -0 diff - "$tree/output" << EOF
-enabled=true
 switch=true
 revision=$tested
 recorded=$recorded
@@ -306,46 +294,11 @@ EOF
   run_script "$head"
   assert_success
   run -0 diff - "$tree/output" << EOF
-enabled=true
 switch=true
 revision=$head
 recorded=$recorded
 tag=$tag
 EOF
-}
-
-@test "it stays inert and says so while the switch identity's client ID is unset" {
-  local head
-  setup_test "$tree"
-  commit_file nixos/modules/model-gateway.nix
-  client_id=
-
-  run_script "$head"
-  assert_success
-  assert_output "The host-switch identity is not set (TS_SWITCH_CLIENT_ID or TS_SWITCH_AUDIENCE is empty), so the host was not switched. Set it up as docs/runbooks/prod-apply.md#set-up-the-host-switch-identity says."
-  refute_stderr
-  run -0 diff - "$tree/output" << EOF
-enabled=false
-switch=false
-EOF
-  run -0 diff - "$tree/summary" <<< "The host-switch identity is not set (TS_SWITCH_CLIENT_ID or TS_SWITCH_AUDIENCE is empty), so the host was not switched. Set it up as docs/runbooks/prod-apply.md#set-up-the-host-switch-identity says."
-}
-
-@test "it stays inert while only the switch identity's audience is unset" {
-  local head
-  setup_test "$tree"
-  commit_file nixos/modules/model-gateway.nix
-  audience=
-
-  run_script "$head"
-  assert_success
-  assert_output "The host-switch identity is not set (TS_SWITCH_CLIENT_ID or TS_SWITCH_AUDIENCE is empty), so the host was not switched. Set it up as docs/runbooks/prod-apply.md#set-up-the-host-switch-identity says."
-  refute_stderr
-  run -0 diff - "$tree/output" << EOF
-enabled=false
-switch=false
-EOF
-  run -0 diff - "$tree/summary" <<< "The host-switch identity is not set (TS_SWITCH_CLIENT_ID or TS_SWITCH_AUDIENCE is empty), so the host was not switched. Set it up as docs/runbooks/prod-apply.md#set-up-the-host-switch-identity says."
 }
 
 @test "it fails when the revision is not on main" {

@@ -650,8 +650,7 @@ jobs:
   # the host as root: its own environment, host-switch, gives its OIDC token a subject no other job
   # matches, and its tailnet tag alone may ssh to the host. It runs only bash, git, ssh and the
   # pinned Nix image, with no Bun and no package install, so no code fetched at run time shares its
-  # reach. With no switch identity set up it decides and stops, and release runs as before.
-  # docs/runbooks/prod-apply.md covers a held, failed or skipped switch.
+  # reach. docs/runbooks/prod-apply.md covers a held, failed or skipped switch.
   switch-host:
     needs:
       [
@@ -681,8 +680,6 @@ jobs:
       group: release
       cancel-in-progress: false
       queue: max
-    outputs:
-      enabled: ${{ steps.decide.outputs.enabled }}
     permissions:
       contents: read
       id-token: write
@@ -698,9 +695,6 @@ jobs:
 
       - name: Decide whether the commit needs a host switch
         id: decide
-        env:
-          TS_SWITCH_CLIENT_ID: ${{ vars.TS_SWITCH_CLIENT_ID }}
-          TS_SWITCH_AUDIENCE: ${{ vars.TS_SWITCH_AUDIENCE }}
         run: bash scripts/decide-host-switch.sh
 
       - name: Join the tailnet
@@ -836,12 +830,8 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
-      # release cannot read the host-switch environment's variables, so the switch-host job says
-      # whether its identity is set up
       - name: Decide whether the commit needs an apply
         id: decide
-        env:
-          HOST_SWITCH_ENABLED: ${{ needs.switch-host.outputs.enabled }}
         run: bun run --silent ci:decide-prod-apply
 
       # the commit to apply, in program/: the Pulumi program, its provider and its SDK come from

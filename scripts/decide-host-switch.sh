@@ -4,12 +4,6 @@
 # switch. It writes switch (true or false), revision, recorded and tag to $GITHUB_OUTPUT, for the
 # job's later steps.
 #
-# TS_SWITCH_CLIENT_ID and TS_SWITCH_AUDIENCE are the two halves of the host-switch identity
-# (docs/runbooks/prod-apply.md#set-up-the-host-switch-identity), and the tailnet join needs both.
-# While either is empty the job is inert: it writes switch=false and enabled=false, says so in
-# $GITHUB_STEP_SUMMARY, and reads no git, so an owner who has saved only one half never starts a
-# join that fails and holds the release.
-#
 # The revision is REVISION, the commit the main run tested, and must be on origin/main. A commit the
 # deployed/host tag already holds or descends from needs no switch. Otherwise it needs one when a
 # commit after the tag touches a host input (scripts/host-inputs.txt). recorded is the commit the
@@ -21,8 +15,7 @@
 # read, fail it with git's status, so the job never skips a switch it cannot decide. A missing
 # variable is a usage error (exit 2).
 #
-#   TS_SWITCH_CLIENT_ID=<id> TS_SWITCH_AUDIENCE=<audience> REVISION=<commit> \
-#     bash scripts/decide-host-switch.sh
+#   REVISION=<commit> bash scripts/decide-host-switch.sh
 #
 # It also reads GITHUB_OUTPUT and GITHUB_STEP_SUMMARY, and runs in the checkout, with the full
 # history and tags.
@@ -34,16 +27,6 @@ for name in REVISION GITHUB_OUTPUT GITHUB_STEP_SUMMARY; do
     exit 2
   fi
 done
-
-if [ -z "${TS_SWITCH_CLIENT_ID:-}" ] || [ -z "${TS_SWITCH_AUDIENCE:-}" ]; then
-  {
-    echo "enabled=false"
-    echo "switch=false"
-  } >> "$GITHUB_OUTPUT"
-  echo "The host-switch identity is not set (TS_SWITCH_CLIENT_ID or TS_SWITCH_AUDIENCE is empty), so the host was not switched. Set it up as docs/runbooks/prod-apply.md#set-up-the-host-switch-identity says." |
-    tee -a "$GITHUB_STEP_SUMMARY"
-  exit 0
-fi
 
 # shellcheck disable=SC2153 # the workflow step sets REVISION
 revision="$REVISION"
@@ -70,7 +53,6 @@ else
   reason="No commit after deployed/host at $recorded up to $revision changes a host input, so nothing switched."
 fi
 {
-  echo "enabled=true"
   echo "switch=$switch"
   echo "revision=$revision"
   echo "recorded=$recorded"
