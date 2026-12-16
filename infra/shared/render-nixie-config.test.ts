@@ -44,7 +44,7 @@ test('it renders deploy/nixie/config.yaml as YAML holding the file’s keys and 
   expect(rendered).toStrictEqual({ ...file, ...sections });
 });
 
-test('it renders the conversation and task roles on the loop profile of Fable 5.2 with a 400k window and a 1-hour cache', async () => {
+test('it uses Haiku 5.5 for activity and keeps conversation and tasks on Fable 5.2', async () => {
   const text = await readFile(new URL('../../deploy/nixie/config.yaml', import.meta.url), 'utf8');
 
   const profileSchema = z.object({
@@ -60,6 +60,7 @@ test('it renders the conversation and task roles on the loop profile of Fable 5.
     roles: z.record(z.string(), z.string()),
     profiles: z.object({
       'fable-5-2-loop': profileSchema,
+      'haiku-5-5': profileSchema,
     }),
   });
 
@@ -70,6 +71,7 @@ test('it renders the conversation and task roles on the loop profile of Fable 5.
     roles: {
       conversation: 'fable-5-2-loop',
       task: 'fable-5-2-loop',
+      activity: 'haiku-5-5',
     },
     profiles: {
       'fable-5-2-loop': {
@@ -78,6 +80,12 @@ test('it renders the conversation and task roles on the loop profile of Fable 5.
         context_window: 400_000,
         plan_login: true,
         cache_ttl: '1h',
+      },
+      'haiku-5-5': {
+        model: 'claude-haiku-5-5',
+        api: 'anthropic-messages',
+        context_window: 1_000_000,
+        plan_login: true,
       },
     },
   });
