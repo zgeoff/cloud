@@ -134,16 +134,16 @@
     "test:alert-rules": "rig alert-rules"
   },
   "devDependencies": {
-    "@commitlint/cli": "21.2.4",
+    "@commitlint/cli": "21.3.0",
     "@faker-js/faker": "10.6.0",
     "@heynixie/contract": "0.176.0",
     "@impz/client": "catalog:",
     "@impz/testing": "catalog:",
-    "@mswjs/interceptors": "0.45.12",
-    "@orpc/client": "2.0.0-beta.52",
+    "@mswjs/interceptors": "0.45.15",
+    "@orpc/client": "2.0.0-beta.55",
     "@stylistic/eslint-plugin": "6.1.0",
     "@tsconfig/strictest": "2.0.9",
-    "@types/bun": "1.4.4",
+    "@types/bun": "1.4.5",
     "@zgeoff/agent-hooks": "0.3.19",
     "@zgeoff/bun-test-extended": "0.2.4",
     "@zgeoff/chex": "0.9.5",
@@ -157,10 +157,10 @@
     "bats": "catalog:",
     "bats-assert": "catalog:",
     "bats-support": "catalog:",
-    "knip": "6.44.2",
-    "lefthook": "2.2.2",
-    "msw": "3.0.6",
-    "oxfmt": "0.77.0",
+    "knip": "6.53.0",
+    "lefthook": "2.3.2",
+    "msw": "3.0.10",
+    "oxfmt": "0.82.0",
     "oxlint": "1.92.0",
     "tiny-invariant": "1.3.3",
     "ts-pattern": "5.9.2",
@@ -169,5 +169,5 @@
     "typescript": "7.0.2",
     "zod": "4.6.7"
   },
-  "packageManager": "bun@1.4.4"
+  "packageManager": "bun@1.4.5"
 }
