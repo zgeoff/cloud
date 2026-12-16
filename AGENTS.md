@@ -138,14 +138,16 @@ docs/
 - The `switch-host` job of the `Main` workflow switches the host to the revision it applies, before
   the `release` job, when a commit after `deployed/host` touches a host input
   (`scripts/host-inputs.txt`). It runs `scripts/switch-geoffcloud.sh --unattended`, which holds the
-  switch only when it moves the imp pin or the disk layout, or changes how the host boots or who can
-  reach it, because no agent can put those right. A held switch exits 3 and leaves the profile
-  untouched. When the hold is on what the commits change, every later run holds too, until the owner
-  switches by hand. Every switch activates under a lock on the host, and refuses when the host
-  records another commit than `deployed/host` held at the switch's start. Every switch moves the tag
-  with a lease. When the tag names a commit that `main` does not hold, a switch by hand refuses
-  before its build, because a newer `switch-host` run may have moved the tag. Pull `main` and switch
-  again. See `docs/architecture/deployment/host-switches.md`.
+  switch when the commits move the imp pin or the disk layout, or change how the host boots or who
+  can reach it, because no agent can put those right. It also holds on the host's state: when the
+  job cannot SSH to the host, or the host could not alert on a failed activation. A held switch
+  exits 3 and leaves the profile untouched. When the hold is on what the commits change, every later
+  run holds too, until the owner switches by hand. A hold on the host's state clears on the first
+  run after the owner fixes it. Every switch activates under a lock on the host, and refuses when
+  the host records another commit than `deployed/host` held at the switch's start. Every switch
+  moves the tag with a lease. When the tag names a commit that `main` does not hold, a switch by
+  hand refuses before its build, because a newer `switch-host` run may have moved the tag. Pull
+  `main` and switch again. See `docs/architecture/deployment/host-switches.md`.
 - Never use `nixos-rebuild build`, because the repo mounts read-only. Never switch by hand after a
   failed build, and never re-evaluate the flake to switch.
 - The script warns, and switches anyway, in each of these cases, whether you or the `switch-host`
@@ -163,7 +165,8 @@ docs/
   it configures. When the activation or the checks after it fail, and the checks passed before, the
   script rolls the host back to the system it ran, checks again, and fails with a line that says
   whether the rollback passes the checks. When the checks failed before the switch too, it rolls
-  nothing back.
+  nothing back. Act on that line as
+  [Recover a failed switch](docs/runbooks/host-switches.md#recover-a-failed-switch) says.
 - Before a switch that changes imp, copy impd's database with
   `bash scripts/copy-impd-db.sh <label>`. It takes a `VACUUM INTO` copy inside imp-host while impd
   runs, and records its integrity check, schema migration and imp version in `COPY-INFO`. Never tar

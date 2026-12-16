@@ -1,12 +1,12 @@
 # Switch the geoff.cloud host
 
 The `Main` workflow switches the host to the revision it applies, then applies Pulumi, so a change
-that touches both ships as one pull request with no step from you. When the switch could take nixie
-down, change boot or access, or needs your judgement, the workflow holds, and you switch the host by
-hand. Switch by hand from a clean checkout of `main`. A switch by hand warns and goes on when the
-cluster runs an atc gateway or a nixie that the new host can't speak, or when the activation stops
-or restarts k3s. Expect downtime until the cluster catches up. Copy impd's database before changing
-imp. See [how host switches work](../architecture/deployment/host-switches.md).
+that touches both ships as one pull request with no step from you. When the change moves the imp pin
+or the disk layout, or changes how the host boots or who can reach it, the workflow holds, and you
+switch the host by hand. Switch by hand from a clean checkout of `main`. Both switches warn and go
+on when the cluster runs an atc gateway or a nixie that the new host can't speak, or when the
+activation stops or restarts k3s. Expect downtime until the cluster catches up. Copy impd's database
+before changing imp. See [how host switches work](../architecture/deployment/host-switches.md).
 
 ## Switch a held change
 
@@ -81,11 +81,13 @@ To test NixOS on a pushed branch before merging, run
 
 ## Recover a failed switch
 
-1. Read the switch's last line. `rolled back to <commit>, which passes the checks` means the host
-   runs its previous system again and `deployed/host` never moved: fix the change, and switch again.
-   `which still fails the checks`, `the rollback to <commit> failed` or
-   `no rollback, the checks failed before the switch too` means the host is broken now: go on to
-   step 2.
+1. Read the switch's last line, which ends with the outcome after the failure's reason. When it ends
+   `rolled back to <commit>, which passes the checks`, the host runs its previous system again and
+   `deployed/host` never moved: fix the change, and switch again. Any other outcome leaves the host
+   broken, so go on to step 2. After `no rollback, the checks failed before the switch too`, the
+   host runs the new system. After `which still fails the checks` or
+   `the rollback to <commit> failed`, it can run either system. Then follow whichever of steps 3 to
+   5 fits.
 2. The host posts a failed activation to the drift check's Discord webhook, even when the runner
    that started it is gone. Activation can continue after SSH drops, and the boot profile can change
    before the running system does. Wait for any activation in progress to finish. Check the journal
@@ -94,13 +96,14 @@ To test NixOS on a pushed branch before merging, run
    switch. If SSH stays down, use the Onidel console. Identify what is running and what will boot
    before retrying.
 
-3. If the new system is running but a live check failed, the host records the switch's commit and
-   `deployed/host` stays behind, so a rerun refuses with exit 70. Fix the reported fault, move the
-   tag to the recorded commit as step 5 says, and rerun the switch. If the huge page pool is short,
-   get approval for a reboot after checking the boot profile. Expect the pool check to pass on
-   retry. Restoring impd's database discards changes made after the copy. If you need to roll back,
-   follow [Restore geoff.cloud](./restore-geoff-cloud.md#3-roll-the-host-back-one-generation). Get
-   the owner's approval before restoring the database.
+3. If the new system is running after a failed live check, such as after `no rollback`, the host
+   records the switch's commit and `deployed/host` stays behind, so a rerun refuses with exit 70.
+   Fix the reported fault, move the tag to the recorded commit as step 5 says, and rerun the switch.
+   If the huge page pool is short, get approval for a reboot after checking the boot profile. Expect
+   the pool check to pass on retry. Restoring impd's database discards changes made after the copy.
+   If you need to roll back, follow
+   [Restore geoff.cloud](./restore-geoff-cloud.md#3-roll-the-host-back-one-generation). Get the
+   owner's approval before restoring the database.
 
 4. If only the tag push failed, confirm that the host still runs the verified build and that no
    other switch is underway. Your switch and the workflow's switch each push the tag with a lease on

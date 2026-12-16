@@ -65,10 +65,12 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
    `nixos/hosts/geoffcloud/configuration.nix` under `services.model-gateway.routes` for any other,
    and the grant from step 1 in one PR. Give the route the profile's ID, and give an OpenRouter
    route the profile's `provider_pin` as its `providerPin`. The `check:model-routes` check fails the
-   PR when a profile has no route or a pin differs. After the merge, the `Main` run switches the
-   host to the merge's commit and then applies the profile, so the profile never reaches nixie
-   before its route. A switch that restarts the gateway interrupts replies in progress for up to 30
-   seconds, so merge in an idle window. If the switch holds, follow
+   PR when a profile with a `provider_pin` has no route in `model-routes.json`, or when a route's
+   `providerPin` differs from its profile's `provider_pin`. Once the
+   [host-switch identity](./prod-apply.md#set-up-the-host-switch-identity) is set up, the `Main` run
+   switches the host to the merge's commit and then applies the profile, so the profile never
+   reaches nixie before its route. A switch that restarts the gateway interrupts replies in progress
+   for up to 30 seconds, so merge in an idle window. If the switch holds, follow
    [Read a held, failed or skipped switch](./prod-apply.md#read-a-held-failed-or-skipped-switch).
    When the run ends, check the route's `provider` under `routes` in
    [status](#check-gateway-status), and verify any plan login.

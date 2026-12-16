@@ -102,7 +102,8 @@ applied revision before moving `deployed/prod`. See
    names, then [switch the host by hand](./host-switches.md#switch-a-held-change) when the change
    needs it. Expect the next push run to apply.
 3. A failed switch fails the job, skips the `release` job, and posts "The host switch failed" to
-   Discord. Read the job's summary, which gives the switch's last line, such as
+   Discord. Read the first error in the job's log. When the activation or the checks after it
+   failed, the job's summary also gives the switch's last line, which ends with the outcome, such as
    `rolled back to <commit>, which passes the checks`. If the activation unit failed, the host
    posted its own alert too. Follow
    [Recover a failed switch](./host-switches.md#recover-a-failed-switch) before you rerun the job

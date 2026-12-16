@@ -3,10 +3,9 @@
 The `Main` workflow switches the NixOS host before it applies a change that touches a host input,
 and the owner switches it by hand with `bun run ops:switch-host` when the workflow's switch holds.
 Both build the commit and activate that exact build. The host and the cluster can ship changes
-separately, so the switch checks that they can still work together. The owner's command warns when
-they can't, and the workflow's switch holds. Either one moves `deployed/host` to the commit after it
-verifies the running build and its dependencies. See
-[the unattended switch](#the-unattended-switch).
+separately, so the switch checks that they can still work together. Both switches warn when they
+can't, and switch anyway. Either one moves `deployed/host` to the commit after it verifies the
+running build and its dependencies. See [the unattended switch](#the-unattended-switch).
 
 ```mermaid
 flowchart LR
@@ -89,16 +88,18 @@ three must pass. The command also prints the failed systemd units, which fail no
 
 When the activation fails, or the checks after it fail, and the checks passed before the switch, the
 command rolls the host back. It activates the system the host ran before, under the same lock, and
-records the commit of that system again. Then it runs the checks once more, and fails with one of
-these lines:
+records the commit of that system again. Then it runs the checks once more, and fails with a last
+line that gives the reason for the failure, a semicolon, and one of these outcomes:
 
 - `rolled back to <commit>, which passes the checks`;
 - `rolled back to <commit>, which still fails the checks`;
 - `the rollback to <commit> failed with exit <status>`.
 
-When the checks failed before the switch too, the command rolls nothing back, because the switch may
-be the fix, and fails with `no rollback, the checks failed before the switch too`. In a `Main` run,
-the line also goes to the job's summary. A refused lock changes nothing, so it never rolls back.
+`<commit>` is the short commit that `deployed/host` held, or `the previous system` when the tag held
+none. When the checks failed before the switch too, the command rolls nothing back, because the
+switch may be the fix, and the outcome is `no rollback, the checks failed before the switch too`. In
+a `Main` run, the last line also goes to the job's summary. A refused lock changes nothing, so it
+never rolls back.
 
 ## The deployed host tag
 
@@ -120,7 +121,7 @@ flowchart TD
     Push["Checked push to main"] --> Decide{"Host input after deployed/host?"}
     Decide -->|No| Skip["Skip the switch"]
     Decide -->|Yes| Build["Build and copy"]
-    Build --> Hold{"Boot, access or imp pin change?"}
+    Build --> Hold{"Boot, access, disk or imp pin change?"}
     Hold -->|Yes| Held["Hold: stop, alert, no apply"]
     Hold -->|No| Lock["Activate under the host lock"]
     Lock --> Checks{"Checks pass?"}
@@ -174,8 +175,9 @@ holds when:
 - the host has no `switch-geoffcloud-alert` unit loaded, or no readable credentials file at the path
   the unit's `ConditionPathExists` names, so a failed activation could not alert from the host.
 
-A release skew, a k3s restart or a huge page pool change only warns, as in the owner's switch. When
-it breaks the host, the checks after the switch fail and the rollback runs.
+A release skew or a k3s restart only warns, as in the owner's switch. A huge page pool change
+neither holds nor warns. When any of them breaks the host, the checks after the switch fail, and the
+rollback runs: a pool that comes up short fails the pool check.
 
 ### The lock
 
