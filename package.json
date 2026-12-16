@@ -141,7 +141,7 @@
     "@impz/testing": "catalog:",
     "@mswjs/interceptors": "0.45.12",
     "@orpc/client": "2.0.0-beta.52",
-    "@stylistic/eslint-plugin": "5.10.0",
+    "@stylistic/eslint-plugin": "6.1.0",
     "@tsconfig/strictest": "2.0.9",
     "@types/bun": "1.4.4",
     "@zgeoff/agent-hooks": "0.3.22",
