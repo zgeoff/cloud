@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { generateKeyPairSync } from 'node:crypto';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
@@ -93,7 +94,21 @@ test('it refuses, without quoting it, a private key it cannot read', async () =>
   ).toStrictEqual({
     kind: 'refused',
     message:
-      "the boxxy server can't read the private key of the GitHub App Iv23liStubReadApp; set BOXXY_READ_APP_PRIVATE_KEY to the App's key in PEM",
+      "the boxxy server can't sign with the private key of the GitHub App Iv23liStubReadApp on installation 91234567; set BOXXY_READ_APP_PRIVATE_KEY to the App's RSA key in PEM",
+  });
+});
+
+test('it refuses, naming the App and its installation, a key that is not RSA', async () => {
+  const ctx = setupTest();
+
+  const ed25519PEM = generateKeyPairSync('ed25519')
+    .privateKey.export({ type: 'pkcs8', format: 'pem' })
+    .toString();
+
+  expect(await ctx.createKeeper({ ...ctx.app, privateKey: ed25519PEM })).toStrictEqual({
+    kind: 'refused',
+    message:
+      "the boxxy server can't sign with the private key of the GitHub App Iv23liStubReadApp on installation 91234567; set BOXXY_READ_APP_PRIVATE_KEY to the App's RSA key in PEM",
   });
 });
 

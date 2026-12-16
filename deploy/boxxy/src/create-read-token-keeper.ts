@@ -39,7 +39,7 @@ export async function createReadTokenKeeper(
   if (privateKey === undefined) {
     return {
       kind: 'refused',
-      message: `the boxxy server can't read the private key of the GitHub App ${app.clientID}; set BOXXY_READ_APP_PRIVATE_KEY to the App's key in PEM`,
+      message: `the boxxy server can't sign with the private key of the GitHub App ${app.clientID} on installation ${app.installationID}; set BOXXY_READ_APP_PRIVATE_KEY to the App's RSA key in PEM`,
     };
   }
 
@@ -113,10 +113,13 @@ export async function createReadTokenKeeper(
   };
 }
 
-// undefined for text that holds no private key; the error would say nothing a reader can act on
+// undefined for text that holds no RSA private key, which RS256 needs: node's error would say
+// nothing a reader can act on, and signing with another kind of key throws
 function findPrivateKey(pem: string): KeyObject | undefined {
   try {
-    return createPrivateKey(pem);
+    const key = createPrivateKey(pem);
+
+    return key.asymmetricKeyType === 'rsa' ? key : undefined;
   } catch {
     return undefined;
   }
