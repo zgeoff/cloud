@@ -20,9 +20,9 @@ async function setupTest() {
 test('it imports an adopted resource by its name in impd through the provider, and retains it in impd on delete', async () => {
   const ctx = await setupTest();
 
-  expect(buildImpdResourceOptions(ctx.provider, 'boxxy-github-token', 'adopted')).toStrictEqual({
+  expect(buildImpdResourceOptions(ctx.provider, 'pepys-telemetry', 'adopted')).toStrictEqual({
     provider: ctx.provider,
-    import: 'boxxy-github-token',
+    import: 'pepys-telemetry',
     retainOnDelete: true,
   });
 });

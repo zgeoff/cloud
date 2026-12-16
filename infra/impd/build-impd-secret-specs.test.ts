@@ -7,7 +7,6 @@ import { buildImpdSecretSpecs } from './build-impd-secret-specs.ts';
 test("it declares each secret with impd's name, its value, the binding impd holds and whether the program created it", () => {
   const values = {
     'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
-    'boxxy-github-token': output('ghs_boxxy0token0for0tests'),
     'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
     'op-connect': output('connect-token-for-tests'),
     'preview-model-counted': output('sk-ant-model-credential-for-tests'),
@@ -39,15 +38,6 @@ test("it declares each secret with impd's name, its value, the binding impd hold
         },
       },
       origin: 'created',
-    },
-    {
-      name: 'boxxy-github-token',
-      args: {
-        name: 'boxxy-github-token',
-        value: values['boxxy-github-token'],
-        binding: { preset: 'github' },
-      },
-      origin: 'adopted',
     },
     {
       name: 'pepys-telemetry',

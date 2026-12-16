@@ -21,7 +21,6 @@ export function buildMockImpToken(overrides: Partial<MockImpToken> = {}): MockIm
       'linear-imp-agents',
       'op-connect',
       'pepys-telemetry',
-      'boxxy-github-token',
       'gh-read',
       'gh-build',
       'codex-chatgpt',

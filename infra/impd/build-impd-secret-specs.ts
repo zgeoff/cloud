@@ -39,7 +39,6 @@ export function buildImpdSecretSpecs(
         identity: true,
       }),
     ],
-    ['boxxy-github-token', { preset: 'github' }],
     [
       'pepys-telemetry',
       buildBearerBinding('pepys.imp.internal', {
