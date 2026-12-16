@@ -25,7 +25,7 @@ setup() {
   umask 022
   tree="$BATS_TEST_TMPDIR"
   # the activation the switch sends: the script arrives on stdin, so the command holds only its arguments
-  activate_command="script=\"\$(cat)\"; since=\"\$(date +%s)\"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system '/nix/store/x' 'abc' ''; status=\$?; exit \"\$status\""
+  activate_command="script=\"\$(cat)\"; since=\"\$(date +%s)\"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system /nix/store/x abc '' ; status=\$?; exit \"\$status\""
   activate_call="$(jq -cn --arg command "$activate_command" '["ssh","-o","BatchMode=yes","root@geoffcloud",$command]')"
   # the switch's query of the alert unit's load state and of the credentials file its condition names
   # shellcheck disable=SC2016 # $credentials is the remote shell's variable
@@ -60,9 +60,9 @@ setup_test() {
   diff - "$tree/calls.system" <<< /nix/store/x
 }
 
-@test "it fails only the rollback, the activation of the previous system, with the rollback's failed units" {
+@test "it switches the rollback to the named previous system, failing only it with the rollback's failed units" {
   setup_test "$tree"
-  local rollback_command="${activate_command//\/nix\/store\/x/\/nix\/store\/previous}"
+  local rollback_command="${activate_command//activate-system \/nix\/store\/x abc \'\' /activate-system --roll-back /nix/store/x abc }"
 
   run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
     STUB_PREVIOUS=/nix/store/previous STUB_ROLLBACK_FAILED_UNITS=sshd.service \
@@ -74,6 +74,21 @@ setup_test() {
   refute_output
   assert_stderr 'warning: the following units failed: sshd.service'
   diff - "$tree/calls.system" <<< /nix/store/previous
+}
+
+@test "it switches the rollback to the fixed previous system, or refuses it with the named status" {
+  setup_test "$tree"
+  local rollback_command="${activate_command//activate-system \/nix\/store\/x abc \'\' /activate-system --roll-back /nix/store/x abc }"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    ssh -o BatchMode=yes root@geoffcloud "$rollback_command" <<< "echo activate"
+  run -70 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_ROLLBACK_REFUSED=70 STUB_ACTIVATE_REFUSED=75 \
+    ssh -o BatchMode=yes root@geoffcloud "$rollback_command" <<< "echo activate"
+
+  refute_output
+  assert_stderr 'refused: the host rejected the switch'
+  diff - "$tree/calls.system" <<< /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev
 }
 
 @test "it prints the named unit lists on stderr for the dry activate" {
@@ -436,20 +451,6 @@ CALLS
   assert_output /nix/store/current
   refute_stderr
   diff - "$tree/calls" <<< '["ssh","-o","BatchMode=yes","root@geoffcloud","readlink","/run/current-system"]'
-}
-
-@test "it prints the named previous system, or a fixed one, for readlink -e" {
-  setup_test "$tree"
-  local previous=(ssh -o BatchMode=yes root@geoffcloud 'readlink -e /run/current-system')
-
-  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    "${previous[@]}"
-  assert_output /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev
-  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_PREVIOUS=/nix/store/previous "${previous[@]}"
-
-  assert_output /nix/store/previous
-  refute_stderr
 }
 
 @test "it drops the connection at readlink with exit 255" {

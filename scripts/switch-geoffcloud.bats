@@ -78,19 +78,34 @@ setup() {
 # default. The script is on stdin, not in the call.
 activate_call() {
   local built="${4:-/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test}"
-  jq -cn --arg command "script=\"\$(cat)\"; since=\"\$(date +%s)\"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK --collect --no-ask-password --wait --quiet --service-type=exec --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system '$built' '$1' '${3:-}'; status=\$?; journalctl --sync; journalctl -q -o cat --since \"@\$since\" _SYSTEMD_UNIT=switch-geoffcloud.service >&2; exit \"\$status\"" --arg host "${2:-root@geoffcloud}" \
+  remote_call "${2:-root@geoffcloud}" "$built" "$1" "${3:-}"
+}
+
+# rollback_call <commit> [<host>]: the rollback call that the ssh stand-in logs after the switch to
+# the built system for the commit failed, on root@geoffcloud by default
+rollback_call() {
+  remote_call "${2:-root@geoffcloud}" --roll-back \
+    /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test "$1"
+}
+
+# remote_call <host> <argument>…: the systemd-run of activate-system.sh with the arguments, each
+# quoted as printf %q quotes it
+remote_call() {
+  local host="$1" args
+  shift
+  args="$(printf '%q ' "$@")"
+  jq -cn --arg command "script=\"\$(cat)\"; since=\"\$(date +%s)\"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK --collect --no-ask-password --wait --quiet --service-type=exec --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system $args; status=\$?; journalctl --sync; journalctl -q -o cat --since \"@\$since\" _SYSTEMD_UNIT=switch-geoffcloud.service >&2; exit \"\$status\"" --arg host "$host" \
     '["ssh","-o","BatchMode=yes",$host,$command]'
 }
 
-# check_calls [<host>]: the calls of the health checks the switch runs before the activation, on
-# root@geoffcloud by default, then its read of the system the host runs, which a rollback returns to
+# check_calls [<host>]: the calls of the health checks the switch runs before and after the
+# activation, on root@geoffcloud by default
 check_calls() {
   local host="${1:-root@geoffcloud}"
   jq -cn --arg host "$host" '
     ["ssh","-o","BatchMode=yes",$host,"k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health"],
     ["ssh","-o","BatchMode=yes",$host,"podman exec imp-host impz info --json"],
-    ["ssh","-o","BatchMode=yes",$host,"sysctl -n vm.nr_hugepages; sed -n '"'"'s/^vm\\.nr_hugepages=//p'"'"' /etc/sysctl.d/60-nixos.conf"],
-    ["ssh","-o","BatchMode=yes",$host,"readlink -e /run/current-system"]'
+    ["ssh","-o","BatchMode=yes",$host,"sysctl -n vm.nr_hugepages; sed -n '"'"'s/^vm\\.nr_hugepages=//p'"'"' /etc/sysctl.d/60-nixos.conf"]'
 }
 
 teardown() {
@@ -1816,7 +1831,7 @@ EOF
 
   assert_stderr - << EOF
 nixie is not ready after 30 tries: imp_host: impd refused the client
-== roll back root@geoffcloud to /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev
+== roll back root@geoffcloud from ${commit:0:7}
 the checks after the switch to ${commit:0:7} failed; rolled back to ${earlier:0:7}, which passes the checks
 EOF
   assert_output - << EOF
@@ -1860,7 +1875,7 @@ $(activate_call "$commit" root@geoffcloud "$earlier")
 $(for _ in $(seq 1 30); do printf '%s\n' "$nixie_ready_call"; done)
 $images_call
 $pool_call
-$(activate_call "$earlier" root@geoffcloud "$commit" /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev)
+$(rollback_call "$commit")
 $nixie_ready_call
 $images_call
 $pool_call
@@ -2135,6 +2150,34 @@ EOF
   refute_output
   sed -E "s|$tree/tmp/tmp\.[A-Za-z0-9]+|SNAPSHOT|" "$tree/calls" > "$tree/calls-masked"
   run -0 diff /dev/null "$tree/calls-masked"
+  git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
+  run -0 diff - "$tree/deployed-host" <<< "$newer"
+}
+
+@test "it builds with build only when deployed host names a commit that main lacks" {
+  local commit newer
+  setup_test "$tree"
+  git -C "$tree/clone" commit -q --allow-empty -m newer
+  newer="$(git -C "$tree/clone" rev-parse HEAD)"
+  git -C "$tree/clone" push -q origin "$newer:refs/tags/deployed/host"
+  git -C "$tree/clone" reset -q --hard HEAD~1
+  commit="$(git -C "$tree/clone" rev-parse HEAD)"
+
+  run -0 --separate-stderr env -C "$tree/clone" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
+    TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" \
+    STUB_BUILD_SAW="$tree/build-saw" \
+    STUB_BUILD_OUT=/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test \
+    bash scripts/switch-geoffcloud.sh --build-only
+
+  refute_stderr
+  assert_output - << EOF
+== build ${commit:0:7}
+built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
+EOF
+  sed -E "s|$tree/tmp/tmp\.[A-Za-z0-9]+|SNAPSHOT|" "$tree/calls" > "$tree/calls-masked"
+  run -0 diff - "$tree/calls-masked" << EOF
+["docker","run","--rm","--network","host","-v","geoffcloud-nix-store:/nix","-v","SNAPSHOT:/src:ro","-w","/src","$NIX_IMAGE","nix","--extra-experimental-features","nix-command flakes","build","--no-link","--print-out-paths","path:.?dir=nixos#nixosConfigurations.geoffcloud.config.system.build.toplevel"]
+EOF
   git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
   run -0 diff - "$tree/deployed-host" <<< "$newer"
 }
@@ -2423,7 +2466,7 @@ EOF
 # The real ssh, behind the logging stand-in, refused by a loopback port where nothing
 # listens. The gateway query is the switch's first call to the host, so an unreachable host
 # stops the switch before the build.
-@test "it warns at each check and stops with ssh exit 255 before the activation when the host is unreachable" {
+@test "it warns at each check and fails, rolling nothing back, when the host is unreachable" {
   local commit
   setup_test "$tree"
   mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
@@ -2434,7 +2477,7 @@ EOF
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
-  run -255 --separate-stderr env -C "$tree/clone" -i PATH="$tree/clock:$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
+  run -1 --separate-stderr env -C "$tree/clone" -i PATH="$tree/clock:$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
     TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" \
     STUB_BUILD_SAW="$tree/build-saw" \
     STUB_BUILD_OUT=/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test \
@@ -2442,15 +2485,16 @@ EOF
     bash scripts/switch-geoffcloud.sh
 
   # ssh ends its own error with a carriage return, which the warnings drop; the checks before the
-  # switch fail, and the read of the running system stops the switch before the activation
+  # switch fail, so the failed activation rolls nothing back
   assert_stderr "$(printf '%s\n' "warning: ssh: connect to host 127.0.0.1 port 1: Connection refused; switching anyway" "warning: ssh: connect to host 127.0.0.1 port 1: Connection refused; switching anyway" "warning: ssh: connect to host 127.0.0.1 port 1: Connection refused; switching anyway" \
-    "warning: ssh: connect to host 127.0.0.1 port 1: Connection refused; switching anyway" "warning: ssh: connect to host 127.0.0.1 port 1: Connection refused; switching anyway")"$'\nnixie is not ready after 30 tries: no report from nixie-0: ssh: connect to host 127.0.0.1 port 1: Connection refused\r\nssh: connect to host 127.0.0.1 port 1: Connection refused\r\nssh: connect to host 127.0.0.1 port 1: Connection refused\r\nssh: connect to host 127.0.0.1 port 1: Connection refused\r'
+    "warning: ssh: connect to host 127.0.0.1 port 1: Connection refused; switching anyway" "warning: ssh: connect to host 127.0.0.1 port 1: Connection refused; switching anyway")"$'\nnixie is not ready after 30 tries: no report from nixie-0: ssh: connect to host 127.0.0.1 port 1: Connection refused\r\nssh: connect to host 127.0.0.1 port 1: Connection refused\r\nssh: connect to host 127.0.0.1 port 1: Connection refused\r\nssh: connect to host 127.0.0.1 port 1: Connection refused\r\nthe activation of '"${commit:0:7}"' failed with exit 255; no rollback, the checks failed before the switch too'
   assert_output - << EOF
 $kinds_line
 == build ${commit:0:7}
 built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
 == copy to ssh://root@127.0.0.1:1
 == check ssh://root@127.0.0.1:1 before the switch
+== switch ssh://root@127.0.0.1:1
 EOF
 
   sed -E "s|$tree/tmp/tmp\.[A-Za-z0-9]+|SNAPSHOT|" "$tree/calls" > "$tree/calls-masked"
@@ -2464,7 +2508,8 @@ $kinds_calls
 ["ssh","-o","BatchMode=yes","ssh://root@127.0.0.1:1","k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'"]
 ["ssh","-o","BatchMode=yes","ssh://root@127.0.0.1:1","k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'"]
 $(for _ in $(seq 1 30); do printf '%s\n' '["ssh","-o","BatchMode=yes","ssh://root@127.0.0.1:1","k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health"]'; done)
-$(check_calls ssh://root@127.0.0.1:1 | tail -n 3)
+$(check_calls ssh://root@127.0.0.1:1 | tail -n 2)
+$(activate_call "$commit" ssh://root@127.0.0.1:1)
 EOF
   ls -A "$tree/tmp" > "$tree/tmp-left"
   run -0 diff /dev/null "$tree/tmp-left"
@@ -2498,7 +2543,7 @@ EOF
 warning: the following units failed: atc-daemon.service
 × atc-daemon.service - atc daemon
      Active: failed (Result: exit-code)
-== roll back root@geoffcloud to /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev
+== roll back root@geoffcloud from ${commit:0:7}
 the activation of ${commit:0:7} failed with exit 4; rolled back to ${earlier:0:7}, which passes the checks
 EOF
   assert_output - << EOF
@@ -2534,8 +2579,8 @@ $dry_activate_call
 $nixie_lock_call
 $(check_calls root@geoffcloud)
 $(activate_call "$commit" root@geoffcloud "$earlier")
-$(activate_call "$earlier" root@geoffcloud "$commit" /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev)
-$(check_calls root@geoffcloud | head -n 3)
+$(rollback_call "$commit")
+$(check_calls root@geoffcloud)
 EOF
   git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
   run -0 diff - "$tree/deployed-host" <<< "$earlier"
@@ -2578,7 +2623,7 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == root@geoffcloud configures no hugetlb pool
 == switch root@geoffcloud
 EOF
-  tail -n 5 "$tree/calls" > "$tree/calls-last"
+  tail -n 4 "$tree/calls" > "$tree/calls-last"
   run -0 diff - "$tree/calls-last" << EOF
 $(check_calls root@geoffcloud)
 $(activate_call "$commit" root@geoffcloud "$earlier")
@@ -2613,7 +2658,7 @@ EOF
 
   assert_stderr - << EOF
 warning: the following units failed: atc-daemon.service
-== roll back root@geoffcloud to /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev
+== roll back root@geoffcloud from ${commit:0:7}
 nixie is not ready after 30 tries: imp_host: impd refused the client
 the activation of ${commit:0:7} failed with exit 4; rolled back to ${earlier:0:7}, which still fails the checks
 EOF
@@ -2642,7 +2687,7 @@ EOF
   run -0 diff - "$tree/calls-last" << EOF
 $(check_calls root@geoffcloud | tail -n 1)
 $(activate_call "$commit" root@geoffcloud "$earlier")
-$(activate_call "$earlier" root@geoffcloud "$commit" /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev)
+$(rollback_call "$commit")
 $(for _ in $(seq 1 30); do printf '%s\n' "$nixie_ready_call"; done)
 $images_call
 $pool_call
@@ -2675,7 +2720,7 @@ EOF
 
   assert_stderr - << EOF
 warning: the following units failed: atc-daemon.service
-== roll back root@geoffcloud to /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev
+== roll back root@geoffcloud from ${commit:0:7}
 warning: the following units failed: sshd.service
 the activation of ${commit:0:7} failed with exit 4; the rollback to ${earlier:0:7} failed with exit 4
 EOF
@@ -2697,7 +2742,7 @@ EOF
   tail -n 2 "$tree/calls" > "$tree/calls-last"
   run -0 diff - "$tree/calls-last" << EOF
 $(activate_call "$commit" root@geoffcloud "$earlier")
-$(activate_call "$earlier" root@geoffcloud "$commit" /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev)
+$(rollback_call "$commit")
 EOF
   git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
   run -0 diff - "$tree/deployed-host" <<< "$earlier"
@@ -2705,7 +2750,7 @@ EOF
 
 # Only an interception drops an open session at the readlink check, so the ssh stand-in
 # does it (STUB_SSH_DROP_AT_READLINK).
-@test "it stops with ssh exit 255 when the connection drops before the check" {
+@test "it rolls back and fails when the connection drops as it reads the system the host runs after the switch" {
   local commit
   setup_test "$tree"
   mkdir -p "$tree/clone/nixos/packages"
@@ -2717,7 +2762,7 @@ EOF
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
-  run -255 --separate-stderr env -C "$tree/clone" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
+  run -1 --separate-stderr env -C "$tree/clone" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
     TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" \
     STUB_BUILD_SAW="$tree/build-saw" STUB_GATEWAY_IMAGES=ghcr.io/zgeoff/atc-gateway:2.27.0 \
     STUB_NIXIE_IMAGES=ghcr.io/zgeoff/nixie:0.31.4 STUB_NIXIE_REPORTS="$nixie_ready" \
@@ -2726,7 +2771,11 @@ EOF
     STUB_SSH_DROP_AT_READLINK=1 \
     bash scripts/switch-geoffcloud.sh
 
-  assert_stderr $'Connection to geoffcloud closed by remote host.\r'
+  assert_stderr - << EOF
+$(printf 'Connection to geoffcloud closed by remote host.\r')
+== roll back root@geoffcloud from ${commit:0:7}
+the host's running system could not be read after the switch to ${commit:0:7}; rolled back to the previous system, which passes the checks
+EOF
   assert_output - << EOF
 == atc 2.26.2 on the host, 2.27.0 in the gateway
 == impd 3.4.0 on the host, nixie 0.31.4 (imp-client 3.2.1) in the cluster
@@ -2741,6 +2790,9 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == impd reports no bad artifact
 == root@geoffcloud configures no hugetlb pool
 == switch root@geoffcloud
+== nixie ready: store, imp_host
+== impd reports no bad artifact
+== root@geoffcloud configures no hugetlb pool
 EOF
 
   sed -E "s|$tree/tmp/tmp\.[A-Za-z0-9]+|SNAPSHOT|" "$tree/calls" > "$tree/calls-masked"
@@ -2758,7 +2810,11 @@ $nixie_lock_call
 $(check_calls root@geoffcloud)
 $(activate_call "$commit")
 ["ssh","-o","BatchMode=yes","root@geoffcloud","readlink","/run/current-system"]
+$(rollback_call "$commit")
+$(check_calls root@geoffcloud)
 EOF
+  run -1 git -C "$tree/origin.git" rev-parse -q --verify refs/tags/deployed/host
+  refute_output
 }
 
 @test "it rolls back to the previous system and fails when the host runs another system after the switch" {
@@ -2784,7 +2840,7 @@ EOF
     bash scripts/switch-geoffcloud.sh
 
   assert_stderr - << EOF
-== roll back root@geoffcloud to /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev
+== roll back root@geoffcloud from ${commit:0:7}
 the host runs /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-nixos-system-geoffcloud-old, not the built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test; rolled back to ${earlier:0:7}, which passes the checks
 EOF
   assert_output - << EOF
@@ -2821,14 +2877,14 @@ $nixie_lock_call
 $(check_calls root@geoffcloud)
 $(activate_call "$commit" root@geoffcloud "$earlier")
 ["ssh","-o","BatchMode=yes","root@geoffcloud","readlink","/run/current-system"]
-$(activate_call "$earlier" root@geoffcloud "$commit" /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev)
-$(check_calls root@geoffcloud | head -n 3)
+$(rollback_call "$commit")
+$(check_calls root@geoffcloud)
 EOF
   git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
   run -0 diff - "$tree/deployed-host" <<< "$earlier"
 }
 
-@test "it fails with systemctls exit code when listing failed units fails" {
+@test "it switches and moves the tag when listing the failed units fails" {
   local commit
   setup_test "$tree"
   mkdir -p "$tree/clone/nixos/packages"
@@ -2840,7 +2896,7 @@ EOF
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
-  run -1 --separate-stderr env -C "$tree/clone" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
+  run -0 --separate-stderr env -C "$tree/clone" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
     TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" \
     STUB_BUILD_SAW="$tree/build-saw" STUB_GATEWAY_IMAGES=ghcr.io/zgeoff/atc-gateway:2.27.0 \
     STUB_NIXIE_IMAGES=ghcr.io/zgeoff/nixie:0.31.4 STUB_NIXIE_REPORTS="$nixie_ready" \
@@ -2867,6 +2923,10 @@ built /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.
 == root@geoffcloud configures no hugetlb pool
 == switch root@geoffcloud
 == root@geoffcloud runs /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
+== nixie ready: store, imp_host
+== impd reports no bad artifact
+== root@geoffcloud configures no hugetlb pool
+== deployed/host moved to $commit
 EOF
 
   sed -E "s|$tree/tmp/tmp\.[A-Za-z0-9]+|SNAPSHOT|" "$tree/calls" > "$tree/calls-masked"
@@ -2885,5 +2945,8 @@ $(check_calls root@geoffcloud)
 $(activate_call "$commit")
 ["ssh","-o","BatchMode=yes","root@geoffcloud","readlink","/run/current-system"]
 ["ssh","-o","BatchMode=yes","root@geoffcloud","systemctl","--failed","--no-legend","--plain"]
+$(check_calls root@geoffcloud)
 EOF
+  git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
+  run -0 diff - "$tree/deployed-host" <<< "$commit"
 }

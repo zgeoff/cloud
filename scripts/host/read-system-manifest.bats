@@ -2,9 +2,8 @@
 # bats file_tags=suite:scripts
 # Test for host/read-system-manifest.sh: against a system folder in the case tree, laid out as a
 # NixOS system's toplevel is (symlinks into a fake store), it prints the kernel, the initrd, the
-# kernel parameters, the bootloader installer, and a hash of each access, mount table and mount
-# unit file, following
-# the symlinks. It fails, printing no manifest line for what it could not read, for a path that is
+# kernel parameters, the bootloader installer, and a hash of each access file, mount table, mount
+# unit and boot link of an access unit, following the symlinks. It fails, printing no manifest line for what it could not read, for a path that is
 # no system and for any read, hash or listing that fails. The script runs on the host as root, and
 # reads only the system folder it gets, so the case runs it with real bash on the case's tree; a
 # case with an unreadable file runs it through run_with_file_modes, so the mode binds root too.
@@ -58,6 +57,9 @@ EOF
   echo 'What=tank/rancher' > "$tree/store/units/var-lib-rancher.mount"
   mkdir "$tree/store/units/tailscaled.service.d"
   echo 'Environment=TS_DEBUG=0' > "$tree/store/units/tailscaled.service.d/overrides.conf"
+  # the link that starts tailscaled at boot, relative as NixOS writes a target's wants links
+  mkdir "$tree/store/units/multi-user.target.wants"
+  ln -s ../tailscaled.service "$tree/store/units/multi-user.target.wants/tailscaled.service"
   ln -s "$tree/store/etc" "$tree/system/etc"
 }
 
@@ -73,6 +75,30 @@ read_manifest() {
 
 @test "it prints the facts of a system that decide boot, storage and access" {
   setup_test "$tree"
+
+  read_manifest
+
+  assert_success
+  refute_stderr
+  assert_output - << EOF
+kernel $tree/store/linux/bzImage
+initrd $tree/store/initrd
+kernel-params init=/store/system/init console=ttyS0
+bootloader /nix/store/wpd6bcavgiqs6krrhjlibchwfca29d68-install-systemd-boot.sh
+file fstab $(sha '/dev/disk/by-partlabel/disk-root-ESP /boot vfat umask=0077 0 2')
+file ssh/sshd_config $(sha 'PermitRootLogin prohibit-password')
+unit multi-user.target.wants/tailscaled.service $(sha 'ExecStart=tailscaled')
+unit nftables.service $(sha 'ExecStart=nft')
+unit sshd.service $(sha 'ExecStart=sshd')
+unit tailscaled.service $(sha 'ExecStart=tailscaled')
+unit tailscaled.service.d/overrides.conf $(sha 'Environment=TS_DEBUG=0')
+unit var-lib-rancher.mount $(sha 'What=tank/rancher')
+EOF
+}
+
+@test "it prints no wants line for an access unit that no target starts at boot" {
+  setup_test "$tree"
+  rm "$tree/store/units/multi-user.target.wants/tailscaled.service"
 
   read_manifest
 

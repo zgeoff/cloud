@@ -67,7 +67,23 @@ setup() {
 # record, and the system, the built one by default. The script is on stdin, not in the call.
 activate_call() {
   local built="${4:-/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test}"
-  jq -cn --arg command "script=\"\$(cat)\"; since=\"\$(date +%s)\"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK --collect --no-ask-password --wait --quiet --service-type=exec --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system '$built' '$1' '${3:-}'; status=\$?; journalctl --sync; journalctl -q -o cat --since \"@\$since\" _SYSTEMD_UNIT=switch-geoffcloud.service >&2; exit \"\$status\"" --arg host "${2:-root@geoffcloud}" \
+  remote_call "${2:-root@geoffcloud}" "$built" "$1" "${3:-}"
+}
+
+# rollback_call <commit>: the rollback call that the ssh stand-in logs after the switch to the built
+# system for the commit failed on root@geoffcloud
+rollback_call() {
+  remote_call root@geoffcloud --roll-back \
+    /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test "$1"
+}
+
+# remote_call <host> <argument>…: the systemd-run of activate-system.sh with the arguments, each
+# quoted as printf %q quotes it
+remote_call() {
+  local host="$1" args
+  shift
+  args="$(printf '%q ' "$@")"
+  jq -cn --arg command "script=\"\$(cat)\"; since=\"\$(date +%s)\"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK --collect --no-ask-password --wait --quiet --service-type=exec --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system $args; status=\$?; journalctl --sync; journalctl -q -o cat --since \"@\$since\" _SYSTEMD_UNIT=switch-geoffcloud.service >&2; exit \"\$status\"" --arg host "$host" \
     '["ssh","-o","BatchMode=yes",$host,$command]'
 }
 
@@ -254,13 +270,11 @@ compared_calls() {
 }
 
 # The calls of a switch up to its activation: the dry activate of the k3s check, the compatibility
-# checks again, the health checks before the switch, the read of the running system, and the
-# activation
+# checks again, the health checks before the switch, and the activation
 activation_calls() {
   compared_calls
   printf '%s\n' "$dry_activate_call" "$gateway_call" "$nixie_call" "$nixie_lock_call" \
-    "$nixie_ready_call" "$images_call" "$pool_call" \
-    '["ssh","-o","BatchMode=yes","root@geoffcloud","readlink -e /run/current-system"]'
+    "$nixie_ready_call" "$images_call" "$pool_call"
   activate_call "$commit" root@geoffcloud "$recorded"
 }
 
@@ -343,6 +357,52 @@ EOF
   assert_failure 3
   assert_output "$(copy_lines)"
   assert_stderr 'held: the new system changes what decides boot or access (file fstab,unit nftables.service); switch by hand'
+  masked_calls
+  run -0 diff - "$tree/calls-masked" <<< "$(compared_calls)"
+  assert_held_without_activation
+}
+
+@test "it holds a new system that no longer starts tailscaled at boot, naming the link" {
+  local commit recorded
+  setup_test "$tree"
+  arrange_revision
+  write_manifest "$tree/running-manifest"
+  echo 'unit multi-user.target.wants/tailscaled.service 3333333333333333333333333333333333333333333333333333333333333333' \
+    >> "$tree/running-manifest"
+  write_manifest "$tree/new-manifest"
+
+  run_unattended STUB_MANIFEST_RUNNING="$tree/running-manifest" STUB_MANIFEST_NEW="$tree/new-manifest"
+
+  assert_failure 3
+  assert_output "$(copy_lines)"
+  assert_stderr 'held: the new system changes what decides boot or access (unit multi-user.target.wants/tailscaled.service); switch by hand'
+  masked_calls
+  run -0 diff - "$tree/calls-masked" <<< "$(compared_calls)"
+  assert_held_without_activation
+}
+
+# GNU diff exits 2 when it cannot read an input, after "diff: <file>: <strerror>"; a full disk or a
+# failing read is that real failure, which no case tree gives, so a diff in the case's bin fails so
+@test "it holds when diff cannot compare the manifests" {
+  local commit recorded
+  setup_test "$tree"
+  arrange_revision
+  cat > "$tree/bin/diff" << 'STUB'
+#!/usr/bin/env bash
+echo "diff: $1: Input/output error" >&2
+exit 2
+STUB
+  chmod +x "$tree/bin/diff"
+
+  run_unattended
+
+  assert_failure 3
+  assert_output "$(copy_lines)"
+  run -0 sed -E "s|$tree/tmp/tmp\\.[A-Za-z0-9]+|SNAPSHOT|" <<< "$stderr"
+  assert_output - << 'EOF'
+held: diff: SNAPSHOT.running: Input/output error
+diff could not compare the manifests (exit 2)
+EOF
   masked_calls
   run -0 diff - "$tree/calls-masked" <<< "$(compared_calls)"
   assert_held_without_activation
@@ -467,7 +527,7 @@ $(activation_lines)
 EOF
   assert_stderr - << EOF
 nixie is not ready after 30 tries: imp_host: impd refused the client
-== roll back root@geoffcloud to /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev
+== roll back root@geoffcloud from ${commit:0:7}
 the checks after the switch to ${commit:0:7} failed; rolled back to ${recorded:0:7}, which passes the checks
 EOF
   run -0 diff - "$tree/summary" << EOF
@@ -482,7 +542,7 @@ $(activation_calls)
 $(for _ in $(seq 1 30); do printf '%s\n' "$nixie_ready_call"; done)
 $images_call
 $pool_call
-$(activate_call "$recorded" root@geoffcloud "$commit" /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev)
+$(rollback_call "$commit")
 $nixie_ready_call
 $images_call
 $pool_call

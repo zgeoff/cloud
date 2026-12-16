@@ -33,11 +33,13 @@
 #   as switch-to-configuration-ng does when units failed: "warning: the following units failed:
 #   <units>", the units sorted by their lower-case names and joined with ", "; then
 #   STUB_ACTIVATE_STATUS, the `systemctl status` text of those units, when set; then exit 4, which
-#   systemd-run --wait passes back. Those three apply to the activation of any system but
-#   STUB_PREVIOUS, the system the host ran before the switch; the activation of STUB_PREVIOUS, the
-#   rollback, fails the same way with STUB_ROLLBACK_FAILED_UNITS. Each activation that gets as far as
-#   switch-to-configuration writes its system to STUB_LOG with ".system" appended, the system the
-#   host then runs. With STUB_ACTIVATE_MOVES_TAG ("<bare repository> <commit>") it
+#   systemd-run --wait passes back. Those three apply to the activation of the system in the first
+#   argument. The rollback, `activate-system --roll-back <failed system> <failed commit>`, switches
+#   to STUB_PREVIOUS, the system the host recorded as running before the switch, and
+#   /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev when that is
+#   unset; it fails the same way with STUB_ROLLBACK_REFUSED and STUB_ROLLBACK_FAILED_UNITS. Each
+#   activation that gets as far as switch-to-configuration writes its system to STUB_LOG with
+#   ".system" appended, the system the host then runs. With STUB_ACTIVATE_MOVES_TAG ("<bare repository> <commit>") it
 #   first points that repository's deployed/host tag at the commit, as a switch-host run that
 #   finished meanwhile would;
 # - the query of the switch alert unit, `systemctl show -p LoadState --value
@@ -67,9 +69,6 @@
 #   vm.nr_hugepages reads back, and `0` when that is unset, then STUB_HUGETLB_CONFIGURED, the
 #   vm.nr_hugepages line's value in /etc/sysctl.d/60-nixos.conf, on the next line, and nothing
 #   when that is unset, as for a system that sets no pool;
-# - `readlink -e /run/current-system`, which the switch reads before the activation: prints
-#   STUB_PREVIOUS, and /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev
-#   when that is unset;
 # - `podman exec imp-host impz ls --json --builders`: prints STUB_IMPD_IMPS, the JSON array of
 #   impd's imps and image builders, and `[]` when that is unset;
 # - the `podman exec imp-host sh -c` loop of stop-ordinary-page-imps.sh that prints
@@ -189,12 +188,13 @@ case "${*:4}" in
     ;;
   'script="$(cat)"; since="$(date +%s)"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH '*'--unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c "$script" activate-system '*)
     cat > "$STUB_LOG.activate"
-    system="${*:4}"
-    system="${system#*activate-system \'}"
-    system="${system%%\'*}"
-    previous="${STUB_PREVIOUS:-/nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev}"
-    if [ "$system" = "$previous" ]; then
-      refused=""
+    arguments="${*:4}"
+    arguments="${arguments#*activate-system }"
+    read -ra arguments <<< "${arguments%%;*}"
+    system="${arguments[0]}"
+    if [ "$system" = --roll-back ]; then
+      system="${STUB_PREVIOUS:-/nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev}"
+      refused="${STUB_ROLLBACK_REFUSED:-}"
       failed_units="${STUB_ROLLBACK_FAILED_UNITS:-}"
     else
       refused="${STUB_ACTIVATE_REFUSED:-}"
@@ -258,9 +258,6 @@ MANIFEST
       echo "$3: Permission denied (publickey)." >&2
       exit 255
     fi
-    ;;
-  "readlink -e /run/current-system")
-    printf '%s\n' "${STUB_PREVIOUS:-/nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev}"
     ;;
   "readlink /run/current-system")
     if [ -n "${STUB_SSH_DROP_AT_READLINK:-}" ]; then

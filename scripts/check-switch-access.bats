@@ -52,10 +52,11 @@ EOF
 @test "it tells ssh to learn the host's key on first use" {
   setup_test "$tree"
 
-  run -0 env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" bash "$script"
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" bash "$script"
 
-  run -0 cat "$tree/home/.ssh/config"
-  assert_output 'StrictHostKeyChecking accept-new'
+  refute_output
+  refute_stderr
+  run -0 diff - "$tree/home/.ssh/config" <<< 'StrictHostKeyChecking accept-new'
 }
 
 @test "it reaches the host that GEOFFCLOUD_HOST names" {
@@ -64,6 +65,8 @@ EOF
   run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
     GEOFFCLOUD_HOST=root@other.test bash "$script"
 
+  refute_output
+  refute_stderr
   run -0 diff - "$tree/calls" << 'EOF'
 ["ssh","-o","BatchMode=yes","root@other.test","true"]
 EOF
@@ -77,6 +80,9 @@ EOF
 
   refute_output
   assert_stderr 'held: the job cannot ssh to root@geoffcloud (exit 255; ssh said: root@geoffcloud: Permission denied (publickey).). Finish the host-switch identity set-up in docs/runbooks/prod-apply.md#set-up-the-host-switch-identity, then rerun the job.'
+  run -0 diff - "$tree/calls" << 'EOF'
+["ssh","-o","BatchMode=yes","root@geoffcloud","true"]
+EOF
 }
 
 @test "it fails with a usage error when it gets an argument" {
@@ -86,4 +92,5 @@ EOF
 
   refute_output
   assert_stderr 'usage: check-switch-access.sh'
+  run -0 diff /dev/null "$tree/calls"
 }
