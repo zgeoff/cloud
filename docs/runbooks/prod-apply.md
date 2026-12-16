@@ -246,9 +246,9 @@ applied revision before moving `deployed/prod`. See
    Expect the release job to read `cloud-deploy`.
 3. If production lacks `tag:cloud-deploy` access, get the owner's policy review and
    [apply by hand](#apply-by-hand). Create the Tailscale GitHub OpenID Connect credential for
-   `repo:zgeoff/cloud:environment:release` with Auth Keys write access and only `tag:cloud-deploy`.
-   Set the `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE` variables in `release`. Expect the release
-   runner to reach production over the tailnet.
+   `repo:zgeoff@3013783/cloud@1401220477:environment:release` with Auth Keys write access and only
+   `tag:cloud-deploy`. Set the `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE` variables in
+   `release`. Expect the release runner to reach production over the tailnet.
 4. Install `zgeoff-cloud-deploy-tag` on this repo with Contents and Workflows write access. Set the
    `DEPLOY_TAG_APP_CLIENT_ID` and `DEPLOY_TAG_APP_PRIVATE_KEY` secrets in `release`. If the tag is
    missing, [set it](#set-the-first-deployedprod-tag). Expect the app to advance it on the next
@@ -283,8 +283,11 @@ after you lose the environment or the Tailscale credential.
    `gh api repos/zgeoff/cloud/environments/host-switch/deployment-branch-policies --jq '[.branch_policies[] | {name,type}]'`.
    Expect one rule, `{"name":"main","type":"branch"}`.
 3. Create the Tailscale GitHub OpenID Connect credential with Auth Keys write access and only
-   `tag:cloud-host-switch`. Set its subject to `repo:zgeoff/cloud:environment:host-switch`, and add
-   the claims `ref` = `refs/heads/main`, `event_name` = `push` and `workflow_ref` =
+   `tag:cloud-host-switch`. Set its subject to
+   `repo:zgeoff@3013783/cloud@1401220477:environment:host-switch`, with the owner and repo IDs that
+   the repo's subjects carry (check them with
+   `gh api repos/zgeoff/cloud/actions/oidc/customization/sub`), and add the claims `ref` =
+   `refs/heads/main`, `event_name` = `push` and `workflow_ref` =
    `zgeoff/cloud/.github/workflows/main.yml@refs/heads/main`. Expect a token from any other branch,
    event or workflow to fail the exchange.
 4. [Switch the host by hand](./host-switches.md#prepare-and-switch) once from `main`, so the host

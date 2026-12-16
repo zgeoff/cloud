@@ -40,7 +40,8 @@ that `main.yml` picks.
 - Switch the host in the `switch-host` job of `main.yml`, before `release`, in its own environment,
   `host-switch`, which admits `main` alone. The tailnet lets only that job's identity SSH to the
   host as root, so give no other job the OIDC subject
-  `repo:zgeoff/cloud:environment:host-switch`.
+  `repo:zgeoff@3013783/cloud@1401220477:environment:host-switch`. The repo issues subjects with its
+  owner and repo IDs (`use_immutable_subject`), so a renamed repo never matches an old credential.
 - Run each step script of `switch-host` as `bash scripts/<name>.sh`, not as
   `bun run --silent ci:<name>`. The job installs no Bun and no packages, and runs only bash, git,
   ssh and the pinned Nix image, so no code fetched at run time gets its root access to the host.
