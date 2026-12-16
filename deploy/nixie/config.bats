@@ -73,19 +73,14 @@ run_load() {
   assert_equal "$status" 0
 
   diff /dev/null "$tree/err"
-  # the image list changes with each nixie release, so the case checks its shape: at least one
-  # sandbox, each with a name and a digest-pinned nixie image
-  OUT="$tree/out" bun -e '
-    const needs = JSON.parse(await Bun.file(process.env.OUT ?? "").text());
-    const entries = Object.values(needs);
-    const isImage = (entry) =>
-      typeof entry?.name === "string" &&
-      /^ghcr\.io\/zgeoff\/nixie-[a-z]+@sha256:[0-9a-f]{64}$/.test(entry?.ref ?? "");
-    if (entries.length === 0 || !entries.every(isImage)) {
-      console.error(`not a list of sandbox images: ${JSON.stringify(needs)}`);
-      process.exit(1);
-    }
-  '
+  # the image list changes with each nixie release, so the case reads it with the parser that the
+  # deploy reads it with, which takes only a non-empty list of digest-pinned nixie images
+  (cd "$repo" && OUT="$tree/out" bun -e '
+    import { parseNixieSandboxManifest } from "./scripts/parse-nixie-sandbox-manifest.ts";
+    const manifest = parseNixieSandboxManifest(await Bun.file(process.env.OUT ?? "").text());
+    console.log(manifest.ok ? "ok" : manifest.error);
+  ') > "$tree/parsed"
+  diff - "$tree/parsed" <<< "ok"
 }
 
 @test "it refuses a legacy harness setting on a loop profile" {

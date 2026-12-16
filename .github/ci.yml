@@ -124,6 +124,7 @@ slow-tests:
       - infra/package.json
       - packages/topology/**
       - infra/Pulumi.prod.yaml
+      - scripts/parse-nixie-sandbox-manifest.ts
       - scripts/run-bats.sh
       - scripts/src/test-utils/bats/**
       - scripts/src/test-utils/shell/create-case-tree.sh
