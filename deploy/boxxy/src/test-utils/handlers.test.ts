@@ -4,30 +4,35 @@ import { createPrivateKey, generateKeyPairSync, sign } from 'node:crypto';
 import { githubReads, installationTokens } from './constants.ts';
 import { stubReadApp } from './stub-read-app.ts';
 
-function buildJWT(key: KeyObject, claims: Readonly<Record<string, unknown>>): string {
-  const header = Buffer.from('{"alg":"RS256","typ":"JWT"}').toString('base64url');
-  const body = Buffer.from(JSON.stringify(claims)).toString('base64url');
-  const signature = sign('sha256', Buffer.from(`${header}.${body}`), key);
+// signs a JWT with the key, and posts it to an installation's access_tokens endpoint
+function setupTest() {
+  return {
+    signJWT: (key: KeyObject, claims: Readonly<Record<string, unknown>>): string => {
+      const header = Buffer.from('{"alg":"RS256","typ":"JWT"}').toString('base64url');
+      const body = Buffer.from(JSON.stringify(claims)).toString('base64url');
+      const signature = sign('sha256', Buffer.from(`${header}.${body}`), key);
 
-  return `${header}.${body}.${signature.toString('base64url')}`;
-}
-
-function postAccessTokens(installationID: string, jwt: string): Promise<Response> {
-  return fetch(`https://api.github.com/app/installations/${installationID}/access_tokens`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${jwt}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ permissions: { contents: 'read' } }),
-  });
+      return `${header}.${body}.${signature.toString('base64url')}`;
+    },
+    postAccessTokens: (installationID: string, jwt: string): Promise<Response> =>
+      fetch(`https://api.github.com/app/installations/${installationID}/access_tokens`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${jwt}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ permissions: { contents: 'read' } }),
+      }),
+  };
 }
 
 test('it mints a token that expires an hour after the JWT names as now, and records it', async () => {
-  const jwt = buildJWT(createPrivateKey(stubReadApp.privateKeyPEM), {
+  const ctx = setupTest();
+
+  const jwt = ctx.signJWT(createPrivateKey(stubReadApp.privateKeyPEM), {
     iat: 1_800_000_000,
     exp: 1_800_000_540,
     iss: 'Iv23liStubReadApp',
   });
 
-  const response = await postAccessTokens('91234567', jwt);
+  const response = await ctx.postAccessTokens('91234567', jwt);
 
   expect({
     status: response.status,
@@ -48,39 +53,44 @@ test('it mints a token that expires an hour after the JWT names as now, and reco
 });
 
 test('it refuses a JWT signed with another key with 401', async () => {
+  const ctx = setupTest();
   const otherKey = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
 
-  const jwt = buildJWT(otherKey, {
+  const jwt = ctx.signJWT(otherKey, {
     iat: 1_800_000_000,
     exp: 1_800_000_540,
     iss: 'Iv23liStubReadApp',
   });
 
-  const response = await postAccessTokens('91234567', jwt);
+  const response = await ctx.postAccessTokens('91234567', jwt);
 
   expect(response.status).toBe(401);
 });
 
 test('it refuses a JWT that lasts past 10 minutes with 401', async () => {
-  const jwt = buildJWT(createPrivateKey(stubReadApp.privateKeyPEM), {
+  const ctx = setupTest();
+
+  const jwt = ctx.signJWT(createPrivateKey(stubReadApp.privateKeyPEM), {
     iat: 1_800_000_000,
     exp: 1_800_000_601,
     iss: 'Iv23liStubReadApp',
   });
 
-  const response = await postAccessTokens('91234567', jwt);
+  const response = await ctx.postAccessTokens('91234567', jwt);
 
   expect(response.status).toBe(401);
 });
 
 test('it answers 404 for an installation the App does not have', async () => {
-  const jwt = buildJWT(createPrivateKey(stubReadApp.privateKeyPEM), {
+  const ctx = setupTest();
+
+  const jwt = ctx.signJWT(createPrivateKey(stubReadApp.privateKeyPEM), {
     iat: 1_800_000_000,
     exp: 1_800_000_540,
     iss: 'Iv23liStubReadApp',
   });
 
-  const response = await postAccessTokens('70000001', jwt);
+  const response = await ctx.postAccessTokens('70000001', jwt);
 
   expect(response.status).toBe(404);
 });

@@ -245,7 +245,7 @@ the new image.
    preview to replace the `boxxy-env` Secret and nothing else.
 3. Wait for the new Secret to roll `boxxy-0`. The old token stops working once the new pod is ready.
 
-## How a session's workspace is cloned
+## Session workspaces and the retired clone token
 
 A boxxy spawn names no clone credential. The imp clones the session's workspace itself, from the
 [git mirror](../architecture/compute/git-clone-sources.md) when the repo has one, and the agent's
@@ -257,6 +257,16 @@ leftover clone token there:
 
 ```bash
 bun run ops:host -- 'rm -f /var/lib/atc-daemon-secrets/git-clone-token'
+```
+
+Expect no output.
+
+impd keeps a secret that the Pulumi program drops, so the retired clone token stays in impd as the
+secret `boxxy-github-token`. Once the `atc-cloud` token no longer lists it as grantable, delete it.
+The delete revokes it from every imp:
+
+```bash
+bun run ops:host -- 'podman exec imp-host impz secret rm boxxy-github-token'
 ```
 
 Expect no output.
