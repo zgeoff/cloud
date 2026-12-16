@@ -23,9 +23,22 @@ async function setupTest() {
   const installFolder = path.join(import.meta.dir, '..');
 
   // the time the imp door reads, which a test sets; it never fires a refresh of the read token, so
-  // the install writes no log line
+  // the install writes no log line, but it keeps each refresh until it is cancelled
   let nowMs = 0;
-  const clock = { now: () => nowMs, schedule: () => () => {} };
+
+  const refreshes = new Set<() => void>();
+
+  const clock = {
+    now: () => nowMs,
+    schedule: (fire: () => void) => {
+      refreshes.add(fire);
+
+      return () => {
+        refreshes.delete(fire);
+      };
+    },
+  };
+
   const writeLog = () => {};
 
   onTestFinished(() => rm(dataFolder, { recursive: true, force: true }));
@@ -68,6 +81,7 @@ async function setupTest() {
       nowMs = value;
     },
     readDataFolder: () => readdir(dataFolder),
+    countPendingRefreshes: () => refreshes.size,
 
     // who filed each item of this key, from the facts in the server's store
     readFiledBy: async (key: string) => {
@@ -246,6 +260,18 @@ test('it refuses to start when GitHub mints the read App no token, and leaves th
   const written = await ctx.readDataFolder();
 
   expect(written).toStrictEqual([]);
+});
+
+test('it cancels the refresh of the read token when the start fails after the mint', async () => {
+  const ctx = await setupTest();
+
+  const failure = await ctx.startInstall(buildMockInstallEnv('/dev/null')).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+
+  expect(failure).toMatchObject({ code: 'ENOTDIR' });
+  expect(ctx.countPendingRefreshes()).toBe(0);
 });
 
 test('it files an item after a restart on the version put before it', async () => {
