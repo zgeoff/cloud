@@ -4,13 +4,13 @@
 # as nixie.image, run locally with Docker. It touches no cluster and no cloud account.
 #
 # It renders the config as the nixie ConfigMap holds it (infra/cluster/create-nixie.ts), mounts it at
-# nixie's default config path, and runs the image's `health` command with nixie's uid, a read-only
-# root, no capabilities and no network. `health` loads the config through the same validation that
-# `serve` runs at start, then asks the server for its health. No server runs, so a config that
-# nixie accepts ends in a refused connection, and one that nixie refuses ends in its refusal.
+# nixie's default config path, and runs the image's `sandbox-manifest --needed` command with nixie's
+# uid, a read-only root, no capabilities and no network. That command loads the whole config through
+# the same validation that `serve` runs at start, then prints the sandbox images the config needs.
+# A config that nixie accepts prints that list, and one that nixie refuses ends in its refusal.
+# `health` can't stand in for it: since nixie 0.177.0 it reads only the config's `server` section.
 # What this proves: the pinned nixie accepts the config's schema, profiles and roles. What it does
-# not prove: the secrets, the sandbox manifest and the services that `serve` reaches after the
-# config loads.
+# not prove: the secrets and the services that `serve` reaches after the config loads.
 #
 # `bun run test:nixie-config` runs it; one case alone:
 #
@@ -57,25 +57,30 @@ render_config() {
   ') > "$2"
 }
 
-# run_health <name> <image> <config>: the image's health command, under the nixie container's
-# user and security settings of the StatefulSet that @heynixie/pulumi-k8s registers
-run_health() {
+# run_load <name> <image> <config>: the image's `sandbox-manifest --needed` command, which loads the
+# whole config, under the nixie container's user and security settings of the StatefulSet that
+# @heynixie/pulumi-k8s registers
+run_load() {
   docker run --rm --name "$1" --user 10001:10001 --read-only --security-opt no-new-privileges \
-    --cap-drop ALL --network none -v "$3:/etc/nixie/config.yaml:ro" "$2" health
+    --cap-drop ALL --network none -v "$3:/etc/nixie/config.yaml:ro" "$2" sandbox-manifest --needed
 }
 
 @test "it loads the rendered config in the pinned nixie" {
   local status=0
   render_config "$repo/deploy/nixie/config.yaml" "$tree/config.yaml"
 
-  run_health "$name" "$image" "$tree/config.yaml" > "$tree/out" 2> "$tree/err" || status=$?
-  assert_equal "$status" 1
+  run_load "$name" "$image" "$tree/config.yaml" > "$tree/out" 2> "$tree/err" || status=$?
+  assert_equal "$status" 0
 
   diff /dev/null "$tree/err"
-  sed -E 's/"time":"[^"]+",//' < "$tree/out" > "$tree/out.normal"
-  diff - "$tree/out.normal" << 'EOF'
-{"event":"command.failed","command":"health","error":"TypeError","message":"ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
-EOF
+  # the image list changes with each nixie release, so the case reads it with the parser that the
+  # deploy reads it with, which takes only a non-empty list of digest-pinned nixie images
+  (cd "$repo" && OUT="$tree/out" bun -e '
+    import { parseNixieSandboxManifest } from "./scripts/parse-nixie-sandbox-manifest.ts";
+    const manifest = parseNixieSandboxManifest(await Bun.file(process.env.OUT ?? "").text());
+    console.log(manifest.ok ? "ok" : manifest.error);
+  ') > "$tree/parsed"
+  diff - "$tree/parsed" <<< "ok"
 }
 
 @test "it refuses a legacy harness setting on a loop profile" {
@@ -87,11 +92,11 @@ EOF
   ') > "$tree/source.yaml"
   render_config "$tree/source.yaml" "$tree/config.yaml"
 
-  run_health "$name" "$image" "$tree/config.yaml" > "$tree/out" 2> "$tree/err" || status=$?
+  run_load "$name" "$image" "$tree/config.yaml" > "$tree/out" 2> "$tree/err" || status=$?
   assert_equal "$status" 1
   diff /dev/null "$tree/err"
   sed -E 's/"time":"[^"]+",//' < "$tree/out" > "$tree/out.normal"
   diff - "$tree/out.normal" << 'EOF'
-{"event":"command.failed","command":"health","error":"Error","message":"nixie refuses the deployment configuration in /etc/nixie/config.yaml:\nmodels.profiles.fable-5-2-loop.harness: remove harness from the profile and set api and context_window"}
+{"event":"command.failed","command":"sandbox-manifest","error":"Error","message":"nixie refuses the deployment configuration in /etc/nixie/config.yaml:\nmodels.profiles.fable-5-2-loop.harness: remove harness from the profile and set api and context_window"}
 EOF
 }
