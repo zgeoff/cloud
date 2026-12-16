@@ -553,7 +553,7 @@ let
         '';
     }
     {
-      title = "it links geoffcloud a config.json whose target names the agent image and its atc, boots each imp elastic at 1024 MiB up to 3072 MiB, and rebinds a session whose profiles changed, whose claude, boxxy-build and boxxy-read sign in through the broker profiles, whose pepys-telemetry profile alone turns on telemetry and sets no variable, whose entries set no OpenTelemetry variable, whose codex signs in through the ChatGPT subscription and selects the pepys-telemetry profile, whose claude, boxxy-build and boxxy-read turn the Artifact tool off in settings and env, whose boxxy-build and boxxy-read load no plug-in, the build entry with the github-build GitHub App profile on the repo of the session in place of github, the codex sign-in and the commit identity of the owner and the read entry with the github-read GitHub App profile on every repo as its one GitHub profile, which keeps the github-review profile that no agent selects, whose boxxy and nixie service clients may use the target, which clones its workspaces from the socket of the git mirror, and which gets the verify upload address and the op:// reference of the upload token";
+      title = "it links geoffcloud a config.json whose target names the agent image and its atc, boots each imp elastic at 1024 MiB up to 3072 MiB, and rebinds a session whose profiles changed, whose claude, boxxy-build and boxxy-read sign in through the broker profiles, whose pepys-telemetry profile alone turns on telemetry and sets no variable, whose entries set no OpenTelemetry variable, whose codex signs in through the ChatGPT subscription and selects the pepys-telemetry profile, whose claude, boxxy-build and boxxy-read turn the Artifact tool off in settings and env, whose boxxy-build and boxxy-read load no plug-in, the build entry with the github-build GitHub App profile on the repo of the session in place of github, the codex sign-in and the commit identity of the owner and the read entry with the github-read GitHub App profile on every repo as its one GitHub profile, which sets no clone credential, whose boxxy and nixie service clients may use the target, which clones its workspaces from the socket of the git mirror, and which gets the verify upload address and the op:// reference of the upload token";
       script = ''
         jq -S . > expected <<'EOF'
         {
@@ -619,7 +619,6 @@ let
             "github": { "kind": "github", "secret": "github-imp-agents" },
             "github-build": { "kind": "github-app", "secret": "gh-build" },
             "github-read": { "kind": "github-app", "repos": "all", "secret": "gh-read" },
-            "github-review": { "kind": "github", "secret": "boxxy-github-token" },
             "linear": {
               "header": "authorization",
               "host": "mcp.linear.app",
@@ -664,8 +663,7 @@ let
               "tokenFile": "/run/credentials/atc-daemon.service/imp-token",
               "url": "http://127.0.0.1:7070"
             }
-          },
-          "workspaces": { "gitCredentials": { "ATC_GIT_CLONE_TOKEN": { "hosts": ["github.com"] } } }
+          }
         }
         EOF
 

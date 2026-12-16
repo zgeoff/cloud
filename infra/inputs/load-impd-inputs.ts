@@ -20,7 +20,6 @@ export function loadImpdInputs(
       token: secret(requireVariable(env, 'IMPD_TOKEN', need).trim()),
       secretValues: {
         'boxxy-imp-door': requireSecretValue(env, 'boxxy-imp-door'),
-        'boxxy-github-token': requireSecretValue(env, 'boxxy-github-token'),
         'pepys-telemetry': requireSecretValue(env, 'pepys-telemetry'),
         'op-connect': requireSecretValue(env, 'op-connect'),
         'preview-model-counted': requireSecretValue(env, 'preview-model-counted'),
@@ -43,7 +42,6 @@ export function loadImpdInputs(
 
 const secretVariables = {
   'boxxy-imp-door': 'BOXXY_IMP_DOOR_TOKEN',
-  'boxxy-github-token': 'BOXXY_GITHUB_TOKEN',
   'pepys-telemetry': 'PEPYS_TELEMETRY_TOKEN',
   'op-connect': 'ONEPASSWORD_CONNECT_TOKEN',
   'preview-model-counted': 'NIXIE_MODEL_CREDENTIAL',

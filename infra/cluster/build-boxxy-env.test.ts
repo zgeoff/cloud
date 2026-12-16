@@ -12,7 +12,9 @@ test.each([
   const claudeToken = output('claude-token');
   const appID = output('424242');
   const privateKey = output('app-key');
-  const pathsToken = output('paths-token');
+  const readClientID = output('Iv23liOrchardApp');
+  const readInstallationID = output('81234567');
+  const readKey = output('read-app-key');
   const pepysToken = output('quay-ingest-token');
   const atcToken = output('atc-token');
   const noslopID = output('737373');
@@ -31,7 +33,11 @@ test.each([
         callerTokens: { owner, leadAgent, deploy },
         claudeToken,
         githubApp: { appID, privateKey },
-        pathsToken,
+        readApp: {
+          clientID: readClientID,
+          installationID: readInstallationID,
+          privateKey: readKey,
+        },
         atcToken,
         pepysToken,
         noslopApp: { appID: noslopID, privateKey: noslopKey, installationID },
@@ -47,7 +53,9 @@ test.each([
     BOXXY_DEPLOY_TOKEN: deploy,
     BOXXY_GITHUB_APP_ID: appID,
     BOXXY_GITHUB_APP_PRIVATE_KEY: privateKey,
-    BOXXY_PATHS_TOKEN: pathsToken,
+    BOXXY_READ_APP_CLIENT_ID: readClientID,
+    BOXXY_READ_APP_INSTALLATION_ID: readInstallationID,
+    BOXXY_READ_APP_PRIVATE_KEY: readKey,
     BOXXY_PEPYS_URL: row.url,
     PEPYS_BOXXY_TOKEN: pepysToken,
     BOXXY_ATC_TOKEN: atcToken,
@@ -63,7 +71,7 @@ test('it sets the public door variables when stack config boxxy.publicDoor is se
     callerTokens: { owner: output('o'), leadAgent: output('l'), deploy: output('d') },
     claudeToken: output('c'),
     githubApp: { appID: output('1'), privateKey: output('k') },
-    pathsToken: output('p'),
+    readApp: { clientID: output('r'), installationID: output('4'), privateKey: output('rk') },
     atcToken: output('a'),
     pepysToken: output('q'),
     noslopApp: { appID: output('2'), privateKey: output('nk'), installationID: output('3') },

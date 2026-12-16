@@ -57,7 +57,6 @@ export function buildImpdTokenSpecs(getRef: (name: ImpdSecretName) => SecretRef)
         getRef('linear-imp-agents'),
         getRef('op-connect'),
         getRef('pepys-telemetry'),
-        getRef('boxxy-github-token'),
         getRef('gh-read'),
         getRef('gh-build'),
         'codex-chatgpt',

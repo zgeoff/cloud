@@ -1,0 +1,130 @@
+import { createPrivateKey } from 'node:crypto';
+import type { KeyObject } from 'node:crypto';
+import type { Clock } from '@zgeoff/std';
+import { createInstallationToken } from './create-installation-token.ts';
+import type { InstallConfig } from './types.ts';
+
+// the current read token, which a plug-in reads at each call
+export interface ReadTokenKeeper {
+  readonly token: string;
+
+  // cancels the next refresh; a refresh in flight schedules none after it
+  readonly stop: () => void;
+}
+
+export type CreatedReadTokenKeeper =
+  | { readonly kind: 'started'; readonly keeper: ReadTokenKeeper }
+  | { readonly kind: 'refused'; readonly message: string };
+
+export interface ReadTokenKeeperDependencies {
+  readonly fetch: typeof globalThis.fetch;
+  readonly clock: Pick<Clock, 'now' | 'schedule'>;
+  readonly writeLog: (entry: Readonly<Record<string, string>>) => void;
+}
+
+// GitHub's installation tokens last an hour, so the keeper refreshes with a quarter of it left, and
+// after a failed refresh tries again each minute
+const refreshMarginMs = 15 * 60_000;
+const retryDelayMs = 60_000;
+
+// Mints the read App's first token, then keeps a current one. A failed first mint refuses, so the
+// server never starts without a token. A failed refresh keeps the token it holds, which serves
+// until it expires, logs the failure and tries again.
+export async function createReadTokenKeeper(
+  app: InstallConfig['readApp'],
+  dependencies: ReadTokenKeeperDependencies,
+): Promise<CreatedReadTokenKeeper> {
+  const privateKey = findPrivateKey(app.privateKey);
+
+  if (privateKey === undefined) {
+    return {
+      kind: 'refused',
+      message: `the boxxy server can't sign with the private key of the GitHub App ${app.clientID} on installation ${app.installationID}; set BOXXY_READ_APP_PRIVATE_KEY to the App's RSA key in PEM`,
+    };
+  }
+
+  const mint = () =>
+    createInstallationToken({
+      clientID: app.clientID,
+      installationID: app.installationID,
+      privateKey,
+      fetch: dependencies.fetch,
+      nowMs: dependencies.clock.now(),
+    });
+
+  const first = await mint();
+
+  if (first.kind === 'refused') {
+    return {
+      kind: 'refused',
+      message: `the boxxy server can't start without its read token: ${first.message}`,
+    };
+  }
+
+  let current = first;
+  let stopped = false;
+  let cancel = () => {};
+
+  const scheduleRefresh = (delayMs: number): void => {
+    cancel = dependencies.clock.schedule(() => {
+      void refresh();
+    }, delayMs);
+  };
+
+  const refresh = async (): Promise<void> => {
+    const minted = await mint();
+
+    if (stopped) {
+      return;
+    }
+
+    if (minted.kind === 'refused') {
+      dependencies.writeLog({
+        level: 'error',
+        message: 'boxxy server kept its read token after a failed refresh',
+        reason: minted.message,
+        expiresAt: new Date(current.expiresAtMs).toISOString(),
+      });
+
+      scheduleRefresh(retryDelayMs);
+
+      return;
+    }
+
+    current = minted;
+
+    scheduleRefresh(pickRefreshDelayMs(current.expiresAtMs, dependencies.clock.now()));
+  };
+
+  scheduleRefresh(pickRefreshDelayMs(current.expiresAtMs, dependencies.clock.now()));
+
+  return {
+    kind: 'started',
+    keeper: {
+      get token() {
+        return current.token;
+      },
+      stop: () => {
+        stopped = true;
+
+        cancel();
+      },
+    },
+  };
+}
+
+// undefined for text that holds no RSA private key, which RS256 needs: node's error would say
+// nothing a reader can act on, and signing with another kind of key throws
+function findPrivateKey(pem: string): KeyObject | undefined {
+  try {
+    const key = createPrivateKey(pem);
+
+    return key.asymmetricKeyType === 'rsa' ? key : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function pickRefreshDelayMs(expiresAtMs: number, nowMs: number): number {
+  return Math.max(0, expiresAtMs - refreshMarginMs - nowMs);
+}

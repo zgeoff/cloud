@@ -6,6 +6,7 @@ import type { PublicDoor } from '@boxxy/auth-oauth';
 import { authorizeTestClient } from '@boxxy/auth-oauth/test-utils/authorize-test-client';
 import { openSQLiteStore } from '@boxxy/server/adapters';
 import { createTestIdentityIssuer } from '@impz/testing/identity';
+import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { buildInstallPaths } from './build-install-paths.ts';
 import type { LivePutReplay } from './run-live-put-replay.ts';
@@ -14,15 +15,31 @@ import { buildMockAtcDeploymentFiles } from './test-utils/build-mock-atc-deploym
 import { buildMockDeploymentFiles } from './test-utils/build-mock-deployment-files.ts';
 import { buildMockInstallEnv } from './test-utils/build-mock-install-env.ts';
 import { callBoxxyRPC } from './test-utils/call-boxxy-rpc.ts';
+import { network } from './test-utils/network.ts';
 
 async function setupTest() {
   const dataFolder = await mkdtemp(path.join(tmpdir(), 'boxxy-install-'));
 
   const installFolder = path.join(import.meta.dir, '..');
 
-  // the time the imp door reads, which a test sets
+  // the time the imp door reads, which a test sets; it never fires a refresh of the read token, so
+  // the install writes no log line, but it keeps each refresh until it is cancelled
   let nowMs = 0;
-  const clock = { now: () => nowMs };
+
+  const refreshes = new Set<() => void>();
+
+  const clock = {
+    now: () => nowMs,
+    schedule: (fire: () => void) => {
+      refreshes.add(fire);
+
+      return () => {
+        refreshes.delete(fire);
+      };
+    },
+  };
+
+  const writeLog = () => {};
 
   onTestFinished(() => rm(dataFolder, { recursive: true, force: true }));
 
@@ -37,7 +54,7 @@ async function setupTest() {
     doorURL: string | undefined;
     door: PublicDoor | undefined;
   }> => {
-    const started = await startInstall(env, { fetch, installFolder, clock });
+    const started = await startInstall(env, { fetch, installFolder, clock, writeLog });
 
     invariant(started.kind === 'started', 'the install refused to start');
 
@@ -59,11 +76,12 @@ async function setupTest() {
     dataFolder,
     start,
     startInstall: (env: Record<string, string | undefined>) =>
-      startInstall(env, { fetch, installFolder, clock }),
+      startInstall(env, { fetch, installFolder, clock, writeLog }),
     setNow: (value: number) => {
       nowMs = value;
     },
     readDataFolder: () => readdir(dataFolder),
+    countPendingRefreshes: () => refreshes.size,
 
     // who filed each item of this key, from the facts in the server's store
     readFiledBy: async (key: string) => {
@@ -220,6 +238,40 @@ test('it refuses to start without a secret, and leaves the data folder empty', a
   const written = await ctx.readDataFolder();
 
   expect(written).toStrictEqual([]);
+});
+
+test('it refuses to start when GitHub mints the read App no token, and leaves the data folder empty', async () => {
+  const ctx = await setupTest();
+
+  network.use(
+    http.post('https://api.github.com/app/installations/:id/access_tokens', () =>
+      HttpResponse.json({ message: 'Not Found', status: '404' }, { status: 404 }),
+    ),
+  );
+
+  const started = await ctx.startInstall(buildMockInstallEnv(ctx.dataFolder));
+
+  expect(started).toStrictEqual({
+    kind: 'refused',
+    message:
+      "the boxxy server can't start without its read token: the GitHub App Iv23liStubReadApp could not mint a token on installation 91234567: GitHub answered 404 to POST /app/installations/91234567/access_tokens",
+  });
+
+  const written = await ctx.readDataFolder();
+
+  expect(written).toStrictEqual([]);
+});
+
+test('it cancels the refresh of the read token when the start fails after the mint', async () => {
+  const ctx = await setupTest();
+
+  const failure = await ctx.startInstall(buildMockInstallEnv('/dev/null')).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+
+  expect(failure).toMatchObject({ code: 'ENOTDIR' });
+  expect(ctx.countPendingRefreshes()).toBe(0);
 });
 
 test('it files an item after a restart on the version put before it', async () => {

@@ -17,7 +17,6 @@ test("it reads each secret's value from its variable, trimmed, with the App's ke
 
   const inputs = loadImpdInputs(buildStubConfig({ impd: 'true' }), {
     IMPD_TOKEN: 'imp_apply-token-for-tests\n',
-    BOXXY_GITHUB_TOKEN: 'ghs_boxxy0token0for0tests',
     BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests ',
     PEPYS_TELEMETRY_TOKEN: 'pepys-telemetry-token-for-tests',
     ONEPASSWORD_CONNECT_TOKEN: ' connect-token-for-tests ',
@@ -36,7 +35,6 @@ test("it reads each secret's value from its variable, trimmed, with the App's ke
   const resolved = await Promise.all([
     resolveOutput(inputs.impd.token),
     resolveOutput(values['boxxy-imp-door']),
-    resolveOutput(values['boxxy-github-token']),
     resolveOutput(values['pepys-telemetry']),
     resolveOutput(values['op-connect']),
     resolveOutput(values['preview-model-counted']),
@@ -49,7 +47,6 @@ test("it reads each secret's value from its variable, trimmed, with the App's ke
   expect(resolved).toStrictEqual([
     'imp_apply-token-for-tests',
     'boxxy-imp-door-filler-for-tests',
-    'ghs_boxxy0token0for0tests',
     'pepys-telemetry-token-for-tests',
     'connect-token-for-tests',
     'sk-ant-model-credential-for-tests',
@@ -63,7 +60,6 @@ test("it reads each secret's value from its variable, trimmed, with the App's ke
 test("it reads the GitHub App's client ID and installation ID, trimmed, as plain strings", () => {
   const inputs = loadImpdInputs(buildStubConfig({ impd: 'true' }), {
     IMPD_TOKEN: 'imp_apply-token-for-tests',
-    BOXXY_GITHUB_TOKEN: 'ghs_boxxy0token0for0tests',
     BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests',
     PEPYS_TELEMETRY_TOKEN: 'pepys-telemetry-token-for-tests',
     ONEPASSWORD_CONNECT_TOKEN: 'connect-token-for-tests',
@@ -86,7 +82,6 @@ test("it reads the GitHub App's client ID and installation ID, trimmed, as plain
 test('it marks the token and each value secret', async () => {
   const inputs = loadImpdInputs(buildStubConfig({ impd: 'true' }), {
     IMPD_TOKEN: 'imp_apply-token-for-tests',
-    BOXXY_GITHUB_TOKEN: 'ghs_boxxy0token0for0tests',
     BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests ',
     PEPYS_TELEMETRY_TOKEN: 'pepys-telemetry-token-for-tests',
     ONEPASSWORD_CONNECT_TOKEN: 'connect-token-for-tests',
@@ -104,7 +99,7 @@ test('it marks the token and each value secret', async () => {
     [inputs.impd.token, ...Object.values(inputs.impd.secretValues)].map((value) => isSecret(value)),
   );
 
-  expect(secrecy).toStrictEqual([true, true, true, true, true, true, true, true, true, true]);
+  expect(secrecy).toStrictEqual([true, true, true, true, true, true, true, true, true]);
 });
 
 test('it throws a clear error when impd is on and IMPD_TOKEN is unset', () => {
@@ -122,7 +117,6 @@ test.each([
 ])('it throws a clear error when impd is on and %s is unset', (variable) => {
   const { [variable]: _, ...env } = {
     IMPD_TOKEN: 'imp_apply-token-for-tests',
-    BOXXY_GITHUB_TOKEN: 'ghs_boxxy0token0for0tests',
     BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests',
     PEPYS_TELEMETRY_TOKEN: 'pepys-telemetry-token-for-tests',
     ONEPASSWORD_CONNECT_TOKEN: 'connect-token-for-tests',

@@ -20,7 +20,7 @@ const mintCall = [
   '--imps',
   'harness-*',
   '--grantable',
-  'glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,boxxy-github-token,gh-read,gh-build,codex-chatgpt',
+  'glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt',
 ];
 
 export async function createStubImpPodman(

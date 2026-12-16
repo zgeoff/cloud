@@ -1,7 +1,8 @@
 #!/usr/bin/env bats
 # bats file_tags=suite:boxxy-image
 # Image test for the boxxy server (images/boxxy/Dockerfile), run locally with Docker. It touches no
-# cluster, no GitHub, no model and no cloud account.
+# cluster, no GitHub, no model and no cloud account: the server mints its read token at start from a
+# stand-in for GitHub's token endpoint, on a Docker network of the case's own.
 #
 # It runs the image as the cluster runs it: as uid 65532, on a read-only root with a writable
 # /tmp, with no capabilities, no privilege escalation, no seccomp or AppArmor profile, and an
@@ -36,6 +37,7 @@ setup_file() {
 setup() {
   load '../../scripts/src/test-utils/bats/setup'
   load '../../scripts/src/test-utils/shell/wait-for.sh'
+  load '../../scripts/src/test-utils/shell/start-stub-github-token-api.sh'
   # fixed, so the files the cases write do not depend on the caller's umask
   umask 022
   tree="$BATS_TEST_TMPDIR"
@@ -46,8 +48,9 @@ setup() {
 
 teardown() {
   stop_timeout_watchdog
-  docker rm -f "$name" > /dev/null 2>&1 || true
+  docker rm -f "$name" "$name-github" > /dev/null 2>&1 || true
   docker volume rm -f "$name-data" > /dev/null || true
+  docker network rm "$name-net" > /dev/null 2>&1 || true
 }
 
 # made-up values for every variable the install reads, as the pod's Secret gives them
@@ -58,7 +61,8 @@ secret_env=(
   -e BOXXY_DEPLOY_TOKEN=deploy-token-image-test
   -e BOXXY_GITHUB_APP_ID=424242
   -e BOXXY_GITHUB_APP_PRIVATE_KEY=app-key-image-test
-  -e BOXXY_PATHS_TOKEN=paths-token-image-test
+  -e BOXXY_READ_APP_CLIENT_ID=Iv23liImageTestApp
+  -e BOXXY_READ_APP_INSTALLATION_ID=91234567
   -e BOXXY_ATC_URL=http://127.0.0.1:9
   -e BOXXY_ATC_TOKEN=atc-token-image-test
   -e BOXXY_PEPYS_URL=http://127.0.0.1:9
@@ -114,12 +118,19 @@ wait_until_serving() {
   echo "$port" > "$2/port"
 }
 
-# What every case but the missing-variable one needs: the server on its volume, as the pod runs it.
+# What every case but the missing-variable one needs: the server on its volume, as the pod runs it,
+# with a made-up read App key, and the stand-in for GitHub's token endpoint on the case's network.
 setup_test() {
   create_volume "$name"
+  mkdir "$tree/github"
+  start_stub_github_token_api "$tree/github" "$name-net" "$name-github" "$image"
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$tree/read-app.pem" 2> /dev/null
   docker run -d --name "$name" --read-only --tmpfs /tmp:uid=65532,gid=65532 --cap-drop ALL \
     --security-opt no-new-privileges --security-opt seccomp=unconfined \
     --security-opt apparmor=unconfined --security-opt systempaths=unconfined -v "$name-data:/data" \
+    --network "$name-net" -v "$tree/github/ca.pem:/certs/github-ca.pem:ro" \
+    -e NODE_EXTRA_CA_CERTS=/certs/github-ca.pem \
+    -e BOXXY_READ_APP_PRIVATE_KEY="$(cat "$tree/read-app.pem")" \
     -p 127.0.0.1::8090 "${secret_env[@]}" \
     "$image" > /dev/null
   wait_until_serving "$name" "$tree"
@@ -190,7 +201,7 @@ write_put() {
 
   assert_equal "$status" 1
   diff /dev/null "$tree/out"
-  diff - "$tree/err" <<< "the boxxy server can't start without these variables, which are missing or empty: BOXXY_OWNER_TOKEN, BOXXY_LEAD_AGENT_TOKEN, BOXXY_DEPLOY_TOKEN, BOXXY_GITHUB_APP_ID, BOXXY_GITHUB_APP_PRIVATE_KEY, BOXXY_PATHS_TOKEN, BOXXY_ATC_URL, BOXXY_ATC_TOKEN, BOXXY_PEPYS_URL, PEPYS_BOXXY_TOKEN, BOXXY_ATC_SKILLS_ROOT, CLAUDE_CODE_OAUTH_TOKEN, NOSLOP_GITHUB_APP_ID, NOSLOP_GITHUB_APP_PRIVATE_KEY, NOSLOP_GITHUB_APP_INSTALLATION_ID, BOXXY_IMP_AUDIENCE, BOXXY_IMP_ISSUERS, BOXXY_IMP_CALLERS"
+  diff - "$tree/err" <<< "the boxxy server can't start without these variables, which are missing or empty: BOXXY_OWNER_TOKEN, BOXXY_LEAD_AGENT_TOKEN, BOXXY_DEPLOY_TOKEN, BOXXY_GITHUB_APP_ID, BOXXY_GITHUB_APP_PRIVATE_KEY, BOXXY_READ_APP_CLIENT_ID, BOXXY_READ_APP_INSTALLATION_ID, BOXXY_READ_APP_PRIVATE_KEY, BOXXY_ATC_URL, BOXXY_ATC_TOKEN, BOXXY_PEPYS_URL, PEPYS_BOXXY_TOKEN, BOXXY_ATC_SKILLS_ROOT, CLAUDE_CODE_OAUTH_TOKEN, NOSLOP_GITHUB_APP_ID, NOSLOP_GITHUB_APP_PRIVATE_KEY, NOSLOP_GITHUB_APP_INSTALLATION_ID, BOXXY_IMP_AUDIENCE, BOXXY_IMP_ISSUERS, BOXXY_IMP_CALLERS"
 }
 
 @test "it carries git, and noslop and Codex at the agent image's pins" {

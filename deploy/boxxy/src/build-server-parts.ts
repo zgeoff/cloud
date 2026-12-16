@@ -34,6 +34,9 @@ export interface ServerPartsInputs {
 
   // the time the imp door checks each identity token's expiry against
   readonly clock: Pick<Clock, 'now'>;
+
+  // the read App's current installation token
+  readonly readToken: () => string;
 }
 
 // Every part the server starts with. It accepts drafts only with a sandbox to run each evaluator
@@ -92,12 +95,19 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
       }),
       workerProcess({ root: inputs.paths.processRoot, processes: [noslopReviewBody] }),
       github({ app: config.githubApp, repos: config.repos, fetch: inputs.fetch }),
-      paths({ token: config.pathsToken }),
+      // each plug-in reads its token at each call, so a getter hands it the token current then
+      paths({
+        get token() {
+          return inputs.readToken();
+        },
+      }),
       atc({
         url: config.atc.url,
         token: config.atc.token,
         skillsRoot: config.atc.skillsRoot,
-        githubToken: config.pathsToken,
+        get githubToken() {
+          return inputs.readToken();
+        },
       }),
       reporterJsonl({ path: inputs.paths.reports }),
       sinkJsonl({ path: inputs.paths.record }),

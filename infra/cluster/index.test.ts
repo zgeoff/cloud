@@ -434,7 +434,11 @@ test("it refuses boxxy's tailnet hostname without nixie, whose Traefik carries t
           },
           claudeToken: output('claude-token'),
           githubApp: { appID: output('424242'), privateKey: output('app-key') },
-          pathsToken: output('paths-token'),
+          readApp: {
+            clientID: output('Iv23liOrchardApp'),
+            installationID: output('81234567'),
+            privateKey: output('read-app-key'),
+          },
           atcToken: output('atc-token'),
           pepysToken: output('quay-ingest-token'),
           noslopApp: {
@@ -487,7 +491,11 @@ test('it refuses boxxy while impd is off, before any other boxxy check', async (
           },
           claudeToken: output('claude-token'),
           githubApp: { appID: output('424242'), privateKey: output('app-key') },
-          pathsToken: output('paths-token'),
+          readApp: {
+            clientID: output('Iv23liOrchardApp'),
+            installationID: output('81234567'),
+            privateKey: output('read-app-key'),
+          },
           atcToken: output('atc-token'),
           pepysToken: output('quay-ingest-token'),
           noslopApp: {

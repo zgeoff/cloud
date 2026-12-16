@@ -36,15 +36,6 @@ export function buildMockATCProfileSecrets(): Record<string, unknown>[] {
         rules: [{ host: 'pepys.imp.internal', header: 'authorization', scheme: 'bearer' }],
       }),
     },
-    {
-      ...buildMockImpSecret({
-        name: 'boxxy-github-token',
-        rules: [
-          { host: 'github.com', header: 'authorization', scheme: 'basic' },
-          { host: 'api.github.com', header: 'authorization', scheme: 'bearer' },
-        ],
-      }),
-    },
 
     // impd binds a github-app secret with its github preset's rules and env (impz
     // packages/daemon/src/network/broker/secrets/build-stored-binding.ts)

@@ -105,7 +105,17 @@ export function loadBoxxyInputs(
         },
         claudeToken: secret(requireVariable(env, 'BOXXY_CLAUDE_TOKEN', need)),
         githubApp: requireGithubApp(env),
-        pathsToken: secret(requireVariable(env, 'BOXXY_GITHUB_TOKEN', need)),
+
+        // the same variables impd's gh-read secret reads, trimmed as impd trims them
+        readApp: {
+          clientID: secret(requireVariable(env, 'ZGEOFF_AGENTS_GITHUB_APP_CLIENT_ID', need).trim()),
+          installationID: secret(
+            requireVariable(env, 'ZGEOFF_AGENTS_GITHUB_APP_INSTALLATION_ID', need).trim(),
+          ),
+          privateKey: secret(
+            requireVariable(env, 'ZGEOFF_AGENTS_GITHUB_APP_PRIVATE_KEY', need).trim(),
+          ),
+        },
         atcToken: secret(requireVariable(env, 'BOXXY_ATC_TOKEN', need)),
         pepysToken: secret(requireVariable(env, 'PEPYS_BOXXY_TOKEN', need)),
         noslopApp: {

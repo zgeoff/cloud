@@ -8,16 +8,19 @@ import type { Clock } from '@zgeoff/std';
 import { buildInstallPaths } from './build-install-paths.ts';
 import { buildServerParts } from './build-server-parts.ts';
 import { deploymentPlugins } from './constants.ts';
+import { createReadTokenKeeper } from './create-read-token-keeper.ts';
+import type { ReadTokenKeeper, ReadTokenKeeperDependencies } from './create-read-token-keeper.ts';
 import { openPublicDoor } from './open-public-door.ts';
 import { parseInstallEnv } from './parse-install-env.ts';
 import type { LivePutReplay } from './run-live-put-replay.ts';
 import { runLivePutReplay } from './run-live-put-replay.ts';
+import type { InstallConfig } from './types.ts';
 
 export type StartedInstall =
   | {
       readonly kind: 'started';
 
-      // its stop ends the public door's listener too
+      // its stop ends the public door's listener and the read token's refresh too
       readonly server: RunningServer;
       readonly replay: LivePutReplay;
 
@@ -39,12 +42,16 @@ export interface StartInstallDependencies {
   // host with no bwrap passes none
   readonly evaluatorCommandPrefix?: ServerConfig['evaluatorCommandPrefix'];
 
-  // the time the imp door checks each identity token's expiry against
-  readonly clock: Pick<Clock, 'now'>;
+  // the time the imp door checks each identity token's expiry against, and that schedules each
+  // refresh of the read token
+  readonly clock: Pick<Clock, 'now' | 'schedule'>;
+
+  // writes one log line, such as a failed refresh of the read token
+  readonly writeLog: ReadTokenKeeperDependencies['writeLog'];
 }
 
-// Starts the server with every part the install picks, or refuses with a message that names each
-// missing variable before it touches the volume.
+// Starts the server with every part the install picks, or refuses before it touches the volume,
+// with a message that names each missing variable, or why the read App minted no token.
 export async function startInstall(
   env: Readonly<Record<string, string | undefined>>,
   dependencies: StartInstallDependencies,
@@ -55,7 +62,29 @@ export async function startInstall(
     return parsed;
   }
 
-  const paths = buildInstallPaths(parsed.config.dataFolder);
+  const minted = await createReadTokenKeeper(parsed.config.readApp, dependencies);
+
+  if (minted.kind === 'refused') {
+    return minted;
+  }
+
+  const keeper = minted.keeper;
+
+  // a start that fails after the mint leaves no refresh behind
+  try {
+    return await startServerWithToken(parsed.config, keeper, dependencies);
+  } catch (error) {
+    keeper.stop();
+    throw error;
+  }
+}
+
+async function startServerWithToken(
+  config: InstallConfig,
+  keeper: ReadTokenKeeper,
+  dependencies: StartInstallDependencies,
+): Promise<StartedInstall> {
+  const paths = buildInstallPaths(config.dataFolder);
 
   // the JSONL plug-ins create no folder, and each tool expects its HOME to exist
   await Promise.all(
@@ -74,13 +103,13 @@ export async function startInstall(
     deploymentPlugins.map((name) => [name, Bun.resolveSync(name, dependencies.installFolder)]),
   );
 
-  const opened = parsed.config.door
-    ? await openPublicDoor({ publicURL: parsed.config.door.publicURL, dbPath: paths.doorDatabase })
+  const opened = config.door
+    ? await openPublicDoor({ publicURL: config.door.publicURL, dbPath: paths.doorDatabase })
     : undefined;
 
   const server = await startServer(
     buildServerParts({
-      config: parsed.config,
+      config: config,
       paths,
       store,
       pluginEntries,
@@ -88,31 +117,31 @@ export async function startInstall(
       evaluatorCommandPrefix: dependencies.evaluatorCommandPrefix,
       door: opened?.door,
       clock: dependencies.clock,
+      readToken: () => keeper.token,
     }),
   );
 
-  const serving =
-    opened && parsed.config.door ? opened.serve(server, parsed.config.door.port) : undefined;
+  const serving = opened && config.door ? opened.serve(server, config.door.port) : undefined;
 
   const replay = await runLivePutReplay({
     url: `http://127.0.0.1:${new URL(server.url).port}`,
-    token: parsed.config.callerTokens.deploy,
+    token: config.callerTokens.deploy,
     file: paths.livePut,
     fetch: dependencies.fetch,
   });
 
   return {
     kind: 'started',
-    server: serving
-      ? {
-          ...server,
-          // the door stops answering before the server stops
-          stop: async () => {
-            await serving.stop();
-            await server.stop();
-          },
-        }
-      : server,
+    server: {
+      ...server,
+      // the door stops answering before the server stops
+      stop: async () => {
+        keeper.stop();
+
+        await serving?.stop();
+        await server.stop();
+      },
+    },
     replay,
     doorURL: serving?.url,
     door: opened?.door,

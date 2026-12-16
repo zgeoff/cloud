@@ -100,21 +100,25 @@ unshare -rn true
 
 ## What holds what
 
-| Item in the `cloud` vault | Holds                                                                                                       | Read by                       |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `boxxy-owner-token`       | the owner's bearer token                                                                                    | Pulumi, the owner's CLI       |
-| `boxxy-lead-agent-token`  | the lead agent's bearer token                                                                               | Pulumi, the lead agent        |
-| `boxxy-deploy-token`      | the deploy job's bearer token                                                                               | Pulumi, hq's `release` secret |
-| `boxxy-claude-token`      | a copy of the Claude setup token in `fleet/claude-setup-token-2`                                            | Pulumi                        |
-| `boxxy-github-app`        | the boxxy App's `app-id` and `private-key`                                                                  | Pulumi                        |
-| `boxxy-github-token`      | the read-only token for the changed-paths function, the atc plug-in's default-branch reads and atc's clones | Pulumi, impd, the host        |
-| `boxxy-atc-token`         | the token of the `boxxy` service client at the atc gateway                                                  | Pulumi                        |
-| `boxxy-imp-door-token`    | the filler bearer of impd's `boxxy-imp-door` secret, which names no caller                                  | Pulumi, impd                  |
-| `noslop-github-app`       | the noslop App's `app-id`, `private-key` and `installation-id`                                              | Pulumi                        |
-| `boxxy-restic`            | the restic repository's password                                                                            | Pulumi, the backup            |
-| `r2-boxxy-backup`         | the R2 key, endpoint and bucket of the restic repository                                                    | Pulumi, the backup            |
+| Item in the `cloud` vault  | Holds                                                                                                                              | Read by                       |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `boxxy-owner-token`        | the owner's bearer token                                                                                                           | Pulumi, the owner's CLI       |
+| `boxxy-lead-agent-token`   | the lead agent's bearer token                                                                                                      | Pulumi, the lead agent        |
+| `boxxy-deploy-token`       | the deploy job's bearer token                                                                                                      | Pulumi, hq's `release` secret |
+| `boxxy-claude-token`       | a copy of the Claude setup token in `fleet/claude-setup-token-2`                                                                   | Pulumi                        |
+| `boxxy-github-app`         | the boxxy App's `app-id` and `private-key`                                                                                         | Pulumi                        |
+| `boxxy-atc-token`          | the token of the `boxxy` service client at the atc gateway                                                                         | Pulumi                        |
+| `boxxy-imp-door-token`     | the filler bearer of impd's `boxxy-imp-door` secret, which names no caller                                                         | Pulumi, impd                  |
+| `zgeoff-agents-github-app` | the `zgeoff-agents` App's `client_id`, `installation_id` and `private_key`, which the server mints its read-only GitHub token from | Pulumi, impd                  |
+| `noslop-github-app`        | the noslop App's `app-id`, `private-key` and `installation-id`                                                                     | Pulumi                        |
+| `boxxy-restic`             | the restic repository's password                                                                                                   | Pulumi, the backup            |
+| `r2-boxxy-backup`          | the R2 key, endpoint and bucket of the restic repository                                                                           | Pulumi, the backup            |
 
-The `boxxy-read` agent does not use `boxxy-github-token`. Its sessions get the `gh-read` secret, as
+The server asks GitHub only for read permissions on its token, and mints a fresh one with 15 minutes
+of the old one left. When GitHub mints no token at start, the server exits and names the App and its
+installation. When a refresh fails, the server keeps the old token until it expires, and logs
+`boxxy server kept its read token after a failed refresh`. The `boxxy-read` agent's sessions get the
+`gh-read` secret instead, as
 [Guest grants](../architecture/network/identity-and-credentials.md#guest-grants) says.
 
 The prod apply job reads the same items from the `cloud-deploy` vault, so copy each item there under
@@ -241,34 +245,48 @@ the new image.
    preview to replace the `boxxy-env` Secret and nothing else.
 3. Wait for the new Secret to roll `boxxy-0`. The old token stops working once the new pod is ready.
 
-## The daemon's clone token
+## Session workspaces and the retired clone token
 
-The atc daemon on the host clones a session's git workspace itself, before the session exists, so
-the session's GitHub broker profile does not apply. For a private repo it reads the clone token from
-the environment variable that the spawn's `source.credentialRef.name` names, `ATC_GIT_CLONE_TOKEN`,
-and atc runs `git ls-remote` on the host with the same token to resolve the ref. Without the
-variable, a spawn of a private repo fails with `clone_failed` and git's `could not read Username`
-message. atc uses the variable only because geoffcloud's
-`services.atc-daemon.workspaces.gitCredentials` lists it for `github.com`. atc refuses a spawn that
-names another variable, or that would send the token to another host, with `bad_args`.
+A boxxy spawn names no clone credential. The imp clones the session's workspace itself, from the
+[git mirror](../architecture/compute/git-clone-sources.md) when the repo has one, and the agent's
+GitHub broker profile serves the agent's later requests. geoffcloud's atc daemon holds no clone
+token, so it refuses a spawn that names a `credentialRef` with `bad_args`.
 
-- The token is the read-only fine-grained GitHub token in the item `boxxy-github-token`, field
-  `credential`, in the `cloud` vault. The boxxy server's changed-paths function reads the same item.
-- The host keeps it in `/var/lib/atc-daemon-secrets/git-clone-token`, mode 0400, owned by root. The
-  NixOS option `services.atc-daemon.environmentCredentials` passes the file in as a systemd
-  credential and sets the variable in the daemon's process only. atc withholds the variable from
-  every harness it starts. Before the daemon starts, a check unit reports a missing or empty file.
-- Install or refresh the file with the repo name that the token must read, which stays out of the
-  repo:
+The merge that retired the clone token leaves two copies of it behind, a file on the host and a
+secret in impd. Delete each once nothing reads it.
 
-  ```bash
-  ATC_GIT_CLONE_CHECK_REPO=<owner>/<repo> bun scripts/install-atc-git-clone-token.ts
-  ```
+Delete the host file once the host runs the system of the merge that retired the token. A system
+from before that merge reads `/var/lib/atc-daemon-secrets/git-clone-token` at each daemon start, so
+the daemon can't restart there without the file. The host runs the merge's system once the
+`deployed/host` tag holds the merge commit, which is the squash commit that the retiring pull
+request put on `main`. The `switch-host` job of the merge's `Main` run moves the tag. When that job
+holds, switch by hand, as [Host switches](../architecture/deployment/host-switches.md) says, and
+check again:
 
-  The script sends the token on SSH's stdin. It skips when the file's token already reads that repo,
-  and otherwise writes it and checks it again.
+```bash
+git fetch --tags --force origin && git merge-base --is-ancestor <merge-commit> deployed/host && echo switched
+```
 
-- A new token reaches the daemon only after `systemctl restart atc-daemon`.
+Expect `switched`. Then delete the file:
+
+```bash
+bun run ops:host -- 'rm -f /var/lib/atc-daemon-secrets/git-clone-token'
+```
+
+Expect no output.
+
+Delete impd's secret `boxxy-github-token` once an apply of the merge passes. impd keeps a secret
+that the Pulumi program drops, and the apply removes the secret from the grantable list of the
+`atc-cloud` token. The first apply is the `release` job of the merge's `Main` run. That job fails
+when the old boxxy image can't start, as [Upgrade the server](#upgrade-the-server) says. When it
+fails, the next apply is the `release` job of the run of the pull request that pins the image.
+Deleting the secret revokes it from every imp:
+
+```bash
+bun run ops:host -- 'podman exec imp-host impz secret rm boxxy-github-token'
+```
+
+Expect no output.
 
 ## Back up now
 

@@ -82,10 +82,13 @@ session it starts in atc.
 Each session of the install's own `boxxy` agent, each process step and each review runs as the
 server's own user in its pod, so any code there can read the server's variables through
 `/proc/1/environ`. A session that the atc plug-in starts runs on the atc daemon's host, outside the
-pod, and can't read them. Those variables hold the caller tokens, the keys of both GitHub Apps, the
-changed-paths GitHub token, the atc service token and the Claude token. So an agent session can
-reach a GitHub credential, though none is set in its own environment. The owner accepts this until
-agent steps run outside the pod. An evaluator can't read the variables, because it runs in a
+pod, and can't read them. Those variables hold the caller tokens, the keys of the boxxy, noslop and
+`zgeoff-agents` GitHub Apps, the atc service token and the Claude token.
+
+The server mints its read-only GitHub token from the `zgeoff-agents` key, which can mint a token
+with every permission the App's installation holds, write included. So an agent session can reach a
+GitHub credential through that key, though its own environment sets none. The owner accepts this
+until agent steps run outside the pod. An evaluator can't read the variables, because it runs in a
 bubblewrap sandbox with a `/proc` of its own. See
 [Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that hold each credential.
 
@@ -148,10 +151,11 @@ secrets on the grantable list of the daemon's impd token, `atc-cloud`, so that a
 session passes. [`scripts/atc-cloud-grantable.ts`](../../../scripts/atc-cloud-grantable.ts) holds
 the list.
 
-A change to a role's permissions rebinds its secret, which revokes the secret from every imp. Both
-roles take their key from the `zgeoff-agents-github-app` 1Password item. To replace the key, update
-that item in both `cloud` and `cloud-deploy`, as
-[Rotate stack credentials](../../runbooks/prod-apply.md#rotate-stack-credentials) says.
+Changing a role's permissions rebinds the role's secret, which revokes the secret from every imp.
+Both roles take their key from the `zgeoff-agents-github-app` 1Password item, and Pulumi passes the
+same item to the boxxy server. To replace the key, update that item in both `cloud` and
+`cloud-deploy`, as [Rotate stack credentials](../../runbooks/prod-apply.md#rotate-stack-credentials)
+says.
 
 Rotate a secret's value under the same binding to preserve existing grants. If you change where or
 how the broker sends a credential, you change the binding. When you explicitly rebind the secret,

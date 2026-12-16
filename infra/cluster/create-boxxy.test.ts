@@ -72,7 +72,11 @@ async function setupTest() {
           },
           claudeToken: output('claude-token'),
           githubApp: { appID: output('424242'), privateKey: output('app-key') },
-          pathsToken: output('paths-token'),
+          readApp: {
+            clientID: output('Iv23liOrchardApp'),
+            installationID: output('81234567'),
+            privateKey: output('read-app-key'),
+          },
           atcToken: output('atc-token'),
           pepysToken: output('quay-ingest-token'),
           noslopApp: {
