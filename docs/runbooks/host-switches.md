@@ -4,7 +4,7 @@ The `Main` workflow switches the host to the revision it applies, then applies P
 that touches both ships as one pull request with no step from you. When the change moves the imp pin
 or the disk layout, or changes how the host boots or who can reach it, the workflow holds, and you
 switch the host by hand. Switch by hand from a clean checkout of `main`. Both switches warn and go
-on when the cluster runs an atc gateway or a nixie that the new host can't speak, or when the
+on when the cluster runs an atc gateway or a nixie that the new host can't talk to, or when the
 activation stops or restarts k3s. Expect downtime until the cluster catches up. Copy impd's database
 before changing imp. See [how host switches work](../architecture/deployment/host-switches.md).
 
@@ -13,9 +13,9 @@ before changing imp. See [how host switches work](../architecture/deployment/hos
 1. Read the held switch's reason in the `switch-host` job of the `Main` push run, as
    [Read a held, failed or skipped switch](./prod-apply.md#read-a-held-failed-or-skipped-switch)
    says. A hold changes neither the host nor `deployed/host`.
-2. Do what the reason names, from the steps in [Prepare and switch](#prepare-and-switch): copy
-   impd's database before an imp change, get the owner's approval for a snapshot before a change to
-   the disk layout, boot or access.
+2. Do the step in [Prepare and switch](#prepare-and-switch) that fits the reason. Copy impd's
+   database before an imp change, and get the owner's approval for a snapshot before a change to the
+   disk layout, boot or access.
 3. Run `bun run ops:switch-host` from a clean `main`. Expect the switch to move `deployed/host`, and
    the next push run to switch nothing and apply the held change. To apply a revision that the held
    run skipped, run `gh run rerun <run_id> --failed` on its push run.
@@ -81,13 +81,13 @@ To test NixOS on a pushed branch before merging, run
 
 ## Recover a failed switch
 
-1. Read the switch's last line, which ends with the outcome after the failure's reason. When it ends
+1. Read the outcome at the end of the switch's last line, after the failure's reason. When it is
    `rolled back to <commit>, which passes the checks`, the host runs its previous system again and
-   `deployed/host` never moved: fix the change, and switch again. Any other outcome leaves the host
+   `deployed/host` never moved. Fix the change, and switch again. Any other outcome leaves the host
    broken, so go on to step 2. After `no rollback, the checks failed before the switch too`, the
    host runs the new system. After `which still fails the checks` or
-   `the rollback to <commit> failed`, it can run either system. Then follow whichever of steps 3 to
-   5 fits.
+   `the rollback to <commit> failed`, the host can run either system. Then follow whichever of steps
+   3 to 5 fits.
 2. The host posts a failed activation to the drift check's Discord webhook, even when the runner
    that started it is gone. Activation can continue after SSH drops, and the boot profile can change
    before the running system does. Wait for any activation in progress to finish. Check the journal
@@ -99,7 +99,7 @@ To test NixOS on a pushed branch before merging, run
 3. If the new system is running after a failed live check, such as after `no rollback`, the host
    records the switch's commit and `deployed/host` stays behind, so a rerun refuses with exit 70.
    Fix the reported fault, move the tag to the recorded commit as step 5 says, and rerun the switch.
-   If the huge page pool is short, get approval for a reboot after checking the boot profile. Expect
+   If the huge page pool is short, check the boot profile, then get approval for a reboot. Expect
    the pool check to pass on retry. Restoring impd's database discards changes made after the copy.
    If you need to roll back, follow
    [Restore geoff.cloud](./restore-geoff-cloud.md#3-roll-the-host-back-one-generation). Get the

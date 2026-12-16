@@ -3,9 +3,9 @@
 The `Main` workflow switches the NixOS host before it applies a change that touches a host input,
 and the owner switches it by hand with `bun run ops:switch-host` when the workflow's switch holds.
 Both build the commit and activate that exact build. The host and the cluster can ship changes
-separately, so the switch checks that they can still work together. Both switches warn when they
-can't, and switch anyway. Either one moves `deployed/host` to the commit after it verifies the
-running build and its dependencies. See [the unattended switch](#the-unattended-switch).
+separately, so each switch checks that they still work together, and warns and switches anyway when
+they don't. Either one moves `deployed/host` to the commit after it verifies the running build and
+its dependencies. See [the unattended switch](#the-unattended-switch).
 
 ```mermaid
 flowchart LR
@@ -55,11 +55,11 @@ impd can store. Creating or adopting a session with an unsupported kind can fail
 
 ## The active system
 
-The build must succeed and return a valid Nix store path before the command copies the system and
-its dependencies. The command runs a dry activation of that copy because the effect depends on what
-the host is running. When the plan stops or restarts `k3s.service`, or the dry activation fails,
-both the owner's switch and the unattended one warn and activate anyway. The single-node cluster can
-lose nixie for minutes while k3s recovers.
+The command copies the system and its dependencies only after the build succeeds and returns a valid
+Nix store path. It runs a dry activation of that copy, because what an activation changes depends on
+what the host runs. When the dry activation would stop or restart `k3s.service`, or fails, both the
+owner's switch and the unattended one warn and activate anyway. The single-node cluster can lose
+nixie for minutes while k3s recovers.
 
 During a window to change the huge page pool, pass `--stop-ordinary-page-imps` to stop the running
 and sleeping guests that the command finds on ordinary pages before activation reserves the pool.
@@ -84,12 +84,13 @@ Before the activation and again after it, the command runs the same health check
 - when the system configures a huge page pool, the kernel reserved at least that many pages.
 
 A ready service can still have an unusable artifact or too few pages for a guest to boot, so all
-three must pass. The command also prints the failed systemd units, which fail nothing.
+three must pass. The command also prints the failed systemd units, without failing the switch on
+them.
 
 When the activation fails, or the checks after it fail, and the checks passed before the switch, the
 command rolls the host back. It activates the system the host ran before, under the same lock, and
-records the commit of that system again. Then it runs the checks once more, and fails with a last
-line that gives the reason for the failure, a semicolon, and one of these outcomes:
+records the commit of that system again. Then it runs the checks once more, and fails. Its last line
+holds the reason for the failure, a semicolon, and one of these outcomes:
 
 - `rolled back to <commit>, which passes the checks`;
 - `rolled back to <commit>, which still fails the checks`;
@@ -97,9 +98,9 @@ line that gives the reason for the failure, a semicolon, and one of these outcom
 
 `<commit>` is the short commit that `deployed/host` held, or `the previous system` when the tag held
 none. When the checks failed before the switch too, the command rolls nothing back, because the
-switch may be the fix, and the outcome is `no rollback, the checks failed before the switch too`. In
-a `Main` run, the last line also goes to the job's summary. A refused lock changes nothing, so it
-never rolls back.
+switch may be the fix. The outcome is then `no rollback, the checks failed before the switch too`.
+In a `Main` run, the last line also goes to the job's summary. When the lock refuses a switch,
+nothing has changed, so the command rolls nothing back.
 
 ## The deployed host tag
 
@@ -118,14 +119,14 @@ ships as one pull request this way, with no step from the owner.
 
 ```mermaid
 flowchart TD
-    Push["Checked push to main"] --> Decide{"Host input after deployed/host?"}
+    Push["Checked push to main"] --> Decide{"Host input changed since deployed/host?"}
     Decide -->|No| Skip["Skip the switch"]
     Decide -->|Yes| Build["Build and copy"]
     Build --> Hold{"Boot, access, disk or imp pin change?"}
-    Hold -->|Yes| Held["Hold: stop, alert, no apply"]
+    Hold -->|Yes| Held["Hold, alert, skip the apply"]
     Hold -->|No| Lock["Activate under the host lock"]
     Lock --> Checks{"Checks pass?"}
-    Checks -->|No| Back["Roll back, alert, no apply"]
+    Checks -->|No| Back["Roll back, alert, skip the apply"]
     Checks -->|Yes| Tag["Move deployed/host"]
     Tag --> Release["release job applies"]
 ```
@@ -158,26 +159,27 @@ switch exits with status 3 and prints why. It leaves the system profile untouche
 running its current system. The job fails and alerts, and GitHub skips the `release` job.
 
 `deployed/host` stays behind, so each later push runs the checks again over every commit from the
-tag to its own revision. A hold on what those commits change, such as a moved imp pin or a new
-kernel, holds every later push until the owner switches the host by hand. A hold on the host's
+tag to its own revision. When those commits cause the hold, such as with a moved imp pin or a new
+kernel, every later push holds until the owner switches the host by hand. A hold on the host's
 state, such as no SSH access, clears on the first push after the owner fixes that state. The switch
 holds when:
 
 - the commits since the host's commit move the imp pin, which needs
-  [a copy of impd's database](../../runbooks/host-switches.md#prepare-and-switch), because impd's
-  migrations run forward only, or touch the disk layout or the ZFS datasets, which need a disk
-  snapshot;
+  [a copy of impd's database](../../runbooks/host-switches.md#prepare-and-switch) first, because
+  impd's migrations run forward only;
+- those commits touch the disk layout or the ZFS datasets, which need a disk snapshot first;
 - the new system differs from the running one in kernel, initrd, kernel parameters, boot loader
-  installer, mount table or mount units, which decide whether the host boots;
-- the new system changes the sshd configuration, the Tailscale settings or the nftables rules, which
-  decide whether anyone can reach the host. The switch compares a hash of each such file and unit on
+  installer, mount table or mount units, any of which can stop the host booting;
+- the new system changes the sshd configuration, the Tailscale settings or the nftables rules, any
+  of which can cut off access to the host. The switch compares a hash of each such file and unit on
   both systems, with `scripts/host/read-system-manifest.sh`, and holds when it cannot read one;
 - the host has no `switch-geoffcloud-alert` unit loaded, or no readable credentials file at the path
-  the unit's `ConditionPathExists` names, so a failed activation could not alert from the host.
+  in the unit's `ConditionPathExists`, because a failed activation could not then alert from the
+  host.
 
-A release skew or a k3s restart only warns, as in the owner's switch. A huge page pool change
-neither holds nor warns. When any of them breaks the host, the checks after the switch fail, and the
-rollback runs: a pool that comes up short fails the pool check.
+The switch only warns on a release skew or a k3s restart, as the owner's switch does. It neither
+holds nor warns on a huge page pool change. When any of them breaks the host, the checks after the
+switch fail, and the rollback runs: a pool that comes up short fails the pool check.
 
 ### The lock
 

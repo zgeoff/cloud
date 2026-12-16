@@ -96,14 +96,15 @@ applied revision before moving `deployed/prod`. See
    without waiting for a host switch.
 2. A held switch fails the job with `held:` and its reason in the log, and posts "The host switch is
    held for a manual switch" to Discord. GitHub skips the `release` job, so nothing applies. Each
-   later push checks every commit since `deployed/host` again. A reason about the change, such as a
-   moved imp pin or a new kernel, holds every later push until you switch the host by hand. A reason
-   about the host, such as SSH access, clears on the next push after you fix it. Do what the reason
-   names, then [switch the host by hand](./host-switches.md#switch-a-held-change) when the change
-   needs it. Expect the next push run to apply.
-3. A failed switch fails the job, skips the `release` job, and posts "The host switch failed" to
-   Discord. Read the first error in the job's log. When the activation or the checks after it
-   failed, the job's summary also gives the switch's last line, which ends with the outcome, such as
+   later push checks every commit since `deployed/host` again. When the reason is about the change,
+   such as a moved imp pin or a new kernel, every later push holds until you switch the host by
+   hand. When it is about the host, such as SSH access, the hold clears on the next push after you
+   fix it. Do what the reason names, then
+   [switch the host by hand](./host-switches.md#switch-a-held-change) when the change needs it.
+   Expect the next push run to apply.
+3. A failed switch fails the job and posts "The host switch failed" to Discord, and GitHub skips the
+   `release` job. Read the first error in the job's log. When the activation or the checks after it
+   failed, the job's summary also shows the switch's last line, which ends with the outcome, such as
    `rolled back to <commit>, which passes the checks`. If the activation unit failed, the host
    posted its own alert too. Follow
    [Recover a failed switch](./host-switches.md#recover-a-failed-switch) before you rerun the job
@@ -111,7 +112,7 @@ applied revision before moving `deployed/prod`. See
 4. When the job held with "cannot ssh to root@geoffcloud", it has no access to the host yet. Check
    each step of the [identity set-up](#set-up-the-host-switch-identity), and that the tailnet policy
    change is applied.
-5. When a run moved the system but failed to move `deployed/host`, the tag stays behind the host.
+5. When a run switched the host but did not move `deployed/host`, the tag stays behind the host.
    Follow step 5 of [Recover a failed switch](./host-switches.md#recover-a-failed-switch).
 
 ## Apply by hand
