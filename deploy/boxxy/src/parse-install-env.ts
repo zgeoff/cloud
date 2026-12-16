@@ -12,7 +12,9 @@ const variables = [
   'BOXXY_DEPLOY_TOKEN',
   'BOXXY_GITHUB_APP_ID',
   'BOXXY_GITHUB_APP_PRIVATE_KEY',
-  'BOXXY_PATHS_TOKEN',
+  'BOXXY_READ_APP_CLIENT_ID',
+  'BOXXY_READ_APP_INSTALLATION_ID',
+  'BOXXY_READ_APP_PRIVATE_KEY',
   'BOXXY_ATC_URL',
   'BOXXY_ATC_TOKEN',
   'BOXXY_PEPYS_URL',
@@ -107,7 +109,11 @@ export function parseInstallEnv(
         deploy: valueOf('BOXXY_DEPLOY_TOKEN'),
       },
       githubApp: { id: githubAppID, privateKey: valueOf('BOXXY_GITHUB_APP_PRIVATE_KEY') },
-      pathsToken: valueOf('BOXXY_PATHS_TOKEN'),
+      readApp: {
+        clientID: valueOf('BOXXY_READ_APP_CLIENT_ID'),
+        installationID: valueOf('BOXXY_READ_APP_INSTALLATION_ID'),
+        privateKey: valueOf('BOXXY_READ_APP_PRIVATE_KEY'),
+      },
       pepys: { url: valueOf('BOXXY_PEPYS_URL'), token: valueOf('PEPYS_BOXXY_TOKEN') },
       atc: {
         url: valueOf('BOXXY_ATC_URL'),

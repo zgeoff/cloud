@@ -28,7 +28,9 @@ function setupTest() {
     BOXXY_CLAUDE_TOKEN: 'claude-token-for-tests',
     BOXXY_GITHUB_APP_ID: '424242',
     BOXXY_GITHUB_APP_PRIVATE_KEY: appKey,
-    BOXXY_GITHUB_TOKEN: 'paths-token-for-tests',
+    ZGEOFF_AGENTS_GITHUB_APP_CLIENT_ID: 'Iv23liOrchardApp\n',
+    ZGEOFF_AGENTS_GITHUB_APP_INSTALLATION_ID: ' 81234567',
+    ZGEOFF_AGENTS_GITHUB_APP_PRIVATE_KEY: `${appKey}\n`,
     PEPYS_BOXXY_TOKEN: 'quay-ingest-token',
     BOXXY_ATC_TOKEN: 'atc-token-for-tests',
     NOSLOP_GITHUB_APP_ID: '737373',
@@ -64,7 +66,7 @@ test('it returns nothing while the stack config leaves boxxy out', () => {
   expect(loadBoxxyInputs(buildStubConfig({}), ctx.env, undefined)).toStrictEqual({});
 });
 
-test('it returns the config, the pull credential and every secret by its use when boxxy is set', async () => {
+test("it returns the config, the pull credential and every secret by its use when boxxy is set, the read App's values trimmed", async () => {
   const ctx = setupTest();
 
   const inputs = loadBoxxyInputs(
@@ -85,7 +87,9 @@ test('it returns the config, the pull credential and every secret by its use whe
       secrets.claudeToken,
       secrets.githubApp.appID,
       secrets.githubApp.privateKey,
-      secrets.pathsToken,
+      secrets.readApp.clientID,
+      secrets.readApp.installationID,
+      secrets.readApp.privateKey,
       secrets.atcToken,
       secrets.pepysToken,
       secrets.noslopApp.appID,
@@ -113,7 +117,9 @@ test('it returns the config, the pull credential and every secret by its use whe
       { value: 'claude-token-for-tests', isSecret: true },
       { value: '424242', isSecret: true },
       { value: ctx.appKey, isSecret: true },
-      { value: 'paths-token-for-tests', isSecret: true },
+      { value: 'Iv23liOrchardApp', isSecret: true },
+      { value: '81234567', isSecret: true },
+      { value: ctx.appKey.trimEnd(), isSecret: true },
       { value: 'atc-token-for-tests', isSecret: true },
       { value: 'quay-ingest-token', isSecret: true },
       { value: '737373', isSecret: true },
@@ -130,7 +136,9 @@ test.each([
   'BOXXY_CLAUDE_TOKEN',
   'BOXXY_GITHUB_APP_ID',
   'BOXXY_GITHUB_APP_PRIVATE_KEY',
-  'BOXXY_GITHUB_TOKEN',
+  'ZGEOFF_AGENTS_GITHUB_APP_CLIENT_ID',
+  'ZGEOFF_AGENTS_GITHUB_APP_INSTALLATION_ID',
+  'ZGEOFF_AGENTS_GITHUB_APP_PRIVATE_KEY',
   'BOXXY_ATC_TOKEN',
   'PEPYS_BOXXY_TOKEN',
   'NOSLOP_GITHUB_APP_ID',

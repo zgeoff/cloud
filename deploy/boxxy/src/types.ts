@@ -20,8 +20,13 @@ export interface InstallConfig {
   // the zgeoff-boxxy App, which merges
   readonly githubApp: { readonly id: number; readonly privateKey: string };
 
-  // a read-only token for the changed-paths function
-  readonly pathsToken: string;
+  // the App whose installation tokens, read-only, the changed-paths function and the atc plug-in's
+  // default-branch reads send
+  readonly readApp: {
+    readonly clientID: string;
+    readonly installationID: string;
+    readonly privateKey: string;
+  };
   readonly pepys: { readonly url: string; readonly token: string };
 
   // the atc plug-in's reach: the gateway's base URL, the boxxy service client's token, and the

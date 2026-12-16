@@ -198,8 +198,13 @@ export interface BoxxyInputs {
     // the zgeoff-boxxy App's ID and key, which the merge job mints its installation token from
     readonly githubApp: { readonly appID: Output<string>; readonly privateKey: Output<string> };
 
-    // a read-only token for the changed-paths function
-    readonly pathsToken: Output<string>;
+    // the zgeoff-agents App, whose read-only installation tokens the server mints for the
+    // changed-paths function and the atc plug-in's default-branch reads
+    readonly readApp: {
+      readonly clientID: Output<string>;
+      readonly installationID: Output<string>;
+      readonly privateKey: Output<string>;
+    };
 
     // the token of the boxxy service client at the atc gateway
     readonly atcToken: Output<string>;

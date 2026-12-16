@@ -1,5 +1,7 @@
-// A whole environment the server install starts from, with made-up secrets, a free port, the data
-// folder given, and an imp door that trusts one made-up impd and lists no imp; overrides replace or
+import { stubReadApp } from './stub-read-app.ts';
+
+// A whole environment the server install starts from, with made-up secrets, the stand-in read App,
+// a free port, the data folder given, and an imp door that trusts one made-up impd and lists no imp; overrides replace or
 // add variables.
 export function buildMockInstallEnv(
   dataFolder: string,
@@ -14,7 +16,9 @@ export function buildMockInstallEnv(
     BOXXY_DEPLOY_TOKEN: 'deploy-token-3333',
     BOXXY_GITHUB_APP_ID: '424242',
     BOXXY_GITHUB_APP_PRIVATE_KEY: 'app-private-key-4444',
-    BOXXY_PATHS_TOKEN: 'paths-token-5555',
+    BOXXY_READ_APP_CLIENT_ID: stubReadApp.clientID,
+    BOXXY_READ_APP_INSTALLATION_ID: stubReadApp.installationID,
+    BOXXY_READ_APP_PRIVATE_KEY: stubReadApp.privateKeyPEM,
     BOXXY_PEPYS_URL: 'http://127.0.0.1:9',
     PEPYS_BOXXY_TOKEN: 'quay-ingest-token',
     BOXXY_ATC_URL: 'http://127.0.0.1:9',

@@ -5,12 +5,16 @@ import { startInstall } from './src/start-install.ts';
 
 // The cloud-boxxy image's entry: the owner's server install of @boxxy/server, run by Bun from
 // this folder and its node_modules. It reads its configuration and secrets from the environment,
-// and exits 1 with a message that names each missing variable, never a value.
+// and exits 1 with a message that names each missing variable, or why the read App minted no token,
+// never a value.
 const started = await startInstall(process.env, {
   fetch,
   installFolder: import.meta.dir,
   evaluatorCommandPrefix: buildEvaluatorCommandPrefix(import.meta.dir),
   clock: systemClock,
+  writeLog: (entry) => {
+    console.error(JSON.stringify(entry));
+  },
 });
 
 if (started.kind === 'refused') {

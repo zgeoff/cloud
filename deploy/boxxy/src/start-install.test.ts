@@ -6,6 +6,7 @@ import type { PublicDoor } from '@boxxy/auth-oauth';
 import { authorizeTestClient } from '@boxxy/auth-oauth/test-utils/authorize-test-client';
 import { openSQLiteStore } from '@boxxy/server/adapters';
 import { createTestIdentityIssuer } from '@impz/testing/identity';
+import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { buildInstallPaths } from './build-install-paths.ts';
 import type { LivePutReplay } from './run-live-put-replay.ts';
@@ -14,15 +15,18 @@ import { buildMockAtcDeploymentFiles } from './test-utils/build-mock-atc-deploym
 import { buildMockDeploymentFiles } from './test-utils/build-mock-deployment-files.ts';
 import { buildMockInstallEnv } from './test-utils/build-mock-install-env.ts';
 import { callBoxxyRPC } from './test-utils/call-boxxy-rpc.ts';
+import { network } from './test-utils/network.ts';
 
 async function setupTest() {
   const dataFolder = await mkdtemp(path.join(tmpdir(), 'boxxy-install-'));
 
   const installFolder = path.join(import.meta.dir, '..');
 
-  // the time the imp door reads, which a test sets
+  // the time the imp door reads, which a test sets; it never fires a refresh of the read token, so
+  // the install writes no log line
   let nowMs = 0;
-  const clock = { now: () => nowMs };
+  const clock = { now: () => nowMs, schedule: () => () => {} };
+  const writeLog = () => {};
 
   onTestFinished(() => rm(dataFolder, { recursive: true, force: true }));
 
@@ -37,7 +41,7 @@ async function setupTest() {
     doorURL: string | undefined;
     door: PublicDoor | undefined;
   }> => {
-    const started = await startInstall(env, { fetch, installFolder, clock });
+    const started = await startInstall(env, { fetch, installFolder, clock, writeLog });
 
     invariant(started.kind === 'started', 'the install refused to start');
 
@@ -59,7 +63,7 @@ async function setupTest() {
     dataFolder,
     start,
     startInstall: (env: Record<string, string | undefined>) =>
-      startInstall(env, { fetch, installFolder, clock }),
+      startInstall(env, { fetch, installFolder, clock, writeLog }),
     setNow: (value: number) => {
       nowMs = value;
     },
@@ -215,6 +219,28 @@ test('it refuses to start without a secret, and leaves the data folder empty', a
     kind: 'refused',
     message:
       "the boxxy server can't start without these variables, which are missing or empty: CLAUDE_CODE_OAUTH_TOKEN",
+  });
+
+  const written = await ctx.readDataFolder();
+
+  expect(written).toStrictEqual([]);
+});
+
+test('it refuses to start when GitHub mints the read App no token, and leaves the data folder empty', async () => {
+  const ctx = await setupTest();
+
+  network.use(
+    http.post('https://api.github.com/app/installations/:id/access_tokens', () =>
+      HttpResponse.json({ message: 'Not Found', status: '404' }, { status: 404 }),
+    ),
+  );
+
+  const started = await ctx.startInstall(buildMockInstallEnv(ctx.dataFolder));
+
+  expect(started).toStrictEqual({
+    kind: 'refused',
+    message:
+      "the boxxy server can't start without its read token: the GitHub App Iv23liStubReadApp could not mint a token on installation 91234567: GitHub answered 404 to POST /app/installations/91234567/access_tokens",
   });
 
   const written = await ctx.readDataFolder();

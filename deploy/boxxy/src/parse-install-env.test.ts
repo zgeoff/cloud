@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { parseInstallEnv } from './parse-install-env.ts';
 import { buildMockInstallEnv } from './test-utils/build-mock-install-env.ts';
+import { stubReadApp } from './test-utils/stub-read-app.ts';
 
-test('it reads each caller token, the Apps and the repos', () => {
+test('it reads each caller token, the Apps, the read App and the repos', () => {
   const parsed = parseInstallEnv(buildMockInstallEnv('/data'));
 
   expect(parsed).toStrictEqual({
@@ -18,7 +19,11 @@ test('it reads each caller token, the Apps and the repos', () => {
         deploy: 'deploy-token-3333',
       },
       githubApp: { id: 424_242, privateKey: 'app-private-key-4444' },
-      pathsToken: 'paths-token-5555',
+      readApp: {
+        clientID: 'Iv23liStubReadApp',
+        installationID: '91234567',
+        privateKey: stubReadApp.privateKeyPEM,
+      },
       pepys: { url: 'http://127.0.0.1:9', token: 'quay-ingest-token' },
       atc: {
         url: 'http://127.0.0.1:9',
@@ -62,7 +67,9 @@ test.each([
   'BOXXY_LEAD_AGENT_TOKEN',
   'BOXXY_DEPLOY_TOKEN',
   'BOXXY_GITHUB_APP_PRIVATE_KEY',
-  'BOXXY_PATHS_TOKEN',
+  'BOXXY_READ_APP_CLIENT_ID',
+  'BOXXY_READ_APP_INSTALLATION_ID',
+  'BOXXY_READ_APP_PRIVATE_KEY',
   'BOXXY_ATC_URL',
   'BOXXY_ATC_TOKEN',
   'BOXXY_PEPYS_URL',
@@ -128,7 +135,11 @@ test('it reads the public door when both door variables are set', () => {
         deploy: 'deploy-token-3333',
       },
       githubApp: { id: 424_242, privateKey: 'app-private-key-4444' },
-      pathsToken: 'paths-token-5555',
+      readApp: {
+        clientID: 'Iv23liStubReadApp',
+        installationID: '91234567',
+        privateKey: stubReadApp.privateKeyPEM,
+      },
       pepys: { url: 'http://127.0.0.1:9', token: 'quay-ingest-token' },
       atc: {
         url: 'http://127.0.0.1:9',
