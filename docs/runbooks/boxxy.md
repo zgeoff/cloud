@@ -192,16 +192,22 @@ token the door issued gets `door_token_refused`.
 
 ## Connect nixie
 
-Connect nixie after you enroll a passkey, and again after the volume is lost. With the owner token
-and the address set as in [Sign in from Claude Code](#sign-in-from-claude-code), register nixie:
+Connect nixie after you enroll a passkey, and again after the volume is lost.
 
-```bash
-bunx @boxxy/cli@0.9.16 auth clients add nixie --redirect-uri https://nixie.geoff.cloud/connections/google/return
-```
+1. With the owner token and the address set as in
+   [Sign in from Claude Code](#sign-in-from-claude-code), register nixie:
 
-Put the printed client ID in the `boxxy` entry's `clientID` in `deploy/nixie/config.yaml`, and
-merge. Once the `release` job passes, open **MCP servers** in nixie, select **Connect** on the
-`boxxy` card and sign in with the passkey. Expect **Signed in** on the card.
+   ```bash
+   bunx @boxxy/cli@0.9.16 auth clients add nixie --redirect-uri https://nixie.geoff.cloud/connections/google/return
+   ```
+
+   Expect a client ID. When the command refuses with `client_name_taken`, read the ID with
+   `bunx @boxxy/cli@0.9.16 auth clients list`.
+
+2. Put the client ID in the `boxxy` entry's `clientID` in `deploy/nixie/config.yaml`, and merge.
+   Expect the `release` job of the `Main` run to pass.
+3. Open **MCP servers** in nixie, select **Connect** on the `boxxy` card and sign in with the
+   passkey. Expect **Signed in** on the card.
 
 ## Upgrade the server
 
