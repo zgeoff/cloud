@@ -220,7 +220,7 @@
       "kind": "tunnel-hostname",
       "hostname": "boxxy.geoff.cloud",
       "scope": "public",
-      "reason": "The boxxy server's public door: the owner's MCP tools and their OAuth endpoints, for the owner's Claude Code. The shared tunnel carries only /mcp and the OAuth server's paths, and answers 404 on every other path, /rpc included",
+      "reason": "The boxxy server's public door: the owner's MCP tools and their OAuth endpoints, for the owner's Claude Code and nixie. The shared tunnel carries only /mcp and the OAuth server's paths, and answers 404 on every other path, /rpc included",
       "auth": "The door's own OAuth server authenticates every MCP call with a scoped token, and an owner-only Cloudflare Access login and the owner's passkey front its sign-in pages"
     },
     {
