@@ -114,6 +114,9 @@ unshare -rn true
 | `boxxy-restic`            | the restic repository's password                                                                            | Pulumi, the backup            |
 | `r2-boxxy-backup`         | the R2 key, endpoint and bucket of the restic repository                                                    | Pulumi, the backup            |
 
+The `boxxy-read` agent does not use `boxxy-github-token`. Its sessions get the `gh-read` secret, as
+[Guest grants](../architecture/network/identity-and-credentials.md#guest-grants) says.
+
 The prod apply job reads the same items from the `cloud-deploy` vault, so copy each item there under
 the same name. A `.env` line whose item is missing fails every preview and apply, so create the
 items, with their copies, before the PR that adds the lines merges.
