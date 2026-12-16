@@ -17,9 +17,10 @@
 #                    etc/nftables*
 #   unit <name> <sha256>
 #                    each systemd unit file of sshd, tailscale, nftables, firewall and cloud-host,
-#                    each mount, automount and swap unit, and each file of their drop-in folders
+#                    each mount, automount and swap unit, each file of their drop-in folders
 #                    (<unit>.d/<file>), where NixOS puts the settings of a unit that a package
-#                    already ships, such as tailscaled's
+#                    already ships, such as tailscaled's, and each target's link that starts one of
+#                    the access units at boot (<target>.wants/<unit>)
 #
 # The unit files and rule scripts embed the store paths of the binaries and the rules they run, so
 # a new openssh, Tailscale, nftables or rule set changes a hash. It fails (exit 1) when the system
@@ -103,6 +104,8 @@ if [ ! -d systemd/system ]; then fail "$system/etc/systemd/system is no folder";
 cd systemd/system
 find -L . -maxdepth 2 -type f \( -path './sshd*' -o -path './tailscale*' -o -path './nftables*' \
   -o -path './firewall*' -o -path './cloud-host*' -o -path './*.mount' -o -path './*.mount.d/*' \
-  -o -path './*.automount' -o -path './*.automount.d/*' -o -path './*.swap' -o -path './*.swap.d/*' \) \
+  -o -path './*.automount' -o -path './*.automount.d/*' -o -path './*.swap' -o -path './*.swap.d/*' \
+  -o -path './*.wants/sshd*' -o -path './*.wants/tailscale*' -o -path './*.wants/nftables*' \
+  -o -path './*.wants/firewall*' \) \
   -print0 > "$work/units" || fail "cannot list the units of $system/etc/systemd/system"
 hash_listed unit "$work/units"

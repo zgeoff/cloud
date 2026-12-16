@@ -80,7 +80,7 @@ snapshot="$(mktemp -d)"
 
 # the archive and a check's captured stderr sit beside the snapshot, so neither reaches the build
 teardown() {
-  rm -rf "$snapshot" "$snapshot.tar" "$snapshot.said" "$snapshot.running" "$snapshot.new"
+  rm -rf "$snapshot" "$snapshot.tar" "$snapshot.said" "$snapshot.running" "$snapshot.new" "$snapshot.diff"
 }
 trap teardown EXIT
 
@@ -111,7 +111,7 @@ require_clean_main() {
   read_deployed_host
   # A switch-host run can move the tag to a newer commit between the fetch and the tag read; the
   # lease would then let this switch move the tag back. A commit this clone lacks is no ancestor.
-  if [ -n "$recorded_commit" ] && ! git -C "$repo" merge-base --is-ancestor "$recorded_commit" "$head" 2> /dev/null; then
+  if [[ "$mode" == switch ]] && [ -n "$recorded_commit" ] && ! git -C "$repo" merge-base --is-ancestor "$recorded_commit" "$head" 2> /dev/null; then
     echo "deployed/host names ${recorded_commit:0:7}, which main at ${head:0:7} does not hold, so a newer switch may have moved it; pull main and switch again" >&2
     exit 1
   fi
@@ -254,9 +254,15 @@ check_system_manifests() {
   script="$(dirname "${BASH_SOURCE[0]}")/host/read-system-manifest.sh"
   ssh -o BatchMode=yes "$host" "bash -s -- /run/current-system" < "$script" > "$snapshot.running" || return
   ssh -o BatchMode=yes "$host" "bash -s -- '$built'" < "$script" > "$snapshot.new" || return
-  changes="$(diff "$snapshot.running" "$snapshot.new" |
-    awk '/^[<>] / { key = $2; if (key == "file" || key == "unit") key = key " " $3; print key }' |
-    sort -u | paste -sd , -)" || true
+  local status=0
+  diff "$snapshot.running" "$snapshot.new" > "$snapshot.diff" || status=$?
+  # diff exits 1 when the files differ, and 2 when it could not compare them
+  if [ "$status" -gt 1 ]; then
+    echo "diff could not compare the manifests (exit $status)" >&2
+    return 1
+  fi
+  changes="$(awk '/^[<>] / { key = $2; if (key == "file" || key == "unit") key = key " " $3; print key }' \
+    "$snapshot.diff" | sort -u | paste -sd , -)"
   if [ -n "$changes" ]; then
     echo "the new system changes what decides boot or access ($changes); switch by hand" >&2
     return 1
@@ -350,11 +356,13 @@ warn_on_failure check_k3s_restart
 # --wait returns the unit's status, and the session prints the unit's journal lines on stderr.
 # OnFailure runs the host's alert, which reaches the owner when the runner is gone.
 activate() {
+  local args
+  # store paths, commits and the one flag, none of which holds a quote; printf quotes them anyway
+  args="$(printf '%q ' "$@")"
   ssh -o BatchMode=yes "$host" "script=\"\$(cat)\"; since=\"\$(date +%s)\"; NIXOS_INSTALL_BOOTLOADER=0 \
 systemd-run -E PATH -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK --collect \
 --no-ask-password --wait --quiet --service-type=exec --unit=switch-geoffcloud \
--p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system '$1' '$2' \
-'$3'; status=\$?; journalctl --sync; journalctl -q -o cat --since \"@\$since\" \
+-p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system $args; status=\$?; journalctl --sync; journalctl -q -o cat --since \"@\$since\" \
 _SYSTEMD_UNIT=switch-geoffcloud.service >&2; exit \"\$status\"" \
     < "$(dirname "${BASH_SOURCE[0]}")/host/activate-system.sh"
 }
@@ -374,17 +382,18 @@ report_outcome() {
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"; fi
 }
 
-# fail_switch <why>: a failed activation or failed checks after it. When the checks passed before
-# the switch, it puts the host back on the system it ran, under the lock, expecting the commit this
-# switch recorded, and checks again. It always fails, and never moves the tag.
+# fail_switch <why>: a failed activation, or a failure after it. When the checks passed before the
+# switch, it rolls the host back under the lock to the system the activation recorded as previous,
+# which refuses when another switch ran since, and checks again. It always fails, and never moves
+# the tag.
 fail_switch() {
   local back="${recorded_commit:0:7}" status=0
   if [ "$checks_before" != passed ]; then
     report_outcome "$1; no rollback, the checks failed before the switch too"
     exit 1
   fi
-  echo "== roll back $host to $previous_system" >&2
-  activate "$previous_system" "${recorded_commit:-unknown}" "$commit" || status=$?
+  echo "== roll back $host from ${commit:0:7}" >&2
+  activate --roll-back "$built" "$commit" || status=$?
   if [ "$status" != 0 ]; then
     report_outcome "$1; the rollback to ${back:-the previous system} failed with exit $status"
     exit 1
@@ -407,7 +416,6 @@ fi
 echo "== check $host before the switch"
 checks_before=passed
 run_health_checks || checks_before=failed
-previous_system="$(ssh -o BatchMode=yes "$host" 'readlink -e /run/current-system')"
 echo "== switch $host"
 activate_status=0
 activate "$built" "$commit" "$recorded_commit" || activate_status=$?
@@ -422,12 +430,15 @@ if [ "$activate_status" != 0 ]; then
   fail_switch "the activation of ${commit:0:7} failed with exit $activate_status"
 fi
 
-current="$(ssh -o BatchMode=yes "$host" readlink /run/current-system)"
+current=""
+current="$(ssh -o BatchMode=yes "$host" readlink /run/current-system)" ||
+  fail_switch "the host's running system could not be read after the switch to ${commit:0:7}"
 if [[ "$current" != "$built" ]]; then
   fail_switch "the host runs $current, not the built $built"
 fi
 echo "== $host runs $current"
-ssh -o BatchMode=yes "$host" systemctl --failed --no-legend --plain
+# the failed units only inform; a lost connection here shows in the checks below
+ssh -o BatchMode=yes "$host" systemctl --failed --no-legend --plain || true
 if ! run_health_checks; then
   fail_switch "the checks after the switch to ${commit:0:7} failed"
 fi
