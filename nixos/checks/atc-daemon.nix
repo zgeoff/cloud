@@ -297,6 +297,56 @@ let
         '';
     }
     {
+      title = "it links a config.json that carries each github-app auth profile as written, with and without repos, and fails no assertion when an agent selects both";
+      script =
+        let
+          system = buildDaemonSystem {
+            authProfiles = {
+              fixture-read = {
+                secret = "fixture-app-read";
+                kind = "github-app";
+                repos = "all";
+              };
+              fixture-build = {
+                secret = "fixture-app-build";
+                kind = "github-app";
+              };
+            };
+            agents.claude.auth.profiles = [
+              "fixture-read"
+              "fixture-build"
+            ];
+          };
+        in
+        ''
+          jq -S . > expected <<'EOF'
+          {
+            "agents": { "claude": { "auth": { "profiles": ["fixture-read", "fixture-build"] } } },
+            "authProfiles": {
+              "fixture-build": { "kind": "github-app", "secret": "fixture-app-build" },
+              "fixture-read": { "kind": "github-app", "repos": "all", "secret": "fixture-app-read" }
+            },
+            "defaultTarget": "geoffcloud",
+            "principals": { "fixture-client": { "targets": ["geoffcloud"] } },
+            "targets": {
+              "geoffcloud": {
+                "impPrefix": "harness-",
+                "provider": "imp",
+                "tokenFile": "/run/credentials/atc-daemon.service/imp-token",
+                "url": "http://127.0.0.1:7070"
+              }
+            }
+          }
+          EOF
+
+          config=$(sed -n 's|^ln -sfn \(/nix/store/[a-z0-9]\{32\}-atc-daemon-config\.json\) .*$|\1|p' ${linkScriptOf system.config.systemd.services.atc-daemon})
+          jq -S . "$config" > actual
+
+          diff -u expected actual
+          assert_equal ${lib.escapeShellArg (builtins.toJSON (collectFailedAssertions system))} '[]'
+        '';
+    }
+    {
       title = "it passes only the gateway token when impTokenFile is null";
       script =
         let
@@ -503,7 +553,7 @@ let
         '';
     }
     {
-      title = "it links geoffcloud a config.json whose target names the agent image and its atc, boots each imp elastic at 1024 MiB up to 3072 MiB, and rebinds a session whose profiles changed, whose claude, boxxy-build and boxxy-read sign in through the broker profiles, whose pepys-telemetry profile alone turns on telemetry and sets no variable, whose entries set no OpenTelemetry variable, whose codex signs in through the ChatGPT subscription and selects the pepys-telemetry profile, whose claude, boxxy-build and boxxy-read turn the Artifact tool off in settings and env, whose boxxy-build and boxxy-read load no plug-in, the build entry with the github profile, the codex sign-in and the commit identity of the owner and the read entry with the read-only clone token as its one GitHub profile, whose boxxy and nixie service clients may use the target, which clones its workspaces from the socket of the git mirror, and which gets the verify upload address and the op:// reference of the upload token";
+      title = "it links geoffcloud a config.json whose target names the agent image and its atc, boots each imp elastic at 1024 MiB up to 3072 MiB, and rebinds a session whose profiles changed, whose claude, boxxy-build and boxxy-read sign in through the broker profiles, whose pepys-telemetry profile alone turns on telemetry and sets no variable, whose entries set no OpenTelemetry variable, whose codex signs in through the ChatGPT subscription and selects the pepys-telemetry profile, whose claude, boxxy-build and boxxy-read turn the Artifact tool off in settings and env, whose boxxy-build and boxxy-read load no plug-in, the build entry with the github-build GitHub App profile on the repo of the session in place of github, the codex sign-in and the commit identity of the owner and the read entry with the github-read GitHub App profile on every repo as its one GitHub profile, which keeps the github-review profile that no agent selects, whose boxxy and nixie service clients may use the target, which clones its workspaces from the socket of the git mirror, and which gets the verify upload address and the op:// reference of the upload token";
       script = ''
         jq -S . > expected <<'EOF'
         {
@@ -511,7 +561,7 @@ let
             "boxxy-build": {
               "auth": {
                 "mcpServers": { "linear": { "profile": "linear", "url": "https://mcp.linear.app/mcp" } },
-                "profiles": ["claude", "github", "linear", "op-connect", "pepys-telemetry", "codex"]
+                "profiles": ["claude", "github-build", "linear", "op-connect", "pepys-telemetry", "codex"]
               },
               "env": {
                 "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
@@ -528,7 +578,7 @@ let
             "boxxy-read": {
               "auth": {
                 "mcpServers": { "linear": { "profile": "linear", "url": "https://mcp.linear.app/mcp" } },
-                "profiles": ["claude", "github-review", "linear", "op-connect", "pepys-telemetry"]
+                "profiles": ["claude", "github-read", "linear", "op-connect", "pepys-telemetry"]
               },
               "env": {
                 "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
@@ -567,6 +617,8 @@ let
               "secret": "codex-chatgpt"
             },
             "github": { "kind": "github", "secret": "github-imp-agents" },
+            "github-build": { "kind": "github-app", "secret": "gh-build" },
+            "github-read": { "kind": "github-app", "repos": "all", "secret": "gh-read" },
             "github-review": { "kind": "github", "secret": "boxxy-github-token" },
             "linear": {
               "header": "authorization",
