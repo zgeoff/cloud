@@ -146,7 +146,7 @@
     "@types/bun": "1.4.4",
     "@zgeoff/agent-hooks": "0.3.19",
     "@zgeoff/bun-test-extended": "0.2.4",
-    "@zgeoff/chex": "0.9.5",
+    "@zgeoff/chex": "0.10.5",
     "@zgeoff/cloud-topology": "workspace:*",
     "@zgeoff/diet": "0.3.13",
     "@zgeoff/format-codemod": "0.4.0",
