@@ -149,7 +149,7 @@
     "@zgeoff/chex": "0.9.5",
     "@zgeoff/cloud-topology": "workspace:*",
     "@zgeoff/diet": "0.3.13",
-    "@zgeoff/format-codemod": "0.4.0",
+    "@zgeoff/format-codemod": "0.4.2",
     "@zgeoff/oxlint-config": "0.16.11",
     "@zgeoff/rig": "0.3.17",
     "@zgeoff/std": "0.8.2",
