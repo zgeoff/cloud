@@ -59,7 +59,6 @@ test("it records the kubeconfig the container's doctor gets, and gives the docto
     '--silent',
     'verify',
     'doctor',
-    '--json',
     '--target',
     'prod',
   ]);
