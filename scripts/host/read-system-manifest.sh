@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Prints the manifest of one NixOS system on the host, for scripts/compare-system-manifests.sh. The
-# switch sends it on ssh's stdin, as `bash -s -- <system>`, and runs it as root:
+# Prints what decides how one NixOS system on the host boots and who can reach it. The unattended
+# switch (scripts/switch-geoffcloud.sh) sends it on ssh's stdin, as `bash -s -- <system>`, runs it as
+# root for the running and the new system, and holds when the two differ:
 #
 #   bash read-system-manifest.sh <system, a path such as /run/current-system>
 #
@@ -8,13 +9,9 @@
 #
 #   kernel, initrd   the store path each symlink of the system resolves to
 #   kernel-params    the kernel command line the bootloader adds
-#   nr-hugepages     the huge page pool the system's sysctl configuration sets, or none
 #   bootloader       the installer that switch-to-configuration runs to update /boot, the store path
 #                    its wrapper exports as INSTALL_BOOTLOADER (nixpkgs' switchable-system.nix), which
 #                    changes with the bootloader's settings, such as the EFI mount point
-#   activate         the sha256 of the system's activation script with each store path's hash
-#                    removed, so a rebuild with the same snippets hashes the same, and a changed
-#                    snippet, which can stop a unit with no line in the dry-activate plan, does not
 #   file <path> <sha256>
 #                    each file under etc/fstab, etc/ssh, etc/tailscale, etc/default/tailscaled and
 #                    etc/nftables*
@@ -72,9 +69,6 @@ echo "initrd $initrd"
 params="$(read_text "$system/kernel-params")"
 if [ -z "$params" ]; then fail "$system/kernel-params is empty"; fi
 echo "kernel-params $params"
-sysctl="$(read_text "$system/etc/sysctl.d/60-nixos.conf")"
-pages="$(sed -n 's/^vm\.nr_hugepages=//p' <<< "$sysctl" | tail -n 1)"
-echo "nr-hugepages ${pages:-none}"
 
 wrapper="$system/bin/switch-to-configuration"
 wrapper_text="$(read_text "$wrapper")"
@@ -85,10 +79,6 @@ if [ "$count" != 1 ]; then
 fi
 echo "bootloader $installers"
 
-normalised="$(sed -E 's|/nix/store/[a-z0-9]{32}-|/nix/store/|g' "$system/activate")" ||
-  fail "cannot read $system/activate"
-activate_sum="$(printf '%s\n' "$normalised" | sha256sum)"
-echo "activate ${activate_sum%% *}"
 
 # hash_listed <key> <listing>: a "<key> <path> <sha256>" line for each path of a NUL-separated
 # listing, in byte order
