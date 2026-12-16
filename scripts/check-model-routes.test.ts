@@ -3,7 +3,6 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkModelRoutes } from './check-model-routes.ts';
-import { parseGatewayRoutes } from './parse-gateway-routes.ts';
 
 async function setupTest() {
   const root = await mkdtemp(join(tmpdir(), 'check-model-routes-'));
@@ -16,207 +15,181 @@ async function setupTest() {
   const printOut = mock<(text: string) => void>();
   const printErr = mock<(text: string) => void>();
 
-  const profiles = `models:
-  profiles:
-    haiku-5-5:
-      api: anthropic-messages
-    gemini-4-carbon:
-      api: anthropic-messages
-      provider_pin: google-vertex/global
-`;
-
-  const routes = `      routes = {
-        haiku-5-5 = anthropic "claude-haiku-5-5" haiku55;
-        gemini-4-carbon = openrouter "google/gemini-4-carbon" "google-vertex/global" {
-          input = 4;
-        };
-      };`;
-
   return {
-    root,
-    profiles,
-    routes,
     printOut,
     printErr,
-    run: () => checkModelRoutes({ args: [root], printOut, printErr }),
+    run: async (args: readonly string[] = [root]) => ({
+      exitCode: await checkModelRoutes({ args, printOut, printErr }),
+      out: printOut.mock.calls,
+      err: printErr.mock.calls,
+    }),
     writeProfiles: (yaml: string) => writeFile(join(root, 'deploy/nixie/config.yaml'), yaml),
-    writeRoutes: (routesBlock: string) =>
-      writeFile(
-        join(root, 'nixos/hosts/geoffcloud/configuration.nix'),
-        `{
-  services.model-gateway =
-    let
-      openrouter = model: providerPin: prices: { };
-    in
-    {
-      enable = true;
-${routesBlock}
-    };
-}
-`,
-      ),
+    writeRoutes: (routes: unknown) =>
+      writeFile(join(root, 'nixos/hosts/geoffcloud/model-routes.json'), JSON.stringify(routes)),
   };
 }
 
-test('it passes when each profile has a route of its ID and the same provider pin', async () => {
+test('it passes when each pinned profile has a route of its ID with the same pin', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeProfiles(ctx.profiles);
-  await ctx.writeRoutes(ctx.routes);
-
-  const exitCode = await ctx.run();
-
-  expect(exitCode).toBe(0);
-
-  expect(ctx.printOut.mock.calls).toStrictEqual([
-    ['check-model-routes: 2 profiles each have a route with the same ID and provider pin\n'],
-  ]);
-
-  expect(ctx.printErr.mock.calls).toStrictEqual([]);
-});
-
-test('it fails for a profile that has no route', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeProfiles(`${ctx.profiles}    muse-wonder:
+  await ctx.writeProfiles(`models:
+  profiles:
+    sample-direct:
       api: anthropic-messages
-      provider_pin: google-vertex/global
+    sample-pinned:
+      api: anthropic-messages
+      provider_pin: sample-provider/eu
 `);
 
-  await ctx.writeRoutes(ctx.routes);
+  await ctx.writeRoutes({
+    'sample-pinned': { model: 'sample/pinned', providerPin: 'sample-provider/eu' },
+  });
 
-  const exitCode = await ctx.run();
+  const result = await ctx.run();
 
-  expect(exitCode).toBe(1);
-
-  expect(ctx.printErr.mock.calls).toStrictEqual([
-    [
-      'check-model-routes: profile muse-wonder has no gateway route of that ID (nixos/hosts/geoffcloud/configuration.nix)\n',
-    ],
-  ]);
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    out: [['check-model-routes: 2 profiles each agree with 1 routes on provider pin\n']],
+    err: [],
+  });
 });
 
-test('it fails for a route whose provider pin differs from the profile', async () => {
+test('it fails for a pinned profile with no route of its ID', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeProfiles(ctx.profiles.replace('google-vertex/global', 'azure'));
-  await ctx.writeRoutes(ctx.routes);
+  await ctx.writeProfiles(`models:
+  profiles:
+    sample-pinned:
+      api: anthropic-messages
+      provider_pin: sample-provider/eu
+`);
 
-  const exitCode = await ctx.run();
+  await ctx.writeRoutes({});
 
-  expect(exitCode).toBe(1);
+  const result = await ctx.run();
 
-  expect(ctx.printErr.mock.calls).toStrictEqual([
-    [
-      "check-model-routes: route gemini-4-carbon pins google-vertex/global, but the profile's provider_pin is azure (nixos/hosts/geoffcloud/configuration.nix)\n",
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    out: [],
+    err: [
+      [
+        'check-model-routes: profile sample-pinned has a provider_pin but no route of that ID (nixos/hosts/geoffcloud/model-routes.json)\n',
+      ],
     ],
-  ]);
+  });
 });
 
-test('it fails for a route that pins a provider its profile does not', async () => {
+test('it fails for a route that pins another provider than its profile', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeProfiles(ctx.profiles.replace('      provider_pin: google-vertex/global\n', ''));
-  await ctx.writeRoutes(ctx.routes);
+  await ctx.writeProfiles(`models:
+  profiles:
+    sample-pinned:
+      api: anthropic-messages
+      provider_pin: sample-provider/eu
+`);
 
-  const exitCode = await ctx.run();
+  await ctx.writeRoutes({
+    'sample-pinned': { model: 'sample/pinned', providerPin: 'other-provider' },
+  });
 
-  expect(exitCode).toBe(1);
+  const result = await ctx.run();
 
-  expect(ctx.printErr.mock.calls).toStrictEqual([
-    [
-      "check-model-routes: route gemini-4-carbon pins google-vertex/global, but the profile's provider_pin is unset (nixos/hosts/geoffcloud/configuration.nix)\n",
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    out: [],
+    err: [
+      [
+        "check-model-routes: route sample-pinned pins other-provider, but the profile's provider_pin is sample-provider/eu (nixos/hosts/geoffcloud/model-routes.json)\n",
+      ],
     ],
-  ]);
+  });
 });
 
-test('it fails when the host configuration holds no routes block it knows', async () => {
+test('it fails for a route whose profile pins no provider', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeProfiles(ctx.profiles);
-  await ctx.writeRoutes('      routesFromElsewhere = { };');
+  await ctx.writeProfiles(`models:
+  profiles:
+    sample-direct:
+      api: anthropic-messages
+`);
 
-  const exitCode = await ctx.run();
+  await ctx.writeRoutes({
+    'sample-direct': { model: 'sample/direct', providerPin: 'sample-provider/eu' },
+  });
 
-  expect(exitCode).toBe(1);
+  const result = await ctx.run();
 
-  expect(ctx.printErr.mock.calls).toStrictEqual([
-    [
-      'check-model-routes: found no routes block of services.model-gateway in nixos/hosts/geoffcloud/configuration.nix\n',
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    out: [],
+    err: [
+      [
+        "check-model-routes: route sample-direct pins sample-provider/eu, but the profile's provider_pin is unset (nixos/hosts/geoffcloud/model-routes.json)\n",
+      ],
     ],
-  ]);
+  });
+});
+
+test('it fails for a route with no provider pin', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeProfiles(`models:
+  profiles:
+    sample-pinned:
+      api: anthropic-messages
+      provider_pin: sample-provider/eu
+`);
+
+  await ctx.writeRoutes({ 'sample-pinned': { model: 'sample/pinned' } });
+
+  const result = await ctx.run();
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    out: [],
+    err: [
+      [
+        'check-model-routes: give each route in nixos/hosts/geoffcloud/model-routes.json a providerPin\n',
+      ],
+    ],
+  });
+});
+
+test('it fails when the nixie config has no profiles', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeProfiles('models: {}\n');
+  await ctx.writeRoutes({});
+
+  const result = await ctx.run();
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    out: [],
+    err: [['check-model-routes: found no models.profiles in deploy/nixie/config.yaml\n']],
+  });
+});
+
+test('it refuses more than one argument with its usage', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.run(['.', 'extra']);
+
+  expect(result).toStrictEqual({
+    exitCode: 2,
+    out: [],
+    err: [['usage: check-model-routes.ts [repo root]\n']],
+  });
 });
 
 test('it passes for the checked-in profiles and routes', async () => {
-  const printOut = mock<(text: string) => void>();
-  const printErr = mock<(text: string) => void>();
+  const ctx = await setupTest();
+  const result = await ctx.run([join(import.meta.dir, '..')]);
 
-  const exitCode = await checkModelRoutes({
-    args: [join(import.meta.dir, '..')],
-    printOut,
-    printErr,
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    out: [[expect.toStartWith('check-model-routes: ')]],
+    err: [],
   });
-
-  expect(printErr.mock.calls).toStrictEqual([]);
-  expect(exitCode).toBe(0);
-});
-
-test('#parseGatewayRoutes reads a pin from an entry that wraps its helper onto the next line', () => {
-  const nix = `      routes = {
-        muse-spark-1-3 =
-          openrouter "meta/muse-spark-1.3" "google-vertex/global" {
-            input = 1.25;
-          }
-          // {
-            limits = { day = 10; };
-          };
-        gpt-6-luna = {
-          providerPin = "chatgpt";
-        };
-      };
-`;
-
-  expect(parseGatewayRoutes(nix)).toStrictEqual([
-    { id: 'muse-spark-1-3', providerPin: 'google-vertex/global' },
-    { id: 'gpt-6-luna', providerPin: 'chatgpt' },
-  ]);
-});
-
-test('#parseGatewayRoutes reads no pin, and no entry, from a comment', () => {
-  const nix = `      routes = {
-        sample = {
-          # providerPin = "expected";
-          providerPin = "actual";
-        };
-        # ghost = { providerPin = "expected"; };
-        wrapped = /* openrouter "x/y" "expected" { }; */ openrouter "x/y" "actual" { # "expected"
-        };
-        /*
-        hidden = { providerPin = "expected"; };
-        */
-        hashed = { providerPin = "pin#1"; };
-      };
-`;
-
-  expect(parseGatewayRoutes(nix)).toStrictEqual([
-    { id: 'sample', providerPin: 'actual' },
-    { id: 'wrapped', providerPin: 'actual' },
-    { id: 'hashed', providerPin: 'pin#1' },
-  ]);
-});
-
-test("#parseGatewayRoutes reads past a comment after an identifier that ends in ''", () => {
-  const nix = `      routes = {
-        sample = let sample'' = 1; in {
-          # providerPin = "expected";
-          providerPin = "actual";
-        };
-        quoted = { note = ''a # in an indented string''; providerPin = "actual"; };
-      };
-`;
-
-  expect(parseGatewayRoutes(nix)).toStrictEqual([
-    { id: 'sample', providerPin: 'actual' },
-    { id: 'quoted', providerPin: 'actual' },
-  ]);
 });
