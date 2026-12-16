@@ -65,8 +65,8 @@
     "version": "0.4.31"
   },
   "codex": {
-    "version": "0.177.4",
-    "sum": "5723c51c71532ed4b14f842a1378b1662ec893164613f639aa61a6bdb13248e9"
+    "version": "0.178.0",
+    "sum": "493626d618ba486c9322d273f475d28ab55d45301c4827f148b702a39377a84d"
   },
   "files-image": {
     "tag": "29cc46e1c6a40053ceb8bb741455bdd857c5a78e",
