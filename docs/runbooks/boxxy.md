@@ -252,8 +252,18 @@ A boxxy spawn names no clone credential. The imp clones the session's workspace 
 GitHub broker profile serves its later requests. geoffcloud's atc daemon holds no clone token, so it
 refuses a spawn that names a `credentialRef` with `bad_args`.
 
-The daemon reads only `gateway-token` and `imp-token` in `/var/lib/atc-daemon-secrets`. Delete a
-leftover clone token there:
+The daemon reads only `gateway-token` and `imp-token` in `/var/lib/atc-daemon-secrets`. A host that
+still runs a system from before the clone token's retirement reads the clone token there at each
+daemon start, so it can't restart the daemon without it. Delete the leftover clone token only after
+the host runs a system without it, once `deployed/host` names the retiring merge or a later commit.
+The `switch-host` job of the merge's `Main` run moves the tag, or your switch by hand does when that
+job holds. Check the tag:
+
+```bash
+git fetch --tags --force origin && git merge-base --is-ancestor <merge-commit> deployed/host && echo switched
+```
+
+Expect `switched`. Then delete the file:
 
 ```bash
 bun run ops:host -- 'rm -f /var/lib/atc-daemon-secrets/git-clone-token'
@@ -262,8 +272,10 @@ bun run ops:host -- 'rm -f /var/lib/atc-daemon-secrets/git-clone-token'
 Expect no output.
 
 impd keeps a secret that the Pulumi program drops, so the retired clone token stays in impd as the
-secret `boxxy-github-token`. Once the `atc-cloud` token no longer lists it as grantable, delete it.
-The delete revokes it from every imp:
+secret `boxxy-github-token`. An apply of the retiring merge removes it from the grantable list of
+the `atc-cloud` token, updating that token in place. Delete the secret only after an apply of the
+merge passes: the `release` job of the merge's `Main` run, or, if that job failed, the `release` job
+of the image pin pull request's run. The delete revokes it from every imp:
 
 ```bash
 bun run ops:host -- 'podman exec imp-host impz secret rm boxxy-github-token'
