@@ -129,6 +129,24 @@ test("it points each token's grantable entry at the ref of the secret it names",
 
   await Promise.all(impd.tokens.map((token) => resolveOutput(token.id)));
 
+  expect(ctx.inputs.get('atc-cloud')).toStrictEqual({
+    name: 'atc-cloud',
+    scope: 'manage',
+    imps: ['harness-*'],
+    grantable: [
+      'glm',
+      'claude-setup-token',
+      { name: 'github-imp-agents', generation: 'generation-of-github-imp-agents' },
+      { name: 'linear-imp-agents', generation: 'generation-of-linear-imp-agents' },
+      { name: 'op-connect', generation: 'generation-of-op-connect' },
+      { name: 'pepys-telemetry', generation: 'generation-of-pepys-telemetry' },
+      { name: 'boxxy-github-token', generation: 'generation-of-boxxy-github-token' },
+      { name: 'gh-read', generation: 'generation-of-gh-read' },
+      { name: 'gh-build', generation: 'generation-of-gh-build' },
+      'codex-chatgpt',
+    ],
+  });
+
   expect(ctx.inputs.get('preview')).toStrictEqual({
     name: 'preview',
     scope: 'manage',
