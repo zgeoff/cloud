@@ -15,6 +15,7 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
       'tag:cloud': ['autogroup:admin', 'tag:cloud'],
       'tag:imp': ['autogroup:admin', 'tag:imp'],
       'tag:cloud-deploy': ['autogroup:admin', 'tag:cloud-deploy'],
+      'tag:cloud-host-switch': ['autogroup:admin', 'tag:cloud-host-switch'],
       'tag:boxxy-deploy': ['autogroup:admin', 'tag:boxxy-deploy'],
     },
     grants: [
@@ -38,6 +39,7 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
       { src: ['tag:cloud-deploy'], dst: ['geoffcloud'], ip: ['tcp:30300'] },
       { src: ['tag:cloud-deploy'], dst: ['imp-geoffcloud'], ip: ['tcp:443'] },
       { src: ['tag:boxxy-deploy'], dst: ['geoffcloud'], ip: ['tcp:30090'] },
+      { src: ['tag:cloud-host-switch'], dst: ['tag:cloud'], ip: ['tcp:22'] },
     ],
     ssh: [
       {
@@ -51,6 +53,12 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
         src: ['autogroup:admin'],
         dst: ['tag:cloud'],
         users: ['autogroup:nonroot', 'root'],
+      },
+      {
+        action: 'accept',
+        src: ['tag:cloud-host-switch'],
+        dst: ['tag:cloud'],
+        users: ['root'],
       },
     ],
   });
@@ -75,6 +83,70 @@ test('it lets tag:cloud-deploy reach only the k3s API, Grafana and impd', () => 
   ]);
 
   expect(sshToDeploy).toStrictEqual([]);
+});
+
+// the switch-host job's runner builds and activates the host's system, so only its tag may ssh to the
+// host, as root, and its grants reach nothing else
+test('it lets only tag:cloud-host-switch ssh to the host, as root, and grants it only that port', () => {
+  const fromSwitch = tailnetPolicy.grants.filter((grant) =>
+    grant.src.includes('tag:cloud-host-switch'),
+  );
+
+  const sshFromTags = tailnetPolicy.ssh.filter((rule) =>
+    rule.src.some((source) => source.startsWith('tag:')),
+  );
+
+  expect({ fromSwitch, sshFromTags }).toStrictEqual({
+    fromSwitch: [{ src: ['tag:cloud-host-switch'], dst: ['tag:cloud'], ip: ['tcp:22'] }],
+    sshFromTags: [
+      {
+        action: 'accept',
+        src: ['tag:cloud-host-switch'],
+        dst: ['tag:cloud'],
+        users: ['root'],
+      },
+    ],
+  });
+});
+
+test('it lets a tag:cloud-host-switch runner reach sshd on the host', () => {
+  const filter = buildStubTailnetFilter(tailnetPolicy);
+
+  expect(
+    filter.canConnect(
+      { ip: '100.64.0.15', roles: [], tags: ['tag:cloud-host-switch'] },
+      { ip: '100.69.47.33', roles: [], tags: ['tag:cloud'] },
+      { proto: 'tcp', port: 22 },
+    ),
+  ).toBe(true);
+});
+
+test.each([
+  ['the k3s API on geoffcloud', { ip: '100.69.47.33', roles: [], tags: ['tag:cloud'] }, 6443],
+  ["nixie's Traefik on geoffcloud", { ip: '100.69.47.33', roles: [], tags: ['tag:cloud'] }, 443],
+  ["imp's node", { ip: '100.75.9.119', roles: [], tags: ['tag:imp'] }, 443],
+] as const)('it refuses a tag:cloud-host-switch runner %s', (_name, destination, port) => {
+  const filter = buildStubTailnetFilter(tailnetPolicy);
+
+  expect(
+    filter.canConnect(
+      { ip: '100.64.0.15', roles: [], tags: ['tag:cloud-host-switch'] },
+      { ip: destination.ip, roles: [...destination.roles], tags: [...destination.tags] },
+      { proto: 'tcp', port },
+    ),
+  ).toBe(false);
+});
+
+test('it refuses a tag:cloud-deploy runner the host over ssh', () => {
+  const filter = buildStubTailnetFilter(tailnetPolicy);
+
+  expect(
+    filter.canConnect(
+      { ip: '100.64.0.13', roles: [], tags: ['tag:cloud-deploy'] },
+      { ip: '100.69.47.33', roles: [], tags: ['tag:cloud'] },
+      { proto: 'tcp', port: 22 },
+    ),
+  ).toBe(false);
 });
 
 // hq's deploy job puts each version on the boxxy server through the server's own NodePort; its

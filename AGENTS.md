@@ -131,13 +131,29 @@ docs/
 
 ## Host switches
 
-- Switch the host with `bun run ops:switch-host`, which runs `scripts/switch-geoffcloud.sh`, from a
+- The `Main` run switches the host after each merge that changes a host input, as the next bullet
+  says. Switch by hand only to clear a held switch, recover a failed one, or roll the host back.
+  Switch by hand with `bun run ops:switch-host`, which runs `scripts/switch-geoffcloud.sh`, from a
   clean checkout of `main`. The script builds a `git archive` snapshot of the commit with
   `nix build --no-link` in a `nixos/nix` container. Only after the build exits 0 does it copy that
   exact store path to the host and activate it. `--build-only` stops after the build.
+- The `switch-host` job of the `Main` workflow switches the host to the revision it applies, before
+  the `release` job, when a commit after `deployed/host` touches a host input
+  (`scripts/host-inputs.txt`). It runs `scripts/switch-geoffcloud.sh --unattended`, which holds the
+  switch when the commits move the imp pin or the disk layout, or change how the host boots or who
+  can reach it, because no agent can put those right. It also holds when the job cannot SSH to the
+  host, or when the host could not alert on a failed activation. A held switch exits 3 and leaves
+  the profile untouched. When the commits cause the hold, every later run holds too, until the owner
+  switches by hand. A hold on the host's state clears on the first run after the owner fixes that
+  state. Every switch activates under a lock on the host, and refuses when the host records another
+  commit than `deployed/host` held at the switch's start. Every switch moves the tag with a lease.
+  When the tag names a commit that `main` does not hold, a switch by hand refuses before its build,
+  because a newer `switch-host` run may have moved the tag. Pull `main` and switch again. See
+  `docs/architecture/deployment/host-switches.md`.
 - Never use `nixos-rebuild build`, because the repo mounts read-only. Never switch by hand after a
   failed build, and never re-evaluate the flake to switch.
-- The script warns, and switches anyway, in each of these cases:
+- The script warns, and switches anyway, in each of these cases, whether you or the `switch-host`
+  job runs it:
   - the commit's atc daemon pin is of another atc major than the running atc gateway's image;
   - the running nixie does not accept the commit's impd major;
   - the commit's impd stores a secret kind its atc daemon pin does not accept;
@@ -145,10 +161,16 @@ docs/
   - the script cannot read what one of those checks compares.
 - Expect downtime if the releases are incompatible or the activation stops or restarts k3s. When a
   compatible gateway or nixie is available, roll it out first to avoid version skew.
-- The script fails the switch when nixie's `/health/ready` does not report every readiness part and
-  dependency ready afterwards (an advisory part never fails it), when impd reports an artifact whose
-  disk file is missing or unreadable, or when the host reserved less of its hugetlb pool than it
-  configures.
+- The script runs these health checks before and after the activation:
+  - nixie's `/health/ready` reports every readiness part and dependency ready (an advisory part
+    never fails it);
+  - impd reports no artifact whose disk file is missing or unreadable;
+  - the host reserved all of the hugetlb pool it configures.
+- When the activation or the checks after it fail, and the checks passed before, the script rolls
+  the host back to the system it ran, checks again, and fails. Its last line ends with the outcome
+  of the rollback. When the checks failed before the switch too, the script rolls nothing back. Then
+  follow [Recover a failed switch](docs/runbooks/host-switches.md#recover-a-failed-switch) for the
+  outcome.
 - Before a switch that changes imp, copy impd's database with
   `bash scripts/copy-impd-db.sh <label>`. It takes a `VACUUM INTO` copy inside imp-host while impd
   runs, and records its integrity check, schema migration and imp version in `COPY-INFO`. Never tar
@@ -164,11 +186,17 @@ docs/
 - The `release` job of the `Main` workflow applies each merged change to a Pulumi input once every
   test job of the run passed on `main`, over whatever the live state holds. See
   `docs/runbooks/prod-apply.md` for its runs. It applies every change, deletes and replacements
-  included, except a change to the tailnet policy, which its guard holds for the owner's review of
-  the diff. It runs no drift check, and its apply reverts a change made by hand to a resource the
-  code declares. Make such a change in code. The host's scheduled drift check reports drift, but it
-  skips every Onidel and Kubernetes resource, so nothing reports a hand change to one of those
-  before the apply reverts it.
+  included, but holds two kinds. Its guard holds a change to the tailnet policy for the owner's
+  review of the diff, and the job holds a change that waits on a host switch, as the next bullet
+  says. It runs no drift check, and its apply reverts a change made by hand to a resource the code
+  declares. Make such a change in code. The host's scheduled drift check reports drift, but it skips
+  every Onidel and Kubernetes resource, so nothing reports a hand change to one of those before the
+  apply reverts it.
+- When the `switch-host` job holds or fails, it fails the run, and GitHub skips `release`, so
+  nothing applies. `release` also holds the run itself, and applies nothing, when `deployed/host`
+  lacks a host input of the revision, so an apply never runs against an older host than the revision
+  needs. Ship a new nixie model profile, its gateway route and its grant in one PR, and `Main`
+  switches the host before it applies them.
 - A change to any VM input but its name, its IPv6 setting and its firewall group, such as a new CPU
   count, fails the apply. Each such change replaces the VM, and the VM sets `protect`.
 - pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. The infra code sets

@@ -7,6 +7,10 @@
 #   when set (so a build of the working tree would see the edit), copies its /src mount to
 #   STUB_BUILD_SAW, then fails with STUB_BUILD_ERROR on stderr and nix's exit 1, or prints
 #   STUB_BUILD_OUT;
+# - a closure size query (`run … path-info -S <path>`) prints the path, a tab and
+#   STUB_CLOSURE_SIZE, the closure's bytes, and 2000000000 when that is unset. The bytes are padded
+#   with spaces to 11 columns, as nix 2.35.2 in the pinned image printed them for the store path of
+#   nix itself ("<path>\t  113762656") on 2026-12-16;
 # - a copy (`run … copy --to ssh://…`) prints nothing, or fails with STUB_COPY_ERROR and
 #   exit 1;
 # - with STUB_DOCKER_PASS=1 and DOCKER_HOST a unix:// socket whose normalised path
@@ -54,6 +58,9 @@ case "$1 $*" in
     cp -R "$src" "$STUB_BUILD_SAW"
     if [ -n "${STUB_BUILD_ERROR:-}" ]; then echo "$STUB_BUILD_ERROR" >&2; exit 1; fi
     printf '%s\n' "$STUB_BUILD_OUT"
+    ;;
+  "run "*" path-info -S "*)
+    printf '%s\t%11s\n' "${*: -1}" "${STUB_CLOSURE_SIZE:-2000000000}"
     ;;
   "run "*" copy --to ssh://"*)
     if [ -n "${STUB_COPY_ERROR:-}" ]; then echo "$STUB_COPY_ERROR" >&2; exit 1; fi

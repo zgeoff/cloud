@@ -1,9 +1,9 @@
 # Operate the atc gateway
 
-Check the guest image and the running gateway before switching the atc daemon on `geoffcloud`.
-Rotate the gateway and daemon copies of the bearer token in one approved window. Run a brokered
-smoke turn after either change. To recover gateway state, choose a snapshot before taking the
-gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.md) and
+Check the guest image and the running gateway after the `Main` run switches the atc daemon on
+`geoffcloud`. Rotate the gateway and daemon copies of the bearer token in one approved window. Run a
+brokered smoke turn after either change. To recover gateway state, choose a snapshot before taking
+the gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.md) and
 [Backup and recovery](../architecture/data/backup-and-recovery.md#cluster-databases-and-uploaded-files).
 
 ## Roll out an atc release
@@ -13,12 +13,14 @@ gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.m
    behind `agent` as `<image_commit>` in
    `git show <image_commit>:images/agent/Dockerfile | grep '^ARG ATC_VERSION='`. Expect the intended
    daemon release.
-2. Agree on a cutover window with the owner before the new gateway goes live because a gateway on a
-   new major version can lose access to the old daemon. In the build pin's `Main` push run, check
-   `store-images` and `pin-atc-gateway-images`. Expect the pull request from
-   `release-check/atc-gateway-images` to pin the intended gateway and backup digests. After you fix
-   a temporary failure, run `gh run rerun <run_id> --failed` on the original push run. Once the pin
-   merges, [check the production apply](./prod-apply.md#the-images-an-apply-ships).
+2. For a new atc major, agree on a cutover window with the owner before you merge the bump, because
+   a gateway and a daemon of different majors can't serve sessions. The bump's `Main` push run
+   switches the host to the new daemon first, and the new gateway goes live only when its pin PR
+   merges. In that run, check `switch-host`, `store-images` and `pin-atc-gateway-images`. Expect the
+   host to run the new daemon pin, and the pull request from `release-check/atc-gateway-images` to
+   pin the intended gateway and backup digests. After you fix a temporary failure, run
+   `gh run rerun <run_id> --failed` on the original push run. Merge the pin in the same window, then
+   [check the production apply](./prod-apply.md#the-images-an-apply-ships).
 3. Check the rollout and every gateway pod's image because old pods can still serve the previous
    protocol.
 
@@ -28,11 +30,11 @@ gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.m
    ```
 
    Confirm that the rollout completed and every pod uses the intended digest. Match each image tag's
-   major version to the pin in `nixos/packages/atc.nix`. Fix a stalled rollout before switching.
+   major version to the pin in `nixos/packages/atc.nix`. Fix a stalled rollout before the smoke
+   turn.
 
-4. A failed switch can leave the new generation active. From a clean checkout of `main` with the
-   intended daemon pin, run `bun run ops:switch-host`. Expect the live checks to pass. If the
-   command fails, follow [Recover a failed switch](./host-switches.md#recover-a-failed-switch). Then
+4. If the `switch-host` job failed, follow
+   [Recover a failed switch](./host-switches.md#recover-a-failed-switch). Then
    [run the smoke turn](#run-a-brokered-smoke-turn). For a release rollout, verify that the guest
    uses atc from the image at the intended version.
 

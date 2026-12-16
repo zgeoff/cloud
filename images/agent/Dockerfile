@@ -186,14 +186,17 @@ RUN echo "node: downloading" \
 # and the default without one. A repo that moves to a version no pin below
 # names adds a pin here. Each sum is bun-linux-x64.zip's line in the release's
 # SHASUMS256.txt.
-ARG BUN_VERSION=1.4.4
-ARG BUN_SHA256=bf8ccbfb2b0b80159e0f9a6d15c55317add8077534dbc6130a3edb52fccb395c
-ARG BUN_OLDER_VERSION=1.4.3
-ARG BUN_OLDER_SHA256=3e730528d89775f03f87f05c06787c4df4099d0a37f3f252e7b829cb23816e18
-ARG BUN_OLDEST_VERSION=1.3.13
-ARG BUN_OLDEST_SHA256=79c0771fa8b92c33aae41e15a0e0d307ea99d0e2f00317c71c6c53237a78e25a
+ARG BUN_VERSION=1.4.5
+ARG BUN_SHA256=94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb
+ARG BUN_OLDER_VERSION=1.4.4
+ARG BUN_OLDER_SHA256=bf8ccbfb2b0b80159e0f9a6d15c55317add8077534dbc6130a3edb52fccb395c
+ARG BUN_OLDEST_VERSION=1.4.3
+ARG BUN_OLDEST_SHA256=3e730528d89775f03f87f05c06787c4df4099d0a37f3f252e7b829cb23816e18
+# slooks still pins 1.3.13
+ARG BUN_LEGACY_VERSION=1.3.13
+ARG BUN_LEGACY_SHA256=79c0771fa8b92c33aae41e15a0e0d307ea99d0e2f00317c71c6c53237a78e25a
 RUN for pin in "$BUN_VERSION $BUN_SHA256" "$BUN_OLDER_VERSION $BUN_OLDER_SHA256" \
-      "$BUN_OLDEST_VERSION $BUN_OLDEST_SHA256"; do \
+      "$BUN_OLDEST_VERSION $BUN_OLDEST_SHA256" "$BUN_LEGACY_VERSION $BUN_LEGACY_SHA256"; do \
       version=${pin% *} sum=${pin#* } \
    && curl -fsSL ${CURL_RETRY} -o /tmp/bun.zip \
         "https://github.com/oven-sh/bun/releases/download/bun-v${version}/bun-linux-x64.zip" \
@@ -297,7 +300,7 @@ RUN curl -fsSL ${CURL_RETRY} -o /tmp/auto-mode.tgz \
 # bump (scripts/release/) writes both and regenerates the lock:
 #   cd images/agent/noslop && bun install --lockfile-only --no-cache
 # bin/noslop runs the CLI on /opt/bun/default, whatever Bun a checkout pins.
-ARG NOSLOP_VERSION=0.4.31
+ARG NOSLOP_VERSION=0.4.32
 COPY noslop/package.json noslop/bun.lock noslop/bunfig.toml /opt/noslop/
 RUN jq -e --arg version "$NOSLOP_VERSION" '.dependencies["@noslop/cli"] == $version'       /opt/noslop/package.json > /dev/null  && cd /opt/noslop  && BUN_INSTALL_CACHE_DIR=/tmp/noslop-cache /opt/bun/default/bun install       --frozen-lockfile --production --ignore-scripts  && rm -rf /tmp/noslop-cache
 COPY bin/noslop /usr/local/bin/noslop

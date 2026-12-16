@@ -424,7 +424,13 @@ images:
 
 # the assistant's computer and its code tool: since nixie 0.122.0 each runs only when its section
 # is here, and the empty sections keep nixie's defaults
-computer: {}
+computer:
+  # the service that answers a CAPTCHA widget in place of a person: the key names the settings
+  # entry that holds it, and without this block a challenge reaches the assistant, which hands
+  # the computer to the user
+  captcha_solver:
+    service: capsolver
+    key: deployment:capsolver
 code: {}
 
 # Google's connections, tools and Gmail arrival source: since nixie 0.123.0 they run only when this

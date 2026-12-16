@@ -130,6 +130,28 @@ CALLS
 CALLS
 }
 
+@test "it prints the path and the named closure size, tab separated, for a closure size query" {
+  setup_test "$tree"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_CLOSURE_SIZE=123456 docker run --rm "$NIX_IMAGE" nix path-info -S /nix/store/x
+
+  refute_stderr
+  printf '/nix/store/x\t     123456\n' | diff - <(printf '%s\n' "$output")
+  diff - "$tree/calls" << CALLS
+["docker","run","--rm","$NIX_IMAGE","nix","path-info","-S","/nix/store/x"]
+CALLS
+}
+
+@test "it prints a closure size of 2 GB when none is named" {
+  setup_test "$tree"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    docker run --rm "$NIX_IMAGE" nix path-info -S /nix/store/x
+
+  printf '/nix/store/x\t 2000000000\n' | diff - <(printf '%s\n' "$output")
+}
+
 @test "it fails a copy with the named error and exit 1" {
   setup_test "$tree"
 

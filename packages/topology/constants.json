@@ -14,6 +14,7 @@
       "boxxyDeploy": "tag:boxxy-deploy",
       "cloud": "tag:cloud",
       "cloudDeploy": "tag:cloud-deploy",
+      "cloudHostSwitch": "tag:cloud-host-switch",
       "imp": "tag:imp"
     },
     "nodes": {
