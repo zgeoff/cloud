@@ -273,9 +273,9 @@ Expect no output.
 
 impd keeps a secret that the Pulumi program drops, so the retired clone token stays in impd as the
 secret `boxxy-github-token`. An apply of the retiring merge removes it from the grantable list of
-the `atc-cloud` token, updating that token in place. Delete the secret only after an apply of the
-merge passes: the `release` job of the merge's `Main` run, or, if that job failed, the `release` job
-of the image pin pull request's run. The delete revokes it from every imp:
+the `atc-cloud` token. Delete the secret only after an apply of the merge passes: the `release` job
+of the merge's `Main` run, or, if that job failed, the `release` job of the image pin pull request's
+run. The delete revokes it from every imp:
 
 ```bash
 bun run ops:host -- 'podman exec imp-host impz secret rm boxxy-github-token'
