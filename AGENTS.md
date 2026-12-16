@@ -131,7 +131,9 @@ docs/
 
 ## Host switches
 
-- Switch the host with `bun run ops:switch-host`, which runs `scripts/switch-geoffcloud.sh`, from a
+- The `Main` run switches the host after each merge that changes a host input, as the next bullet
+  says. Switch by hand only to clear a held switch, recover a failed one, or roll the host back.
+  Switch by hand with `bun run ops:switch-host`, which runs `scripts/switch-geoffcloud.sh`, from a
   clean checkout of `main`. The script builds a `git archive` snapshot of the commit with
   `nix build --no-link` in a `nixos/nix` container. Only after the build exits 0 does it copy that
   exact store path to the host and activate it. `--build-only` stops after the build.
@@ -191,11 +193,10 @@ docs/
   every Onidel and Kubernetes resource, so nothing reports a hand change to one of those before the
   apply reverts it.
 - When the `switch-host` job holds or fails, it fails the run, and GitHub skips `release`, so
-  nothing applies. Once the host-switch identity is set up, `release` also holds the run itself, and
-  applies nothing, when `deployed/host` lacks a host input of the revision, so an apply never runs
-  against an older host than the revision needs. While the identity is not set up, `release` applies
-  as if no host switch existed. Ship a new nixie model profile, its gateway route and its grant in
-  one PR, and `Main` switches the host before it applies them.
+  nothing applies. `release` also holds the run itself, and applies nothing, when `deployed/host`
+  lacks a host input of the revision, so an apply never runs against an older host than the revision
+  needs. Ship a new nixie model profile, its gateway route and its grant in one PR, and `Main`
+  switches the host before it applies them.
 - A change to any VM input but its name, its IPv6 setting and its firewall group, such as a new CPU
   count, fails the apply. Each such change replaces the VM, and the VM sets `protect`.
 - pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. The infra code sets

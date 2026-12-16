@@ -133,11 +133,9 @@ flowchart TD
 
 The job runs in its own GitHub environment, `host-switch`, so its OpenID Connect token has a subject
 that no other job's token matches. It joins the tailnet as `tag:cloud-host-switch`, the only tag the
-tailnet policy lets SSH to the host, and only as root. Until the owner sets up this host-switch
-identity, the job switches nothing and says so in its summary, and `release` applies without waiting
-for a host switch. The job runs only the switch, from the pinned Nix image and the flake lock, and
-no code it fetches at run time. The nixie doctor and every other check stay in `release`, whose
-runner has no SSH access.
+tailnet policy lets SSH to the host, and only as root. The job runs only the switch, from the pinned
+Nix image and the flake lock, and no code it fetches at run time. The nixie doctor and every other
+check stay in `release`, whose runner has no SSH access.
 
 ### What decides a switch
 
@@ -147,9 +145,9 @@ check copies. A test fails when the flake reads a path that the list lacks, and 
 is no input of the `nixos-checks` job in `.github/ci.yml`. The job compares the commit the run
 tested with the commit that `deployed/host` holds. It does nothing when the tag already holds the
 commit. It fails when the tag is no ancestor of the commit, because the owner must say what the host
-runs. A held or failed switch fails the job, and GitHub skips `release`. Once the identity is set
-up, `release` also checks the host itself before the apply, and holds when the host lacks a host
-input of the commit, so an apply never runs against an older host than the commit needs.
+runs. A held or failed switch fails the job, and GitHub skips `release`. `release` also checks the
+host itself before the apply, and holds when the host lacks a host input of the commit, so an apply
+never runs against an older host than the commit needs.
 
 ### What holds a switch
 

@@ -73,13 +73,12 @@ applied revision before moving `deployed/prod`. See
 
 ## Answer a held run
 
-1. The release holds a run for a change to the tailnet policy. Once the host-switch identity is set
-   up, it also holds a run when `deployed/host` lacks a host input of the revision, and its summary
-   says so. For a host hold, follow
-   [Read a held, failed or skipped switch](#read-a-held-failed-or-skipped-switch). For a tailnet
-   policy hold, fetch `main` and the remote tag. Compare the tag with the held revision from the
-   release summary. If the tag points to the held revision or a descendant, go to step 3. If the tag
-   does not cover the held revision, continue to step 2.
+1. The release holds a run for a change to the tailnet policy. It also holds a run when
+   `deployed/host` lacks a host input of the revision, and its summary says so. For a host hold,
+   follow [Read a held, failed or skipped switch](#read-a-held-failed-or-skipped-switch). For a
+   tailnet policy hold, fetch `main` and the remote tag. Compare the tag with the held revision from
+   the release summary. If the tag points to the held revision or a descendant, go to step 3. If the
+   tag does not cover the held revision, continue to step 2.
 2. A held revision can include earlier changes that never reached production. Review the full
    refreshed plan through [Apply by hand](#apply-by-hand). To withdraw the change, revert it through
    a PR and check that push run for any remaining hold. Expect a clean apply and tag move, or a push
@@ -91,9 +90,7 @@ applied revision before moving `deployed/prod`. See
 
 1. Open the `switch-host` job of the `Main` push run, and read its summary. When the run touched no
    host input, or `deployed/host` already holds its commit, the summary says that nothing switched,
-   and `release` goes on. When the summary says the host-switch identity is not set, the job
-   switches nothing until you [set it up](#set-up-the-host-switch-identity), and `release` applies
-   without waiting for a host switch.
+   and `release` goes on.
 2. A held switch fails the job with `held:` and its reason in the log, and posts "The host switch is
    held for a manual switch" to Discord. GitHub skips the `release` job, so nothing applies. Each
    later push checks every commit since `deployed/host` again. When the reason is about the change,
@@ -274,9 +271,8 @@ applied revision before moving `deployed/prod`. See
 
 ## Set up the host-switch identity
 
-Do these in order, so the job never runs before its access exists. Until step 6 sets both
-`TS_SWITCH_CLIENT_ID` and `TS_SWITCH_AUDIENCE`, the `switch-host` job switches nothing, and
-`release` applies a change to a host input without waiting for a host switch.
+Do these in order, so the job never runs before its access exists. Rebuild the identity this way
+after you lose the environment or the Tailscale credential.
 
 1. Get the owner's review of the tailnet policy change that adds `tag:cloud-host-switch`, and
    [apply it by hand](#apply-by-hand), because the release holds a change to the policy. Expect that
@@ -305,7 +301,7 @@ Do these in order, so the job never runs before its access exists. Until step 6 
    The third is the production alert webhook, which the drift check uses too. Set no
    `OP_SERVICE_ACCOUNT_TOKEN` in `host-switch`, because the job reads no 1Password vault.
 6. In `host-switch`, set the `TS_SWITCH_CLIENT_ID` and `TS_SWITCH_AUDIENCE` variables. Expect the
-   job's summary on the next push to stop saying that the identity is not set.
+   next `switch-host` job to join the tailnet.
 7. On the next push that touches a host input, [read the run](#read-a-run). Expect the `switch-host`
    job to switch the host and move `deployed/host`, and `release` to apply after it.
 
