@@ -585,12 +585,6 @@ in
       listen = "${atcDaemonAddress}:${toString atcDaemonPort}";
       tokenFile = "/var/lib/atc-daemon-secrets/gateway-token";
       impTokenFile = "/var/lib/atc-daemon-secrets/imp-token";
-      # atc clones a session's git workspace on this host before the session exists, so the
-      # session's GitHub broker profile does not apply. A private repo's clone and ref lookup use
-      # this token, which is read-only: contents and pull requests read on the boxxy repos.
-      environmentCredentials.ATC_GIT_CLONE_TOKEN = "/var/lib/atc-daemon-secrets/git-clone-token";
-      # atc sends a spawn's clone token only to the hosts listed here; every boxxy repo is on GitHub
-      workspaces.gitCredentials.ATC_GIT_CLONE_TOKEN.hosts = [ "github.com" ];
       targets.geoffcloud = {
         provider = "imp";
         url = impdLoopbackURL;
@@ -632,12 +626,6 @@ in
         };
         github = {
           secret = "github-imp-agents";
-          kind = "github";
-        };
-        # the read-only clone token, with Contents: read and Pull requests: read on the boxxy repos.
-        # No agent selects it: it stays for a rollback to it until boxxy-read has run on github-read
-        github-review = {
-          secret = "boxxy-github-token";
           kind = "github";
         };
         # impd's gh-read GitHub App role, which reads every repo the app is installed on: the
