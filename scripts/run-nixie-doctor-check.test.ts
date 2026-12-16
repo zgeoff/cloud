@@ -247,7 +247,6 @@ test("it runs the pinned release's prod doctor in a container, as nixie-verify w
         '--silent',
         'verify',
         'doctor',
-        '--json',
         '--target',
         'prod',
       ],

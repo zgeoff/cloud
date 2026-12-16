@@ -429,7 +429,7 @@ async function runDoctor(
     return 1;
   }
 
-  const checked = await verify(['doctor', '--json'], 180_000);
+  const checked = await verify(['doctor'], 180_000);
 
   options.printOut(checked.stdout.toString());
 
