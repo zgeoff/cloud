@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildMockATCProfileSecrets } from './build-mock-atc-profile-secrets.ts';
 
-test('it builds the seven secrets that the daemon’s auth profiles name', () => {
+test('it builds the nine secrets that the daemon’s auth profiles name', () => {
   expect(buildMockATCProfileSecrets()).toStrictEqual([
     {
       name: 'claude-setup-token',
@@ -61,10 +61,11 @@ test('it builds the seven secrets that the daemon’s auth profiles name', () =>
       name: 'gh-read',
       kind: 'github-app',
       rules: [
-        { host: 'github.com', header: 'authorization', scheme: 'basic' },
+        { host: 'github.com', header: 'authorization', scheme: 'basic', user: 'x-access-token' },
         { host: 'api.github.com', header: 'authorization', scheme: 'bearer' },
+        { host: 'uploads.github.com', header: 'authorization', scheme: 'bearer' },
       ],
-      env: [],
+      env: ['GH_TOKEN', 'GITHUB_TOKEN'],
       imps: [],
       createdAt: '2026-10-07T12:00:00.000Z',
     },
@@ -72,10 +73,11 @@ test('it builds the seven secrets that the daemon’s auth profiles name', () =>
       name: 'gh-build',
       kind: 'github-app',
       rules: [
-        { host: 'github.com', header: 'authorization', scheme: 'basic' },
+        { host: 'github.com', header: 'authorization', scheme: 'basic', user: 'x-access-token' },
         { host: 'api.github.com', header: 'authorization', scheme: 'bearer' },
+        { host: 'uploads.github.com', header: 'authorization', scheme: 'bearer' },
       ],
-      env: [],
+      env: ['GH_TOKEN', 'GITHUB_TOKEN'],
       imps: [],
       createdAt: '2026-10-07T12:00:00.000Z',
     },

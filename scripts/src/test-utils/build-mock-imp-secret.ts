@@ -5,6 +5,7 @@ export interface MockImpSecret {
     readonly host: string;
     readonly header: string;
     readonly scheme: string;
+    readonly user?: string;
   }[];
   readonly env: readonly string[];
   readonly imps: readonly string[];
