@@ -43,4 +43,10 @@ if [ -n "${CASE:-}" ]; then
   args+=(--filter "$CASE")
 fi
 
+# A git hook, such as lefthook's pre-push, runs with GIT_DIR and the other repository variables set,
+# and they override `git -C`, so a case's git calls on its own repository would write into this
+# one. Clear them, so each case's git reaches only the repositories it names.
+# shellcheck disable=SC2046 # the names are one word each
+unset $(git rev-parse --local-env-vars)
+
 BATS_LIB_PATH="$PWD/node_modules" exec node_modules/.bin/bats "${args[@]}" "${suites[@]}"

@@ -33,10 +33,8 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
    copies to come from the same value.
 3. Start the listener before deploying the pod because Nixie cannot read spend if the pod starts
    first. If the intended unit is installed and stopped, run
-   `bun run ops:host -- 'systemctl start model-gateway' < /dev/null`. For a host change, run
-   `bun run ops:switch-host` from
-   [a clean `main`](../architecture/deployment/host-switches.md#the-commit-it-switches) while
-   compatible pods run. If the data disk is lost,
+   `bun run ops:host -- 'systemctl start model-gateway' < /dev/null`. For a host change, merge it
+   while compatible pods run, and the `Main` run switches the host. If the data disk is lost,
    [recover it](./restore-geoff-cloud.md#recover-the-data-disk). Before deploying the pod,
    [check gateway status](#check-gateway-status) on the host. Then check that Nixie can read status.
 
@@ -60,12 +58,19 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
 1. Follow [the impd secret and grant procedure](./nixie.md#add-nixies-model-secrets-to-impd) because
    a profile can fail at startup if its secret is missing or the token cannot grant the secret.
    Expect the gateway upstream in the secret listing and the new name under the Nixie token.
-2. Put the host route and the client change in one PR. After the merge, the release applies the
-   client change, and the client fails until the host switch adds the route. In an idle window,
-   merge the PR, [watch the apply](./prod-apply.md#read-a-run), then run `bun run ops:switch-host`
-   from [a clean `main`](../architecture/deployment/host-switches.md#the-commit-it-switches). If the
-   switch fails, check the active config before proceeding. In [status](#check-gateway-status),
-   check the route's `provider` under `routes`, and verify any plan login.
+2. In one PR, put the profile in `deploy/nixie/config.yaml`, add its route, and add the grant from
+   step 1. Put an OpenRouter route in `nixos/hosts/geoffcloud/model-routes.json`, and any other
+   route in `nixos/hosts/geoffcloud/configuration.nix` under `services.model-gateway.routes`. Give
+   the route the profile's ID, and give an OpenRouter route the profile's `provider_pin` as its
+   `providerPin`. The `check:model-routes` check fails the PR when a profile with a `provider_pin`
+   has no route in `model-routes.json`, or when a route's `providerPin` differs from its profile's
+   `provider_pin`. The `Main` run switches the host to the merge's commit and then applies the
+   profile, so the profile never reaches nixie before its route. A switch that restarts the gateway
+   interrupts replies in progress for up to 30 seconds, so merge in an idle window. If the switch
+   holds, follow
+   [Read a held, failed or skipped switch](./prod-apply.md#read-a-held-failed-or-skipped-switch).
+   When the run ends, check the route's `provider` under `routes` in
+   [status](#check-gateway-status), and verify any plan login.
 3. [Check the deploy](./nixie.md#check-a-deploy). Verify that Nixie reads spend through the relay
    and the next billable reply increases the route and provider totals.
 
@@ -134,13 +139,13 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
 1. Once Nixie requires the upgraded gateway, you cannot fall back to the old one. Check what both
    Nixie releases accept and read the target release's
    [database rollback rules](https://github.com/zgeoff/nixie/blob/v0.152.0/docs/runbooks/upgrades.md#past-a-declared-break).
-   Keep the client deployment separate when it would otherwise apply before the host switch. On a
-   host-first rollout, expect the running Nixie release to work with the upgraded gateway. If the
-   releases cannot overlap, stop and agree on a maintenance window with the owner.
+   Put the gateway upgrade and the Nixie deployment in separate PRs, gateway first, so the client
+   never deploys before the gateway checks pass. On a host-first rollout, expect the running Nixie
+   release to work with the upgraded gateway. If the releases cannot overlap, stop and agree on a
+   maintenance window with the owner.
 2. The upgraded gateway can migrate the store. While work is idle, back up
-   `/var/lib/model-gateway/store.json` for rollback and preserve its owner and mode. Run
-   `bun run ops:switch-host` from
-   [a clean `main`](../architecture/deployment/host-switches.md#the-commit-it-switches). Expect
+   `/var/lib/model-gateway/store.json` for rollback and preserve its owner and mode. Then merge the
+   upgrade, and [watch the run](./prod-apply.md#read-a-run) switch the host. Expect
    [status](#check-gateway-status) to answer and the running Nixie release to accept the reply. If
    either check fails, decide whether to roll back while the old gateway is still usable.
 3. The new pod can close the rollback window on startup.

@@ -69,6 +69,7 @@
     "write:restore-job": "bun infra/cluster/write-restore-jobs.ts",
     "write:network-policies": "bun infra/shared/write-network-policies.ts && oxfmt nixos/checks/network-policies.json",
     "check:topology": "bun scripts/check-topology.ts && bun scripts/write-exposure-table.ts --check",
+    "check:model-routes": "bun scripts/check-model-routes.ts",
     "docs:exposure": "bun scripts/write-exposure-table.ts",
     "check:sdk": "bash scripts/check-sdk.sh",
     "check:onidel-vendor": "bash scripts/run-nixos-checks.sh onidel-provider-vendor",

@@ -75,6 +75,7 @@ test('it accepts registry ports that equal their constants', () => {
             cloud: 'tag:cloud',
             boxxyDeploy: 'tag:boxxy-deploy',
             cloudDeploy: 'tag:cloud-deploy',
+            cloudHostSwitch: 'tag:cloud-host-switch',
             imp: 'tag:imp',
           },
           nodes: {
@@ -189,6 +190,7 @@ test('it names a git-mirror entry whose address differs from its constant', () =
             cloud: 'tag:cloud',
             boxxyDeploy: 'tag:boxxy-deploy',
             cloudDeploy: 'tag:cloud-deploy',
+            cloudHostSwitch: 'tag:cloud-host-switch',
             imp: 'tag:imp',
           },
           nodes: {
@@ -282,6 +284,7 @@ test('it names every registry port that differs from its constant, and a missing
             cloud: 'tag:cloud',
             boxxyDeploy: 'tag:boxxy-deploy',
             cloudDeploy: 'tag:cloud-deploy',
+            cloudHostSwitch: 'tag:cloud-host-switch',
             imp: 'tag:imp',
           },
           nodes: {

@@ -3,12 +3,15 @@
 # Test for decide-prod-apply.sh: against a real git repository in the case tree, with origin/main
 # and the deployed/prod tag set by each case, it decides whether the commit a main run tested needs
 # the prod apply, writes the decision and the revision to the step output file, says in the step
-# summary when nothing applies, and refuses a commit off main, a missing tag and a tag that has left
+# summary when nothing applies, holds the run while deployed/host lacks a host input of the
+# revision, and refuses a commit off main, a missing tag and a tag that has left
 # main. Each case runs the script under `env -i` with git's global and system config off, and
 # compares its whole stdout, stderr, step output and step summary.
 #
 #   bash scripts/run-bats.sh
 #   CASE='pin bump' bash scripts/run-bats.sh
+
+# shellcheck disable=SC2030,SC2031 # each case sets head in the arrange helper, and reads it in the case
 
 setup_file() {
   load 'src/test-utils/bats/setup'
@@ -40,8 +43,9 @@ setup_test() {
   # no auto maintenance: a commit's detached repack could still write into the repository while
   # bats removes the case tree
   git -C "$tree/repo" config maintenance.auto false
-  # boot data: an empty root commit, so HEAD resolves
+  # boot data: an empty root commit, so HEAD resolves, which the host runs
   git -C "$tree/repo" commit -q --allow-empty -m 'start the history'
+  git -C "$tree/repo" tag deployed/host
 }
 
 # run_script <revision>: the script at <revision>, in the case's repository
@@ -70,6 +74,7 @@ run_script() {
   run -0 diff - "$tree/output" << EOF
 apply=true
 revision=$head
+host_held=false
 EOF
   run -0 diff /dev/null "$tree/summary"
 }
@@ -93,6 +98,7 @@ EOF
   run -0 diff - "$tree/output" << EOF
 apply=false
 revision=$head
+host_held=false
 EOF
   run -0 diff - "$tree/summary" <<< "No commit after deployed/prod at $deployed up to $head changes a Pulumi input, so nothing applied."
 }
@@ -118,6 +124,7 @@ EOF
   run -0 diff - "$tree/output" << EOF
 apply=true
 revision=$revert
+host_held=false
 EOF
 }
 
@@ -136,12 +143,15 @@ EOF
   git -C "$tree/repo" commit -qam 'bump the image pin'
   bump="$(git -C "$tree/repo" rev-parse HEAD)"
   git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
+  # the host already runs the bumped agent
+  git -C "$tree/repo" tag -f deployed/host "$bump" > /dev/null
 
   run_script "$bump"
   assert_success
   run -0 diff - "$tree/output" << EOF
 apply=true
 revision=$bump
+host_held=false
 EOF
 }
 
@@ -166,4 +176,117 @@ EOF
   assert_stderr "fatal: unable to read tree ($tree_id)"
   run -0 diff /dev/null "$tree/output"
   run -0 diff /dev/null "$tree/summary"
+}
+
+# a repository with deployed/prod and deployed/host on the first commit, and a commit after them that
+# changes a Pulumi input and, when <host path> is not empty, that host input too. It sets head.
+arrange_infra_and_host_change() {
+  local host_path="$1"
+  setup_test "$tree"
+  git -C "$tree/repo" tag deployed/prod
+  mkdir "$tree/repo/infra"
+  echo 'export {};' > "$tree/repo/infra/index.ts"
+  if [ -n "$host_path" ]; then
+    mkdir -p "$tree/repo/$(dirname "$host_path")"
+    echo '{ }' > "$tree/repo/$host_path"
+  fi
+  git -C "$tree/repo" add -A
+  git -C "$tree/repo" commit -qm 'change the program'
+  head="$(git -C "$tree/repo" rev-parse HEAD)"
+  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
+}
+
+@test "it holds the run when a host input after deployed host needs a switch first" {
+  local first head
+  arrange_infra_and_host_change nixos/modules/model-gateway.nix
+  first="$(git -C "$tree/repo" rev-parse deployed/host)"
+
+  run_script "$head"
+  assert_success
+  assert_output - << EOF
+::error::deployed/host at $first lacks a host input that $head changes, so the run is held until the host is switched: docs/runbooks/host-switches.md.
+deployed/host at $first lacks a host input that $head changes, so the run is held until the host is switched: docs/runbooks/host-switches.md.
+EOF
+  refute_stderr
+  run -0 diff - "$tree/output" << EOF
+apply=false
+revision=$head
+host_held=true
+EOF
+  run -0 diff - "$tree/summary" <<< "deployed/host at $first lacks a host input that $head changes, so the run is held until the host is switched: docs/runbooks/host-switches.md."
+}
+
+@test "it holds a run that changes no pulumi input while a held switch leaves the host behind" {
+  local first head
+  setup_test "$tree"
+  git -C "$tree/repo" tag deployed/prod
+  first="$(git -C "$tree/repo" rev-parse HEAD)"
+  mkdir -p "$tree/repo/nixos/modules" "$tree/repo/docs"
+  echo '{ }' > "$tree/repo/nixos/modules/model-gateway.nix"
+  git -C "$tree/repo" add -A
+  git -C "$tree/repo" commit -qm 'add a gateway route'
+  echo notes > "$tree/repo/docs/notes.md"
+  git -C "$tree/repo" add -A
+  git -C "$tree/repo" commit -qm 'change the docs'
+  head="$(git -C "$tree/repo" rev-parse HEAD)"
+  git -C "$tree/repo" update-ref refs/remotes/origin/main HEAD
+
+  run_script "$head"
+  assert_success
+  run -0 diff - "$tree/output" << EOF
+apply=false
+revision=$head
+host_held=true
+EOF
+  run -0 grep -c "deployed/host at $first lacks a host input that $head changes" "$tree/summary"
+}
+
+@test "it applies when deployed host already holds the revision with a host input" {
+  local head
+  arrange_infra_and_host_change nixos/modules/model-gateway.nix
+  git -C "$tree/repo" tag -f deployed/host "$head" > /dev/null
+
+  run_script "$head"
+  assert_success
+  refute_output
+  run -0 diff - "$tree/output" << EOF
+apply=true
+revision=$head
+host_held=false
+EOF
+}
+
+@test "it applies when no commit after deployed host touches a host input" {
+  local head
+  arrange_infra_and_host_change ''
+
+  run_script "$head"
+  assert_success
+  refute_output
+  run -0 diff - "$tree/output" << EOF
+apply=true
+revision=$head
+host_held=false
+EOF
+}
+
+@test "it holds the run when deployed host is no ancestor of the revision" {
+  local head side
+  arrange_infra_and_host_change ''
+  git -C "$tree/repo" checkout -q -b side deployed/prod
+  git -C "$tree/repo" commit -q --allow-empty -m 'a commit off the revision'
+  side="$(git -C "$tree/repo" rev-parse HEAD)"
+  git -C "$tree/repo" tag -f deployed/host "$side" > /dev/null
+
+  run_script "$head"
+  assert_success
+  assert_output - << EOF
+::error::deployed/host at $side is not an ancestor of $head, so the host may run something else; the run is held. Switch the host by hand: docs/runbooks/host-switches.md.
+deployed/host at $side is not an ancestor of $head, so the host may run something else; the run is held. Switch the host by hand: docs/runbooks/host-switches.md.
+EOF
+  run -0 diff - "$tree/output" << EOF
+apply=false
+revision=$head
+host_held=true
+EOF
 }

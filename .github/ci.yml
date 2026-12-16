@@ -13,6 +13,7 @@ scripts:
   - deadcode
   - check:pulumi-pins
   - check:topology
+  - check:model-routes
   - check:release-pins
   - check:restore-job
   # the Pulumi CLI, at infra's pin, that the preview test of the port-forward guard runs
@@ -161,3 +162,7 @@ slow-tests:
   # Opens the pull requests that pin the digests the store job pushed: the gateway's, when it
   # pushed them, and the files, pepys and boxxy images' whose own inputs changed.
   pin-atc-gateway-images: always
+
+  # Switches the host before the release on a push. It runs in its own environment, host-switch, so
+  # the lint counts it as a slow test; its own step decides whether the commits touch a host input.
+  switch-host: always

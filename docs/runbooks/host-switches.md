@@ -1,9 +1,24 @@
 # Switch the geoff.cloud host
 
-Switch the host from a clean checkout of `main`. The switch warns and goes on when the cluster runs
-an atc gateway or a nixie that the new host can't speak, or when the activation stops or restarts
-k3s. Expect downtime until the cluster catches up. Copy impd's database before changing imp. See
-[how host switches work](../architecture/deployment/host-switches.md).
+The `Main` workflow switches the host to the revision it applies, then applies Pulumi, so a change
+that touches both ships as one pull request with no step from you. When the change moves the imp pin
+or the disk layout, or changes how the host boots or who can reach it, the workflow holds, and you
+switch the host by hand. Switch by hand from a clean checkout of `main`. Both switches warn and go
+on when the cluster runs an atc gateway or a nixie that the new host can't talk to, or when the
+activation stops or restarts k3s. Expect downtime until the cluster catches up. Copy impd's database
+before changing imp. See [how host switches work](../architecture/deployment/host-switches.md).
+
+## Switch a held change
+
+1. Read the held switch's reason in the `switch-host` job of the `Main` push run, as
+   [Read a held, failed or skipped switch](./prod-apply.md#read-a-held-failed-or-skipped-switch)
+   says. A hold changes neither the host nor `deployed/host`.
+2. Do the step in [Prepare and switch](#prepare-and-switch) that fits the reason. Copy impd's
+   database before an imp change, and get the owner's approval for a snapshot before a change to the
+   disk layout, boot or access.
+3. Run `bun run ops:switch-host` from a clean `main`. Expect the switch to move `deployed/host`, and
+   the next push run to switch nothing and apply the held change. To apply a revision that the held
+   run skipped, run `gh run rerun <run_id> --failed` on its push run.
 
 ## Prepare and switch
 
@@ -26,11 +41,13 @@ To test NixOS on a pushed branch before merging, run
    each [compatibility check](../architecture/deployment/host-switches.md#release-compatibility)
    that fails, and switches anyway.
 
-   When no nixie release accepts both impd majors, merge the nixie bump with the imp bump, and
-   switch the host as soon as the `release` job of the merge's `Main` run starts its apply. The
-   apply waits up to 30 minutes for the new nixie to report ready, and nixie reports ready only once
-   the host runs an impd it accepts. If the apply timed out before the switch, follow the steps for
-   [a failed apply](./prod-apply.md#read-a-run) after the switch.
+   When no nixie release accepts both impd majors, merge the nixie bump with the imp bump. The
+   `switch-host` job of the merge's `Main` run holds the imp pin move, and GitHub skips `release`,
+   so the old nixie keeps running. Switch the host by hand as
+   [Switch a held change](#switch-a-held-change) says, then rerun the run's failed jobs with
+   `gh run rerun <run_id> --failed`. From the switch until the rerun's apply rolls out the new
+   nixie, nixie can't reach impd. The apply waits up to 30 minutes for the new nixie to report
+   ready. If the apply times out, follow the steps for [a failed apply](./prod-apply.md#read-a-run).
 
 4. An imp migration can prevent the previous impd from opening the database. Before an imp change,
    leave the old impd running and run
@@ -54,33 +71,56 @@ To test NixOS on a pushed branch before merging, run
    blocks the plan, wait for the build to finish. If stopping guests fails partway, review a fresh
    plan before resuming.
 
-7. From a clean checkout of `main` at `origin/main`, run `bun run ops:switch-host`. Pass
-   `--stop-ordinary-page-imps` after `--` when step 6 needs it. Expect the live checks to pass and
-   the `deployed/host` tag to move. Read each warning the switch prints. Review any failed units or
-   nixie advisories even when the tag moves. After an imp upgrade,
-   [check the host's agent image build](./agent-image.md#the-hosts-build) for the intended imp-base
-   version.
+7. Wait for any running `switch-host` job to end, because the activation takes the host's switch
+   lock and refuses while another switch holds it. Then, from a clean checkout of `main` at
+   `origin/main`, run `bun run ops:switch-host`. Pass `--stop-ordinary-page-imps` after `--` when
+   step 6 needs it. Expect the live checks to pass and the `deployed/host` tag to move. Read each
+   warning the switch prints. Review any failed units or nixie advisories even when the tag moves.
+   After an imp upgrade, [check the host's agent image build](./agent-image.md#the-hosts-build) for
+   the intended imp-base version.
 
 ## Recover a failed switch
 
-1. Activation can continue after SSH drops, and the boot profile can change before the running
-   system does. Check the journal with
-   `bun run ops:host -- 'journalctl -u switch-geoffcloud -b --no-pager'`. Compare
+1. Read the outcome at the end of the switch's last line, after the failure's reason. When it is
+   `rolled back to <commit>, which passes the checks`, the host runs its previous system again and
+   `deployed/host` never moved. Fix the change, and switch again. Any other outcome leaves the host
+   broken, so go on to step 2. After `no rollback, the checks failed before the switch too`, the
+   host runs the new system. After `which still fails the checks` or
+   `the rollback to <commit> failed`, the host can run either system. Then follow whichever of steps
+   3 to 5 fits.
+2. The host posts a failed activation to the drift check's Discord webhook, even when the runner
+   that started it is gone. Activation can continue after SSH drops, and the boot profile can change
+   before the running system does. Wait for any activation in progress to finish. Check the journal
+   with `bun run ops:host -- 'journalctl -u switch-geoffcloud -b --no-pager'`. Compare
    `/run/current-system` and `/nix/var/nix/profiles/system` with the store path printed by the
    switch. If SSH stays down, use the Onidel console. Identify what is running and what will boot
-   before retrying. Wait for any activation in progress to finish.
+   before retrying.
 
-2. If the new system is running but a live check failed, fix the reported fault and rerun the
-   switch. If the huge page pool is short, get approval for a reboot after checking the boot
-   profile. Expect the pool check to pass on retry. Restoring impd's database discards changes made
-   after the copy. If you need to roll back, follow
+3. If the new system is running after a failed live check, such as after `no rollback`, the host
+   records the switch's commit and `deployed/host` stays behind, so a rerun refuses with exit 70.
+   Fix the reported fault, move the tag to the recorded commit as step 5 says, and rerun the switch.
+   If the huge page pool is short, check the boot profile, then get approval for a reboot. Expect
+   the pool check to pass on retry. Restoring impd's database discards changes made after the copy.
+   If you need to roll back, follow
    [Restore geoff.cloud](./restore-geoff-cloud.md#3-roll-the-host-back-one-generation). Get the
    owner's approval before restoring the database.
 
-3. If only the tag push failed, confirm that the host still runs the verified build and that no
-   other switch is underway. A force push can overwrite the tag from a later switch. Run the push
-   command printed by the switch. Expect `git ls-remote origin refs/tags/deployed/host` to show that
-   commit.
+4. If only the tag push failed, confirm that the host still runs the verified build and that no
+   other switch is underway. Your switch and the workflow's switch each push the tag with a lease on
+   the value they read at the start, so a failed push can mean that a newer switch moved the tag.
+   Check which commit the host records for its running system with
+   `bun run ops:host -- 'tail -n 1 /var/lib/host-build-lag/switches'`. When the host records the
+   switch's commit, run the push command printed by the switch. Expect
+   `git ls-remote origin refs/tags/deployed/host` to show that commit. Otherwise leave the tag on
+   the recorded commit. The printed command is a force push, so it can overwrite the tag from a
+   later switch.
+5. If a switch refused with exit 70, the host records another commit than `deployed/host` held when
+   the switch started. Either another switch ran between that start and the activation, or a runner
+   was lost after an activation and left the tag behind. Compare the host's last recorded commit
+   with the tag as in step 4. Move the tag to the recorded commit when the host runs it. When the
+   host records no commit for its running system and runs the tag's commit, record it with
+   `bun run ops:host -- 'echo "<tag_commit> $(readlink -f /run/current-system)" >> /var/lib/host-build-lag/switches' < /dev/null`.
+   Then switch again, or rerun the failed job.
 
 ## Install impd's tunnel token
 

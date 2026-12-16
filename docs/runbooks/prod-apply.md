@@ -1,11 +1,13 @@
 # Apply changes to production
 
 Preview production changes before merging. The release applies every merged change to a Pulumi
-input, deletes and replacements included, and holds only a change to the tailnet policy. The VM is
-protected, so a change that replaces it fails the apply. If the release holds the apply or the apply
-stops partway, recover from the exact revision you reviewed. When you apply by hand, check for drift
-at the deployed revision before changing production. Check again at the applied revision before
-moving `deployed/prod`. See
+input, deletes and replacements included. It holds a change to the tailnet policy. It also holds a
+change that touches a host input, such as a nixie model's gateway route, until the host runs it. The
+`switch-host` job switches the host first, and when that switch holds or fails, the run skips the
+release. The VM is protected, so a change that replaces it fails the apply. If the release holds the
+apply or the apply stops partway, recover from the exact revision you reviewed. When you apply by
+hand, check for drift at the deployed revision before changing production. Check again at the
+applied revision before moving `deployed/prod`. See
 [Production Pulumi applies](../architecture/deployment/pulumi-applies.md).
 
 ## Preview a change before merging
@@ -40,9 +42,12 @@ moving `deployed/prod`. See
 
 ## Read a run
 
-1. Read the `release` summary in the `Main` push run for the merge. If a later push superseded the
-   run, use the later run that includes the change. Find the revision considered for release and the
-   reason for any skip or hold in the summary. For a completed apply, verify the tag moved.
+1. Read the `switch-host` and `release` jobs in the `Main` push run for the merge. The `switch-host`
+   job switches the host before `release` applies. Read why it skipped, held or failed in its
+   summary, as [Read a held, failed or skipped switch](#read-a-held-failed-or-skipped-switch) says.
+   Read the `release` summary. If a later push superseded the run, use the later run that includes
+   the change. Find the revision considered for release and the reason for any skip or hold in the
+   summary. For a completed apply, verify the tag moved.
 2. If the release held the apply, [answer the held run](#answer-a-held-run). If the release failed,
    read the first error. Check the [lease holder](#find-the-prod-lease-holder) for a lease error or
    [identify the writer](#clear-a-stale-pulumi-lock) for a Pulumi lock error. Identify the last
@@ -68,16 +73,44 @@ moving `deployed/prod`. See
 
 ## Answer a held run
 
-1. The release holds a run only for a change to the tailnet policy. Fetch `main` and the remote tag.
-   Compare the tag with the held revision from the release summary. If the tag points to the held
-   revision or a descendant, go to step 3. If the tag does not cover the held revision, continue to
-   step 2.
+1. The release holds a run for a change to the tailnet policy. It also holds a run when
+   `deployed/host` lacks a host input of the revision, and its summary says so. For a host hold,
+   follow [Read a held, failed or skipped switch](#read-a-held-failed-or-skipped-switch). For a
+   tailnet policy hold, fetch `main` and the remote tag. Compare the tag with the held revision from
+   the release summary. If the tag points to the held revision or a descendant, go to step 3. If the
+   tag does not cover the held revision, continue to step 2.
 2. A held revision can include earlier changes that never reached production. Review the full
    refreshed plan through [Apply by hand](#apply-by-hand). To withdraw the change, revert it through
    a PR and check that push run for any remaining hold. Expect a clean apply and tag move, or a push
    run for the revert.
 3. After the tag covers the held revision, run `gh run rerun <run_id> --failed`. Expect the release
    to skip the apply.
+
+## Read a held, failed or skipped switch
+
+1. Open the `switch-host` job of the `Main` push run, and read its summary. When the run touched no
+   host input, or `deployed/host` already holds its commit, the summary says that nothing switched,
+   and `release` goes on.
+2. A held switch fails the job with `held:` and its reason in the log, and posts "The host switch is
+   held for a manual switch" to Discord. GitHub skips the `release` job, so nothing applies. Each
+   later push checks every commit since `deployed/host` again. When the reason is about the change,
+   such as a moved imp pin or a new kernel, every later push holds until you switch the host by
+   hand. When it is about the host, such as SSH access, the hold clears on the next push after you
+   fix it. Do what the reason names, then
+   [switch the host by hand](./host-switches.md#switch-a-held-change) when the change needs it.
+   Expect the next push run to apply.
+3. A failed switch fails the job and posts "The host switch failed" to Discord, and GitHub skips the
+   `release` job. Read the first error in the job's log. When the activation or the checks after it
+   failed, the job's summary also shows the switch's last line, which ends with the outcome, such as
+   `rolled back to <commit>, which passes the checks`. If the activation unit failed, the host
+   posted its own alert too. Follow
+   [Recover a failed switch](./host-switches.md#recover-a-failed-switch) before you rerun the job
+   with `gh run rerun <run_id> --failed`.
+4. When the job held with "cannot ssh to root@geoffcloud", it has no access to the host yet. Check
+   each step of the [identity set-up](#set-up-the-host-switch-identity), and that the tailnet policy
+   change is applied.
+5. When a run switched the host but did not move `deployed/host`, the tag stays behind the host.
+   Follow step 5 of [Recover a failed switch](./host-switches.md#recover-a-failed-switch).
 
 ## Apply by hand
 
@@ -213,9 +246,9 @@ moving `deployed/prod`. See
    Expect the release job to read `cloud-deploy`.
 3. If production lacks `tag:cloud-deploy` access, get the owner's policy review and
    [apply by hand](#apply-by-hand). Create the Tailscale GitHub OpenID Connect credential for
-   `repo:zgeoff/cloud:environment:release` with Auth Keys write access and only `tag:cloud-deploy`.
-   Set the `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE` variables in `release`. Expect the release
-   runner to reach production over the tailnet.
+   `repo:zgeoff@3013783/cloud@1401220477:environment:release` with Auth Keys write access and only
+   `tag:cloud-deploy`. Set the `TS_DEPLOY_CLIENT_ID` and `TS_DEPLOY_AUDIENCE` variables in
+   `release`. Expect the release runner to reach production over the tailnet.
 4. Install `zgeoff-cloud-deploy-tag` on this repo with Contents and Workflows write access. Set the
    `DEPLOY_TAG_APP_CLIENT_ID` and `DEPLOY_TAG_APP_PRIVATE_KEY` secrets in `release`. If the tag is
    missing, [set it](#set-the-first-deployedprod-tag). Expect the app to advance it on the next
@@ -235,6 +268,45 @@ moving `deployed/prod`. See
 3. To rotate the release service account, replace `OP_SERVICE_ACCOUNT_TOKEN` in `release` with a new
    read-only account's token. Expect a release that needs an apply to read the deploy vault before
    the owner revokes the old account.
+
+## Set up the host-switch identity
+
+Do these in order, so the job never runs before its access exists. Rebuild the identity this way
+after you lose the environment or the Tailscale credential.
+
+1. Get the owner's review of the tailnet policy change that adds `tag:cloud-host-switch`, and
+   [apply it by hand](#apply-by-hand), because the release holds a change to the policy. Expect that
+   tag to be the only one that may SSH to `tag:cloud`, as root, and the `tag:cloud-deploy` tag to
+   have no SSH.
+2. Create the GitHub environment `host-switch`, and restrict it to the branch `main`. No other job
+   uses it. Check the rule with
+   `gh api repos/zgeoff/cloud/environments/host-switch/deployment-branch-policies --jq '[.branch_policies[] | {name,type}]'`.
+   Expect one rule, `{"name":"main","type":"branch"}`.
+3. Create the Tailscale GitHub OpenID Connect credential with Auth Keys write access and only
+   `tag:cloud-host-switch`. Set its subject to
+   `repo:zgeoff@3013783/cloud@1401220477:environment:host-switch`, with the owner and repo IDs that
+   the repo's subjects carry (check them with
+   `gh api repos/zgeoff/cloud/actions/oidc/customization/sub`), and add the claims `ref` =
+   `refs/heads/main`, `event_name` = `push` and `workflow_ref` =
+   `zgeoff/cloud/.github/workflows/main.yml@refs/heads/main`. Expect a token from any other branch,
+   event or workflow to fail the exchange.
+4. [Switch the host by hand](./host-switches.md#prepare-and-switch) once from `main`, so the host
+   runs the unit that alerts on a failed activation. Then run
+   `bun run ops:host -- 'systemctl show -p LoadState switch-geoffcloud-alert.service' < /dev/null`.
+   Expect `LoadState=loaded`. Then check that the alert's credentials file exists, without reading
+   the file. Run
+   `bun run ops:host -- 'test -r /var/lib/tank-cloud/host-secrets/drift-check/credentials && echo present' < /dev/null`,
+   and expect `present`. When the command prints nothing, install the file with
+   `bash scripts/install-drift-check-credentials.sh`. Until both checks pass, the unattended switch
+   holds.
+5. In `host-switch`, set the `DEPLOY_TAG_APP_CLIENT_ID`, `DEPLOY_TAG_APP_PRIVATE_KEY` and
+   `DISCORD_WEBHOOK_URL` secrets. The first two are those of `release`, which move `deployed/host`.
+   The third is the production alert webhook, which the drift check uses too. Set no
+   `OP_SERVICE_ACCOUNT_TOKEN` in `host-switch`, because the job reads no 1Password vault.
+6. In `host-switch`, set the `TS_SWITCH_CLIENT_ID` and `TS_SWITCH_AUDIENCE` variables. Expect the
+   next `switch-host` job to join the tailnet.
+7. On the next push that touches a host input, [read the run](#read-a-run). Expect the `switch-host`
+   job to switch the host and move `deployed/host`, and `release` to apply after it.
 
 ## Rotate the GHCR pull token
 

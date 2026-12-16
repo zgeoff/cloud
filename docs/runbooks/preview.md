@@ -9,8 +9,8 @@ after you close its pull request. See the
 
 ## Enable previews for a repository
 
-1. If the repository is missing from the host's `services.preview.repos`, add it, land the change
-   and [switch the host](./host-switches.md#prepare-and-switch). Ask the owner to
+1. If the repository is missing from the host's `services.preview.repos`, add it and land the
+   change. The `Main` run switches the host. Ask the owner to
    [install the preview GitHub App or update its installation](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app)
    for only the repositories where you want to enable previews. Check that the repository is on the
    host allowlist and in the App installation.

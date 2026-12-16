@@ -71,14 +71,19 @@ const sources: readonly Source[] = [
     ],
   },
 
-  // the Main workflow, whose tailnet tag an action input takes as a literal
+  // the Main workflow, whose tailnet tag an action input takes as a literal: the release job joins
+  // as the deploy identity, and the switch-host job as the switch identity, the only tag that may
+  // ssh to the host
   {
     file: '.github/workflows/main.yml',
     collectCopies: (workflow) =>
       collectTailscaleSteps(findJSONField(workflow, 'jobs')).map((step) => ({
         field: `jobs.${step.job}: tailscale/github-action's tags`,
         actual: step.tags,
-        expected: topology.tailnet.tags.cloudDeploy,
+        expected:
+          step.job === 'switch-host'
+            ? topology.tailnet.tags.cloudHostSwitch
+            : topology.tailnet.tags.cloudDeploy,
       })),
   },
 ];

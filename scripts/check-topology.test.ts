@@ -124,6 +124,70 @@ test("it fails the deploy workflow's tailnet tag when it differs from the consta
   );
 });
 
+test("it passes the switch job's own tailnet tag, and no other job's", async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    join(ctx.root, 'infra', 'Pulumi.prod.yaml'),
+    `config:
+  geoff-cloud:atcGateway:
+    daemons:
+      geoffcloud: { address: 100.69.47.33:8415 }
+      home-pc: { address: 100.67.122.120:8415 }
+`,
+  );
+
+  await writeFile(
+    join(ctx.root, '.github', 'workflows', 'main.yml'),
+    `jobs:
+  release: { steps: [{ uses: tailscale/github-action@d1b6cd2, with: { tags: tag:cloud-deploy } }] }
+  switch-host: { steps: [{ uses: tailscale/github-action@d1b6cd2, with: { tags: tag:cloud-host-switch } }] }
+`,
+  );
+
+  const exitCode = await checkTopology({
+    args: [ctx.root],
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  expect(exitCode).toBe(0);
+  expect(ctx.printErr).not.toHaveBeenCalled();
+});
+
+test('it fails the switch job when it joins with the deploy tag, which may not ssh to the host', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    join(ctx.root, 'infra', 'Pulumi.prod.yaml'),
+    `config:
+  geoff-cloud:atcGateway:
+    daemons:
+      geoffcloud: { address: 100.69.47.33:8415 }
+      home-pc: { address: 100.67.122.120:8415 }
+`,
+  );
+
+  await writeFile(
+    join(ctx.root, '.github', 'workflows', 'main.yml'),
+    `jobs:
+  switch-host: { steps: [{ uses: tailscale/github-action@d1b6cd2, with: { tags: tag:cloud-deploy } }] }
+`,
+  );
+
+  const exitCode = await checkTopology({
+    args: [ctx.root],
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  expect(exitCode).toBe(1);
+
+  expect(ctx.printErr).toHaveBeenCalledExactlyOnceWith(
+    'check-topology: .github/workflows/main.yml: jobs.switch-host: tailscale/github-action\'s tags is "tag:cloud-deploy", but packages/topology gives "tag:cloud-host-switch"\n',
+  );
+});
+
 test('it fails a file it cannot read before it compares any copy', async () => {
   const ctx = await setupTest();
 

@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # create_stub_nixos_ssh <bin>: writes <bin>/ssh, a stand-in for ssh to the NixOS host that
 # switch-geoffcloud.sh switches. It logs each call's argv as a JSON line to STUB_LOG and
-# answers the twelve remote commands the switch runs:
+# answers the remote commands the switch runs:
 #
 # - the kubectl query for the atc gateway pods' images: prints STUB_GATEWAY_IMAGES (images
 #   separated by spaces, as jsonpath joins an `[*]` list) with no newline, as kubectl's jsonpath
@@ -14,20 +14,51 @@
 #   from the second query on STUB_NIXIE_LATER_IMAGES instead, when that is set;
 # - the kubectl exec into nixie-0 that runs nixie health: prints line <n> of STUB_NIXIE_REPORTS
 #   for the n-th call, and its last line for every call after, each a report body as nixie's
-#   server sends it, and exits 1 with kubectl's message for a report whose status is not ready. With STUB_NIXIE_REPORTS unset, it fails as kubectl does for
-#   a pod that does not exist: "Error from server (NotFound): pods "nixie-0" not found" on
-#   stderr and exit 1;
+#   server sends it, and exits 1 with kubectl's message for a report whose status is not ready.
+#   With STUB_NIXIE_REPORTS unset, it fails as kubectl does for a pod that does not exist: "Error
+#   from server (NotFound): pods "nixie-0" not found" on stderr and exit 1. While the host runs
+#   STUB_BROKEN_SYSTEM, the system the last activation named, it prints a report whose imp_host
+#   part is not ready instead, as a system nixie cannot start on would;
 # - switch-to-configuration dry-activate: prints STUB_DRY_ACTIVATE, the lines of the units it
 #   would stop, reload, restart and start, on stderr, and "would activate the configuration..."
 #   when that is unset, the one line a dry-activate with no unit to change prints, then exits 0;
 #   or with STUB_DRY_ACTIVATE_LOCKED fails as switch-to-configuration-ng does while another
 #   switch holds its lock: "Could not acquire lock" on stderr and exit 11;
-# - the profile set, the switch record and switch-to-configuration: prints nothing, or with
-#   STUB_ACTIVATE_FAILED_UNITS (unit names separated by spaces) fails as
-#   switch-to-configuration-ng does when units failed: "warning: the following units
-#   failed: <units>" on stderr, the units sorted by their lower-case names and joined with
-#   ", "; then STUB_ACTIVATE_STATUS, the `systemctl status` text of those units, on stdout,
-#   when set; then exit 4, which systemd-run --wait --pipe passes back;
+# - the activation, the systemd-run of host/activate-system.sh under the unit switch-geoffcloud,
+#   whose script arrives on stdin and is saved to STUB_LOG with ".activate" appended. The unit
+#   writes to the host's journal, and the session prints the unit's journal lines on stderr, so
+#   every line below is on stderr. It prints nothing, or with STUB_ACTIVATE_REFUSED (the exit
+#   status, 70 for a stale record and 75 for a held lock) fails as that script does, with its
+#   "refused: …" line, or with STUB_ACTIVATE_FAILED_UNITS (unit names separated by spaces) fails
+#   as switch-to-configuration-ng does when units failed: "warning: the following units failed:
+#   <units>", the units sorted by their lower-case names and joined with ", "; then
+#   STUB_ACTIVATE_STATUS, the `systemctl status` text of those units, when set; then exit 4, which
+#   systemd-run --wait passes back. Those three apply to the activation of the system in the first
+#   argument. The rollback, `activate-system --roll-back <failed system> <failed commit>`, switches
+#   to STUB_PREVIOUS, the system the host recorded as running before the switch, and
+#   /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev when that is
+#   unset; it fails the same way with STUB_ROLLBACK_REFUSED and STUB_ROLLBACK_FAILED_UNITS. Each
+#   activation that gets as far as switch-to-configuration writes its system to STUB_LOG with
+#   ".system" appended, the system the host then runs. With STUB_ACTIVATE_MOVES_TAG ("<bare repository> <commit>") it
+#   first points that repository's deployed/host tag at the commit, as a switch-host run that
+#   finished meanwhile would;
+# - the query of the switch alert unit, `systemctl show -p LoadState --value
+#   switch-geoffcloud-alert.service`, then the line the query's own shell prints for the file that
+#   the unit's ConditionPathExists names: prints STUB_ALERT_LOAD_STATE, and `loaded` when that is
+#   unset (systemd prints `not-found` for a unit with no file), then `unreadable none` for a unit
+#   that is not loaded, as `systemctl cat` prints nothing then, `unreadable <file>` with
+#   STUB_ALERT_CREDENTIALS_MISSING, and `readable <file>` otherwise, for the drift check's
+#   credentials file that nixos/hosts/geoffcloud/configuration.nix names;
+# - `bash -s -- <system>`, host/read-system-manifest.sh on stdin: prints the file that
+#   STUB_MANIFEST_RUNNING names for /run/current-system and STUB_MANIFEST_NEW for a store path,
+#   and one default manifest for either when it is unset, or with STUB_MANIFEST_FAILED fails as
+#   the script does for a path that is no system: "read-system-manifest: no NixOS system at
+#   '<path>'" on stderr and exit 1;
+# - `true`, the access check of check-switch-access.sh: prints nothing, or with
+#   STUB_ACCESS_DENIED fails as OpenSSH does for a host that refuses the key:
+#   "<destination>: Permission denied (publickey)." on stderr and exit 255, the form of the fatal
+#   that OpenSSH's sshconnect2.c prints, "%s@%s: Permission denied (%s).", with the host's name;
+#   not run against a real sshd;
 # - `readlink /run/current-system`: prints STUB_CURRENT, or with STUB_SSH_DROP_AT_READLINK
 #   drops the connection as OpenSSH reports a closed session (exit 255);
 # - `systemctl --failed --no-legend --plain`: prints STUB_FAILED_UNITS, or with
@@ -129,6 +160,11 @@ case "${*:4}" in
     fi
     ;;
   "k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health")
+    if [ -n "${STUB_BROKEN_SYSTEM:-}" ] && [ "$(cat "$STUB_LOG.system" 2> /dev/null)" = "$STUB_BROKEN_SYSTEM" ]; then
+      echo '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}'
+      echo 'command terminated with exit code 1' >&2
+      exit 1
+    fi
     if [ -z "${STUB_NIXIE_REPORTS+set}" ]; then
       echo 'Error from server (NotFound): pods "nixie-0" not found' >&2
       exit 1
@@ -150,14 +186,77 @@ case "${*:4}" in
     fi
     printf '%s\n' "${STUB_DRY_ACTIVATE:-would activate the configuration...}" >&2
     ;;
-  "nix-env -p /nix/var/nix/profiles/system --set "*"/bin/switch-to-configuration' switch")
-    if [ -n "${STUB_ACTIVATE_FAILED_UNITS:-}" ]; then
-      read -ra failed <<< "$STUB_ACTIVATE_FAILED_UNITS"
+  'script="$(cat)"; since="$(date +%s)"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH '*'--unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c "$script" activate-system '*)
+    cat > "$STUB_LOG.activate"
+    arguments="${*:4}"
+    arguments="${arguments#*activate-system }"
+    read -ra arguments <<< "${arguments%%;*}"
+    system="${arguments[0]}"
+    if [ "$system" = --roll-back ]; then
+      system="${STUB_PREVIOUS:-/nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev}"
+      refused="${STUB_ROLLBACK_REFUSED:-}"
+      failed_units="${STUB_ROLLBACK_FAILED_UNITS:-}"
+    else
+      refused="${STUB_ACTIVATE_REFUSED:-}"
+      failed_units="${STUB_ACTIVATE_FAILED_UNITS:-}"
+    fi
+    if [ -n "${STUB_ACTIVATE_MOVES_TAG:-}" ]; then
+      read -r tag_repo tag_commit <<< "$STUB_ACTIVATE_MOVES_TAG"
+      git --git-dir="$tag_repo" update-ref refs/tags/deployed/host "$tag_commit"
+    fi
+    if [ -n "$refused" ]; then
+      echo "refused: the host rejected the switch" >&2
+      exit "$refused"
+    fi
+    printf '%s\n' "$system" > "$STUB_LOG.system"
+    if [ -n "$failed_units" ]; then
+      read -ra failed <<< "$failed_units"
       sorted="$(for unit in "${failed[@]}"; do printf '%s\t%s\n' "${unit,,}" "$unit"; done |
         LC_ALL=C sort -s -t $'\t' -k1,1 | cut -f2 | paste -sd, - | sed 's/,/, /g')"
       echo "warning: the following units failed: $sorted" >&2
-      if [ -n "${STUB_ACTIVATE_STATUS:-}" ]; then printf '%s\n' "$STUB_ACTIVATE_STATUS"; fi
+      if [ -n "${STUB_ACTIVATE_STATUS:-}" ]; then printf '%s\n' "$STUB_ACTIVATE_STATUS" >&2; fi
       exit 4
+    fi
+    ;;
+  'systemctl show -p LoadState --value switch-geoffcloud-alert.service; credentials="$(systemctl cat switch-geoffcloud-alert.service 2> /dev/null | sed -n "s/^ConditionPathExists=//p" | tail -n 1)"; '*)
+    state="${STUB_ALERT_LOAD_STATE:-loaded}"
+    credentials=/var/lib/tank-cloud/host-secrets/drift-check/credentials
+    printf '%s\n' "$state"
+    if [ "$state" != loaded ]; then
+      echo 'unreadable none'
+    elif [ -n "${STUB_ALERT_CREDENTIALS_MISSING:-}" ]; then
+      echo "unreadable $credentials"
+    else
+      echo "readable $credentials"
+    fi
+    ;;
+  "bash -s -- /run/current-system"|"bash -s -- '/nix/store/"*"'")
+    cat > /dev/null
+    if [ -n "${STUB_MANIFEST_FAILED:-}" ]; then
+      system="${4##* }"
+      echo "read-system-manifest: no NixOS system at '${system//\'/}'" >&2
+      exit 1
+    fi
+    if [ "${*:4}" = "bash -s -- /run/current-system" ]; then manifest="${STUB_MANIFEST_RUNNING:-}"; else manifest="${STUB_MANIFEST_NEW:-}"; fi
+    if [ -n "$manifest" ]; then
+      cat "$manifest"
+    else
+      cat << 'MANIFEST'
+kernel /nix/store/kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk-linux-6.18/bzImage
+initrd /nix/store/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii-initrd/initrd
+kernel-params init=/nix/store/system/init console=ttyS0
+bootloader /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-install-systemd-boot.sh
+file fstab 5555555555555555555555555555555555555555555555555555555555555555
+unit sshd.service 2222222222222222222222222222222222222222222222222222222222222222
+unit tailscaled.service 3333333333333333333333333333333333333333333333333333333333333333
+unit nftables.service 4444444444444444444444444444444444444444444444444444444444444444
+MANIFEST
+    fi
+    ;;
+  "true")
+    if [ -n "${STUB_ACCESS_DENIED:-}" ]; then
+      echo "$3: Permission denied (publickey)." >&2
+      exit 255
     fi
     ;;
   "readlink /run/current-system")

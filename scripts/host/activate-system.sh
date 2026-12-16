@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Activates a copied NixOS system on the host, or rolls a failed one back, under the lock that every
+# switch goes through. The switch sends it on ssh's stdin and runs it as the transient unit
+# switch-geoffcloud, so it survives a dropped ssh session (scripts/switch-geoffcloud.sh):
+#
+#   bash activate-system.sh <system> <commit> [<expected commit>]
+#   bash activate-system.sh --roll-back <failed system> <failed commit>
+#
+# Under an exclusive lock on $LOCK_FILE, which no second switch takes while one runs, an activation:
+#
+# 1. refuses (exit 70) when <expected commit> is given and the host records another commit for its
+#    running system than that. $STATE_DIR/switches holds one "<commit> <store path>" line per
+#    switch, and the last line that names the running system's path holds its commit. A switch
+#    passes the commit that deployed/host held when it started, so a run for an older commit never
+#    replaces the system of a newer switch, whoever ran it, and a host that records nothing for its
+#    running system refuses too;
+# 2. writes "<commit> <store path>" of the running system to $STATE_DIR/previous, the system a
+#    rollback returns to, with "unknown" when the host records no commit for it;
+# 3. points the system profile at <system>, so a boot after a failed activation still picks it;
+# 4. records "<commit> <system>" in $STATE_DIR/switches, which the host's build lag check reads
+#    (nixos/modules/host-build-lag.sh), because the store path does not hold the commit;
+# 5. runs the system's switch-to-configuration switch, with the lock's descriptor closed so no unit
+#    that the activation starts keeps the lock.
+#
+# A rollback refuses (exit 70) unless the last line of $STATE_DIR/switches is the failed switch's
+# own, so it never undoes a later switch, and fails (exit 1) when $STATE_DIR/previous names no
+# system. It then points the profile back at the previous system, records it, and switches to it.
+# It reads neither the running system nor the profile, so it works after an activation that failed
+# partway, such as in the boot loader's install.
+#
+# It exits 75 without waiting when another switch holds the lock, and with the failure's status
+# when a step fails. A failed run alerts from the host (nixos/modules/switch-alert.nix). With no
+# expected commit, as when origin has no deployed/host tag, step 1 is skipped. A wrong argument
+# count is a usage error (exit 2).
+#
+# Inputs, set by the unit's environment or the defaults: STATE_DIR (/var/lib/host-build-lag),
+# LOCK_FILE (/run/lock/switch-geoffcloud.lock), PROFILE (/nix/var/nix/profiles/system) and
+# CURRENT_SYSTEM (/run/current-system).
+set -euo pipefail
+
+usage="usage: activate-system.sh <system> <commit> [<expected commit>] | --roll-back <failed system> <failed commit>"
+roll_back=
+if [ "${1:-}" = --roll-back ]; then
+  roll_back=1
+  shift
+  if [ "$#" != 2 ]; then
+    echo "$usage" >&2
+    exit 2
+  fi
+elif [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
+  echo "$usage" >&2
+  exit 2
+fi
+system="$1"
+commit="$2"
+expected="${3:-}"
+state_dir="${STATE_DIR:-/var/lib/host-build-lag}"
+lock_file="${LOCK_FILE:-/run/lock/switch-geoffcloud.lock}"
+profile="${PROFILE:-/nix/var/nix/profiles/system}"
+current_system="${CURRENT_SYSTEM:-/run/current-system}"
+
+mkdir -p "$(dirname "$lock_file")" "$state_dir"
+exec 9> "$lock_file"
+if ! flock -n 9; then
+  echo "refused: another switch holds $lock_file" >&2
+  exit 75
+fi
+
+# switch_to <system> <commit>: steps 3 to 5
+switch_to() {
+  nix-env -p "$profile" --set "$1"
+  echo "$2 $1" >> "$state_dir/switches"
+  "$1/bin/switch-to-configuration" switch 9>&-
+}
+
+if [ -n "$roll_back" ]; then
+  last=""
+  if [ -f "$state_dir/switches" ]; then last="$(tail -n 1 "$state_dir/switches")"; fi
+  if [ "$last" != "$commit $system" ]; then
+    echo "refused: the host's last switch is '${last:-none}', not the failed $commit $system, so a later switch ran" >&2
+    exit 70
+  fi
+  previous=""
+  if [ -f "$state_dir/previous" ]; then previous="$(cat "$state_dir/previous")"; fi
+  read -r previous_commit previous_system <<< "$previous" || true
+  if [ -z "${previous_system:-}" ] || [ ! -d "$previous_system" ]; then
+    echo "the host names no previous system to roll back to (${previous:-none})" >&2
+    exit 1
+  fi
+  switch_to "$previous_system" "$previous_commit"
+  exit 0
+fi
+
+running="$(readlink -f "$current_system")"
+recorded=""
+if [ -f "$state_dir/switches" ]; then
+  recorded="$(while read -r line_commit line_path; do
+    if [ "$line_path" = "$running" ]; then echo "$line_commit"; fi
+  done < "$state_dir/switches" | tail -n 1)"
+fi
+if [ -n "$expected" ] && [ "$recorded" != "$expected" ]; then
+  echo "refused: the host records ${recorded:-no commit} for its running system $running, but deployed/host held $expected when this switch started; a newer switch ran, or the tag is stale" >&2
+  exit 70
+fi
+
+echo "${recorded:-unknown} $running" > "$state_dir/previous"
+switch_to "$system" "$commit"
