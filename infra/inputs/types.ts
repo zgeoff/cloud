@@ -302,11 +302,22 @@ export type ImpdSecretName =
   | 'op-connect'
   | 'preview-model-counted'
   | 'github-imp-agents'
-  | 'linear-imp-agents';
+  | 'linear-imp-agents'
+  | 'gh-read'
+  | 'gh-build';
 
 export interface ImpdInputs {
   // a host-wide manage token for impd's API, which the provider refuses for any narrower token
   readonly token: Output<string>;
 
   readonly secretValues: Readonly<Record<ImpdSecretName, Output<string>>>;
+
+  // the zgeoff-agents GitHub App's IDs, which the github-app secrets bind to; plain, so a preview
+  // shows each binding
+  readonly githubApp: GithubAppIDs;
+}
+
+export interface GithubAppIDs {
+  readonly clientID: string;
+  readonly installationID: string;
 }

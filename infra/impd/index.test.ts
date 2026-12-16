@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { output, runtime } from '@pulumi/pulumi';
 import { z } from 'zod';
+import { buildMockGithubAppKey } from '../src/test-utils/build-mock-github-app-key.ts';
 import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { createImpd } from './index.ts';
 
@@ -63,7 +64,7 @@ async function setupTest() {
   return { registrations, inputs, createImpd, identityDocument };
 }
 
-test('it adopts each secret and token by its name in impd, and creates the imp door secret, through the impd provider', async () => {
+test('it adopts each secret and token by its name in impd, and creates the imp door secret and both GitHub App role secrets, through the impd provider', async () => {
   const ctx = await setupTest();
 
   const impd = ctx.createImpd({
@@ -76,7 +77,10 @@ test('it adopts each secret and token by its name in impd, and creates the imp d
       'preview-model-counted': output('sk-ant-model-credential-for-tests'),
       'github-imp-agents': output('ghp_agents0token0for0tests'),
       'linear-imp-agents': output('lin_api_agents_token_for_tests'),
+      'gh-read': output(buildMockGithubAppKey()),
+      'gh-build': output(buildMockGithubAppKey()),
     },
+    githubApp: { clientID: 'Iv23liOrchardApp', installationID: '81234567' },
   });
 
   await Promise.all(impd.tokens.map((token) => resolveOutput(token.id)));
@@ -95,6 +99,8 @@ test('it adopts each secret and token by its name in impd, and creates the imp d
     'preview-model-counted': { type: 'impz:index:Secret', id: 'preview-model-counted', provider },
     'github-imp-agents': { type: 'impz:index:Secret', id: 'github-imp-agents', provider },
     'linear-imp-agents': { type: 'impz:index:Secret', id: 'linear-imp-agents', provider },
+    'gh-read': { type: 'impz:index:Secret', id: '', provider },
+    'gh-build': { type: 'impz:index:Secret', id: '', provider },
     'atc-cloud': { type: 'impz:index:Token', id: 'atc-cloud', provider },
     nixie: { type: 'impz:index:Token', id: 'nixie', provider },
     preview: { type: 'impz:index:Token', id: 'preview', provider },
@@ -115,7 +121,10 @@ test("it points each token's grantable entry at the ref of the secret it names",
       'preview-model-counted': output('sk-ant-model-credential-for-tests'),
       'github-imp-agents': output('ghp_agents0token0for0tests'),
       'linear-imp-agents': output('lin_api_agents_token_for_tests'),
+      'gh-read': output(buildMockGithubAppKey()),
+      'gh-build': output(buildMockGithubAppKey()),
     },
+    githubApp: { clientID: 'Iv23liOrchardApp', installationID: '81234567' },
   });
 
   await Promise.all(impd.tokens.map((token) => resolveOutput(token.id)));
@@ -144,7 +153,10 @@ test("it returns impd's trust document as JSON in the shape that impz identity j
       'preview-model-counted': output('sk-ant-model-credential-for-tests'),
       'github-imp-agents': output('ghp_agents0token0for0tests'),
       'linear-imp-agents': output('lin_api_agents_token_for_tests'),
+      'gh-read': output(buildMockGithubAppKey()),
+      'gh-build': output(buildMockGithubAppKey()),
     },
+    githubApp: { clientID: 'Iv23liOrchardApp', installationID: '81234567' },
   });
 
   const text = await resolveOutput(impd.identityTrustDocument);
