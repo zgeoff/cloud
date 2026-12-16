@@ -61,13 +61,14 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
    a profile can fail at startup if its secret is missing or the token cannot grant the secret.
    Expect the gateway upstream in the secret listing and the new name under the Nixie token.
 2. Put the profile in `deploy/nixie/config.yaml`, its route in
-   `nixos/hosts/geoffcloud/configuration.nix` under `services.model-gateway.routes`, and the grant
-   from step 1 in one PR. Give the route the profile's ID, and set its `providerPin` to the
-   profile's `provider_pin`. The `check:model-routes` check fails the PR when a profile has no route
-   or a pin differs. After the merge, the `Main` run switches the host to the merge's commit and
-   then applies the profile, so the profile never reaches nixie before its route. A switch that
-   restarts the gateway interrupts replies in progress for up to 30 seconds, so merge in an idle
-   window. If the switch holds, follow
+   `nixos/hosts/geoffcloud/model-routes.json` for an OpenRouter route, or
+   `nixos/hosts/geoffcloud/configuration.nix` under `services.model-gateway.routes` for any other,
+   and the grant from step 1 in one PR. Give the route the profile's ID, and give an OpenRouter
+   route the profile's `provider_pin` as its `providerPin`. The `check:model-routes` check fails the
+   PR when a profile has no route or a pin differs. After the merge, the `Main` run switches the
+   host to the merge's commit and then applies the profile, so the profile never reaches nixie
+   before its route. A switch that restarts the gateway interrupts replies in progress for up to 30
+   seconds, so merge in an idle window. If the switch holds, follow
    [Read a held, failed or skipped switch](./prod-apply.md#read-a-held-failed-or-skipped-switch).
    When the run ends, check the route's `provider` under `routes` in
    [status](#check-gateway-status), and verify any plan login.

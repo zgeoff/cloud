@@ -138,18 +138,18 @@ docs/
 - The `switch-host` job of the `Main` workflow switches the host to the revision it applies, before
   the `release` job, when a commit after `deployed/host` touches a host input
   (`scripts/host-inputs.txt`). It runs `scripts/switch-geoffcloud.sh --unattended`, which holds the
-  switch when it could take nixie down, change boot, mounts or access, or move the imp pin, or when
-  it needs the owner's judgement. A held switch exits 3 and leaves the profile untouched. When the
-  hold is on what the commits change, every later run holds too, until the owner switches by hand.
-  Every switch activates under a lock on the host, and refuses when the host records another commit
-  than `deployed/host` held at the switch's start. Every switch moves the tag with a lease. When the
-  tag names a commit that `main` does not hold, a switch by hand refuses before its build, because a
-  newer `switch-host` run may have moved the tag. Pull `main` and switch again. See
-  `docs/architecture/deployment/host-switches.md`.
+  switch only when it moves the imp pin or the disk layout, or changes how the host boots or who can
+  reach it, because no agent can put those right. A held switch exits 3 and leaves the profile
+  untouched. When the hold is on what the commits change, every later run holds too, until the owner
+  switches by hand. Every switch activates under a lock on the host, and refuses when the host
+  records another commit than `deployed/host` held at the switch's start. Every switch moves the tag
+  with a lease. When the tag names a commit that `main` does not hold, a switch by hand refuses
+  before its build, because a newer `switch-host` run may have moved the tag. Pull `main` and switch
+  again. See `docs/architecture/deployment/host-switches.md`.
 - Never use `nixos-rebuild build`, because the repo mounts read-only. Never switch by hand after a
   failed build, and never re-evaluate the flake to switch.
-- When you switch by hand, the script warns, and switches anyway, in each of these cases. The
-  `switch-host` job holds in each of them.
+- The script warns, and switches anyway, in each of these cases, whether you or the `switch-host`
+  job runs it:
   - the commit's atc daemon pin is of another atc major than the running atc gateway's image;
   - the running nixie does not accept the commit's impd major;
   - the commit's impd stores a secret kind its atc daemon pin does not accept;
@@ -157,10 +157,13 @@ docs/
   - the script cannot read what one of those checks compares.
 - Expect downtime if the releases are incompatible or the activation stops or restarts k3s. When a
   compatible gateway or nixie is available, roll it out first to avoid version skew.
-- The script fails the switch when nixie's `/health/ready` does not report every readiness part and
-  dependency ready afterwards (an advisory part never fails it), when impd reports an artifact whose
-  disk file is missing or unreadable, or when the host reserved less of its hugetlb pool than it
-  configures.
+- The script runs the health checks before and after the activation: nixie's `/health/ready` reports
+  every readiness part and dependency ready (an advisory part never fails it), impd reports no
+  artifact whose disk file is missing or unreadable, and the host reserved all of the hugetlb pool
+  it configures. When the activation or the checks after it fail, and the checks passed before, the
+  script rolls the host back to the system it ran, checks again, and fails with a line that says
+  whether the rollback passes the checks. When the checks failed before the switch too, it rolls
+  nothing back.
 - Before a switch that changes imp, copy impd's database with
   `bash scripts/copy-impd-db.sh <label>`. It takes a `VACUUM INTO` copy inside imp-host while impd
   runs, and records its integrity check, schema migration and imp version in `COPY-INFO`. Never tar

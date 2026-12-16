@@ -14,8 +14,8 @@
 #   nixos/hosts/geoffcloud/disko.nix, nixos/modules/tank-cloud.nix and
 #   nixos/modules/imp-dataset-key.nix.
 #
-# The huge page pool, which needs a guest stop plan, and the kernel and the access files, which need
-# a snapshot, show only in the built system, so compare-system-manifests.sh holds those.
+# The kernel, the mounts and the access files show only in the built system, so
+# switch-geoffcloud.sh holds those by comparing host/read-system-manifest.sh on both systems.
 #
 # It exits 0 and prints nothing when none of them changed. It exits 3 and prints "held: <why>" on
 # stderr for each that did, and when git cannot read a commit it compares. Anything else is a usage

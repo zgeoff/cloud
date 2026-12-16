@@ -98,18 +98,20 @@ applied revision before moving `deployed/prod`. See
    held for a manual switch" to Discord. GitHub skips the `release` job, so nothing applies. Each
    later push checks every commit since `deployed/host` again. A reason about the change, such as a
    moved imp pin or a new kernel, holds every later push until you switch the host by hand. A reason
-   about the host, such as free space or SSH access, clears on the next push after you fix it. Do
-   what the reason names, then [switch the host by hand](./host-switches.md#switch-a-held-change)
-   when the change needs it. Expect the next push run to apply.
+   about the host, such as SSH access, clears on the next push after you fix it. Do what the reason
+   names, then [switch the host by hand](./host-switches.md#switch-a-held-change) when the change
+   needs it. Expect the next push run to apply.
 3. A failed switch fails the job, skips the `release` job, and posts "The host switch failed" to
-   Discord. Read the first error in the job. If the activation unit failed, the host posted its own
-   alert too. Follow [Recover a failed switch](./host-switches.md#recover-a-failed-switch) before
-   you rerun the job with `gh run rerun <run_id> --failed`.
+   Discord. Read the job's summary, which gives the switch's last line, such as
+   `rolled back to <commit>, which passes the checks`. If the activation unit failed, the host
+   posted its own alert too. Follow
+   [Recover a failed switch](./host-switches.md#recover-a-failed-switch) before you rerun the job
+   with `gh run rerun <run_id> --failed`.
 4. When the job held with "cannot ssh to root@geoffcloud", it has no access to the host yet. Check
    each step of the [identity set-up](#set-up-the-host-switch-identity), and that the tailnet policy
    change is applied.
 5. When a run moved the system but failed to move `deployed/host`, the tag stays behind the host.
-   Follow step 4 of [Recover a failed switch](./host-switches.md#recover-a-failed-switch).
+   Follow step 5 of [Recover a failed switch](./host-switches.md#recover-a-failed-switch).
 
 ## Apply by hand
 

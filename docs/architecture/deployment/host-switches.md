@@ -58,9 +58,9 @@ impd can store. Creating or adopting a session with an unsupported kind can fail
 
 The build must succeed and return a valid Nix store path before the command copies the system and
 its dependencies. The command runs a dry activation of that copy because the effect depends on what
-the host is running. When the plan stops or restarts `k3s.service`, or the dry activation fails, the
-owner's command warns and activates anyway, and the unattended switch holds. The single-node cluster
-can lose nixie for minutes while k3s recovers.
+the host is running. When the plan stops or restarts `k3s.service`, or the dry activation fails,
+both the owner's switch and the unattended one warn and activate anyway. The single-node cluster can
+lose nixie for minutes while k3s recovers.
 
 During a window to change the huge page pool, pass `--stop-ordinary-page-imps` to stop the running
 and sleeping guests that the command finds on ordinary pages before activation reserves the pool.
@@ -76,21 +76,38 @@ Keep the build, plan and activation tied to that path. Once the profile changes,
 into the new build even if activation fails. The lag check looks up the latest commit recorded for
 the running path.
 
+## The checks and the rollback
+
+Before the activation and again after it, the command runs the same health checks:
+
+- nixie's `/health/ready` reports every listed part and dependency ready;
+- impd reports zero missing or unreadable boot and restore artifacts;
+- when the system configures a huge page pool, the kernel reserved at least that many pages.
+
+A ready service can still have an unusable artifact or too few pages for a guest to boot, so all
+three must pass. The command also prints the failed systemd units, which fail nothing.
+
+When the activation fails, or the checks after it fail, and the checks passed before the switch, the
+command rolls the host back. It activates the system the host ran before, under the same lock, and
+records the commit of that system again. Then it runs the checks once more, and fails with one of
+these lines:
+
+- `rolled back to <commit>, which passes the checks`;
+- `rolled back to <commit>, which still fails the checks`;
+- `the rollback to <commit> failed with exit <status>`.
+
+When the checks failed before the switch too, the command rolls nothing back, because the switch may
+be the fix, and fails with `no rollback, the checks failed before the switch too`. In a `Main` run,
+the line also goes to the job's summary. A refused lock changes nothing, so it never rolls back.
+
 ## The deployed host tag
 
-The command confirms the running store path and waits for nixie's `/health/ready` to report every
-listed part and dependency ready. A ready service can still have an unusable artifact or too few
-pages for a guest to boot. The command requires impd to report zero missing or unreadable boot and
-restore artifacts. If the system configures a huge page pool, the kernel must reserve at least that
-many pages. The command reports failed systemd units and nixie advisory failures and can still
-complete when it finds them.
-
-After those checks pass, the owner's command moves `deployed/host` on `origin`. After an unattended
-switch, the `switch-host` job moves it, as [The tag](#the-tag) says. The push can move the tag
-backward in Git history. If a check or the tag push fails, the host can run the new build while the
-tag still points to the previous commit. Check the running system before using the tag to diagnose a
-failed switch. The [guest image retention code](guest-images.md) protects agent images named in the
-tagged configuration and skips unpinning if the initial fetch or read fails.
+After the checks pass, the owner's command moves `deployed/host` on `origin`. After an unattended
+switch, the `switch-host` job moves it, as [The tag](#the-tag) says. A failed switch leaves the tag
+where it was. A failed tag push leaves the host on the new build while the tag still points to the
+previous commit, so check the running system before using the tag to diagnose a failed switch. The
+[guest image retention code](guest-images.md) protects agent images named in the tagged
+configuration and skips unpinning if the initial fetch or read fails.
 
 ## The unattended switch
 
@@ -102,11 +119,13 @@ ships as one pull request this way, with no step from the owner.
 flowchart TD
     Push["Checked push to main"] --> Decide{"Host input after deployed/host?"}
     Decide -->|No| Skip["Skip the switch"]
-    Decide -->|Yes| Build["Build, copy, dry-activate"]
-    Build --> Hold{"Anything for the owner?"}
+    Decide -->|Yes| Build["Build and copy"]
+    Build --> Hold{"Boot, access or imp pin change?"}
     Hold -->|Yes| Held["Hold: stop, alert, no apply"]
     Hold -->|No| Lock["Activate under the host lock"]
-    Lock --> Tag["Move deployed/host"]
+    Lock --> Checks{"Checks pass?"}
+    Checks -->|No| Back["Roll back, alert, no apply"]
+    Checks -->|Yes| Tag["Move deployed/host"]
     Tag --> Release["release job applies"]
 ```
 
@@ -132,38 +151,31 @@ input of the commit, so an apply never runs against an older host than the commi
 
 ### What holds a switch
 
-A held switch exits with status 3 and prints why. It leaves the system profile untouched, so the
-host keeps running its current system. The job fails and alerts, and GitHub skips the `release` job.
+The unattended switch holds only what no agent can put right: lost data, or a host that no agent can
+reach. Everything else goes ahead, and the rollback undoes a switch that breaks the host. A held
+switch exits with status 3 and prints why. It leaves the system profile untouched, so the host keeps
+running its current system. The job fails and alerts, and GitHub skips the `release` job.
+
 `deployed/host` stays behind, so each later push runs the checks again over every commit from the
 tag to its own revision. A hold on what those commits change, such as a moved imp pin or a new
 kernel, holds every later push until the owner switches the host by hand. A hold on the host's
-state, such as too little free space or no SSH access, clears on the first push after the owner
-fixes that state. The switch holds when:
+state, such as no SSH access, clears on the first push after the owner fixes that state. The switch
+holds when:
 
 - the commits since the host's commit move the imp pin, which needs
-  [a copy of impd's database](../../runbooks/host-switches.md#prepare-and-switch), or touch the disk
-  layout or the ZFS datasets, which need a disk snapshot;
+  [a copy of impd's database](../../runbooks/host-switches.md#prepare-and-switch), because impd's
+  migrations run forward only, or touch the disk layout or the ZFS datasets, which need a disk
+  snapshot;
+- the new system differs from the running one in kernel, initrd, kernel parameters, boot loader
+  installer, mount table or mount units, which decide whether the host boots;
+- the new system changes the sshd configuration, the Tailscale settings or the nftables rules, which
+  decide whether anyone can reach the host. The switch compares a hash of each such file and unit on
+  both systems, with `scripts/host/read-system-manifest.sh`, and holds when it cannot read one;
 - the host has no `switch-geoffcloud-alert` unit loaded, or no readable credentials file at the path
-  the unit's `ConditionPathExists` names, so a failed activation could not alert from the host;
-- a compatibility check warns or cannot read what it compares: the atc major, the nixie impd major,
-  the atc secret kinds;
-- the host's root file system has less free space than the closure and a margin for the boot files
-  and the journal, or `/boot` has less free space than its floor or is not mounted, which the switch
-  checks before the copy. The boot loader writes `/boot` after the profile moves, so a full `/boot`
-  would fail the switch halfway;
-- the dry activation cannot be read, or would stop, restart or reload a unit outside an allowlist in
-  `scripts/check-switch-plan.sh`, or would restart systemd or stop a swap device. The list holds
-  only the model gateway, whose restart ends the replies in progress and leaves the client to retry
-  them. k3s and its mounts, sshd, tailscaled, the firewall and impd are outside it. The check also
-  holds on a line it does not know, and on output that does not end with the marker line its caller
-  adds once the dry activation exits 0;
-- the new system differs from the running one in kernel, initrd, kernel parameters, huge page pool,
-  boot loader installer, mount table or mount units, which need a reboot, a snapshot or a guest stop
-  plan;
-- the new system's activation script differs other than in store paths;
-- the new system changes the sshd configuration, the Tailscale settings or the nftables rules, even
-  when no unit restarts, because nftables reloads its rules in place. The switch compares a hash of
-  each such file and unit on both systems, and holds when it cannot read one.
+  the unit's `ConditionPathExists` names, so a failed activation could not alert from the host.
+
+A release skew, a k3s restart or a huge page pool change only warns, as in the owner's switch. When
+it breaks the host, the checks after the switch fail and the rollback runs.
 
 ### The lock
 
