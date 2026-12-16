@@ -89,7 +89,7 @@ test('it passes the lint job before a push whose only TypeScript file is one oxl
 
   expect({
     exitCode: result.exitCode,
-    linted: /^✔️ lint \(/mu.test(output),
+    linted: /^[ \t]*✓ lint[ \t]+·/mu.test(output),
     ran: readFileSync(ctx.ranLog, 'utf8'),
   }).toStrictEqual({
     exitCode: 0,
@@ -120,7 +120,7 @@ test('it leaves out each baseline job that one of its own pre-push jobs replaces
 
   const output = Bun.stripANSI(result.text());
 
-  const excluded = [...output.matchAll(/(?<job>chex-\S+) \(skip\) name$/gmu)].map(
+  const excluded = [...output.matchAll(/^[ \t]*○ (?<job>chex-\S+)[ \t]+· name[ \t]*$/gmu)].map(
     (match) => match.groups?.job,
   );
 

@@ -22,7 +22,7 @@ buildGoModule {
     ];
   };
 
-  vendorHash = "sha256-pDA4h+GFzG69icu758dGxndeFc+IxdE//j2AgSTGjgE=";
+  vendorHash = "sha256-uqdzdQNzqeVsylmvnTEQ6WYQ8KF017v38KdylwUveR0=";
   subPackages = [ "cmd/pulumi-resource-onidel" ];
   env.CGO_ENABLED = "0";
 
