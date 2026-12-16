@@ -26,8 +26,8 @@ To test NixOS on a pushed branch before merging, run
 `bun run ops:main-run -- --tests nixos-checks <branch>` with GitHub workflow access.
 
 1. For an imp upgrade, review the release notes for database migrations and host changes. Check that
-   the [release bump](./release-check.md#review-a-bump) pins the NixOS module, imp-host, imp-base
-   and Pulumi provider to the intended release.
+   the release bump pins the NixOS module, imp-host, imp-base and Pulumi provider to the intended
+   release.
 
 2. Find the merge's `Main` run with `gh run list --workflow main.yml --branch main --event push`,
    and read its `nixos-checks` job. The switch doesn't read that job, so it can switch a commit

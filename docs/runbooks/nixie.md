@@ -80,7 +80,7 @@ backup and restore design.
 ## Deploy or upgrade
 
 1. If a bump has migrations or you cannot rule them out,
-   [hold the bump](release-check.md#hold-or-reject-a-bump) and
+   [hold the bump](../architecture/deployment/release-pins.md#pull-requests-and-merge-checks) and
    [publish and verify a fresh backup](#back-up-now). You cannot undo a database migration with a
    git revert. Record the data snapshot ID and publication number before releasing the hold.
 2. Before merging a profile change, verify the broker grants, and put the profile's gateway route in
