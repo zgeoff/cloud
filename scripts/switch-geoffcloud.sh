@@ -262,7 +262,7 @@ check_system_manifests() {
     return 1
   fi
   changes="$(awk '/^[<>] / { key = $2; if (key == "file" || key == "unit") key = key " " $3; print key }' \
-    "$snapshot.diff" | sort -u | paste -sd , -)"
+    "$snapshot.diff" | sort -u | paste -sd , -)" || return
   if [ -n "$changes" ]; then
     echo "the new system changes what decides boot or access ($changes); switch by hand" >&2
     return 1
