@@ -23,13 +23,14 @@ empty `/tmp`, and read-only `/usr`, the Bun runtime and `/opt/boxxy`. Keep secre
 folders, because a draft can read every file the sandbox binds.
 
 While stack config `boxxy.publicDoor` is set, the install also serves the server's MCP tools on a
-public door at `https://boxxy.geoff.cloud/mcp`, for the owner's Claude Code. Every MCP call there
-needs a scoped token that the door issued. In the `boxxy-env` Secret, set `BOXXY_DOOR_PUBLIC_URL`, a
-bare https origin with no path, and `BOXXY_DOOR_PORT` together, or set neither: the install refuses
-to start, naming the other, when only one is set. The door, `@boxxy/auth-oauth`'s OAuth server on
-that port, keeps its database on the boxxy volume at `/data/door/mcp-auth.db`, which the nightly
-backup leaves out, so a restore never rolls back a passkey or a revocation. The door lifts the idle
-timeout on `/mcp` requests, so a long tool call finishes.
+public door at `https://boxxy.geoff.cloud/mcp`, for the owner's Claude Code and nixie. Every MCP
+call there needs a scoped token that the door issued. In the `boxxy-env` Secret, set
+`BOXXY_DOOR_PUBLIC_URL`, a bare https origin with no path, and `BOXXY_DOOR_PORT` together, or set
+neither: the install refuses to start, naming the other, when only one is set. The door,
+`@boxxy/auth-oauth`'s OAuth server on that port, keeps its database on the boxxy volume at
+`/data/door/mcp-auth.db`, which the nightly backup leaves out, so a restore never rolls back a
+passkey or a revocation. The door lifts the idle timeout on `/mcp` requests, so a long tool call
+finishes.
 
 The shared tunnel reaches the door through the `boxxy-door` Service. It passes `/mcp`, the OAuth
 token and revoke paths and the `.well-known` metadata straight through, and puts the browser sign-in
@@ -38,7 +39,8 @@ middleware in this order: the owner, lead and deploy token check, then
 [hq's imp door](./boxxy-imp-door.md), which names each imp that stack config `boxxy.impCallers`
 lists, then hq's passkey middleware, which names a passkey sign-in `owner`, then the door's
 middleware. A restart ends the sign-ins in progress: start those again. A lost volume loses the
-door's clients, passkeys and grants: [sign in again](#sign-in-from-claude-code).
+door's clients, passkeys and grants: [sign in again](#sign-in-from-claude-code), and
+[connect nixie again](#connect-nixie).
 
 Check the Pepys sink after a deploy. The server sends committed facts to the cluster ingest service
 at `BOXXY_PEPYS_URL`. Set `PEPYS_BOXXY_TOKEN` from `boxxy-pepys-ingest` in both vaults. Keep the
@@ -187,6 +189,19 @@ token the door issued gets `door_token_refused`.
    `oauth.clientId` to the printed client ID and `oauth.callbackPort` to `33418`.
 
 4. Run `/mcp` in Claude Code, pick `boxxy` and sign in with the passkey. Expect its tools to appear.
+
+## Connect nixie
+
+Connect nixie after you enroll a passkey, and again after the volume is lost. With the owner token
+and the address set as in [Sign in from Claude Code](#sign-in-from-claude-code), register nixie:
+
+```bash
+bunx @boxxy/cli@0.9.16 auth clients add nixie --redirect-uri https://nixie.geoff.cloud/connections/google/return
+```
+
+Put the printed client ID in the `boxxy` entry's `clientID` in `deploy/nixie/config.yaml`, and
+merge. Once the `release` job passes, open **MCP servers** in nixie, select **Connect** on the
+`boxxy` card and sign in with the passkey. Expect **Signed in** on the card.
 
 ## Upgrade the server
 
