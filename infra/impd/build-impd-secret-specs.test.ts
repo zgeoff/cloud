@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { output } from '@pulumi/pulumi';
 import { exposure, topology } from '@zgeoff/cloud-topology';
+import { buildMockGithubAppKey } from '../src/test-utils/build-mock-github-app-key.ts';
 import { buildImpdSecretSpecs } from './build-impd-secret-specs.ts';
 
 test("it declares each secret with impd's name, its value, the binding impd holds and whether the program created it", () => {
@@ -12,9 +13,13 @@ test("it declares each secret with impd's name, its value, the binding impd hold
     'preview-model-counted': output('sk-ant-model-credential-for-tests'),
     'github-imp-agents': output('ghp_agents0token0for0tests'),
     'linear-imp-agents': output('lin_api_agents_token_for_tests'),
+    'gh-read': output(buildMockGithubAppKey()),
+    'gh-build': output(buildMockGithubAppKey()),
   };
 
-  expect(buildImpdSecretSpecs(values, topology, exposure)).toStrictEqual([
+  const githubApp = { clientID: 'Iv23liOrchardApp', installationID: '81234567' };
+
+  expect(buildImpdSecretSpecs(values, githubApp, topology, exposure)).toStrictEqual([
     {
       name: 'boxxy-imp-door',
       args: {
@@ -122,6 +127,52 @@ test("it declares each secret with impd's name, its value, the binding impd hold
         },
       },
       origin: 'adopted',
+    },
+    {
+      name: 'gh-read',
+      args: {
+        name: 'gh-read',
+        value: values['gh-read'],
+        binding: {
+          kind: 'github-app',
+          githubApp: {
+            clientId: 'Iv23liOrchardApp',
+            installationId: '81234567',
+            permissions: {
+              contents: 'read',
+              pull_requests: 'read',
+              issues: 'read',
+              checks: 'read',
+              statuses: 'read',
+              metadata: 'read',
+            },
+          },
+        },
+      },
+      origin: 'created',
+    },
+    {
+      name: 'gh-build',
+      args: {
+        name: 'gh-build',
+        value: values['gh-build'],
+        binding: {
+          kind: 'github-app',
+          githubApp: {
+            clientId: 'Iv23liOrchardApp',
+            installationId: '81234567',
+            permissions: {
+              contents: 'write',
+              pull_requests: 'write',
+              issues: 'write',
+              checks: 'read',
+              statuses: 'read',
+              metadata: 'read',
+            },
+          },
+        },
+      },
+      origin: 'created',
     },
   ]);
 });

@@ -23,7 +23,7 @@ export function createImpd(inputs: ImpdInputs): ImpdResources {
   });
 
   const secrets = new Map(
-    buildImpdSecretSpecs(inputs.secretValues, topology, exposure).map((spec) => [
+    buildImpdSecretSpecs(inputs.secretValues, inputs.githubApp, topology, exposure).map((spec) => [
       spec.name,
       new Secret(spec.name, spec.args, buildImpdResourceOptions(provider, spec.name, spec.origin)),
     ]),

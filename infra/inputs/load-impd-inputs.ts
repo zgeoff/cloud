@@ -26,6 +26,16 @@ export function loadImpdInputs(
         'preview-model-counted': requireSecretValue(env, 'preview-model-counted'),
         'github-imp-agents': requireSecretValue(env, 'github-imp-agents'),
         'linear-imp-agents': requireSecretValue(env, 'linear-imp-agents'),
+        'gh-read': requireSecretValue(env, 'gh-read'),
+        'gh-build': requireSecretValue(env, 'gh-build'),
+      },
+      githubApp: {
+        clientID: requireVariable(env, 'ZGEOFF_AGENTS_GITHUB_APP_CLIENT_ID', need).trim(),
+        installationID: requireVariable(
+          env,
+          'ZGEOFF_AGENTS_GITHUB_APP_INSTALLATION_ID',
+          need,
+        ).trim(),
       },
     },
   };
@@ -39,10 +49,12 @@ const secretVariables = {
   'preview-model-counted': 'NIXIE_MODEL_CREDENTIAL',
   'github-imp-agents': 'GITHUB_IMP_AGENTS_TOKEN',
   'linear-imp-agents': 'LINEAR_IMP_AGENTS_TOKEN',
+  'gh-read': 'ZGEOFF_AGENTS_GITHUB_APP_PRIVATE_KEY',
+  'gh-build': 'ZGEOFF_AGENTS_GITHUB_APP_PRIVATE_KEY',
 } as const satisfies Readonly<Record<ImpdSecretName, string>>;
 
-// impz secret add stores the first line of its stdin, trimmed, so a value read here matches only
-// when it is trimmed too
+// the trim keeps a value the same between runs, whatever whitespace its item ends with; the
+// provider sends the value whole, so a github-app secret's multi-line PEM key arrives intact
 function requireSecretValue(env: Environment, name: ImpdSecretName): Output<string> {
   return secret(requireVariable(env, secretVariables[name], need).trim());
 }
