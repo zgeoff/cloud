@@ -127,6 +127,23 @@ When you add a vault item, check which guests can read it through a 1Password Co
 broker attaches the Connect bearer, and the guest gets the item's value if the read is authorized.
 For example, a session can read its upload bearer this way and send it to the files API.
 
+To give a guest GitHub access through the `zgeoff-agents` GitHub App, grant it one of the App's two
+role secrets in impd. Each role is a `github-app` secret with its own copy of the App's private key
+and its own permission list, as
+[impz decision record 0004](https://github.com/zgeoff/impz/blob/main/docs/decisions/0004-github-app-roles-are-secrets.md)
+decides. impd mints installation tokens from the key and sends them to the hosts of the `github`
+preset. The grant picks the repositories.
+
+| Secret     | Permissions                                                                    |
+| ---------- | ------------------------------------------------------------------------------ |
+| `gh-read`  | contents, pull requests, issues, checks, statuses and metadata: read           |
+| `gh-build` | contents, pull requests and issues: write; checks, statuses and metadata: read |
+
+A change to a role's permissions rebinds its secret, which revokes the secret from every imp. Both
+roles take their key from the `zgeoff-agents-github-app` 1Password item. To replace the key, update
+that item in both `cloud` and `cloud-deploy`, as
+[Rotate stack credentials](../../runbooks/prod-apply.md#rotate-stack-credentials) says.
+
 Rotate a secret's value under the same binding to preserve existing grants. If you change where or
 how the broker sends a credential, you change the binding. When you explicitly rebind the secret,
 impd drops the old grants, so changing a broker upstream can interrupt guests even if the credential
