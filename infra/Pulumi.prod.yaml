@@ -54,7 +54,7 @@ config:
     serviceClientDigests:
       wringer-ro: bd9b7496b91be8979ea3f37cb5cdf55b3a35bc22b154846f671bb4e31cea3689
   geoff-cloud:boxxy:
-    image: ghcr.io/zgeoff/cloud-boxxy:328046557604896be4e5357a3978862146237f42@sha256:ba5fb199b141553d3b7ca8d976d362cef80187d6fc798828ff19b773744ad0bd
+    image: ghcr.io/zgeoff/cloud-boxxy:77f4d45c078c058dd9c8fbf7cefc38023ddc0e18@sha256:b03a6f21b02a1a5e7fc4e3aaae370de941aa9aca02ff4b1b690bca3d166c3b0b
     tailnetHostname: boxxy-api.geoff.cloud
     repos:
       - zgeoff/hq
