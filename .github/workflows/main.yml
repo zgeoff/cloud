@@ -564,7 +564,7 @@ jobs:
   # opens the pull requests that pin new digests in infra/Pulumi.prod.yaml, as the release check
   # app, so CI runs on it: one for the gateway images that the store job published, and one for the
   # files, pepys and boxxy images whose own inputs changed; the release bump merge workflow merges
-  # each by its rules (docs/runbooks/release-check.md)
+  # each by its rules
   pin-atc-gateway-images:
     needs: [pick-tests, checks, store-images]
     if: >-
