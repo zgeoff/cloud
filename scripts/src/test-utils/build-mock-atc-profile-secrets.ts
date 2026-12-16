@@ -45,6 +45,33 @@ export function buildMockATCProfileSecrets(): Record<string, unknown>[] {
         ],
       }),
     },
+
+    // impd binds a github-app secret with its github preset's rules and env (impz
+    // packages/daemon/src/network/broker/secrets/build-stored-binding.ts)
+    {
+      ...buildMockImpSecret({
+        name: 'gh-read',
+        kind: 'github-app',
+        rules: [
+          { host: 'github.com', header: 'authorization', scheme: 'basic', user: 'x-access-token' },
+          { host: 'api.github.com', header: 'authorization', scheme: 'bearer' },
+          { host: 'uploads.github.com', header: 'authorization', scheme: 'bearer' },
+        ],
+        env: ['GH_TOKEN', 'GITHUB_TOKEN'],
+      }),
+    },
+    {
+      ...buildMockImpSecret({
+        name: 'gh-build',
+        kind: 'github-app',
+        rules: [
+          { host: 'github.com', header: 'authorization', scheme: 'basic', user: 'x-access-token' },
+          { host: 'api.github.com', header: 'authorization', scheme: 'bearer' },
+          { host: 'uploads.github.com', header: 'authorization', scheme: 'bearer' },
+        ],
+        env: ['GH_TOKEN', 'GITHUB_TOKEN'],
+      }),
+    },
     {
       ...buildMockImpSecret({
         name: 'codex-chatgpt',

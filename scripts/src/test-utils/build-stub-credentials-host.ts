@@ -276,6 +276,8 @@ const mintGrantable = [
   'op-connect',
   'pepys-telemetry',
   'boxxy-github-token',
+  'gh-read',
+  'gh-build',
   'codex-chatgpt',
 ];
 
@@ -294,21 +296,13 @@ function createImpToken(state: HostState) {
     return { exitCode: 1, stderr: `impz: NOT_FOUND: secret ${missing} not found\n` };
   }
 
+  // impd keeps the order of the --grantable list (packages/daemon/src/identity/auth/token-store.ts)
   state.scenario.tokens.push({
     name: 'atc-cloud',
     scope: 'manage',
     imps: ['harness-*'],
     sshKeys: [],
-    grantable: [
-      'claude-setup-token',
-      'github-imp-agents',
-      'glm',
-      'linear-imp-agents',
-      'op-connect',
-      'pepys-telemetry',
-      'boxxy-github-token',
-      'codex-chatgpt',
-    ],
+    grantable: [...mintGrantable],
     createdAt: '2026-10-07T12:00:00.000Z',
   });
 

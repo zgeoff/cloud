@@ -526,17 +526,17 @@ in
   # credentials. principals lists each gateway client ID (`atc-gateway clients list`) with
   # the targets it may reach; a client not listed here is refused every request. The target,
   # the claude and codex agents and the auth profiles match the home-pc daemon's `cloud` target;
-  # the boxxy agents run on this daemon alone. The profiles name
-  # the same impd secrets as home-pc's, so a renamed or added profile changes both daemons'
-  # configs, and the daemon's impd token must list each secret as grantable.
+  # the boxxy agents, and the github-read and github-build profiles they select, run on this daemon
+  # alone. The shared profiles name the same impd secrets as home-pc's, so a renamed or added shared
+  # profile changes both daemons' configs, and the daemon's impd token must list each secret as
+  # grantable.
   services.atc-daemon =
     let
       # the made-up host that the broker serves pepys ingest as: the stack config's
       # pepys.impIdentityAudience names it, and the imp identity tokens name it as their audience
       pepysTelemetryHost = "pepys.imp.internal";
-      # the profiles a Claude session signs in through. A boxxy session takes the same ones, the
-      # github profile included: it clones, fetches pinned skills, pushes its branch and opens the
-      # pull request.
+      # the profiles a Claude session signs in through. A boxxy session takes the same ones but
+      # github, which it swaps for a github-app profile: github-build or github-read.
       claudeProfiles = [
         "claude"
         "github"
@@ -634,11 +634,24 @@ in
           secret = "github-imp-agents";
           kind = "github";
         };
-        # the read-only clone token, with Contents: read and Pull requests: read on the boxxy repos:
-        # the boxxy-read agent alone selects it
+        # the read-only clone token, with Contents: read and Pull requests: read on the boxxy repos.
+        # No agent selects it: it stays for a rollback to it until boxxy-read has run on github-read
         github-review = {
           secret = "boxxy-github-token";
           kind = "github";
+        };
+        # impd's gh-read GitHub App role, which reads every repo the app is installed on: the
+        # boxxy-read agent selects it
+        github-read = {
+          secret = "gh-read";
+          kind = "github-app";
+          repos = "all";
+        };
+        # impd's gh-build GitHub App role, which atc scopes to the session's own repo, its default:
+        # the boxxy-build agent selects it to push its branch and open the pull request
+        github-build = {
+          secret = "gh-build";
+          kind = "github-app";
         };
         linear = {
           secret = "linear-imp-agents";
@@ -687,13 +700,15 @@ in
           env = claudeEnv;
         };
         # the agents that hq's recipes run on the boxxy server's atc plug-in: triage runs as
-        # boxxy-read and every other agent recipe as boxxy-build. boxxy-build pushes its branch and
-        # opens the pull request through the github profile; boxxy-read swaps it for the read-only
-        # github-review profile.
+        # boxxy-read and every other agent recipe as boxxy-build. Each takes the Claude profiles with
+        # a GitHub App role in place of github: boxxy-build pushes its branch and opens the pull
+        # request through github-build, and boxxy-read reads through github-read.
         boxxy-build = {
           kind = "claude";
           auth = claudeAuth // {
-            profiles = claudeProfiles ++ [ "codex" ];
+            profiles =
+              map (profile: if profile == "github" then "github-build" else profile) claudeProfiles
+              ++ [ "codex" ];
           };
           settings = noArtifactSettings;
           env = claudeEnv // {
@@ -708,7 +723,7 @@ in
           auth = claudeAuth // {
             profiles = [
               "claude"
-              "github-review"
+              "github-read"
               "linear"
               "op-connect"
               "pepys-telemetry"
