@@ -34,12 +34,12 @@ finishes.
 
 The shared tunnel reaches the door through the `boxxy-door` Service. It passes `/mcp`, the OAuth
 token and revoke paths and the `.well-known` metadata straight through, and puts the browser sign-in
-pages behind the owner-only Cloudflare Access application. The server runs each call through its
-middleware in this order: the owner, lead and deploy token check, then
-[hq's imp door](./boxxy-imp-door.md), which names each imp that stack config `boxxy.impCallers`
-lists, then hq's passkey middleware, which names a passkey sign-in `owner`, then the door's
-middleware. A restart ends the sign-ins in progress: start those again. A lost volume loses the
-door's clients, passkeys and grants: [sign in again](#sign-in-from-claude-code), and
+pages behind the owner-only Cloudflare Access application. The server runs each call, through the
+door or on the tailnet, through its middleware in this order: the owner, lead and deploy token
+check, then [hq's imp door](./boxxy-imp-door.md), which names each imp that stack config
+`boxxy.impCallers` lists, then hq's passkey middleware, which names a passkey sign-in `owner`, then
+the door's middleware. A restart ends the sign-ins in progress: start those again. A lost volume
+loses the door's clients, passkeys and grants: [sign in again](#sign-in-from-claude-code), and
 [connect nixie again](#connect-nixie).
 
 Check the Pepys sink after a deploy. The server sends committed facts to the cluster ingest service
