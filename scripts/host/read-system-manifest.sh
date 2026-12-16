@@ -79,7 +79,6 @@ if [ "$count" != 1 ]; then
 fi
 echo "bootloader $installers"
 
-
 # hash_listed <key> <listing>: a "<key> <path> <sha256>" line for each path of a NUL-separated
 # listing, in byte order
 hash_listed() {

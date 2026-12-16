@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # create_stub_nixos_ssh <bin>: writes <bin>/ssh, a stand-in for ssh to the NixOS host that
 # switch-geoffcloud.sh switches. It logs each call's argv as a JSON line to STUB_LOG and
-# answers the eighteen remote commands the switch runs:
+# answers the remote commands the switch runs:
 #
 # - the kubectl query for the atc gateway pods' images: prints STUB_GATEWAY_IMAGES (images
 #   separated by spaces, as jsonpath joins an `[*]` list) with no newline, as kubectl's jsonpath
@@ -14,9 +14,11 @@
 #   from the second query on STUB_NIXIE_LATER_IMAGES instead, when that is set;
 # - the kubectl exec into nixie-0 that runs nixie health: prints line <n> of STUB_NIXIE_REPORTS
 #   for the n-th call, and its last line for every call after, each a report body as nixie's
-#   server sends it, and exits 1 with kubectl's message for a report whose status is not ready. With STUB_NIXIE_REPORTS unset, it fails as kubectl does for
-#   a pod that does not exist: "Error from server (NotFound): pods "nixie-0" not found" on
-#   stderr and exit 1;
+#   server sends it, and exits 1 with kubectl's message for a report whose status is not ready.
+#   With STUB_NIXIE_REPORTS unset, it fails as kubectl does for a pod that does not exist: "Error
+#   from server (NotFound): pods "nixie-0" not found" on stderr and exit 1. While the host runs
+#   STUB_BROKEN_SYSTEM, the system the last activation named, it prints a report whose imp_host
+#   part is not ready instead, as a system nixie cannot start on would;
 # - switch-to-configuration dry-activate: prints STUB_DRY_ACTIVATE, the lines of the units it
 #   would stop, reload, restart and start, on stderr, and "would activate the configuration..."
 #   when that is unset, the one line a dry-activate with no unit to change prints, then exits 0;
@@ -31,7 +33,11 @@
 #   as switch-to-configuration-ng does when units failed: "warning: the following units failed:
 #   <units>", the units sorted by their lower-case names and joined with ", "; then
 #   STUB_ACTIVATE_STATUS, the `systemctl status` text of those units, when set; then exit 4, which
-#   systemd-run --wait passes back. With STUB_ACTIVATE_MOVES_TAG ("<bare repository> <commit>") it
+#   systemd-run --wait passes back. Those three apply to the activation of any system but
+#   STUB_PREVIOUS, the system the host ran before the switch; the activation of STUB_PREVIOUS, the
+#   rollback, fails the same way with STUB_ROLLBACK_FAILED_UNITS. Each activation that gets as far as
+#   switch-to-configuration writes its system to STUB_LOG with ".system" appended, the system the
+#   host then runs. With STUB_ACTIVATE_MOVES_TAG ("<bare repository> <commit>") it
 #   first points that repository's deployed/host tag at the commit, as a switch-host run that
 #   finished meanwhile would;
 # - the query of the switch alert unit, `systemctl show -p LoadState --value
@@ -51,11 +57,6 @@
 #   "<destination>: Permission denied (publickey)." on stderr and exit 255, the form of the fatal
 #   that OpenSSH's sshconnect2.c prints, "%s@%s: Permission denied (%s).", with the host's name;
 #   not run against a real sshd;
-# - `df -B1 --output=target,avail / /boot`: prints df's "Mounted on" and "Avail" header line, then
-#   `/` with STUB_ROOT_FREE, the free bytes, 107374182400 when that is unset, then STUB_BOOT_TARGET
-#   (/boot when unset; `/` stands for an unmounted /boot, which df reports as the root file system)
-#   with STUB_BOOT_FREE, 805306368 when that is unset, each line padded with spaces as df pads its
-#   columns;
 # - `readlink /run/current-system`: prints STUB_CURRENT, or with STUB_SSH_DROP_AT_READLINK
 #   drops the connection as OpenSSH reports a closed session (exit 255);
 # - `systemctl --failed --no-legend --plain`: prints STUB_FAILED_UNITS, or with
@@ -66,6 +67,9 @@
 #   vm.nr_hugepages reads back, and `0` when that is unset, then STUB_HUGETLB_CONFIGURED, the
 #   vm.nr_hugepages line's value in /etc/sysctl.d/60-nixos.conf, on the next line, and nothing
 #   when that is unset, as for a system that sets no pool;
+# - `readlink -e /run/current-system`, which the switch reads before the activation: prints
+#   STUB_PREVIOUS, and /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev
+#   when that is unset;
 # - `podman exec imp-host impz ls --json --builders`: prints STUB_IMPD_IMPS, the JSON array of
 #   impd's imps and image builders, and `[]` when that is unset;
 # - the `podman exec imp-host sh -c` loop of stop-ordinary-page-imps.sh that prints
@@ -157,6 +161,11 @@ case "${*:4}" in
     fi
     ;;
   "k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health")
+    if [ -n "${STUB_BROKEN_SYSTEM:-}" ] && [ "$(cat "$STUB_LOG.system" 2> /dev/null)" = "$STUB_BROKEN_SYSTEM" ]; then
+      echo '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}'
+      echo 'command terminated with exit code 1' >&2
+      exit 1
+    fi
     if [ -z "${STUB_NIXIE_REPORTS+set}" ]; then
       echo 'Error from server (NotFound): pods "nixie-0" not found' >&2
       exit 1
@@ -180,16 +189,28 @@ case "${*:4}" in
     ;;
   'script="$(cat)"; since="$(date +%s)"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH '*'--unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c "$script" activate-system '*)
     cat > "$STUB_LOG.activate"
+    system="${*:4}"
+    system="${system#*activate-system \'}"
+    system="${system%%\'*}"
+    previous="${STUB_PREVIOUS:-/nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev}"
+    if [ "$system" = "$previous" ]; then
+      refused=""
+      failed_units="${STUB_ROLLBACK_FAILED_UNITS:-}"
+    else
+      refused="${STUB_ACTIVATE_REFUSED:-}"
+      failed_units="${STUB_ACTIVATE_FAILED_UNITS:-}"
+    fi
     if [ -n "${STUB_ACTIVATE_MOVES_TAG:-}" ]; then
       read -r tag_repo tag_commit <<< "$STUB_ACTIVATE_MOVES_TAG"
       git --git-dir="$tag_repo" update-ref refs/tags/deployed/host "$tag_commit"
     fi
-    if [ -n "${STUB_ACTIVATE_REFUSED:-}" ]; then
+    if [ -n "$refused" ]; then
       echo "refused: the host rejected the switch" >&2
-      exit "$STUB_ACTIVATE_REFUSED"
+      exit "$refused"
     fi
-    if [ -n "${STUB_ACTIVATE_FAILED_UNITS:-}" ]; then
-      read -ra failed <<< "$STUB_ACTIVATE_FAILED_UNITS"
+    printf '%s\n' "$system" > "$STUB_LOG.system"
+    if [ -n "$failed_units" ]; then
+      read -ra failed <<< "$failed_units"
       sorted="$(for unit in "${failed[@]}"; do printf '%s\t%s\n' "${unit,,}" "$unit"; done |
         LC_ALL=C sort -s -t $'\t' -k1,1 | cut -f2 | paste -sd, - | sed 's/,/, /g')"
       echo "warning: the following units failed: $sorted" >&2
@@ -224,9 +245,7 @@ case "${*:4}" in
 kernel /nix/store/kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk-linux-6.18/bzImage
 initrd /nix/store/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii-initrd/initrd
 kernel-params init=/nix/store/system/init console=ttyS0
-nr-hugepages none
 bootloader /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-install-systemd-boot.sh
-activate 1111111111111111111111111111111111111111111111111111111111111111
 file fstab 5555555555555555555555555555555555555555555555555555555555555555
 unit sshd.service 2222222222222222222222222222222222222222222222222222222222222222
 unit tailscaled.service 3333333333333333333333333333333333333333333333333333333333333333
@@ -240,9 +259,8 @@ MANIFEST
       exit 255
     fi
     ;;
-  "df -B1 --output=target,avail / /boot")
-    printf 'Mounted on        Avail\n/          %s\n%-10s %s\n' "${STUB_ROOT_FREE:-107374182400}" \
-      "${STUB_BOOT_TARGET:-/boot}" "${STUB_BOOT_FREE:-805306368}"
+  "readlink -e /run/current-system")
+    printf '%s\n' "${STUB_PREVIOUS:-/nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev}"
     ;;
   "readlink /run/current-system")
     if [ -n "${STUB_SSH_DROP_AT_READLINK:-}" ]; then

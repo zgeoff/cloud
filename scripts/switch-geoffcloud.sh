@@ -407,7 +407,7 @@ fi
 echo "== check $host before the switch"
 checks_before=passed
 run_health_checks || checks_before=failed
-previous_system="$(ssh -o BatchMode=yes "$host" readlink -e /run/current-system)"
+previous_system="$(ssh -o BatchMode=yes "$host" 'readlink -e /run/current-system')"
 echo "== switch $host"
 activate_status=0
 activate "$built" "$commit" "$recorded_commit" || activate_status=$?

@@ -5,14 +5,12 @@
 # revision, copies it, and activates it under the host's lock with the held commit as the one the
 # host must record, and it never moves the tag. It holds, with exit 3 and "held: <why>" on stderr,
 # before it touches the profile, when: the commits since the host's commit move the imp pin; the
-# host has no switch alert unit loaded, or no readable credentials file for it; a compatibility check warns or cannot read what it
-# compares; the root file system or /boot has too little free space, or /boot is not mounted,
-# before the copy; the dry-activate output cannot be read or would stop, restart or reload a unit
-# outside the allowlist; the new system differs from the running one in boot, storage or access,
-# or the comparison cannot be made; or the host's commit is no ancestor of the revision. A restart
-# of the model gateway switches. A host that refuses the activation fails the switch with its
-# status. The operator's switch and the checks after the activation are the suite of
-# switch-geoffcloud.bats.
+# host has no switch alert unit loaded, or no readable credentials file for it; the new system
+# differs from the running one in what decides boot or access, or a manifest cannot be read; or the
+# host's commit is no ancestor of the revision. A k3s restart or an atc gateway of another major
+# warns and switches. A host that refuses the activation fails the switch with its status, and
+# checks that fail after the activation roll the host back to the system it ran. The operator's
+# switch, and the rollback's other outcomes, are the suite of switch-geoffcloud.bats.
 # Each case runs the script in its own temporary clone with its own origin, under `env -i`, with the
 # docker, ssh and gh stand-ins of switch-geoffcloud.bats, and compares the whole stdout, stderr and
 # call log, masking only the snapshot's temporary path.
@@ -64,11 +62,11 @@ setup() {
   tree="$BATS_TEST_TMPDIR"
 }
 
-# activate_call <commit> [<host> [<expected commit>]]: the activation call that the ssh stand-in
-# logs, for the built system and the host, which is root@geoffcloud by default, with the commit the
-# host must record. The script is on stdin, not in the call.
+# activate_call <commit> [<host> [<expected commit> [<system>]]]: the activation call that the ssh
+# stand-in logs, for the host, which is root@geoffcloud by default, with the commit the host must
+# record, and the system, the built one by default. The script is on stdin, not in the call.
 activate_call() {
-  local built=/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
+  local built="${4:-/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test}"
   jq -cn --arg command "script=\"\$(cat)\"; since=\"\$(date +%s)\"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK --collect --no-ask-password --wait --quiet --service-type=exec --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system '$built' '$1' '${3:-}'; status=\$?; journalctl --sync; journalctl -q -o cat --since \"@\$since\" _SYSTEMD_UNIT=switch-geoffcloud.service >&2; exit \"\$status\"" --arg host "${2:-root@geoffcloud}" \
     '["ssh","-o","BatchMode=yes",$host,$command]'
 }
@@ -115,8 +113,7 @@ setup_test() {
   mkdir -p "$tree/clone/scripts/host"
   cp "$BATS_TEST_DIRNAME/host/activate-system.sh" "$BATS_TEST_DIRNAME/host/read-system-manifest.sh" \
     "$tree/clone/scripts/host/"
-  cp "$BATS_TEST_DIRNAME/check-switch-plan.sh" "$BATS_TEST_DIRNAME/compare-system-manifests.sh" \
-    "$BATS_TEST_DIRNAME/check-switch-sources.sh" "$tree/clone/scripts/"
+  cp "$BATS_TEST_DIRNAME/check-switch-sources.sh" "$tree/clone/scripts/"
   cp "$BATS_TEST_DIRNAME/switch-geoffcloud.sh" "$BATS_TEST_DIRNAME/nix-image.sh" \
     "$BATS_TEST_DIRNAME/check-atc-gateway-skew.sh" "$BATS_TEST_DIRNAME/check-nixie-impd-major.sh" \
     "$BATS_TEST_DIRNAME/check-nixie-ready.sh" "$BATS_TEST_DIRNAME/check-k3s-restart.sh" \
@@ -153,9 +150,7 @@ write_manifest() {
 kernel /nix/store/kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk-linux-6.18/bzImage
 initrd /nix/store/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii-initrd/initrd
 kernel-params init=/nix/store/system/init console=ttyS0
-nr-hugepages none
 bootloader /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-install-systemd-boot.sh
-activate 1111111111111111111111111111111111111111111111111111111111111111
 file fstab 5555555555555555555555555555555555555555555555555555555555555555
 unit sshd.service 2222222222222222222222222222222222222222222222222222222222222222
 unit tailscaled.service 3333333333333333333333333333333333333333333333333333333333333333
@@ -166,7 +161,7 @@ EOF
 # run_unattended [VAR=value…]: the unattended switch of <commit>, with <recorded> as the commit the
 # tag held, in the case's clone. The variables after the name reach the stand-ins.
 run_unattended() {
-  run --separate-stderr env -C "$tree/clone" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
+  run --separate-stderr env -C "$tree/clone" -i PATH="$tree/clock:$tree/bin:/usr/bin:/bin" HOME="$tree/home" \
     TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" \
     STUB_BUILD_SAW="$tree/build-saw" STUB_GATEWAY_IMAGES=ghcr.io/zgeoff/atc-gateway:2.27.0 \
     STUB_NIXIE_IMAGES=ghcr.io/zgeoff/nixie:0.31.4 STUB_NIXIE_REPORTS="$nixie_ready" \
@@ -181,8 +176,8 @@ masked_calls() {
 }
 
 # the calls the stand-ins log, by name: the alert unit's load state, the compatibility checks before
-# the build and again before the activation, the build, the closure size and free space queries
-# before the copy, the copy, the manifests of the running and the new system, and the activation
+# the build and again before the activation, the build, the copy, and the manifests of the running
+# and the new system
 define_calls() {
   built=/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test
   # shellcheck disable=SC2016 # $credentials is the remote shell's variable, as the call log records it
@@ -191,8 +186,6 @@ define_calls() {
   gateway_call='["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o '"'"'jsonpath={.items[*].spec.containers[0].image}'"'"'"]'
   nixie_call='["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n nixie get pods -l app=nixie -o '"'"'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'"'"'"]'
   build_call='["docker","run","--rm","--network","host","-v","geoffcloud-nix-store:/nix","-v","SNAPSHOT:/src:ro","-w","/src","'"$NIX_IMAGE"'","nix","--extra-experimental-features","nix-command flakes","build","--no-link","--print-out-paths","path:.?dir=nixos#nixosConfigurations.geoffcloud.config.system.build.toplevel"]'
-  closure_call='["docker","run","--rm","--network","host","-v","geoffcloud-nix-store:/nix","'"$NIX_IMAGE"'","nix","--extra-experimental-features","nix-command flakes","path-info","-S","'"$built"'"]'
-  df_call='["ssh","-o","BatchMode=yes","root@geoffcloud","df -B1 --output=target,avail / /boot"]'
   copy_call='["docker","run","--rm","--network","host","-v","geoffcloud-nix-store:/nix","-v","'"$tree"'/home/.ssh/known_hosts:/root/.ssh/known_hosts:ro","-e","NIX_SSHOPTS=-o BatchMode=yes","'"$NIX_IMAGE"'","nix","--extra-experimental-features","nix-command","copy","--to","ssh://root@geoffcloud","'"$built"'"]'
   running_manifest_call='["ssh","-o","BatchMode=yes","root@geoffcloud","bash -s -- /run/current-system"]'
   new_manifest_call='["ssh","-o","BatchMode=yes","root@geoffcloud","bash -s -- '"'$built'"'"]'
@@ -216,13 +209,24 @@ copy_lines() {
   echo '== copy to root@geoffcloud'
 }
 
-# The progress lines of a switch that activated its system and passed every check after it
-switched_lines() {
+# The progress lines of a switch up to its activation, after the checks before it passed
+activation_lines() {
   copy_lines
   cat << EOF
 == atc 2.26.2 on the host, 2.27.0 in the gateway
 == impd 3.4.0 on the host, nixie 0.31.4 (imp-client 3.2.1) in the cluster
+== check root@geoffcloud before the switch
+== nixie ready: store, imp_host
+== impd reports no bad artifact
+== root@geoffcloud configures no hugetlb pool
 == switch root@geoffcloud
+EOF
+}
+
+# The progress lines of a switch that activated its system and passed every check after it
+switched_lines() {
+  activation_lines
+  cat << EOF
 == root@geoffcloud runs $built
 == nixie ready: store, imp_host
 == impd reports no bad artifact
@@ -237,10 +241,10 @@ pre_build_calls() {
   printf '%s\n' "$alert_call" "$gateway_call" "$nixie_call" "$nixie_lock_call" "$kinds_calls"
 }
 
-# The calls of a switch up to its dry activate on the host
+# The calls of a switch up to its copy to the host
 copied_calls() {
   pre_build_calls
-  printf '%s\n' "$build_call" "$closure_call" "$df_call" "$copy_call" "$dry_activate_call"
+  printf '%s\n' "$build_call" "$copy_call"
 }
 
 # The calls of a switch up to the comparison of the running and the new manifest
@@ -249,11 +253,20 @@ compared_calls() {
   printf '%s\n' "$running_manifest_call" "$new_manifest_call"
 }
 
+# The calls of a switch up to its activation: the dry activate of the k3s check, the compatibility
+# checks again, the health checks before the switch, the read of the running system, and the
+# activation
+activation_calls() {
+  compared_calls
+  printf '%s\n' "$dry_activate_call" "$gateway_call" "$nixie_call" "$nixie_lock_call" \
+    "$nixie_ready_call" "$images_call" "$pool_call" \
+    '["ssh","-o","BatchMode=yes","root@geoffcloud","readlink -e /run/current-system"]'
+  activate_call "$commit" root@geoffcloud "$recorded"
+}
+
 # The calls of a switch that activated its system and passed every check after it
 switched_calls() {
-  compared_calls
-  printf '%s\n' "$gateway_call" "$nixie_call" "$nixie_lock_call"
-  activate_call "$commit" root@geoffcloud "$recorded"
+  activation_calls
   printf '%s\n' '["ssh","-o","BatchMode=yes","root@geoffcloud","readlink","/run/current-system"]' \
     '["ssh","-o","BatchMode=yes","root@geoffcloud","systemctl","--failed","--no-legend","--plain"]' \
     "$nixie_ready_call" "$images_call" "$pool_call"
@@ -283,88 +296,24 @@ assert_held_without_activation() {
   run -0 diff - "$tree/deployed-host" <<< "$recorded"
 }
 
-@test "it activates a revision whose plan stops, starts and reloads only the model gateway" {
+@test "it warns and switches, with no hold, when the activation would restart k3s" {
   local commit recorded
   setup_test "$tree"
   arrange_revision
 
-  run_unattended STUB_DRY_ACTIVATE=$'would stop the following units: model-gateway.service\nwould activate the configuration...\nwould reload the following units: model-gateway.service\nwould start the following units: model-gateway.service'
+  run_unattended STUB_DRY_ACTIVATE=$'would stop the following units: k3s.service\nwould activate the configuration...\nwould start the following units: k3s.service'
 
   assert_success
-  refute_stderr
+  assert_stderr - << 'EOF'
+warning: the switch interrupts k3s.service, and nixie can stay down for minutes after it; switching anyway:
+would stop the following units: k3s.service
+EOF
   assert_output "$(switched_lines)"
   masked_calls
   run -0 diff - "$tree/calls-masked" <<< "$(switched_calls)"
-  run -0 cmp "$BATS_TEST_DIRNAME/host/activate-system.sh" "$tree/calls.activate"
 }
 
-@test "it holds a plan that would restart k3s" {
-  local commit recorded
-  setup_test "$tree"
-  arrange_revision
-
-  run_unattended STUB_DRY_ACTIVATE=$'would stop the following units: k3s.service, model-gateway.service\nwould activate the configuration...'
-
-  assert_failure 3
-  assert_output "$(copy_lines)"
-  assert_stderr - << 'EOF'
-held: the activation would stop, restart or reload a unit outside the allowlist, which can interrupt what the owner must see:
-  k3s.service (would stop the following units: k3s.service, model-gateway.service)
-EOF
-  masked_calls
-  run -0 diff - "$tree/calls-masked" <<< "$(copied_calls)"
-  assert_held_without_activation
-}
-
-@test "it holds a plan that would restart sshd" {
-  local commit recorded
-  setup_test "$tree"
-  arrange_revision
-
-  run_unattended STUB_DRY_ACTIVATE=$'would activate the configuration...\nwould restart the following units: sshd.service'
-
-  assert_failure 3
-  assert_output "$(copy_lines)"
-  assert_stderr - << 'EOF'
-held: the activation would stop, restart or reload a unit outside the allowlist, which can interrupt what the owner must see:
-  sshd.service (would restart the following units: sshd.service)
-EOF
-  masked_calls
-  run -0 diff - "$tree/calls-masked" <<< "$(copied_calls)"
-  assert_held_without_activation
-}
-
-@test "it holds when the dry activate cannot run" {
-  local commit recorded
-  setup_test "$tree"
-  arrange_revision
-
-  run_unattended STUB_DRY_ACTIVATE_LOCKED=1
-
-  assert_failure 3
-  assert_output "$(copy_lines)"
-  assert_stderr "held: Could not acquire lock"
-  masked_calls
-  run -0 diff - "$tree/calls-masked" <<< "$(copied_calls)"
-  assert_held_without_activation
-}
-
-@test "it holds a dry activate that prints no activate line" {
-  local commit recorded
-  setup_test "$tree"
-  arrange_revision
-
-  run_unattended STUB_DRY_ACTIVATE='garbled'
-
-  assert_failure 3
-  assert_output "$(copy_lines)"
-  assert_stderr 'held: the dry-activate output has no "would activate the configuration..." line, so the plan cannot be read'
-  masked_calls
-  run -0 diff - "$tree/calls-masked" <<< "$(copied_calls)"
-  assert_held_without_activation
-}
-
-@test "it holds a new system with another kernel even when no unit restarts" {
+@test "it holds a new system with another kernel, naming the kernel" {
   local commit recorded
   setup_test "$tree"
   arrange_revision
@@ -375,32 +324,25 @@ EOF
 
   assert_failure 3
   assert_output "$(copy_lines)"
-  assert_stderr - << 'EOF'
-held: the new system changes boot, storage or access on the host (< running, > new):
-  < kernel /nix/store/kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk-linux-6.18/bzImage
-  > kernel /nix/store/kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk-linux-6.19/bzImage
-EOF
+  assert_stderr 'held: the new system changes what decides boot or access (kernel); switch by hand'
   masked_calls
   run -0 diff - "$tree/calls-masked" <<< "$(compared_calls)"
   assert_held_without_activation
 }
 
-@test "it holds a new system whose nftables rules change in place" {
+@test "it holds a new system whose nftables unit and fstab change, naming each once" {
   local commit recorded
   setup_test "$tree"
   arrange_revision
   write_manifest "$tree/running-manifest"
-  sed 's/nftables.service 4444/nftables.service 5555/' "$tree/running-manifest" > "$tree/new-manifest"
+  sed -e 's/nftables.service 4444/nftables.service 5555/' -e 's/fstab 5555/fstab 6666/' \
+    "$tree/running-manifest" > "$tree/new-manifest"
 
   run_unattended STUB_MANIFEST_RUNNING="$tree/running-manifest" STUB_MANIFEST_NEW="$tree/new-manifest"
 
   assert_failure 3
   assert_output "$(copy_lines)"
-  assert_stderr - << 'EOF'
-held: the new system changes boot, storage or access on the host (< running, > new):
-  < unit nftables.service 4444444444444444444444444444444444444444444444444444444444444444
-  > unit nftables.service 5555444444444444444444444444444444444444444444444444444444444444
-EOF
+  assert_stderr 'held: the new system changes what decides boot or access (file fstab,unit nftables.service); switch by hand'
   masked_calls
   run -0 diff - "$tree/calls-masked" <<< "$(compared_calls)"
   assert_held_without_activation
@@ -420,66 +362,6 @@ EOF
   run -0 diff - "$tree/calls-masked" << EOF
 $(copied_calls)
 $running_manifest_call
-EOF
-  assert_held_without_activation
-}
-
-@test "it holds before the copy when the root file system has too little free space" {
-  local commit recorded
-  setup_test "$tree"
-  arrange_revision
-
-  run_unattended STUB_ROOT_FREE=3000000000
-
-  assert_failure 3
-  assert_output "$(build_lines)"
-  assert_stderr "held: the host's root file system has 3000000000 bytes free, less than the closure's 2000000000 bytes and 2 GiB of headroom"
-  masked_calls
-  run -0 diff - "$tree/calls-masked" << EOF
-$(pre_build_calls)
-$build_call
-$closure_call
-$df_call
-EOF
-  assert_held_without_activation
-}
-
-@test "it holds before the copy when boot has less free space than its floor" {
-  local commit recorded
-  setup_test "$tree"
-  arrange_revision
-
-  run_unattended STUB_BOOT_FREE=134217727
-
-  assert_failure 3
-  assert_output "$(build_lines)"
-  assert_stderr "held: the host's /boot has 134217727 bytes free, less than its floor of 134217728 bytes; keep the last two generations with nix-env -p /nix/var/nix/profiles/system --delete-generations +2, so a rollback stays possible, then switch by hand, whose boot loader install removes the old entries"
-  masked_calls
-  run -0 diff - "$tree/calls-masked" << EOF
-$(pre_build_calls)
-$build_call
-$closure_call
-$df_call
-EOF
-  assert_held_without_activation
-}
-
-@test "it holds before the copy when boot is not mounted" {
-  local commit recorded
-  setup_test "$tree"
-  arrange_revision
-
-  run_unattended STUB_BOOT_TARGET=/
-
-  assert_failure 3
-  assert_output "$(build_lines)"
-  assert_stderr "held: the host has no /boot file system mounted (df reads /boot as /)"
-  masked_calls
-  run -0 diff - "$tree/calls-masked" << EOF
-$(pre_build_calls)
-$build_call
-$closure_call
-$df_call
 EOF
   assert_held_without_activation
 }
@@ -532,62 +414,24 @@ EOF
   assert_held_without_activation
 }
 
-@test "it holds a daemon pin a major release behind the running gateway before the build" {
+@test "it warns at both checks and switches a daemon pin a major release behind the running gateway" {
   local commit recorded
   setup_test "$tree"
   arrange_revision
-  define_calls
 
   run_unattended STUB_GATEWAY_IMAGES=ghcr.io/zgeoff/atc-gateway:3.0.0
 
-  assert_failure 3
-  refute_output
-  assert_stderr "held: the switch would run atc 2.26.2 on the host, but an atc gateway pod runs atc 3.0.0, and atc changes its daemon protocol in a major release; deploy an atc-gateway 2.x image first (docs/runbooks/host-switches.md, Prepare and switch)"
-  run -0 diff - "$tree/calls" << EOF
-$alert_call
-$gateway_call
+  assert_success
+  assert_stderr - << 'EOF'
+warning: the switch would run atc 2.26.2 on the host, but an atc gateway pod runs atc 3.0.0, and atc changes its daemon protocol in a major release; deploy an atc-gateway 2.x image first (docs/runbooks/host-switches.md, Prepare and switch); switching anyway
+warning: the switch would run atc 2.26.2 on the host, but an atc gateway pod runs atc 3.0.0, and atc changes its daemon protocol in a major release; deploy an atc-gateway 2.x image first (docs/runbooks/host-switches.md, Prepare and switch); switching anyway
 EOF
-  assert_held_without_activation
-}
-
-@test "it holds when no nixie pod runs, so the impd major cannot be compared" {
-  local commit recorded
-  setup_test "$tree"
-  arrange_revision
-  define_calls
-
-  run_unattended STUB_NIXIE_IMAGES=
-
-  assert_failure 3
-  assert_output "== atc 2.26.2 on the host, 2.27.0 in the gateway"
-  assert_stderr "held: no nixie pod runs, so the switch cannot tell which impd it speaks; wait for its rollout (kubectl -n nixie rollout status statefulset nixie)"
-  run -0 diff - "$tree/calls" << EOF
-$alert_call
-$gateway_call
-$nixie_call
-EOF
-  assert_held_without_activation
-}
-
-@test "it holds when the gateway moves to another major during the build" {
-  local commit recorded
-  setup_test "$tree"
-  arrange_revision
-
-  run_unattended STUB_GATEWAY_LATER_IMAGES=ghcr.io/zgeoff/atc-gateway:3.0.0
-
-  assert_failure 3
-  assert_output "$(copy_lines)"
-  assert_stderr "held: the switch would run atc 2.26.2 on the host, but an atc gateway pod runs atc 3.0.0, and atc changes its daemon protocol in a major release; deploy an atc-gateway 2.x image first (docs/runbooks/host-switches.md, Prepare and switch)"
+  assert_output "$(switched_lines | grep -v '^== atc ')"
   masked_calls
-  run -0 diff - "$tree/calls-masked" << EOF
-$(compared_calls)
-$gateway_call
-EOF
-  assert_held_without_activation
+  run -0 diff - "$tree/calls-masked" <<< "$(switched_calls)"
 }
 
-@test "it fails with the host's status when the host refuses the activation" {
+@test "it fails with the host's status, and rolls nothing back, when the host refuses the activation" {
   local commit recorded
   setup_test "$tree"
   arrange_revision
@@ -595,20 +439,53 @@ EOF
   run_unattended STUB_ACTIVATE_REFUSED=70
 
   assert_failure 70
-  assert_output - << EOF
-$(copy_lines)
-== atc 2.26.2 on the host, 2.27.0 in the gateway
-== impd 3.4.0 on the host, nixie 0.31.4 (imp-client 3.2.1) in the cluster
-== switch root@geoffcloud
-EOF
+  assert_output "$(activation_lines)"
   assert_stderr 'refused: the host rejected the switch'
   masked_calls
+  run -0 diff - "$tree/calls-masked" <<< "$(activation_calls)"
+  git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
+  run -0 diff - "$tree/deployed-host" <<< "$recorded"
+}
+
+@test "it rolls back to the running system and fails, leaving the tag, when nixie is not ready after the switch" {
+  local commit recorded
+  setup_test "$tree"
+  arrange_revision
+  echo '## switch-host' > "$tree/summary"
+
+  run_unattended STUB_BROKEN_SYSTEM="$built" GITHUB_STEP_SUMMARY="$tree/summary"
+
+  assert_failure 1
+  assert_output - << EOF
+$(activation_lines)
+== root@geoffcloud runs $built
+== impd reports no bad artifact
+== root@geoffcloud configures no hugetlb pool
+== nixie ready: store, imp_host
+== impd reports no bad artifact
+== root@geoffcloud configures no hugetlb pool
+EOF
+  assert_stderr - << EOF
+nixie is not ready after 30 tries: imp_host: impd refused the client
+== roll back root@geoffcloud to /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev
+the checks after the switch to ${commit:0:7} failed; rolled back to ${recorded:0:7}, which passes the checks
+EOF
+  run -0 diff - "$tree/summary" << EOF
+## switch-host
+the checks after the switch to ${commit:0:7} failed; rolled back to ${recorded:0:7}, which passes the checks
+EOF
+  masked_calls
   run -0 diff - "$tree/calls-masked" << EOF
-$(compared_calls)
-$gateway_call
-$nixie_call
-$nixie_lock_call
-$(activate_call "$commit" root@geoffcloud "$recorded")
+$(activation_calls)
+["ssh","-o","BatchMode=yes","root@geoffcloud","readlink","/run/current-system"]
+["ssh","-o","BatchMode=yes","root@geoffcloud","systemctl","--failed","--no-legend","--plain"]
+$(for _ in $(seq 1 30); do printf '%s\n' "$nixie_ready_call"; done)
+$images_call
+$pool_call
+$(activate_call "$recorded" root@geoffcloud "$commit" /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev)
+$nixie_ready_call
+$images_call
+$pool_call
 EOF
   git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
   run -0 diff - "$tree/deployed-host" <<< "$recorded"

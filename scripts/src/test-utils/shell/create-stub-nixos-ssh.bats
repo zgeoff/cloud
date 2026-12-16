@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # bats file_tags=suite:scripts
-# Test for create-stub-nixos-ssh.sh: the ssh stand-in logs every call, answers the seventeen
+# Test for create-stub-nixos-ssh.sh: the ssh stand-in logs every call, answers the
 # remote commands of a switch, fails closed on anything else, and hands a loopback call to
 # the real ssh when asked. The pass-through case pins what the switch suite assumes about
 # the real ssh: a refused connection exits 255 with "ssh: connect to host … port …:
@@ -57,6 +57,23 @@ setup_test() {
   refute_stderr
   diff - "$tree/calls" <<< "$activate_call"
   diff - "$tree/calls.activate" <<< "echo activate"
+  diff - "$tree/calls.system" <<< /nix/store/x
+}
+
+@test "it fails only the rollback, the activation of the previous system, with the rollback's failed units" {
+  setup_test "$tree"
+  local rollback_command="${activate_command//\/nix\/store\/x/\/nix\/store\/previous}"
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_PREVIOUS=/nix/store/previous STUB_ROLLBACK_FAILED_UNITS=sshd.service \
+    ssh -o BatchMode=yes root@geoffcloud "$activate_command" <<< "echo activate"
+  run -4 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_PREVIOUS=/nix/store/previous STUB_ROLLBACK_FAILED_UNITS=sshd.service STUB_ACTIVATE_FAILED_UNITS=k3s.service \
+    ssh -o BatchMode=yes root@geoffcloud "$rollback_command" <<< "echo activate"
+
+  refute_output
+  assert_stderr 'warning: the following units failed: sshd.service'
+  diff - "$tree/calls.system" <<< /nix/store/previous
 }
 
 @test "it prints the named unit lists on stderr for the dry activate" {
@@ -133,6 +150,7 @@ OUT
   assert_stderr 'refused: the host rejected the switch'
   diff - "$tree/calls" <<< "$activate_call"
   diff - "$tree/calls.activate" <<< "echo activate"
+  run -1 test -e "$tree/calls.system"
 }
 
 @test "it moves the named repository's deployed host tag during the activation" {
@@ -209,9 +227,7 @@ EOF
 kernel /nix/store/kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk-linux-6.18/bzImage
 initrd /nix/store/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii-initrd/initrd
 kernel-params init=/nix/store/system/init console=ttyS0
-nr-hugepages none
 bootloader /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-install-systemd-boot.sh
-activate 1111111111111111111111111111111111111111111111111111111111111111
 file fstab 5555555555555555555555555555555555555555555555555555555555555555
 unit sshd.service 2222222222222222222222222222222222222222222222222222222222222222
 unit tailscaled.service 3333333333333333333333333333333333333333333333333333333333333333
@@ -265,35 +281,6 @@ CALLS
 
   refute_output
   assert_stderr 'root@geoffcloud: Permission denied (publickey).'
-}
-
-@test "it prints the named free bytes and boot mount under df's header" {
-  setup_test "$tree"
-
-  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_ROOT_FREE=1234 STUB_BOOT_FREE=5678 STUB_BOOT_TARGET=/ \
-    ssh -o BatchMode=yes root@geoffcloud "df -B1 --output=target,avail / /boot"
-
-  refute_stderr
-  assert_output - << 'OUT'
-Mounted on        Avail
-/          1234
-/          5678
-OUT
-}
-
-@test "it prints 100 GiB free on root and 768 MiB on boot when no free bytes are named" {
-  setup_test "$tree"
-
-  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    ssh -o BatchMode=yes root@geoffcloud "df -B1 --output=target,avail / /boot"
-
-  refute_stderr
-  assert_output - << 'OUT'
-Mounted on        Avail
-/          107374182400
-/boot      805306368
-OUT
 }
 
 @test "it prints no status text for failed units when none is given" {
@@ -417,6 +404,18 @@ CALLS
 CALLS
 }
 
+@test "it reports imp host not ready while the host runs the named broken system" {
+  setup_test "$tree"
+  echo /nix/store/broken > "$tree/calls.system"
+
+  run -1 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_BROKEN_SYSTEM=/nix/store/broken STUB_NIXIE_REPORTS='{"status":"ready"}' \
+    ssh -o BatchMode=yes root@geoffcloud "k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health"
+
+  assert_output '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}'
+  assert_stderr 'command terminated with exit code 1'
+}
+
 @test "it fails the readiness call as kubectl does when no report is named" {
   setup_test "$tree"
 
@@ -437,6 +436,20 @@ CALLS
   assert_output /nix/store/current
   refute_stderr
   diff - "$tree/calls" <<< '["ssh","-o","BatchMode=yes","root@geoffcloud","readlink","/run/current-system"]'
+}
+
+@test "it prints the named previous system, or a fixed one, for readlink -e" {
+  setup_test "$tree"
+  local previous=(ssh -o BatchMode=yes root@geoffcloud 'readlink -e /run/current-system')
+
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    "${previous[@]}"
+  assert_output /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev
+  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
+    STUB_PREVIOUS=/nix/store/previous "${previous[@]}"
+
+  assert_output /nix/store/previous
+  refute_stderr
 }
 
 @test "it drops the connection at readlink with exit 255" {
