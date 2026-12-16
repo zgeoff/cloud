@@ -141,6 +141,11 @@ repositories it needs. Keep the table below in step with the bindings in
 | `gh-read`  | contents, pull requests, issues, checks, statuses and metadata: read           |
 | `gh-build` | contents, pull requests and issues: write; checks, statuses and metadata: read |
 
+On geoffcloud's atc daemon, the `boxxy-read` agent selects the `github-read` profile, which grants
+`gh-read` on every repository the App is installed on. The `boxxy-build` agent selects the
+`github-build` profile, which grants `gh-build` on the session's own repository alone. The daemon's
+impd token, `atc-cloud`, lists both secrets as grantable.
+
 A change to a role's permissions rebinds its secret, which revokes the secret from every imp. Both
 roles take their key from the `zgeoff-agents-github-app` 1Password item. To replace the key, update
 that item in both `cloud` and `cloud-deploy`, as

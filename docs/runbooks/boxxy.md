@@ -100,19 +100,19 @@ unshare -rn true
 
 ## What holds what
 
-| Item in the `cloud` vault | Holds                                                                                                                               | Read by                       |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `boxxy-owner-token`       | the owner's bearer token                                                                                                            | Pulumi, the owner's CLI       |
-| `boxxy-lead-agent-token`  | the lead agent's bearer token                                                                                                       | Pulumi, the lead agent        |
-| `boxxy-deploy-token`      | the deploy job's bearer token                                                                                                       | Pulumi, hq's `release` secret |
-| `boxxy-claude-token`      | a copy of the Claude setup token in `fleet/claude-setup-token-2`                                                                    | Pulumi                        |
-| `boxxy-github-app`        | the boxxy App's `app-id` and `private-key`                                                                                          | Pulumi                        |
-| `boxxy-github-token`      | the read-only token for the changed-paths function, the atc plug-in's default-branch reads, atc's clones and the `boxxy-read` agent | Pulumi, impd, the host        |
-| `boxxy-atc-token`         | the token of the `boxxy` service client at the atc gateway                                                                          | Pulumi                        |
-| `boxxy-imp-door-token`    | the filler bearer of impd's `boxxy-imp-door` secret, which names no caller                                                          | Pulumi, impd                  |
-| `noslop-github-app`       | the noslop App's `app-id`, `private-key` and `installation-id`                                                                      | Pulumi                        |
-| `boxxy-restic`            | the restic repository's password                                                                                                    | Pulumi, the backup            |
-| `r2-boxxy-backup`         | the R2 key, endpoint and bucket of the restic repository                                                                            | Pulumi, the backup            |
+| Item in the `cloud` vault | Holds                                                                                                       | Read by                       |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `boxxy-owner-token`       | the owner's bearer token                                                                                    | Pulumi, the owner's CLI       |
+| `boxxy-lead-agent-token`  | the lead agent's bearer token                                                                               | Pulumi, the lead agent        |
+| `boxxy-deploy-token`      | the deploy job's bearer token                                                                               | Pulumi, hq's `release` secret |
+| `boxxy-claude-token`      | a copy of the Claude setup token in `fleet/claude-setup-token-2`                                            | Pulumi                        |
+| `boxxy-github-app`        | the boxxy App's `app-id` and `private-key`                                                                  | Pulumi                        |
+| `boxxy-github-token`      | the read-only token for the changed-paths function, the atc plug-in's default-branch reads and atc's clones | Pulumi, impd, the host        |
+| `boxxy-atc-token`         | the token of the `boxxy` service client at the atc gateway                                                  | Pulumi                        |
+| `boxxy-imp-door-token`    | the filler bearer of impd's `boxxy-imp-door` secret, which names no caller                                  | Pulumi, impd                  |
+| `noslop-github-app`       | the noslop App's `app-id`, `private-key` and `installation-id`                                              | Pulumi                        |
+| `boxxy-restic`            | the restic repository's password                                                                            | Pulumi, the backup            |
+| `r2-boxxy-backup`         | the R2 key, endpoint and bucket of the restic repository                                                    | Pulumi, the backup            |
 
 The prod apply job reads the same items from the `cloud-deploy` vault, so copy each item there under
 the same name. A `.env` line whose item is missing fails every preview and apply, so create the
