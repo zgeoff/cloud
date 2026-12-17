@@ -57,7 +57,22 @@ config:
     image: ghcr.io/zgeoff/cloud-boxxy:0f61bebf5bca1e149d4eebc366e1b50f0dda1d17@sha256:c03e8913e37abd5449eb335d4a1308063d5c3b31361e7d0743444e93cc6cc95f
     tailnetHostname: boxxy-api.geoff.cloud
     repos:
+      - zgeoff/atc
+      - zgeoff/auto-mode
+      - zgeoff/boxxy
+      - zgeoff/cloud
+      - zgeoff/dotfiles
       - zgeoff/hq
+      - zgeoff/impz
+      - zgeoff/mindbutter
+      - zgeoff/nixie
+      - zgeoff/noslop
+      - zgeoff/pepys
+      - zgeoff/skills
+      - zgeoff/stu
+      - zgeoff/tools
+      - zgeoff/vers
+      - zgeoff/wringer
     publicDoor:
       hostname: boxxy.geoff.cloud
   geoff-cloud:atcGatewayOwnerEmail:
