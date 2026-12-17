@@ -47,7 +47,7 @@ test('it skips a glm that impd stores as static with the expected rules', async 
   });
 
   expect(ctx.out.join('')).toBe(
-    '\n== 1/3 impd secret glm (api.z.ai, authorization: Bearer)\nskip: glm exists with the expected rules\n',
+    '\n== 1/4 impd secret glm (api.z.ai, authorization: Bearer)\nskip: glm exists with the expected rules\n',
   );
 
   expect(tools.calls).toStrictEqual([]);
@@ -145,7 +145,7 @@ test('it prints the added secret’s name, kind and rules', async () => {
   });
 
   expect(ctx.out.join('')).toBe(
-    '\n== 1/3 impd secret glm (api.z.ai, authorization: Bearer)\n{"name":"glm","kind":"static","rules":[{"host":"api.z.ai","header":"authorization","scheme":"bearer"}]}\n',
+    '\n== 1/4 impd secret glm (api.z.ai, authorization: Bearer)\n{"name":"glm","kind":"static","rules":[{"host":"api.z.ai","header":"authorization","scheme":"bearer"}]}\n',
   );
 });
 

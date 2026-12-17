@@ -16,6 +16,7 @@ export function buildMockCredentialsHostScenario(
     files: {
       'gateway-token': { content: 'fixture-bearer\n', mode: '400' },
       'imp-token': { content: 'imp_fixture_saved\n', mode: '400' },
+      'github-app.json': { content: '{"client_id":"Iv23fixture"}\n', mode: '400' },
     },
     ...overrides,
   };

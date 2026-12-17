@@ -26,7 +26,7 @@ export async function installATCGLMSecret(
   context: Readonly<ATCCredentialsContext>,
   preflight: Readonly<ATCCredentialsPreflight>,
 ): Promise<void> {
-  context.printOut('\n== 1/3 impd secret glm (api.z.ai, authorization: Bearer)\n');
+  context.printOut('\n== 1/4 impd secret glm (api.z.ai, authorization: Bearer)\n');
 
   const glm = findRecord(preflight.secrets, 'name', 'glm');
 

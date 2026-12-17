@@ -16,7 +16,7 @@ export async function installATCGatewayToken(
   const hasFile = preflight.hostFiles.includes('gateway-token');
 
   context.printOut(
-    `\n== 2/3 daemon bearer: 1Password ${context.vault}/${context.item} and root@${context.host}:${file}\n`,
+    `\n== 2/4 daemon bearer: 1Password ${context.vault}/${context.item} and root@${context.host}:${file}\n`,
   );
 
   if (preflight.hasItem && hasFile) {
