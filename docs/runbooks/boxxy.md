@@ -117,8 +117,10 @@ unshare -rn true
 The server asks GitHub only for read permissions on its token, and mints a fresh one with 15 minutes
 of the old one left. When GitHub mints no token at start, the server exits and names the App and its
 installation. When a refresh fails, the server keeps the old token until it expires, and logs
-`boxxy server kept its read token after a failed refresh`. The `boxxy-read` agent's sessions get the
-`gh-read` secret instead, as
+`boxxy server kept its read token after a failed refresh`. The server also saves each token to
+`git/read-token` in its data folder, readable only by the server's user, and its review and SDK
+workers fetch private repos through a git credential helper that reads that file. The `boxxy-read`
+agent's sessions get the `gh-read` secret instead, as
 [Guest grants](../architecture/network/identity-and-credentials.md#guest-grants) says.
 
 The prod apply job reads the same items from the `cloud-deploy` vault, so copy each item there under

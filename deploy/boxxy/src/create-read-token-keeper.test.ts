@@ -13,12 +13,22 @@ import { stubReadApp } from './test-utils/stub-read-app.ts';
 function setupTest() {
   const clock = createFakeClock({ startMs: Date.parse('2026-12-16T10:00:00.000Z') });
   const logs: Readonly<Record<string, string>>[] = [];
+  const savedTokens: string[] = [];
+
+  const keepToken = (token: string) => {
+    savedTokens.push(token);
+  };
+
+  let save = keepToken;
 
   const dependencies = {
     fetch,
     clock,
     writeLog: (entry: Readonly<Record<string, string>>) => {
       logs.push(entry);
+    },
+    writeToken: async (token: string) => {
+      save(token);
     },
   };
 
@@ -31,6 +41,14 @@ function setupTest() {
   return {
     clock,
     logs,
+    savedTokens,
+    // the next save throws, and each save after it keeps its token
+    failNextSave: () => {
+      save = () => {
+        save = keepToken;
+        throw new Error('disk full');
+      };
+    },
     app,
     createKeeper: (readApp: typeof app) => createReadTokenKeeper(readApp, dependencies),
 
@@ -135,6 +153,56 @@ test('it holds a fresh token once 15 minutes of the first remain', async () => {
   await ctx.waitForMints(2);
 
   expect(keeper.token).toBe('ghs_stubRead2');
+});
+
+test('it saves its first token and each refreshed token for git', async () => {
+  const ctx = setupTest();
+
+  await ctx.startKeeper();
+
+  ctx.clock.advance(45 * 60_000);
+
+  await ctx.waitForMints(2);
+
+  await waitFor(() => {
+    invariant(ctx.savedTokens.length === 2, 'waiting for the second save');
+  });
+
+  expect(ctx.savedTokens).toStrictEqual(['ghs_stubRead1', 'ghs_stubRead2']);
+});
+
+test('it mints and saves again a minute after a refreshed token fails to save', async () => {
+  const ctx = setupTest();
+
+  await ctx.startKeeper();
+
+  ctx.failNextSave();
+  ctx.clock.advance(45 * 60_000);
+
+  await ctx.waitForMints(2);
+
+  await waitFor(() => {
+    invariant(ctx.logs.length === 1, 'waiting for the failed save to log');
+  });
+
+  ctx.clock.advance(60_000);
+
+  await ctx.waitForMints(3);
+
+  await waitFor(() => {
+    invariant(ctx.savedTokens.length === 2, 'waiting for the second save');
+  });
+
+  expect({ saved: ctx.savedTokens, logs: ctx.logs }).toStrictEqual({
+    saved: ['ghs_stubRead1', 'ghs_stubRead3'],
+    logs: [
+      {
+        level: 'error',
+        message: "boxxy server couldn't save its refreshed read token for git",
+        reason: 'Error: disk full',
+      },
+    ],
+  });
 });
 
 test('it keeps its token and logs the failure when a refresh fails', async () => {

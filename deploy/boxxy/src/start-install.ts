@@ -1,11 +1,13 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { PublicDoor } from '@boxxy/auth-oauth';
 import type { RunningServer, ServerConfig } from '@boxxy/server';
 import { startServer } from '@boxxy/server';
 import { openSQLiteStore } from '@boxxy/server/adapters';
 import type { Clock } from '@zgeoff/std';
+import { buildGitEnv } from './build-git-env.ts';
 import { buildInstallPaths } from './build-install-paths.ts';
+import type { InstallPaths } from './build-install-paths.ts';
 import { buildServerParts } from './build-server-parts.ts';
 import { deploymentPlugins } from './constants.ts';
 import { createReadTokenKeeper } from './create-read-token-keeper.ts';
@@ -62,7 +64,21 @@ export async function startInstall(
     return parsed;
   }
 
-  const minted = await createReadTokenKeeper(parsed.config.readApp, dependencies);
+  const paths = buildInstallPaths(parsed.config.dataFolder);
+
+  const minted = await createReadTokenKeeper(parsed.config.readApp, {
+    ...dependencies,
+    writeToken: async (token) => {
+      // a rename replaces the file whole, so git never reads half a token
+      const staged = `${paths.gitToken}.next`;
+
+      // writeFile sets the mode only on a file it creates, so drop any staged file left behind
+      await mkdir(path.dirname(paths.gitToken), { recursive: true });
+      await rm(staged, { force: true });
+      await writeFile(staged, token, { mode: 0o600 });
+      await rename(staged, paths.gitToken);
+    },
+  });
 
   if (minted.kind === 'refused') {
     return minted;
@@ -72,7 +88,13 @@ export async function startInstall(
 
   // a start that fails after the mint leaves no refresh behind
   try {
-    return await startServerWithToken(parsed.config, keeper, dependencies);
+    return await startServerWithToken(
+      parsed.config,
+      paths,
+      buildGitEnv(env, paths.gitToken),
+      keeper,
+      dependencies,
+    );
   } catch (error) {
     keeper.stop();
     throw error;
@@ -81,11 +103,11 @@ export async function startInstall(
 
 async function startServerWithToken(
   config: InstallConfig,
+  paths: InstallPaths,
+  gitEnv: Readonly<Record<string, string | undefined>>,
   keeper: ReadTokenKeeper,
   dependencies: StartInstallDependencies,
 ): Promise<StartedInstall> {
-  const paths = buildInstallPaths(config.dataFolder);
-
   // the JSONL plug-ins create no folder, and each tool expects its HOME to exist
   await Promise.all(
     [
@@ -118,6 +140,7 @@ async function startServerWithToken(
       door: opened?.door,
       clock: dependencies.clock,
       readToken: () => keeper.token,
+      gitEnv,
     }),
   );
 
