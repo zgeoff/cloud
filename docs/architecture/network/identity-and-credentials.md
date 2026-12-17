@@ -117,8 +117,15 @@ Use an atc auth profile to select a named impd secret and configure the guest cl
 broker. Before starting a session that uses the broker, atc checks that its impd credential can make
 the requested grants. atc, Nixie and the preview service can grant access within their assigned
 guests. For each restricted launcher, impd enforces its management scope, imp name patterns and list
-of permitted secrets. Use a separate host-side credential for a private workspace clone. The daemon
-clones the workspace on the host and sends the credential only to configured hosts.
+of permitted secrets.
+
+geoffcloud's atc daemon clones a private workspace on the host with a read-only token of the
+`zgeoff-agents` GitHub App, and the guest never sees the token. A timer on the host mints the token
+from the App key, which the host keeps in a file only root reads. Only the daemon's git hands the
+token on, and only to `https://github.com`. The key can mint a token with every permission the App's
+installation holds, write included, so root on the host can reach GitHub write access. The owner
+accepts this. See
+[Check the daemon's GitHub token](../../runbooks/atc-gateway.md#check-the-daemons-github-token).
 
 The broker identifies the guest from its connection and checks the grant against the destination and
 any method or path filter before attaching the upstream credential. A guest can open an ordinary
