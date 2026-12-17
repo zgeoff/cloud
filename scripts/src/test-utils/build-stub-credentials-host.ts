@@ -35,6 +35,9 @@ export interface StubCredentialsHostScenario {
   readonly mintError?: string;
 
   readonly goneBeforeStat?: readonly string[];
+
+  // the stderr of a failed first mint after the App file step
+  readonly appMintError?: string;
 }
 
 export interface StubCredentialsHost {
@@ -177,6 +180,7 @@ const hostScripts = {
   write: readFileSync(new URL('../../host/write-atc-gateway-token.sh', import.meta.url), 'utf8'),
   check: readFileSync(new URL('../../host/check-atc-imp-token.sh', import.meta.url), 'utf8'),
   mint: readFileSync(new URL('../../host/mint-atc-imp-token.sh', import.meta.url), 'utf8'),
+  app: readFileSync(new URL('../../host/install-atc-github-app.sh', import.meta.url), 'utf8'),
 };
 
 function answerShellCall(state: HostState, line: string, stdin: string): StubAnswer | undefined {
@@ -194,6 +198,10 @@ function answerShellCall(state: HostState, line: string, stdin: string): StubAns
     [toLine(['sha256sum', gatewayToken])]: () => buildSumAnswer(state),
     [toLine(['bash', '-s', '--', directory])]: () =>
       stdin.startsWith(hostScripts.write) ? runHostScript(state, stdin) : undefined,
+    [toLine(['bash', '-s', '--', directory, '/run/atc-github-token'])]: () =>
+      stdin.startsWith(hostScripts.app)
+        ? installGitHubApp(state, stdin.slice(hostScripts.app.length))
+        : undefined,
     [toLine(['bash', '-s', '--', directory, 'podman', 'exec', 'imp-host', 'impz'])]: () =>
       stdin === hostScripts.mint ? runHostScript(state, stdin) : undefined,
     [toLine([
@@ -318,6 +326,29 @@ function createImpToken(state: HostState) {
   // imp 1.0.0 prints the new token's secret alone on stdout, after its notice on stderr
   // (packages/cli/src/commands/tokens.ts)
   return { stderr: notice };
+}
+
+// what install-atc-github-app.sh prints and saves; real bash runs it in its own test
+function installGitHubApp(state: HostState, rest: string): StubAnswer {
+  const path = `${state.scenario.directory}/github-app.json`;
+  const line = rest.split('\n')[0] ?? '';
+  const exists = state.scenario.files['github-app.json'] !== undefined;
+
+  if (!exists && line === '') {
+    return { exitCode: 1, stderr: `no App file came on stdin, and ${path} is missing\n` };
+  }
+
+  if (!exists) {
+    state.scenario.files['github-app.json'] = { content: `${line}\n`, mode: '400' };
+  }
+
+  const saved = exists ? `skip: ${path} exists\n` : `wrote ${path}\n`;
+
+  if (state.scenario.appMintError !== undefined) {
+    return { exitCode: 1, stdout: saved, stderr: `${state.scenario.appMintError}\n` };
+  }
+
+  return { stdout: `${saved}ok: atc-github-token published a new token\n` };
 }
 
 function checkTokenFile(state: HostState): StubAnswer {

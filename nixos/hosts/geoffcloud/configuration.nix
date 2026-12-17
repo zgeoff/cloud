@@ -585,6 +585,14 @@ in
       listen = "${atcDaemonAddress}:${toString atcDaemonPort}";
       tokenFile = "/var/lib/atc-daemon-secrets/gateway-token";
       impTokenFile = "/var/lib/atc-daemon-secrets/imp-token";
+      # A spawn names no clone credential, and the git mirror serves only public repos. So for a
+      # private repo the daemon's own git looks the ref up, and clones it when the imp cannot,
+      # with a read-only token of the zgeoff-agents App. scripts/install-atc-gateway-credentials.ts
+      # writes the App file.
+      githubAppToken = {
+        enable = true;
+        appFile = "/var/lib/atc-daemon-secrets/github-app.json";
+      };
       targets.geoffcloud = {
         provider = "imp";
         url = impdLoopbackURL;

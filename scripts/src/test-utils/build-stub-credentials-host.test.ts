@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readHostScript } from '../../read-host-script.ts';
@@ -48,6 +48,57 @@ test('it saves the bearer as the real write script does', async () => {
   const real = await readFile(join(ctx.directory, 'gateway-token'), 'utf8');
 
   expect(host.files['gateway-token']).toStrictEqual({ content: real, mode: '400' });
+});
+
+test('it saves the App file and prints the same lines as the real install script with a minter that publishes', async () => {
+  const ctx = await setupTest();
+  const script = await readHostScript('install-atc-github-app.sh');
+
+  const tokens = join(ctx.directory, 'tokens');
+
+  // a systemctl whose start publishes a token by rename, as the minter does
+  await mkdir(join(ctx.directory, 'bin'));
+  await mkdir(tokens);
+
+  await writeFile(
+    join(ctx.directory, 'bin', 'systemctl'),
+    `#!/usr/bin/env bash\ncase "$1" in\n  start) echo t > "${tokens}/.next" && mv -T "${tokens}/.next" "${tokens}/token" ;;\n  show) echo yes ;;\nesac\n`,
+  );
+
+  await chmod(join(ctx.directory, 'bin', 'systemctl'), 0o755);
+  await writeFile(join(ctx.directory, 'bin', 'mountpoint'), '#!/usr/bin/env bash\n');
+  await chmod(join(ctx.directory, 'bin', 'mountpoint'), 0o755);
+
+  const stdin = Buffer.concat([script, Buffer.from('{"client_id":"Iv23fixture"}\n')]);
+
+  const host = buildStubCredentialsHost(
+    buildMockCredentialsHostScenario({ directory: ctx.directory, files: {} }),
+  );
+
+  const stub = buildStubRunner(host.answer);
+
+  const stubbed = await stub.run(
+    [
+      'ssh',
+      '-o',
+      'BatchMode=yes',
+      '-o',
+      'ConnectTimeout=15',
+      'root@geoffcloud',
+      `'bash' '-s' '--' ${toShellArg(ctx.directory)} '/run/atc-github-token'`,
+    ],
+    { stdin },
+  );
+
+  const real = await runProcess(['bash', '-s', '--', ctx.directory, tokens], {
+    stdin,
+    env: { ...ctx.env, PATH: `${join(ctx.directory, 'bin')}:${ctx.env.PATH}` },
+  });
+
+  const saved = await readFile(join(ctx.directory, 'github-app.json'), 'utf8');
+
+  expect(host.files['github-app.json']).toStrictEqual({ content: saved, mode: '400' });
+  expect(stubbed.stdout.toString()).toBe(real.stdout.toString());
 });
 
 test('it exits 120 for a missing saved token, as the real check script does', async () => {

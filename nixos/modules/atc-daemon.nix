@@ -123,6 +123,39 @@ let
     variable: builtins.match "[A-Za-z_][A-Za-z0-9_]*" variable == null
   ) (lib.attrNames cfg.environmentCredentials);
 
+  # The read-only GitHub token of the daemon's own git (docs/architecture/compute/git-clone-sources.md):
+  # atc runs git on this host to look up a git workspace's ref, and to clone a repo that the imp
+  # cannot clone itself, and that git reads no credential for a spawn without a credentialRef. A
+  # timer mints an installation token of a GitHub App into tokenDirectory, and a credential helper
+  # in the daemon's global git config hands it to git for https://github.com at each call, so a new
+  # token needs no daemon restart.
+  appToken = cfg.githubAppToken;
+  tokenDirectory = "/run/atc-github-token";
+  appTokenMinter = pkgs.writeShellApplication {
+    name = "atc-github-token";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.jq
+      pkgs.openssl
+    ];
+    text = builtins.readFile ./atc-github-token.sh;
+  };
+  credentialHelper = pkgs.writeShellApplication {
+    name = "atc-git-credential";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      token_file=${tokenDirectory}/token
+    ''
+    + builtins.readFile ./atc-git-credential.sh;
+  };
+  # the empty helper drops any helper a config read earlier set, such as the system's
+  gitConfig = pkgs.writeText "atc-daemon.gitconfig" ''
+    [credential "https://github.com"]
+    helper =
+    helper = ${lib.getExe credentialHelper}
+  '';
+
   # each grant that names a target the config does not define
   unknownGrants = lib.concatLists (
     lib.mapAttrsToList (
@@ -264,6 +297,31 @@ in
       '';
     };
 
+    githubAppToken = {
+      enable = lib.mkEnableOption ''
+        a read-only installation token of a GitHub App for the daemon's own git: a timer mints one
+        every 15 minutes into ${tokenDirectory}/token, which only the atc group reads, and a
+        credential helper in the daemon's global git config hands it to git for https://github.com.
+        The daemon never waits on the minter, so a missing key or a GitHub outage leaves every
+        public repo working
+      '';
+
+      appFile = lib.mkOption {
+        type = lib.types.str;
+        example = "/var/lib/atc-daemon-secrets/github-app.json";
+        description = ''
+          A root-only JSON file with the App's client_id, installation_id and private_key, passed in
+          with LoadCredential as `app`. The minter skips each run while the file is missing.
+        '';
+      };
+
+      apiURL = lib.mkOption {
+        type = lib.types.str;
+        default = "https://api.github.com";
+        description = "GitHub's API, which the minter asks for each token: a check's stand-in sets another.";
+      };
+    };
+
     principals = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.submodule {
@@ -347,7 +405,8 @@ in
       environment = {
         HOME = home;
         XDG_RUNTIME_DIR = "/run/atc-daemon";
-      };
+      }
+      // lib.optionalAttrs appToken.enable { GIT_CONFIG_GLOBAL = "${gitConfig}"; };
       restartTriggers = [ configFile ];
       serviceConfig = {
         ExecStartPre = [
@@ -391,6 +450,69 @@ in
           "AF_INET"
           "AF_INET6"
         ];
+      };
+    };
+
+    users.users.atc-github-token = lib.mkIf appToken.enable {
+      isSystemUser = true;
+      group = "atc-github-token";
+    };
+    users.groups.atc-github-token = lib.mkIf appToken.enable { };
+
+    # setgid, so each token file the minter writes takes the atc group
+    systemd.tmpfiles.rules = lib.optional appToken.enable "d ${tokenDirectory} 2750 atc-github-token atc -";
+
+    systemd.services.atc-github-token = lib.mkIf appToken.enable {
+      description = "Mint the atc daemon's read-only GitHub token";
+      unitConfig = {
+        # a skipped run is no failure, so a host without the key switches and boots clean
+        ConditionPathExists = appToken.appFile;
+        RequiresMountsFor = [ appToken.appFile ];
+      };
+      environment = {
+        TOKEN_DIR = tokenDirectory;
+        API_URL = appToken.apiURL;
+      };
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = lib.getExe appTokenMinter;
+        User = "atc-github-token";
+        Group = "atc-github-token";
+        LoadCredential = [ "app:${appToken.appFile}" ];
+        TimeoutStartSec = "90s";
+        UMask = "0077";
+        ReadWritePaths = [ tokenDirectory ];
+        PrivateTmp = true;
+        NoNewPrivileges = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateDevices = true;
+        ProtectKernelTunables = true;
+        ProtectKernelModules = true;
+        ProtectKernelLogs = true;
+        ProtectControlGroups = true;
+        ProtectClock = true;
+        ProtectHostname = true;
+        RestrictNamespaces = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
+        LockPersonality = true;
+        CapabilityBoundingSet = "";
+        RestrictAddressFamilies = [
+          "AF_UNIX"
+          "AF_INET"
+          "AF_INET6"
+        ];
+      };
+    };
+
+    # a token lives an hour, so a run every 15 minutes leaves three retries before the one in use
+    # expires
+    systemd.timers.atc-github-token = lib.mkIf appToken.enable {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "1min";
+        OnCalendar = "*:0/15";
       };
     };
   };

@@ -18,7 +18,7 @@ export async function installATCImpToken(
   const hasFile = preflight.hostFiles.includes('imp-token');
 
   context.printOut(
-    `\n== 3/3 impd token atc-cloud (manage, harness-*, grantable ${grantable.join(',')}) to root@${context.host}:${file}\n`,
+    `\n== 3/4 impd token atc-cloud (manage, harness-*, grantable ${grantable.join(',')}) to root@${context.host}:${file}\n`,
   );
 
   if (token !== undefined && hasFile) {

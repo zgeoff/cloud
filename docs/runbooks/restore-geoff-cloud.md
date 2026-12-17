@@ -210,9 +210,10 @@ covers.
    intended scope. Revoke stale records before replacing lost values. Restore
    [build](./agent-image.md#stage-the-build-token) and [preview](./preview.md#set-the-service-up)
    credentials. Restore the atc daemon bearer from `cloud` to the encrypted bind before running
-   `bun scripts/install-atc-gateway-credentials.ts`. On home-pc, update the existing cloud target
-   credential source if its token changed. If the source uses a systemd credential, update the
-   unit's source file and restart the daemon. Check
+   `bun scripts/install-atc-gateway-credentials.ts`, which also restores the daemon's
+   [GitHub token](./atc-gateway.md#check-the-daemons-github-token). On home-pc, update the existing
+   cloud target credential source if its token changed. If the source uses a systemd credential,
+   update the unit's source file and restart the daemon. Check
    [nixie's impd token](./nixie.md#mint-nixies-impd-token) before applying workloads and retain its
    original `deployment_key`. Restore the model gateway's
    [control token](./model-gateway.md#set-up-the-control-token) and

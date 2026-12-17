@@ -51,7 +51,7 @@ test('it skips a 1Password item and a host file that match', async () => {
   });
 
   expect(ctx.out.join('')).toBe(
-    '\n== 2/3 daemon bearer: 1Password cloud/atc-daemon-token and root@geoffcloud:/var/lib/atc-daemon-secrets/gateway-token\nskip: both exist and match\n',
+    '\n== 2/4 daemon bearer: 1Password cloud/atc-daemon-token and root@geoffcloud:/var/lib/atc-daemon-secrets/gateway-token\nskip: both exist and match\n',
   );
 
   expect(tools.calls.map((call) => call.argv.join(' '))).toStrictEqual([

@@ -3,6 +3,8 @@
 # evaluates the module, so a token file that atc refuses at start, as atc 7.4.0 refuses one that
 # another user owns, passes it; here the daemon must open its port. The imp target names a loopback
 # impd that the VM never runs, because the daemon reaches impd only when a session starts.
+# The read-only GitHub token's minter runs as the host runs it too, against a stand-in of GitHub's
+# token endpoint over TLS, with a fixture App key that the check generates, never a real one.
 # It needs KVM: run `bun run test:nixos atc-daemon-vm`.
 { nixpkgs }:
 let
@@ -15,6 +17,50 @@ let
   # a fixed fake clone token, never a real one
   cloneToken = "clone-fixture-token-0123456789abcdef";
   rotatedToken = "gateway-fixture-rotated-0123456789abcdef-0123456789abcdef";
+  # the token the stand-in hands out, never a real one
+  appToken = "ghs_vm.fixture-token";
+  apiHost = "api.github.test";
+  # a self-signed certificate for the stand-in, and a fixture App key
+  fixtures = pkgs.runCommand "atc-github-token-fixtures" { nativeBuildInputs = [ pkgs.openssl ]; } ''
+    mkdir $out
+    openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=${apiHost} \
+      -addext subjectAltName=DNS:${apiHost} -keyout $out/tls-key.pem -out $out/tls-cert.pem 2> /dev/null
+    openssl genrsa -out $out/app-key.pem 2048 2> /dev/null
+  '';
+  # answers the installation token request with appToken, contents and metadata read, as GitHub
+  # answers it, when it carries a bearer, and records each request's method, path and whether the
+  # bearer came
+  stubTokenAPI = pkgs.writeText "stub-token-api.py" ''
+    import http.server, json, ssl
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            bearer = self.headers.get("Authorization", "").startswith("Bearer ")
+            with open("/var/lib/stub-token-api/requests", "a") as log:
+                log.write(f"{self.command} {self.path} bearer={bearer}\n")
+            if self.path != "/app/installations/4242/access_tokens" or not bearer:
+                self.send_response(401)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            body = json.dumps({
+                "token": "${appToken}",
+                "expires_at": "2099-01-01T00:00:00Z",
+                "permissions": {"contents": "read", "metadata": "read"},
+            }).encode()
+            self.send_response(201)
+            self.send_header("Content-Type", "application/json")
+            # curl reads to the end of the body, so the close without a TLS close_notify ends no read
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    server = http.server.HTTPServer(("127.0.0.1", 443), Handler)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain("${fixtures}/tls-cert.pem", "${fixtures}/tls-key.pem")
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    server.serve_forever()
+  '';
 in
 pkgs.testers.runNixOSTest {
   name = "atc-daemon-vm";
@@ -27,6 +73,11 @@ pkgs.testers.runNixOSTest {
       tokenFile = "${secrets}/gateway-token";
       impTokenFile = "${secrets}/imp-token";
       environmentCredentials.ATC_GIT_CLONE_TOKEN = "${secrets}/git-clone-token";
+      githubAppToken = {
+        enable = true;
+        appFile = "${secrets}/github-app.json";
+        apiURL = "https://${apiHost}";
+      };
       targets.fixture = {
         provider = "imp";
         url = "http://127.0.0.1:7070";
@@ -35,6 +86,15 @@ pkgs.testers.runNixOSTest {
       };
       defaultTarget = "fixture";
       principals.fixture-client.targets = [ "fixture" ];
+    };
+    networking.hosts."127.0.0.1" = [ apiHost ];
+    security.pki.certificateFiles = [ "${fixtures}/tls-cert.pem" ];
+    systemd.services.stub-token-api = {
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig = {
+        ExecStart = "${pkgs.python3}/bin/python3 ${stubTokenAPI}";
+        StateDirectory = "stub-token-api";
+      };
     };
     # the token files as the host's install scripts leave them: root's, mode 0400, in a directory
     # of mode 0700, written before the daemon's first start
@@ -125,6 +185,47 @@ pkgs.testers.runNixOSTest {
         machine.succeed(f"mv {secrets}/git-clone-token.away {secrets}/git-clone-token")
         machine.succeed("systemctl reset-failed atc-daemon.service; systemctl start atc-daemon.service")
         assert_serving()
+
+
+    with subtest("it skips the token minter while the App file is missing, and the daemon serves on"):
+        machine.succeed("systemctl start atc-github-token.service")
+
+        condition = machine.succeed("systemctl show -P ConditionResult atc-github-token.service").strip()
+        assert condition == "no", f"the minter's condition is {condition}"
+        machine.fail("test -e /run/atc-github-token/token")
+        assert_serving()
+
+
+    with subtest("it mints the token into a file that only the atc group reads, and the daemon's git hands it to github.com alone"):
+        machine.wait_for_open_port(443)
+        machine.succeed(
+            f"umask 077 && ${pkgs.jq}/bin/jq -n --rawfile key ${fixtures}/app-key.pem "
+            f"'{{client_id: \"Iv23fixture\", installation_id: \"4242\", private_key: $key}}' > {secrets}/github-app.json"
+        )
+        machine.succeed("systemctl start atc-github-token.service")
+
+        found = machine.succeed("stat -c '%U %G %a' /run/atc-github-token /run/atc-github-token/token")
+        assert found == "atc-github-token atc 2750\natc-github-token atc 440\n", found
+        requests = machine.succeed("cat /var/lib/stub-token-api/requests")
+        assert requests == "POST /app/installations/4242/access_tokens bearer=True\n", requests
+        machine.fail("runuser -u nobody -- cat /run/atc-github-token/token")
+
+        pid = machine.succeed("systemctl show -P MainPID atc-daemon.service").strip()
+        git_config = machine.succeed(
+            f"tr '\\0' '\\n' < /proc/{pid}/environ | sed -n 's/^GIT_CONFIG_GLOBAL=//p'"
+        ).strip()
+        fill = f"runuser -u atc -- env GIT_CONFIG_GLOBAL={git_config} GIT_TERMINAL_PROMPT=0 ${pkgs.git}/bin/git credential fill"
+        answer = machine.succeed(f"printf 'protocol=https\\nhost=github.com\\n\\n' | {fill}")
+        assert answer == "protocol=https\nhost=github.com\nusername=x-access-token\npassword=${appToken}\n", answer
+        machine.fail(f"printf 'protocol=https\\nhost=gitlab.com\\n\\n' | {fill}")
+
+
+    with subtest("it keeps the App key, the JWT and the token out of the journal"):
+        journal = machine.succeed("journalctl --no-pager -b")
+
+        assert "${appToken}" not in journal, "the journal holds the token"
+        assert "Bearer" not in journal, "the journal holds a bearer"
+        assert "PRIVATE KEY" not in journal, "the journal holds the key"
 
 
     with subtest("it removes the copy of the gateway token when the daemon stops"):

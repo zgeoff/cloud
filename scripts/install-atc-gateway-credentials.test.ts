@@ -11,12 +11,14 @@ async function setupTest() {
 
   const writeScript = await readHostScript('write-atc-gateway-token.sh');
   const mintScript = await readHostScript('mint-atc-imp-token.sh');
+  const appScript = await readHostScript('install-atc-github-app.sh');
 
   return {
     out,
     err,
     writeScript: writeScript.toString(),
     mintScript: mintScript.toString(),
+    appScript: appScript.toString(),
     printOut: (text: string) => {
       out.push(text);
     },
@@ -49,14 +51,18 @@ test('it skips every step and exits 0 when all three credentials exist and match
 == preflight
 ok: 1Password vault cloud, atc-key, ssh root@geoffcloud, impd grantableTokens, /var/lib/atc-daemon-secrets
 
-== 1/3 impd secret glm (api.z.ai, authorization: Bearer)
+== 1/4 impd secret glm (api.z.ai, authorization: Bearer)
 skip: glm exists with the expected rules
 
-== 2/3 daemon bearer: 1Password cloud/atc-daemon-token and root@geoffcloud:/var/lib/atc-daemon-secrets/gateway-token
+== 2/4 daemon bearer: 1Password cloud/atc-daemon-token and root@geoffcloud:/var/lib/atc-daemon-secrets/gateway-token
 skip: both exist and match
 
-== 3/3 impd token atc-cloud (manage, harness-*, grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt) to root@geoffcloud:/var/lib/atc-daemon-secrets/imp-token
+== 3/4 impd token atc-cloud (manage, harness-*, grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt) to root@geoffcloud:/var/lib/atc-daemon-secrets/imp-token
 skip: both exist, atc-cloud has the expected limits, and the file authenticates as it
+
+== 4/4 zgeoff-agents App: 1Password cloud/zgeoff-agents-github-app to root@geoffcloud:/var/lib/atc-daemon-secrets/github-app.json, then a first read-only token
+skip: /var/lib/atc-daemon-secrets/github-app.json exists
+ok: atc-github-token published a new token
 
 == check
 {"name":"glm","kind":"static","rules":[{"host":"api.z.ai","header":"authorization","scheme":"bearer"}],"imps":[]}
@@ -67,11 +73,11 @@ skip: both exist, atc-cloud has the expected limits, and the file authenticates 
 `);
 });
 
-test('it installs all three and keeps every secret out of every argv, sending each on stdin', async () => {
+test('it installs all four and keeps every secret out of every argv, sending each on stdin', async () => {
   const ctx = await setupTest();
 
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { cloud: { 'zgeoff-agents-github-app': 'fixture-app-field' } } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({
       secrets: buildMockATCProfileSecrets(),
@@ -89,7 +95,14 @@ test('it installs all three and keeps every secret out of every argv, sending ea
   });
 
   const bearer = tools.op.vaults['cloud']?.['atc-daemon-token'] ?? '';
-  const secrets = ['zai_fixture_key', bearer, 'ops_fixture_env', 'imp_fixture_minted_token'];
+
+  const secrets = [
+    'zai_fixture_key',
+    bearer,
+    'ops_fixture_env',
+    'imp_fixture_minted_token',
+    'fixture-app-field',
+  ];
 
   expect(exitCode).toBe(0);
   expect(bearer).toMatch(/^[\w-]{64}$/u);
@@ -103,6 +116,7 @@ test('it installs all three and keeps every secret out of every argv, sending ea
     expect.toInclude(`"value":"${bearer}"`),
     `${ctx.writeScript}${bearer}\n`,
     ctx.mintScript,
+    `${ctx.appScript}${JSON.stringify({ client_id: 'fixture-app-field', installation_id: 'fixture-app-field', private_key: 'fixture-app-field' })}\n`,
   ]);
 });
 
@@ -110,7 +124,7 @@ test('it hands op the service account token in its environment alone', async () 
   const ctx = await setupTest();
 
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { cloud: { 'zgeoff-agents-github-app': 'fixture-app-field' } } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({
       secrets: buildMockATCProfileSecrets(),
@@ -139,7 +153,7 @@ test('it prints no secret on stdout or stderr', async () => {
   const ctx = await setupTest();
 
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { cloud: { 'zgeoff-agents-github-app': 'fixture-app-field' } } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({
       secrets: buildMockATCProfileSecrets(),
@@ -158,7 +172,14 @@ test('it prints no secret on stdout or stderr', async () => {
 
   const bearer = tools.op.vaults['cloud']?.['atc-daemon-token'] ?? '';
   const printed = ctx.out.join('') + ctx.err.join('');
-  const secrets = ['zai_fixture_key', bearer, 'ops_fixture_env', 'imp_fixture_minted_token'];
+
+  const secrets = [
+    'zai_fixture_key',
+    bearer,
+    'ops_fixture_env',
+    'imp_fixture_minted_token',
+    'fixture-app-field',
+  ];
 
   expect(secrets.filter((secret) => printed.includes(secret))).toStrictEqual([]);
 });
@@ -167,7 +188,7 @@ test('it stops at the first failing step with that step’s exit code and messag
   const ctx = await setupTest();
 
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { cloud: { 'zgeoff-agents-github-app': 'fixture-app-field' } } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({ info: { features: {} } }),
   });

@@ -107,6 +107,10 @@
         geoffcloud = self.nixosConfigurations.geoffcloud;
       };
       checks.x86_64-linux.atc-daemon-vm = import ./checks/atc-daemon-vm.nix { inherit nixpkgs; };
+      checks.x86_64-linux.atc-github-token = import ./checks/atc-github-token.nix {
+        inherit nixpkgs imp;
+        geoffcloud = self.nixosConfigurations.geoffcloud;
+      };
       checks.x86_64-linux.cloud-host-firewall = import ./checks/cloud-host-firewall.nix {
         inherit nixpkgs imp;
         geoffcloud = self.nixosConfigurations.geoffcloud;

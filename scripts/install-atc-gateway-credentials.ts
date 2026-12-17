@@ -1,5 +1,6 @@
 import { checkATCCredentialsPreflight } from './check-atc-credentials-preflight.ts';
 import { installATCGatewayToken } from './install-atc-gateway-token.ts';
+import { installATCGitHubApp } from './install-atc-github-app.ts';
 import { installATCGLMSecret } from './install-atc-glm-secret.ts';
 import { installATCImpToken } from './install-atc-imp-token.ts';
 import type { ATCCredentialsOptions } from './load-atc-credentials-context.ts';
@@ -18,6 +19,7 @@ export function installATCGatewayCredentials(
     await installATCGLMSecret(context, preflight);
     await installATCGatewayToken(context, preflight);
     await installATCImpToken(context, preflight);
+    await installATCGitHubApp(context, preflight);
     await printATCCredentials(context);
 
     return 0;
