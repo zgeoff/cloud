@@ -103,7 +103,9 @@ last token in use until it expires.
    Expect one line, a commit ID and `refs/heads/main`. When git asks for a username, the host has no
    current token. Read
    `bun run ops:host -- 'journalctl -u atc-github-token.service -n 20 --no-pager'` for the mint's
-   error.
+   error. HTTP 401 means GitHub refused the App's key or client ID, and HTTP 404 means the
+   installation ID is wrong. Fix the `zgeoff-agents-github-app` item, delete the App file, and run
+   the installer again.
 
 ## Run a brokered smoke turn
 
