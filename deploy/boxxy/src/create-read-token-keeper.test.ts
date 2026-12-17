@@ -14,7 +14,12 @@ function setupTest() {
   const clock = createFakeClock({ startMs: Date.parse('2026-12-16T10:00:00.000Z') });
   const logs: Readonly<Record<string, string>>[] = [];
   const savedTokens: string[] = [];
-  let failSaves = 0;
+
+  const keepToken = (token: string) => {
+    savedTokens.push(token);
+  };
+
+  let save = keepToken;
 
   const dependencies = {
     fetch,
@@ -23,12 +28,7 @@ function setupTest() {
       logs.push(entry);
     },
     writeToken: async (token: string) => {
-      if (failSaves > 0) {
-        failSaves -= 1;
-        throw new Error('disk full');
-      }
-
-      savedTokens.push(token);
+      save(token);
     },
   };
 
@@ -42,8 +42,12 @@ function setupTest() {
     clock,
     logs,
     savedTokens,
+    // the next save throws, and each save after it keeps its token
     failNextSave: () => {
-      failSaves = 1;
+      save = () => {
+        save = keepToken;
+        throw new Error('disk full');
+      };
     },
     app,
     createKeeper: (readApp: typeof app) => createReadTokenKeeper(readApp, dependencies),

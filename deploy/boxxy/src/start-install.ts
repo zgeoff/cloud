@@ -1,4 +1,4 @@
-import { mkdir, rename, writeFile } from 'node:fs/promises';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { PublicDoor } from '@boxxy/auth-oauth';
 import type { RunningServer, ServerConfig } from '@boxxy/server';
@@ -72,7 +72,9 @@ export async function startInstall(
       // a rename replaces the file whole, so git never reads half a token
       const staged = `${paths.gitToken}.next`;
 
+      // writeFile sets the mode only on a file it creates, so drop any staged file left behind
       await mkdir(path.dirname(paths.gitToken), { recursive: true });
+      await rm(staged, { force: true });
       await writeFile(staged, token, { mode: 0o600 });
       await rename(staged, paths.gitToken);
     },
