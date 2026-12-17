@@ -56,9 +56,10 @@ keeps hq's deployment live. When that put fails, the install logs
 The server refuses a version of hq's that names an agent, a tool or a repo the install lacks. The
 install has one agent of its own, `boxxy`, which runs in the pod with the tools Read, Glob, Grep,
 Bash, Skill, Agent, Edit, Write, WebFetch and WebSearch, for the steps triage, design and build, and
-the repos in stack config `boxxy.repos`. Ship a change to the agent, its tools, its steps or a
-plug-in package in this repo first. The steps that hq runs through the atc plug-in run outside the
-pod, on the atc daemon's agents.
+the repos in stack config `boxxy.repos`. boxxy also merges its own pull requests in those repos.
+This repo is public, so list a private repo only when the repo already names it. Ship a change to
+the agent, its tools, its steps or a plug-in package in this repo first. The steps that hq runs
+through the atc plug-in run outside the pod, on the atc daemon's agents.
 
 The `@zgeoff/boxxy-atc` plug-in runs hq's `atc-session` worker and its `atc-message` reporter. The
 server reaches the atc gateway at `https://atc.geoff.cloud`, the address nixie uses, as the `boxxy`
