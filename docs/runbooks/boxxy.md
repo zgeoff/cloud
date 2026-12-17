@@ -247,13 +247,13 @@ the new image.
 
 ## Session workspaces
 
-A boxxy spawn names no `credentialRef`, and geoffcloud's atc daemon configures no workspace
-credential, so the daemon refuses a spawn that names one with `bad_args`. Instead, the daemon's host
-git carries a read-only token of the `zgeoff-agents` GitHub App, which a timer on the host mints.
-The daemon first asks the [git mirror](../architecture/compute/git-clone-sources.md) for a clone
-source. The mirror holds only public repos, so for a private repo the daemon resolves the branch
-with its host git. The imp then clones the repo. When that clone fails, the daemon clones the repo
-with its host git and uploads the checkout. The agent's later GitHub requests go through its
+Set no `credentialRef` on a boxxy spawn: geoffcloud's atc daemon configures no workspace credential,
+and refuses a spawn that names one with `bad_args`. The daemon's host git carries a read-only token
+of the `zgeoff-agents` GitHub App, which a timer on the host mints. The daemon first asks the
+[git mirror](../architecture/compute/git-clone-sources.md) for a clone source. The mirror holds only
+public repos, so for a private repo the daemon resolves the branch with its host git. The imp then
+clones the repo. When that clone fails, the daemon clones the repo with its host git and uploads the
+checkout. The agent's later GitHub requests go through its
 [broker grant](../architecture/network/identity-and-credentials.md#guest-grants).
 
 When a session on a private repo fails with `could not read Username for 'https://github.com'`, the
