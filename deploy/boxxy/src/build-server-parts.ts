@@ -37,6 +37,9 @@ export interface ServerPartsInputs {
 
   // the read App's current installation token
   readonly readToken: () => string;
+
+  // the environment the worker plug-ins run git in, with the read token's credential helper
+  readonly gitEnv: Readonly<Record<string, string | undefined>>;
 }
 
 // Every part the server starts with. It accepts drafts only with a sandbox to run each evaluator
@@ -78,22 +81,28 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
       makeLivePutKeeper(inputs.paths.livePut),
     ],
     plugins: [
-      workerAgentSdk({
-        root: inputs.paths.agentRoot,
-        agents: {
-          [agentName]: {
-            env: {
-              PATH: config.path,
-              HOME: inputs.paths.agentHome,
-              CLAUDE_CODE_OAUTH_TOKEN: config.claudeToken,
+      workerAgentSdk(
+        {
+          root: inputs.paths.agentRoot,
+          agents: {
+            [agentName]: {
+              env: {
+                PATH: config.path,
+                HOME: inputs.paths.agentHome,
+                CLAUDE_CODE_OAUTH_TOKEN: config.claudeToken,
+              },
+              tools: agentTools,
+              steps: agentSteps,
+              repos: config.repos,
             },
-            tools: agentTools,
-            steps: agentSteps,
-            repos: config.repos,
           },
         },
-      }),
-      workerProcess({ root: inputs.paths.processRoot, processes: [noslopReviewBody] }),
+        { gitEnv: inputs.gitEnv },
+      ),
+      workerProcess(
+        { root: inputs.paths.processRoot, processes: [noslopReviewBody] },
+        { gitEnv: inputs.gitEnv },
+      ),
       github({ app: config.githubApp, repos: config.repos, fetch: inputs.fetch }),
       // each plug-in reads its token at each call, so a getter hands it the token current then
       paths({

@@ -30,6 +30,10 @@ export interface InstallPaths {
   // noslop's HOME
   readonly noslopHome: string;
 
+  // the read token that git's credential helper hands git, which the token keeper rewrites at each
+  // refresh
+  readonly gitToken: string;
+
   // Codex's own folder, where `codex login --device-auth` writes auth.json and Codex renews it
   readonly codexHome: string;
 }
@@ -48,5 +52,6 @@ export function buildInstallPaths(dataFolder: string): InstallPaths {
     agentHome: at('home', 'agent'),
     noslopHome: at('home', 'noslop'),
     codexHome: at('codex'),
+    gitToken: at('git', 'read-token'),
   };
 }

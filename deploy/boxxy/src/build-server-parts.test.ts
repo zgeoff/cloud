@@ -30,6 +30,7 @@ async function setupTest() {
     fetch,
     clock,
     writeLog: () => {},
+    writeToken: async () => {},
   });
 
   invariant(created.kind === 'started', 'the stand-in App mints a token');
@@ -42,6 +43,7 @@ async function setupTest() {
     paths,
     store: await openSQLiteStore(paths.store),
     pluginEntries: new Map(),
+    gitEnv: {},
     fetch,
     evaluatorCommandPrefix: undefined,
     clock,

@@ -303,6 +303,19 @@ test('it files an item after a restart on the version put before it', async () =
   });
 });
 
+test("it saves the read App's token where git's credential helper reads it, for the server alone", async () => {
+  const ctx = await setupTest();
+
+  await ctx.start(buildMockInstallEnv(ctx.dataFolder));
+
+  const file = Bun.file(buildInstallPaths(ctx.dataFolder).gitToken);
+
+  expect({ token: await file.text(), mode: (await file.stat()).mode & 0o777 }).toStrictEqual({
+    token: 'ghs_stubRead1',
+    mode: 0o600,
+  });
+});
+
 test('it starts with no live version when it has never kept a put', async () => {
   const ctx = await setupTest();
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
