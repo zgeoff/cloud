@@ -5,7 +5,7 @@ import path from 'node:path';
 import { buildGitEnv } from './build-git-env.ts';
 
 async function setupTest() {
-  const folder = await mkdtemp(path.join(tmpdir(), 'boxxy-git-env-'));
+  const folder = await mkdtemp(path.join(tmpdir(), "boxxy-git-env-o'k-"));
 
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
 
@@ -32,6 +32,7 @@ async function setupTest() {
   };
 }
 
+// the folder's name holds an apostrophe, which a path quoted into the helper's shell would break on
 test('it hands git the token the keeper saved last for a github.com repo', async () => {
   const ctx = await setupTest();
 
@@ -53,5 +54,5 @@ test('it hands git no credential for a host other than github.com', async () => 
 
   const filled = await ctx.fillCredential('https://gitlab.example/acme/widgets.git');
 
-  expect(filled.code).not.toBe(0);
+  expect(filled).toStrictEqual({ stdout: '', code: 128 });
 });

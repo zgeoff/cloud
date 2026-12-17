@@ -107,6 +107,11 @@ export async function createReadTokenKeeper(
         message: "boxxy server couldn't save its refreshed read token for git",
         reason: String(error),
       });
+
+      // git still reads the old token, which expires in 15 minutes, so save again soon
+      scheduleRefresh(retryDelayMs);
+
+      return;
     }
 
     scheduleRefresh(pickRefreshDelayMs(current.expiresAtMs, dependencies.clock.now()));
