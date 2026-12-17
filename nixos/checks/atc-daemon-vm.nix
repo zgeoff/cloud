@@ -45,7 +45,7 @@ let
                 return
             body = json.dumps({
                 "token": "${appToken}",
-                "expires_at": "2026-12-17T07:00:00Z",
+                "expires_at": "2099-01-01T00:00:00Z",
                 "permissions": {"contents": "read", "metadata": "read"},
             }).encode()
             self.send_response(201)

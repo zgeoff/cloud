@@ -66,6 +66,8 @@ test('it saves the App file and prints the same lines as the real install script
   );
 
   await chmod(join(ctx.directory, 'bin', 'systemctl'), 0o755);
+  await writeFile(join(ctx.directory, 'bin', 'mountpoint'), '#!/usr/bin/env bash\n');
+  await chmod(join(ctx.directory, 'bin', 'mountpoint'), 0o755);
 
   const stdin = Buffer.concat([script, Buffer.from('{"client_id":"Iv23fixture"}\n')]);
 

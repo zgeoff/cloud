@@ -40,6 +40,14 @@ esac
 
   await chmod(join(directory, 'bin', 'systemctl'), 0o755);
 
+  // mountpoint -q exits 32 for a directory that is no mount point, as util-linux does
+  await writeFile(
+    join(directory, 'bin', 'mountpoint'),
+    '#!/usr/bin/env bash\n[ ! -e "$CASE/not-mounted" ] || exit 32\n',
+  );
+
+  await chmod(join(directory, 'bin', 'mountpoint'), 0o755);
+
   const script = await readFile(new URL('install-atc-github-app.sh', import.meta.url));
 
   const runScript = (line: string) =>
@@ -118,7 +126,7 @@ test('it keeps an App file that exists and mints again', async () => {
   expect(kept).toBe('kept\n');
 });
 
-test('it fails before any unit call when no App file came and none exists', async () => {
+test('it starts no mint when no App file came and none exists', async () => {
   const ctx = await setupTest();
   const result = await ctx.runScript('\n');
 
@@ -133,10 +141,29 @@ test('it fails before any unit call when no App file came and none exists', asyn
 
   const calls = await ctx.readCalls();
 
-  expect(calls).toBe('');
+  expect(calls).toBe('cat atc-github-token.service\n');
 });
 
-test('it keeps the App file and asks for a switch when the host has no minter unit yet', async () => {
+test('it writes nothing when the secrets directory is no mount point', async () => {
+  const ctx = await setupTest();
+
+  await ctx.markCase('not-mounted');
+
+  const result = await ctx.runScript(
+    '{"client_id":"Iv23fixture","installation_id":"4242","private_key":"fixture-key"}\n',
+  );
+
+  expect([result.exitCode, result.stderr.toString()]).toStrictEqual([
+    1,
+    `${ctx.secrets} is not a mount point; nothing written\n`,
+  ]);
+
+  const secretFiles = await readdir(ctx.secrets);
+
+  expect(secretFiles).toStrictEqual([]);
+});
+
+test('it writes nothing and asks for a switch when the host has no minter unit yet', async () => {
   const ctx = await setupTest();
 
   await ctx.markCase('no-unit');
@@ -152,7 +179,7 @@ test('it keeps the App file and asks for a switch when the host has no minter un
 
   const secretFiles = await readdir(ctx.secrets);
 
-  expect(secretFiles).toStrictEqual(['github-app.json']);
+  expect(secretFiles).toStrictEqual([]);
 });
 
 test.each([

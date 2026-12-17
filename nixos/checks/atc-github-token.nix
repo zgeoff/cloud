@@ -79,7 +79,7 @@ let
     openssl rsa -in key.pem -pubout -out public.pem 2> /dev/null
     jq -n --rawfile key key.pem '{client_id: "Iv23fixture", installation_id: 4242, private_key: $key}' > creds/app
     echo 201 > http-status
-    echo '{"token":"ghs_fixture.token-1","expires_at":"2026-12-17T07:00:00Z","permissions":{"contents":"read","metadata":"read"},"repository_selection":"all"}' > answer.json
+    echo '{"token":"ghs_fixture.token-1","expires_at":"2099-01-01T00:00:00Z","permissions":{"contents":"read","metadata":"read"},"repository_selection":"all"}' > answer.json
 
     run_minter() {
       status=0
@@ -247,13 +247,13 @@ let
         run_minter
 
         assert_equal "$status" 0
-        assert_equal "$(cat stdout)" "atc-github-token: published a token that expires at 2026-12-17T07:00:00Z"
+        assert_equal "$(cat stdout)" "atc-github-token: published a token that expires at 2099-01-01T00:00:00Z"
         diff -u /dev/null stderr
         assert_equal "$(cat tokens/token)" "ghs_fixture.token-1"
         assert_equal "$(stat -c %a tokens/token)" 440
         assert_equal "$(ls -A tokens)" token
         assert_equal "$(ls -A tmp)" ""
-        jq -cn '$ARGS.positional' --args -- --silent --show-error --proto =https --connect-timeout 10 \
+        jq -cn '$ARGS.positional' --args -- --disable --silent --show-error --proto =https --connect-timeout 10 \
           --max-time 30 --header @- --header 'Accept: application/vnd.github+json' \
           --header 'Content-Type: application/json' --header 'X-GitHub-Api-Version: 2022-11-28' \
           --data '{"permissions":{"contents":"read","metadata":"read"}}' --output OUTPUT \
@@ -295,7 +295,7 @@ let
       script = ''
         ${setupTest}
         echo old > tokens/token
-        echo '{"token":"ghs_fixture.token-1","expires_at":"2026-12-17T07:00:00Z","permissions":{"contents":"write","metadata":"read"}}' > answer.json
+        echo '{"token":"ghs_fixture.token-1","expires_at":"2099-01-01T00:00:00Z","permissions":{"contents":"write","metadata":"read"}}' > answer.json
 
         run_minter
 
@@ -310,13 +310,50 @@ let
       title = "it publishes nothing when the answer holds no token";
       script = ''
         ${setupTest}
-        echo '{"expires_at":"2026-12-17T07:00:00Z","permissions":{"contents":"read","metadata":"read"}}' > answer.json
+        echo '{"expires_at":"2099-01-01T00:00:00Z","permissions":{"contents":"read","metadata":"read"}}' > answer.json
 
         run_minter
 
         assert_equal "$status" 1
         assert_equal "$(cat stderr)" "atc-github-token: the answer holds no token; nothing published"
         assert_equal "$(ls -A tokens)" ""
+      '';
+    }
+    {
+      title = "it publishes nothing when the answer is more than one JSON object";
+      script = ''
+        ${setupTest}
+        echo old > tokens/token
+        printf '%s\n%s\n' '{"token":"ghs_fixture.write","permissions":{"contents":"write","metadata":"read"}}' \
+          '{"token":"ghs_fixture.read","expires_at":"2099-01-01T00:00:00Z","permissions":{"contents":"read","metadata":"read"}}' > answer.json
+
+        run_minter
+
+        assert_equal "$status" 1
+        assert_equal "$(cat stderr)" "atc-github-token: the answer is not one JSON object; nothing published"
+        assert_equal "$(cat tokens/token)" old
+      '';
+    }
+    {
+      title = "it publishes nothing when the token has expired or the answer holds no expiry";
+      script = ''
+        ${setupTest}
+        echo old > tokens/token
+        echo '{"token":"ghs_fixture.token-1","expires_at":"2000-01-01T00:00:00Z","permissions":{"contents":"read","metadata":"read"}}' > answer.json
+
+        run_minter
+
+        assert_equal "$status" 1
+        assert_equal "$(cat stderr)" "atc-github-token: the answer holds an expired token; nothing published"
+        assert_equal "$(cat tokens/token)" old
+
+        echo '{"token":"ghs_fixture.token-1","expires_at":"soon","permissions":{"contents":"read","metadata":"read"}}' > answer.json
+
+        run_minter
+
+        assert_equal "$status" 1
+        assert_equal "$(cat stderr)" "atc-github-token: the answer holds no expiry; nothing published"
+        assert_equal "$(cat tokens/token)" old
       '';
     }
     {

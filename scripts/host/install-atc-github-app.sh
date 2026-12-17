@@ -16,6 +16,16 @@ install_github_app() {
   local dir="$1" token_dir="$2" value before after
   IFS= read -r value
   umask 077
+  # check both before the key touches a disk: a missing bind would leave it on the root disk, and
+  # a host without the minter can't use it
+  if ! mountpoint -q "$dir"; then
+    echo "$dir is not a mount point; nothing written" >&2
+    exit 1
+  fi
+  if ! systemctl cat atc-github-token.service > /dev/null 2>&1; then
+    echo "the host has no atc-github-token unit yet: switch it to a revision that has one, then rerun" >&2
+    exit 1
+  fi
   if [ -e "$dir/github-app.json" ]; then
     echo "skip: $dir/github-app.json exists"
   elif [ -z "$value" ]; then
@@ -34,10 +44,6 @@ install_github_app() {
   fi
   unset value
 
-  if ! systemctl cat atc-github-token.service > /dev/null 2>&1; then
-    echo "the host has no atc-github-token unit yet: switch it to a revision that has one, then rerun" >&2
-    exit 1
-  fi
   # the minter renames each new token into place, so a new token has a new inode
   before="$(stat -c %i "$token_dir/token" 2> /dev/null || echo none)"
   if ! systemctl start atc-github-token.service; then
