@@ -20,10 +20,11 @@ flowchart LR
 
 ## Contracts
 
-The listener reads the `github_workflow_status` feed of pepys. Two pepys designs own that contract:
+The listener reads the `github_workflow_status` feed of pepys. Find that contract in two pepys
+designs,
 [the change feed](https://github.com/zgeoff/pepys/blob/main/docs/design/pepys/change-feed.md) and
 [GitHub workflow status](https://github.com/zgeoff/pepys/blob/main/docs/design/github-workflow-status.md).
-`deploy/pepys` names the feed:
+Name the feed in `deploy/pepys`:
 
 ```ts
 export const deployment = defineDeployment({
@@ -95,7 +96,7 @@ type Move =
   | { kind: 'none' };
 ```
 
-boxxy's install gets a fourth caller:
+Add a fourth caller to boxxy's install:
 
 ```ts
 // boxxy install module
@@ -113,9 +114,10 @@ When to file and close:
 - A repo has at most one live red-main bug.
 - When a row is failing and the repo has no live red-main bug, the listener files one. When both
   rows are failing, it files for the run that finished last.
-- A run that started more than 3 minutes before `lastEndSeenAt` files nothing, because it started
-  before the last bug's fix merged. The run that tests the fix starts as boxxy merges it, up to a
-  minute or so before the listener sees the bug end, so that run still counts.
+- The listener files nothing for a run that started more than 3 minutes before `lastEndSeenAt`,
+  because that run started before the last bug's fix merged. The run that tests the fix still
+  counts, because it starts as boxxy merges the fix, up to a minute or so before the listener sees
+  the bug end.
 - When boxxy answers `filed: false`, the listener files nothing more for that run and attempt.
 - When every row of a repo is passing, the listener closes the repo's red-main bug if it is stuck.
   It leaves a bug that an agent is working on.
@@ -126,27 +128,27 @@ Running:
   ends, it drops its rows and reads the feed from the start.
 - The listener acts only once it has read up to the feed's newest entry, so it never files for a
   failure that a later entry ends.
-- When boxxy refuses a call or doesn't answer, the listener tries again at the next minute, with the
-  move that the rows ask for then.
+- When boxxy refuses a call or doesn't answer, the listener tries again at the next minute, and
+  picks its move again from the rows it has then.
 - The listener runs as one replica, and a new one starts only after the old one stops.
 - The listener fails its readiness probe when it has had no bytes from pepys, keep-alives included,
-  or no answer from boxxy, for 10 minutes. The cluster's alert for a pod that isn't ready then
-  reaches the owner in Discord.
+  or no answer from boxxy, for 10 minutes. The owner then gets the cluster's alert for a pod that
+  isn't ready, in Discord.
 
 Access:
 
-- The listener calls boxxy as `red-main`, with its own token, so boxxy's record shows which bugs it
-  filed.
-- The network policies admit the listener to the pepys API and to the boxxy server. The listener has
-  no public or tailnet route.
-- The `gh-build` role gets `actions: read`, so a build agent can read a failed job's log. The role
-  changes while boxxy runs no build, because a change of its permissions takes the secret away from
+- The listener calls boxxy as `red-main`, with its own token, so the owner can find the bugs it
+  filed in boxxy's record.
+- Admit the listener to the pepys API and to the boxxy server in the network policies. Give it no
+  public or tailnet route.
+- Give the `gh-build` role `actions: read`, so a build agent can read a failed job's log. Change the
+  role while boxxy runs no build, because a change of its permissions takes the secret away from
   every running session.
 
 ## Decisions
 
 - **boxxy owns a broken main until it passes.** boxxy merges the fix itself in the repos that its
-  merge job may write to, so the owner isn't a step.
+  merge job may write to, so the fix doesn't wait for the owner.
 - **An agent may fix, revert or repair a flaky test.** The agent has the log, so it chooses better
   than a fixed rule.
 - **No check holds back a fix that weakens a test.** The owner audits the work afterwards and
@@ -164,21 +166,21 @@ Access:
   secret to the code of the branch they run on, such as repo-sync and the end-to-end tests of vers.
   A leaked secret can't be taken back. Without the access, an agent can't run a main-only job before
   the merge, so the run on main is the test.
-- **The listener keeps the end of a bug in memory.** boxxy's contract gives no end time. Adding one
+- **The listener keeps the end of a bug in memory.** boxxy's contract has no end time. Adding one
   takes a change to boxxy's store and a release, and saves one spare session after a restart.
 - **The listener asks boxxy for its live bugs every minute.** A bug can end or get stuck while no
-  run finishes, and no feed tells the listener.
-- **Assumes hq's `bug` type takes the body from the top level.** Its input schema asks for
-  `fields.body` today, which boxxy refuses from 0.10.2. Before building the listener, the builder
-  files a `bug` with a top-level body against the live server's version, on a draft. When hq refuses
-  it, the builder changes hq's input schema first.
+  run finishes, and the listener has no feed for that.
+- **Assumes hq's `bug` type takes the body from the top level.** Its input schema takes
+  `fields.body` today, which boxxy refuses from 0.10.2. Before you build the listener, file a `bug`
+  with a top-level body against the live server's version, on a draft. When hq refuses it, change
+  hq's input schema first.
 
 ## Accepted risks
 
-- **A bug is filed twice for one break.** It happens when the listener restarts between a fix and
-  the run that tests it, or when a run without the fix starts in the last 3 minutes. It reaches
-  boxxy as one spare agent session, which finds nothing to fix and ends `blocked`. The listener
-  closes that bug once main passes.
+- **A bug is filed twice for one break.** This happens when the listener restarts between a fix and
+  the run that tests it, or when a run without the fix starts in the last 3 minutes. boxxy then runs
+  one spare agent session, which finds nothing to fix and ends `blocked`. The listener closes that
+  bug once main passes.
 - **A fix that only main can test may be wrong.** Main stays broken, and the listener files a bug
   for the new run. The owner sees each try as a red-main bug in boxxy. Nothing limits the number of
   tries.
