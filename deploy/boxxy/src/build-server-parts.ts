@@ -4,6 +4,7 @@ import { reporterJsonl } from '@boxxy/reporter-jsonl/server';
 import type { ServerParts } from '@boxxy/server';
 import { createBunBundler, tokenAuth } from '@boxxy/server/adapters';
 import { sinkJsonl } from '@boxxy/sink-jsonl/server';
+import type { WorkerAgentSdkDependencies } from '@boxxy/worker-agent-sdk/server';
 import { workerAgentSdk } from '@boxxy/worker-agent-sdk/server';
 import { workerProcess } from '@boxxy/worker-process/server';
 import { atc } from '@zgeoff/boxxy-atc/server';
@@ -32,8 +33,11 @@ export interface ServerPartsInputs {
   // the public door that serves the MCP tools; undefined leaves the door off
   readonly door?: PublicDoor;
 
-  // the time the imp door checks each identity token's expiry against
-  readonly clock: Pick<Clock, 'now'>;
+  // the time the imp door checks each identity token's expiry against, and the plug-ins' clock
+  readonly clock: Clock;
+
+  // starts the processes the worker plug-ins run, such as git and noslop
+  readonly spawn: WorkerAgentSdkDependencies['spawn'];
 
   // the read App's current installation token
   readonly readToken: () => string;
@@ -97,13 +101,16 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
             },
           },
         },
-        { gitEnv: inputs.gitEnv },
+        { clock: inputs.clock, spawn: inputs.spawn, gitEnv: inputs.gitEnv },
       ),
       workerProcess(
         { root: inputs.paths.processRoot, processes: [noslopReviewBody] },
-        { gitEnv: inputs.gitEnv },
+        { clock: inputs.clock, spawn: inputs.spawn, gitEnv: inputs.gitEnv },
       ),
-      github({ app: config.githubApp, repos: config.repos, fetch: inputs.fetch }),
+      github(
+        { app: config.githubApp, repos: config.repos, fetch: inputs.fetch },
+        { clock: inputs.clock },
+      ),
       // each plug-in reads its token at each call, so a getter hands it the token current then
       paths({
         get token() {

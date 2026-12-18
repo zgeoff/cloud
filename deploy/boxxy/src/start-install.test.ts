@@ -5,7 +5,9 @@ import path from 'node:path';
 import type { PublicDoor } from '@boxxy/auth-oauth';
 import { authorizeTestClient } from '@boxxy/auth-oauth/test-utils/authorize-test-client';
 import { openSQLiteStore } from '@boxxy/server/adapters';
+import { startSpawn } from '@boxxy/spawn-subprocess';
 import { createTestIdentityIssuer } from '@impz/testing/identity';
+import { systemClock } from '@zgeoff/std';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { buildInstallPaths } from './build-install-paths.ts';
@@ -28,7 +30,9 @@ async function setupTest() {
 
   const refreshes = new Set<() => void>();
 
+  // the real sleep, under a now and a schedule the test moves
   const clock = {
+    ...systemClock,
     now: () => nowMs,
     schedule: (fire: () => void) => {
       refreshes.add(fire);
@@ -54,7 +58,13 @@ async function setupTest() {
     doorURL: string | undefined;
     door: PublicDoor | undefined;
   }> => {
-    const started = await startInstall(env, { fetch, installFolder, clock, writeLog });
+    const started = await startInstall(env, {
+      fetch,
+      installFolder,
+      clock,
+      spawn: startSpawn,
+      writeLog,
+    });
 
     invariant(started.kind === 'started', 'the install refused to start');
 
@@ -76,7 +86,7 @@ async function setupTest() {
     dataFolder,
     start,
     startInstall: (env: Record<string, string | undefined>) =>
-      startInstall(env, { fetch, installFolder, clock, writeLog }),
+      startInstall(env, { fetch, installFolder, clock, spawn: startSpawn, writeLog }),
     setNow: (value: number) => {
       nowMs = value;
     },

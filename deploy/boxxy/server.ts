@@ -1,4 +1,5 @@
 import type { RunningServer } from '@boxxy/server';
+import { startSpawn } from '@boxxy/spawn-subprocess';
 import { systemClock } from '@zgeoff/std';
 import { buildEvaluatorCommandPrefix } from './src/build-evaluator-command-prefix.ts';
 import { startInstall } from './src/start-install.ts';
@@ -12,6 +13,7 @@ const started = await startInstall(process.env, {
   installFolder: import.meta.dir,
   evaluatorCommandPrefix: buildEvaluatorCommandPrefix(import.meta.dir),
   clock: systemClock,
+  spawn: startSpawn,
   writeLog: (entry) => {
     console.error(JSON.stringify(entry));
   },

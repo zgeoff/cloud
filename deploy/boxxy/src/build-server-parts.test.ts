@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { openSQLiteStore } from '@boxxy/server/adapters';
+import { startSpawn } from '@boxxy/spawn-subprocess';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -47,6 +48,7 @@ async function setupTest() {
     fetch,
     evaluatorCommandPrefix: undefined,
     clock,
+    spawn: startSpawn,
     readToken: () => created.keeper.token,
   });
 
