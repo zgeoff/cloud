@@ -133,13 +133,13 @@ Running:
 
 Access:
 
-- The `red-main` caller may call `item.list`. It may call `item.why` and `item.close` for a key that
-  starts with `red-main/`. It may call `item.file` for a `bug` with such a key, and only with the
-  fields shown in Contracts, because a bug's `waitsFor` field can file other work. The server
-  refuses every other call from it.
+- The listener calls boxxy as `red-main`, with its own token, so boxxy's record shows which bugs it
+  filed.
 - The network policies admit the listener to the pepys API and to the boxxy server. The listener has
-  no public or tailnet route, and reaches nothing else but DNS.
-- The listener's container holds one secret, its boxxy token.
+  no public or tailnet route.
+- The `gh-build` role gets `actions: read`, so a build agent can read a failed job's log. The role
+  changes while boxxy runs no build, because a change of its permissions takes the secret away from
+  every running session.
 
 ## Decisions
 
@@ -158,6 +158,10 @@ Access:
   use of its data. Inside the boxxy server, it would need a new kind of plug-in.
 - **The listener holds no GitHub credential.** The bug links the run, and the agent reads which jobs
   failed. Naming the jobs in the title would need a token that reads Actions.
+- **Build agents can read Actions, and can't start, rerun or cancel a run.** Some workflows hand a
+  secret to the code of the branch they run on, such as repo-sync and the end-to-end tests of vers.
+  A leaked secret can't be taken back. Without the access, an agent can't run a main-only job before
+  the merge, so the run on main is the test.
 - **The listener keeps the end of a bug in memory.** boxxy's contract gives no end time. Adding one
   takes a change to boxxy's store and a release, and saves one spare session after a restart.
 - **The listener asks boxxy for its live bugs every minute.** A bug can end or get stuck while no
@@ -181,13 +185,8 @@ Access:
   every other held item.
 - **Closing a stuck bug can leave its pull request open.** The owner sees it in the repo's list, and
   can merge or close it.
-- **A repo whose `main.yml` is deleted while it fails keeps a failing row.** It costs one bug. The
-  owner sees it held in boxxy.
 - **Three agent sessions run at once, so an urgent bug can wait for one to end.** The owner sees the
   queue in boxxy and can raise the limit.
-- **Code that takes over the listener can read pepys's `/rpc` queries and the titles of boxxy's
-  items.** The listener takes input only from pepys and boxxy, and the network policies keep it from
-  sending that data out of the cluster.
 
 ## Builder decides
 
@@ -200,11 +199,3 @@ Access:
 - A workflow other than Main, such as a release check or a repo sync.
 - A repo outside `boxxy.repos`. Adding one there is the owner's call.
 - Stopping merges while main is broken.
-
-## Open questions
-
-- **For the owner: which Actions access do build agents get?** With `actions: write` on the
-  `gh-build` role, an agent can run a main-only job on its branch. It can also start or cancel any
-  workflow of its repo. These workflows hand a secret to branch code, so they need closing first:
-  repo-sync, cloud's release check, and vers's end-to-end tests. Until the owner decides, the role
-  gets `actions: read`, so an agent can read a failed job's log.
