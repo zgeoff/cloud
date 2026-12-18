@@ -52,16 +52,19 @@ export interface ServerPartsInputs {
 export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
   const config = inputs.config;
 
-  const noslopReviewBody = buildNoslopReviewBody({
-    env: {
-      PATH: config.path,
-      HOME: inputs.paths.noslopHome,
-      CODEX_HOME: inputs.paths.codexHome,
-      NOSLOP_GITHUB_APP_ID: config.noslopApp.id,
-      NOSLOP_GITHUB_APP_PRIVATE_KEY: config.noslopApp.privateKey,
-      NOSLOP_GITHUB_APP_INSTALLATION_ID: config.noslopApp.installationID,
+  const noslopReviewBody = buildNoslopReviewBody(
+    {
+      env: {
+        PATH: config.path,
+        HOME: inputs.paths.noslopHome,
+        CODEX_HOME: inputs.paths.codexHome,
+        NOSLOP_GITHUB_APP_ID: config.noslopApp.id,
+        NOSLOP_GITHUB_APP_PRIVATE_KEY: config.noslopApp.privateKey,
+        NOSLOP_GITHUB_APP_INSTALLATION_ID: config.noslopApp.installationID,
+      },
     },
-  });
+    { spawn: inputs.spawn },
+  );
 
   return {
     config: inputs.evaluatorCommandPrefix
