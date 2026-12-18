@@ -75,11 +75,14 @@ slot's setup token. Their environment holds no GitHub credential, so an agent st
 GitHub, such as a push, fails and holds its item until agent steps run outside the pod. Code in the
 pod can still read the server's own variables, as
 [identity and credentials](../architecture/network/identity-and-credentials.md#owner-and-service-access)
-explains. noslop reviews each pull request through the Codex CLI and posts as the noslop App.
+explains. noslop posts its review of each pull request as the noslop App. It reviews through the
+Codex CLI or Claude Code. To see which, run `noslop config` in a checkout of the repo it reviews and
+read the `adapter` line. Claude Code signs in with the same setup token as the agent, and Codex with
+[its own sign-in](#sign-codex-in).
 
 The image builds on the Debian Bun base that `images/boxxy/versions.env` pins, with git, noslop, the
-Codex CLI and bubblewrap added, and runs `bun /opt/boxxy/server.ts` as uid 65532 on a read-only
-root. The pod writes to `/data` and to a disk-backed `/tmp`.
+Codex CLI, Claude Code and bubblewrap added, and runs `bun /opt/boxxy/server.ts` as uid 65532 on a
+read-only root. The pod writes to `/data` and to a disk-backed `/tmp`.
 
 The `boxxy` namespace enforces the `privileged` Pod Security level, and the pod runs with an
 `Unconfined` seccomp profile in its own user namespace (`hostUsers: false`), with the container's
@@ -106,7 +109,7 @@ unshare -rn true
 | `boxxy-owner-token`        | the owner's bearer token                                                                                                                                       | Pulumi, the owner's CLI                 |
 | `boxxy-lead-agent-token`   | the lead agent's bearer token                                                                                                                                  | Pulumi, the lead agent                  |
 | `boxxy-deploy-token`       | the deploy job's bearer token                                                                                                                                  | Pulumi, hq's `release` secret           |
-| `boxxy-claude-token`       | a copy of the Claude setup token in `fleet/claude-setup-token-2`                                                                                               | Pulumi                                  |
+| `boxxy-claude-token`       | a copy of the Claude setup token in `fleet/claude-setup-token-3`                                                                                               | Pulumi                                  |
 | `boxxy-github-app`         | the boxxy App's `app-id` and `private-key`                                                                                                                     | Pulumi                                  |
 | `boxxy-atc-token`          | the token of the `boxxy` service client at the atc gateway                                                                                                     | Pulumi                                  |
 | `boxxy-imp-door-token`     | the filler bearer of impd's `boxxy-imp-door` secret, which names no caller                                                                                     | Pulumi, impd                            |
@@ -129,7 +132,7 @@ the same name. A `.env` line whose item is missing fails every preview and apply
 items, with their copies, before the PR that adds the lines merges.
 
 `boxxy-claude-token` is a copy, because the apply reads only the `cloud` and `cloud-deploy` vaults.
-When slot 2's setup token changes, copy the new value into both items and [rotate](#rotate-a-token).
+When slot 3's setup token changes, copy the new value into both items and [rotate](#rotate-a-token).
 
 Mint each caller token as 32 random bytes in hex, and pipe it into its item, so the value never
 reaches a command line. Then copy the item into `cloud-deploy` the same way:
@@ -142,8 +145,9 @@ op read op://cloud/boxxy-deploy-token/credential | item boxxy-deploy-token | op 
 
 ## Sign Codex in
 
-noslop's reviews fail until Codex holds a ChatGPT sign-in on the volume. Sign it in once after the
-first deploy, and again when the sign-in expires or a review fails with a Codex auth error.
+noslop's reviews through Codex fail until Codex holds a ChatGPT sign-in on the volume. Sign it in
+once after the first deploy, and again when the sign-in expires or a review fails with a Codex auth
+error.
 
 1. Start the device login in the server's pod:
 

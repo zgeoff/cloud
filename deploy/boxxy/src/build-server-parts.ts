@@ -15,6 +15,7 @@ import { paths } from '@zgeoff/boxxy-paths/server';
 import { pepysSink } from '@zgeoff/boxxy-pepys/server';
 import type { Clock } from '@zgeoff/std';
 import type { InstallPaths } from './build-install-paths.ts';
+import { buildNoslopEnv } from './build-noslop-env.ts';
 import { agentName, agentSteps, agentTools } from './constants.ts';
 import { makeLivePutKeeper } from './make-live-put-keeper.ts';
 import { refuseDeployBeyondPut } from './refuse-deploy-beyond-put.ts';
@@ -53,16 +54,7 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
   const config = inputs.config;
 
   const noslopReviewBody = buildNoslopReviewBody(
-    {
-      env: {
-        PATH: config.path,
-        HOME: inputs.paths.noslopHome,
-        CODEX_HOME: inputs.paths.codexHome,
-        NOSLOP_GITHUB_APP_ID: config.noslopApp.id,
-        NOSLOP_GITHUB_APP_PRIVATE_KEY: config.noslopApp.privateKey,
-        NOSLOP_GITHUB_APP_INSTALLATION_ID: config.noslopApp.installationID,
-      },
-    },
+    { env: buildNoslopEnv(config, inputs.paths) },
     { spawn: inputs.spawn },
   );
 
