@@ -15,7 +15,7 @@
     "@boxxy/spawn-subprocess": "0.10.1",
     "@boxxy/worker-agent-sdk": "0.10.1",
     "@boxxy/worker-process": "0.10.1",
-    "@zgeoff/boxxy-atc": "1.0.1",
+    "@zgeoff/boxxy-atc": "2.0.0",
     "@zgeoff/boxxy-imp-auth": "1.0.0",
     "@zgeoff/boxxy-noslop": "1.0.0",
     "@zgeoff/boxxy-passkey": "1.0.0",
