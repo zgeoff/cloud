@@ -15,7 +15,10 @@ RUN ln -s /opt/codex/bin/codex /usr/local/bin/codex
 COPY --chmod=a=rX noslop/ /opt/noslop/
 COPY --chmod=0555 noslop.sh /usr/local/bin/noslop
 COPY --chmod=a=rX server/ /opt/boxxy/
-RUN claude="$(echo /opt/boxxy/node_modules/.bun/@anthropic-ai+claude-agent-sdk-linux-x64@*/node_modules/@anthropic-ai/claude-agent-sdk-linux-x64/claude)" \
+# Follow the server's own links to the binary, because a plug-in can install a second SDK version.
+RUN worker="$(readlink -f /opt/boxxy/node_modules/@boxxy/worker-agent-sdk)" \
+ && sdk="$(readlink -f "$worker/../../@anthropic-ai/claude-agent-sdk")" \
+ && claude="$(readlink -f "$sdk/../claude-agent-sdk-linux-x64/claude")" \
  && test -x "$claude" \
  && ln -s "$claude" /usr/local/bin/claude
 # The pod mounts the volume at /data, which holds the store, the JSONL files, the workers' folders
