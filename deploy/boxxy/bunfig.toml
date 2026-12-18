@@ -33,6 +33,7 @@ minimumReleaseAgeExcludes = [
   "@boxxy/reporter-jsonl",
   "@boxxy/server",
   "@boxxy/sink-jsonl",
+  "@boxxy/spawn-subprocess",
   "@boxxy/store-sqlite",
   "@boxxy/versions",
   "@boxxy/worker-agent-sdk",

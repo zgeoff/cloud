@@ -8,6 +8,7 @@ import type { Clock } from '@zgeoff/std';
 import { buildGitEnv } from './build-git-env.ts';
 import { buildInstallPaths } from './build-install-paths.ts';
 import type { InstallPaths } from './build-install-paths.ts';
+import type { ServerPartsInputs } from './build-server-parts.ts';
 import { buildServerParts } from './build-server-parts.ts';
 import { deploymentPlugins } from './constants.ts';
 import { createReadTokenKeeper } from './create-read-token-keeper.ts';
@@ -44,9 +45,12 @@ export interface StartInstallDependencies {
   // host with no bwrap passes none
   readonly evaluatorCommandPrefix?: ServerConfig['evaluatorCommandPrefix'];
 
-  // the time the imp door checks each identity token's expiry against, and that schedules each
-  // refresh of the read token
-  readonly clock: Pick<Clock, 'now' | 'schedule'>;
+  // the time the imp door checks each identity token's expiry against, that schedules each refresh
+  // of the read token, and that the plug-ins wait on
+  readonly clock: Clock;
+
+  // starts the processes the worker plug-ins run
+  readonly spawn: ServerPartsInputs['spawn'];
 
   // writes one log line, such as a failed refresh of the read token
   readonly writeLog: ReadTokenKeeperDependencies['writeLog'];
@@ -139,6 +143,7 @@ async function startServerWithToken(
       evaluatorCommandPrefix: dependencies.evaluatorCommandPrefix,
       door: opened?.door,
       clock: dependencies.clock,
+      spawn: dependencies.spawn,
       readToken: () => keeper.token,
       gitEnv,
     }),
