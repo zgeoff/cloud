@@ -3,7 +3,8 @@
 When a repo's Main workflow fails, nothing starts work on it, and main can stay broken for a day or
 more. A small service in the cluster, the red-main listener, follows pepys's change feed and files
 an urgent bug in boxxy for each broken main. boxxy's bug flow then builds, reviews and merges the
-fix. The owner steps in only when boxxy holds the bug or asks for a go-ahead.
+fix. The owner steps in only when boxxy holds the bug or asks for a go-ahead. Read this before you
+build the listener, or change what it files.
 
 ## Shape
 
@@ -31,7 +32,8 @@ export const deployment = defineDeployment({
 });
 ```
 
-The listener files one bug through boxxy's published contract:
+The listener files one bug through
+[boxxy's published contract](https://github.com/zgeoff/boxxy/blob/main/libs/contract/README.md):
 
 ```ts
 await boxxy.item.file({
