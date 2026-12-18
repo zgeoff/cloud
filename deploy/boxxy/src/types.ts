@@ -45,7 +45,7 @@ export interface InstallConfig {
   // identity token's audience; impd's trust documents; and the caller each listed imp gets
   readonly impDoor: ImpAuthConfig;
 
-  // the Claude setup token of the agent's sessions
+  // the Claude setup token of the agent's sessions, and of noslop's reviews on the Claude adapter
   readonly claudeToken: string;
 
   // the noslop App's keys, which noslop posts its review with
