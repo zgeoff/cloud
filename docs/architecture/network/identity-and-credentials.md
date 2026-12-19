@@ -143,9 +143,10 @@ role secrets in impd. Each role is a `github-app` secret with its own copy of th
 and its own permission list, as
 [impz decision record 0004](https://github.com/zgeoff/impz/blob/main/docs/decisions/0004-github-app-roles-are-secrets.md)
 decides. impd mints installation tokens from the key and sends them to the hosts of the `github`
-preset. Each grant of a role secret names one owner and the repositories it covers, and impd finds
-the App's installation on that owner, so one secret serves every account the App is installed on, so
-give a guest only the repositories it needs. Keep the table below in step with the bindings in
+preset. Each grant of a role secret names one owner and the repositories it covers. Give a guest
+only the repositories it needs. impd finds the App's installation on the grant's owner, so the
+secrets pin no installation, and one secret serves every account the App is installed on. Keep the
+table below in step with the bindings in
 [`infra/impd/build-impd-secret-specs.ts`](../../../infra/impd/build-impd-secret-specs.ts).
 
 | Secret     | Permissions                                                                             |
