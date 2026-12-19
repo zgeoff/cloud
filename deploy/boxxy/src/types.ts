@@ -27,7 +27,11 @@ export interface InstallConfig {
     readonly installationID: string;
     readonly privateKey: string;
   };
-  readonly pepys: { readonly url: string; readonly token: string };
+
+  // pepys: the ingest address that the facts sink posts to, the private API's address that the
+  // workflow feed reads, and the sink's token; each address is 'disabled' when the stack has no
+  // pepys, and the install then leaves out the plug-in that needs it
+  readonly pepys: { readonly url: string; readonly apiURL: string; readonly token: string };
 
   // the atc plug-in's reach: the gateway's base URL, the boxxy service client's token, and the
   // folder on the atc daemon's host that holds the skills source at each pinned commit

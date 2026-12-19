@@ -41,6 +41,7 @@ minimumReleaseAgeExcludes = [
   "@zgeoff/boxxy-atc",
   "@zgeoff/boxxy-imp-auth",
   "@zgeoff/boxxy-pepys",
+  "@zgeoff/boxxy-pepys-feed",
   "@pepys/kit",
   "@zgeoff/boxxy-noslop",
   "@zgeoff/boxxy-passkey",

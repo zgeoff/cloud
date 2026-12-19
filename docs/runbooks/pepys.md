@@ -1,5 +1,8 @@
 # Operate Pepys
 
+Pepys is the event log: a host replays facts into consumers, an API serves queries and the workflow
+status feed, and an ingest service takes telemetry and Boxxy facts into it.
+
 After you change Pepys API access, check the affected routes. Trace a model turn when telemetry is
 missing and after each release. Import the Garage backup key before the first backup and after
 Garage loses its metadata. After restoring the log, verify replay before reopening ingest. See
@@ -85,7 +88,7 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 ## Set up a telemetry forwarder
 
 1. Any process running as the forwarder's user can sign exports. Trust only a user who can speak for
-   the machine's issuer. As that user, install the forwarder at the deployment's
+   the machine's issuer. As that user, install `@pepys/telemetry-forwarder` at the deployment's
    `@pepys/source-telemetry` version. Run `pepys-telemetry-forwarder install` with a distinct issuer
    and the stack's forwarder audience and URL. Expect the public trust document and machine ID. Keep
    the signing key on the machine.
@@ -129,7 +132,23 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 5. Read the `host` container's startup log because a pod can report ready before replay. Expect
    every consumer to report `swapped` or `no swap, the version is current`. If the host restarts
    with fact log errors, check `deployment/pepys-s2` before retrying.
-   [Trace a fresh model turn](#trace-a-model-turn) and expect its request in the query.
+   [Trace a fresh model turn](#trace-a-model-turn) and expect its request in the query. The host
+   replays its facts to rebuild a consumer whose version changed, so queries on that consumer can
+   wait a few minutes.
+6. Check the workflow status feed. The deployment names `github_workflow_status` in `feeds`, and no
+   other consumer. `/rpc` checks no credential, so name a feed only for a reader that may see every
+   column of its tables. From the tailnet, request the feed on the private hostname with
+   `curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' https://pepys-api.geoff.cloud/rpc/feeds/github_workflow_status`.
+   Expect `307` and the path of the consumer's current stream. A `503` means the consumer has no
+   current version yet: wait for the replay. Request the same path on the public hostname, and
+   expect `404`. A live read stays open for up to 5 minutes and sends a byte every 15 seconds.
+   Traefik, which carries the private route, sets no write timeout and the live read is never idle,
+   so the route does not cut it; the reader connects again from its offset when it ends. The boxxy
+   server reads the feed through the `pepys-host` Service inside the cluster, with no proxy between.
+   The feed answers `307` even when the GitHub App sends no `workflow_run` events, so also compare
+   the repos in the newest facts of `facts.github.workflow_run` with `BOXXY_REPOS`. When the stream
+   is empty or a repo is missing, turn on the "Workflow run" event of the GitHub App and install it
+   on that repo.
 
 ## Retire a consumer
 

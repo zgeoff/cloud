@@ -16,6 +16,7 @@ import { startInstall } from './start-install.ts';
 import { buildMockAtcDeploymentFiles } from './test-utils/build-mock-atc-deployment-files.ts';
 import { buildMockDeploymentFiles } from './test-utils/build-mock-deployment-files.ts';
 import { buildMockInstallEnv } from './test-utils/build-mock-install-env.ts';
+import { buildMockPepysFeedDeploymentFiles } from './test-utils/build-mock-pepys-feed-deployment-files.ts';
 import { callBoxxyRPC } from './test-utils/call-boxxy-rpc.ts';
 import { network } from './test-utils/network.ts';
 
@@ -134,6 +135,21 @@ test('it puts a version whose recipe runs on the atc-session worker and reports 
   const answer = await callBoxxyRPC(started.url, 'deploy-token-3333', 'versions/put', {
     commit: 'c0ffee',
     files: buildMockAtcDeploymentFiles(),
+  });
+
+  expect(answer).toStrictEqual({
+    status: 200,
+    body: { json: { hash: expect.any(String), manifest: expect.any(Object) } },
+  });
+});
+
+test("it puts a version whose source runs on the pepys feed plug-in's workflow-failing event", async () => {
+  const ctx = await setupTest();
+  const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
+
+  const answer = await callBoxxyRPC(started.url, 'deploy-token-3333', 'versions/put', {
+    commit: 'c0ffee',
+    files: buildMockPepysFeedDeploymentFiles(),
   });
 
   expect(answer).toStrictEqual({

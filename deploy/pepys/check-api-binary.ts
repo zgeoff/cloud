@@ -1,11 +1,13 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { checkFeedRoute } from './check-feed-route.ts';
 import { checkTelemetryTools } from './check-telemetry-tools.ts';
 
-// Compiles the entries as the image does, then runs the compiled API's `passkeys` command on an
-// empty auth folder. A bundle that stops at start, such as one whose bundler drops a library's
-// start-up code, fails here before it reaches an image. Run it after `bun install` in this folder.
+// Compiles the entries as the image does, runs the compiled API's `passkeys` command on an empty
+// auth folder, then serves the API on an empty store and asks for the change feed. A bundle that
+// stops at start, such as one whose bundler drops a library's start-up code, fails here before it
+// reaches an image. Run it after `bun install` in this folder.
 //
 //   bun check-api-binary.ts
 const workDirectory = await mkdtemp(join(tmpdir(), 'pepys-api-binary-'));
@@ -36,6 +38,8 @@ try {
   if (passkeys.exitCode !== 0) {
     throw new Error(`the compiled pepys-api exited ${passkeys.exitCode} on passkeys`);
   }
+
+  await checkFeedRoute(binDirectory, workDirectory);
 } finally {
   await rm(workDirectory, { recursive: true, force: true });
 }

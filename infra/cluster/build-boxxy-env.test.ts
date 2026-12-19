@@ -3,68 +3,76 @@ import { output } from '@pulumi/pulumi';
 import { buildBoxxyEnv } from './build-boxxy-env.ts';
 
 test.each([
-  { active: true, url: 'http://pepys-ingest.pepys.svc.cluster.local:8080' },
-  { active: false, url: 'disabled' },
-])('it sets the Pepys destination to $url and supplies the other server inputs', (row) => {
-  const owner = output('owner-token');
-  const leadAgent = output('lead-agent-token');
-  const deploy = output('deploy-token');
-  const claudeToken = output('claude-token');
-  const appID = output('424242');
-  const privateKey = output('app-key');
-  const readClientID = output('Iv23liOrchardApp');
-  const readInstallationID = output('81234567');
-  const readKey = output('read-app-key');
-  const pepysToken = output('quay-ingest-token');
-  const atcToken = output('atc-token');
-  const noslopID = output('737373');
-  const noslopKey = output('noslop-key');
-  const installationID = output('818181');
+  {
+    active: true,
+    url: 'http://pepys-ingest.pepys.svc.cluster.local:8080',
+    apiURL: 'http://pepys-host.pepys.svc.cluster.local:8081',
+  },
+  { active: false, url: 'disabled', apiURL: 'disabled' },
+])(
+  'it sets the Pepys destinations to $url and $apiURL and supplies the other server inputs',
+  (row) => {
+    const owner = output('owner-token');
+    const leadAgent = output('lead-agent-token');
+    const deploy = output('deploy-token');
+    const claudeToken = output('claude-token');
+    const appID = output('424242');
+    const privateKey = output('app-key');
+    const readClientID = output('Iv23liOrchardApp');
+    const readInstallationID = output('81234567');
+    const readKey = output('read-app-key');
+    const pepysToken = output('quay-ingest-token');
+    const atcToken = output('atc-token');
+    const noslopID = output('737373');
+    const noslopKey = output('noslop-key');
+    const installationID = output('818181');
 
-  const env = buildBoxxyEnv(
-    {
-      config: {
-        image: 'ghcr.io/zgeoff/cloud-boxxy:0123456@sha256:abc',
-        tailnetHostname: 'boxxy-api.geoff.cloud',
-        repos: ['acme/widgets', 'acme/gadgets'],
-        impCallers: [],
-      },
-      secrets: {
-        callerTokens: { owner, leadAgent, deploy },
-        claudeToken,
-        githubApp: { appID, privateKey },
-        readApp: {
-          clientID: readClientID,
-          installationID: readInstallationID,
-          privateKey: readKey,
+    const env = buildBoxxyEnv(
+      {
+        config: {
+          image: 'ghcr.io/zgeoff/cloud-boxxy:0123456@sha256:abc',
+          tailnetHostname: 'boxxy-api.geoff.cloud',
+          repos: ['acme/widgets', 'acme/gadgets'],
+          impCallers: [],
         },
-        atcToken,
-        pepysToken,
-        noslopApp: { appID: noslopID, privateKey: noslopKey, installationID },
+        secrets: {
+          callerTokens: { owner, leadAgent, deploy },
+          claudeToken,
+          githubApp: { appID, privateKey },
+          readApp: {
+            clientID: readClientID,
+            installationID: readInstallationID,
+            privateKey: readKey,
+          },
+          atcToken,
+          pepysToken,
+          noslopApp: { appID: noslopID, privateKey: noslopKey, installationID },
+        },
       },
-    },
-    row.active,
-  );
+      row.active,
+    );
 
-  expect(env).toStrictEqual({
-    BOXXY_REPOS: 'acme/widgets,acme/gadgets',
-    BOXXY_OWNER_TOKEN: owner,
-    BOXXY_LEAD_AGENT_TOKEN: leadAgent,
-    BOXXY_DEPLOY_TOKEN: deploy,
-    BOXXY_GITHUB_APP_ID: appID,
-    BOXXY_GITHUB_APP_PRIVATE_KEY: privateKey,
-    BOXXY_READ_APP_CLIENT_ID: readClientID,
-    BOXXY_READ_APP_INSTALLATION_ID: readInstallationID,
-    BOXXY_READ_APP_PRIVATE_KEY: readKey,
-    BOXXY_PEPYS_URL: row.url,
-    PEPYS_BOXXY_TOKEN: pepysToken,
-    BOXXY_ATC_TOKEN: atcToken,
-    CLAUDE_CODE_OAUTH_TOKEN: claudeToken,
-    NOSLOP_GITHUB_APP_ID: noslopID,
-    NOSLOP_GITHUB_APP_PRIVATE_KEY: noslopKey,
-    NOSLOP_GITHUB_APP_INSTALLATION_ID: installationID,
-  });
-});
+    expect(env).toStrictEqual({
+      BOXXY_REPOS: 'acme/widgets,acme/gadgets',
+      BOXXY_OWNER_TOKEN: owner,
+      BOXXY_LEAD_AGENT_TOKEN: leadAgent,
+      BOXXY_DEPLOY_TOKEN: deploy,
+      BOXXY_GITHUB_APP_ID: appID,
+      BOXXY_GITHUB_APP_PRIVATE_KEY: privateKey,
+      BOXXY_READ_APP_CLIENT_ID: readClientID,
+      BOXXY_READ_APP_INSTALLATION_ID: readInstallationID,
+      BOXXY_READ_APP_PRIVATE_KEY: readKey,
+      BOXXY_PEPYS_URL: row.url,
+      BOXXY_PEPYS_API_URL: row.apiURL,
+      PEPYS_BOXXY_TOKEN: pepysToken,
+      BOXXY_ATC_TOKEN: atcToken,
+      CLAUDE_CODE_OAUTH_TOKEN: claudeToken,
+      NOSLOP_GITHUB_APP_ID: noslopID,
+      NOSLOP_GITHUB_APP_PRIVATE_KEY: noslopKey,
+      NOSLOP_GITHUB_APP_INSTALLATION_ID: installationID,
+    });
+  },
+);
 
 test('it sets the public door variables when stack config boxxy.publicDoor is set, and none when it is unset', () => {
   const secrets = {

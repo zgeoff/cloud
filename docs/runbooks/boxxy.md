@@ -48,6 +48,16 @@ JSONL sink for local history. If the server reports a refused sink or batch, che
 release and credentials before restarting the sender. See
 [the event log](../architecture/data/event-ingest-and-queries.md#boxxy-facts).
 
+The server follows pepys's workflow status through the `@zgeoff/boxxy-pepys-feed` plug-in. It reads
+the `github_workflow_status` feed of pepys's private API at `BOXXY_PEPYS_API_URL`, the `pepys-host`
+Service, and hands boxxy one `workflow-failing` event for each failing workflow of the repos in
+`BOXXY_REPOS`. Keep `BOXXY_PEPYS_API_URL` apart from `BOXXY_PEPYS_URL`, which holds ingest. Both are
+`disabled` when the stack has no pepys, and the install then leaves the plug-in out. The feed needs
+pepys 0.6.2 or later. While pepys is out of reach the plug-in logs `pepys feed: can't reach pepys`
+every 10 minutes, and it connects by itself when pepys is back. To check the feed after a release,
+see [the pepys runbook](./pepys.md#roll-out-a-release). hq's deployment can declare a source on the
+event to file work from it.
+
 The server keeps its live version in memory only. The install keeps the input of the last passing
 `versions.put` in `/data/live-put.json` and puts it again at each start, so a restart or a new image
 keeps hq's deployment live. When that put fails, the install logs
@@ -237,11 +247,12 @@ Connect nixie after you enroll a passkey, and again after the volume is lost.
 
 When a change also changes the variables the install reads, it deploys in two revisions. The merge's
 own revision pairs the old image, which `infra/Pulumi.prod.yaml` still pins, with the new
-`boxxy-env` Secret, and the old server fails to start on it. The pin pull request's merge brings the
-image built from the change.
+`boxxy-env` Secret. The pin pull request's merge brings the image built from the change.
 
-The `release` job applies the merge at once, and the server stays down until the pin's run applies
-the new image.
+An old server names only the variables it lacks, so it ignores a variable it doesn't read, and
+adding a variable is safe in that order. A renamed or removed variable leaves the old server without
+a value, and it fails to start. The `release` job applies the merge at once, and the server stays
+down until the pin's run applies the new image.
 
 ## Rotate a token
 

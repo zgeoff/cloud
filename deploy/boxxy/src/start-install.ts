@@ -146,6 +146,7 @@ async function startServerWithToken(
       spawn: dependencies.spawn,
       readToken: () => keeper.token,
       gitEnv,
+      writeLog: dependencies.writeLog,
     }),
   );
 

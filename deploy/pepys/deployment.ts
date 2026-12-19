@@ -6,6 +6,7 @@ import { telemetryTools } from './telemetry-tools.ts';
 
 export const deployment = defineDeployment({
   name: 'cloud',
+  feeds: ['github_workflow_status'],
   plugins: [githubPlugin, { ...telemetryPlugin, tools: telemetryTools }, pepysPlugin],
   mcp: {
     tools: [

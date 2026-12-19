@@ -18,6 +18,7 @@ const variables = [
   'BOXXY_ATC_URL',
   'BOXXY_ATC_TOKEN',
   'BOXXY_PEPYS_URL',
+  'BOXXY_PEPYS_API_URL',
   'PEPYS_BOXXY_TOKEN',
   'BOXXY_ATC_SKILLS_ROOT',
   'CLAUDE_CODE_OAUTH_TOKEN',
@@ -114,7 +115,11 @@ export function parseInstallEnv(
         installationID: valueOf('BOXXY_READ_APP_INSTALLATION_ID'),
         privateKey: valueOf('BOXXY_READ_APP_PRIVATE_KEY'),
       },
-      pepys: { url: valueOf('BOXXY_PEPYS_URL'), token: valueOf('PEPYS_BOXXY_TOKEN') },
+      pepys: {
+        url: valueOf('BOXXY_PEPYS_URL'),
+        apiURL: valueOf('BOXXY_PEPYS_API_URL'),
+        token: valueOf('PEPYS_BOXXY_TOKEN'),
+      },
       atc: {
         url: valueOf('BOXXY_ATC_URL'),
         token: valueOf('BOXXY_ATC_TOKEN'),

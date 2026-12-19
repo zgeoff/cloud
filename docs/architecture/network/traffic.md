@@ -68,12 +68,19 @@ tunnel for a dedicated route.
 ## Tailnet ingress and host ports
 
 DNS-only A records for configured nixie and Pepys routes point at the VM's tailnet address. Traefik
-serves nixie and configured Pepys routes through an HTTPS host port on that address. You can keep
-the listener private because Pulumi gets its certificates through DNS validation. Traefik sends
-nixie's `/rpc` prefix to its API and the rest to its web client. The private Pepys API serves the
-whole hostname, including `/rpc`. On the forwarder hostname, Traefik accepts only
-`/forwarded/v1/logs` and limits body size and concurrent requests. When you change the Kubernetes
-rule that admits Traefik to the ingest port, keep the path restriction in Traefik.
+serves them through an HTTPS host port on that address. The listener can stay private because Pulumi
+gets its certificates through DNS validation. Traefik sends nixie's `/rpc` prefix to its API and the
+rest to its web client.
+
+The private Pepys API serves its whole hostname, including `/rpc` and the workflow status feed under
+`/rpc/feeds/`, whose live read stays open for minutes. `/rpc` checks no credential, so the public
+tunnel passes none of it. The boxxy server reads the feed inside the cluster, through the
+`pepys-host` Service on the API port. Keep the Pepys ingress policy admitting the boxxy pod to that
+port, and keep the boxxy namespace's egress deny open to the cluster's addresses.
+
+On the forwarder hostname, Traefik accepts only `/forwarded/v1/logs` and limits body size and
+concurrent requests. When you change the Kubernetes rule that admits Traefik to the ingest port,
+keep the path restriction in Traefik.
 
 Traefik also serves `boxxy-api.geoff.cloud` and sends every path to the boxxy server. The `boxxy`
 Service is a NodePort too, 30090, which k3s binds to the tailnet range only. hq's deploy job calls

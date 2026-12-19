@@ -20,6 +20,7 @@ export function buildMockInstallEnv(
     BOXXY_READ_APP_INSTALLATION_ID: stubReadApp.installationID,
     BOXXY_READ_APP_PRIVATE_KEY: stubReadApp.privateKeyPEM,
     BOXXY_PEPYS_URL: 'http://127.0.0.1:9',
+    BOXXY_PEPYS_API_URL: 'http://127.0.0.1:9',
     PEPYS_BOXXY_TOKEN: 'quay-ingest-token',
     BOXXY_ATC_URL: 'http://127.0.0.1:9',
     BOXXY_ATC_TOKEN: 'atc-token-7777',

@@ -23,6 +23,9 @@ export function buildBoxxyEnv(
     BOXXY_READ_APP_INSTALLATION_ID: secrets.readApp.installationID,
     BOXXY_READ_APP_PRIVATE_KEY: secrets.readApp.privateKey,
     BOXXY_PEPYS_URL: hasReceiver ? pepysWorkloads.ingest.url : 'disabled',
+
+    // the private API that serves the workflow feed, not the ingest address above
+    BOXXY_PEPYS_API_URL: hasReceiver ? pepysWorkloads.host.url : 'disabled',
     PEPYS_BOXXY_TOKEN: secrets.pepysToken,
     BOXXY_ATC_TOKEN: secrets.atcToken,
     CLAUDE_CODE_OAUTH_TOKEN: secrets.claudeToken,

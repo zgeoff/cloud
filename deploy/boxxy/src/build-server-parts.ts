@@ -12,6 +12,7 @@ import { makeImpAuthMiddleware } from '@zgeoff/boxxy-imp-auth/server';
 import { buildNoslopReviewBody } from '@zgeoff/boxxy-noslop/server';
 import { makePasskeyMiddleware } from '@zgeoff/boxxy-passkey/server';
 import { paths } from '@zgeoff/boxxy-paths/server';
+import { pepysFeed } from '@zgeoff/boxxy-pepys-feed/server';
 import { pepysSink } from '@zgeoff/boxxy-pepys/server';
 import type { Clock } from '@zgeoff/std';
 import type { InstallPaths } from './build-install-paths.ts';
@@ -45,6 +46,9 @@ export interface ServerPartsInputs {
 
   // the environment the worker plug-ins run git in, with the read token's credential helper
   readonly gitEnv: Readonly<Record<string, string | undefined>>;
+
+  // writes one log line, as the pepys feed reports a lost or regained connection
+  readonly writeLog: (entry: Readonly<Record<string, string>>) => void;
 }
 
 // Every part the server starts with. It accepts drafts only with a sandbox to run each evaluator
@@ -116,13 +120,29 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
         url: config.atc.url,
         token: config.atc.token,
         skillsRoot: config.atc.skillsRoot,
+        fetch: inputs.fetch,
         get githubToken() {
           return inputs.readToken();
         },
       }),
       reporterJsonl({ path: inputs.paths.reports }),
       sinkJsonl({ path: inputs.paths.record }),
-      ...(config.pepys.url === 'disabled' ? [] : [pepysSink(config.pepys)]),
+      ...(config.pepys.url === 'disabled'
+        ? []
+        : [pepysSink({ url: config.pepys.url, token: config.pepys.token })]),
+      ...(config.pepys.apiURL === 'disabled'
+        ? []
+        : [
+            pepysFeed({
+              url: config.pepys.apiURL,
+              repos: config.repos,
+              fetch: inputs.fetch,
+              clock: inputs.clock,
+              log: (line) => {
+                inputs.writeLog({ level: 'info', message: line });
+              },
+            }),
+          ]),
     ],
   };
 }

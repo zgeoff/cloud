@@ -24,7 +24,11 @@ test('it reads each caller token, the Apps, the read App and the repos', () => {
         installationID: '91234567',
         privateKey: stubReadApp.privateKeyPEM,
       },
-      pepys: { url: 'http://127.0.0.1:9', token: 'quay-ingest-token' },
+      pepys: {
+        url: 'http://127.0.0.1:9',
+        apiURL: 'http://127.0.0.1:9',
+        token: 'quay-ingest-token',
+      },
       atc: {
         url: 'http://127.0.0.1:9',
         token: 'atc-token-7777',
@@ -73,6 +77,7 @@ test.each([
   'BOXXY_ATC_URL',
   'BOXXY_ATC_TOKEN',
   'BOXXY_PEPYS_URL',
+  'BOXXY_PEPYS_API_URL',
   'PEPYS_BOXXY_TOKEN',
   'BOXXY_ATC_SKILLS_ROOT',
   'CLAUDE_CODE_OAUTH_TOKEN',
@@ -140,7 +145,11 @@ test('it reads the public door when both door variables are set', () => {
         installationID: '91234567',
         privateKey: stubReadApp.privateKeyPEM,
       },
-      pepys: { url: 'http://127.0.0.1:9', token: 'quay-ingest-token' },
+      pepys: {
+        url: 'http://127.0.0.1:9',
+        apiURL: 'http://127.0.0.1:9',
+        token: 'quay-ingest-token',
+      },
       atc: {
         url: 'http://127.0.0.1:9',
         token: 'atc-token-7777',
