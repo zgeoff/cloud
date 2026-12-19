@@ -20,6 +20,7 @@ async function setupTest() {
       'nixos/hosts/geoffcloud',
       'nixos/packages',
       'images/agent/noslop',
+      'images/agent/boxxy',
       'images/atc-gateway',
       'infra',
       'deploy/nixie',
@@ -1234,6 +1235,65 @@ test('it pins noslop in the image and its package, and locks the package in the 
       argv: ['bun', 'install', '--lockfile-only'],
       stdin: '',
       options: { cwd: join(ctx.root, 'images/agent/noslop'), env: {} },
+    },
+  ]);
+});
+
+test('it pins the boxxy CLI in the image and its package, and locks the package in the folder of its lock', async () => {
+  const ctx = await setupTest();
+
+  const files = {
+    'images/agent/Dockerfile': 'ARG BUN_VERSION=1.4.4\nARG BOXXY_CLI_VERSION=0.13.0\n',
+    'images/agent/boxxy/package.json':
+      '{\n  "private": true,\n  "dependencies": {\n    "@boxxy/cli": "0.13.0"\n  }\n}\n',
+    'images/agent/boxxy/bun.lock':
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@boxxy/cli": ["@boxxy/cli@0.13.0", "", {}, "sha512-old"],\n  },\n}\n',
+    'scripts/release/release-pins.json': '{}\n',
+  };
+
+  await Promise.all(
+    Object.entries(files).map((entry: readonly [string, string]) =>
+      writeFile(join(ctx.root, entry[0]), entry[1]),
+    ),
+  );
+
+  const lock =
+    '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@boxxy/cli": ["@boxxy/cli@0.14.0", "", {}, "sha512-new"],\n  },\n}\n';
+
+  const stub = buildStubRunner(buildStubBunInstall({ lock }));
+
+  const applied = await applyReleasePins({
+    record: getReleaseRecord('boxxy-cli'),
+    version: '0.14.0',
+    values: {},
+    root: ctx.root,
+    run: stub.run,
+    readText: ctx.readText,
+    env: {},
+    printOut: ctx.printOut,
+  });
+
+  const tree = await Promise.all(
+    [
+      'images/agent/Dockerfile',
+      'images/agent/boxxy/package.json',
+      'images/agent/boxxy/bun.lock',
+    ].map((path) => readFile(join(ctx.root, path), 'utf8')),
+  );
+
+  expect(applied).toBeUndefined();
+
+  expect(tree).toStrictEqual([
+    'ARG BUN_VERSION=1.4.4\nARG BOXXY_CLI_VERSION=0.14.0\n',
+    '{\n  "private": true,\n  "dependencies": {\n    "@boxxy/cli": "0.14.0"\n  }\n}\n',
+    lock,
+  ]);
+
+  expect(stub.calls).toStrictEqual([
+    {
+      argv: ['bun', 'install', '--lockfile-only'],
+      stdin: '',
+      options: { cwd: join(ctx.root, 'images/agent/boxxy'), env: {} },
     },
   ]);
 });

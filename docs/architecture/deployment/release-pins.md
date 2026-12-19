@@ -50,8 +50,8 @@ check. If the package and plugin disagree, the release check reports the older v
 bring both to the same release. Update the Nixie contract, Pulumi kit and images together so callers
 can follow the deployed release. Leave those package updates to the release check so a separate
 Renovate bump cannot split the pairings. In the agent image, update the noslop package version and
-`NOSLOP_VERSION` together because the build checks that the version in the package manifest matches
-the argument.
+`NOSLOP_VERSION` together, and the boxxy CLI package version and `BOXXY_CLI_VERSION` together,
+because the build checks that the version in each package manifest matches its argument.
 
 The bump writer refuses a missing or ambiguous pin line before it writes the plan. The writer
 derives the checked-in pin table from the build and deployment inputs. Use `check:release-pins` to

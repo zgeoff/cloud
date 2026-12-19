@@ -371,16 +371,16 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
     name: 'boxxy-cli',
     repo: 'zgeoff/boxxy',
     tagPrefix: '@boxxy/cli@',
-    source: { kind: 'sha256sums' },
+    source: { kind: 'npm-package', packageName: '@boxxy/cli' },
 
     // boxxy releases about 15 packages a round, so the newest 30 releases can hold no CLI release;
     // gh pages through these 300, newest first
     releaseLimit: 300,
     pins: [
-      // the CLI and its hook plug-in come from one release, so they move together
+      // the image check reads the version from the ARG, and the build fails when the two differ
       {
         id: 'boxxy-cli',
-        title: "boxxy's CLI and hook plug-in in the agent image (`images/agent/Dockerfile`)",
+        title: "boxxy's CLI in the agent image (`images/agent/boxxy/`)",
         lines: [
           {
             file: 'images/agent/Dockerfile',
@@ -388,20 +388,20 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
             parts: { version },
           },
           {
-            file: 'images/agent/Dockerfile',
-            pattern: String.raw`^ARG BOXXY_CLI_SHA256=(?<sum>[0-9a-f]{64})$`,
-            parts: { sum: { kind: 'sum', asset: 'boxxy-linux-x64' } },
-          },
-          {
-            file: 'images/agent/Dockerfile',
-            pattern: String.raw`^ARG BOXXY_HOOK_PLUGIN_SHA256=(?<pluginSum>[0-9a-f]{64})$`,
-            parts: { pluginSum: { kind: 'sum', asset: 'boxxy-hook-plugin.tar.gz' } },
+            file: 'images/agent/boxxy/package.json',
+            pattern: String.raw`^ {4}"@boxxy\/cli": "(?<version>\d+\.\d+\.\d+)",?$`,
+            parts: { version },
           },
         ],
+        lock: {
+          kind: 'bun-lock',
+          packageNames: ['@boxxy/cli'],
+          lockFile: 'images/agent/boxxy/bun.lock',
+        },
       },
     ],
     rollout:
-      'Rebuild the agent image (`docs/runbooks/agent-image.md`). No atc daemon agent passes `--plugin-dir /opt/boxxy/hook-plugin` now, so no session loads the plug-in.',
+      'Rebuild the agent image (`docs/runbooks/agent-image.md`). Sessions run the new boxxy CLI once they start on the new image.',
   },
   {
     name: 'auto-mode',
