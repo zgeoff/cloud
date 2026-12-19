@@ -574,7 +574,11 @@ in
       # session link out of each commit and pull request, which the default adds.
       claudeSettings = {
         enableArtifact = false;
-        permissions.deny = [ "Artifact" ];
+        # no one answers a question in an agent session, so the tool would only stall it
+        permissions.deny = [
+          "Artifact"
+          "AskUserQuestion"
+        ];
         attribution = {
           commit = "";
           pr = "";
