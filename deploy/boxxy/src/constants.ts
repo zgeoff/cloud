@@ -26,4 +26,5 @@ export const deploymentPlugins = [
   '@zgeoff/boxxy-atc',
   '@zgeoff/boxxy-noslop',
   '@zgeoff/boxxy-paths',
+  '@zgeoff/boxxy-pepys-feed',
 ] as const;

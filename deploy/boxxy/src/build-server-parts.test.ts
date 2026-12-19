@@ -16,12 +16,18 @@ import { githubReads, installationTokens } from './test-utils/constants.ts';
 
 // The pinned paths and atc plug-ins read their GitHub token at each call, and the install relies on
 // that to hand them each refreshed token: these tests fail on a plug-in that copies the token once.
-async function setupTest() {
+interface SetupOptions {
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly fetch?: (input: string | Request | URL) => Promise<Response>;
+  readonly writeLog?: (entry: Readonly<Record<string, string>>) => void;
+}
+
+async function setupTest(options: SetupOptions = {}) {
   const dataFolder = await mkdtemp(path.join(tmpdir(), 'boxxy-parts-'));
 
   onTestFinished(() => rm(dataFolder, { recursive: true, force: true }));
 
-  const parsed = parseInstallEnv(buildMockInstallEnv(dataFolder));
+  const parsed = parseInstallEnv(buildMockInstallEnv(dataFolder, options.env));
 
   invariant(parsed.kind === 'ok', 'the mock environment parses');
 
@@ -45,11 +51,12 @@ async function setupTest() {
     store: await openSQLiteStore(paths.store),
     pluginEntries: new Map(),
     gitEnv: {},
-    fetch,
+    fetch: options.fetch ? Object.assign(options.fetch, { preconnect: fetch.preconnect }) : fetch,
     evaluatorCommandPrefix: undefined,
     clock,
     spawn: startSpawn,
     readToken: () => created.keeper.token,
+    writeLog: options.writeLog ?? (() => {}),
   });
 
   const changedPaths = parts.plugins.find((plugin) => 'changed-paths' in plugin.functions)
@@ -62,6 +69,8 @@ async function setupTest() {
   invariant(changedPaths !== undefined && atcSession !== undefined, 'the install hosts both');
 
   return {
+    parts,
+
     // moves the clock to 15 minutes before the first token expires, and waits for the refresh
     refreshReadToken: async () => {
       clock.advance(45 * 60_000);
@@ -137,4 +146,82 @@ test("it sends the atc plug-in's default-branch read the read token current at e
     { path: '/repos/acme/widgets', authorization: 'Bearer ghs_stubRead1' },
     { path: '/repos/acme/gadgets', authorization: 'Bearer ghs_stubRead2' },
   ]);
+});
+
+test('it adds the pepys feed with the private API address, and the sink with the ingest address', async () => {
+  const requested: string[] = [];
+
+  const ctx = await setupTest({
+    env: { BOXXY_PEPYS_API_URL: 'http://pepys-api.test:8081' },
+    fetch: (input) => {
+      requested.push(input instanceof Request ? input.url : String(input));
+
+      return Promise.reject(new Error('connection refused'));
+    },
+  });
+
+  const feeds = ctx.parts.plugins.flatMap((plugin) => Object.entries(plugin.feeds ?? {}));
+
+  expect(feeds.map(([name]) => name)).toStrictEqual(['workflow-failing']);
+
+  const running = feeds[0]?.[1].start(() => Promise.reject(new Error('no event')));
+
+  invariant(running !== undefined, 'the feed starts');
+  onTestFinished(() => running.stop());
+
+  await waitFor(() => {
+    invariant(requested.length > 0, 'waiting for the feed to read pepys');
+  });
+
+  expect(requested).toStrictEqual(['http://pepys-api.test:8081/rpc/feeds/github_workflow_status']);
+});
+
+test("it logs the pepys feed's lines through the install's log writer", async () => {
+  const entries: Record<string, string>[] = [];
+
+  const ctx = await setupTest({
+    env: { BOXXY_PEPYS_API_URL: 'http://pepys-api.test:8081' },
+    fetch: () => Promise.reject(new Error('connection refused')),
+    writeLog: (entry) => {
+      entries.push({ ...entry });
+    },
+  });
+
+  const running = ctx.parts.plugins
+    .flatMap((plugin) => Object.values(plugin.feeds ?? {}))[0]
+    ?.start(() => Promise.reject(new Error('no event')));
+
+  invariant(running !== undefined, 'the feed starts');
+  onTestFinished(() => running.stop());
+
+  await waitFor(() => {
+    invariant(entries.length > 0, 'waiting for the feed to log');
+  });
+
+  expect(entries[0]).toStrictEqual({
+    level: 'info',
+    message: expect.stringContaining("pepys feed: can't reach pepys"),
+  });
+});
+
+test("it leaves the pepys feed out when the private API's address is disabled", async () => {
+  const ctx = await setupTest({ env: { BOXXY_PEPYS_API_URL: 'disabled' } });
+
+  expect(ctx.parts.plugins.flatMap((plugin) => Object.keys(plugin.feeds ?? {}))).toStrictEqual([]);
+});
+
+test('it keeps the pepys sink while the feed is left out, and the feed while the sink is left out', async () => {
+  const feedOnly = await setupTest({ env: { BOXXY_PEPYS_URL: 'disabled' } });
+  const sinkOnly = await setupTest({ env: { BOXXY_PEPYS_API_URL: 'disabled' } });
+
+  const pepysPlugins = (parts: typeof feedOnly.parts) =>
+    parts.plugins.map((plugin) => plugin.plugin.name).filter((name) => name.includes('pepys'));
+
+  expect({
+    feedOnly: pepysPlugins(feedOnly.parts),
+    sinkOnly: pepysPlugins(sinkOnly.parts),
+  }).toStrictEqual({
+    feedOnly: ['boxxy-pepys-feed'],
+    sinkOnly: ['boxxy-pepys'],
+  });
 });
