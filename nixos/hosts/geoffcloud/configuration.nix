@@ -293,7 +293,7 @@ in
     backupPasswordFile = "/var/lib/imp-host/secrets/backup-password";
     # pinned by digest: the module's default names only its release's tag, which a later push
     # could move
-    image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.1@sha256:b5f608195148faf0227ce0a7e77ae7979ba74379cd42968bd109c9345c16cbe2";
+    image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.2@sha256:c3d5d7289c42c45440a6022c7b69d197a230f5a3696127caa3a889816fa18ecc";
     # the module's default ("imp") is taken in the tailnet
     settings.IMP_TAILSCALE_HOSTNAME = topology.tailnet.nodes.imp.hostname;
     # the git mirror's git daemon port, which imps reach in imp-host's network
@@ -817,7 +817,7 @@ in
       };
     };
     # the imp-base release that images/agent/Dockerfile builds on; the imp release pin moves both
-    impRegistryImage = "ghcr.io/zgeoff/imp-base:9.0.0-rc.1@sha256:aac59f7a3d4321e69edfec4dff33c2a5972c4355b233b758543bf8e49ccef2c0";
+    impRegistryImage = "ghcr.io/zgeoff/imp-base:9.0.0-rc.2@sha256:1cd0161f2b7fc9474d61773f3567b2bdc7b8aafe9eb54b32aee0debdf912e43e";
     webhookSecretFile = "/var/lib/tank-cloud/host-secrets/preview/webhook-secret";
     githubAppClientIDFile = "/var/lib/tank-cloud/host-secrets/preview/github-app-client-id";
     githubAppKeyFile = "/var/lib/tank-cloud/host-secrets/preview/github-app-key";

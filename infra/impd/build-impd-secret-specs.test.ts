@@ -16,7 +16,7 @@ test("it declares each secret with impd's name, its value, the binding impd hold
     'gh-build': output(buildMockGithubAppKey()),
   };
 
-  const githubApp = { clientID: 'Iv23liOrchardApp', installationID: '81234567' };
+  const githubApp = { clientID: 'Iv23liOrchardApp' };
 
   expect(buildImpdSecretSpecs(values, githubApp, topology, exposure)).toStrictEqual([
     {
@@ -127,7 +127,6 @@ test("it declares each secret with impd's name, its value, the binding impd hold
           kind: 'github-app',
           githubApp: {
             clientId: 'Iv23liOrchardApp',
-            installationId: '81234567',
             permissions: {
               contents: 'read',
               pull_requests: 'read',
@@ -150,7 +149,6 @@ test("it declares each secret with impd's name, its value, the binding impd hold
           kind: 'github-app',
           githubApp: {
             clientId: 'Iv23liOrchardApp',
-            installationId: '81234567',
             permissions: {
               contents: 'write',
               pull_requests: 'write',

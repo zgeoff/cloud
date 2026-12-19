@@ -11,7 +11,7 @@
 
 # imp-base, pinned to the multi-arch index digest. Check a bump with:
 #   gh attestation verify oci://ghcr.io/zgeoff/imp-base:X.Y.Z --repo zgeoff/impz
-FROM ghcr.io/zgeoff/imp-base:9.0.0-rc.1@sha256:aac59f7a3d4321e69edfec4dff33c2a5972c4355b233b758543bf8e49ccef2c0
+FROM ghcr.io/zgeoff/imp-base:9.0.0-rc.2@sha256:1cd0161f2b7fc9474d61773f3567b2bdc7b8aafe9eb54b32aee0debdf912e43e
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -89,8 +89,8 @@ ENV DISABLE_UPDATES=1
 # own binary in. The sum is atc-linux-x64's line in the release's SHA256SUMS:
 #   gh release download "@zgeoff/atc@$VERSION" -R zgeoff/atc -p SHA256SUMS -p atc-linux-x64
 #   sha256sum -c --ignore-missing SHA256SUMS
-ARG ATC_VERSION=10.0.0-rc.1
-ARG ATC_SHA256=4b08156f0ce8ecbd047f1bb4448aca3450be40152619960279b8a6e62bf73fc1
+ARG ATC_VERSION=10.0.0-rc.3
+ARG ATC_SHA256=c724d66b1b3a1e51ca012ac934073244a304ab4fe30bba218ba2eb7bfcbba494
 RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/atc \
       "https://github.com/zgeoff/atc/releases/download/%40zgeoff/atc%40${ATC_VERSION}/atc-linux-x64" \
  && echo "${ATC_SHA256}  /usr/local/bin/atc" | sha256sum -c - \

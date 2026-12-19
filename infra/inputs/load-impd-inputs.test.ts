@@ -24,7 +24,6 @@ test("it reads each secret's value from its variable, trimmed, with the App's ke
     GITHUB_IMP_AGENTS_TOKEN: 'ghp_agents0token0for0tests',
     LINEAR_IMP_AGENTS_TOKEN: 'lin_api_agents_token_for_tests',
     ZGEOFF_AGENTS_GITHUB_APP_CLIENT_ID: 'Iv23liOrchardApp',
-    ZGEOFF_AGENTS_GITHUB_APP_INSTALLATION_ID: '81234567',
     ZGEOFF_AGENTS_GITHUB_APP_PRIVATE_KEY: `${key}\n`,
   });
 
@@ -57,7 +56,7 @@ test("it reads each secret's value from its variable, trimmed, with the App's ke
   ]);
 });
 
-test("it reads the GitHub App's client ID and installation ID, trimmed, as plain strings", () => {
+test("it reads the GitHub App's client ID, trimmed, as a plain string", () => {
   const inputs = loadImpdInputs(buildStubConfig({ impd: 'true' }), {
     IMPD_TOKEN: 'imp_apply-token-for-tests',
     BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests',
@@ -67,16 +66,12 @@ test("it reads the GitHub App's client ID and installation ID, trimmed, as plain
     GITHUB_IMP_AGENTS_TOKEN: 'ghp_agents0token0for0tests',
     LINEAR_IMP_AGENTS_TOKEN: 'lin_api_agents_token_for_tests',
     ZGEOFF_AGENTS_GITHUB_APP_CLIENT_ID: ' Iv23liOrchardApp\n',
-    ZGEOFF_AGENTS_GITHUB_APP_INSTALLATION_ID: '81234567\n',
     ZGEOFF_AGENTS_GITHUB_APP_PRIVATE_KEY: buildMockGithubAppKey(),
   });
 
   invariant(inputs.impd !== undefined, 'stack config impd is true');
 
-  expect(inputs.impd.githubApp).toStrictEqual({
-    clientID: 'Iv23liOrchardApp',
-    installationID: '81234567',
-  });
+  expect(inputs.impd.githubApp).toStrictEqual({ clientID: 'Iv23liOrchardApp' });
 });
 
 test('it marks the token and each value secret', async () => {
@@ -89,7 +84,6 @@ test('it marks the token and each value secret', async () => {
     GITHUB_IMP_AGENTS_TOKEN: 'ghp_agents0token0for0tests',
     LINEAR_IMP_AGENTS_TOKEN: 'lin_api_agents_token_for_tests',
     ZGEOFF_AGENTS_GITHUB_APP_CLIENT_ID: 'Iv23liOrchardApp',
-    ZGEOFF_AGENTS_GITHUB_APP_INSTALLATION_ID: '81234567',
     ZGEOFF_AGENTS_GITHUB_APP_PRIVATE_KEY: buildMockGithubAppKey(),
   });
 
@@ -112,7 +106,6 @@ test('it throws a clear error when impd is on and IMPD_TOKEN is unset', () => {
 test.each([
   'NIXIE_MODEL_CREDENTIAL',
   'ZGEOFF_AGENTS_GITHUB_APP_CLIENT_ID',
-  'ZGEOFF_AGENTS_GITHUB_APP_INSTALLATION_ID',
   'ZGEOFF_AGENTS_GITHUB_APP_PRIVATE_KEY',
 ])('it throws a clear error when impd is on and %s is unset', (variable) => {
   const { [variable]: _, ...env } = {
@@ -124,7 +117,6 @@ test.each([
     GITHUB_IMP_AGENTS_TOKEN: 'ghp_agents0token0for0tests',
     LINEAR_IMP_AGENTS_TOKEN: 'lin_api_agents_token_for_tests',
     ZGEOFF_AGENTS_GITHUB_APP_CLIENT_ID: 'Iv23liOrchardApp',
-    ZGEOFF_AGENTS_GITHUB_APP_INSTALLATION_ID: '81234567',
     ZGEOFF_AGENTS_GITHUB_APP_PRIVATE_KEY: buildMockGithubAppKey(),
   };
 

@@ -27,16 +27,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1797171176,
-        "narHash": "sha256-7tnHIRd2JvPsz/2GXKqNtwYtNJGCAFE+jI/9aZyvvpk=",
+        "lastModified": 1797672270,
+        "narHash": "sha256-IITdxtS6TPsNxR38jKmjhZ6LZHA2kHPI7NOZM7eKcvo=",
         "owner": "zgeoff",
         "repo": "impz",
-        "rev": "091d533e1e9a2996868b2557acee7347435e5b63",
+        "rev": "d2f8a4ae6f1cff85d5ac90ef7aab0b1aed8522c1",
         "type": "github"
       },
       "original": {
         "owner": "zgeoff",
-        "ref": "091d533e",
+        "ref": "d2f8a4ae",
         "repo": "impz",
         "type": "github"
       }
