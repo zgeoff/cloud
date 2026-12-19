@@ -146,10 +146,10 @@ preset. Each grant of a role secret names the repositories it covers, so give a 
 repositories it needs. Keep the table below in step with the bindings in
 [`infra/impd/build-impd-secret-specs.ts`](../../../infra/impd/build-impd-secret-specs.ts).
 
-| Secret     | Permissions                                                                    |
-| ---------- | ------------------------------------------------------------------------------ |
-| `gh-read`  | contents, pull requests, issues, checks, statuses and metadata: read           |
-| `gh-build` | contents, pull requests and issues: write; checks, statuses and metadata: read |
+| Secret     | Permissions                                                                             |
+| ---------- | --------------------------------------------------------------------------------------- |
+| `gh-read`  | contents, pull requests, issues, checks, statuses and metadata: read                    |
+| `gh-build` | contents, pull requests and issues: write; actions, checks, statuses and metadata: read |
 
 On geoffcloud's atc daemon, the `boxxy-read` agent selects the `github-read` profile, which grants
 `gh-read` on every repository the App is installed on. The `boxxy-build` agent selects the
