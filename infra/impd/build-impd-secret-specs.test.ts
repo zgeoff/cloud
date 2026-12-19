@@ -155,6 +155,7 @@ test("it declares each secret with impd's name, its value, the binding impd hold
               contents: 'write',
               pull_requests: 'write',
               issues: 'write',
+              actions: 'read',
               checks: 'read',
               statuses: 'read',
               metadata: 'read',
