@@ -15,8 +15,8 @@
 # across a restart, puts a deployment through the deploy caller's token, so the bundler and the
 # evaluator run in the image under the install's bwrap sandbox, refuses that caller anything else,
 # exits 1 naming each missing variable, carries git, noslop and Codex at the agent image's pins and
-# Claude Code from the agent SDK, and runs bwrap as its user. What it does not prove: k3s, the pod's own user namespace, an agent
-# session, a review or a merge.
+# Claude Code from the agent SDK, and runs bwrap as its user. What it does not prove: k3s, the pod's
+# own user namespace, an agent session, a review or a merge.
 #
 # images/boxxy/run-image-tests.sh builds the image under a tag that carries a random per-run id,
 # sets BOXXY_IMAGE and BOXXY_RUN, runs this suite, and removes the image. Each case starts its own
@@ -137,8 +137,8 @@ setup_test() {
   wait_until_serving "$name" "$tree"
 }
 
-# write_put <file>: a versions.put input of a deployment shaped as hq's, whose agent recipe stays
-# within the boxxy agent's tools
+# write_put <file>: a versions.put input of a deployment shaped as hq's, whose agent recipe runs on
+# the atc plug-in's worker
 write_put() {
   (cd "$repo/deploy/boxxy" && bun -e "
     import { buildMockDeploymentFiles } from './src/test-utils/build-mock-deployment-files.ts';

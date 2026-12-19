@@ -13,7 +13,7 @@ Follow this runbook to deploy, sign in to, upgrade, back up or restore the serve
 
 `deploy/boxxy/` is the install: a package with its own lockfile that runs `@boxxy/server` as a
 library, with the SQLite store at `/data/store.db`, the bundler, the built-in plug-ins
-`worker-agent-sdk`, `worker-process`, `github`, `reporter-jsonl` and `sink-jsonl`, and hq's plug-ins
+`worker-process`, `github`, `reporter-jsonl` and `sink-jsonl`, and hq's plug-ins
 `@zgeoff/boxxy-atc`, `@zgeoff/boxxy-noslop`, `@zgeoff/boxxy-paths` and `@zgeoff/boxxy-pepys`. It
 refuses to start, naming each variable, when one it needs is missing, before it writes anything to
 the volume. The server accepts drafts, as well as versions that arrive through `versions.put`. Each
@@ -63,13 +63,11 @@ The server keeps its live version in memory only. The install keeps the input of
 keeps hq's deployment live. When that put fails, the install logs
 `boxxy server kept no live version`, and the server serves with no live version until hq's next put.
 
-The server refuses a version of hq's that names an agent, a tool or a repo the install lacks. The
-install has one agent of its own, `boxxy`, which runs in the pod with the tools Read, Glob, Grep,
-Bash, Skill, Agent, Edit, Write, WebFetch and WebSearch, for the steps triage, design and build, and
-the repos in stack config `boxxy.repos`. boxxy also merges its own pull requests in those repos.
-This repo is public, so never list a private repo there. Ship a change to the agent, its tools, its
-steps or a plug-in package in this repo first. The steps that hq runs through the atc plug-in run
-outside the pod, on the atc daemon's agents.
+The server refuses a version of hq's that names a repo the install lacks: the repos in stack config
+`boxxy.repos`. boxxy also merges its own pull requests in those repos. This repo is public, so never
+list a private repo there. The install has no agent of its own: every agent step of hq's runs
+through the atc plug-in, outside the pod, on the atc daemon's agents. Ship a change to the repo list
+or a plug-in package in this repo first.
 
 The `@zgeoff/boxxy-atc` plug-in runs hq's `atc-session` worker and its `atc-message` reporter. The
 server reaches the atc gateway at `https://atc.geoff.cloud`, the address nixie uses, as the `boxxy`
@@ -80,15 +78,12 @@ worker spawns each agent session there as the daemon's `boxxy-read` agent, for t
 daemon's host that holds each pinned skills commit, as
 [coding sessions](../architecture/compute/coding-sessions.md#skills-folders) explains.
 
-The `boxxy` agent's sessions run through the Claude Agent SDK in the pod, on a copy of a Claude
-slot's setup token. Their environment holds no GitHub credential, so an agent step that needs
-GitHub, such as a push, fails and holds its item until agent steps run outside the pod. Code in the
-pod can still read the server's own variables, as
+Code in the pod can read the server's own variables, as
 [identity and credentials](../architecture/network/identity-and-credentials.md#owner-and-service-access)
 explains. noslop posts its review of each pull request as the noslop App. It reviews through the
 Codex CLI or Claude Code. To see which, run `noslop config` in a checkout of the repo it reviews and
-read the `adapter` line. Claude Code signs in with the same setup token as the agent, and Codex with
-[its own sign-in](#sign-codex-in).
+read the `adapter` line. Claude Code signs in with a copy of a Claude slot's setup token, and Codex
+with [its own sign-in](#sign-codex-in).
 
 The image builds on the Debian Bun base that `images/boxxy/versions.env` pins, with git, noslop, the
 Codex CLI, Claude Code and bubblewrap added, and runs `bun /opt/boxxy/server.ts` as uid 65532 on a

@@ -226,7 +226,7 @@ test('it refuses a call whose token names no caller', async () => {
   expect(answer).toMatchObject({ status: 400, body: { json: { code: 'call_refused' } } });
 });
 
-test("it refuses a put whose agent recipe names a tool past the boxxy agent's", async () => {
+test('it refuses a put whose skills pin is not a full commit hash', async () => {
   const ctx = await setupTest();
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
 
@@ -234,7 +234,7 @@ test("it refuses a put whose agent recipe names a tool past the boxxy agent's", 
 
   const answer = await callBoxxyRPC(url, 'deploy-token-3333', 'versions/put', {
     commit: 'c0ffee',
-    files: buildMockDeploymentFiles(['Read', 'NotebookEdit']),
+    files: buildMockDeploymentFiles(['Read'], 'main'),
   });
 
   expect(answer).toMatchObject({
@@ -242,7 +242,7 @@ test("it refuses a put whose agent recipe names a tool past the boxxy agent's", 
     body: {
       json: {
         code: 'version_refused',
-        message: expect.stringContaining("the tool NotebookEdit is outside agent boxxy's tools"),
+        message: expect.stringContaining('a skills pin is a full commit hash'),
       },
     },
   });
@@ -363,7 +363,7 @@ test('it keeps the last passing put, not a later refused one', async () => {
 
   await callBoxxyRPC(first.url, 'deploy-token-3333', 'versions/put', {
     commit: 'decade',
-    files: buildMockDeploymentFiles(['Read', 'NotebookEdit']),
+    files: buildMockDeploymentFiles(['Read'], 'main'),
   });
 
   await first.stop();
@@ -377,7 +377,7 @@ test('it keeps serving and reports the failure when the kept put is refused', as
   const ctx = await setupTest();
 
   await ctx.writeKeptPut(
-    JSON.stringify({ commit: 'c0ffee', files: buildMockDeploymentFiles(['NotebookEdit']) }),
+    JSON.stringify({ commit: 'c0ffee', files: buildMockDeploymentFiles(['Read'], 'main') }),
   );
 
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
