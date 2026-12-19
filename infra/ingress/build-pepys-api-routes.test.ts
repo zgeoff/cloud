@@ -79,6 +79,8 @@ test.each([
   ['the oRPC root', '/rpc'],
   ['the oRPC root with a slash', '/rpc/'],
   ['an oRPC procedure', '/rpc/entity/get'],
+  ["the workflow status feed's path", '/rpc/feeds/github_workflow_status'],
+  ["the workflow status feed's stream", '/rpc/feeds/github_workflow_status/0a1b2c3d'],
   ['an oRPC procedure under the MCP alias', '//rpc/entity/get'],
   ['an oRPC procedure behind a dot segment', '/mcp/../rpc/entity/get'],
   ['an oRPC procedure in another case', '/RPC/entity/get'],

@@ -7,13 +7,14 @@
     "typecheck": "tsrs --fast -p tsconfig.json"
   },
   "dependencies": {
-    "@pepys/api": "0.5.3",
-    "@pepys/cli": "0.5.3",
-    "@pepys/ingest": "0.5.3",
-    "@pepys/kit": "0.5.3",
-    "@pepys/source-github": "0.5.3",
-    "@pepys/source-telemetry": "0.5.3",
-    "@zgeoff/boxxy-pepys": "1.1.0"
+    "@pepys/api": "0.6.2",
+    "@pepys/cli": "0.6.2",
+    "@pepys/ingest": "0.6.2",
+    "@pepys/kit": "0.6.2",
+    "@pepys/source-github": "0.6.2",
+    "@pepys/source-telemetry": "0.6.2",
+    "@zgeoff/boxxy-pepys": "1.1.0",
+    "@zgeoff/std": "0.8.2"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
@@ -21,7 +22,7 @@
     "typescript": "7.0.2"
   },
   "overrides": {
-    "@pepys/kit": "0.5.3"
+    "@pepys/kit": "0.6.2"
   },
   "trustedDependencies": [
     "scriptc"
