@@ -13,7 +13,6 @@
     "@boxxy/server": "0.12.1",
     "@boxxy/sink-jsonl": "0.12.1",
     "@boxxy/spawn-subprocess": "0.12.1",
-    "@boxxy/worker-agent-sdk": "0.12.1",
     "@boxxy/worker-process": "0.12.1",
     "@zgeoff/boxxy-atc": "2.0.0",
     "@zgeoff/boxxy-imp-auth": "1.0.0",

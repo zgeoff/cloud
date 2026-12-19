@@ -1,11 +1,16 @@
 // A deployment shaped as hq's is, path to text: one flow that names a recipe on each part the
-// server install hosts, with the agent recipe given the tools passed in.
-export function buildMockDeploymentFiles(agentTools: readonly string[]): Record<string, string> {
+// server install hosts, with the agent recipe, which runs on the atc plug-in's worker, given the
+// tools passed in. The atc plug-in's skills pin is a full commit hash unless a test passes another,
+// which the server refuses.
+export function buildMockDeploymentFiles(
+  agentTools: readonly string[],
+  skillsRef: string = '0'.repeat(40),
+): Record<string, string> {
   const deployment = `
 import { githubPlugin, merge, mergeJob } from '@boxxy/github';
 import { defineDeployment, defineFlow, defineItemType, definePool, defineRecipe, defineStep, end, fn, proc } from '@boxxy/kit';
 import { jsonlFile, reporterJsonlPlugin } from '@boxxy/reporter-jsonl';
-import { agentSession, workerAgentSdkPlugin } from '@boxxy/worker-agent-sdk';
+import { atcPlugin, atcSession } from '@zgeoff/boxxy-atc';
 import { noslopPlugin, noslopReview, review } from '@zgeoff/boxxy-noslop';
 import { changedPaths, changedPathsStep, pathsPlugin } from '@zgeoff/boxxy-paths';
 import { z } from 'zod';
@@ -21,9 +26,10 @@ const flow = defineFlow({
   recipes: {
     build: defineRecipe(build, {
       name: 'build-v1',
-      worker: agentSession,
+      worker: atcSession,
       settings: {
-        agent: 'boxxy',
+        agent: 'boxxy-build',
+        target: 'geoffcloud',
         model: 'claude-opus-5-5',
         effort: 'medium',
         prompt: 'prompts/build.md',
@@ -46,13 +52,13 @@ const flow = defineFlow({
 
 export default defineDeployment({
   name: 'mock',
-  plugins: [githubPlugin, noslopPlugin, pathsPlugin, workerAgentSdkPlugin, reporterJsonlPlugin],
+  plugins: [githubPlugin, noslopPlugin, pathsPlugin, atcPlugin, reporterJsonlPlugin],
   itemTypes: [defineItemType({ name: 'chore', schema: input, flow })],
   limits: [],
   pools: [build, review, changedPathsStep, merge].map((step) =>
     definePool({ name: step.name, takes: { step }, order: (run) => [run.wantedAt] }),
   ),
-  settings: { 'worker-agent-sdk': { skills: { source: 'acme/skills', ref: '${'0'.repeat(40)}' } } },
+  settings: { 'boxxy-atc': { skills: { source: 'acme/skills', ref: '${skillsRef}' } } },
 });
 `;
 

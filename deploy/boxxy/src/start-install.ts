@@ -117,7 +117,6 @@ async function startServerWithToken(
     [
       path.dirname(paths.record),
 
-      paths.agentHome,
       paths.noslopHome,
       paths.codexHome,
     ].map((folder) => mkdir(folder, { recursive: true })),

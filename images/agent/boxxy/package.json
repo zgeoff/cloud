@@ -1,0 +1,7 @@
+{
+  "name": "agent-image-boxxy",
+  "private": true,
+  "dependencies": {
+    "@boxxy/cli": "0.13.0"
+  }
+}

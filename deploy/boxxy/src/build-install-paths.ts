@@ -18,14 +18,8 @@ export interface InstallPaths {
   // restore never rolls back a revocation
   readonly doorDatabase: string;
 
-  // the SDK worker's mirrors, worktrees, skills and sessions
-  readonly agentRoot: string;
-
-  // the process worker's mirrors and worktrees, apart from the SDK worker's
+  // the process worker's mirrors and worktrees
   readonly processRoot: string;
-
-  // the agent's HOME, where Claude Code keeps the transcripts a resumed session needs
-  readonly agentHome: string;
 
   // noslop's HOME
   readonly noslopHome: string;
@@ -47,9 +41,7 @@ export function buildInstallPaths(dataFolder: string): InstallPaths {
     record: at('jsonl', 'record.jsonl'),
     reports: at('jsonl', 'reports.jsonl'),
     doorDatabase: at('door', 'mcp-auth.db'),
-    agentRoot: at('worker-agent-sdk'),
     processRoot: at('worker-process'),
-    agentHome: at('home', 'agent'),
     noslopHome: at('home', 'noslop'),
     codexHome: at('codex'),
     gitToken: at('git', 'read-token'),

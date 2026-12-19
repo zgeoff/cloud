@@ -1,0 +1,5 @@
+#!/bin/sh
+# The agent image's boxxy: run its CLI on the image's default Bun. The CLI's entry is TypeScript with
+# a `bun` shebang, which the image's bun shim maps to the Bun that the nearest .bun-version pins, and
+# a session runs inside a checkout, whose pin can be older than the Bun boxxy's release needs.
+exec /opt/bun/default/bun /opt/boxxy/node_modules/@boxxy/cli/src/main.ts "$@"

@@ -4,8 +4,7 @@ import { reporterJsonl } from '@boxxy/reporter-jsonl/server';
 import type { ServerParts } from '@boxxy/server';
 import { createBunBundler, tokenAuth } from '@boxxy/server/adapters';
 import { sinkJsonl } from '@boxxy/sink-jsonl/server';
-import type { WorkerAgentSdkDependencies } from '@boxxy/worker-agent-sdk/server';
-import { workerAgentSdk } from '@boxxy/worker-agent-sdk/server';
+import type { WorkerProcessDependencies } from '@boxxy/worker-process/server';
 import { workerProcess } from '@boxxy/worker-process/server';
 import { atc } from '@zgeoff/boxxy-atc/server';
 import { makeImpAuthMiddleware } from '@zgeoff/boxxy-imp-auth/server';
@@ -17,7 +16,6 @@ import { pepysSink } from '@zgeoff/boxxy-pepys/server';
 import type { Clock } from '@zgeoff/std';
 import type { InstallPaths } from './build-install-paths.ts';
 import { buildNoslopEnv } from './build-noslop-env.ts';
-import { agentName, agentSteps, agentTools } from './constants.ts';
 import { makeLivePutKeeper } from './make-live-put-keeper.ts';
 import { refuseDeployBeyondPut } from './refuse-deploy-beyond-put.ts';
 import type { InstallConfig } from './types.ts';
@@ -39,7 +37,7 @@ export interface ServerPartsInputs {
   readonly clock: Clock;
 
   // starts the processes the worker plug-ins run, such as git and noslop
-  readonly spawn: WorkerAgentSdkDependencies['spawn'];
+  readonly spawn: WorkerProcessDependencies['spawn'];
 
   // the read App's current installation token
   readonly readToken: () => string;
@@ -52,8 +50,7 @@ export interface ServerPartsInputs {
 }
 
 // Every part the server starts with. It accepts drafts only with a sandbox to run each evaluator
-// under, which the image's entry passes. The agent and noslop each get only the environment named
-// here.
+// under, which the image's entry passes. Noslop gets only the environment named here.
 export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
   const config = inputs.config;
 
@@ -84,24 +81,6 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
       makeLivePutKeeper(inputs.paths.livePut),
     ],
     plugins: [
-      workerAgentSdk(
-        {
-          root: inputs.paths.agentRoot,
-          agents: {
-            [agentName]: {
-              env: {
-                PATH: config.path,
-                HOME: inputs.paths.agentHome,
-                CLAUDE_CODE_OAUTH_TOKEN: config.claudeToken,
-              },
-              tools: agentTools,
-              steps: agentSteps,
-              repos: config.repos,
-            },
-          },
-        },
-        { clock: inputs.clock, spawn: inputs.spawn, gitEnv: inputs.gitEnv },
-      ),
       workerProcess(
         { root: inputs.paths.processRoot, processes: [noslopReviewBody] },
         { clock: inputs.clock, spawn: inputs.spawn, gitEnv: inputs.gitEnv },

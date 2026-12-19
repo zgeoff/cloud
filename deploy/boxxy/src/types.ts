@@ -8,10 +8,10 @@ export interface InstallConfig {
   // 0 takes a free port
   readonly port: number;
 
-  // the repos, as owner/name, that the merge job may write to and the agent may run in
+  // the repos, as owner/name, that the merge job may write to
   readonly repos: readonly string[];
 
-  // the server's own PATH, which the agent and noslop get too
+  // the server's own PATH, which noslop gets too
   readonly path: string;
 
   // each caller's name, as hq's flows know the owner and his lead agent, and its token
@@ -49,7 +49,7 @@ export interface InstallConfig {
   // identity token's audience; impd's trust documents; and the caller each listed imp gets
   readonly impDoor: ImpAuthConfig;
 
-  // the Claude setup token of the agent's sessions, and of noslop's reviews on the Claude adapter
+  // the Claude setup token of noslop's reviews on the Claude adapter
   readonly claudeToken: string;
 
   // the noslop App's keys, which noslop posts its review with

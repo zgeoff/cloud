@@ -96,27 +96,6 @@ RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/atc \
  && echo "${ATC_SHA256}  /usr/local/bin/atc" | sha256sum -c - \
  && chmod 0755 /usr/local/bin/atc
 
-# boxxy's compiled linux-x64 CLI and its Claude Code hook plug-in. The plug-in's
-# hooks run `boxxy hook ...`, so the CLI sits on PATH. Only a session that passes
-# --plugin-dir /opt/boxxy/hook-plugin loads the plug-in. No atc daemon agent and
-# no managed setting passes it now, so no session runs its hooks.
-# The sums are the two assets' lines in the release's SHA256SUMS:
-#   gh release download "@boxxy/cli@$VERSION" -R zgeoff/boxxy
-#   sha256sum -c SHA256SUMS
-ARG BOXXY_CLI_VERSION=0.3.14
-ARG BOXXY_CLI_SHA256=96f93e2cbe15e6d8f2b3617abfa72b921b8cee0f621aed2e50115756721102d3
-ARG BOXXY_HOOK_PLUGIN_SHA256=ab8f281102a71182e1465fb8c5a254b012adfc7766737da88acf3dd5adcd4153
-RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/boxxy \
-      "https://github.com/zgeoff/boxxy/releases/download/%40boxxy/cli%40${BOXXY_CLI_VERSION}/boxxy-linux-x64" \
- && echo "${BOXXY_CLI_SHA256}  /usr/local/bin/boxxy" | sha256sum -c - \
- && chmod 0755 /usr/local/bin/boxxy \
- && curl -fsSL ${CURL_RETRY} -o /tmp/boxxy-hook-plugin.tar.gz \
-      "https://github.com/zgeoff/boxxy/releases/download/%40boxxy/cli%40${BOXXY_CLI_VERSION}/boxxy-hook-plugin.tar.gz" \
- && echo "${BOXXY_HOOK_PLUGIN_SHA256}  /tmp/boxxy-hook-plugin.tar.gz" | sha256sum -c - \
- && mkdir -p /opt/boxxy \
- && tar -xzf /tmp/boxxy-hook-plugin.tar.gz -C /opt/boxxy --no-same-owner \
- && rm /tmp/boxxy-hook-plugin.tar.gz
-
 # Codex's full linux package: the codex binary, its bwrap sandbox helper and
 # rg. The sum is the asset digest GitHub lists on the release:
 #   gh api repos/openai/codex/releases/tags/rust-v$VERSION \
@@ -304,6 +283,18 @@ ARG NOSLOP_VERSION=0.4.33
 COPY noslop/package.json noslop/bun.lock noslop/bunfig.toml /opt/noslop/
 RUN jq -e --arg version "$NOSLOP_VERSION" '.dependencies["@noslop/cli"] == $version'       /opt/noslop/package.json > /dev/null  && cd /opt/noslop  && BUN_INSTALL_CACHE_DIR=/tmp/noslop-cache /opt/bun/default/bun install       --frozen-lockfile --production --ignore-scripts  && rm -rf /tmp/noslop-cache
 COPY bin/noslop /usr/local/bin/noslop
+
+# boxxy's CLI, from the npm package @boxxy/cli, installed the way noslop is above: boxxy/ holds a
+# package.json and the bun.lock that pins every package with its sha512, and boxxy/bunfig.toml
+# carries the release-age gate. BOXXY_CLI_VERSION repeats the version boxxy/package.json pins, so the
+# image check knows it, and the build fails when the two differ. The release bump writes both and
+# regenerates the lock:
+#   cd images/agent/boxxy && bun install --lockfile-only --no-cache
+# bin/boxxy runs the CLI on /opt/bun/default, whatever Bun a checkout pins.
+ARG BOXXY_CLI_VERSION=0.13.0
+COPY boxxy/package.json boxxy/bun.lock boxxy/bunfig.toml /opt/boxxy/
+RUN jq -e --arg version "$BOXXY_CLI_VERSION" '.dependencies["@boxxy/cli"] == $version'       /opt/boxxy/package.json > /dev/null  && cd /opt/boxxy  && BUN_INSTALL_CACHE_DIR=/tmp/boxxy-cache /opt/bun/default/bun install       --frozen-lockfile --production --ignore-scripts  && rm -rf /tmp/boxxy-cache
+COPY bin/boxxy /usr/local/bin/boxxy
 
 # gitleaks, which the zgeoff repos' pre-commit hooks run on every commit. The sum
 # is the linux_x64 tarball's line in the release's gitleaks_<version>_checksums.txt:
