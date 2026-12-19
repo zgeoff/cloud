@@ -569,9 +569,17 @@ in
       # context per session. They go on the entry because the daemon host has no ~/.claude to
       # copy, and atc's copy of one drops these keys. An entry's settings and env reach the
       # session's generated --settings file whatever the host holds.
-      noArtifactSettings = {
+      #
+      # The empty attribution keeps Claude Code's "Generated with" line, co-author trailer and
+      # session link out of each commit and pull request, which the default adds.
+      claudeSettings = {
         enableArtifact = false;
         permissions.deny = [ "Artifact" ];
+        attribution = {
+          commit = "";
+          pr = "";
+          sessionUrl = false;
+        };
       };
       noArtifactEnv.CLAUDE_CODE_DISABLE_ARTIFACT = "1";
       claudeEnv = noArtifactEnv // {
@@ -692,7 +700,7 @@ in
           auth = claudeAuth // {
             profiles = claudeProfiles;
           };
-          settings = noArtifactSettings;
+          settings = claudeSettings;
           env = claudeEnv;
         };
         # the agents that hq's recipes run on the boxxy server's atc plug-in: triage runs as
@@ -706,7 +714,7 @@ in
               map (profile: if profile == "github" then "github-build" else profile) claudeProfiles
               ++ [ "codex" ];
           };
-          settings = noArtifactSettings;
+          settings = claudeSettings;
           env = claudeEnv // {
             GIT_AUTHOR_NAME = "zgeoff";
             GIT_AUTHOR_EMAIL = "3013783+zgeoff@users.noreply.github.com";
@@ -725,7 +733,7 @@ in
               "pepys-telemetry"
             ];
           };
-          settings = noArtifactSettings;
+          settings = claudeSettings;
           env = claudeEnv;
         };
         # a Codex session signs in with the ChatGPT subscription through the codex profile, and
