@@ -106,7 +106,8 @@ export function loadBoxxyInputs(
         claudeToken: secret(requireVariable(env, 'BOXXY_CLAUDE_TOKEN', need)),
         githubApp: requireGithubApp(env),
 
-        // the same variables impd's gh-read secret reads, trimmed as impd trims them
+        // the zgeoff-agents App's IDs and key, trimmed as impd trims them; impd's role secrets take
+        // the client ID and key, and the server also needs the installation it mints from
         readApp: {
           clientID: secret(requireVariable(env, 'ZGEOFF_AGENTS_GITHUB_APP_CLIENT_ID', need).trim()),
           installationID: secret(

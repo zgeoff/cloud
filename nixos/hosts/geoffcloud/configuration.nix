@@ -648,8 +648,8 @@ in
           secret = "github-imp-agents";
           kind = "github";
         };
-        # impd's gh-read GitHub App role, which reads every repo the app is installed on: the
-        # boxxy-read agent selects it
+        # impd's gh-read GitHub App role, which reads every repo of the session repo's owner that
+        # the app's installation covers: the boxxy-read agent selects it
         github-read = {
           secret = "gh-read";
           kind = "github-app";
