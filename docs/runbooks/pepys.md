@@ -129,10 +129,9 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 5. Read the `host` container's startup log because a pod can report ready before replay. Expect
    every consumer to report `swapped` or `no swap, the version is current`. If the host restarts
    with fact log errors, check `deployment/pepys-s2` before retrying.
-   [Trace a fresh model turn](#trace-a-model-turn) and expect its request in the query. After the
-   release that first names a feed, expect the `github_workflow_status` consumer to report
-   `swapped`. The host replays its facts to rebuild a consumer whose version changed, so queries on
-   that consumer can wait a few minutes.
+   [Trace a fresh model turn](#trace-a-model-turn) and expect its request in the query. The host
+   replays its facts to rebuild a consumer whose version changed, so queries on that consumer can
+   wait a few minutes.
 6. Check the workflow status feed. The deployment names `github_workflow_status` in `feeds`, and no
    other consumer. `/rpc` checks no credential, so name a feed only for a reader that may see every
    column of its tables. From the tailnet, request the feed on the private hostname with
@@ -143,6 +142,10 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    Traefik, which carries the private route, sets no write timeout and the live read is never idle,
    so the route does not cut it; the reader connects again from its offset when it ends. The boxxy
    server reads the feed through the `pepys-host` Service inside the cluster, with no proxy between.
+   The feed answers `307` even when the GitHub App sends no `workflow_run` events, so also compare
+   the repos in the newest facts of `facts.github.workflow_run` with `BOXXY_REPOS`. When the stream
+   is empty or a repo is missing, turn on the "Workflow run" event of the GitHub App and install it
+   on that repo.
 
 ## Retire a consumer
 

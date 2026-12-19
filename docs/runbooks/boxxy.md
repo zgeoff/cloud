@@ -53,9 +53,9 @@ the `github_workflow_status` feed of pepys's private API at `BOXXY_PEPYS_API_URL
 Service, and hands boxxy one `workflow-failing` event for each failing workflow of the repos in
 `BOXXY_REPOS`. The address differs from `BOXXY_PEPYS_URL`, which holds ingest. Both are `disabled`
 when the stack has no pepys, and the install then leaves the plug-in out. The feed needs pepys 0.6.2
-or later. On an older image the plug-in logs `pepys feed: can't reach pepys` every 10 minutes and
-connects by itself once pepys runs the new image. A source on the event, in hq's deployment, files
-the work.
+or later. While pepys is out of reach the plug-in logs `pepys feed: can't reach pepys` every 10
+minutes, and it connects by itself when pepys is back. hq's deployment can declare a source on the
+event to file work from it.
 
 The server keeps its live version in memory only. The install keeps the input of the last passing
 `versions.put` in `/data/live-put.json` and puts it again at each start, so a restart or a new image
@@ -251,8 +251,8 @@ ones, so adding a variable is safe in that order. A renamed or removed variable 
 server without a value and it fails to start. The pin pull request's merge brings the image built
 from the change.
 
-The `release` job applies the merge at once, and the server stays down until the pin's run applies
-the new image.
+When a variable is renamed or removed, the `release` job applies the merge at once, and the server
+stays down until the pin's run applies the new image.
 
 ## Rotate a token
 

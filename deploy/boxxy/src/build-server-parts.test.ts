@@ -6,6 +6,7 @@ import { openSQLiteStore } from '@boxxy/server/adapters';
 import { startSpawn } from '@boxxy/spawn-subprocess';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { buildInstallPaths } from './build-install-paths.ts';
 import { buildServerParts } from './build-server-parts.ts';
@@ -13,12 +14,12 @@ import { createReadTokenKeeper } from './create-read-token-keeper.ts';
 import { parseInstallEnv } from './parse-install-env.ts';
 import { buildMockInstallEnv } from './test-utils/build-mock-install-env.ts';
 import { githubReads, installationTokens } from './test-utils/constants.ts';
+import { network } from './test-utils/network.ts';
 
 // The pinned paths and atc plug-ins read their GitHub token at each call, and the install relies on
 // that to hand them each refreshed token: these tests fail on a plug-in that copies the token once.
 interface SetupOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
-  readonly fetch?: (input: string | Request | URL) => Promise<Response>;
   readonly writeLog?: (entry: Readonly<Record<string, string>>) => void;
 }
 
@@ -51,7 +52,7 @@ async function setupTest(options: SetupOptions = {}) {
     store: await openSQLiteStore(paths.store),
     pluginEntries: new Map(),
     gitEnv: {},
-    fetch: options.fetch ? Object.assign(options.fetch, { preconnect: fetch.preconnect }) : fetch,
+    fetch,
     evaluatorCommandPrefix: undefined,
     clock,
     spawn: startSpawn,
@@ -149,14 +150,26 @@ test("it sends the atc plug-in's default-branch read the read token current at e
 });
 
 test('it adds the pepys feed with the private API address, and the sink with the ingest address', async () => {
-  const requested: string[] = [];
+  const feedReads: string[] = [];
+  const sinkPosts: string[] = [];
+
+  network.use(
+    http.get('http://pepys-api.test:8081/*', (info) => {
+      feedReads.push(info.request.url);
+
+      return HttpResponse.error();
+    }),
+    http.post('http://pepys-ingest.test:8080/*', (info) => {
+      sinkPosts.push(info.request.url);
+
+      return HttpResponse.json({ status: 'stored' });
+    }),
+  );
 
   const ctx = await setupTest({
-    env: { BOXXY_PEPYS_API_URL: 'http://pepys-api.test:8081' },
-    fetch: (input) => {
-      requested.push(input instanceof Request ? input.url : String(input));
-
-      return Promise.reject(new Error('connection refused'));
+    env: {
+      BOXXY_PEPYS_API_URL: 'http://pepys-api.test:8081',
+      BOXXY_PEPYS_URL: 'http://pepys-ingest.test:8080',
     },
   });
 
@@ -170,18 +183,30 @@ test('it adds the pepys feed with the private API address, and the sink with the
   onTestFinished(() => running.stop());
 
   await waitFor(() => {
-    invariant(requested.length > 0, 'waiting for the feed to read pepys');
+    invariant(feedReads.length > 0, 'waiting for the feed to read pepys');
   });
 
-  expect(requested).toStrictEqual(['http://pepys-api.test:8081/rpc/feeds/github_workflow_status']);
+  const sink = ctx.parts.plugins
+    .flatMap((plugin) => plugin.sinks ?? [])
+    .find((s) => s.name === 'pepys');
+
+  invariant(sink !== undefined, 'the install adds the pepys sink');
+
+  await sink.send([]);
+
+  expect({ feedReads: feedReads.slice(0, 1), sinkPosts }).toStrictEqual({
+    feedReads: ['http://pepys-api.test:8081/rpc/feeds/github_workflow_status'],
+    sinkPosts: [expect.stringMatching(/^http:\/\/pepys-ingest\.test:8080\//u)],
+  });
 });
 
 test("it logs the pepys feed's lines through the install's log writer", async () => {
+  network.use(http.get('http://pepys-api.test:8081/*', () => HttpResponse.error()));
+
   const entries: Record<string, string>[] = [];
 
   const ctx = await setupTest({
     env: { BOXXY_PEPYS_API_URL: 'http://pepys-api.test:8081' },
-    fetch: () => Promise.reject(new Error('connection refused')),
     writeLog: (entry) => {
       entries.push({ ...entry });
     },

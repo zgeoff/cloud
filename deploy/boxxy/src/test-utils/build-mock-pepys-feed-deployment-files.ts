@@ -1,6 +1,5 @@
-// A deployment that declares an item source on the pepys feed plug-in's `workflow-failing` event,
-// as hq's red-main source does, path to text. Its flow runs its one recipe on the atc plug-in's
-// `atc-session` worker.
+// A deployment that declares an item source on the pepys feed plug-in's `workflow-failing` event, path to text.
+// Its flow runs its one recipe on the atc plug-in's `atc-session` worker.
 export function buildMockPepysFeedDeploymentFiles(): Record<string, string> {
   const deployment = `
 import { defineDeployment, defineFlow, defineItemType, definePool, defineRecipe, defineSource, defineStep, end } from '@boxxy/kit';
