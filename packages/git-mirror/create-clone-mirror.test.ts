@@ -241,12 +241,15 @@ test('#answer says ok: false when the fetch passes the answer limit, and the fet
 
   await held;
 
-  const later = await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+  const mirrorPath = join(ctx.directory, 'github.com/example-org/widgets.git');
 
-  expect([answer, later]).toMatchObject([
-    { ok: false, reason: 'the fetch took too long' },
-    { ok: true, sha: second },
-  ]);
+  await waitFor(async () => {
+    const tip = await ctx.context.runGit(['-C', mirrorPath, 'rev-parse', 'refs/heads/main']);
+
+    expect(tip.stdout.trim()).toBe(second);
+  });
+
+  expect(answer).toStrictEqual({ ok: false, reason: 'the fetch took too long' });
 });
 
 test('#answer runs one fetch per mirror at a time, and each request waits for it', async () => {
