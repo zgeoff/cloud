@@ -1,5 +1,8 @@
 # Operate Pepys
 
+Pepys is the event log: a host replays facts into consumers, an API serves queries and the workflow
+status feed, and an ingest service takes telemetry and Boxxy facts into it.
+
 After you change Pepys API access, check the affected routes. Trace a model turn when telemetry is
 missing and after each release. Import the Garage backup key before the first backup and after
 Garage loses its metadata. After restoring the log, verify replay before reopening ingest. See
