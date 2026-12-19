@@ -54,13 +54,13 @@ Renovate bump cannot split the pairings. In the agent image, update the noslop p
 because the build checks that the version in each package manifest matches its argument.
 
 The bump writer refuses a missing or ambiguous pin line before it writes the plan. The writer
-derives the checked-in pin table from the build and deployment inputs. Use `check:release-pins` to
-compare registered values with the table offline. The writer checks updated Nix locks against the
-full release commit and updated Bun locks against the requested package versions. Run Bun in the
-lock's own project to use the release-age policy that lets named packages update on release day. The
-writer regenerates the restore Jobs when their backup image pin changes so they use the image
-selected by the stack. When a lock step returns an error, the writer restores the edited pins, the
-pin table and the registered lock files.
+derives the checked-in pin table from the build and deployment inputs. Use `check:release-pins`
+(`scripts/release/check-release-pins.ts`) to compare registered values with the table offline. The
+writer checks updated Nix locks against the full release commit and updated Bun locks against the
+requested package versions. Run Bun in the lock's own project to use the release-age policy that
+lets named packages update on release day. The writer regenerates the restore Jobs when their backup
+image pin changes so they use the image selected by the stack. When a lock step returns an error,
+the writer restores the edited pins, the pin table and the registered lock files.
 
 The Pepys release bump updates the host binary pin. Update the deployment's `@pepys/*` packages and
 its Bun lock by hand alongside a new binary pin so the cloud image builds from one Pepys release.

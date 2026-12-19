@@ -92,12 +92,13 @@ accepts this. An evaluator can't read the variables, because it runs in a bubble
 `/proc` of its own. See [Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that
 hold each credential.
 
-The boxxy pod runs with no seccomp profile and an unmasked `/proc`, in its own user namespace, in a
-namespace that enforces the `privileged` Pod Security level. Code in the pod can therefore make
-every system call the kernel allows a non-root user, which widens what it can do to the host's
-kernel. The owner accepts this, so that each evaluator, including a draft's, runs in a bubblewrap
-sandbox with no network and none of the pod's files but `/usr`, the runtime and the install. For why
-the pod needs these settings, see [Operate Boxxy](../../runbooks/boxxy.md#how-the-server-runs).
+The boxxy pod runs with an `Unconfined` seccomp profile and an unmasked `/proc`, in its own user
+namespace, in a namespace that enforces the `privileged` Pod Security level. Code in the pod can
+therefore make every system call the kernel allows a non-root user, which widens what it can do to
+the host's kernel. The owner accepts this, so that each evaluator, including a draft's, runs in a
+bubblewrap sandbox with no network and none of the pod's files but `/usr`, the runtime and the
+install. For why the pod needs these settings, see
+[Operate Boxxy](../../runbooks/boxxy.md#how-the-server-runs).
 
 k3s issues tokens for the `nixie-verify` service account, whose role permits specific workload reads
 and a GET through the Kubernetes Service proxy. The API server strips the Kubernetes bearer before
