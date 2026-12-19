@@ -48,6 +48,15 @@ JSONL sink for local history. If the server reports a refused sink or batch, che
 release and credentials before restarting the sender. See
 [the event log](../architecture/data/event-ingest-and-queries.md#boxxy-facts).
 
+The server follows pepys's workflow status through the `@zgeoff/boxxy-pepys-feed` plug-in. It reads
+the `github_workflow_status` feed of pepys's private API at `BOXXY_PEPYS_API_URL`, the `pepys-host`
+Service, and hands boxxy one `workflow-failing` event for each failing workflow of the repos in
+`BOXXY_REPOS`. The address differs from `BOXXY_PEPYS_URL`, which holds ingest. Both are `disabled`
+when the stack has no pepys, and the install then leaves the plug-in out. The feed needs pepys 0.6.2
+or later. On an older image the plug-in logs `pepys feed: can't reach pepys` every 10 minutes and
+connects by itself once pepys runs the new image. A source on the event, in hq's deployment, files
+the work.
+
 The server keeps its live version in memory only. The install keeps the input of the last passing
 `versions.put` in `/data/live-put.json` and puts it again at each start, so a restart or a new image
 keeps hq's deployment live. When that put fails, the install logs
@@ -237,8 +246,10 @@ Connect nixie after you enroll a passkey, and again after the volume is lost.
 
 When a change also changes the variables the install reads, it deploys in two revisions. The merge's
 own revision pairs the old image, which `infra/Pulumi.prod.yaml` still pins, with the new
-`boxxy-env` Secret, and the old server fails to start on it. The pin pull request's merge brings the
-image built from the change.
+`boxxy-env` Secret. An old server ignores a variable it doesn't read, because it names only missing
+ones, so adding a variable is safe in that order. A renamed or removed variable leaves the old
+server without a value and it fails to start. The pin pull request's merge brings the image built
+from the change.
 
 The `release` job applies the merge at once, and the server stays down until the pin's run applies
 the new image.
