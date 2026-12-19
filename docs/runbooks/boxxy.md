@@ -70,12 +70,13 @@ through the atc plug-in, outside the pod, on the atc daemon's agents. Ship a cha
 or a plug-in package in this repo first.
 
 The `@zgeoff/boxxy-atc` plug-in runs hq's `atc-session` worker and its `atc-message` reporter. The
-server reaches the atc gateway at `https://atc.geoff.cloud`, the address nixie uses, as the `boxxy`
-service client, with the token in `BOXXY_ATC_TOKEN`. The client holds the read, spawn, message and
-kill scopes, and the daemon's principal `service:boxxy` limits it to the `geoffcloud` target. The
-worker spawns each agent session there as the daemon's `boxxy-read` agent, for triage, or its
-`boxxy-build` agent. The pod's `BOXXY_ATC_SKILLS_ROOT` is `/var/lib/boxxy-skills`, a path on the
-daemon's host that holds each pinned skills commit, as
+worker refuses a session in a repo outside `boxxy.repos`, before it calls GitHub or atc. The server
+reaches the atc gateway at `https://atc.geoff.cloud`, the address nixie uses, as the `boxxy` service
+client, with the token in `BOXXY_ATC_TOKEN`. The client holds the read, spawn, message and kill
+scopes, and the daemon's principal `service:boxxy` limits it to the `geoffcloud` target. The worker
+spawns each agent session there as the daemon's `boxxy-read` agent, for triage, or its `boxxy-build`
+agent. The pod's `BOXXY_ATC_SKILLS_ROOT` is `/var/lib/boxxy-skills`, a path on the daemon's host
+that holds each pinned skills commit, as
 [coding sessions](../architecture/compute/coding-sessions.md#skills-folders) explains.
 
 Code in the pod can read the server's own variables, as
@@ -109,19 +110,19 @@ unshare -rn true
 
 ## What holds what
 
-| Item in the `cloud` vault  | Holds                                                                                                                                                          | Read by                                 |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `boxxy-owner-token`        | the owner's bearer token                                                                                                                                       | Pulumi, the owner's CLI                 |
-| `boxxy-lead-agent-token`   | the lead agent's bearer token                                                                                                                                  | Pulumi, the lead agent                  |
-| `boxxy-deploy-token`       | the deploy job's bearer token                                                                                                                                  | Pulumi, hq's `release` secret           |
-| `boxxy-claude-token`       | a copy of the Claude setup token in `fleet/claude-setup-token-3`                                                                                               | Pulumi                                  |
-| `boxxy-github-app`         | the boxxy App's `app-id` and `private-key`                                                                                                                     | Pulumi                                  |
-| `boxxy-atc-token`          | the token of the `boxxy` service client at the atc gateway                                                                                                     | Pulumi                                  |
-| `boxxy-imp-door-token`     | the filler bearer of impd's `boxxy-imp-door` secret, which names no caller                                                                                     | Pulumi, impd                            |
-| `zgeoff-agents-github-app` | the `zgeoff-agents` App's `client_id`, `installation_id` and `private_key`, which the server and the atc daemon's host mint their read-only GitHub tokens from | Pulumi, impd, the credentials installer |
-| `noslop-github-app`        | the noslop App's `app-id`, `private-key` and `installation-id`                                                                                                 | Pulumi                                  |
-| `boxxy-restic`             | the restic repository's password                                                                                                                               | Pulumi, the backup                      |
-| `r2-boxxy-backup`          | the R2 key, endpoint and bucket of the restic repository                                                                                                       | Pulumi, the backup                      |
+| Item in the `cloud` vault  | Holds                                                                                                                                                                                                                 | Read by                                 |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `boxxy-owner-token`        | the owner's bearer token                                                                                                                                                                                              | Pulumi, the owner's CLI                 |
+| `boxxy-lead-agent-token`   | the lead agent's bearer token                                                                                                                                                                                         | Pulumi, the lead agent                  |
+| `boxxy-deploy-token`       | the deploy job's bearer token                                                                                                                                                                                         | Pulumi, hq's `release` secret           |
+| `boxxy-claude-token`       | a copy of the Claude setup token in `fleet/claude-setup-token-3`                                                                                                                                                      | Pulumi                                  |
+| `boxxy-github-app`         | the boxxy App's `app-id` and `private-key`                                                                                                                                                                            | Pulumi                                  |
+| `boxxy-atc-token`          | the token of the `boxxy` service client at the atc gateway                                                                                                                                                            | Pulumi                                  |
+| `boxxy-imp-door-token`     | the filler bearer of impd's `boxxy-imp-door` secret, which names no caller                                                                                                                                            | Pulumi, impd                            |
+| `zgeoff-agents-github-app` | the `zgeoff-agents` App's `client_id`, `installation_id` and `private_key`; the server and the atc daemon's host mint their read-only GitHub tokens from all three, and impd's role secrets take no `installation_id` | Pulumi, impd, the credentials installer |
+| `noslop-github-app`        | the noslop App's `app-id`, `private-key` and `installation-id`                                                                                                                                                        | Pulumi                                  |
+| `boxxy-restic`             | the restic repository's password                                                                                                                                                                                      | Pulumi, the backup                      |
+| `r2-boxxy-backup`          | the R2 key, endpoint and bucket of the restic repository                                                                                                                                                              | Pulumi, the backup                      |
 
 The server asks GitHub only for read permissions on its token, and mints a fresh one with 15 minutes
 of the old one left. When GitHub mints no token at start, the server exits and names the App and its
