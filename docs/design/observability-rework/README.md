@@ -67,8 +67,7 @@ target, because an auto-mode rule blocks the action until he does.
 5. **Alerts become boxxy items** (hq, **owner**, then cloud, then stu). Release the hq alert feed
    plugin and its source. The owner runs the plugin's first npm publish, the one line the
    `npm-publish` skill hands him, and CI publishes every later version. Then wire it into cloud's
-   boxxy install with a Grafana token, then remove the watcher's `agent` check. Build this step only
-   once the owner settles the [open question](#open-questions).
+   boxxy install with a Grafana token, then remove the watcher's `agent` check.
 6. **The monthly review and scheduled workflows** (hq). Add the review event and source, and widen
    red-main to every workflow that fails on `main` or on a schedule. Add the workflow path to
    red-main's break key, so two workflows that fail together file two items.
@@ -100,6 +99,13 @@ target, because an auto-mode rule blocks the action until he does.
   logs and metrics to the cluster's stores through the telemetry ingest. Its seven Axiom monitors go
   through the same port as cloud's rules, and only the ones that pass become Grafana rules. Then its
   Axiom setup goes.
+- **An `agent` alert becomes a boxxy item directly, through the hq alert feed.** The feed files one
+  item per alert episode, and a cleared alert ends or tells the item, as
+  [The hq alert feed](./alerting.md#the-hq-alert-feed) says. boxxy's core never names Grafana or
+  alerts.
+- **boxxy's agents fix through code, and get no cluster access.** A fix that only a runtime action
+  makes, such as deleting a dead job or restarting a pod, goes to Stu, whose ops agent does it.
+- **Tempo stores the traces.**
 - **The ingest serves any project.** Each project that runs outside the cluster pushes to it with
   its own token, and adding one takes one cloud pull request.
 
@@ -124,10 +130,8 @@ target, because an auto-mode rule blocks the action until he does.
 
 ## Open questions
 
-- **For the owner: does an `agent` alert become a boxxy item directly, through the hq alert feed?**
-  The lean is yes: Stu then hears only what boxxy can't fix. The cost is boxxy runs spent on a rule
-  that fires on noise, which [The monthly review](./alerting.md#the-monthly-review) measures. Until
-  he decides, the stu watcher sends every `agent` alert to Stu, who files it by hand, and step 5
-  waits. When he says no, skip step 5: the watcher keeps its `agent` check, and step 6 takes over
-  step 5's first publish and its wiring into cloud's boxxy install, with only the `monthly-review`
-  event and no alert source.
+- **For the owner: does the telemetry ingest run on its own stack?** The lean is yes: its own Alloy,
+  Prometheus, Loki and Tempo, on `tank/ingest`, so a flood from outside can't stop the cluster's own
+  alerts, at a cost of up to 1.75 GiB of memory. The other way, the ingest writes into the cluster's
+  Prometheus and Loki, and saves about 1 GiB. Until he decides, the design builds the separate
+  stack, and step 8 waits.

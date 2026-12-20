@@ -105,8 +105,8 @@ A project sets `OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp.geoff.cloud/<project>` 
 | Signal          | Store             | Labels it carries                                                                                                                                                                                                                        | Kept for |
 | --------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | metrics         | prometheus-ingest | `project`, `service_name`, `deployment_environment`, and the metric's own                                                                                                                                                                | 30 days  |
-| logs            | loki-ingest       | tenant `<project>`; `service_name`, `deployment_environment`, `level`                                                                                                                                                                    | 14 days  |
-| traces          | Tempo             | tenant `<project>`; the span's resource attributes                                                                                                                                                                                       | 14 days  |
+| logs            | loki-ingest       | tenant `<project>`; `service_name`, `deployment_environment`, `level`                                                                                                                                                                    | 30 days  |
+| traces          | Tempo             | tenant `<project>`; the span's resource attributes                                                                                                                                                                                       | 30 days  |
 | span counts     | prometheus-ingest | `traces_span_metrics_calls_total` and `_duration_seconds`, by `project`, service, span name, kind, status and `http_status_code`, read from `http.response.status_code` or, when a span has only the older attribute, `http.status_code` | 30 days  |
 | log-line counts | prometheus-ingest | `log_lines_total{project, service_name, counter}`, plus each counter's labels                                                                                                                                                            | 30 days  |
 
@@ -136,8 +136,16 @@ Loki datasource, by trace ID.
   `logBytesPerSecond`, and Tempo each tenant's `traceBytesPerSecond` and a 5 MiB limit per trace.
 - Cloudflare's rate limit on `otlp.geoff.cloud` is an edge throttle, counted per Cloudflare
   location. The limits behind it hold without it.
-- Every ingest store, and Bugsink, writes to a `local-path` StorageClass on the ZFS dataset
-  `tank/ingest`, which has a quota of 20 GiB. A full dataset stops only those stores.
+- Every ingest store, and Bugsink, writes to its own `local-path` StorageClass, `ingest-zfs`, whose
+  node path is the mountpoint of the ZFS dataset `tank/ingest`. That dataset has a quota of 20 GiB,
+  and a full dataset stops only those stores. Never put an ingest volume on the default class: its
+  path, `/var/lib/rancher/k3s/storage`, sits on the zvol `tank/cloud/rancher`, which every other
+  pod's volume and k3s share, and which has 14 GiB free.
+- The ingest pods' memory limits are 384 MiB for alloy-ingest, 512 MiB for prometheus-ingest, 384
+  MiB for loki-ingest and 512 MiB for Tempo, 1.75 GiB in all. Each requests 64 MiB and runs at the
+  lowest PriorityClass in the cluster, so under memory pressure the kubelet evicts an ingest pod
+  first, and the kernel kills one first.
+- Tempo, loki-ingest and Bugsink keep 30 days.
 - Each ingest pod sets a memory limit at twice its peak under the replayed sample, and none of them
   shares a pod with the cluster's own monitoring.
 - `IngestSeriesHigh` fires, `acts: 'agent'`, when a recording rule in prometheus-ingest counts more
@@ -156,12 +164,11 @@ Loki datasource, by trace ID.
   limits and counters, so the next project needs only a `defineIngestProject` entry and its secrets.
 - **The ingest shares nothing with cluster monitoring but Grafana.** A flood from outside can fill
   its quota and exhaust its own pods, but it can't stop the cluster's Prometheus, Loki or Alloy, so
-  the alerts about it still fire. Its four pods cost about 2 GB of the VM's 20 GB free.
+  the alerts about it still fire. Its four pods cost at most 1.75 GiB, as Constraints says.
 - **Rules count in Alloy, never in the app.** vers's processes scale to zero, so an app counter
   starts at its first failure and loses it. Alloy-ingest counts every line, and the event-count
   shape catches a series that is new in the window.
-- **Tempo stores the traces.** It runs in a few hundred MiB, needs no database, has tenants, and
-  Grafana reads it natively. Stu is asking the owner to confirm it.
+
 - **Assumes Alloy's `otelcol.receiver.otlp` serves custom URL paths.** The pinned chart ships Alloy
   1.20.0, and its docs list per-signal paths. The builder checks it on a local Alloy before step 8.
   When it fails, the builder stops and tells Stu: no route opens without the token check.
@@ -173,8 +180,22 @@ Loki datasource, by trace ID.
   sync Job is the precedent, and it skips when the applier holds no 1Password token. When the job
   can't write the vault, the agent that sets the project's secrets reads the token from the stack
   output, and passes it on stdin.
-- **Assumes `tank` has room for the quota.** The pool shows about 45 GB free. The builder checks
-  that the free space stays above twice the quota before setting it.
+- **Sizes the quota from the host, measured on 2026-12-20.** `zfs list` on the host gave `tank` 42.7
+  GiB available to a new dataset. The pool has 75.3 GiB free by `zpool list`, but the 60 GiB zvol
+  `tank/cloud/rancher` reserves its unused part. `df` gave `/` 171 GiB free, but that ext4 volume
+  holds the Nix store and enforces no quota, so the ingest stays off it. vers sent 217,000 log lines
+  and spans in the 30 days to 2026-12-20, by Axiom, and at most 14,700 in a day. Even at 2 KiB each,
+  that is under 0.5 GiB a month, so 20 GiB holds 30 days for vers and many more projects. The
+  builder checks that `tank` still has twice the quota free before creating the dataset, and halves
+  the quota when it doesn't.
+- **Sizes memory from the host's lowest point.** Prometheus gave 31.3 GiB of memory, 18.4 GiB
+  available now, and a lowest point of 3.0 GiB in the last 7 days, in a dip of about 8 hours. At
+  that low, the ingest's 1.75 GiB of limits would leave about 1.3 GiB. When the host runs short, the
+  kubelet evicts the ingest pods first, so the ingest stops before the cluster's monitoring, and
+  `WorkloadUnavailable` tells an agent.
+- **Assumes k3s's bundled local-path provisioner reads a node path per StorageClass.** The builder
+  checks for `storageClassConfigs` support before step 7. When it lacks it, the builder makes static
+  `local` PersistentVolumes on the dataset's mountpoint.
 
 ## Accepted risks
 
@@ -188,8 +209,8 @@ Loki datasource, by trace ID.
   alloy-ingest's accepted data points per receiver, which the cluster's Prometheus scrapes. It sets
   `acceptMetrics: false` on that project's entry, so alloy-ingest drops its metrics until the sender
   is fixed.
-- **Traces and logs older than 14 days are gone.** An agent who needs one older reads the span and
-  log counts, which prometheus-ingest keeps for 30 days.
+- **Traces and logs older than 30 days are gone.** An agent who needs one older reads the span and
+  log counts, which prometheus-ingest keeps for 30 days too, so nothing older than 30 days remains.
 
 ## Builder decides
 

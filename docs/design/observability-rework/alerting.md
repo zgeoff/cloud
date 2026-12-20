@@ -137,9 +137,9 @@ export const alertFiringSource = defineSource({
   on: alertFiring,
   file: (fired) => [
     {
-      key: `alert/${fired.payload.alertname}/${fired.payload.fingerprint}/${fired.payload.startsAt}`,
+      key: `alert/${fired.payload.alertname}/${fired.payload.target}/${fired.payload.startsAt}`,
       type: 'bug',
-      title: fired.payload.summary,
+      title: `${fired.payload.alertname}: ${fired.payload.summary}`,
       body: renderAlertBody(fired.payload),
       fields: { repo: fired.payload.repo, acceptance: [alertAcceptance] },
     },
@@ -158,7 +158,20 @@ Authorization: Bearer <boxxy's Grafana token>
 
 boxxy's dispatch files nothing under a key its store already holds, open or ended, and `fired.live`
 holds the keys of this source's open items. So the feed sends every firing alert on every read, and
-only a new alert, or one that fires again with a new `startsAt`, files an item.
+only a new alert, or one that fires again with a new `startsAt`, files an item. The item's text is
+the rule's `firstStep`, which `renderAlertBody` renders in hq as red-main's body is rendered.
+
+When an alert that filed an open item stops firing, the feed ends or tells the item through boxxy's
+own procedures, which name no alert:
+
+- When no run of the item has started, the feed calls `item.close` on it.
+- When a run has started, the feed calls `item.send` with an `alert-cleared` message, which hq's bug
+  flow awaits. The flow's agent checks whether its fix caused the clear, and ends the item or keeps
+  working.
+
+The item's agent fixes the fault in a pull request wherever the cause lives in code. boxxy's agents
+get no cluster access. When only a runtime action fixes the fault, such as deleting a dead job or
+restarting a pod, the agent asks Stu through the item, and Stu has an ops agent do it.
 
 ### The stu watcher
 
@@ -297,6 +310,12 @@ the review reads from Grafana's sent-notification counter for the Discord integr
 - **Assumes Grafana keeps alert state history.** The `missed` check and the monthly review read it.
   The builder checks that `[unified_alerting.state_history]` is on with the annotations backend, and
   turns it on in the chart values when it isn't.
+- **Assumes a plug-in's server part can call boxxy's `item.close` and `item.send`.** A feed's
+  `start` gets only `deliver`, so the plug-in reaches the procedures through boxxy's typed client,
+  with a token boxxy's install gives it. The builder checks that boxxy grants such a token before
+  step 5. When it doesn't, the builder files the gap in boxxy as a general ability for a source to
+  end and message its own items, and until then the feed logs the cleared alert and leaves the item
+  open.
 - **Assumes Grafana 13 writes alert state to Prometheus.** `AlertUnclaimed` reads each `agent`
   alert's state there, as `GRAFANA_ALERTS`. The builder checks the state history's Prometheus
   backend before step 4. When it is missing, the `acts="agent"` policy routes to the backup channel
