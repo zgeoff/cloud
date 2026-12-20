@@ -91,8 +91,8 @@ its own `grafana_folder` label.
 | `alert-path` | `Heartbeat`, `PrometheusUnhealthy`, `PrometheusUnreachable`, `BoxxyDown` | the stu watcher                   |
 
 `alert-path` holds the rules whose fault stops an `agent` alert reaching boxxy, plus the heartbeat.
-Its rules carry no `acts` label, so the hq feed's filter never selects them, and a fault in boxxy
-never waits on boxxy.
+Its rules carry no `acts` label, so the hq feed's filter never selects them, and an alert about a
+boxxy fault never needs boxxy to deliver it.
 
 ### The hq alert feed
 
@@ -166,21 +166,23 @@ these, and the Axiom check goes with vers's teardown.
 | `public-gateway` | `http`            | the atc gateway's public metadata route fails from the PC, through Cloudflare       |
 | `claude-quota`   | `quota-anthropic` | a Claude account slot passes its weekly limit, as today                             |
 
-The `agent-backstop` check is the backstop for the hq feed. It reaches Stu when the feed has
-stopped, when boxxy has stopped filing, and when an item ended while its alert still fires.
+The `agent-backstop` check reaches Stu when the hq feed has stopped, when boxxy has stopped filing,
+and when an item ended while its alert still fires.
 
 ## Constraints
 
 - Every rule passes the five tests in the
   [observability-design skill](https://github.com/zgeoff/skills/tree/main/skills/observability-design).
-  A ported rule's answers are its row in [Port](./port.md). A new rule's pull request records them.
+  A ported rule's answers are its row in [Port](./port.md). Record a new rule's answers in its pull
+  request.
 - `defineRule` refuses a rule with an empty `firstStep` or `target`, a `for` over `15m`, a `for` of
   `0m` without `eventCount`, and an `agent` rule with no `repo`.
 - Every rule has a `promtool test rules` case that fires it and one that clears it, except
-  `Heartbeat`, which has only a firing case, and `PrometheusUnreachable`, which step 2's pull
-  request checks by hand against a local Grafana with Prometheus stopped. The cases test the query,
-  the threshold and the `for`. They don't test Grafana's no-data or error settings, so step 2's pull
-  request applies the rule groups to a local Grafana 13.2.3 and records that each rule evaluates.
+  `Heartbeat`, which has only a firing case, and `PrometheusUnreachable`, which the builder checks
+  by hand in step 2 against a local Grafana with Prometheus stopped. The cases test the query, the
+  threshold and the `for`. They don't test Grafana's no-data or error settings, so in step 2 the
+  builder applies the rule groups to a local Grafana 13.2.3 and records in the pull request that
+  each rule evaluates.
 - Each rule lands in the step that creates its data: a rule over a textfile metric lands with the
   host change that writes it, and a probe rule lands with its probe.
 - Every scrape target, host timer and probe has a rule that fires on its missing data. Each such
@@ -253,18 +255,18 @@ owner at 0 on a normal day and at most 2 a week.
 - **Assumes an item that waits on a message reaches Stu.** Stu runs `boxxy item watch --awaiting`.
   The builder checks that a bug item whose agent asks the owner a question shows there. When it
   doesn't, step 5 waits, and the stu watcher keeps carrying `agent` alerts.
-- **Assumes a boxxy agent can read Grafana's alert list.** The item tells the agent to check that
-  the alert has cleared before it ends the item. The builder checks that an agent in an imp reaches
-  Grafana through its Grafana MCP. When it can't, the item body tells the agent to end the item once
-  the fix deploys, and the watcher's `agent-backstop` check catches an alert that still fires.
+- **Assumes a boxxy agent can read Grafana's alert list.** Before it ends the item, the agent checks
+  that the alert has cleared. The builder checks that an agent in an imp reaches Grafana through its
+  Grafana MCP. When it can't, the builder writes the item body so the agent ends the item once the
+  fix deploys, and the watcher's `agent-backstop` check catches an alert that still fires.
 
 ## Accepted risks
 
-- **While the PC is off or asleep, nobody hears a dead VM.** It reaches the owner, who sees it when
-  the PC wakes: the watcher's first run sends Stu the fault. Stu runs only on the PC too, so no
-  agent could act sooner.
-- **A stopped watcher timer is silent.** It reaches Stu, who checks the timer's last run when a
-  session starts, and starts it again.
+- **While the PC is off or asleep, nobody hears a dead VM.** The fault reaches the owner when the PC
+  wakes, because the watcher's first run sends it to Stu. Stu runs only on the PC too, so no agent
+  could act sooner.
+- **A stopped watcher timer is silent.** The fault reaches Stu, who checks the timer's last run when
+  a session starts and starts the timer again.
 - **A rule that fires on noise spends boxxy runs until the next review.** The source's limit of 3
   open items per alert name caps it, and the review deletes the rule.
 

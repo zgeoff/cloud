@@ -57,7 +57,7 @@ export const errorIssue = {
 
 ## Constraints
 
-- Bugsink sends no notice of its own. Every project's messaging setting stays empty.
+- Leave every project's messaging setting empty, so Bugsink sends no notice of its own.
 - The source files one item for each new issue and each regression, and nothing while an item for
   that issue is live.
 - The source files items only for the projects its config lists. Leave a paused app's projects, such
@@ -91,7 +91,8 @@ exact effect to Stu, and apply only on Stu's approval of that statement.
 
 ## Teardown
 
-Each line waits until the owner names its target. Nothing here is deleted by an agent alone.
+The owner approves the whole list in step 9's pull request. Each line that deletes data or a live
+resource also waits until the owner names its target, as its row says.
 
 | Target                                                              | Where      | Removed by                                              |
 | ------------------------------------------------------------------- | ---------- | ------------------------------------------------------- |

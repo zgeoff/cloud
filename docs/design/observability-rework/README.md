@@ -5,10 +5,10 @@ doesn't read. Over 30 days (measured 2026-12), one critical rule fired the whole
 service it watched was healthy, a failed backup job fired for 730 hours, and a build rule fired once
 for each past commit. This design rebuilds alerting on the
 [observability-design](https://github.com/zgeoff/skills/tree/main/skills/observability-design)
-rules. Grafana evaluates every rule, and each rule names who acts on it. Every alert that reaches
-anyone reaches an agent first: boxxy for a fault an agent can fix, and Stu for one that needs the
-owner. Bugsink moves into the cluster as every project's error tracker, and vers moves onto this
-stack.
+rules. Grafana evaluates every rule, and each rule carries an `acts` label for who acts on it. Every
+alert that reaches anyone reaches an agent first: boxxy for a fault an agent can fix, and Stu for
+one that needs the owner. Bugsink moves into the cluster as every project's error tracker, and vers
+moves onto this stack.
 
 Four names recur. The hq alert feed is a new boxxy plugin in the hq repo that reads Grafana's firing
 alerts and files each as a boxxy item. red-main is hq's existing source that files a bug when a
@@ -41,9 +41,9 @@ flowchart LR
 
 ## Steps
 
-Build the steps in order. Step 1 files boxxy items. Each later step is one pull request, or one per
-repo, that leaves alerting working. A step marked **owner** waits until the owner names each target,
-because an auto-mode rule blocks the action until he does.
+Build the steps in order. In step 1, Stu files boxxy items. Each later step is one pull request, or
+one per repo, that leaves alerting working. A step marked **owner** waits until the owner names each
+target, because an auto-mode rule blocks the action until he does.
 
 1. **File the faults the port found.** The impd loopback check reports down while impd answers over
    the tailnet. The pepys backup job fails each night. The pepys host container keeps getting
@@ -104,8 +104,8 @@ because an auto-mode rule blocks the action until he does.
   filtered by labels. No contact point posts anywhere, and boxxy needs no inbound route. A silence
   or an inhibition hides the alert from both readers, because the filter drops silenced and
   inhibited alerts.
-- **A held `Main` run files a red-main bug.** The bug's agent reads the run, confirms the hold, and
-  asks the owner through the item, so the owner still hears only through an agent.
+- **red-main files a bug for a held `Main` run.** The bug's agent reads the run, confirms the hold,
+  and asks the owner through the item, so the owner still hears only through an agent.
 
 ## Open questions
 
