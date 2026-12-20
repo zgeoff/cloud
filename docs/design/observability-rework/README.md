@@ -114,5 +114,6 @@ target, because an auto-mode rule blocks the action until he does.
   The lean is yes: Stu then hears only what boxxy can't fix. The cost is boxxy runs spent on a rule
   that fires on noise, which [The monthly review](./alerting.md#the-monthly-review) measures. Until
   he decides, the stu watcher sends every `agent` alert to Stu, who files it by hand, and step 5
-  waits. When he says no, skip step 5: the watcher keeps its `agent` check, and the hq plugin first
-  ships in step 6 with only the `monthly-review` event. Steps 6 to 10 need nothing else from step 5.
+  waits. When he says no, skip step 5: the watcher keeps its `agent` check, and step 6 takes over
+  step 5's first publish and its wiring into cloud's boxxy install, with only the `monthly-review`
+  event and no alert source.

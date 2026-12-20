@@ -30,9 +30,17 @@ const cronJobStale = defineRule({
   name: 'CronJobStale',
   folder: 'cluster',
   query: [
-    'time() - kube_cronjob_status_last_successful_time',
-    '- 1.5 * (kube_cronjob_next_schedule_time - kube_cronjob_status_last_schedule_time)',
+    '(',
+    // late: the last success is older than 1.5 intervals
+    '  (time() - kube_cronjob_status_last_successful_time - 1.5 * <interval>)',
+    // never succeeded: created more than 1.5 intervals ago, with no success yet
+    '  or (time() - kube_cronjob_created - 1.5 * <interval>',
+    '    unless on (namespace, cronjob) kube_cronjob_status_last_successful_time)',
+    // stopped: the next scheduled time passed 10 minutes ago
+    '  or (time() - kube_cronjob_next_schedule_time - 600)',
+    ')',
     'unless on (namespace, cronjob) kube_cronjob_spec_suspend == 1',
+    // <interval> is (kube_cronjob_next_schedule_time - kube_cronjob_status_last_schedule_time)
   ].join(' '),
   threshold: { op: '>', value: 0 },
   for: '10m',
@@ -169,8 +177,8 @@ these, and the Axiom check goes with vers's teardown.
 | `missed` | `alerts-grafana` | Grafana's state history since the watcher's last run holds an
 `owner` or `alert-path` episode that fired and cleared, such as one that passed while the PC
 slept | | `feed-progress` | `alerts-grafana` | an `acts="agent"` episode in the state history has
-fired for over 10 minutes, and `boxxy item list` holds no item under its
-`alert/<alertname>/<fingerprint>/<startsAt>` key; runs from step 5 |
+fired for over 10 minutes, and `boxxy item list --type bug` holds no item whose title ends with its
+`[<alertname> <fingerprint>]` tag; runs from step 5 |
 
 The `agent-backstop` check reaches Stu when the hq feed has stopped, when boxxy has stopped filing,
 and when an item ended while its alert still fires. The `feed-progress` check catches a stalled feed
@@ -185,10 +193,7 @@ watcher reads episodes it missed on its first run after the PC wakes.
   request.
 - `defineRule` refuses a rule with an empty `firstStep` or `target`, a `for` over `15m`, a `for` of
   `0m` without `eventCount`, and an `agent` rule with no `repo`.
-- `CronJobStale` also fires for a CronJob that has never succeeded once its first scheduled run is
-  1.5 intervals late, and for one whose next scheduled time has passed by 10 minutes, which catches
-  a schedule that stopped. Its promtool cases cover a first run that fails, a missed run and a
-  suspended job.
+- `CronJobStale`'s promtool cases cover a first run that fails, a missed run and a suspended job.
 - Every rule has a `promtool test rules` case that fires it and one that clears it, except
   `Heartbeat`, which has only a firing case, and `PrometheusUnreachable`, which the builder checks
   by hand in step 2 against a local Grafana with Prometheus stopped. The cases test the query, the
@@ -216,6 +221,8 @@ watcher reads episodes it missed on its first run after the PC wakes.
   `alert/<alertname>/<fingerprint>/`, and nothing for an alert name while it holds 3 keys under
   `alert/<alertname>/`. boxxy passes `fired.live` to every source: the keys of that source's open
   items.
+- The item's title ends with `[<alertname> <fingerprint>]`, so the watcher matches an episode to its
+  item from `boxxy item list`, which shows no item keys.
 - The item's acceptance is that the fix is merged and deployed, and the alert has cleared in
   Grafana. The agent ends the item only when both hold.
 - The hq feed files an alert only once it has fired for 2 minutes past its `startsAt`, so a flap
@@ -237,11 +244,12 @@ first of each month, from its own clock, and an hq source files one review item 
 reads each count from one place, for the month:
 
 - each rule that fired, from Grafana's state history;
-- the items each rule filed, and the ones that ended with no linked pull request, from
-  `boxxy item list` by source;
+- the items each rule filed, from `boxxy item list --type bug` matched by the title tag; the agent
+  on the review item reads each one to count those that ended with no change;
 - each silence, with its reason and end, from Grafana's silence API;
-- each `owner` and `alert-path` episode, from the state history: every one of them reaches Stu, and
-  Stu decides which reach the owner.
+- each `owner` and `alert-path` episode, from the state history, since every one reaches Stu;
+- each alert Stu brought the owner: the review item waits on a message to Stu, which answers from
+  its atc message history.
 
 The agent on the item rewrites or deletes, in a cloud pull request, each rule that two reviews in a
 row found firing with nobody acting, and each rule whose silence was renewed. Keep what reaches the
@@ -285,6 +293,10 @@ owner at 0 on a normal day and at most 2 a week.
 - **While the PC is off or asleep, nobody hears a dead VM, and the response waits.** The fault
   reaches the owner when the PC wakes, because the watcher's first run reads the state history and
   sends it to Stu. Stu runs only on the PC too, so no agent could act sooner.
+- **An outage that takes down the VM and ends while the PC sleeps leaves no record.** Grafana runs
+  on the VM, so its state history holds nothing for the gap. It reaches nobody while it lasts, and
+  the cloud has recovered by the time anyone could act. The monthly review sees it as a gap in
+  Prometheus's `up` series and in boxxy's restart counts.
 - **A stopped watcher timer is silent.** The fault reaches Stu, who checks the timer's last run when
   a session starts and starts the timer again.
 - **A rule that fires on noise spends boxxy runs until the next review.** The source's limit of 3

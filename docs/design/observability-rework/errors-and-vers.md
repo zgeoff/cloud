@@ -61,10 +61,12 @@ export const errorIssue = {
 - Leave every project's messaging setting empty, so Bugsink sends no notice of its own.
 - The source files one item for each new issue and each regression, and nothing while an item for
   that issue is live.
-- The feed keeps its own read position. After a restart it reads back 24 hours, and boxxy files
-  nothing under a key it already holds.
-- Mute an issue in Bugsink only with an end. When a muted issue's mute ends and it gets a new event,
-  the feed sends it as `regressed`.
+- The feed keeps its read position in boxxy's volume, and resumes from it after a restart; boxxy
+  files nothing under a key it already holds. With no saved position, it reads back 7 days and files
+  one item that names the gap before that.
+- Mute an issue in Bugsink only with an end. When a muted issue unmutes, the feed sends it as
+  `regressed`, with `seenAt` set to the time of the event that unmuted it, which Bugsink's issue
+  history records.
 - The source files items only for the projects its config lists. Leave a paused app's projects, such
   as vers's, off the list, and their issues wait in Bugsink.
 - The public hostname serves only the two ingest paths and the organization paths that a sourcemap
@@ -84,8 +86,10 @@ vers sends its errors and nothing else while it is paused:
 1. **Point vers's errors at the cluster** (vers, **owner**). The owner names the Fly app and the
    `SENTRY_DSN` secret of each of vers's nine apps, and the agent sets each to the DSN of the
    matching cluster project. vers's `VITE_SENTRY_DSN` variable and its sourcemap token move to the
-   cluster's Bugsink in the same pull request. Before step 9, the agent shows that a browser error
-   from the deployed web app resolves to source in the cluster's Bugsink.
+   cluster's Bugsink in the same pull request. The web build names its project `web` in its upload
+   config, so that pull request reads the project slug from a build variable set to the cluster
+   project's slug. Before step 9, the agent shows that a browser error from the deployed web app
+   resolves to source in the cluster's Bugsink.
 2. **Probe vers from the cluster** (cloud). Add a blackbox probe of vers's public health route, and
    the `VersUnreachable` rule in [Port](./port.md#rules-added).
 3. **Stop vers's telemetry and alerts** (vers, **owner**). The owner names the four
@@ -127,8 +131,11 @@ resource also waits until the owner names its target, as its row says.
   timer and file bug items, and one token secret path serves both.
 - **Assumes Bugsink's API lists issues with the time each became new or regressed, and creates
   projects.** Bugsink publishes an API for issues, events and projects. Before step 7, the builder
-  reads the running version's API docs. When the API can't list regressions or a mute's end, the
-  builder pins a version that can, and stops and tells Stu when none does.
+  reads the running version's API docs. When the API can't list regressions or the event that
+  unmuted an issue, the builder pins a version that can, and stops and tells Stu when none does.
+- **Assumes a plugin's feed can write a file to boxxy's data volume.** The builder checks it before
+  step 7. When it can't, the feed reads back 7 days on every start, and boxxy's key check files
+  nothing twice.
 - **Assumes Bugsink runs in about 256 MiB.** vers runs it on a 512 MB Fly machine. The builder
   measures it under load from a test project before setting the limit.
 
