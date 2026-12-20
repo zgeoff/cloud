@@ -207,6 +207,7 @@ test("it never pays for a pull token with the GitHub token when another registry
 
   expect(answer).toStrictEqual({ error: 'the token realm answered 401' });
   expect(realmAuthorizations).toStrictEqual([null]);
+  expect(ctx.waitsMs).toStrictEqual([]);
 });
 
 test('it never sends the GitHub token to a ghcr.io realm over plain HTTP', async () => {
@@ -345,7 +346,10 @@ test('it reads the digest on a later try when the registry drops the connection'
   expect(ctx.waitsMs).toStrictEqual([2000]);
 });
 
-test.each([404, 403])('it answers a %d without another try', async (status) => {
+test.each([
+  [404, { missing: true } as const],
+  [403, { error: 'the registry answered 403: the credential cannot read it' }],
+])('it answers a %d without another try', async (status, expected) => {
   const ctx = setupTest();
 
   network.use(
@@ -355,7 +359,31 @@ test.each([404, 403])('it answers a %d without another try', async (status) => {
     ),
   );
 
-  await ctx.read('ghcr.io/zgeoff/atc-gateway', '2.27.0');
+  const answer = await ctx.read('ghcr.io/zgeoff/atc-gateway', '2.27.0');
 
+  expect(answer).toStrictEqual(expected);
   expect(ctx.waitsMs).toStrictEqual([]);
+});
+
+test('it reads the digest on a later try when the registry first answers 429', async () => {
+  const ctx = setupTest();
+  let tries = 0;
+
+  network.use(
+    http.head('https://ghcr.io/v2/zgeoff/atc-gateway/manifests/2.27.0', () => {
+      tries += 1;
+
+      return tries === 1
+        ? new HttpResponse(null, { status: 429 })
+        : new HttpResponse(null, {
+            status: 200,
+            headers: { 'docker-content-digest': `sha256:${'a'.repeat(64)}` },
+          });
+    }),
+  );
+
+  const answer = await ctx.read('ghcr.io/zgeoff/atc-gateway', '2.27.0');
+
+  expect(answer).toStrictEqual({ digest: `sha256:${'a'.repeat(64)}` });
+  expect(ctx.waitsMs).toStrictEqual([2000]);
 });
