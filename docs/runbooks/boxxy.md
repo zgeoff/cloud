@@ -182,11 +182,11 @@ Expect a JSON list of items. hq's deploy job runs `boxxy versions put` with the 
 runner tagged `tag:boxxy-deploy`, against `http://boxxy-api.geoff.cloud:30090`, the server's
 NodePort on the host's tailnet address, never through Traefik. That tag reaches no other port.
 
-An agent that acts for the owner, such as the owner's main session, sets `BOXXY_URL` as the example
-above does, and reads `op://cloud/boxxy-lead-agent-token/credential` into `BOXXY_TOKEN` in place of
-the owner token. Pass the token in the environment only, because any user on the machine can read a
-process's arguments. The server names that caller `lead-agent`, and hq's flows apply its `answer`,
-`designed` and `goAhead` messages, as
+For an agent that acts for the owner, such as the owner's main session, set `BOXXY_URL` as the
+example above does, and read `op://cloud/boxxy-lead-agent-token/credential` into `BOXXY_TOKEN` in
+place of the owner token. Pass the token in the environment only, because any user on the machine
+can read a process's arguments. The server names that caller `lead-agent`, and hq's flows apply its
+`answer`, `designed` and `goAhead` messages, as
 [who may steer an item](https://github.com/zgeoff/hq/blob/main/docs/architecture/flows.md#who-may-steer-an-item)
 says. Give such an agent this token, never a door grant. hq's passkey middleware names a passkey
 grant's caller `owner`, so the agent's messages would read as the owner's own. The token reaches
