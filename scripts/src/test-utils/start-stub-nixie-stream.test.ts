@@ -38,34 +38,31 @@ test('it opens with an empty comment and writes each live event as a message eve
 });
 
 test.each([
-  [19, 1],
-  [20, 2],
-  [39, 2],
-  [40, 3],
-])(
-  'it has sent %i ms after the open, with a keepalive every 20 ms, %i empty comments',
-  async (elapsedMs, comments) => {
-    const ctx = setupTest();
+  [1, 19],
+  [2, 20],
+  [2, 39],
+  [3, 40],
+])('it sends %i empty comments by %i ms with a 20 ms keepalive', async (comments, elapsedMs) => {
+  const ctx = setupTest();
 
-    const stream = startStubNixieStream({
-      clock: ctx.clock,
-      keepaliveMs: 20,
-      closeAfterMs: null,
-      signal: new AbortController().signal,
-    });
+  const stream = startStubNixieStream({
+    clock: ctx.clock,
+    keepaliveMs: 20,
+    closeAfterMs: null,
+    signal: new AbortController().signal,
+  });
 
-    onTestFinished(() => {
-      stream.stop();
-    });
-
-    ctx.clock.advance(elapsedMs);
+  onTestFinished(() => {
     stream.stop();
+  });
 
-    const text = await new Response(stream.body).text();
+  ctx.clock.advance(elapsedMs);
+  stream.stop();
 
-    expect(text).toBe(': \n\n'.repeat(comments));
-  },
-);
+  const text = await new Response(stream.body).text();
+
+  expect(text).toBe(': \n\n'.repeat(comments));
+});
 
 test.each([
   [19, ''],
@@ -97,24 +94,30 @@ test.each([
   },
 );
 
-test('it closes the stream at its close time, with no timer left', () => {
-  const ctx = setupTest();
+test.each([
+  [2, 109],
+  [0, 110],
+])(
+  'it leaves %i timers pending at %i ms with its close deadline at 110 ms',
+  (pending, elapsedMs) => {
+    const ctx = setupTest();
 
-  const stream = startStubNixieStream({
-    clock: ctx.clock,
-    keepaliveMs: 20,
-    closeAfterMs: 110,
-    signal: new AbortController().signal,
-  });
+    const stream = startStubNixieStream({
+      clock: ctx.clock,
+      keepaliveMs: 20,
+      closeAfterMs: 110,
+      signal: new AbortController().signal,
+    });
 
-  onTestFinished(() => {
-    stream.stop();
-  });
+    onTestFinished(() => {
+      stream.stop();
+    });
 
-  ctx.clock.advance(110);
+    ctx.clock.advance(elapsedMs);
 
-  expect(ctx.clock.countPending()).toBe(0);
-});
+    expect(ctx.clock.countPending()).toBe(pending);
+  },
+);
 
 test('it sends the keepalives due before its close time, and then ends the body', async () => {
   const ctx = setupTest();
@@ -158,4 +161,25 @@ test('it ends the stream when the client aborts', async () => {
   const text = await new Response(stream.body).text();
 
   expect(text).toBe(': \n\n');
+});
+
+test('it leaves no timer pending once the client aborts', () => {
+  const ctx = setupTest();
+
+  const leaving = new AbortController();
+
+  const stream = startStubNixieStream({
+    clock: ctx.clock,
+    keepaliveMs: 20,
+    closeAfterMs: 110,
+    signal: leaving.signal,
+  });
+
+  onTestFinished(() => {
+    stream.stop();
+  });
+
+  leaving.abort();
+
+  expect(ctx.clock.countPending()).toBe(0);
 });
