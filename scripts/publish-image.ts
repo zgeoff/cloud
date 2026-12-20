@@ -1,5 +1,5 @@
 import { appendFile, readFile } from 'node:fs/promises';
-import type { Runner } from './run-process.ts';
+import type { RunOptions, RunResult, Runner } from './run-process.ts';
 import { runProcess } from './run-process.ts';
 
 export interface PublishImageOptions {
@@ -8,6 +8,7 @@ export interface PublishImageOptions {
   readonly readText: (path: string) => Promise<string>;
   readonly appendText: (path: string, text: string) => Promise<void>;
   readonly printErr: (text: string) => void;
+  readonly wait: (delayMs: number) => Promise<void>;
 }
 
 interface ImageTarget {
@@ -122,7 +123,8 @@ async function pushImage(
 ): Promise<number> {
   const env = options.env;
 
-  const login = await options.run(
+  const login = await runRegistryCall(
+    options,
     ['docker', 'login', 'ghcr.io', '-u', env['GITHUB_ACTOR'] ?? '', '--password-stdin'],
     { stdin: Buffer.from(env['GH_TOKEN'] ?? '') },
   );
@@ -133,15 +135,20 @@ async function pushImage(
     return login.exitCode;
   }
 
-  const lookup = await options.run(['docker', 'manifest', 'inspect', ref]);
+  const lookup = await runRegistryCall(
+    options,
+    ['docker', 'manifest', 'inspect', ref],
+    {},
+    (result) => result.exitCode === 0 || isMissingManifest(result),
+  );
 
   if (lookup.exitCode === 0) {
     return recordPublished(options, ref);
   }
 
-  const lookupError = `${lookup.stdout.toString()}${lookup.stderr.toString()}`;
+  if (!isMissingManifest(lookup)) {
+    const lookupError = `${lookup.stdout.toString()}${lookup.stderr.toString()}`;
 
-  if (!/no such manifest|manifest unknown/iu.test(lookupError)) {
     options.printErr(`cannot tell whether ${ref} exists: ${lookupError.trim()}\n`);
 
     return 1;
@@ -158,11 +165,43 @@ async function pushImage(
   return recordPush(options, ref);
 }
 
+// ghcr.io drops a connection now and then, such as with an EOF on a blob request, so each call to
+// the registry gets more tries, a longer wait apart, before the step fails
+const registryAttempts = 4;
+const registryRetryDelayMs = 5000;
+
+async function runRegistryCall(
+  options: Readonly<PublishImageOptions>,
+  argv: readonly string[],
+  runOptions: Readonly<RunOptions> = {},
+  isAnswer: (result: RunResult) => boolean = (result) => result.exitCode === 0,
+): Promise<RunResult> {
+  let result = await options.run(argv, runOptions);
+
+  for (let attempt = 1; attempt < registryAttempts && !isAnswer(result); attempt += 1) {
+    options.printErr(
+      `${argv.slice(0, 3).join(' ')} failed, try ${attempt + 1} of ${registryAttempts}: ${result.stderr.toString().trim()}\n`,
+    );
+
+    await options.wait(registryRetryDelayMs * attempt);
+
+    result = await options.run(argv, runOptions);
+  }
+
+  return result;
+}
+
+function isMissingManifest(result: RunResult): boolean {
+  return /no such manifest|manifest unknown/iu.test(
+    `${result.stdout.toString()}${result.stderr.toString()}`,
+  );
+}
+
 async function recordPublished(
   options: Readonly<PublishImageOptions>,
   ref: string,
 ): Promise<number> {
-  const inspected = await options.run([
+  const inspected = await runRegistryCall(options, [
     'docker',
     'buildx',
     'imagetools',
@@ -191,7 +230,9 @@ async function recordPublished(
 }
 
 async function recordPush(options: Readonly<PublishImageOptions>, ref: string): Promise<number> {
-  const pushed = await options.run(['docker', 'push', ref]);
+  // a push of the same image to the same tag sends only the blobs the registry lacks, so a retry
+  // repeats nothing that landed
+  const pushed = await runRegistryCall(options, ['docker', 'push', ref]);
 
   const inspected =
     pushed.exitCode === 0
@@ -223,6 +264,7 @@ if (import.meta.main) {
       printErr: (text) => {
         process.stderr.write(text);
       },
+      wait: (delayMs) => Bun.sleep(delayMs),
     },
     process.argv.slice(2),
   );

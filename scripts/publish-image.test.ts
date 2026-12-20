@@ -5,6 +5,7 @@ import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
 
 function setupTest() {
   let lookup: StubAnswer | undefined;
+  let pushes: StubAnswer[] = [];
   let versions = 'PEPYS_RELEASE=v0.4.0\nGATEWAY_IMAGE_TAG=2.27.0\nBACKUP_IMAGE_TAG=2.24.0-r2\n';
   const commit = '0123456789abcdef0123456789abcdef01234567';
   const digest = `sha256:${'1'.repeat(64)}`;
@@ -12,12 +13,17 @@ function setupTest() {
   const summary: string[] = [];
   const outputs: string[] = [];
   const errors: string[] = [];
+  const waitsMs: number[] = [];
 
   const answers: StubHandler = (call) => {
     const [, verb] = call.argv;
 
     if (verb === 'manifest') {
       return lookup ?? missing;
+    }
+
+    if (verb === 'push') {
+      return pushes.shift() ?? {};
     }
 
     if (verb === 'buildx') {
@@ -54,6 +60,11 @@ function setupTest() {
         printErr: (text) => {
           errors.push(text);
         },
+        wait: (delayMs) => {
+          waitsMs.push(delayMs);
+
+          return Promise.resolve();
+        },
       },
       args,
     );
@@ -63,11 +74,15 @@ function setupTest() {
     summary,
     outputs,
     errors,
+    waitsMs,
     run,
     commit,
     digest,
     setLookup: (answer: StubAnswer) => {
       lookup = answer;
+    },
+    setPushes: (pushAnswers: readonly StubAnswer[]) => {
+      pushes = [...pushAnswers];
     },
     setVersions: (text: string) => {
       versions = text;
@@ -127,7 +142,7 @@ test('it skips a published tag, pushes nothing and outputs the digest the regist
   expect(ctx.outputs).toStrictEqual([`image=${ref}@${ctx.digest}\n`]);
 });
 
-test('it stops without a push on a lookup it cannot read', async () => {
+test('it stops without a push on a lookup it cannot read after four tries', async () => {
   const ctx = setupTest();
 
   ctx.setLookup({ exitCode: 1, stderr: 'dial tcp: lookup ghcr.io: no such host' });
@@ -137,13 +152,75 @@ test('it stops without a push on a lookup it cannot read', async () => {
   const exitCode = await ctx.run(['boxxy']);
 
   expect(exitCode).toBe(1);
-  expect(ctx.stub.calls.map((call) => call.argv[1])).toStrictEqual(['login', 'manifest']);
+
+  expect(ctx.stub.calls.map((call) => call.argv[1])).toStrictEqual([
+    'login',
+    'manifest',
+    'manifest',
+    'manifest',
+    'manifest',
+  ]);
 
   expect(ctx.errors).toStrictEqual([
+    'docker manifest inspect failed, try 2 of 4: dial tcp: lookup ghcr.io: no such host\n',
+    'docker manifest inspect failed, try 3 of 4: dial tcp: lookup ghcr.io: no such host\n',
+    'docker manifest inspect failed, try 4 of 4: dial tcp: lookup ghcr.io: no such host\n',
     `cannot tell whether ${ref} exists: dial tcp: lookup ghcr.io: no such host\n`,
   ]);
 
   expect(ctx.summary).toStrictEqual([]);
+  expect(ctx.outputs).toStrictEqual([]);
+});
+
+test('it pushes again after the registry drops the connection, and outputs the pushed digest', async () => {
+  const ctx = setupTest();
+  const ref = `ghcr.io/zgeoff/cloud-agent-image:${ctx.commit}`;
+
+  ctx.setPushes([
+    {
+      exitCode: 1,
+      stderr: `failed to do request: Head "https://ghcr.io/v2/zgeoff/cloud-agent-image/blobs/sha256:${'3'.repeat(64)}": EOF\n`,
+    },
+  ]);
+
+  const exitCode = await ctx.run(['agent']);
+
+  expect(exitCode).toBe(0);
+
+  expect(ctx.stub.calls.map((call) => call.argv[1])).toStrictEqual([
+    'login',
+    'manifest',
+    'tag',
+    'push',
+    'push',
+    'inspect',
+  ]);
+
+  expect(ctx.waitsMs).toStrictEqual([5000]);
+
+  expect(ctx.errors).toStrictEqual([
+    `docker push ${ref} failed, try 2 of 4: failed to do request: Head "https://ghcr.io/v2/zgeoff/cloud-agent-image/blobs/sha256:${'3'.repeat(64)}": EOF\n`,
+  ]);
+
+  expect(ctx.outputs).toStrictEqual([`image=${ref}@${ctx.digest}\n`]);
+});
+
+test('it fails without an output when every push fails, waiting longer before each try', async () => {
+  const ctx = setupTest();
+
+  ctx.setPushes([
+    { exitCode: 1, stderr: 'EOF' },
+    { exitCode: 1, stderr: 'EOF' },
+    { exitCode: 1, stderr: 'EOF' },
+    { exitCode: 1, stderr: 'EOF' },
+  ]);
+
+  const exitCode = await ctx.run(['files']);
+
+  expect(exitCode).toBe(1);
+  expect(ctx.stub.calls.filter((call) => call.argv[1] === 'push')).toHaveLength(4);
+  expect(ctx.waitsMs).toStrictEqual([5000, 10_000, 15_000]);
+  expect(ctx.errors.at(-1)).toBe('EOF');
   expect(ctx.outputs).toStrictEqual([]);
 });
 
@@ -246,6 +323,7 @@ test('it fails without a push when the kept image is missing', async () => {
       printErr: (text) => {
         ctx.errors.push(text);
       },
+      wait: () => Promise.resolve(),
     },
     ['gateway'],
   );
