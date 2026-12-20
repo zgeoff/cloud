@@ -125,16 +125,16 @@ of that statement.
 The owner approves the whole list in step 10's pull request. Each line that deletes data or a live
 resource also waits until the owner names its target, as its row says.
 
-| Target                                                              | Where      | Removed by                                              |
-| ------------------------------------------------------------------- | ---------- | ------------------------------------------------------- |
-| the Fly app `vers-bugsink` and its seven secrets                    | Fly        | the agent, once the owner names the app and each secret |
-| the `bugsink` database in the `vers` Neon project                   | Neon       | the agent, once the owner names the database            |
-| the R2 bucket `vers-bugsink-files`                                  | Cloudflare | the agent, once the owner names the bucket              |
-| vers's monthly Bugsink vacuum workflow and its deploy entry         | vers repo  | the agent, in the vers pull request of step 10          |
-| the GitHub secret `DISCORD_WEBHOOK_URL` of vers                     | GitHub     | the agent, through vers's infra program                 |
-| the 1Password items for Axiom, Bugsink and the two Discord webhooks | 1Password  | the owner                                               |
-| the stu watcher's Axiom check                                       | stu repo   | the agent                                               |
-| the Discord webhooks other than the backup channel's                | Discord    | the owner                                               |
+| Target                                                              | Where      | Removed by                                                               |
+| ------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------ |
+| the Fly app `vers-bugsink` and its seven secrets                    | Fly        | the agent, once the owner names the app and each secret                  |
+| the `bugsink` database in the `vers` Neon project                   | Neon       | the agent, once the owner names the database                             |
+| the R2 bucket `vers-bugsink-files`                                  | Cloudflare | the agent, once the owner names the bucket                               |
+| vers's monthly Bugsink vacuum workflow and its deploy entry         | vers repo  | the agent, in the vers pull request of step 10                           |
+| the GitHub secret `DISCORD_WEBHOOK_URL` of vers                     | GitHub     | the agent, through vers's infra program, once the owner names the secret |
+| the 1Password items for Axiom, Bugsink and the two Discord webhooks | 1Password  | the owner                                                                |
+| the stu watcher's Axiom check                                       | stu repo   | the agent                                                                |
+| the Discord webhooks other than the backup channel's                | Discord    | the owner                                                                |
 
 ## Designer's calls and assumptions
 

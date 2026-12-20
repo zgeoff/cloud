@@ -52,15 +52,18 @@ target, because an auto-mode rule blocks the action until he does.
 
 1. **File the faults the port found.** The impd loopback check reports down while impd answers over
    the tailnet. The pepys backup job fails each night. The pepys host container keeps getting
-   OOM-killed. The host build lag check stopped reporting. Stu files each as a boxxy item now, so
-   that the port starts from a quiet cluster.
+   OOM-killed. The host build lag check stopped reporting. The Grafana MCP token sync passes the
+   token to `op` as an argument, where the process list shows it. Stu files each as a boxxy item
+   now, so that the port starts from a quiet cluster.
 2. **Rules in Grafana, delivering nowhere** (cloud). Add the rule definition, the folders, the
    heartbeat, the rule tests, and each rule in [Port](./port.md) whose data exists today. No contact
    point posts anywhere, and Alertmanager keeps posting to Discord.
 3. **The stu watcher reads Grafana** (stu). Replace its Prometheus check with the Grafana check in
    [The stu watcher](./alerting.md#the-stu-watcher), add the public gateway probe, and start its
-   timer again. Until step 5, the watcher sends Stu every `agent` and `owner` alert, and Stu files
-   the `agent` ones in boxxy by hand.
+   timer again. Until step 5, the watcher sends Stu each `owner` alert, and one summary per run of
+   the `agent` alerts that started since its last run, which Stu files in boxxy by hand. That window
+   departs from the owner's decision that `agent` alerts reach boxxy through the hq feed, and lasts
+   only until step 5, which follows step 4 directly.
 4. **Cut over** (cloud). Switch off Alertmanager, the chart's default rules and the `PrometheusRule`
    objects. Replace every cloud Discord post that [Port](./port.md#senders) lists, with the host's
    textfile metrics and their rules, and retire the Cloudflare health-check Worker. Add the owner's
@@ -75,10 +78,10 @@ target, because an auto-mode rule blocks the action until he does.
 7. **Bugsink in the cluster** (cloud, then hq). Create the `tank/ingest` dataset with its quota,
    deploy Bugsink, its public ingest route and its backups, and add its feed to the hq plugin. The
    dataset is a host input, so the `Main` run switches the host first.
-8. **Telemetry ingest** (cloud). Deploy alloy-ingest and Tempo, turn on Loki's tenants and
-   Prometheus's remote-write receiver, and add the [telemetry ingest](./telemetry-ingest.md): the
-   Alloy receivers, the tunnel routes and the ingest rules. The cluster's own logs keep their
-   tenant, so their history stays readable.
+8. **Telemetry ingest** (cloud). Turn on Loki's tenants and check the cluster's own logs under
+   `fake`, then deploy alloy-ingest with no receiver, Tempo and Prometheus's remote-write receiver,
+   and add the [telemetry ingest](./telemetry-ingest.md): the Alloy receivers, the tunnel routes and
+   the ingest rules. The cluster's own logs keep their tenant, so their history stays readable.
 9. **vers onto the stack** (cloud, hq, vers, **owner**). Point vers's errors at the cluster's
    Bugsink and its telemetry at the ingest, port its Axiom monitors, add its probe rule, and remove
    its Discord posts and its Axiom monitors, as [Errors and vers](./errors-and-vers.md#vers) says.
@@ -86,7 +89,9 @@ target, because an auto-mode rule blocks the action until he does.
     [Teardown](./errors-and-vers.md#teardown) once the owner names it.
 11. **Close out** (cloud). Rewrite the
     [health and alerts](../../architecture/operations/health-and-alerts.md) architecture doc, write
-    the decision records, add the `project-observability-design` skill, and delete this design.
+    the decision records, add the `project-observability-design` skill, and delete this design. The
+    project skill records cloud's departures from the shared skill, among them the label `owner` in
+    place of the skill's `person`.
 
 ## Decisions
 

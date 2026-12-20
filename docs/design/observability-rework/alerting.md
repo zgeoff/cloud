@@ -136,7 +136,8 @@ export const alertFiringSource = defineSource({
   on: alertFiring,
   file: (fired) => [
     {
-      key: `alert/${fired.payload.alertname}/${fired.payload.target}/${fired.payload.startsAt}`,
+      // one item per alert instance and episode
+      key: alertKey(fired.payload), // alert/<alertname>/<fingerprint>/<startsAt>
       type: 'bug',
       title: `${fired.payload.alertname}: ${fired.payload.summary}`,
       body: renderAlertBody(fired.payload),
@@ -157,8 +158,9 @@ Authorization: Bearer <boxxy's Grafana token>
 
 boxxy's dispatch files nothing under a key its store already holds, open or ended, and `fired.live`
 holds the keys of this source's open items. So the feed sends every firing alert on every read, and
-only a new alert, or one that fires again with a new `startsAt`, files an item. The item's text is
-the rule's `firstStep`, which `renderAlertBody` renders in hq as red-main's body is rendered.
+only a new alert instance, or one that fires again with a new `startsAt`, files an item. Grafana's
+fingerprint names the instance, so two instances of one rule file two items. The item's text is the
+rule's `firstStep`, which `renderAlertBody` renders in hq as red-main's body is rendered.
 
 When an alert that filed an open item stops firing, the feed ends or tells the item through boxxy's
 own procedures, which name no alert:
@@ -183,8 +185,8 @@ these, and the Axiom check goes with vers's teardown.
 | `path`           | `alerts-grafana`  | an `alert-path` alert other than `Heartbeat` fires                                                                                                               |
 | `owner`          | `alerts-grafana`  | an `acts="owner"` alert fires                                                                                                                                    |
 | `agent-backstop` | `alerts-grafana`  | an `acts="agent"` alert has fired for over 6 hours                                                                                                               |
-| `agent`          | `alerts-grafana`  | an `acts="agent"` alert fires; this check runs from step 3 and is removed in step 5                                                                              |
-| `heartbeat`      | `alerts-grafana`  | Grafana doesn't answer, or its list holds no firing `Heartbeat` alert                                                                                            |
+| `agent`          | `alerts-grafana`  | an `acts="agent"` alert started since the last run; one summary per run lists them all; runs from step 3, removed in step 5                                      |
+| `heartbeat`      | `alerts-grafana`  | Grafana doesn't answer, its list holds no firing `Heartbeat` alert, or that alert's `scrapedAt` is more than 5 minutes old                                       |
 | `public-gateway` | `http`            | the atc gateway's public metadata route fails from the PC, through Cloudflare                                                                                    |
 | `claude-quota`   | `quota-anthropic` | a Claude account slot passes its weekly limit, as today                                                                                                          |
 | `missed`         | `alerts-grafana`  | Grafana's state history since the watcher's last run holds an `owner` or `alert-path` episode that fired and cleared, such as one that passed while the PC slept |
@@ -232,7 +234,10 @@ is unreachable. No `agent`, `none` or `Heartbeat` alert posts to the channel on 
   rule writes the absence into its query, such as an `absent()` branch or a stale timestamp, so
   promtool can fire it, and also sets `noData: 'alerting'`. Every other rule sets `noData: 'ok'`, so
   a silent target raises one alert.
-- `Heartbeat` fires always and is never silenced.
+- `Heartbeat` fires always and is never silenced. Its query is the newest sample time of the
+  cluster's node-exporter scrape, and its `scrapedAt` annotation carries that value, which Grafana
+  renders again at each evaluation. When evaluation stalls or the scrape goes stale, the annotation
+  stops advancing.
 - Only the owner's backup contact point posts, and only for the two policies in
   [The owner's backup channel](#the-owners-backup-channel). Grafana refuses a mute timing on the
   default policy, so a last child policy matches every other alert, stops there, and carries a mute
@@ -266,8 +271,9 @@ is unreachable. No `agent`, `none` or `Heartbeat` alert posts to the channel on 
   own.
 - Grafana's `server.root_url` is its tailnet URL, so each alert's `generatorURL` opens from an imp
   or the PC.
-- The source files an item whatever its `repo` holds. boxxy's triage already sends work in a repo it
-  doesn't manage to the owner.
+- `defineRule` refuses an `agent` rule whose `repo` is not one of the repos boxxy manages, listed in
+  infra beside the rules and kept in step with hq's deployment. Label such a rule `owner`, so Stu
+  hears it first and the owner never does.
 - Before Grafana evaluates rules in step 2, the builder measures its memory with the rule groups
   applied to a local Grafana, and raises its 768Mi limit when the peak passes 80% of it.
 - Each Grafana silence carries a reason and a link, and ends within 31 days.
@@ -317,8 +323,9 @@ the review reads from Grafana's sent-notification counter for the Discord integr
   open.
 - **Assumes Grafana 13 writes alert state to Prometheus.** `AlertUnclaimed` reads each `agent`
   alert's state there, as `GRAFANA_ALERTS`. The builder checks the state history's Prometheus
-  backend before step 4. When it is missing, the `acts="agent"` policy routes to the backup channel
-  with a wait of 6 hours, and `AlertUnclaimed` covers only alert-path alerts.
+  backend before step 4. When it is missing, `AlertUnclaimed` covers only alert-path alerts while
+  the PC's atc daemon is unreachable, and the watcher's `agent-backstop` check sends Stu each
+  `agent` alert that has fired for over 6 hours.
 - **Assumes `@pulumiverse/grafana` 2.46.0 manages Grafana 13 rule groups, folders, contact points
   and notification policies.** The infra program already uses it for its provider. Before step 2,
   the builder applies one rule group to a local Grafana 13.2.3 and checks that a second preview

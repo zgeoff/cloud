@@ -71,7 +71,7 @@ Delete every other chart alert. Each row gives the group, its alerts and the rea
 
 | Rule                    | Folder       | `acts`  | Fires when                                                                                                                                                                                      |
 | ----------------------- | ------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Heartbeat`             | `alert-path` | —       | always                                                                                                                                                                                          |
+| `Heartbeat`             | `alert-path` | —       | always; carries the newest node-exporter sample time, which the stu watcher checks for age                                                                                                      |
 | `PrometheusUnreachable` | `alert-path` | —       | Grafana's query of Prometheus fails for 5 minutes                                                                                                                                               |
 | `BoxxyDown`             | `alert-path` | —       | boxxy's StatefulSet has had no ready replica for 5 minutes, from kube-state-metrics                                                                                                             |
 | `AlertFeedStale`        | `alert-path` | —       | the cluster's Alloy has counted no poll line from the hq alert feed for 10 minutes                                                                                                              |
@@ -130,17 +130,17 @@ that each rule fires.
 
 ## Senders
 
-| Sender today                                                    | Where it ends up                                                                                                                                                                                            |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| cloud's Alertmanager                                            | removed in step 4; its kept rules run in Grafana, and the owner's backup channel is the one contact point that posts                                                                                        |
-| cloud's `Main` posts: apply failed, check failed, switch failed | removed; the run fails, and the red-main source files a bug item                                                                                                                                            |
-| cloud's `Main` posts: apply held, switch held, host behind      | removed; a held run fails its job, so red-main files an item, and its agent asks the owner through the item                                                                                                 |
-| the host's scheduled drift check                                | the textfile metric and the two host rules above                                                                                                                                                            |
-| the host switch's failure unit                                  | the textfile metric and `HostSwitchFailed`                                                                                                                                                                  |
-| the Cloudflare health-check Worker                              | retired in step 4; its R2 state is deleted only after the agent states the exact effect to Stu and Stu approves that statement; the stu watcher's `public-gateway` check probes the same route from outside |
-| vers's CI posts (main failed, infra held, retention failed)     | removed in step 9, once a held infra apply fails its run as cloud's does; red-main covers `main`, and step 6 widens it to scheduled workflows                                                               |
-| vers's Axiom notifier                                           | removed in step 9 with the Axiom monitors, once each ported rule has shown it fires                                                                                                                         |
-| vers's Bugsink                                                  | replaced by the cluster's Bugsink, whose feed files bug items, as [Errors and vers](./errors-and-vers.md) says                                                                                              |
+| Sender today                                                    | Where it ends up                                                                                                                                             |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| cloud's Alertmanager                                            | removed in step 4; its kept rules run in Grafana, and the owner's backup channel is the one contact point that posts                                         |
+| cloud's `Main` posts: apply failed, check failed, switch failed | removed; the run fails, and the red-main source files a bug item                                                                                             |
+| cloud's `Main` posts: apply held, switch held, host behind      | removed; a held run fails its job, so red-main files an item, and its agent asks the owner through the item                                                  |
+| the host's scheduled drift check                                | the textfile metric and the two host rules above                                                                                                             |
+| the host switch's failure unit                                  | the textfile metric and `HostSwitchFailed`                                                                                                                   |
+| the Cloudflare health-check Worker                              | retired in step 4; its R2 state is deleted only once the owner names the bucket; the stu watcher's `public-gateway` check probes the same route from outside |
+| vers's CI posts (main failed, infra held, retention failed)     | removed in step 9, once a held infra apply fails its run as cloud's does; red-main covers `main`, and step 6 widens it to scheduled workflows                |
+| vers's Axiom notifier                                           | removed in step 9 with the Axiom monitors, once each ported rule has shown it fires                                                                          |
+| vers's Bugsink                                                  | replaced by the cluster's Bugsink, whose feed files bug items, as [Errors and vers](./errors-and-vers.md) says                                               |
 
 ## Designer's calls and assumptions
 
