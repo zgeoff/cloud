@@ -182,13 +182,16 @@ Expect a JSON list of items. hq's deploy job runs `boxxy versions put` with the 
 runner tagged `tag:boxxy-deploy`, against `http://boxxy-api.geoff.cloud:30090`, the server's
 NodePort on the host's tailnet address, never through Traefik. That tag reaches no other port.
 
-An agent that acts for the owner, such as the owner's main session, calls the server the same way
-with `op://cloud/boxxy-lead-agent-token/credential`. Pass the token to the CLI in `BOXXY_TOKEN`
-only, never as an argument. The server names that caller `lead-agent`, and hq's flows apply its
-answers as they apply the owner's. The server refuses every `boxxy auth` call from it with
-`owner_only`. A fixed token carries no scope, so a narrower token for an agent needs a door-issued
-grant. The door serves only MCP, and `item watch` runs only on `/rpc`, so give an agent that watches
-items the lead agent's token.
+An agent that acts for the owner, such as the owner's main session, calls the server as the example
+above does, with `op://cloud/boxxy-lead-agent-token/credential` in `BOXXY_TOKEN`. Pass the token in
+the environment only, never as an argument. The server names that caller `lead-agent`, and hq's
+flows apply its `answer`, `designed` and `goAhead` messages, as
+[who may steer an item](https://github.com/zgeoff/hq/blob/main/docs/architecture/flows.md#who-may-steer-an-item)
+says. Give such an agent this token, never a door grant: the server names a grant's caller after its
+client, and the flows skip those messages from every caller but `owner` and `lead-agent`. The token
+reaches every procedure but `boxxy auth`, as
+[owner and service access](../architecture/network/identity-and-credentials.md#owner-and-service-access)
+says, so `boxxy item watch --awaiting`, `item send` and `item edit` all work with it.
 
 ## Sign in from Claude Code
 
