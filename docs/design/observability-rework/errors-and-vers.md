@@ -62,6 +62,8 @@ export const errorIssue = defineEvent({
 - The source files items only for the projects its config lists. Leave a paused app's projects, such
   as vers's, off the list, and their issues wait in Bugsink.
 - The public hostname serves only the two ingest paths. Every other path returns 404 at the tunnel.
+- Cloudflare rate-limits the public hostname to 60 requests a minute per client address, and
+  Bugsink's per-project quota caps what one DSN can send.
 - Each project's DSN reaches its app as a secret, never in a public file. The browser DSN is the one
   exception, because the browser has to hold it.
 

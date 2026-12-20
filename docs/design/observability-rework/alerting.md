@@ -1,17 +1,18 @@
 # Alerting
 
 Grafana evaluates every alert rule, from one definition per rule in the infra program. Two readers
-pull the firing alerts: the hq alert feed files the `agent` ones as boxxy items, and the stu watcher
-on the owner's PC sends Stu the rest. The watcher also checks from outside that Grafana is alive.
-Nothing posts to Discord.
+pull the firing alerts from Grafana. The hq alert feed files each `agent` alert as a boxxy item. The
+stu watcher on the owner's PC sends Stu each `owner` alert, each alert-path alert, and each `agent`
+alert that has fired for over 6 hours. The watcher also checks from outside that Grafana is alive.
+An alert labelled `none` reaches nobody. Nothing posts to Discord.
 
 ```mermaid
 flowchart LR
   def[rule definition] -->|"Pulumi Grafana provider"| rules[Grafana rule groups]
   def -->|"generated rule file"| promtool[promtool test rules in CI]
-  rules --> am[Grafana's alert list]
-  am -->|"acts=agent"| feed[hq alert feed]
-  am -->|"acts=owner, folder alert-path"| watcher[stu watcher]
+  rules --> list[Grafana's alert list]
+  list -->|"acts=agent"| feed[hq alert feed]
+  list -->|"acts=owner, alert-path folder"| watcher[stu watcher]
   feed --> boxxy[boxxy]
   watcher --> stu[Stu]
 ```
@@ -25,35 +26,48 @@ groups through the Pulumi Grafana provider. A second builder writes the same rul
 rule file that `promtool test rules` runs in CI.
 
 ```ts
-const backupStale = defineRule({
-  name: 'PepysBackupStale',
-  folder: 'services',
-  query:
-    'time() - kube_cronjob_status_last_successful_time{namespace="pepys", cronjob="pepys-backup"}',
-  condition: '> 1.5 * 86400',
+const cronJobStale = defineRule({
+  name: 'CronJobStale',
+  folder: 'cluster',
+  query: [
+    'time() - kube_cronjob_status_last_successful_time',
+    '- 1.5 * (kube_cronjob_next_schedule_time - kube_cronjob_status_last_schedule_time)',
+    'unless on (namespace, cronjob) kube_cronjob_spec_suspend == 1',
+  ].join(' '),
+  threshold: { op: '>', value: 0 },
   for: '10m',
-  noData: 'alerting',
+  noData: 'ok',
   acts: 'agent',
-  service: 'pepys',
-  target: 'the nightly backup succeeds at least once every 36 hours',
-  summary: 'The pepys backup has not succeeded for over 36 hours.',
-  firstStep: 'Read the logs of the last pepys-backup job, fix the cause, and run the job again.',
+  repo: 'zgeoff/cloud',
+  target: "each CronJob succeeds within 1.5 times its schedule's interval",
+  summary:
+    '{{ $labels.namespace }}/{{ $labels.cronjob }} has not succeeded within 1.5 times its schedule interval.',
+  firstStep:
+    "Read the logs of the CronJob's last failed job, fix the cause, and run the job again.",
 });
-// → AlertRule, which buildGrafanaRuleGroups and buildPrometheusRuleFile both take
+// → GrafanaRule, which buildGrafanaRuleGroups and buildPrometheusRuleFile both take
 ```
 
 ```ts
-// infra observability module
-interface AlertRule {
-  name: string; // PascalCase, unique across every folder
-  folder: 'cluster' | 'host' | 'services' | 'security' | 'alert-path';
-  query: string; // PromQL over the Prometheus datasource, or LogQL with datasource: 'loki'
-  datasource?: 'prometheus' | 'loki'; // default 'prometheus'
-  condition: string; // the comparison applied to the query, such as '> 0'
-  for: string; // '2m' to '15m'; '0m' only for an event count over a window
-  noData: 'alerting' | 'ok'; // no default: each rule chooses
+// infra observability module; the name is the builder's, beside the existing PrometheusRule types
+type GrafanaRule = WatchedRule | AlertPathRule;
+
+interface WatchedRule extends RuleBase {
+  folder: 'cluster' | 'host' | 'services' | 'security';
   acts: 'agent' | 'owner' | 'none';
-  service: string; // the service the rule watches, such as 'pepys' or 'host'
+  repo: string; // the repo the fix goes in, as owner/name; the hq feed files the item there
+}
+
+interface AlertPathRule extends RuleBase {
+  folder: 'alert-path'; // read by the stu watcher only; carries no acts label
+}
+
+interface RuleBase {
+  name: string; // PascalCase, unique across every folder
+  query: string; // PromQL over the Prometheus datasource
+  threshold: { op: '>' | '<' | '==' | '!='; value: number }; // Grafana's threshold step
+  for: string; // '0m' to '15m'; '0m' only for an event count over a range window
+  noData: 'alerting' | 'ok'; // 'alerting' only on a rule that watches for missing data
   target: string; // the written target or declared schedule the threshold comes from
   summary: string; // the symptom, in one sentence
   firstStep: string; // what to do first; never empty
@@ -61,49 +75,52 @@ interface AlertRule {
 }
 ```
 
-Grafana stores `acts`, `service` and `folder` as labels, and `summary`, `firstStep`, `target` and
-`runbook` as annotations, so both readers get them with each alert.
+Grafana stores `acts` and `repo` as labels on a watched rule, and `summary`, `firstStep`, `target`
+and `runbook` as annotations, so both readers get them with each alert. Grafana adds the folder as
+its own `grafana_folder` label.
 
 ### Folders
 
-| Folder       | Holds                                                              | Read by                                |
-| ------------ | ------------------------------------------------------------------ | -------------------------------------- |
-| `cluster`    | k3s, workloads, volumes, certificates, scrape targets              | the label `acts`                       |
-| `host`       | the host timers, imp, disk, memory, the drift check, host switches | the label `acts`                       |
-| `services`   | nixie, boxxy, pepys, atc, files and each project's own rules       | the label `acts`                       |
-| `security`   | the atc gateway's sign-in events                                   | the label `acts`                       |
-| `alert-path` | the heartbeat, and the rules that watch the alert path itself      | the stu watcher, whatever `acts` holds |
+| Folder       | Holds                                                                    | Read by                           |
+| ------------ | ------------------------------------------------------------------------ | --------------------------------- |
+| `cluster`    | k3s workloads, CronJobs, volumes, certificates, scrape targets           | the reader its `acts` label names |
+| `host`       | the host timers, imp, the drift check, host switches                     | the reader its `acts` label names |
+| `services`   | nixie, boxxy's own work, pepys, atc, files, Bugsink, and project probes  | the reader its `acts` label names |
+| `security`   | the atc gateway's sign-in events                                         | the reader its `acts` label names |
+| `alert-path` | `Heartbeat`, `PrometheusUnhealthy`, `PrometheusUnreachable`, `BoxxyDown` | the stu watcher                   |
 
-The `alert-path` folder holds the rules whose fault would stop an `agent` alert reaching boxxy:
-boxxy down, the alert feed stale, and Prometheus not answering Grafana. The hq feed skips that
-folder, so a fault in boxxy never waits on boxxy.
+`alert-path` holds the rules whose fault stops an `agent` alert reaching boxxy, plus the heartbeat.
+Its rules carry no `acts` label, so the hq feed's filter never selects them, and a fault in boxxy
+never waits on boxxy.
 
 ### The hq alert feed
 
 The hq plugin `@zgeoff/boxxy-alert-feed` declares the event, and its server part runs one feed that
 reads Grafana's alert list every minute. hq's deployment declares the source that files the items,
-as the red-main source does. boxxy's core gains nothing.
+as it declares red-main. boxxy's core gains nothing. The plugin ships in an hq release, and cloud's
+boxxy install then wires its server part, as it wires the pepys feed's.
 
 ```ts
-// hq plugins/alert-feed: the event
-export const alertFiring = defineEvent({
-  name: 'alertFiring',
+// hq plugins/alert-feed, in the shape of the pepys feed's event
+export const alertFiring = {
+  kind: 'event',
+  name: 'alert-firing',
   payload: z.object({
     alertname: z.string(),
     fingerprint: z.string(), // Grafana's fingerprint of the alert's labels
-    startsAt: z.string(), // ISO time the alert began firing
-    service: z.string(),
+    startsAt: z.string(), // ISO time the alert began firing, after its pending period
+    repo: z.string(),
     summary: z.string(),
     firstStep: z.string(),
     target: z.string(),
     labels: z.record(z.string()), // every label, for the item body
     generatorURL: z.string(), // the rule in Grafana, over the tailnet
   }),
-});
+} as const;
 ```
 
 ```ts
-// hq deployment sources/alert-firing.ts
+// hq deployment, beside red-main
 export const alertFiringSource = defineSource({
   name: 'alert-firing',
   on: alertFiring,
@@ -111,11 +128,13 @@ export const alertFiringSource = defineSource({
     {
       key: `alert/${fired.payload.alertname}/${fired.payload.fingerprint}/${fired.payload.startsAt}`,
       type: 'bug',
-      title: `${fired.payload.summary}`,
+      title: fired.payload.summary,
       body: renderAlertBody(fired.payload),
-      fields: { repo: 'zgeoff/cloud', acceptance: [alertAcceptance] },
+      fields: { repo: fired.payload.repo, acceptance: [alertAcceptance] },
     },
   ],
+  // returns [] when fired.live holds a key under alert/<alertname>/<fingerprint>/,
+  // or 3 keys under alert/<alertname>/
 });
 ```
 
@@ -123,10 +142,14 @@ export const alertFiringSource = defineSource({
 GET /api/alertmanager/grafana/api/v2/alerts?active=true&silenced=false&inhibited=false&filter=acts%3D%22agent%22
 Authorization: Bearer <boxxy's Grafana token>
 
-200 [{ "labels": { "alertname": "PepysBackupStale", "acts": "agent", ... },
-       "annotations": { "summary": "...", "firstStep": "..." },
+200 [{ "labels": { "alertname": "CronJobStale", "acts": "agent", "repo": "zgeoff/cloud", ... },
+       "annotations": { "summary": "...", "firstStep": "...", "target": "..." },
        "fingerprint": "6f2c...", "startsAt": "2026-12-20T04:10:00Z", ... }]
 ```
+
+boxxy's dispatch files nothing under a key its store already holds, open or ended, and `fired.live`
+holds the keys of this source's open items. So the feed sends every firing alert on every read, and
+only a new alert, or one that fires again with a new `startsAt`, files an item.
 
 ### The stu watcher
 
@@ -134,40 +157,45 @@ The watcher in the stu repo keeps its shape: a timer once a minute, a stable key
 message when a fault opens and one when it clears, sent over the local atc daemon. Its checks become
 these, and the Axiom check goes with vers's teardown.
 
-| Check            | Kind              | Opens a fault when                                                                                        |
-| ---------------- | ----------------- | --------------------------------------------------------------------------------------------------------- |
-| `grafana`        | `alerts-grafana`  | an alert in the `alert-path` folder, or labelled `acts="owner"`, fires; until step 5, also `acts="agent"` |
-| `heartbeat`      | `alerts-grafana`  | Grafana doesn't answer, or its list holds no firing `Heartbeat` alert                                     |
-| `public-gateway` | `http`            | the atc gateway's public metadata route fails from the PC, through Cloudflare                             |
-| `claude-quota`   | `quota-anthropic` | a Claude account slot passes its weekly limit, as today                                                   |
+| Check            | Kind              | Opens a fault when                                                                                                                                                                     |
+| ---------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `grafana`        | `alerts-grafana`  | an `alert-path` alert other than `Heartbeat` fires, an `acts="owner"` alert fires, or an `acts="agent"` alert has fired for over 6 hours; until step 5, any `acts="agent"` alert fires |
+| `heartbeat`      | `alerts-grafana`  | Grafana doesn't answer, or its list holds no firing `Heartbeat` alert                                                                                                                  |
+| `public-gateway` | `http`            | the atc gateway's public metadata route fails from the PC, through Cloudflare                                                                                                          |
+| `claude-quota`   | `quota-anthropic` | a Claude account slot passes its weekly limit, as today                                                                                                                                |
+
+The 6-hour branch is the backstop for the hq feed. It reaches Stu when the feed has stopped, when
+boxxy has stopped filing, and when an item ended while its alert still fires.
 
 ## Constraints
 
 - Every rule passes the five tests in the
-  [observability-design skill](https://github.com/zgeoff/skills/tree/main/skills/observability-design),
-  and its pull request records the answers.
-- `defineRule` refuses a rule with an empty `firstStep` or `target`, and a `for` of `0m` on a query
-  with no range window.
-- Every rule has a `promtool test rules` case that fires it and one that clears it. A Loki rule has
-  a test against a local Loki in its place.
-- Every scrape target, host timer and probe has a rule that fires on its missing data.
-- `Heartbeat` fires always, sits in `alert-path`, and is never silenced.
+  [observability-design skill](https://github.com/zgeoff/skills/tree/main/skills/observability-design).
+  A ported rule's answers are its row in [Port](./port.md). A new rule's pull request records them.
+- `defineRule` refuses a rule with an empty `firstStep` or `target`, a `for` over `15m`, and a `for`
+  of `0m` on a query with no range window.
+- Every rule has a `promtool test rules` case that fires it and one that clears it. The cases test
+  the query, the threshold and the `for`. They don't test Grafana's no-data or error settings, so
+  step 2's pull request applies the rule groups to a local Grafana 13.2.3 and records that each rule
+  evaluates.
+- Each rule lands in the step that creates its data: a rule over a textfile metric lands with the
+  host change that writes it, and a probe rule lands with its probe.
+- Every scrape target, host timer and probe has a rule that fires on its missing data. Every other
+  rule sets `noData: 'ok'`, so a silent target raises one alert.
+- `Heartbeat` fires always and is never silenced.
 - No Grafana contact point posts outside the cluster. The default notification policy points at a
   contact point that delivers nowhere.
-- Every rule sets the execution error state to `KeepLast`, except the rule in `alert-path` that
-  fires when Prometheus doesn't answer Grafana. One dead datasource then raises one alert, not 40.
-- Prometheus sets a sample limit on every scrape target, and a rule in `cluster` fires when a target
-  hits it.
-- The hq source files nothing for an alert whose fingerprint has a live item, and nothing for an
-  alert name with 3 live items. The second guard holds a rule that fires per object to 3 items while
-  it gets fixed.
-- An alert that resolves leaves its item open. The item's body tells the agent to check the alert in
-  Grafana, and to end the item once the fault is fixed and the alert has resolved.
-- The feed delivers an alert only after it has fired for 2 minutes past its `for`, so a flap that
-  resolves on its own files nothing.
-- The feed reads Grafana with a Viewer service account token. That token never reaches the stu
-  watcher, which reads with its own.
-- Silences in Grafana carry a reason and a link, and end within 31 days.
+- Every rule sets the execution error state to `KeepLast`, except `PrometheusUnreachable`, which
+  alerts on its error. One dead datasource raises one alert.
+- Prometheus sets a sample limit on every scrape target, and `PrometheusScrapeSampleLimitHit` fires
+  when a target hits it.
+- The existing `PrometheusRule` objects, their tests and Alertmanager stay as they are until step 4
+  removes them.
+- The hq feed files an alert only once it has fired for 2 minutes past its `startsAt`, so a flap
+  that clears on its own files nothing.
+- The hq feed reads Grafana with a Viewer service account token, and the stu watcher reads with its
+  own.
+- Each Grafana silence carries a reason and a link, and ends within 31 days.
 
 ## The monthly review
 
@@ -178,9 +206,9 @@ lists, for the month:
 - each silence, with its reason and end;
 - each alert the watcher sent Stu, and each that reached the owner.
 
-The agent on the item rewrites or deletes each rule that two reviews in a row found firing with
-nobody acting, or silenced, in a cloud pull request. Keep what reaches the owner at 0 on a normal
-day and at most 2 a week.
+The agent on the item rewrites or deletes, in a cloud pull request, each rule that two reviews in a
+row found firing with nobody acting, and each rule whose silence was renewed. Keep what reaches the
+owner at 0 on a normal day and at most 2 a week.
 
 ## Designer's calls and assumptions
 
@@ -189,10 +217,9 @@ day and at most 2 a week.
   its own route, its own auth and its own dedupe, and a missed push is lost, where the next pull
   finds the alert again.
 - **The rule definition lives in TypeScript, and the Prometheus rule file is generated from it.**
-  The repo's promtool and bats tests keep running against the same expressions, and a rule has one
-  copy.
-- **The watcher reads Grafana with its own token,** delivered from 1Password as its Prometheus
-  check's token is today.
+  The repo's promtool tests keep running against the same expressions, and a rule has one copy.
+- **Every rule reads Prometheus.** No rule reads Loki today: the sign-in events reach Prometheus as
+  Alloy's counters. A Loki rule waits for a test harness that can fire it.
 - **Assumes Grafana 13.2.3's alert list API takes the `active`, `silenced`, `inhibited` and `filter`
   parameters of the Alertmanager v2 API.** Grafana documents its alert list as Alertmanager
   compatible. Before building the feed, the builder silences a test alert and checks that the
@@ -208,6 +235,10 @@ day and at most 2 a week.
 - **Assumes an item that waits on a message reaches Stu.** Stu runs `boxxy item watch --awaiting`.
   The builder checks that a bug item whose agent asks the owner a question shows there. When it
   doesn't, step 5 waits, and the stu watcher keeps carrying `agent` alerts.
+- **Assumes a boxxy agent can read Grafana's alert list.** The item tells the agent to check that
+  the alert has cleared before it ends the item. The builder checks that an agent in an imp reaches
+  Grafana through its Grafana MCP. When it can't, the item body tells the agent to end the item once
+  the fix deploys, and the watcher's 6-hour branch catches an alert that still fires.
 
 ## Accepted risks
 
@@ -217,12 +248,11 @@ day and at most 2 a week.
 - **A stopped watcher timer is silent.** It reaches Stu, who checks the timer's last run when a
   session starts, and starts it again.
 - **A rule that fires on noise spends boxxy runs until the next review.** The source's limit of 3
-  live items per alert name caps each rule, and the monthly review deletes the rule.
+  open items per alert name caps it, and the review deletes the rule.
 
 ## Builder decides
 
-- The names of the builders, the feed's files and the item body's wording.
-- How `defineRule` splits `query` and `condition` into Grafana's query and threshold steps.
+- The names of the type, the builders, the feed's files and the item body's wording.
 - How the feed pages and retries a failed read.
 - The test layout of the rule cases.
 

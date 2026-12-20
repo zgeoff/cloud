@@ -5,9 +5,16 @@ doesn't read. Over 30 days (measured 2026-12), one critical rule fired the whole
 service it watched was healthy, a failed backup job fired for 730 hours, and a build rule fired once
 for each past commit. This design rebuilds alerting on the
 [observability-design](https://github.com/zgeoff/skills/tree/main/skills/observability-design)
-rules. Grafana evaluates every rule, and each rule names who acts on it. An agent hears every alert
-first: boxxy for a fault an agent can fix, and Stu for one that needs the owner. Bugsink moves into
-the cluster as every project's error tracker, and vers moves onto this stack.
+rules. Grafana evaluates every rule, and each rule names who acts on it. Every alert that reaches
+anyone reaches an agent first: boxxy for a fault an agent can fix, and Stu for one that needs the
+owner. Bugsink moves into the cluster as every project's error tracker, and vers moves onto this
+stack.
+
+Four names recur. The hq alert feed is a new boxxy plugin in the hq repo that reads Grafana's firing
+alerts and files each as a boxxy item. red-main is hq's existing source that files a bug when a
+repo's `main` run fails. The stu watcher is the timer on the owner's PC that sends Stu faults over
+atc. The alert path is everything an alert passes through to reach an agent: Prometheus, Grafana,
+boxxy and the feed.
 
 ## Shape
 
@@ -15,10 +22,10 @@ the cluster as every project's error tracker, and vers moves onto this stack.
 flowchart LR
   sources[metrics, host timers, probes] --> prom[Prometheus]
   prom --> grafana[Grafana alerting]
-  grafana -->|"acts=agent"| feed[hq alert feed]
+  grafana -->|"agent alerts"| feed[hq alert feed]
   feed --> boxxy[boxxy item]
   bugsink[Bugsink] -->|"new or regressed issue"| feed
-  grafana -->|"acts=owner, alert path, heartbeat"| watcher[stu watcher on the PC]
+  grafana -->|"owner and alert-path alerts"| watcher[stu watcher on the PC]
   watcher -->|"atc message"| stu[Stu]
   boxxy -->|"item waits on the owner"| stu
   stu --> owner[the owner]
@@ -29,34 +36,35 @@ flowchart LR
 | Doc                                     | Covers                                                                                                                                  |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | [Alerting](./alerting.md)               | the rule definition and its labels, Grafana alerting, the hq alert feed, the stu watcher's checks, the heartbeat and the monthly review |
-| [Port](./port.md)                       | the grade of each rule and each sender that exists today, and the rules added                                                           |
+| [Port](./port.md)                       | the verdict on each rule and each sender that exists today, and the rules added                                                         |
 | [Errors and vers](./errors-and-vers.md) | Bugsink in the cluster, its feed into boxxy, and the move of vers with its teardown                                                     |
 
 ## Steps
 
-Each step is one pull request, or one per repo, that leaves alerting working. Build them in order. A
-step marked **owner** waits until the owner names each target, because an auto-mode rule blocks the
-action until he does.
+Build the steps in order. Step 1 files boxxy items. Each later step is one pull request, or one per
+repo, that leaves alerting working. A step marked **owner** waits until the owner names each target,
+because an auto-mode rule blocks the action until he does.
 
-1. **Fix the faults the grade found.** The impd loopback check reports down while impd answers over
+1. **File the faults the port found.** The impd loopback check reports down while impd answers over
    the tailnet. The pepys backup job fails each night. The pepys host container keeps getting
-   OOM-killed. The host build lag check stopped reporting. These are defects, and each becomes a
-   boxxy item now, ahead of the port, so that the port starts from a quiet cluster.
-2. **Rules in Grafana, delivering nowhere** (cloud). Add the rule definition, the folders, every
-   rule that [Port](./port.md) keeps or adds, the heartbeat rule and the rule tests. No contact
-   point posts outside the cluster yet, and Alertmanager keeps posting to Discord.
+   OOM-killed. The host build lag check stopped reporting. Stu files each as a boxxy item now, so
+   that the port starts from a quiet cluster.
+2. **Rules in Grafana, delivering nowhere** (cloud). Add the rule definition, the folders, the
+   heartbeat, the rule tests, and each rule in [Port](./port.md) whose data exists today. No contact
+   point posts anywhere, and Alertmanager keeps posting to Discord.
 3. **The stu watcher reads Grafana** (stu). Replace its Prometheus check with the Grafana check in
    [The stu watcher](./alerting.md#the-stu-watcher), add the public gateway probe, and start its
-   timer again. Until step 5, the watcher sends Stu every alert labelled `agent` or `owner`, and Stu
-   files the `agent` ones in boxxy by hand.
+   timer again. Until step 5, the watcher sends Stu every `agent` and `owner` alert, and Stu files
+   the `agent` ones in boxxy by hand.
 4. **Cut over** (cloud). Switch off Alertmanager, the chart's default rules and the `PrometheusRule`
-   objects. Remove every Discord post that [Port](./port.md#senders) lists for cloud, and retire the
-   Cloudflare health-check Worker.
-5. **Alerts become boxxy items** (hq, then cloud). Add the hq alert feed plugin and its source, give
-   boxxy a Grafana token and the egress to reach Grafana, and drop `agent` from the watcher's
-   filter. Build this step only once the owner settles the first [open question](#open-questions).
-6. **The monthly review and scheduled workflows** (hq). Add the review source, and widen the
-   red-main source to every workflow that fails on `main` or on a schedule.
+   objects. Replace every cloud Discord post that [Port](./port.md#senders) lists, with the host's
+   textfile metrics and their rules, and retire the Cloudflare health-check Worker.
+5. **Alerts become boxxy items** (hq, then cloud, then stu). Release the hq alert feed plugin and
+   its source, wire it into cloud's boxxy install with a Grafana token, then drop the plain `agent`
+   branch from the watcher's filter. Build this step only once the owner settles the
+   [open question](#open-questions).
+6. **The monthly review and scheduled workflows** (hq). Add the review source, and widen red-main to
+   every workflow that fails on `main` or on a schedule.
 7. **Bugsink in the cluster** (cloud, then hq). Deploy Bugsink, its public ingest route and its
    backups, and add its feed to the hq plugin.
 8. **vers onto the stack** (vers, cloud, **owner**). Point vers's error reporting at the cluster's
@@ -81,21 +89,21 @@ action until he does.
 
 ## Designer's calls and assumptions
 
-- **Grafana alerting replaces Alertmanager.** Grafana 13 reads Loki as well as Prometheus, keeps its
-  silences on its persistent volume, and has inhibition. The Pulumi Grafana provider already runs in
-  this repo. The in-cluster Alertmanager loses its silences with each pod, and nobody chose it over
-  Grafana for a reason. Keeping Alertmanager as the only router would keep Prometheus rules
-  evaluating while Grafana is down. On one node, Prometheus and Grafana fail together, and the stu
-  watcher reports a dead Grafana from outside.
+- **Grafana alerting replaces Alertmanager.** Grafana keeps its silences on its persistent volume,
+  where Alertmanager loses them with each pod. Grafana 13 has inhibition, and the Pulumi Grafana
+  provider already runs in this repo. Alertmanager's one gain is that Prometheus rules keep
+  evaluating while Grafana is down. On one node they fail together, and the stu watcher reports a
+  dead Grafana from outside.
 - **The stu watcher is the observer outside the cluster.** boxxy, Grafana and the atc gateway all
   run on the one VM, so nothing on it can report the VM's death. The watcher runs on the owner's PC,
-  which is where Stu runs, and it reaches Stu over the local atc daemon while the VM is down. The
-  Cloudflare Worker could probe from outside too, but its only path to anyone is a Discord post, and
-  nothing it could reach is up while the VM is down.
+  where Stu runs, and it reaches Stu over the local atc daemon while the VM is down. The Cloudflare
+  Worker probes from outside too, but its only way to reach anyone is a Discord post.
 - **Alerts reach agents by pull.** The hq feed and the stu watcher read Grafana's alert list,
   filtered by labels. No contact point posts anywhere, and boxxy needs no inbound route. A silence
   or an inhibition hides the alert from both readers, because the filter drops silenced and
   inhibited alerts.
+- **A held `Main` run files a red-main bug.** The bug's agent reads the run, confirms the hold, and
+  asks the owner through the item, so the owner still hears only through an agent.
 
 ## Open questions
 
