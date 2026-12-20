@@ -54,8 +54,9 @@ setup_test() {
 
   run -0 diff - "$tree/calls" << 'EOF'
 ["op","read","--no-newline","op://cloud-deploy/alert-webhook/credential"]
-["curl","-fsS","-H","Content-Type: application/json","--data","@-","https://discord.example/api/webhooks/1/secret"]
+["curl","-fsS","--config","<config>","-H","Content-Type: application/json","--data","@-"]
 EOF
+  run -0 diff - "$tree/webhook-url" <<< 'https://discord.example/api/webhooks/1/secret'
   run -0 diff - "$tree/webhook-body" << 'EOF'
 {
   "content": "The prod apply failed: https://github.com/zgeoff/cloud/actions/runs/7"
@@ -171,7 +172,7 @@ EOF
 
   refute_output
   refute_stderr
-  run -0 diff - "$tree/calls" <<< '["curl","-fsS","-H","Content-Type: application/json","--data","@-","https://discord.example/api/webhooks/2/secret"]'
+  run -0 diff - "$tree/calls" <<< '["curl","-fsS","--config","<config>","-H","Content-Type: application/json","--data","@-"]'
   run -0 diff - "$tree/webhook-body" << 'EOF'
 {
   "content": "The host switch is held for a manual switch: https://github.com/zgeoff/cloud/actions/runs/7"

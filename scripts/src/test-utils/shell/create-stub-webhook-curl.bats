@@ -33,19 +33,20 @@ setup_test() {
   setup_test "$tree"
 
   run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" \
-    curl -fsS -H 'Content-Type: application/json' --data @- https://discord.example/api/webhooks/1/t <<< '{"content":"hi"}'
+    curl -fsS --config <(echo 'url = "https://discord.example/api/webhooks/1/t"') -H 'Content-Type: application/json' --data @- <<< '{"content":"hi"}'
 
   refute_output
   refute_stderr
   diff - "$tree/webhook-body" <<< '{"content":"hi"}'
-  diff - "$tree/calls" <<< '["curl","-fsS","-H","Content-Type: application/json","--data","@-","https://discord.example/api/webhooks/1/t"]'
+  diff - "$tree/calls" <<< '["curl","-fsS","--config","<config>","-H","Content-Type: application/json","--data","@-"]'
+  diff - "$tree/webhook-url" <<< 'https://discord.example/api/webhooks/1/t'
 }
 
 @test "it fails with curls exit 22 for an http error" {
   setup_test "$tree"
 
   run -22 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" STUB_WEBHOOK_STATUS=404 \
-    curl -fsS -H 'Content-Type: application/json' --data @- https://discord.example/api/webhooks/1/t <<< '{"content":"hi"}'
+    curl -fsS --config <(echo 'url = "https://discord.example/api/webhooks/1/t"') -H 'Content-Type: application/json' --data @- <<< '{"content":"hi"}'
 
   refute_output
   assert_stderr 'curl: (22) The requested URL returned error: 404'
@@ -56,11 +57,11 @@ setup_test() {
   setup_test "$tree"
 
   run -97 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" \
-    curl -sS -H 'Content-Type: application/json' --data @- https://discord.example/api/webhooks/1/t <<< '{"content":"hi"}'
+    curl -sS --config <(echo 'url = "https://discord.example/api/webhooks/1/t"') -H 'Content-Type: application/json' --data @- <<< '{"content":"hi"}'
 
   refute_output
-  assert_stderr 'unexpected: -sS -H Content-Type: application/json --data @- https://discord.example/api/webhooks/1/t'
-  diff - "$tree/calls" <<< '["curl","-sS","-H","Content-Type: application/json","--data","@-","https://discord.example/api/webhooks/1/t"]'
+  assert_stderr 'unexpected: -sS --config <config> -H Content-Type: application/json --data @-'
+  diff - "$tree/calls" <<< '["curl","-sS","--config","<config>","-H","Content-Type: application/json","--data","@-"]'
   refute [ -e "$tree/webhook-body" ]
 }
 
@@ -68,8 +69,8 @@ setup_test() {
   setup_test "$tree"
 
   run -97 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" \
-    curl -fsS -H 'Content-Type: application/json' --data @- http://discord.example/api/webhooks/1/t <<< '{"content":"hi"}'
+    curl -fsS --config <(echo 'url = "http://discord.example/api/webhooks/1/t"') -H 'Content-Type: application/json' --data @- <<< '{"content":"hi"}'
 
   refute_output
-  assert_stderr 'unexpected: -fsS -H Content-Type: application/json --data @- http://discord.example/api/webhooks/1/t'
+  assert_stderr 'unexpected: -fsS --config <config> -H Content-Type: application/json --data @-'
 }
