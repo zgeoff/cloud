@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { output, secret } from '@pulumi/pulumi';
+import { isSecret, output, secret } from '@pulumi/pulumi';
 import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { buildImpKeySyncSpec } from './build-imp-key-sync-spec.ts';
 
@@ -78,7 +78,7 @@ test('it is replaced for a new key, logs nothing, and keeps the key on stdin', a
     args: { ...spec.args, stdin: await resolveOutput(spec.args.stdin) },
   }).toStrictEqual({
     args: {
-      create: expect.any(String),
+      create: expect.toSatisfy((create: unknown) => typeof create === 'string'),
       stdin: '{"fields":[{"id":"credential","type":"CONCEALED","value":"tskey-auth-example"}]}',
       update: ':',
       triggers: [keyID],
@@ -86,6 +86,14 @@ test('it is replaced for a new key, logs nothing, and keeps the key on stdin', a
     },
     options: { replaceOnChanges: ['triggers'] },
   });
+});
+
+test('it marks the template on stdin as a secret', async () => {
+  const spec = buildImpKeySyncSpec({ key: secret('tskey-auth-example'), keyID: output('1') });
+
+  const isMarkedSecret = await isSecret(spec.args.stdin);
+
+  expect(isMarkedSecret).toBe(true);
 });
 
 test('it calls no op on an update, so a change to the command alone writes nothing', async () => {
