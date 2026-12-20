@@ -35,7 +35,7 @@ export function startSharedScriptsImpdPerFile(
 ): void {
   beforeAll(async () => {
     shared.impd = await startSharedImpdWithinLimit({
-      startImpd: () => startTestImpd(),
+      startImpd: startTestImpd,
       clock: systemClock,
       limitMs: startLimitMs,
       logError: (message, error) => {

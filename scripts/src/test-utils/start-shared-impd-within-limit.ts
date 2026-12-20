@@ -23,8 +23,6 @@ export interface StartSharedImpdDependencies<Impd extends StartableImpd> {
 
 export interface StartedSharedImpd<Impd> {
   readonly impd: Impd;
-
-  // the secret of a manage token the impd mints for the code under test
   readonly token: string;
 }
 

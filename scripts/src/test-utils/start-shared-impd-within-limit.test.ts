@@ -81,11 +81,12 @@ test('it stops an impd that starts after the limit once, and mints it no token',
   expect(create).not.toHaveBeenCalled();
 });
 
-test('it stops an impd whose token is not minted within the limit once', async () => {
+test('it stops an impd whose token is minted after the limit once', async () => {
   const ctx = setupTest();
+  const mint = Promise.withResolvers<{ readonly secret: string }>();
 
   const create = mock<(input: SharedImpdTokenInput) => Promise<{ readonly secret: string }>>(
-    () => new Promise(() => {}),
+    () => mint.promise,
   );
 
   const impd = { client: { tokens: { create } }, stop: mock(() => Promise.resolve()) };
@@ -112,6 +113,12 @@ test('it stops an impd whose token is not minted within the limit once', async (
   await waitFor(() => {
     expect(impd.stop).toHaveBeenCalledTimes(1);
   });
+
+  mint.resolve({ secret: 'minted' });
+
+  await mint.promise;
+
+  expect(impd.stop).toHaveBeenCalledTimes(1);
 });
 
 test('it rejects with the mint error and logs the stop error when both fail', async () => {
