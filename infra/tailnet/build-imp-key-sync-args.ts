@@ -11,7 +11,7 @@ export interface ImpKeySyncInputs {
 // what it was given, and Pulumi reports a failed command's stderr, so op's output stays off.
 export function buildImpKeySyncArgs(
   inputs: ImpKeySyncInputs,
-): CommandArgs & { readonly stdin: Output<string> } {
+): CommandArgs & { readonly create: string; readonly stdin: Output<string> } {
   return {
     create: [
       'op item edit imp-tailscale-authkey --vault cloud > /dev/null 2>&1 ||',

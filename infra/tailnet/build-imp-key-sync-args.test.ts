@@ -65,7 +65,7 @@ async function setupTest() {
 
   return {
     runCreate: (environment: Record<string, string>) =>
-      Bun.spawnSync(['bash', '-c', String(args.create)], {
+      Bun.spawnSync(['bash', '-c', args.create], {
         env: { PATH: `${directory}:/usr/bin:/bin`, ...environment },
         stdin: Buffer.from(stdin),
         stdout: 'pipe',
