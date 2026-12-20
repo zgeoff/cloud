@@ -2,6 +2,7 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
 import { network } from '../src/test-utils/network.ts';
 import { tryReadManifestDigest } from '../try-read-manifest-digest.ts';
@@ -23,17 +24,18 @@ async function setupTest() {
 
   const printOut = mock<(text: string) => void>();
   const printErr = mock<(text: string) => void>();
+  const clock = createFakeClock();
 
   const dependencies = {
     readText: (path: string) => readFile(path, 'utf8'),
     appendText: (path: string, text: string) => appendFile(path, text),
     readManifestDigest: (name: string, reference: string, githubToken: string | undefined) =>
-      tryReadManifestDigest(name, reference, { githubToken, wait: () => Promise.resolve() }),
+      tryReadManifestDigest(name, reference, { githubToken, clock, printErr }),
     printOut,
     printErr,
   };
 
-  return { checkout, output, summary, printOut, printErr, dependencies };
+  return { checkout, output, summary, printOut, printErr, clock, dependencies };
 }
 
 test('it publishes for a push to main whose gateway tag the registry lacks', async () => {
@@ -270,7 +272,7 @@ test('it fails a push when the registry cannot answer for a tag, and writes no o
     ),
   );
 
-  const status = await runDecideGatewayPublish({
+  const deciding = runDecideGatewayPublish({
     ...ctx.dependencies,
     env: {
       EVENT: 'push',
@@ -281,12 +283,34 @@ test('it fails a push when the registry cannot answer for a tag, and writes no o
     cwd: ctx.checkout,
   });
 
+  let settled = false;
+
+  const watch = (async () => {
+    await deciding;
+
+    settled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => settled, { maxMs: 60_000 });
+  await watch;
+
+  const status = await deciding;
   const output = await readFile(ctx.output, 'utf8');
 
   expect(status).toBe(1);
   expect(output).toBe('');
+  expect(ctx.clock.delays).toStrictEqual([2000, 4000, 6000]);
 
   expect(ctx.printErr.mock.calls).toStrictEqual([
+    [
+      'reading the manifest of ghcr.io/zgeoff/atc-gateway-backup:2.24.0-r2 failed (the registry answered 503); try 2 of 4 in 2 s\n',
+    ],
+    [
+      'reading the manifest of ghcr.io/zgeoff/atc-gateway-backup:2.24.0-r2 failed (the registry answered 503); try 3 of 4 in 4 s\n',
+    ],
+    [
+      'reading the manifest of ghcr.io/zgeoff/atc-gateway-backup:2.24.0-r2 failed (the registry answered 503); try 4 of 4 in 6 s\n',
+    ],
     [
       'unknown: cannot tell whether a pinned tag is published: ghcr.io/zgeoff/atc-gateway-backup:2.24.0-r2 (the registry answered 503)\n',
     ],

@@ -1,5 +1,7 @@
 import { appendFile, readFile } from 'node:fs/promises';
-import type { RunOptions, RunResult, Runner } from './run-process.ts';
+import type { Clock } from '@zgeoff/std';
+import { systemClock } from '@zgeoff/std';
+import type { RunResult, Runner } from './run-process.ts';
 import { runProcess } from './run-process.ts';
 
 export interface PublishImageOptions {
@@ -8,7 +10,7 @@ export interface PublishImageOptions {
   readonly readText: (path: string) => Promise<string>;
   readonly appendText: (path: string, text: string) => Promise<void>;
   readonly printErr: (text: string) => void;
-  readonly wait: (delayMs: number) => Promise<void>;
+  readonly clock: Clock;
 }
 
 interface ImageTarget {
@@ -116,18 +118,23 @@ async function readPinnedTag(
   return /^[\w.-]+$/u.test(tag) ? tag : new Error(`${name} must be a tag: ${tag}`);
 }
 
+// every try of every registry call of one image ends within this, the limit that one try of a
+// subprocess had before the retries, so a hung push leaves the store-images job, whose 20 minutes
+// cover every image, the time to report it
+const publishBudgetMs = 600_000;
+
 async function pushImage(
   options: Readonly<PublishImageOptions>,
   target: ImageTarget,
   ref: string,
 ): Promise<number> {
   const env = options.env;
+  const deadlineMs = options.clock.now() + publishBudgetMs;
 
-  const login = await runRegistryCall(
-    options,
-    ['docker', 'login', 'ghcr.io', '-u', env['GITHUB_ACTOR'] ?? '', '--password-stdin'],
-    { stdin: Buffer.from(env['GH_TOKEN'] ?? '') },
-  );
+  const login = await runRegistryCall(options, deadlineMs, {
+    argv: ['docker', 'login', 'ghcr.io', '-u', env['GITHUB_ACTOR'] ?? '', '--password-stdin'],
+    stdin: Buffer.from(env['GH_TOKEN'] ?? ''),
+  });
 
   if (login.exitCode !== 0) {
     options.printErr(login.stderr.toString());
@@ -135,15 +142,13 @@ async function pushImage(
     return login.exitCode;
   }
 
-  const lookup = await runRegistryCall(
-    options,
-    ['docker', 'manifest', 'inspect', ref],
-    {},
-    (result) => result.exitCode === 0 || isMissingManifest(result),
-  );
+  const lookup = await runRegistryCall(options, deadlineMs, {
+    argv: ['docker', 'manifest', 'inspect', ref],
+    isAnswer: (result) => result.exitCode === 0 || isMissingManifest(result),
+  });
 
   if (lookup.exitCode === 0) {
-    return recordPublished(options, ref);
+    return recordPublished(options, deadlineMs, ref);
   }
 
   if (!isMissingManifest(lookup)) {
@@ -162,7 +167,7 @@ async function pushImage(
     return tagged.exitCode;
   }
 
-  return recordPush(options, ref);
+  return recordPush(options, deadlineMs, ref);
 }
 
 // ghcr.io drops a connection now and then, such as with an EOF on a blob request, so each call to
@@ -170,25 +175,57 @@ async function pushImage(
 const registryAttempts = 4;
 const registryRetryDelayMs = 5000;
 
+interface RegistryCall {
+  readonly argv: readonly string[];
+  readonly stdin?: Buffer;
+
+  // a result that ends the tries; without it, only a zero exit does
+  readonly isAnswer?: (result: RunResult) => boolean;
+}
+
 async function runRegistryCall(
   options: Readonly<PublishImageOptions>,
-  argv: readonly string[],
-  runOptions: Readonly<RunOptions> = {},
-  isAnswer: (result: RunResult) => boolean = (result) => result.exitCode === 0,
+  deadlineMs: number,
+  call: RegistryCall,
 ): Promise<RunResult> {
-  let result = await options.run(argv, runOptions);
+  const command = call.argv.slice(0, 3).join(' ');
+  const isAnswer = call.isAnswer ?? ((result: RunResult) => result.exitCode === 0);
+
+  const runBeforeDeadline = () =>
+    options.run(call.argv, {
+      ...(call.stdin === undefined ? {} : { stdin: call.stdin }),
+      timeoutMs: deadlineMs - options.clock.now(),
+    });
+
+  let result = await runBeforeDeadline();
 
   for (let attempt = 1; attempt < registryAttempts && !isAnswer(result); attempt += 1) {
+    const delayMs = registryRetryDelayMs * attempt;
+
+    if (options.clock.now() + delayMs >= deadlineMs) {
+      options.printErr(
+        `${command} failed (${formatFailure(result)}), and the ${publishBudgetMs / 60_000}-minute publish budget leaves no time for another try\n`,
+      );
+
+      return result;
+    }
+
     options.printErr(
-      `${argv.slice(0, 3).join(' ')} failed, try ${attempt + 1} of ${registryAttempts}: ${result.stderr.toString().trim()}\n`,
+      `${command} failed (${formatFailure(result)}); try ${attempt + 1} of ${registryAttempts} in ${delayMs / 1000} s\n`,
     );
 
-    await options.wait(registryRetryDelayMs * attempt);
+    await options.clock.sleep(delayMs);
 
-    result = await options.run(argv, runOptions);
+    result = await runBeforeDeadline();
   }
 
   return result;
+}
+
+function formatFailure(result: RunResult): string {
+  return result.timedOut
+    ? 'it ran until the publish budget ran out'
+    : result.stderr.toString().trim();
 }
 
 function isMissingManifest(result: RunResult): boolean {
@@ -199,17 +236,12 @@ function isMissingManifest(result: RunResult): boolean {
 
 async function recordPublished(
   options: Readonly<PublishImageOptions>,
+  deadlineMs: number,
   ref: string,
 ): Promise<number> {
-  const inspected = await runRegistryCall(options, [
-    'docker',
-    'buildx',
-    'imagetools',
-    'inspect',
-    '--format',
-    '{{.Manifest.Digest}}',
-    ref,
-  ]);
+  const inspected = await runRegistryCall(options, deadlineMs, {
+    argv: ['docker', 'buildx', 'imagetools', 'inspect', '--format', '{{.Manifest.Digest}}', ref],
+  });
 
   const digest = inspected.stdout.toString().trim();
 
@@ -229,10 +261,14 @@ async function recordPublished(
   return 0;
 }
 
-async function recordPush(options: Readonly<PublishImageOptions>, ref: string): Promise<number> {
+async function recordPush(
+  options: Readonly<PublishImageOptions>,
+  deadlineMs: number,
+  ref: string,
+): Promise<number> {
   // a push of the same image to the same tag sends only the blobs the registry lacks, so a retry
   // repeats nothing that landed
-  const pushed = await runRegistryCall(options, ['docker', 'push', ref]);
+  const pushed = await runRegistryCall(options, deadlineMs, { argv: ['docker', 'push', ref] });
 
   const inspected =
     pushed.exitCode === 0
@@ -240,7 +276,12 @@ async function recordPush(options: Readonly<PublishImageOptions>, ref: string): 
       : pushed;
 
   if (inspected.exitCode !== 0) {
-    options.printErr(inspected.stderr.toString());
+    // a push stopped at the budget wrote nothing, and its retry line already said why
+    const failure = inspected.stderr.toString();
+
+    if (failure !== '') {
+      options.printErr(failure);
+    }
 
     return inspected.exitCode;
   }
@@ -264,7 +305,7 @@ if (import.meta.main) {
       printErr: (text) => {
         process.stderr.write(text);
       },
-      wait: (delayMs) => Bun.sleep(delayMs),
+      clock: systemClock,
     },
     process.argv.slice(2),
   );

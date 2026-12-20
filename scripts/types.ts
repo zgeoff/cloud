@@ -1,3 +1,13 @@
+import type { Clock } from '@zgeoff/std';
+
+// what a registry manifest read needs: the GitHub token that ghcr.io's realm takes, the clock it
+// waits on between tries, and where it reports a failed try
+export interface ManifestReadOptions {
+  readonly githubToken: string | undefined;
+  readonly clock: Clock;
+  readonly printErr: (text: string) => void;
+}
+
 export interface TargetImageFiles {
   // an atc config file: JSON with targets.<name>.image
   readonly atcConfigs: readonly string[];

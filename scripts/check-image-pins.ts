@@ -1,17 +1,20 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Clock } from '@zgeoff/std';
+import { systemClock } from '@zgeoff/std';
 import { missingGitHubTokenText, readGitHubToken } from './read-github-token.ts';
 import type { Runner } from './run-process.ts';
 import { runProcess } from './run-process.ts';
-import type { ManifestReadOptions, RegistryAnswer } from './try-read-manifest-digest.ts';
+import type { RegistryAnswer } from './try-read-manifest-digest.ts';
 import { tryReadManifestDigest } from './try-read-manifest-digest.ts';
+import type { ManifestReadOptions } from './types.ts';
 
 export interface CheckImagePinsOptions {
   readonly args: readonly string[];
   readonly run: Runner;
   readonly printOut: (text: string) => void;
   readonly printErr: (text: string) => void;
-  readonly wait: (delayMs: number) => Promise<void>;
+  readonly clock: Clock;
 }
 
 const usage = 'usage: check-image-pins.ts [repo root]\n';
@@ -47,7 +50,8 @@ export async function checkImagePins(options: Readonly<CheckImagePinsOptions>): 
 
   const answers = await readRegistryDigests(loaded.pins, {
     githubToken: loaded.githubToken,
-    wait: options.wait,
+    clock: options.clock,
+    printErr: options.printErr,
   });
 
   return printReport(loaded.pins, answers, options);
@@ -268,6 +272,6 @@ if (import.meta.main) {
     printErr: (text) => {
       process.stderr.write(text);
     },
-    wait: (delayMs) => Bun.sleep(delayMs),
+    clock: systemClock,
   });
 }

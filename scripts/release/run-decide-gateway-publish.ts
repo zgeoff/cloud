@@ -1,5 +1,6 @@
 import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { systemClock } from '@zgeoff/std';
 import type { RegistryAnswer } from '../try-read-manifest-digest.ts';
 import { tryReadManifestDigest } from '../try-read-manifest-digest.ts';
 import type { GatewayPublishInput, PinnedImage } from './decide-gateway-publish.ts';
@@ -168,7 +169,10 @@ if (import.meta.main) {
     readManifestDigest: (name, reference, githubToken) =>
       tryReadManifestDigest(name, reference, {
         githubToken,
-        wait: (delayMs) => Bun.sleep(delayMs),
+        clock: systemClock,
+        printErr: (text) => {
+          process.stderr.write(text);
+        },
       }),
     printOut: (text) => {
       process.stdout.write(text);
