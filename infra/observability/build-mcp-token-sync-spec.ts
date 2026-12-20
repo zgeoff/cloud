@@ -1,5 +1,6 @@
 import type { CommandArgs } from '@pulumi/command/local';
 import type { CustomResourceOptions, Output } from '@pulumi/pulumi';
+import { buildOpCredentialEdit } from '../shared/build-op-credential-edit.ts';
 import { buildOpCredentialTemplate } from '../shared/build-op-credential-template.ts';
 
 export interface MCPTokenSyncInputs {
@@ -13,14 +14,15 @@ interface MCPTokenSyncSpec {
 }
 
 // The deploy's service account cannot write the agents vault, so only an applier with a token that
-// can sets GRAFANA_MCP_OP_TOKEN. An op error and a trace can echo the key, so both stay off. The
-// key reaches op as an item template on stdin, never in its arguments or the shell's variables.
+// can sets GRAFANA_MCP_OP_TOKEN. Without it a new token would exist only in Grafana, so the command
+// fails and the next apply runs it again. An op error and a trace can echo the key, so both stay off.
 const copyKey = [
   'set +x;',
   'if [ -z "$GRAFANA_MCP_OP_TOKEN" ]; then',
-  "echo 'grafana-mcp-token-to-1password: skipped, GRAFANA_MCP_OP_TOKEN is unset; copy the token as docs/runbooks/observe.md#rotate-or-recover-grafanas-mcp-token describes' >&2; exit 0; fi;",
-  'OP_SERVICE_ACCOUNT_TOKEN="$GRAFANA_MCP_OP_TOKEN"',
-  'op item edit grafana-mcp --vault agents > /dev/null 2>&1 ||',
+  "echo 'grafana-mcp-token-to-1password: GRAFANA_MCP_OP_TOKEN is unset, so the new token cannot be copied to the agents vault; set it as docs/runbooks/observe.md#rotate-or-recover-grafanas-mcp-token describes, then apply again' >&2; exit 1; fi;",
+  'export OP_SERVICE_ACCOUNT_TOKEN="$GRAFANA_MCP_OP_TOKEN";',
+  buildOpCredentialEdit({ item: 'grafana-mcp', vault: 'agents' }),
+  '||',
   "{ echo 'grafana-mcp-token-to-1password: op could not write the grafana-mcp item in the agents vault' >&2; exit 1; }",
 ].join(' ');
 
