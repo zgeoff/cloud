@@ -11,6 +11,7 @@
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
+  topology = import ../topology.nix;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
   renderCases = import ./test-utils/render-cases.nix {
     inherit lib;
@@ -26,7 +27,7 @@ let
 
   cases = [
     {
-      title = "it runs the probe each minute as impd-health, against loopback only, by default";
+      title = "it runs the probe each minute as impd-health, against loopback and the Podman subnet only, by default";
       script =
         let
           config =
@@ -62,7 +63,10 @@ let
                   "AF_INET6"
                 ];
                 IPAddressDeny = "any";
-                IPAddressAllow = "localhost";
+                IPAddressAllow = [
+                  "localhost"
+                  topology.podman.subnet
+                ];
               };
             };
             timer = {
@@ -147,7 +151,10 @@ let
                   "AF_INET6"
                 ];
                 IPAddressDeny = "any";
-                IPAddressAllow = "localhost";
+                IPAddressAllow = [
+                  "localhost"
+                  topology.podman.subnet
+                ];
               };
             };
             timer = {
