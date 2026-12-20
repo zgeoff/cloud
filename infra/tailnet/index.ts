@@ -2,6 +2,7 @@ import { Command } from '@pulumi/command/local';
 import type { Output } from '@pulumi/pulumi';
 import { Acl, TailnetKey } from '@pulumi/tailscale';
 import { topology } from '@zgeoff/cloud-topology';
+import { buildImpKeySyncArgs } from './build-imp-key-sync-args.ts';
 import { tailnetPolicy } from './tailnet-policy.ts';
 
 interface TailnetOutputs {
@@ -70,14 +71,10 @@ function createImpKeySync(policy: Acl): Command {
     { dependsOn: [policy] },
   );
 
-  const impKeySync = new Command('imp-key-to-1password', {
-    // op treats a piped stdin as a JSON template, so read the key first
-    create:
-      'key=$(cat) && op item edit imp-tailscale-authkey --vault cloud "credential=$key" < /dev/null > /dev/null',
-    stdin: impKey.key,
-    triggers: [impKey.id],
-    logging: 'none',
-  });
+  const impKeySync = new Command(
+    'imp-key-to-1password',
+    buildImpKeySyncArgs({ key: impKey.key, keyID: impKey.id }),
+  );
 
   return impKeySync;
 }
