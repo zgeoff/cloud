@@ -3,7 +3,7 @@ import type { StubAnswer, StubCall, StubHandler } from './build-stub-runner.ts';
 // Stands in for the docker calls that publish-image.ts makes against ghcr.io, checked against
 // docker 29.8.2 and buildx 0.37.1, as build-stub-release-docker.ts is. A dropped connection answers
 // as the push of Main run 50627530944 did: `failed to do request: Head "<url>": EOF`.
-export type RegistryCallKind = 'login' | 'manifest' | 'imagetools' | 'push';
+type RegistryCallKind = 'login' | 'manifest' | 'imagetools' | 'push';
 
 export interface StubPublishDockerScenario {
   // the images the local daemon holds, by name
