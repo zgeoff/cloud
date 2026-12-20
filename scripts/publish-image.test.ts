@@ -5,7 +5,6 @@ import type { StubAnswer, StubHandler } from './src/test-utils/build-stub-runner
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
 
 function setupTest() {
-  // each call takes the next answer, and the last answer holds for every call after it
   let lookups: readonly StubAnswer[] = [];
   let pushes: readonly StubAnswer[] = [];
   let versions = 'PEPYS_RELEASE=v0.4.0\nGATEWAY_IMAGE_TAG=2.27.0\nBACKUP_IMAGE_TAG=2.24.0-r2\n';
@@ -306,6 +305,7 @@ test('it fails with the last registry error when every push fails on its transpo
 
 test.each([
   'Put "https://ghcr.io/v2/zgeoff/cloud-pepys/blobs/uploads/": http2: client connection lost',
+  'Put "https://ghcr.io/v2/zgeoff/cloud-pepys/manifests/unauthorized": http2: server sent GOAWAY',
   'Get "https://ghcr.io/v2/": read tcp 10.1.0.4:41234->140.82.112.34:443: i/o timeout',
 ])('it pushes again after %s', async (stderr) => {
   const ctx = setupTest();
@@ -318,14 +318,14 @@ test.each([
   expect(ctx.stub.calls.filter((call) => call.argv[1] === 'push')).toHaveLength(2);
 });
 
-test('it never pushes when a lookup reports a missing manifest beside a transport error', async () => {
+test.each([
+  ['Get "https://ghcr.io/v2/": EOF'],
+  ['EOF'],
+  ['unauthorized: authentication required\nGet "https://ghcr.io/v2/": EOF'],
+])('it never pushes when a lookup reports a missing manifest beside %s', async (stderr) => {
   const ctx = setupTest();
 
-  ctx.setLookups({
-    exitCode: 1,
-    stdout: 'manifest unknown',
-    stderr: 'Get "https://ghcr.io/v2/": EOF',
-  });
+  ctx.setLookups({ exitCode: 1, stdout: 'manifest unknown', stderr });
 
   const exitCode = await ctx.run(['files']);
 

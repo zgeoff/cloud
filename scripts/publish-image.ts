@@ -53,8 +53,10 @@ const retryDelaysMs = [10_000, 30_000, 60_000] as const;
 const transportErrorPattern =
   /\bEOF\b|connection reset|connection refused|broken pipe|i\/o timeout|TLS handshake timeout|Client\.Timeout|timeout awaiting|no such host|server misbehaving|http2: client connection lost|http2: server sent GOAWAY|HTTP status: 50[234]\b|502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout/iu;
 
-// a refusal is the registry's answer, which no later try changes, whatever else the output holds
-const refusalPattern = /\bdenied\b|unauthorized|forbidden/iu;
+// a refusal is the registry's answer, which no later try changes, whatever else the output holds;
+// it matches the registry's error codes, so the same word in a URL or a tag is no refusal
+const refusalPattern =
+  /(?:^|\s)(?:denied|unauthorized|forbidden):|\b40[13] (?:Unauthorized|Forbidden)\b/imu;
 
 const requiredNames = [
   'GH_TOKEN',
@@ -171,7 +173,11 @@ async function pushImage(
 
   const lookupError = toOutputText(lookup);
 
-  if (!/no such manifest|manifest unknown/iu.test(lookupError) || isTransportFailure(lookupError)) {
+  // any sign of a transport error, even beside a refusal, makes the answer too unsure to push on
+  if (
+    !/no such manifest|manifest unknown/iu.test(lookupError) ||
+    transportErrorPattern.test(lookupError)
+  ) {
     options.printErr(`cannot tell whether ${ref} exists: ${lookupError.trim()}\n`);
 
     return 1;
@@ -216,7 +222,11 @@ async function runRegistryCall(
 
 // docker writes a registry error to either stream, so a failure reads both
 function toOutputText(result: Readonly<RunResult>): string {
-  return `${result.stdout.toString()}${result.stderr.toString()}`;
+  const stdout = result.stdout.toString();
+
+  return stdout === '' || stdout.endsWith('\n')
+    ? `${stdout}${result.stderr.toString()}`
+    : `${stdout}\n${result.stderr.toString()}`;
 }
 
 function isTransportFailure(output: string): boolean {
