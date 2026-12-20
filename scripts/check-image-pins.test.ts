@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
+import { makeAnswerQueue } from '@zgeoff/testing/mocks';
 import { HttpResponse, http } from 'msw';
 import { checkImagePins } from './check-image-pins.ts';
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
@@ -295,11 +296,15 @@ test('it fails a pin whose registry answers with an error', async () => {
     `    image = "gcr.io/distroless/cc:nonroot@sha256:${'6'.repeat(64)}";\n`,
   );
 
+  const unavailable = makeAnswerQueue([
+    new HttpResponse(null, { status: 503 }),
+    new HttpResponse(null, { status: 503 }),
+    new HttpResponse(null, { status: 503 }),
+    new HttpResponse(null, { status: 503 }),
+  ]);
+
   network.use(
-    http.head(
-      `https://gcr.io/v2/distroless/cc/manifests/sha256:${'6'.repeat(64)}`,
-      () => new HttpResponse(null, { status: 503 }),
-    ),
+    http.head(`https://gcr.io/v2/distroless/cc/manifests/sha256:${'6'.repeat(64)}`, unavailable),
   );
 
   const checking = checkImagePins({

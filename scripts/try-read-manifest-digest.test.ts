@@ -294,12 +294,14 @@ test("it asks Docker Hub's library namespace for an official image", async () =>
 test('it answers with the status when the registry answers with an error', async () => {
   const ctx = setupTest();
 
-  network.use(
-    http.head(
-      'https://gcr.io/v2/distroless/cc/manifests/nonroot',
-      () => new HttpResponse(null, { status: 503 }),
-    ),
-  );
+  const unavailable = makeAnswerQueue([
+    new HttpResponse(null, { status: 503 }),
+    new HttpResponse(null, { status: 503 }),
+    new HttpResponse(null, { status: 503 }),
+    new HttpResponse(null, { status: 503 }),
+  ]);
+
+  network.use(http.head('https://gcr.io/v2/distroless/cc/manifests/nonroot', unavailable));
 
   const answer = await ctx.read('gcr.io/distroless/cc', 'nonroot');
 
@@ -470,13 +472,9 @@ test.each([
   [403, { error: 'the registry answered 403: the credential cannot read it' }],
 ])('it answers a %d without another try', async (status, expected) => {
   const ctx = setupTest();
+  const answerOnce = makeAnswerQueue([new HttpResponse(null, { status })]);
 
-  network.use(
-    http.head(
-      'https://ghcr.io/v2/zgeoff/atc-gateway/manifests/2.27.0',
-      () => new HttpResponse(null, { status }),
-    ),
-  );
+  network.use(http.head('https://ghcr.io/v2/zgeoff/atc-gateway/manifests/2.27.0', answerOnce));
 
   const answer = await ctx.read('ghcr.io/zgeoff/atc-gateway', '2.27.0');
 

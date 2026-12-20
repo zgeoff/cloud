@@ -3,6 +3,7 @@ import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/pro
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
+import { makeAnswerQueue } from '@zgeoff/testing/mocks';
 import { HttpResponse, http } from 'msw';
 import { network } from '../src/test-utils/network.ts';
 import { tryReadManifestDigest } from '../try-read-manifest-digest.ts';
@@ -261,15 +262,19 @@ test('it fails a push when the registry cannot answer for a tag, and writes no o
     `config:\n  geoff-cloud:atcGateway:\n    image: ghcr.io/zgeoff/atc-gateway:7.1.0@sha256:${'1'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/atc-gateway-backup:2.24.0-r2@sha256:${'3'.repeat(64)}\n`,
   );
 
+  const unavailable = makeAnswerQueue([
+    new HttpResponse(null, { status: 503 }),
+    new HttpResponse(null, { status: 503 }),
+    new HttpResponse(null, { status: 503 }),
+    new HttpResponse(null, { status: 503 }),
+  ]);
+
   network.use(
     http.head(
       'https://ghcr.io/v2/zgeoff/atc-gateway/manifests/7.2.0',
       () => new HttpResponse(null, { status: 404 }),
     ),
-    http.head(
-      'https://ghcr.io/v2/zgeoff/atc-gateway-backup/manifests/2.24.0-r2',
-      () => new HttpResponse(null, { status: 503 }),
-    ),
+    http.head('https://ghcr.io/v2/zgeoff/atc-gateway-backup/manifests/2.24.0-r2', unavailable),
   );
 
   const deciding = runDecideGatewayPublish({

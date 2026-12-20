@@ -135,10 +135,10 @@ async function readPinnedTag(
   return /^[\w.-]+$/u.test(tag) ? tag : new Error(`${name} must be a tag: ${tag}`);
 }
 
-// the store-images job stops at 20 minutes, and its first publish step starts about 1.5 minutes
-// in, once the images load; its publish steps share 16 minutes from then, which leaves the last of
-// them the time to report its failure and the job its post steps
-const jobPublishBudgetMs = 16 * 60_000;
+// the store-images job stops at 20 minutes, and its first publish step started 61 to 192 s in
+// over the nine push runs before 2026-12-21, once the images load; its publish steps share 14
+// minutes from then, so a start up to 5 minutes in still leaves a minute to report the failure
+const jobPublishBudgetMs = 14 * 60_000;
 
 // every try of every registry call of one image ends within this, the limit that one try of a
 // subprocess had before the retries, so one hung image leaves time for the images after it

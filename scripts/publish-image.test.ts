@@ -370,7 +370,7 @@ test("it refuses to start once the job's deadline has passed, before any docker 
   expect(ctx.calls).toStrictEqual([]);
 });
 
-test('it starts the job deadline 16 minutes on when it is the first publish step of the job', async () => {
+test('it starts the job deadline 14 minutes on when it is the first publish step of the job', async () => {
   const ctx = setupTest();
 
   const exitCode = await ctx.run(['files'], {
@@ -379,7 +379,7 @@ test('it starts the job deadline 16 minutes on when it is the first publish step
   });
 
   expect(exitCode).toBe(0);
-  expect(ctx.githubEnv).toStrictEqual(['PUBLISH_DEADLINE_MS=960000\n']);
+  expect(ctx.githubEnv).toStrictEqual(['PUBLISH_DEADLINE_MS=840000\n']);
 
   expect(
     ctx.calls.filter((call) => call.argv[1] === 'push').map((call) => call.options.timeoutMs),
