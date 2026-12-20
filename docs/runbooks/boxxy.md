@@ -182,6 +182,14 @@ Expect a JSON list of items. hq's deploy job runs `boxxy versions put` with the 
 runner tagged `tag:boxxy-deploy`, against `http://boxxy-api.geoff.cloud:30090`, the server's
 NodePort on the host's tailnet address, never through Traefik. That tag reaches no other port.
 
+An agent that acts for the owner, such as the owner's main session, calls the server the same way
+with `op://cloud/boxxy-lead-agent-token/credential`. Pass the token to the CLI in `BOXXY_TOKEN`
+only, never as an argument. The server names that caller `lead-agent`, and hq's flows apply its
+answers as they apply the owner's. The server refuses every `boxxy auth` call from it with
+`owner_only`. A fixed token carries no scope, so a narrower token for an agent needs a door-issued
+grant. The door serves only MCP, and `item watch` runs only on `/rpc`, so give an agent that watches
+items the lead agent's token.
+
 ## Sign in from Claude Code
 
 Sign in once the image that serves the door runs, and again after the volume is lost. Between the
