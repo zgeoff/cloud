@@ -84,7 +84,13 @@ in
           "AF_INET6"
         ];
         IPAddressDeny = "any";
-        IPAddressAllow = "localhost";
+        # imp-host runs on Podman's default network and publishes impd's port on loopback through
+        # netavark's DNAT, which rewrites the probe's destination to imp-host's address before
+        # systemd's egress filter sees it. With localhost alone the filter drops every probe.
+        IPAddressAllow = [
+          "localhost"
+          topology.podman.subnet
+        ];
       };
     };
 

@@ -26,7 +26,7 @@ let
 
   cases = [
     {
-      title = "it runs the probe each minute as impd-health, against loopback only, by default";
+      title = "it runs the probe each minute as impd-health, against loopback and the Podman subnet only, by default";
       script =
         let
           config =
@@ -62,7 +62,10 @@ let
                   "AF_INET6"
                 ];
                 IPAddressDeny = "any";
-                IPAddressAllow = "localhost";
+                IPAddressAllow = [
+                  "localhost"
+                  "10.88.0.0/16"
+                ];
               };
             };
             timer = {
@@ -147,7 +150,10 @@ let
                   "AF_INET6"
                 ];
                 IPAddressDeny = "any";
-                IPAddressAllow = "localhost";
+                IPAddressAllow = [
+                  "localhost"
+                  "10.88.0.0/16"
+                ];
               };
             };
             timer = {

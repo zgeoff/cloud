@@ -503,6 +503,33 @@ let
       '';
     }
     {
+      title = "it reports no imp lag for a host that runs the prerelease imp-host tag of the green build";
+      script = ''
+        ${setupTest}
+        ${writeGitHub null}
+        cat > "www${configPath}" <<'EOF'
+        image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.4@sha256:0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0";
+        EOF
+        mkdir -p store/bbbb-nixos-system-geoffcloud
+        ln -s "$PWD/store/bbbb-nixos-system-geoffcloud" current-system
+        echo "${green} $PWD/store/bbbb-nixos-system-geoffcloud" > state/switches
+        echo 9.0.0-rc.4 > impd/version
+        echo "9.0.0-rc.3 1000" > state/imp-lag
+
+        run_check
+
+        assert_equal "$status" 0
+        diff -u /dev/null stdout
+        diff -u /dev/null stderr
+        ${maskMetrics}
+        diff -u - actual <<'EOF'
+        ${metrics "0" "0"}
+        EOF
+        # the state directory
+        assert_equal "$(ls -A state)" switches
+      '';
+    }
+    {
       title = "it counts imp as lagging when imp-host does not answer";
       script = ''
         ${setupTest}
