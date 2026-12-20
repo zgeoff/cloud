@@ -46,13 +46,15 @@ const targets: Readonly<Record<string, ImageTarget>> = {
   },
 };
 
-// the waits before the second and later tries of a registry call that failed on its transport
 const retryDelaysMs = [10_000, 30_000, 60_000] as const;
 
 // a failure of the connection to the registry or of the registry's front end, which a later try
-// can get past; a denied or unauthorized call, or a missing manifest, is an answer and never matches
+// can get past
 const transportErrorPattern =
-  /\bEOF\b|connection reset|connection refused|broken pipe|i\/o timeout|TLS handshake timeout|Client\.Timeout|timeout awaiting|no such host|server misbehaving|HTTP status: 50[234]\b|502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout/iu;
+  /\bEOF\b|connection reset|connection refused|broken pipe|i\/o timeout|TLS handshake timeout|Client\.Timeout|timeout awaiting|no such host|server misbehaving|http2: client connection lost|http2: server sent GOAWAY|HTTP status: 50[234]\b|502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout/iu;
+
+// a refusal is the registry's answer, which no later try changes, whatever else the output holds
+const refusalPattern = /\bdenied\b|unauthorized|forbidden/iu;
 
 const requiredNames = [
   'GH_TOKEN',
@@ -155,7 +157,7 @@ async function pushImage(
   );
 
   if (login.exitCode !== 0) {
-    options.printErr(login.stderr.toString());
+    options.printErr(toOutputText(login));
 
     return login.exitCode;
   }
@@ -167,9 +169,9 @@ async function pushImage(
     return recordPublished(options, ref);
   }
 
-  const lookupError = `${lookup.stdout.toString()}${lookup.stderr.toString()}`;
+  const lookupError = toOutputText(lookup);
 
-  if (!/no such manifest|manifest unknown/iu.test(lookupError)) {
+  if (!/no such manifest|manifest unknown/iu.test(lookupError) || isTransportFailure(lookupError)) {
     options.printErr(`cannot tell whether ${ref} exists: ${lookupError.trim()}\n`);
 
     return 1;
@@ -194,9 +196,9 @@ async function runRegistryCall(
   let result = await options.run(argv, runOptions);
 
   for (const [index, delayMs] of retryDelaysMs.entries()) {
-    const output = `${result.stdout.toString()}${result.stderr.toString()}`;
+    const output = toOutputText(result);
 
-    if (result.exitCode === 0 || !transportErrorPattern.test(output)) {
+    if (result.exitCode === 0 || !isTransportFailure(output)) {
       return result;
     }
 
@@ -210,6 +212,15 @@ async function runRegistryCall(
   }
 
   return result;
+}
+
+// docker writes a registry error to either stream, so a failure reads both
+function toOutputText(result: Readonly<RunResult>): string {
+  return `${result.stdout.toString()}${result.stderr.toString()}`;
+}
+
+function isTransportFailure(output: string): boolean {
+  return transportErrorPattern.test(output) && !refusalPattern.test(output);
 }
 
 async function recordPublished(
@@ -229,7 +240,7 @@ async function recordPublished(
   const digest = inspected.stdout.toString().trim();
 
   if (inspected.exitCode !== 0 || !/^sha256:[0-9a-f]{64}$/u.test(digest)) {
-    options.printErr(`cannot read the digest of ${ref}: ${inspected.stderr.toString().trim()}\n`);
+    options.printErr(`cannot read the digest of ${ref}: ${toOutputText(inspected).trim()}\n`);
 
     return 1;
   }
@@ -254,7 +265,7 @@ async function recordPush(options: Readonly<PublishImageOptions>, ref: string): 
       : pushed;
 
   if (inspected.exitCode !== 0) {
-    options.printErr(inspected.stderr.toString());
+    options.printErr(toOutputText(inspected));
 
     return inspected.exitCode;
   }

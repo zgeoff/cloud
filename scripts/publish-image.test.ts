@@ -304,22 +304,65 @@ test('it fails with the last registry error when every push fails on its transpo
   expect(ctx.outputs).toStrictEqual([]);
 });
 
-test.each(['denied: permission_denied: write_package', 'unauthorized: authentication required'])(
-  'it fails a push refused with %s without trying again',
-  async (stderr) => {
-    const ctx = setupTest();
+test.each([
+  'Put "https://ghcr.io/v2/zgeoff/cloud-pepys/blobs/uploads/": http2: client connection lost',
+  'Get "https://ghcr.io/v2/": read tcp 10.1.0.4:41234->140.82.112.34:443: i/o timeout',
+])('it pushes again after %s', async (stderr) => {
+  const ctx = setupTest();
 
-    ctx.setPushes({ exitCode: 1, stderr: `${stderr}\n` }, {});
+  ctx.setPushes({ exitCode: 1, stderr: `${stderr}\n` }, {});
 
-    const exitCode = await ctx.run(['gateway']);
+  const exitCode = await ctx.run(['pepys']);
 
-    expect(exitCode).toBe(1);
-    expect(ctx.stub.calls.filter((call) => call.argv[1] === 'push')).toHaveLength(1);
-    expect(ctx.clock.delays).toStrictEqual([]);
-    expect(ctx.errors).toStrictEqual([`${stderr}\n`]);
-    expect(ctx.outputs).toStrictEqual([]);
-  },
-);
+  expect(exitCode).toBe(0);
+  expect(ctx.stub.calls.filter((call) => call.argv[1] === 'push')).toHaveLength(2);
+});
+
+test('it never pushes when a lookup reports a missing manifest beside a transport error', async () => {
+  const ctx = setupTest();
+
+  ctx.setLookups({
+    exitCode: 1,
+    stdout: 'manifest unknown',
+    stderr: 'Get "https://ghcr.io/v2/": EOF',
+  });
+
+  const exitCode = await ctx.run(['files']);
+
+  expect(exitCode).toBe(1);
+  expect(ctx.stub.calls.map((call) => call.argv[1])).not.toContain('tag');
+  expect(ctx.stub.calls.map((call) => call.argv[1])).not.toContain('push');
+  expect(ctx.outputs).toStrictEqual([]);
+});
+
+test('it prints the last registry error when docker writes it to stdout', async () => {
+  const ctx = setupTest();
+
+  ctx.setPushes({ exitCode: 1, stdout: 'registry read: EOF\n' });
+
+  const exitCode = await ctx.run(['boxxy']);
+
+  expect(exitCode).toBe(1);
+  expect(ctx.errors.at(-1)).toBe('registry read: EOF\n');
+});
+
+test.each([
+  'denied: permission_denied: write_package',
+  'unauthorized: authentication required',
+  'denied: permission denied for tag EOF',
+])('it fails a push refused with %s without trying again', async (stderr) => {
+  const ctx = setupTest();
+
+  ctx.setPushes({ exitCode: 1, stderr: `${stderr}\n` }, {});
+
+  const exitCode = await ctx.run(['gateway']);
+
+  expect(exitCode).toBe(1);
+  expect(ctx.stub.calls.filter((call) => call.argv[1] === 'push')).toHaveLength(1);
+  expect(ctx.clock.delays).toStrictEqual([]);
+  expect(ctx.errors).toStrictEqual([`${stderr}\n`]);
+  expect(ctx.outputs).toStrictEqual([]);
+});
 
 test('it requires the output file', async () => {
   const ctx = setupTest();
