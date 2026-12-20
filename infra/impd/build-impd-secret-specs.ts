@@ -113,7 +113,6 @@ function buildGithubAppBinding(
     kind: 'github-app',
     githubApp: {
       clientId: githubApp.clientID,
-      installationId: githubApp.installationID,
       permissions,
     },
   };

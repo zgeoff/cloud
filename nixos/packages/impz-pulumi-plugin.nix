@@ -14,9 +14,9 @@
   patchelf,
 }:
 let
-  version = "9.0.0-rc.1";
+  version = "9.0.0-rc.4";
   # the digest GitHub shows for the release's linux-amd64 asset
-  sha256 = "f15ed8b66cbbd462015e23f412967ac8f774c034e2fbcf9bea3d498cbab850ac";
+  sha256 = "9ae507c9e40c16adee3bbdbd6aee60c5cd7dfeefb960ac66edf684a83398b1e1";
 in
 stdenv.mkDerivation {
   pname = "pulumi-resource-impz";

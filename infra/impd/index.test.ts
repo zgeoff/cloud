@@ -79,7 +79,7 @@ test('it adopts each secret and token by its name in impd, and creates the imp d
       'gh-read': output(buildMockGithubAppKey()),
       'gh-build': output(buildMockGithubAppKey()),
     },
-    githubApp: { clientID: 'Iv23liOrchardApp', installationID: '81234567' },
+    githubApp: { clientID: 'Iv23liOrchardApp' },
   });
 
   await Promise.all(impd.tokens.map((token) => resolveOutput(token.id)));
@@ -121,7 +121,7 @@ test("it points each token's grantable entry at the ref of the secret it names",
       'gh-read': output(buildMockGithubAppKey()),
       'gh-build': output(buildMockGithubAppKey()),
     },
-    githubApp: { clientID: 'Iv23liOrchardApp', installationID: '81234567' },
+    githubApp: { clientID: 'Iv23liOrchardApp' },
   });
 
   await Promise.all(impd.tokens.map((token) => resolveOutput(token.id)));
@@ -169,7 +169,7 @@ test("it returns impd's trust document as JSON in the shape that impz identity j
       'gh-read': output(buildMockGithubAppKey()),
       'gh-build': output(buildMockGithubAppKey()),
     },
-    githubApp: { clientID: 'Iv23liOrchardApp', installationID: '81234567' },
+    githubApp: { clientID: 'Iv23liOrchardApp' },
   });
 
   const text = await resolveOutput(impd.identityTrustDocument);

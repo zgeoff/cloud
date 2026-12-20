@@ -30,11 +30,6 @@ export function loadImpdInputs(
       },
       githubApp: {
         clientID: requireVariable(env, 'ZGEOFF_AGENTS_GITHUB_APP_CLIENT_ID', need).trim(),
-        installationID: requireVariable(
-          env,
-          'ZGEOFF_AGENTS_GITHUB_APP_INSTALLATION_ID',
-          need,
-        ).trim(),
       },
     },
   };

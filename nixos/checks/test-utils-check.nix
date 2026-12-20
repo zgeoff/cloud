@@ -35,9 +35,9 @@ let
   # the Bun of the pinned imp's host/Dockerfile, from the release of the Bun it pins: the image
   # digest of the oven/bun stage and the hash of the release's bun-linux-x64.zip
   impBunRelease = findBunRelease {
-    "1.4.4" = {
-      digest = "sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d";
-      hash = "sha256-v4zL+ysLgBWeD5ptFcVTF63YB3U028YTCj7bUvzLOVw=";
+    "1.4.5" = {
+      digest = "sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18";
+      hash = "sha256-lFWbO1KJlaSUUvnyQEzsdPLv19BuCgAKjNIUsCw2Zus=";
     };
   } (builtins.readFile "${imp}/host/Dockerfile");
 
@@ -551,15 +551,15 @@ let
       '';
     }
     {
-      title = "it run-stub-impd holds to the pinned imp: its /health handler and its empty warnings, the default 404 of Elysia, Elysia 2.0.0-rc.3 and a Bun at the hashes of this check";
+      title = "it run-stub-impd holds to the pinned imp: its /health handler and its empty warnings, the default 404 of Elysia, Elysia 2.0.0-rc.7 and a Bun at the hashes of this check";
       script = ''
-        handlers=$(grep -cxF "    .get('/health', () => ({" ${imp}/packages/daemon/src/surface/create-app.ts || true)
-        grep -xF -A4 "    .get('/health', () => ({" ${imp}/packages/daemon/src/surface/create-app.ts > handler || true
+        handlers=$(grep -cxF "    .get('/health', () => ({" ${imp}/services/daemon/src/surface/create-app.ts || true)
+        grep -xF -A4 "    .get('/health', () => ({" ${imp}/services/daemon/src/surface/create-app.ts > handler || true
         # with no reboot reason and no storage warnings, the warnings are the empty list the
         # stand-in's bodies hold
-        grep -xF -A7 'function buildHealthWarnings(' ${imp}/packages/daemon/src/surface/create-app.ts > warnings || true
+        grep -xF -A7 'function buildHealthWarnings(' ${imp}/services/daemon/src/surface/create-app.ts > warnings || true
         # an Elysia onError hook would replace the default 404; create-app.ts's onError is oRPC's
-        error_hooks=$(grep -cF '.onError(' ${imp}/packages/daemon/src/surface/create-app.ts || true)
+        error_hooks=$(grep -cF '.onError(' ${imp}/services/daemon/src/surface/create-app.ts || true)
         elysia=$(jq -r '.workspaces.catalog.elysia' ${imp}/package.json)
         grep -oE '"(elysia|deuri|exact-mirror|memoirist|typebox)": \["[^"]+".*"sha512-[^"]+"\]' \
           ${imp}/bun.lock | sed -E 's/^"([^"]+)": \["([^"]+)".*"(sha512-[^"]+)"\]$/\2 \3/' | sort > locked
@@ -583,15 +583,15 @@ let
         }
         EOF
         assert_equal "$error_hooks" 0
-        assert_equal "$elysia" 2.0.0-rc.3
+        assert_equal "$elysia" 2.0.0-rc.7
         # host/Dockerfile's Bun release
         assert_equal ${lib.escapeShellArg (impBunRelease.error or "")} ""
         cat > expected <<'EOF'
         deuri@3.0.1 sha512-IUgdopWhjToYbgpYDe3ZCBdzILexypCTCEakqDGQyKSlayxWL7yonY/zeJL9ICIjwVmAm3cpiAyT64rBn34gGg==
-        elysia@2.0.0-rc.3 sha512-7W4qXQ6TBWGctaVwdYDhLFRKiXwROidVwdYEwlRLR5NaWLc17Mrj8CZOsFlD7xR+GzG/LrmvYjh/FC8vqkJvWw==
-        exact-mirror@1.2.7 sha512-HhEYVm/y8qbEFnErtr0K7Jsuy0GzRlblZVyeaMoZBSKBDpNuELwzsWtzXQjezFVPka6ZqFaD6+EW3TW+x59vrw==
+        elysia@2.0.0-rc.7 sha512-7/zHOdnNA811ymhApLBpnCWjxNx4rqp+GZqTPUCEUIKz/uZ+cMM2c+rdeBw59drFoUXPX8y22QRdO6iq0ge96Q==
+        exact-mirror@1.2.8 sha512-4bEKVLTggcLb7nZHwVBUryDqsToSZvQsJ/mzxYtb4fl4agzMyLELyQgG8oFIyy+oYLQbSOIQtiS0GllAC3z11g==
         memoirist@1.2.4 sha512-4ZQz65pzZQl1fQEy0EPplIo+rzn0c1vzrqhrdnswr2IKYoPje58p2hZCCeiDD3iB0Bh6OVIaScirDIw8S5qHaQ==
-        typebox@1.4.6 sha512-Yh8Mi4hzD7gqcuv9ZIk6HK1KVJKubTlfxaNxkrYK35HCvxoCjCuWVr8cBjQ/ChfA7yliPteJEBWHGFVGWDuF5Q==
+        typebox@1.4.8 sha512-f+JRzrqPeTFAPWt7V8GA5T42MZHOIpjLVAqZYo/wQ4Wze/hjd3xz4Vul2ps53Bky1Ko+fees1Pe7CWH121Rhaw==
         EOF
         sort expected > expected-sorted
         diff -u expected-sorted locked
@@ -627,8 +627,8 @@ let
         }
         unpack elysia ${
           pkgs.fetchurl {
-            url = "https://registry.npmjs.org/elysia/-/elysia-2.0.0-rc.3.tgz";
-            hash = "sha512-7W4qXQ6TBWGctaVwdYDhLFRKiXwROidVwdYEwlRLR5NaWLc17Mrj8CZOsFlD7xR+GzG/LrmvYjh/FC8vqkJvWw==";
+            url = "https://registry.npmjs.org/elysia/-/elysia-2.0.0-rc.7.tgz";
+            hash = "sha512-7/zHOdnNA811ymhApLBpnCWjxNx4rqp+GZqTPUCEUIKz/uZ+cMM2c+rdeBw59drFoUXPX8y22QRdO6iq0ge96Q==";
           }
         }
         unpack deuri ${
@@ -639,8 +639,8 @@ let
         }
         unpack exact-mirror ${
           pkgs.fetchurl {
-            url = "https://registry.npmjs.org/exact-mirror/-/exact-mirror-1.2.7.tgz";
-            hash = "sha512-HhEYVm/y8qbEFnErtr0K7Jsuy0GzRlblZVyeaMoZBSKBDpNuELwzsWtzXQjezFVPka6ZqFaD6+EW3TW+x59vrw==";
+            url = "https://registry.npmjs.org/exact-mirror/-/exact-mirror-1.2.8.tgz";
+            hash = "sha512-4bEKVLTggcLb7nZHwVBUryDqsToSZvQsJ/mzxYtb4fl4agzMyLELyQgG8oFIyy+oYLQbSOIQtiS0GllAC3z11g==";
           }
         }
         unpack memoirist ${
@@ -651,14 +651,14 @@ let
         }
         unpack typebox ${
           pkgs.fetchurl {
-            url = "https://registry.npmjs.org/typebox/-/typebox-1.4.4.tgz";
-            hash = "sha512-ctPyL8BZibv6HYU6cE3ldDtfCTh7nXM7WPuL3KQVyRRhMnZEzU3o2yLVywxEEFmKEx+8EdeqG1/uTNzazRbxLA==";
+            url = "https://registry.npmjs.org/typebox/-/typebox-1.4.8.tgz";
+            hash = "sha512-f+JRzrqPeTFAPWt7V8GA5T42MZHOIpjLVAqZYo/wQ4Wze/hjd3xz4Vul2ps53Bky1Ko+fees1Pe7CWH121Rhaw==";
           }
         }
         cat > $out/app.ts <<'EOF'
         import { Elysia } from 'elysia';
 
-        // packages/daemon/src/surface/create-app.ts's /health handler, with impd ready, no reboot
+        // services/daemon/src/surface/create-app.ts's /health handler, with impd ready, no reboot
         // reason and no storage warnings
         const app = new Elysia()
           .get('/health', () => ({ status: 'ok', ready: true, warnings: [] }))
@@ -669,7 +669,7 @@ let
       '';
     in
     {
-      title = "it run-stub-impd answers /health and an unknown route as the Elysia 2.0.0-rc.3 of imp on Bun ${impBunRelease.version} does";
+      title = "it run-stub-impd answers /health and an unknown route as the Elysia 2.0.0-rc.7 of imp on Bun ${impBunRelease.version} does";
       script = ''
         mkdir home tmp
         mkfifo real.fifo stub-health.fifo stub-missing.fifo
@@ -906,7 +906,7 @@ let
     {
       title = "it buildStubImpHostImage holds to the pinned impz info: the version line first, each label padded to 12 characters";
       script = ''
-        info=${imp}/packages/cli/src/commands/info-command.ts
+        info=${imp}/apps/cli/src/commands/info-command.ts
         first=$(grep -A1 -F 'const lines = [' "$info" | tail -n1 | tr -d ' ')
         # impz prints each line through console.log, from 2.5 on behind its io.print
         pads=$(grep -cE '(console\.log|io\.print)\(`\$\{label\.padEnd\(12\)\}\$\{value\}`\);' "$info" || true)

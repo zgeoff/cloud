@@ -99,6 +99,7 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
         url: config.atc.url,
         token: config.atc.token,
         skillsRoot: config.atc.skillsRoot,
+        repos: config.repos,
         fetch: inputs.fetch,
         get githubToken() {
           return inputs.readToken();

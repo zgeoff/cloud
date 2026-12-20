@@ -1,16 +1,16 @@
 {
   "atc-agent": {
-    "version": "10.0.0-rc.1",
-    "sum": "4b08156f0ce8ecbd047f1bb4448aca3450be40152619960279b8a6e62bf73fc1"
+    "version": "10.0.0-rc.3",
+    "sum": "c724d66b1b3a1e51ca012ac934073244a304ab4fe30bba218ba2eb7bfcbba494"
   },
   "atc-daemon": {
-    "version": "10.0.0-rc.1",
-    "sum": "4b08156f0ce8ecbd047f1bb4448aca3450be40152619960279b8a6e62bf73fc1"
+    "version": "10.0.0-rc.3",
+    "sum": "c724d66b1b3a1e51ca012ac934073244a304ab4fe30bba218ba2eb7bfcbba494"
   },
   "atc-gateway": {
-    "version": "10.0.0-rc.1",
-    "sum": "44f55dbff22095419be1ebf98b87e6909139cd05ac16296d2e56f7d6852e4362",
-    "tag": "10.0.0-rc.1"
+    "version": "10.0.0-rc.3",
+    "sum": "e8fd169b4fd1bf0fc06fd96838e5db47d748555de91ecf2576ec33368111c0b5",
+    "tag": "10.0.0-rc.3"
   },
   "atc-gateway-image": {
     "version": "10.0.0-rc.1",
@@ -21,17 +21,17 @@
     "digest": "sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377"
   },
   "imp-host": {
-    "version": "9.0.0-rc.1",
-    "digest": "sha256:b5f608195148faf0227ce0a7e77ae7979ba74379cd42968bd109c9345c16cbe2",
-    "commit": "091d533e"
+    "version": "9.0.0-rc.4",
+    "digest": "sha256:cfbd14040b5cf639731d3b5967e03e1ec8069a27eb3faeebcb671cef599d27f3",
+    "commit": "e837edff"
   },
   "imp-base": {
-    "version": "9.0.0-rc.1",
-    "digest": "sha256:aac59f7a3d4321e69edfec4dff33c2a5972c4355b233b758543bf8e49ccef2c0"
+    "version": "9.0.0-rc.4",
+    "digest": "sha256:c6231bf48a39a48af8f58fc383f0b626cc1c914877b7da6d0b5117e3826e4ca2"
   },
   "imp-pulumi-plugin": {
-    "version": "9.0.0-rc.1",
-    "sum": "f15ed8b66cbbd462015e23f412967ac8f774c034e2fbcf9bea3d498cbab850ac"
+    "version": "9.0.0-rc.4",
+    "sum": "9ae507c9e40c16adee3bbdbd6aee60c5cd7dfeefb960ac66edf684a83398b1e1"
   },
   "nixie": {
     "version": "0.178.0",

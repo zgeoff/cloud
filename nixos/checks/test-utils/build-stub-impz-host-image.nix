@@ -18,10 +18,10 @@
 # `curl -sS --max-time 5 http://127.0.0.1:7070/health`, with impd's ready /health body.
 #
 # What it assumes of impz, from zgeoff/impz at the flake's imp input
-# (packages/cli/src/config/cli-config.ts and packages/cli/src/config/host-store.ts): with no
+# (apps/cli/src/config/cli-config.ts and apps/cli/src/config/host-store.ts): with no
 # IMP_URL, IMP_HOST or saved host, impz takes IMP_TOKEN, or else reads the token file in
 # XDG_CONFIG_HOME ?? join(HOME ?? homedir(), '.config'), under impz/; it sends no token when the
-# file is missing, and impd answers that call with 401 (packages/daemon/src/identity/auth/
+# file is missing, and impd answers that call with 401 (services/daemon/src/identity/auth/
 # authenticate.ts). The messages and the JSON are the podman stand-in's.
 { pkgs }:
 let

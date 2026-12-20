@@ -143,8 +143,10 @@ role secrets in impd. Each role is a `github-app` secret with its own copy of th
 and its own permission list, as
 [impz decision record 0004](https://github.com/zgeoff/impz/blob/main/docs/decisions/0004-github-app-roles-are-secrets.md)
 decides. impd mints installation tokens from the key and sends them to the hosts of the `github`
-preset. Each grant of a role secret names the repositories it covers, so give a guest only the
-repositories it needs. Keep the table below in step with the bindings in
+preset. In each grant of a role secret, name one owner and the repositories it covers, and give a
+guest only the repositories it needs. impd finds the App's installation on the grant's owner, so the
+secrets pin no installation, and one secret serves every account the App is installed on. Keep the
+table below in step with the bindings in
 [`infra/impd/build-impd-secret-specs.ts`](../../../infra/impd/build-impd-secret-specs.ts).
 
 | Secret     | Permissions                                                                             |
@@ -153,11 +155,11 @@ repositories it needs. Keep the table below in step with the bindings in
 | `gh-build` | contents, pull requests and issues: write; actions, checks, statuses and metadata: read |
 
 On geoffcloud's atc daemon, the `boxxy-read` agent selects the `github-read` profile, which grants
-`gh-read` on every repository the App is installed on. The `boxxy-build` agent selects the
-`github-build` profile, which grants `gh-build` on the session's own repository alone. Keep both
-secrets on the grantable list of the daemon's impd token, `atc-cloud`, so that atc's check before a
-session passes. [`scripts/atc-cloud-grantable.ts`](../../../scripts/atc-cloud-grantable.ts) holds
-the list.
+`gh-read` on every repository of the session repo's owner that the App's installation covers. The
+`boxxy-build` agent selects the `github-build` profile, which grants `gh-build` on the session's own
+repository alone. Keep both secrets on the grantable list of the daemon's impd token, `atc-cloud`,
+so that atc's check before a session passes.
+[`scripts/atc-cloud-grantable.ts`](../../../scripts/atc-cloud-grantable.ts) holds the list.
 
 Changing a role's permissions rebinds the role's secret, which revokes the secret from every imp.
 Both roles take their key from the `zgeoff-agents-github-app` 1Password item, and Pulumi passes the

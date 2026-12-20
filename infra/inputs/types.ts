@@ -317,11 +317,10 @@ export interface ImpdInputs {
   readonly secretValues: Readonly<Record<ImpdSecretName, Output<string>>>;
 
   // the zgeoff-agents GitHub App's IDs, which the github-app secrets bind to; plain, so a preview
-  // shows each binding
+  // shows each binding. impd finds the App's installation on each grant's owner.
   readonly githubApp: GithubAppIDs;
 }
 
 export interface GithubAppIDs {
   readonly clientID: string;
-  readonly installationID: string;
 }
