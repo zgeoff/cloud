@@ -154,6 +154,7 @@ async function pushImage(
 
   const login = await runRegistryCall(
     options,
+    ref,
     ['docker', 'login', 'ghcr.io', '-u', env['GITHUB_ACTOR'] ?? '', '--password-stdin'],
     { stdin: Buffer.from(env['GH_TOKEN'] ?? '') },
   );
@@ -165,7 +166,7 @@ async function pushImage(
   }
 
   // a transport error is no answer: only a registry that answers `manifest unknown` leads to a push
-  const lookup = await runRegistryCall(options, ['docker', 'manifest', 'inspect', ref]);
+  const lookup = await runRegistryCall(options, ref, ['docker', 'manifest', 'inspect', ref]);
 
   if (lookup.exitCode === 0) {
     return recordPublished(options, ref);
@@ -176,7 +177,7 @@ async function pushImage(
   // any sign of a transport error, even beside a refusal, makes the answer too unsure to push on
   if (
     !/no such manifest|manifest unknown/iu.test(lookupError) ||
-    transportErrorPattern.test(lookupError)
+    transportErrorPattern.test(toDiagnosticText(lookupError, ref))
   ) {
     options.printErr(`cannot tell whether ${ref} exists: ${lookupError.trim()}\n`);
 
@@ -196,6 +197,7 @@ async function pushImage(
 
 async function runRegistryCall(
   options: Readonly<PublishImageOptions>,
+  ref: string,
   argv: readonly string[],
   runOptions?: Readonly<RunOptions>,
 ): Promise<RunResult> {
@@ -204,7 +206,7 @@ async function runRegistryCall(
   for (const [index, delayMs] of retryDelaysMs.entries()) {
     const output = toOutputText(result);
 
-    if (result.exitCode === 0 || !isTransportFailure(output)) {
+    if (result.exitCode === 0 || !isTransportFailure(output, ref)) {
       return result;
     }
 
@@ -229,15 +231,25 @@ function toOutputText(result: Readonly<RunResult>): string {
     : `${stdout}\n${result.stderr.toString()}`;
 }
 
-function isTransportFailure(output: string): boolean {
-  return transportErrorPattern.test(output) && !refusalPattern.test(output);
+function isTransportFailure(output: string, ref: string): boolean {
+  const diagnostic = toDiagnosticText(output, ref);
+
+  return transportErrorPattern.test(diagnostic) && !refusalPattern.test(diagnostic);
+}
+
+// docker echoes the request URL in quotes and the image's tag, either of which can hold a word such
+// as EOF that is no error, so the patterns read the output without them
+function toDiagnosticText(output: string, ref: string): string {
+  const tag = ref.slice(ref.lastIndexOf(':') + 1);
+
+  return output.replaceAll(/"[^"\n]*"/gu, '""').replaceAll(tag, '');
 }
 
 async function recordPublished(
   options: Readonly<PublishImageOptions>,
   ref: string,
 ): Promise<number> {
-  const inspected = await runRegistryCall(options, [
+  const inspected = await runRegistryCall(options, ref, [
     'docker',
     'buildx',
     'imagetools',
@@ -267,7 +279,7 @@ async function recordPublished(
 
 async function recordPush(options: Readonly<PublishImageOptions>, ref: string): Promise<number> {
   // a later try pushes the same local image to the same ref, which the lookup confirmed missing
-  const pushed = await runRegistryCall(options, ['docker', 'push', ref]);
+  const pushed = await runRegistryCall(options, ref, ['docker', 'push', ref]);
 
   const inspected =
     pushed.exitCode === 0

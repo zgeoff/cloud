@@ -5,8 +5,9 @@ import type { StubAnswer, StubHandler } from './src/test-utils/build-stub-runner
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
 
 function setupTest() {
-  let lookups: readonly StubAnswer[] = [];
-  let pushes: readonly StubAnswer[] = [];
+  const queued = new Map<string, readonly StubAnswer[]>();
+  const callCounts = new Map<string, number>();
+
   let versions = 'PEPYS_RELEASE=v0.4.0\nGATEWAY_IMAGE_TAG=2.27.0\nBACKUP_IMAGE_TAG=2.24.0-r2\n';
   const commit = '0123456789abcdef0123456789abcdef01234567';
   const digest = `sha256:${'1'.repeat(64)}`;
@@ -15,22 +16,26 @@ function setupTest() {
   const outputs: string[] = [];
   const errors: string[] = [];
   const clock = createFakeClock();
-  let lookupCount = 0;
-  let pushCount = 0;
+
+  const takeQueued = (verb: string): StubAnswer | undefined => {
+    const answers = queued.get(verb) ?? [];
+    const count = (callCounts.get(verb) ?? 0) + 1;
+
+    callCounts.set(verb, count);
+
+    return answers[Math.min(count, answers.length) - 1];
+  };
 
   const handleDocker: StubHandler = (call) => {
-    const [, verb] = call.argv;
+    const [, verb = ''] = call.argv;
+    const answer = takeQueued(verb);
 
-    if (verb === 'manifest') {
-      lookupCount += 1;
-
-      return lookups[Math.min(lookupCount, lookups.length) - 1] ?? missing;
+    if (answer !== undefined) {
+      return answer;
     }
 
-    if (verb === 'push') {
-      pushCount += 1;
-
-      return pushes[Math.min(pushCount, pushes.length) - 1] ?? {};
+    if (verb === 'manifest') {
+      return missing;
     }
 
     if (verb === 'buildx') {
@@ -96,11 +101,17 @@ function setupTest() {
     digest,
     blobHead:
       'failed to do request: Head "https://ghcr.io/v2/zgeoff/cloud-agent-image/blobs/sha256:378c40b5156a3221ae5f6f8ba5789305c9c2800e505dfc718400739176446ee3": EOF',
-    setLookups: (...lookupAnswers: readonly StubAnswer[]) => {
-      lookups = lookupAnswers;
+    setLogins: (...answers: readonly StubAnswer[]) => {
+      queued.set('login', answers);
     },
-    setPushes: (...pushAnswers: readonly StubAnswer[]) => {
-      pushes = pushAnswers;
+    setLookups: (...answers: readonly StubAnswer[]) => {
+      queued.set('manifest', answers);
+    },
+    setDigestReads: (...answers: readonly StubAnswer[]) => {
+      queued.set('buildx', answers);
+    },
+    setPushes: (...answers: readonly StubAnswer[]) => {
+      queued.set('push', answers);
     },
     setVersions: (text: string) => {
       versions = text;
@@ -285,12 +296,12 @@ test('it fails with the last registry error when every push fails on its transpo
   const ctx = setupTest();
 
   ctx.setPushes(
-    { exitCode: 1, stderr: `${ctx.blobHead}\n` },
+    { exitCode: 1, stderr: 'received unexpected HTTP status: 503 Service Unavailable\n' },
     { exitCode: 1, stderr: `${ctx.blobHead}\n` },
     { exitCode: 1, stderr: `${ctx.blobHead}\n` },
     {
       exitCode: 1,
-      stderr: 'received unexpected HTTP status: 503 Service Unavailable\n',
+      stderr: 'read tcp 10.1.0.4:41234->140.82.112.34:443: connection reset by peer\n',
     },
   );
 
@@ -299,8 +310,90 @@ test('it fails with the last registry error when every push fails on its transpo
   expect(exitCode).toBe(1);
   expect(ctx.stub.calls.filter((call) => call.argv[1] === 'push')).toHaveLength(4);
   expect(ctx.clock.delays).toStrictEqual([10_000, 30_000, 60_000]);
-  expect(ctx.errors.at(-1)).toBe('received unexpected HTTP status: 503 Service Unavailable\n');
+
+  expect(ctx.errors.at(-1)).toBe(
+    'read tcp 10.1.0.4:41234->140.82.112.34:443: connection reset by peer\n',
+  );
+
   expect(ctx.outputs).toStrictEqual([]);
+});
+
+test('it logs in again after a login that fails on its transport, with the token on stdin each time', async () => {
+  const ctx = setupTest();
+
+  ctx.setLogins(
+    { exitCode: 1, stderr: 'Error response from daemon: Get "https://ghcr.io/v2/": EOF\n' },
+    {},
+  );
+
+  const exitCode = await ctx.run(['files']);
+
+  expect(exitCode).toBe(0);
+
+  expect(ctx.stub.calls.map((call) => call.argv[1])).toStrictEqual([
+    'login',
+    'login',
+    'manifest',
+    'tag',
+    'push',
+    'inspect',
+  ]);
+
+  expect(ctx.stub.calls.slice(0, 2).map((call) => call.stdin)).toStrictEqual([
+    'dummy-token',
+    'dummy-token',
+  ]);
+});
+
+test('it reads the digest of a published tag again after a read that fails on its transport', async () => {
+  const ctx = setupTest();
+
+  ctx.setLookups({ stdout: '{"digest":"sha256:3333"}' });
+
+  ctx.setDigestReads(
+    { exitCode: 1, stderr: 'ERROR: Get "https://ghcr.io/v2/": EOF\n' },
+    { stdout: `${ctx.digest}\n` },
+  );
+
+  const ref = `ghcr.io/zgeoff/cloud-agent-image:${ctx.commit}`;
+
+  const exitCode = await ctx.run(['agent']);
+
+  expect(exitCode).toBe(0);
+
+  expect(ctx.stub.calls.map((call) => call.argv[1])).toStrictEqual([
+    'login',
+    'manifest',
+    'buildx',
+    'buildx',
+  ]);
+
+  expect(ctx.outputs).toStrictEqual([`image=${ref}@${ctx.digest}\n`]);
+});
+
+test('it pushes a missing tag whose own name holds a transport word', async () => {
+  const ctx = setupTest();
+
+  ctx.setVersions('GATEWAY_IMAGE_TAG=2.27.0-EOF\n');
+
+  ctx.setLookups({
+    exitCode: 1,
+    stderr: 'no such manifest: ghcr.io/zgeoff/atc-gateway:2.27.0-EOF\n',
+  });
+
+  const exitCode = await ctx.run(['gateway']);
+
+  expect(exitCode).toBe(0);
+
+  expect(ctx.stub.calls.map((call) => call.argv[1])).toStrictEqual([
+    'login',
+    'manifest',
+    'tag',
+    'push',
+    'inspect',
+  ]);
+
+  expect(ctx.clock.delays).toStrictEqual([]);
 });
 
 test.each([
