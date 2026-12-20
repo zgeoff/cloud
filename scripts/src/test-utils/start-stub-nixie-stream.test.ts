@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, jest, onTestFinished, test } from 'bun:test';
 import { startStubNixieStream } from './start-stub-nixie-stream.ts';
 
 test('it opens with an empty comment and writes each live event as a message event, a record with its sequence as the id, as oRPC 2.0.0-beta.52 does', async () => {
@@ -29,7 +29,13 @@ test('it opens with an empty comment and writes each live event as a message eve
   );
 });
 
-test('it sends an empty comment at each keepalive', async () => {
+test('it sends an empty comment at each keepalive until it closes', async () => {
+  jest.useFakeTimers();
+
+  onTestFinished(() => {
+    jest.useRealTimers();
+  });
+
   const stream = startStubNixieStream({
     keepaliveMs: 20,
     closeAfterMs: 110,
@@ -40,9 +46,11 @@ test('it sends an empty comment at each keepalive', async () => {
     stream.stop();
   });
 
+  jest.advanceTimersByTime(110);
+
   const text = await new Response(stream.body).text();
 
-  expect(text).toBeOneOf([': \n\n'.repeat(5), ': \n\n'.repeat(6)]);
+  expect(text).toBe(': \n\n'.repeat(6));
 });
 
 test('it ends the stream when the client aborts', async () => {
