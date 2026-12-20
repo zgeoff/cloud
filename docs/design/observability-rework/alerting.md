@@ -176,23 +176,27 @@ stopped, when boxxy has stopped filing, and when an item ended while its alert s
   A ported rule's answers are its row in [Port](./port.md). A new rule's pull request records them.
 - `defineRule` refuses a rule with an empty `firstStep` or `target`, a `for` over `15m`, a `for` of
   `0m` without `eventCount`, and an `agent` rule with no `repo`.
-- Every rule has a `promtool test rules` case that fires it and one that clears it. The cases test
-  the query, the threshold and the `for`. They don't test Grafana's no-data or error settings, so
-  step 2's pull request applies the rule groups to a local Grafana 13.2.3 and records that each rule
-  evaluates.
+- Every rule has a `promtool test rules` case that fires it and one that clears it, except
+  `Heartbeat`, which has only a firing case, and `PrometheusUnreachable`, which step 2's pull
+  request checks by hand against a local Grafana with Prometheus stopped. The cases test the query,
+  the threshold and the `for`. They don't test Grafana's no-data or error settings, so step 2's pull
+  request applies the rule groups to a local Grafana 13.2.3 and records that each rule evaluates.
 - Each rule lands in the step that creates its data: a rule over a textfile metric lands with the
   host change that writes it, and a probe rule lands with its probe.
-- Every scrape target, host timer and probe has a rule that fires on its missing data. Every other
-  rule sets `noData: 'ok'`, so a silent target raises one alert.
+- Every scrape target, host timer and probe has a rule that fires on its missing data. Each such
+  rule writes the absence into its query, such as an `absent()` branch or a stale timestamp, so
+  promtool can fire it, and also sets `noData: 'alerting'`. Every other rule sets `noData: 'ok'`, so
+  a silent target raises one alert.
 - `Heartbeat` fires always and is never silenced.
-- No Grafana contact point posts outside the cluster. The default notification policy points at a
-  contact point that delivers nowhere.
+- No Grafana contact point posts anywhere. The default notification policy points at one webhook
+  contact point, under a mute timing that covers every hour of every day, so Grafana never sends.
 - Every rule sets the execution error state to `KeepLast`, except `PrometheusUnreachable`, which
   alerts on its error. One dead datasource raises one alert.
-- Prometheus sets a sample limit on every scrape target, and `PrometheusScrapeSampleLimitHit` fires
-  when a target hits it.
-- The existing `PrometheusRule` objects, their tests and Alertmanager stay as they are until step 4
-  removes them.
+- Prometheus sets a sample limit on every scrape target, at twice the peak series count the builder
+  measures for it, and `PrometheusScrapeSampleLimitHit` fires when a target hits it.
+- The existing `PrometheusRule` objects, their tests, Alertmanager and the daemon input
+  `alertSeverity` stay as they are until step 4. Until then, the daemon rules in Grafana map
+  `critical` to `agent` and `warning` to `none`.
 - The source files nothing for an alert while `fired.live` holds a key under
   `alert/<alertname>/<fingerprint>/`, and nothing for an alert name while it holds 3 keys under
   `alert/<alertname>/`. boxxy passes `fired.live` to every source: the keys of that source's open
@@ -203,6 +207,12 @@ stopped, when boxxy has stopped filing, and when an item ended while its alert s
   that clears on its own files nothing.
 - The hq feed reads Grafana with a Viewer service account token, and the stu watcher reads with its
   own.
+- Grafana's `server.root_url` is its tailnet URL, so each alert's `generatorURL` opens from an imp
+  or the PC.
+- The source files an item whatever its `repo` holds. boxxy's triage already sends work in a repo it
+  doesn't manage to the owner.
+- Before Grafana evaluates rules in step 2, the builder measures its memory with the rule groups
+  applied to a local Grafana, and raises its 768Mi limit when the peak passes 80% of it.
 - Each Grafana silence carries a reason and a link, and ends within 31 days.
 
 ## The monthly review

@@ -59,10 +59,11 @@ because an auto-mode rule blocks the action until he does.
 4. **Cut over** (cloud). Switch off Alertmanager, the chart's default rules and the `PrometheusRule`
    objects. Replace every cloud Discord post that [Port](./port.md#senders) lists, with the host's
    textfile metrics and their rules, and retire the Cloudflare health-check Worker.
-5. **Alerts become boxxy items** (hq, then cloud, then stu). Release the hq alert feed plugin and
-   its source, wire it into cloud's boxxy install with a Grafana token, then drop the plain `agent`
-   branch from the watcher's filter. Build this step only once the owner settles the
-   [open question](#open-questions).
+5. **Alerts become boxxy items** (hq, **owner**, then cloud, then stu). Release the hq alert feed
+   plugin and its source. The owner runs the plugin's first npm publish, the one line the
+   `npm-publish` skill hands him, and CI publishes every later version. Then wire it into cloud's
+   boxxy install with a Grafana token, then remove the watcher's `agent` check. Build this step only
+   once the owner settles the [open question](#open-questions).
 6. **The monthly review and scheduled workflows** (hq). Add the review source, and widen red-main to
    every workflow that fails on `main` or on a schedule.
 7. **Bugsink in the cluster** (cloud, then hq). Deploy Bugsink, its public ingest route and its
