@@ -1,8 +1,16 @@
-import { expect, jest, onTestFinished, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { startStubNixieStream } from './start-stub-nixie-stream.ts';
 
+function setupTest() {
+  return { clock: createFakeClock() };
+}
+
 test('it opens with an empty comment and writes each live event as a message event, a record with its sequence as the id, as oRPC 2.0.0-beta.52 does', async () => {
+  const ctx = setupTest();
+
   const stream = startStubNixieStream({
+    clock: ctx.clock,
     keepaliveMs: null,
     closeAfterMs: null,
     signal: new AbortController().signal,
@@ -29,14 +37,65 @@ test('it opens with an empty comment and writes each live event as a message eve
   );
 });
 
-test('it sends an empty comment at each keepalive until it closes', async () => {
-  jest.useFakeTimers();
+test.each([
+  [19, 1],
+  [20, 2],
+  [39, 2],
+  [40, 3],
+])(
+  'it has sent %i ms after the open, with a keepalive every 20 ms, %i empty comments',
+  async (elapsedMs, comments) => {
+    const ctx = setupTest();
 
-  onTestFinished(() => {
-    jest.useRealTimers();
-  });
+    const stream = startStubNixieStream({
+      clock: ctx.clock,
+      keepaliveMs: 20,
+      closeAfterMs: null,
+      signal: new AbortController().signal,
+    });
+
+    onTestFinished(() => {
+      stream.stop();
+    });
+
+    ctx.clock.advance(elapsedMs);
+    stream.stop();
+
+    const text = await new Response(stream.body).text();
+
+    expect(text).toBe(': \n\n'.repeat(comments));
+  },
+);
+
+test('it restarts the keepalive wait at each event', async () => {
+  const ctx = setupTest();
 
   const stream = startStubNixieStream({
+    clock: ctx.clock,
+    keepaliveMs: 20,
+    closeAfterMs: null,
+    signal: new AbortController().signal,
+  });
+
+  onTestFinished(() => {
+    stream.stop();
+  });
+
+  ctx.clock.advance(10);
+  stream.sendOpened();
+  ctx.clock.advance(19);
+  stream.stop();
+
+  const text = await new Response(stream.body).text();
+
+  expect(text).toBe(': \n\nevent: message\ndata: {"json":{"kind":"opened"}}\n\n');
+});
+
+test('it closes the stream at its close time and sends no keepalive after it', async () => {
+  const ctx = setupTest();
+
+  const stream = startStubNixieStream({
+    clock: ctx.clock,
     keepaliveMs: 20,
     closeAfterMs: 110,
     signal: new AbortController().signal,
@@ -46,7 +105,7 @@ test('it sends an empty comment at each keepalive until it closes', async () => 
     stream.stop();
   });
 
-  jest.advanceTimersByTime(110);
+  ctx.clock.advance(200);
 
   const text = await new Response(stream.body).text();
 
@@ -54,9 +113,12 @@ test('it sends an empty comment at each keepalive until it closes', async () => 
 });
 
 test('it ends the stream when the client aborts', async () => {
+  const ctx = setupTest();
+
   const leaving = new AbortController();
 
   const stream = startStubNixieStream({
+    clock: ctx.clock,
     keepaliveMs: 20,
     closeAfterMs: null,
     signal: leaving.signal,
