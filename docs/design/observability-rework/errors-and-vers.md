@@ -134,7 +134,7 @@ resource also waits until the owner names its target, as its row says.
 | the GitHub secret `DISCORD_WEBHOOK_URL` of vers                     | GitHub     | the agent, through vers's infra program                 |
 | the 1Password items for Axiom, Bugsink and the two Discord webhooks | 1Password  | the owner                                               |
 | the stu watcher's Axiom check                                       | stu repo   | the agent                                               |
-| the Discord webhooks themselves                                     | Discord    | the owner                                               |
+| the Discord webhooks other than the backup channel's                | Discord    | the owner                                               |
 
 ## Designer's calls and assumptions
 

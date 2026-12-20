@@ -4,7 +4,8 @@ Grafana evaluates every alert rule, from one definition per rule in the infra pr
 pull the firing alerts from Grafana. The hq alert feed files each `agent` alert as a boxxy item. The
 stu watcher on the owner's PC sends Stu each `owner` alert, each alert-path alert, and each `agent`
 alert that has fired for over 6 hours. The watcher also checks from outside that Grafana is alive.
-An alert labelled `none` reaches nobody. Nothing posts to Discord.
+An alert labelled `none` reaches nobody. One Discord channel is the owner's backup for when Stu is
+offline, and it carries only `owner` alerts and `AlertUnclaimed`.
 
 ```mermaid
 flowchart LR
@@ -181,6 +182,23 @@ and when an item ended while its alert still fires. Grafana keeps its state hist
 annotations, so the `missed` check reads episodes from while the PC slept on its first run after the
 PC wakes.
 
+### The owner's backup channel
+
+One Grafana contact point posts to one Discord channel. It is the only contact point that delivers,
+and two notification policies route to it:
+
+| Policy matches               | Waits before the first post | Why                                                                   |
+| ---------------------------- | --------------------------- | --------------------------------------------------------------------- |
+| `acts="owner"`               | 30 minutes                  | Stu hears it within a minute through the watcher, and tells the owner |
+| `alertname="AlertUnclaimed"` | none                        | the rule already waited for an agent                                  |
+
+`AlertUnclaimed` fires, in the `alert-path` folder, for an `agent` alert that has fired for 30
+minutes with no agent holding it. Until step 5, an agent holds it once the watcher has delivered it
+to Stu, so the rule fires while the PC's atc daemon has been unreachable for those 30 minutes. From
+step 5, an agent holds it once the hq feed has logged an item for its alert name since it started.
+It also fires for an `alert-path` alert other than `Heartbeat` that fires while the PC's atc daemon
+is unreachable. No `agent`, `none` or `Heartbeat` alert posts to the channel on its own.
+
 ## Constraints
 
 - Every rule passes the five tests in the
@@ -203,9 +221,15 @@ PC wakes.
   promtool can fire it, and also sets `noData: 'alerting'`. Every other rule sets `noData: 'ok'`, so
   a silent target raises one alert.
 - `Heartbeat` fires always and is never silenced.
-- No Grafana contact point posts anywhere. Grafana refuses a mute timing on the default policy, so
-  one child policy matches every alert, stops there, and carries a mute timing that covers every
-  hour of every day. Its contact point is a webhook to an address nothing serves.
+- Only the owner's backup contact point posts, and only for the two policies in
+  [The owner's backup channel](#the-owners-backup-channel). Grafana refuses a mute timing on the
+  default policy, so a last child policy matches every other alert, stops there, and carries a mute
+  timing that covers every hour of every day. Its contact point is a webhook to an address nothing
+  serves.
+- The Discord webhook URL comes from the 1Password `cloud` vault as a Pulumi secret, and never
+  appears in the repo or a log.
+- The hq feed logs one line for each item it files, with the alert name, and the cluster's Alloy
+  counts it, so `AlertUnclaimed` can tell a held alert from an unheld one.
 - Every rule sets the execution error state to `KeepLast`, except `PrometheusUnreachable`, which
   alerts on its error. One dead datasource raises one alert.
 - Prometheus sets a sample limit on every scrape target, at twice the peak series count the builder
@@ -252,14 +276,15 @@ reads each count from one place, for the month:
 
 The agent on the item rewrites or deletes, in a cloud pull request, each rule that two reviews in a
 row found firing with nobody acting, and each rule whose silence was renewed. Keep what reaches the
-owner at 0 on a normal day and at most 2 a week.
+owner at 0 on a normal day and at most 2 a week, counting every post to the backup channel, which
+the review reads from Grafana's sent-notification counter for the Discord integration.
 
 ## Designer's calls and assumptions
 
-- **The feed pulls, and no contact point pushes.** boxxy's server serves only its RPC and MCP
-  routes, and a feed is the plugin shape hq already uses for red-main. A webhook relay would need
-  its own route, its own auth and its own dedupe, and a missed push is lost, where the next pull
-  finds the alert again.
+- **The feed pulls, and no contact point pushes to an agent.** boxxy's server serves only its RPC
+  and MCP routes, and a feed is the plugin shape hq already uses for red-main. A webhook relay would
+  need its own route, its own auth and its own dedupe, and a missed push is lost, where the next
+  pull finds the alert again.
 - **The rule definition lives in TypeScript, and the Prometheus rule file is generated from it.**
   The repo's promtool tests keep running against the same expressions, and a rule has one copy.
 - **Every rule reads Prometheus.** No rule reads Loki today: the sign-in events reach Prometheus as
@@ -272,6 +297,10 @@ owner at 0 on a normal day and at most 2 a week.
 - **Assumes Grafana keeps alert state history.** The `missed` check and the monthly review read it.
   The builder checks that `[unified_alerting.state_history]` is on with the annotations backend, and
   turns it on in the chart values when it isn't.
+- **Assumes Grafana 13 writes alert state to Prometheus.** `AlertUnclaimed` reads each `agent`
+  alert's state there, as `GRAFANA_ALERTS`. The builder checks the state history's Prometheus
+  backend before step 4. When it is missing, the `acts="agent"` policy routes to the backup channel
+  with a wait of 6 hours, and `AlertUnclaimed` covers only alert-path alerts.
 - **Assumes `@pulumiverse/grafana` 2.46.0 manages Grafana 13 rule groups, folders, contact points
   and notification policies.** The infra program already uses it for its provider. Before step 2,
   the builder applies one rule group to a local Grafana 13.2.3 and checks that a second preview
@@ -311,4 +340,5 @@ owner at 0 on a normal day and at most 2 a week.
 ## Out of scope
 
 - Paging the owner by phone. The owner hears through Stu.
-- Grafana's own notification grouping, repeat timing and templates. No contact point posts.
+- The backup channel's message template and repeat timing. The builder sets one post per alert and a
+  repeat of 24 hours.

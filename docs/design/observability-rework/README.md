@@ -31,6 +31,7 @@ flowchart LR
   watcher -->|"atc message"| stu[Stu]
   boxxy -->|"item waits on the owner"| stu
   stu --> owner[the owner]
+  grafana -->|"backup channel: owner and unclaimed alerts"| owner
 ```
 
 ## Parts
@@ -61,7 +62,8 @@ target, because an auto-mode rule blocks the action until he does.
    the `agent` ones in boxxy by hand.
 4. **Cut over** (cloud). Switch off Alertmanager, the chart's default rules and the `PrometheusRule`
    objects. Replace every cloud Discord post that [Port](./port.md#senders) lists, with the host's
-   textfile metrics and their rules, and retire the Cloudflare health-check Worker.
+   textfile metrics and their rules, and retire the Cloudflare health-check Worker. Add the owner's
+   backup channel and `AlertUnclaimed`. The owner creates the channel and its webhook.
 5. **Alerts become boxxy items** (hq, **owner**, then cloud, then stu). Release the hq alert feed
    plugin and its source. The owner runs the plugin's first npm publish, the one line the
    `npm-publish` skill hands him, and CI publishes every later version. Then wire it into cloud's
@@ -90,6 +92,10 @@ target, because an auto-mode rule blocks the action until he does.
 - **The owner is never the first to hear an alert.** Agents hear every alert first and get it fixed.
   Only what needs his decision, authority or hands reaches him, and the count of those stays near
   zero on a normal day.
+- **One Discord channel is the owner's backup for when Stu is offline.** It carries only `owner`
+  alerts and escalations of alerts that no agent picked up in time, as
+  [The owner's backup channel](./alerting.md#the-owners-backup-channel) says. Its posts count in the
+  owner's budget.
 - **vers moves all of its telemetry now.** Its errors go to the cluster's Bugsink, and its traces,
   logs and metrics to the cluster's stores through the telemetry ingest. Its seven Axiom monitors go
   through the same port as cloud's rules, and only the ones that pass become Grafana rules. Then its
@@ -110,8 +116,8 @@ target, because an auto-mode rule blocks the action until he does.
   Worker probes from outside too, but its only way to reach anyone is a Discord post. While the PC
   is off, nobody notices a dead VM, as [Accepted risks](./alerting.md#accepted-risks) records.
 - **Alerts reach agents by pull.** The hq feed and the stu watcher read Grafana's alert list,
-  filtered by labels. No contact point posts anywhere, and boxxy needs no inbound route. A silence
-  or an inhibition hides the alert from both readers, because the filter drops silenced and
+  filtered by labels. No contact point posts to an agent, and boxxy needs no inbound route. A
+  silence or an inhibition hides the alert from both readers, because the filter drops silenced and
   inhibited alerts.
 - **red-main files a bug for a held `Main` run.** The bug's agent reads the run, confirms the hold,
   and asks the owner through the item, so the owner still hears only through an agent.
