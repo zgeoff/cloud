@@ -55,7 +55,7 @@ type GrafanaRule = WatchedRule | AlertPathRule;
 interface WatchedRule extends RuleBase {
   folder: 'cluster' | 'host' | 'services' | 'security';
   acts: 'agent' | 'owner' | 'none';
-  repo: string; // the repo the fix goes in, as owner/name; the hq feed files the item there
+  repo?: string; // the repo the fix goes in, as owner/name; required when acts is 'agent'
 }
 
 interface AlertPathRule extends RuleBase {
@@ -66,7 +66,8 @@ interface RuleBase {
   name: string; // PascalCase, unique across every folder
   query: string; // PromQL over the Prometheus datasource
   threshold: { op: '>' | '<' | '==' | '!='; value: number }; // Grafana's threshold step
-  for: string; // '0m' to '15m'; '0m' only for an event count over a range window
+  for: string; // '0m' to '15m'; '0m' only with eventCount
+  eventCount?: true; // the query counts events over a range window, such as increase(x[5m]), and clears as it rolls
   noData: 'alerting' | 'ok'; // 'alerting' only on a rule that watches for missing data
   target: string; // the written target or declared schedule the threshold comes from
   summary: string; // the symptom, in one sentence
@@ -133,8 +134,6 @@ export const alertFiringSource = defineSource({
       fields: { repo: fired.payload.repo, acceptance: [alertAcceptance] },
     },
   ],
-  // returns [] when fired.live holds a key under alert/<alertname>/<fingerprint>/,
-  // or 3 keys under alert/<alertname>/
 });
 ```
 
@@ -157,23 +156,26 @@ The watcher in the stu repo keeps its shape: a timer once a minute, a stable key
 message when a fault opens and one when it clears, sent over the local atc daemon. Its checks become
 these, and the Axiom check goes with vers's teardown.
 
-| Check            | Kind              | Opens a fault when                                                                                                                                                                     |
-| ---------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `grafana`        | `alerts-grafana`  | an `alert-path` alert other than `Heartbeat` fires, an `acts="owner"` alert fires, or an `acts="agent"` alert has fired for over 6 hours; until step 5, any `acts="agent"` alert fires |
-| `heartbeat`      | `alerts-grafana`  | Grafana doesn't answer, or its list holds no firing `Heartbeat` alert                                                                                                                  |
-| `public-gateway` | `http`            | the atc gateway's public metadata route fails from the PC, through Cloudflare                                                                                                          |
-| `claude-quota`   | `quota-anthropic` | a Claude account slot passes its weekly limit, as today                                                                                                                                |
+| Check            | Kind              | Opens a fault when                                                                  |
+| ---------------- | ----------------- | ----------------------------------------------------------------------------------- |
+| `path`           | `alerts-grafana`  | an `alert-path` alert other than `Heartbeat` fires                                  |
+| `owner`          | `alerts-grafana`  | an `acts="owner"` alert fires                                                       |
+| `agent-backstop` | `alerts-grafana`  | an `acts="agent"` alert has fired for over 6 hours                                  |
+| `agent`          | `alerts-grafana`  | an `acts="agent"` alert fires; this check runs from step 3 and is removed in step 5 |
+| `heartbeat`      | `alerts-grafana`  | Grafana doesn't answer, or its list holds no firing `Heartbeat` alert               |
+| `public-gateway` | `http`            | the atc gateway's public metadata route fails from the PC, through Cloudflare       |
+| `claude-quota`   | `quota-anthropic` | a Claude account slot passes its weekly limit, as today                             |
 
-The 6-hour branch is the backstop for the hq feed. It reaches Stu when the feed has stopped, when
-boxxy has stopped filing, and when an item ended while its alert still fires.
+The `agent-backstop` check is the backstop for the hq feed. It reaches Stu when the feed has
+stopped, when boxxy has stopped filing, and when an item ended while its alert still fires.
 
 ## Constraints
 
 - Every rule passes the five tests in the
   [observability-design skill](https://github.com/zgeoff/skills/tree/main/skills/observability-design).
   A ported rule's answers are its row in [Port](./port.md). A new rule's pull request records them.
-- `defineRule` refuses a rule with an empty `firstStep` or `target`, a `for` over `15m`, and a `for`
-  of `0m` on a query with no range window.
+- `defineRule` refuses a rule with an empty `firstStep` or `target`, a `for` over `15m`, a `for` of
+  `0m` without `eventCount`, and an `agent` rule with no `repo`.
 - Every rule has a `promtool test rules` case that fires it and one that clears it. The cases test
   the query, the threshold and the `for`. They don't test Grafana's no-data or error settings, so
   step 2's pull request applies the rule groups to a local Grafana 13.2.3 and records that each rule
@@ -191,6 +193,12 @@ boxxy has stopped filing, and when an item ended while its alert still fires.
   when a target hits it.
 - The existing `PrometheusRule` objects, their tests and Alertmanager stay as they are until step 4
   removes them.
+- The source files nothing for an alert while `fired.live` holds a key under
+  `alert/<alertname>/<fingerprint>/`, and nothing for an alert name while it holds 3 keys under
+  `alert/<alertname>/`. boxxy passes `fired.live` to every source: the keys of that source's open
+  items.
+- The item's acceptance is that the fix is merged and deployed, and the alert has cleared in
+  Grafana. The agent ends the item only when both hold.
 - The hq feed files an alert only once it has fired for 2 minutes past its `startsAt`, so a flap
   that clears on its own files nothing.
 - The hq feed reads Grafana with a Viewer service account token, and the stu watcher reads with its
@@ -238,7 +246,7 @@ owner at 0 on a normal day and at most 2 a week.
 - **Assumes a boxxy agent can read Grafana's alert list.** The item tells the agent to check that
   the alert has cleared before it ends the item. The builder checks that an agent in an imp reaches
   Grafana through its Grafana MCP. When it can't, the item body tells the agent to end the item once
-  the fix deploys, and the watcher's 6-hour branch catches an alert that still fires.
+  the fix deploys, and the watcher's `agent-backstop` check catches an alert that still fires.
 
 ## Accepted risks
 

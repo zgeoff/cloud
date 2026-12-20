@@ -37,8 +37,9 @@ source files it.
 
 ```ts
 // hq plugins/alert-feed: the second event
-export const errorIssue = defineEvent({
-  name: 'errorIssue',
+export const errorIssue = {
+  kind: 'event',
+  name: 'error-issue',
   payload: z.object({
     project: z.string(), // the Bugsink project, such as 'vers-production'
     issueID: z.string(),
@@ -48,7 +49,7 @@ export const errorIssue = defineEvent({
     release: z.string().nullable(),
     url: z.string(), // the issue in Bugsink, over the tailnet
   }),
-});
+} as const;
 
 // hq deployment: the second source
 // key: `error/${project}/${issueID}/${seenAt}`, type 'bug', repo: the project's repo
@@ -63,7 +64,8 @@ export const errorIssue = defineEvent({
   as vers's, off the list, and their issues wait in Bugsink.
 - The public hostname serves only the two ingest paths. Every other path returns 404 at the tunnel.
 - Cloudflare rate-limits the public hostname to 60 requests a minute per client address, and
-  Bugsink's per-project quota caps what one DSN can send.
+  Bugsink's per-project quota caps what one DSN can send. `VolumeFillingUp` watches Bugsink's volume
+  like every other.
 - Each project's DSN reaches its app as a secret, never in a public file. The browser DSN is the one
   exception, because the browser has to hold it.
 

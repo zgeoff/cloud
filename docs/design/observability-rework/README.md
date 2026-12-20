@@ -25,7 +25,7 @@ flowchart LR
   grafana -->|"agent alerts"| feed[hq alert feed]
   feed --> boxxy[boxxy item]
   bugsink[Bugsink] -->|"new or regressed issue"| feed
-  grafana -->|"owner and alert-path alerts"| watcher[stu watcher on the PC]
+  grafana -->|"owner, alert-path and 6-hour agent alerts"| watcher[stu watcher on the PC]
   watcher -->|"atc message"| stu[Stu]
   boxxy -->|"item waits on the owner"| stu
   stu --> owner[the owner]
@@ -97,7 +97,8 @@ because an auto-mode rule blocks the action until he does.
 - **The stu watcher is the observer outside the cluster.** boxxy, Grafana and the atc gateway all
   run on the one VM, so nothing on it can report the VM's death. The watcher runs on the owner's PC,
   where Stu runs, and it reaches Stu over the local atc daemon while the VM is down. The Cloudflare
-  Worker probes from outside too, but its only way to reach anyone is a Discord post.
+  Worker probes from outside too, but its only way to reach anyone is a Discord post. While the PC
+  is off, nobody notices a dead VM, as [Accepted risks](./alerting.md#accepted-risks) records.
 - **Alerts reach agents by pull.** The hq feed and the stu watcher read Grafana's alert list,
   filtered by labels. No contact point posts anywhere, and boxxy needs no inbound route. A silence
   or an inhibition hides the alert from both readers, because the filter drops silenced and
