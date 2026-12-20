@@ -14,13 +14,14 @@ Follow this runbook to deploy, sign in to, upgrade, back up or restore the serve
 `deploy/boxxy/` is the install: a package with its own lockfile that runs `@boxxy/server` as a
 library, with the SQLite store at `/data/store.db`, the bundler, the built-in plug-ins
 `worker-process`, `github`, `reporter-jsonl` and `sink-jsonl`, and hq's plug-ins
-`@zgeoff/boxxy-atc`, `@zgeoff/boxxy-noslop`, `@zgeoff/boxxy-paths` and `@zgeoff/boxxy-pepys`. It
-refuses to start, naming each variable, when one it needs is missing, before it writes anything to
-the volume. The server accepts drafts, as well as versions that arrive through `versions.put`. Each
-version's evaluator, including a draft's, runs in a bubblewrap sandbox that the install passes to
-the server. In the sandbox, the evaluator has no network and sees only a fresh `/proc`, `/dev`, an
-empty `/tmp`, and read-only `/usr`, the Bun runtime and `/opt/boxxy`. Keep secrets out of those
-folders, because a draft can read every file the sandbox binds.
+`@zgeoff/boxxy-atc`, `@zgeoff/boxxy-noslop`, `@zgeoff/boxxy-paths` and `@zgeoff/boxxy-pepys`, plus
+`@zgeoff/boxxy-pepys-feed` when the stack has pepys. It refuses to start, naming each variable, when
+one it needs is missing, before it writes anything to the volume. The server accepts drafts, as well
+as versions that arrive through `versions.put`. Each version's evaluator, including a draft's, runs
+in a bubblewrap sandbox that the install passes to the server. In the sandbox, the evaluator has no
+network and sees only a fresh `/proc`, `/dev`, an empty `/tmp`, and read-only `/usr`, the Bun
+runtime and `/opt/boxxy`. Keep secrets out of those folders, because a draft can read every file the
+sandbox binds.
 
 While stack config `boxxy.publicDoor` is set, the install also serves the server's MCP tools on a
 public door at `https://boxxy.geoff.cloud/mcp`, for the owner's Claude Code and nixie. Every MCP
@@ -65,9 +66,9 @@ keeps hq's deployment live. When that put fails, the install logs
 
 The server refuses a version of hq's that names a repo the install lacks: the repos in stack config
 `boxxy.repos`. boxxy also merges its own pull requests in those repos. This repo is public, so never
-list a private repo there. The install has no agent of its own: every agent step of hq's runs
-through the atc plug-in, outside the pod, on the atc daemon's agents. Ship a change to the repo list
-or a plug-in package in this repo first.
+list a private repo there. The install runs no agent of hq's in the pod: every agent step of hq's
+runs through the atc plug-in, outside the pod, on the atc daemon's agents. Only noslop's review runs
+a model in the pod. Ship a change to the repo list or a plug-in package in this repo first.
 
 The `@zgeoff/boxxy-atc` plug-in runs hq's `atc-session` worker and its `atc-message` reporter. The
 worker refuses a session in a repo outside `boxxy.repos`, before it calls GitHub or atc. The server
@@ -281,8 +282,8 @@ clones the repo. When that clone fails, the daemon clones the repo with its host
 checkout. The agent's later GitHub requests go through its
 [broker grant](../architecture/network/identity-and-credentials.md#guest-grants).
 
-When a session on a private repo fails with `could not read Username for 'https://github.com'`, the
-host has no current token.
+When an atc session on a private repo outside `boxxy.repos` fails with
+`could not read Username for 'https://github.com'`, the host has no current token.
 [Check the daemon's GitHub token](./atc-gateway.md#check-the-daemons-github-token).
 
 ## Back up now

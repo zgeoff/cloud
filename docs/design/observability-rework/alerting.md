@@ -5,7 +5,8 @@ pull the firing alerts from Grafana. The hq alert feed files each `agent` alert 
 stu watcher on the owner's PC sends Stu each `owner` alert, each alert-path alert, and each `agent`
 alert that has fired for over 6 hours. The watcher also checks from outside that Grafana is alive.
 An alert labelled `none` reaches nobody. One Discord channel is the owner's backup for when Stu is
-offline, and it carries only `owner` alerts and `AlertUnclaimed`.
+offline, and it carries only `owner` alerts and `AlertUnclaimed`. Until step 5, the watcher also
+sends Stu a summary of each new `agent` alert. [The steps](./README.md#steps) give the build order.
 
 ```mermaid
 flowchart LR
@@ -100,13 +101,13 @@ so both readers get them with each alert. Grafana adds the folder as its own `gr
 
 ### Folders
 
-| Folder       | Holds                                                                                                        | Read by                           |
-| ------------ | ------------------------------------------------------------------------------------------------------------ | --------------------------------- |
-| `cluster`    | k3s workloads, CronJobs, volumes, certificates, scrape targets                                               | the reader its `acts` label names |
-| `host`       | the host timers, imp, the drift check, host switches                                                         | the reader its `acts` label names |
-| `services`   | nixie, boxxy's own work, pepys, atc, files, Bugsink, and project probes                                      | the reader its `acts` label names |
-| `security`   | the atc gateway's sign-in events                                                                             | the reader its `acts` label names |
-| `alert-path` | `Heartbeat`, `PrometheusUnhealthy`, `PrometheusUnreachable`, `BoxxyDown`, `AlertFeedStale`, `ErrorFeedStale` | the stu watcher                   |
+| Folder       | Holds                                                                                                                          | Read by                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| `cluster`    | k3s workloads, CronJobs, volumes, certificates, scrape targets                                                                 | the reader its `acts` label names |
+| `host`       | the host timers, imp, the drift check, host switches                                                                           | the reader its `acts` label names |
+| `services`   | nixie, boxxy's own work, pepys, atc, files, Bugsink, and project probes                                                        | the reader its `acts` label names |
+| `security`   | the atc gateway's sign-in events                                                                                               | the reader its `acts` label names |
+| `alert-path` | `Heartbeat`, `PrometheusUnhealthy`, `PrometheusUnreachable`, `BoxxyDown`, `AlertFeedStale`, `ErrorFeedStale`, `AlertUnclaimed` | the stu watcher                   |
 
 `alert-path` holds the rules whose fault stops an `agent` alert reaching boxxy, plus the heartbeat.
 Its rules carry no `acts` label, so the hq feed's filter never selects them, and an alert about a
@@ -303,7 +304,7 @@ is unreachable. No `agent`, `none` or `Heartbeat` alert posts to the channel on 
   or the PC.
 - `defineRule` refuses an `agent` rule whose `repo` is not one of the repos boxxy manages, listed in
   infra beside the rules and kept in step with hq's deployment. Label such a rule `owner`, so Stu
-  hears it first and the owner never does.
+  hears it first and tells the owner.
 - Before Grafana evaluates rules in step 2, the builder measures its memory with the rule groups
   applied to a local Grafana, and raises its 768Mi limit when the peak passes 80% of it.
 - Each Grafana silence carries a reason and a link, and ends within 31 days.

@@ -77,11 +77,11 @@ The boxxy server reaches the atc gateway as the `boxxy` service client, with a t
 atc daemon's principal `service:boxxy` limits it to the `geoffcloud` target. The owner sees every
 session it starts in atc.
 
-Each process step and each review runs as the server's own user in its pod, so any code there can
-read the server's variables through `/proc/1/environ`. A session that the atc plug-in starts runs on
-the atc daemon's host, outside the pod, and can't read them. Those variables hold the caller tokens,
-the keys of the boxxy, noslop and `zgeoff-agents` GitHub Apps, the atc service token and the Claude
-token.
+Each process step, which runs a script and no agent, and each noslop review run as the server's own
+user in its pod, so any code there can read the server's variables through `/proc/1/environ`. A
+session that the atc plug-in starts runs on the atc daemon's host, outside the pod, and can't read
+them. Those variables hold the caller tokens, the keys of the boxxy, noslop and `zgeoff-agents`
+GitHub Apps, the atc service token and the Claude token.
 
 The server mints its read-only GitHub token from the `zgeoff-agents` key, which can mint a token
 with every permission the App's installation holds, write included. So a process step or a review
@@ -161,9 +161,8 @@ so that atc's check before a session passes.
 
 Changing a role's permissions rebinds the role's secret, which revokes the secret from every imp.
 Both roles take their key from the `zgeoff-agents-github-app` 1Password item, and Pulumi passes the
-same item to the boxxy server. To replace the key, update that item in both `cloud` and
-`cloud-deploy`, as [Rotate stack credentials](../../runbooks/prod-apply.md#rotate-stack-credentials)
-says.
+same item to the boxxy server. To replace the key, update that item in `cloud-deploy`, as
+[Rotate stack credentials](../../runbooks/prod-apply.md#rotate-stack-credentials) says.
 
 Rotate a secret's value under the same binding to preserve existing grants. If you change where or
 how the broker sends a credential, you change the binding. When you explicitly rebind the secret,

@@ -115,7 +115,9 @@ docs/
 ## Host safety
 
 - Never write to `/dev/vdb` on the host directly. It holds the ZFS pool `tank`, which holds imp's
-  data. ZFS commands on `tank`, such as `zpool trim tank`, are fine.
+  data. ZFS commands on `tank`, such as `zpool trim tank`, are fine. The one exception is
+  [Recover the data disk](docs/runbooks/restore-geoff-cloud.md#recover-the-data-disk), which
+  recreates `tank` after the disk is lost.
 - The host's firewall is NixOS's table `inet nixos-fw`, plus `inet cloud_host`, which admits each
   host port in `packages/topology/exposure.json`, such as the atc daemon's port and the bridge
   relays. imp's module adds `inet imp-forward`, and k3s and netavark (Podman) add their own tables.
@@ -135,7 +137,9 @@ docs/
 - The `Main` run switches the host after each merge that changes a host input, as the next bullet
   says. Switch by hand only to clear a held switch, recover a failed one, or roll the host back.
   Switch by hand with `bun run ops:switch-host`, which runs `scripts/switch-geoffcloud.sh`, from a
-  clean checkout of `main`. The script builds a `git archive` snapshot of the commit with
+  clean checkout of `main`. The one exception is the rollback in
+  [the restore runbook](docs/runbooks/restore-geoff-cloud.md#3-roll-the-host-back-one-generation),
+  which runs as root on the host. The script builds a `git archive` snapshot of the commit with
   `nix build --no-link` in a `nixos/nix` container. Only after the build exits 0 does it copy that
   exact store path to the host and activate it. `--build-only` stops after the build.
 - The `switch-host` job of the `Main` workflow switches the host to the revision it applies, before
@@ -215,7 +219,8 @@ docs/
   1. `bun run drift` from a clean checkout of the `deployed/prod` tag.
   2. `bun run ops:preview -- --refresh` from a clean `main`, or from the held revision when you
      answer a held run. Expect only the reviewed changes.
-  3. `bun run ops:up -- --yes`.
+  3. `bun run ops:up -- --yes --refresh`, with the same resource selection and replacement flags as
+     the preview.
   4. `bun run drift` again.
   5. Move the tag.
 
