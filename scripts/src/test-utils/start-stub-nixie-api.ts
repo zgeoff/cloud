@@ -1,4 +1,5 @@
 import { onTestFinished } from 'bun:test';
+import { systemClock } from '@zgeoff/std';
 import { HttpResponse, http } from 'msw';
 import { findJSONField } from '../../find-json-field.ts';
 import { buildStubNixieRecord } from './build-stub-nixie-record.ts';
@@ -235,6 +236,7 @@ interface FollowCall {
 
 function startFollow(state: StubState, call: FollowCall): Response {
   const stream = startStubNixieStream({
+    clock: systemClock,
     keepaliveMs: state.options.keepaliveMs,
     closeAfterMs: state.options.closeAfterMs,
     signal: call.request.signal,

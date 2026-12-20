@@ -1,6 +1,10 @@
+import type { Clock } from '@zgeoff/std';
 import { buildStubNixieRecord } from './build-stub-nixie-record.ts';
 
 export interface StubStreamOptions {
+  // times the keepalives and the close
+  readonly clock: Clock;
+
   // how long the stream idles after its last event before it sends a keepalive, as oRPC does; null
   // sends only the one at the open
   readonly keepaliveMs: number | null;
@@ -22,18 +26,20 @@ export interface StubStream {
 
 interface StreamState {
   controller: ReadableStreamDefaultController<Uint8Array> | null;
-  readonly timers: ReturnType<typeof setTimeout>[];
+  readonly clock: Clock;
+  cancelClose: (() => void) | null;
   readonly keepaliveMs: number | null;
-  idleTimer: ReturnType<typeof setTimeout> | null;
+  cancelIdle: (() => void) | null;
   readonly encoder: TextEncoder;
 }
 
 export function startStubNixieStream(options: StubStreamOptions): StubStream {
   const state: StreamState = {
     controller: null,
-    timers: [],
+    clock: options.clock,
+    cancelClose: null,
     keepaliveMs: options.keepaliveMs,
-    idleTimer: null,
+    cancelIdle: null,
     encoder: new TextEncoder(),
   };
 
@@ -50,11 +56,9 @@ export function startStubNixieStream(options: StubStreamOptions): StubStream {
   });
 
   if (options.closeAfterMs !== null) {
-    state.timers.push(
-      setTimeout(() => {
-        stopStream(state);
-      }, options.closeAfterMs),
-    );
+    state.cancelClose = options.clock.schedule(() => {
+      stopStream(state);
+    }, options.closeAfterMs);
   }
 
   options.signal.addEventListener('abort', () => {
@@ -84,28 +88,19 @@ function sendText(state: StreamState, text: string): void {
   }
 
   state.controller.enqueue(state.encoder.encode(text));
-
-  if (state.idleTimer !== null) {
-    clearTimeout(state.idleTimer);
-  }
+  state.cancelIdle?.();
 
   // each event, a keepalive too, restarts the idle wait
   if (state.keepaliveMs !== null) {
-    state.idleTimer = setTimeout(() => {
+    state.cancelIdle = state.clock.schedule(() => {
       sendText(state, ': \n\n');
     }, state.keepaliveMs);
   }
 }
 
 function stopStream(state: StreamState): void {
-  for (const timer of state.timers) {
-    clearTimeout(timer);
-  }
-
-  if (state.idleTimer !== null) {
-    clearTimeout(state.idleTimer);
-  }
-
+  state.cancelClose?.();
+  state.cancelIdle?.();
   const open = state.controller;
 
   state.controller = null;

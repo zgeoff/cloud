@@ -1,4 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
+import { systemClock } from '@zgeoff/std';
 import { HttpResponse, delay, http } from 'msw';
 import { checkNixieStream } from './check-nixie-stream.ts';
 import { network } from './src/test-utils/network.ts';
@@ -276,6 +277,7 @@ test('it fails when late headers leave the open stream shorter than the hold', a
       await delay(200);
 
       const stream = startStubNixieStream({
+        clock: systemClock,
         keepaliveMs: 50,
         closeAfterMs: 300,
         signal: info.request.signal,
@@ -323,6 +325,7 @@ test('it fails when the stream never sends its opened event, and still revokes i
   network.use(
     http.post('https://nixie.test/rpc/live/follow', (info) => {
       const stream = startStubNixieStream({
+        clock: systemClock,
         keepaliveMs: 50,
         closeAfterMs: null,
         signal: info.request.signal,
