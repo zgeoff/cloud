@@ -67,31 +67,37 @@ test.each([
   },
 );
 
-test('it restarts the keepalive wait at each event', async () => {
-  const ctx = setupTest();
+test.each([
+  [19, ''],
+  [20, ': \n\n'],
+])(
+  'it restarts the keepalive wait at each event, so %i ms after an event it has sent %j',
+  async (afterEventMs, keepalive) => {
+    const ctx = setupTest();
 
-  const stream = startStubNixieStream({
-    clock: ctx.clock,
-    keepaliveMs: 20,
-    closeAfterMs: null,
-    signal: new AbortController().signal,
-  });
+    const stream = startStubNixieStream({
+      clock: ctx.clock,
+      keepaliveMs: 20,
+      closeAfterMs: null,
+      signal: new AbortController().signal,
+    });
 
-  onTestFinished(() => {
+    onTestFinished(() => {
+      stream.stop();
+    });
+
+    ctx.clock.advance(10);
+    stream.sendOpened();
+    ctx.clock.advance(afterEventMs);
     stream.stop();
-  });
 
-  ctx.clock.advance(10);
-  stream.sendOpened();
-  ctx.clock.advance(19);
-  stream.stop();
+    const text = await new Response(stream.body).text();
 
-  const text = await new Response(stream.body).text();
+    expect(text).toBe(`: \n\nevent: message\ndata: {"json":{"kind":"opened"}}\n\n${keepalive}`);
+  },
+);
 
-  expect(text).toBe(': \n\nevent: message\ndata: {"json":{"kind":"opened"}}\n\n');
-});
-
-test('it closes the stream at its close time and sends no keepalive after it', async () => {
+test('it closes the stream at its close time, with no timer left', () => {
   const ctx = setupTest();
 
   const stream = startStubNixieStream({
@@ -105,7 +111,26 @@ test('it closes the stream at its close time and sends no keepalive after it', a
     stream.stop();
   });
 
-  ctx.clock.advance(200);
+  ctx.clock.advance(110);
+
+  expect(ctx.clock.countPending()).toBe(0);
+});
+
+test('it sends the keepalives due before its close time, and then ends the body', async () => {
+  const ctx = setupTest();
+
+  const stream = startStubNixieStream({
+    clock: ctx.clock,
+    keepaliveMs: 20,
+    closeAfterMs: 110,
+    signal: new AbortController().signal,
+  });
+
+  onTestFinished(() => {
+    stream.stop();
+  });
+
+  ctx.clock.advance(110);
 
   const text = await new Response(stream.body).text();
 
