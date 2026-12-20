@@ -22,7 +22,7 @@ boxxy and the feed.
 ```mermaid
 flowchart LR
     sources[metrics, host timers, probes] --> prom[Prometheus]
-  ingest[OTLP ingest for outside projects] --> prom
+  ingest[OTLP ingest for outside projects] --> grafana
   prom --> grafana[Grafana alerting]
   grafana -->|"agent alerts"| feed[hq alert feed]
   feed --> boxxy[boxxy item]
@@ -70,14 +70,15 @@ target, because an auto-mode rule blocks the action until he does.
 6. **The monthly review and scheduled workflows** (hq). Add the review event and source, and widen
    red-main to every workflow that fails on `main` or on a schedule. Add the workflow path to
    red-main's break key, so two workflows that fail together file two items.
-7. **Bugsink in the cluster** (cloud, then hq). Deploy Bugsink, its public ingest route and its
-   backups, and add its feed to the hq plugin.
-8. **Telemetry ingest** (cloud). Deploy Tempo, turn on Prometheus's OTLP receiver, and add the
-   [telemetry ingest](./telemetry-ingest.md): the Alloy receivers, the tunnel routes and the ingest
-   rules.
-9. **vers onto the stack** (vers, cloud, **owner**). Point vers's errors at the cluster's Bugsink
-   and its telemetry at the ingest, port its Axiom monitors, add its probe rule, and remove its
-   Discord posts and its Axiom monitors, as [Errors and vers](./errors-and-vers.md#vers) says.
+7. **Bugsink in the cluster** (cloud, then hq). Create the `tank/ingest` dataset with its quota,
+   deploy Bugsink, its public ingest route and its backups, and add its feed to the hq plugin. The
+   dataset is a host input, so the `Main` run switches the host first.
+8. **Telemetry ingest** (cloud). Deploy alloy-ingest, prometheus-ingest, loki-ingest and Tempo, and
+   add the [telemetry ingest](./telemetry-ingest.md): the Alloy receivers, the tunnel routes and the
+   ingest rules.
+9. **vers onto the stack** (cloud, hq, vers, **owner**). Point vers's errors at the cluster's
+   Bugsink and its telemetry at the ingest, port its Axiom monitors, add its probe rule, and remove
+   its Discord posts and its Axiom monitors, as [Errors and vers](./errors-and-vers.md#vers) says.
 10. **Take down vers's observability** (**owner**). Remove each item in
     [Teardown](./errors-and-vers.md#teardown) once the owner names it.
 11. **Close out** (cloud). Rewrite the

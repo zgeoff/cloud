@@ -69,20 +69,22 @@ Delete every other chart alert. Each row gives the group, its alerts and the rea
 
 ## Rules added
 
-| Rule                    | Folder       | `acts`  | Fires when                                                                          |
-| ----------------------- | ------------ | ------- | ----------------------------------------------------------------------------------- |
-| `Heartbeat`             | `alert-path` | —       | always                                                                              |
-| `PrometheusUnreachable` | `alert-path` | —       | Grafana's query of Prometheus fails for 5 minutes                                   |
-| `BoxxyDown`             | `alert-path` | —       | boxxy's StatefulSet has had no ready replica for 5 minutes, from kube-state-metrics |
-| `HostDriftCheckStale`   | `host`       | `agent` | the scheduled drift check's last completed run is older than 1.5 times its interval |
-| `HostDriftFound`        | `host`       | `agent` | the last drift check found drift                                                    |
-| `HostDriftCheckFailed`  | `host`       | `agent` | the last drift check ended `check-failed`                                           |
-| `HostSwitchFailed`      | `host`       | `agent` | the host's last failed activation is newer than its last good one                   |
-| `ProdBehindMain`        | `host`       | `agent` | a commit on `main` that touches a Pulumi input has waited over 2 hours for an apply |
-| `BugsinkDown`           | `services`   | `agent` | Bugsink fails its probe for 5 minutes                                               |
-| `VersUnreachable`       | `services`   | `agent` | the probe of vers's public health route fails for 10 minutes                        |
-| `IngestSeriesHigh`      | `services`   | `agent` | one ingest project's series count passes its `metricSeries` limit                   |
-| `IngestRefusing`        | `services`   | `agent` | Alloy refuses over 1% of one project's requests for 15 minutes                      |
+| Rule                    | Folder       | `acts`  | Fires when                                                                                       |
+| ----------------------- | ------------ | ------- | ------------------------------------------------------------------------------------------------ |
+| `Heartbeat`             | `alert-path` | —       | always                                                                                           |
+| `PrometheusUnreachable` | `alert-path` | —       | Grafana's query of Prometheus fails for 5 minutes                                                |
+| `BoxxyDown`             | `alert-path` | —       | boxxy's StatefulSet has had no ready replica for 5 minutes, from kube-state-metrics              |
+| `AlertFeedStale`        | `alert-path` | —       | the cluster's Alloy has counted no poll line from the hq alert feed for 10 minutes               |
+| `ErrorFeedStale`        | `alert-path` | —       | the cluster's Alloy has counted no poll line from the error feed for 15 minutes; lands in step 7 |
+| `HostDriftCheckStale`   | `host`       | `agent` | the scheduled drift check's last completed run is older than 1.5 times its interval              |
+| `HostDriftFound`        | `host`       | `agent` | the last drift check found drift                                                                 |
+| `HostDriftCheckFailed`  | `host`       | `agent` | the last drift check ended `check-failed`                                                        |
+| `HostSwitchFailed`      | `host`       | `agent` | the host's last failed activation is newer than its last good one                                |
+| `ProdBehindMain`        | `host`       | `agent` | a commit on `main` that touches a Pulumi input has waited over 2 hours for an apply              |
+| `BugsinkDown`           | `services`   | `agent` | Bugsink fails its probe for 5 minutes                                                            |
+| `VersUnreachable`       | `services`   | `agent` | the probe of vers's public health route fails for 10 minutes                                     |
+| `IngestSeriesHigh`      | `services`   | `agent` | one ingest project's series count passes its `metricSeries` limit                                |
+| `IngestRefusing`        | `services`   | `agent` | Alloy refuses over 1% of one project's requests for 15 minutes                                   |
 
 The drift check and the switch's failure unit write their outcome and its time to node-exporter's
 textfile folder, as the other host timers do, in place of their Discord posts. The drift check
@@ -98,25 +100,31 @@ vers rules in step 9. Every other rule in this doc lands in step 2.
 ## vers's Axiom monitors
 
 Each monitor counted events in a 10-minute range every 5 minutes, and sent a Discord post. vers
-scales to zero, so five of them count log lines: a counter in a fresh process misses its first
-event. Their ports read Alloy's counts, which don't reset with the app. Each lands in the `services`
-folder with `acts: 'agent'` and `repo: 'zgeoff/vers'`, and passes the five tests: its first step is
-in the monitor's own description, it watches a failure a user feels, an agent fixes it in vers, its
-10-minute window clears on its own, and its window holds it to one alert per fault.
+scales to zero, so five of them count log lines: a counter in a fresh process loses its first event.
+Their ports read alloy-ingest's counts from the `ingest` datasource, with the event-count shape in
+[Telemetry ingest](./telemetry-ingest.md#a-project), over a 10-minute window. Each lands in the
+`services` folder with `acts: 'agent'` and `repo: 'zgeoff/vers'`. Each watches a failure a user
+feels, an agent fixes it in vers, its window clears on its own, and it raises one alert per fault.
 
-| Axiom monitor           | Verdict | The rule in Grafana                                                                                                                                                                                                |
-| ----------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| vers 5xx responses      | rewrite | `VersServerErrors`: `increase(traces_span_metrics_calls_total{project="vers", span_kind="SPAN_KIND_SERVER", status_code="STATUS_CODE_ERROR"}[10m]) > 0`. Target: vers serves no 5xx.                               |
-| vers slow requests      | rewrite | `VersSlowRequests`: a server span other than a `/health` probe took over 30 seconds in the last 10 minutes, from the span duration histogram's 30-second bucket. Target: every request finishes within 30 seconds. |
-| vers overdue requests   | keep    | `VersRequestOverdue`: `increase(log_lines_total{project="vers", counter="request-overdue"}[10m]) > 0`. It is the one signal for a request that never ends, because a span exports only when it ends.               |
-| vers replay poke failed | keep    | `VersReplayPokeFailed`, over the `replay-poke-failed` counter.                                                                                                                                                     |
-| vers replay parked      | keep    | `VersReplayParked`, over the `replay-parked` counter, one alert per park reason.                                                                                                                                   |
-| vers replay quarantined | keep    | `VersReplayQuarantined`, over the `replay-quarantined` counter. A quarantine halts its avatar's settlement.                                                                                                        |
-| vers activity refusals  | keep    | `VersActivityRefused`: at least 5 refusals for one reason in 10 minutes, over the `activity-refused` counter. One stale-head conflict stays under it.                                                              |
+| Axiom monitor           | Verdict | The rule in Grafana                                                                                                                                                                     | First step                                                                                  |
+| ----------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| vers 5xx responses      | rewrite | `VersServerErrors`: a server span with `http_response_status_code` 500 to 599 in the window. Target: vers serves no 5xx.                                                                | Open the failing span's trace in the vers Tempo datasource, and fix the handler it ends in. |
+| vers slow requests      | rewrite | `VersSlowRequests`: a server span other than a `/health` probe over 30 seconds in the window, from the duration histogram's 30-second bucket. Target: every request ends in 30 seconds. | Open the slow span's trace, and find the child span that took the time.                     |
+| vers overdue requests   | keep    | `VersRequestOverdue`, over the `request-overdue` counter. A span exports only when it ends, so this line is the one signal for a request that never ends.                               | Read the overdue line's logs by its trace ID, and find the call that never returned.        |
+| vers replay poke failed | keep    | `VersReplayPokeFailed`, over the `replay-poke-failed` counter.                                                                                                                          | Read service-activity's logs around the line, and check that service-replay answers.        |
+| vers replay parked      | keep    | `VersReplayParked`, over the `replay-parked` counter, one alert per `reason`.                                                                                                           | Read the park line's activity and reason, and resolve the sim version it names.             |
+| vers replay quarantined | keep    | `VersReplayQuarantined`, over the `replay-quarantined` counter.                                                                                                                         | Read the activity's replay attempts, and find why its divergence doesn't reproduce.         |
+| vers activity refusals  | keep    | `VersActivityRefused`: at least 5 refusals with one `code` and `reason` in the window. One stale-head conflict stays under it.                                                          | Read the refusals' device and code, and fix the client or the rule that refuses it.         |
 
-The counters' match texts are in the `vers` entry of the
-[telemetry ingest](./telemetry-ingest.md#a-project). When vers changes one of these log lines, its
-pull request changes the match in cloud too.
+A park or a quarantine keeps holding settlement after its alert clears. So the item for
+`VersReplayParked` or `VersReplayQuarantined` names the activity, and its acceptance is that the
+activity is settled or released, as well as that the fix is merged.
+
+Each counter's match is in the `vers` entry of the
+[telemetry ingest](./telemetry-ingest.md#a-project). vers's log writers already say that its alarms
+match their lines, so a vers pull request that rewords one changes the match in cloud too. Before
+the Axiom monitors go, the agent replays one sample line for each counter and each park reason, and
+a sample 5xx and slow span, and shows that each rule fires.
 
 ## Senders
 
@@ -128,7 +136,7 @@ pull request changes the match in cloud too.
 | the host's scheduled drift check                                | the textfile metric and the two host rules above                                                                                                                                                            |
 | the host switch's failure unit                                  | the textfile metric and `HostSwitchFailed`                                                                                                                                                                  |
 | the Cloudflare health-check Worker                              | retired in step 4; its R2 state is deleted only after the agent states the exact effect to Stu and Stu approves that statement; the stu watcher's `public-gateway` check probes the same route from outside |
-| vers's CI posts (main failed, infra held, retention failed)     | removed in step 9; red-main covers `main`, and step 6 widens it to scheduled workflows                                                                                                                      |
+| vers's CI posts (main failed, infra held, retention failed)     | removed in step 9, once a held infra apply fails its run as cloud's does; red-main covers `main`, and step 6 widens it to scheduled workflows                                                               |
 | vers's Axiom notifier                                           | removed in step 9 with the Axiom monitors, once each ported rule has shown it fires                                                                                                                         |
 | vers's Bugsink                                                  | replaced by the cluster's Bugsink, whose feed files bug items, as [Errors and vers](./errors-and-vers.md) says                                                                                              |
 

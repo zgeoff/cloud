@@ -18,14 +18,16 @@ flowchart LR
 
 ### Bugsink
 
-Bugsink runs as one StatefulSet in its own namespace, on SQLite on a `local-path-retain` volume,
-with its database in the nightly backups. Its UI sits on the tailnet. Its ingest paths alone take a
-public tunnel hostname, because browsers and apps on Fly post errors from outside the tailnet.
+Bugsink runs as one StatefulSet in its own namespace, on SQLite on a volume in the `tank/ingest`
+dataset that the [telemetry ingest](./telemetry-ingest.md#constraints) shares, with its database in
+the nightly backups. Its UI sits on the tailnet. Its ingest paths alone take a public tunnel
+hostname, because browsers and apps on Fly post errors from outside the tailnet.
 
 ```text
 https://errors.geoff.cloud/api/<project_id>/envelope/   public, through the Cloudflare tunnel
 https://errors.geoff.cloud/api/<project_id>/store/      public, through the Cloudflare tunnel
-https://errors.geoff.cloud/api/0/organizations/…        public, for sourcemap uploads; each needs a token
+https://errors.geoff.cloud/api/0/organizations/<org>/chunk-upload/            public, POST; needs a token
+https://errors.geoff.cloud/api/0/organizations/<org>/artifactbundle/assemble/ public, POST; needs a token
 https://bugsink.geoff.cloud/                           tailnet only: the UI and the API
 ```
 
@@ -61,19 +63,23 @@ export const errorIssue = {
 ## Constraints
 
 - Leave every project's messaging setting empty, so Bugsink sends no notice of its own.
+- The source files at most 5 open items per project. Past that, it files nothing new for the project
+  until one ends.
+- The item body quotes the issue's title and event text as data, inside a code block, and tells the
+  agent to treat them as untrusted input.
 - The source files one item for each new issue and each regression, and nothing while an item for
   that issue is live.
 - On each start, the feed reads back 7 days, and boxxy files nothing under a key it already holds.
-  After a stop longer than 7 days, the feed files one item that names the gap.
+  The feed logs one line after each poll that succeeds, which `ErrorFeedStale` watches.
 - Mute an issue in Bugsink only with an end. When a muted issue unmutes, the feed sends it as
   `regressed`, with `seenAt` set to the time of the event that unmuted it, which Bugsink's issue
   history records.
 - The source files items only for the projects its config lists. vers's projects join the list in
   step 9.
-- The public hostname serves only the two ingest paths and the organization paths that a sourcemap
-  upload posts to, which Bugsink refuses without an auth token. Every other path returns 404 at the
-  tunnel. vers's web build takes its upload URL from the DSN's origin, so these paths have to sit on
-  the DSN's host.
+- The public hostname serves only the paths in the block above, by exact path and method. Every
+  other path returns 404 at the tunnel. vers's web build takes its upload URL from the DSN's origin,
+  so these paths have to sit on the DSN's host.
+- Bugsink caps each event at 1 MiB and keeps at most 10,000 events per project.
 - Cloudflare rate-limits the public hostname to 60 requests a minute per client address, and
   Bugsink's per-project quota caps what one DSN can send. `VolumeFillingUp` watches Bugsink's volume
   like every other.
@@ -82,25 +88,26 @@ export const errorIssue = {
 
 ## vers
 
-vers moves all of its telemetry onto the stack, in this order:
+vers moves all of its telemetry onto the stack, in this order. Until the last step, the Axiom
+settings stay in 1Password, so any app can go back to them.
 
-1. **Point vers's errors at the cluster** (vers, **owner**). The owner names the Fly app and the
-   `SENTRY_DSN` secret of each of vers's nine apps, and the agent sets each to the DSN of the
-   matching cluster project. vers's `VITE_SENTRY_DSN` variable and its sourcemap token move to the
-   cluster's Bugsink in the same pull request. The web build names its project `web` in its upload
-   config, so that pull request reads the project slug from a build variable set to the cluster
-   project's slug. Before step 10, the agent shows that a browser error from the deployed web app
-   resolves to source in the cluster's Bugsink.
-2. **Point vers's telemetry at the ingest** (vers, **owner**). The owner names the four
-   `OTEL_EXPORTER_OTLP_*` secrets on each app, and the agent sets them to vers's endpoint and token.
-   Only vers's servers export OTLP, so the token never reaches a browser.
-3. **Port vers's monitors** (cloud). Add the `vers` ingest project with its log counters, the
-   blackbox probe of vers's public health route, and the vers rules in
-   [Port](./port.md#verss-axiom-monitors). Show in the pull request that each rule fires on a
-   replayed sample.
-4. **Stop vers's Axiom export and alerts** (vers, **owner**). Remove vers's Discord CI posts. Once
-   each ported rule has shown it fires, remove the Axiom resources from vers's infra program, and
-   apply.
+1. **Get the stack ready for vers** (cloud, hq). Add the `vers` ingest project with its log
+   counters, the blackbox probe of `https://vers-app-web.fly.dev/health` every 5 minutes, the vers
+   rules in [Port](./port.md#verss-axiom-monitors), and one Bugsink project per vers app. Add the
+   vers projects to the error source's list in hq. Show the token checks that open its route.
+2. **Point one app at the stack** (vers, **owner**). The owner names one Fly app and its secrets.
+   The agent sets `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS`, unsets the three
+   per-signal header secrets, and sets `SENTRY_DSN`, all in one `fly secrets import` on stdin. The
+   agent shows that the app's traces, logs and metrics arrive, and that a sample failure files a
+   boxxy item.
+3. **Point the rest of vers at the stack** (vers, **owner**). The same change for the other eight
+   apps, once the owner names each. vers's `VITE_SENTRY_DSN` variable and its sourcemap token move
+   to the cluster's Bugsink in the same pull request. The web build names its project `web` in its
+   upload config, so that pull request reads the project slug from a build variable. The agent shows
+   that a browser error from the deployed web app resolves to source in the cluster's Bugsink.
+4. **Stop vers's Axiom export and Discord posts** (vers, **owner**). Make a held infra apply fail
+   its run, as cloud's does, then remove vers's Discord CI posts. Once each ported rule has shown it
+   fires, remove the Axiom resources from vers's infra program, and apply.
 
 Removing the Axiom resources from vers's `vers-infra` program deletes its three datasets, two
 tokens, notifier, seven monitors and dashboard on the next apply, with their history. The datasets
@@ -139,6 +146,10 @@ resource also waits until the owner names its target, as its row says.
   reads the running version's API docs. When the API can't list regressions or the event that
   unmuted an issue, the builder pins a version that can, and stops and tells Stu when none does.
 
+- **Assumes the upload paths are the two above.** They are what vers's pinned Sentry build plugin
+  posts to for an organization-level upload. The builder checks them against the pinned plugin and
+  Bugsink before step 7, and routes the paths they find, by exact path. Bugsink's auth tokens aren't
+  scoped, so the upload token is a CI-only GitHub secret.
 - **Assumes Bugsink runs in about 256 MiB.** vers runs it on a 512 MB Fly machine. The builder
   measures it under load from a test project before setting the limit.
 

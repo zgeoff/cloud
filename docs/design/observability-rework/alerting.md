@@ -77,6 +77,7 @@ interface RuleBase {
   for: string; // '0m' to '15m'; '0m' only with eventCount
   eventCount?: true; // the query counts events over a range window, such as increase(x[5m]), and clears as it rolls
   noData: 'alerting' | 'ok'; // 'alerting' only on a rule that watches for missing data
+  datasource?: 'cluster' | 'ingest'; // the Prometheus the query reads; 'cluster' by default
   target: string; // the written target or declared schedule the threshold comes from
   summary: string; // the symptom, in one sentence
   firstStep: string; // what to do first; never empty
@@ -90,13 +91,13 @@ its own `grafana_folder` label.
 
 ### Folders
 
-| Folder       | Holds                                                                    | Read by                           |
-| ------------ | ------------------------------------------------------------------------ | --------------------------------- |
-| `cluster`    | k3s workloads, CronJobs, volumes, certificates, scrape targets           | the reader its `acts` label names |
-| `host`       | the host timers, imp, the drift check, host switches                     | the reader its `acts` label names |
-| `services`   | nixie, boxxy's own work, pepys, atc, files, Bugsink, and project probes  | the reader its `acts` label names |
-| `security`   | the atc gateway's sign-in events                                         | the reader its `acts` label names |
-| `alert-path` | `Heartbeat`, `PrometheusUnhealthy`, `PrometheusUnreachable`, `BoxxyDown` | the stu watcher                   |
+| Folder       | Holds                                                                                                        | Read by                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| `cluster`    | k3s workloads, CronJobs, volumes, certificates, scrape targets                                               | the reader its `acts` label names |
+| `host`       | the host timers, imp, the drift check, host switches                                                         | the reader its `acts` label names |
+| `services`   | nixie, boxxy's own work, pepys, atc, files, Bugsink, and project probes                                      | the reader its `acts` label names |
+| `security`   | the atc gateway's sign-in events                                                                             | the reader its `acts` label names |
+| `alert-path` | `Heartbeat`, `PrometheusUnhealthy`, `PrometheusUnreachable`, `BoxxyDown`, `AlertFeedStale`, `ErrorFeedStale` | the stu watcher                   |
 
 `alert-path` holds the rules whose fault stops an `agent` alert reaching boxxy, plus the heartbeat.
 Its rules carry no `acts` label, so the hq feed's filter never selects them, and an alert about a
@@ -220,6 +221,9 @@ PC wakes.
   `boxxy item list`, which shows no item keys.
 - The item's acceptance is that the fix is merged and deployed, and the alert has cleared in
   Grafana. The agent ends the item only when both hold.
+- The hq feed logs one line after each poll of Grafana that succeeds. The cluster's Alloy counts
+  that line from boxxy's pod logs, as it counts the atc sign-in lines, and `AlertFeedStale` fires
+  when it has counted none for 10 minutes.
 - The hq feed files an alert only once it has fired for 2 minutes past its `startsAt`, so a flap
   that clears on its own files nothing.
 - The hq feed reads Grafana with a Viewer service account token, and the stu watcher reads with its
@@ -294,9 +298,7 @@ owner at 0 on a normal day and at most 2 a week.
   Prometheus's `up` series and in boxxy's restart counts.
 - **A stopped watcher timer is silent.** The fault reaches Stu, who checks the timer's last run when
   a session starts and starts the timer again.
-- **A stalled hq feed misses an `agent` alert that clears within 6 hours.** The fault cleared on its
-  own, so nobody needed to act. The monthly review shows it as an episode with no item, and its
-  agent fixes the feed.
+
 - **A rule that fires on noise spends boxxy runs until the next review.** The source's limit of 3
   open items per alert name caps it, and the review deletes the rule.
 
