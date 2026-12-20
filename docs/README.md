@@ -50,6 +50,11 @@
 - Find
   [what health checks detect and where alerts go](./architecture/operations/health-and-alerts.md).
 
+## Design
+
+- Read the [observability rework](./design/observability-rework/README.md), which rebuilds alerting
+  so that agents hear every alert first.
+
 ## Reference
 
 - Look up [public routes and ports](./reference/exposure.md) in the table generated from the
