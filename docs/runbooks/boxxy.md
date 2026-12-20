@@ -187,9 +187,9 @@ above does, with `op://cloud/boxxy-lead-agent-token/credential` in `BOXXY_TOKEN`
 the environment only, never as an argument. The server names that caller `lead-agent`, and hq's
 flows apply its `answer`, `designed` and `goAhead` messages, as
 [who may steer an item](https://github.com/zgeoff/hq/blob/main/docs/architecture/flows.md#who-may-steer-an-item)
-says. Give such an agent this token, never a door grant: the server names a grant's caller after its
-client, and the flows skip those messages from every caller but `owner` and `lead-agent`. The token
-reaches every procedure but `boxxy auth`, as
+says. Give such an agent this token, never a door grant. hq's passkey middleware names a passkey
+grant's caller `owner`, so the agent's messages would read as the owner's own. The token reaches
+every procedure but `boxxy auth`, as
 [owner and service access](../architecture/network/identity-and-credentials.md#owner-and-service-access)
 says, so `boxxy item watch --awaiting`, `item send` and `item edit` all work with it.
 
