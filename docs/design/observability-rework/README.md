@@ -7,8 +7,9 @@ for each past commit. This design rebuilds alerting on the
 [observability-design](https://github.com/zgeoff/skills/tree/main/skills/observability-design)
 rules. Grafana evaluates every rule, and each rule carries an `acts` label for who acts on it. Every
 alert that reaches anyone reaches an agent first: boxxy for a fault an agent can fix, and Stu for
-one that needs the owner. Bugsink moves into the cluster as every project's error tracker, and vers
-moves onto this stack.
+one that needs the owner. Bugsink moves into the cluster as every project's error tracker. A public
+OTLP ingest takes traces, logs and metrics from any project outside the cluster, and vers moves all
+of its telemetry onto this stack through it.
 
 Four names recur. The hq alert feed is a new boxxy plugin in the hq repo that reads Grafana's firing
 alerts and files each as a boxxy item. red-main is hq's existing source that files a bug when a
@@ -20,7 +21,8 @@ boxxy and the feed.
 
 ```mermaid
 flowchart LR
-  sources[metrics, host timers, probes] --> prom[Prometheus]
+    sources[metrics, host timers, probes] --> prom[Prometheus]
+  ingest[OTLP ingest for outside projects] --> prom
   prom --> grafana[Grafana alerting]
   grafana -->|"agent alerts"| feed[hq alert feed]
   feed --> boxxy[boxxy item]
@@ -33,11 +35,12 @@ flowchart LR
 
 ## Parts
 
-| Doc                                     | Covers                                                                                                                                  |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| [Alerting](./alerting.md)               | the rule definition and its labels, Grafana alerting, the hq alert feed, the stu watcher's checks, the heartbeat and the monthly review |
-| [Port](./port.md)                       | the verdict on each rule and each sender that exists today, and the rules added                                                         |
-| [Errors and vers](./errors-and-vers.md) | Bugsink in the cluster, its feed into boxxy, and the move of vers with its teardown                                                     |
+| Doc                                       | Covers                                                                                                                                  |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| [Alerting](./alerting.md)                 | the rule definition and its labels, Grafana alerting, the hq alert feed, the stu watcher's checks, the heartbeat and the monthly review |
+| [Port](./port.md)                         | the verdict on each rule and each sender that exists today, and the rules added                                                         |
+| [Errors and vers](./errors-and-vers.md)   | Bugsink in the cluster, its feed into boxxy, and the move of vers with its teardown                                                     |
+| [Telemetry ingest](./telemetry-ingest.md) | the public OTLP endpoint, each project's token and limits, Tempo, and the span and log-line counts that rules read                      |
 
 ## Steps
 
@@ -69,12 +72,15 @@ target, because an auto-mode rule blocks the action until he does.
    red-main's break key, so two workflows that fail together file two items.
 7. **Bugsink in the cluster** (cloud, then hq). Deploy Bugsink, its public ingest route and its
    backups, and add its feed to the hq plugin.
-8. **vers onto the stack** (vers, cloud, **owner**). Point vers's error reporting at the cluster's
-   Bugsink, add the vers probe rule, stop the OTLP export, and remove vers's Discord posts and its
-   Axiom monitors.
-9. **Take down vers's observability** (**owner**). Remove each item in
-   [Teardown](./errors-and-vers.md#teardown) once the owner names it.
-10. **Close out** (cloud). Rewrite the
+8. **Telemetry ingest** (cloud). Deploy Tempo, turn on Prometheus's OTLP receiver, and add the
+   [telemetry ingest](./telemetry-ingest.md): the Alloy receivers, the tunnel routes and the ingest
+   rules.
+9. **vers onto the stack** (vers, cloud, **owner**). Point vers's errors at the cluster's Bugsink
+   and its telemetry at the ingest, port its Axiom monitors, add its probe rule, and remove its
+   Discord posts and its Axiom monitors, as [Errors and vers](./errors-and-vers.md#vers) says.
+10. **Take down vers's observability** (**owner**). Remove each item in
+    [Teardown](./errors-and-vers.md#teardown) once the owner names it.
+11. **Close out** (cloud). Rewrite the
     [health and alerts](../../architecture/operations/health-and-alerts.md) architecture doc, write
     the decision records, add the `project-observability-design` skill, and delete this design.
 
@@ -83,11 +89,12 @@ target, because an auto-mode rule blocks the action until he does.
 - **The owner is never the first to hear an alert.** Agents hear every alert first and get it fixed.
   Only what needs his decision, authority or hands reaches him, and the count of those stays near
   zero on a normal day.
-- **vers moves its errors and one probe, and nothing else, while it is paused.** vers's apps send
-  errors to the cluster's Bugsink, and one rule watches a probe of vers's public health route. Its
-  OTLP export stops, its logs stay in Fly's own log store, and its Axiom setup goes. Moving its
-  traces, logs and metrics waits until vers resumes. A push-based OTLP ingest is worth designing
-  only once a second project needs one.
+- **vers moves all of its telemetry now.** Its errors go to the cluster's Bugsink, and its traces,
+  logs and metrics to the cluster's stores through the telemetry ingest. Its seven Axiom monitors go
+  through the same port as cloud's rules, and only the ones that pass become Grafana rules. Then its
+  Axiom setup goes.
+- **The ingest serves any project.** Each project that runs outside the cluster pushes to it with
+  its own token, and adding one takes one cloud pull request.
 
 ## Designer's calls and assumptions
 

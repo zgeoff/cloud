@@ -164,26 +164,21 @@ The watcher in the stu repo keeps its shape: a timer once a minute, a stable key
 message when a fault opens and one when it clears, sent over the local atc daemon. Its checks become
 these, and the Axiom check goes with vers's teardown.
 
-| Check            | Kind              | Opens a fault when                                                                  |
-| ---------------- | ----------------- | ----------------------------------------------------------------------------------- |
-| `path`           | `alerts-grafana`  | an `alert-path` alert other than `Heartbeat` fires                                  |
-| `owner`          | `alerts-grafana`  | an `acts="owner"` alert fires                                                       |
-| `agent-backstop` | `alerts-grafana`  | an `acts="agent"` alert has fired for over 6 hours                                  |
-| `agent`          | `alerts-grafana`  | an `acts="agent"` alert fires; this check runs from step 3 and is removed in step 5 |
-| `heartbeat`      | `alerts-grafana`  | Grafana doesn't answer, or its list holds no firing `Heartbeat` alert               |
-| `public-gateway` | `http`            | the atc gateway's public metadata route fails from the PC, through Cloudflare       |
-| `claude-quota`   | `quota-anthropic` | a Claude account slot passes its weekly limit, as today                             |
-
-| `missed` | `alerts-grafana` | Grafana's state history since the watcher's last run holds an
-`owner` or `alert-path` episode that fired and cleared, such as one that passed while the PC
-slept | | `feed-progress` | `alerts-grafana` | an `acts="agent"` episode in the state history has
-fired for over 10 minutes, and `boxxy item list --type bug` holds no item whose title ends with its
-`[<alertname> <fingerprint>]` tag; runs from step 5 |
+| Check            | Kind              | Opens a fault when                                                                                                                                               |
+| ---------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`           | `alerts-grafana`  | an `alert-path` alert other than `Heartbeat` fires                                                                                                               |
+| `owner`          | `alerts-grafana`  | an `acts="owner"` alert fires                                                                                                                                    |
+| `agent-backstop` | `alerts-grafana`  | an `acts="agent"` alert has fired for over 6 hours                                                                                                               |
+| `agent`          | `alerts-grafana`  | an `acts="agent"` alert fires; this check runs from step 3 and is removed in step 5                                                                              |
+| `heartbeat`      | `alerts-grafana`  | Grafana doesn't answer, or its list holds no firing `Heartbeat` alert                                                                                            |
+| `public-gateway` | `http`            | the atc gateway's public metadata route fails from the PC, through Cloudflare                                                                                    |
+| `claude-quota`   | `quota-anthropic` | a Claude account slot passes its weekly limit, as today                                                                                                          |
+| `missed`         | `alerts-grafana`  | Grafana's state history since the watcher's last run holds an `owner` or `alert-path` episode that fired and cleared, such as one that passed while the PC slept |
 
 The `agent-backstop` check reaches Stu when the hq feed has stopped, when boxxy has stopped filing,
-and when an item ended while its alert still fires. The `feed-progress` check catches a stalled feed
-for an alert that clears within 6 hours. Grafana keeps its state history in its annotations, so the
-watcher reads episodes it missed on its first run after the PC wakes.
+and when an item ended while its alert still fires. Grafana keeps its state history in its
+annotations, so the `missed` check reads episodes from while the PC slept on its first run after the
+PC wakes.
 
 ## Constraints
 
@@ -221,8 +216,8 @@ watcher reads episodes it missed on its first run after the PC wakes.
   `alert/<alertname>/<fingerprint>/`, and nothing for an alert name while it holds 3 keys under
   `alert/<alertname>/`. boxxy passes `fired.live` to every source: the keys of that source's open
   items.
-- The item's title ends with `[<alertname> <fingerprint>]`, so the watcher matches an episode to its
-  item from `boxxy item list`, which shows no item keys.
+- The item's title starts with its alert name, so the monthly review counts each rule's items from
+  `boxxy item list`, which shows no item keys.
 - The item's acceptance is that the fix is merged and deployed, and the alert has cleared in
   Grafana. The agent ends the item only when both hold.
 - The hq feed files an alert only once it has fired for 2 minutes past its `startsAt`, so a flap
@@ -244,8 +239,8 @@ first of each month, from its own clock, and an hq source files one review item 
 reads each count from one place, for the month:
 
 - each rule that fired, from Grafana's state history;
-- the items each rule filed, from `boxxy item list --type bug` matched by the title tag; the agent
-  on the review item reads each one to count those that ended with no change;
+- the items each rule filed, from `boxxy item list --type bug` by the alert name that starts each
+  title; the agent on the review item reads each one to count those that ended with no change;
 - each silence, with its reason and end, from Grafana's silence API;
 - each `owner` and `alert-path` episode, from the state history, since every one reaches Stu;
 - each alert Stu brought the owner: the review item waits on a message to Stu, which answers from
@@ -270,9 +265,9 @@ owner at 0 on a normal day and at most 2 a week.
   compatible. Before building the feed, the builder silences a test alert and checks that the
   filtered call leaves it out. When it doesn't, the feed reads the silences too and drops each alert
   they match.
-- **Assumes Grafana keeps alert state history.** The `missed` and `feed-progress` checks and the
-  monthly review read it. The builder checks that `[unified_alerting.state_history]` is on with the
-  annotations backend, and turns it on in the chart values when it isn't.
+- **Assumes Grafana keeps alert state history.** The `missed` check and the monthly review read it.
+  The builder checks that `[unified_alerting.state_history]` is on with the annotations backend, and
+  turns it on in the chart values when it isn't.
 - **Assumes `@pulumiverse/grafana` 2.46.0 manages Grafana 13 rule groups, folders, contact points
   and notification policies.** The infra program already uses it for its provider. Before step 2,
   the builder applies one rule group to a local Grafana 13.2.3 and checks that a second preview
@@ -299,6 +294,9 @@ owner at 0 on a normal day and at most 2 a week.
   Prometheus's `up` series and in boxxy's restart counts.
 - **A stopped watcher timer is silent.** The fault reaches Stu, who checks the timer's last run when
   a session starts and starts the timer again.
+- **A stalled hq feed misses an `agent` alert that clears within 6 hours.** The fault cleared on its
+  own, so nobody needed to act. The monthly review shows it as an episode with no item, and its
+  agent fixes the feed.
 - **A rule that fires on noise spends boxxy runs until the next review.** The source's limit of 3
   open items per alert name caps it, and the review deletes the rule.
 
