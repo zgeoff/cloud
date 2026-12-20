@@ -78,7 +78,6 @@ interface RuleBase {
   for: string; // '0m' to '15m'; '0m' only with eventCount
   eventCount?: true; // the query counts events over a range window, such as increase(x[5m]), and clears as it rolls
   noData: 'alerting' | 'ok'; // 'alerting' only on a rule that watches for missing data
-  datasource?: 'cluster' | 'ingest'; // the Prometheus the query reads; 'cluster' by default
   target: string; // the written target or declared schedule the threshold comes from
   summary: string; // the symptom, in one sentence
   firstStep: string; // what to do first; never empty

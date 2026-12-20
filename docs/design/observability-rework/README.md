@@ -7,9 +7,10 @@ for each past commit. This design rebuilds alerting on the
 [observability-design](https://github.com/zgeoff/skills/tree/main/skills/observability-design)
 rules. Grafana evaluates every rule, and each rule carries an `acts` label for who acts on it. Every
 alert that reaches anyone reaches an agent first: boxxy for a fault an agent can fix, and Stu for
-one that needs the owner. Bugsink moves into the cluster as every project's error tracker. A public
-OTLP ingest takes traces, logs and metrics from any project outside the cluster, and vers moves all
-of its telemetry onto this stack through it.
+one that needs the owner. Bugsink moves into the cluster as every project's error tracker. Any
+project, in the cluster or outside it, sends traces, logs and metrics into the cluster's one
+Prometheus and Loki, plus Tempo, through one Alloy that checks each project's token and limits. vers
+moves all of its telemetry onto this stack that way.
 
 Four names recur. The hq alert feed is a new boxxy plugin in the hq repo that reads Grafana's firing
 alerts and files each as a boxxy item. red-main is hq's existing source that files a bug when a
@@ -22,7 +23,7 @@ boxxy and the feed.
 ```mermaid
 flowchart LR
     sources[metrics, host timers, probes] --> prom[Prometheus]
-  ingest[OTLP ingest for outside projects] --> grafana
+  ingest[OTLP ingest through Alloy] --> grafana
   prom --> grafana[Grafana alerting]
   grafana -->|"agent alerts"| feed[hq alert feed]
   feed --> boxxy[boxxy item]
@@ -41,7 +42,7 @@ flowchart LR
 | [Alerting](./alerting.md)                 | the rule definition and its labels, Grafana alerting, the hq alert feed, the stu watcher's checks, the heartbeat and the monthly review |
 | [Port](./port.md)                         | the verdict on each rule and each sender that exists today, and the rules added                                                         |
 | [Errors and vers](./errors-and-vers.md)   | Bugsink in the cluster, its feed into boxxy, and the move of vers with its teardown                                                     |
-| [Telemetry ingest](./telemetry-ingest.md) | the public OTLP endpoint, each project's token and limits, Tempo, and the span and log-line counts that rules read                      |
+| [Telemetry ingest](./telemetry-ingest.md) | the OTLP endpoint, each project's token and limits, Tempo, and the span and log-line counts that rules read                             |
 
 ## Steps
 
@@ -74,9 +75,10 @@ target, because an auto-mode rule blocks the action until he does.
 7. **Bugsink in the cluster** (cloud, then hq). Create the `tank/ingest` dataset with its quota,
    deploy Bugsink, its public ingest route and its backups, and add its feed to the hq plugin. The
    dataset is a host input, so the `Main` run switches the host first.
-8. **Telemetry ingest** (cloud). Deploy alloy-ingest, prometheus-ingest, loki-ingest and Tempo, and
-   add the [telemetry ingest](./telemetry-ingest.md): the Alloy receivers, the tunnel routes and the
-   ingest rules.
+8. **Telemetry ingest** (cloud). Deploy alloy-ingest and Tempo, turn on Loki's tenants and
+   Prometheus's remote-write receiver, and add the [telemetry ingest](./telemetry-ingest.md): the
+   Alloy receivers, the tunnel routes and the ingest rules. The cluster's own logs keep their
+   tenant, so their history stays readable.
 9. **vers onto the stack** (cloud, hq, vers, **owner**). Point vers's errors at the cluster's
    Bugsink and its telemetry at the ingest, port its Axiom monitors, add its probe rule, and remove
    its Discord posts and its Axiom monitors, as [Errors and vers](./errors-and-vers.md#vers) says.
@@ -106,8 +108,13 @@ target, because an auto-mode rule blocks the action until he does.
 - **boxxy's agents fix through code, and get no cluster access.** A fix that only a runtime action
   makes, such as deleting a dead job or restarting a pod, goes to Stu, whose ops agent does it.
 - **Tempo stores the traces.**
-- **The ingest serves any project.** Each project that runs outside the cluster pushes to it with
+- **The ingest serves any project.** Each project, in the cluster or outside it, pushes to it with
   its own token, and adding one takes one cloud pull request.
+- **The ingest shares cloud's one stack.** Pushed telemetry lands in the cluster's Prometheus and
+  Loki, plus Tempo, and alloy-ingest is the only way in. Each project has one revocable token, a
+  rate limit, a series cap and a Loki ingestion limit. The stu watcher stays the backstop when
+  cluster monitoring dies. A separate stack stays possible when a project pushes real volume, as
+  [Telemetry ingest](./telemetry-ingest.md#alternatives-the-owner-turned-down) says.
 
 ## Designer's calls and assumptions
 
@@ -127,11 +134,3 @@ target, because an auto-mode rule blocks the action until he does.
   inhibited alerts.
 - **red-main files a bug for a held `Main` run.** The bug's agent reads the run, confirms the hold,
   and asks the owner through the item, so the owner still hears only through an agent.
-
-## Open questions
-
-- **For the owner: does the telemetry ingest run on its own stack?** The lean is yes: its own Alloy,
-  Prometheus, Loki and Tempo, on `tank/ingest`, so a flood from outside can't stop the cluster's own
-  alerts, at a cost of up to 1.75 GiB of memory. The other way, the ingest writes into the cluster's
-  Prometheus and Loki, and saves about 1 GiB. Until he decides, the design builds the separate
-  stack, and step 8 waits.

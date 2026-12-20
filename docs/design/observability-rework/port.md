@@ -102,7 +102,7 @@ vers rules in step 9. Every other rule in this doc lands in step 2.
 
 Each monitor counted events in a 10-minute range every 5 minutes, and sent a Discord post. vers
 scales to zero, so five of them count log lines: a counter in a fresh process loses its first event.
-Their ports read alloy-ingest's counts from the `ingest` datasource, with the event-count shape in
+Their ports read alloy-ingest's counts from the cluster's Prometheus, with the event-count shape in
 [Telemetry ingest](./telemetry-ingest.md#a-project), over a 10-minute window. Each lands in the
 `services` folder with `acts: 'agent'` and `repo: 'zgeoff/vers'`. Each watches a failure a user
 feels, an agent fixes it in vers, its window clears on its own, and it raises one alert per fault.
