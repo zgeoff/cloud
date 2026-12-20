@@ -66,6 +66,7 @@ type IngestProject = {
     traceBytesPerSecond: number;
     metricSeries: number;
   };
+  acceptMetrics?: false; // drops the project's metrics at alloy-ingest; its logs and traces still land
   logCounters: LogCounter[];
 };
 
@@ -79,9 +80,11 @@ type LogCounter = {
 };
 ```
 
-Rules over these counts are built with the event-count shape that the atc sign-in rules already use,
-which counts a series that first appears inside the window, and one from an Alloy that restarted in
-it, as a whole. A plain `increase()` misses the first event of a new series.
+Each counter keeps its series for 24 hours after its last line, so an idle counter never expires and
+comes back inside a rule's window. Rules over these counts are built with the event-count shape that
+the atc sign-in rules already use, which counts a series that first appears inside the window, and
+one from an Alloy that restarted in it, as a whole. A plain `increase()` misses the first event of a
+new series.
 
 ### The endpoint
 
@@ -99,13 +102,13 @@ A project sets `OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp.geoff.cloud/<project>` 
 
 ### What lands where
 
-| Signal          | Store             | Labels it carries                                                                                                                         | Kept for |
-| --------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| metrics         | prometheus-ingest | `project`, `service_name`, `deployment_environment`, and the metric's own                                                                 | 30 days  |
-| logs            | loki-ingest       | tenant `<project>`; `service_name`, `deployment_environment`, `level`                                                                     | 14 days  |
-| traces          | Tempo             | tenant `<project>`; the span's resource attributes                                                                                        | 14 days  |
-| span counts     | prometheus-ingest | `traces_span_metrics_calls_total` and `_duration_seconds`, by `project`, service, span name, kind, status and `http_response_status_code` | 30 days  |
-| log-line counts | prometheus-ingest | `log_lines_total{project, service_name, counter}`, plus each counter's labels                                                             | 30 days  |
+| Signal          | Store             | Labels it carries                                                                                                                                                                                                                        | Kept for |
+| --------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| metrics         | prometheus-ingest | `project`, `service_name`, `deployment_environment`, and the metric's own                                                                                                                                                                | 30 days  |
+| logs            | loki-ingest       | tenant `<project>`; `service_name`, `deployment_environment`, `level`                                                                                                                                                                    | 14 days  |
+| traces          | Tempo             | tenant `<project>`; the span's resource attributes                                                                                                                                                                                       | 14 days  |
+| span counts     | prometheus-ingest | `traces_span_metrics_calls_total` and `_duration_seconds`, by `project`, service, span name, kind, status and `http_status_code`, read from `http.response.status_code` or, when a span has only the older attribute, `http.status_code` | 30 days  |
+| log-line counts | prometheus-ingest | `log_lines_total{project, service_name, counter}`, plus each counter's labels                                                                                                                                                            | 30 days  |
 
 Grafana has one prometheus-ingest datasource, and one Loki and one Tempo datasource per project,
 each of which sends the project's tenant header. A trace links to its logs in the same project's
@@ -127,13 +130,14 @@ Loki datasource, by trace ID.
   included, carries exactly the receiver's project.
 - Alloy writes each project's logs and traces under its own tenant, with the `X-Scope-OrgID` header
   set from the receiver. loki-ingest and Tempo run with auth on, so a query sees one tenant.
-- alloy-ingest refuses a request body over `requestBytes`, and runs a memory limiter that refuses
-  work with 429 before the pod reaches its memory limit. loki-ingest enforces each tenant's
+- alloy-ingest refuses a request body over `requestBytes`, closes a request that takes more than 10
+  seconds to read, takes at most 32 requests at once per receiver, and runs a memory limiter that
+  refuses work with 429 before the pod reaches its memory limit. loki-ingest enforces each tenant's
   `logBytesPerSecond`, and Tempo each tenant's `traceBytesPerSecond` and a 5 MiB limit per trace.
 - Cloudflare's rate limit on `otlp.geoff.cloud` is an edge throttle, counted per Cloudflare
   location. The limits behind it hold without it.
 - Every ingest store, and Bugsink, writes to a `local-path` StorageClass on the ZFS dataset
-  `tank/ingest`, which has a quota of 30 GiB. A full dataset stops only those stores.
+  `tank/ingest`, which has a quota of 20 GiB. A full dataset stops only those stores.
 - Each ingest pod sets a memory limit at twice its peak under the replayed sample, and none of them
   shares a pod with the cluster's own monitoring.
 - `IngestSeriesHigh` fires, `acts: 'agent'`, when a recording rule in prometheus-ingest counts more
@@ -179,8 +183,11 @@ Loki datasource, by trace ID.
   `IngestSeriesHigh` or from data that doesn't match the app, and Pulumi replaces the token in one
   apply. The false data stays until it ages out.
 - **One project can use up prometheus-ingest's memory and series for every project.** Prometheus has
-  no per-project limit. It reaches the other pushing projects' metrics, and `IngestSeriesHigh` tells
-  the agent which project, which lowers its limit.
+  no per-project limit. It reaches the other pushing projects' metrics. When prometheus-ingest
+  stops, the cluster's `WorkloadUnavailable` fires, and the agent finds the sender from
+  alloy-ingest's accepted data points per receiver, which the cluster's Prometheus scrapes. It sets
+  `acceptMetrics: false` on that project's entry, so alloy-ingest drops its metrics until the sender
+  is fixed.
 - **Traces and logs older than 14 days are gone.** An agent who needs one older reads the span and
   log counts, which prometheus-ingest keeps for 30 days.
 
