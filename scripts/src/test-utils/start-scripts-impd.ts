@@ -1,5 +1,6 @@
 import { onTestFinished } from 'bun:test';
-import type { startTestImpd as StartTestImpd, TestImpd } from '@impz/testing';
+import type { TestImpd } from '@impz/testing';
+import { startTestImpd } from '@impz/testing';
 import { z } from 'zod';
 
 export interface ScriptsImpd {
@@ -27,11 +28,12 @@ interface SharedImpd {
 const shared: { impd: SharedImpd | undefined } = { impd: undefined };
 
 // the preload starts the impd before each file's tests; the preload imports this file, so the
-// package loads there
+// package loads with the preload, outside the start hook's time limit
 export async function startSharedScriptsImpd(): Promise<void> {
-  const testing = await import('@impz/testing');
+  const impd = await startTestImpd();
+  const minted = await impd.client.tokens.create({ name: 'scripts-test', scope: 'manage' });
 
-  shared.impd = await startSharedImpd(testing.startTestImpd);
+  shared.impd = { impd, token: minted.secret };
 }
 
 export function startScriptsImpd(): ScriptsImpd {
@@ -73,13 +75,6 @@ export async function stopScriptsImpd(): Promise<void> {
   shared.impd = undefined;
 
   await started?.impd.stop();
-}
-
-async function startSharedImpd(startTestImpd: typeof StartTestImpd): Promise<SharedImpd> {
-  const impd = await startTestImpd();
-  const minted = await impd.client.tokens.create({ name: 'scripts-test', scope: 'manage' });
-
-  return { impd, token: minted.secret };
 }
 
 const addInputSchema = z.object({ name: z.string(), ref: z.string() });

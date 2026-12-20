@@ -1,6 +1,7 @@
 import { onTestFinished } from 'bun:test';
 import { createImpClient } from '@impz/client';
-import type { startTestImpd as StartTestImpd, TestImpd } from '@impz/testing';
+import type { TestImpd } from '@impz/testing';
+import { startTestImpd } from '@impz/testing';
 import { z } from 'zod';
 
 interface PreviewImpSeed {
@@ -53,11 +54,9 @@ interface SharedImpd {
 const shared: { impd: SharedImpd | undefined } = { impd: undefined };
 
 // the preload starts the impd before each file's tests; the preload imports this file, so the
-// package loads there
+// package loads with the preload, outside the start hook's time limit
 export async function startSharedPreviewImpd(): Promise<void> {
-  const testing = await import('@impz/testing');
-
-  shared.impd = await startSharedImpd(testing.startTestImpd);
+  shared.impd = await startSharedImpd();
 }
 
 export function startPreviewImpd(): PreviewImpd {
@@ -166,7 +165,7 @@ export async function stopPreviewImpd(): Promise<void> {
 
 const images = ['base', 'pv-base'];
 
-async function startSharedImpd(startTestImpd: typeof StartTestImpd): Promise<SharedImpd> {
+async function startSharedImpd(): Promise<SharedImpd> {
   const impd = await startTestImpd({ features: { execRequire: true } });
 
   for (const image of images) {
