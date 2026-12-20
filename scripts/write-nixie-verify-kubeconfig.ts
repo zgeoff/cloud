@@ -14,7 +14,7 @@ export interface WriteNixieVerifyKubeconfigOptions {
   readonly printErr: (text: string) => void;
 }
 
-const adminReference = 'op://cloud/k3s-kubeconfig/kubeconfig.yaml';
+const adminReference = 'op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml';
 const vault = 'nixie';
 const item = 'nixie-prod-kubeconfig';
 const fileName = 'kubeconfig.yaml';

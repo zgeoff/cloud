@@ -46,7 +46,6 @@
     "test:nixie-config": "bash scripts/run-bats.sh nixie-config",
     "login:ghcr": "bun scripts/login-ghcr.ts",
     "test:nixos": "bash scripts/run-nixos-checks.sh",
-    "ci:write-deploy-env": "bash scripts/write-deploy-env.sh",
     "ci:check-prod-plan": "bun scripts/check-prod-plan.ts",
     "test:files-image": "bash images/files/run-image-tests.sh",
     "test:pepys-image": "bash images/pepys/run-image-tests.sh",

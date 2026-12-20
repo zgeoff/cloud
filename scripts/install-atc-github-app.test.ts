@@ -34,7 +34,7 @@ async function setupTest(config: SetupConfig) {
 
 test('it sends the App file built from the 1Password item on stdin after the host script, and prints the host lines', async () => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: { 'zgeoff-agents-github-app': 'fixture-field' } } },
+    op: { vaults: { 'cloud-deploy': { 'zgeoff-agents-github-app': 'fixture-field' } } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({ files: {} }),
   });
@@ -50,9 +50,9 @@ test('it sends the App file built from the 1Password item on stdin after the hos
   });
 
   expect(tools.calls.map((call) => [call.argv.join(' '), call.stdin])).toStrictEqual([
-    ['op read --no-newline op://cloud/zgeoff-agents-github-app/client_id', ''],
-    ['op read --no-newline op://cloud/zgeoff-agents-github-app/installation_id', ''],
-    ['op read --no-newline op://cloud/zgeoff-agents-github-app/private_key', ''],
+    ['op read --no-newline op://cloud-deploy/zgeoff-agents-github-app/client_id', ''],
+    ['op read --no-newline op://cloud-deploy/zgeoff-agents-github-app/installation_id', ''],
+    ['op read --no-newline op://cloud-deploy/zgeoff-agents-github-app/private_key', ''],
     [
       "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'bash' '-s' '--' '/var/lib/atc-daemon-secrets' '/run/atc-github-token'",
       `${ctx.appScript}${appFile}\n`,
@@ -64,13 +64,13 @@ test('it sends the App file built from the 1Password item on stdin after the hos
   });
 
   expect(ctx.out.join('')).toBe(
-    '\n== 4/4 zgeoff-agents App: 1Password cloud/zgeoff-agents-github-app to root@geoffcloud:/var/lib/atc-daemon-secrets/github-app.json, then a first read-only token\nwrote /var/lib/atc-daemon-secrets/github-app.json\nok: atc-github-token published a new token\n',
+    '\n== 4/4 zgeoff-agents App: 1Password cloud-deploy/zgeoff-agents-github-app to root@geoffcloud:/var/lib/atc-daemon-secrets/github-app.json, then a first read-only token\nwrote /var/lib/atc-daemon-secrets/github-app.json\nok: atc-github-token published a new token\n',
   );
 });
 
 test('it reads no 1Password field when the host holds the App file, and still mints', async () => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { 'cloud-deploy': {} } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario(),
   });
@@ -95,7 +95,7 @@ test('it reads no 1Password field when the host holds the App file, and still mi
 
 test('it stops with the host message when the first mint fails', async () => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { 'cloud-deploy': {} } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({
       appMintError: 'the mint failed; read journalctl -u atc-github-token.service',

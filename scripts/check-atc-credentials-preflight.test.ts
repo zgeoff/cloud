@@ -32,7 +32,7 @@ async function setupTest(config: SetupConfig) {
 
 test('it reads what exists, in this order, and checks the secrets mount and creates only the secrets directory', async () => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: { 'atc-daemon-token': 'fixture-bearer' } } },
+    op: { vaults: { 'cloud-deploy': { 'atc-daemon-token': 'fixture-bearer' } } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario(),
   });
@@ -42,13 +42,13 @@ test('it reads what exists, in this order, and checks the secrets mount and crea
   await checkATCCredentialsPreflight(ctx.context);
 
   expect(tools.calls.map((call) => call.argv.join(' '))).toStrictEqual([
-    'op vault get cloud --format json',
+    'op vault get cloud-deploy --format json',
     'sh -c command -v atc-key > /dev/null',
     "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'true'",
     "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'info' '--json'",
     "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'secret' 'ls' '--json'",
     "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'token' 'ls' '--json'",
-    'op item list --vault cloud --format json',
+    'op item list --vault cloud-deploy --format json',
     `ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'bash' '-c' 'mountpoint -q "$1" || { echo "$1 is not a mount point; nothing written" >&2; exit 1; }; install -d -m 0700 -o root -g root "$1"' 'bash' '/var/lib/atc-daemon-secrets'`,
     "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'ls' '/var/lib/atc-daemon-secrets'",
   ]);
@@ -60,7 +60,7 @@ test('it returns impd’s secrets and tokens, the item’s presence and the host
   });
 
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: { 'atc-daemon-token': 'fixture-bearer' } } },
+    op: { vaults: { 'cloud-deploy': { 'atc-daemon-token': 'fixture-bearer' } } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host,
   });
@@ -76,7 +76,7 @@ test('it returns impd’s secrets and tokens, the item’s presence and the host
   });
 
   expect(ctx.out.join('')).toBe(
-    '\n== preflight\nok: 1Password vault cloud, atc-key, ssh root@geoffcloud, impd grantableTokens, /var/lib/atc-daemon-secrets\n',
+    '\n== preflight\nok: 1Password vault cloud-deploy, atc-key, ssh root@geoffcloud, impd grantableTokens, /var/lib/atc-daemon-secrets\n',
   );
 });
 
@@ -97,13 +97,13 @@ test('it stops with op’s message when the 1Password vault is missing', async (
   expect(tools.calls).toHaveLength(1);
 
   expect(ctx.err.join('')).toBe(
-    `[ERROR] 2026/10/07 12:00:00 "cloud" isn't a vault in this account. Specify the vault with its ID or name.\n`,
+    `[ERROR] 2026/10/07 12:00:00 "cloud-deploy" isn't a vault in this account. Specify the vault with its ID or name.\n`,
   );
 });
 
 test('it stops before reaching the host when atc-key is not installed', async () => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { 'cloud-deploy': {} } },
     atcKey: { installed: false, zaiKey: '' },
     host: buildMockCredentialsHostScenario(),
   });
@@ -120,7 +120,7 @@ test('it stops before reaching the host when atc-key is not installed', async ()
 
 test('it stops with ssh’s exit 255 when the host is unreachable', async () => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { 'cloud-deploy': {} } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({ unreachable: true }),
   });
@@ -139,7 +139,7 @@ test.each([
   ],
 ])('it stops before any change for %s', async (_label: string, info: unknown) => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { 'cloud-deploy': {} } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({ info }),
   });
@@ -160,7 +160,7 @@ test.each([
 
 test('it stops before any change when impd lacks a secret that atc-cloud may grant', async () => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { 'cloud-deploy': {} } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({
       secrets: [
@@ -203,7 +203,7 @@ test.each([
   'it stops with podman’s message when %s fails',
   async (_label: string, stoppedAt: 'info' | 'secret-ls' | 'token-ls', line: string) => {
     const tools = buildStubCredentialTools({
-      op: { vaults: { cloud: {} } },
+      op: { vaults: { 'cloud-deploy': {} } },
       atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
       host: buildMockCredentialsHostScenario({ stoppedAt }),
     });
@@ -221,7 +221,7 @@ test.each([
 
 test('it stops with op’s message when op item list fails', async () => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} }, failAt: 'item-list' },
+    op: { vaults: { 'cloud-deploy': {} }, failAt: 'item-list' },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario(),
   });
@@ -235,7 +235,7 @@ test('it stops with op’s message when op item list fails', async () => {
 
 test('it stops with install’s message when the host cannot create the secrets directory', async () => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { 'cloud-deploy': {} } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({
       installError:

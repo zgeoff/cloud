@@ -51,17 +51,17 @@ setup_test() {
 
 @test "it installs the credentials over ssh stdin in a directory it creates" {
   setup_test "$tree"
-  mkdir -p "$tree/vault/cloud/r2-pulumi-state-read" "$tree/vault/cloud/pulumi-passphrase" \
-    "$tree/vault/cloud/cloudflare-read" "$tree/vault/cloud/tailscale-read" "$tree/vault/cloud/alert-webhook"
+  mkdir -p "$tree/vault/cloud/r2-pulumi-state-read" "$tree/vault/cloud-deploy/pulumi-passphrase" \
+    "$tree/vault/cloud/cloudflare-read" "$tree/vault/cloud/tailscale-read" "$tree/vault/cloud-deploy/alert-webhook"
   printf '%s' 's3://example-state?endpoint=state.example.test' > "$tree/vault/cloud/r2-pulumi-state-read/backend-url"
   printf '%s' example-key-id > "$tree/vault/cloud/r2-pulumi-state-read/access-key-id"
   printf '%s' 'example-secret=with-equals' > "$tree/vault/cloud/r2-pulumi-state-read/secret-access-key"
-  printf '%s' 'example passphrase' > "$tree/vault/cloud/pulumi-passphrase/credential"
+  printf '%s' 'example passphrase' > "$tree/vault/cloud-deploy/pulumi-passphrase/credential"
   printf '%s' example-cloudflare-token > "$tree/vault/cloud/cloudflare-read/credential"
   printf '%s' example-client-id > "$tree/vault/cloud/tailscale-read/client-id"
   printf '%s' example-client-secret > "$tree/vault/cloud/tailscale-read/client-secret"
   printf '%s' example.test > "$tree/vault/cloud/tailscale-read/tailnet"
-  printf '%s' https://discord.example/api/webhooks/1/example-token > "$tree/vault/cloud/alert-webhook/credential"
+  printf '%s' https://discord.example/api/webhooks/1/example-token > "$tree/vault/cloud-deploy/alert-webhook/credential"
 
   run -0 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" \
     STUB_HOST=root@geoffcloud STUB_HOST_BIN="$tree/host-bin" DRIFT_CHECK_SECRETS_MOUNT= \
@@ -76,12 +76,12 @@ setup_test() {
 ["op","read","--no-newline","op://cloud/r2-pulumi-state-read/backend-url"]
 ["op","read","--no-newline","op://cloud/r2-pulumi-state-read/access-key-id"]
 ["op","read","--no-newline","op://cloud/r2-pulumi-state-read/secret-access-key"]
-["op","read","--no-newline","op://cloud/pulumi-passphrase/credential"]
+["op","read","--no-newline","op://cloud-deploy/pulumi-passphrase/credential"]
 ["op","read","--no-newline","op://cloud/cloudflare-read/credential"]
 ["op","read","--no-newline","op://cloud/tailscale-read/client-id"]
 ["op","read","--no-newline","op://cloud/tailscale-read/client-secret"]
 ["op","read","--no-newline","op://cloud/tailscale-read/tailnet"]
-["op","read","--no-newline","op://cloud/alert-webhook/credential"]
+["op","read","--no-newline","op://cloud-deploy/alert-webhook/credential"]
 ["ssh","-o","BatchMode=yes","root@geoffcloud","bash -c $'set -euo pipefail\\nfile=$1\\nif [ -n \"$2\" ] && ! mountpoint -q \"$2\"; then\\n  echo \"$2 is not a mount point; nothing changed\" >&2\\n  exit 1\\nfi\\numask 077\\nmkdir -p \"$(dirname \"$file\")\"\\ntmp=$(mktemp \"$file.XXXXXX\")\\ntrap \"rm -f \\\\\"$tmp\\\\\"\" EXIT\\ncat > \"$tmp\"\\nchmod 0400 \"$tmp\"\\nchown 0:0 \"$tmp\" 2>/dev/null || true\\nmv -f \"$tmp\" \"$file\"\\ntrap - EXIT\\necho \"installed: $file ($(wc -l < \"$file\") lines, mode $(stat -c %a \"$file\"))\"' _ TREE/host/secrets/drift-check/credentials ''"]
 CALLS
   run -0 diff - "$tree/host/secrets/drift-check/credentials" << 'FILE'
@@ -104,23 +104,23 @@ MODES
 
 @test "it replaces a credentials file it installed before from the named vault" {
   setup_test "$tree"
-  mkdir -p "$tree/vault/staging/r2-pulumi-state-read" "$tree/vault/staging/pulumi-passphrase" \
-    "$tree/vault/staging/cloudflare-read" "$tree/vault/staging/tailscale-read" "$tree/vault/staging/alert-webhook" \
+  mkdir -p "$tree/vault/staging/r2-pulumi-state-read" "$tree/vault/staging-deploy/pulumi-passphrase" \
+    "$tree/vault/staging/cloudflare-read" "$tree/vault/staging/tailscale-read" "$tree/vault/staging-deploy/alert-webhook" \
     "$tree/host/secrets/drift-check"
   printf '%s' 's3://example-state?endpoint=state.example.test' > "$tree/vault/staging/r2-pulumi-state-read/backend-url"
   printf '%s' new-key-id > "$tree/vault/staging/r2-pulumi-state-read/access-key-id"
   printf '%s' new-secret > "$tree/vault/staging/r2-pulumi-state-read/secret-access-key"
-  printf '%s' new-passphrase > "$tree/vault/staging/pulumi-passphrase/credential"
+  printf '%s' new-passphrase > "$tree/vault/staging-deploy/pulumi-passphrase/credential"
   printf '%s' new-cloudflare-token > "$tree/vault/staging/cloudflare-read/credential"
   printf '%s' new-client-id > "$tree/vault/staging/tailscale-read/client-id"
   printf '%s' new-client-secret > "$tree/vault/staging/tailscale-read/client-secret"
   printf '%s' example.test > "$tree/vault/staging/tailscale-read/tailnet"
-  printf '%s' https://discord.example/api/webhooks/2/new-token > "$tree/vault/staging/alert-webhook/credential"
+  printf '%s' https://discord.example/api/webhooks/2/new-token > "$tree/vault/staging-deploy/alert-webhook/credential"
   printf 'AWS_ACCESS_KEY_ID=old-key-id\n' > "$tree/host/secrets/drift-check/credentials"
   chmod 0400 "$tree/host/secrets/drift-check/credentials"
 
   run -0 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" \
-    DRIFT_CHECK_HOST=local DRIFT_CHECK_VAULT=staging DRIFT_CHECK_SECRETS_MOUNT= \
+    DRIFT_CHECK_HOST=local DRIFT_CHECK_VAULT=staging DRIFT_CHECK_DEPLOY_VAULT=staging-deploy DRIFT_CHECK_SECRETS_MOUNT= \
     DRIFT_CHECK_CREDENTIALS_FILE="$tree/host/secrets/drift-check/credentials" \
     bash install-drift-check-credentials.sh
 
@@ -166,11 +166,11 @@ CALLS
 
 @test "it stops with exit 1 and changes nothing when a value ends with a line break" {
   setup_test "$tree"
-  mkdir -p "$tree/vault/cloud/r2-pulumi-state-read" "$tree/vault/cloud/pulumi-passphrase"
+  mkdir -p "$tree/vault/cloud/r2-pulumi-state-read" "$tree/vault/cloud-deploy/pulumi-passphrase"
   printf '%s' 's3://example-state?endpoint=state.example.test' > "$tree/vault/cloud/r2-pulumi-state-read/backend-url"
   printf '%s' example-key-id > "$tree/vault/cloud/r2-pulumi-state-read/access-key-id"
   printf '%s' example-secret > "$tree/vault/cloud/r2-pulumi-state-read/secret-access-key"
-  printf 'example-passphrase\n' > "$tree/vault/cloud/pulumi-passphrase/credential"
+  printf 'example-passphrase\n' > "$tree/vault/cloud-deploy/pulumi-passphrase/credential"
 
   run -1 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" \
     DRIFT_CHECK_HOST=local DRIFT_CHECK_SECRETS_MOUNT= \
@@ -178,13 +178,13 @@ CALLS
     bash install-drift-check-credentials.sh
 
   refute_output
-  assert_stderr 'the value at op://cloud/pulumi-passphrase/credential is empty or holds a line break; nothing changed'
+  assert_stderr 'the value at op://cloud-deploy/pulumi-passphrase/credential is empty or holds a line break; nothing changed'
 
   run -0 diff - "$tree/calls" << 'CALLS'
 ["op","read","--no-newline","op://cloud/r2-pulumi-state-read/backend-url"]
 ["op","read","--no-newline","op://cloud/r2-pulumi-state-read/access-key-id"]
 ["op","read","--no-newline","op://cloud/r2-pulumi-state-read/secret-access-key"]
-["op","read","--no-newline","op://cloud/pulumi-passphrase/credential"]
+["op","read","--no-newline","op://cloud-deploy/pulumi-passphrase/credential"]
 CALLS
   ls -A "$tree/host/secrets" > "$tree/files"
   run -0 diff /dev/null "$tree/files"
@@ -229,17 +229,17 @@ CALLS
 
 @test "it refuses and writes nothing when the secrets directory is not a mount point" {
   setup_test "$tree"
-  mkdir -p "$tree/vault/cloud/r2-pulumi-state-read" "$tree/vault/cloud/pulumi-passphrase" \
-    "$tree/vault/cloud/cloudflare-read" "$tree/vault/cloud/tailscale-read" "$tree/vault/cloud/alert-webhook"
+  mkdir -p "$tree/vault/cloud/r2-pulumi-state-read" "$tree/vault/cloud-deploy/pulumi-passphrase" \
+    "$tree/vault/cloud/cloudflare-read" "$tree/vault/cloud/tailscale-read" "$tree/vault/cloud-deploy/alert-webhook"
   printf '%s' 's3://example-state?endpoint=state.example.test' > "$tree/vault/cloud/r2-pulumi-state-read/backend-url"
   printf '%s' example-key-id > "$tree/vault/cloud/r2-pulumi-state-read/access-key-id"
   printf '%s' example-secret > "$tree/vault/cloud/r2-pulumi-state-read/secret-access-key"
-  printf '%s' example-passphrase > "$tree/vault/cloud/pulumi-passphrase/credential"
+  printf '%s' example-passphrase > "$tree/vault/cloud-deploy/pulumi-passphrase/credential"
   printf '%s' example-cloudflare-token > "$tree/vault/cloud/cloudflare-read/credential"
   printf '%s' example-client-id > "$tree/vault/cloud/tailscale-read/client-id"
   printf '%s' example-client-secret > "$tree/vault/cloud/tailscale-read/client-secret"
   printf '%s' example.test > "$tree/vault/cloud/tailscale-read/tailnet"
-  printf '%s' https://discord.example/api/webhooks/1/example-token > "$tree/vault/cloud/alert-webhook/credential"
+  printf '%s' https://discord.example/api/webhooks/1/example-token > "$tree/vault/cloud-deploy/alert-webhook/credential"
 
   run -1 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" \
     DRIFT_CHECK_HOST=local DRIFT_CHECK_SECRETS_MOUNT="$tree/host/secrets" \
@@ -255,17 +255,17 @@ CALLS
 
 @test "it fails with ssh exit 255 and changes nothing when the host refuses the connection" {
   setup_test "$tree"
-  mkdir -p "$tree/vault/cloud/r2-pulumi-state-read" "$tree/vault/cloud/pulumi-passphrase" \
-    "$tree/vault/cloud/cloudflare-read" "$tree/vault/cloud/tailscale-read" "$tree/vault/cloud/alert-webhook"
+  mkdir -p "$tree/vault/cloud/r2-pulumi-state-read" "$tree/vault/cloud-deploy/pulumi-passphrase" \
+    "$tree/vault/cloud/cloudflare-read" "$tree/vault/cloud/tailscale-read" "$tree/vault/cloud-deploy/alert-webhook"
   printf '%s' 's3://example-state?endpoint=state.example.test' > "$tree/vault/cloud/r2-pulumi-state-read/backend-url"
   printf '%s' example-key-id > "$tree/vault/cloud/r2-pulumi-state-read/access-key-id"
   printf '%s' example-secret > "$tree/vault/cloud/r2-pulumi-state-read/secret-access-key"
-  printf '%s' example-passphrase > "$tree/vault/cloud/pulumi-passphrase/credential"
+  printf '%s' example-passphrase > "$tree/vault/cloud-deploy/pulumi-passphrase/credential"
   printf '%s' example-cloudflare-token > "$tree/vault/cloud/cloudflare-read/credential"
   printf '%s' example-client-id > "$tree/vault/cloud/tailscale-read/client-id"
   printf '%s' example-client-secret > "$tree/vault/cloud/tailscale-read/client-secret"
   printf '%s' example.test > "$tree/vault/cloud/tailscale-read/tailnet"
-  printf '%s' https://discord.example/api/webhooks/1/example-token > "$tree/vault/cloud/alert-webhook/credential"
+  printf '%s' https://discord.example/api/webhooks/1/example-token > "$tree/vault/cloud-deploy/alert-webhook/credential"
 
   run -255 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" \
     STUB_SSH_PASS=1 DRIFT_CHECK_HOST=ssh://root@127.0.0.1:1 DRIFT_CHECK_SECRETS_MOUNT= \

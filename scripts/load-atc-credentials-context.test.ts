@@ -28,7 +28,7 @@ test('it takes the production host, vault, item, directory and impd port by defa
     printOut: expect.toBeFunction(),
     printErr: expect.toBeFunction(),
     host: 'geoffcloud',
-    vault: 'cloud',
+    vault: 'cloud-deploy',
     item: 'atc-daemon-token',
     directory: '/var/lib/atc-daemon-secrets',
     impdPort: '7070',

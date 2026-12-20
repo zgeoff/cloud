@@ -36,7 +36,7 @@ async function setupTest(config: SetupConfig) {
 
 test('it skips a 1Password item and a host file that match', async () => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: { 'atc-daemon-token': 'fixture-bearer' } } },
+    op: { vaults: { 'cloud-deploy': { 'atc-daemon-token': 'fixture-bearer' } } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario(),
   });
@@ -51,18 +51,18 @@ test('it skips a 1Password item and a host file that match', async () => {
   });
 
   expect(ctx.out.join('')).toBe(
-    '\n== 2/4 daemon bearer: 1Password cloud/atc-daemon-token and root@geoffcloud:/var/lib/atc-daemon-secrets/gateway-token\nskip: both exist and match\n',
+    '\n== 2/4 daemon bearer: 1Password cloud-deploy/atc-daemon-token and root@geoffcloud:/var/lib/atc-daemon-secrets/gateway-token\nskip: both exist and match\n',
   );
 
   expect(tools.calls.map((call) => call.argv.join(' '))).toStrictEqual([
-    'op read op://cloud/atc-daemon-token/credential',
+    'op read op://cloud-deploy/atc-daemon-token/credential',
     "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'sha256sum' '/var/lib/atc-daemon-secrets/gateway-token'",
   ]);
 });
 
 test('it stops when the 1Password item and the host file differ', async () => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: { 'atc-daemon-token': 'fixture-bearer' } } },
+    op: { vaults: { 'cloud-deploy': { 'atc-daemon-token': 'fixture-bearer' } } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({
       files: { 'gateway-token': { content: 'other-bearer\n', mode: '400' } },
@@ -91,7 +91,7 @@ test.each([
   'it stops without a change when only %s holds the bearer',
   async (_label: string, hasItem: boolean, hostFiles: readonly string[]) => {
     const tools = buildStubCredentialTools({
-      op: { vaults: { cloud: {} } },
+      op: { vaults: { 'cloud-deploy': {} } },
       atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
       host: buildMockCredentialsHostScenario({ files: {} }),
     });
@@ -111,7 +111,7 @@ test.each([
 
 test('it mints one bearer into the 1Password item and a root-only host file when neither exists', async () => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { 'cloud-deploy': {} } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({ files: {} }),
   });
@@ -125,7 +125,7 @@ test('it mints one bearer into the 1Password item and a root-only host file when
     hostFiles: [],
   });
 
-  const bearer = tools.op.vaults['cloud']?.['atc-daemon-token'] ?? '';
+  const bearer = tools.op.vaults['cloud-deploy']?.['atc-daemon-token'] ?? '';
 
   expect(bearer).toMatch(/^[\w-]{64}$/u);
 
@@ -140,7 +140,7 @@ test('it mints one bearer into the 1Password item and a root-only host file when
 
 test('it sends the bearer on stdin only: in op’s item template and after the host script', async () => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { 'cloud-deploy': {} } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({ files: {} }),
   });
@@ -154,11 +154,11 @@ test('it sends the bearer on stdin only: in op’s item template and after the h
     hostFiles: [],
   });
 
-  const bearer = tools.op.vaults['cloud']?.['atc-daemon-token'] ?? '';
+  const bearer = tools.op.vaults['cloud-deploy']?.['atc-daemon-token'] ?? '';
 
   expect(tools.calls.map((call) => [call.argv.join(' '), call.stdin])).toStrictEqual([
     [
-      'op item create --vault cloud - --format json',
+      'op item create --vault cloud-deploy - --format json',
       JSON.stringify({
         title: 'atc-daemon-token',
         category: 'API_CREDENTIAL',
@@ -169,7 +169,7 @@ test('it sends the bearer on stdin only: in op’s item template and after the h
       "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'bash' '-s' '--' '/var/lib/atc-daemon-secrets'",
       `${ctx.writeScript}${bearer}\n`,
     ],
-    ['op read op://cloud/atc-daemon-token/credential', ''],
+    ['op read op://cloud-deploy/atc-daemon-token/credential', ''],
     [
       "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'sha256sum' '/var/lib/atc-daemon-secrets/gateway-token'",
       '',
@@ -179,13 +179,13 @@ test('it sends the bearer on stdin only: in op’s item template and after the h
 
 test('it mints a different bearer on each run', async () => {
   const first = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { 'cloud-deploy': {} } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({ files: {} }),
   });
 
   const second = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { 'cloud-deploy': {} } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({ files: {} }),
   });
@@ -207,8 +207,8 @@ test('it mints a different bearer on each run', async () => {
     hostFiles: [],
   });
 
-  expect(first.op.vaults['cloud']?.['atc-daemon-token']).not.toBe(
-    second.op.vaults['cloud']?.['atc-daemon-token'],
+  expect(first.op.vaults['cloud-deploy']?.['atc-daemon-token']).not.toBe(
+    second.op.vaults['cloud-deploy']?.['atc-daemon-token'],
   );
 });
 
@@ -223,7 +223,7 @@ test.each([
     hostFault: Partial<StubCredentialsHostScenario>,
   ) => {
     const tools = buildStubCredentialTools({
-      op: { vaults: { cloud: {} }, ...opFault },
+      op: { vaults: { 'cloud-deploy': {} }, ...opFault },
       atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
       host: buildMockCredentialsHostScenario({ files: {}, ...hostFault }),
     });
@@ -246,7 +246,7 @@ test.each([
 
 test('it writes no host file when creating the 1Password item fails', async () => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} }, failAt: 'item-create' },
+    op: { vaults: { 'cloud-deploy': {} }, failAt: 'item-create' },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({ files: {} }),
   });
@@ -263,7 +263,7 @@ test('it writes no host file when creating the 1Password item fails', async () =
 
 test('it stops with the item created and the host’s message when the host cannot write the bearer', async () => {
   const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
+    op: { vaults: { 'cloud-deploy': {} } },
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({
       files: {},
@@ -278,7 +278,7 @@ test('it stops with the item created and the host’s message when the host cann
     installATCGatewayToken(ctx.context, { secrets: [], tokens: [], hasItem: false, hostFiles: [] }),
   ).rejects.toMatchObject({ exitCode: 1 });
 
-  expect(Object.keys(tools.op.vaults['cloud'] ?? {})).toStrictEqual(['atc-daemon-token']);
+  expect(Object.keys(tools.op.vaults['cloud-deploy'] ?? {})).toStrictEqual(['atc-daemon-token']);
 
   expect(ctx.err.join('')).toBe(
     "mktemp: failed to create file via template '/var/lib/atc-daemon-secrets/.gateway-token.XXXXXX': Read-only file system\n",

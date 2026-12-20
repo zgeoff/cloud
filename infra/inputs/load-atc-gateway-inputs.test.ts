@@ -335,7 +335,7 @@ test('it throws when the pull token is missing from the environment it is given'
     ),
   ).toThrowWithMessage(
     Error,
-    "GHCR_PULL_TOKEN is unset; the atc gateway's images are private, so .env must reference op://cloud/ghcr-pull",
+    "GHCR_PULL_TOKEN is unset; the atc gateway's images are private, so .env must reference op://cloud-deploy/ghcr-pull",
   );
 });
 
