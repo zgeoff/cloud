@@ -188,11 +188,11 @@ Loki datasource, by trace ID.
   that is under 0.5 GiB a month, so 20 GiB holds 30 days for vers and many more projects. The
   builder checks that `tank` still has twice the quota free before creating the dataset, and halves
   the quota when it doesn't.
-- **Sizes memory from the host's lowest point.** Prometheus gave 31.3 GiB of memory, 18.4 GiB
-  available now, and a lowest point of 3.0 GiB in the last 7 days, in a dip of about 8 hours. At
-  that low, the ingest's 1.75 GiB of limits would leave about 1.3 GiB. When the host runs short, the
-  kubelet evicts the ingest pods first, so the ingest stops before the cluster's monitoring, and
-  `WorkloadUnavailable` tells an agent.
+- **Sizes memory from the host's normal headroom.** Prometheus gave 31.3 GiB of memory and about 18
+  GiB available on a normal day, measured on 2026-12-20. The ingest's 1.75 GiB of hard limits takes
+  under a tenth of that. The week's lowest point, 3.0 GiB, came from a boxxy fault, so the sizing
+  leaves it out. The hard limits and the eviction order still keep the ingest from squeezing the
+  host if such a fault recurs.
 - **Assumes k3s's bundled local-path provisioner reads a node path per StorageClass.** The builder
   checks for `storageClassConfigs` support before step 7. When it lacks it, the builder makes static
   `local` PersistentVolumes on the dataset's mountpoint.
