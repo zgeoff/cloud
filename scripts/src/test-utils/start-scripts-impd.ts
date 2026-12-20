@@ -38,7 +38,9 @@ export function startSharedScriptsImpdPerFile(
       startImpd: () => startTestImpd(),
       clock: systemClock,
       limitMs: startLimitMs,
-      logError: (message, error) => console.error(message, error),
+      logError: (message, error) => {
+        console.error(message, error);
+      },
     });
   }, startLimitMs + hookGraceMs);
 

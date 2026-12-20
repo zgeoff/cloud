@@ -67,7 +67,7 @@ test('#startScriptsImpd answers a fault the test sets', () => {
 test('#startSharedScriptsImpdPerFile runs the tests of a file whose impd starts past the default hook limit', async () => {
   const ctx = setupTest();
 
-  writeTreeFiles(ctx.folder, {
+  await writeTreeFiles(ctx.folder, {
     'slow.test.ts': `
       import { test } from 'bun:test';
       import { startSharedScriptsImpdPerFile } from ${ctx.modulePath};
@@ -99,7 +99,7 @@ test('#startSharedScriptsImpdPerFile runs the tests of a file whose impd starts 
 test('#startSharedScriptsImpdPerFile fails the file with an error that names the impd start when the impd never starts', async () => {
   const ctx = setupTest();
 
-  writeTreeFiles(ctx.folder, {
+  await writeTreeFiles(ctx.folder, {
     'stuck.test.ts': `
       import { test } from 'bun:test';
       import { startSharedScriptsImpdPerFile } from ${ctx.modulePath};

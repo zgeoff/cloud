@@ -66,14 +66,17 @@ test('it stops an impd that starts after the limit once, and mints it no token',
 
   ctx.clock.advance(300);
 
-  await expect(starting).rejects.toThrowWithMessage(
-    Error,
-    'the shared impd did not start within 0.3 s',
-  );
+  const outcome = await Promise.allSettled([starting]);
+
+  expect(outcome).toMatchObject([
+    { status: 'rejected', reason: { message: 'the shared impd did not start within 0.3 s' } },
+  ]);
 
   impdStart.resolve(impd);
 
-  await waitFor(() => expect(impd.stop).toHaveBeenCalledTimes(1));
+  await waitFor(() => {
+    expect(impd.stop).toHaveBeenCalledTimes(1);
+  });
 
   expect(create).not.toHaveBeenCalled();
 });
@@ -94,16 +97,21 @@ test('it stops an impd whose token is not minted within the limit once', async (
     logError: ctx.logError,
   });
 
-  await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+  await waitFor(() => {
+    expect(create).toHaveBeenCalledTimes(1);
+  });
 
   ctx.clock.advance(300);
 
-  await expect(starting).rejects.toThrowWithMessage(
-    Error,
-    'the shared impd did not start within 0.3 s',
-  );
+  const outcome = await Promise.allSettled([starting]);
 
-  await waitFor(() => expect(impd.stop).toHaveBeenCalledTimes(1));
+  expect(outcome).toMatchObject([
+    { status: 'rejected', reason: { message: 'the shared impd did not start within 0.3 s' } },
+  ]);
+
+  await waitFor(() => {
+    expect(impd.stop).toHaveBeenCalledTimes(1);
+  });
 });
 
 test('it rejects with the mint error and logs the stop error when both fail', async () => {
@@ -127,13 +135,15 @@ test('it rejects with the mint error and logs the stop error when both fail', as
     logError: ctx.logError,
   });
 
-  await expect(starting).rejects.toThrowWithMessage(Error, 'mint failed');
+  const outcome = await Promise.allSettled([starting]);
 
-  await waitFor(() =>
+  expect(outcome).toMatchObject([{ status: 'rejected', reason: { message: 'mint failed' } }]);
+
+  await waitFor(() => {
     expect(ctx.logError.mock.calls).toStrictEqual([
       ['the shared impd did not stop after its start failed', stopError],
-    ]),
-  );
+    ]);
+  });
 });
 
 test('it rejects with the start error and leaves no deadline pending when the start throws', async () => {
@@ -148,7 +158,8 @@ test('it rejects with the start error and leaves no deadline pending when the st
     logError: ctx.logError,
   });
 
-  await expect(starting).rejects.toThrowWithMessage(Error, 'start failed');
+  const outcome = await Promise.allSettled([starting]);
 
+  expect(outcome).toMatchObject([{ status: 'rejected', reason: { message: 'start failed' } }]);
   expect(ctx.clock.countPending()).toBe(0);
 });
