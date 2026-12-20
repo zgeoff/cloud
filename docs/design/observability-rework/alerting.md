@@ -49,10 +49,14 @@ const cronJobStale = defineRule({
   acts: 'agent',
   repo: 'zgeoff/cloud',
   target: "each CronJob succeeds within 1.5 times its schedule's interval",
-  summary:
-    '{{ $labels.namespace }}/{{ $labels.cronjob }} has not succeeded within 1.5 times its schedule interval.',
+  summary: '{{ $labels.namespace }}/{{ $labels.cronjob }} is {{ humanizeDuration $value }} late',
+  impact: 'The work this CronJob does, such as a backup or a sync, has stopped landing.',
   firstStep:
     "Read the logs of the CronJob's last failed job, fix the cause, and run the job again.",
+  dashboard: 'Cluster / CronJobs / Last success',
+  logQuery: '{namespace="{{ $labels.namespace }}", job=~"{{ $labels.cronjob }}-.*"}',
+  clears: 'A run of the CronJob succeeds.',
+  ownerIf: 'The fix needs a credential or a quota that only the owner holds.',
 });
 // → GrafanaRule, which buildGrafanaRuleGroups and buildPrometheusRuleFile both take
 ```
@@ -79,15 +83,20 @@ interface RuleBase {
   eventCount?: true; // the query counts events over a range window, such as increase(x[5m]), and clears as it rolls
   noData: 'alerting' | 'ok'; // 'alerting' only on a rule that watches for missing data
   target: string; // the written target or declared schedule the threshold comes from
-  summary: string; // the symptom, in one sentence
+  // the item's text renders from these, as the observability-design skill's example shows
+  summary: string; // the item's title: the symptom with its number, never the rule name
+  impact: string; // what missed its target, and what is at risk
   firstStep: string; // what to do first; never empty
+  dashboard: string; // the panel, as folder / dashboard / panel
+  logQuery?: string; // LogQL for the evidence; required unless the fault has no logs
+  clears: string; // the condition that ends the episode
+  ownerIf?: string; // the case that needs the owner's authority or hands; required on 'owner'
   runbook?: string; // a link into docs/runbooks
 }
 ```
 
-Grafana stores `acts` and `repo` as labels on a watched rule, and `summary`, `firstStep`, `target`
-and `runbook` as annotations, so both readers get them with each alert. Grafana adds the folder as
-its own `grafana_folder` label.
+Grafana stores `acts` and `repo` as labels on a watched rule, and every text field as an annotation,
+so both readers get them with each alert. Grafana adds the folder as its own `grafana_folder` label.
 
 ### Folders
 
@@ -121,7 +130,13 @@ export const alertFiring = {
     startsAt: z.string(), // ISO time the alert began firing, after its pending period
     repo: z.string(),
     summary: z.string(),
+    impact: z.string(),
     firstStep: z.string(),
+    dashboard: z.string(),
+    logQuery: z.string().optional(),
+    clears: z.string(),
+    ownerIf: z.string().optional(),
+    service: z.string().optional(), // the `service` label, for the build info line
     target: z.string(),
     labels: z.record(z.string()), // every label, for the item body
     generatorURL: z.string(), // the rule in Grafana, over the tailnet
@@ -159,8 +174,22 @@ Authorization: Bearer <boxxy's Grafana token>
 boxxy's dispatch files nothing under a key its store already holds, open or ended, and `fired.live`
 holds the keys of this source's open items. So the feed sends every firing alert on every read, and
 only a new alert instance, or one that fires again with a new `startsAt`, files an item. Grafana's
-fingerprint names the instance, so two instances of one rule file two items. The item's text is the
-rule's `firstStep`, which `renderAlertBody` renders in hq as red-main's body is rendered.
+fingerprint names the instance, so two instances of one rule file two items. `renderAlertBody`
+renders the item's text in hq from the rule's fields, line by line, as red-main's body is rendered:
+
+```text
+<summary>
+Acts: agent · Since: <startsAt> · Still firing
+What's wrong: <impact>
+First step: <firstStep>
+Evidence: <dashboard, as a link> · <logQuery, as a link to Grafana Explore>
+Changed recently: <service>'s version and start time, from its build info gauge
+Clears when: <clears>
+Needs the owner only if: <ownerIf>
+```
+
+The renderer leaves out a line whose field is empty, and the Changed recently line when the alert
+has no `service` label. It quotes every rendered label value as data.
 
 When an alert that filed an open item stops firing, the feed ends or tells the item through boxxy's
 own procedures, which name no alert:
@@ -219,8 +248,9 @@ is unreachable. No `agent`, `none` or `Heartbeat` alert posts to the channel on 
   [observability-design skill](https://github.com/zgeoff/skills/tree/main/skills/observability-design).
   A ported rule's answers are its row in [Port](./port.md). Record a new rule's answers in its pull
   request.
-- `defineRule` refuses a rule with an empty `firstStep` or `target`, a `for` over `15m`, a `for` of
-  `0m` without `eventCount`, and an `agent` rule with no `repo`.
+- `defineRule` refuses a rule with an empty `summary`, `impact`, `firstStep`, `dashboard`, `clears`
+  or `target`, an `owner` rule with no `ownerIf`, a `summary` that holds the rule's name, a `for`
+  over `15m`, a `for` of `0m` without `eventCount`, and an `agent` rule with no `repo`.
 - `CronJobStale`'s promtool cases cover a first run that fails, a missed run and a suspended job.
 - Every rule has a `promtool test rules` case that fires it and one that clears it, except
   `Heartbeat`, which has only a firing case, and `PrometheusUnreachable`, which the builder checks

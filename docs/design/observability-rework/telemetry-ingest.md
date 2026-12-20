@@ -141,10 +141,10 @@ header. A trace links to its logs in the same project's Loki datasource, by trac
   on a data point, a log record or a span. After the metrics become Prometheus series, a
   `prometheus.relabel` sets `project` again from the receiver, so every series alloy-ingest writes,
   span counts included, carries exactly the receiver's project.
-- Step 8 turns on Loki's tenants before alloy-ingest has any receiver, and opens a project's
-  receiver and route only once a stored-marker test passes: a marker sent with the project's token
-  appears only in that project's Loki and Tempo tenant, never in `fake` or another tenant, and the
-  trace links to its logs.
+- Step 8 turns on Loki's tenants before alloy-ingest has any receiver, opens a project's receiver on
+  the cluster Service first, and opens its tunnel route only once a stored-marker test through that
+  Service passes: a marker sent with the project's token appears only in that project's Loki and
+  Tempo tenant, never in `fake` or another tenant, and the trace links to its logs.
 - The cluster's Loki runs with auth on. The cluster's Alloy writes the cluster's own logs under
   tenant `fake`, the ID Loki gives every line while auth is off, so their history stays readable.
   Grafana's cluster Loki datasource sends `fake` too. alloy-ingest discards any tenant header a
@@ -164,8 +164,8 @@ header. A trace links to its logs in the same project's Loki datasource, by trac
   concurrent requests, and drops each data point that would make a series past the project's
   `metricSeries`.
 - The derived counts are bounded by construction. Each log counter maps a label's 21st value to
-  `other`, and the span metrics keep at most 200 span names per service, mapping the rest to
-  `other`.
+  `other`, the span metrics keep at most 200 span names per service, and every derived count keeps
+  at most 10 service names per project, mapping the rest to `other`.
 - The cluster's Prometheus turns on its remote-write receiver, and takes remote writes only on its
   cluster Service. No route outside the cluster reaches it.
 - Tempo writes to the ZFS dataset `tank/ingest/tempo`, with a quota of 12 GiB, and Bugsink to
@@ -208,7 +208,7 @@ header. A trace links to its logs in the same project's Loki datasource, by trac
   the token to `op` only as an item template on stdin, never as an argument, because an argument
   shows in the process list. The MCP token sync passes its key as an argument today, and step 1
   fixes it. When the job can't write the vault, the agent that sets the project's secrets reads the
-  token from the stack output, and passes it on stdin.
+  token from a stack output that Pulumi marks secret, and passes it on stdin.
 - **Sizes the quota from the host, measured on 2026-12-20.** `zfs list` on the host gave `tank` 42.7
   GiB available to a new dataset. The pool has 75.3 GiB free by `zpool list`, but the 60 GiB zvol
   `tank/cloud/rancher` reserves its unused part. `df` gave `/` 171 GiB free, but that ext4 volume
@@ -236,6 +236,14 @@ header. A trace links to its logs in the same project's Loki datasource, by trac
 - **A pod in the cluster can write to Prometheus directly, past alloy-ingest.** It reaches the
   metrics of whichever project it names. Only the owner's own workloads run in the cluster, and the
   series shows up with no matching receiver count.
+- **A stranger who shares a project's public IP can use up its edge allowance.** Fly's apps share
+  egress IPs, so a flood from another Fly app can make Cloudflare block vers's telemetry from that
+  IP. It reaches vers's agent, who sees a gap in its logs and traces, and raises the limit or waits
+  out the block. The gap stays, and no data reaches the wrong tenant.
+- **Project logs and Prometheus's write-ahead log share the rancher volume with k3s.** No quota
+  holds them, but the limits do: project logs stay under 11 GiB raw in 30 days, and Prometheus stays
+  inside its series cap and `retentionSize`. When the volume fills anyway, the cluster's volume rule
+  tells an agent, who sets `enabled: false` on the sender.
 - **Traces and logs older than 30 days are gone.** An agent who needs one older reads the span and
   log counts, which Prometheus keeps for 30 days too, so nothing older than 30 days remains.
 
