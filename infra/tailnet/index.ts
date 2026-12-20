@@ -2,7 +2,7 @@ import { Command } from '@pulumi/command/local';
 import type { Output } from '@pulumi/pulumi';
 import { Acl, TailnetKey } from '@pulumi/tailscale';
 import { topology } from '@zgeoff/cloud-topology';
-import { buildImpKeySyncArgs } from './build-imp-key-sync-args.ts';
+import { buildImpKeySyncSpec } from './build-imp-key-sync-spec.ts';
 import { tailnetPolicy } from './tailnet-policy.ts';
 
 interface TailnetOutputs {
@@ -71,10 +71,9 @@ function createImpKeySync(policy: Acl): Command {
     { dependsOn: [policy] },
   );
 
-  const impKeySync = new Command(
-    'imp-key-to-1password',
-    buildImpKeySyncArgs({ key: impKey.key, keyID: impKey.id }),
-  );
+  const syncSpec = buildImpKeySyncSpec({ key: impKey.key, keyID: impKey.id });
+
+  const impKeySync = new Command('imp-key-to-1password', syncSpec.args, syncSpec.options);
 
   return impKeySync;
 }

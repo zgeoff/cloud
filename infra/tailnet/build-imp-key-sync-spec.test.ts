@@ -2,9 +2,9 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { output, secret } from '@pulumi/pulumi';
+import { isSecret, output, secret } from '@pulumi/pulumi';
 import { resolveOutput } from '../src/test-utils/resolve-output.ts';
-import { buildImpKeySyncArgs } from './build-imp-key-sync-args.ts';
+import { buildImpKeySyncSpec } from './build-imp-key-sync-spec.ts';
 
 test('it writes the key to the credential field of the item, keeps its other fields, and keeps the key out of the arguments of op', async () => {
   const ctx = await setupTest();
@@ -69,6 +69,45 @@ test('it prints neither the key nor the old key when the shell inherits tracing'
   }).toStrictEqual({ exitCode: 0, printsKey: false, printsOldKey: false });
 });
 
+test('it is replaced for a new key, logs nothing, and keeps the key on stdin', async () => {
+  const keyID = output('1');
+  const spec = buildImpKeySyncSpec({ key: secret('tskey-auth-example'), keyID });
+
+  expect({
+    ...spec,
+    args: { ...spec.args, stdin: await resolveOutput(spec.args.stdin) },
+  }).toStrictEqual({
+    args: {
+      create: expect.toSatisfy((create: unknown) => typeof create === 'string'),
+      stdin: '{"fields":[{"id":"credential","type":"CONCEALED","value":"tskey-auth-example"}]}',
+      update: ':',
+      triggers: [keyID],
+      logging: 'none',
+    },
+    options: { replaceOnChanges: ['triggers'] },
+  });
+});
+
+test('it marks the template on stdin as a secret', async () => {
+  const spec = buildImpKeySyncSpec({ key: secret('tskey-auth-example'), keyID: output('1') });
+
+  const isMarkedSecret = await isSecret(spec.args.stdin);
+
+  expect(isMarkedSecret).toBe(true);
+});
+
+test('it calls no op on an update, so a change to the command alone writes nothing', async () => {
+  const ctx = await setupTest();
+
+  const run = ctx.runUpdate({});
+
+  expect({
+    exitCode: run.exitCode,
+    output: run.stdout.toString() + run.stderr.toString(),
+    opArgs: await ctx.readOpArgs(),
+  }).toStrictEqual({ exitCode: 0, output: '', opArgs: '' });
+});
+
 async function setupTest() {
   const item = {
     id: 'abc',
@@ -106,19 +145,22 @@ async function setupTest() {
 
   await chmod(join(directory, 'op'), 0o755);
 
-  const args = buildImpKeySyncArgs({ key: secret('tskey-auth-example'), keyID: output('1') });
+  const spec = buildImpKeySyncSpec({ key: secret('tskey-auth-example'), keyID: output('1') });
 
-  const stdin = await resolveOutput(args.stdin);
+  const stdin = await resolveOutput(spec.args.stdin);
+
+  const runCommand = (command: string, environment: Record<string, string>) =>
+    Bun.spawnSync(['bash', '-c', command], {
+      env: { PATH: `${directory}:/usr/bin:/bin`, ...environment },
+      stdin: Buffer.from(stdin),
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
 
   return {
     item,
-    runCreate: (environment: Record<string, string>) =>
-      Bun.spawnSync(['bash', '-c', args.create], {
-        env: { PATH: `${directory}:/usr/bin:/bin`, ...environment },
-        stdin: Buffer.from(stdin),
-        stdout: 'pipe',
-        stderr: 'pipe',
-      }),
+    runCreate: (environment: Record<string, string>) => runCommand(spec.args.create, environment),
+    runUpdate: (environment: Record<string, string>) => runCommand(spec.args.update, environment),
     readOpArgs: () => readFile(join(directory, 'op-args'), 'utf8'),
     readWritten: () => readFile(join(directory, 'written.json'), 'utf8'),
   };
