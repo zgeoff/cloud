@@ -140,6 +140,37 @@ test('it sends the keepalives due before its close time, and then ends the body'
   expect(text).toBe(': \n\n'.repeat(6));
 });
 
+test('it keeps the body open at 109 ms with its close deadline at 110 ms', async () => {
+  const ctx = setupTest();
+
+  const stream = startStubNixieStream({
+    clock: ctx.clock,
+    keepaliveMs: 20,
+    closeAfterMs: 110,
+    signal: new AbortController().signal,
+  });
+
+  onTestFinished(() => {
+    stream.stop();
+  });
+
+  const reading = new Response(stream.body).text();
+
+  ctx.clock.advance(109);
+
+  // a macrotask turn runs every microtask first, so a close by 109 ms has reached the read by then
+  const outcome = await Promise.race([
+    reading,
+    new Promise((resolve) => {
+      setImmediate(() => {
+        resolve('still open');
+      });
+    }),
+  ]);
+
+  expect(outcome).toBe('still open');
+});
+
 test('it ends the stream when the client aborts', async () => {
   const ctx = setupTest();
 
