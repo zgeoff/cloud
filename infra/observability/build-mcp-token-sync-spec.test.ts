@@ -52,11 +52,13 @@ test('it writes the key to the credential field of the agents grafana-mcp item a
 
   const written = await ctx.readWritten();
 
+  const parsed: unknown = JSON.parse(written);
+
   expect({
     exitCode: run.exitCode,
     stdout: run.stdout.toString(),
     stderr: run.stderr.toString(),
-    written: JSON.parse(written),
+    written: parsed,
   }).toStrictEqual({
     exitCode: 0,
     stdout: '',

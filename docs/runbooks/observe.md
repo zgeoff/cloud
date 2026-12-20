@@ -99,8 +99,8 @@ posting a test alert, or revoking the Grafana MCP token. See
 
 1. Set `GRAFANA_MCP_OP_TOKEN` for both preview and apply. If you lack a 1Password service account
    with write access to the `agents` vault, ask the owner to make one available before proceeding.
-   An apply that creates or replaces the token fails when it is unset, so a new token is never left
-   uncopied.
+   An apply that creates or replaces the token fails when it is unset, so it never leaves a new
+   token uncopied.
 2. Rotation deletes the old token before Grafana creates the replacement. MCP clients can lose
    access until you copy the replacement and reconnect. With the owner's approval, follow
    [Apply by hand](./prod-apply.md#apply-by-hand) with this flag on both preview and apply. Expect
@@ -111,7 +111,7 @@ posting a test alert, or revoking the Grafana MCP token. See
    ```
 
 3. If Grafana created the token but Pulumi failed to copy it to the vault, fix vault access and
-   preview again. Follow [Apply by hand](./prod-apply.md#apply-by-hand) with the flag below in place
+   preview again. Follow [Apply by hand](./prod-apply.md#apply-by-hand) with the flag below instead
    of the token replacement flag. Proceed when the preview keeps the live token and reruns the vault
    copy. Expect the apply to copy the token to the vault without a write error.
 

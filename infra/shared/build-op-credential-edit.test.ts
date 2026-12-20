@@ -11,10 +11,12 @@ test('it writes the item back with the new credential and every other field as i
 
   const written = await ctx.readWritten();
 
+  const parsed: unknown = JSON.parse(written);
+
   expect({
     exitCode: run.exitCode,
     output: run.stdout.toString() + run.stderr.toString(),
-    written: JSON.parse(written),
+    written: parsed,
   }).toStrictEqual({
     exitCode: 0,
     output: '',

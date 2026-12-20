@@ -12,12 +12,15 @@ test('it writes the key to the credential field of the item, keeps its other fie
   const run = ctx.runCreate({});
 
   const written = await ctx.readWritten();
+
+  const parsed: unknown = JSON.parse(written);
+
   const opArgs = await ctx.readOpArgs();
 
   expect({
     exitCode: run.exitCode,
     output: run.stdout.toString() + run.stderr.toString(),
-    written: JSON.parse(written),
+    written: parsed,
     opArgs,
   }).toStrictEqual({
     exitCode: 0,
