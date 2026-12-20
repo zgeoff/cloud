@@ -17,9 +17,7 @@ profiles.
 ## Credential issuers and stores
 
 Tailscale issues tagged keys to enroll the host and imp-host as separate nodes. Each node enrolls
-with a single-use key and keeps its own identity state for later connections. Pulumi syncs the
-reusable enrollment key for ephemeral imp nodes to 1Password. You can renew that key while both
-long-lived nodes keep their identities.
+with a single-use key and keeps its own identity state for later connections.
 
 The owner commits references to deployment credentials kept in 1Password. The deploy command
 resolves the references with `op run`, and Pulumi passes cluster workload secrets through Kubernetes

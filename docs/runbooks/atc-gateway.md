@@ -42,15 +42,15 @@ the gateway offline. See [Coding sessions](../architecture/compute/coding-sessio
 
 1. If the bearer tokens differ, the gateway loses access to the daemon. Get the owner's approval for
    one window covering the manual apply and daemon restart. Keep the previous bearer available
-   privately for rollback unless it was exposed. Arrange write access to both vaults. Complete the
-   window and baseline steps in [Apply by hand](./prod-apply.md#apply-by-hand).
-2. Update the `atc-daemon-token` item in `cloud` and `cloud-deploy` during the window. An apply
-   during staging can pick up the replacement early. With 1Password access, run these Bash commands
-   from the repo root to write the same bearer to the mounted daemon file over standard input.
+   privately for rollback unless it was exposed. Arrange write access to `cloud-deploy`. Complete
+   the window and baseline steps in [Apply by hand](./prod-apply.md#apply-by-hand).
+2. Update the `atc-daemon-token` item in `cloud-deploy` during the window. An apply during staging
+   can pick up the replacement early. With 1Password access, run these Bash commands from the repo
+   root to write the same bearer to the mounted daemon file over standard input.
 
    ```bash
    set -o pipefail
-   (bearer=$(op read op://cloud/atc-daemon-token/credential) &&
+   (bearer=$(op read op://cloud-deploy/atc-daemon-token/credential) &&
      [ -n "$bearer" ] &&
      cat scripts/host/write-atc-gateway-token.sh &&
      printf '%s\n' "$bearer") |
@@ -68,8 +68,8 @@ the gateway offline. See [Coding sessions](../architecture/compute/coding-sessio
 4. A daemon restart interrupts access to its sessions. After the gateway rollout, run
    `bun run ops:host -- 'systemctl restart atc-daemon && systemctl is-active atc-daemon'`. Expect
    `active` and a passing [smoke turn](#run-a-brokered-smoke-turn). If you need to roll back, put
-   the same usable bearer in both vaults and the host file. Repeat the apply and restart. If the old
-   bearer was exposed, finish the rotation with a fresh bearer.
+   the same usable bearer in `cloud-deploy` and the host file. Repeat the apply and restart. If the
+   old bearer was exposed, finish the rotation with a fresh bearer.
 
 ## Rotate the daemon's imp token
 
@@ -91,7 +91,7 @@ App. The token grants contents and metadata read on every repo the App's install
 last token in use until it expires.
 
 1. When the host has no App file, install it. Run `bun scripts/install-atc-gateway-credentials.ts`
-   from the repo root, with root SSH access and the `cloud` vault. Its fourth step reads the
+   from the repo root, with root SSH access and the `cloud-deploy` vault. Its fourth step reads the
    `zgeoff-agents-github-app` item, writes the file, and mints the first token. Expect
    `ok: atc-github-token published a new token`.
 2. Clone a private repo the way the daemon does, as its user and with its environment:

@@ -43,7 +43,7 @@ After a lost volume the door has no clients, passkeys or grants:
 [sign in again](#sign-in-from-claude-code) and [connect nixie again](#connect-nixie).
 
 Check the Pepys sink after a deploy. The server sends committed facts to the cluster ingest service
-at `BOXXY_PEPYS_URL`. Set `PEPYS_BOXXY_TOKEN` from `boxxy-pepys-ingest` in both vaults. Keep the
+at `BOXXY_PEPYS_URL`. Set `PEPYS_BOXXY_TOKEN` from `boxxy-pepys-ingest` in `cloud-deploy`. Keep the
 JSONL sink for local history. If the server reports a refused sink or batch, check the ingest
 release and credentials before restarting the sender. See
 [the event log](../architecture/data/event-ingest-and-queries.md#boxxy-facts).
@@ -110,19 +110,19 @@ unshare -rn true
 
 ## What holds what
 
-| Item in the `cloud` vault  | Holds                                                                                                                                                                                                                                                                                                                            | Read by                                 |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `boxxy-owner-token`        | the owner's bearer token                                                                                                                                                                                                                                                                                                         | Pulumi, the owner's CLI                 |
-| `boxxy-lead-agent-token`   | the lead agent's bearer token                                                                                                                                                                                                                                                                                                    | Pulumi, the lead agent                  |
-| `boxxy-deploy-token`       | the deploy job's bearer token                                                                                                                                                                                                                                                                                                    | Pulumi, hq's `release` secret           |
-| `boxxy-claude-token`       | a copy of the Claude setup token in `fleet/claude-setup-token-3`                                                                                                                                                                                                                                                                 | Pulumi                                  |
-| `boxxy-github-app`         | the boxxy App's `app-id` and `private-key`                                                                                                                                                                                                                                                                                       | Pulumi                                  |
-| `boxxy-atc-token`          | the token of the `boxxy` service client at the atc gateway                                                                                                                                                                                                                                                                       | Pulumi                                  |
-| `boxxy-imp-door-token`     | the filler bearer of impd's `boxxy-imp-door` secret, which names no caller                                                                                                                                                                                                                                                       | Pulumi, impd                            |
-| `zgeoff-agents-github-app` | the `zgeoff-agents` App's `client_id`, `installation_id` and `private_key`; the server and the atc daemon's host mint their read-only GitHub tokens from all three, and impd's role secrets take only `client_id` and `private_key`, as [guest grants](../architecture/network/identity-and-credentials.md#guest-grants) explain | Pulumi, impd, the credentials installer |
-| `noslop-github-app`        | the noslop App's `app-id`, `private-key` and `installation-id`                                                                                                                                                                                                                                                                   | Pulumi                                  |
-| `boxxy-restic`             | the restic repository's password                                                                                                                                                                                                                                                                                                 | Pulumi, the backup                      |
-| `r2-boxxy-backup`          | the R2 key, endpoint and bucket of the restic repository                                                                                                                                                                                                                                                                         | Pulumi, the backup                      |
+| Item in the `cloud-deploy` vault | Holds                                                                                                                                                                                                                                                                                                                            | Read by                                 |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `boxxy-owner-token`              | the owner's bearer token                                                                                                                                                                                                                                                                                                         | Pulumi, the owner's CLI                 |
+| `boxxy-lead-agent-token`         | the lead agent's bearer token                                                                                                                                                                                                                                                                                                    | Pulumi, the lead agent                  |
+| `boxxy-deploy-token`             | the deploy job's bearer token                                                                                                                                                                                                                                                                                                    | Pulumi, hq's `release` secret           |
+| `boxxy-claude-token`             | a copy of the Claude setup token in `fleet/claude-setup-token-3`                                                                                                                                                                                                                                                                 | Pulumi                                  |
+| `boxxy-github-app`               | the boxxy App's `app-id` and `private-key`                                                                                                                                                                                                                                                                                       | Pulumi                                  |
+| `boxxy-atc-token`                | the token of the `boxxy` service client at the atc gateway                                                                                                                                                                                                                                                                       | Pulumi                                  |
+| `boxxy-imp-door-token`           | the filler bearer of impd's `boxxy-imp-door` secret, which names no caller                                                                                                                                                                                                                                                       | Pulumi, impd                            |
+| `zgeoff-agents-github-app`       | the `zgeoff-agents` App's `client_id`, `installation_id` and `private_key`; the server and the atc daemon's host mint their read-only GitHub tokens from all three, and impd's role secrets take only `client_id` and `private_key`, as [guest grants](../architecture/network/identity-and-credentials.md#guest-grants) explain | Pulumi, impd, the credentials installer |
+| `noslop-github-app`              | the noslop App's `app-id`, `private-key` and `installation-id`                                                                                                                                                                                                                                                                   | Pulumi                                  |
+| `boxxy-restic`                   | the restic repository's password                                                                                                                                                                                                                                                                                                 | Pulumi, the backup                      |
+| `r2-boxxy-backup`                | the R2 key, endpoint and bucket of the restic repository                                                                                                                                                                                                                                                                         | Pulumi, the backup                      |
 
 The server asks GitHub only for read permissions on its token, and mints a fresh one with 15 minutes
 of the old one left. When GitHub mints no token at start, the server exits and names the App and its
@@ -133,20 +133,19 @@ runs the noslop review, fetches private repos through a git credential helper th
 The `boxxy-read` agent's sessions get the `gh-read` secret instead, as
 [Guest grants](../architecture/network/identity-and-credentials.md#guest-grants) says.
 
-The prod apply job reads the same items from the `cloud-deploy` vault, so copy each item there under
-the same name. A `.env` line whose item is missing fails every preview and apply, so create the
-items, with their copies, before the PR that adds the lines merges.
+The prod apply job and your `cloud` profile read these items from the `cloud-deploy` vault. A `.env`
+line whose item is missing fails every preview and apply, so create the items before the PR that
+adds the lines merges.
 
-`boxxy-claude-token` is a copy, because the apply reads only the `cloud` and `cloud-deploy` vaults.
-When slot 3's setup token changes, copy the new value into both items and [rotate](#rotate-a-token).
+`boxxy-claude-token` is a copy, because the apply reads only the `cloud-deploy` vault. When slot 3's
+setup token changes, copy the new value into the item and [rotate](#rotate-a-token).
 
 Mint each caller token as 32 random bytes in hex, and pipe it into its item, so the value never
-reaches a command line. Then copy the item into `cloud-deploy` the same way:
+reaches a command line:
 
 ```bash
 item() { jq -Rs --arg title "$1" '{title: $title, category: "API_CREDENTIAL", fields: [{id: "credential", label: "credential", type: "CONCEALED", value: rtrimstr("\n")}]}'; }
-openssl rand -hex 32 | item boxxy-deploy-token | op item create --vault cloud -
-op read op://cloud/boxxy-deploy-token/credential | item boxxy-deploy-token | op item create --vault cloud-deploy -
+openssl rand -hex 32 | item boxxy-deploy-token | op item create --vault cloud-deploy -
 ```
 
 ## Sign Codex in
@@ -174,7 +173,7 @@ From a tailnet device, call the server through the boxxy CLI, with its URL and a
 
 ```bash
 export BOXXY_URL=https://boxxy-api.geoff.cloud
-export BOXXY_TOKEN="$(op read op://cloud/boxxy-owner-token/credential)"
+export BOXXY_TOKEN="$(op read op://cloud-deploy/boxxy-owner-token/credential)"
 bunx @boxxy/cli item list
 ```
 
@@ -183,10 +182,10 @@ runner tagged `tag:boxxy-deploy`, against `http://boxxy-api.geoff.cloud:30090`, 
 NodePort on the host's tailnet address, never through Traefik. That tag reaches no other port.
 
 For an agent that acts for the owner, such as the owner's main session, set `BOXXY_URL` as the
-example above does, and read `op://cloud/boxxy-lead-agent-token/credential` into `BOXXY_TOKEN` in
-place of the owner token. Pass the token in the environment only, because any user on the machine
-can read a process's arguments. The server names that caller `lead-agent`, and hq's flows apply its
-`answer`, `designed` and `goAhead` messages, as
+example above does, and read `op://cloud-deploy/boxxy-lead-agent-token/credential` into
+`BOXXY_TOKEN` in place of the owner token. Pass the token in the environment only, because any user
+on the machine can read a process's arguments. The server names that caller `lead-agent`, and hq's
+flows apply its `answer`, `designed` and `goAhead` messages, as
 [who may steer an item](https://github.com/zgeoff/hq/blob/main/docs/architecture/flows.md#who-may-steer-an-item)
 says. Give such an agent this token, never a door grant. hq's passkey middleware names a passkey
 grant's caller `owner`, so the agent's messages would read as the owner's own. The token reaches
@@ -205,7 +204,7 @@ token the door issued gets `door_token_refused`.
 
    ```bash
    export BOXXY_URL=https://boxxy-api.geoff.cloud
-   export BOXXY_TOKEN="$(op read op://cloud/boxxy-owner-token/credential)"
+   export BOXXY_TOKEN="$(op read op://cloud-deploy/boxxy-owner-token/credential)"
    bunx @boxxy/cli@0.9.13 auth enroll
    ```
 
@@ -264,8 +263,8 @@ down until the pin's run applies the new image.
 
 ## Rotate a token
 
-1. Put the new value in the item in `cloud` and in its `cloud-deploy` copy. For the deploy token,
-   also set hq's `release` environment secret `BOXXY_DEPLOY_TOKEN` to it.
+1. Put the new value in the item in `cloud-deploy`. For the deploy token, also set hq's `release`
+   environment secret `BOXXY_DEPLOY_TOKEN` to it.
 2. [Apply by hand](./prod-apply.md#apply-by-hand) from `main`. The `release` job of the `Main`
    workflow applies only a new commit, so it never runs for a change in 1Password alone. Expect the
    preview to replace the `boxxy-env` Secret and nothing else.

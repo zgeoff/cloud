@@ -273,8 +273,8 @@ is unreachable. No `agent`, `none` or `Heartbeat` alert posts to the channel on 
   default policy, so a last child policy matches every other alert, stops there, and carries a mute
   timing that covers every hour of every day. Its contact point is a webhook to an address nothing
   serves.
-- The Discord webhook URL comes from the 1Password `cloud` vault as a Pulumi secret, and never
-  appears in the repo or a log.
+- The Discord webhook URL comes from the 1Password `cloud-deploy` vault as a Pulumi secret, and
+  never appears in the repo or a log.
 - The hq feed logs one line for each item it files, with the alert name, and the cluster's Alloy
   counts it, so `AlertUnclaimed` can tell a held alert from an unheld one.
 - Every rule sets the execution error state to `KeepLast`, except `PrometheusUnreachable`, which

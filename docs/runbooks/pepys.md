@@ -80,10 +80,9 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    logs `the source telemetry dropped log records`, act on the reason in the log before changing
    credentials. For a `401`, match the broker host to `impIdentityAudience`. If impd's signing keys
    changed, [apply by hand](./prod-apply.md#apply-by-hand) to refresh ingest trust.
-6. Changing one copy of the bearer token can interrupt exports. If the broker and ingest tokens
-   differ, put the same replacement in `pepys-telemetry` in `cloud` and `cloud-deploy`.
-   [Apply by hand](./prod-apply.md#apply-by-hand) after both vaults agree. Expect ingest to roll out
-   and a fresh session's model request to appear.
+6. If the broker and ingest tokens differ, exports can fail. Put the replacement in
+   `pepys-telemetry` in `cloud-deploy`. [Apply by hand](./prod-apply.md#apply-by-hand) after the
+   item holds it. Expect ingest to roll out and a fresh session's model request to appear.
 
 ## Set up a telemetry forwarder
 
@@ -187,9 +186,9 @@ builds, follow
 ## Import the Garage backup key
 
 1. Before the first backup or after Garage loses its metadata, make sure `pepys-garage-backup`
-   matches in `cloud` and `cloud-deploy`. If neither vault has the item on first setup, create one
-   Garage-format key pair for both vaults. If the items differ, identify the key the deployed job
-   uses before importing. Expect both vaults to hold the same pair.
+   exists in `cloud-deploy`. If the vault lacks the item on first setup, create one Garage-format
+   key pair there. If the item differs from the key the deployed job uses, identify that key before
+   importing.
 2. The host logs SSH command arguments. Send the secret to Garage over stdin with tracing off.
    Import the key as `pepys-backup` using `/garage json-api ImportKey -` through `kubectl exec -i`
    in `pepys-garage-0`. Pass `accessKeyId`, `secretAccessKey` and `name` in the JSON body. Filter
@@ -199,8 +198,8 @@ builds, follow
 3. Grant the key read access to each bucket in the backup configuration. Expect only `R` for that
    key in each bucket's grants. On first setup or after a key change,
    [apply the backup configuration](./prod-apply.md) with the backup inputs available. Manual
-   applies read `cloud`, and the release workflow reads `cloud-deploy`. Expect the deployed CronJob
-   to use the imported key.
+   applies and the release workflow both read `cloud-deploy`. Expect the deployed CronJob to use the
+   imported key.
 
 ## Check a backup
 

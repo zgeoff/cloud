@@ -105,8 +105,9 @@ docs/
 
 ## Public repo and secrets
 
-- This repo is public. Secrets live in the 1Password `cloud` vault. `.env` holds only `op://`
-  references, resolved with `op run --env-file=.env -- <command>`.
+- This repo is public. Secrets live in the 1Password `cloud-deploy` vault, and a few other items
+  stay in `cloud`. `.env` holds only `op://` references, resolved with
+  `op run --env-file=.env -- <command>`.
 - Never print a secret, and never log a whole Onidel VM object: the API returns the root password.
 - Keep a new service in the cloud host-local or on the tailnet by default. To give it a public
   route, such as a tunnel hostname or a public DNS record, state the reason in its PR.

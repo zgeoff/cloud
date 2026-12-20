@@ -205,12 +205,12 @@ covers.
    cannot account for the imports, get approval to retry on a clean destination. Keep the guests
    stopped until their grants work.
 5. When you replace tokens, you can lock out consumers that still use the old values. Restore the
-   operator login and verify the `cloud-prod-apply` token from both vaults. If the operator login is
-   lost, mint a manage token inside imp-host. Keep a saved token only if it authenticates with the
-   intended scope. Revoke stale records before replacing lost values. Restore
+   operator login and verify the `cloud-prod-apply` token from `cloud-deploy`. If the operator login
+   is lost, mint a manage token inside imp-host. Keep a saved token only if it authenticates with
+   the intended scope. Revoke stale records before replacing lost values. Restore
    [build](./agent-image.md#stage-the-build-token) and [preview](./preview.md#set-the-service-up)
-   credentials. Restore the atc daemon bearer from `cloud` to the encrypted bind before running
-   `bun scripts/install-atc-gateway-credentials.ts`, which also restores the daemon's
+   credentials. Restore the atc daemon bearer from `cloud-deploy` to the encrypted bind before
+   running `bun scripts/install-atc-gateway-credentials.ts`, which also restores the daemon's
    [GitHub token](./atc-gateway.md#check-the-daemons-github-token). On home-pc, update the existing
    cloud target credential source if its token changed. If the source uses a systemd credential,
    update the unit's source file and restart the daemon. Check
@@ -229,9 +229,9 @@ covers.
    systemd when the attempt ends. Expect `k3s kubectl get nodes` to show Ready. If the start fails,
    check what k3s wrote before trying again.
 2. Verify the fresh cluster before running `bash scripts/connect-k3s.sh`. If you publish the wrong
-   kubeconfig, you can apply changes to another cluster. Copy the resulting `k3s-kubeconfig`
-   document from `cloud` to `cloud-deploy`. Check that you can reach the fresh cluster with both
-   copies because applies use the kubeconfig. Keep the Pulumi cluster mode `managed`.
+   kubeconfig, you can apply changes to another cluster. Check that the resulting `k3s-kubeconfig`
+   document in `cloud-deploy` reaches the fresh cluster, because applies use the kubeconfig. Keep
+   the Pulumi cluster mode `managed`.
 3. Pulumi can discard state for Kubernetes objects it cannot reach. Confirm the old cluster is gone
    and keep callers, writers and backups blocked through the rebuild. Use
    [Apply by hand](./prod-apply.md#apply-by-hand) to pause other applies and record baseline drift.

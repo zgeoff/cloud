@@ -24,22 +24,22 @@ publishing the route or stopping the service for a live restore. See
 
 ## Rotate the owner token
 
-1. Before changing either vault, follow [Apply by hand](./prod-apply.md#apply-by-hand) through the
+1. Before changing the vault, follow [Apply by hand](./prod-apply.md#apply-by-hand) through the
    baseline drift check. Expect zero drift and a pause on merges and other applies.
 2. Keep applies paused because an apply during rotation can install the wrong token. Set
-   `files-owner-token` to the same fresh token in `cloud` and `cloud-deploy`. Keep secure access to
-   the old token for the check and recovery. If either write fails, keep applies paused until both
-   vaults hold the same token.
-3. Once both vaults hold the same token, finish the manual apply from `main`. Expect a replacement
+   `files-owner-token` in `cloud-deploy` to a fresh token. Keep secure access to the old token for
+   the check and recovery. If the write fails, keep applies paused until the item holds the token
+   you intend.
+3. Once the item holds the new token, finish the manual apply from `main`. Expect a replacement
    token Secret, a StatefulSet rollout and zero final drift. If the apply fails, check live state
-   and preview again before retrying. To back out, restore the old credential in both vaults and use
-   the manual apply procedure to reconcile production.
+   and preview again before retrying. To back out, restore the old credential in `cloud-deploy` and
+   use the manual apply procedure to reconcile production.
 4. After the rollout and before resuming deploys, check `GET /api/files` with both tokens. Expect
    HTTP `200` with the new one and `401` with the old one.
 
 ## Enable the public route
 
-1. Before the first deploy, set the same values in both vaults for the files owner and backup items
+1. Before the first deploy, set the values in `cloud-deploy` for the files owner and backup items
    named in `.env`. Set `image`, `hostname` and `agentTokenDigests` under `geoff-cloud:files` in
    [the production stack](../../infra/Pulumi.prod.yaml).
 2. Before making downloads reachable from the internet, get the owner's approval for the route and
