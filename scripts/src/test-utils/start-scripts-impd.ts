@@ -1,7 +1,9 @@
-import { onTestFinished } from 'bun:test';
-import type { TestImpd } from '@impz/testing';
-import { startTestImpd } from '@impz/testing';
+import { afterAll, beforeAll, onTestFinished } from 'bun:test';
+import type { startTestImpd as StartTestImpd, TestImpd } from '@impz/testing';
+import { systemClock } from '@zgeoff/std';
 import { z } from 'zod';
+import { startSharedImpdWithinLimit } from './start-shared-impd-within-limit.ts';
+import type { StartedSharedImpd } from './start-shared-impd-within-limit.ts';
 
 export interface ScriptsImpd {
   readonly url: string;
@@ -15,25 +17,32 @@ export interface ScriptsImpd {
   readonly seedImage: TestImpd['seedImage'];
 }
 
-interface SharedImpd {
-  readonly impd: TestImpd;
-
-  // the secret of a token the test impd mints for the code under test, so a call that the test's
-  // own setup makes with the root token stays out of the calls
-  readonly token: string;
-}
-
 // the impd of this test file: the preload's beforeAll starts it and its afterAll stops it, so each
 // file pays for one start outside its tests; each test's cleanup empties it
-const shared: { impd: SharedImpd | undefined } = { impd: undefined };
+const shared: { impd: StartedSharedImpd<TestImpd> | undefined } = { impd: undefined };
 
-// the preload starts the impd before each file's tests; the preload imports this file, so the
-// package loads with the preload, outside the start hook's time limit
-export async function startSharedScriptsImpd(): Promise<void> {
-  const impd = await startTestImpd();
-  const minted = await impd.client.tokens.create({ name: 'scripts-test', scope: 'manage' });
+// bun fails a hook after 5 s by default, and a 2-core machine took 6.4 s to start the impd and mint
+// its token, so the start gets a limit of its own
+const sharedImpdStartLimitMs = 60_000;
 
-  shared.impd = { impd, token: minted.secret };
+// bun's hook limit runs this long past the start's, so the start's own error, which names the impd,
+// fails the file first
+const hookGraceMs = 1000;
+
+export function startSharedScriptsImpdPerFile(
+  startTestImpd: typeof StartTestImpd,
+  startLimitMs = sharedImpdStartLimitMs,
+): void {
+  beforeAll(async () => {
+    shared.impd = await startSharedImpdWithinLimit({
+      startImpd: () => startTestImpd(),
+      clock: systemClock,
+      limitMs: startLimitMs,
+      logError: (message, error) => console.error(message, error),
+    });
+  }, startLimitMs + hookGraceMs);
+
+  afterAll(stopScriptsImpd);
 }
 
 export function startScriptsImpd(): ScriptsImpd {
@@ -69,7 +78,7 @@ export function startScriptsImpd(): ScriptsImpd {
 }
 
 // stops the impd of the file that has just ended; the preload starts another before the next file
-export async function stopScriptsImpd(): Promise<void> {
+async function stopScriptsImpd(): Promise<void> {
   const started = shared.impd;
 
   shared.impd = undefined;

@@ -1,15 +1,24 @@
 import { expect, test } from 'bun:test';
+import path from 'node:path';
 import { createImpClient } from '@impz/client';
+import { createTempDir, writeTreeFiles } from '@zgeoff/testing/fs';
+import { run } from '@zgeoff/testing/process';
 import { startScriptsImpd } from './start-scripts-impd.ts';
 
 function setupTest() {
   const impd = startScriptsImpd();
   const client = createImpClient({ url: impd.url, token: impd.token });
+  const folder = createTempDir('start-scripts-impd');
 
-  return { impd, client };
+  return {
+    impd,
+    client,
+    folder: folder.path,
+    modulePath: JSON.stringify(path.join(import.meta.dir, 'start-scripts-impd.ts')),
+  };
 }
 
-test('it lists each call a test makes, with the name and ref of an add', async () => {
+test('#startScriptsImpd lists each call a test makes, with the name and ref of an add', async () => {
   const ctx = setupTest();
 
   await ctx.client.images.list();
@@ -30,7 +39,7 @@ test('it lists each call a test makes, with the name and ref of an add', async (
 });
 
 test.each(['first', 'second'])(
-  'it starts the %s of two tests with no image, fault or call from the other',
+  '#startScriptsImpd starts the %s of two tests with no image, fault or call from the other',
   async () => {
     const ctx = setupTest();
 
@@ -45,10 +54,67 @@ test.each(['first', 'second'])(
   },
 );
 
-test('it answers a fault the test sets', () => {
+test('#startScriptsImpd answers a fault the test sets', () => {
   const ctx = setupTest();
 
   ctx.impd.fail('images/list', { code: 'FORBIDDEN', status: 403 });
 
   expect(ctx.client.images.list()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+});
+
+// each case runs a test file of its own under bun, in a folder with no bunfig, so the root preload
+// stays out; bun's --timeout sets its default hook limit, so 200 ms stands in for bun's 5 s
+test('#startSharedScriptsImpdPerFile runs the tests of a file whose impd starts past the default hook limit', async () => {
+  const ctx = setupTest();
+
+  writeTreeFiles(ctx.folder, {
+    'slow.test.ts': `
+      import { test } from 'bun:test';
+      import { startSharedScriptsImpdPerFile } from ${ctx.modulePath};
+
+      startSharedScriptsImpdPerFile(async () => {
+        await Bun.sleep(400);
+
+        return {
+          client: { tokens: { create: async () => ({ secret: 'fixture' }) } },
+          stop: async () => console.log('impd stopped'),
+        };
+      });
+
+      test('it runs', () => {});
+    `,
+  });
+
+  const result = await run(['bun', 'test', '--timeout', '200', './slow.test.ts'], {
+    cwd: ctx.folder,
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.toEndWith(')\nimpd stopped\n'),
+    stderr: expect.toInclude('1 pass\n 0 fail'),
+  });
+});
+
+test('#startSharedScriptsImpdPerFile fails the file with an error that names the impd start when the impd never starts', async () => {
+  const ctx = setupTest();
+
+  writeTreeFiles(ctx.folder, {
+    'stuck.test.ts': `
+      import { test } from 'bun:test';
+      import { startSharedScriptsImpdPerFile } from ${ctx.modulePath};
+
+      startSharedScriptsImpdPerFile(() => new Promise(() => {}), 300);
+
+      test('it runs', () => {});
+    `,
+  });
+
+  const result = await run(['bun', 'test', './stuck.test.ts'], { cwd: ctx.folder });
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.toStartWith('bun test v'),
+    stderr: expect.toInclude('error: the shared impd did not start within 0.3 s'),
+  });
 });
