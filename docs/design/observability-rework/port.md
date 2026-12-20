@@ -17,7 +17,7 @@ are from Prometheus's `ALERTS` series over the 30 days to 2026-12-20.
 | `HostBuildLagStale`                                                                                         | 193 h | keep    | `agent`    | It fires now because the lag check stopped reporting. Fix the timer in step 1.                                                                                                                                                                                                                                                            |
 | `AgentImageBuildFailed`                                                                                     | 67 h  | rewrite | `agent`    | It fires once per failed commit and clears only when a person deletes a record file. Replace it with `AgentImageStale`: the newest commit that changes `images/agent` has had no good build for 2 hours. The host's agent image build writes the commit time of the newest such commit and of its last good build to the textfile folder. |
 | `BoxxySkillsStale`                                                                                          | 0 h   | keep    | `agent`    | A freshness rule against the timer's 10-minute schedule.                                                                                                                                                                                                                                                                                  |
-| `TargetDown`                                                                                                | 0 h   | keep    | `agent`    | The missing-data rule for every scrape target.                                                                                                                                                                                                                                                                                            |
+| `TargetDown`                                                                                                | 0 h   | rewrite | `agent`    | `up == 0` catches only a target Prometheus still discovers. Add an `absent(up{job="<job>"})` branch for each job the scrape config declares, and test a job that disappears while the others stay up.                                                                                                                                     |
 | `CloudflaredNoConnections`                                                                                  | 0 h   | keep    | `agent`    | A symptom: nothing public reaches the cluster.                                                                                                                                                                                                                                                                                            |
 | `ATCDaemonUnreachable`                                                                                      | 6 h   | rewrite | per daemon | Build one rule per daemon, named `ATCDaemonUnreachable` and the daemon's name in PascalCase. In step 4, rename the daemon input `alertSeverity` to `acts`: `critical` becomes `agent`, and `warning`, a PC that sleeps, becomes `none`.                                                                                                   |
 | `ImpHealthUnreachable`                                                                                      | 0 h   | keep    | `agent`    | A symptom: clients can't reach impd.                                                                                                                                                                                                                                                                                                      |
@@ -33,8 +33,11 @@ are from Prometheus's `ALERTS` series over the 30 days to 2026-12-20.
 
 ## The chart's default rules
 
-kube-prometheus-stack loads about 140 rules in 18 groups. Switch them all off with
-`defaultRules.create: false`, and port only these:
+kube-prometheus-stack loads about 140 alerting rules and its recording rules. Keep the recording
+rules, which the chart's dashboards and `KubeAPIErrorBudgetBurn` read: switch off each alerting
+group in `defaultRules.rules`, and list each alert of a mixed group in `defaultRules.disabled`. In
+step 4, the builder renders the pinned chart and checks that no `alert:` rule remains. Port only
+these:
 
 | Chart rule                                                                                                    | Verdict | `acts`  | The rule in Grafana                                                                                                                                                                |
 | ------------------------------------------------------------------------------------------------------------- | ------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -48,10 +51,21 @@ kube-prometheus-stack loads about 140 rules in 18 groups. Switch them all off wi
 | `PrometheusScrapeSampleLimitHit`                                                                              | keep    | `agent` | Paired with the per-target sample limit.                                                                                                                                           |
 | `Watchdog`                                                                                                    | rewrite | —       | `Heartbeat`, in `alert-path`.                                                                                                                                                      |
 
-Delete every other default rule: the Alertmanager, operator and config reloader rules go with
-Alertmanager, and k3s runs no HPA, quota or second node for the rest to watch. Delete
-`NodeCPUHighUsage` and `NodeSystemSaturation` too. Each is a cause with no first step, and the
-symptom rules catch what high CPU breaks.
+Delete every other chart alert. Each row gives the group, its alerts and the reason.
+
+| Group                                                                     | Alerts deleted                                                                                                                                                                                   | Why                                                                                                                  |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `alertmanager.rules`, `config-reloaders`                                  | every `Alertmanager*` alert, `ConfigReloaderSidecarErrors`                                                                                                                                       | Alertmanager goes in step 4.                                                                                         |
+| `general.rules`                                                           | `InfoInhibitor`                                                                                                                                                                                  | No inhibition rule reads it. `Watchdog` becomes `Heartbeat` above.                                                   |
+| `prometheus-operator`                                                     | every `PrometheusOperator*` alert                                                                                                                                                                | A failed reconcile shows as a missing rule or target, which `TargetDown` and `PrometheusUnhealthy` catch.            |
+| `prometheus`                                                              | every other `Prometheus*` alert, such as `PrometheusBadConfig`, `PrometheusRemoteWrite*` and `PrometheusNotConnectedToAlertmanagers`                                                             | The ones that matter feed `PrometheusUnhealthy`. No remote write or Alertmanager remains.                            |
+| `kube-apiserver-slos`, `kubernetes-system-apiserver`, `kubernetes-system` | `KubeAPIErrorBudgetBurn`, `KubeAPIDown`, `KubeAPIInstanceUnreachable`, `KubeAggregatedAPI*`, `KubeAPITerminatedRequests`, `KubeVersionMismatch`, `KubeClientErrors`                              | On one k3s node, a dead API server stops kube-state-metrics too, which `TargetDown` catches.                         |
+| `kube-state-metrics`                                                      | every `KubeStateMetrics*` alert                                                                                                                                                                  | One shard; a broken kube-state-metrics shows as `TargetDown`.                                                        |
+| `kubernetes-apps`                                                         | `KubeDeploymentGenerationMismatch`, `KubeDeploymentRolloutStuck`, `KubeStatefulSet*`, `KubeDaemonSet*`, `KubeContainerWaiting`, `KubeJobNotCompleted`, `KubeHpa*`, `KubePdbNotEnoughHealthyPods` | `WorkloadUnavailable` and `CronJobStale` carry the symptom. No HPA or PDB exists.                                    |
+| `kubernetes-resources`                                                    | every alert in the group                                                                                                                                                                         | No quota exists, and overcommit on one node shows as an OOM kill, which `ContainerOOMKilled` catches.                |
+| `kubernetes-storage`                                                      | `KubePersistentVolumeInodesFillingUp`, `KubePersistentVolumeErrors`                                                                                                                              | `VolumeFillingUp` carries space; local-path volumes report no errors.                                                |
+| `kubernetes-system-kubelet`                                               | every alert but the certificate ones above                                                                                                                                                       | One node: a dead kubelet or node stops every target, and the stu watcher's `heartbeat` check catches it.             |
+| `node-exporter`, `node-network`                                           | every alert not ported above, such as `NodeCPUHighUsage`, `NodeSystemSaturation`, `NodeRAID*` and `NodeNetworkInterfaceFlapping`                                                                 | Each is a cause with no first step, or watches hardware the VM doesn't have. The symptom rules catch what it breaks. |
 
 ## Rules added
 
@@ -62,12 +76,16 @@ symptom rules catch what high CPU breaks.
 | `BoxxyDown`             | `alert-path` | —       | boxxy's StatefulSet has had no ready replica for 5 minutes, from kube-state-metrics |
 | `HostDriftCheckStale`   | `host`       | `agent` | the scheduled drift check's last completed run is older than 1.5 times its interval |
 | `HostDriftFound`        | `host`       | `agent` | the last drift check found drift                                                    |
+| `HostDriftCheckFailed`  | `host`       | `agent` | the last drift check ended `check-failed`                                           |
 | `HostSwitchFailed`      | `host`       | `agent` | the host's last failed activation is newer than its last good one                   |
 | `BugsinkDown`           | `services`   | `agent` | Bugsink fails its probe for 5 minutes                                               |
 | `VersUnreachable`       | `services`   | `agent` | the probe of vers's public health route fails for 10 minutes                        |
 
 The drift check and the switch's failure unit write their outcome and its time to node-exporter's
-textfile folder, as the other host timers do, in place of their Discord posts. Their three rules,
+textfile folder, as the other host timers do, in place of their Discord posts. The drift check
+writes `drift-found` and `check-failed` as separate outcomes. `switch-geoffcloud.sh --unattended`
+holds today unless the alert unit and its credentials file exist, so step 4 changes that guard to
+check the textfile writer in the same host change, before the Discord post goes. Their three rules,
 and `AgentImageStale` with the agent image build's two new textfile metrics, land with that host
 change in step 4. `AgentImageBuildFailed` keeps running in Alertmanager until then. `BugsinkDown`
 lands in step 7 and `VersUnreachable` in step 8, with their probes. Every other rule in this doc
@@ -75,23 +93,28 @@ lands in step 2.
 
 ## Senders
 
-| Sender today                                                    | Where it ends up                                                                                                  |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| cloud's Alertmanager                                            | removed in step 4; its kept rules run in Grafana                                                                  |
-| cloud's `Main` posts: apply failed, check failed, switch failed | removed; the run fails, and the red-main source files a bug item                                                  |
-| cloud's `Main` posts: apply held, switch held, host behind      | removed; a held run fails its job, so red-main files an item, and its agent asks the owner through the item       |
-| the host's scheduled drift check                                | the textfile metric and the two host rules above                                                                  |
-| the host switch's failure unit                                  | the textfile metric and `HostSwitchFailed`                                                                        |
-| the Cloudflare health-check Worker                              | retired in step 4, with its R2 state; the stu watcher's `public-gateway` check probes the same route from outside |
-| vers's CI posts (main failed, infra held, retention failed)     | removed in step 8; red-main covers `main`, and step 6 widens it to scheduled workflows                            |
-| vers's Axiom notifier                                           | removed in step 8 with the Axiom monitors                                                                         |
-| vers's Bugsink                                                  | replaced by the cluster's Bugsink, whose feed files bug items, as [Errors and vers](./errors-and-vers.md) says    |
+| Sender today                                                    | Where it ends up                                                                                                                                                                                            |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| cloud's Alertmanager                                            | removed in step 4; its kept rules run in Grafana                                                                                                                                                            |
+| cloud's `Main` posts: apply failed, check failed, switch failed | removed; the run fails, and the red-main source files a bug item                                                                                                                                            |
+| cloud's `Main` posts: apply held, switch held, host behind      | removed; a held run fails its job, so red-main files an item, and its agent asks the owner through the item                                                                                                 |
+| the host's scheduled drift check                                | the textfile metric and the two host rules above                                                                                                                                                            |
+| the host switch's failure unit                                  | the textfile metric and `HostSwitchFailed`                                                                                                                                                                  |
+| the Cloudflare health-check Worker                              | retired in step 4; its R2 state is deleted only after the agent states the exact effect to Stu and Stu approves that statement; the stu watcher's `public-gateway` check probes the same route from outside |
+| vers's CI posts (main failed, infra held, retention failed)     | removed in step 8; red-main covers `main`, and step 6 widens it to scheduled workflows                                                                                                                      |
+| vers's Axiom notifier                                           | removed in step 8 with the Axiom monitors                                                                                                                                                                   |
+| vers's Bugsink                                                  | replaced by the cluster's Bugsink, whose feed files bug items, as [Errors and vers](./errors-and-vers.md) says                                                                                              |
 
 ## Designer's calls and assumptions
 
-- **A held `Main` run fails its job.** Today a held apply ends green and posts to Discord. With the
-  post gone, red-main sees only a failed run, so a hold has to fail the job to reach anyone. The
-  job's log names the hold and the action it waits on.
+- **A held `Main` run fails its job.** With the posts gone, red-main sees only a failed run, so each
+  hold has to end the run red to reach anyone. Before step 4 removes a post, the builder checks each
+  hold path (apply held, switch held, host behind) ends the run failed, makes it fail where it
+  doesn't, and shows in the pull request that a held run files a red-main item. The job's log names
+  the hold and the action it waits on.
+- **A cancelled `release` job reaches an agent on the next run.** pepys drops a cancelled run, so
+  red-main never sees it. A timed-out release leaves the prod lock, and the next `Main` run fails on
+  the lock, which red-main files.
 - **Assumes red-main sees cloud's and vers's `main` runs.** Both are in hq's managed repo list, and
   the pepys feed filters by its own list of repos. Before step 4, the builder checks that the feed's
   list holds both. When it doesn't, the builder adds them before removing a post.

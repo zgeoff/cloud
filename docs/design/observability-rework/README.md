@@ -64,8 +64,9 @@ target, because an auto-mode rule blocks the action until he does.
    `npm-publish` skill hands him, and CI publishes every later version. Then wire it into cloud's
    boxxy install with a Grafana token, then remove the watcher's `agent` check. Build this step only
    once the owner settles the [open question](#open-questions).
-6. **The monthly review and scheduled workflows** (hq). Add the review source, and widen red-main to
-   every workflow that fails on `main` or on a schedule.
+6. **The monthly review and scheduled workflows** (hq). Add the review event and source, and widen
+   red-main to every workflow that fails on `main` or on a schedule. Add the workflow path to
+   red-main's break key, so two workflows that fail together file two items.
 7. **Bugsink in the cluster** (cloud, then hq). Deploy Bugsink, its public ingest route and its
    backups, and add its feed to the hq plugin.
 8. **vers onto the stack** (vers, cloud, **owner**). Point vers's error reporting at the cluster's
@@ -113,4 +114,5 @@ target, because an auto-mode rule blocks the action until he does.
   The lean is yes: Stu then hears only what boxxy can't fix. The cost is boxxy runs spent on a rule
   that fires on noise, which [The monthly review](./alerting.md#the-monthly-review) measures. Until
   he decides, the stu watcher sends every `agent` alert to Stu, who files it by hand, and step 5
-  waits.
+  waits. When he says no, skip step 5: the watcher keeps its `agent` check, and the hq plugin first
+  ships in step 6 with only the `monthly-review` event. Steps 6 to 10 need nothing else from step 5.

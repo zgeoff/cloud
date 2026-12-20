@@ -166,8 +166,16 @@ these, and the Axiom check goes with vers's teardown.
 | `public-gateway` | `http`            | the atc gateway's public metadata route fails from the PC, through Cloudflare       |
 | `claude-quota`   | `quota-anthropic` | a Claude account slot passes its weekly limit, as today                             |
 
+| `missed` | `alerts-grafana` | Grafana's state history since the watcher's last run holds an
+`owner` or `alert-path` episode that fired and cleared, such as one that passed while the PC
+slept | | `feed-progress` | `alerts-grafana` | an `acts="agent"` episode in the state history has
+fired for over 10 minutes, and `boxxy item list` holds no item under its
+`alert/<alertname>/<fingerprint>/<startsAt>` key; runs from step 5 |
+
 The `agent-backstop` check reaches Stu when the hq feed has stopped, when boxxy has stopped filing,
-and when an item ended while its alert still fires.
+and when an item ended while its alert still fires. The `feed-progress` check catches a stalled feed
+for an alert that clears within 6 hours. Grafana keeps its state history in its annotations, so the
+watcher reads episodes it missed on its first run after the PC wakes.
 
 ## Constraints
 
@@ -177,6 +185,10 @@ and when an item ended while its alert still fires.
   request.
 - `defineRule` refuses a rule with an empty `firstStep` or `target`, a `for` over `15m`, a `for` of
   `0m` without `eventCount`, and an `agent` rule with no `repo`.
+- `CronJobStale` also fires for a CronJob that has never succeeded once its first scheduled run is
+  1.5 intervals late, and for one whose next scheduled time has passed by 10 minutes, which catches
+  a schedule that stopped. Its promtool cases cover a first run that fails, a missed run and a
+  suspended job.
 - Every rule has a `promtool test rules` case that fires it and one that clears it, except
   `Heartbeat`, which has only a firing case, and `PrometheusUnreachable`, which the builder checks
   by hand in step 2 against a local Grafana with Prometheus stopped. The cases test the query, the
@@ -190,8 +202,9 @@ and when an item ended while its alert still fires.
   promtool can fire it, and also sets `noData: 'alerting'`. Every other rule sets `noData: 'ok'`, so
   a silent target raises one alert.
 - `Heartbeat` fires always and is never silenced.
-- No Grafana contact point posts anywhere. The default notification policy points at one webhook
-  contact point, under a mute timing that covers every hour of every day, so Grafana never sends.
+- No Grafana contact point posts anywhere. Grafana refuses a mute timing on the default policy, so
+  one child policy matches every alert, stops there, and carries a mute timing that covers every
+  hour of every day. Its contact point is a webhook to an address nothing serves.
 - Every rule sets the execution error state to `KeepLast`, except `PrometheusUnreachable`, which
   alerts on its error. One dead datasource raises one alert.
 - Prometheus sets a sample limit on every scrape target, at twice the peak series count the builder
@@ -219,12 +232,16 @@ and when an item ended while its alert still fires.
 
 ## The monthly review
 
-An hq source with a schedule trigger files one review item on the first of each month. Its body
-lists, for the month:
+boxxy fires no schedule, so the hq alert feed plugin's feed delivers a `monthly-review` event on the
+first of each month, from its own clock, and an hq source files one review item from it. The feed
+reads each count from one place, for the month:
 
-- each rule that fired, with how many items it filed and how many ended with no change;
-- each silence, with its reason and end;
-- each alert the watcher sent Stu, and each that reached the owner.
+- each rule that fired, from Grafana's state history;
+- the items each rule filed, and the ones that ended with no linked pull request, from
+  `boxxy item list` by source;
+- each silence, with its reason and end, from Grafana's silence API;
+- each `owner` and `alert-path` episode, from the state history: every one of them reaches Stu, and
+  Stu decides which reach the owner.
 
 The agent on the item rewrites or deletes, in a cloud pull request, each rule that two reviews in a
 row found firing with nobody acting, and each rule whose silence was renewed. Keep what reaches the
@@ -245,6 +262,9 @@ owner at 0 on a normal day and at most 2 a week.
   compatible. Before building the feed, the builder silences a test alert and checks that the
   filtered call leaves it out. When it doesn't, the feed reads the silences too and drops each alert
   they match.
+- **Assumes Grafana keeps alert state history.** The `missed` and `feed-progress` checks and the
+  monthly review read it. The builder checks that `[unified_alerting.state_history]` is on with the
+  annotations backend, and turns it on in the chart values when it isn't.
 - **Assumes `@pulumiverse/grafana` 2.46.0 manages Grafana 13 rule groups, folders, contact points
   and notification policies.** The infra program already uses it for its provider. Before step 2,
   the builder applies one rule group to a local Grafana 13.2.3 and checks that a second preview
@@ -262,9 +282,9 @@ owner at 0 on a normal day and at most 2 a week.
 
 ## Accepted risks
 
-- **While the PC is off or asleep, nobody hears a dead VM.** The fault reaches the owner when the PC
-  wakes, because the watcher's first run sends it to Stu. Stu runs only on the PC too, so no agent
-  could act sooner.
+- **While the PC is off or asleep, nobody hears a dead VM, and the response waits.** The fault
+  reaches the owner when the PC wakes, because the watcher's first run reads the state history and
+  sends it to Stu. Stu runs only on the PC too, so no agent could act sooner.
 - **A stopped watcher timer is silent.** The fault reaches Stu, who checks the timer's last run when
   a session starts and starts the timer again.
 - **A rule that fires on noise spends boxxy runs until the next review.** The source's limit of 3

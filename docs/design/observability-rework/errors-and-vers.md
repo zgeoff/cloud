@@ -23,6 +23,7 @@ public tunnel hostname, because browsers and apps on Fly post errors from outsid
 ```text
 https://errors.geoff.cloud/api/<project_id>/envelope/   public, through the Cloudflare tunnel
 https://errors.geoff.cloud/api/<project_id>/store/      public, through the Cloudflare tunnel
+https://errors.geoff.cloud/api/0/organizations/…        public, for sourcemap uploads; each needs a token
 https://bugsink.geoff.cloud/                           tailnet only: the UI and the API
 ```
 
@@ -60,9 +61,16 @@ export const errorIssue = {
 - Leave every project's messaging setting empty, so Bugsink sends no notice of its own.
 - The source files one item for each new issue and each regression, and nothing while an item for
   that issue is live.
+- The feed keeps its own read position. After a restart it reads back 24 hours, and boxxy files
+  nothing under a key it already holds.
+- Mute an issue in Bugsink only with an end. When a muted issue's mute ends and it gets a new event,
+  the feed sends it as `regressed`.
 - The source files items only for the projects its config lists. Leave a paused app's projects, such
   as vers's, off the list, and their issues wait in Bugsink.
-- The public hostname serves only the two ingest paths. Every other path returns 404 at the tunnel.
+- The public hostname serves only the two ingest paths and the organization paths that a sourcemap
+  upload posts to, which Bugsink refuses without an auth token. Every other path returns 404 at the
+  tunnel. vers's web build takes its upload URL from the DSN's origin, so these paths have to sit on
+  the DSN's host.
 - Cloudflare rate-limits the public hostname to 60 requests a minute per client address, and
   Bugsink's per-project quota caps what one DSN can send. `VolumeFillingUp` watches Bugsink's volume
   like every other.
@@ -76,7 +84,8 @@ vers sends its errors and nothing else while it is paused:
 1. **Point vers's errors at the cluster** (vers, **owner**). The owner names the Fly app and the
    `SENTRY_DSN` secret of each of vers's nine apps, and the agent sets each to the DSN of the
    matching cluster project. vers's `VITE_SENTRY_DSN` variable and its sourcemap token move to the
-   cluster's Bugsink in the same pull request.
+   cluster's Bugsink in the same pull request. Before step 9, the agent shows that a browser error
+   from the deployed web app resolves to source in the cluster's Bugsink.
 2. **Probe vers from the cluster** (cloud). Add a blackbox probe of vers's public health route, and
    the `VersUnreachable` rule in [Port](./port.md#rules-added).
 3. **Stop vers's telemetry and alerts** (vers, **owner**). The owner names the four
@@ -85,9 +94,12 @@ vers sends its errors and nothing else while it is paused:
    infra program, and apply.
 
 Removing the Axiom resources from vers's `vers-infra` program deletes its three datasets, two
-tokens, notifier, seven monitors and dashboard on the next apply, with their history. The stack
-itself stays: it holds vers's DNS, Neon project and GitHub settings. Before that apply, state its
-exact effect to Stu, and apply only on Stu's approval of that statement.
+tokens, notifier, seven monitors and dashboard on the next apply, with their history. The datasets
+and tokens set `protect: true`, so the apply fails until they are unprotected. Do it in two applies,
+each behind the owner naming the stack: the first sets `protect: false` on those five, and the
+second removes every Axiom resource. The stack itself stays: it holds vers's DNS, Neon project and
+GitHub settings. Before that apply, state its exact effect to Stu, and apply only on Stu's approval
+of that statement.
 
 ## Teardown
 
@@ -115,8 +127,8 @@ resource also waits until the owner names its target, as its row says.
   timer and file bug items, and one token secret path serves both.
 - **Assumes Bugsink's API lists issues with the time each became new or regressed, and creates
   projects.** Bugsink publishes an API for issues, events and projects. Before step 7, the builder
-  reads the running version's API docs. When the API can't list regressions, the source files new
-  issues only, and the builder writes the gap in the pull request.
+  reads the running version's API docs. When the API can't list regressions or a mute's end, the
+  builder pins a version that can, and stops and tells Stu when none does.
 - **Assumes Bugsink runs in about 256 MiB.** vers runs it on a 512 MB Fly machine. The builder
   measures it under load from a test project before setting the limit.
 
