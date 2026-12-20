@@ -70,4 +70,4 @@ else
   echo "::add-mask::$url"
 fi
 jq -n --arg content "$what: $RUN_URL" '{content: $content}' |
-  curl -fsS -H 'Content-Type: application/json' --data @- "$url" > /dev/null
+  curl -fsS --config <(printf 'url = "%s"\n' "$url") -H 'Content-Type: application/json' --data @- > /dev/null

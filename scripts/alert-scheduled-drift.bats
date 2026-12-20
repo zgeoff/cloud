@@ -45,8 +45,9 @@ setup_test() {
   refute_stderr
 
   run -0 diff - "$tree/calls" << 'EOF'
-["curl","-fsS","-H","Content-Type: application/json","--data","@-","https://discord.example/api/webhooks/1/secret"]
+["curl","-fsS","--config","<config>","-H","Content-Type: application/json","--data","@-"]
 EOF
+  run -0 diff - "$tree/webhook-url" <<< 'https://discord.example/api/webhooks/1/secret'
   run -0 diff - "$tree/webhook-body" << 'EOF'
 {
   "content": "The scheduled drift check found drift in prod: journalctl -u drift-check.service _SYSTEMD_INVOCATION_ID=5f3a9c0e7b2d4e61a8c9f0b1d2e3a4b5"

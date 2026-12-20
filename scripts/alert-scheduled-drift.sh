@@ -31,4 +31,4 @@ else
   what="failed"
 fi
 jq -n --arg content "The scheduled drift check $what: $RUN_REF" '{content: $content}' |
-  curl -fsS -H 'Content-Type: application/json' --data @- "$ALERT_WEBHOOK_URL" > /dev/null
+  curl -fsS --config <(printf 'url = "%s"\n' "$ALERT_WEBHOOK_URL") -H 'Content-Type: application/json' --data @- > /dev/null

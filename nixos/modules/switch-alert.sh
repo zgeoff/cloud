@@ -23,4 +23,4 @@ if [ -f "$STATE_DIR/switches" ]; then
 fi
 jq -n --arg content "The host switch's activation failed on $HOST_NAME (last commit recorded: ${last:-none}). Read journalctl -u switch-geoffcloud -b, then follow docs/runbooks/host-switches.md#recover-a-failed-switch." \
   '{content: $content}' |
-  curl -fsS -H 'Content-Type: application/json' --data @- "$url" > /dev/null
+  curl -fsS --config <(printf 'url = "%s"\n' "$url") -H 'Content-Type: application/json' --data @- > /dev/null

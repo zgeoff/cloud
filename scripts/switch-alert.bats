@@ -52,8 +52,9 @@ run_script() {
   refute_output
   refute_stderr
   run -0 diff - "$tree/calls" << 'EOF'
-["curl","-fsS","-H","Content-Type: application/json","--data","@-","https://discord.example/api/webhooks/1/secret"]
+["curl","-fsS","--config","<config>","-H","Content-Type: application/json","--data","@-"]
 EOF
+  run -0 diff - "$tree/webhook-url" <<< 'https://discord.example/api/webhooks/1/secret'
   run -0 diff - "$tree/webhook-body" << 'EOF'
 {
   "content": "The host switch's activation failed on geoffcloud (last commit recorded: bbbb). Read journalctl -u switch-geoffcloud -b, then follow docs/runbooks/host-switches.md#recover-a-failed-switch."
