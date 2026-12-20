@@ -48,15 +48,15 @@
 # Any other call fails with "unexpected: <argv>" and status 97. Without $IMPD_STATE it exits 2.
 #
 # What it assumes of podman and impd, from zgeoff/impz at the flake's imp input
-# (packages/cli/src/commands/image.ts, packages/cli/src/run-action.ts,
-# packages/daemon/src/images/create-image-writer.ts and packages/daemon/src/surface/create-app.ts):
+# (apps/cli/src/commands/image.ts, apps/cli/src/run-action.ts,
+# services/daemon/src/images/create-image-writer.ts and services/daemon/src/surface/create-app.ts):
 # impd's /health answers {"status":"ok","ready":<bool>,"warnings":[...]} to a call with no token;
 # `impz image ls --json` and `impz image add --json` print JSON.stringify(value, null, 2) of an
 # image list and of one image, with the fields id, name, ref, digest, source, createdAt, sizeBytes and pinned; impz prints a failure as one line,
 # `impz: <message>`, and exits 1, with the message 'unauthorized: set IMP_TOKEN to the token from
 # <IMP_DATA_DIR>/token, or run impz login <url>' for a 401 from impd; an add under a name that
 # exists points the name at the new image and keeps the name's pin
-# (packages/daemon/src/platform/db/images.ts). podman prints 'Error: no container with name or ID
+# (services/daemon/src/platform/db/images.ts). podman prints 'Error: no container with name or ID
 # "<name>" found: no such container' and exits 125 for an exec in a container that does not exist,
 # and 'Error: no such container "<name>"' and exits 125 for an inspect of a container that does
 # not exist (checked against podman 5); an exec exits with the status of the command it runs, whose
