@@ -1,5 +1,7 @@
 import { appendFile, readFile } from 'node:fs/promises';
-import type { Runner } from './run-process.ts';
+import type { Clock } from '@zgeoff/std';
+import { systemClock } from '@zgeoff/std';
+import type { RunOptions, RunResult, Runner } from './run-process.ts';
 import { runProcess } from './run-process.ts';
 
 export interface PublishImageOptions {
@@ -8,6 +10,7 @@ export interface PublishImageOptions {
   readonly readText: (path: string) => Promise<string>;
   readonly appendText: (path: string, text: string) => Promise<void>;
   readonly printErr: (text: string) => void;
+  readonly clock: Pick<Clock, 'sleep'>;
 }
 
 interface ImageTarget {
@@ -17,16 +20,39 @@ interface ImageTarget {
 }
 
 const targets: Readonly<Record<string, ImageTarget>> = {
-  agent: { local: 'cloud/agent-image', repository: 'ghcr.io/zgeoff/cloud-agent-image' },
-  files: { local: 'cloud/files-image', repository: 'ghcr.io/zgeoff/cloud-files' },
-  boxxy: { local: 'cloud/boxxy-image', repository: 'ghcr.io/zgeoff/cloud-boxxy' },
-  pepys: { local: 'cloud/pepys-image', repository: 'ghcr.io/zgeoff/cloud-pepys' },
-  gateway: { local: 'cloud/atc-gateway-image', repository: 'ghcr.io/zgeoff/atc-gateway' },
+  agent: {
+    local: 'cloud/agent-image',
+    repository: 'ghcr.io/zgeoff/cloud-agent-image',
+  },
+  files: {
+    local: 'cloud/files-image',
+    repository: 'ghcr.io/zgeoff/cloud-files',
+  },
+  boxxy: {
+    local: 'cloud/boxxy-image',
+    repository: 'ghcr.io/zgeoff/cloud-boxxy',
+  },
+  pepys: {
+    local: 'cloud/pepys-image',
+    repository: 'ghcr.io/zgeoff/cloud-pepys',
+  },
+  gateway: {
+    local: 'cloud/atc-gateway-image',
+    repository: 'ghcr.io/zgeoff/atc-gateway',
+  },
   'gateway-backup': {
     local: 'cloud/atc-gateway-backup-image',
     repository: 'ghcr.io/zgeoff/atc-gateway-backup',
   },
 };
+
+// the waits before the second and later tries of a registry call that failed on its transport
+const retryDelaysMs = [10_000, 30_000, 60_000] as const;
+
+// a failure of the connection to the registry or of the registry's front end, which a later try
+// can get past; a denied or unauthorized call, or a missing manifest, is an answer and never matches
+const transportErrorPattern =
+  /\bEOF\b|connection reset|connection refused|broken pipe|i\/o timeout|TLS handshake timeout|Client\.Timeout|timeout awaiting|no such host|server misbehaving|HTTP status: 50[234]\b|502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout/iu;
 
 const requiredNames = [
   'GH_TOKEN',
@@ -122,7 +148,8 @@ async function pushImage(
 ): Promise<number> {
   const env = options.env;
 
-  const login = await options.run(
+  const login = await runRegistryCall(
+    options,
     ['docker', 'login', 'ghcr.io', '-u', env['GITHUB_ACTOR'] ?? '', '--password-stdin'],
     { stdin: Buffer.from(env['GH_TOKEN'] ?? '') },
   );
@@ -133,7 +160,8 @@ async function pushImage(
     return login.exitCode;
   }
 
-  const lookup = await options.run(['docker', 'manifest', 'inspect', ref]);
+  // a transport error is no answer: only a registry that answers `manifest unknown` leads to a push
+  const lookup = await runRegistryCall(options, ['docker', 'manifest', 'inspect', ref]);
 
   if (lookup.exitCode === 0) {
     return recordPublished(options, ref);
@@ -158,11 +186,37 @@ async function pushImage(
   return recordPush(options, ref);
 }
 
+async function runRegistryCall(
+  options: Readonly<PublishImageOptions>,
+  argv: readonly string[],
+  runOptions?: Readonly<RunOptions>,
+): Promise<RunResult> {
+  let result = await options.run(argv, runOptions);
+
+  for (const [index, delayMs] of retryDelaysMs.entries()) {
+    const output = `${result.stdout.toString()}${result.stderr.toString()}`;
+
+    if (result.exitCode === 0 || !transportErrorPattern.test(output)) {
+      return result;
+    }
+
+    options.printErr(
+      `publish-image: ${argv.slice(0, 2).join(' ')} failed on its transport, try ${index + 1} of ${retryDelaysMs.length + 1}; trying again in ${delayMs / 1000} s: ${output.trim()}\n`,
+    );
+
+    await options.clock.sleep(delayMs);
+
+    result = await options.run(argv, runOptions);
+  }
+
+  return result;
+}
+
 async function recordPublished(
   options: Readonly<PublishImageOptions>,
   ref: string,
 ): Promise<number> {
-  const inspected = await options.run([
+  const inspected = await runRegistryCall(options, [
     'docker',
     'buildx',
     'imagetools',
@@ -191,7 +245,8 @@ async function recordPublished(
 }
 
 async function recordPush(options: Readonly<PublishImageOptions>, ref: string): Promise<number> {
-  const pushed = await options.run(['docker', 'push', ref]);
+  // a later try pushes the same local image to the same ref, which the lookup confirmed missing
+  const pushed = await runRegistryCall(options, ['docker', 'push', ref]);
 
   const inspected =
     pushed.exitCode === 0
@@ -223,6 +278,7 @@ if (import.meta.main) {
       printErr: (text) => {
         process.stderr.write(text);
       },
+      clock: systemClock,
     },
     process.argv.slice(2),
   );
