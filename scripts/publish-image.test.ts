@@ -11,6 +11,7 @@ function setupTest() {
   const calls: StubCall[] = [];
   const summary: string[] = [];
   const outputs: string[] = [];
+  const githubEnv: string[] = [];
   const errors: string[] = [];
 
   interface PublishSetup {
@@ -31,6 +32,8 @@ function setupTest() {
           GITHUB_OUTPUT: 'output',
           GITHUB_SHA: '0123456789abcdef0123456789abcdef01234567',
           GITHUB_STEP_SUMMARY: 'summary',
+          GITHUB_ENV: 'github-env',
+          PUBLISH_DEADLINE_MS: '3600000',
           ...setup.env,
         },
         run: stub.run,
@@ -40,7 +43,7 @@ function setupTest() {
               'PEPYS_RELEASE=v0.4.0\nGATEWAY_IMAGE_TAG=2.27.0\nBACKUP_IMAGE_TAG=2.24.0-r2\n',
           ),
         appendText: (path, text) => {
-          (path === 'output' ? outputs : summary).push(text);
+          ({ output: outputs, 'github-env': githubEnv }[path] ?? summary).push(text);
 
           return Promise.resolve();
         },
@@ -68,7 +71,7 @@ function setupTest() {
     return publishing;
   };
 
-  return { clock, calls, summary, outputs, errors, run };
+  return { clock, calls, summary, outputs, githubEnv, errors, run };
 }
 
 test('it tags the kept image with the commit, pushes it and outputs its reference with the digest', async () => {
@@ -293,7 +296,7 @@ test('it fails without an output when every push fails, waiting longer before ea
   expect(ctx.outputs).toStrictEqual([]);
 });
 
-test('it stops a hung push at the publish budget and tries no more', async () => {
+test("it stops a hung push at the image's 10-minute budget and tries no more", async () => {
   const ctx = setupTest();
   const ref = 'ghcr.io/zgeoff/cloud-files:0123456789abcdef0123456789abcdef01234567';
 
@@ -315,10 +318,100 @@ test('it stops a hung push at the publish budget and tries no more', async () =>
   expect(ctx.clock.delays).toStrictEqual([]);
 
   expect(ctx.errors).toStrictEqual([
-    `docker push ${ref} failed (it ran until the publish budget ran out), and the 10-minute publish budget leaves no time for another try\n`,
+    `docker push ${ref} failed (it ran until the publish deadline), and the publish deadline leaves no time for another try\n`,
   ]);
 
   expect(ctx.outputs).toStrictEqual([]);
+});
+
+test("it stops a hung push at the job's deadline when that comes before the image's budget", async () => {
+  const ctx = setupTest();
+  const ref = 'ghcr.io/zgeoff/cloud-files:0123456789abcdef0123456789abcdef01234567';
+
+  const exitCode = await ctx.run(['files'], {
+    docker: {
+      localImages: ['cloud/files-image'],
+      pushedDigest: `sha256:${'1'.repeat(64)}`,
+      hungPushes: 1,
+    },
+    env: { PUBLISH_DEADLINE_MS: '120000' },
+  });
+
+  expect(exitCode).toBe(143);
+
+  expect(ctx.calls.map((call) => [call.argv[1], call.options.timeoutMs])).toStrictEqual([
+    ['login', 120_000],
+    ['manifest', 120_000],
+    ['tag', undefined],
+    ['push', 120_000],
+  ]);
+
+  expect(ctx.clock.now()).toBe(120_000);
+
+  expect(ctx.errors).toStrictEqual([
+    `docker push ${ref} failed (it ran until the publish deadline), and the publish deadline leaves no time for another try\n`,
+  ]);
+});
+
+test("it refuses to start once the job's deadline has passed, before any docker call", async () => {
+  const ctx = setupTest();
+
+  const exitCode = await ctx.run(['files'], {
+    docker: { localImages: ['cloud/files-image'], pushedDigest: `sha256:${'1'.repeat(64)}` },
+    env: { PUBLISH_DEADLINE_MS: '0' },
+  });
+
+  expect(exitCode).toBe(1);
+
+  expect(ctx.errors).toStrictEqual([
+    "the store-images job's publish budget ran out before ghcr.io/zgeoff/cloud-files:0123456789abcdef0123456789abcdef01234567\n",
+  ]);
+
+  expect(ctx.calls).toStrictEqual([]);
+});
+
+test('it starts the job deadline 16 minutes on when it is the first publish step of the job', async () => {
+  const ctx = setupTest();
+
+  const exitCode = await ctx.run(['files'], {
+    docker: { localImages: ['cloud/files-image'], pushedDigest: `sha256:${'1'.repeat(64)}` },
+    env: { PUBLISH_DEADLINE_MS: '' },
+  });
+
+  expect(exitCode).toBe(0);
+  expect(ctx.githubEnv).toStrictEqual(['PUBLISH_DEADLINE_MS=960000\n']);
+
+  expect(
+    ctx.calls.filter((call) => call.argv[1] === 'push').map((call) => call.options.timeoutMs),
+  ).toStrictEqual([600_000]);
+});
+
+test('it keeps the job deadline that an earlier publish step started', async () => {
+  const ctx = setupTest();
+
+  const exitCode = await ctx.run(['files'], {
+    docker: { localImages: ['cloud/files-image'], pushedDigest: `sha256:${'1'.repeat(64)}` },
+    env: { PUBLISH_DEADLINE_MS: '3600000' },
+  });
+
+  expect(exitCode).toBe(0);
+  expect(ctx.githubEnv).toStrictEqual([]);
+});
+
+test.each([
+  [{ PUBLISH_DEADLINE_MS: 'soon' }, 1, 'PUBLISH_DEADLINE_MS must be epoch milliseconds: soon\n'],
+  [{ GITHUB_ENV: '' }, 2, 'publish-image: set GITHUB_ENV, as the workflow sets it\n'],
+])('it refuses %p before any docker call', async (env, code, error) => {
+  const ctx = setupTest();
+
+  const exitCode = await ctx.run(['files'], {
+    docker: { localImages: ['cloud/files-image'], pushedDigest: `sha256:${'1'.repeat(64)}` },
+    env,
+  });
+
+  expect(exitCode).toBe(code);
+  expect(ctx.errors).toStrictEqual([error]);
+  expect(ctx.calls).toStrictEqual([]);
 });
 
 test('it requires the output file', async () => {

@@ -37,6 +37,7 @@ const requiredNames = [
   'GITHUB_OUTPUT',
   'GITHUB_SHA',
   'GITHUB_STEP_SUMMARY',
+  'GITHUB_ENV',
 ] as const;
 
 // Pushes the image that the run's test kept to GHCR, unless its tag is already published: a
@@ -78,7 +79,23 @@ export async function publishImage(
     return 1;
   }
 
-  return pushImage(options, target, `${target.repository}:${tag}`);
+  const ref = `${target.repository}:${tag}`;
+
+  const deadlineMs = await readDeadlineMs(options);
+
+  if (deadlineMs instanceof Error) {
+    options.printErr(`${deadlineMs.message}\n`);
+
+    return 1;
+  }
+
+  if (deadlineMs <= options.clock.now()) {
+    options.printErr(`the store-images job's publish budget ran out before ${ref}\n`);
+
+    return 1;
+  }
+
+  return pushImage(options, target, ref, deadlineMs);
 }
 
 async function readTag(
@@ -118,18 +135,51 @@ async function readPinnedTag(
   return /^[\w.-]+$/u.test(tag) ? tag : new Error(`${name} must be a tag: ${tag}`);
 }
 
+// the store-images job stops at 20 minutes, and its first publish step starts about 1.5 minutes
+// in, once the images load; its publish steps share 16 minutes from then, which leaves the last of
+// them the time to report its failure and the job its post steps
+const jobPublishBudgetMs = 16 * 60_000;
+
 // every try of every registry call of one image ends within this, the limit that one try of a
-// subprocess had before the retries, so a hung push leaves the store-images job, whose 20 minutes
-// cover every image, the time to report it
-const publishBudgetMs = 600_000;
+// subprocess had before the retries, so one hung image leaves time for the images after it
+const imageBudgetMs = 600_000;
+
+// The first publish step of the job starts the job's deadline and writes it to GITHUB_ENV, so every
+// later step of the job reads the same one.
+async function readDeadlineMs(options: Readonly<PublishImageOptions>): Promise<number | Error> {
+  const nowMs = options.clock.now();
+  const recorded = options.env['PUBLISH_DEADLINE_MS'] ?? '';
+
+  if (recorded !== '') {
+    return pickDeadlineMs(recorded, nowMs);
+  }
+
+  const jobDeadlineMs = nowMs + jobPublishBudgetMs;
+
+  await options.appendText(
+    options.env['GITHUB_ENV'] ?? '',
+    `PUBLISH_DEADLINE_MS=${jobDeadlineMs}\n`,
+  );
+
+  return Math.min(nowMs + imageBudgetMs, jobDeadlineMs);
+}
+
+// the deadline of one image's tries: its own budget, cut short by the job's deadline
+function pickDeadlineMs(jobDeadline: string, nowMs: number): number | Error {
+  const jobDeadlineMs = Number(jobDeadline);
+
+  return /^\d+$/u.test(jobDeadline) && Number.isSafeInteger(jobDeadlineMs)
+    ? Math.min(nowMs + imageBudgetMs, jobDeadlineMs)
+    : new Error(`PUBLISH_DEADLINE_MS must be epoch milliseconds: ${jobDeadline}`);
+}
 
 async function pushImage(
   options: Readonly<PublishImageOptions>,
   target: ImageTarget,
   ref: string,
+  deadlineMs: number,
 ): Promise<number> {
   const env = options.env;
-  const deadlineMs = options.clock.now() + publishBudgetMs;
 
   const login = await runRegistryCall(options, deadlineMs, {
     argv: ['docker', 'login', 'ghcr.io', '-u', env['GITHUB_ACTOR'] ?? '', '--password-stdin'],
@@ -204,7 +254,7 @@ async function runRegistryCall(
 
     if (options.clock.now() + delayMs >= deadlineMs) {
       options.printErr(
-        `${command} failed (${formatFailure(result)}), and the ${publishBudgetMs / 60_000}-minute publish budget leaves no time for another try\n`,
+        `${command} failed (${formatFailure(result)}), and the publish deadline leaves no time for another try\n`,
       );
 
       return result;
@@ -223,9 +273,7 @@ async function runRegistryCall(
 }
 
 function formatFailure(result: RunResult): string {
-  return result.timedOut
-    ? 'it ran until the publish budget ran out'
-    : result.stderr.toString().trim();
+  return result.timedOut ? 'it ran until the publish deadline' : result.stderr.toString().trim();
 }
 
 function isMissingManifest(result: RunResult): boolean {

@@ -380,6 +380,21 @@ test('it reads the digest on a later try when the registry drops the connection'
 
 test('it takes a pull token on a later try when the token realm first answers 503', async () => {
   const ctx = setupTest();
+  const authorizations: (string | null)[] = [];
+
+  const challengeHeaders = {
+    'www-authenticate':
+      'Bearer realm="https://ghcr.io/token",service="ghcr.io",scope="repository:zgeoff/atc-gateway:pull"',
+  };
+
+  const manifestAnswer = makeAnswerQueue([
+    new HttpResponse(null, { status: 401, headers: challengeHeaders }),
+    new HttpResponse(null, { status: 401, headers: challengeHeaders }),
+    new HttpResponse(null, {
+      status: 200,
+      headers: { 'docker-content-digest': `sha256:${'b'.repeat(64)}` },
+    }),
+  ]);
 
   const realmAnswer = makeAnswerQueue([
     new HttpResponse(null, { status: 503 }),
@@ -387,26 +402,18 @@ test('it takes a pull token on a later try when the token realm first answers 50
   ]);
 
   network.use(
-    http.head('https://ghcr.io/v2/zgeoff/atc-gateway/manifests/2.27.0', (info) =>
-      info.request.headers.get('authorization') === 'Bearer pull-token-5'
-        ? new HttpResponse(null, {
-            status: 200,
-            headers: { 'docker-content-digest': `sha256:${'b'.repeat(64)}` },
-          })
-        : new HttpResponse(null, {
-            status: 401,
-            headers: {
-              'www-authenticate':
-                'Bearer realm="https://ghcr.io/token",service="ghcr.io",scope="repository:zgeoff/atc-gateway:pull"',
-            },
-          }),
-    ),
+    http.head('https://ghcr.io/v2/zgeoff/atc-gateway/manifests/2.27.0', (info) => {
+      authorizations.push(info.request.headers.get('authorization'));
+
+      return manifestAnswer();
+    }),
     http.get('https://ghcr.io/token', realmAnswer),
   );
 
   const read = await ctx.read('ghcr.io/zgeoff/atc-gateway', '2.27.0', 'gh-token-1');
 
   expect(read).toStrictEqual({ digest: `sha256:${'b'.repeat(64)}` });
+  expect(authorizations).toStrictEqual([null, null, 'Bearer pull-token-5']);
   expect(ctx.clock.delays).toStrictEqual([2000]);
 
   expect(ctx.errors).toStrictEqual([

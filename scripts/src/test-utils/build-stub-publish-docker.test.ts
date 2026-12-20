@@ -164,6 +164,48 @@ test('it drops the first calls of a kind with the EOF ghcr.io gave, then answers
   ]);
 });
 
+test('it drops only a well-formed push of a tagged image, and leaves the rest to the runner', async () => {
+  const ref = 'ghcr.io/zgeoff/cloud-files:a';
+
+  const stub = buildStubRunner(
+    buildStubPublishDocker({
+      localImages: ['cloud/files-image'],
+      pushedDigest: 'sha256:1',
+      dropped: { push: 1 },
+    }).answer,
+  );
+
+  const malformed = await stub.run(['docker', 'push', '--all-tags', ref]);
+  const untagged = await stub.run(['docker', 'push', ref]);
+
+  await stub.run(['docker', 'tag', 'cloud/files-image', ref]);
+
+  const dropped = await stub.run(['docker', 'push', ref]);
+
+  expect([malformed, untagged, dropped]).toStrictEqual([
+    {
+      exitCode: 97,
+      stdout: Buffer.from(''),
+      stderr: Buffer.from(`unexpected: ["docker","push","--all-tags","${ref}"]\n`),
+      timedOut: false,
+    },
+    {
+      exitCode: 1,
+      stdout: Buffer.from(''),
+      stderr: Buffer.from(`An image does not exist locally with the tag: ${ref}\n`),
+      timedOut: false,
+    },
+    {
+      exitCode: 1,
+      stdout: Buffer.from(''),
+      stderr: Buffer.from(
+        `failed to do request: Head "https://ghcr.io/v2/zgeoff/cloud-files/blobs/sha256:${'0'.repeat(64)}": EOF\n`,
+      ),
+      timedOut: false,
+    },
+  ]);
+});
+
 test('it hangs a push until its timeout, moving time on by that timeout', async () => {
   const elapsed: number[] = [];
   const ref = 'ghcr.io/zgeoff/cloud-files:a';

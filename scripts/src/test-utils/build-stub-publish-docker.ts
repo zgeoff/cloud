@@ -52,13 +52,13 @@ export function buildStubPublishDocker(scenario: StubPublishDockerScenario): Stu
 
   return {
     answer: (call) => {
-      const kind = findRegistryCallKind(call);
+      const kind = findRegistryCallKind(call, state.tagged);
 
       if (kind !== undefined && shouldDrop(kind)) {
         return buildDroppedAnswer(call);
       }
 
-      return call.argv[0] === 'docker' ? buildDockerAnswer(scenario, state, call) : undefined;
+      return buildDockerAnswer(scenario, state, call);
     },
   };
 }
@@ -67,18 +67,32 @@ function isRegistryCallKind(kind: string): kind is RegistryCallKind {
   return kind === 'login' || kind === 'manifest' || kind === 'imagetools' || kind === 'push';
 }
 
-function findRegistryCallKind(call: StubCall): RegistryCallKind | undefined {
-  const [tool, verb, object] = call.argv;
+// the exact command lines publish-image.ts sends; any other line falls through to the runner,
+// which refuses it with exit 97
+const commandShapes = {
+  login: /^docker login ghcr\.io -u \S+ --password-stdin$/u,
+  manifest: /^docker manifest inspect \S+$/u,
+  imagetools: /^docker buildx imagetools inspect --format \{\{\.Manifest\.Digest\}\} \S+$/u,
+  tag: /^docker tag \S+ \S+$/u,
+  push: /^docker push \S+$/u,
+  inspect: /^docker inspect --format \{\{index \.RepoDigests 0\}\} \S+$/u,
+};
 
-  if (tool !== 'docker') {
-    return undefined;
+// the kind of a well-formed call that reaches ghcr.io; a push of an image never tagged fails in
+// the local daemon before it reaches the registry, so it never drops
+function findRegistryCallKind(
+  call: StubCall,
+  tagged: ReadonlySet<string>,
+): RegistryCallKind | undefined {
+  const command = call.argv.join(' ');
+
+  if (commandShapes.push.test(command)) {
+    return tagged.has(call.argv.at(-1) ?? '') ? 'push' : undefined;
   }
 
-  if (verb === 'buildx' && object === 'imagetools') {
-    return 'imagetools';
-  }
-
-  return verb === 'login' || verb === 'manifest' || verb === 'push' ? verb : undefined;
+  return (['login', 'manifest', 'imagetools'] as const).find((kind) =>
+    commandShapes[kind].test(command),
+  );
 }
 
 function buildDroppedAnswer(call: StubCall): StubAnswer {
@@ -108,7 +122,7 @@ function buildDockerAnswer(
   const ref = call.argv.at(-1) ?? '';
   const published = scenario.published?.[ref];
 
-  if (/^docker login ghcr\.io -u \S+ --password-stdin$/u.test(command)) {
+  if (commandShapes.login.test(command)) {
     return call.stdin === ''
       ? {
           exitCode: 1,
@@ -117,27 +131,27 @@ function buildDockerAnswer(
       : { stdout: 'Login Succeeded\n' };
   }
 
-  if (/^docker manifest inspect \S+$/u.test(command)) {
+  if (commandShapes.manifest.test(command)) {
     return published === undefined
       ? { exitCode: 1, stderr: `no such manifest: ${ref}\n` }
       : { stdout: `{"schemaVersion":2,"digest":"${published}"}\n` };
   }
 
-  if (/^docker buildx imagetools inspect --format \{\{\.Manifest\.Digest\}\} \S+$/u.test(command)) {
+  if (commandShapes.imagetools.test(command)) {
     return published === undefined
       ? { exitCode: 1, stderr: `ERROR: ${ref}: not found\n` }
       : { stdout: `${published}\n` };
   }
 
-  if (/^docker tag \S+ \S+$/u.test(command)) {
+  if (commandShapes.tag.test(command)) {
     return buildTagAnswer(scenario, state, call.argv[2] ?? '', ref);
   }
 
-  if (/^docker push \S+$/u.test(command)) {
+  if (commandShapes.push.test(command)) {
     return buildPushAnswer(scenario, state, call, ref);
   }
 
-  if (/^docker inspect --format \{\{index \.RepoDigests 0\}\} \S+$/u.test(command)) {
+  if (commandShapes.inspect.test(command)) {
     return state.pushed.has(ref)
       ? { stdout: `${ref.replace(/:[^:/]+$/u, '')}@${scenario.pushedDigest}\n` }
       : {
