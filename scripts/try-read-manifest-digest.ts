@@ -3,15 +3,65 @@ export type RegistryAnswer =
   | { readonly missing: true }
   | { readonly error: string };
 
+export interface ManifestReadOptions {
+  readonly githubToken: string | undefined;
+  readonly wait: (delayMs: number) => Promise<void>;
+}
+
+// ghcr.io drops a connection or answers 5xx now and then, so a read that fails that way gets more
+// tries, a longer wait apart, before it answers with the error
+const readAttempts = 4;
+const readRetryDelayMs = 2000;
+
 export async function tryReadManifestDigest(
   name: string,
   reference: string,
-  githubToken?: string,
+  options: Readonly<ManifestReadOptions>,
 ): Promise<RegistryAnswer> {
+  let read = await tryReadOnce(name, reference, options.githubToken);
+
+  for (let attempt = 1; attempt < readAttempts && read.transient; attempt += 1) {
+    await options.wait(readRetryDelayMs * attempt);
+
+    read = await tryReadOnce(name, reference, options.githubToken);
+  }
+
+  return read.answer;
+}
+
+interface ManifestRead {
+  readonly answer: RegistryAnswer;
+
+  // a failure that another try may not meet: no answer from the registry, or a 5xx or 429
+  readonly transient: boolean;
+}
+
+// what the registry or its token realm answered, which another try would answer the same
+class RegistryAnswerError extends Error {
+  public constructor(message: string) {
+    super(message);
+
+    this.name = 'RegistryAnswerError';
+  }
+}
+
+async function tryReadOnce(
+  name: string,
+  reference: string,
+  githubToken: string | undefined,
+): Promise<ManifestRead> {
   try {
-    return await readManifestDigest(name, reference, githubToken);
+    const response = await readManifestDigest(name, reference, githubToken);
+
+    return {
+      answer: toRegistryAnswer(response.status, response.headers.get('docker-content-digest')),
+      transient: response.status >= 500 || response.status === 429,
+    };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) };
+    return {
+      answer: { error: error instanceof Error ? error.message : String(error) },
+      transient: !(error instanceof RegistryAnswerError),
+    };
   }
 }
 
@@ -19,7 +69,7 @@ async function readManifestDigest(
   name: string,
   reference: string,
   githubToken: string | undefined,
-): Promise<RegistryAnswer> {
+): Promise<Response> {
   const location = resolveRegistry(name);
   const url = `https://${location.host}/v2/${location.repository}/manifests/${reference}`;
 
@@ -30,12 +80,9 @@ async function readManifestDigest(
 
   // a registry that wants a token answers 401 with a Bearer challenge, whose realm hands out a
   // pull token
-  const response =
-    first.status === 401
-      ? await sendManifestHeadWithToken(url, first.headers.get('www-authenticate'), realmToken)
-      : first;
-
-  return toRegistryAnswer(response.status, response.headers.get('docker-content-digest'));
+  return first.status === 401
+    ? sendManifestHeadWithToken(url, first.headers.get('www-authenticate'), realmToken)
+    : first;
 }
 
 function resolveRegistry(name: string): { readonly host: string; readonly repository: string } {
@@ -94,7 +141,11 @@ async function readPullToken(
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
 
   if (response.status !== 200) {
-    throw new Error(`the token realm answered ${response.status}`);
+    const message = `the token realm answered ${response.status}`;
+
+    throw response.status >= 500 || response.status === 429
+      ? new Error(message)
+      : new RegistryAnswerError(message);
   }
 
   const body: unknown = await response.json();
@@ -102,7 +153,7 @@ async function readPullToken(
   const token = findToken(body);
 
   if (token === undefined) {
-    throw new Error('the token realm answered without a token');
+    throw new RegistryAnswerError('the token realm answered without a token');
   }
 
   return token;
@@ -113,7 +164,7 @@ function buildTokenURL(challenge: string): URL {
   const realm = parameters.get('realm');
 
   if (realm === undefined) {
-    throw new Error('the registry answered 401 without a Bearer realm');
+    throw new RegistryAnswerError('the registry answered 401 without a Bearer realm');
   }
 
   const url = new URL(realm);

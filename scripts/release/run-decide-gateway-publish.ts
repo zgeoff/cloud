@@ -165,7 +165,11 @@ if (import.meta.main) {
     cwd: process.cwd(),
     readText: (path) => readFile(path, 'utf8'),
     appendText: (path, text) => appendFile(path, text),
-    readManifestDigest: tryReadManifestDigest,
+    readManifestDigest: (name, reference, githubToken) =>
+      tryReadManifestDigest(name, reference, {
+        githubToken,
+        wait: (delayMs) => Bun.sleep(delayMs),
+      }),
     printOut: (text) => {
       process.stdout.write(text);
     },

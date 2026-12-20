@@ -27,7 +27,8 @@ async function setupTest() {
   const dependencies = {
     readText: (path: string) => readFile(path, 'utf8'),
     appendText: (path: string, text: string) => appendFile(path, text),
-    readManifestDigest: tryReadManifestDigest,
+    readManifestDigest: (name: string, reference: string, githubToken: string | undefined) =>
+      tryReadManifestDigest(name, reference, { githubToken, wait: () => Promise.resolve() }),
     printOut,
     printErr,
   };

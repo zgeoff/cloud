@@ -215,12 +215,32 @@ test('it fails without an output when every push fails, waiting longer before ea
     { exitCode: 1, stderr: 'EOF' },
   ]);
 
+  const ref = `ghcr.io/zgeoff/cloud-files:${ctx.commit}`;
+
   const exitCode = await ctx.run(['files']);
 
   expect(exitCode).toBe(1);
-  expect(ctx.stub.calls.filter((call) => call.argv[1] === 'push')).toHaveLength(4);
+
+  expect(ctx.stub.calls.map((call) => call.argv[1])).toStrictEqual([
+    'login',
+    'manifest',
+    'tag',
+    'push',
+    'push',
+    'push',
+    'push',
+  ]);
+
   expect(ctx.waitsMs).toStrictEqual([5000, 10_000, 15_000]);
-  expect(ctx.errors.at(-1)).toBe('EOF');
+
+  expect(ctx.errors).toStrictEqual([
+    `docker push ${ref} failed, try 2 of 4: EOF\n`,
+    `docker push ${ref} failed, try 3 of 4: EOF\n`,
+    `docker push ${ref} failed, try 4 of 4: EOF\n`,
+    'EOF',
+  ]);
+
+  expect(ctx.summary).toStrictEqual([]);
   expect(ctx.outputs).toStrictEqual([]);
 });
 
