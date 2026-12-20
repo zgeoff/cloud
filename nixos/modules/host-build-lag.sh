@@ -70,8 +70,9 @@ else
 fi
 
 config=$(curl "${curl_args[@]}" "$GITHUB_RAW_URL/$REPO/$green/nixos/hosts/geoffcloud/configuration.nix")
-# the tag is a semver version, prerelease and build parts included, such as 9.0.0-rc.4
-green_imp=$(sed -n 's|.*"ghcr\.io/zgeoff/imp-host:\([0-9][0-9A-Za-z.+-]*\)@sha256:.*|\1|p' <<< "$config")
+# the active image assignment, never a comment, whose tag may carry a prerelease part, such as
+# 9.0.0-rc.4
+green_imp=$(sed -n 's|^[[:space:]]*image = "ghcr\.io/zgeoff/imp-host:\([0-9][0-9A-Za-z.-]*\)@sha256:.*|\1|p' <<< "$config")
 if [ -z "$green_imp" ]; then
   echo "host-build-lag: no imp-host image in configuration.nix at $green" >&2
   exit 1

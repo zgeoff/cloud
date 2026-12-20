@@ -11,6 +11,7 @@
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
+  topology = import ../topology.nix;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
   renderCases = import ./test-utils/render-cases.nix {
     inherit lib;
@@ -64,7 +65,7 @@ let
                 IPAddressDeny = "any";
                 IPAddressAllow = [
                   "localhost"
-                  "10.88.0.0/16"
+                  topology.podman.subnet
                 ];
               };
             };
@@ -152,7 +153,7 @@ let
                 IPAddressDeny = "any";
                 IPAddressAllow = [
                   "localhost"
-                  "10.88.0.0/16"
+                  topology.podman.subnet
                 ];
               };
             };

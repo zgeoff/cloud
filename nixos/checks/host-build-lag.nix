@@ -503,11 +503,12 @@ let
       '';
     }
     {
-      title = "it reports no imp lag for a host that runs the prerelease imp-host tag of the green build";
+      title = "it reports no imp lag for a host that runs the prerelease imp-host tag of the green build, past an older pin in a comment";
       script = ''
         ${setupTest}
         ${writeGitHub null}
         cat > "www${configPath}" <<'EOF'
+        # was "ghcr.io/zgeoff/imp-host:9.0.0-rc.3@sha256:1f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0"
         image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.4@sha256:0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0";
         EOF
         mkdir -p store/bbbb-nixos-system-geoffcloud

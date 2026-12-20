@@ -6,11 +6,14 @@
 { nixpkgs }:
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
+  lib = nixpkgs.lib;
   topology = import ../topology.nix;
   textfile = "${topology.nodeExporter.textfileDir}/impd_local_health.prom";
   port = toString topology.imp.apiPort;
-  # an address in Podman's subnet, as imp-host holds on its default network
-  impHostAddress = "10.88.0.2";
+  # an address in Podman's subnet, as imp-host's on its default network is: the bridge's own
+  # stands in, so the check follows the topology
+  impHostAddress = topology.podman.bridgeAddress;
+  prefix = lib.last (lib.splitString "/" topology.podman.subnet);
   health = pkgs.writeTextDir "health" ''{"ready":true}'';
 in
 pkgs.testers.runNixOSTest {
@@ -35,7 +38,7 @@ pkgs.testers.runNixOSTest {
     networking.useNetworkd = true;
     systemd.network.networks."10-stub-imp-host" = {
       matchConfig.Name = "stub-imp-host";
-      address = [ "${impHostAddress}/16" ];
+      address = [ "${impHostAddress}/${prefix}" ];
     };
     # the stand-in impd answers /health on imp-host's address alone, never on loopback
     systemd.services.stub-impd = {
@@ -47,7 +50,9 @@ pkgs.testers.runNixOSTest {
   };
 
   testScript = ''
-    machine.wait_for_unit("multi-user.target")
+    machine.wait_for_unit("multi-user.target", timeout=300)
+    # the cases start each probe themselves, so a timed probe never lands between their steps
+    machine.succeed("systemctl stop impd-local-health.timer")
 
 
     with subtest("it boots the VM under KVM, not QEMU's emulation"):
@@ -57,7 +62,7 @@ pkgs.testers.runNixOSTest {
 
 
     with subtest("it reaches the stand-in impd on loopback only through the DNAT"):
-        machine.wait_for_unit("stub-impd.service")
+        machine.wait_for_unit("stub-impd.service", timeout=60)
         machine.wait_until_succeeds("curl -sf http://127.0.0.1:${port}/health", timeout=60)
 
 
