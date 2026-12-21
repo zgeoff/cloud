@@ -67,15 +67,15 @@
     "sum": "415bdd1152999b6d54c36986fb8f0b6fcf0ed6dfd1fdeab6f3137273cf1eb3cf"
   },
   "files-image": {
-    "tag": "a1734263328fd062129291ed525850784a3d7292",
-    "digest": "sha256:7ca35cdcd742b2210bdcb14ace6b45521d98aa4878b349f80974cd198731a1e8"
+    "tag": "cce783ad952a1e7c712507e9ecbd8c929c693530",
+    "digest": "sha256:e50a74d7eee3c929995a15c5d7797b0fabbf0e8c9b7356839c14a3d602449ca5"
   },
   "pepys-image": {
-    "tag": "0.6.2-992d6218a086",
-    "digest": "sha256:f947ac2f0b7590baaf32cbaa852b5d145adc35bc1514868cfdb7989f5e5d5626"
+    "tag": "0.6.2-cce783ad952a",
+    "digest": "sha256:63237a5be8111a24a5338e1728cca3fb2a8998f890392f59a1efedabb943dcb6"
   },
   "boxxy-image": {
-    "tag": "badaae39a117ecfb5a0b36f57fdaddfdd9a609e8",
-    "digest": "sha256:b91dffa8dda8c3ea830503a1392ce023d8025d042558bb2839342b75e3e16c2c"
+    "tag": "cce783ad952a1e7c712507e9ecbd8c929c693530",
+    "digest": "sha256:c06dc740277322251a502e5608cfc7dd0e52a6d7729903624ffdc23b72d8cfa0"
   }
 }
