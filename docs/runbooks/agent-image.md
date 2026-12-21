@@ -1,7 +1,7 @@
 # Agent image
 
-Stage the build token when you set up or restore the host. The timer retries a build that times out
-until its third timeout. After that, check whether impd is still running that build before you
+Stage the build token when you set up or restore the host. The timer retries a build that times out,
+up to three timeouts. After the third, check whether impd is still running that build before you
 retry. If new sessions boot a bad image, stop the build timer and wait for any build or promotion to
 finish before you move the `agent` alias back. Before you restart a separate atc daemon, check which
 sessions would lose work. See
