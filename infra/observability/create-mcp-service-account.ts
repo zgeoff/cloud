@@ -11,8 +11,7 @@ interface MCPServiceAccountInputs {
   readonly grafana: Resource;
 }
 
-// The account's token lives only in op://agents/grafana-mcp, minted by hand in Grafana, so the
-// program holds the account and no token.
+// the account's token is minted by hand in Grafana and kept in op://agents/grafana-mcp
 export function createMCPServiceAccount(inputs: MCPServiceAccountInputs): oss.ServiceAccount {
   const provider = new Provider(
     'grafana',
