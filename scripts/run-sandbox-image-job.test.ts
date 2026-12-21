@@ -390,6 +390,59 @@ test('it exits 1 and prints the log, which names the image being added, once the
   ]);
 });
 
+test('it exits 0 when the Job completes after the last poll, on the read that ends the wait', async () => {
+  const ctx = await setupTest();
+
+  const clock = createFakeClock();
+
+  const kubectl = buildStubKubectlJob({
+    jobName: 'nixie-sandbox-images-x7k2p',
+    conditions: [...Array.from({ length: 168 }, () => []), [{ type: 'Complete', status: 'True' }]],
+    logs: 'added nixie-conversation-5c0ffee0aa11\n',
+  });
+
+  const runner = buildStubRunner(kubectl.handler);
+
+  const exitCodeJob = runSandboxImageJob({
+    env: {
+      NIXIE_SANDBOX_IMAGES: JSON.stringify({
+        namespace: 'nixie',
+        configMap: 'nixie-sandbox-images',
+        scriptKey: 'add-sandbox-images.js',
+        job: '{"kind":"Job"}',
+      }),
+    },
+    kubeconfig: 'apiVersion: v1\n',
+    run: runner.run,
+    readScript: () => Promise.resolve(''),
+    tempRoot: ctx.tempRoot,
+    clock,
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  let exitCodeSettled = false;
+
+  const exitCodeWatch = (async () => {
+    try {
+      await exitCodeJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    exitCodeSettled = true;
+  })();
+
+  await runClockUntil(clock, () => exitCodeSettled, { maxMs: 1_000_000 });
+  await exitCodeWatch;
+
+  const exitCode = await exitCodeJob;
+
+  expect(exitCode).toBe(0);
+  expect(clock.now()).toBe(840_000);
+  expect(ctx.printErr).not.toHaveBeenCalled();
+});
+
 test("it reports a failed read of the Job with kubectl's exit and error, and waits on for the outcome", async () => {
   const ctx = await setupTest();
 

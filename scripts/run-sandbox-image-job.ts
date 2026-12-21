@@ -230,7 +230,12 @@ async function waitForJob(
     await options.clock.sleep(pollMs);
   }
 
-  return { isComplete: false, text: `did not finish in ${String(waitMs / 1000)} s` };
+  // the Job can finish between the last poll and the end of the wait
+  const last = await readJob(['get', '--output', 'json']);
+
+  const outcome = last.exitCode === 0 ? findJobOutcome(last.stdout.toString()) : undefined;
+
+  return outcome ?? { isComplete: false, text: `did not finish in ${String(waitMs / 1000)} s` };
 }
 
 const conditionSchema = z.looseObject({

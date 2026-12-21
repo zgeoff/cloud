@@ -104,12 +104,13 @@ token expires.
 ## Failures
 
 1. If the sandbox image Job fails, some of the release's images can remain in impd. Read the Job log
-   in the apply run. When the Job runs out of time, the apply stops waiting at 840 s, and the last
-   `adding` line in the log shows the image that impd was adding. If the host's CPU was saturated,
-   put the imps that use it to sleep before you retry the apply. If the Job failed for lack of
-   memory, read [guest memory](../architecture/compute/guest-memory.md) before you free any. Fix the
-   cause the log reports, then retry the apply. On the retry, expect the image Job to complete
-   before the workload rolls.
+   in the apply run. When the Job runs out of time, the apply stops waiting at 840 s. An `adding`
+   line with no `added` line after it shows the image that impd was adding. A log with no `adding`
+   line shows that the Job stopped before its first add. If the host's CPU was saturated, put the
+   imps that use it to sleep before you retry the apply. If the Job failed for lack of memory, read
+   [guest memory](../architecture/compute/guest-memory.md) before you free any. Fix the cause the
+   log reports, then retry the apply. On the retry, expect the image Job to complete before the
+   workload rolls.
 
 ## Back up now
 
