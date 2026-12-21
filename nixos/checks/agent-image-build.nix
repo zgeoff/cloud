@@ -483,6 +483,17 @@ let
         assert_equal "$(cat stdout)" "agent-image-build: building $image from $pin"
         # the script's stderr
         assert_equal "$(cat stderr)" "agent-image-build: the build of $image from $pin timed out, timeout 1 of 3: ; the next run builds $image again"
+        jq -c . > expected <<EOF
+        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
+        ["container","inspect","--format","{{.Id}}","imp-host"]
+        ["exec","imp-host","stat","-c","%a","/usr/local/bin/impz"]
+        ["exec","imp-host","cat","/usr/local/bin/impz"]
+        ["container","inspect","--format","{{.Id}}","imp-host"]
+        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
+        EOF
+        diff -u expected impd/calls
+        jq -c .argv build/calls > actual
+        echo "[\"scripts/build-agent-image.ts\",\"$pin\"]" | diff -u - actual
         # the timeout's time
         assert_within "$before" "$(date -u -d "$(cat "state/timed-out/$pin")" +%s)" "$after"
         # the failed builds
@@ -517,8 +528,17 @@ let
         assert_equal "$(cat stdout)" "agent-image-build: building $image from $pin"
         # the script's stderr
         assert_equal "$(cat stderr)" "agent-image-build: the build of $image from $pin timed out, timeout 2 of 3: ; the next run builds $image again"
-        # the build's argv
-        assert_equal "$(jq -c .argv build/calls)" "[\"scripts/build-agent-image.ts\",\"$pin\"]"
+        jq -c . > expected <<EOF
+        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
+        ["container","inspect","--format","{{.Id}}","imp-host"]
+        ["exec","imp-host","stat","-c","%a","/usr/local/bin/impz"]
+        ["exec","imp-host","cat","/usr/local/bin/impz"]
+        ["container","inspect","--format","{{.Id}}","imp-host"]
+        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
+        EOF
+        diff -u expected impd/calls
+        jq -c .argv build/calls > actual
+        echo "[\"scripts/build-agent-image.ts\",\"$pin\"]" | diff -u - actual
         # what the textfile held while the build ran
         assert_equal "$(grep '^agent_image_build_failed' build/observed)" "agent_image_build_failed{commit=\"$pin\"} 0"
         # the timeouts
@@ -546,6 +566,7 @@ let
         printf 'imp_fixture_build_token' > credentials/imp-token
         mkdir -p state/timed-out
         printf '2026-01-02T03:04:05Z\n2026-01-02T03:54:05Z\n' > "state/timed-out/$pin"
+        echo "$PWD/textfile/agent_image_build.prom" > build/observe
         echo 75 > build/status
 
         run_build
@@ -559,6 +580,8 @@ let
         assert_within "$before" "$(date -u -d "$(cat "state/failed/$pin")" +%s)" "$after"
         # the timeouts
         assert [ ! -e "state/timed-out/$pin" ]
+        # what the textfile held while the build ran
+        assert_equal "$(grep '^agent_image_build_failed' build/observed)" "agent_image_build_failed{commit=\"$pin\"} 0"
         assert_metric "$pin" 1
       '';
     }
