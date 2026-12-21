@@ -338,6 +338,7 @@ test("it exits 1 and prints the log it followed while the pod ran when the Job's
     jobName: 'nixie-sandbox-images-x7k2p',
     conditions: [[], [], [{ type: 'Failed', status: 'True', reason: 'DeadlineExceeded' }]],
     readyFromGet: 1,
+    deadlineSeconds: 900,
     followedLog: {
       stdout:
         'held nixie-fetch-77aa88bb99cc\nadding nixie-conversation-5c0ffee0aa11 from ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff\n',
@@ -383,16 +384,24 @@ test("it exits 1 and prints the log it followed while the pod ran when the Job's
 
   const exitCode = await exitCodeJob;
 
-  expect(exitCode).toBe(1);
-
-  expect(ctx.printErr.mock.calls).toStrictEqual([
-    [
-      'held nixie-fetch-77aa88bb99cc\nadding nixie-conversation-5c0ffee0aa11 from ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff\n',
+  expect({
+    exitCode,
+    follows: runner.calls
+      .filter((call) => call.argv.includes('--follow'))
+      .map((call) => call.options.timeoutMs),
+    printedErr: ctx.printErr.mock.calls,
+  }).toStrictEqual({
+    exitCode: 1,
+    follows: [960_000],
+    printedErr: [
+      [
+        'held nixie-fetch-77aa88bb99cc\nadding nixie-conversation-5c0ffee0aa11 from ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff\n',
+      ],
+      [
+        "run-sandbox-image-job: job.batch/nixie-sandbox-images-x7k2p failed (DeadlineExceeded), so nixie's sandbox images are not all in impd and nixie does not roll\n",
+      ],
     ],
-    [
-      "run-sandbox-image-job: job.batch/nixie-sandbox-images-x7k2p failed (DeadlineExceeded), so nixie's sandbox images are not all in impd and nixie does not roll\n",
-    ],
-  ]);
+  });
 });
 
 test('it prints the follow, and reads it only once, when the Job completes after its pod ran', async () => {
@@ -882,4 +891,72 @@ test('it exits 2 with no kubectl call when stdin holds no kubeconfig', async () 
   expect(ctx.printErr.mock.calls).toStrictEqual([
     ['run-sandbox-image-job: the kubeconfig comes on stdin, which is empty\n'],
   ]);
+});
+
+test("it prints what the follow streamed before it broke off when the Job's pod is gone too", async () => {
+  const ctx = await setupTest();
+
+  const clock = createFakeClock();
+
+  const kubectl = buildStubKubectlJob({
+    jobName: 'nixie-sandbox-images-x7k2p',
+    conditions: [[], [{ type: 'Failed', status: 'True', reason: 'DeadlineExceeded' }]],
+    readyFromGet: 0,
+    followedLog: {
+      stdout:
+        'held nixie-fetch-77aa88bb99cc\nadding nixie-conversation-5c0ffee0aa11 from ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff\n',
+      breakError: 'error: http2: client connection lost\n',
+    },
+    logs: '',
+    isPodGone: true,
+  });
+
+  const runner = buildStubRunner(kubectl.handler);
+
+  const exitCodeJob = runSandboxImageJob({
+    env: {
+      NIXIE_SANDBOX_IMAGES: JSON.stringify({
+        namespace: 'nixie',
+        configMap: 'nixie-sandbox-images',
+        scriptKey: 'add-sandbox-images.js',
+        job: '{"kind":"Job"}',
+      }),
+    },
+    kubeconfig: 'apiVersion: v1\n',
+    run: runner.run,
+    readScript: () => Promise.resolve(''),
+    tempRoot: ctx.tempRoot,
+    clock,
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  let exitCodeSettled = false;
+
+  const exitCodeWatch = (async () => {
+    try {
+      await exitCodeJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    exitCodeSettled = true;
+  })();
+
+  await runClockUntil(clock, () => exitCodeSettled, { maxMs: 1_000_000 });
+  await exitCodeWatch;
+
+  const exitCode = await exitCodeJob;
+
+  expect({ exitCode, printedErr: ctx.printErr.mock.calls }).toStrictEqual({
+    exitCode: 1,
+    printedErr: [
+      [
+        'held nixie-fetch-77aa88bb99cc\nadding nixie-conversation-5c0ffee0aa11 from ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff\nerror: timed out waiting for the condition\n',
+      ],
+      [
+        "run-sandbox-image-job: job.batch/nixie-sandbox-images-x7k2p failed (DeadlineExceeded), so nixie's sandbox images are not all in impd and nixie does not roll\n",
+      ],
+    ],
+  });
 });

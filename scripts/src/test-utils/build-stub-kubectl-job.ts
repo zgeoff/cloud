@@ -19,6 +19,9 @@ export interface StubKubectlJobOptions {
   // the Job reads, counted from 0, from which the Job reports its pod ready
   readonly readyFromGet?: number;
 
+  // the Job's activeDeadlineSeconds, which each get reports when set
+  readonly deadlineSeconds?: number;
+
   // what logs --follow streams; when breakError is set, the stream ends on that error
   readonly followedLog?: { readonly stdout: string; readonly breakError?: string };
 
@@ -116,7 +119,12 @@ export function buildStubKubectlJob(options: Readonly<StubKubectlJobOptions>): S
 
       gets += 1;
 
-      return { stdout: JSON.stringify({ kind: 'Job', status: { conditions, ready } }) };
+      const spec =
+        options.deadlineSeconds === undefined
+          ? {}
+          : { spec: { activeDeadlineSeconds: options.deadlineSeconds } };
+
+      return { stdout: JSON.stringify({ kind: 'Job', ...spec, status: { conditions, ready } }) };
     }
 
     if (verb === 'logs' && rest.includes(`job.batch/${options.jobName}`)) {
@@ -162,7 +170,7 @@ function createObject(call: StubCall, state: StubState): StubAnswer {
     : { exitCode: 1, stderr: state.options.jobRefusal };
 }
 
-// kubectl 1.35 with the Job's pod gone, as a release run of 21 Dec 2026 printed it
+// what kubectl 1.35 prints for the log of a Job whose pod is gone
 const podGoneError = 'error: timed out waiting for the condition\n';
 
 function answerLogs(rest: readonly string[], options: Readonly<StubKubectlJobOptions>): StubAnswer {

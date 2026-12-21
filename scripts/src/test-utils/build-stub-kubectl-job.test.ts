@@ -170,13 +170,12 @@ test('it reports the pod ready from the get it was told', async () => {
   ]);
 });
 
-test("it streams the followed log, and refuses the pod's log once the pod is gone", async () => {
+test('it streams the followed log', async () => {
   const kubectl = buildStubKubectlJob({
     jobName: 'nixie-sandbox-images-x7k2p',
     conditions: [[]],
-    logs: 'held nixie-fetch-77aa88bb99cc\n',
+    logs: '',
     followedLog: { stdout: 'held nixie-fetch-77aa88bb99cc\n' },
-    isPodGone: true,
   });
 
   const runner = buildStubRunner(kubectl.handler);
@@ -188,18 +187,57 @@ test("it streams the followed log, and refuses the pod's log once the pod is gon
     'job.batch/nixie-sandbox-images-x7k2p',
   ]);
 
+  expect({
+    exitCode: followed.exitCode,
+    stdout: followed.stdout.toString(),
+    stderr: followed.stderr.toString(),
+  }).toStrictEqual({ exitCode: 0, stdout: 'held nixie-fetch-77aa88bb99cc\n', stderr: '' });
+});
+
+test("it refuses the pod's log once the pod is gone", async () => {
+  const kubectl = buildStubKubectlJob({
+    jobName: 'nixie-sandbox-images-x7k2p',
+    conditions: [[]],
+    logs: 'held nixie-fetch-77aa88bb99cc\n',
+    isPodGone: true,
+  });
+
+  const runner = buildStubRunner(kubectl.handler);
+
   const plain = await runner.run(['kubectl', 'logs', 'job.batch/nixie-sandbox-images-x7k2p']);
 
-  expect(
-    [followed, plain].map((answer) => ({
-      exitCode: answer.exitCode,
-      stdout: answer.stdout.toString(),
-      stderr: answer.stderr.toString(),
-    })),
-  ).toStrictEqual([
-    { exitCode: 0, stdout: 'held nixie-fetch-77aa88bb99cc\n', stderr: '' },
-    { exitCode: 1, stdout: '', stderr: 'error: timed out waiting for the condition\n' },
+  expect({
+    exitCode: plain.exitCode,
+    stdout: plain.stdout.toString(),
+    stderr: plain.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: 'error: timed out waiting for the condition\n',
+  });
+});
+
+test("it reports the Job's deadline in each get when it was given one", async () => {
+  const kubectl = buildStubKubectlJob({
+    jobName: 'nixie-sandbox-images-x7k2p',
+    conditions: [[]],
+    logs: '',
+    deadlineSeconds: 900,
+  });
+
+  const runner = buildStubRunner(kubectl.handler);
+
+  const answer = await runner.run([
+    'kubectl',
+    'get',
+    '--output',
+    'json',
+    'job.batch/nixie-sandbox-images-x7k2p',
   ]);
+
+  expect(answer.stdout.toString()).toBe(
+    '{"kind":"Job","spec":{"activeDeadlineSeconds":900},"status":{"conditions":[],"ready":0}}',
+  );
 });
 
 test('it ends the followed log on the error it was given, after the lines it streamed', async () => {
