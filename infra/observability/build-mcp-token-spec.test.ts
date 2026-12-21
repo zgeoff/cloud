@@ -18,7 +18,7 @@ async function setupTest() {
   return { stub };
 }
 
-test('it ties the token to the account, after Grafana, and deletes the old token before its replacement', async () => {
+test('it ties the token to the account, after Grafana, deletes the old token before its replacement, and keeps the token in Grafana when the resource leaves the program', async () => {
   await setupTest();
 
   const accountID = output('1');
@@ -28,6 +28,6 @@ test('it ties the token to the account, after Grafana, and deletes the old token
 
   expect(buildMCPTokenSpec({ accountID, provider, grafana })).toStrictEqual({
     args: { name: 'mcp-viewer', serviceAccountId: accountID },
-    options: { provider, dependsOn: [grafana], deleteBeforeReplace: true },
+    options: { provider, dependsOn: [grafana], deleteBeforeReplace: true, retainOnDelete: true },
   });
 });

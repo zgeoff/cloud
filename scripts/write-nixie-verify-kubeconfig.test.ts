@@ -31,7 +31,7 @@ test('it stores a kubeconfig with a 90-day nixie-verify token as a new document,
   const ctx = await setupTest();
 
   const op = buildStubOp({
-    vaults: { cloud: { 'k3s-kubeconfig': 'apiVersion: v1\nkind: Config\n' }, nixie: {} },
+    vaults: { 'cloud-deploy': { 'k3s-kubeconfig': 'apiVersion: v1\nkind: Config\n' }, nixie: {} },
   });
 
   const kubectl = buildStubKubectlToken({
@@ -86,7 +86,7 @@ test('it replaces the file of the document when the item exists', async () => {
 
   const op = buildStubOp({
     vaults: {
-      cloud: { 'k3s-kubeconfig': 'apiVersion: v1\nkind: Config\n' },
+      'cloud-deploy': { 'k3s-kubeconfig': 'apiVersion: v1\nkind: Config\n' },
       nixie: { 'nixie-prod-kubeconfig': 'an older kubeconfig\n' },
     },
   });
@@ -124,7 +124,7 @@ test('it sends the token only on stdin, and removes the admin kubeconfig it wrot
   const ctx = await setupTest();
 
   const op = buildStubOp({
-    vaults: { cloud: { 'k3s-kubeconfig': 'apiVersion: v1\nkind: Config\n' }, nixie: {} },
+    vaults: { 'cloud-deploy': { 'k3s-kubeconfig': 'apiVersion: v1\nkind: Config\n' }, nixie: {} },
   });
 
   const kubectl = buildStubKubectlToken({
@@ -175,7 +175,7 @@ test('it stores nothing when kubectl mints no token', async () => {
   const ctx = await setupTest();
 
   const op = buildStubOp({
-    vaults: { cloud: { 'k3s-kubeconfig': 'apiVersion: v1\nkind: Config\n' }, nixie: {} },
+    vaults: { 'cloud-deploy': { 'k3s-kubeconfig': 'apiVersion: v1\nkind: Config\n' }, nixie: {} },
   });
 
   const kubectl = buildStubKubectlToken({
@@ -203,7 +203,7 @@ test('it stores nothing when kubectl mints no token', async () => {
 test('it fails before kubectl runs when op cannot read the admin kubeconfig', async () => {
   const ctx = await setupTest();
 
-  const op = buildStubOp({ vaults: { cloud: {}, nixie: {} } });
+  const op = buildStubOp({ vaults: { 'cloud-deploy': {}, nixie: {} } });
   const runner = buildStubRunner(op.answer);
 
   const exitCode = await ctx.write(runner.run);
@@ -212,7 +212,7 @@ test('it fails before kubectl runs when op cannot read the admin kubeconfig', as
     exitCode: 1,
     err: [
       [
-        'write-nixie-verify-kubeconfig: could not read op://cloud/k3s-kubeconfig/kubeconfig.yaml: [ERROR] 2026/10/07 12:00:00 could not read secret op://cloud/k3s-kubeconfig: could not get item cloud/k3s-kubeconfig: "k3s-kubeconfig" isn\'t an item in the "cloud" vault.\n',
+        'write-nixie-verify-kubeconfig: could not read op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml: [ERROR] 2026/10/07 12:00:00 could not read secret op://cloud-deploy/k3s-kubeconfig: could not get item cloud-deploy/k3s-kubeconfig: "k3s-kubeconfig" isn\'t an item in the "cloud-deploy" vault.\n',
       ],
     ],
     calls: 1,

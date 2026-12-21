@@ -844,11 +844,6 @@ jobs:
           path: program
           persist-credentials: false
 
-      # the job's service account reads only the cloud-deploy vault
-      - name: Point .env at the deploy vault
-        if: steps.decide.outputs.apply == 'true'
-        run: bun run ci:write-deploy-env program/.env
-
       # a release job restores no cache, so a branch can never write what it reads
       - name: Setup Go
         if: steps.decide.outputs.apply == 'true'
@@ -1022,33 +1017,19 @@ jobs:
         run: bun run ci:hold-deploy-prod-lock release
 
       # a held, failed or cancelled run posts to Discord; the step runs after the lock's release
-      - name: Point .env at the deploy vault for the alert
-        if: >-
-          failure() || cancelled() || steps.outcome.outputs.outcome == 'held' ||
-          steps.decide.outputs.host_held == 'true'
-        run: bun run ci:write-deploy-env .env
-
-      - name: Setup 1Password CLI for the alert
-        if: >-
-          failure() || cancelled() || steps.outcome.outputs.outcome == 'held' ||
-          steps.decide.outputs.host_held == 'true'
-        uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50 # v4.1.0
-        with:
-          version: 2.40.0
-
       - name: Alert on Discord
         if: >-
           failure() || cancelled() || steps.outcome.outputs.outcome == 'held' ||
           steps.decide.outputs.host_held == 'true'
         env:
-          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           ALERT_KIND: ${{ steps.decide.outputs.host_held == 'true' && 'host-behind' || '' }}
           OUTCOME:
             ${{ steps.decide.outputs.host_held == 'true' && 'held' || steps.outcome.outputs.outcome
             }}
           RUN_URL:
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bun run ci:alert-prod-apply .env
+        run: bun run ci:alert-prod-apply
 
       # the job's last step: a held run fails here, after the lock's release and the alert, so its
       # commit shows a red X while prod is behind main
@@ -1088,22 +1069,12 @@ jobs:
           NIXIE_DOCTOR_CHECK: ${{ needs.release.outputs.nixie-doctor }}
         run: bun run ci:require-nixie-check
 
-      # the Discord alert for a failed check, with the webhook the release environment's account reads
-      - name: Point .env at the deploy vault
-        if: failure()
-        run: bun run ci:write-deploy-env .env
-
-      - name: Setup 1Password CLI
-        if: failure()
-        uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50 # v4.1.0
-        with:
-          version: 2.40.0
-
+      # the Discord alert for a failed check, with the release environment's webhook
       - name: Alert on Discord
         if: failure()
         env:
-          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           CHECK_RESULT: failure
           RUN_URL:
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bun run ci:alert-prod-apply .env
+        run: bun run ci:alert-prod-apply

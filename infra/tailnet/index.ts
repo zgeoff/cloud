@@ -1,14 +1,11 @@
-import { Command } from '@pulumi/command/local';
 import type { Output } from '@pulumi/pulumi';
 import { Acl, TailnetKey } from '@pulumi/tailscale';
 import { topology } from '@zgeoff/cloud-topology';
-import { buildImpKeySyncSpec } from './build-imp-key-sync-spec.ts';
 import { tailnetPolicy } from './tailnet-policy.ts';
 
 interface TailnetOutputs {
   readonly tailnetPolicyID: Output<string>;
   readonly hostAuthKey: Output<string>;
-  readonly impKeySyncID: Output<string>;
   readonly impHostAuthKey: Output<string>;
 }
 
@@ -20,13 +17,11 @@ export function createTailnet(): TailnetOutputs {
   });
 
   const hostKey = createHostKey(policy);
-  const impKeySync = createImpKeySync(policy);
   const impHostKey = createImpHostKey(policy);
 
   return {
     tailnetPolicyID: policy.id,
     hostAuthKey: hostKey.key,
-    impKeySyncID: impKeySync.id,
     impHostAuthKey: impHostKey.key,
   };
 }
@@ -52,30 +47,6 @@ function createHostKey(policy: Acl): TailnetKey {
   );
 
   return hostKey;
-}
-
-function createImpKeySync(policy: Acl): Command {
-  // Tailscale's 90-day maximum expiry; an apply after expiry mints a fresh one, which Pulumi writes
-  // into op://cloud/imp-tailscale-authkey.
-  const impKey = new TailnetKey(
-    'imp',
-    {
-      description: 'impd nodes',
-      tags: [topology.tailnet.tags.imp],
-      reusable: true,
-      ephemeral: true,
-      preauthorized: true,
-      expiry: 90 * 24 * 60 * 60,
-      recreateIfInvalid: 'always',
-    },
-    { dependsOn: [policy] },
-  );
-
-  const syncSpec = buildImpKeySyncSpec({ key: impKey.key, keyID: impKey.id });
-
-  const impKeySync = new Command('imp-key-to-1password', syncSpec.args, syncSpec.options);
-
-  return impKeySync;
 }
 
 function createImpHostKey(policy: Acl): TailnetKey {

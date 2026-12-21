@@ -14,7 +14,7 @@ applied revision before moving `deployed/prod`. See
 
 1. Run these commands from the branch checkout with dependencies installed. Use `home-pc` on the
    tailnet or another machine with equivalent access to the cloud host's Kubernetes API. Sign in to
-   1Password with read access to `cloud`.
+   1Password with read access to `cloud-deploy`.
 
    ```sh
    bun run sdk:build
@@ -133,9 +133,8 @@ applied revision before moving `deployed/prod`. See
    Expect only the reviewed changes that still need to apply.
 4. A policy change can cut off access, and destructive changes can be irreversible. Get the owner's
    review of any full Tailscale policy diff. Get approval for the exact effect of changes that cost
-   money, delete data or cannot be undone. If the plan replaces imp's tailnet key, use a session
-   with write access to `cloud`. If it creates or replaces Grafana's MCP token, arrange vault access
-   and recovery through
+   money, delete data or cannot be undone. If it replaces Grafana's MCP token, arrange a new token
+   through
    [Rotate or recover Grafana's MCP token](./observe.md#rotate-or-recover-grafanas-mcp-token).
    Confirm that you have approval and the credentials for the reviewed plan.
 5. The apply can change live resources before it fails. From the checkout you previewed, run
@@ -212,8 +211,8 @@ applied revision before moving `deployed/prod`. See
 ## Set up host drift credentials
 
 1. Anyone with both the state credential and passphrase can decrypt production state. Have the owner
-   provision the credentials in `cloud` under the installer's item and field names. Use the prod
-   stack passphrase and the production alert webhook.
+   provision the credentials under the installer's item and field names, in `cloud` except the prod
+   stack passphrase and the production alert webhook, which stay in `cloud-deploy`.
 
    - Grant R2 Object Read only on the state bucket. Use the production backend URL.
    - Grant Cloudflare account read access to tunnels, Access apps and policies, Access
@@ -238,12 +237,15 @@ applied revision before moving `deployed/prod`. See
 
 ## Set up the release credentials
 
-1. Give the release account read access only to `cloud-deploy`. Check the item references in `.env`
-   at `main` and at the production baseline. Copy the referenced items to the deploy vault. Keep the
-   same item and field names. Expect the references from both revisions to resolve through the
-   deploy vault.
+1. Give the release account read access only to `cloud-deploy`. Check that each item reference in
+   `.env` at `main` and at the production baseline names `cloud-deploy`, and that the vault holds
+   the item and field. Expect the references from both revisions to resolve. `cloud-deploy` holds
+   the 1Password Connect token and credentials, so the release account can also reach the `imp`
+   vault read-only through them.
 2. Restrict the GitHub `release` environment to `main`. Set its `OP_SERVICE_ACCOUNT_TOKEN` secret.
-   Expect the release job to read `cloud-deploy`.
+   Expect the release job to read `cloud-deploy`. Set its `DISCORD_WEBHOOK_URL` secret to the
+   production alert webhook. The Discord alerts read `DISCORD_WEBHOOK_URL` from the `release` and
+   `host-switch` environments, and post nothing until it is set.
 3. If production lacks `tag:cloud-deploy` access, get the owner's policy review and
    [apply by hand](#apply-by-hand). Create the Tailscale GitHub OpenID Connect credential for
    `repo:zgeoff@3013783/cloud@1401220477:environment:release` with Auth Keys write access and only
@@ -260,7 +262,7 @@ applied revision before moving `deployed/prod`. See
 
 1. Keep the stack passphrase until you migrate state and stack config, because rotating it before
    then can make both unreadable. For other credentials read by `.env`, update the matching items in
-   `cloud` and `cloud-deploy`. Expect manual and automated runs to use the same replacement.
+   `cloud-deploy`. Expect manual and automated runs to use the same replacement.
 2. Preview with replacement provider or state credentials. If the replacement changes a deployed
    resource, follow [Apply by hand](#apply-by-hand). If it changes an input to the host drift check,
    reinstall and verify the [host credentials](#set-up-host-drift-credentials). Expect each affected
@@ -311,14 +313,14 @@ after you lose the environment or the Tailscale credential.
 ## Rotate the GHCR pull token
 
 1. Reserve a window for the manual apply and record the clean baseline from steps 1 and 2 of
-   [Apply by hand](#apply-by-hand) before changing either vault. Expect zero changes at the deployed
+   [Apply by hand](#apply-by-hand) before changing the vault. Expect zero changes at the deployed
    revision.
 2. Keep the old token active because k3s still uses it for pulls. Have the owner create an expiring
    [classic GitHub token](https://github.com/settings/tokens) with only `read:packages` for the
    account in the `ghcr-pull` item's `username` field. Expect the new token to have read access to
    the private packages.
-3. Replace the `ghcr-pull` item's `credential` in both `cloud` and `cloud-deploy`. Record the expiry
-   in both items. Expect both vaults to hold the replacement.
+3. Replace the `ghcr-pull` item's `credential` in `cloud-deploy`. Record the expiry in the item.
+   Expect the item to hold the replacement.
 4. Resume [Apply by hand](#apply-by-hand) at the preview step from a clean checkout of `main`.
    Proceed only if the plan updates the `ghcr-pull` Secrets in place and makes no other changes.
    Expect a clean final drift check and a tag at the applied revision.
@@ -337,7 +339,7 @@ after you lose the environment or the Tailscale credential.
 6. Run `bun run ops:host -- 'k3s kubectl -n atc get pod ghcr-pull-check'`. Expect `Completed`. If
    the pull fails, read the events with `describe pod`. Keep the old token active while you correct
    the vault entries. If pulls must resume before you can fix the new token, restore the old token
-   in both vaults and reapply the Secrets.
+   in `cloud-deploy` and reapply the Secrets.
 7. Check that the pod is the one you created before deleting it. Run
    `bun run ops:host -- 'k3s kubectl -n atc delete pod ghcr-pull-check'`. Expect the test pod to be
    gone. Repeat the pull check if it failed.

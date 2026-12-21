@@ -53,7 +53,7 @@ setup_test() {
 
 @test "it stores a new kubeconfig with the tailnet server and adds its reference to env" {
   setup_test "$tree"
-  mkdir -p "$tree/vault/cloud"
+  mkdir -p "$tree/vault/cloud-deploy"
   printf '%s\n' 'apiVersion: v1' 'clusters:' '- cluster:' '    server: https://127.0.0.1:6443' '  name: default' \
     > "$tree/host/k3s.yaml"
   printf '%s\n' 'ONIDEL_API_KEY=op://cloud/onidel/credential' > "$tree/.env"
@@ -62,14 +62,14 @@ setup_test() {
     STUB_HOST=root@geoffcloud bash scripts/connect-k3s.sh
 
   refute_stderr
-  assert_output 'stored op://cloud/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes'
+  assert_output 'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes'
 
   run -0 diff - "$tree/calls" << 'CALLS'
 ["ssh","root@geoffcloud","cat","/etc/rancher/k3s/k3s.yaml"]
-["op","item","get","k3s-kubeconfig","--vault","cloud"]
-["op","document","create","--vault","cloud","--title","k3s-kubeconfig","--file-name","kubeconfig.yaml","-"]
+["op","item","get","k3s-kubeconfig","--vault","cloud-deploy"]
+["op","document","create","--vault","cloud-deploy","--title","k3s-kubeconfig","--file-name","kubeconfig.yaml","-"]
 CALLS
-  run -0 diff - "$tree/vault/cloud/k3s-kubeconfig/kubeconfig.yaml" << 'DOC'
+  run -0 diff - "$tree/vault/cloud-deploy/k3s-kubeconfig/kubeconfig.yaml" << 'DOC'
 apiVersion: v1
 clusters:
 - cluster:
@@ -80,81 +80,81 @@ DOC
 ONIDEL_API_KEY=op://cloud/onidel/credential
 
 # k3s API over the tailnet (#6)
-K3S_KUBECONFIG=op://cloud/k3s-kubeconfig/kubeconfig.yaml
+K3S_KUBECONFIG=op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml
 ENV
 }
 
 @test "it replaces the stored kubeconfig and leaves an env that has its reference" {
   setup_test "$tree"
-  mkdir -p "$tree/vault/cloud/k3s-kubeconfig"
-  printf '%s\n' 'old: kubeconfig' > "$tree/vault/cloud/k3s-kubeconfig/kubeconfig.yaml"
+  mkdir -p "$tree/vault/cloud-deploy/k3s-kubeconfig"
+  printf '%s\n' 'old: kubeconfig' > "$tree/vault/cloud-deploy/k3s-kubeconfig/kubeconfig.yaml"
   printf '%s\n' 'apiVersion: v1' '    server: https://127.0.0.1:6443' > "$tree/host/k3s.yaml"
-  printf '%s\n' 'K3S_KUBECONFIG=op://cloud/k3s-kubeconfig/kubeconfig.yaml' > "$tree/.env"
+  printf '%s\n' 'K3S_KUBECONFIG=op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml' > "$tree/.env"
 
   run -0 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" \
     STUB_HOST=root@geoffcloud bash scripts/connect-k3s.sh
 
   refute_stderr
-  assert_output 'stored op://cloud/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes'
+  assert_output 'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes'
 
   run -0 diff - "$tree/calls" << 'CALLS'
 ["ssh","root@geoffcloud","cat","/etc/rancher/k3s/k3s.yaml"]
-["op","item","get","k3s-kubeconfig","--vault","cloud"]
-["op","document","edit","k3s-kubeconfig","--vault","cloud","--file-name","kubeconfig.yaml","-"]
+["op","item","get","k3s-kubeconfig","--vault","cloud-deploy"]
+["op","document","edit","k3s-kubeconfig","--vault","cloud-deploy","--file-name","kubeconfig.yaml","-"]
 CALLS
-  run -0 diff - "$tree/vault/cloud/k3s-kubeconfig/kubeconfig.yaml" << 'DOC'
+  run -0 diff - "$tree/vault/cloud-deploy/k3s-kubeconfig/kubeconfig.yaml" << 'DOC'
 apiVersion: v1
     server: https://geoffcloud:6443
 DOC
-  run -0 diff - "$tree/.env" <<< 'K3S_KUBECONFIG=op://cloud/k3s-kubeconfig/kubeconfig.yaml'
+  run -0 diff - "$tree/.env" <<< 'K3S_KUBECONFIG=op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml'
 }
 
 @test "it reads the named host and points the server at it" {
   setup_test "$tree"
-  mkdir -p "$tree/vault/cloud"
+  mkdir -p "$tree/vault/cloud-deploy"
   printf '%s\n' '    server: https://127.0.0.1:6443' > "$tree/host/k3s.yaml"
-  printf '%s\n' 'K3S_KUBECONFIG=op://cloud/k3s-kubeconfig/kubeconfig.yaml' > "$tree/.env"
+  printf '%s\n' 'K3S_KUBECONFIG=op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml' > "$tree/.env"
 
   run -0 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" \
     STUB_HOST=root@geoffcloud-2 bash scripts/connect-k3s.sh geoffcloud-2
 
   refute_stderr
-  assert_output 'stored op://cloud/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes'
+  assert_output 'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes'
 
   run -0 diff - "$tree/calls" << 'CALLS'
 ["ssh","root@geoffcloud-2","cat","/etc/rancher/k3s/k3s.yaml"]
-["op","item","get","k3s-kubeconfig","--vault","cloud"]
-["op","document","create","--vault","cloud","--title","k3s-kubeconfig","--file-name","kubeconfig.yaml","-"]
+["op","item","get","k3s-kubeconfig","--vault","cloud-deploy"]
+["op","document","create","--vault","cloud-deploy","--title","k3s-kubeconfig","--file-name","kubeconfig.yaml","-"]
 CALLS
-  run -0 diff - "$tree/vault/cloud/k3s-kubeconfig/kubeconfig.yaml" <<< '    server: https://geoffcloud-2:6443'
+  run -0 diff - "$tree/vault/cloud-deploy/k3s-kubeconfig/kubeconfig.yaml" <<< '    server: https://geoffcloud-2:6443'
 }
 
 @test "it writes env with its reference when none is there" {
   setup_test "$tree"
-  mkdir -p "$tree/vault/cloud"
+  mkdir -p "$tree/vault/cloud-deploy"
   printf '%s\n' '    server: https://127.0.0.1:6443' > "$tree/host/k3s.yaml"
 
   run -0 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" \
     STUB_HOST=root@geoffcloud bash scripts/connect-k3s.sh
 
   assert_stderr 'grep: .env: No such file or directory'
-  assert_output 'stored op://cloud/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes'
+  assert_output 'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes'
 
   run -0 diff - "$tree/calls" << 'CALLS'
 ["ssh","root@geoffcloud","cat","/etc/rancher/k3s/k3s.yaml"]
-["op","item","get","k3s-kubeconfig","--vault","cloud"]
-["op","document","create","--vault","cloud","--title","k3s-kubeconfig","--file-name","kubeconfig.yaml","-"]
+["op","item","get","k3s-kubeconfig","--vault","cloud-deploy"]
+["op","document","create","--vault","cloud-deploy","--title","k3s-kubeconfig","--file-name","kubeconfig.yaml","-"]
 CALLS
   run -0 diff - "$tree/.env" << 'ENV'
 
 # k3s API over the tailnet (#6)
-K3S_KUBECONFIG=op://cloud/k3s-kubeconfig/kubeconfig.yaml
+K3S_KUBECONFIG=op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml
 ENV
 }
 
 @test "it fails with ssh exit 255 and stores nothing when the host does not answer" {
   setup_test "$tree"
-  mkdir -p "$tree/vault/cloud"
+  mkdir -p "$tree/vault/cloud-deploy"
   printf '%s\n' '    server: https://127.0.0.1:6443' > "$tree/host/k3s.yaml"
   printf '%s\n' 'ONIDEL_API_KEY=op://cloud/onidel/credential' > "$tree/.env"
 
@@ -165,14 +165,14 @@ ENV
   assert_stderr $'ssh: connect to host geoffcloud port 22: Connection timed out\r'
 
   run -0 diff - "$tree/calls" <<< '["ssh","root@geoffcloud","cat","/etc/rancher/k3s/k3s.yaml"]'
-  ls -A "$tree/vault/cloud" > "$tree/items"
+  ls -A "$tree/vault/cloud-deploy" > "$tree/items"
   run -0 diff /dev/null "$tree/items"
   run -0 diff - "$tree/.env" <<< 'ONIDEL_API_KEY=op://cloud/onidel/credential'
 }
 
 @test "it fails with exit 1 and stores nothing when the host has no k3s kubeconfig" {
   setup_test "$tree"
-  mkdir -p "$tree/vault/cloud"
+  mkdir -p "$tree/vault/cloud-deploy"
   printf '%s\n' 'ONIDEL_API_KEY=op://cloud/onidel/credential' > "$tree/.env"
 
   run -1 --separate-stderr env -C "$tree" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_TREE="$tree" \
@@ -182,14 +182,14 @@ ENV
   assert_stderr 'cat: /etc/rancher/k3s/k3s.yaml: No such file or directory'
 
   run -0 diff - "$tree/calls" <<< '["ssh","root@geoffcloud","cat","/etc/rancher/k3s/k3s.yaml"]'
-  ls -A "$tree/vault/cloud" > "$tree/items"
+  ls -A "$tree/vault/cloud-deploy" > "$tree/items"
   run -0 diff /dev/null "$tree/items"
   run -0 diff - "$tree/.env" <<< 'ONIDEL_API_KEY=op://cloud/onidel/credential'
 }
 
 @test "it fails with op exit 1 and leaves env when the new document is refused" {
   setup_test "$tree"
-  mkdir -p "$tree/vault/cloud"
+  mkdir -p "$tree/vault/cloud-deploy"
   printf '%s\n' '    server: https://127.0.0.1:6443' > "$tree/host/k3s.yaml"
   printf '%s\n' 'ONIDEL_API_KEY=op://cloud/onidel/credential' > "$tree/.env"
 
@@ -201,18 +201,18 @@ ENV
 
   run -0 diff - "$tree/calls" << 'CALLS'
 ["ssh","root@geoffcloud","cat","/etc/rancher/k3s/k3s.yaml"]
-["op","item","get","k3s-kubeconfig","--vault","cloud"]
-["op","document","create","--vault","cloud","--title","k3s-kubeconfig","--file-name","kubeconfig.yaml","-"]
+["op","item","get","k3s-kubeconfig","--vault","cloud-deploy"]
+["op","document","create","--vault","cloud-deploy","--title","k3s-kubeconfig","--file-name","kubeconfig.yaml","-"]
 CALLS
-  ls -A "$tree/vault/cloud" > "$tree/items"
+  ls -A "$tree/vault/cloud-deploy" > "$tree/items"
   run -0 diff /dev/null "$tree/items"
   run -0 diff - "$tree/.env" <<< 'ONIDEL_API_KEY=op://cloud/onidel/credential'
 }
 
 @test "it fails with op exit 1 and keeps the stored kubeconfig when the edit is refused" {
   setup_test "$tree"
-  mkdir -p "$tree/vault/cloud/k3s-kubeconfig"
-  printf '%s\n' 'old: kubeconfig' > "$tree/vault/cloud/k3s-kubeconfig/kubeconfig.yaml"
+  mkdir -p "$tree/vault/cloud-deploy/k3s-kubeconfig"
+  printf '%s\n' 'old: kubeconfig' > "$tree/vault/cloud-deploy/k3s-kubeconfig/kubeconfig.yaml"
   printf '%s\n' '    server: https://127.0.0.1:6443' > "$tree/host/k3s.yaml"
   printf '%s\n' 'ONIDEL_API_KEY=op://cloud/onidel/credential' > "$tree/.env"
 
@@ -224,16 +224,16 @@ CALLS
 
   run -0 diff - "$tree/calls" << 'CALLS'
 ["ssh","root@geoffcloud","cat","/etc/rancher/k3s/k3s.yaml"]
-["op","item","get","k3s-kubeconfig","--vault","cloud"]
-["op","document","edit","k3s-kubeconfig","--vault","cloud","--file-name","kubeconfig.yaml","-"]
+["op","item","get","k3s-kubeconfig","--vault","cloud-deploy"]
+["op","document","edit","k3s-kubeconfig","--vault","cloud-deploy","--file-name","kubeconfig.yaml","-"]
 CALLS
-  run -0 diff - "$tree/vault/cloud/k3s-kubeconfig/kubeconfig.yaml" <<< 'old: kubeconfig'
+  run -0 diff - "$tree/vault/cloud-deploy/k3s-kubeconfig/kubeconfig.yaml" <<< 'old: kubeconfig'
   run -0 diff - "$tree/.env" <<< 'ONIDEL_API_KEY=op://cloud/onidel/credential'
 }
 
 @test "it fails with exit 1 after storing when it may not append to env" {
   setup_test "$tree"
-  mkdir -p "$tree/vault/cloud"
+  mkdir -p "$tree/vault/cloud-deploy"
   printf '%s\n' '    server: https://127.0.0.1:6443' > "$tree/host/k3s.yaml"
   printf '%s\n' 'ONIDEL_API_KEY=op://cloud/onidel/credential' > "$tree/.env"
   chmod 0444 "$tree/.env"
@@ -246,16 +246,16 @@ CALLS
 
   run -0 diff - "$tree/calls" << 'CALLS'
 ["ssh","root@geoffcloud","cat","/etc/rancher/k3s/k3s.yaml"]
-["op","item","get","k3s-kubeconfig","--vault","cloud"]
-["op","document","create","--vault","cloud","--title","k3s-kubeconfig","--file-name","kubeconfig.yaml","-"]
+["op","item","get","k3s-kubeconfig","--vault","cloud-deploy"]
+["op","document","create","--vault","cloud-deploy","--title","k3s-kubeconfig","--file-name","kubeconfig.yaml","-"]
 CALLS
-  run -0 diff - "$tree/vault/cloud/k3s-kubeconfig/kubeconfig.yaml" <<< '    server: https://geoffcloud:6443'
+  run -0 diff - "$tree/vault/cloud-deploy/k3s-kubeconfig/kubeconfig.yaml" <<< '    server: https://geoffcloud:6443'
   run -0 diff - "$tree/.env" <<< 'ONIDEL_API_KEY=op://cloud/onidel/credential'
 }
 
 @test "it completes env on a second run after a failed env write" {
   setup_test "$tree"
-  mkdir -p "$tree/vault/cloud"
+  mkdir -p "$tree/vault/cloud-deploy"
   printf '%s\n' '    server: https://127.0.0.1:6443' > "$tree/host/k3s.yaml"
   printf '%s\n' 'ONIDEL_API_KEY=op://cloud/onidel/credential' > "$tree/.env"
   chmod 0444 "$tree/.env"
@@ -269,18 +269,18 @@ CALLS
     STUB_HOST=root@geoffcloud bash scripts/connect-k3s.sh
 
   refute_stderr
-  assert_output 'stored op://cloud/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes'
+  assert_output 'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes'
 
   run -0 diff - "$tree/calls" << 'CALLS'
 ["ssh","root@geoffcloud","cat","/etc/rancher/k3s/k3s.yaml"]
-["op","item","get","k3s-kubeconfig","--vault","cloud"]
-["op","document","edit","k3s-kubeconfig","--vault","cloud","--file-name","kubeconfig.yaml","-"]
+["op","item","get","k3s-kubeconfig","--vault","cloud-deploy"]
+["op","document","edit","k3s-kubeconfig","--vault","cloud-deploy","--file-name","kubeconfig.yaml","-"]
 CALLS
-  run -0 diff - "$tree/vault/cloud/k3s-kubeconfig/kubeconfig.yaml" <<< '    server: https://geoffcloud:6443'
+  run -0 diff - "$tree/vault/cloud-deploy/k3s-kubeconfig/kubeconfig.yaml" <<< '    server: https://geoffcloud:6443'
   run -0 diff - "$tree/.env" << 'ENV'
 ONIDEL_API_KEY=op://cloud/onidel/credential
 
 # k3s API over the tailnet (#6)
-K3S_KUBECONFIG=op://cloud/k3s-kubeconfig/kubeconfig.yaml
+K3S_KUBECONFIG=op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml
 ENV
 }

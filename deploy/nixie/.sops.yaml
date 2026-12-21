@@ -1,5 +1,5 @@
 # sops encrypts nixie's secrets file to 2 age recipients: the host key, which the pod mounts
-# read-only (op://cloud/nixie-age-host), and the recovery key, which stays off the host
+# read-only (op://cloud-deploy/nixie-age-host), and the recovery key, which stays off the host
 # (op://cloud/nixie-age-recovery). Only the public halves live here.
 creation_rules:
   - path_regex: secrets\.sops\.yaml$

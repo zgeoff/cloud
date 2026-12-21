@@ -22,15 +22,15 @@ backup and restore design.
 
 1. If the profile's broker secret or gateway route is missing, the rollout can fail. Use the target
    release's `buildHostHeldName` in nixie to derive the secret name from the profile ID, auth header
-   and upstream hostname. In the `cloud` vault, use `nixie-model-credential` for Anthropic and
-   `nixie-openrouter-credential` for OpenRouter. For a plan route, stage its
+   and upstream hostname. Use `nixie-model-credential` in the `cloud-deploy` vault for Anthropic and
+   `nixie-openrouter-credential` in the `cloud` vault for OpenRouter. For a plan route, stage its
    [gateway route key](model-gateway.md#add-the-chatgpt-plan-route) first. For a bearer credential,
    use the profile hostname and the rendered `spendStop.modelURL`.
 
    ```bash
    (
      set -o pipefail
-     op read --no-newline 'op://cloud/<item>/credential' |
+     op read --no-newline 'op://<vault>/<item>/credential' |
        host_imp secret add '<secret_name>' --kind static --hosts '<profile_host>' \
          --header authorization --scheme bearer --upstream '<gateway_model_url>'
    )
@@ -134,8 +134,8 @@ token expires.
 
 ## Read the backup repositories
 
-1. From the applied checkout, use the pinned backup image. Use a separate `cloud` vault item for
-   each repository's password. Expect both listings to return snapshot IDs and tags.
+1. From the applied checkout, use the pinned backup image. Use a separate `cloud-deploy` vault item
+   for each repository's password. Expect both listings to return snapshot IDs and tags.
 
    ```bash
    nixie_restic() {
@@ -147,11 +147,11 @@ token expires.
        *) return 2 ;;
      esac
      image=$(bun -e 'console.log(Bun.YAML.parse(await Bun.file("infra/Pulumi.prod.yaml").text()).config["geoff-cloud:nixie"].backupImage)') || return
-     RESTIC_PASSWORD="op://cloud/$item/password" \
-       AWS_ACCESS_KEY_ID=op://cloud/r2-nixie-backup/access-key-id \
-       AWS_SECRET_ACCESS_KEY=op://cloud/r2-nixie-backup/secret-access-key \
-       NIXIE_R2_ENDPOINT=op://cloud/r2-nixie-backup/endpoint \
-       NIXIE_R2_BUCKET=op://cloud/r2-nixie-backup/bucket \
+     RESTIC_PASSWORD="op://cloud-deploy/$item/password" \
+       AWS_ACCESS_KEY_ID=op://cloud-deploy/r2-nixie-backup/access-key-id \
+       AWS_SECRET_ACCESS_KEY=op://cloud-deploy/r2-nixie-backup/secret-access-key \
+       NIXIE_R2_ENDPOINT=op://cloud-deploy/r2-nixie-backup/endpoint \
+       NIXIE_R2_BUCKET=op://cloud-deploy/r2-nixie-backup/bucket \
        op run -- sh -c '
          export RESTIC_REPOSITORY="s3:$NIXIE_R2_ENDPOINT/$NIXIE_R2_BUCKET/$1"
          image="$2"

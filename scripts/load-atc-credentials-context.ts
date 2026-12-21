@@ -31,7 +31,7 @@ export async function loadATCCredentialsContext(
     printOut: options.printOut,
     printErr: options.printErr,
     host: options.env['ATC_CREDENTIALS_HOST'] ?? 'geoffcloud',
-    vault: options.env['ATC_CREDENTIALS_VAULT'] ?? 'cloud',
+    vault: options.env['ATC_CREDENTIALS_VAULT'] ?? 'cloud-deploy',
     item: options.env['ATC_DAEMON_TOKEN_ITEM'] ?? 'atc-daemon-token',
 
     // outside /var/lib/atc-daemon, because systemd's StateDirectory would hand that tree to the

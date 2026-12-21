@@ -55,13 +55,13 @@ posting a test alert, or revoking the Grafana MCP token. See
    [Discord delivery](../architecture/operations/health-and-alerts.md#discord-delivery).
 2. To enable Alertmanager delivery, set `geoff-cloud:discordAlerts` to `'true'` in
    `infra/Pulumi.prod.yaml`. To disable delivery, remove the key. Run `bun run ops:preview` with
-   access to `cloud`. Expect changes to the Alertmanager config and webhook Secret. Land the change
-   through a pull request. After the apply, expect Discord receivers if you enabled delivery and
-   only the `null` receiver if you disabled it.
-3. For a webhook or mention ID change, update the `alert-webhook` item in `cloud` and
-   `cloud-deploy`. Follow [Apply by hand](./prod-apply.md#apply-by-hand). Expect a Worker change for
-   a new webhook and an Alertmanager Secret change if Discord delivery is enabled. Keep the old
-   webhook active while you verify the replacement.
+   access to `cloud-deploy`. Expect changes to the Alertmanager config and webhook Secret. Land the
+   change through a pull request. After the apply, expect Discord receivers if you enabled delivery
+   and only the `null` receiver if you disabled it.
+3. For a webhook or mention ID change, update the `alert-webhook` item in `cloud-deploy`. Follow
+   [Apply by hand](./prod-apply.md#apply-by-hand). Expect a Worker change for a new webhook and an
+   Alertmanager Secret change if Discord delivery is enabled. Keep the old webhook active while you
+   verify the replacement.
 4. For a webhook change,
    [update the host drift credentials](./prod-apply.md#set-up-host-drift-credentials) after the
    apply. Expect a clean check. Confirm delivery for each affected sender before revoking the old
@@ -97,27 +97,12 @@ posting a test alert, or revoking the Grafana MCP token. See
 
 ## Rotate or recover Grafana's MCP token
 
-1. Set `GRAFANA_MCP_OP_TOKEN` for both preview and apply. If you lack a 1Password service account
-   with write access to the `agents` vault, ask the owner to make one available before proceeding.
-   An apply that creates or replaces the token fails when it is unset, so it never leaves a new
-   token uncopied.
-2. Rotation deletes the old token before Grafana creates the replacement. MCP clients can lose
-   access until you copy the replacement and reconnect. With the owner's approval, follow
-   [Apply by hand](./prod-apply.md#apply-by-hand) with this flag on both preview and apply. Expect
-   the token and its vault copy to be replaced.
-
-   ```sh
-   --replace 'urn:pulumi:prod::geoff-cloud::grafana:oss/serviceAccountToken:ServiceAccountToken::mcp-viewer'
-   ```
-
-3. If Grafana created the token but Pulumi failed to copy it to the vault, fix vault access and
-   preview again. Follow [Apply by hand](./prod-apply.md#apply-by-hand) with the flag below instead
-   of the token replacement flag. Proceed when the preview keeps the live token and reruns the vault
-   copy. Expect the apply to copy the token to the vault without a write error.
-
-   ```sh
-   --replace 'urn:pulumi:prod::geoff-cloud::command:local:Command::grafana-mcp-token-to-1password'
-   ```
-
+1. Pulumi keeps the `mcp-viewer` service account, and the token in `op://agents/grafana-mcp` is
+   minted by hand. Sign in to Grafana over the tailnet as an admin. Expect the `mcp-viewer` service
+   account in the service accounts list.
+2. Add a token to the `mcp-viewer` service account, with no expiry or the expiry the owner approves.
+   Copy the key when Grafana shows it, because Grafana shows it once.
+3. Store the key in the `credential` field of the `grafana-mcp` item in the `agents` vault, and keep
+   the item's other fields. Pipe the key on standard input so it never reaches a command line.
 4. Reconnect the Grafana MCP client using the `grafana-mcp` item in `agents`. Expect a Grafana query
-   to succeed with that credential.
+   to succeed with that credential. Delete the old token from the service account afterward.

@@ -7,7 +7,9 @@
 #   bash scripts/install-drift-check-credentials.sh
 #
 # - Reads each value with `op read` from the 1Password vault DRIFT_CHECK_VAULT (default cloud),
-#   which no GitHub workflow reads, into a shell variable. A value never appears in argv, stdout
+#   which no GitHub workflow reads, into a shell variable, except the two deploy secrets that
+#   live only in DRIFT_CHECK_DEPLOY_VAULT (default cloud-deploy): the Pulumi passphrase and the
+#   alert webhook. A value never appears in argv, stdout
 #   or shell history, and it reaches the host on SSH's stdin only. An empty value, or one with a
 #   line break, stops the run before SSH.
 # - On the host, it refuses to write unless DRIFT_CHECK_SECRETS_MOUNT (default the tank/cloud
@@ -21,20 +23,22 @@ set -euo pipefail
 
 host="${DRIFT_CHECK_HOST:-root@geoffcloud}"
 vault="${DRIFT_CHECK_VAULT:-cloud}"
+deploy_vault="${DRIFT_CHECK_DEPLOY_VAULT:-cloud-deploy}"
 file="${DRIFT_CHECK_CREDENTIALS_FILE:-/var/lib/tank-cloud/host-secrets/drift-check/credentials}"
 secrets_mount="${DRIFT_CHECK_SECRETS_MOUNT-/var/lib/tank-cloud/host-secrets}"
 
-# each variable the check reads, and the item and field that hold it
+# each variable the check reads, and the item and field that hold it; a deploy: prefix names an
+# item in the deploy vault
 fields=(
   PULUMI_BACKEND_URL=r2-pulumi-state-read/backend-url
   AWS_ACCESS_KEY_ID=r2-pulumi-state-read/access-key-id
   AWS_SECRET_ACCESS_KEY=r2-pulumi-state-read/secret-access-key
-  PULUMI_CONFIG_PASSPHRASE=pulumi-passphrase/credential
+  PULUMI_CONFIG_PASSPHRASE=deploy:pulumi-passphrase/credential
   CLOUDFLARE_API_TOKEN=cloudflare-read/credential
   TAILSCALE_OAUTH_CLIENT_ID=tailscale-read/client-id
   TAILSCALE_OAUTH_CLIENT_SECRET=tailscale-read/client-secret
   TAILSCALE_TAILNET=tailscale-read/tailnet
-  ALERT_WEBHOOK_URL=alert-webhook/credential
+  ALERT_WEBHOOK_URL=deploy:alert-webhook/credential
 )
 
 # runs on the host; reads the file's lines from stdin; takes the file and the required mount
@@ -60,7 +64,12 @@ echo "installed: $file ($(wc -l < "$file") lines, mode $(stat -c %a "$file"))"'
 payload=""
 for field in "${fields[@]}"; do
   name="${field%%=*}"
-  ref="op://$vault/${field#*=}"
+  spec="${field#*=}"
+  if [[ "$spec" == deploy:* ]]; then
+    ref="op://$deploy_vault/${spec#deploy:}"
+  else
+    ref="op://$vault/$spec"
+  fi
   # the sentinel keeps a trailing line break, which $(…) would strip, for the check below; with
   # &&, a failed read still ends the run with op's status
   value="$(op read --no-newline "$ref" && printf x)"

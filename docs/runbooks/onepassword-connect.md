@@ -19,10 +19,9 @@ pod and host probes before investigating the guest. See
    token paired with that server's `1password-credentials.json`.
 
 3. Keep the previous pair in 1Password for recovery. Use the references in `.env` to store each
-   changed value in both `cloud` and `cloud-deploy`. A stale copy in `cloud-deploy` can undo a
-   manual rotation. Before applying, check that the token and credentials file match across vaults.
-   If a write fails, finish updating both vaults or restore the previous pair before resuming
-   releases.
+   changed value in `cloud-deploy`, the only vault that holds them. Before applying, check that the
+   token and credentials file are a matching pair. If a write fails, restore the previous pair
+   before resuming releases.
 
 4. If `impz secret ls` in `imp-host` does not show `op-connect`, seed the secret before Pulumi
    imports it. Send the token over SSH stdin because SSH arguments appear in the host journal.
@@ -30,7 +29,7 @@ pod and host probes before investigating the guest. See
    ```bash
    (
      set -o pipefail
-     op read --no-newline op://cloud/onepassword-connect-token/credential |
+     op read --no-newline op://cloud-deploy/onepassword-connect-token/credential |
        ssh root@geoffcloud podman exec -i imp-host impz secret add op-connect \
          --kind static --hosts op-connect.imp.internal --header authorization \
          --scheme bearer --upstream http://10.88.0.1:18081
@@ -44,7 +43,7 @@ pod and host probes before investigating the guest. See
    Expect adoption on setup or credential updates on rotation. Stop if the binding changes because
    that can revoke grants. If the apply or guest read fails, keep the old pair valid. Preview
    against live state before retrying because a partial apply can leave the server and token
-   mismatched. To roll back a rotation, restore the old values in both vaults. Reconcile partial
+   mismatched. To roll back a rotation, restore the old values in `cloud-deploy`. Reconcile partial
    changes through the manual apply procedure and repeat the guest read.
 
 6. Use an imp that has the `op-connect` grant. If you need a test imp, get the owner's approval

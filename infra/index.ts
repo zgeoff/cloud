@@ -23,13 +23,12 @@ const tailnet = createTailnet();
 
 export const tailnetPolicyID = tailnet.tailnetPolicyID;
 export const hostAuthKey = tailnet.hostAuthKey;
-export const impKeySyncID = tailnet.impKeySyncID;
 export const impHostAuthKey = tailnet.impHostAuthKey;
 
 // impd's secrets and tokens, through impd's API with the apply's own manage token
 const impd = inputs.impd === undefined ? undefined : createImpd(inputs.impd);
 
-// Pulumi reaches the k3s API over the tailnet with the kubeconfig from op://cloud/k3s-kubeconfig
+// Pulumi reaches the k3s API over the tailnet with the kubeconfig from op://cloud-deploy/k3s-kubeconfig
 const k3s =
   inputs.cluster === undefined
     ? undefined

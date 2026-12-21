@@ -22,7 +22,7 @@ test.each([
 ])('it throws, naming the variable, when one is %s', (_kind, env, start) => {
   expect(() => requireGHCRPullCredential(env)).toThrowWithMessage(
     Error,
-    `${start}; the atc gateway's images are private, so .env must reference op://cloud/ghcr-pull`,
+    `${start}; the atc gateway's images are private, so .env must reference op://cloud-deploy/ghcr-pull`,
   );
 });
 

@@ -22,6 +22,10 @@ export function buildMCPTokenSpec(inputs: MCPTokenSpecInputs): MCPTokenSpec {
       // Grafana refuses a second token of the same name on one account, so a replace that creates
       // first fails
       deleteBeforeReplace: true,
+
+      // a later change removes this resource from the program; retaining it keeps the live token
+      // in op://agents/grafana-mcp working, because the removal then leaves the token in Grafana
+      retainOnDelete: true,
     },
   };
 }

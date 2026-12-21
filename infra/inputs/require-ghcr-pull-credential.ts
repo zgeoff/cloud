@@ -7,7 +7,7 @@ interface GHCRPullValues {
 }
 
 const pullNeed =
-  "the atc gateway's images are private, so .env must reference op://cloud/ghcr-pull";
+  "the atc gateway's images are private, so .env must reference op://cloud-deploy/ghcr-pull";
 
 export function requireGHCRPullCredential(env: Environment): GHCRPullValues {
   const username = requireVariable(env, 'GHCR_PULL_USERNAME', pullNeed);
