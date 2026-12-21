@@ -19,7 +19,6 @@ export interface StubKubectlJobOptions {
   // the Job reads, counted from 0, from which the Job reports its pod ready
   readonly readyFromGet?: number;
 
-  // the Job's activeDeadlineSeconds, which each get reports when set
   readonly deadlineSeconds?: number;
 
   // what logs --follow streams; when breakError is set, the stream ends on that error

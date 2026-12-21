@@ -217,7 +217,7 @@ test("it refuses the pod's log once the pod is gone", async () => {
   });
 });
 
-test("it reports the Job's deadline in each get when it was given one", async () => {
+test("it reports the Job's deadline in a get when it was given one", async () => {
   const kubectl = buildStubKubectlJob({
     jobName: 'nixie-sandbox-images-x7k2p',
     conditions: [[]],
