@@ -13,7 +13,12 @@
 #   while the cloudflare provider refreshes an Access application. A JSON preview escapes the
 #   quotes, so the match takes `GET \"…\": 504` too;
 # - `Could not automatically download and install resource plugin`, a plugin download that failed,
-#   such as on GitHub's API rate limit.
+#   such as on GitHub's API rate limit;
+# - a crash of the 1Password CLI that wraps the command, whose Go stack names
+#   `go.1password.io/op/op-cli/command/subprocess/masking` after `fatal error: concurrent map read
+#   and map write`: `op run` masks the secrets in the output of two streams at once, and a race in
+#   it can kill the run however the command was going. Any other crash of op, such as running out of
+#   memory, fails at once, even when the masking frame shows in its stack.
 # A 429 from the ACME server is a real rate limit, which lasts hours, so it fails at once. A 5xx
 # answer from the Cloudflare API to any method other than GET fails at once too, because the write
 # it answers may have landed.
@@ -52,6 +57,9 @@ attempts="${RETRY_ATTEMPTS:-3}"
 delay="${RETRY_DELAY:-60}"
 if ! [[ "$attempts" =~ ^[1-9][0-9]*$ ]] || ! [[ "$delay" =~ ^[0-9]+$ ]]; then usage; fi
 
+# the op crash needs both lines: the masking frame alone also shows in the stack of any other crash
+op_crash='fatal error: concurrent map read and map write'
+op_masking='go\.1password\.io/op/op-cli/command/subprocess/masking'
 transient='acme: error: 5[0-9][0-9] :: |GET \\?"https://api\.cloudflare\.com/[^"]*\\?": 5[0-9][0-9] |Could not automatically download and install resource plugin'
 
 log="$(mktemp)"
@@ -70,7 +78,11 @@ while :; do
   set -e
   if [ "$status" = 0 ]; then exit 0; fi
   if [ -n "$out" ]; then cat "$out" >> "$log"; fi
-  if [ "$attempt" -ge "$attempts" ] || ! grep -qE "$transient" "$log"; then exit "$status"; fi
+  if [ "$attempt" -ge "$attempts" ]; then exit "$status"; fi
+  if ! grep -qE "$transient" "$log" &&
+    ! { grep -qxF "$op_crash" "$log" && grep -qE "$op_masking" "$log"; }; then
+    exit "$status"
+  fi
   echo "retry-transient-pulumi: try $attempt of $attempts failed (exit $status) on an error a later try can pass; trying again in ${delay}s" >&2
   sleep "$delay"
   attempt=$((attempt + 1))

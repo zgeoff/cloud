@@ -3,8 +3,7 @@
 # refresh into $RUNNER_TEMP/plan.json, both in PROGRAM, the checkout of the revision to apply, then
 # runs the guard (check-prod-plan.ts) of its own checkout on that plan. The guard holds only a
 # change to the tailnet policy. The preview runs through retry-transient-pulumi.sh,
-# which runs it again after an ACME server's 5xx, a Cloudflare API 5xx to a read or a failed plugin
-# download. The guard's text goes to stdout and to $GITHUB_STEP_SUMMARY, and its verdict to
+# which runs it again after an error that a later try can pass, such as an ACME server's 5xx. The guard's text goes to stdout and to $GITHUB_STEP_SUMMARY, and its verdict to
 # $GITHUB_OUTPUT: verdict=apply when it passes the plan (exit 0), verdict=hold when it holds it
 # (exit 3). A plan the guard cannot read, such as one with no steps, fails the guard (exit 1).
 #
