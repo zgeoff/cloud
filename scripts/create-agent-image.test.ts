@@ -454,7 +454,7 @@ test('it leaves the image to an interrupt from the build on, newest of the steps
   ]);
 });
 
-test('it fails when the build outlives AGENT_IMAGE_BUILD_TIMEOUT, and gives the build that timeout', async () => {
+test('it exits 75 when the build outlives AGENT_IMAGE_BUILD_TIMEOUT, and gives the build that timeout', async () => {
   const ctx = await setupTest();
 
   await mkdir(join(ctx.repo.seed, 'images/agent'), { recursive: true });
@@ -491,7 +491,7 @@ test('it fails when the build outlives AGENT_IMAGE_BUILD_TIMEOUT, and gives the 
 
   const build = stub.calls.find((call) => call.argv[2] === 'build');
 
-  expect(exitCode).toBe(1);
+  expect(exitCode).toBe(75);
   expect(build?.options.timeoutMs).toBe(1_200_000);
 
   expect(ctx.err.join('')).toBe(

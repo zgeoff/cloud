@@ -63,6 +63,10 @@ async function createImageSource(io: Readonly<ScriptIO>, build: Readonly<AgentIm
   return source;
 }
 
+// EX_TEMPFAIL of sysexits.h: a build that only ran out of time, as on a busy host, says nothing of
+// the commit, so the host's timer builds the commit again on this code
+const TIMED_OUT_EXIT_CODE = 75;
+
 async function runImpBuild(
   io: Readonly<ScriptIO>,
   build: Readonly<AgentImageBuild>,
@@ -92,7 +96,7 @@ async function runImpBuild(
 
   if (result.timedOut) {
     throw new ExitError(
-      1,
+      TIMED_OUT_EXIT_CODE,
       `${command} did not finish within ${build.timeout}; impd may still finish ${build.image}, so read ${formatImpCommand(['image', 'ls'])} before a retry`,
     );
   }

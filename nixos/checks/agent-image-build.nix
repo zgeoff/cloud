@@ -462,6 +462,167 @@ let
       '';
     }
     {
+      title = "it counts a build that timed out with its time, writes no failed record, and fails the run";
+      script = ''
+        ${setupTest}
+        mkdir -p origin/images/agent impd/container/usr/local/bin
+        echo 'ARG ATC_VERSION=1.0.0' > origin/images/agent/Dockerfile
+        git -C origin add -A && git -C origin commit -q -m "pin atc 1.0.0"
+        pin=$(git -C origin rev-parse HEAD)
+        image="agent-$(git -C origin rev-parse --short "$pin")"
+        echo '[]' > impd/images.json
+        printf '#!/bin/sh\n' > impd/container/usr/local/bin/impz
+        echo c0ffee01 > impd/container-ids
+        printf 'imp_fixture_build_token' > credentials/imp-token
+        echo 75 > build/status
+
+        run_build
+
+        assert_equal "$status" 1
+        # the script's stdout
+        assert_equal "$(cat stdout)" "agent-image-build: building $image from $pin"
+        # the script's stderr
+        assert_equal "$(cat stderr)" "agent-image-build: the build of $image from $pin timed out, timeout 1 of 3: ; the next run builds $image again"
+        # the timeout's time
+        assert_within "$before" "$(date -u -d "$(cat "state/timed-out/$pin")" +%s)" "$after"
+        # the failed builds
+        assert [ ! -e state/failed ]
+        assert [ ! -L state/failed ]
+        # the textfile metric
+        assert_metric "$pin" 1
+      '';
+    }
+    {
+      title = "it builds a commit again at the run after its build timed out, and reports it as failed while the retry builds";
+      script = ''
+        ${setupTest}
+        mkdir -p origin/images/agent impd/container/usr/local/bin
+        echo 'ARG ATC_VERSION=1.0.0' > origin/images/agent/Dockerfile
+        git -C origin add -A && git -C origin commit -q -m "pin atc 1.0.0"
+        pin=$(git -C origin rev-parse HEAD)
+        image="agent-$(git -C origin rev-parse --short "$pin")"
+        echo '[]' > impd/images.json
+        printf '#!/bin/sh\n' > impd/container/usr/local/bin/impz
+        echo c0ffee01 > impd/container-ids
+        printf 'imp_fixture_build_token' > credentials/imp-token
+        mkdir -p state/timed-out
+        echo 2026-01-02T03:04:05Z > "state/timed-out/$pin"
+        echo "$PWD/textfile/agent_image_build.prom" > build/observe
+        echo 75 > build/status
+
+        run_build
+
+        assert_equal "$status" 1
+        # the script's stderr
+        assert_equal "$(cat stderr)" "agent-image-build: the build of $image from $pin timed out, timeout 2 of 3: ; the next run builds $image again"
+        # the build's argv
+        assert_equal "$(jq -c .argv build/calls)" "[\"scripts/build-agent-image.ts\",\"$pin\"]"
+        # what the textfile held while the build ran
+        assert_equal "$(grep '^agent_image_build_failed' build/observed)" "agent_image_build_failed{commit=\"$pin\"} 1"
+        # the timeouts
+        assert_equal "$(head -n 1 "state/timed-out/$pin")" 2026-01-02T03:04:05Z
+        assert_equal "$(wc -l < "state/timed-out/$pin")" 2
+        # the failed builds
+        assert [ ! -e state/failed ]
+        assert [ ! -L state/failed ]
+        assert_metric "$pin" 1
+      '';
+    }
+    {
+      title = "it records a failed build, and removes the timeouts, at the third timeout of a commit";
+      script = ''
+        ${setupTest}
+        mkdir -p origin/images/agent impd/container/usr/local/bin
+        echo 'ARG ATC_VERSION=1.0.0' > origin/images/agent/Dockerfile
+        git -C origin add -A && git -C origin commit -q -m "pin atc 1.0.0"
+        pin=$(git -C origin rev-parse HEAD)
+        image="agent-$(git -C origin rev-parse --short "$pin")"
+        echo '[]' > impd/images.json
+        printf '#!/bin/sh\n' > impd/container/usr/local/bin/impz
+        echo c0ffee01 > impd/container-ids
+        printf 'imp_fixture_build_token' > credentials/imp-token
+        mkdir -p state/timed-out
+        printf '2026-01-02T03:04:05Z\n2026-01-02T03:54:05Z\n' > "state/timed-out/$pin"
+        echo 75 > build/status
+
+        run_build
+
+        assert_equal "$status" 1
+        # the script's stderr
+        assert_equal "$(cat stderr)" "agent-image-build: the build of $image from $pin timed out 3 times: ; remove $PWD/state/failed/$pin to build it again"
+        # the failed build's time
+        assert_within "$before" "$(date -u -d "$(cat "state/failed/$pin")" +%s)" "$after"
+        # the timeouts
+        assert [ ! -e "state/timed-out/$pin" ]
+        assert_metric "$pin" 1
+      '';
+    }
+    {
+      title = "it removes the timeouts of a commit whose build passes after a timeout";
+      script = ''
+        ${setupTest}
+        mkdir -p origin/images/agent impd/container/usr/local/bin
+        echo 'ARG ATC_VERSION=1.0.0' > origin/images/agent/Dockerfile
+        git -C origin add -A && git -C origin commit -q -m "pin atc 1.0.0"
+        pin=$(git -C origin rev-parse HEAD)
+        image="agent-$(git -C origin rev-parse --short "$pin")"
+        echo '[]' > impd/images.json
+        printf '#!/bin/sh\n' > impd/container/usr/local/bin/impz
+        echo c0ffee01 > impd/container-ids
+        printf 'imp_fixture_build_token' > credentials/imp-token
+        mkdir -p state/timed-out
+        echo 2026-01-02T03:04:05Z > "state/timed-out/$pin"
+        echo "$image imp-build-cc check passed" > build/stdout
+
+        run_build
+
+        assert_equal "$status" 0
+        diff -u - stdout <<EOF
+        agent-image-build: building $image from $pin
+        agent-image-build: $image imp-build-cc check passed
+        EOF
+        diff -u /dev/null stderr
+        # the timeouts
+        assert [ ! -e "state/timed-out/$pin" ]
+        # the failed builds
+        assert [ ! -e state/failed ]
+        assert_metric "$pin" 0
+      '';
+    }
+    {
+      title = "it records a failed build, without a build, when impd holds the image unchecked after its build timed out";
+      script = ''
+        ${setupTest}
+        mkdir -p origin/images/agent impd/container/usr/local/bin
+        echo 'ARG ATC_VERSION=1.0.0' > origin/images/agent/Dockerfile
+        git -C origin add -A && git -C origin commit -q -m "pin atc 1.0.0"
+        pin=$(git -C origin rev-parse HEAD)
+        image="agent-$(git -C origin rev-parse --short "$pin")"
+        echo '[]' > impd/images.json
+        printf '#!/bin/sh\n' > impd/container/usr/local/bin/impz
+        echo c0ffee01 > impd/container-ids
+        printf 'imp_fixture_build_token' > credentials/imp-token
+        mkdir -p state/timed-out
+        echo 2026-01-02T03:04:05Z > "state/timed-out/$pin"
+        jq -n --arg name "$image" \
+          '[{id: "img-1", name: $name, ref: "", digest: "imp-build-aa", source: "build", createdAt: "2026-01-01T00:00:00.000Z", sizeBytes: 0, pinned: false}]' > impd/images.json
+
+        run_build
+
+        assert_equal "$status" 1
+        diff -u /dev/null stdout
+        # the script's stderr
+        assert_equal "$(cat stderr)" "agent-image-build: impd holds $image from $pin unchecked after its build timed out; remove the image with impz image rm, then remove $PWD/state/failed/$pin to build it again"
+        # the build calls
+        assert [ ! -e build/calls ]
+        # the failed build's time
+        assert_within "$before" "$(date -u -d "$(cat "state/failed/$pin")" +%s)" "$after"
+        # the timeouts
+        assert [ ! -e "state/timed-out/$pin" ]
+        assert_metric "$pin" 1
+      '';
+    }
+    {
       title = "it leaves no record and passes the run when the build fails while a switch recreates imp-host";
       script = ''
         ${setupTest}

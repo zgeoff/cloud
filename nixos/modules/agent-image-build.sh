@@ -8,7 +8,13 @@
 # answers, pausing 5 s between AGENT_IMAGE_WAIT_TRIES tries (default 120), prints each failed try
 # whose error differs from the one before, and skips the run when the tries run out. Each failed
 # build leaves its time in $STATE_DIR/failed/<sha>, so a broken commit is built once, not at every
-# run; removing that file builds it again at the next run. A build, or the copy of the CLI before
+# run; removing that file builds it again at the next run. A build that only ran out of time, which
+# the build script reports with status 75 (EX_TEMPFAIL) and a busy host causes more often than the
+# commit does, adds its time as a line to $STATE_DIR/timed-out/<sha> in place of the failed record,
+# and the next run builds the commit again. The third timeout of a commit writes the failed record
+# and removes the timed-out file, and a build that passes removes it too. When impd holds the
+# image unchecked after a timeout, as when impd finished it after the build gave up, the run writes
+# the failed record, since no check ran on that image. A build, or the copy of the CLI before
 # it, that fails while imp-host's container changes, as a switch recreates it, says nothing of the
 # commit: the run leaves no record, exits 0 and names both container IDs, and the next run builds
 # the commit again. So does a run whose imp-host has no container once impd listed its images.
@@ -16,8 +22,10 @@
 # Each run that learns the outcome for the newest commit writes it to node-exporter's textfile
 # collector, in $TEXTFILE_DIR/agent_image_build.prom: agent_image_build_failed{commit="<sha>"} is 1
 # while a failed record for that commit stops its build and the agent alias is not on its image,
-# and 0 once impd holds the image, or the build passes. A run that starts a build, or the move of the alias, writes 0 first, so a retry
-# that passes never holds the alert up, and a run whose script fails after the alias moved to the
+# or while its builds time out, and 0 once impd holds the image, or the build passes. A run that
+# starts a build, or the move of the alias, writes 0 first, so a retry that passes never holds the
+# alert up, except a retry after a timeout, which writes 1, so the metric holds while the builds of
+# the commit keep timing out. A run whose script fails after the alias moved to the
 # image leaves no record and writes 0, because the alias is on the newest commit's image. A newer
 # commit has no record, so the metric follows the newest commit and the
 # AgentImageBuildFailed alert resolves on its own once a build passes. A run that exits before it
@@ -56,7 +64,7 @@ write_metric() {
     return 0
   fi
   cat > "$tmp" << EOF
-# HELP agent_image_build_failed 1 while the build of the newest commit that changes images/agent has failed and the agent alias stays on an older image, 0 otherwise.
+# HELP agent_image_build_failed 1 while the build of the newest commit that changes images/agent has failed or timed out and the agent alias stays on an older image, 0 otherwise.
 # TYPE agent_image_build_failed gauge
 agent_image_build_failed{commit="$sha"} $1
 EOF
@@ -81,6 +89,7 @@ fi
 image="agent-$(git -C "$clone" rev-parse --short "$sha")"
 
 failed="$STATE_DIR/failed/$sha"
+timed_out="$STATE_DIR/timed-out/$sha"
 
 err=$(mktemp)
 trap 'rm -f "$err"' EXIT
@@ -121,6 +130,7 @@ state=$(jq -r --arg name "$image" --argjson switchOnly "$switch_only" '
 # the alias on this commit's image outranks a failed record, which a run whose lookup of the alias
 # failed after the alias moved leaves behind
 if [ "$state" = aliased ]; then
+  rm -f "$timed_out"
   write_metric 0
   echo "agent-image-build: impd holds $image, built from $sha; nothing to build"
   exit 0
@@ -129,6 +139,15 @@ if [ -f "$failed" ]; then
   write_metric 1
   echo "agent-image-build: the build of $image from $sha failed at $(cat "$failed"); remove $failed to build it again"
   exit 0
+fi
+# impd finished the image after the build that timed out gave up on it, so no check ran on it
+if [ "$state" = unchecked ] && [ -f "$timed_out" ]; then
+  mkdir -p "$STATE_DIR/failed"
+  date -u +%Y-%m-%dT%H:%M:%SZ > "$failed"
+  rm -f "$timed_out"
+  write_metric 1
+  echo "agent-image-build: impd holds $image from $sha unchecked after its build timed out; remove the image with impz image rm, then remove $failed to build it again" >&2
+  exit 1
 fi
 if [ "$state" = unchecked ]; then
   write_metric 0
@@ -180,8 +199,13 @@ else
 fi
 
 # a failed record for this commit is gone, or the commit is new, so the metric stops saying the
-# commit failed while the build runs, and a retry that passes never holds the alert up
-write_metric 0
+# commit failed while the build runs, and a retry that passes never holds the alert up; a retry
+# after a timeout keeps saying it, so the alert does not resolve between the timeouts
+if [ -f "$timed_out" ]; then
+  write_metric 1
+else
+  write_metric 0
+fi
 echo "agent-image-build: $doing"
 status=0
 result=$(cd "$clone" && PATH="$STATE_DIR/bin:$PATH" IMP_URL="$IMP_URL" IMP_TOKEN="$token" \
@@ -196,11 +220,28 @@ if [ "$status" -ne 0 ]; then
     echo "agent-image-build: $what failed with status $status after the agent alias moved to $image: $result" >&2
     exit 1
   fi
+  if [ "$status" -eq 75 ] && [ "$state" != unaliased ]; then
+    mkdir -p "$STATE_DIR/timed-out"
+    date -u +%Y-%m-%dT%H:%M:%SZ >> "$timed_out"
+    timeouts=$(wc -l < "$timed_out")
+    if [ "$timeouts" -lt 3 ]; then
+      write_metric 1
+      echo "agent-image-build: $what timed out, timeout $timeouts of 3: $result; the next run builds $image again" >&2
+      exit 1
+    fi
+    rm -f "$timed_out"
+    mkdir -p "$STATE_DIR/failed"
+    date -u +%Y-%m-%dT%H:%M:%SZ > "$failed"
+    write_metric 1
+    echo "agent-image-build: $what timed out 3 times: $result; remove $failed to $again" >&2
+    exit 1
+  fi
   mkdir -p "$STATE_DIR/failed"
   date -u +%Y-%m-%dT%H:%M:%SZ > "$failed"
   write_metric 1
   echo "agent-image-build: $what failed with status $status: $result; remove $failed to $again" >&2
   exit 1
 fi
+rm -f "$timed_out"
 write_metric 0
 echo "agent-image-build: $result"

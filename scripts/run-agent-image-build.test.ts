@@ -2,6 +2,7 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ExitError } from './exit-error.ts';
 import { runAgentImageBuild } from './run-agent-image-build.ts';
 import { buildRealProgramHandler } from './src/test-utils/build-real-program-handler.ts';
 import { buildStubImp } from './src/test-utils/build-stub-imp.ts';
@@ -72,4 +73,41 @@ test('it builds from the commit’s archive of the image, the scripts and the Bu
   expect(printErr.mock.calls).toStrictEqual([
     [`building agent-abc1234 from ${sha}; impz image build shows no progress off a terminal\n`],
   ]);
+});
+
+test('it throws exit code 75, which the host’s timer retries, when the build outlives its timeout', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.repo.seed, 'images/agent'), { recursive: true });
+  await mkdir(join(ctx.repo.seed, 'scripts'));
+  await writeFile(join(ctx.repo.seed, 'images/agent/Dockerfile'), 'FROM committed\n');
+  await writeFile(join(ctx.repo.seed, 'scripts/check-agent-image.ts'), 'check\n');
+  await writeFile(join(ctx.repo.seed, '.bun-version'), '1.4.9\n');
+
+  await ctx.repo.git(['-C', ctx.repo.seed, 'add', '-A']);
+  await ctx.repo.git(['-C', ctx.repo.seed, 'commit', '-qm', 'add the image']);
+
+  const sha = await ctx.repo.git(['-C', ctx.repo.seed, 'rev-parse', 'HEAD']);
+
+  const imp = buildStubImp({ images: [], buildTimesOut: true });
+  const stub = buildStubRunner(buildRealProgramHandler(['git', 'tar'], ctx.repo.env), imp.handler);
+
+  const build = runAgentImageBuild(
+    { run: stub.run, printOut: () => {}, printErr: () => {} },
+    {
+      image: 'agent-abc1234',
+      sha,
+      cwd: ctx.repo.seed,
+      work: ctx.work,
+      timeout: '45m',
+      timeoutMs: 2_700_000,
+    },
+  );
+
+  expect(build).rejects.toStrictEqual(
+    new ExitError(
+      75,
+      'impz image build did not finish within 45m; impd may still finish agent-abc1234, so read impz image ls before a retry',
+    ),
+  );
 });
