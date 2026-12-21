@@ -8,7 +8,7 @@ import { systemClock } from '@zgeoff/std';
 import { z } from 'zod';
 import { readSandboxImageScript } from './read-sandbox-image-script.ts';
 import { runProcess } from './run-process.ts';
-import type { Runner } from './run-process.ts';
+import type { RunOptions, Runner } from './run-process.ts';
 
 export interface SandboxImageJobOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -16,17 +16,24 @@ export interface SandboxImageJobOptions {
   readonly run: Runner;
   readonly readScript: () => Promise<string>;
   readonly tempRoot: string;
-  readonly clock: Pick<Clock, 'now' | 'sleep'>;
+  readonly clock: Pick<Clock, 'sleep'>;
   readonly printOut: (text: string) => void;
   readonly printErr: (text: string) => void;
 }
 
-// the Job's own deadline is 900 s, after which Kubernetes marks it failed; the wait outlasts it
-const waitMs = 960_000;
 const pollMs = 5000;
 
 // the API server can refuse one read in a rollout of its own; this many in a row end the wait
 const failedReadLimit = 3;
+
+// the time past the Job's deadline that the follow waits for Kubernetes to stop the pod
+const followMarginSeconds = 60;
+
+type Kubectl = (
+  args: readonly string[],
+  stdin?: string,
+  runOptions?: Pick<RunOptions, 'timeoutMs' | 'signal'>,
+) => Promise<{ readonly exitCode: number; readonly stdout: Buffer; readonly stderr: Buffer }>;
 
 export async function runSandboxImageJob(
   options: Readonly<SandboxImageJobOptions>,
@@ -52,8 +59,9 @@ export async function runSandboxImageJob(
 
     await writeFile(kubeconfigPath, options.kubeconfig, { mode: 0o600 });
 
-    const kubectl = (args: readonly string[], stdin?: string) =>
+    const kubectl: Kubectl = (args, stdin, runOptions) =>
       options.run(['kubectl', ...args], {
+        ...runOptions,
         env: { ...options.env, KUBECONFIG: kubeconfigPath },
         ...(stdin === undefined ? {} : { stdin: Buffer.from(stdin) }),
       });
@@ -87,11 +95,6 @@ function parseJSON(text: string): unknown {
     return undefined;
   }
 }
-
-type Kubectl = (
-  args: readonly string[],
-  stdin?: string,
-) => Promise<{ readonly exitCode: number; readonly stdout: Buffer; readonly stderr: Buffer }>;
 
 async function runJob(
   options: Readonly<SandboxImageJobOptions>,
@@ -170,10 +173,13 @@ async function runCreatedJob(
 
   options.printOut(`run-sandbox-image-job: started ${name}\n`);
 
-  const outcome = await waitForJob(options, (args) => kubectl([...args, name, ...namespaceArgs]));
-  const logs = await kubectl(['logs', name, ...namespaceArgs]);
+  const outcome = await waitForJob(options, (args, runOptions) =>
+    kubectl([...args, name, ...namespaceArgs], undefined, runOptions),
+  );
 
-  const logText = logs.exitCode === 0 ? logs.stdout.toString() : logs.stderr.toString();
+  const logText = await readJobLog(outcome.followedLog, () =>
+    kubectl(['logs', name, ...namespaceArgs]),
+  );
 
   if (outcome.isComplete) {
     options.printOut(logText);
@@ -196,23 +202,47 @@ interface JobOutcome {
   readonly text: string;
 }
 
+type KubectlResult = Awaited<ReturnType<Kubectl>>;
+
+interface WaitedJob extends JobOutcome {
+  readonly followedLog: Promise<KubectlResult> | undefined;
+}
+
+// The wait has no deadline of its own: the Job's deadline ends it, and the release job's timeout
+// ends a wait whose Job never finishes. Kubernetes deletes the pod and its log when the Job's
+// deadline passes, so the wait follows the log from the first read that finds the pod running.
 async function waitForJob(
   options: Readonly<SandboxImageJobOptions>,
-  readJob: (args: readonly string[]) => ReturnType<Kubectl>,
-): Promise<JobOutcome> {
-  const deadline = options.clock.now() + waitMs;
+  readJob: (
+    args: readonly string[],
+    runOptions?: Pick<RunOptions, 'timeoutMs' | 'signal'>,
+  ) => ReturnType<Kubectl>,
+): Promise<WaitedJob> {
   let failedReads = 0;
+  let followedLog: Promise<KubectlResult> | undefined;
 
-  while (options.clock.now() < deadline) {
+  const stopFollow = new AbortController();
+
+  for (;;) {
     const result = await readJob(['get', '--output', 'json']);
 
     if (result.exitCode === 0) {
       failedReads = 0;
 
-      const outcome = findJobOutcome(result.stdout.toString());
+      const status = parseJobStatus(result.stdout.toString());
 
-      if (outcome !== undefined) {
-        return outcome;
+      // the runner's default timeout is shorter than the Job's deadline, so the follow outlasts the deadline
+      if (status.isRunning && followedLog === undefined) {
+        followedLog = readJob(['logs', '--follow'], {
+          signal: stopFollow.signal,
+          ...(status.deadlineSeconds === undefined
+            ? {}
+            : { timeoutMs: (status.deadlineSeconds + followMarginSeconds) * 1000 }),
+        });
+      }
+
+      if (status.outcome !== undefined) {
+        return { ...status.outcome, followedLog };
       }
     } else {
       const failure = `could not be read (exit ${String(result.exitCode)}): ${result.stderr.toString().trim()}`;
@@ -222,14 +252,14 @@ async function waitForJob(
       options.printErr(`run-sandbox-image-job: the Job ${failure}\n`);
 
       if (failedReads === failedReadLimit) {
-        return { isComplete: false, text: failure };
+        stopFollow.abort();
+
+        return { isComplete: false, text: failure, followedLog };
       }
     }
 
     await options.clock.sleep(pollMs);
   }
-
-  return { isComplete: false, text: `did not finish in ${String(waitMs / 1000)} s` };
 }
 
 const conditionSchema = z.looseObject({
@@ -239,24 +269,68 @@ const conditionSchema = z.looseObject({
 });
 
 const jobStatusSchema = z.looseObject({
-  status: z.looseObject({ conditions: z.array(conditionSchema).optional() }).optional(),
+  spec: z.looseObject({ activeDeadlineSeconds: z.number().optional() }).optional(),
+  status: z
+    .looseObject({
+      conditions: z.array(conditionSchema).optional(),
+
+      // the Job's pods whose containers run, as its pod has no readiness probe
+      ready: z.number().optional(),
+    })
+    .optional(),
 });
 
-function findJobOutcome(text: string): JobOutcome | undefined {
-  const result = jobStatusSchema.safeParse(parseJSON(text));
-  const conditions = result.success ? (result.data.status?.conditions ?? []) : [];
+interface JobStatus {
+  readonly isRunning: boolean;
+  readonly deadlineSeconds: number | undefined;
+  readonly outcome: JobOutcome | undefined;
+}
 
-  const finished = conditions.find(
+function parseJobStatus(text: string): JobStatus {
+  const result = jobStatusSchema.safeParse(parseJSON(text));
+  const status = result.success ? result.data.status : undefined;
+  const deadlineSeconds = result.success ? result.data.spec?.activeDeadlineSeconds : undefined;
+
+  const finished = (status?.conditions ?? []).find(
     (condition) => condition.status === 'True' && ['Complete', 'Failed'].includes(condition.type),
   );
 
+  const isRunning = (status?.ready ?? 0) > 0;
+
   if (finished === undefined) {
-    return undefined;
+    return { isRunning, deadlineSeconds, outcome: undefined };
   }
 
-  return finished.type === 'Complete'
-    ? { isComplete: true, text: 'completed' }
-    : { isComplete: false, text: `failed (${finished.reason ?? 'no reason'})` };
+  return {
+    isRunning,
+    deadlineSeconds,
+    outcome:
+      finished.type === 'Complete'
+        ? { isComplete: true, text: 'completed' }
+        : { isComplete: false, text: `failed (${finished.reason ?? 'no reason'})` },
+  };
+}
+
+// A Job that finished before any read found its pod running has no followed log, but its pod
+// keeps the log; a followed log that broke off falls back to the pod's log too.
+async function readJobLog(
+  followedLog: Promise<KubectlResult> | undefined,
+  readLog: () => Promise<KubectlResult>,
+): Promise<string> {
+  const followed = await followedLog;
+
+  if (followed !== undefined && followed.exitCode === 0) {
+    return followed.stdout.toString();
+  }
+
+  const logs = await readLog();
+
+  if (logs.exitCode === 0) {
+    return logs.stdout.toString();
+  }
+
+  // with the pod gone, the lines the follow streamed before it broke off are all that is left
+  return `${followed?.stdout.toString() ?? ''}${logs.stderr.toString()}`;
 }
 
 if (import.meta.main) {

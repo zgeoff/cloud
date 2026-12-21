@@ -15,6 +15,17 @@ export interface StubKubectlJobOptions {
   // the Job's conditions at each get, in turn; the last stays once the list runs out
   readonly conditions: readonly (readonly StubJobCondition[])[];
   readonly logs: string;
+
+  // the Job reads, counted from 0, from which the Job reports its pod ready
+  readonly readyFromGet?: number;
+
+  readonly deadlineSeconds?: number;
+
+  // what logs --follow streams; when breakError is set, the stream ends on that error
+  readonly followedLog?: { readonly stdout: string; readonly breakError?: string };
+
+  // when set, the Job's deadline passed, so its pod and the pod's log are gone
+  readonly isPodGone?: boolean;
   readonly configMaps?: readonly string[];
 
   // the ConfigMap deletes, counted from 0, that the API server refuses as Forbidden
@@ -103,14 +114,20 @@ export function buildStubKubectlJob(options: Readonly<StubKubectlJobOptions>): S
       }
 
       const conditions = options.conditions[Math.min(gets, options.conditions.length - 1)] ?? [];
+      const ready = options.readyFromGet !== undefined && gets >= options.readyFromGet ? 1 : 0;
 
       gets += 1;
 
-      return { stdout: JSON.stringify({ kind: 'Job', status: { conditions } }) };
+      const spec =
+        options.deadlineSeconds === undefined
+          ? {}
+          : { spec: { activeDeadlineSeconds: options.deadlineSeconds } };
+
+      return { stdout: JSON.stringify({ kind: 'Job', ...spec, status: { conditions, ready } }) };
     }
 
     if (verb === 'logs' && rest.includes(`job.batch/${options.jobName}`)) {
-      return { stdout: options.logs };
+      return answerLogs(rest, options);
     }
 
     return undefined;
@@ -150,4 +167,25 @@ function createObject(call: StubCall, state: StubState): StubAnswer {
   return state.options.jobRefusal === undefined
     ? { stdout: `job.batch/${state.options.jobName}\n` }
     : { exitCode: 1, stderr: state.options.jobRefusal };
+}
+
+// what kubectl 1.35 prints for the log of a Job whose pod is gone
+const podGoneError = 'error: timed out waiting for the condition\n';
+
+function answerLogs(rest: readonly string[], options: Readonly<StubKubectlJobOptions>): StubAnswer {
+  if (rest[0] === '--follow') {
+    const followed = options.followedLog;
+
+    if (followed === undefined) {
+      return { exitCode: 97, stderr: 'unexpected: logs --follow\n' };
+    }
+
+    return followed.breakError === undefined
+      ? { stdout: followed.stdout }
+      : { exitCode: 1, stdout: followed.stdout, stderr: followed.breakError };
+  }
+
+  return options.isPodGone === true
+    ? { exitCode: 1, stderr: podGoneError }
+    : { stdout: options.logs };
 }
