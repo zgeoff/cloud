@@ -104,13 +104,13 @@ token expires.
 ## Failures
 
 1. If the sandbox image Job fails, some of the release's images can remain in impd. Read the Job log
-   in the apply run. When the Job runs out of time, the apply stops waiting at 840 s. Find the image
-   impd was adding in the `adding` line that has no `added` line after it. If the log has no
-   `adding` line, the Job stopped before its first add. If the host's CPU was saturated, put the
-   imps that use it to sleep before you retry the apply. If the Job ran out of memory, read
-   [guest memory](../architecture/compute/guest-memory.md) before you free any. Fix the cause the
-   log reports, then retry the apply. On the retry, expect the image Job to complete before the
-   workload rolls.
+   in the apply run. When the Job runs out of time, Kubernetes deletes its pod, and the apply prints
+   the log it streamed from the pod. Find the image impd was adding in the `adding` line that has no
+   `added` line after it. If the log has no `adding` line, the Job stopped before its first add. If
+   the host's CPU was saturated, put the imps that use it to sleep before you retry the apply. If
+   the Job ran out of memory, read [guest memory](../architecture/compute/guest-memory.md) before
+   you free any. Fix the cause the log reports, then retry the apply. On the retry, expect the image
+   Job to complete before the workload rolls.
 
 ## Back up now
 

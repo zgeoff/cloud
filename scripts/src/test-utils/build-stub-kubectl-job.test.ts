@@ -120,9 +120,9 @@ test("it answers each get with the next of the Job's conditions and keeps the la
   const answers = [await runner.run(get), await runner.run(get), await runner.run(get)];
 
   expect(answers.map((answer) => answer.stdout.toString())).toStrictEqual([
-    '{"kind":"Job","status":{"conditions":[]}}',
-    '{"kind":"Job","status":{"conditions":[{"type":"Complete","status":"True"}]}}',
-    '{"kind":"Job","status":{"conditions":[{"type":"Complete","status":"True"}]}}',
+    '{"kind":"Job","status":{"conditions":[],"ready":0}}',
+    '{"kind":"Job","status":{"conditions":[{"type":"Complete","status":"True"}],"ready":0}}',
+    '{"kind":"Job","status":{"conditions":[{"type":"Complete","status":"True"}],"ready":0}}',
   ]);
 });
 
@@ -147,8 +147,90 @@ test('it times out only the Job reads it was told to refuse, and answers the nex
   });
 
   expect(answered.stdout.toString()).toBe(
-    '{"kind":"Job","status":{"conditions":[{"type":"Complete","status":"True"}]}}',
+    '{"kind":"Job","status":{"conditions":[{"type":"Complete","status":"True"}],"ready":0}}',
   );
+});
+
+test('it reports the pod ready from the get it was told', async () => {
+  const kubectl = buildStubKubectlJob({
+    jobName: 'nixie-sandbox-images-x7k2p',
+    conditions: [[]],
+    logs: '',
+    readyFromGet: 1,
+  });
+
+  const runner = buildStubRunner(kubectl.handler);
+  const get = ['kubectl', 'get', '--output', 'json', 'job.batch/nixie-sandbox-images-x7k2p'];
+  const answers = [await runner.run(get), await runner.run(get), await runner.run(get)];
+
+  expect(answers.map((answer) => answer.stdout.toString())).toStrictEqual([
+    '{"kind":"Job","status":{"conditions":[],"ready":0}}',
+    '{"kind":"Job","status":{"conditions":[],"ready":1}}',
+    '{"kind":"Job","status":{"conditions":[],"ready":1}}',
+  ]);
+});
+
+test("it streams the followed log, and refuses the pod's log once the pod is gone", async () => {
+  const kubectl = buildStubKubectlJob({
+    jobName: 'nixie-sandbox-images-x7k2p',
+    conditions: [[]],
+    logs: 'held nixie-fetch-77aa88bb99cc\n',
+    followedLog: { stdout: 'held nixie-fetch-77aa88bb99cc\n' },
+    isPodGone: true,
+  });
+
+  const runner = buildStubRunner(kubectl.handler);
+
+  const followed = await runner.run([
+    'kubectl',
+    'logs',
+    '--follow',
+    'job.batch/nixie-sandbox-images-x7k2p',
+  ]);
+
+  const plain = await runner.run(['kubectl', 'logs', 'job.batch/nixie-sandbox-images-x7k2p']);
+
+  expect(
+    [followed, plain].map((answer) => ({
+      exitCode: answer.exitCode,
+      stdout: answer.stdout.toString(),
+      stderr: answer.stderr.toString(),
+    })),
+  ).toStrictEqual([
+    { exitCode: 0, stdout: 'held nixie-fetch-77aa88bb99cc\n', stderr: '' },
+    { exitCode: 1, stdout: '', stderr: 'error: timed out waiting for the condition\n' },
+  ]);
+});
+
+test('it ends the followed log on the error it was given, after the lines it streamed', async () => {
+  const kubectl = buildStubKubectlJob({
+    jobName: 'nixie-sandbox-images-x7k2p',
+    conditions: [[]],
+    logs: '',
+    followedLog: {
+      stdout: 'held nixie-fetch-77aa88bb99cc\n',
+      breakError: 'error: http2: client connection lost\n',
+    },
+  });
+
+  const runner = buildStubRunner(kubectl.handler);
+
+  const followed = await runner.run([
+    'kubectl',
+    'logs',
+    '--follow',
+    'job.batch/nixie-sandbox-images-x7k2p',
+  ]);
+
+  expect({
+    exitCode: followed.exitCode,
+    stdout: followed.stdout.toString(),
+    stderr: followed.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 1,
+    stdout: 'held nixie-fetch-77aa88bb99cc\n',
+    stderr: 'error: http2: client connection lost\n',
+  });
 });
 
 test('it records the text and the mode of the file that KUBECONFIG names', async () => {

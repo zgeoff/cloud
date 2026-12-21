@@ -21,9 +21,6 @@ export interface SandboxImageJobOptions {
   readonly printErr: (text: string) => void;
 }
 
-// the Job's own deadline is 900 s, and Kubernetes then deletes its pod and the pod's log, so the
-// wait ends first and the log still names the image the Job was adding
-const waitMs = 840_000;
 const pollMs = 5000;
 
 // the API server can refuse one read in a rollout of its own; this many in a row end the wait
@@ -172,9 +169,10 @@ async function runCreatedJob(
   options.printOut(`run-sandbox-image-job: started ${name}\n`);
 
   const outcome = await waitForJob(options, (args) => kubectl([...args, name, ...namespaceArgs]));
-  const logs = await kubectl(['logs', name, ...namespaceArgs]);
 
-  const logText = logs.exitCode === 0 ? logs.stdout.toString() : logs.stderr.toString();
+  const logText = await readJobLog(outcome.followedLog, () =>
+    kubectl(['logs', name, ...namespaceArgs]),
+  );
 
   if (outcome.isComplete) {
     options.printOut(logText);
@@ -197,23 +195,37 @@ interface JobOutcome {
   readonly text: string;
 }
 
+type KubectlResult = Awaited<ReturnType<Kubectl>>;
+
+interface WaitedJob extends JobOutcome {
+  // the log that kubectl streamed from the Job's pod since it first ran, when it ran by a read
+  readonly followedLog: Promise<KubectlResult> | undefined;
+}
+
+// The wait has no deadline of its own: the Job's deadline ends it, and the release job's timeout
+// ends a wait whose Job never finishes. Kubernetes deletes the pod and its log when the Job's
+// deadline passes, so the wait follows the log from the first read that finds the pod running.
 async function waitForJob(
   options: Readonly<SandboxImageJobOptions>,
   readJob: (args: readonly string[]) => ReturnType<Kubectl>,
-): Promise<JobOutcome> {
-  const deadline = options.clock.now() + waitMs;
+): Promise<WaitedJob> {
   let failedReads = 0;
+  let followedLog: Promise<KubectlResult> | undefined;
 
-  while (options.clock.now() < deadline) {
+  for (;;) {
     const result = await readJob(['get', '--output', 'json']);
 
     if (result.exitCode === 0) {
       failedReads = 0;
 
-      const outcome = findJobOutcome(result.stdout.toString());
+      const status = parseJobStatus(result.stdout.toString());
 
-      if (outcome !== undefined) {
-        return outcome;
+      if (status.isRunning && followedLog === undefined) {
+        followedLog = readJob(['logs', '--follow']);
+      }
+
+      if (status.outcome !== undefined) {
+        return { ...status.outcome, followedLog };
       }
     } else {
       const failure = `could not be read (exit ${String(result.exitCode)}): ${result.stderr.toString().trim()}`;
@@ -223,19 +235,12 @@ async function waitForJob(
       options.printErr(`run-sandbox-image-job: the Job ${failure}\n`);
 
       if (failedReads === failedReadLimit) {
-        return { isComplete: false, text: failure };
+        return { isComplete: false, text: failure, followedLog };
       }
     }
 
     await options.clock.sleep(pollMs);
   }
-
-  // the Job can finish between the last poll and the end of the wait
-  const last = await readJob(['get', '--output', 'json']);
-
-  const outcome = last.exitCode === 0 ? findJobOutcome(last.stdout.toString()) : undefined;
-
-  return outcome ?? { isComplete: false, text: `did not finish in ${String(waitMs / 1000)} s` };
 }
 
 const conditionSchema = z.looseObject({
@@ -245,24 +250,59 @@ const conditionSchema = z.looseObject({
 });
 
 const jobStatusSchema = z.looseObject({
-  status: z.looseObject({ conditions: z.array(conditionSchema).optional() }).optional(),
+  status: z
+    .looseObject({
+      conditions: z.array(conditionSchema).optional(),
+
+      // the Job's pods whose containers run, as its pod has no readiness probe
+      ready: z.number().optional(),
+    })
+    .optional(),
 });
 
-function findJobOutcome(text: string): JobOutcome | undefined {
-  const result = jobStatusSchema.safeParse(parseJSON(text));
-  const conditions = result.success ? (result.data.status?.conditions ?? []) : [];
+interface JobStatus {
+  readonly isRunning: boolean;
+  readonly outcome: JobOutcome | undefined;
+}
 
-  const finished = conditions.find(
+function parseJobStatus(text: string): JobStatus {
+  const result = jobStatusSchema.safeParse(parseJSON(text));
+  const status = result.success ? result.data.status : undefined;
+
+  const finished = (status?.conditions ?? []).find(
     (condition) => condition.status === 'True' && ['Complete', 'Failed'].includes(condition.type),
   );
 
+  const isRunning = (status?.ready ?? 0) > 0;
+
   if (finished === undefined) {
-    return undefined;
+    return { isRunning, outcome: undefined };
   }
 
-  return finished.type === 'Complete'
-    ? { isComplete: true, text: 'completed' }
-    : { isComplete: false, text: `failed (${finished.reason ?? 'no reason'})` };
+  return {
+    isRunning,
+    outcome:
+      finished.type === 'Complete'
+        ? { isComplete: true, text: 'completed' }
+        : { isComplete: false, text: `failed (${finished.reason ?? 'no reason'})` },
+  };
+}
+
+// A Job that finished before any read found its pod running has no followed log, but its pod
+// keeps the log; a followed log that broke off falls back to the pod's log too.
+async function readJobLog(
+  followedLog: Promise<KubectlResult> | undefined,
+  readLog: () => Promise<KubectlResult>,
+): Promise<string> {
+  const followed = await followedLog;
+
+  if (followed !== undefined && followed.exitCode === 0) {
+    return followed.stdout.toString();
+  }
+
+  const logs = await readLog();
+
+  return logs.exitCode === 0 ? logs.stdout.toString() : logs.stderr.toString();
 }
 
 if (import.meta.main) {

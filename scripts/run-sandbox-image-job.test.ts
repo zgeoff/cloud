@@ -329,14 +329,161 @@ test("it reports a refused removal of the ConfigMap with kubectl's exit and erro
   expect([...kubectl.configMaps]).toStrictEqual(['nixie-sandbox-images']);
 });
 
-test('it exits 1 and prints the log, which names the image being added, once the wait ends before the Job deadline', async () => {
+test("it exits 1 and prints the log it followed while the pod ran when the Job's deadline passes and takes the pod", async () => {
   const ctx = await setupTest();
 
   const clock = createFakeClock();
 
   const kubectl = buildStubKubectlJob({
     jobName: 'nixie-sandbox-images-x7k2p',
-    conditions: [[]],
+    conditions: [[], [], [{ type: 'Failed', status: 'True', reason: 'DeadlineExceeded' }]],
+    readyFromGet: 1,
+    followedLog: {
+      stdout:
+        'held nixie-fetch-77aa88bb99cc\nadding nixie-conversation-5c0ffee0aa11 from ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff\n',
+    },
+    logs: '',
+    isPodGone: true,
+  });
+
+  const runner = buildStubRunner(kubectl.handler);
+
+  const exitCodeJob = runSandboxImageJob({
+    env: {
+      NIXIE_SANDBOX_IMAGES: JSON.stringify({
+        namespace: 'nixie',
+        configMap: 'nixie-sandbox-images',
+        scriptKey: 'add-sandbox-images.js',
+        job: '{"kind":"Job"}',
+      }),
+    },
+    kubeconfig: 'apiVersion: v1\n',
+    run: runner.run,
+    readScript: () => Promise.resolve(''),
+    tempRoot: ctx.tempRoot,
+    clock,
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  let exitCodeSettled = false;
+
+  const exitCodeWatch = (async () => {
+    try {
+      await exitCodeJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    exitCodeSettled = true;
+  })();
+
+  await runClockUntil(clock, () => exitCodeSettled, { maxMs: 1_000_000 });
+  await exitCodeWatch;
+
+  const exitCode = await exitCodeJob;
+
+  expect(exitCode).toBe(1);
+
+  expect(ctx.printErr.mock.calls).toStrictEqual([
+    [
+      'held nixie-fetch-77aa88bb99cc\nadding nixie-conversation-5c0ffee0aa11 from ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff\n',
+    ],
+    [
+      "run-sandbox-image-job: job.batch/nixie-sandbox-images-x7k2p failed (DeadlineExceeded), so nixie's sandbox images are not all in impd and nixie does not roll\n",
+    ],
+  ]);
+});
+
+test('it prints the follow, and reads it only once, when the Job completes after its pod ran', async () => {
+  const ctx = await setupTest();
+
+  const clock = createFakeClock();
+
+  const kubectl = buildStubKubectlJob({
+    jobName: 'nixie-sandbox-images-x7k2p',
+    conditions: [[], [{ type: 'Complete', status: 'True' }]],
+    readyFromGet: 0,
+    followedLog: { stdout: 'added nixie-conversation-5c0ffee0aa11\n' },
+    logs: '',
+  });
+
+  const runner = buildStubRunner(kubectl.handler);
+
+  const exitCodeJob = runSandboxImageJob({
+    env: {
+      NIXIE_SANDBOX_IMAGES: JSON.stringify({
+        namespace: 'nixie',
+        configMap: 'nixie-sandbox-images',
+        scriptKey: 'add-sandbox-images.js',
+        job: '{"kind":"Job"}',
+      }),
+    },
+    kubeconfig: 'apiVersion: v1\n',
+    run: runner.run,
+    readScript: () => Promise.resolve(''),
+    tempRoot: ctx.tempRoot,
+    clock,
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  let exitCodeSettled = false;
+
+  const exitCodeWatch = (async () => {
+    try {
+      await exitCodeJob;
+    } catch {
+      // the await of the job below throws it
+    }
+
+    exitCodeSettled = true;
+  })();
+
+  await runClockUntil(clock, () => exitCodeSettled, { maxMs: 1_000_000 });
+  await exitCodeWatch;
+
+  const exitCode = await exitCodeJob;
+
+  expect({
+    exitCode,
+    logReads: runner.calls.filter((call) => call.argv[1] === 'logs').map((call) => call.argv),
+    printed: ctx.printOut.mock.calls,
+  }).toStrictEqual({
+    exitCode: 0,
+    logReads: [
+      [
+        'kubectl',
+        'logs',
+        '--follow',
+        'job.batch/nixie-sandbox-images-x7k2p',
+        '--namespace',
+        'nixie',
+      ],
+    ],
+    printed: [
+      ['run-sandbox-image-job: started job.batch/nixie-sandbox-images-x7k2p\n'],
+      ['added nixie-conversation-5c0ffee0aa11\n'],
+      [
+        "run-sandbox-image-job: job.batch/nixie-sandbox-images-x7k2p added nixie's sandbox images\n",
+      ],
+    ],
+  });
+});
+
+test("it prints the pod's log when the follow breaks off before the Job fails", async () => {
+  const ctx = await setupTest();
+
+  const clock = createFakeClock();
+
+  const kubectl = buildStubKubectlJob({
+    jobName: 'nixie-sandbox-images-x7k2p',
+    conditions: [[], [{ type: 'Failed', status: 'True', reason: 'BackoffLimitExceeded' }]],
+    readyFromGet: 0,
+    followedLog: {
+      stdout: 'held nixie-fetch-77aa88bb99cc\n',
+      breakError: 'error: http2: client connection lost\n',
+    },
     logs: 'held nixie-fetch-77aa88bb99cc\nadding nixie-conversation-5c0ffee0aa11 from ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff\n',
   });
 
@@ -378,69 +525,15 @@ test('it exits 1 and prints the log, which names the image being added, once the
   const exitCode = await exitCodeJob;
 
   expect(exitCode).toBe(1);
-  expect(clock.now()).toBe(840_000);
 
   expect(ctx.printErr.mock.calls).toStrictEqual([
     [
       'held nixie-fetch-77aa88bb99cc\nadding nixie-conversation-5c0ffee0aa11 from ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff\n',
     ],
     [
-      "run-sandbox-image-job: job.batch/nixie-sandbox-images-x7k2p did not finish in 840 s, so nixie's sandbox images are not all in impd and nixie does not roll\n",
+      "run-sandbox-image-job: job.batch/nixie-sandbox-images-x7k2p failed (BackoffLimitExceeded), so nixie's sandbox images are not all in impd and nixie does not roll\n",
     ],
   ]);
-});
-
-test('it exits 0 when the Job completes after the last poll, on the read that ends the wait', async () => {
-  const ctx = await setupTest();
-
-  const clock = createFakeClock();
-
-  const kubectl = buildStubKubectlJob({
-    jobName: 'nixie-sandbox-images-x7k2p',
-    conditions: [...Array.from({ length: 168 }, () => []), [{ type: 'Complete', status: 'True' }]],
-    logs: 'added nixie-conversation-5c0ffee0aa11\n',
-  });
-
-  const runner = buildStubRunner(kubectl.handler);
-
-  const exitCodeJob = runSandboxImageJob({
-    env: {
-      NIXIE_SANDBOX_IMAGES: JSON.stringify({
-        namespace: 'nixie',
-        configMap: 'nixie-sandbox-images',
-        scriptKey: 'add-sandbox-images.js',
-        job: '{"kind":"Job"}',
-      }),
-    },
-    kubeconfig: 'apiVersion: v1\n',
-    run: runner.run,
-    readScript: () => Promise.resolve(''),
-    tempRoot: ctx.tempRoot,
-    clock,
-    printOut: ctx.printOut,
-    printErr: ctx.printErr,
-  });
-
-  let exitCodeSettled = false;
-
-  const exitCodeWatch = (async () => {
-    try {
-      await exitCodeJob;
-    } catch {
-      // the await of the job below throws it
-    }
-
-    exitCodeSettled = true;
-  })();
-
-  await runClockUntil(clock, () => exitCodeSettled, { maxMs: 1_000_000 });
-  await exitCodeWatch;
-
-  const exitCode = await exitCodeJob;
-
-  expect(exitCode).toBe(0);
-  expect(clock.now()).toBe(840_000);
-  expect(ctx.printErr).not.toHaveBeenCalled();
 });
 
 test("it reports a failed read of the Job with kubectl's exit and error, and waits on for the outcome", async () => {
