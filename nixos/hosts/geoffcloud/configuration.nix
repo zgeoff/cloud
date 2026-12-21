@@ -965,6 +965,8 @@ in
         fable-5-2-loop = anthropic "claude-fable-5-2" fable52;
         fable-5-1 = anthropic "claude-fable-5-1" fable51;
         opus-5-5 = anthropic "claude-opus-5-5" opus55;
+        # Opus 5.6 lists Opus 5.5's prices on Anthropic's pricing page (read 21 Dec 2026)
+        opus-5-6 = anthropic "claude-opus-5-6" opus55;
         opus-4-6 = anthropic "claude-opus-4-6" opus4;
         sonnet-5-5 = anthropic "claude-sonnet-5-5" sonnet55;
         # no role uses it: nixie has no checker role, and its config lists no profile of this ID
