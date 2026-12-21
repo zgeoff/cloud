@@ -1,5 +1,12 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { copyFileSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -137,7 +144,7 @@ test('it leaves out each baseline job that one of its own pre-push jobs replaces
   });
 });
 
-test('it runs only its own typecheck job before a commit', async () => {
+test('it runs no typecheck before a commit', async () => {
   const ctx = await setupTest();
 
   const bin = join(ctx.ranLog, '..', 'bin');
@@ -162,8 +169,8 @@ test('it runs only its own typecheck job before a commit', async () => {
   expect({
     exitCode: result.exitCode,
     chexTypecheck: output.includes('chex-typecheck'),
-    ran: readFileSync(ctx.ranLog, 'utf8'),
-  }).toStrictEqual({ exitCode: 0, chexTypecheck: false, ran: 'typecheck\n' });
+    ran: existsSync(ctx.ranLog),
+  }).toStrictEqual({ exitCode: 0, chexTypecheck: false, ran: false });
 });
 
 test('it fails a push with the guard message when the chex baseline is not installed', async () => {
