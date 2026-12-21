@@ -106,7 +106,7 @@ pre-push:
     - name: topology
       run: bun run check:topology
     - name: typecheck
-      run: CHEX_ALLOW_CI_ONLY=1 bun run typecheck
+      run: bun run typecheck
     - name: test
       files: bun run --silent files:branch
       glob: '*.ts'

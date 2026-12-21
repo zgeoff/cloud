@@ -103,9 +103,8 @@ docs/
   through its `bun run ops:<verb>` script, never the script or workflow behind it. Find each verb,
   what it wraps and its preconditions in
   [the operator command reference](docs/runbooks/prod-apply.md#find-an-operator-command).
-- A bare `bun run lint` or `bun run typecheck` refuses outside CI. To check your work before a push,
-  lint named files with `bun run lint <file>...`. The pre-push hook typechecks, so leave
-  `bun run typecheck` to it.
+- Run `bun run lint` and `bun run typecheck` over the whole repo before a push. Both finish in
+  seconds on a small host.
 - Leave `bun run lint:full`, the type-aware lint, to CI. It adds the type-aware pass and the type
   check. oxlint runs both through `tsrs-lint` in tsgolint's place, because stock tsgolint runs out
   of memory under 2 GiB. The `tsrs` package ships `tsrs-lint`, and oxlint finds it on its own. The
