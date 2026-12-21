@@ -136,6 +136,9 @@ if [ "$state" = aliased ]; then
   exit 0
 fi
 if [ -f "$failed" ]; then
+  # a run stopped between the two writes leaves a count, which must not shorten the retries after
+  # the record goes
+  rm -f "$timed_out"
   write_metric 1
   echo "agent-image-build: the build of $image from $sha failed at $(cat "$failed"); remove $failed to build it again"
   exit 0

@@ -830,10 +830,14 @@ let
         echo '[]' > impd/images.json
         printf 'imp_fixture_build_token' > credentials/imp-token
         echo 2026-01-02T03:04:05Z > "state/failed/$pin"
+        mkdir -p state/timed-out
+        echo 2026-01-02T02:04:05Z > "state/timed-out/$pin"
 
         run_build
 
         assert_equal "$status" 0
+        # a count that a stopped run left beside the record
+        assert [ ! -e "state/timed-out/$pin" ]
         # the script's stdout
         assert_equal "$(cat stdout)" "agent-image-build: the build of $image from $pin failed at 2026-01-02T03:04:05Z; remove $PWD/state/failed/$pin to build it again"
         diff -u /dev/null stderr

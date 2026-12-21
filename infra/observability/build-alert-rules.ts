@@ -104,7 +104,7 @@ const agentImageRules: readonly AlertRule[] = [
       summary:
         'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
       description:
-        'Read journalctl -u agent-image-build on geoffcloud. After a timeout with fewer than 3 timeouts, wait: the next run builds the commit again. Otherwise fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+        'Read journalctl -u agent-image-build on geoffcloud. While it shows fewer than 3 timeouts of the commit and no failed record, wait for the next run. Otherwise fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
     },
   },
 ];
