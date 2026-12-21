@@ -513,6 +513,8 @@ let
         run_build
 
         assert_equal "$status" 1
+        # the script's stdout
+        assert_equal "$(cat stdout)" "agent-image-build: building $image from $pin"
         # the script's stderr
         assert_equal "$(cat stderr)" "agent-image-build: the build of $image from $pin timed out, timeout 2 of 3: ; the next run builds $image again"
         # the build's argv
@@ -522,6 +524,7 @@ let
         # the timeouts
         assert_equal "$(head -n 1 "state/timed-out/$pin")" 2026-01-02T03:04:05Z
         assert_equal "$(wc -l < "state/timed-out/$pin")" 2
+        assert_within "$before" "$(date -u -d "$(tail -n 1 "state/timed-out/$pin")" +%s)" "$after"
         # the failed builds
         assert [ ! -e state/failed ]
         assert [ ! -L state/failed ]
@@ -548,8 +551,42 @@ let
         run_build
 
         assert_equal "$status" 1
+        # the script's stdout
+        assert_equal "$(cat stdout)" "agent-image-build: building $image from $pin"
         # the script's stderr
         assert_equal "$(cat stderr)" "agent-image-build: the build of $image from $pin timed out 3 times: ; remove $PWD/state/failed/$pin to build it again"
+        # the failed build's time
+        assert_within "$before" "$(date -u -d "$(cat "state/failed/$pin")" +%s)" "$after"
+        # the timeouts
+        assert [ ! -e "state/timed-out/$pin" ]
+        assert_metric "$pin" 1
+      '';
+    }
+    {
+      title = "it removes the timeouts of a commit whose build fails for another reason after a timeout";
+      script = ''
+        ${setupTest}
+        mkdir -p origin/images/agent impd/container/usr/local/bin
+        echo 'ARG ATC_VERSION=1.0.0' > origin/images/agent/Dockerfile
+        git -C origin add -A && git -C origin commit -q -m "pin atc 1.0.0"
+        pin=$(git -C origin rev-parse HEAD)
+        image="agent-$(git -C origin rev-parse --short "$pin")"
+        echo '[]' > impd/images.json
+        printf '#!/bin/sh\n' > impd/container/usr/local/bin/impz
+        echo c0ffee01 > impd/container-ids
+        printf 'imp_fixture_build_token' > credentials/imp-token
+        mkdir -p state/timed-out
+        printf '2026-01-02T03:04:05Z\n2026-01-02T03:54:05Z\n' > "state/timed-out/$pin"
+        echo "$image check failed; removed the image" > build/stdout
+        echo 1 > build/status
+
+        run_build
+
+        assert_equal "$status" 1
+        # the script's stdout
+        assert_equal "$(cat stdout)" "agent-image-build: building $image from $pin"
+        # the script's stderr
+        assert_equal "$(cat stderr)" "agent-image-build: the build of $image from $pin failed with status 1: $image check failed; removed the image; remove $PWD/state/failed/$pin to build it again"
         # the failed build's time
         assert_within "$before" "$(date -u -d "$(cat "state/failed/$pin")" +%s)" "$after"
         # the timeouts

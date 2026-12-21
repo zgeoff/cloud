@@ -55,7 +55,7 @@ test.each([
               summary:
                 'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
               description:
-                'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+                'Read journalctl -u agent-image-build on geoffcloud. After a timeout with fewer than 3 timeouts, wait: the next run builds the commit again. Otherwise fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
             },
           },
           {
@@ -177,7 +177,7 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
             summary:
               'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
             description:
-              'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+              'Read journalctl -u agent-image-build on geoffcloud. After a timeout with fewer than 3 timeouts, wait: the next run builds the commit again. Otherwise fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
           },
         },
         {
@@ -312,7 +312,7 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
             summary:
               'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
             description:
-              'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+              'Read journalctl -u agent-image-build on geoffcloud. After a timeout with fewer than 3 timeouts, wait: the next run builds the commit again. Otherwise fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
           },
         },
         {
@@ -445,7 +445,7 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
             summary:
               'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
             description:
-              'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+              'Read journalctl -u agent-image-build on geoffcloud. After a timeout with fewer than 3 timeouts, wait: the next run builds the commit again. Otherwise fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
           },
         },
         {

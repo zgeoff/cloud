@@ -11,13 +11,13 @@
 # run; removing that file builds it again at the next run. A build that only ran out of time, which
 # the build script reports with status 75 (EX_TEMPFAIL) and a busy host causes more often than the
 # commit does, adds its time as a line to $STATE_DIR/timed-out/<sha> in place of the failed record,
-# and the next run builds the commit again. The third timeout of a commit writes the failed record
-# and removes the timed-out file, and a build that passes removes it too. When impd holds the
-# image unchecked after a timeout, as when impd finished it after the build gave up, the run writes
-# the failed record, since no check ran on that image. A build, or the copy of the CLI before
-# it, that fails while imp-host's container changes, as a switch recreates it, says nothing of the
-# commit: the run leaves no record, exits 0 and names both container IDs, and the next run builds
-# the commit again. So does a run whose imp-host has no container once impd listed its images.
+# and the next run builds the commit again. The third timeout of a commit, or any other failure,
+# writes the failed record and removes the timed-out file, and a build that passes removes it too.
+# When impd holds the image unchecked after a timeout, as when impd finished it after the build
+# gave up, the run writes the failed record, since no check ran on that image. A build, or the copy
+# of the CLI before it, that fails while imp-host's container changes, as a switch recreates it,
+# says nothing of the commit: the run leaves no record, exits 0 and names both container IDs, and
+# the next run builds the commit again. So does a run whose imp-host has no container once impd listed its images.
 #
 # Each run that learns the outcome for the newest commit writes it to node-exporter's textfile
 # collector, in $TEXTFILE_DIR/agent_image_build.prom: agent_image_build_failed{commit="<sha>"} is 1
@@ -229,15 +229,16 @@ if [ "$status" -ne 0 ]; then
       echo "agent-image-build: $what timed out, timeout $timeouts of 3: $result; the next run builds $image again" >&2
       exit 1
     fi
-    rm -f "$timed_out"
     mkdir -p "$STATE_DIR/failed"
     date -u +%Y-%m-%dT%H:%M:%SZ > "$failed"
+    rm -f "$timed_out"
     write_metric 1
     echo "agent-image-build: $what timed out 3 times: $result; remove $failed to $again" >&2
     exit 1
   fi
   mkdir -p "$STATE_DIR/failed"
   date -u +%Y-%m-%dT%H:%M:%SZ > "$failed"
+  rm -f "$timed_out"
   write_metric 1
   echo "agent-image-build: $what failed with status $status: $result; remove $failed to $again" >&2
   exit 1
