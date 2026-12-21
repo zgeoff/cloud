@@ -78,6 +78,9 @@ test('it adds each manifest image that impd lacks, skips one it holds, and never
 
   expect(ctx.printOut.mock.calls).toStrictEqual([
     ['held nixie-fetch-77aa88bb99cc\n'],
+    [
+      'adding nixie-conversation-5c0ffee0aa11 from ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff\n',
+    ],
     ['added nixie-conversation-5c0ffee0aa11\n'],
   ]);
 
@@ -133,7 +136,11 @@ test('it exits 1 and names the image when impd refuses an add', async () => {
     ],
   ]);
 
-  expect(ctx.printOut).not.toHaveBeenCalled();
+  expect(ctx.printOut.mock.calls).toStrictEqual([
+    [
+      'adding nixie-conversation-5c0ffee0aa11 from ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff\n',
+    ],
+  ]);
 });
 
 test('it exits 1 with no add when impd holds a manifest name at another digest', async () => {

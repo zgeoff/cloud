@@ -104,7 +104,9 @@ token expires.
 ## Failures
 
 1. If the sandbox image Job fails, some of the release's images can remain in impd. Read the Job log
-   in the apply run. If the Job failed for lack of capacity, check
+   in the apply run. When the Job runs out of time, its last `adding` line names the image that impd
+   was adding. If impd was slow because the host's CPU was saturated, free the CPU before you retry
+   the apply. If the Job failed for lack of capacity, check
    [guest memory](../architecture/compute/guest-memory.md) before freeing capacity. Fix the reported
    cause before retrying the apply. Expect the image Job to complete before the workload rolls.
 

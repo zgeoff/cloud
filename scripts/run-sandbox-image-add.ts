@@ -132,6 +132,8 @@ async function runAdds(
 ): Promise<number> {
   // impd pulls one image at a time, as nixie's own start does
   for (const image of adds) {
+    options.printOut(`adding ${image.name} from ${image.ref}\n`);
+
     try {
       await addImage({ ref: image.ref, name: image.name });
     } catch (error) {

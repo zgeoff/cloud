@@ -329,7 +329,7 @@ test("it reports a refused removal of the ConfigMap with kubectl's exit and erro
   expect([...kubectl.configMaps]).toStrictEqual(['nixie-sandbox-images']);
 });
 
-test('it exits 1 once the wait outlasts the Job deadline with no outcome', async () => {
+test('it exits 1 and prints the log, which names the image being added, once the wait ends before the Job deadline', async () => {
   const ctx = await setupTest();
 
   const clock = createFakeClock();
@@ -337,7 +337,7 @@ test('it exits 1 once the wait outlasts the Job deadline with no outcome', async
   const kubectl = buildStubKubectlJob({
     jobName: 'nixie-sandbox-images-x7k2p',
     conditions: [[]],
-    logs: '',
+    logs: 'held nixie-fetch-77aa88bb99cc\nadding nixie-conversation-5c0ffee0aa11 from ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff\n',
   });
 
   const runner = buildStubRunner(kubectl.handler);
@@ -378,10 +378,15 @@ test('it exits 1 once the wait outlasts the Job deadline with no outcome', async
   const exitCode = await exitCodeJob;
 
   expect(exitCode).toBe(1);
-  expect(clock.now()).toBe(960_000);
+  expect(clock.now()).toBe(840_000);
 
-  expect(ctx.printErr.mock.calls.at(-1)).toStrictEqual([
-    "run-sandbox-image-job: job.batch/nixie-sandbox-images-x7k2p did not finish in 960 s, so nixie's sandbox images are not all in impd and nixie does not roll\n",
+  expect(ctx.printErr.mock.calls).toStrictEqual([
+    [
+      'held nixie-fetch-77aa88bb99cc\nadding nixie-conversation-5c0ffee0aa11 from ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff\n',
+    ],
+    [
+      "run-sandbox-image-job: job.batch/nixie-sandbox-images-x7k2p did not finish in 840 s, so nixie's sandbox images are not all in impd and nixie does not roll\n",
+    ],
   ]);
 });
 

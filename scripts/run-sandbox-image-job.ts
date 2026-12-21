@@ -21,8 +21,9 @@ export interface SandboxImageJobOptions {
   readonly printErr: (text: string) => void;
 }
 
-// the Job's own deadline is 900 s, after which Kubernetes marks it failed; the wait outlasts it
-const waitMs = 960_000;
+// the Job's own deadline is 900 s, and Kubernetes then deletes its pod and the pod's log, so the
+// wait ends first and the log still names the image the Job was adding
+const waitMs = 840_000;
 const pollMs = 5000;
 
 // the API server can refuse one read in a rollout of its own; this many in a row end the wait
