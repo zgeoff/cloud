@@ -492,8 +492,17 @@ let
         ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
         EOF
         diff -u expected impd/calls
-        jq -c .argv build/calls > actual
-        echo "[\"scripts/build-agent-image.ts\",\"$pin\"]" | diff -u - actual
+        jq -S . > expected <<EOF
+        {
+          "argv": ["scripts/build-agent-image.ts", "$pin"],
+          "cwd": "$PWD/state/cloud",
+          "impURL": "http://127.0.0.1:7070",
+          "impToken": "imp_fixture_build_token",
+          "impz": "$PWD/state/bin/impz"
+        }
+        EOF
+        jq -S . build/calls > actual
+        diff -u expected actual
         # the timeout's time
         assert_within "$before" "$(date -u -d "$(cat "state/timed-out/$pin")" +%s)" "$after"
         # the failed builds
@@ -537,8 +546,17 @@ let
         ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
         EOF
         diff -u expected impd/calls
-        jq -c .argv build/calls > actual
-        echo "[\"scripts/build-agent-image.ts\",\"$pin\"]" | diff -u - actual
+        jq -S . > expected <<EOF
+        {
+          "argv": ["scripts/build-agent-image.ts", "$pin"],
+          "cwd": "$PWD/state/cloud",
+          "impURL": "http://127.0.0.1:7070",
+          "impToken": "imp_fixture_build_token",
+          "impz": "$PWD/state/bin/impz"
+        }
+        EOF
+        jq -S . build/calls > actual
+        diff -u expected actual
         # what the textfile held while the build ran
         assert_equal "$(grep '^agent_image_build_failed' build/observed)" "agent_image_build_failed{commit=\"$pin\"} 0"
         # the timeouts
