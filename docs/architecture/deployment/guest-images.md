@@ -32,12 +32,15 @@ credentials baked into the guest.
 Pin the passing image before moving `agent` so a new atc guest boots a checked image that impd will
 keep. The builder runs retention after the alias step completes without error. By default, the
 builder removes the candidate if the check fails. The owner can use `--keep` to retain the candidate
-for diagnosis. A build call can time out before impd finishes, and the timer skips an existing
-unpinned candidate. The host's atc target follows the alias on new boots without a host switch.
+for diagnosis. The timer skips an existing unpinned candidate. The host's atc target follows the
+alias on new boots without a host switch.
 
 The builder keeps the passing image pinned when impd lacks `imageAliases`, so the timer can promote
 it later without rebuilding. Promotion fails if the feature query fails or impd refuses the alias
-move. The timer skips retries for recorded build or alias move failures. If a host switch replaces
+move. The timer skips retries for recorded build or alias move failures. When a build call times out
+before impd finishes, as on a busy host, the timer retries the build at its next run. The third
+timeout of a commit counts as a failed build. A timeout that leaves the commit's image unpinned in
+impd also counts as a failed build, because no check ran on that image. If a host switch replaces
 imp-host during the failure, the timer leaves the attempt open. The timer treats the commit as
 promoted when the alias points to that commit's image.
 
