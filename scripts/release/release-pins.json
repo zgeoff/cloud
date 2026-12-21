@@ -75,7 +75,7 @@
     "digest": "sha256:63237a5be8111a24a5338e1728cca3fb2a8998f890392f59a1efedabb943dcb6"
   },
   "boxxy-image": {
-    "tag": "57efd2c3b2bcca5e5f1df8ec76ce0108ab379f44",
-    "digest": "sha256:9786d2118de952bbd3b8cddc06391a5799b0747808c161db96124f79ec0a6072"
+    "tag": "916d7fe1262bcc66a4f81f0c23bbd2589bead627",
+    "digest": "sha256:6fd9d97c740789beafa546ceb81a55d79a47131956080f701e3544b4401809c1"
   }
 }
