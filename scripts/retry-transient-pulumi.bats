@@ -151,6 +151,28 @@ EOF
   run -0 diff - "$tree/clock/pauses" <<< '60'
 }
 
+@test "it fails at once on another crash of the 1password cli whose stack shows its masking" {
+  setup_test "$tree"
+  printf '%s\n' 'fatal error: out of memory' '' 'goroutine 31 [runnable]:' \
+    'go.1password.io/op/op-cli/command/subprocess/masking.matches.add(...)' > "$tree/answers/1.err"
+  echo 2 > "$tree/answers/1.status"
+
+  run -2 --separate-stderr env -C "$tree/repo" -i PATH="$tree/clock:$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
+    STUB_LOG="$tree/calls" STUB_ANSWERS="$tree/answers" \
+    bash "$script" bun run --silent preview -- --refresh
+
+  assert_output - << 'EOF'
+fatal error: out of memory
+
+goroutine 31 [runnable]:
+go.1password.io/op/op-cli/command/subprocess/masking.matches.add(...)
+EOF
+  refute_stderr
+
+  run -0 diff - "$tree/calls" <<< "{\"cwd\":\"$tree/repo\",\"argv\":[\"bun\",\"run\",\"--silent\",\"preview\",\"--\",\"--refresh\"]}"
+  refute [ -e "$tree/clock/pauses" ]
+}
+
 @test "it fails at once with the command s status on any other error" {
   setup_test "$tree"
   printf 'error: no changes were expected for preview but changes were proposed\n' > "$tree/answers/1.err"
