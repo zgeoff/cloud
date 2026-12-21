@@ -54,6 +54,7 @@ test("it declares each token with impd's scope, imps and image ref prefix, and a
         'nixie-model-cd392d4737fe7ebd639',
         'nixie-model-14a585dc0fb674cc899',
         'nixie-model-1fe11bf3daaf474c4b7',
+        'nixie-model-d899eca10b8d6ed74ce',
       ],
       imageRefPrefix: 'ghcr.io/zgeoff/nixie-',
     },

@@ -38,6 +38,7 @@ const nixieModelSecretNames = [
   'nixie-model-cd392d4737fe7ebd639',
   'nixie-model-14a585dc0fb674cc899',
   'nixie-model-1fe11bf3daaf474c4b7',
+  'nixie-model-d899eca10b8d6ed74ce',
 ];
 
 // A change to a token's scope or imps replaces it, and each holder of the old one fails. A ref, in
