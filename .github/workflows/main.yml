@@ -902,9 +902,8 @@ jobs:
       # the guard holds only a change to the tailnet policy, and prints its op and URN, never a
       # resource's state. Each Pulumi step reads GITHUB_TOKEN, which Pulumi sends when it downloads a
       # plugin from GitHub, because GitHub limits the runners' shared address to 60 calls an hour
-      # without it. The preview and the refresh before the apply run again after an ACME server's
-      # 5xx, a Cloudflare API 5xx to a read or a failed plugin download (retry-transient-pulumi.sh);
-      # the apply never does.
+      # without it. The preview and the refresh before the apply run again after an error that
+      # a later try can pass, which retry-transient-pulumi.sh lists; the apply never does.
       - name: Preview and guard
         id: guard
         if: steps.decide.outputs.apply == 'true'

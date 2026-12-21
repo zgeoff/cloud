@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
 # bats file_tags=suite:scripts
 # Test for retry-transient-pulumi.sh: it passes a command that succeeds through once, runs it
-# again after a pause when it fails on an ACME server's 5xx, a Cloudflare API 5xx to a GET or a
-# failed plugin download, writes only the last try's stdout to the --out file, fails at once with
+# again after a pause when it fails on an ACME server's 5xx, a Cloudflare API 5xx to a GET, a
+# failed plugin download or a crash of the 1Password CLI's output masking, writes only the last try's stdout to the --out file, fails at once with
 # the command's status on any other error, an ACME 429, a Cloudflare API 5xx to a write or a
 # Cloudflare API 4xx, gives up after RETRY_ATTEMPTS tries with the last status, and
 # refuses a bad option. The command is a stand-in (create-stub-scripted-command.sh), and the pause
@@ -116,6 +116,39 @@ EOF
   assert_stderr 'retry-transient-pulumi: try 1 of 3 failed (exit 1) on an error a later try can pass; trying again in 60s'
 
   run -0 diff - "$tree/plan.json" <<< '{"steps":[{"op":"same"}]}'
+}
+
+@test "it runs a preview again after the 1password cli crashes in its output masking" {
+  setup_test "$tree"
+  # the start of op 2.x's crash in a prod apply run, its stack cut after the masking frames
+  printf '%s\n' 'fatal error: concurrent map read and map write' '' 'goroutine 4313 [running]:' \
+    'internal/runtime/maps.fatal({0x149c323?, 0x2c8967914550?})' \
+    'go.1password.io/op/op-cli/command/subprocess/masking.matches.add(...)' \
+    '	/__w/op/op/op-cli/command/subprocess/masking/matcher.go:14' > "$tree/answers/1.err"
+  echo 2 > "$tree/answers/1.status"
+  printf 'Resources:\n    80 unchanged\n' > "$tree/answers/2.out"
+
+  run -0 --separate-stderr env -C "$tree/repo" -i PATH="$tree/clock:$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" \
+    STUB_LOG="$tree/calls" STUB_ANSWERS="$tree/answers" \
+    bash "$script" bun run --silent preview -- --refresh
+
+  assert_output - << 'EOF'
+fatal error: concurrent map read and map write
+
+goroutine 4313 [running]:
+internal/runtime/maps.fatal({0x149c323?, 0x2c8967914550?})
+go.1password.io/op/op-cli/command/subprocess/masking.matches.add(...)
+	/__w/op/op/op-cli/command/subprocess/masking/matcher.go:14
+Resources:
+    80 unchanged
+EOF
+  assert_stderr 'retry-transient-pulumi: try 1 of 3 failed (exit 2) on an error a later try can pass; trying again in 60s'
+
+  run -0 diff - "$tree/calls" << EOF
+{"cwd":"$tree/repo","argv":["bun","run","--silent","preview","--","--refresh"]}
+{"cwd":"$tree/repo","argv":["bun","run","--silent","preview","--","--refresh"]}
+EOF
+  run -0 diff - "$tree/clock/pauses" <<< '60'
 }
 
 @test "it fails at once with the command s status on any other error" {
