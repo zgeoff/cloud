@@ -80,7 +80,7 @@ while :; do
   if [ -n "$out" ]; then cat "$out" >> "$log"; fi
   if [ "$attempt" -ge "$attempts" ]; then exit "$status"; fi
   if ! grep -qE "$transient" "$log" &&
-    ! { grep -qF "$op_crash" "$log" && grep -qE "$op_masking" "$log"; }; then
+    ! { grep -qxF "$op_crash" "$log" && grep -qE "$op_masking" "$log"; }; then
     exit "$status"
   fi
   echo "retry-transient-pulumi: try $attempt of $attempts failed (exit $status) on an error a later try can pass; trying again in ${delay}s" >&2
