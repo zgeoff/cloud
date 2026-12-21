@@ -43,7 +43,7 @@ pre-commit:
     # file matches the glob
     - name: typecheck
       glob: '*.{js,mjs,cjs,ts,mts,cts,json,jsonc}'
-      run: bun run typecheck
+      run: CHEX_ALLOW_CI_ONLY=1 bun run typecheck
     # last so it scans what the fixers above re-staged; needs the gitleaks
     # binary on PATH (mise: `mise use -g gitleaks`)
     - name: gitleaks
@@ -111,7 +111,7 @@ pre-push:
     - name: topology
       run: bun run check:topology
     - name: typecheck
-      run: bun run typecheck
+      run: CHEX_ALLOW_CI_ONLY=1 bun run typecheck
     - name: test
       files: bun run --silent files:branch
       glob: '*.ts'

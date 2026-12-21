@@ -90,18 +90,27 @@ docs/
 
 ## Commands
 
-- lefthook runs the light checks before a commit and a push. Leave the heavier checks to CI, because
-  the host may have little memory.
+- Rerun the test files you're working on by naming them; the `project-testing` skill says how. The
+  pre-push hook runs the related tests of the files you push, so don't run `bun run test:related` by
+  hand first. Leave folders, lanes and whole suites to CI, because on a small host they are slow and
+  can time out tests your change didn't break.
+- `bun run format` fixes formatting.
+- lefthook fixes the staged files before a commit. Before a push, it lints the files you changed,
+  typechecks, runs their related tests and runs the docs checks. Fix what it reports. Run
+  `bun run check:docs` when a skill you load says to. Leave the heavier checks to CI, because the
+  host may have little memory.
 - An agent session runs an operator action, such as a host switch, a workflow dispatch or an apply,
   through its `bun run ops:<verb>` script, never the script or workflow behind it. Find each verb,
   what it wraps and its preconditions in
   [the operator command reference](docs/runbooks/prod-apply.md#find-an-operator-command).
-- `bun run lint` is plain oxlint. `bun run lint:full` adds the type-aware pass and the type check.
-  oxlint runs both through `tsrs-lint` in tsgolint's place, because stock tsgolint runs out of
-  memory under 2 GiB. The `tsrs` package ships `tsrs-lint`, and oxlint finds it on its own. The
+- A bare `bun run lint` or `bun run typecheck` refuses outside CI. To check your work before a push,
+  lint named files with `bun run lint <file>...`. The pre-push hook typechecks, so leave
+  `bun run typecheck` to it.
+- Leave `bun run lint:full`, the type-aware lint, to CI. It adds the type-aware pass and the type
+  check. oxlint runs both through `tsrs-lint` in tsgolint's place, because stock tsgolint runs out
+  of memory under 2 GiB. The `tsrs` package ships `tsrs-lint`, and oxlint finds it on its own. The
   script builds the SDK first, so the type check reads its declarations and not its generated
-  sources. Then it sets `TSRS_FAST=1`, tsrs's fast mode. `lint:full` is CI-only: never run it
-  locally.
+  sources. Then it sets `TSRS_FAST=1`, tsrs's fast mode.
 
 ## Public repo and secrets
 
