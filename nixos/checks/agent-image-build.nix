@@ -489,11 +489,11 @@ let
         assert [ ! -e state/failed ]
         assert [ ! -L state/failed ]
         # the textfile metric
-        assert_metric "$pin" 1
+        assert_metric "$pin" 0
       '';
     }
     {
-      title = "it builds a commit again at the run after its build timed out, and reports it as failed while the retry builds";
+      title = "it builds a commit again at the run after its build timed out, and reports no failure while the retry builds";
       script = ''
         ${setupTest}
         mkdir -p origin/images/agent impd/container/usr/local/bin
@@ -520,7 +520,7 @@ let
         # the build's argv
         assert_equal "$(jq -c .argv build/calls)" "[\"scripts/build-agent-image.ts\",\"$pin\"]"
         # what the textfile held while the build ran
-        assert_equal "$(grep '^agent_image_build_failed' build/observed)" "agent_image_build_failed{commit=\"$pin\"} 1"
+        assert_equal "$(grep '^agent_image_build_failed' build/observed)" "agent_image_build_failed{commit=\"$pin\"} 0"
         # the timeouts
         assert_equal "$(head -n 1 "state/timed-out/$pin")" 2026-01-02T03:04:05Z
         assert_equal "$(wc -l < "state/timed-out/$pin")" 2
@@ -528,7 +528,7 @@ let
         # the failed builds
         assert [ ! -e state/failed ]
         assert [ ! -L state/failed ]
-        assert_metric "$pin" 1
+        assert_metric "$pin" 0
       '';
     }
     {

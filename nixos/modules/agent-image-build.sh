@@ -22,10 +22,10 @@
 # Each run that learns the outcome for the newest commit writes it to node-exporter's textfile
 # collector, in $TEXTFILE_DIR/agent_image_build.prom: agent_image_build_failed{commit="<sha>"} is 1
 # while a failed record for that commit stops its build and the agent alias is not on its image,
-# or while its builds time out, and 0 once impd holds the image, or the build passes. A run that
-# starts a build, or the move of the alias, writes 0 first, so a retry that passes never holds the
-# alert up, except a retry after a timeout, which writes 1, so the metric holds while the builds of
-# the commit keep timing out. A run whose script fails after the alias moved to the
+# and 0 once impd holds the image, or the build passes. A timeout short of the third writes 0, since
+# the next run retries it and no person has anything to do. A run that starts a build, or the move
+# of the alias, writes 0 first, so a retry that passes never holds the alert up, and a run whose
+# script fails after the alias moved to the
 # image leaves no record and writes 0, because the alias is on the newest commit's image. A newer
 # commit has no record, so the metric follows the newest commit and the
 # AgentImageBuildFailed alert resolves on its own once a build passes. A run that exits before it
@@ -64,7 +64,7 @@ write_metric() {
     return 0
   fi
   cat > "$tmp" << EOF
-# HELP agent_image_build_failed 1 while the build of the newest commit that changes images/agent has failed or timed out and the agent alias stays on an older image, 0 otherwise.
+# HELP agent_image_build_failed 1 while the build of the newest commit that changes images/agent has failed and the agent alias stays on an older image, 0 otherwise.
 # TYPE agent_image_build_failed gauge
 agent_image_build_failed{commit="$sha"} $1
 EOF
@@ -202,13 +202,8 @@ else
 fi
 
 # a failed record for this commit is gone, or the commit is new, so the metric stops saying the
-# commit failed while the build runs, and a retry that passes never holds the alert up; a retry
-# after a timeout keeps saying it, so the alert does not resolve between the timeouts
-if [ -f "$timed_out" ]; then
-  write_metric 1
-else
-  write_metric 0
-fi
+# commit failed while the build runs, and a retry that passes never holds the alert up
+write_metric 0
 echo "agent-image-build: $doing"
 status=0
 result=$(cd "$clone" && PATH="$STATE_DIR/bin:$PATH" IMP_URL="$IMP_URL" IMP_TOKEN="$token" \
@@ -228,7 +223,6 @@ if [ "$status" -ne 0 ]; then
     date -u +%Y-%m-%dT%H:%M:%SZ >> "$timed_out"
     timeouts=$(wc -l < "$timed_out")
     if [ "$timeouts" -lt 3 ]; then
-      write_metric 1
       echo "agent-image-build: $what timed out, timeout $timeouts of 3: $result; the next run builds $image again" >&2
       exit 1
     fi
