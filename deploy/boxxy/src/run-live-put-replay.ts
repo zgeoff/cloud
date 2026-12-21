@@ -1,5 +1,6 @@
 export type LivePutReplay =
   | { readonly kind: 'none' }
+  | { readonly kind: 'restored' }
   | { readonly kind: 'put' }
   | { readonly kind: 'failed'; readonly message: string };
 
@@ -15,8 +16,8 @@ export interface LivePutReplayInputs {
   readonly fetch: typeof globalThis.fetch;
 }
 
-// Puts the last passing put again, so a restart keeps the live version. A failure leaves the
-// server serving with no live version until hq's next put.
+// Puts the last passing put again, so a store with no saved live version gets one. A failure leaves
+// the server serving with no live version until hq's next put.
 export async function runLivePutReplay(inputs: LivePutReplayInputs): Promise<LivePutReplay> {
   const saved = Bun.file(inputs.file);
 

@@ -59,10 +59,11 @@ every 10 minutes, and it connects by itself when pepys is back. To check the fee
 see [the pepys runbook](./pepys.md#roll-out-a-release). hq's deployment can declare a source on the
 event to file work from it.
 
-The server keeps its live version in memory only. The install keeps the input of the last passing
-`versions.put` in `/data/live-put.json` and puts it again at each start, so a restart or a new image
-keeps hq's deployment live. When that put fails, the install logs
-`boxxy server kept no live version`, and the server serves with no live version until hq's next put.
+The server saves its live version in its store and loads it again at each start. The install also
+keeps the input of the last passing `versions.put` in `/data/live-put.json`, and puts it again only
+at a start whose store has no saved live version, such as the first start after an upgrade from a
+server before 0.13.2. When that put fails, the install logs `boxxy server kept no live version`, and
+the server serves with no live version until hq's next put.
 
 The server refuses a version of hq's that names a repo the install lacks: the repos in stack config
 `boxxy.repos`. boxxy also merges its own pull requests in those repos. This repo is public, so never

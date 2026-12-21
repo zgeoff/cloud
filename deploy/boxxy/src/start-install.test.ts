@@ -108,6 +108,15 @@ async function setupTest() {
     },
 
     writeKeptPut: (text: string) => Bun.write(path.join(dataFolder, 'live-put.json'), text),
+
+    // a store with no saved live version, as a server before saved versions left it
+    removeStore: async () => {
+      const store = buildInstallPaths(dataFolder).store;
+
+      await Promise.all(
+        [store, `${store}-wal`, `${store}-shm`].map((file) => rm(file, { force: true })),
+      );
+    },
   };
 }
 
@@ -300,7 +309,7 @@ test('it cancels the refresh of the read token when the start fails after the mi
   expect(ctx.countPendingRefreshes()).toBe(0);
 });
 
-test('it files an item after a restart on the version put before it', async () => {
+test('it files an item after a restart on the saved version, and puts no kept input', async () => {
   const ctx = await setupTest();
 
   const env = buildMockInstallEnv(ctx.dataFolder);
@@ -324,7 +333,7 @@ test('it files an item after a restart on the version put before it', async () =
   });
 
   expect({ replay: second.replay, status: answer.status }).toStrictEqual({
-    replay: { kind: 'put' },
+    replay: { kind: 'restored' },
     status: 200,
   });
 });
@@ -349,7 +358,7 @@ test('it starts with no live version when it has never kept a put', async () => 
   expect(started.replay).toStrictEqual({ kind: 'none' });
 });
 
-test('it keeps the last passing put, not a later refused one', async () => {
+test('it puts the last passing put again when the store has no saved live version', async () => {
   const ctx = await setupTest();
 
   const env = buildMockInstallEnv(ctx.dataFolder);
@@ -367,6 +376,7 @@ test('it keeps the last passing put, not a later refused one', async () => {
   });
 
   await first.stop();
+  await ctx.removeStore();
 
   const second = await ctx.start(env);
 

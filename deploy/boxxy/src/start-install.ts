@@ -124,6 +124,12 @@ async function startServerWithToken(
 
   const store = await openSQLiteStore(paths.store);
 
+  // The server loads its saved live version at start, and a put of the kept input then could put an
+  // older version over it, since the server saves a put before the install keeps its input.
+  const kept = await store.withTransaction((transaction) => transaction.readKeptVersions([]));
+
+  const hasSavedLive = kept.some((each) => each.live);
+
   const pluginEntries = new Map(
     deploymentPlugins.map((name) => [name, Bun.resolveSync(name, dependencies.installFolder)]),
   );
@@ -151,12 +157,14 @@ async function startServerWithToken(
 
   const serving = opened && config.door ? opened.serve(server, config.door.port) : undefined;
 
-  const replay = await runLivePutReplay({
-    url: `http://127.0.0.1:${new URL(server.url).port}`,
-    token: config.callerTokens.deploy,
-    file: paths.livePut,
-    fetch: dependencies.fetch,
-  });
+  const replay: LivePutReplay = hasSavedLive
+    ? { kind: 'restored' }
+    : await runLivePutReplay({
+        url: `http://127.0.0.1:${new URL(server.url).port}`,
+        token: config.callerTokens.deploy,
+        file: paths.livePut,
+        fetch: dependencies.fetch,
+      });
 
   return {
     kind: 'started',

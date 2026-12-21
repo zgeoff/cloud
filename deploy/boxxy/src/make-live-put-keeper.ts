@@ -1,8 +1,8 @@
 import { rename } from 'node:fs/promises';
 import type { Answer, Call, Middleware } from '@boxxy/server';
 
-// The server keeps its live version in memory only, so the install keeps the input of the last
-// passing put on the volume, and puts it again at each start.
+// The install keeps the input of the last passing put on the volume, and puts it again at a start
+// whose store has no saved live version, such as the first start of a server that saves versions.
 export function makeLivePutKeeper(file: string): Middleware {
   return async (call: Call, next: () => Promise<Answer>): Promise<Answer> => {
     const answer = await next();
