@@ -4,7 +4,8 @@ export interface InstallPaths {
   // the store's SQLite file; the backup job copies every *.db at the volume's top
   readonly store: string;
 
-  // the input of the last passing versions.put, which the install puts again at each start
+  // the input of the last passing versions.put, which the install puts again at a start whose store
+  // has no saved live version
   readonly livePut: string;
 
   // the JSONL sink's file, the record of every fact

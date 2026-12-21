@@ -19,7 +19,7 @@
       "enabled": false
     },
     {
-      "description": "A @boxxy/server bump changes the server that the cloud-boxxy image compiles, and a new server can change the config that infra/cluster/render-boxxy-config.ts writes. automerge false holds it for a reviewer, who reads the boxxy release notes, and groupName keeps it out of the weekly patch group. @pepys/kit, a peer that @boxxy/pepys needs, falls under the @pepys rule above, so it moves by hand beside a server bump",
+      "description": "A @boxxy/server bump changes the server that the cloud-boxxy image compiles, and a new server can change what the install in deploy/boxxy/src passes it, or the environment that infra/cluster/build-boxxy-env.ts sets. automerge false holds it for a reviewer, who reads the boxxy release notes, and groupName keeps it out of the weekly patch group. @pepys/kit, which @zgeoff/boxxy-pepys pins, falls under the @pepys rule above, so it moves by hand beside a server bump that needs it",
       "matchPackageNames": ["@boxxy/**"],
       "automerge": false,
       "groupName": "boxxy server"
