@@ -148,7 +148,7 @@
     "@zgeoff/cloud-topology": "workspace:*",
     "@zgeoff/diet": "0.3.13",
     "@zgeoff/format-codemod": "0.4.2",
-    "@zgeoff/oxlint-config": "0.16.13",
+    "@zgeoff/oxlint-config": "0.16.15",
     "@zgeoff/rig": "0.3.21",
     "@zgeoff/std": "0.8.2",
     "@zgeoff/testing": "0.5.8",
