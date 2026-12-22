@@ -46,7 +46,7 @@ bun run ops:switch-host
 bun run ops:cancel-prod-lock -- --dry-run --yes
 ```
 
-Preview any [operator command](./scripts/ops.sh) with `--dry-run`.
+Preview any [operator command](./scripts/ops.ts) with `--dry-run`.
 
 ## Features
 

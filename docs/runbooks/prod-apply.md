@@ -346,7 +346,7 @@ after you lose the environment or the Tailscale credential.
 ## Find an operator command
 
 Use the `ops:` scripts in [package.json](../../package.json). Put `--dry-run` immediately after `--`
-to see the command and its preflight. See [the operator script](../../scripts/ops.sh). Pass host
+to see the command and its preflight. See [the operator script](../../scripts/ops.ts). Pass host
 secrets on standard input because Tailscale SSH logs the remote command line. See the prerequisites
 for [host switches and branch checks](./host-switches.md#prepare-and-switch) and
 [nixie verification](./nixie.md#check-a-deploy).
