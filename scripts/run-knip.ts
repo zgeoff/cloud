@@ -3,8 +3,8 @@
 // checkout's tsconfig. Starting knip one real folder down makes the search start at the repo root.
 
 import { dirname, join } from 'node:path';
-import type { AttachedRunner } from './run-process.ts';
-import { runAttachedProcess } from './run-process.ts';
+import type { AttachedRunner } from './run-attached-process.ts';
+import { runAttachedProcess } from './run-attached-process.ts';
 
 export interface RunKnipOptions {
   // the arguments knip gets after its --directory

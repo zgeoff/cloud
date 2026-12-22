@@ -5,8 +5,10 @@
 import { join } from 'node:path';
 import { match } from 'ts-pattern';
 import { findJSONField } from './find-json-field.ts';
-import type { AttachedRunner, Runner } from './run-process.ts';
-import { runAttachedProcess, runProcess } from './run-process.ts';
+import type { AttachedRunner } from './run-attached-process.ts';
+import { runAttachedProcess } from './run-attached-process.ts';
+import type { Runner } from './run-process.ts';
+import { runProcess } from './run-process.ts';
 import { toBashQuotedArg } from './to-bash-quoted-arg.ts';
 
 export interface OpsOptions {

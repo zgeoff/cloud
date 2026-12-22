@@ -2,8 +2,8 @@
 // because QEMU, as a nixbld user in the Nix container, otherwise falls back to emulation. It needs
 // passwordless sudo. It imports nothing outside Bun: the job installs no packages.
 
-import type { AttachedRunOptions, AttachedRunner } from './run-process.ts';
-import { runAttachedProcess } from './run-process.ts';
+import type { AttachedRunOptions, AttachedRunner } from './run-attached-process.ts';
+import { runAttachedProcess } from './run-attached-process.ts';
 
 export interface OpenKVMOptions {
   readonly runAttached: AttachedRunner;

@@ -5,8 +5,8 @@
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { findJSONField } from './find-json-field.ts';
-import type { AttachedRunner } from './run-process.ts';
-import { runAttachedProcess } from './run-process.ts';
+import type { AttachedRunner } from './run-attached-process.ts';
+import { runAttachedProcess } from './run-attached-process.ts';
 
 export interface GenSDKOptions {
   readonly repo: string;

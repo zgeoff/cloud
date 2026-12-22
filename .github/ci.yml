@@ -72,7 +72,10 @@ slow-tests:
       - scripts/run-nixos-checks.sh
       - scripts/nix-image.sh
       - scripts/open-kvm.ts
+      - scripts/run-attached-process.ts
       - scripts/run-process.ts
+      - scripts/build-missing-program-result.ts
+      - scripts/get-exit-code.ts
       - scripts/install-imp-dns-token.sh
       - scripts/host/write-atc-gateway-token.sh
       - .bun-version
@@ -151,6 +154,11 @@ slow-tests:
       - scripts/run-process.ts
       - scripts/gen-sdk.ts
       - scripts/check-sdk.ts
+      - scripts/run-attached-process.ts
+      - scripts/run-process.ts
+      - scripts/build-missing-program-result.ts
+      - scripts/get-exit-code.ts
+      - scripts/find-json-field.ts
 
   # Builds and tests the images that ship, and keeps them for the store job.
   images: always

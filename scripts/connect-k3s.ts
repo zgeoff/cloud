@@ -5,8 +5,10 @@
 import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { findJSONField } from './find-json-field.ts';
-import type { AttachedRunner, Runner } from './run-process.ts';
-import { runAttachedProcess, runProcess } from './run-process.ts';
+import type { AttachedRunner } from './run-attached-process.ts';
+import { runAttachedProcess } from './run-attached-process.ts';
+import type { Runner } from './run-process.ts';
+import { runProcess } from './run-process.ts';
 
 export interface ConnectK3sOptions {
   readonly args: readonly string[];

@@ -2,8 +2,8 @@
 // (nixos/modules/drift-check.nix): one KEY=VALUE line per variable of run-host-drift-check.sh.
 // Values reach the host on ssh's stdin only. Run `bun scripts/install-drift-check-credentials.ts`.
 
-import type { AttachedRunner } from './run-process.ts';
-import { runAttachedProcess } from './run-process.ts';
+import type { AttachedRunner } from './run-attached-process.ts';
+import { runAttachedProcess } from './run-attached-process.ts';
 import { toBashQuotedArg } from './to-bash-quoted-arg.ts';
 
 export interface InstallDriftCheckCredentialsOptions {
