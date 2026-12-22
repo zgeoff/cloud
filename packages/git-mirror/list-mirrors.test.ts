@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { listMirrors } from './list-mirrors.ts';
@@ -7,7 +7,11 @@ import { listMirrors } from './list-mirrors.ts';
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'git-mirror-list-'));
 
-  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  // a test may lock a folder, which has to open again before the directory can go
+  onTestFinished(async () => {
+    await Bun.$`chmod -R u+rwx ${directory}`;
+    await rm(directory, { recursive: true, force: true });
+  });
 
   return { directory };
 }
@@ -41,3 +45,30 @@ test('#listMirrors skips a symlink, and a folder that is not named in lower case
 
   expect(mirrors).toStrictEqual([]);
 });
+
+test('#listMirrors names no mirror before the first clone makes github.com', async () => {
+  const ctx = await setupTest();
+  const mirrors = await listMirrors(ctx.directory);
+
+  expect(mirrors).toStrictEqual([]);
+});
+
+test('#listMirrors rejects when it cannot read github.com', async () => {
+  // a device where the directory belongs fails the read with something other than a missing folder
+  await expect(listMirrors('/dev/null')).rejects.toMatchObject({ code: 'ENOTDIR' });
+});
+
+// root reads a folder whatever its mode, and an agent session in an imp runs as root
+test.skipIf(process.getuid?.() === 0)(
+  "#listMirrors rejects when it cannot read an owner's folder",
+  async () => {
+    const ctx = await setupTest();
+
+    const owner = join(ctx.directory, 'github.com/example-org');
+
+    await mkdir(owner, { recursive: true });
+    await chmod(owner, 0o000);
+
+    await expect(listMirrors(ctx.directory)).rejects.toMatchObject({ code: 'EACCES' });
+  },
+);

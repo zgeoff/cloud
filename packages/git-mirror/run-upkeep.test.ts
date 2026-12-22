@@ -317,15 +317,12 @@ test('#runUpkeep logs why the upkeep of a mirror failed', async () => {
 test('#runUpkeep logs why a whole pass failed, and resolves', async () => {
   const ctx = await setupTest();
 
-  // no step of a pass outside a mirror's own upkeep fails on a real input, so the set of upkeeps
-  // under way throws
-  const upkeeps = Object.assign(new Set<string>(), {
-    has: (): boolean => {
-      throw new Error('the upkeeps are unreadable');
-    },
-  });
+  // a device where the mirrors' directory belongs fails the pass's own scan
+  const config = { ...ctx.context.config, directory: '/dev/null' };
 
-  await expect(runUpkeep({ ...ctx.context, upkeeps })).resolves.toBeUndefined();
+  await expect(runUpkeep({ ...ctx.context, config })).resolves.toBeUndefined();
 
-  expect(ctx.logs).toContain('git-mirror: the upkeep pass failed: the upkeeps are unreadable');
+  expect(ctx.logs).toContain(
+    "git-mirror: the upkeep pass failed: ENOTDIR: not a directory, scandir '/dev/null/github.com'",
+  );
 });
