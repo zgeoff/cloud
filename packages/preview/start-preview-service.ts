@@ -56,12 +56,16 @@ export function startPreviewService(config: PreviewConfig): { readonly stop: () 
 
   // two listeners, so the public route reaches the webhook alone: the link listener on the tailnet,
   // and the webhook listener that the cluster's tunnel dials
-  const linkServer = Bun.serve({ ...config.linkListener, fetch: makeLinkHandler(deps) });
+  const linkServer = Bun.serve({
+    ...config.linkListener,
+    fetch: makeLinkHandler({ ...deps, background }),
+  });
+
   const webhookServer = Bun.serve({ ...config.webhookListener, fetch: makeWebhookHandler(deps) });
 
   const sweep = setInterval(() => {
-    void runIdleSweep(deps);
-    void spendProxies?.removeIdle();
+    background.run('sleep the idle imps', () => runIdleSweep(deps));
+    background.run('stop the idle counting proxies', () => spendProxies?.removeIdle());
   }, config.sweepIntervalMs);
 
   deps.log(`previews: the last stop failed ${interrupted} boots`);

@@ -52,7 +52,11 @@ export function createSpendProxies(settings: SpendSettings, deps: SpendProxyDeps
     }
 
     const actor = createActor(proxyMachine, {
-      input: { imp, startProxy: () => startProxy(settings, deps, imp) },
+      input: {
+        imp,
+        startProxy: () => startProxy(settings, deps, imp),
+        background: deps.background,
+      },
     });
 
     actor.start();
@@ -174,7 +178,9 @@ async function startProxy(
     logLines(lines, imp, deps),
   );
 
-  void logExit(child, imp, deps);
+  deps.background.run(`log the exit of the counting proxy of ${imp}`, () =>
+    logExit(child, imp, deps),
+  );
 
   return { process: child, origin: `http://127.0.0.1:${port}` };
 }

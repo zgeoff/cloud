@@ -17,11 +17,20 @@ const server = Bun.serve({
   fetch: answerRequest,
 });
 
-console.log(JSON.stringify({ event: 'proxy.started', port: server.port }));
+// before the start line, so a SIGTERM that follows it always stops the server cleanly
+const terminated = Promise.withResolvers<undefined>();
 
 process.once('SIGTERM', () => {
-  void stopServer();
+  terminated.resolve(undefined);
 });
+
+console.log(JSON.stringify({ event: 'proxy.started', port: server.port }));
+
+await terminated.promise;
+
+await server.stop(true);
+
+process.exit(0);
 
 async function answerRequest(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -43,10 +52,4 @@ async function answerRequest(request: Request): Promise<Response> {
     routes: Object.keys(config.routes),
     limit: config.limits.dollars,
   });
-}
-
-async function stopServer(): Promise<void> {
-  await server.stop(true);
-
-  process.exit(0);
 }

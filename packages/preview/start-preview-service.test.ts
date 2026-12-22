@@ -66,6 +66,88 @@ test('it puts every imp impd lists under the public egress policy when it starts
   expect(modes).toStrictEqual(new Map([['pv-0a1b2c3d-7', 'public']]));
 });
 
+test('it waits for the idle sweep under way before its stop resolves', async () => {
+  const ctx = await setupTest();
+
+  await ctx.impd.seedImp({ name: 'pv-0a1b2c3d-7', image: 'pv-base' });
+
+  // the link listener needs a known port, so the test takes a free one from the kernel first
+  const probe = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => {} } });
+  const port = probe.port;
+
+  probe.stop(true);
+
+  const service = startPreviewService({
+    settings: {
+      baseURL: 'http://cloudhost.test:8417',
+      repos: new Set(['acme/greenhouse']),
+      slots: 1,
+      idleMs: 1,
+      impDomain: 'imps.example.test',
+      impImage: 'pv-base',
+      impMemoryMib: 2048,
+      impMaxMemoryMib: 2048,
+      impGitHubSecret: null,
+      impModelSecret: null,
+      buildTimeoutMs: 600_000,
+      healthTimeoutMs: 120_000,
+      healthPollMs: 1000,
+    },
+    linkListener: { hostname: '127.0.0.1', port },
+    webhookListener: { hostname: '127.0.0.1', port: 0 },
+    impdURL: ctx.impd.url,
+    databasePath: join(ctx.directory, 'previews.sqlite'),
+    webhookSecret: 'whsec-example',
+    githubApp: stubApp,
+    impdToken: ctx.impd.token,
+    sweepIntervalMs: 20,
+    spend: null,
+  });
+
+  const held = { sweep: false };
+
+  await waitForCondition(async () => {
+    const modes = await ctx.impd.readEgressModes();
+
+    return modes.get('pv-0a1b2c3d-7') === 'public';
+  });
+
+  // a sweep's first sleep call freezes impd's connections, and the rule answers none of them
+  ctx.impd.fail(
+    'imps/sleep',
+    { code: 'INTERNAL_SERVER_ERROR', status: 500 },
+    {
+      when: () => {
+        if (!held.sweep) {
+          held.sweep = true;
+
+          ctx.impd.freeze();
+        }
+
+        return false;
+      },
+    },
+  );
+
+  await waitForCondition(() => held.sweep);
+
+  const stopping = service.stop();
+
+  await waitForCondition(async () => {
+    const probed = await toSettledResult(fetch(`http://127.0.0.1:${String(port)}/`));
+
+    return probed.status === 'rejected';
+  });
+
+  const whileSweeping = Bun.peek.status(stopping);
+
+  ctx.impd.thaw();
+
+  await stopping;
+
+  expect(whileSweeping).toBe('pending');
+});
+
 test('it keeps the model route listener closed until every imp has the public egress policy', async () => {
   const ctx = await setupTest();
 

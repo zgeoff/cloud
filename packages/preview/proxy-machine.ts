@@ -1,3 +1,4 @@
+import type { BackgroundWork } from '@zgeoff/std';
 import { machineTypes } from '@zgeoff/std';
 import type { ActorRef, Snapshot } from 'xstate';
 import { assign, fromPromise, setup } from 'xstate';
@@ -11,6 +12,7 @@ export interface RunningProxy {
 export interface ProxyMachineInput {
   readonly imp: string;
   readonly startProxy: () => Promise<RunningProxy>;
+  readonly background: Pick<BackgroundWork, 'run'>;
 }
 
 type ProxyWaiter = PromiseWithResolvers<RunningProxy>;
@@ -115,7 +117,10 @@ export const proxyMachine = setup({
       const running = entered.context.running;
 
       if (running !== null) {
-        void sendOnExit(running.process, entered.self);
+        entered.context.input.background.run(
+          `wait for the counting proxy of ${entered.context.input.imp} to exit`,
+          () => sendOnExit(running.process, entered.self),
+        );
       }
     },
   },

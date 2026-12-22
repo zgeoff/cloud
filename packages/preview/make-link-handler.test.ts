@@ -3,7 +3,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { systemClock } from '@zgeoff/std';
+import { createBackgroundWork, systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { buildGitHubClient } from './build-github-client.ts';
@@ -69,8 +69,15 @@ async function setupTest<Impd extends { readonly url: string; readonly token: st
     },
   };
 
+  const background = createBackgroundWork({
+    onError: (error, label) => {
+      logs.push(`${label} failed: ${String(error)}`);
+    },
+  });
+
   return {
-    handler: makeLinkHandler(deps),
+    handler: makeLinkHandler({ ...deps, background }),
+    background,
     store,
     databasePath: join(directory, 'previews.sqlite'),
     impd,
@@ -243,6 +250,7 @@ test('it keeps both previews running when two slots fit them', async () => {
     now: ctx.clock.now,
     sleep: ctx.clock.sleep,
     log: () => {},
+    background: ctx.background,
   });
 
   await handler(new Request('http://geoffcloud:8417/acme/greenhouse/18'));
