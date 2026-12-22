@@ -32,12 +32,10 @@ export function buildStubRepoGH(scenario: Readonly<StubRepoGHScenario>): StubHan
 
     const version = repo === undefined ? undefined : scenario.bunVersions[repo];
 
-    if (version === undefined) {
-      return;
+    if (version === null) {
+      return { exitCode: 1, stdout: notFoundBody, stderr: 'gh: Not Found (HTTP 404)\n' };
     }
 
-    return version === null
-      ? { exitCode: 1, stdout: notFoundBody, stderr: 'gh: Not Found (HTTP 404)\n' }
-      : { stdout: version };
+    return version === undefined ? undefined : { stdout: version };
   };
 }

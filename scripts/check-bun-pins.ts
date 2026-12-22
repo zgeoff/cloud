@@ -126,7 +126,11 @@ if (import.meta.main) {
   process.exitCode = await checkBunPins({
     root: join(import.meta.dir, '..'),
     run: runProcess,
-    printOut: (text) => process.stdout.write(text),
-    printErr: (text) => process.stderr.write(text),
+    printOut: (text) => {
+      process.stdout.write(text);
+    },
+    printErr: (text) => {
+      process.stderr.write(text);
+    },
   });
 }
