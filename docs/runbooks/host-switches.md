@@ -41,18 +41,10 @@ To test NixOS on a pushed branch before merging, run
    first. See what each
    [mismatch does](../architecture/deployment/host-switches.md#release-compatibility).
 
-   When no nixie release accepts both impd majors, roll out the new nixie before the switch. A
-   switch that starts while the old nixie is ready rolls back, because the old nixie stops being
-   ready on the new impd. A switch whose checks already fail rolls nothing back.
-
-   1. Merge the nixie bump alone, and let its `Main` run apply it. Expect the new nixie to report
-      itself not ready, and to stay without impd until the switch. The run can fail for that reason.
-   2. Merge the imp bump. The `switch-host` job of its `Main` run holds the imp pin move, and GitHub
-      skips `release`.
-   3. Switch the host by hand as [Switch a held change](#switch-a-held-change) says. This switch has
-      no rollback, so after any failure, follow [Recover a failed switch](#recover-a-failed-switch).
-   4. Rerun the failed jobs of the imp bump's run with `gh run rerun <run_id> --failed`. If the
-      apply fails, follow the steps for [a failed apply](./prod-apply.md#read-a-run).
+   When no nixie release accepts both impd majors, ask the owner how to run the upgrade before you
+   merge the imp bump. The `switch-host` job holds the imp pin move. A switch by hand then rolls
+   back when the checks passed before it, because the old nixie stops being ready on the new impd,
+   and `deployed/host` stays where it was.
 
 4. An imp migration can prevent the previous impd from opening the database. Before an imp change,
    leave the old impd running and run
