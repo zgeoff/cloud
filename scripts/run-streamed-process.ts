@@ -43,7 +43,7 @@ export async function runStreamedProcess(
   if (spawned instanceof Error) {
     signals.unsubscribe();
 
-    return buildMissingProgramResult(argv, spawned);
+    return printMissingProgram(argv, spawned, options);
   }
 
   signals.setGroup(spawned.pid);
@@ -154,6 +154,26 @@ function trySpawn(argv: readonly string[], options: Readonly<StreamedRunOptions>
     // Bun throws when the program is missing, where bash prints "command not found"
     return error instanceof Error ? error : new Error(String(error));
   }
+}
+
+// the reason goes where the stderr of a child that started would go
+function printMissingProgram(
+  argv: readonly string[],
+  error: Error,
+  options: Readonly<StreamedRunOptions>,
+): RunResult {
+  const missing = buildMissingProgramResult(argv, error);
+  const reason = missing.stderr.toString();
+
+  if (options.mergeStderr === true) {
+    options.printOut?.(reason);
+
+    return { ...missing, stdout: missing.stderr, stderr: missing.stdout };
+  }
+
+  options.printErr?.(reason);
+
+  return missing;
 }
 
 async function readPrinted(

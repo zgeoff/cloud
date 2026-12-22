@@ -137,6 +137,52 @@ test('it reports a program that is not installed as exit 127', async () => {
   });
 });
 
+test('it prints why a program can not be started to the error stream', async () => {
+  const printOut = mock<(text: string) => void>();
+  const printErr = mock<(text: string) => void>();
+
+  const result = await runStreamedProcess(['no-such-program-here'], { printOut, printErr });
+
+  expect({ result, out: printOut.mock.calls, err: printErr.mock.calls }).toStrictEqual({
+    result: {
+      exitCode: 127,
+      stdout: Buffer.alloc(0),
+      stderr: Buffer.from(
+        'no-such-program-here: Executable not found in $PATH: "no-such-program-here"\n',
+      ),
+      timedOut: false,
+    },
+    out: [],
+    err: [['no-such-program-here: Executable not found in $PATH: "no-such-program-here"\n']],
+  });
+});
+
+test('it keeps and prints why a merged run can not be started in stdout', async () => {
+  const ctx = await setupTest();
+
+  const printOut = mock<(text: string) => void>();
+  const printErr = mock<(text: string) => void>();
+
+  // bash reports a missing program itself, so only a PATH without bash fails the spawn
+  const result = await runStreamedProcess(['example-program'], {
+    env: { PATH: ctx.tempDirectory },
+    mergeStderr: true,
+    printOut,
+    printErr,
+  });
+
+  expect({ result, out: printOut.mock.calls, err: printErr.mock.calls }).toStrictEqual({
+    result: {
+      exitCode: 127,
+      stdout: Buffer.from('example-program: Executable not found in $PATH: "bash"\n'),
+      stderr: Buffer.alloc(0),
+      timedOut: false,
+    },
+    out: [['example-program: Executable not found in $PATH: "bash"\n']],
+    err: [],
+  });
+});
+
 test.each([
   { signal: 'SIGTERM' as const, group: false, to: 'the program' },
   { signal: 'SIGTERM' as const, group: true, to: 'its process group' },
