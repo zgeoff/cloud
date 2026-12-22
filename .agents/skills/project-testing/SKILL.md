@@ -23,7 +23,7 @@ metadata:
 | Fact          | Where                                                                                                                                                                                                                                                                                                                   |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Test commands | [`rig.config.ts`](../../../rig.config.ts) holds each test command's file suffix and per-test timeout. `bun run test:e2e` runs the journeys in `scripts/e2e/` through `rig e2e`, which first builds each program that `rig.config.ts` declares, and `bun run test` leaves them out                                                                                                                                   |
-| Test utils    | the `src/test-utils/` folder of the package, such as [`infra/src/test-utils/`](../../../infra/src/test-utils/) or [`scripts/src/test-utils/`](../../../scripts/src/test-utils/); [`scripts/src/test-utils/shell/`](../../../scripts/src/test-utils/shell/) for the few helpers that stay in shell; [`nixos/checks/test-utils/`](../../../nixos/checks/test-utils/) for a NixOS check |
+| Test utils    | the `src/test-utils/` folder of the package, such as [`infra/src/test-utils/`](../../../infra/src/test-utils/) or [`scripts/src/test-utils/`](../../../scripts/src/test-utils/); [`scripts/src/test-utils/shell/`](../../../scripts/src/test-utils/shell/) for the helpers written in shell; [`nixos/checks/test-utils/`](../../../nixos/checks/test-utils/) for a NixOS check |
 
 ## Departures
 
@@ -60,10 +60,10 @@ only.
 - In a bun test, run a shell script only through `runBashScript` from `@zgeoff/testing/bin`, unless the
   script needs the real Docker. `runBashScript` stands in for those five tools, and the script sees
   only the commands and variables the test names.
-- Hand a call to the real tool only for a loopback destination, through
-  [`createStubLoopbackSsh`](../../../scripts/src/test-utils/create-stub-loopback-ssh.ts), or
-  [`createStubLoopbackDocker`](../../../scripts/src/test-utils/create-stub-loopback-docker.ts) for a
-  missing Docker daemon.
+- Hand a call to the real `ssh` only for a loopback destination, through
+  [`createStubLoopbackSsh`](../../../scripts/src/test-utils/create-stub-loopback-ssh.ts). Hand a call
+  to the real `docker` only for a socket in the test's own folder, through
+  [`createStubLoopbackDocker`](../../../scripts/src/test-utils/create-stub-loopback-docker.ts).
 - Produce a failure from real state on loopback when real state can produce it, such as a dead port
   (`127.0.0.1:1`) or a missing socket.
 - Run a script that a file mode should refuse through
@@ -153,7 +153,7 @@ only `wait-for.sh` into the checks.
   Never skip a Docker test.
 - Run a test that uses the atc gateway's images under
   [`with-fixture-images.sh`](../../../scripts/src/test-utils/shell/with-fixture-images.sh), which builds
-  them once for every file it runs.
+  them once and shares them between the files it runs.
 - Put `$FIXTURE_RUN` or [`createRunID`](../../../scripts/src/test-utils/create-run-id.ts) in every container
   and volume name, so two runs on one Docker daemon never share a name.
 - Register each container, volume and network with
