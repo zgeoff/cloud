@@ -146,7 +146,7 @@ slow-tests:
       - package.json
       - scripts/gen-sdk.sh
       - scripts/check-sdk.sh
-      - scripts/install-pulumi-cli.sh
+      - scripts/install-pulumi-cli.ts
 
   # Builds and tests the images that ship, and keeps them for the store job.
   images: always

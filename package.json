@@ -108,7 +108,7 @@
     "ci:set-release-bot-identity": "bun scripts/release/run-set-release-bot-identity.ts",
     "ci:bump-releases": "bun scripts/release/run-release-bumps.ts",
     "ci:decide-release-bump-merge": "bun scripts/release/run-release-bump-merge.ts",
-    "ci:install-pulumi-cli": "bash scripts/install-pulumi-cli.sh",
+    "ci:install-pulumi-cli": "bun scripts/install-pulumi-cli.ts",
     "ci:load-docker-compose": "docker compose version",
     "ci:publish-gateway-image": "bun scripts/publish-image.ts gateway",
     "ci:publish-gateway-backup-image": "bun scripts/publish-image.ts gateway-backup",
