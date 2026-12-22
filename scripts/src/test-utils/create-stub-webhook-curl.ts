@@ -9,9 +9,9 @@ export interface StubWebhookCurlOptions {
   readonly errorStatus?: number;
 }
 
-// Stands in for curl as the alert scripts post to a Discord webhook. The URL is in a --config file
-// that only the script's own process can open, so `curl` reads it and hands the call to
-// `webhook-curl`, whose log holds the file's text in place of its path, and the posted body.
+// Stands in for the alert scripts' curl, whose --config file only the script's own process can open:
+// `curl` hands its text to `webhook-curl`, which logs it with the posted body. A call of any other
+// shape reaches the log behind `refused`, and exits 97.
 export function createStubWebhookCurl(
   directory: string,
   options: StubWebhookCurlOptions = {},
@@ -26,7 +26,8 @@ export function createStubWebhookCurl(
         };
 
   const recorder = createStubBin(directory, 'webhook-curl', {
-    answers: [{ args: [], ...failure }],
+    // a refused call starts with `refused`, so it matches no answer and exits 97
+    answers: [{ args: ['-fsS', '--config'], ...failure }],
     recordStdin: true,
   });
 
@@ -37,7 +38,14 @@ export function createStubWebhookCurl(
     [
       '#!/bin/bash',
       'args=("$@")',
-      '[ "$2" != --config ] || args[2]="$(/bin/cat "$3")"',
+      `shape='-fsS --config -H Content-Type: application/json --data @-'`,
+      'if [ "$#" = 7 ] && [ "$1 $2 $4 $5 $6 $7" = "$shape" ]; then',
+      '  url="$(/bin/cat "$3")"',
+      '  args[2]="$url"',
+      String.raw`  [[ "$url" =~ ^url\ =\ \"https://[^\"]*\"$ ]] || args=(refused "$@")`,
+      'else',
+      '  args=(refused "$@")',
+      'fi',
       `exec ${toShellArg(recorder.path)} "\${args[@]}"`,
       '',
     ].join('\n'),

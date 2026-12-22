@@ -9,7 +9,10 @@ async function setupTest() {
   const temp = createTempDir('create-stub-webhook-curl-');
   const script = join(temp.path, 'run.sh');
 
-  await writeFile(script, `echo '{}' | curl -fsS --config <(echo 'url = "https://x"') --data @-\n`);
+  await writeFile(
+    script,
+    `echo '{}' | curl -fsS --config <(echo 'url = "https://x"') -H 'Content-Type: application/json' --data @-\n`,
+  );
 
   return {
     tempDirectory: temp.path,
@@ -31,7 +34,18 @@ test('it records the config text and the body of a post it takes', async () => {
   expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 
   expect(curl.readCalls().map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
-    { argv: ['-fsS', '--config', 'url = "https://x"', '--data', '@-'], stdin: '{}\n' },
+    {
+      argv: [
+        '-fsS',
+        '--config',
+        'url = "https://x"',
+        '-H',
+        'Content-Type: application/json',
+        '--data',
+        '@-',
+      ],
+      stdin: '{}\n',
+    },
   ]);
 });
 
@@ -47,4 +61,24 @@ test('it fails as curl does for an http error answer', async () => {
     stdout: '',
     stderr: 'curl: (22) The requested URL returned error: 404\n',
   });
+});
+
+test('it refuses a call that no alert script makes, and logs it', async () => {
+  const ctx = await setupTest();
+
+  const curl = createStubWebhookCurl(ctx.stubDirectory);
+
+  await writeFile(ctx.script, 'curl --cloud-review-invalid-option\n');
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({
+    exitCode: 97,
+    stdout: '',
+    stderr: 'unexpected: webhook-curl refused --cloud-review-invalid-option\n',
+  });
+
+  expect(curl.readCalls().map((call) => call.argv)).toStrictEqual([
+    ['refused', '--cloud-review-invalid-option'],
+  ]);
 });
