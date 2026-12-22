@@ -1,7 +1,8 @@
 // with-fixture-images.sh itself, so this runs outside it; the first two cases build the images.
 import { expect, test } from 'bun:test';
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
 import { z } from 'zod';
@@ -160,34 +161,34 @@ test('it reports a failed build with its log and runs nothing', async () => {
   expect(entries).not.toContain('ran');
 });
 
-// the gh stand-in answers only a call that carries all three opt-outs, and the case passes none,
-// so a match shows the helper's own; its answer is gh's for a missing release, which
-// start-stub-github-api.test.ts pins against the real gh
+// the case passes none of the three opt-outs, so the ones gh receives are the helper's own; the
+// stand-in's answer is gh's for a missing release, which start-stub-github-api.test.ts pins against
+// the real gh
 test('it runs the release fetch with ghs telemetry and update check off', async () => {
   const ctx = await setupTest();
 
   const bin = join(ctx.tree, 'bin');
-  const calls = join(ctx.tree, 'calls');
-  const responses = join(ctx.tree, 'gh-responses');
 
-  await mkdir(bin);
+  const gh = createStubBin(bin, 'gh', {
+    answers: [{ args: ['release', 'download'], stderr: 'release not found\n', exitCode: 1 }],
+    recordEnv: ['GH_TELEMETRY', 'DO_NOT_TRACK', 'GH_NO_UPDATE_NOTIFIER'],
+  });
 
-  await runChecked([
-    'bash',
-    '-c',
-    'source "$1"; create_stub_gh "$2" "$3" "$4"',
-    '_',
-    join(import.meta.dir, 'create-stub-gh.sh'),
-    bin,
-    calls,
-    responses,
-  ]);
+  const result = await run(ctx.command(`PATH=${bin}:/usr/bin:/bin`));
 
-  await writeFile(
-    responses,
-    `${JSON.stringify({
+  expect(result).toStrictEqual({ exitCode: 1, stdout: ctx.failedBuild, stderr: '' });
+
+  // the fetch downloads into its own mktemp directory under TMPDIR, so that path is masked
+  const workDirectory = new RegExp(`^${join(ctx.tree, 'tmp')}/tmp\\.[A-Za-z0-9]+$`, 'u');
+
+  const calls = gh.readCalls().map((call) => ({
+    argv: call.argv.map((arg) => arg.replace(workDirectory, 'WORK')),
+    env: call.env,
+  }));
+
+  expect(calls).toStrictEqual([
+    {
       argv: [
-        'gh',
         'release',
         'download',
         ctx.release,
@@ -198,28 +199,11 @@ test('it runs the release fetch with ghs telemetry and update check off', async 
         '-p',
         'SHA256SUMS',
         '-D',
-        null,
+        'WORK',
       ],
       env: { GH_TELEMETRY: '0', DO_NOT_TRACK: '1', GH_NO_UPDATE_NOTIFIER: '1' },
-      stderr: 'release not found\n',
-      exit: 1,
-    })}\n`,
-  );
-
-  const result = await run(ctx.command(`PATH=${bin}:/usr/bin:/bin`));
-
-  expect(result).toStrictEqual({ exitCode: 1, stdout: ctx.failedBuild, stderr: '' });
-
-  // the fetch downloads into its own mktemp directory under TMPDIR, so that path is masked
-  const log = await Bun.file(calls).text();
-
-  const temporary = join(ctx.tree, 'tmp');
-
-  const workDirectory = new RegExp(`${temporary}/tmp\\.[A-Za-z0-9]+`, 'gu');
-
-  expect(log.replaceAll(workDirectory, 'WORK')).toBe(
-    `["gh","release","download","${ctx.release}","-R","zgeoff/atc","-p","atc-gateway-linux-x64","-p","SHA256SUMS","-D","WORK"]\n`,
-  );
+    },
+  ]);
 
   const entries = await readdir(ctx.tree);
 
