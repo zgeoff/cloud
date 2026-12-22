@@ -16,11 +16,11 @@ async function setupTest() {
 test('it returns the image a section pins', async () => {
   const ctx = await setupTest();
 
-  expect(readStackImage(ctx.path, 'case:app', 'image')).resolves.toBe('app:1@sha256:aa');
+  await expect(readStackImage(ctx.path, 'case:app', 'image')).resolves.toBe('app:1@sha256:aa');
 });
 
 test('it fails on a section the file lacks', async () => {
   const ctx = await setupTest();
 
-  expect(readStackImage(ctx.path, 'case:other', 'image')).rejects.toThrow();
+  await expect(readStackImage(ctx.path, 'case:other', 'image')).rejects.toThrow();
 });

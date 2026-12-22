@@ -156,10 +156,7 @@ test('it backs up the rows in a live writers wal', async () => {
   sleep 60
 } | sqlite3 /state/files.db > /dev/null &
 writer=$!
-i=0
-until [ "$(sqlite3 /state/files.db 'SELECT count(*) FROM uploads' 2> /dev/null)" = 1 ]; do
-  i=$((i + 1)); [ "$i" -lt 100 ] || exit 1; sleep 0.1
-done
+timeout 10 sh -c 'until [ "$(sqlite3 /state/files.db "SELECT count(*) FROM uploads" 2> /dev/null)" = 1 ]; do :; done' || exit 1
 [ -s /state/files.db-wal ] && echo "wal before: present"
 /bin/sh /opt/files-backup/backup.sh backup > /dev/null
 kill "$writer"

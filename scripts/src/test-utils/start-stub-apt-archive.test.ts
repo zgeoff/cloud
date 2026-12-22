@@ -61,7 +61,7 @@ test('it serves a file under its root and records the get with the host name', a
 
   expect(result.stdout).toBe('Suite: noble\n 200');
 
-  expect(readFile(join(ctx.directory, 'requests'), 'utf8')).resolves.toBe(
+  await expect(readFile(join(ctx.directory, 'requests'), 'utf8')).resolves.toBe(
     '200 archive.ubuntu.com /ubuntu/dists/noble/Release\n',
   );
 
@@ -77,7 +77,7 @@ test('it answers 404 for a path it does not hold', async () => {
 
   expect(result.stdout).toBe(' 404');
 
-  expect(readFile(join(ctx.directory, 'requests'), 'utf8')).resolves.toBe(
+  await expect(readFile(join(ctx.directory, 'requests'), 'utf8')).resolves.toBe(
     '404 127.0.0.1 /ubuntu/dists/noble/InRelease\n',
   );
 });
@@ -92,7 +92,7 @@ test('it answers 404 for a path that climbs out of its root', async () => {
 
   expect(result.stdout).toBe(' 404');
 
-  expect(readFile(join(ctx.directory, 'requests'), 'utf8')).resolves.toBe(
+  await expect(readFile(join(ctx.directory, 'requests'), 'utf8')).resolves.toBe(
     '404 127.0.0.1 /../outside\n',
   );
 });
@@ -111,7 +111,7 @@ test('it answers a fault s status for its count of gets then the file', async ()
 
   expect([first.stdout, second.stdout, third.stdout]).toStrictEqual([' 503', ' 503', 'deb\n 200']);
 
-  expect(readFile(join(ctx.directory, 'requests'), 'utf8')).resolves.toBe(
+  await expect(readFile(join(ctx.directory, 'requests'), 'utf8')).resolves.toBe(
     '503 127.0.0.1 /pool/stub.deb\n503 127.0.0.1 /pool/stub.deb\n200 127.0.0.1 /pool/stub.deb\n',
   );
 });
@@ -129,7 +129,7 @@ test('it answers a fault s status for every get with all', async () => {
 
   expect([first.stdout, second.stdout]).toStrictEqual([' 502', ' 502']);
 
-  expect(readFile(join(ctx.directory, 'requests'), 'utf8')).resolves.toBe(
+  await expect(readFile(join(ctx.directory, 'requests'), 'utf8')).resolves.toBe(
     '502 127.0.0.1 /pool/stub.deb\n502 127.0.0.1 /pool/stub.deb\n',
   );
 });
@@ -141,7 +141,7 @@ test('it refuses another method and records it as unexpected', async () => {
 
   expect(result.stdout).toBe('stub-apt-archive: unexpected POST /ubuntu/dists/noble/Release 500');
 
-  expect(readFile(join(ctx.directory, 'unexpected'), 'utf8')).resolves.toBe(
+  await expect(readFile(join(ctx.directory, 'unexpected'), 'utf8')).resolves.toBe(
     'POST /ubuntu/dists/noble/Release\n',
   );
 

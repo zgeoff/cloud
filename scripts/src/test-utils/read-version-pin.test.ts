@@ -16,13 +16,13 @@ async function setupTest() {
 test('it returns the value of a pin', async () => {
   const ctx = await setupTest();
 
-  expect(readVersionPin(ctx.path, 'RESTIC_IMAGE')).resolves.toBe('restic:1@sha256:bb');
+  await expect(readVersionPin(ctx.path, 'RESTIC_IMAGE')).resolves.toBe('restic:1@sha256:bb');
 });
 
 test('it fails on a pin the file lacks', async () => {
   const ctx = await setupTest();
 
-  expect(readVersionPin(ctx.path, 'ATC_RELEASE')).rejects.toThrow(
+  await expect(readVersionPin(ctx.path, 'ATC_RELEASE')).rejects.toThrow(
     `${ctx.path} holds no ATC_RELEASE`,
   );
 });

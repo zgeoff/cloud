@@ -39,8 +39,8 @@ test('it runs the race script once before the first restore then hands each call
     { exitCode: 0, stdout: 'restore latest --tag set-3\n', stderr: '' },
   ]);
 
-  expect(readFile(ctx.races, 'utf8')).resolves.toBe('raced\n');
-  expect(readFile(join(ctx.state, 'log'), 'utf8')).resolves.toBe('["restic-raced"]\n');
+  await expect(readFile(ctx.races, 'utf8')).resolves.toBe('raced\n');
+  await expect(readFile(join(ctx.state, 'log'), 'utf8')).resolves.toBe('["restic-raced"]\n');
 });
 
 test('it passes a failed race scripts status through and runs no restic', async () => {

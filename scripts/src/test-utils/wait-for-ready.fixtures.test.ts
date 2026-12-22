@@ -3,6 +3,7 @@
 import { expect, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { toSettledResult } from '@zgeoff/std';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createRunID } from './create-run-id.ts';
 import { readRequiredEnv } from './read-required-env.ts';
@@ -118,11 +119,10 @@ test('it fails wait for ready with the containers logs when readyz never answers
     'echo a log line on stdout; echo a log line on stderr >&2; exec sleep 300',
   ]);
 
-  const failure = await waitForReady(ctx.name, { ...ctx.wait, timeoutMs: 1000 }).then(
-    () => 'no failure',
-    String,
-  );
+  const settled = await toSettledResult(waitForReady(ctx.name, { ...ctx.wait, timeoutMs: 1000 }));
 
+  // the two streams' lines come in either order
+  const failure = 'reason' in settled ? String(settled.reason) : 'no failure';
   const [first, ...rest] = failure.trimEnd().split('\n');
 
   expect([first, ...rest.toSorted()]).toStrictEqual([
@@ -156,11 +156,10 @@ test('it fails wait for ready with the containers logs as soon as the container 
 
   await runChecked(['docker', 'wait', ctx.name]);
 
-  const failure = await waitForReady(ctx.name, { ...ctx.wait, timeoutMs: 30_000 }).then(
-    () => 'no failure',
-    String,
-  );
+  const settled = await toSettledResult(waitForReady(ctx.name, { ...ctx.wait, timeoutMs: 30_000 }));
 
+  // the two streams' lines come in either order
+  const failure = 'reason' in settled ? String(settled.reason) : 'no failure';
   const [first, ...rest] = failure.trimEnd().split('\n');
 
   expect([first, ...rest.toSorted()]).toStrictEqual([

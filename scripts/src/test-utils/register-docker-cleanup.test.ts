@@ -27,7 +27,7 @@ test('it removes the containers then the volumes and the networks', async () => 
   ]);
 });
 
-test('it fails on a removal that fails and still removes the rest', () => {
+test('it fails on a removal that fails and still removes the rest', async () => {
   const temp = createTempDir('register-docker-cleanup-');
   const bin = join(temp.path, 'bin');
 
@@ -43,7 +43,7 @@ test('it fails on a removal that fails and still removes the rest', () => {
   });
 
   // the early run holds the failure, so the after-test run skips this cleanup
-  expect(removeResources()).rejects.toThrow(
+  await expect(removeResources()).rejects.toThrow(
     'docker cleanup failed:\ndocker rm -f case-job exited 1: daemon is gone\n',
   );
 
