@@ -14,7 +14,7 @@ import { registerDockerCleanup } from '../src/test-utils/register-docker-cleanup
 import { runChecked } from '../src/test-utils/run-checked.ts';
 
 // one container with no network, where the three archive hosts resolve to a stand-in on its own
-// loopback, the clock stand-in records each wait, and apt allows the unsigned suites. Docker's
+// loopback, the sleep stand-in records each wait, and apt allows the unsigned suites. Docker's
 // source, which the container cannot reach, goes.
 async function setupTest() {
   const image = readRequiredEnv('AGENT_IMAGE', 'bun run test:agent-image');
@@ -74,8 +74,9 @@ async function setupTest() {
     'bash',
     '-c',
     `set -e
-    source /repo/scripts/src/test-utils/shell/create-stub-clock.sh
-    mkdir /run/clock && create_stub_clock /run/clock
+    mkdir /run/clock
+    printf "%s\\n" "#!/bin/sh" "echo \\"\\$1\\" >> /run/clock/pauses" > /run/clock/sleep
+    chmod +x /run/clock/sleep
     rm /etc/apt/sources.list.d/docker.list
     mkdir /run/stub && ln -s /case/archive /run/stub/root && ln -s /case/faults /run/stub/faults
     printf "%s\\n" "Acquire::AllowInsecureRepositories \\"true\\";" \\
