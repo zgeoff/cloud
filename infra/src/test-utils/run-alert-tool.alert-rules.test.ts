@@ -81,7 +81,7 @@ test('it returns 1 and names the missing folder, whatever promtool the PATH hold
   const path = join(ctx.tempDirectory, 'path');
 
   createStubBin(path, 'promtool', { answers: [{ args: [], stdout: 'stub promtool\n' }] });
-  updateEnv('PATH', `${path}:${Bun.which('sh') ?? ''}`);
+  updateEnv('PATH', path);
   updateEnv('ALERT_TOOLS_DIR', join(ctx.tempDirectory, 'absent'));
 
   const result = await runAlertTool({

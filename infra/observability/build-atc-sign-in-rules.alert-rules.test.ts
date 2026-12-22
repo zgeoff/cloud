@@ -7,7 +7,7 @@ import { buildATCSignInRules } from './build-atc-sign-in-rules.ts';
 
 // promtool tests the rules against series shaped like the counters of the Alloy pipeline that
 // build-atc-security-pipeline.ts builds. That pipeline and the alerts' route don't run here: its own
-// test pins the config, and alertmanager-routes.alert-rules.test.ts tests the route with amtool.
+// test pins the config, and build-alertmanager-values.alert-rules.test.ts tests the route with amtool.
 async function setupTest() {
   const temp = createTempDir('atc-sign-in-alerts-');
   const config = join(temp.path, 'config');
