@@ -10,9 +10,7 @@
 # webhook that refuses it fails the run with curl's exit status.
 #
 # With ALERT_KIND=host-switch it posts the switch-host job's alert instead: "The host switch is held
-# for a manual switch: <run>" when OUTCOME is held, else "The host switch failed: <run>". With
-# ALERT_KIND=host-behind it posts "The prod apply is held until the host is switched: <run>", for a
-# release job whose apply waits on a host switch that did not happen.
+# for a manual switch: <run>" when OUTCOME is held, else "The host switch failed: <run>".
 #
 # It reads OUTCOME (the apply job's outcome, empty when that job never reached it), CHECK_RESULT
 # (the check job's result, which runs only after an apply job that applied and passed) and RUN_URL
@@ -30,9 +28,7 @@ if [ "$#" -gt 1 ] || { [ "$#" = 1 ] && [ -z "$1" ]; }; then
 fi
 : "${RUN_URL:?}"
 
-if [ "${ALERT_KIND:-}" = host-behind ]; then
-  what="The prod apply is held until the host is switched"
-elif [ "${ALERT_KIND:-}" = host-switch ]; then
+if [ "${ALERT_KIND:-}" = host-switch ]; then
   if [ "${OUTCOME:-}" = held ]; then
     what="The host switch is held for a manual switch"
   else

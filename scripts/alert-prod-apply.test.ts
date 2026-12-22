@@ -379,54 +379,6 @@ test('it fails and posts nothing when DISCORD_WEBHOOK_URL is empty and no env fi
   expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
 });
 
-test('it posts that the apply is held until the host is switched when the host is behind', async () => {
-  const ctx = setupTest();
-
-  await writeFile(ctx.envFile, 'ALERT_WEBHOOK_URL=op://cloud-deploy/alert-webhook/credential\n');
-
-  createStubBin(ctx.stubDirectory, 'op', {
-    answers: [
-      {
-        args: ['read', '--no-newline', 'op://cloud-deploy/alert-webhook/credential'],
-        stdout: 'https://discord.example/api/webhooks/1/secret',
-      },
-    ],
-  });
-
-  createStubWebhookCurl(ctx.stubDirectory);
-
-  const result = await runBashScript({
-    ...ctx,
-    args: [ctx.envFile],
-    env: {
-      OP_SERVICE_ACCOUNT_TOKEN: 'ops_stub',
-      ALERT_KIND: 'host-behind',
-      OUTCOME: 'held',
-      RUN_URL: 'https://github.com/zgeoff/cloud/actions/runs/7',
-    },
-  });
-
-  expect(result).toStrictEqual({
-    exitCode: 0,
-    stdout: '::add-mask::https://discord.example/api/webhooks/1/secret\n',
-    stderr: '',
-  });
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({
-      argv: [call.name, call.argv].flat(),
-      stdin: call.stdin,
-    })),
-  ).toStrictEqual([
-    { argv: ctx.opRead, stdin: '' },
-    {
-      argv: ctx.post('https://discord.example/api/webhooks/1/secret'),
-      stdin:
-        '{\n  "content": "The prod apply is held until the host is switched: https://github.com/zgeoff/cloud/actions/runs/7"\n}\n',
-    },
-  ]);
-});
-
 test('it fails with curls status when the webhook refuses the post', async () => {
   const ctx = setupTest();
 
@@ -590,7 +542,7 @@ test('it fails before op runs without the run url', async () => {
   expect(result).toStrictEqual({
     exitCode: 1,
     stdout: '',
-    stderr: `${ctx.script}: line 31: RUN_URL: parameter null or not set\n`,
+    stderr: `${ctx.script}: line 29: RUN_URL: parameter null or not set\n`,
   });
 
   expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);

@@ -32,15 +32,6 @@ teardown() {
   refute_stderr
 }
 
-@test "it fails a run whose apply waits on a host switch and names the switch runbook" {
-  run -1 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" \
-    OUTCOME= HOST_HELD=true REVISION=2222222222222222222222222222222222222222 \
-    bash "$script"
-
-  assert_output '::error::Revision 2222222222222222222222222222222222222222 is held until the host is switched, so prod is behind main. Follow docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch.'
-  refute_stderr
-}
-
 @test "it passes a run that applied" {
   run -0 --separate-stderr env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" \
     OUTCOME=apply REVISION=2222222222222222222222222222222222222222 \
