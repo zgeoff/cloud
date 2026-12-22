@@ -61,11 +61,14 @@ To test NixOS on a pushed branch before merging, run
 
 6. Activation can restart services. The switch gives no warning before it stops or restarts k3s, and
    nixie can stay down for minutes after a k3s restart. Stopping guests discards their running state
-   and keeps their disks. For a huge page pool change that needs guest stops, run
-   `bash scripts/stop-ordinary-page-imps.sh --plan root@geoffcloud`. Get the owner's approval for
-   the listed stop order, if any, before using `--stop-ordinary-page-imps`. If an image builder
-   blocks the plan, wait for the build to finish. If stopping guests fails partway, review a fresh
-   plan before resuming. When the change grows the pool, go to
+   and keeps their disks. For a huge page pool change, run
+   `bash scripts/stop-ordinary-page-imps.sh --plan root@geoffcloud`. Leave the guests that it lists
+   as sleeping: they hold no memory, and no check of the switch looks at them. When it lists a
+   running guest, get the owner's approval for the whole stop order before using
+   `--stop-ordinary-page-imps`, because the flag stops the sleeping guests too. To spare those, stop
+   each running guest with `bun run ops:host -- 'podman exec imp-host impz stop <name>'`, and leave
+   out the flag. If an image builder blocks the plan, wait for the build to finish. If stopping
+   guests fails partway, review a fresh plan before resuming. When the change grows the pool, go to
    [Grow the huge page pool](#grow-the-huge-page-pool) before step 7.
 
 7. Wait for any running `switch-host` job to end, because the activation takes the host's switch
@@ -82,8 +85,8 @@ A host that has run for weeks holds few free blocks of 2 MiB, so a switch that g
 come up short and roll back. Reboot first, then switch while memory is still free. The reboot starts
 the system the host already runs, so `deployed/host` and the host's record stay right.
 
-1. Do steps 1 to 6 of [Prepare and switch](#prepare-and-switch). Get the owner's approval for the
-   reboot and for stopping the guests.
+1. Do steps 1 to 5 of [Prepare and switch](#prepare-and-switch). Get the owner's approval for the
+   reboot. It puts running guests to sleep.
 2. From a clean `main`, run `bun run ops:switch-host -- --build-only`, so the switch after the
    reboot finds the build in its cache. Expect `built /nix/store/…`.
 3. The reboot ends every process on the host. Check that `/nix/var/nix/profiles/system` and
@@ -107,8 +110,9 @@ the system the host already runs, so `deployed/host` and the host's record stay 
    Expect at least the pages the change adds to `vm.nr_hugepages`. When the count is lower, run
    `bun run ops:host -- 'echo 1 > /proc/sys/vm/compact_memory'` and count again.
 
-6. Do step 7 of [Prepare and switch](#prepare-and-switch) with `--stop-ordinary-page-imps`. Expect
-   `reserved its whole hugetlb pool` with the new page count, and `deployed/host` to move.
+6. Do step 6 of [Prepare and switch](#prepare-and-switch) now, because a guest can wake after the
+   reboot, then step 7. Expect `reserved its whole hugetlb pool` with the new page count, and
+   `deployed/host` to move.
 
 ## Recover a failed switch
 

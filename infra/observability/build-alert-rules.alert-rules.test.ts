@@ -323,7 +323,7 @@ test.each([
 });
 
 // NodeMemoryHighUtilization reads node-exporter's memory gauges, here of a 32 GiB host whose pool of
-// 7680 pages takes 15 GiB. The chart's rule reads both cases as over 90% used.
+// 7168 pages takes 14 GiB. The chart's rule reads both cases as over 90% used.
 
 test.each([
   {
@@ -338,7 +338,7 @@ test.each([
       {
         exp_labels: { severity: 'warning', job: 'node-exporter', instance: 'stu-test:9100' },
         exp_annotations: {
-          summary: 'geoffcloud uses 94.12% of its memory outside the huge page pool.',
+          summary: 'geoffcloud uses 94.44% of its memory outside the huge page pool.',
         },
       },
     ],
@@ -361,7 +361,7 @@ test.each([
           input_series: [
             { series: `node_memory_MemAvailable_bytes{${host}}`, values: row.available },
             { series: `node_memory_MemTotal_bytes{${host}}`, values: '34359738368x40' },
-            { series: `node_memory_HugePages_Total{${host}}`, values: '7680x40' },
+            { series: `node_memory_HugePages_Total{${host}}`, values: '7168x40' },
             { series: `node_memory_Hugepagesize_bytes{${host}}`, values: '2097152x40' },
           ],
           alert_rule_test: [

@@ -180,7 +180,7 @@ const majorPageFaultsRule: AlertRule = {
   },
 };
 
-// The chart's rule counts the reserved huge page pool as used memory, about half of the host, so it
+// The chart's rule counts the reserved huge page pool as used memory, nearly half of the host, so it
 // fires while the memory that the cluster and the host run in has room. This one leaves the pool out.
 const memoryHighUtilizationRule: AlertRule = {
   alert: 'NodeMemoryHighUtilization',

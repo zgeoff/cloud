@@ -285,9 +285,9 @@ in
       pool = "tank";
       arcMaxMiB = 3206;
     };
-    # the pool's 15360 MiB below, plus 3072 MiB on ordinary pages for an elastic imp that finds the
+    # the pool's 14336 MiB below, plus 3072 MiB on ordinary pages for an elastic imp that finds the
     # pool full: impd refuses an imp off the pool whose maximum is larger than that share
-    ramBudgetMiB = 18432;
+    ramBudgetMiB = 17408;
     hostFirewall = "none";
     tailscaleAuthKeyFile = "/var/lib/imp-host/secrets/tailscale-authkey";
     environmentFile = "/var/lib/imp-host/secrets/imp-host.env";
@@ -345,7 +345,7 @@ in
     # the budget kept for nixie's sandboxes, which serve people waiting on a turn: the most nixie
     # has run at once is 6, a conversation (512 MiB) and five of at most 512 MiB each. impd keeps
     # it in the whole budget and in the pool, where every other imp shares the pool's other
-    # 12288 MiB
+    # 11264 MiB
     settings.IMP_PRIORITY_RAM_MIB = 3072;
     settings.IMP_PRIORITY_IMPS = "nixie-*";
     # none of it kept in the ordinary-page budget: nixie's sandboxes run on the pool, and a kept
@@ -374,17 +374,17 @@ in
     };
   };
 
-  # the pool of 2 MiB pages that impd's huge pages run on: 15360 MiB, 3072 MiB of it kept for
+  # the pool of 2 MiB pages that impd's huge pages run on: 14336 MiB, 3072 MiB of it kept for
   # nixie's sandboxes, set apart from ramBudgetMiB. With every imp asleep and the ZFS ARC at its cap,
-  # the host has about 20300 MiB for imps, so the budget of 18432 MiB leaves about 1900 MiB for the
-  # cluster to grow into. The 12288 MiB past nixie's share hold 12 agent imps of 1024 MiB when none
-  # has grown, or 6 when 3 of them have grown to 3072 MiB. The build of a boot template for a fixed
-  # imp takes the imp's size from the same 12288 MiB until it ends. systemd-sysctl reserves the pool
+  # the host has about 20300 MiB for imps, so the budget of 17408 MiB leaves about 2900 MiB for the
+  # cluster to grow into. The 11264 MiB past nixie's share hold 11 agent imps of 1024 MiB when none
+  # has grown, or 5 when 3 of them have grown to 3072 MiB. The build of a boot template for a fixed
+  # imp takes the imp's size from the same 11264 MiB until it ends. systemd-sysctl reserves the pool
   # early in boot, before memory fragments. An activation that grows the pool gets only the pages the
   # kernel finds free and contiguous (docs/runbooks/host-switches.md#grow-the-huge-page-pool). No
   # page is made on demand past the pool, because Firecracker maps the pool without a reservation and
   # a page the kernel cannot make kills the guest
-  boot.kernel.sysctl."vm.nr_hugepages" = 7680;
+  boot.kernel.sysctl."vm.nr_hugepages" = 7168;
 
   # the kernel's default read-ahead on the root disk and on k3s's zvol, in place of the 8 MiB the
   # kernel derives for vda and the 64 MiB it derives for the zvol, at which Alloy's journal reads
