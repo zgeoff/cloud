@@ -26,7 +26,7 @@ test('it posts to a webhook on loopback and records the config text', async () =
 
   await writeFile(
     ctx.script,
-    `echo '{}' | curl -fsS --config <(echo 'url = "${webhook.url}/hook"') -H 'Content-Type: application/json' --data @-\n`,
+    `echo 'url = "${webhook.url}/hook"' | curl -fsS --config - -H 'Content-Type: application/json' --data '{}'\n`,
   );
 
   const result = await runBashScript(ctx);
@@ -41,7 +41,7 @@ test('it posts to a webhook on loopback and records the config text', async () =
       '-H',
       'Content-Type: application/json',
       '--data',
-      '@-',
+      '{}',
     ],
   ]);
 
@@ -59,7 +59,7 @@ test.each(['https://example.invalid/hook', 'http://127.0.0.1:80@example.invalid/
 
     await writeFile(
       ctx.script,
-      `curl -fsS --config <(echo 'url = "${url}"') -H 'Content-Type: application/json' --data @-\n`,
+      `echo 'url = "${url}"' | curl -fsS --config - -H 'Content-Type: application/json' --data '{}'\n`,
     );
 
     const result = await runBashScript(ctx);
@@ -67,7 +67,7 @@ test.each(['https://example.invalid/hook', 'http://127.0.0.1:80@example.invalid/
     expect(result).toStrictEqual({
       exitCode: 97,
       stdout: '',
-      stderr: `unexpected: curl -fsS --config url = "${url}" -H Content-Type: application/json --data @-\n`,
+      stderr: `unexpected: curl -fsS --config url = "${url}" -H Content-Type: application/json --data {}\n`,
     });
 
     expect(curl.readCalls().map((call) => call.argv)).toStrictEqual([
@@ -78,7 +78,7 @@ test.each(['https://example.invalid/hook', 'http://127.0.0.1:80@example.invalid/
         '-H',
         'Content-Type: application/json',
         '--data',
-        '@-',
+        '{}',
       ],
     ]);
   },
@@ -111,7 +111,7 @@ test('it refuses a call whose arguments join to the same text but split elsewher
   // real curl would read application/json as a second URL
   await writeFile(
     ctx.script,
-    `curl -fsS --config <(echo 'url = "http://127.0.0.1:1/hook"') '-H Content-Type:' application/json --data @-\n`,
+    `echo 'url = "http://127.0.0.1:1/hook"' | curl -fsS --config - '-H Content-Type:' application/json --data '{}'\n`,
   );
 
   const result = await runBashScript(ctx);

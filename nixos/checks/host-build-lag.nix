@@ -379,7 +379,7 @@ let
           status = "ahead";
           files = [
             { filename = "docs/runbooks/prod-apply.md"; }
-            { filename = "scripts/check-scheduled-drift.sh"; }
+            { filename = "scripts/check-scheduled-drift.ts"; }
           ];
         }}
         mkdir -p store/aaaa-nixos-system-geoffcloud

@@ -7,7 +7,7 @@
 # - The system lags when the host's $CURRENT_SYSTEM resolves to a store path that no line of
 #   $STATE_DIR/switches names, or when that line's commit is older than the green one and a file
 #   the system is built from (nixos/ outside its checks, packages/topology/, packages/preview/,
-#   and the drift check's provider/, infra/Pulumi.yaml and four scripts) changed between the two,
+#   and the drift check's provider/, infra/Pulumi.yaml and scripts) changed between the two,
 #   or when GitHub no longer holds that commit. The drift check reads only the encryption salt of
 #   infra/Pulumi.prod.yaml, so a change to the stack's config is no system change.
 #   scripts/switch-geoffcloud.sh appends "<commit> <store path>" to that
@@ -56,7 +56,7 @@ else
         if .status == "behind" or .status == "identical" then 0
         elif (.files | length) >= 300 then 1
         elif any(.files[] | .filename, (.previous_filename // empty);
-          test("^(nixos/|packages/topology/|packages/preview/|provider/|infra/Pulumi\\.yaml$|scripts/(run-host-drift-check|check-scheduled-drift|retry-transient-pulumi|alert-scheduled-drift)\\.sh$)")
+          test("^(nixos/|packages/topology/|packages/preview/|provider/|infra/Pulumi\\.yaml$|scripts/(run-host-drift-check|check-scheduled-drift|retry-transient-pulumi|alert-scheduled-drift|hold-prod-lock|hold-host-prod-lock|run-streamed-process|run-process|build-missing-program-result|get-exit-code|exit-error|with-exit-code|find-json-field|format-error|system-clock)\\.ts$)")
           and (test("^nixos/checks/") | not)) then 1
         else 0 end' "$comparison")
       ;;

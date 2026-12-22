@@ -1,45 +1,69 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { lstatSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { previewAndGuardProd } from './preview-and-guard-prod.ts';
+import type { StubAnswer } from './src/test-utils/build-stub-runner.ts';
+import { buildStubStreamedRunner } from './src/test-utils/build-stub-streamed-runner.ts';
 
 async function setupTest() {
   const temp = createTempDir('preview-and-guard-prod-');
-  const repo = join(temp.path, 'repo');
-  const program = join(repo, 'program');
-  const runner = join(temp.path, 'runner');
-  const output = join(temp.path, 'output');
-  const summary = join(temp.path, 'summary');
+  const program = join(temp.path, 'program');
+  const runnerTemp = join(temp.path, 'runner');
+  const githubOutput = join(temp.path, 'output');
+  const githubStepSummary = join(temp.path, 'summary');
+  const answers: StubAnswer[] = [];
 
-  await mkdir(program, { recursive: true });
-  await mkdir(runner);
-  await writeFile(output, '');
-  await writeFile(summary, '');
+  await mkdir(program);
+  await mkdir(runnerTemp);
+  await writeFile(githubOutput, '');
+  await writeFile(githubStepSummary, '');
+
+  const runner = buildStubStreamedRunner(() => answers.shift());
 
   return {
-    tempDirectory: temp.path,
-    stubDirectory: join(temp.path, 'bin'),
-    script: join(import.meta.dir, 'preview-and-guard-prod.sh'),
-    commands: ['bash', 'dirname', 'mktemp', 'rm', 'tee', 'grep', 'cat'],
-    cwd: repo,
-    env: {
-      PROGRAM: program,
-      RUNNER_TEMP: runner,
-      GITHUB_OUTPUT: output,
-      GITHUB_STEP_SUMMARY: summary,
+    runnerTemp,
+    githubOutput,
+    githubStepSummary,
+
+    // what the SDK build, the preview and the guard answer, in that order
+    answers,
+    calls: runner.calls,
+    run: async (given: Readonly<{ program?: string; runnerTemp?: string }> = {}) => {
+      const printOut = mock<(text: string) => void>();
+      const printErr = mock<(text: string) => void>();
+
+      const exitCode = await previewAndGuardProd({
+        run: runner.run,
+        clock: { sleep: () => Promise.resolve() },
+        program,
+        runnerTemp,
+        githubOutput,
+        githubStepSummary,
+        retryAttempts: '',
+        retryDelay: '',
+        printOut,
+        printErr,
+        ...given,
+      });
+
+      return {
+        exitCode,
+        stdout: printOut.mock.calls.flat().join(''),
+        stderr: printErr.mock.calls.flat().join(''),
+      };
     },
 
     // the calls the script makes
-    build: { argv: ['bun', 'run', 'sdk:build'], cwd: program },
+    build: { argv: ['bun', 'run', 'sdk:build'], options: { cwd: program } },
     preview: {
       argv: ['bun', 'run', '--silent', 'preview', '--', '--refresh', '--json'],
-      cwd: program,
+      options: { cwd: program },
     },
     guard: {
-      argv: ['bun', 'run', '--silent', 'ci:check-prod-plan', join(runner, 'plan.json')],
-      cwd: repo,
+      argv: ['bun', 'run', '--silent', 'ci:check-prod-plan', join(runnerTemp, 'plan.json')],
+      options: {},
     },
   };
 }
@@ -47,22 +71,18 @@ async function setupTest() {
 test('it passes the plan with verdict apply and shows the guard s text', async () => {
   const ctx = await setupTest();
 
-  createStubBin(ctx.stubDirectory, 'bun', {
-    answers: [
-      {
-        args: ['run', 'sdk:build'],
-        stderr:
-          '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\n',
-      },
-      { args: ['run', '--silent', 'preview'], stdout: '{"steps":[{"op":"same"}]}\n' },
-      {
-        args: ['run', '--silent', 'ci:check-prod-plan'],
-        stdout: 'apply: the plan changes no tailnet policy\n',
-      },
-    ],
-  });
+  ctx.answers.push(
+    {
+      stderr:
+        '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\n',
+    },
+    { stdout: '{"steps":[{"op":"same"}]}\n' },
+    {
+      stdout: 'apply: the plan changes no tailnet policy\n',
+    },
+  );
 
-  const result = await runBashScript({ ...ctx, args: [] });
+  const result = await ctx.run();
 
   expect(result).toStrictEqual({
     exitCode: 0,
@@ -71,9 +91,9 @@ test('it passes the plan with verdict apply and shows the guard s text', async (
       '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\n',
   });
 
-  const output = await readFile(ctx.env.GITHUB_OUTPUT, 'utf8');
-  const summary = await readFile(ctx.env.GITHUB_STEP_SUMMARY, 'utf8');
-  const plan = await readFile(join(ctx.env.RUNNER_TEMP, 'plan.json'), 'utf8');
+  const output = await readFile(ctx.githubOutput, 'utf8');
+  const summary = await readFile(ctx.githubStepSummary, 'utf8');
+  const plan = await readFile(join(ctx.runnerTemp, 'plan.json'), 'utf8');
 
   expect({ output, summary, plan }).toStrictEqual({
     output: 'verdict=apply\n',
@@ -81,34 +101,29 @@ test('it passes the plan with verdict apply and shows the guard s text', async (
     plan: '{"steps":[{"op":"same"}]}\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({
-      argv: [call.name, call.argv].flat(),
-      cwd: call.cwd,
-    })),
-  ).toStrictEqual([ctx.build, ctx.preview, ctx.guard]);
+  expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
+    ctx.build,
+    ctx.preview,
+    ctx.guard,
+  ]);
 });
 
 test('it holds the plan with verdict hold when the guard exits 3', async () => {
   const ctx = await setupTest();
 
-  createStubBin(ctx.stubDirectory, 'bun', {
-    answers: [
-      {
-        args: ['run', 'sdk:build'],
-        stderr:
-          '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\n',
-      },
-      { args: ['run', '--silent', 'preview'], stdout: '{"steps":[{"op":"update"}]}\n' },
-      {
-        args: ['run', '--silent', 'ci:check-prod-plan'],
-        stdout: 'hold: update of the tailnet policy urn:a\n',
-        exitCode: 3,
-      },
-    ],
-  });
+  ctx.answers.push(
+    {
+      stderr:
+        '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\n',
+    },
+    { stdout: '{"steps":[{"op":"update"}]}\n' },
+    {
+      stdout: 'hold: update of the tailnet policy urn:a\n',
+      exitCode: 3,
+    },
+  );
 
-  const result = await runBashScript({ ...ctx, args: [] });
+  const result = await ctx.run();
 
   expect(result).toStrictEqual({
     exitCode: 0,
@@ -117,9 +132,9 @@ test('it holds the plan with verdict hold when the guard exits 3', async () => {
       '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\n',
   });
 
-  const output = await readFile(ctx.env.GITHUB_OUTPUT, 'utf8');
-  const summary = await readFile(ctx.env.GITHUB_STEP_SUMMARY, 'utf8');
-  const plan = await readFile(join(ctx.env.RUNNER_TEMP, 'plan.json'), 'utf8');
+  const output = await readFile(ctx.githubOutput, 'utf8');
+  const summary = await readFile(ctx.githubStepSummary, 'utf8');
+  const plan = await readFile(join(ctx.runnerTemp, 'plan.json'), 'utf8');
 
   expect({ output, summary, plan }).toStrictEqual({
     output: 'verdict=hold\n',
@@ -127,34 +142,29 @@ test('it holds the plan with verdict hold when the guard exits 3', async () => {
     plan: '{"steps":[{"op":"update"}]}\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({
-      argv: [call.name, call.argv].flat(),
-      cwd: call.cwd,
-    })),
-  ).toStrictEqual([ctx.build, ctx.preview, ctx.guard]);
+  expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
+    ctx.build,
+    ctx.preview,
+    ctx.guard,
+  ]);
 });
 
 test('it shows the guard s text then fails naming the preview s status when the preview fails', async () => {
   const ctx = await setupTest();
 
-  createStubBin(ctx.stubDirectory, 'bun', {
-    answers: [
-      {
-        args: ['run', 'sdk:build'],
-        stderr:
-          '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\n',
-      },
-      { args: ['run', '--silent', 'preview'], exitCode: 255 },
-      {
-        args: ['run', '--silent', 'ci:check-prod-plan'],
-        stdout: 'The plan is not JSON.\n',
-        exitCode: 1,
-      },
-    ],
-  });
+  ctx.answers.push(
+    {
+      stderr:
+        '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\n',
+    },
+    { exitCode: 255 },
+    {
+      stdout: 'The plan is not JSON.\n',
+      exitCode: 1,
+    },
+  );
 
-  const result = await runBashScript({ ...ctx, args: [] });
+  const result = await ctx.run();
 
   expect(result).toStrictEqual({
     exitCode: 1,
@@ -163,9 +173,9 @@ test('it shows the guard s text then fails naming the preview s status when the 
       '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\nthe preview failed (exit 255)\n',
   });
 
-  const output = await readFile(ctx.env.GITHUB_OUTPUT, 'utf8');
-  const summary = await readFile(ctx.env.GITHUB_STEP_SUMMARY, 'utf8');
-  const plan = await readFile(join(ctx.env.RUNNER_TEMP, 'plan.json'), 'utf8');
+  const output = await readFile(ctx.githubOutput, 'utf8');
+  const summary = await readFile(ctx.githubStepSummary, 'utf8');
+  const plan = await readFile(join(ctx.runnerTemp, 'plan.json'), 'utf8');
 
   expect({ output, summary, plan }).toStrictEqual({
     output: '',
@@ -173,34 +183,29 @@ test('it shows the guard s text then fails naming the preview s status when the 
     plan: '',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({
-      argv: [call.name, call.argv].flat(),
-      cwd: call.cwd,
-    })),
-  ).toStrictEqual([ctx.build, ctx.preview, ctx.guard]);
+  expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
+    ctx.build,
+    ctx.preview,
+    ctx.guard,
+  ]);
 });
 
 test('it fails with no verdict when the guard fails with any other status', async () => {
   const ctx = await setupTest();
 
-  createStubBin(ctx.stubDirectory, 'bun', {
-    answers: [
-      {
-        args: ['run', 'sdk:build'],
-        stderr:
-          '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\n',
-      },
-      { args: ['run', '--silent', 'preview'], stdout: '{"steps":[]}\n' },
-      {
-        args: ['run', '--silent', 'ci:check-prod-plan'],
-        stdout: 'usage: check-prod-plan.ts <preview digest>\n',
-        exitCode: 2,
-      },
-    ],
-  });
+  ctx.answers.push(
+    {
+      stderr:
+        '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\n',
+    },
+    { stdout: '{"steps":[]}\n' },
+    {
+      stdout: 'usage: check-prod-plan.ts <preview digest>\n',
+      exitCode: 2,
+    },
+  );
 
-  const result = await runBashScript({ ...ctx, args: [] });
+  const result = await ctx.run();
 
   expect(result).toStrictEqual({
     exitCode: 1,
@@ -209,37 +214,31 @@ test('it fails with no verdict when the guard fails with any other status', asyn
       '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\n',
   });
 
-  const output = await readFile(ctx.env.GITHUB_OUTPUT, 'utf8');
-  const summary = await readFile(ctx.env.GITHUB_STEP_SUMMARY, 'utf8');
+  const output = await readFile(ctx.githubOutput, 'utf8');
+  const summary = await readFile(ctx.githubStepSummary, 'utf8');
 
   expect({ output, summary }).toStrictEqual({
     output: '',
     summary: 'usage: check-prod-plan.ts <preview digest>\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({
-      argv: [call.name, call.argv].flat(),
-      cwd: call.cwd,
-    })),
-  ).toStrictEqual([ctx.build, ctx.preview, ctx.guard]);
+  expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
+    ctx.build,
+    ctx.preview,
+    ctx.guard,
+  ]);
 });
 
 test('it stops before the preview with the sdk build s status when the build fails', async () => {
   const ctx = await setupTest();
 
-  createStubBin(ctx.stubDirectory, 'bun', {
-    answers: [
-      {
-        args: ['run', 'sdk:build'],
-        exitCode: 2,
-        stderr:
-          '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\nerror: script "sdk:build" exited with code 2\n',
-      },
-    ],
+  ctx.answers.push({
+    exitCode: 2,
+    stderr:
+      '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\nerror: script "sdk:build" exited with code 2\n',
   });
 
-  const result = await runBashScript({ ...ctx, args: [] });
+  const result = await ctx.run();
 
   expect(result).toStrictEqual({
     exitCode: 2,
@@ -248,31 +247,20 @@ test('it stops before the preview with the sdk build s status when the build fai
       '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\nerror: script "sdk:build" exited with code 2\n',
   });
 
-  const output = await readFile(ctx.env.GITHUB_OUTPUT, 'utf8');
-  const summary = await readFile(ctx.env.GITHUB_STEP_SUMMARY, 'utf8');
+  const output = await readFile(ctx.githubOutput, 'utf8');
+  const summary = await readFile(ctx.githubStepSummary, 'utf8');
 
   expect({ output, summary }).toStrictEqual({ output: '', summary: '' });
+  expect(lstatSync(join(ctx.runnerTemp, 'plan.json'), { throwIfNoEntry: false })).toBeUndefined();
 
-  expect(
-    lstatSync(join(ctx.env.RUNNER_TEMP, 'plan.json'), { throwIfNoEntry: false }),
-  ).toBeUndefined();
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({
-      argv: [call.name, call.argv].flat(),
-      cwd: call.cwd,
-    })),
-  ).toStrictEqual([ctx.build]);
+  expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
+    ctx.build,
+  ]);
 });
 
 test('it refuses to run without the runner temp folder', async () => {
   const ctx = await setupTest();
-
-  createStubBin(ctx.stubDirectory, 'bun', { answers: [] });
-
-  const { RUNNER_TEMP: _, ...env } = ctx.env;
-
-  const result = await runBashScript({ ...ctx, args: [], env });
+  const result = await ctx.run({ runnerTemp: '' });
 
   expect(result).toStrictEqual({
     exitCode: 2,
@@ -280,21 +268,16 @@ test('it refuses to run without the runner temp folder', async () => {
     stderr: 'preview-and-guard-prod: set RUNNER_TEMP\n',
   });
 
-  const output = await readFile(ctx.env.GITHUB_OUTPUT, 'utf8');
-  const summary = await readFile(ctx.env.GITHUB_STEP_SUMMARY, 'utf8');
+  const output = await readFile(ctx.githubOutput, 'utf8');
+  const summary = await readFile(ctx.githubStepSummary, 'utf8');
 
   expect({ output, summary }).toStrictEqual({ output: '', summary: '' });
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(ctx.calls).toStrictEqual([]);
 });
 
 test('it refuses to run without the program checkout', async () => {
   const ctx = await setupTest();
-
-  createStubBin(ctx.stubDirectory, 'bun', { answers: [] });
-
-  const { PROGRAM: _, ...env } = ctx.env;
-
-  const result = await runBashScript({ ...ctx, args: [], env });
+  const result = await ctx.run({ program: '' });
 
   expect(result).toStrictEqual({
     exitCode: 2,
@@ -302,9 +285,9 @@ test('it refuses to run without the program checkout', async () => {
     stderr: 'preview-and-guard-prod: set PROGRAM\n',
   });
 
-  const output = await readFile(ctx.env.GITHUB_OUTPUT, 'utf8');
-  const summary = await readFile(ctx.env.GITHUB_STEP_SUMMARY, 'utf8');
+  const output = await readFile(ctx.githubOutput, 'utf8');
+  const summary = await readFile(ctx.githubStepSummary, 'utf8');
 
   expect({ output, summary }).toStrictEqual({ output: '', summary: '' });
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(ctx.calls).toStrictEqual([]);
 });

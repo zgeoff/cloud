@@ -22,9 +22,18 @@ bun.lock
 # salt line of infra/Pulumi.prod.yaml, so an image pin bump in that file needs no switch.
 infra/Pulumi.prod.yaml =~ ^encryptionsalt:
 infra/Pulumi.yaml
-scripts/run-host-drift-check.sh
-scripts/check-scheduled-drift.sh
-scripts/retry-transient-pulumi.sh
-scripts/alert-scheduled-drift.sh
-scripts/hold-prod-lock.sh
-scripts/hold-host-prod-lock.sh
+scripts/run-host-drift-check.ts
+scripts/check-scheduled-drift.ts
+scripts/retry-transient-pulumi.ts
+scripts/alert-scheduled-drift.ts
+scripts/hold-prod-lock.ts
+scripts/hold-host-prod-lock.ts
+scripts/run-streamed-process.ts
+scripts/run-process.ts
+scripts/build-missing-program-result.ts
+scripts/get-exit-code.ts
+scripts/exit-error.ts
+scripts/with-exit-code.ts
+scripts/find-json-field.ts
+scripts/format-error.ts
+scripts/system-clock.ts
