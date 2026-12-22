@@ -19,7 +19,7 @@ function setupTest() {
     savedTokens.push(token);
   };
 
-  let save: (token: string) => unknown = keepToken;
+  let save = keepToken;
 
   const dependencies = {
     fetch,
@@ -28,7 +28,7 @@ function setupTest() {
       logs.push(entry);
     },
     writeToken: async (token: string) => {
-      await save(token);
+      save(token);
     },
   };
 
@@ -48,23 +48,6 @@ function setupTest() {
         save = keepToken;
         throw new Error('disk full');
       };
-    },
-
-    // the next save waits for this promise before it keeps its token; resolves once that save starts
-    holdNextSave: (held: Promise<unknown>): Promise<undefined> => {
-      const started = Promise.withResolvers<undefined>();
-
-      save = async (token) => {
-        save = keepToken;
-
-        started.resolve(undefined);
-
-        await held;
-
-        keepToken(token);
-      };
-
-      return started.promise;
     },
     app,
     createKeeper: (readApp: typeof app) => createReadTokenKeeper(readApp, dependencies),
@@ -296,17 +279,34 @@ test('it mints no token once stopped', async () => {
   });
 });
 
-test('it waits for a refresh in flight when it stops', async () => {
+test('it waits for a refresh in flight when it stops, and saves no token from it', async () => {
   const ctx = setupTest();
-  const saving = Promise.withResolvers<undefined>();
+  const asked = Promise.withResolvers<undefined>();
+  const answered = Promise.withResolvers<undefined>();
+
+  // before the keeper's own stop, which waits for the refresh
+  onTestFinished(() => {
+    answered.resolve(undefined);
+  });
 
   const keeper = await ctx.startKeeper();
 
-  const started = ctx.holdNextSave(saving.promise);
+  network.use(
+    http.post('https://api.github.com/app/installations/:id/access_tokens', async () => {
+      asked.resolve(undefined);
+
+      await answered.promise;
+
+      return HttpResponse.json(
+        { token: 'ghs_stubRead2', expires_at: '2026-12-16T11:45:00.000Z' },
+        { status: 201 },
+      );
+    }),
+  );
 
   ctx.clock.advance(45 * 60_000);
 
-  await started;
+  await asked.promise;
 
   const stopping = keeper.stop();
 
@@ -317,12 +317,12 @@ test('it waits for a refresh in flight when it stops', async () => {
 
   await turned.promise;
 
-  const whileSaving = Bun.peek.status(stopping);
+  const whileRefreshing = Bun.peek.status(stopping);
 
-  saving.resolve(undefined);
+  answered.resolve(undefined);
 
   await stopping;
 
-  expect(whileSaving).toBe('pending');
-  expect(ctx.savedTokens).toStrictEqual(['ghs_stubRead1', 'ghs_stubRead2']);
+  expect(whileRefreshing).toBe('pending');
+  expect(ctx.savedTokens).toStrictEqual(['ghs_stubRead1']);
 });

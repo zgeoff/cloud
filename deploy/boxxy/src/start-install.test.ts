@@ -7,7 +7,8 @@ import { authorizeTestClient } from '@boxxy/auth-oauth/test-utils/authorize-test
 import { openSQLiteStore } from '@boxxy/server/adapters';
 import { startSpawn } from '@boxxy/spawn-subprocess';
 import { createTestIdentityIssuer } from '@impz/testing/identity';
-import { systemClock } from '@zgeoff/std';
+import { systemClock, toSettledResult } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { buildInstallPaths } from './build-install-paths.ts';
@@ -25,8 +26,8 @@ async function setupTest() {
 
   const installFolder = path.join(import.meta.dir, '..');
 
-  // the time the imp door reads, which a test sets; it never fires a refresh of the read token, so
-  // the install writes no log line, but it keeps each refresh until it is cancelled
+  // the time the imp door reads, which a test sets; a refresh of the read token fires only when a
+  // test asks, and each stays until it is cancelled
   let nowMs = 0;
 
   const refreshes = new Set<() => void>();
@@ -93,6 +94,13 @@ async function setupTest() {
     },
     readDataFolder: () => readdir(dataFolder),
     countPendingRefreshes: () => refreshes.size,
+
+    // starts each refresh of the read token that is due, as the clock does
+    fireRefreshes: () => {
+      for (const fire of refreshes) {
+        fire();
+      }
+    },
 
     // who filed each item of this key, from the facts in the server's store
     readFiledBy: async (key: string) => {
@@ -305,6 +313,53 @@ test('it cancels the refresh of the read token when the start fails after the mi
   });
 
   expect(ctx.countPendingRefreshes()).toBe(0);
+});
+
+test('it stops serving while a refresh of the read token waits on GitHub, and waits for the refresh', async () => {
+  const ctx = await setupTest();
+
+  const asked = Promise.withResolvers<undefined>();
+  const answered = Promise.withResolvers<undefined>();
+
+  // before the install's own stop, which waits for the refresh
+  onTestFinished(() => {
+    answered.resolve(undefined);
+  });
+
+  const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
+
+  network.use(
+    http.post('https://api.github.com/app/installations/:id/access_tokens', async () => {
+      asked.resolve(undefined);
+
+      await answered.promise;
+
+      return HttpResponse.json({ message: 'Server Error' }, { status: 500 });
+    }),
+  );
+
+  ctx.fireRefreshes();
+
+  await asked.promise;
+
+  const stopping = started.stop();
+
+  await waitFor(
+    async () => {
+      const probed = await toSettledResult(fetch(started.url));
+
+      invariant(probed.status === 'rejected', 'the server still answers');
+    },
+    { timeoutMs: 2000 },
+  );
+
+  const whileRefreshing = Bun.peek.status(stopping);
+
+  answered.resolve(undefined);
+
+  await stopping;
+
+  expect(whileRefreshing).toBe('pending');
 });
 
 test('it files an item after a restart on the saved version, and puts no kept input', async () => {

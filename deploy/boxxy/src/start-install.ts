@@ -173,11 +173,14 @@ async function startServerWithToken(
       ...server,
       // the door stops answering before the server stops
       stop: async () => {
+        // cancels the next refresh at once; its wait for one in flight holds up neither stop below
+        const refreshEnded = keeper.stop();
+
         try {
-          await keeper.stop();
-        } finally {
           await serving?.stop();
           await server.stop();
+        } finally {
+          await refreshEnded;
         }
       },
     },
