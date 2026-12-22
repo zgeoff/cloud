@@ -3,10 +3,10 @@
 The `Main` workflow switches the host to the revision it applies, then applies Pulumi, so a change
 that touches both ships as one pull request with no step from you. When the change moves the imp pin
 or the disk layout, or changes how the host boots or who can reach it, the workflow holds, and you
-switch the host by hand. Switch by hand from a clean checkout of `main`. Both switches warn and go
-on when the cluster runs an atc gateway or a nixie that the new host can't talk to, or when the
-activation stops or restarts k3s. Expect downtime until the cluster catches up. Copy impd's database
-before changing imp. See [how host switches work](../architecture/deployment/host-switches.md).
+switch the host by hand. Switch by hand from a clean checkout of `main`. Neither switch warns when
+the cluster runs an atc gateway or a nixie that the new host can't talk to, or when the activation
+stops or restarts k3s. Expect downtime until the cluster catches up. Copy impd's database before
+changing imp. See [how host switches work](../architecture/deployment/host-switches.md).
 
 ## Switch a held change
 
@@ -37,17 +37,14 @@ To test NixOS on a pushed branch before merging, run
    when the host runs an impd major it doesn't accept. To keep them up, roll the cluster out first.
    Follow [the gateway rollout](./atc-gateway.md#roll-out-an-atc-release) through the pod image
    check, and [deploy a nixie release](./nixie.md#deploy-or-upgrade) that accepts both impd majors.
-   If impd adds a secret kind, pin an atc daemon that accepts it. The switch prints a warning for
-   each [compatibility check](../architecture/deployment/host-switches.md#release-compatibility)
-   that fails, and switches anyway.
+   If impd adds a secret kind, pin an atc daemon that accepts it. The switch checks none of these
+   first. See what each
+   [mismatch does](../architecture/deployment/host-switches.md#release-compatibility).
 
-   When no nixie release accepts both impd majors, merge the nixie bump with the imp bump. The
-   `switch-host` job of the merge's `Main` run holds the imp pin move, and GitHub skips `release`,
-   so the old nixie keeps running. Switch the host by hand as
-   [Switch a held change](#switch-a-held-change) says, then rerun the run's failed jobs with
-   `gh run rerun <run_id> --failed`. From the switch until the rerun's apply rolls out the new
-   nixie, nixie can't reach impd. The apply waits up to 30 minutes for the new nixie to report
-   ready. If the apply times out, follow the steps for [a failed apply](./prod-apply.md#read-a-run).
+   When no nixie release accepts both impd majors, ask the owner how to run the upgrade before you
+   merge the imp bump. The `switch-host` job holds the imp pin move. The old nixie stops being ready
+   on the new impd, so a switch by hand then rolls back when the checks passed before it, and
+   `deployed/host` stays where it was.
 
 4. An imp migration can prevent the previous impd from opening the database. Before an imp change,
    leave the old impd running and run
@@ -62,10 +59,9 @@ To test NixOS on a pushed branch before merging, run
    under that name in Onidel. If the command fails after submitting the request, look up the
    snapshot before retrying.
 
-6. Activation can restart services. When the activation stops or restarts k3s, the switch prints a
-   warning with the dry-activate lines that name it, and switches anyway. nixie can stay down for
-   minutes after a k3s restart. Stopping guests discards their running state and keeps their disks.
-   For a huge page pool change that needs guest stops, run
+6. Activation can restart services. The switch gives no warning before it stops or restarts k3s, and
+   nixie can stay down for minutes after a k3s restart. Stopping guests discards their running state
+   and keeps their disks. For a huge page pool change that needs guest stops, run
    `bash scripts/stop-ordinary-page-imps.sh --plan root@geoffcloud`. Get the owner's approval for
    the listed stop order, if any, before using `--stop-ordinary-page-imps`. If an image builder
    blocks the plan, wait for the build to finish. If stopping guests fails partway, review a fresh
@@ -74,10 +70,10 @@ To test NixOS on a pushed branch before merging, run
 7. Wait for any running `switch-host` job to end, because the activation takes the host's switch
    lock and refuses while another switch holds it. Then, from a clean checkout of `main` at
    `origin/main`, run `bun run ops:switch-host`. Pass `--stop-ordinary-page-imps` after `--` when
-   step 6 needs it. Expect the live checks to pass and the `deployed/host` tag to move. Read each
-   warning the switch prints. Review any failed units or nixie advisories even when the tag moves.
-   After an imp upgrade, [check the host's agent image build](./agent-image.md#the-hosts-build) for
-   the intended imp-base version.
+   step 6 needs it. Expect the live checks to pass and the `deployed/host` tag to move. Review any
+   failed units or nixie advisories even when the tag moves. After an imp upgrade,
+   [check the host's agent image build](./agent-image.md#the-hosts-build) for the intended imp-base
+   version.
 
 ## Recover a failed switch
 
@@ -88,10 +84,12 @@ To test NixOS on a pushed branch before merging, run
    host runs the new system. After `which still fails the checks` or
    `the rollback to <commit> failed`, the host can run either system. Then follow whichever of steps
    3 to 5 fits.
-2. The host posts a failed activation to the drift check's Discord webhook, even when the runner
-   that started it is gone. Activation can continue after SSH drops, and the boot profile can change
-   before the running system does. Wait for any activation in progress to finish. Check the journal
-   with `bun run ops:host -- 'journalctl -u switch-geoffcloud -b --no-pager'`. Compare
+2. When the host has the alert unit and
+   [its credentials file](./prod-apply.md#set-up-the-host-switch-identity), it posts a failed
+   activation to the drift check's Discord webhook, even when the runner that started it is gone.
+   Activation can continue after SSH drops, and the boot profile can change before the running
+   system does. Wait for any activation in progress to finish. Check the journal with
+   `bun run ops:host -- 'journalctl -u switch-geoffcloud -b --no-pager'`. Compare
    `/run/current-system` and `/nix/var/nix/profiles/system` with the store path printed by the
    switch. If SSH stays down, use the Onidel console. Identify what is running and what will boot
    before retrying.
