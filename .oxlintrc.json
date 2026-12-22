@@ -8,6 +8,10 @@
   "rules": {
     "zgeoff/function-verb": "error",
 
+    // a promise that nothing handles: ignoreVoid is off, so `void` hides none
+    "zgeoff/no-void": "error",
+    "typescript/no-floating-promises": ["error", { "ignoreVoid": false }],
+
     // Tailscale's policy file names a grant's sources `src`
     "zgeoff/no-abbreviated-names": [
       "error",
