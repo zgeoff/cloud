@@ -1,30 +1,35 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { moveDeployedProd } from './move-deployed-prod.ts';
+import type { Runner } from './run-process.ts';
+import { buildStubRefGH } from './src/test-utils/build-stub-ref-gh.ts';
+import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
 
-// The gh answers follow docs.github.com/en/rest/git/refs#update-a-reference and gh_api's manual,
-// read 2026-10-14, unchecked against a real gh. The docs settle neither the 422 message of a move
-// that is not a fast forward nor gh's stderr line, so the refused answer needs a real sample.
 function setupTest() {
   const temp = createTempDir('move-deployed-prod-');
   const summary = join(temp.path, 'summary');
+  const printOut = mock<(text: string) => void>();
+  const printErr = mock<(text: string) => void>();
 
   return {
-    tempDirectory: temp.path,
-    stubDirectory: join(temp.path, 'bin'),
-    script: join(import.meta.dir, 'move-deployed-prod.sh'),
-    commands: ['tee'],
-    env: {
-      GH_TOKEN: 'gh-token',
-      GITHUB_REPOSITORY: 'zgeoff/cloud',
-      GITHUB_STEP_SUMMARY: summary,
-    },
     summary,
+    printOut,
+    printErr,
+    move: (run: Runner, args: readonly string[]) =>
+      moveDeployedProd({
+        run,
+        args,
+        repository: 'zgeoff/cloud',
+        summaryPath: summary,
+        printOut,
+        printErr,
+      }),
 
     // the one call the script makes
     patch: [
+      'gh',
       'api',
       '--method',
       'PATCH',
@@ -43,29 +48,25 @@ test('it moves the tag without force and writes the summary', async () => {
   await writeFile(ctx.summary, '## earlier step\n');
 
   // a move GitHub takes: the updated reference's JSON on stdout, exit 0
-  createStubBin(ctx.stubDirectory, 'gh', {
-    answers: [
-      {
-        args: ctx.patch,
-        stdout: '{"ref":"refs/tags/deployed/prod","object":{"type":"commit"}}\n',
-      },
-    ],
-  });
+  const runner = buildStubRunner(
+    buildStubRefGH({
+      stdout: '{"ref":"refs/tags/deployed/prod","object":{"type":"commit"}}\n',
+    }),
+  );
 
-  const result = await runBashScript({
-    ...ctx,
-    args: ['3333333333333333333333333333333333333333'],
-  });
+  const exitCode = await ctx.move(runner.run, ['3333333333333333333333333333333333333333']);
 
-  expect(result).toStrictEqual({
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 0,
     stdout: 'deployed/prod moved to 3333333333333333333333333333333333333333.\n',
     stderr: '',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([['gh', ctx.patch].flat()]);
+  expect(runner.calls.map((call) => call.argv)).toStrictEqual([ctx.patch]);
 
   const summaryText = await Bun.file(ctx.summary).text();
 
@@ -80,90 +81,83 @@ test('it fails with ghs status and writes no summary when github refuses the mov
   await writeFile(ctx.summary, '');
 
   // a move that is not a fast forward: GitHub's 422 body on stdout, gh's line on stderr, exit 1
-  createStubBin(ctx.stubDirectory, 'gh', {
-    answers: [
-      {
-        args: ctx.patch,
-        stdout:
-          '{"message":"Update is not a fast forward","documentation_url":"https://docs.github.com/rest/git/refs#update-a-reference","status":"422"}\n',
-        stderr: 'gh: Update is not a fast forward (HTTP 422)\n',
-        exitCode: 1,
-      },
-    ],
-  });
+  const runner = buildStubRunner(
+    buildStubRefGH({
+      stdout:
+        '{"message":"Update is not a fast forward","documentation_url":"https://docs.github.com/rest/git/refs#update-a-reference","status":"422"}\n',
+      stderr: 'gh: Update is not a fast forward (HTTP 422)\n',
+      exitCode: 1,
+    }),
+  );
 
-  const result = await runBashScript({
-    ...ctx,
-    args: ['3333333333333333333333333333333333333333'],
-  });
+  const exitCode = await ctx.move(runner.run, ['3333333333333333333333333333333333333333']);
 
-  expect(result).toStrictEqual({
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 1,
     stdout: '',
     stderr: 'gh: Update is not a fast forward (HTTP 422)\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([['gh', ctx.patch].flat()]);
+  expect(runner.calls.map((call) => call.argv)).toStrictEqual([ctx.patch]);
 
   const summaryText = await Bun.file(ctx.summary).text();
 
   expect(summaryText).toBe('');
 });
 
-test('it fails before gh runs without a repository', async () => {
+test.each([
+  { title: 'a repository', variable: 'GITHUB_REPOSITORY', repository: '', summaryPath: 'summary' },
+  {
+    title: 'a step summary',
+    variable: 'GITHUB_STEP_SUMMARY',
+    repository: 'zgeoff/cloud',
+    summaryPath: '',
+  },
+])('it fails before gh runs without $title', async (row) => {
   const ctx = setupTest();
+  const runner = buildStubRunner();
 
-  createStubBin(ctx.stubDirectory, 'gh', { answers: [] });
-
-  const result = await runBashScript({
-    ...ctx,
+  const exitCode = await moveDeployedProd({
+    run: runner.run,
     args: ['3333333333333333333333333333333333333333'],
-    env: { GH_TOKEN: 'gh-token', GITHUB_STEP_SUMMARY: ctx.summary },
+    repository: row.repository,
+    summaryPath: row.summaryPath,
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
   });
 
-  expect(result).toStrictEqual({
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 1,
     stdout: '',
-    stderr: `${ctx.script}: line 17: GITHUB_REPOSITORY: parameter null or not set\n`,
+    stderr: `move-deployed-prod: ${row.variable}: parameter null or not set\n`,
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
-});
-
-test('it fails before gh runs without a step summary', async () => {
-  const ctx = setupTest();
-
-  createStubBin(ctx.stubDirectory, 'gh', { answers: [] });
-
-  const result = await runBashScript({
-    ...ctx,
-    args: ['3333333333333333333333333333333333333333'],
-    env: { GH_TOKEN: 'gh-token', GITHUB_REPOSITORY: 'zgeoff/cloud' },
-  });
-
-  expect(result).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr: `${ctx.script}: line 17: GITHUB_STEP_SUMMARY: parameter null or not set\n`,
-  });
-
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(runner.calls).toStrictEqual([]);
 });
 
 test('it rejects a missing revision with its usage', async () => {
   const ctx = setupTest();
+  const runner = buildStubRunner();
 
-  createStubBin(ctx.stubDirectory, 'gh', { answers: [] });
+  const exitCode = await ctx.move(runner.run, []);
 
-  const result = await runBashScript({ ...ctx, args: [] });
-
-  expect(result).toStrictEqual({
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: 'usage: move-deployed-prod.sh <revision>\n',
+    stderr: 'usage: move-deployed-prod.ts <revision>\n',
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(runner.calls).toStrictEqual([]);
 });
