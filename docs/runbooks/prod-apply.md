@@ -2,12 +2,11 @@
 
 Preview production changes before merging. The release applies every merged change to a Pulumi
 input, deletes and replacements included. It holds a change to the tailnet policy. The `switch-host`
-job switches the host before the release applies a change that touches a host input, such as a nixie
-model's gateway route. When that switch holds or fails, the run skips the release. The VM is
-protected, so a change that replaces it fails the apply. If the release holds the apply or the apply
-stops partway, recover from the exact revision you reviewed. When you apply by hand, check for drift
-at the deployed revision before changing production. Check again at the applied revision before
-moving `deployed/prod`. See
+job switches the host first, and when that switch holds or fails, the run skips the release. The VM
+is protected, so a change that replaces it fails the apply. If the release holds the apply or the
+apply stops partway, recover from the exact revision you reviewed. When you apply by hand, check for
+drift at the deployed revision before changing production. Check again at the applied revision
+before moving `deployed/prod`. See
 [Production Pulumi applies](../architecture/deployment/pulumi-applies.md).
 
 ## Preview a change before merging
