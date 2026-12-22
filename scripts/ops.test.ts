@@ -477,8 +477,10 @@ test.each([
   createStubBin(ctx.stubDirectory, 'ssh', {
     script: [
       '#!/bin/bash',
-      `trap 'kill "$!" 2>/dev/null; echo stopped; exit 7' ${row.trap}`,
+
+      // started before the trap, which a forked child holds until it becomes sleep
       '/bin/sleep 30 > /dev/null 2>&1 &',
+      `trap 'kill "$!" 2>/dev/null; echo stopped; exit 7' ${row.trap}`,
       'echo ready',
       'wait',
       '',
