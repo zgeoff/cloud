@@ -1,7 +1,6 @@
 # atc's release binary for the host's atc daemon. The atc daemon pin lives here; the gateway
 # images pin their own release in images/atc-gateway/versions.env. The two may differ within
-# one atc major release, since atc breaks the daemon protocol only in a major release, and
-# scripts/switch-geoffcloud.sh refuses a pin of another major than the running gateway. The
+# one atc major release, since atc breaks the daemon protocol only in a major release. The
 # geoffcloud target's image (hosts/geoffcloud/configuration.nix) ships an atc at its guestATC,
 # which hooks run only while it prints this release's version; after a bump here, each new imp
 # gets a copy of this binary instead, until the `agent` alias, which the target boots, names an image

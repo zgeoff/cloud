@@ -3,9 +3,9 @@
 The `Main` workflow switches the NixOS host before it applies a change that touches a host input,
 and the owner switches it by hand with `bun run ops:switch-host` when the workflow's switch holds.
 Both build the commit and activate that exact build. The host and the cluster can ship changes
-separately, so each switch checks that they still work together, and warns and switches anyway when
-they don't. Either one moves `deployed/host` to the commit after it verifies the running build and
-its dependencies. See [the unattended switch](#the-unattended-switch).
+separately, and a switch compares no release of one with a release of the other. Either one moves
+`deployed/host` to the commit after it verifies the running build and its dependencies. See
+[the unattended switch](#the-unattended-switch).
 
 ```mermaid
 flowchart LR
@@ -28,38 +28,31 @@ check.
 
 The command doesn't read the result of the `nixos-checks` job, so it can switch a commit whose NixOS
 checks failed or never ran. The checks after the activation fail a switch that leaves the host
-broken. With `--build-only`, the command applies the same checkout rules, skips the compatibility
-checks, and stops before copying.
+broken. With `--build-only`, the command applies the same checkout rules and stops before copying.
 
 ## Release compatibility
 
 The atc gateway routes requests for host sessions to the host's atc daemon. Nixie uses impd, the
-daemon that manages imp guests, for its sandboxes. The command checks pod images because an old pod
-can still serve requests after the workload specifies a new image. It checks before building and
-again before activating because a rollout can change which images are running. When a check finds a
-mismatch, finds no pod, or can't read or identify a release, the command prints a warning that ends
-"switching anyway" and goes on. A switch past a real mismatch leaves the gateway or nixie unable to
-reach the host until the cluster catches up. When a lookup fails, such as on a GitHub API error, you
-can't tell from its warning whether the releases match.
+daemon that manages imp guests, for its sandboxes. A switch compares neither the gateway nor nixie
+with the releases the new build runs, so a mismatch shows only after the activation:
 
-For each reported gateway image, the atc major version must match the pinned daemon's atc major
-version, which defines the protocol boundary. For each reported nixie image, the command looks up
-the imp client pinned by that nixie release and accounts for any extra impd major versions the
-release accepts. Keep those checks separate because the gateway and daemon share a release version
-scheme and nixie ships a client with its own version.
+- When nixie doesn't accept the commit's impd major, nixie reports itself not ready. The
+  [checks after the activation](#the-checks-and-the-rollback) fail, and the switch rolls back.
+- When the gateway runs another atc major than the daemon pin, every gateway call fails, and the
+  error names the side to upgrade. No check after the activation calls the gateway, so the switch
+  doesn't roll back.
+- When impd stores a secret kind that the atc daemon pin doesn't accept, atc refuses a session that
+  needs it, such as with `auth_secret_mismatch`. The switch doesn't roll back.
 
-The command checks secret kinds once because both host pins come from the same snapshot. It reads
-the secret kinds from the pinned impd and atc releases and warns when atc doesn't accept every kind
-impd can store. Creating or adopting a session with an unsupported kind can fail with
-`auth_secret_mismatch` even when the protocol versions are compatible.
+A change that needs a new gateway or nixie is safe once the cluster runs a compatible one, so roll
+that out first.
 
 ## The active system
 
 The command copies the system and its dependencies only after the build succeeds and returns a valid
-Nix store path. It runs a dry activation of that copy, because what an activation changes depends on
-what the host runs. When the dry activation would stop or restart `k3s.service`, or fails, both the
-owner's switch and the unattended one warn and activate anyway. The single-node cluster can lose
-nixie for minutes while k3s recovers.
+Nix store path. An activation can stop or restart `k3s.service`, and neither switch warns first. The
+single-node cluster can lose nixie for minutes while k3s recovers. When nixie stays down, the
+[checks after the activation](#the-checks-and-the-rollback) fail, and the switch rolls back.
 
 During a window to change the huge page pool, pass `--stop-ordinary-page-imps` to stop the running
 and sleeping guests that the command finds on ordinary pages before activation reserves the pool.
@@ -71,7 +64,7 @@ use the pool.
 The command takes the host's switch lock, sets the system profile to the copied store path and
 records the commit beside that path for the host's build lag check. It then activates the same path
 in a systemd unit that can continue if SSH drops. The lock refuses a second switch while one runs.
-Keep the build, plan and activation tied to that path. Once the profile changes, the host can boot
+Keep the build, copy and activation tied to that path. Once the profile changes, the host can boot
 into the new build even if activation fails. The lag check looks up the latest commit recorded for
 the running path.
 
@@ -170,14 +163,11 @@ holds when:
   installer, mount table or mount units, any of which can stop the host booting;
 - the new system changes the sshd configuration, the Tailscale settings or the nftables rules, any
   of which can cut off access to the host. The switch compares a hash of each such file and unit on
-  both systems, with `scripts/host/read-system-manifest.sh`, and holds when it cannot read one;
-- the host has no `switch-geoffcloud-alert` unit loaded, or no readable credentials file at the path
-  in the unit's `ConditionPathExists`, because a failed activation could not then alert from the
-  host.
+  both systems, with `scripts/host/read-system-manifest.sh`, and holds when it cannot read one.
 
-The switch only warns on a release skew or a k3s restart, as the owner's switch does. It neither
-holds nor warns on a huge page pool change. When any of them breaks the host, the checks after the
-switch fail, and the rollback runs: a pool that comes up short fails the pool check.
+The switch neither holds nor warns on a release mismatch, a k3s restart or a huge page pool change.
+When one of them leaves nixie not ready or the pool short, the checks after the switch fail, and the
+rollback runs. A gateway of another atc major fails no check, so nothing rolls back.
 
 ### The lock
 

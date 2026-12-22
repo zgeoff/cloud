@@ -27,9 +27,6 @@ setup() {
   # the activation the switch sends: the script arrives on stdin, so the command holds only its arguments
   activate_command="script=\"\$(cat)\"; since=\"\$(date +%s)\"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH -E LOCALE_ARCHIVE --unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system /nix/store/x abc '' ; status=\$?; exit \"\$status\""
   activate_call="$(jq -cn --arg command "$activate_command" '["ssh","-o","BatchMode=yes","root@geoffcloud",$command]')"
-  # the switch's query of the alert unit's load state and of the credentials file its condition names
-  # shellcheck disable=SC2016 # $credentials is the remote shell's variable
-  alert_command='systemctl show -p LoadState --value switch-geoffcloud-alert.service; credentials="$(systemctl cat switch-geoffcloud-alert.service 2> /dev/null | sed -n "s/^ConditionPathExists=//p" | tail -n 1)"; if [ -n "$credentials" ] && [ -f "$credentials" ] && [ -r "$credentials" ]; then echo "readable $credentials"; else echo "unreadable ${credentials:-none}"; fi'
 }
 
 teardown() {
@@ -91,49 +88,6 @@ setup_test() {
   diff - "$tree/calls.system" <<< /nix/store/pppppppppppppppppppppppppppppppp-nixos-system-geoffcloud-26.05.prev
 }
 
-@test "it prints the named unit lists on stderr for the dry activate" {
-  setup_test "$tree"
-
-  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_DRY_ACTIVATE=$'would stop the following units: k3s.service\nwould activate the configuration...' \
-    ssh -o BatchMode=yes root@geoffcloud "NIXOS_INSTALL_BOOTLOADER=0 systemd-run --wait --pipe '/nix/store/x/bin/switch-to-configuration' dry-activate"
-
-  refute_output
-  assert_stderr - << 'ERR'
-would stop the following units: k3s.service
-would activate the configuration...
-ERR
-  diff - "$tree/calls" << 'CALLS'
-["ssh","-o","BatchMode=yes","root@geoffcloud","NIXOS_INSTALL_BOOTLOADER=0 systemd-run --wait --pipe '/nix/store/x/bin/switch-to-configuration' dry-activate"]
-CALLS
-}
-
-@test "it prints only the activation line for a dry activate with no unit to change" {
-  setup_test "$tree"
-
-  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    ssh -o BatchMode=yes root@geoffcloud "NIXOS_INSTALL_BOOTLOADER=0 systemd-run --wait --pipe '/nix/store/x/bin/switch-to-configuration' dry-activate"
-
-  refute_output
-  assert_stderr 'would activate the configuration...'
-  diff - "$tree/calls" << 'CALLS'
-["ssh","-o","BatchMode=yes","root@geoffcloud","NIXOS_INSTALL_BOOTLOADER=0 systemd-run --wait --pipe '/nix/store/x/bin/switch-to-configuration' dry-activate"]
-CALLS
-}
-
-@test "it fails the dry activate with exit 11 while another switch holds the lock" {
-  setup_test "$tree"
-
-  run -11 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_DRY_ACTIVATE_LOCKED=1 ssh -o BatchMode=yes root@geoffcloud "NIXOS_INSTALL_BOOTLOADER=0 systemd-run --wait --pipe '/nix/store/x/bin/switch-to-configuration' dry-activate"
-
-  refute_output
-  assert_stderr 'Could not acquire lock'
-  diff - "$tree/calls" << 'CALLS'
-["ssh","-o","BatchMode=yes","root@geoffcloud","NIXOS_INSTALL_BOOTLOADER=0 systemd-run --wait --pipe '/nix/store/x/bin/switch-to-configuration' dry-activate"]
-CALLS
-}
-
 # switch-to-configuration-ng sorts the failed units by their lower-case names, so
 # Atc-daemon.service comes between alloy.service and zram.service, not first as a byte
 # order would put it.
@@ -186,45 +140,6 @@ OUT
   refute_stderr
   git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
   diff - "$tree/deployed-host" <<< "$second"
-}
-
-@test "it prints a loaded switch alert unit with readable credentials by default" {
-  setup_test "$tree"
-
-  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    ssh -o BatchMode=yes root@geoffcloud "$alert_command"
-
-  assert_output - << 'EOF'
-loaded
-readable /var/lib/tank-cloud/host-secrets/drift-check/credentials
-EOF
-  refute_stderr
-}
-
-@test "it prints the named load state of the switch alert unit" {
-  setup_test "$tree"
-
-  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_ALERT_LOAD_STATE=not-found ssh -o BatchMode=yes root@geoffcloud "$alert_command"
-
-  assert_output - << 'EOF'
-not-found
-unreadable none
-EOF
-  refute_stderr
-}
-
-@test "it prints a loaded switch alert unit whose credentials file is missing" {
-  setup_test "$tree"
-
-  run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_ALERT_CREDENTIALS_MISSING=1 ssh -o BatchMode=yes root@geoffcloud "$alert_command"
-
-  assert_output - << 'EOF'
-loaded
-unreadable /var/lib/tank-cloud/host-secrets/drift-check/credentials
-EOF
-  refute_stderr
 }
 
 @test "it prints one default manifest for the running system and for a store path" {
@@ -309,92 +224,6 @@ CALLS
   refute_output
   assert_stderr 'warning: the following units failed: alloy.service'
   diff - "$tree/calls" <<< "$activate_call"
-}
-
-@test "it prints the named gateway images without a newline for the kubectl query" {
-  setup_test "$tree"
-
-  # to a file, so the missing newline reaches the comparison
-  env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    STUB_GATEWAY_IMAGES='ghcr.io/zgeoff/atc-gateway:2.27.0 ghcr.io/zgeoff/atc-gateway:4.5.0' \
-    ssh -o BatchMode=yes root@geoffcloud \
-    "k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'" \
-    > "$tree/out" 2> "$tree/err"
-
-  printf '%s' 'ghcr.io/zgeoff/atc-gateway:2.27.0 ghcr.io/zgeoff/atc-gateway:4.5.0' | cmp - "$tree/out"
-  diff /dev/null "$tree/err"
-  diff - "$tree/calls" << 'CALLS'
-["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'"]
-CALLS
-}
-
-@test "it prints nothing for the kubectl query when no gateway pod is named" {
-  setup_test "$tree"
-
-  env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    ssh -o BatchMode=yes root@geoffcloud \
-    "k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'" \
-    > "$tree/out" 2> "$tree/err"
-
-  cmp /dev/null "$tree/out"
-  diff /dev/null "$tree/err"
-  diff - "$tree/calls" << 'CALLS'
-["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'"]
-CALLS
-}
-
-@test "it prints the later gateway images from the second kubectl query on" {
-  setup_test "$tree"
-
-  for query in first second third; do
-    env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-      STUB_GATEWAY_IMAGES=ghcr.io/zgeoff/atc-gateway:2.27.0 STUB_GATEWAY_LATER_IMAGES=ghcr.io/zgeoff/atc-gateway:4.5.0 \
-      ssh -o BatchMode=yes root@geoffcloud \
-      "k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'" \
-      > "$tree/out-$query" 2>> "$tree/err"
-  done
-
-  printf '%s' ghcr.io/zgeoff/atc-gateway:2.27.0 | cmp - "$tree/out-first"
-  printf '%s' ghcr.io/zgeoff/atc-gateway:4.5.0 | cmp - "$tree/out-second"
-  printf '%s' ghcr.io/zgeoff/atc-gateway:4.5.0 | cmp - "$tree/out-third"
-  diff /dev/null "$tree/err"
-  diff - "$tree/calls" << 'CALLS'
-["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'"]
-["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'"]
-["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'"]
-CALLS
-}
-
-@test "it prints the named nixie images then the later ones for the nixie query" {
-  setup_test "$tree"
-
-  for query in first second; do
-    env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-      STUB_NIXIE_IMAGES=ghcr.io/zgeoff/nixie:0.31.4 STUB_NIXIE_LATER_IMAGES=ghcr.io/zgeoff/nixie:0.32.0 \
-      ssh -o BatchMode=yes root@geoffcloud \
-      "k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'" \
-      > "$tree/out-$query" 2>> "$tree/err"
-  done
-
-  printf '%s' ghcr.io/zgeoff/nixie:0.31.4 | cmp - "$tree/out-first"
-  printf '%s' ghcr.io/zgeoff/nixie:0.32.0 | cmp - "$tree/out-second"
-  diff /dev/null "$tree/err"
-  diff - "$tree/calls" << 'CALLS'
-["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'"]
-["ssh","-o","BatchMode=yes","root@geoffcloud","k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'"]
-CALLS
-}
-
-@test "it prints nothing for the nixie query when no nixie pod is named" {
-  setup_test "$tree"
-
-  env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" \
-    ssh -o BatchMode=yes root@geoffcloud \
-    "k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'" \
-    > "$tree/out" 2> "$tree/err"
-
-  cmp /dev/null "$tree/out"
-  diff /dev/null "$tree/err"
 }
 
 @test "it prints one nixie report per readiness call and repeats the last" {

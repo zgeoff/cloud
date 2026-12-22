@@ -3,10 +3,10 @@
 The `Main` workflow switches the host to the revision it applies, then applies Pulumi, so a change
 that touches both ships as one pull request with no step from you. When the change moves the imp pin
 or the disk layout, or changes how the host boots or who can reach it, the workflow holds, and you
-switch the host by hand. Switch by hand from a clean checkout of `main`. Both switches warn and go
-on when the cluster runs an atc gateway or a nixie that the new host can't talk to, or when the
-activation stops or restarts k3s. Expect downtime until the cluster catches up. Copy impd's database
-before changing imp. See [how host switches work](../architecture/deployment/host-switches.md).
+switch the host by hand. Switch by hand from a clean checkout of `main`. Neither switch warns when
+the cluster runs an atc gateway or a nixie that the new host can't talk to, or when the activation
+stops or restarts k3s. Expect downtime until the cluster catches up. Copy impd's database before
+changing imp. See [how host switches work](../architecture/deployment/host-switches.md).
 
 ## Switch a held change
 
@@ -37,9 +37,9 @@ To test NixOS on a pushed branch before merging, run
    when the host runs an impd major it doesn't accept. To keep them up, roll the cluster out first.
    Follow [the gateway rollout](./atc-gateway.md#roll-out-an-atc-release) through the pod image
    check, and [deploy a nixie release](./nixie.md#deploy-or-upgrade) that accepts both impd majors.
-   If impd adds a secret kind, pin an atc daemon that accepts it. The switch prints a warning for
-   each [compatibility check](../architecture/deployment/host-switches.md#release-compatibility)
-   that fails, and switches anyway.
+   If impd adds a secret kind, pin an atc daemon that accepts it. The switch checks none of these
+   first. See what each
+   [mismatch does](../architecture/deployment/host-switches.md#release-compatibility).
 
    When no nixie release accepts both impd majors, merge the nixie bump with the imp bump. The
    `switch-host` job of the merge's `Main` run holds the imp pin move, and GitHub skips `release`,
@@ -62,10 +62,10 @@ To test NixOS on a pushed branch before merging, run
    under that name in Onidel. If the command fails after submitting the request, look up the
    snapshot before retrying.
 
-6. Activation can restart services. When the activation stops or restarts k3s, the switch prints a
-   warning with the dry-activate lines that name it, and switches anyway. nixie can stay down for
-   minutes after a k3s restart. Stopping guests discards their running state and keeps their disks.
-   For a huge page pool change that needs guest stops, run
+6. Activation can restart services. The switch gives no warning before it stops or restarts k3s, and
+   nixie can stay down for minutes after a k3s restart. When nixie stays down, the checks after the
+   activation fail, and the switch rolls back. Stopping guests discards their running state and
+   keeps their disks. For a huge page pool change that needs guest stops, run
    `bash scripts/stop-ordinary-page-imps.sh --plan root@geoffcloud`. Get the owner's approval for
    the listed stop order, if any, before using `--stop-ordinary-page-imps`. If an image builder
    blocks the plan, wait for the build to finish. If stopping guests fails partway, review a fresh

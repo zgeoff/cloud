@@ -155,23 +155,24 @@ docs/
   (`scripts/host-inputs.txt`). It runs `scripts/switch-geoffcloud.sh --unattended`, which holds the
   switch when the commits move the imp pin or the disk layout, or change how the host boots or who
   can reach it, because no agent can put those right. It also holds when the job cannot SSH to the
-  host, or when the host could not alert on a failed activation. A held switch exits 3 and leaves
-  the profile untouched. When the commits cause the hold, every later run holds too, until the owner
-  switches by hand. A hold on the host's state clears on the first run after the owner fixes that
-  state. Every switch activates under a lock on the host, and refuses when the host records another
-  commit than `deployed/host` held at the switch's start. Every switch moves the tag with a lease.
-  When the tag names a commit that `main` does not hold, a switch by hand refuses before its build,
-  because a newer `switch-host` run may have moved the tag. Pull `main` and switch again. See
-  `docs/architecture/deployment/host-switches.md`.
+  host. A held switch exits 3 and leaves the profile untouched. When the commits cause the hold,
+  every later run holds too, until the owner switches by hand. A hold on the host's state clears on
+  the first run after the owner fixes that state. Every switch activates under a lock on the host,
+  and refuses when the host records another commit than `deployed/host` held at the switch's start.
+  Every switch moves the tag with a lease. When the tag names a commit that `main` does not hold, a
+  switch by hand refuses before its build, because a newer `switch-host` run may have moved the tag.
+  Pull `main` and switch again. See `docs/architecture/deployment/host-switches.md`.
 - Never use `nixos-rebuild build`, because the repo mounts read-only. Never switch by hand after a
   failed build, and never re-evaluate the flake to switch.
-- The script warns, and switches anyway, in each of these cases, whether you or the `switch-host`
-  job runs it:
-  - the commit's atc daemon pin is of another atc major than the running atc gateway's image;
-  - the running nixie does not accept the commit's impd major;
-  - the commit's impd stores a secret kind its atc daemon pin does not accept;
-  - the activation would stop or restart k3s;
-  - the script cannot read what one of those checks compares.
+- The script compares no release of the host with one of the cluster, and gives no warning before a
+  k3s restart. Each failure shows after the activation:
+  - a nixie that does not accept the commit's impd major reports itself not ready, so the health
+    checks fail and the script rolls back;
+  - a k3s restart that leaves nixie down fails the same check, and the script rolls back;
+  - an atc gateway of another major than the daemon pin fails each gateway call, with an error that
+    names the side to upgrade. No health check calls the gateway, so nothing rolls back;
+  - atc refuses a session that needs a secret kind its daemon pin does not accept, and nothing rolls
+    back.
 - Expect downtime if the releases are incompatible or the activation stops or restarts k3s. When a
   compatible gateway or nixie is available, roll it out first to avoid version skew.
 - The script runs these health checks before and after the activation:

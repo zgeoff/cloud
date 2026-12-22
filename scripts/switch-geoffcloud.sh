@@ -10,16 +10,11 @@
 # The first three are the operator's switch, from a clean checkout of main. --unattended is the
 # switch-host job's, on a checkout of the commit the Main run tested. It holds only what no agent can
 # undo: it prints "held: <why>" on stderr and exits 3, with the profile untouched, when the commits
-# since the host's move the imp pin or the disk layout (check-switch-sources.sh), when the new system
-# changes how the host boots or who can reach it (host/read-system-manifest.sh), or when the host's
-# switch alert would not fire.
+# since the host's move the imp pin or the disk layout (check-switch-sources.sh), or when the new
+# system changes how the host boots or who can reach it (host/read-system-manifest.sh).
 #
-# Before the build and before the activation it warns, and switches anyway, when the atc daemon
-# pin's major differs from the running atc gateway's (check-atc-gateway-skew.sh), when nixie does not
-# accept the commit's impd major (check-nixie-impd-major.sh), when the atc pin does not accept a
-# secret kind impd stores (check-atc-secret-kinds.sh), and when the activation would stop or restart
-# k3s (check-k3s-restart.sh). With --stop-ordinary-page-imps it stops each imp on 4 KiB pages before
-# the activation reserves the hugetlb pool (stop-ordinary-page-imps.sh).
+# With --stop-ordinary-page-imps it stops each imp on 4 KiB pages before the activation reserves the
+# hugetlb pool (stop-ordinary-page-imps.sh).
 #
 # Every switch runs the health checks before and after the activation: nixie's /health/ready
 # (check-nixie-ready.sh), impd's artifacts (check-impd-artifacts.sh) and the hugetlb pool
@@ -146,23 +141,6 @@ require_unattended_revision() {
   verified_commit="$revision"
 }
 
-# warn_on_failure <command…>: runs one of the checks before the activation, with its stdout
-# passed through. When the check fails, it prints what the check said on stderr as
-# "warning: <what it said>; switching anyway" and returns 0, so the switch goes on; a check that
-# said nothing is named with its exit code. It drops the carriage return that ssh ends its own
-# errors with. A passing check's stderr passes through as it is.
-warn_on_failure() {
-  local said status=0
-  "$@" 2> "$snapshot.said" || status=$?
-  said="$(tr -d '\r' < "$snapshot.said")"
-  rm -f "$snapshot.said"
-  if [ "$status" = 0 ]; then
-    if [ -n "$said" ]; then printf '%s\n' "$said" >&2; fi
-    return 0
-  fi
-  printf 'warning: %s; switching anyway\n' "${said:-$* exited $status}" >&2
-}
-
 # hold <why>: ends an unattended switch that must not go on. It prints why on stderr, with the
 # profile untouched, and exits with the held status, which the job tells from a failure.
 hold() {
@@ -170,9 +148,10 @@ hold() {
   exit "$held_status"
 }
 
-# hold_on_failure <command…>: the unattended counterpart of warn_on_failure. A check that fails
-# holds the switch with what the check said, or its exit code when it said nothing, so a check that
-# cannot read what it compares holds as well.
+# hold_on_failure <command…>: runs one of the unattended switch's checks. A check that fails holds
+# the switch with what the check said, or its exit code when it said nothing, so a check that cannot
+# read what it compares holds as well. It drops the carriage return that ssh ends its own errors
+# with. A passing check's stderr passes through as it is.
 hold_on_failure() {
   local said status=0
   "$@" 2> "$snapshot.said" || status=$?
@@ -188,62 +167,6 @@ hold_on_failure() {
     exit "$held_status"
   fi
   hold "${said:-$* exited $status}"
-}
-
-# The running atc gateway dials the host's atc daemon, so an atc daemon pin of another atc major
-# than the gateway's breaks it (scripts/check-atc-gateway-skew.sh). It reads the gateway's pods,
-# not its Deployment's spec: a rollout changes the spec first, and the old pod runs until it ends.
-# It runs before the build and again before the activation, so a gateway rollout during the build
-# or the copy shows too. warn_on_failure runs it, which turns errexit off inside it, so each step
-# returns its own failure.
-check_gateway_major() {
-  local images
-  images="$(ssh -o BatchMode=yes "$host" \
-    "k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'")" ||
-    return
-  # kubectl's jsonpath joins the pods' images with spaces, and an image reference holds none
-  # shellcheck disable=SC2086
-  bash "$(dirname "${BASH_SOURCE[0]}")/check-atc-gateway-skew.sh" "$snapshot/nixos/packages/atc.nix" $images
-}
-
-# nixie refuses an impd of a major it does not accept (scripts/check-nixie-impd-major.sh). It reads
-# the pods and runs at the same two points as the gateway check, and returns each failure the same
-# way.
-check_nixie_impd_major() {
-  local images
-  images="$(ssh -o BatchMode=yes "$host" \
-    "k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'")" ||
-    return
-  # kubectl's jsonpath joins the pods' images with spaces, and an image reference holds none
-  # shellcheck disable=SC2086
-  bash "$(dirname "${BASH_SOURCE[0]}")/check-nixie-impd-major.sh" \
-    "$snapshot/nixos/hosts/geoffcloud/configuration.nix" $images
-}
-
-# read_dry_activate: asks the copied system which units its activation would stop or restart, and
-# prints the plan on stdout. It runs switch-to-configuration dry-activate as nixos-rebuild
-# dry-activate does (nix.py: switch_to_configuration), which changes nothing on the host and
-# prints its lists on stderr. An ssh or dry-activate failure prints its output on stderr and
-# returns its exit code, so a caller names it rather than reads it as no restart.
-read_dry_activate() {
-  local plan status=0
-  plan="$(ssh -o BatchMode=yes "$host" "NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E LOCALE_ARCHIVE \
-    -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK --collect --no-ask-password --wait --pipe --quiet \
-    --service-type=exec --unit=switch-geoffcloud-dry-activate '$built/bin/switch-to-configuration' \
-    dry-activate" 2>&1)" || status=$?
-  if [ "$status" != 0 ]; then
-    printf '%s\n' "$plan" >&2
-    return "$status"
-  fi
-  printf '%s\n' "$plan"
-}
-
-# A k3s restart can keep nixie down for minutes, so the operator's switch warns when the plan's
-# stop or restart lists hold k3s.service (scripts/check-k3s-restart.sh).
-check_k3s_restart() {
-  local plan
-  plan="$(read_dry_activate)" || return
-  bash "$(dirname "${BASH_SOURCE[0]}")/check-k3s-restart.sh" <<< "$plan"
 }
 
 # The unattended switch holds when the new system changes how the host boots or who can reach it,
@@ -269,30 +192,6 @@ check_system_manifests() {
   fi
 }
 
-# A failed unattended activation alerts from the host through the unit that
-# nixos/modules/switch-alert.nix adds. A host that runs a system from before that module has no such
-# unit, so the switch holds until the owner switches once by hand and the running system has it.
-# systemd skips a loaded unit whose ConditionPathExists file is missing, so the switch also holds
-# until the credentials file that condition names exists and root can read it. The query reads the
-# path from the unit, never the file's content.
-# shellcheck disable=SC2016 # $credentials is the remote shell's variable
-alert_query='systemctl show -p LoadState --value switch-geoffcloud-alert.service; credentials="$(systemctl cat switch-geoffcloud-alert.service 2> /dev/null | sed -n "s/^ConditionPathExists=//p" | tail -n 1)"; if [ -n "$credentials" ] && [ -f "$credentials" ] && [ -r "$credentials" ]; then echo "readable $credentials"; else echo "unreadable ${credentials:-none}"; fi'
-check_switch_alert() {
-  local said state credentials
-  said="$(ssh -o BatchMode=yes "$host" "$alert_query")" || return
-  said="${said//$'\r'/}"
-  state="$(sed -n 1p <<< "$said")"
-  credentials="$(sed -n 2p <<< "$said")"
-  if [ "$state" != loaded ]; then
-    echo "the host has no switch-geoffcloud-alert unit loaded (LoadState ${state:-empty}), so a failed activation would not alert; switch by hand once to install it (docs/runbooks/prod-apply.md#set-up-the-host-switch-identity)" >&2
-    return 1
-  fi
-  if [[ "$credentials" != "readable "* ]]; then
-    echo "the host's switch-geoffcloud-alert unit has no readable credentials file at ${credentials#unreadable }, so systemd would skip the alert of a failed activation; install the drift check's credentials with scripts/install-drift-check-credentials.sh (docs/runbooks/prod-apply.md#set-up-the-host-switch-identity)" >&2
-    return 1
-  fi
-}
-
 verified_commit=""
 if [ -n "$unattended" ]; then
   require_unattended_revision
@@ -304,18 +203,9 @@ git -C "$repo" archive -o "$snapshot.tar" "$commit"
 tar -x -f "$snapshot.tar" -C "$snapshot"
 rm -f "$snapshot.tar"
 
-# --build-only reaches no host, so it runs none of the checks
-if [[ "$mode" == switch ]]; then
-  # what the owner prepares by hand before a switch (imp's pin, the disk layout), read from git
-  if [ -n "$unattended" ]; then
-    hold_on_failure bash "$(dirname "${BASH_SOURCE[0]}")/check-switch-sources.sh" "$recorded_commit" "$commit"
-    hold_on_failure check_switch_alert
-  fi
-  warn_on_failure check_gateway_major
-  warn_on_failure check_nixie_impd_major
-  # both pins come from the snapshot, which the copy cannot change, so this check runs once
-  warn_on_failure bash "$(dirname "${BASH_SOURCE[0]}")/check-atc-secret-kinds.sh" \
-    "$snapshot/nixos/hosts/geoffcloud/configuration.nix" "$snapshot/nixos/packages/atc.nix"
+# what the owner prepares by hand before a switch (imp's pin, the disk layout), read from git
+if [ -n "$unattended" ]; then
+  hold_on_failure bash "$(dirname "${BASH_SOURCE[0]}")/check-switch-sources.sh" "$recorded_commit" "$commit"
 fi
 echo "== build ${commit:0:7}"
 
@@ -345,7 +235,6 @@ docker run --rm --network host -v geoffcloud-nix-store:/nix \
 if [ -n "$unattended" ]; then
   hold_on_failure check_system_manifests
 fi
-warn_on_failure check_k3s_restart
 
 # activate <system> <commit> <expected commit>: as nixos-rebuild 26.11 (nix.py: set_profile,
 # switch_to_configuration), the profile first, so a boot after a failed activation still picks the
@@ -406,8 +295,6 @@ fail_switch() {
   exit 1
 }
 
-warn_on_failure check_gateway_major
-warn_on_failure check_nixie_impd_major
 # before the activation reserves the pool, so a pool that comes up short leaves no guest running
 # on ordinary pages beside it
 if [ -n "$stop_ordinary_page_imps" ]; then

@@ -3,15 +3,6 @@
 # switch-geoffcloud.sh switches. It logs each call's argv as a JSON line to STUB_LOG and
 # answers the remote commands the switch runs:
 #
-# - the kubectl query for the atc gateway pods' images: prints STUB_GATEWAY_IMAGES (images
-#   separated by spaces, as jsonpath joins an `[*]` list) with no newline, as kubectl's jsonpath
-#   output ends, and nothing when it is unset, as for a selector that matches no pod. Left
-#   open, with no cluster sample: whether a real kubectl adds a "No resources found" line on
-#   stderr for that empty match, which the switch would pass through. From the
-#   second query on it prints STUB_GATEWAY_LATER_IMAGES instead, when that is set, so a case
-#   can roll the gateway out between the switch's two checks;
-# - the kubectl query for the nixie pods' images: prints STUB_NIXIE_IMAGES the same way, and
-#   from the second query on STUB_NIXIE_LATER_IMAGES instead, when that is set;
 # - the kubectl exec into nixie-0 that runs nixie health: prints line <n> of STUB_NIXIE_REPORTS
 #   for the n-th call, and its last line for every call after, each a report body as nixie's
 #   server sends it, and exits 1 with kubectl's message for a report whose status is not ready.
@@ -19,11 +10,6 @@
 #   from server (NotFound): pods "nixie-0" not found" on stderr and exit 1. While the host runs
 #   STUB_BROKEN_SYSTEM, the system the last activation named, it prints a report whose imp_host
 #   part is not ready instead, as a system nixie cannot start on would;
-# - switch-to-configuration dry-activate: prints STUB_DRY_ACTIVATE, the lines of the units it
-#   would stop, reload, restart and start, on stderr, and "would activate the configuration..."
-#   when that is unset, the one line a dry-activate with no unit to change prints, then exits 0;
-#   or with STUB_DRY_ACTIVATE_LOCKED fails as switch-to-configuration-ng does while another
-#   switch holds its lock: "Could not acquire lock" on stderr and exit 11;
 # - the activation, the systemd-run of host/activate-system.sh under the unit switch-geoffcloud,
 #   whose script arrives on stdin and is saved to STUB_LOG with ".activate" appended. The unit
 #   writes to the host's journal, and the session prints the unit's journal lines on stderr, so
@@ -42,13 +28,6 @@
 #   ".system" appended, the system the host then runs. With STUB_ACTIVATE_MOVES_TAG ("<bare repository> <commit>") it
 #   first points that repository's deployed/host tag at the commit, as a switch-host run that
 #   finished meanwhile would;
-# - the query of the switch alert unit, `systemctl show -p LoadState --value
-#   switch-geoffcloud-alert.service`, then the line the query's own shell prints for the file that
-#   the unit's ConditionPathExists names: prints STUB_ALERT_LOAD_STATE, and `loaded` when that is
-#   unset (systemd prints `not-found` for a unit with no file), then `unreadable none` for a unit
-#   that is not loaded, as `systemctl cat` prints nothing then, `unreadable <file>` with
-#   STUB_ALERT_CREDENTIALS_MISSING, and `readable <file>` otherwise, for the drift check's
-#   credentials file that nixos/hosts/geoffcloud/configuration.nix names;
 # - `bash -s -- <system>`, host/read-system-manifest.sh on stdin: prints the file that
 #   STUB_MANIFEST_RUNNING names for /run/current-system and STUB_MANIFEST_NEW for a store path,
 #   and one default manifest for either when it is unset, or with STUB_MANIFEST_FAILED fails as
@@ -89,15 +68,6 @@
 # guard: to the real ssh for a loopback destination, else exit 97. A call without
 # `-o BatchMode=yes` or with an unknown remote command ends with exit 97 and "unexpected:
 # <argv>" on stderr.
-#
-# The dry-activate lines were checked on 2026-10-19 against nixpkgs
-# 4feb8eb8bf30f323a8a5d285f14ee51d6a7197b1 (nixos/flake.lock): in
-# pkgs/by-name/sw/switch-to-configuration-ng/src/main.rs, dry-activate prints each unit list with
-# eprintln!("would <verb> the following units: {}", units.join(", ")) (lines 2049-2189), the
-# names sorted by their lower-case form, always prints "would activate the configuration...",
-# and exits 0. A held lock prints "Could not acquire lock" and calls die() (lines 1823-1827),
-# which exits with the errno of the failed non-blocking flock, EWOULDBLOCK, 11 on Linux. Not run
-# against a real host. Left open: what the activation script's own dry-activate snippets print.
 #
 # The dropped session's line was checked on 2026-10-08 against OpenSSH's source and a real
 # ssh: clientloop.c's quit_message("Connection to %s closed by remote host.") (line 805 at
@@ -143,22 +113,6 @@ STUB
     print_ssh_pass_through
     cat << 'STUB'
 case "${*:4}" in
-  "k3s kubectl -n atc get pods -l app=atc-gateway -o 'jsonpath={.items[*].spec.containers[0].image}'")
-    queries="$(grep -cF 'k3s kubectl -n atc get pods -l app=atc-gateway' "$STUB_LOG")"
-    if [ "$queries" -gt 1 ] && [ -n "${STUB_GATEWAY_LATER_IMAGES+set}" ]; then
-      printf '%s' "$STUB_GATEWAY_LATER_IMAGES"
-    else
-      printf '%s' "${STUB_GATEWAY_IMAGES:-}"
-    fi
-    ;;
-  "k3s kubectl -n nixie get pods -l app=nixie -o 'jsonpath={.items[*].spec.containers[?(@.name==\"nixie\")].image}'")
-    queries="$(grep -cF 'k3s kubectl -n nixie get pods -l app=nixie' "$STUB_LOG")"
-    if [ "$queries" -gt 1 ] && [ -n "${STUB_NIXIE_LATER_IMAGES+set}" ]; then
-      printf '%s' "$STUB_NIXIE_LATER_IMAGES"
-    else
-      printf '%s' "${STUB_NIXIE_IMAGES:-}"
-    fi
-    ;;
   "k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health")
     if [ -n "${STUB_BROKEN_SYSTEM:-}" ] && [ "$(cat "$STUB_LOG.system" 2> /dev/null)" = "$STUB_BROKEN_SYSTEM" ]; then
       echo '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}'
@@ -178,13 +132,6 @@ case "${*:4}" in
       echo 'command terminated with exit code 1' >&2
       exit 1
     fi
-    ;;
-  "NIXOS_INSTALL_BOOTLOADER=0 systemd-run "*"/bin/switch-to-configuration'"*" dry-activate")
-    if [ -n "${STUB_DRY_ACTIVATE_LOCKED:-}" ]; then
-      echo "Could not acquire lock" >&2
-      exit 11
-    fi
-    printf '%s\n' "${STUB_DRY_ACTIVATE:-would activate the configuration...}" >&2
     ;;
   'script="$(cat)"; since="$(date +%s)"; NIXOS_INSTALL_BOOTLOADER=0 systemd-run -E PATH '*'--unit=switch-geoffcloud -p OnFailure=switch-geoffcloud-alert.service bash -c "$script" activate-system '*)
     cat > "$STUB_LOG.activate"
@@ -216,18 +163,6 @@ case "${*:4}" in
       echo "warning: the following units failed: $sorted" >&2
       if [ -n "${STUB_ACTIVATE_STATUS:-}" ]; then printf '%s\n' "$STUB_ACTIVATE_STATUS" >&2; fi
       exit 4
-    fi
-    ;;
-  'systemctl show -p LoadState --value switch-geoffcloud-alert.service; credentials="$(systemctl cat switch-geoffcloud-alert.service 2> /dev/null | sed -n "s/^ConditionPathExists=//p" | tail -n 1)"; '*)
-    state="${STUB_ALERT_LOAD_STATE:-loaded}"
-    credentials=/var/lib/tank-cloud/host-secrets/drift-check/credentials
-    printf '%s\n' "$state"
-    if [ "$state" != loaded ]; then
-      echo 'unreadable none'
-    elif [ -n "${STUB_ALERT_CREDENTIALS_MISSING:-}" ]; then
-      echo "unreadable $credentials"
-    else
-      echo "readable $credentials"
     fi
     ;;
   "bash -s -- /run/current-system"|"bash -s -- '/nix/store/"*"'")
