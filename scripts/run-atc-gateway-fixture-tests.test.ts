@@ -173,12 +173,24 @@ test('it skips the later tests and removes the images when the image test fails'
   const ctx = await setupTest();
   const result = await ctx.run('scripts/e2e/build-atc-gateway-image.images.test.ts');
 
-  expect({ output: result.output, wrapped: result.wrapped }).toStrictEqual({
+  expect(result).toStrictEqual({
     output: {
       exitCode: 3,
       stdout: '1 pass\nbuilt atc-gateway:fixture-RUN and atc-gateway-backup:fixture-RUN\n',
       stderr: '1 fail\n',
     },
+    calls: [
+      {
+        command:
+          'bun run test:fixtures scripts/src/test-utils/shell/with-fixture-images.fixtures.test.ts',
+        cwd: ctx.repo,
+      },
+      {
+        command:
+          'bash scripts/src/test-utils/shell/with-fixture-images.sh bash -c bun run test:images scripts/e2e/build-atc-gateway-image.images.test.ts && bun run test:fixtures images/atc-gateway/backup/backup.fixtures.test.ts scripts/e2e/journey-atc-gateway-restore.fixtures.test.ts scripts/src/test-utils/run-backup.fixtures.test.ts scripts/src/test-utils/run-backup-shell.fixtures.test.ts scripts/src/test-utils/start-gateway.fixtures.test.ts scripts/src/test-utils/wait-for-ready.fixtures.test.ts',
+        cwd: ctx.repo,
+      },
+    ],
     wrapped: [
       `bun ${ctx.repo}/scripts/download-atc-release.ts TMP/context`,
       'docker build -q --build-arg BASE_IMAGE=example/base:1 --build-arg GATEWAY_PORT=4321 -t atc-gateway:fixture-RUN TMP/context',
