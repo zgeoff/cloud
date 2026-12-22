@@ -43,7 +43,7 @@ config:
       wow-forever: 9c7ec1cfaf6ac25bea1f2f4d7c38be8894b79cb4b34cca4430679f7dd21a8bce
       zgeoff: 8b0c70a3aa87a41fc5b4180a19391b26e7480f14fbe5df862281d734804687f7
   geoff-cloud:pepys:
-    image: ghcr.io/zgeoff/cloud-pepys:0.6.2-cce783ad952a@sha256:63237a5be8111a24a5338e1728cca3fb2a8998f890392f59a1efedabb943dcb6
+    image: ghcr.io/zgeoff/cloud-pepys:0.6.2-dc0d940cf311@sha256:efe766691b95d1bab18c2613ac7aa9a1280fcb8cffcdfebc7af9f2aed6f24e88
     apiHostname: pepys.geoff.cloud
     tailnetHostname: pepys-api.geoff.cloud
     webhookHostname: pepys-webhook.geoff.cloud
@@ -54,7 +54,7 @@ config:
     serviceClientDigests:
       wringer-ro: bd9b7496b91be8979ea3f37cb5cdf55b3a35bc22b154846f671bb4e31cea3689
   geoff-cloud:boxxy:
-    image: ghcr.io/zgeoff/cloud-boxxy:89b7f9047dd234a1ecc2a948b44897a80b4ffa4e@sha256:2ab146618bc50fb142015b7719e1ee05af058ee953f0a2c6b77a690fb841694b
+    image: ghcr.io/zgeoff/cloud-boxxy:dc0d940cf3110296a44e66f869d19d89e6f6dacb@sha256:e4b95a06b9f848bfd9762cbf3d77513e57cb371fafa39cd113800eef5fbcadbb
     tailnetHostname: boxxy-api.geoff.cloud
     repos:
       - zgeoff/atc
