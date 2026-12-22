@@ -13,13 +13,11 @@ assert_equal() {
 
 # assert <command> <arg>...: fails unless the command succeeds
 assert() {
-  local status=0
-  "$@" || status=$?
-
-  if [[ "$status" != 0 ]]; then
-    printf -- '-- assertion failed --\nexpression : %s\nexpected : exit status 0\nactual   : exit status %s\n' "$*" "$status" >&2
+  # no local here: it would hide a variable of the same name from the command
+  "$@" || {
+    printf -- '-- assertion failed --\nexpression : %s\nexpected : exit status 0\nactual   : exit status %s\n' "$*" "$?" >&2
     return 1
-  fi
+  }
 }
 
 # assert_within <low> <value> <high>: fails unless the value is a whole number from low to high

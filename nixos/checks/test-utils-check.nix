@@ -2467,6 +2467,16 @@ let
           script = "assert bash -c 'exit 3'";
         }
       ]);
+      met = buildRunCasesCommand "met-cases" (renderCases [
+        {
+          title = "it asserts a function that reads the status of the case";
+          script = ''
+            status=ready
+            is_ready() { [ "$status" = ready ]; }
+            assert is_ready
+          '';
+        }
+      ]);
       outside = buildRunCasesCommand "outside-cases" (renderCases [
         {
           title = "it takes a value below";

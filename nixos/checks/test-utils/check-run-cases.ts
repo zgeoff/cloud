@@ -140,6 +140,16 @@ test('it renderCases defines assert, which fails a command that fails and prints
   );
 });
 
+test("it renderCases defines assert, which leaves the case's own variables to the command", () => {
+  const ctx = setupTest();
+  const run = ctx.runFixture('met');
+
+  expect(run.report).toStrictEqual({
+    status: 0,
+    results: ['pass it asserts a function that reads the status of the case'],
+  });
+});
+
 test('it renderCases sources each file of sources before the cases', () => {
   const ctx = setupTest();
   const run = ctx.runFixture('sourced');

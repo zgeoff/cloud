@@ -392,7 +392,8 @@ let
         ${helperCase}
         echo ghs_fixture.token-1 > run/token
 
-        printf 'protocol=https\nhost=github.com\n\n' | ${pkgs.bash}/bin/bash helper get > actual
+        printf 'protocol=https\nhost=github.com\n\n' > request
+        ${pkgs.bash}/bin/bash helper get < request > actual
 
         printf 'username=x-access-token\npassword=ghs_fixture.token-1\n' > expected
         diff -u expected actual
@@ -402,9 +403,10 @@ let
       title = "it answers git nothing with no token published or an empty one";
       script = ''
         ${helperCase}
-        printf 'protocol=https\nhost=github.com\n\n' | ${pkgs.bash}/bin/bash helper get > missing
+        printf 'protocol=https\nhost=github.com\n\n' > request
+        ${pkgs.bash}/bin/bash helper get < request > missing
         touch run/token
-        printf 'protocol=https\nhost=github.com\n\n' | ${pkgs.bash}/bin/bash helper get > empty
+        ${pkgs.bash}/bin/bash helper get < request > empty
 
         diff -u /dev/null missing
         diff -u /dev/null empty
@@ -416,8 +418,10 @@ let
         ${helperCase}
         echo ghs_fixture.token-1 > run/token
 
-        printf 'protocol=https\nhost=github.com\npassword=other\n\n' | ${pkgs.bash}/bin/bash helper store > stored
-        printf 'protocol=https\nhost=github.com\n\n' | ${pkgs.bash}/bin/bash helper erase > erased
+        printf 'protocol=https\nhost=github.com\npassword=other\n\n' > request
+        ${pkgs.bash}/bin/bash helper store < request > stored
+        printf 'protocol=https\nhost=github.com\n\n' > request
+        ${pkgs.bash}/bin/bash helper erase < request > erased
 
         diff -u /dev/null stored
         diff -u /dev/null erased
