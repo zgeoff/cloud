@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createGitCommit, readGitEnv, runGit } from '@zgeoff/testing/git';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 // A repository with one empty commit, and the empty output and summary files that the runner
 // creates before a step runs.

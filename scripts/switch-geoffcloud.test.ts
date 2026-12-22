@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { readGitEnv, runGit } from '@zgeoff/testing/git';
 import { buildMockSwitchCalls } from './src/test-utils/build-mock-switch-calls.ts';
@@ -14,7 +14,6 @@ import { createStubNixosSsh } from './src/test-utils/create-stub-nixos-ssh.ts';
 import { createStubRacingGit } from './src/test-utils/create-stub-racing-git.ts';
 import { createSwitchCommit } from './src/test-utils/create-switch-commit.ts';
 import { readSwitchCalls } from './src/test-utils/read-switch-calls.ts';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 async function setupTest() {
   const temp = createTempDir('switch-geoffcloud-');

@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createGitCommit, readGitEnv, readGitHead, runGit } from '@zgeoff/testing/git';
 import { toShellArg } from '../../to-shell-arg.ts';
 import { buildMockSwitchCalls } from './build-mock-switch-calls.ts';
 import { createStubNixosSsh } from './create-stub-nixos-ssh.ts';
-import { runBashScript } from './run-bash-script.ts';
 
 function setupTest() {
   const temp = createTempDir('create-stub-nixos-ssh-');

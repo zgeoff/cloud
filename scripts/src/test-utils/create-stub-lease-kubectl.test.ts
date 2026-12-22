@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubLeaseKubectl } from './create-stub-lease-kubectl.ts';
-import { runBashScript } from './run-bash-script.ts';
 
 async function setupTest() {
   const temp = createTempDir('create-stub-lease-kubectl-');

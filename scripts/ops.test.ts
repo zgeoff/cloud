@@ -1,10 +1,9 @@
 import { expect, test } from 'bun:test';
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubBashSsh } from './src/test-utils/create-stub-bash-ssh.ts';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 // runs a copy of ops.sh in repo/, beside a switch-geoffcloud.sh that only reaches its stand-in,
 // so no verb starts a real script of this checkout. The stand-in has no .sh name, because bun runs

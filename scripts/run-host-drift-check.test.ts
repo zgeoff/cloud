@@ -1,11 +1,10 @@
 import { expect, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { startStubServer } from '@zgeoff/testing/server';
 import { createStubLoopbackCurl } from './src/test-utils/create-stub-loopback-curl.ts';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 async function setupTest() {
   const temp = createTempDir('run-host-drift-check-');

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 function setupTest() {
   const temp = createTempDir('require-nixie-check-');
