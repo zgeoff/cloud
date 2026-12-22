@@ -1,3 +1,7 @@
+# .env holds only op:// references, which `op run --env-file` resolves. Bun would load them unresolved
+# into every script, and the script would hand them to its children.
+env = false
+
 # pnpm-style symlinked node_modules — no phantom dependencies
 [install]
 linker = "isolated"
