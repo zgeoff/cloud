@@ -14,15 +14,22 @@ function setupTest() {
 test('it kills the process and its grandchild', async () => {
   const ctx = setupTest();
 
-  const parent = Bun.spawn([
-    'sh',
-    '-c',
-    `sh -c 'sleep 60 & echo $! > "$0.part"; mv "$0.part" "$0"; wait' "$0"; :`,
-    ctx.grandchildFile,
-  ]);
+  const parent = Bun.spawn(
+    [
+      'sh',
+      '-c',
+      `sh -c 'sleep 60 & echo $! > "$0.part"; mv "$0.part" "$0"; wait' "$0"; :`,
+      ctx.grandchildFile,
+    ],
+    { detached: true },
+  );
 
   onTestFinished(() => {
-    parent.kill('SIGKILL');
+    try {
+      process.kill(-parent.pid, 'SIGKILL');
+    } catch {
+      // the group has no process left
+    }
   });
 
   const grandchild = await waitFor(() => Bun.file(ctx.grandchildFile).text());
