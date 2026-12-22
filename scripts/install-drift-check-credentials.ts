@@ -1,5 +1,5 @@
 // Installs, and rotates, the credentials file that drift-check.service reads at each run
-// (nixos/modules/drift-check.nix): one KEY=VALUE line per variable of run-host-drift-check.sh.
+// (nixos/modules/drift-check.nix): one KEY=VALUE line per variable of run-host-drift-check.ts.
 // Values reach the host on ssh's stdin only. Run `bun scripts/install-drift-check-credentials.ts`.
 
 import type { AttachedRunner } from './run-attached-process.ts';

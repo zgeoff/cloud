@@ -47,8 +47,6 @@ let
                 pkgs.bash
                 pkgs.coreutils
                 pkgs.curl
-                pkgs.gnugrep
-                pkgs.jq
                 pkgs.kubectl
                 # the path NixOS appends to every service's
                 pkgs.coreutils
@@ -63,6 +61,7 @@ let
                 PULUMI_SKIP_UPDATE_CHECK = "true";
                 RUN_HOST = "drift-host";
                 LOCK_STATUS_FILE = "/run/drift-check/lock-status";
+                BUN_RUNTIME_TRANSPILER_CACHE_PATH = "0";
               };
               # NixOS renders the description, after and wants into unitConfig too
               unitConfig = {
@@ -73,10 +72,11 @@ let
               };
               serviceConfig = {
                 Type = "oneshot";
-                ExecStartPre = "-+${pkgs.coreutils}/bin/env HOME=/root KUBECONFIG=/etc/rancher/k3s/k3s.yaml ${pkgs.bash}/bin/bash ${cfg.tree}/scripts/hold-host-prod-lock.sh take";
-                ExecStart = "${pkgs.bash}/bin/bash ${cfg.tree}/scripts/run-host-drift-check.sh";
-                ExecStopPost = "-+${pkgs.coreutils}/bin/env HOME=/root KUBECONFIG=/etc/rancher/k3s/k3s.yaml ${pkgs.bash}/bin/bash ${cfg.tree}/scripts/hold-host-prod-lock.sh release";
+                ExecStartPre = "-+${pkgs.coreutils}/bin/env HOME=/root KUBECONFIG=/etc/rancher/k3s/k3s.yaml ${pkgs.bun}/bin/bun --no-install ${cfg.tree}/scripts/hold-host-prod-lock.ts take";
+                ExecStart = "${pkgs.bun}/bin/bun --no-install ${cfg.tree}/scripts/run-host-drift-check.ts";
+                ExecStopPost = "-+${pkgs.coreutils}/bin/env HOME=/root KUBECONFIG=/etc/rancher/k3s/k3s.yaml ${pkgs.bun}/bin/bun --no-install ${cfg.tree}/scripts/hold-host-prod-lock.ts release";
                 LoadCredential = [ "drift-check:/var/lib/secrets/drift-check/credentials" ];
+                KillMode = "mixed";
                 TimeoutStartSec = "3h";
                 DynamicUser = true;
                 StateDirectory = "drift-check";
@@ -162,19 +162,37 @@ let
           ./provider/bin
           ./provider/bin/pulumi-resource-onidel
           ./scripts
-          ./scripts/alert-scheduled-drift.sh
-          ./scripts/check-scheduled-drift.sh
-          ./scripts/hold-host-prod-lock.sh
-          ./scripts/hold-prod-lock.sh
-          ./scripts/retry-transient-pulumi.sh
-          ./scripts/run-host-drift-check.sh
+          ./scripts/alert-scheduled-drift.ts
+          ./scripts/build-missing-program-result.ts
+          ./scripts/check-scheduled-drift.ts
+          ./scripts/exit-error.ts
+          ./scripts/find-json-field.ts
+          ./scripts/format-error.ts
+          ./scripts/get-exit-code.ts
+          ./scripts/hold-host-prod-lock.ts
+          ./scripts/hold-prod-lock.ts
+          ./scripts/retry-transient-pulumi.ts
+          ./scripts/run-host-drift-check.ts
+          ./scripts/run-process.ts
+          ./scripts/run-streamed-process.ts
+          ./scripts/system-clock.ts
+          ./scripts/with-exit-code.ts
         ''} listing
-        diff -u ${../../scripts/alert-scheduled-drift.sh} ${cfg.tree}/scripts/alert-scheduled-drift.sh
-        diff -u ${../../scripts/check-scheduled-drift.sh} ${cfg.tree}/scripts/check-scheduled-drift.sh
-        diff -u ${../../scripts/hold-host-prod-lock.sh} ${cfg.tree}/scripts/hold-host-prod-lock.sh
-        diff -u ${../../scripts/hold-prod-lock.sh} ${cfg.tree}/scripts/hold-prod-lock.sh
-        diff -u ${../../scripts/retry-transient-pulumi.sh} ${cfg.tree}/scripts/retry-transient-pulumi.sh
-        diff -u ${../../scripts/run-host-drift-check.sh} ${cfg.tree}/scripts/run-host-drift-check.sh
+        diff -u ${../../scripts/alert-scheduled-drift.ts} ${cfg.tree}/scripts/alert-scheduled-drift.ts
+        diff -u ${../../scripts/build-missing-program-result.ts} ${cfg.tree}/scripts/build-missing-program-result.ts
+        diff -u ${../../scripts/check-scheduled-drift.ts} ${cfg.tree}/scripts/check-scheduled-drift.ts
+        diff -u ${../../scripts/exit-error.ts} ${cfg.tree}/scripts/exit-error.ts
+        diff -u ${../../scripts/find-json-field.ts} ${cfg.tree}/scripts/find-json-field.ts
+        diff -u ${../../scripts/format-error.ts} ${cfg.tree}/scripts/format-error.ts
+        diff -u ${../../scripts/get-exit-code.ts} ${cfg.tree}/scripts/get-exit-code.ts
+        diff -u ${../../scripts/hold-host-prod-lock.ts} ${cfg.tree}/scripts/hold-host-prod-lock.ts
+        diff -u ${../../scripts/hold-prod-lock.ts} ${cfg.tree}/scripts/hold-prod-lock.ts
+        diff -u ${../../scripts/retry-transient-pulumi.ts} ${cfg.tree}/scripts/retry-transient-pulumi.ts
+        diff -u ${../../scripts/run-host-drift-check.ts} ${cfg.tree}/scripts/run-host-drift-check.ts
+        diff -u ${../../scripts/run-process.ts} ${cfg.tree}/scripts/run-process.ts
+        diff -u ${../../scripts/run-streamed-process.ts} ${cfg.tree}/scripts/run-streamed-process.ts
+        diff -u ${../../scripts/system-clock.ts} ${cfg.tree}/scripts/system-clock.ts
+        diff -u ${../../scripts/with-exit-code.ts} ${cfg.tree}/scripts/with-exit-code.ts
         diff -u ${../../infra/Pulumi.yaml} ${cfg.tree}/infra/Pulumi.yaml
         grep '^encryptionsalt: ' ${../../infra/Pulumi.prod.yaml} > salt
         diff -u salt ${cfg.tree}/infra/Pulumi.prod.yaml

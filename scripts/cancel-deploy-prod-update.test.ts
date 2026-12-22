@@ -1,36 +1,61 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { createStubLeaseKubectl } from './src/test-utils/create-stub-lease-kubectl.ts';
+import { cancelDeployProdUpdate } from './cancel-deploy-prod-update.ts';
+import type { StubAnswer } from './src/test-utils/build-stub-runner.ts';
+import { buildStubStreamedRunner } from './src/test-utils/build-stub-streamed-runner.ts';
+import { createStubLeaseHandler } from './src/test-utils/create-stub-lease-handler.ts';
 
 async function setupTest() {
   const temp = createTempDir('cancel-deploy-prod-update-');
-  const stubDirectory = join(temp.path, 'bin');
   const storeDirectory = join(temp.path, 'store');
-  const runnerDirectory = join(temp.path, 'runner');
-  const infra = join(runnerDirectory, 'program', 'infra');
+  const program = join(temp.path, 'program');
+  const infra = join(program, 'infra');
+  const kubeconfig = join(temp.path, 'kubeconfig');
+
+  // answers op, which exits 97 until a test gives it an answer
+  const op = mock<() => StubAnswer | undefined>();
 
   await mkdir(join(storeDirectory, 'kube-system'), { recursive: true });
   await mkdir(infra, { recursive: true });
 
-  createStubLeaseKubectl(stubDirectory, { storeDirectory });
+  const runner = buildStubStreamedRunner(
+    (call) => (call.argv[0] === 'op' ? op() : undefined),
+    createStubLeaseHandler(join(temp.path, 'bin'), storeDirectory),
+  );
 
   return {
-    tempDirectory: temp.path,
-    stubDirectory,
-    script: join(import.meta.dir, 'cancel-deploy-prod-update.sh'),
-    commands: ['bash', 'dirname', 'jq', 'date', 'mktemp', 'rm', 'grep', 'cat'],
-    cwd: runnerDirectory,
-    env: {
-      RUN_ID: '18342',
-      KUBECONFIG: join(runnerDirectory, 'kubeconfig'),
-      PROGRAM: 'program',
-      OP_SERVICE_ACCOUNT_TOKEN: 'example-op-token',
-    },
     storeDirectory,
+    kubeconfig,
     lease: join(storeDirectory, 'kube-system', 'cloud-prod-state.json'),
+    op,
+    calls: runner.calls,
+    run: async (
+      given: Readonly<{ refreshOutcome?: string; applyOutcome?: string; program?: string }>,
+    ) => {
+      const printOut = mock<(text: string) => void>();
+      const printErr = mock<(text: string) => void>();
+
+      const exitCode = await cancelDeployProdUpdate({
+        run: runner.run,
+        clock: { now: () => Date.parse('2026-10-21T06:00:00Z'), sleep: () => Promise.resolve() },
+        runID: '18342',
+        kubeconfig,
+        program,
+        refreshOutcome: '',
+        applyOutcome: '',
+        printOut,
+        printErr,
+        ...given,
+      });
+
+      return {
+        exitCode,
+        stdout: printOut.mock.calls.flat().join(''),
+        stderr: printErr.mock.calls.flat().join(''),
+      };
+    },
 
     // the calls the script makes
     get: [
@@ -56,8 +81,7 @@ async function setupTest() {
         'prod',
         '--yes',
       ],
-      cwd: infra,
-      env: { OP_SERVICE_ACCOUNT_TOKEN: 'example-op-token' },
+      options: { cwd: infra },
     },
   };
 }
@@ -65,7 +89,7 @@ async function setupTest() {
 test('it cancels the prod stack s update in infra while the run holds the prod lock', async () => {
   const ctx = await setupTest();
 
-  await writeFile(ctx.env.KUBECONFIG, 'apiVersion: v1\nkind: Config\n');
+  await writeFile(ctx.kubeconfig, 'apiVersion: v1\nkind: Config\n');
 
   await writeFile(
     ctx.lease,
@@ -82,16 +106,11 @@ test('it cancels the prod stack s update in infra while the run holds the prod l
     }),
   );
 
-  createStubBin(ctx.stubDirectory, 'op', {
-    answers: [{ args: [], stdout: "The currently running update for 'prod' has been canceled!\n" }],
-    recordEnv: ['OP_SERVICE_ACCOUNT_TOKEN'],
+  ctx.op.mockReturnValue({
+    stdout: "The currently running update for 'prod' has been canceled!\n",
   });
 
-  const result = await runBashScript({
-    ...ctx,
-    args: [],
-    env: { ...ctx.env, APPLY_OUTCOME: 'cancelled' },
-  });
+  const result = await ctx.run({ applyOutcome: 'cancelled' });
 
   expect(result).toStrictEqual({
     exitCode: 0,
@@ -100,19 +119,16 @@ test('it cancels the prod stack s update in infra while the run holds the prod l
       'hold-prod-lock: deploy-prod 18342 holds the prod lock until 2099-01-01T01:40:00.000000Z\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) =>
-      call.name === 'op'
-        ? { argv: [call.name, call.argv].flat(), cwd: call.cwd, env: call.env }
-        : { argv: [call.name, call.argv].flat() },
-    ),
-  ).toStrictEqual([{ argv: ctx.get }, ctx.cancel]);
+  expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
+    { argv: ctx.get, options: {} },
+    ctx.cancel,
+  ]);
 });
 
 test('it exits with pulumi cancel s status when the cancel fails', async () => {
   const ctx = await setupTest();
 
-  await writeFile(ctx.env.KUBECONFIG, 'apiVersion: v1\nkind: Config\n');
+  await writeFile(ctx.kubeconfig, 'apiVersion: v1\nkind: Config\n');
 
   await writeFile(
     ctx.lease,
@@ -129,23 +145,13 @@ test('it exits with pulumi cancel s status when the cancel fails', async () => {
     }),
   );
 
-  createStubBin(ctx.stubDirectory, 'op', {
-    answers: [
-      {
-        args: [],
-        exitCode: 255,
-        stderr:
-          'error: failed to load checkpoint: blob (key ".pulumi/stacks/cloud/prod.json") (code=Unknown): RequestError: send request failed\n',
-      },
-    ],
-    recordEnv: ['OP_SERVICE_ACCOUNT_TOKEN'],
+  ctx.op.mockReturnValue({
+    exitCode: 255,
+    stderr:
+      'error: failed to load checkpoint: blob (key ".pulumi/stacks/cloud/prod.json") (code=Unknown): RequestError: send request failed\n',
   });
 
-  const result = await runBashScript({
-    ...ctx,
-    args: [],
-    env: { ...ctx.env, APPLY_OUTCOME: 'cancelled' },
-  });
+  const result = await ctx.run({ applyOutcome: 'cancelled' });
 
   expect(result).toStrictEqual({
     exitCode: 255,
@@ -154,19 +160,16 @@ test('it exits with pulumi cancel s status when the cancel fails', async () => {
       'hold-prod-lock: deploy-prod 18342 holds the prod lock until 2099-01-01T01:40:00.000000Z\nerror: failed to load checkpoint: blob (key ".pulumi/stacks/cloud/prod.json") (code=Unknown): RequestError: send request failed\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) =>
-      call.name === 'op'
-        ? { argv: [call.name, call.argv].flat(), cwd: call.cwd, env: call.env }
-        : { argv: [call.name, call.argv].flat() },
-    ),
-  ).toStrictEqual([{ argv: ctx.get }, ctx.cancel]);
+  expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
+    { argv: ctx.get, options: {} },
+    ctx.cancel,
+  ]);
 });
 
 test('it cancels nothing while a drift check holds the prod lock', async () => {
   const ctx = await setupTest();
 
-  await writeFile(ctx.env.KUBECONFIG, 'apiVersion: v1\nkind: Config\n');
+  await writeFile(ctx.kubeconfig, 'apiVersion: v1\nkind: Config\n');
 
   await writeFile(
     ctx.lease,
@@ -183,13 +186,7 @@ test('it cancels nothing while a drift check holds the prod lock', async () => {
     }),
   );
 
-  createStubBin(ctx.stubDirectory, 'op', { answers: [] });
-
-  const result = await runBashScript({
-    ...ctx,
-    args: [],
-    env: { ...ctx.env, APPLY_OUTCOME: 'cancelled' },
-  });
+  const result = await ctx.run({ applyOutcome: 'cancelled' });
 
   expect(result).toStrictEqual({
     exitCode: 3,
@@ -198,15 +195,13 @@ test('it cancels nothing while a drift check holds the prod lock', async () => {
       'hold-prod-lock: deploy-prod 18342 does not hold the prod lock; its holder is drift-check 0a1b2c3d\ncancel-deploy-prod-update: the job does not hold the prod lock, so it leaves the Pulumi lock to its holder\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([ctx.get]);
+  expect(ctx.calls.map((call) => call.argv)).toStrictEqual([ctx.get]);
 });
 
 test('it cancels the update when the run s lease ran out and no one took the prod lock over', async () => {
   const ctx = await setupTest();
 
-  await writeFile(ctx.env.KUBECONFIG, 'apiVersion: v1\nkind: Config\n');
+  await writeFile(ctx.kubeconfig, 'apiVersion: v1\nkind: Config\n');
 
   await writeFile(
     ctx.lease,
@@ -223,16 +218,11 @@ test('it cancels the update when the run s lease ran out and no one took the pro
     }),
   );
 
-  createStubBin(ctx.stubDirectory, 'op', {
-    answers: [{ args: [], stdout: "The currently running update for 'prod' has been canceled!\n" }],
-    recordEnv: ['OP_SERVICE_ACCOUNT_TOKEN'],
+  ctx.op.mockReturnValue({
+    stdout: "The currently running update for 'prod' has been canceled!\n",
   });
 
-  const result = await runBashScript({
-    ...ctx,
-    args: [],
-    env: { ...ctx.env, REFRESH_OUTCOME: 'cancelled' },
-  });
+  const result = await ctx.run({ refreshOutcome: 'cancelled' });
 
   expect(result).toStrictEqual({
     exitCode: 0,
@@ -241,32 +231,23 @@ test('it cancels the update when the run s lease ran out and no one took the pro
       'hold-prod-lock: deploy-prod 18342 holds the prod lock; its lease ran out at 2026-03-04T10:01:58.000000Z, and no one took it over\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) =>
-      call.name === 'op'
-        ? { argv: [call.name, call.argv].flat(), cwd: call.cwd, env: call.env }
-        : { argv: [call.name, call.argv].flat() },
-    ),
-  ).toStrictEqual([{ argv: ctx.get }, ctx.cancel]);
+  expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
+    { argv: ctx.get, options: {} },
+    ctx.cancel,
+  ]);
 });
 
 test('it cancels nothing and exits 1 with kubectl s error when the api refuses the read', async () => {
   const ctx = await setupTest();
 
-  await writeFile(ctx.env.KUBECONFIG, 'apiVersion: v1\nkind: Config\n');
+  await writeFile(ctx.kubeconfig, 'apiVersion: v1\nkind: Config\n');
 
   await writeFile(
     join(ctx.storeDirectory, 'forbidden'),
     'system:serviceaccount:example-ns:example-account\n',
   );
 
-  createStubBin(ctx.stubDirectory, 'op', { answers: [] });
-
-  const result = await runBashScript({
-    ...ctx,
-    args: [],
-    env: { ...ctx.env, APPLY_OUTCOME: 'cancelled' },
-  });
+  const result = await ctx.run({ applyOutcome: 'cancelled' });
 
   expect(result).toStrictEqual({
     exitCode: 1,
@@ -275,23 +256,15 @@ test('it cancels nothing and exits 1 with kubectl s error when the api refuses t
       'Error from server (Forbidden): leases.coordination.k8s.io "cloud-prod-state" is forbidden: User "system:serviceaccount:example-ns:example-account" cannot get resource "leases" in API group "coordination.k8s.io" in the namespace "kube-system"\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([ctx.get]);
+  expect(ctx.calls.map((call) => call.argv)).toStrictEqual([ctx.get]);
 });
 
 test('it cancels nothing when the apply failed and the cancel came after', async () => {
   const ctx = await setupTest();
 
-  await writeFile(ctx.env.KUBECONFIG, 'apiVersion: v1\nkind: Config\n');
+  await writeFile(ctx.kubeconfig, 'apiVersion: v1\nkind: Config\n');
 
-  createStubBin(ctx.stubDirectory, 'op', { answers: [] });
-
-  const result = await runBashScript({
-    ...ctx,
-    args: [],
-    env: { ...ctx.env, REFRESH_OUTCOME: 'success', APPLY_OUTCOME: 'failure' },
-  });
+  const result = await ctx.run({ refreshOutcome: 'success', applyOutcome: 'failure' });
 
   expect(result).toStrictEqual({
     exitCode: 0,
@@ -300,21 +273,15 @@ test('it cancels nothing when the apply failed and the cancel came after', async
       'cancel-deploy-prod-update: the cancel stopped neither the refresh nor the apply, so no update of this run holds the Pulumi lock\n',
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(ctx.calls).toStrictEqual([]);
 });
 
 test('it cancels nothing when the cancel came before the refresh', async () => {
   const ctx = await setupTest();
 
-  await writeFile(ctx.env.KUBECONFIG, 'apiVersion: v1\nkind: Config\n');
+  await writeFile(ctx.kubeconfig, 'apiVersion: v1\nkind: Config\n');
 
-  createStubBin(ctx.stubDirectory, 'op', { answers: [] });
-
-  const result = await runBashScript({
-    ...ctx,
-    args: [],
-    env: { ...ctx.env, REFRESH_OUTCOME: 'skipped', APPLY_OUTCOME: 'skipped' },
-  });
+  const result = await ctx.run({ refreshOutcome: 'skipped', applyOutcome: 'skipped' });
 
   expect(result).toStrictEqual({
     exitCode: 0,
@@ -323,46 +290,28 @@ test('it cancels nothing when the cancel came before the refresh', async () => {
       'cancel-deploy-prod-update: the cancel stopped neither the refresh nor the apply, so no update of this run holds the Pulumi lock\n',
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(ctx.calls).toStrictEqual([]);
 });
 
 test('it does nothing when the job never wrote the kubeconfig', async () => {
   const ctx = await setupTest();
-
-  createStubBin(ctx.stubDirectory, 'op', { answers: [] });
-
-  const result = await runBashScript({
-    ...ctx,
-    args: [],
-    env: { ...ctx.env, APPLY_OUTCOME: 'cancelled' },
-  });
+  const result = await ctx.run({ applyOutcome: 'cancelled' });
 
   expect(result).toStrictEqual({
     exitCode: 0,
     stdout: '',
-    stderr: `cancel-deploy-prod-update: no kubeconfig at ${ctx.env.KUBECONFIG}, so the job never took the prod lock\n`,
+    stderr: `cancel-deploy-prod-update: no kubeconfig at ${ctx.kubeconfig}, so the job never took the prod lock\n`,
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(ctx.calls).toStrictEqual([]);
 });
 
 test('it refuses to run without the program checkout', async () => {
   const ctx = await setupTest();
 
-  await writeFile(ctx.env.KUBECONFIG, 'apiVersion: v1\nkind: Config\n');
+  await writeFile(ctx.kubeconfig, 'apiVersion: v1\nkind: Config\n');
 
-  createStubBin(ctx.stubDirectory, 'op', { answers: [] });
-
-  const result = await runBashScript({
-    ...ctx,
-    args: [],
-    env: {
-      APPLY_OUTCOME: 'cancelled',
-      RUN_ID: '18342',
-      KUBECONFIG: ctx.env.KUBECONFIG,
-      OP_SERVICE_ACCOUNT_TOKEN: 'example-op-token',
-    },
-  });
+  const result = await ctx.run({ applyOutcome: 'cancelled', program: '' });
 
   expect(result).toStrictEqual({
     exitCode: 2,
@@ -370,5 +319,5 @@ test('it refuses to run without the program checkout', async () => {
     stderr: 'cancel-deploy-prod-update: set PROGRAM\n',
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(ctx.calls).toStrictEqual([]);
 });

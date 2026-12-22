@@ -1,15 +1,15 @@
 # The scheduled drift check (docs/runbooks/prod-apply.md): a daily timer runs a preview-only
 # refresh of prod on the host, so the Pulumi passphrase and the state's read token never reach a
-# GitHub runner. scripts/run-host-drift-check.sh runs it, with the repo's check and alert scripts
+# GitHub runner. scripts/run-host-drift-check.ts runs it, with the repo's check and alert scripts
 # beside it. The service reads its credentials file through systemd's credentials and starts only
 # once that file exists, so a switch before scripts/install-drift-check-credentials.ts installs
 # it skips the check instead of failing it.
 #
 # The check holds the prod lock, which the `release` job also takes, so neither uses the state while the
-# other does (scripts/hold-prod-lock.sh). The dynamic user cannot read k3s's admin kubeconfig, so
-# root takes the lock before the check and releases it after, with scripts/hold-host-prod-lock.sh
+# other does (scripts/hold-prod-lock.ts). The dynamic user cannot read k3s's admin kubeconfig, so
+# root takes the lock before the check and releases it after, with scripts/hold-host-prod-lock.ts
 # in ExecStartPre and ExecStopPost. The take writes its status to the service's runtime directory,
-# where scripts/run-host-drift-check.sh reads it. Both run with `-`, so a take that fails still
+# where scripts/run-host-drift-check.ts reads it. Both run with `-`, so a take that fails still
 # leaves the check to post the failed alert, and a release that fails leaves the run's status as
 # it is: the lease runs out on its own.
 #
@@ -33,10 +33,12 @@ let
   cfg = config.services.drift-check;
   stateDir = "/var/lib/drift-check";
   lockStatusFile = "/run/drift-check/lock-status";
+  # --no-install: an import that is missing from the tree fails the start instead of reaching npm
+  bun = "${pkgs.bun}/bin/bun --no-install";
   # root's HOME, so kubectl keeps its cache out of the dynamic user's state directory
   holdLock =
     verb:
-    "-+${pkgs.coreutils}/bin/env HOME=/root KUBECONFIG=${cfg.kubeconfig} ${pkgs.bash}/bin/bash ${tree}/scripts/hold-host-prod-lock.sh ${verb}";
+    "-+${pkgs.coreutils}/bin/env HOME=/root KUBECONFIG=${cfg.kubeconfig} ${bun} ${tree}/scripts/hold-host-prod-lock.ts ${verb}";
 
   stackLines = lib.splitString "\n" (builtins.readFile ../../infra/Pulumi.prod.yaml);
   salt =
@@ -44,14 +46,29 @@ let
       (throw "infra/Pulumi.prod.yaml holds no encryptionsalt line")
       stackLines;
 
+  # the scripts of the check, and each file they import: the tree has no node_modules, so they import
+  # nothing else but Bun's own modules
+  scripts = [
+    ../../scripts/run-host-drift-check.ts
+    ../../scripts/check-scheduled-drift.ts
+    ../../scripts/retry-transient-pulumi.ts
+    ../../scripts/alert-scheduled-drift.ts
+    ../../scripts/hold-prod-lock.ts
+    ../../scripts/hold-host-prod-lock.ts
+    ../../scripts/run-streamed-process.ts
+    ../../scripts/run-process.ts
+    ../../scripts/build-missing-program-result.ts
+    ../../scripts/get-exit-code.ts
+    ../../scripts/exit-error.ts
+    ../../scripts/with-exit-code.ts
+    ../../scripts/find-json-field.ts
+    ../../scripts/format-error.ts
+    ../../scripts/system-clock.ts
+  ];
+
   tree = pkgs.runCommand "drift-check-tree" { } ''
     mkdir -p $out/scripts $out/infra $out/provider/bin
-    cp ${../../scripts/run-host-drift-check.sh} $out/scripts/run-host-drift-check.sh
-    cp ${../../scripts/check-scheduled-drift.sh} $out/scripts/check-scheduled-drift.sh
-    cp ${../../scripts/retry-transient-pulumi.sh} $out/scripts/retry-transient-pulumi.sh
-    cp ${../../scripts/alert-scheduled-drift.sh} $out/scripts/alert-scheduled-drift.sh
-    cp ${../../scripts/hold-prod-lock.sh} $out/scripts/hold-prod-lock.sh
-    cp ${../../scripts/hold-host-prod-lock.sh} $out/scripts/hold-host-prod-lock.sh
+    ${lib.concatMapStringsSep "\n" (path: "cp ${path} $out/scripts/${baseNameOf path}") scripts}
     cp ${../../infra/Pulumi.yaml} $out/infra/Pulumi.yaml
     printf '%s\n' ${lib.escapeShellArg salt} > $out/infra/Pulumi.prod.yaml
     ln -s ${cfg.onidelProvider}/bin/pulumi-resource-onidel $out/provider/bin/pulumi-resource-onidel
@@ -130,8 +147,6 @@ in
         pkgs.bash
         pkgs.coreutils
         pkgs.curl
-        pkgs.gnugrep
-        pkgs.jq
         cfg.kubectl
       ];
       environment = {
@@ -140,14 +155,19 @@ in
         PULUMI_SKIP_UPDATE_CHECK = "true";
         RUN_HOST = config.networking.hostName;
         LOCK_STATUS_FILE = lockStatusFile;
+        # Bun's transpiler cache would write under HOME on every start; the scripts are few
+        BUN_RUNTIME_TRANSPILER_CACHE_PATH = "0";
       };
       unitConfig.ConditionPathExists = cfg.credentialsFile;
       serviceConfig = {
         Type = "oneshot";
         ExecStartPre = holdLock "take";
-        ExecStart = "${pkgs.bash}/bin/bash ${tree}/scripts/run-host-drift-check.sh";
+        ExecStart = "${bun} ${tree}/scripts/run-host-drift-check.ts";
         ExecStopPost = holdLock "release";
         LoadCredential = [ "drift-check:${cfg.credentialsFile}" ];
+        # only the main process gets the stop signal and passes it on: a second SIGTERM would make
+        # pulumi quit at once
+        KillMode = "mixed";
         # the wait for the prod lock, up to 6300 s, and the check, up to 2700 s, with room for the
         # alert
         TimeoutStartSec = "3h";

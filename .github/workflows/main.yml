@@ -901,7 +901,7 @@ jobs:
       # resource's state. Each Pulumi step reads GITHUB_TOKEN, which Pulumi sends when it downloads a
       # plugin from GitHub, because GitHub limits the runners' shared address to 60 calls an hour
       # without it. The preview and the refresh before the apply run again after an error that
-      # a later try can pass, which retry-transient-pulumi.sh lists; the apply never does.
+      # a later try can pass, which retry-transient-pulumi.ts lists; the apply never does.
       - name: Preview and guard
         id: guard
         if: steps.decide.outputs.apply == 'true'

@@ -75,7 +75,7 @@ test('it decides a switch of a change to a file the drift check copies', async (
   const recorded = await ctx.git(['rev-parse', 'HEAD']);
 
   const head = await createGitCommit(ctx.repo, ctx.gitEnv, {
-    'scripts/hold-prod-lock.sh': 'content\n',
+    'scripts/hold-prod-lock.ts': 'content\n',
   });
 
   await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);

@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # create_stub_kubectl <bin> <store> <log>: writes <bin>/kubectl, a stand-in for kubectl against an
-# API server that holds Lease objects (coordination.k8s.io/v1), as hold-prod-lock.sh calls it.
+# API server that holds Lease objects (coordination.k8s.io/v1), as hold-prod-lock.ts calls it.
 # Each Lease is the file <store>/<namespace>/<name>.json. Each call logs its argv as one JSON line
 # to <log> and holds <store>/.lock with flock, so two callers at once see one server.
 #

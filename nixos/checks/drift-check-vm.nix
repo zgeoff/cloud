@@ -130,7 +130,7 @@ pkgs.testers.runNixOSTest {
         kubeconfig = "/etc/stub-kubeconfig";
       };
       systemd.services.drift-check.serviceConfig.ExecStart =
-        lib.mkForce "${pkgs.bash}/bin/bash ${tree}/scripts/run-host-drift-check.sh";
+        lib.mkForce "${pkgs.bun}/bin/bun --no-install ${tree}/scripts/run-host-drift-check.ts";
       virtualisation.memorySize = 2048;
     };
 
