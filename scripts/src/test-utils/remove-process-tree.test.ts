@@ -40,7 +40,7 @@ test('it kills the process and its grandchild', async () => {
   await parent.exited;
 
   await waitFor(async () => {
-    const stat = await Bun.file(`/proc/${grandchild}/stat`)
+    const stat = await Bun.file(`/proc/${grandchild.trim()}/stat`)
       .text()
       .catch(() => '0 (gone) X');
 
