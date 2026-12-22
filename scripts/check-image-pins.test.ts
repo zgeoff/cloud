@@ -653,17 +653,16 @@ test('it fails, naming the file, when a pin file is missing', async () => {
 });
 
 test('it prints its usage and exits 2 for more than one argument', async () => {
-  const printOut = mock<(text: string) => void>();
-  const printErr = mock<(text: string) => void>();
+  const ctx = await setupTest();
 
   const exitCode = await checkImagePins({
     args: ['one', 'two'],
-    run: buildStubRunner().run,
-    printOut,
-    printErr,
-    clock: createFakeClock(),
+    run: ctx.stub.run,
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(2);
-  expect(printErr).toHaveBeenCalledExactlyOnceWith('usage: check-image-pins.ts [repo root]\n');
+  expect(ctx.printErr).toHaveBeenCalledExactlyOnceWith('usage: check-image-pins.ts [repo root]\n');
 });

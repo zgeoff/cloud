@@ -492,6 +492,40 @@ test('it answers at once for a registry whose URL does not parse', async () => {
   expect(ctx.clock.delays).toStrictEqual([]);
 });
 
+test('it takes a later try when the registry answers 503 to the request with the token', async () => {
+  const ctx = setupTest();
+
+  const challenge = {
+    status: 401,
+    headers: { 'www-authenticate': 'Bearer realm="https://ghcr.io/token"' },
+  };
+
+  const manifestAnswer = makeAnswerQueue([
+    new HttpResponse(null, challenge),
+    new HttpResponse(null, { status: 503 }),
+    new HttpResponse(null, challenge),
+    new HttpResponse(null, {
+      status: 200,
+      headers: { 'docker-content-digest': `sha256:${'d'.repeat(64)}` },
+    }),
+  ]);
+
+  const realmAnswer = makeAnswerQueue([
+    HttpResponse.json({ token: 'pull-token-6' }),
+    HttpResponse.json({ token: 'pull-token-6' }),
+  ]);
+
+  network.use(
+    http.head('https://ghcr.io/v2/zgeoff/atc-gateway/manifests/2.27.0', manifestAnswer),
+    http.get('https://ghcr.io/token', realmAnswer),
+  );
+
+  const read = await ctx.read('ghcr.io/zgeoff/atc-gateway', '2.27.0');
+
+  expect(read).toStrictEqual({ digest: `sha256:${'d'.repeat(64)}` });
+  expect(ctx.clock.delays).toStrictEqual([10_000]);
+});
+
 test('it answers at once when the registry asks for a token without a Bearer realm', async () => {
   const ctx = setupTest();
 
