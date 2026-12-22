@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { cp, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { findJSONField } from '../../find-json-field.ts';
@@ -76,7 +76,7 @@ async function runDerivation(
   options: Readonly<StubChecksDockerOptions>,
   call: StubCall,
 ): Promise<StubAnswer> {
-  // mkdir makes the folder for one of several calls at once, and fails for the others
+  // of several calls at once, only the one that makes the folder copies into it
   const isFirst = options.sourceCopy !== undefined && tryCreateFolder(options.sourceCopy);
 
   if (options.sourceCopy !== undefined && isFirst) {
@@ -99,8 +99,12 @@ function tryCreateFolder(path: string): boolean {
     mkdirSync(path);
 
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    if (existsSync(path)) {
+      return false;
+    }
+
+    throw error;
   }
 }
 

@@ -1,7 +1,7 @@
 // It imports nothing outside Bun: the nixos-checks job runs scripts without node_modules.
 
 // Runs at most `limit` calls at once, and returns their results in the items' order. After a call
-// fails it starts no other, and throws only once the calls already running have ended.
+// fails it starts no other, and throws that failure once the calls already running have ended.
 export async function runConcurrently<Item, Result>(
   items: readonly Item[],
   limit: number,
@@ -28,8 +28,11 @@ export async function runConcurrently<Item, Result>(
 
   const workers = Array.from({ length: limit }, runQueue);
 
-  await Promise.allSettled(workers);
-  await Promise.all(workers);
+  try {
+    await Promise.all(workers);
+  } finally {
+    await Promise.allSettled(workers);
+  }
 
   return results;
 }
