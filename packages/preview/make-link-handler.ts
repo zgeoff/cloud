@@ -1,6 +1,6 @@
 import { toSettledResult } from '@zgeoff/std';
 import { applySlotEvictions } from './apply-slot-evictions.ts';
-import type { Preview, PreviewKey } from './create-preview-store.ts';
+import type { PhaseChange, Preview, PreviewKey } from './create-preview-store.ts';
 import { parsePreviewContract } from './parse-preview-contract.ts';
 import type { PreviewPage } from './render-preview-page.ts';
 import { renderPreviewPage } from './render-preview-page.ts';
@@ -39,7 +39,8 @@ function parseLinkPath(path: string): PreviewKey | null {
 }
 
 // A booting row with no boot under way lost its end to a failed write. It fails here, as the next
-// start of the service would fail it, so its page offers the retry.
+// start of the service would fail it, so its page offers the retry. While writes still fail, the row
+// stays booting, so its page reloads and each reload tries again.
 function resolveStandingPreview(deps: PreviewDeps, key: PreviewKey): Preview | null {
   const preview = deps.store.findPreview(key);
 
@@ -47,12 +48,34 @@ function resolveStandingPreview(deps: PreviewDeps, key: PreviewKey): Preview | n
     return preview;
   }
 
-  deps.store.updatePhase(preview, ['booting'], {
+  tryUpdatePhase(deps, preview, {
     phase: 'failed',
     detail: "the boot's end was not recorded",
   });
 
   return deps.store.findPreview(key);
+}
+
+// moves the preview from the phase it was read in; a write that fails, as on a full disk, moves
+// nothing and never fails the page
+function tryUpdatePhase(deps: PreviewDeps, preview: Preview, to: PhaseChange): boolean {
+  try {
+    return deps.store.updatePhase(preview, [preview.phase], to);
+  } catch (error) {
+    deps.log(
+      `${formatPreview(preview)}: the move to ${to.phase} was not recorded: ${formatCause(error)}`,
+    );
+
+    return false;
+  }
+}
+
+function formatPreview(preview: PreviewKey): string {
+  return `${preview.repo}#${preview.number}`;
+}
+
+function formatCause(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 interface StatusPage extends PreviewPage {
@@ -82,10 +105,6 @@ function pickPreviewPage(preview: Preview | null, url: URL): StatusPage | null {
   }
 
   return null;
-}
-
-function formatPreview(preview: PreviewKey): string {
-  return `${preview.repo}#${preview.number}`;
 }
 
 function buildBootingPage(preview: Preview): StatusPage {
@@ -189,7 +208,7 @@ async function checkWokenStack(deps: PreviewDeps, preview: Preview): Promise<boo
 
 function startPreviewBoot(deps: PreviewDeps, preview: Preview): void {
   // a second open while the first one's boot starts finds the phase moved, and boots nothing
-  if (!deps.store.updatePhase(preview, [preview.phase], { phase: 'booting' })) {
+  if (!tryUpdatePhase(deps, preview, { phase: 'booting' })) {
     return;
   }
 
@@ -212,8 +231,8 @@ async function removeSettledBoot(
   deps.pendingBoots.delete(boot);
 
   if (settled.status === 'rejected') {
-    const cause = settled.reason instanceof Error ? settled.reason.message : String(settled.reason);
-
-    deps.log(`${preview.repo}#${preview.number}: the boot's end was not recorded: ${cause}`);
+    deps.log(
+      `${formatPreview(preview)}: the boot's end was not recorded: ${formatCause(settled.reason)}`,
+    );
   }
 }

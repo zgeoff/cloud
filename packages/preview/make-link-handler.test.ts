@@ -843,3 +843,76 @@ test('it logs a boot whose end it cannot write, and keeps serving', async () => 
 
   await retriedJob;
 });
+
+test('it serves the page that reloads while it cannot mark a lost boot as failed', async () => {
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
+
+  ctx.store.upsertHead({
+    repo: 'acme/greenhouse',
+    number: 17,
+    imp: 'pv-0a1b2c3d-17',
+    headSHA: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  });
+
+  const database = new Database(ctx.databasePath);
+
+  database.run(
+    "CREATE TRIGGER refuse_settled BEFORE UPDATE ON previews WHEN NEW.phase <> 'booting' BEGIN SELECT RAISE(FAIL, 'database or disk is full'); END",
+  );
+
+  database.close();
+
+  await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/17'));
+
+  await waitFor(() => {
+    expect(ctx.logs).toHaveLength(1);
+  });
+
+  const response = await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/17'));
+  const text = await response.text();
+
+  expect(response.status).toBe(202);
+  expect(text).toInclude('content="5; url=/acme/greenhouse/17"');
+
+  expect(ctx.logs).toStrictEqual([
+    "acme/greenhouse#17: the boot's end was not recorded: database or disk is full",
+    'acme/greenhouse#17: the move to failed was not recorded: database or disk is full',
+  ]);
+});
+
+test('it serves the page that reloads while it cannot record the start of a boot', async () => {
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
+
+  ctx.store.upsertHead({
+    repo: 'acme/greenhouse',
+    number: 17,
+    imp: 'pv-0a1b2c3d-17',
+    headSHA: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  });
+
+  const database = new Database(ctx.databasePath);
+
+  database.run(
+    "CREATE TRIGGER refuse_updates BEFORE UPDATE ON previews BEGIN SELECT RAISE(FAIL, 'database or disk is full'); END",
+  );
+
+  database.close();
+
+  const response = await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/17'));
+  const text = await response.text();
+
+  expect({ status: response.status, pending: ctx.pendingBoots.size }).toStrictEqual({
+    status: 202,
+    pending: 0,
+  });
+
+  expect(text).toInclude('content="5; url=/acme/greenhouse/17"');
+
+  expect(ctx.logs).toStrictEqual([
+    'acme/greenhouse#17: the move to booting was not recorded: database or disk is full',
+  ]);
+});
