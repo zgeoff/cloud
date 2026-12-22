@@ -7,7 +7,7 @@ import { startStubServer } from '@zgeoff/testing/server';
 import { runHostDriftCheck } from './run-host-drift-check.ts';
 import type { RunHostDriftCheckOptions } from './run-host-drift-check.ts';
 import { runProcess } from './run-process.ts';
-import type { StubAnswer, StubCall } from './src/test-utils/build-stub-runner.ts';
+import type { StubAnswer } from './src/test-utils/build-stub-runner.ts';
 import { buildStubStreamedRunner } from './src/test-utils/build-stub-streamed-runner.ts';
 import { createDriftCheckTree } from './src/test-utils/create-drift-check-tree.ts';
 import { createStubLoopbackCurl } from './src/test-utils/create-stub-loopback-curl.ts';
@@ -17,24 +17,15 @@ async function setupTest() {
   const credentialsDirectory = join(temp.path, 'credentials');
   const lockStatusFile = join(temp.path, 'lock-status');
 
-  // what the check answers and the outcome it writes, none when it never reached its end
-  const check = mock<() => StubAnswer & { readonly outcome?: string }>(() => ({}));
+  // what the check answers; by default it never reaches its end, so it writes no outcome
+  const check = mock<(outcomeFile: string) => StubAnswer | Promise<StubAnswer>>(() => ({}));
   const curl = mock<() => StubAnswer>(() => ({}));
 
   await mkdir(credentialsDirectory);
 
-  const runCheck = async (call: StubCall) => {
-    const { outcome, ...answer } = check();
-
-    if (outcome !== undefined) {
-      await writeFile(call.options.env?.['OUTCOME_FILE'] ?? '', outcome);
-    }
-
-    return answer;
-  };
-
   const runner = buildStubStreamedRunner(
-    (call) => (call.argv[0] === 'timeout' ? runCheck(call) : undefined),
+    (call) =>
+      call.argv[0] === 'timeout' ? check(call.options.env?.['OUTCOME_FILE'] ?? '') : undefined,
     (call) => (call.argv[0] === 'curl' ? curl() : undefined),
   );
 
@@ -124,7 +115,11 @@ test('it runs the check with every credential but the webhook and posts nothing 
 
   await writeFile(ctx.lockStatusFile, '0\n');
 
-  ctx.check.mockReturnValue({ stdout: 'Resources:\n    61 unchanged\n', outcome: 'clean\n' });
+  ctx.check.mockImplementation(async (outcomeFile) => {
+    await writeFile(outcomeFile, 'clean\n');
+
+    return { stdout: 'Resources:\n    61 unchanged\n' };
+  });
 
   const result = await ctx.run();
 
@@ -177,11 +172,14 @@ test('it posts that the check found drift and exits 7 when the refresh finds a c
 
   await writeFile(ctx.lockStatusFile, '0\n');
 
-  ctx.check.mockReturnValue({
-    exitCode: 7,
-    stdout:
-      'Resources:\n    ~ 1 to update\n    60 unchanged\nerror: no changes were expected for refresh but changes were proposed\n',
-    outcome: 'drift\n',
+  ctx.check.mockImplementation(async (outcomeFile) => {
+    await writeFile(outcomeFile, 'drift\n');
+
+    return {
+      exitCode: 7,
+      stdout:
+        'Resources:\n    ~ 1 to update\n    60 unchanged\nerror: no changes were expected for refresh but changes were proposed\n',
+    };
   });
 
   const result = await ctx.run();
@@ -220,11 +218,14 @@ test('it posts that the check failed and exits with the refresh s status when th
 
   await writeFile(ctx.lockStatusFile, '0\n');
 
-  ctx.check.mockReturnValue({
-    exitCode: 255,
-    stdout:
-      'error: failed to load checkpoint: blob (key ".pulumi/stacks/geoff-cloud/prod.json") (code=Unknown): AccessDenied\n',
-    outcome: 'failed\n',
+  ctx.check.mockImplementation(async (outcomeFile) => {
+    await writeFile(outcomeFile, 'failed\n');
+
+    return {
+      exitCode: 255,
+      stdout:
+        'error: failed to load checkpoint: blob (key ".pulumi/stacks/geoff-cloud/prod.json") (code=Unknown): AccessDenied\n',
+    };
   });
 
   const result = await ctx.run();
@@ -263,11 +264,14 @@ test('it posts that the check failed when a provider plugin cannot start', async
 
   await writeFile(ctx.lockStatusFile, '0\n');
 
-  ctx.check.mockReturnValue({
-    exitCode: 255,
-    stdout:
-      'error: could not load provider for resource urn:pulumi:prod::geoff-cloud::example:index:Thing::example: failed to load plugin /var/lib/example/plugins/resource-example-v1.2.3/pulumi-resource-example: fork/exec /var/lib/example/plugins/resource-example-v1.2.3/pulumi-resource-example: permission denied\n',
-    outcome: 'failed\n',
+  ctx.check.mockImplementation(async (outcomeFile) => {
+    await writeFile(outcomeFile, 'failed\n');
+
+    return {
+      exitCode: 255,
+      stdout:
+        'error: could not load provider for resource urn:pulumi:prod::geoff-cloud::example:index:Thing::example: failed to load plugin /var/lib/example/plugins/resource-example-v1.2.3/pulumi-resource-example: fork/exec /var/lib/example/plugins/resource-example-v1.2.3/pulumi-resource-example: permission denied\n',
+    };
   });
 
   const result = await ctx.run();
@@ -385,10 +389,13 @@ test('it keeps the check s status and says so when the alert fails', async () =>
 
   await writeFile(ctx.lockStatusFile, '0\n');
 
-  ctx.check.mockReturnValue({
-    exitCode: 7,
-    stdout: 'Resources:\n    ~ 1 to update\n',
-    outcome: 'drift\n',
+  ctx.check.mockImplementation(async (outcomeFile) => {
+    await writeFile(outcomeFile, 'drift\n');
+
+    return {
+      exitCode: 7,
+      stdout: 'Resources:\n    ~ 1 to update\n',
+    };
   });
 
   // curl -fsS on an HTTP error answer, after curl.se/docs/manpage.html (read 2026-10-14)
@@ -629,7 +636,13 @@ test('it drops a nul from a credential, which would stop the check with an error
 
   await writeFile(ctx.lockStatusFile, '0\n');
 
-  await ctx.run();
+  const result = await ctx.run();
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: 'run-host-drift-check: no drift\n',
+    stderr: '',
+  });
 
   expect(ctx.calls[0]?.options.env?.['PULUMI_CONFIG_PASSPHRASE']).toBe('example-passphrase');
 });

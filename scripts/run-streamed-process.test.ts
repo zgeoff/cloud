@@ -8,7 +8,6 @@ async function setupTest() {
   const temp = createTempDir('run-streamed-process-');
   const program = join(temp.path, 'program.ts');
 
-  // prints as it comes, and prints what the caller of the run would do next
   await writeFile(
     program,
     [

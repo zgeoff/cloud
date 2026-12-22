@@ -116,5 +116,10 @@ test('it refuses a call whose arguments join to the same text but split elsewher
 
   const result = await runBashScript(ctx);
 
-  expect(result).toHaveProperty('exitCode', 97);
+  expect(result).toStrictEqual({
+    exitCode: 97,
+    stdout: '',
+    stderr:
+      'unexpected: curl -fsS --config url = "http://127.0.0.1:1/hook" -H Content-Type: application/json --data {}\n',
+  });
 });
