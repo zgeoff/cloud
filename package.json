@@ -101,7 +101,7 @@
     "ci:require-nixie-check": "bun scripts/require-nixie-check.ts",
     "ci:alert-prod-apply": "bash scripts/alert-prod-apply.sh",
     "ci:write-nixos-checks-cache": "bash scripts/write-nixos-checks-cache.sh",
-    "ci:remove-stale-nixos-checks-caches": "bash scripts/remove-stale-nixos-checks-caches.sh",
+    "ci:remove-stale-nixos-checks-caches": "bun scripts/remove-stale-nixos-checks-caches.ts",
     "ci:open-kvm": "bash scripts/open-kvm.sh",
     "ci:check-bun-pins": "bun scripts/check-bun-pins.ts",
     "ci:write-release-bumps": "bun scripts/release/run-write-release-bumps.ts",
