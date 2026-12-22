@@ -63,6 +63,11 @@ that `main.yml` picks.
   `.github/workflows/`, so the job keeps `contents: read`.
 - Run the offline alert checks as steps of `nix-lint.yml`, outside `checks`. They need pinned tool
   binaries from a cache, and `checks` can restore no cache.
+- Fail the `bun-pins` job of [`release-check.yml`](../../../.github/workflows/release-check.yml),
+  which runs every 6 hours, when another public zgeoff repository pins a Bun that the agent image
+  lacks. This departs from failing a job only over its own work: the other repository's change turns
+  the job red, and only a change in cloud adds that Bun. Follow
+  [Bun versions](../../../docs/runbooks/agent-image.md#bun-versions) to add it.
 
 ## The required check
 
