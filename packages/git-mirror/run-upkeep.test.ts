@@ -300,3 +300,32 @@ test('#runUpkeep leaves the visibility check time alone when the daily repo ID c
 
   expect(after).toBe(before);
 });
+
+test('#runUpkeep logs why the upkeep of a mirror failed', async () => {
+  const ctx = await setupTest();
+
+  await runUpkeep({
+    ...ctx.context,
+    runGit: () => Promise.reject(new Error('git could not start')),
+  });
+
+  expect(ctx.logs).toContain(
+    'git-mirror: the upkeep failed: github.com/example-org/widgets.git: git could not start',
+  );
+});
+
+test('#runUpkeep logs why a whole pass failed, and resolves', async () => {
+  const ctx = await setupTest();
+
+  // no step of a pass outside a mirror's own upkeep fails on a real input, so the set of upkeeps
+  // under way throws
+  const upkeeps = Object.assign(new Set<string>(), {
+    has: (): boolean => {
+      throw new Error('the upkeeps are unreadable');
+    },
+  });
+
+  await expect(runUpkeep({ ...ctx.context, upkeeps })).resolves.toBeUndefined();
+
+  expect(ctx.logs).toContain('git-mirror: the upkeep pass failed: the upkeeps are unreadable');
+});
