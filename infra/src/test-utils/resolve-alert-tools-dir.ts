@@ -1,8 +1,7 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-// The folder that scripts/install-alert-tools.ts installs the pinned alert tools and the chart into,
-// resolved as that script resolves it.
+// scripts/install-alert-tools.ts resolves the same folder, and infra can't import from scripts.
 export function resolveAlertToolsDir(): string {
   const cacheHome = process.env['XDG_CACHE_HOME'] ?? join(homedir(), '.cache');
 

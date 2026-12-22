@@ -47,8 +47,6 @@ test('it renders no configmap and mounts alloys config from the configmap the va
     stderr: '',
   });
 
-  // the kinds the chart renders that hold config, the ConfigMap the DaemonSet's config volume
-  // names, and the file Alloy runs
   const documents = z.array(z.unknown()).parse(Bun.YAML.parse(result.stdout));
   const objects = z.array(z.looseObject({ kind: z.string() })).parse(documents.filter(Boolean));
 
@@ -109,9 +107,6 @@ test('it renders the alloy container with the entry script before the charts run
     stderr: '',
   });
 
-  // the Alloy container's command against the one build-alloy-values.ts builds, its first
-  // arguments, any init container, and each pod volume the entry script reads or writes with its
-  // host path
   const volumeMount = z.object({
     name: z.string(),
     mountPath: z.string(),

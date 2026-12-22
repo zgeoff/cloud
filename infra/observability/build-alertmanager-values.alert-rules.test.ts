@@ -36,91 +36,47 @@ async function setupTest() {
   };
 }
 
-test('it routes a critical alert to discord twice, with and without the mention, and a warning once', async () => {
+test.each([
+  {
+    alert: 'a critical alert to discord twice, with and without the mention',
+    labels: ['severity=critical', 'alertname=ImpHostDown', 'namespace=imp'],
+    receivers: 'discord-critical,discord',
+  },
+  {
+    alert: 'a warning to discord once',
+    labels: ['severity=warning', 'alertname=NixieDegraded', 'namespace=nixie'],
+    receivers: 'discord',
+  },
+  {
+    alert: 'the watchdog to the null receiver',
+    labels: ['severity=none', 'alertname=Watchdog'],
+    receivers: 'null',
+  },
+  {
+    alert: 'the info inhibitor to the null receiver',
+    labels: ['severity=none', 'alertname=InfoInhibitor'],
+    receivers: 'null',
+  },
+  {
+    alert: 'an invalid sign in alert to its own receiver',
+    labels: ['severity=warning', 'alertname=ATCGatewayInvalidSignInRequests'],
+    receivers: 'discord-sign-in',
+  },
+  {
+    alert: 'an owner sign in alert to its own receiver',
+    labels: ['severity=info', 'alertname=ATCGatewayOwnerSignedIn'],
+    receivers: 'discord-sign-in',
+  },
+])('it routes $alert', async (row) => {
   const ctx = await setupTest();
 
-  const critical = await runAlertTool({
+  const result = await runAlertTool({
     tool: 'amtool',
-    args: [
-      'config',
-      'routes',
-      'test',
-      ctx.configFlag,
-      'severity=critical',
-      'alertname=ImpHostDown',
-      'namespace=imp',
-    ],
+    args: ['config', 'routes', 'test', ctx.configFlag, ...row.labels],
     tempDirectory: ctx.tempDirectory,
   });
 
-  const warning = await runAlertTool({
-    tool: 'amtool',
-    args: [
-      'config',
-      'routes',
-      'test',
-      ctx.configFlag,
-      'severity=warning',
-      'alertname=NixieDegraded',
-      'namespace=nixie',
-    ],
-    tempDirectory: ctx.tempDirectory,
-  });
-
-  expect(critical).toStrictEqual({ exitCode: 0, stdout: 'discord-critical,discord\n', stderr: '' });
-  expect(warning).toStrictEqual({ exitCode: 0, stdout: 'discord\n', stderr: '' });
-});
-
-test('it routes the watchdog and the info inhibitor to the null receiver', async () => {
-  const ctx = await setupTest();
-
-  const watchdog = await runAlertTool({
-    tool: 'amtool',
-    args: ['config', 'routes', 'test', ctx.configFlag, 'severity=none', 'alertname=Watchdog'],
-    tempDirectory: ctx.tempDirectory,
-  });
-
-  const inhibitor = await runAlertTool({
-    tool: 'amtool',
-    args: ['config', 'routes', 'test', ctx.configFlag, 'severity=none', 'alertname=InfoInhibitor'],
-    tempDirectory: ctx.tempDirectory,
-  });
-
-  expect(watchdog).toStrictEqual({ exitCode: 0, stdout: 'null\n', stderr: '' });
-  expect(inhibitor).toStrictEqual({ exitCode: 0, stdout: 'null\n', stderr: '' });
-});
-
-test('it routes each sign in alert to its own receiver, and a critical one beside the discord one', async () => {
-  const ctx = await setupTest();
-
-  const invalid = await runAlertTool({
-    tool: 'amtool',
-    args: [
-      'config',
-      'routes',
-      'test',
-      ctx.configFlag,
-      'severity=warning',
-      'alertname=ATCGatewayInvalidSignInRequests',
-    ],
-    tempDirectory: ctx.tempDirectory,
-  });
-
-  const signedIn = await runAlertTool({
-    tool: 'amtool',
-    args: [
-      'config',
-      'routes',
-      'test',
-      ctx.configFlag,
-      'severity=info',
-      'alertname=ATCGatewayOwnerSignedIn',
-    ],
-    tempDirectory: ctx.tempDirectory,
-  });
-
-  expect(invalid).toStrictEqual({ exitCode: 0, stdout: 'discord-sign-in\n', stderr: '' });
-  expect(signedIn).toStrictEqual({ exitCode: 0, stdout: 'discord-sign-in\n', stderr: '' });
+  expect(result).toStrictEqual({ exitCode: 0, stdout: `${row.receivers}\n`, stderr: '' });
 });
 
 test('it renders the mention of the user in the critical receiver and none in the other', async () => {

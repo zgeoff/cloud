@@ -135,8 +135,12 @@ test("it gives the tool HOME and TMPDIR in the test's folder and nothing else", 
 
   const result = await runAlertTool({ tool: 'helm', args: [], tempDirectory: ctx.tempDirectory });
 
-  expect(result.stdout.split('\n').filter(Boolean).toSorted()).toStrictEqual([
-    `HOME=${ctx.tempDirectory}/home`,
-    `TMPDIR=${ctx.tempDirectory}/tmp`,
-  ]);
+  expect({
+    ...result,
+    stdout: result.stdout.split('\n').filter(Boolean).toSorted(),
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: [`HOME=${ctx.tempDirectory}/home`, `TMPDIR=${ctx.tempDirectory}/tmp`],
+    stderr: '',
+  });
 });
