@@ -1,0 +1,85 @@
+import { defineChex } from '@zgeoff/chex/config';
+
+const backup = 'runs in a backup or restore container, around restic';
+
+const agentImage =
+  'runs in the agent image, to build it, boot it, start a session or launch a program';
+
+const hostUnit = 'a NixOS unit or package of the host runs it, and Nix builds it with shellcheck';
+const operator = 'an operator runs it, and a NixOS check runs it in a VM';
+const nixCheck = 'runs in a NixOS check, whose sandbox or VM loads no TypeScript helper';
+const overSSH = "travels to the host on ssh's stdin, where there is no checkout to import from";
+
+const hostSwitch =
+  'the switch-host job runs it, alone or with other jobs, and installs no Bun, so no code fetched at run time gets root on the host';
+
+export default defineChex({
+  shellScripts: {
+    allowed: {
+      'deploy/files/backup/backup.sh': backup,
+      'deploy/nixie/backup/restore.sh': backup,
+      'deploy/pepys/backup/backup.sh': backup,
+      'images/atc-gateway/backup/backup.sh': backup,
+
+      'images/agent/bin/boxxy': agentImage,
+      'images/agent/bin/bun.sh': agentImage,
+      'images/agent/bin/chromium': agentImage,
+      'images/agent/bin/noslop': agentImage,
+      'images/agent/sbin/download-with-resume.sh': agentImage,
+      'images/agent/sbin/install-checkout-packages.sh': agentImage,
+      'images/agent/sbin/install-ubuntu-packages': agentImage,
+      'images/agent/sbin/setup-swap.sh': agentImage,
+      'images/boxxy/noslop.sh': 'a launcher of the boxxy image',
+      'scripts/agent-image-check-guest.sh': 'travels into a running agent image on stdin',
+
+      'nixos/modules/agent-image-build.sh': hostUnit,
+      'nixos/modules/atc-git-credential.sh': hostUnit,
+      'nixos/modules/atc-github-token.sh': hostUnit,
+      'nixos/modules/boxxy-skills.sh': hostUnit,
+      'nixos/modules/host-build-lag.sh': hostUnit,
+      'nixos/modules/host-cgroup-cpu.sh': hostUnit,
+      'nixos/modules/impd-local-health.sh': hostUnit,
+      'nixos/modules/preview-image-token-facts.sh': hostUnit,
+      'nixos/modules/preview-image.sh': hostUnit,
+      'nixos/modules/switch-alert.sh': hostUnit,
+      'nixos/packages/impd-db-tools/copy-impd-db-host.sh': hostUnit,
+      'nixos/packages/impd-db-tools/restore-impd-db.sh': hostUnit,
+      'scripts/copy-impd-db.sh': operator,
+      'scripts/install-imp-dns-token.sh': operator,
+
+      'scripts/host/activate-system.sh': overSSH,
+      'scripts/host/check-atc-imp-token.sh': overSSH,
+      'scripts/host/install-atc-github-app.sh': overSSH,
+      'scripts/host/mint-atc-imp-token.sh': overSSH,
+      'scripts/host/read-impd-health.sh': overSSH,
+      'scripts/host/read-system-manifest.sh': overSSH,
+      'scripts/host/write-atc-gateway-token.sh': overSSH,
+
+      'scripts/alert-prod-apply.sh': hostSwitch,
+      'scripts/check-hugetlb-pool.sh': hostSwitch,
+      'scripts/check-impd-artifacts.sh': hostSwitch,
+      'scripts/check-nixie-ready.sh': hostSwitch,
+      'scripts/check-switch-access.sh': hostSwitch,
+      'scripts/check-switch-sources.sh': hostSwitch,
+      'scripts/decide-host-switch.sh': hostSwitch,
+      'scripts/decide-prod-apply.sh': hostSwitch,
+      'scripts/find-host-input-change.sh': hostSwitch,
+      'scripts/move-deployed-host.sh': hostSwitch,
+      'scripts/nix-image.sh': hostSwitch,
+      'scripts/run-switch-step.sh': hostSwitch,
+      'scripts/stop-ordinary-page-imps.sh': hostSwitch,
+      'scripts/switch-geoffcloud.sh': hostSwitch,
+
+      'nixos/checks/test-utils/assert.sh': nixCheck,
+      'nixos/checks/test-utils/start-stub-server.sh': nixCheck,
+      'scripts/src/test-utils/shell/create-stub-kubectl.sh': nixCheck,
+      'scripts/src/test-utils/shell/start-stub-discord-webhook.sh': nixCheck,
+      'scripts/src/test-utils/shell/wait-for.sh': nixCheck,
+
+      'scripts/run-knip.sh': 'zgeoff/tools owns it, and repo-sync copies it to each repo',
+      'scripts/src/test-utils/shell/run-with-file-modes.sh':
+        'wraps the shell scripts under test, so a file mode binds root',
+      'scripts/src/test-utils/shell/with-fixture-images.sh': 'wraps a whole test run',
+    },
+  },
+});
