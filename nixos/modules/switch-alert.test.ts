@@ -83,16 +83,31 @@ test('it posts with no commit when the host recorded none', async () => {
 
   expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 
-  expect(readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.stdin])).toStrictEqual([
-    [
-      'webhook-curl',
-      [
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => ({
+      name: call.name,
+      argv: call.argv,
+      stdin: call.stdin,
+    })),
+  ).toStrictEqual([
+    {
+      name: 'webhook-curl',
+      argv: [
+        '-fsS',
+        '--config',
+        'url = "https://discord.example/api/webhooks/1/secret"',
+        '-H',
+        'Content-Type: application/json',
+        '--data',
+        '@-',
+      ],
+      stdin: [
         '{',
         '  "content": "The host switch\'s activation failed on geoffcloud (last commit recorded: none). Read journalctl -u switch-geoffcloud -b, then follow docs/runbooks/host-switches.md#recover-a-failed-switch."',
         '}',
         '',
       ].join('\n'),
-    ],
+    },
   ]);
 });
 
@@ -112,6 +127,33 @@ test("it fails with curl's status when the webhook refuses the post", async () =
     stdout: '',
     stderr: 'curl: (22) The requested URL returned error: 404\n',
   });
+
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => ({
+      name: call.name,
+      argv: call.argv,
+      stdin: call.stdin,
+    })),
+  ).toStrictEqual([
+    {
+      name: 'webhook-curl',
+      argv: [
+        '-fsS',
+        '--config',
+        'url = "https://discord.example/api/webhooks/1/secret"',
+        '-H',
+        'Content-Type: application/json',
+        '--data',
+        '@-',
+      ],
+      stdin: [
+        '{',
+        '  "content": "The host switch\'s activation failed on geoffcloud (last commit recorded: aaaa). Read journalctl -u switch-geoffcloud -b, then follow docs/runbooks/host-switches.md#recover-a-failed-switch."',
+        '}',
+        '',
+      ].join('\n'),
+    },
+  ]);
 });
 
 test('it fails before curl runs when the credentials hold no webhook', async () => {

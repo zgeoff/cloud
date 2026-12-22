@@ -3,6 +3,8 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createGitCommit, readGitEnv, readGitHead, runGit } from '@zgeoff/testing/git';
+import { toShellArg } from '../../to-shell-arg.ts';
+import { buildMockSwitchCalls } from './build-mock-switch-calls.ts';
 import { createStubNixosSsh } from './create-stub-nixos-ssh.ts';
 import { runBashScript } from './run-bash-script.ts';
 
@@ -96,7 +98,7 @@ test('it leaves the tag alone on a call that is no activation', async () => {
   expect(tags).toBe('');
 });
 
-test('it moves the tag as an activation arrives', async () => {
+test('it leaves the tag alone on an activation it has no answer for', async () => {
   const ctx = setupTest();
   const repository = join(ctx.tempDirectory, 'repository');
   const gitEnv = readGitEnv(join(ctx.tempDirectory, 'home'));
@@ -123,6 +125,35 @@ test('it moves the tag as an activation arrives', async () => {
     stdout: '',
     stderr: 'unexpected: ssh -o BatchMode=yes root@geoffcloud x activate-system y\n',
   });
+
+  const tags = await runGit(repository, gitEnv, ['tag', '--list']);
+
+  expect(tags).toBe('');
+});
+
+test('it moves the tag as an answered activation arrives, and gives its answer', async () => {
+  const ctx = setupTest();
+  const repository = join(ctx.tempDirectory, 'repository');
+  const gitEnv = readGitEnv(join(ctx.tempDirectory, 'home'));
+
+  await runGit(ctx.tempDirectory, gitEnv, ['init', '-q', '-b', 'main', repository]);
+  await runGit(repository, gitEnv, ['config', 'maintenance.auto', 'false']);
+
+  const commit = await createGitCommit(repository, gitEnv, {});
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    answers: { activate: { commit, stdout: 'activating\n', stderr: 'activated\n', exitCode: 4 } },
+    tagMovedAtActivation: { repository: join(repository, '.git'), commit },
+  });
+
+  const calls = buildMockSwitchCalls({ host: 'root@geoffcloud', home: '', nixImage: '' });
+  const activation = calls.activation(commit).map((arg) => toShellArg(arg));
+
+  await writeFile(ctx.script, `${activation.join(' ')}\n`);
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({ exitCode: 4, stdout: 'activating\n', stderr: 'activated\n' });
 
   const tagged = await runGit(repository, gitEnv, ['rev-parse', 'refs/tags/deployed/host']);
   const head = await readGitHead(repository, gitEnv);

@@ -44,6 +44,10 @@ test("it tells ssh to learn the host's key on first use", async () => {
   const config = await Bun.file(join(ctx.tempDirectory, 'home', '.ssh', 'config')).text();
 
   expect(config).toBe('StrictHostKeyChecking accept-new\n');
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'true'],
+  ]);
 });
 
 test('it reaches the host that GEOFFCLOUD_HOST names', async () => {

@@ -91,7 +91,7 @@ async function setupTest() {
       'timeout',
       'tr',
     ],
-    env: { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+    env: { GIT_ALLOW_PROTOCOL: 'file', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
     origin,
     clone,
     home,
@@ -2652,6 +2652,18 @@ test('it activates the revision under the lock with the held commit and leaves t
 
   expect(sent).toStrictEqual([script]);
 
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.build,
+    ctx.calls.copy,
+    ctx.calls.readRunningManifest,
+    ctx.calls.readNewManifest,
+    ...ctx.calls.checks,
+    ctx.calls.activation(commit, recorded),
+    ctx.calls.readCurrent,
+    ctx.calls.listFailedUnits,
+    ...ctx.calls.checks,
+  ]);
+
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
 
   expect(deployedHost).toBe(recorded);
@@ -2701,6 +2713,13 @@ test('it holds a new system with another kernel, naming the kernel', async () =>
       '',
     ].join('\n'),
   });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.build,
+    ctx.calls.copy,
+    ctx.calls.readRunningManifest,
+    ctx.calls.readNewManifest,
+  ]);
 
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
 
@@ -2756,6 +2775,13 @@ test('it holds a new system whose nftables unit and fstab change, naming each on
     ].join('\n'),
   });
 
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.build,
+    ctx.calls.copy,
+    ctx.calls.readRunningManifest,
+    ctx.calls.readNewManifest,
+  ]);
+
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
 
   expect(deployedHost).toBe(recorded);
@@ -2808,6 +2834,13 @@ test('it holds a new system that no longer starts tailscaled at boot, naming the
     ].join('\n'),
   });
 
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.build,
+    ctx.calls.copy,
+    ctx.calls.readRunningManifest,
+    ctx.calls.readNewManifest,
+  ]);
+
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
 
   expect(deployedHost).toBe(recorded);
@@ -2843,15 +2876,21 @@ test('it holds when diff cannot compare the manifests', async () => {
   });
 
   // GNU diff exits 2 after "diff: <file>: <strerror>" on a failing read, which no real file gives
-  createStubBin(ctx.stubDirectory, 'diff', {
-    script: '#!/bin/bash\necho "diff: $1: Input/output error" >&2\nexit 2\n',
-  });
+  await writeFile(
+    join(ctx.stubDirectory, 'diff'),
+    '#!/bin/bash\necho "diff: $1: Input/output error" >&2\nexit 2\n',
+    { mode: 0o755 },
+  );
 
   const result = await runBashScript({ ...ctx, args: ['--unattended', commit, recorded] });
 
+  const temp = RegExp.escape(ctx.tempDirectory);
+
+  const snapshot = new RegExp(`${temp}/tmp/tmp\\.[A-Za-z0-9]+`, 'u');
+
   expect({
     ...result,
-    stderr: result.stderr.replace(/\S+\/tmp\/tmp\.[A-Za-z0-9]+/u, 'SNAPSHOT'),
+    stderr: result.stderr.replace(snapshot, 'SNAPSHOT'),
   }).toStrictEqual({
     exitCode: 3,
     stdout: [
@@ -2863,6 +2902,13 @@ test('it holds when diff cannot compare the manifests', async () => {
     stderr:
       'held: diff: SNAPSHOT.running: Input/output error\ndiff could not compare the manifests (exit 2)\n',
   });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.build,
+    ctx.calls.copy,
+    ctx.calls.readRunningManifest,
+    ctx.calls.readNewManifest,
+  ]);
 
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
 
@@ -2913,6 +2959,12 @@ test("it holds when the system's manifest cannot be read", async () => {
     stderr: ["held: read-system-manifest: no NixOS system at '/run/current-system'", ''].join('\n'),
   });
 
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.build,
+    ctx.calls.copy,
+    ctx.calls.readRunningManifest,
+  ]);
+
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
 
   expect(deployedHost).toBe(recorded);
@@ -2948,6 +3000,8 @@ test('it holds a revision that moves the imp pin and builds nothing', async () =
       '',
     ].join('\n'),
   });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([]);
 
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
 
@@ -3014,6 +3068,15 @@ test("it fails with the host's status, and rolls nothing back, when the host ref
     ].join('\n'),
     stderr: ['refused: the host rejected the switch', ''].join('\n'),
   });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.build,
+    ctx.calls.copy,
+    ctx.calls.readRunningManifest,
+    ctx.calls.readNewManifest,
+    ...ctx.calls.checks,
+    ctx.calls.activation(commit, recorded),
+  ]);
 
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
 
@@ -3114,6 +3177,22 @@ test('it rolls back to the running system and fails, leaving the tag, when nixie
     `## switch-host\nthe checks after the switch to ${commit.slice(0, 7)} failed; rolled back to ${recorded.slice(0, 7)}, which passes the checks\n`,
   );
 
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.build,
+    ctx.calls.copy,
+    ctx.calls.readRunningManifest,
+    ctx.calls.readNewManifest,
+    ...ctx.calls.checks,
+    ctx.calls.activation(commit, recorded),
+    ctx.calls.readCurrent,
+    ctx.calls.listFailedUnits,
+    ...Array.from({ length: 30 }, () => ctx.calls.nixie),
+    ctx.calls.images,
+    ctx.calls.pool,
+    ctx.calls.rollback(commit),
+    ...ctx.calls.checks,
+  ]);
+
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
 
   expect(deployedHost).toBe(recorded);
@@ -3152,6 +3231,8 @@ test("it holds when the host's commit is no ancestor of the revision", async () 
     ].join('\n'),
   });
 
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([]);
+
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
 
   expect(deployedHost).toBe(recorded);
@@ -3180,6 +3261,8 @@ test('it fails when the revision is not on origin main', async () => {
     stdout: '',
     stderr: [`${unpushed} is not on main`, ''].join('\n'),
   });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([]);
 
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
 
@@ -3253,6 +3336,18 @@ test('it builds the revision it is given while the checkout stays on another bra
     stderr: '',
   });
 
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.build,
+    ctx.calls.copy,
+    ctx.calls.readRunningManifest,
+    ctx.calls.readNewManifest,
+    ...ctx.calls.checks,
+    ctx.calls.activation(commit, recorded),
+    ctx.calls.readCurrent,
+    ctx.calls.listFailedUnits,
+    ...ctx.calls.checks,
+  ]);
+
   const sawMarker = await Bun.file(join(ctx.buildSaw, 'nixos', 'marker')).text();
 
   expect(sawMarker).toBe('changed\n');
@@ -3270,4 +3365,6 @@ test('it fails with a usage error when it gets no revision or no held commit', a
       '',
     ].join('\n'),
   });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([]);
 });

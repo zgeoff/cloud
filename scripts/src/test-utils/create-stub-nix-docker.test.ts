@@ -5,12 +5,9 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubNixDocker } from './create-stub-nix-docker.ts';
 import { runBashScript } from './run-bash-script.ts';
 
-async function setupTest() {
+function setupTest() {
   const temp = createTempDir('create-stub-nix-docker-');
   const source = join(temp.path, 'source');
-
-  await mkdir(source);
-  await writeFile(join(source, 'marker'), 'committed\n');
 
   return {
     tempDirectory: temp.path,
@@ -26,7 +23,10 @@ async function setupTest() {
 }
 
 test('it copies what the build mounts and gives the build its answer', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
+
+  await mkdir(ctx.source);
+  await writeFile(join(ctx.source, 'marker'), 'committed\n');
 
   createStubNixDocker(ctx.stubDirectory, {
     buildSaw: ctx.buildSaw,
@@ -45,7 +45,10 @@ test('it copies what the build mounts and gives the build its answer', async () 
 });
 
 test('it edits the named file before it reads what the build mounts', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
+
+  await mkdir(ctx.source);
+  await writeFile(join(ctx.source, 'marker'), 'committed\n');
 
   createStubNixDocker(ctx.stubDirectory, {
     buildSaw: ctx.buildSaw,
@@ -65,7 +68,7 @@ test('it edits the named file before it reads what the build mounts', async () =
 });
 
 test('it gives the copy its answer', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   createStubNixDocker(ctx.stubDirectory, {
     buildSaw: ctx.buildSaw,
@@ -80,8 +83,7 @@ test('it gives the copy its answer', async () => {
 });
 
 test('it refuses a call it has no answer for, and logs it', async () => {
-  const ctx = await setupTest();
-
+  const ctx = setupTest();
   const docker = createStubNixDocker(ctx.stubDirectory, { buildSaw: ctx.buildSaw });
 
   await writeFile(ctx.script, 'docker run nix copy --to ssh://root@host /nix/store/x\n');

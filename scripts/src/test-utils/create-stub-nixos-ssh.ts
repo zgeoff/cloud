@@ -63,8 +63,10 @@ export function createStubNixosSsh(directory: string, options: StubNixosSshOptio
 
   const script = [
     '#!/bin/bash',
-    `if [[ "$4" == *" activate-system "* ]]; then ${toShellArg(git)} --git-dir=${toShellArg(moved.repository)} update-ref refs/tags/deployed/host ${toShellArg(moved.commit)} || exit; fi`,
-    `exec ${toShellArg(answering.path)} "$@"`,
+    `${toShellArg(answering.path)} "$@"`,
+    'status=$?',
+    `if [[ "$status" != 97 && "$4" == *" activate-system "* ]]; then ${toShellArg(git)} --git-dir=${toShellArg(moved.repository)} update-ref refs/tags/deployed/host ${toShellArg(moved.commit)} || exit; fi`,
+    'exit "$status"',
     '',
   ].join('\n');
 

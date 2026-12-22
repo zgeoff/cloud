@@ -2,9 +2,10 @@ import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readStubCalls } from '@zgeoff/testing/bin';
-import { createTempDir, writeTreeFiles } from '@zgeoff/testing/fs';
+import { createTempDir } from '@zgeoff/testing/fs';
 import { readGitEnv, runGit } from '@zgeoff/testing/git';
 import { createStubRacingGit } from './create-stub-racing-git.ts';
+import { createSwitchCommit } from './create-switch-commit.ts';
 import { runBashScript } from './run-bash-script.ts';
 
 async function setupTest() {
@@ -14,10 +15,6 @@ async function setupTest() {
 
   await runGit(temp.path, gitEnv, ['init', '-q', '-b', 'main', clone]);
   await runGit(clone, gitEnv, ['config', 'maintenance.auto', 'false']);
-  await writeTreeFiles(clone, { 'nixos/marker': 'committed\n' });
-  await runGit(clone, gitEnv, ['add', '-A']);
-  await runGit(clone, gitEnv, ['commit', '-q', '-m', 'marker']);
-  await runGit(clone, gitEnv, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
 
   return {
     tempDirectory: temp.path,
@@ -27,12 +24,18 @@ async function setupTest() {
     cwd: clone,
     commands: ['git'],
     env: { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+    commit: (files: Readonly<Record<string, string>>) => createSwitchCommit(clone, gitEnv, files),
+    trackOriginMain: () =>
+      runGit(clone, gitEnv, ['update-ref', 'refs/remotes/origin/main', 'HEAD']),
     subjects: () => runGit(clone, gitEnv, ['log', '--format=%s']),
   };
 }
 
 test('it commits right after it answers rev-parse origin/main', async () => {
   const ctx = await setupTest();
+
+  await ctx.commit({ 'nixos/marker': 'committed\n' });
+  await ctx.trackOriginMain();
 
   createStubRacingGit(ctx.stubDirectory, ctx.cwd);
 
@@ -44,7 +47,7 @@ test('it commits right after it answers rev-parse origin/main', async () => {
 
   const subjects = await ctx.subjects();
 
-  expect(subjects).toBe('moved\nmarker\n');
+  expect(subjects).toBe('moved\nchange the host\n');
 
   expect(readStubCalls(ctx.stubDirectory).map((call) => call.name)).toStrictEqual([
     'git-moved-head',
@@ -53,6 +56,8 @@ test('it commits right after it answers rev-parse origin/main', async () => {
 
 test('it lands no commit on any other call', async () => {
   const ctx = await setupTest();
+
+  await ctx.commit({ 'nixos/marker': 'committed\n' });
 
   createStubRacingGit(ctx.stubDirectory, ctx.cwd);
 
@@ -64,6 +69,6 @@ test('it lands no commit on any other call', async () => {
 
   const subjects = await ctx.subjects();
 
-  expect(subjects).toBe('marker\n');
+  expect(subjects).toBe('change the host\n');
   expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
 });

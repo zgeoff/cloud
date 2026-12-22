@@ -27,3 +27,16 @@ test("it reads each call with the snapshot folder's name masked", async () => {
     ['docker', 'SNAPSHOT:/src:ro', 'SNAPSHOT.running', `${ctx.tempDirectory}/home`],
   ]);
 });
+
+test('it masks the snapshot folder under a temp folder whose ancestor is named tmp.outer', async () => {
+  const ctx = setupTest();
+  const tempDirectory = join(ctx.tempDirectory, 'tmp.outer', 'case');
+  const tool = createStubBin(ctx.stubDirectory, 'docker');
+  const run = Bun.spawn([tool.path, `${tempDirectory}/tmp/tmp.Ab12:/src:ro`]);
+
+  await run.exited;
+
+  expect(readSwitchCalls(ctx.stubDirectory, tempDirectory)).toStrictEqual([
+    ['docker', 'SNAPSHOT:/src:ro'],
+  ]);
+});
