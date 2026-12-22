@@ -291,21 +291,21 @@ test("it asks Docker Hub's library namespace for an official image", async () =>
   expect(answer).toStrictEqual({ digest: `sha256:${'5'.repeat(64)}` });
 });
 
-test('it answers with the status when the registry answers with an error', async () => {
+test('it answers with the last failure when every try fails', async () => {
   const ctx = setupTest();
 
   const unavailable = makeAnswerQueue([
     new HttpResponse(null, { status: 503 }),
     new HttpResponse(null, { status: 503 }),
     new HttpResponse(null, { status: 503 }),
-    new HttpResponse(null, { status: 503 }),
+    new HttpResponse(null, { status: 502 }),
   ]);
 
   network.use(http.head('https://gcr.io/v2/distroless/cc/manifests/nonroot', unavailable));
 
   const answer = await ctx.read('gcr.io/distroless/cc', 'nonroot');
 
-  expect(answer).toStrictEqual({ error: 'the registry answered 503' });
+  expect(answer).toStrictEqual({ error: 'the registry answered 502' });
   expect(ctx.clock.delays).toStrictEqual([10_000, 30_000, 60_000]);
 
   expect(ctx.errors).toStrictEqual([
@@ -421,6 +421,75 @@ test('it takes a pull token on a later try when the token realm first answers 50
   expect(ctx.errors).toStrictEqual([
     'reading the manifest of ghcr.io/zgeoff/atc-gateway:2.27.0 failed (the token realm answered 503); try 2 of 4 in 10 s\n',
   ]);
+});
+
+test('it takes a pull token on a later try when the token realm first drops the connection', async () => {
+  const ctx = setupTest();
+
+  const challenge = {
+    status: 401,
+    headers: { 'www-authenticate': 'Bearer realm="https://ghcr.io/token"' },
+  };
+
+  const manifestAnswer = makeAnswerQueue([
+    new HttpResponse(null, challenge),
+    new HttpResponse(null, challenge),
+    new HttpResponse(null, {
+      status: 200,
+      headers: { 'docker-content-digest': `sha256:${'c'.repeat(64)}` },
+    }),
+  ]);
+
+  const realmAnswer = makeAnswerQueue([
+    HttpResponse.error(),
+    HttpResponse.json({ token: 'pull-token-6' }),
+  ]);
+
+  network.use(
+    http.head('https://ghcr.io/v2/zgeoff/atc-gateway/manifests/2.27.0', manifestAnswer),
+    http.get('https://ghcr.io/token', realmAnswer),
+  );
+
+  const read = await ctx.read('ghcr.io/zgeoff/atc-gateway', '2.27.0');
+
+  expect(read).toStrictEqual({ digest: `sha256:${'c'.repeat(64)}` });
+  expect(ctx.clock.delays).toStrictEqual([10_000]);
+});
+
+test('it answers a refusal from the token realm at once when its body breaks off', async () => {
+  const ctx = setupTest();
+
+  const challenge = makeAnswerQueue([
+    new HttpResponse(null, {
+      status: 401,
+      headers: { 'www-authenticate': 'Bearer realm="https://ghcr.io/token"' },
+    }),
+  ]);
+
+  const broken = new ReadableStream({
+    pull(controller) {
+      controller.error(new Error('the body broke off'));
+    },
+  });
+
+  network.use(
+    http.head('https://ghcr.io/v2/zgeoff/atc-gateway/manifests/2.27.0', challenge),
+    http.get('https://ghcr.io/token', () => new HttpResponse(broken, { status: 403 })),
+  );
+
+  const read = await ctx.read('ghcr.io/zgeoff/atc-gateway', '2.27.0');
+
+  expect(read).toStrictEqual({ error: 'the token realm answered 403' });
+  expect(ctx.clock.delays).toStrictEqual([]);
+});
+
+test('it answers at once for a registry whose URL does not parse', async () => {
+  const ctx = setupTest();
+
+  const read = await ctx.read('127.0.0.1:65536/zgeoff/backup', '1.0.0');
+
+  expect(read).toStrictEqual({ error: expect.toSatisfy((text: string) => text !== '') });
+  expect(ctx.clock.delays).toStrictEqual([]);
 });
 
 test('it answers at once when the registry asks for a token without a Bearer realm', async () => {

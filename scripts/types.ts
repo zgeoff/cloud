@@ -1,7 +1,10 @@
 import type { Clock } from '@zgeoff/std';
 
-// what a registry manifest read needs: the GitHub token that ghcr.io's realm takes, the clock it
-// waits on between tries, and where it reports a failed try
+export type RegistryAnswer =
+  | { readonly digest: string }
+  | { readonly missing: true }
+  | { readonly error: string };
+
 export interface ManifestReadOptions {
   readonly githubToken: string | undefined;
   readonly clock: Pick<Clock, 'sleep'>;

@@ -1,8 +1,8 @@
 import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { systemClock } from '@zgeoff/std';
-import type { RegistryAnswer } from '../try-read-manifest-digest.ts';
 import { tryReadManifestDigest } from '../try-read-manifest-digest.ts';
+import type { RegistryAnswer } from '../types.ts';
 import type { GatewayPublishInput, PinnedImage } from './decide-gateway-publish.ts';
 import { decideGatewayPublish } from './decide-gateway-publish.ts';
 

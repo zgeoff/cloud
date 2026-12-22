@@ -5,9 +5,8 @@ import { systemClock } from '@zgeoff/std';
 import { missingGitHubTokenText, readGitHubToken } from './read-github-token.ts';
 import type { Runner } from './run-process.ts';
 import { runProcess } from './run-process.ts';
-import type { RegistryAnswer } from './try-read-manifest-digest.ts';
 import { tryReadManifestDigest } from './try-read-manifest-digest.ts';
-import type { ManifestReadOptions } from './types.ts';
+import type { ManifestReadOptions, RegistryAnswer } from './types.ts';
 
 export interface CheckImagePinsOptions {
   readonly args: readonly string[];

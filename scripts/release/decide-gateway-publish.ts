@@ -1,4 +1,4 @@
-import type { RegistryAnswer } from '../try-read-manifest-digest.ts';
+import type { RegistryAnswer } from '../types.ts';
 
 export interface PinnedImage {
   readonly reference: string;

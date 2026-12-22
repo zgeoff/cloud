@@ -1,10 +1,5 @@
 import { match } from 'ts-pattern';
-import type { ManifestReadOptions } from './types.ts';
-
-export type RegistryAnswer =
-  | { readonly digest: string }
-  | { readonly missing: true }
-  | { readonly error: string };
+import type { ManifestReadOptions, RegistryAnswer } from './types.ts';
 
 const retryDelaysMs = [10_000, 30_000, 60_000] as const;
 
@@ -16,12 +11,12 @@ export async function tryReadManifestDigest(
   let reply = await tryReadOnce(name, reference, options.githubToken);
 
   for (const [index, delayMs] of retryDelaysMs.entries()) {
-    if (!isRetryableReply(reply)) {
+    if (!('error' in reply.answer) || !isRetryableReply(reply)) {
       return reply.answer;
     }
 
     options.printErr(
-      `reading the manifest of ${formatImageReference(name, reference)} failed (${formatAnswer(reply.answer)}); try ${index + 2} of ${retryDelaysMs.length + 1} in ${delayMs / 1000} s\n`,
+      `reading the manifest of ${formatImageReference(name, reference)} failed (${reply.answer.error}); try ${index + 2} of ${retryDelaysMs.length + 1} in ${delayMs / 1000} s\n`,
     );
 
     await options.clock.sleep(delayMs);
@@ -54,7 +49,6 @@ async function tryReadOnce(
   }
 }
 
-// what the registry or its token realm answered, with the HTTP status of that answer
 interface StatusAnswer {
   readonly status: number;
   readonly answer: RegistryAnswer;
@@ -81,13 +75,14 @@ async function readManifestDigest(
 
   const pull = await readPullToken(first.headers.get('www-authenticate'), realmToken);
 
-  if (pull.kind === 'refused') {
-    return pull;
-  }
+  return match(pull)
+    .with({ kind: 'refused' }, (refused) => refused)
+    .with({ kind: 'token' }, async (granted) => {
+      const authorized = await sendManifestHead(url, granted.token);
 
-  const authorized = await sendManifestHead(url, pull.token);
-
-  return toStatusAnswer(authorized);
+      return toStatusAnswer(authorized);
+    })
+    .exhaustive();
 }
 
 function resolveRegistry(name: string): { readonly host: string; readonly repository: string } {
@@ -132,9 +127,14 @@ class NetworkError extends Error {
 }
 
 async function sendRequest(url: string | URL, init: RequestInit): Promise<RegistryResponse> {
+  // parsed outside the try: a URL that never parses is no network error
+  const target = new URL(url);
+
   try {
-    const response = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) });
-    const body = await response.text();
+    const response = await fetch(target, { ...init, signal: AbortSignal.timeout(15_000) });
+
+    // only a 200's body is read, so a refusal stands when its body breaks off
+    const body = response.status === 200 ? await response.text() : '';
 
     return { status: response.status, headers: response.headers, body };
   } catch (error) {
@@ -273,12 +273,4 @@ function isRetryableStatus(status: number): boolean {
 
 function formatImageReference(name: string, reference: string): string {
   return reference.startsWith('sha256:') ? `${name}@${reference}` : `${name}:${reference}`;
-}
-
-function formatAnswer(answer: RegistryAnswer): string {
-  if ('error' in answer) {
-    return answer.error;
-  }
-
-  return 'digest' in answer ? answer.digest : 'missing';
 }
