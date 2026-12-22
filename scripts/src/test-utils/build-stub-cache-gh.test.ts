@@ -23,7 +23,12 @@ test('it answers the list of store caches with the given answer', async () => {
     String.raw`.[] | "\(.id) \(.key)"`,
   ]);
 
-  expect(result.stdout.toString()).toBe('31 nixos-checks-store-main-903\n');
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: Buffer.from('31 nixos-checks-store-main-903\n'),
+    stderr: Buffer.from(''),
+    timedOut: false,
+  });
 });
 
 test('it answers a delete of a listed cache ID', async () => {
@@ -46,5 +51,10 @@ test('it fails closed for a delete of another cache', async () => {
 
   const result = await stub.run(['gh', 'cache', 'delete', '31']);
 
-  expect(result.stderr.toString()).toBe('unexpected: ["gh","cache","delete","31"]\n');
+  expect(result).toStrictEqual({
+    exitCode: 97,
+    stdout: Buffer.from(''),
+    stderr: Buffer.from('unexpected: ["gh","cache","delete","31"]\n'),
+    timedOut: false,
+  });
 });

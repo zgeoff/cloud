@@ -30,8 +30,6 @@ function setupTest() {
     clock,
     printErr,
     wait,
-
-    // the call each try makes
     curl: ['curl', '-sk', '-o', '/dev/null', '--max-time', '5', 'https://geoffcloud:6443/livez'],
   };
 }

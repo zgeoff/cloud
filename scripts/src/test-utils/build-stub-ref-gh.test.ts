@@ -26,5 +26,10 @@ test('it leaves any other call unanswered', async () => {
 
   const result = await stub.run(['gh', 'api', 'repos/zgeoff/cloud']);
 
-  expect(result.stderr.toString()).toBe('unexpected: ["gh","api","repos/zgeoff/cloud"]\n');
+  expect(result).toStrictEqual({
+    exitCode: 97,
+    stdout: Buffer.from(''),
+    stderr: Buffer.from('unexpected: ["gh","api","repos/zgeoff/cloud"]\n'),
+    timedOut: false,
+  });
 });

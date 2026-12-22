@@ -8,7 +8,10 @@ test('it exits 28 for each unanswered try, and then answers', async () => {
   const first = await stub.run(['curl', '-sk', 'https://geoffcloud:6443/livez']);
   const second = await stub.run(['curl', '-sk', 'https://geoffcloud:6443/livez']);
 
-  expect([first.exitCode, second.exitCode]).toStrictEqual([28, 0]);
+  expect([first, second]).toStrictEqual([
+    { exitCode: 28, stdout: Buffer.from(''), stderr: Buffer.from(''), timedOut: false },
+    { exitCode: 0, stdout: Buffer.from(''), stderr: Buffer.from(''), timedOut: false },
+  ]);
 });
 
 test('it leaves a call to another URL unanswered', async () => {
@@ -16,5 +19,10 @@ test('it leaves a call to another URL unanswered', async () => {
 
   const result = await stub.run(['curl', 'https://example.test/']);
 
-  expect(result.stderr.toString()).toBe('unexpected: ["curl","https://example.test/"]\n');
+  expect(result).toStrictEqual({
+    exitCode: 97,
+    stdout: Buffer.from(''),
+    stderr: Buffer.from('unexpected: ["curl","https://example.test/"]\n'),
+    timedOut: false,
+  });
 });

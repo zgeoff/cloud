@@ -27,7 +27,12 @@ test('it prints a served file for -fsSL', async () => {
     'https://get.pulumi.com/releases/sdk/sums.txt',
   ]);
 
-  expect(result.stdout.toString()).toBe('abc  file\n');
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: Buffer.from('abc  file\n'),
+    stderr: Buffer.from(''),
+    timedOut: false,
+  });
 });
 
 test('it writes a served file into the cwd for -fsSLO', async () => {
@@ -35,11 +40,21 @@ test('it writes a served file into the cwd for -fsSLO', async () => {
 
   await writeFile(join(ctx.served, 'release.tar.gz'), 'archive');
 
-  await ctx.stub.run(['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/release.tar.gz'], {
-    cwd: ctx.downloads,
-  });
+  const result = await ctx.stub.run(
+    ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/release.tar.gz'],
+    {
+      cwd: ctx.downloads,
+    },
+  );
 
   const downloaded = await Bun.file(join(ctx.downloads, 'release.tar.gz')).text();
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: Buffer.from(''),
+    stderr: Buffer.from(''),
+    timedOut: false,
+  });
 
   expect(downloaded).toBe('archive');
 });
@@ -65,7 +80,10 @@ test('it fails closed for another URL', async () => {
   const ctx = await setupTest();
   const result = await ctx.stub.run(['curl', '-fsSL', 'https://example.test/file']);
 
-  expect(result.stderr.toString()).toBe(
-    'unexpected: ["curl","-fsSL","https://example.test/file"]\n',
-  );
+  expect(result).toStrictEqual({
+    exitCode: 97,
+    stdout: Buffer.from(''),
+    stderr: Buffer.from('unexpected: ["curl","-fsSL","https://example.test/file"]\n'),
+    timedOut: false,
+  });
 });
