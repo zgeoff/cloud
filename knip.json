@@ -34,7 +34,7 @@
         "scripts/promote-agent-image.ts",
         "scripts/src/test-utils/run-stub-kubectl-proxy.ts"
       ],
-      "project": ["scripts/**/*.ts", "scripts/e2e/**/*.ts"]
+      "project": ["scripts/**/*.ts", "scripts/e2e/**/*.ts", "images/**/*.ts"]
     },
     "deploy/boxxy": {
       "entry": ["server.ts"],

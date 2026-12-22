@@ -201,7 +201,7 @@ RUN ln -s bun /usr/local/bin/bunx
 # node_modules, so a repo's hooks import the versions its bun.lock pins and never the newest one
 # that Bun's auto-install takes. It is a managed settings drop-in, so it adds to the session's own
 # hooks and needs no change to the config that atc writes per session.
-COPY sbin/install-checkout-packages /usr/local/sbin/install-checkout-packages
+COPY sbin/install-checkout-packages.sh /usr/local/sbin/install-checkout-packages
 COPY claude-code/managed-settings.d/install-checkout-packages.json \
      /etc/claude-code/managed-settings.d/install-checkout-packages.json
 
@@ -392,7 +392,7 @@ RUN /tmp/install-ubuntu-packages "https://snapshot.ubuntu.com/ubuntu/$UBUNTU_SNA
 # at 50 KB/s the 200 MB zip outlasts the host build's timeout. So a transfer under 1 MiB/s for 30
 # seconds ends with exit 28 and goes on from its last byte on a new connection. The build's network
 # can stay under 1 MiB/s on every connection, so each attempt keeps the bytes it fetched.
-COPY sbin/download-with-resume /tmp/download-with-resume
+COPY sbin/download-with-resume.sh /tmp/download-with-resume
 RUN echo "chrome: downloading" \
  && /tmp/download-with-resume /tmp/chrome.zip \
       "https://storage.googleapis.com/chrome-for-testing-public/${CHROME_VERSION}/linux64/chrome-linux64.zip" \
