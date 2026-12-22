@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { Clock } from '@zgeoff/std';
+import type { BackgroundWork, Clock } from '@zgeoff/std';
 import type { Actor } from 'xstate';
 import { createActor } from 'xstate';
 import { z } from 'zod';
@@ -31,6 +31,9 @@ export interface SpendProxies {
 export interface SpendProxyDeps extends Pick<Clock, 'now'> {
   readonly log: (line: string) => void;
   readonly io: SpendProxyIO;
+
+  // runs the reads of each proxy's output and exit, which end with the proxy
+  readonly background: Pick<BackgroundWork, 'run'>;
 }
 
 type ProxyActor = Actor<typeof proxyMachine>;
@@ -167,7 +170,10 @@ async function startProxy(
   }
 
   // the proxy writes each later line to the same pipe, which must keep draining
-  void logLines(lines, imp, deps);
+  deps.background.run(`read the output of the counting proxy of ${imp}`, () =>
+    logLines(lines, imp, deps),
+  );
+
   void logExit(child, imp, deps);
 
   return { process: child, origin: `http://127.0.0.1:${port}` };

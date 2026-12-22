@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createBackgroundWork } from '@zgeoff/std';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildSpendProxyIO } from './build-spend-proxy-io.ts';
 import { createSpendProxies } from './create-spend-proxies.ts';
@@ -27,6 +28,11 @@ async function setupTest() {
         lines.push(line);
       },
       io: buildSpendProxyIO(),
+      background: createBackgroundWork({
+        onError: (error, label) => {
+          lines.push(`${label} failed: ${String(error)}`);
+        },
+      }),
     },
   };
 }
@@ -679,4 +685,56 @@ test('it stops every proxy on shutdown, an idle stop under way included, before 
   await sweeping;
 
   expect(ended).toBeOneOf([0, 'SIGTERM']);
+});
+
+test("it logs a failed read of a proxy's output, and keeps the proxy's origin", async () => {
+  const ctx = await setupTest();
+
+  const io = buildSpendProxyIO();
+  const output = Promise.withResolvers<ReadableStreamDefaultController<Uint8Array>>();
+
+  const stdout = new ReadableStream<Uint8Array>({
+    start: (controller) => {
+      controller.enqueue(
+        new TextEncoder().encode(`${JSON.stringify({ event: 'proxy.started', port: 41_000 })}\n`),
+      );
+
+      output.resolve(controller);
+    },
+  });
+
+  const proxies = createSpendProxies(
+    {
+      proxyPath: ctx.stubPath,
+      directory: join(ctx.directory, 'spend'),
+      upstream: 'https://models.example.test',
+      model: 'model-small',
+      prices: { input: 1, cache_write: 1.25, cache_write_1h: 2, cached_input: 0.1, output: 5 },
+      limitDollars: 2,
+      idleMs: 1_800_000,
+    },
+    {
+      ...ctx.deps,
+      io: {
+        ...io,
+        runProxy: (argv) => Object.defineProperty(io.runProxy(argv), 'stdout', { value: stdout }),
+      },
+    },
+  );
+
+  onTestFinished(() => proxies.removeAll());
+
+  const hold = await proxies.holdProxy('pv-0a1b2c3d-7');
+  const controller = await output.promise;
+
+  controller.error(new Error('the pipe broke'));
+
+  await waitForCondition(() => ctx.lines.length === 2);
+
+  expect(hold.origin).toBe('http://127.0.0.1:41000');
+
+  expect(ctx.lines).toStrictEqual([
+    'pv-0a1b2c3d-7: {"event":"proxy.started","port":41000}',
+    'read the output of the counting proxy of pv-0a1b2c3d-7 failed: Error: the pipe broke',
+  ]);
 });

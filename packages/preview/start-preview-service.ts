@@ -1,4 +1,4 @@
-import { systemClock } from '@zgeoff/std';
+import { createBackgroundWork, systemClock } from '@zgeoff/std';
 import { buildGitHubClient } from './build-github-client.ts';
 import { buildImpdClient } from './build-impd-client.ts';
 import { buildSpendProxyIO } from './build-spend-proxy-io.ts';
@@ -17,6 +17,12 @@ import type { PreviewDeps } from './types.ts';
 export function startPreviewService(config: PreviewConfig): { readonly stop: () => Promise<void> } {
   const store = createPreviewStore(config.databasePath);
 
+  const background = createBackgroundWork({
+    onError: (error, label) => {
+      writeLog(`previews: ${label} failed: ${String(error)}`);
+    },
+  });
+
   // a boot runs only inside the process that started it, so none survives a restart
   const interrupted = store.updateInterruptedBoots();
 
@@ -27,6 +33,7 @@ export function startPreviewService(config: PreviewConfig): { readonly stop: () 
           now: systemClock.now,
           log: writeLog,
           io: buildSpendProxyIO(),
+          background,
         });
 
   const deps: PreviewDeps = {
@@ -75,7 +82,15 @@ export function startPreviewService(config: PreviewConfig): { readonly stop: () 
       await Promise.allSettled(deps.pendingBoots);
       await spendProxies?.removeAll();
 
-      store.close();
+      const stopped = await background.stop(5000);
+
+      try {
+        if (stopped.unfinished.length > 0) {
+          writeLog(`previews: stopped with work unfinished: ${stopped.unfinished.join(', ')}`);
+        }
+      } finally {
+        store.close();
+      }
     },
   };
 }
