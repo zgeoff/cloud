@@ -23,6 +23,9 @@ export interface BashScriptRun {
 
   // The script's working directory; unset: the temp folder.
   readonly cwd?: string;
+
+  // What the script reads on stdin; unset: nothing.
+  readonly stdin?: string;
 }
 
 export interface BashScriptResult {
@@ -51,7 +54,7 @@ export async function runBashScript(run: BashScriptRun): Promise<BashScriptResul
   const child = Bun.spawn([bash, run.script, ...run.args], {
     cwd: run.cwd ?? run.tempDirectory,
     env: { ...run.env, PATH: run.stubDirectory, HOME: home, TMPDIR: temp },
-    stdin: 'ignore',
+    stdin: run.stdin === undefined ? 'ignore' : new TextEncoder().encode(run.stdin),
     stdout: 'pipe',
     stderr: 'pipe',
     detached: true,
