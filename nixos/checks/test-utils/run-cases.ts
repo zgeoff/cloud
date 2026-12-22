@@ -109,12 +109,12 @@ async function runCase(testCase: Case, caseData: CaseData): Promise<void> {
 }
 
 function buildCaseScript(script: string, sources: readonly string[]): string {
-  // the ERR trap names the command that ended the case, which a bare test or grep would not print
+  // the ERR trap prints the script's line that ended the case, which a bare test or grep would not
   return [
     'set -e',
     ...sources.map((source) => `source '${source}'`),
     'set -uo pipefail',
-    `trap 'echo "failed: $BASH_COMMAND" >&2' ERR`,
+    `trap 'echo "failed at line $LINENO: $(sed -n "\${LINENO}p" "$0")" >&2' ERR`,
     script,
     '',
   ].join('\n');

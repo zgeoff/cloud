@@ -72,6 +72,7 @@ test('it renderCases fails the run for a case whose assertion fails, and passes 
   });
 
   expect(run.output).toContain('expected : two\nactual   : one\n');
+  expect(run.output).toMatch(/failed at line \d+: assert_equal one two\n/u);
 });
 
 test('it renderCases ends a case at its first failing command', () => {
