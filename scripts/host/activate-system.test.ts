@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { runBashScript } from '../src/test-utils/run-bash-script.ts';
+import { toShellArg } from '../to-shell-arg.ts';
 
 async function setupTest() {
   const temp = createTempDir('activate-system-');
@@ -25,7 +26,7 @@ async function setupTest() {
   const program = [
     '#!/bin/bash',
     'if { true >&9; } 2>/dev/null; then lock=kept; else lock=closed; fi',
-    `exec '${recorder.path}' "$0" "$lock" "$@"`,
+    `exec ${toShellArg(recorder.path)} "$0" "$lock" "$@"`,
     '',
   ].join('\n');
 

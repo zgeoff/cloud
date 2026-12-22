@@ -6,6 +6,7 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubLeaseKubectl } from './src/test-utils/create-stub-lease-kubectl.ts';
 import { isLeaseTimeWithin } from './src/test-utils/is-lease-time-within.ts';
 import { runBashScript } from './src/test-utils/run-bash-script.ts';
+import { toShellArg } from './to-shell-arg.ts';
 
 async function setupTest() {
   const temp = createTempDir('hold-prod-lock-');
@@ -267,7 +268,7 @@ test('it makes a deploy prod run wait while a drift check holds the lock and tak
 
   // the holder releases the lock during the take's first pause
   createStubBin(ctx.stubDirectory, 'sleep', {
-    script: `#!/bin/bash\nbash '${ctx.script}' release 'drift-check 0a1b2c3d' 2>> '${releaseLog}'\n`,
+    script: `#!/bin/bash\nbash ${toShellArg(ctx.script)} release 'drift-check 0a1b2c3d' 2>> ${toShellArg(releaseLog)}\n`,
   });
 
   const startMs = Date.now();
@@ -332,7 +333,7 @@ test('it makes a drift check wait while a deploy prod run holds the lock and tak
 
   // the holder releases the lock during the take's first pause
   createStubBin(ctx.stubDirectory, 'sleep', {
-    script: `#!/bin/bash\nbash '${ctx.script}' release 'deploy-prod 4321' 2>> '${releaseLog}'\n`,
+    script: `#!/bin/bash\nbash ${toShellArg(ctx.script)} release 'deploy-prod 4321' 2>> ${toShellArg(releaseLog)}\n`,
   });
 
   const startMs = Date.now();

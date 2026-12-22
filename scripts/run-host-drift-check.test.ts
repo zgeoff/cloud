@@ -324,7 +324,9 @@ test('it posts that the run failed when a step without its own alert fails', asy
   expect(result).toStrictEqual({
     exitCode: 1,
     stdout: '',
-    stderr: `mktemp: failed to create file via template '${missing}/tmp.XXXXXXXXXX': No such file or directory\nrun-host-drift-check: the run failed (exit 1)\nrun-host-drift-check: posted the failed alert\n`,
+
+    // mktemp escapes a quote in the path it names
+    stderr: `mktemp: failed to create file via template '${missing.replaceAll("'", String.raw`\'`)}/tmp.XXXXXXXXXX': No such file or directory\nrun-host-drift-check: the run failed (exit 1)\nrun-host-drift-check: posted the failed alert\n`,
   });
 
   expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
