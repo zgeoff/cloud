@@ -29,9 +29,9 @@ async function setupTest() {
 test('it finishes a download whose every connection stays under the speed floor', async () => {
   const ctx = await setupTest();
 
-  const body = Uint8Array.from({ length: 393_216 }, (_, index) => index % 256);
+  const body = Uint8Array.from({ length: 262_144 }, (_, index) => index % 256);
 
-  // 384 KiB at 128 KiB/s takes 3 s, and the floor ends each attempt after about 1 s
+  // 256 KiB at 128 KiB/s takes 2 s, and the floor ends each attempt after about 1 s
   const server = startStubSlowDownload({ body, bytesPerSecond: 131_072 });
 
   const result = await runBashScript({

@@ -175,7 +175,10 @@ test('it removes the node modules that a failed install leaves', async () => {
 
   expect(existsSync(join(ctx.repo, 'node_modules'))).toBeFalse();
   expect(result.stdout.trimEnd().split('\n')).toHaveLength(1);
-  expect(JSON.parse(result.stdout)).toHaveProperty('hookSpecificOutput.hookEventName');
+
+  const output: unknown = JSON.parse(result.stdout);
+
+  expect(output).toHaveProperty('hookSpecificOutput.hookEventName');
 });
 
 test('it finishes the install after the hook is killed', async () => {

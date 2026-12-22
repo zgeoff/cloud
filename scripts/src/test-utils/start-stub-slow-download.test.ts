@@ -37,6 +37,17 @@ test('it answers a range with 206 and the bytes from its first byte on', async (
   });
 });
 
+test('it answers a range past the end with 416', async () => {
+  const server = startStubSlowDownload({ body: new Uint8Array(8), bytesPerSecond: 1_048_576 });
+
+  const response = await fetch(`${server.url}/chrome.zip`, { headers: { range: 'bytes=8-' } });
+
+  expect({
+    status: response.status,
+    contentRange: response.headers.get('content-range'),
+  }).toStrictEqual({ status: 416, contentRange: 'bytes */8' });
+});
+
 test.each([
   { method: 'POST', headers: {}, refusal: 'POST without a range' },
   { method: 'GET', headers: { range: 'bytes=-5' }, refusal: 'GET bytes=-5' },

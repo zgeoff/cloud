@@ -10,7 +10,7 @@ export interface StubSlowDownloadOptions {
 }
 
 // Stands in for a download server with slow connections: a GET gets the body, and a GET with
-// `Range: bytes=<first>-` gets 206 and the rest, as Google's storage answers a resumed download.
+// `Range: bytes=<first>-` gets 206 and the rest, or 416 past the end, as Google's storage does.
 // Any other request gets 500. It records each request, and stops after the test.
 export function startStubSlowDownload(options: StubSlowDownloadOptions): StubServer {
   return startStubServer((request) => {
@@ -29,6 +29,11 @@ export function startStubSlowDownload(options: StubSlowDownloadOptions): StubSer
     }
 
     const size = options.body.length;
+
+    if (Number(first) >= size) {
+      return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
+    }
+
     const rest = options.body.subarray(Number(first));
 
     return new Response(buildPacedStream(rest, options.bytesPerSecond), {
