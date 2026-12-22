@@ -17,9 +17,19 @@ test('it resolves once a background writer fills a file that did not exist', asy
 
   const path = join(ctx.directory, 'out');
 
-  Bun.spawn(['bash', '-c', 'sleep 0.05; echo ready > "$1"', 'bash', path]);
+  const writer = Bun.spawn(['bash', '-c', 'read -r _; echo ready > "$1"', 'bash', path], {
+    stdin: 'pipe',
+  });
 
-  await waitForFile(path);
+  onTestFinished(() => {
+    writer.kill('SIGKILL');
+  });
+
+  const waiting = waitForFile(path);
+
+  await writer.stdin.end();
+
+  await waiting;
 
   const text = await readFile(path, 'utf8');
 

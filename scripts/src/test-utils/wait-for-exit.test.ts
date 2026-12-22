@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { waitFor } from '@zgeoff/testing';
 import { waitForExit } from './wait-for-exit.ts';
 import { waitForFile } from './wait-for-file.ts';
 
@@ -19,14 +20,18 @@ test('it reports a child that exits under a parent that never reaps it as exited
 
   const pidFile = join(ctx.directory, 'pid');
 
-  // the background sleep ends under the exec'd sleep, which never reaps it, so it stays a zombie
-  const parent = Bun.spawn([
-    'bash',
-    '-c',
-    'sleep 0.05 & echo $! > "$1"; exec sleep 30',
-    'bash',
-    pidFile,
-  ]);
+  // the exec'd sleep never reaps the background child, so it stays a zombie; fd 3 carries stdin to
+  // it, since bash points a background command's stdin at /dev/null
+  const parent = Bun.spawn(
+    [
+      'bash',
+      '-c',
+      'exec 3<&0; read -r _ <&3 & echo $! > "$1"; exec sleep 30 3<&-',
+      'bash',
+      pidFile,
+    ],
+    { stdin: 'pipe' },
+  );
 
   onTestFinished(() => {
     parent.kill('SIGKILL');
@@ -37,6 +42,17 @@ test('it reports a child that exits under a parent that never reaps it as exited
   const text = await readFile(pidFile, 'utf8');
 
   const pid = Number(text);
+
+  // bash reaps a child that exits before the exec, so the child exits only once sleep runs
+  await waitFor(async () => {
+    const command = await readFile(`/proc/${parent.pid}/comm`, 'utf8');
+
+    if (command !== 'sleep\n') {
+      throw new Error(`the parent runs ${command.trim()}, not sleep`);
+    }
+  });
+
+  await parent.stdin.end();
 
   const isExited = await waitForExit(pid);
 
