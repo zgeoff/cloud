@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { startStubServer } from '@zgeoff/testing/server';
+import { createStubLoopbackCurl } from './src/test-utils/create-stub-loopback-curl.ts';
 import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 async function setupTest() {
@@ -16,6 +17,9 @@ async function setupTest() {
 
   createStubBin(stubDirectory, 'pulumi', { answers: [] });
 
+  // the real curl, for a post to the case's own webhook on loopback only
+  createStubLoopbackCurl(stubDirectory);
+
   // runs the command after the duration, as coreutils' timeout does within its limit
   createStubBin(stubDirectory, 'timeout', { script: '#!/bin/bash\nshift\nexec "$@"\n' });
 
@@ -23,7 +27,7 @@ async function setupTest() {
     tempDirectory: temp.path,
     stubDirectory,
     script: join(import.meta.dir, 'run-host-drift-check.sh'),
-    commands: ['bash', 'dirname', 'cat', 'mktemp', 'rm', 'tee', 'grep', 'jq', 'curl'],
+    commands: ['bash', 'dirname', 'cat', 'mktemp', 'rm', 'tee', 'grep', 'jq'],
     env: {
       CREDENTIALS_DIRECTORY: credentialsDirectory,
       INVOCATION_ID: '0a1b2c3d4e5f60718293a4b5c6d7e8f9',
@@ -48,6 +52,16 @@ async function setupTest() {
       '--exclude',
       'urn:pulumi:prod::geoff-cloud::**kubernetes:**',
       '--suppress-outputs',
+    ],
+    curl: (url: string) => [
+      'loopback-curl',
+      '-fsS',
+      '--config',
+      `url = "${url}/api/webhooks/1/example-token"`,
+      '-H',
+      'Content-Type: application/json',
+      '--data',
+      '@-',
     ],
     post: (what: string) => ({
       method: 'POST',
@@ -178,7 +192,7 @@ test('it posts that the check found drift and exits 7 when the refresh finds a c
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([ctx.timeout('2700'), ctx.pulumi]);
+  ).toStrictEqual([ctx.timeout('2700'), ctx.pulumi, ctx.curl(discord.url)]);
 
   expect(discord.requests).toStrictEqual([
     ctx.post('The scheduled drift check found drift in prod'),
@@ -230,7 +244,7 @@ test('it posts that the check failed and exits with the refresh s status when th
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([ctx.timeout('2700'), ctx.pulumi]);
+  ).toStrictEqual([ctx.timeout('2700'), ctx.pulumi, ctx.curl(discord.url)]);
 
   expect(discord.requests).toStrictEqual([ctx.post('The scheduled drift check failed')]);
 });
@@ -280,7 +294,7 @@ test('it posts that the check failed when a provider plugin cannot start', async
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([ctx.timeout('2700'), ctx.pulumi]);
+  ).toStrictEqual([ctx.timeout('2700'), ctx.pulumi, ctx.curl(discord.url)]);
 
   expect(discord.requests).toStrictEqual([ctx.post('The scheduled drift check failed')]);
 });
@@ -329,7 +343,10 @@ test('it posts that the run failed when a step without its own alert fails', asy
     stderr: `mktemp: failed to create file via template '${missing.replaceAll("'", String.raw`\'`)}/tmp.XXXXXXXXXX': No such file or directory\nrun-host-drift-check: the run failed (exit 1)\nrun-host-drift-check: posted the failed alert\n`,
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([ctx.curl(discord.url)]);
+
   expect(discord.requests).toStrictEqual([ctx.post('The scheduled drift check failed')]);
 });
 
@@ -373,7 +390,7 @@ test('it posts that the check failed and exits 124 when the check runs out of ti
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([ctx.timeout('60')]);
+  ).toStrictEqual([ctx.timeout('60'), ctx.curl(discord.url)]);
 
   expect(discord.requests).toStrictEqual([ctx.post('The scheduled drift check failed')]);
 });
@@ -419,7 +436,7 @@ test('it keeps the check s status and says so when the alert fails', async () =>
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([ctx.timeout('2700'), ctx.pulumi]);
+  ).toStrictEqual([ctx.timeout('2700'), ctx.pulumi, ctx.curl(discord.url)]);
 
   expect(discord.requests).toStrictEqual([
     ctx.post('The scheduled drift check found drift in prod'),
@@ -458,7 +475,10 @@ test('it fails before the check and posts the failed alert not drift when a depl
       'run-host-drift-check: a release job run held the prod lock past the wait\nrun-host-drift-check: posted the failed alert\n',
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([ctx.curl(discord.url)]);
+
   expect(discord.requests).toStrictEqual([ctx.post('The scheduled drift check failed')]);
 });
 
@@ -494,7 +514,10 @@ test('it fails before the check and posts when taking the lock failed', async ()
       'run-host-drift-check: taking the prod lock failed (exit 1)\nrun-host-drift-check: posted the failed alert\n',
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([ctx.curl(discord.url)]);
+
   expect(discord.requests).toStrictEqual([ctx.post('The scheduled drift check failed')]);
 });
 
@@ -528,7 +551,10 @@ test('it fails before the check and posts when the run never took the lock', asy
       'run-host-drift-check: the run never took the prod lock\nrun-host-drift-check: posted the failed alert\n',
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([ctx.curl(discord.url)]);
+
   expect(discord.requests).toStrictEqual([ctx.post('The scheduled drift check failed')]);
 });
 
@@ -561,7 +587,10 @@ test('it fails before the check and posts when a credential is missing', async (
       'run-host-drift-check: the credentials file has no PULUMI_CONFIG_PASSPHRASE TAILSCALE_TAILNET\nrun-host-drift-check: posted the failed alert\n',
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([ctx.curl(discord.url)]);
+
   expect(discord.requests).toStrictEqual([ctx.post('The scheduled drift check failed')]);
 });
 
@@ -584,7 +613,10 @@ test('it fails before the check without printing the line when a line holds an u
       'run-host-drift-check: line 2 of the credentials file holds no known name\nrun-host-drift-check: posted the failed alert\n',
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([ctx.curl(discord.url)]);
+
   expect(discord.requests).toStrictEqual([ctx.post('The scheduled drift check failed')]);
 });
 
