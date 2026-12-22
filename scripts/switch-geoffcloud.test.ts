@@ -15,7 +15,6 @@ import { createStubRacingGit } from './src/test-utils/create-stub-racing-git.ts'
 import { createSwitchCommit } from './src/test-utils/create-switch-commit.ts';
 import { readSwitchCalls } from './src/test-utils/read-switch-calls.ts';
 import { runBashScript } from './src/test-utils/run-bash-script.ts';
-import { toShellArg } from './to-shell-arg.ts';
 
 async function setupTest() {
   const temp = createTempDir('switch-geoffcloud-');
@@ -24,7 +23,6 @@ async function setupTest() {
   const clone = join(temp.path, 'clone');
   const home = join(temp.path, 'home');
   const buildSaw = join(temp.path, 'build-saw');
-  const pauses = join(temp.path, 'pauses');
   const gitEnv = readGitEnv(home);
 
   await runGit(temp.path, gitEnv, ['init', '-q', '--bare', '-b', 'main', origin]);
@@ -56,10 +54,9 @@ async function setupTest() {
   createStubNixDocker(stubDirectory, { buildSaw });
   createStubNixosSsh(stubDirectory, { answers: {} });
 
-  // the pause between nixie's tries, kept out of the call log and returning at once
-  await writeFile(join(stubDirectory, 'sleep'), `#!/bin/sh\necho "$1" >> ${toShellArg(pauses)}\n`, {
-    mode: 0o755,
-  });
+  // check-nixie-ready.sh counts its tries with seq, and starts at the last one here: its own suite
+  // runs all 30, which takes a case past its limit on a busy machine
+  await writeFile(join(stubDirectory, 'seq'), '#!/bin/sh\necho "$2"\n', { mode: 0o755 });
 
   const nixImageSource = await Bun.file(join(import.meta.dir, 'nix-image.sh')).text();
 
@@ -84,7 +81,6 @@ async function setupTest() {
       'paste',
       'rm',
       'sed',
-      'seq',
       'sort',
       'tail',
       'tar',
@@ -96,7 +92,6 @@ async function setupTest() {
     clone,
     home,
     buildSaw,
-    pauses,
     nixImage,
     calls: buildMockSwitchCalls({ host: 'root@geoffcloud', home, nixImage }),
     git: async (cwd: string, args: readonly string[]) => {
@@ -1390,12 +1385,12 @@ test('it rolls back to the previous system and fails when nixie is not ready aft
           stdout:
             '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
         },
-        ...Array.from({ length: 30 }, () => ({
+        {
           stdout:
             '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}\n',
           stderr: 'command terminated with exit code 1\n',
           exitCode: 1,
-        })),
+        },
         {
           stdout:
             '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
@@ -1446,16 +1441,12 @@ test('it rolls back to the previous system and fails when nixie is not ready aft
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
-    ...Array.from({ length: 30 }, () => ctx.calls.nixie),
+    ctx.calls.nixie,
     ctx.calls.images,
     ctx.calls.pool,
     ctx.calls.rollback(commit),
     ...ctx.calls.checks,
   ]);
-
-  const pauses = await Bun.file(ctx.pauses).text();
-
-  expect(pauses).toBe('10\n'.repeat(29));
 
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
 
@@ -2024,7 +2015,7 @@ test('it fails, rolling nothing back, when the host is unreachable', async () =>
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     calls.build,
     calls.copy,
-    ...Array.from({ length: 30 }, () => calls.nixie),
+    calls.nixie,
     calls.images,
     calls.pool,
     calls.activation(commit),
@@ -2212,12 +2203,12 @@ test('it rolls back, and fails naming a rollback that still fails the checks in 
           stdout:
             '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
         },
-        ...Array.from({ length: 30 }, () => ({
+        {
           stdout:
             '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}\n',
           stderr: 'command terminated with exit code 1\n',
           exitCode: 1,
-        })),
+        },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
       pool: [{ stdout: '0\n' }],
@@ -2269,7 +2260,7 @@ test('it rolls back, and fails naming a rollback that still fails the checks in 
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
     ctx.calls.rollback(commit),
-    ...Array.from({ length: 30 }, () => ctx.calls.nixie),
+    ctx.calls.nixie,
     ctx.calls.images,
     ctx.calls.pool,
   ]);
@@ -3116,12 +3107,12 @@ test('it rolls back to the running system and fails, leaving the tag, when nixie
           stdout:
             '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
         },
-        ...Array.from({ length: 30 }, () => ({
+        {
           stdout:
             '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}\n',
           stderr: 'command terminated with exit code 1\n',
           exitCode: 1,
-        })),
+        },
         {
           stdout:
             '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
@@ -3186,7 +3177,7 @@ test('it rolls back to the running system and fails, leaving the tag, when nixie
     ctx.calls.activation(commit, recorded),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
-    ...Array.from({ length: 30 }, () => ctx.calls.nixie),
+    ctx.calls.nixie,
     ctx.calls.images,
     ctx.calls.pool,
     ctx.calls.rollback(commit),
