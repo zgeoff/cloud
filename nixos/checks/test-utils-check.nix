@@ -2461,6 +2461,12 @@ let
           script = "assert_within 5 9 9";
         }
       ]);
+      unmet = buildRunCasesCommand "unmet-cases" (renderCases [
+        {
+          title = "it asserts a false test";
+          script = "assert [ 1 -eq 2 ]";
+        }
+      ]);
       outside = buildRunCasesCommand "outside-cases" (renderCases [
         {
           title = "it takes a value below";

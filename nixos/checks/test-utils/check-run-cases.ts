@@ -41,7 +41,7 @@ function setupTest() {
       return `${outcome} ${line.groups?.['title']}`;
     });
 
-    return { status: run.status, results, output };
+    return { report: { status: run.status, results }, output };
   };
 
   return { directory, readFixture, readLog, runFixture };
@@ -51,7 +51,7 @@ test("it renderCases runs each case's script in a fresh directory of its own, un
   const ctx = setupTest();
   const run = ctx.runFixture('rendered');
 
-  expect(run).toMatchObject({
+  expect(run.report).toStrictEqual({
     status: 0,
     results: ['pass it writes where it runs', 'pass it writes where it runs, again'],
   });
@@ -66,7 +66,7 @@ test('it renderCases fails the run for a case whose assertion fails, and passes 
   const ctx = setupTest();
   const run = ctx.runFixture('failing');
 
-  expect(run).toMatchObject({
+  expect(run.report).toStrictEqual({
     status: 1,
     results: ['pass it passes before', 'fail it asserts two values equal', 'pass it passes after'],
   });
@@ -79,14 +79,17 @@ test('it renderCases ends a case at its first failing command', () => {
   const ctx = setupTest();
   const run = ctx.runFixture('errexit');
 
-  expect(run).toMatchObject({ status: 1, results: ['fail it stops at the failing command'] });
+  expect(run.report).toStrictEqual({
+    status: 1,
+    results: ['fail it stops at the failing command'],
+  });
 });
 
 test('it renderCases ends a case at the first unset variable and the first failing pipe stage', () => {
   const ctx = setupTest();
   const run = ctx.runFixture('strict');
 
-  expect(run).toMatchObject({
+  expect(run.report).toStrictEqual({
     status: 1,
     results: ['fail it reads an unset variable', 'fail it fails in a pipe'],
   });
@@ -101,7 +104,11 @@ test('it renderCases lets a case set an EXIT trap and leave a background process
   // the runner kills what a case leaves running; this stops it if the runner did not
   spawnSync('kill', [ctx.readLog('pid')]);
 
-  expect(run).toMatchObject({ status: 0, results: ['pass it sets a trap and starts a process'] });
+  expect(run.report).toStrictEqual({
+    status: 0,
+    results: ['pass it sets a trap and starts a process'],
+  });
+
   expect(ctx.readLog('trapped')).toBe('trapped');
 });
 
@@ -109,7 +116,7 @@ test("it renderCases removes a case's directory that holds read-only folders", (
   const ctx = setupTest();
   const run = ctx.runFixture('readOnly');
 
-  expect(run).toMatchObject({ status: 0, results: ['pass it leaves read-only folders'] });
+  expect(run.report).toStrictEqual({ status: 0, results: ['pass it leaves read-only folders'] });
   expect(existsSync(ctx.readLog('dir'))).toBeFalse();
 });
 
@@ -117,23 +124,31 @@ test('it renderCases fails a case that runs past its limit, and shows what it pr
   const ctx = setupTest();
   const run = ctx.runFixture('hung');
 
-  expect(run).toMatchObject({ status: 1, results: ['fail it hangs'] });
+  expect(run.report).toStrictEqual({ status: 1, results: ['fail it hangs'] });
   expect(run.output).toContain('before the hang');
   expect(run.output).toContain('the case ran past its limit of 1 s');
+});
+
+test('it renderCases defines assert, which fails a command that fails and prints it', () => {
+  const ctx = setupTest();
+  const run = ctx.runFixture('unmet');
+
+  expect(run.report).toStrictEqual({ status: 1, results: ['fail it asserts a false test'] });
+  expect(run.output).toContain('expression : [ 1 -eq 2 ]\n');
 });
 
 test('it renderCases sources each file of sources before the cases', () => {
   const ctx = setupTest();
   const run = ctx.runFixture('sourced');
 
-  expect(run).toMatchObject({ status: 0, results: ['pass it calls a sourced function'] });
+  expect(run.report).toStrictEqual({ status: 0, results: ['pass it calls a sourced function'] });
 });
 
 test('it renderCases defines assert_within, which takes a whole number from low to high', () => {
   const ctx = setupTest();
   const run = ctx.runFixture('within');
 
-  expect(run).toMatchObject({
+  expect(run.report).toStrictEqual({
     status: 0,
     results: ['pass it takes the low bound', 'pass it takes the high bound'],
   });
@@ -143,7 +158,7 @@ test('it renderCases defines assert_within, which fails a value that is below, a
   const ctx = setupTest();
   const run = ctx.runFixture('outside');
 
-  expect(run).toMatchObject({
+  expect(run.report).toStrictEqual({
     status: 1,
     results: [
       'fail it takes a value below',
