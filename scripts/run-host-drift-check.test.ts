@@ -17,7 +17,7 @@ async function setupTest() {
   const credentialsDirectory = join(temp.path, 'credentials');
   const lockStatusFile = join(temp.path, 'lock-status');
 
-  // what the check answers; by default it never reaches its end, so it writes no outcome
+  // what the check answers; by default it exits 0 and writes no outcome
   const check = mock<(outcomeFile: string) => StubAnswer | Promise<StubAnswer>>(() => ({}));
   const curl = mock<() => StubAnswer>(() => ({}));
 
