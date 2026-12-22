@@ -65,7 +65,9 @@ test('it kills the running command, runs the steps newest first, and exits 130 o
 
   ctx.trap.registerCleanup(() => ran.push('remove the work directory'));
   ctx.trap.registerCleanup(() => ran.push('remove the check imp'));
-  void ctx.trap.run(['tail', '-f', '/dev/null']);
+
+  const running = ctx.trap.run(['tail', '-f', '/dev/null']);
+
   ctx.signals.emit('SIGINT');
 
   const exitCode = await ctx.exited;
@@ -75,6 +77,7 @@ test('it kills the running command, runs the steps newest first, and exits 130 o
   expect(result.exitCode).toBe(143);
   expect(ran).toStrictEqual(['remove the check imp', 'remove the work directory']);
   expect(ctx.err).toStrictEqual(['stopped by SIGINT; cleaning up\n']);
+  expect(Bun.peek.status(running)).toBe('pending');
 });
 
 test.each([
@@ -96,11 +99,13 @@ test('it starts no command of the script after an interrupt', async () => {
   const ctx = setupTest({ run: stub.run });
 
   ctx.signals.emit('SIGTERM');
-  void ctx.trap.run(['impz', 'image', 'rm', 'agent-abc1234']);
+
+  const running = ctx.trap.run(['impz', 'image', 'rm', 'agent-abc1234']);
 
   await ctx.exited;
 
   expect(stub.calls).toStrictEqual([]);
+  expect(Bun.peek.status(running)).toBe('pending');
 });
 
 test('it never hands the script the result of a command that ends after an interrupt', async () => {
@@ -113,7 +118,6 @@ test('it never hands the script the result of a command that ends after an inter
   });
 
   const ctx = setupTest({ run: stub.run });
-  const settled = mock();
 
   // the cleanup ends only once every callback that the command's end queued has run
   ctx.trap.registerCleanup(async () => {
@@ -124,18 +128,14 @@ test('it never hands the script the result of a command that ends after an inter
     await drained.promise;
   });
 
-  void (async () => {
-    await ctx.trap.run(['impz', 'new', 'agent-check-abc1234', '--image', 'agent-abc1234']);
-
-    settled();
-  })();
+  const running = ctx.trap.run(['impz', 'new', 'agent-check-abc1234', '--image', 'agent-abc1234']);
 
   ctx.signals.emit('SIGTERM');
   answered.resolve(undefined);
 
   await ctx.exited;
 
-  expect(settled).not.toHaveBeenCalled();
+  expect(Bun.peek.status(running)).toBe('pending');
 });
 
 test('it waits for a command that traps SIGTERM to exit before it runs the steps', async () => {
@@ -170,7 +170,7 @@ test('it waits for a command that traps SIGTERM to exit before it runs the steps
   const trapped =
     'trap \'sleep 0.3; cat "$1/src" > "$2"; exit 0\' TERM; echo > "$3"; while :; do sleep 0.05; done';
 
-  void ctx.trap.run(['bash', '-c', trapped, 'bash', work, copied, fifo]);
+  const running = ctx.trap.run(['bash', '-c', trapped, 'bash', work, copied, fifo]);
 
   await readFile(fifo);
 
@@ -184,6 +184,7 @@ test('it waits for a command that traps SIGTERM to exit before it runs the steps
   expect(result.exitCode).toBe(0);
   expect(text).toBe('the archived scripts\n');
   expect(existsSync(work)).toBe(false);
+  expect(Bun.peek.status(running)).toBe('pending');
 });
 
 test('it sends SIGKILL to a command that outlives its SIGTERM by the grace, then runs the steps', async () => {
@@ -214,8 +215,7 @@ test('it sends SIGKILL to a command that outlives its SIGTERM by the grace, then
   ctx.trap.registerCleanup(() => ran.push('remove the work directory'));
 
   const ignoring = 'trap "" TERM; echo > "$1"; while :; do sleep 0.05; done';
-
-  void ctx.trap.run(['bash', '-c', ignoring, 'bash', fifo]);
+  const running = ctx.trap.run(['bash', '-c', ignoring, 'bash', fifo]);
 
   await readFile(fifo);
 
@@ -232,6 +232,8 @@ test('it sends SIGKILL to a command that outlives its SIGTERM by the grace, then
     'stopped by SIGTERM; cleaning up\n',
     'a command outlived SIGTERM by 50 ms; killing it\n',
   ]);
+
+  expect(Bun.peek.status(running)).toBe('pending');
 });
 
 test('it stops a grandchild that holds the command’s pipes, and runs the steps within the grace', async () => {

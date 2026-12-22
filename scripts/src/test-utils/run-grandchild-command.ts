@@ -2,6 +2,7 @@ import { onTestFinished } from 'bun:test';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ignoreRejection } from '@zgeoff/std';
 import type { Runner } from '../../run-process.ts';
 import { runProcess } from '../../run-process.ts';
 import { removeDescendant } from './remove-descendant.ts';
@@ -19,7 +20,10 @@ export async function runGrandchildCommand(run: Runner, prelude: string): Promis
 
   const script = `(${prelude}echo $BASHPID > "$1"; echo > "$2"; exec sleep 30) & wait`;
 
-  void run(['bash', '-c', script, 'bash', pidFile, fifo]);
+  ignoreRejection(
+    run(['bash', '-c', script, 'bash', pidFile, fifo]),
+    'a command that never starts leaves the read below waiting, which fails the test',
+  );
 
   await readFile(fifo);
 

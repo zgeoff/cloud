@@ -20,8 +20,8 @@ const interrupts = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 type Interrupt = (typeof interrupts)[number];
 
 interface SignalSource {
-  readonly on: (signal: Interrupt, listener: () => void) => unknown;
-  readonly off: (signal: Interrupt, listener: () => void) => unknown;
+  readonly on: (signal: Interrupt, listener: () => unknown) => unknown;
+  readonly off: (signal: Interrupt, listener: () => unknown) => unknown;
 }
 
 export interface InterruptTrapOptions extends ScriptIO {
@@ -63,11 +63,13 @@ export function subscribeToInterrupts(
   const io: ScriptIO = { run: options.run, printOut: options.printOut, printErr: options.printErr };
 
   const listeners = interrupts.map((signal) => {
-    const onInterrupt = () => {
+    // each cleanup step prints its own failure; any other failure rejects here and ends the process
+    const onInterrupt = async () => {
       // a second signal changes nothing, so SIGKILL stops the cleanup
       if (!commands.stop.signal.aborted) {
         commands.stop.abort();
-        void runCleanup({ ...options, io, steps, commands }, signal);
+
+        await runCleanup({ ...options, io, steps, commands }, signal);
       }
     };
 

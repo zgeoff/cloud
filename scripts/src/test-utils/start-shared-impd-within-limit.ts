@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 
 export interface SharedImpdTokenInput {
@@ -47,7 +48,11 @@ export async function startSharedImpdWithinLimit<Impd extends StartableImpd>(
     return await Promise.race([createSharedToken(impdStarting, expiry.signal), deadline.promise]);
   } catch (error) {
     // the file's afterAll finds no impd to stop, so a start that fails or ends late stops its own
-    void stopFailedImpd(impdStarting, dependencies.logError);
+    ignoreRejection(
+      stopFailedImpd(impdStarting, dependencies.logError),
+      'it logs a stop that fails, and the throw below reports the start that failed',
+    );
+
     throw error;
   } finally {
     cancelDeadline();
