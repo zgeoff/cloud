@@ -141,10 +141,17 @@ test('it passes when a record arrives during the hold, and revokes its session',
   expect(stub.sessions).toStrictEqual([{ sessionID: expect.toBeString(), revoked: true }]);
   expect(printErr).not.toHaveBeenCalled();
 
-  expect(printOut.mock.calls.flat()).toStrictEqual([
+  // the stream's times and its other counts depend on timing, so they are masked
+  const lines = printOut.mock.calls
+    .flat()
+    .map((line) =>
+      line.replace(/^stream .*(?<records>, \d+ records), \d+ changes\n$/u, 'stream$<records>\n'),
+    );
+
+  expect(lines).toStrictEqual([
     expect.toStartWith('enrolled check session '),
     'conversation records before: 3\n',
-    expect.toSatisfy((line: string) => /, 1 records, \d+ changes\n$/u.test(line)),
+    'stream, 1 records\n',
     'conversation records after: 4\n',
     'nixie is running\n',
     expect.toStartWith('revoked check session '),

@@ -476,3 +476,48 @@ test('it passes the proxy budget refusal through with its status and its body', 
     },
   });
 });
+
+test('it passes each header of the proxy answer through, a repeated one included', async () => {
+  const ctx = await setupTest();
+
+  ctx.store.upsertHead({
+    repo: 'acme/greenhouse',
+    number: 7,
+    imp: 'pv-0a1b2c3d-7',
+    headSHA: 'c0ffee1',
+  });
+
+  const handler = makeSpendHandler({
+    store: ctx.store,
+    proxies: {
+      holdProxy: () => Promise.resolve({ origin: 'http://127.0.0.1:1', release: () => {} }),
+      removeProxy: () => Promise.resolve(),
+      removeIdle: () => Promise.resolve(),
+      removeAll: () => Promise.resolve(),
+    },
+    sendRequest: () =>
+      Promise.resolve(
+        new Response(null, {
+          headers: [
+            ['request-id', 'req_greenhouse'],
+            ['set-cookie', 'bench=1'],
+            ['set-cookie', 'shelf=2'],
+          ],
+        }),
+      ),
+    log: () => {},
+  });
+
+  const response = await handler(
+    new Request('http://10.88.0.1:18082/pv-0a1b2c3d-7/v1/messages', {
+      method: 'POST',
+      body: '{"model":"model-small"}',
+    }),
+  );
+
+  expect([...response.headers]).toStrictEqual([
+    ['request-id', 'req_greenhouse'],
+    ['set-cookie', 'bench=1'],
+    ['set-cookie', 'shelf=2'],
+  ]);
+});

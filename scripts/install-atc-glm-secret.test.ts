@@ -91,7 +91,7 @@ test.each([
 
   const ctx = await setupTest({ run: tools.run });
 
-  expect(
+  await expect(
     installATCGLMSecret(ctx.context, { secrets: [glm], tokens: [], hasItem: false, hostFiles: [] }),
   ).rejects.toMatchObject({
     exitCode: 1,
@@ -158,7 +158,7 @@ test('it stops before impd when atc-key prints no z.ai key', async () => {
 
   const ctx = await setupTest({ run: tools.run });
 
-  expect(
+  await expect(
     installATCGLMSecret(ctx.context, { secrets: [], tokens: [], hasItem: false, hostFiles: [] }),
   ).rejects.toMatchObject({ exitCode: 1, message: 'atc-key zai printed nothing; nothing changed' });
 
@@ -177,7 +177,7 @@ test('it stops with imp’s exit code and message when impd rejects the secret',
 
   const ctx = await setupTest({ run: tools.run });
 
-  expect(
+  await expect(
     installATCGLMSecret(ctx.context, { secrets: [], tokens: [], hasItem: false, hostFiles: [] }),
   ).rejects.toMatchObject({ exitCode: 2 });
 

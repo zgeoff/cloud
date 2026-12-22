@@ -59,7 +59,7 @@ test('it fails with stat’s message when a saved file is gone', async () => {
 
   const ctx = await setupTest({ run: tools.run });
 
-  expect(printATCCredentials(ctx.context)).rejects.toMatchObject({ exitCode: 1 });
+  await expect(printATCCredentials(ctx.context)).rejects.toMatchObject({ exitCode: 1 });
 
   expect(ctx.err.join('')).toBe(
     "stat: cannot statx '/var/lib/atc-daemon-secrets/gateway-token': No such file or directory\n",

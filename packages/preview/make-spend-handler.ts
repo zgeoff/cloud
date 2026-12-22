@@ -55,7 +55,9 @@ export function makeSpendHandler(deps: SpendHandlerDeps): (request: Request) => 
         return new Response(forwardedBody, {
           status: forwarded.answer.status,
           statusText: forwarded.answer.statusText,
-          headers: buildForwardedHeaders(forwarded.answer.headers, 'answer'),
+
+          // as pairs: Bun types a Response's headers as undici's Headers class, not as its own
+          headers: [...buildForwardedHeaders(forwarded.answer.headers, 'answer')],
         });
       })
       .exhaustive();

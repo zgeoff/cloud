@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readFile, stat } from 'node:fs/promises';
+import { chmod, mkdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
 import { measureDirectorySize } from './measure-directory-size.ts';
@@ -300,3 +300,54 @@ test('#runUpkeep leaves the visibility check time alone when the daily repo ID c
 
   expect(after).toBe(before);
 });
+
+test('#runUpkeep logs why the upkeep of a mirror failed', async () => {
+  const ctx = await setupTest();
+
+  await runUpkeep({
+    ...ctx.context,
+    runGit: () => Promise.reject(new Error('git could not start')),
+  });
+
+  expect(ctx.logs).toContain(
+    'git-mirror: the upkeep failed: github.com/example-org/widgets.git: git could not start',
+  );
+});
+
+test('#runUpkeep logs why a whole pass failed, and resolves', async () => {
+  const ctx = await setupTest();
+
+  // a device where the mirrors' directory belongs fails the pass's own scan
+  const config = { ...ctx.context.config, directory: '/dev/null' };
+
+  await expect(runUpkeep({ ...ctx.context, config })).resolves.toBeUndefined();
+
+  expect(ctx.logs).toContain(
+    "git-mirror: the upkeep pass failed: ENOTDIR: not a directory, scandir '/dev/null/github.com'",
+  );
+});
+
+// root reads a folder whatever its mode, and an agent session in an imp runs as root
+test.skipIf(process.getuid?.() === 0)(
+  '#runUpkeep logs an owner folder it cannot read, and checks the other mirrors',
+  async () => {
+    const ctx = await setupTest();
+
+    const locked = join(ctx.directory, 'github.com/locked-org');
+
+    await mkdir(locked);
+    await chmod(locked, 0o000);
+
+    ctx.advanceClock(30 * 60 * 1000);
+
+    await runUpkeep(ctx.context);
+
+    const check = await readFile(join(ctx.mirrorPath, 'public-check'), 'utf8');
+
+    expect(check).toBe(`${Math.floor(ctx.context.now() / 1000)}\n`);
+
+    expect(ctx.logs).toContain(
+      `git-mirror: skipped the mirrors of locked-org: EACCES: permission denied, scandir '${locked}'`,
+    );
+  },
+);

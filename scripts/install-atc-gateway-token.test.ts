@@ -71,7 +71,7 @@ test('it stops when the 1Password item and the host file differ', async () => {
 
   const ctx = await setupTest({ run: tools.run });
 
-  expect(
+  await expect(
     installATCGatewayToken(ctx.context, {
       secrets: [],
       tokens: [],
@@ -98,7 +98,7 @@ test.each([
 
     const ctx = await setupTest({ run: tools.run });
 
-    expect(
+    await expect(
       installATCGatewayToken(ctx.context, { secrets: [], tokens: [], hasItem, hostFiles }),
     ).rejects.toMatchObject({
       exitCode: 1,
@@ -230,7 +230,7 @@ test.each([
 
     const ctx = await setupTest({ run: tools.run });
 
-    expect(
+    await expect(
       installATCGatewayToken(ctx.context, {
         secrets: [],
         tokens: [],
@@ -253,7 +253,7 @@ test('it writes no host file when creating the 1Password item fails', async () =
 
   const ctx = await setupTest({ run: tools.run });
 
-  expect(
+  await expect(
     installATCGatewayToken(ctx.context, { secrets: [], tokens: [], hasItem: false, hostFiles: [] }),
   ).rejects.toMatchObject({ exitCode: 1 });
 
@@ -274,7 +274,7 @@ test('it stops with the item created and the host’s message when the host cann
 
   const ctx = await setupTest({ run: tools.run });
 
-  expect(
+  await expect(
     installATCGatewayToken(ctx.context, { secrets: [], tokens: [], hasItem: false, hostFiles: [] }),
   ).rejects.toMatchObject({ exitCode: 1 });
 

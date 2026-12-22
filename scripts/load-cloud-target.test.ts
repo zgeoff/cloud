@@ -45,7 +45,7 @@ test.each([
 
   await writeFile(join(ctx.directory, 'config.json'), text);
 
-  expect(loadCloudTarget(join(ctx.directory, 'config.json'))).rejects.toMatchObject({
+  await expect(loadCloudTarget(join(ctx.directory, 'config.json'))).rejects.toMatchObject({
     exitCode: 1,
     message: `${join(ctx.directory, 'config.json')} has no targets.cloud object`,
   });
@@ -54,7 +54,7 @@ test.each([
 test('it refuses a config that does not exist', async () => {
   const ctx = await setupTest();
 
-  expect(loadCloudTarget(join(ctx.directory, 'config.json'))).rejects.toMatchObject({
+  await expect(loadCloudTarget(join(ctx.directory, 'config.json'))).rejects.toMatchObject({
     exitCode: 1,
     message: `${join(ctx.directory, 'config.json')} has no targets.cloud object`,
   });

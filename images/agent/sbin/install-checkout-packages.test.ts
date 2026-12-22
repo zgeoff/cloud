@@ -1,11 +1,12 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, open, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { runProcess } from '../../../scripts/run-process.ts';
 import { removeProcessTree } from '../../../scripts/src/test-utils/remove-process-tree.ts';
 import { runBashScript } from '../../../scripts/src/test-utils/run-bash-script.ts';
 
@@ -185,8 +186,18 @@ test('it finishes the install after the hook is killed', async () => {
   const ctx = await setupTest();
 
   createStubBin(ctx.stubDirectory, 'bun', {
-    script: '#!/bin/sh\ntouch "$TMPDIR/bun-started"\nsleep 1\nmkdir -p node_modules/done\n',
+    script:
+      '#!/bin/sh\ntouch "$TMPDIR/bun-started"\nread -r _ < "$TMPDIR/../finish"\nmkdir -p node_modules/done\n',
   });
+
+  const fifo = join(ctx.tempDirectory, 'finish');
+
+  await runProcess(['mkfifo', fifo]);
+
+  // opened to read and write, so the open never waits for the install, and the close ends its read
+  const finish = await open(fifo, 'r+');
+
+  onTestFinished(() => finish.close());
 
   await writeFile(join(ctx.repo, 'bun.lock'), '{}\n');
 
@@ -211,13 +222,16 @@ test('it finishes the install after the hook is killed', async () => {
 
   removeProcessTree(Number(hookPid));
 
-  await waitFor(() => {
-    expect(existsSync(join(ctx.repo, 'node_modules', 'done'))).toBeTrue();
-  });
-
   const result = await run;
 
   expect(result).toHaveProperty('exitCode', 137);
+
+  // the install waits for this line, so it finishes only after the hook is dead
+  await finish.write('\n');
+
+  await waitFor(() => {
+    expect(existsSync(join(ctx.repo, 'node_modules', 'done'))).toBeTrue();
+  });
 });
 
 test('it leaves the checkout to an install that another session holds', async () => {

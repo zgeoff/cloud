@@ -30,7 +30,7 @@ test('it binds the state bucket, the targets as JSON and the alert webhook when 
   ]);
 });
 
-test('it marks the alert webhook binding secret', () => {
+test('it marks the alert webhook binding secret', async () => {
   const bindings = buildHealthCheckBindings({
     stateBucket: output('geoff-cloud-health-check-state'),
     targets: [],
@@ -41,10 +41,10 @@ test('it marks the alert webhook binding secret', () => {
 
   invariant(alert?.type === 'secret_text', 'expected the ALERT_URL binding');
 
-  expect(isSecret(alert.text)).resolves.toBeTrue();
+  await expect(isSecret(alert.text)).resolves.toBeTrue();
 });
 
-test('it binds the alert webhook URL as given', () => {
+test('it binds the alert webhook URL as given', async () => {
   const bindings = buildHealthCheckBindings({
     stateBucket: output('geoff-cloud-health-check-state'),
     targets: [],
@@ -55,7 +55,7 @@ test('it binds the alert webhook URL as given', () => {
 
   invariant(alert?.type === 'secret_text', 'expected the ALERT_URL binding');
 
-  expect(resolveOutput(alert.text)).resolves.toBe('https://discord.com/api/webhooks/1/abc');
+  await expect(resolveOutput(alert.text)).resolves.toBe('https://discord.com/api/webhooks/1/abc');
 });
 
 test('it leaves ALERT_URL out when no webhook is set', () => {

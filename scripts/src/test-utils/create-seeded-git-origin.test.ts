@@ -61,7 +61,7 @@ test('it throws with git’s message when a git call fails', async () => {
   const ctx = await setupTest();
   const repo = await createSeededGitOrigin(ctx.directory);
 
-  expect(repo.git(['-C', repo.seed, 'rev-parse', '--verify', 'nowhere'])).rejects.toThrow(
+  await expect(repo.git(['-C', repo.seed, 'rev-parse', '--verify', 'nowhere'])).rejects.toThrow(
     `git -C ${repo.seed} rev-parse --verify nowhere failed: fatal: Needed a single revision\n`,
   );
 });

@@ -10,6 +10,6 @@ test('it reads a script from scripts/host/ whole', async () => {
   expect(script).toStrictEqual(Buffer.from(expected));
 });
 
-test('it rejects a script that does not exist', () => {
-  expect(readHostScript('no-such-script.sh')).rejects.toMatchObject({ code: 'ENOENT' });
+test('it rejects a script that does not exist', async () => {
+  await expect(readHostScript('no-such-script.sh')).rejects.toMatchObject({ code: 'ENOENT' });
 });

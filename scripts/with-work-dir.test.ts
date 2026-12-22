@@ -37,9 +37,7 @@ test('it removes the directory when the body throws', async () => {
     return Promise.reject(new Error('the build failed'));
   });
 
-  expect(running).rejects.toThrowWithMessage(Error, 'the build failed');
-
-  await running.catch(() => {});
+  await expect(running).rejects.toThrowWithMessage(Error, 'the build failed');
 
   expect(existsSync(seen[0] ?? '')).toBe(false);
 });

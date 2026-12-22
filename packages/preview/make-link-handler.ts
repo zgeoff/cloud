@@ -1,5 +1,6 @@
+import { toSettledResult } from '@zgeoff/std';
 import { applySlotEvictions } from './apply-slot-evictions.ts';
-import type { Preview, PreviewKey } from './create-preview-store.ts';
+import type { PhaseChange, Preview, PreviewKey } from './create-preview-store.ts';
 import { parsePreviewContract } from './parse-preview-contract.ts';
 import type { PreviewPage } from './render-preview-page.ts';
 import { renderPreviewPage } from './render-preview-page.ts';
@@ -17,7 +18,7 @@ export function makeLinkHandler(deps: PreviewDeps): (request: Request) => Promis
       return new Response('not found\n', { status: 404 });
     }
 
-    const preview = deps.store.findPreview(key);
+    const preview = resolveStandingPreview(deps, key);
     const page = pickPreviewPage(preview, url);
 
     if (preview === null || page !== null) {
@@ -35,6 +36,46 @@ function parseLinkPath(path: string): PreviewKey | null {
   const repo = match?.groups?.['repo'];
 
   return repo === undefined ? null : { repo, number: Number(match?.groups?.['number']) };
+}
+
+// A booting row with no boot under way lost its end to a failed write. It fails here, as the next
+// start of the service would fail it, so its page offers the retry. While writes still fail, the row
+// stays booting, so its page reloads and each reload tries again.
+function resolveStandingPreview(deps: PreviewDeps, key: PreviewKey): Preview | null {
+  const preview = deps.store.findPreview(key);
+
+  if (preview?.phase !== 'booting' || deps.pendingBoots.size > 0) {
+    return preview;
+  }
+
+  tryUpdatePhase(deps, preview, {
+    phase: 'failed',
+    detail: "the boot's end was not recorded",
+  });
+
+  return deps.store.findPreview(key);
+}
+
+// moves the preview from the phase it was read in; a write that fails, as on a full disk, moves
+// nothing and never fails the page
+function tryUpdatePhase(deps: PreviewDeps, preview: Preview, to: PhaseChange): boolean {
+  try {
+    return deps.store.updatePhase(preview, [preview.phase], to);
+  } catch (error) {
+    deps.log(
+      `${formatPreview(preview)}: the move to ${to.phase} was not recorded: ${formatCause(error)}`,
+    );
+
+    return false;
+  }
+}
+
+function formatPreview(preview: PreviewKey): string {
+  return `${preview.repo}#${preview.number}`;
+}
+
+function formatCause(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 interface StatusPage extends PreviewPage {
@@ -64,10 +105,6 @@ function pickPreviewPage(preview: Preview | null, url: URL): StatusPage | null {
   }
 
   return null;
-}
-
-function formatPreview(preview: PreviewKey): string {
-  return `${preview.repo}#${preview.number}`;
 }
 
 function buildBootingPage(preview: Preview): StatusPage {
@@ -171,7 +208,7 @@ async function checkWokenStack(deps: PreviewDeps, preview: Preview): Promise<boo
 
 function startPreviewBoot(deps: PreviewDeps, preview: Preview): void {
   // a second open while the first one's boot starts finds the phase moved, and boots nothing
-  if (!deps.store.updatePhase(preview, [preview.phase], { phase: 'booting' })) {
+  if (!tryUpdatePhase(deps, preview, { phase: 'booting' })) {
     return;
   }
 
@@ -179,12 +216,23 @@ function startPreviewBoot(deps: PreviewDeps, preview: Preview): void {
   const boot = runPreviewBoot(deps, { ...preview, phase: 'booting' });
 
   deps.pendingBoots.add(boot);
-  void removeSettledBoot(deps.pendingBoots, boot);
+  void removeSettledBoot(deps, preview, boot);
 }
 
-async function removeSettledBoot(pending: Set<Promise<void>>, boot: Promise<void>): Promise<void> {
-  // a boot never rejects: it records its own failure
-  await boot;
+// a boot records its own failure, so it rejects only when that record fails, as on a full disk; the
+// preview's next open with no boot under way marks it failed
+async function removeSettledBoot(
+  deps: PreviewDeps,
+  preview: Preview,
+  boot: Promise<void>,
+): Promise<void> {
+  const settled = await toSettledResult(boot);
 
-  pending.delete(boot);
+  deps.pendingBoots.delete(boot);
+
+  if (settled.status === 'rejected') {
+    deps.log(
+      `${formatPreview(preview)}: the boot's end was not recorded: ${formatCause(settled.reason)}`,
+    );
+  }
 }

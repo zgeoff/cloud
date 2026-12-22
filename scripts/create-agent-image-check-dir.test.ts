@@ -52,7 +52,7 @@ test('it stops before extracting a tarball whose sum the Dockerfile does not pin
 
   const pinned = '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb';
 
-  expect(
+  await expect(
     createAgentImageCheckDir(ctx.io, {
       work: ctx.work,
       repo: ctx.repo,
@@ -76,7 +76,7 @@ test('it stops when the release download fails', async () => {
     ),
   );
 
-  expect(
+  await expect(
     createAgentImageCheckDir(ctx.io, {
       work: ctx.work,
       repo: ctx.repo,
@@ -94,7 +94,7 @@ test('it stops when the release download fails', async () => {
 test('it stops when the Dockerfile pins no gitleaks', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     createAgentImageCheckDir(ctx.io, {
       work: ctx.work,
       repo: ctx.repo,

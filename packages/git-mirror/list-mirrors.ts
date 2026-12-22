@@ -1,22 +1,24 @@
-import { readdir } from 'node:fs/promises';
+import type { Dirent } from 'node:fs';
 import { join } from 'node:path';
+import { formatCause } from './format-cause.ts';
 import { MIRROR_SUFFIX, buildRepoName } from './parse-repo-url.ts';
-import type { RepoName } from './types.ts';
+import { readDirectoryEntries } from './read-directory-entries.ts';
+import type { MirrorContext, RepoName } from './types.ts';
 
-// the mirrors under github.com/<owner>/<repo>.git; a symlink is no mirror, and neither is a folder
-// whose name is not the lower-case name that the service gives a mirror
-export async function listMirrors(directory: string): Promise<RepoName[]> {
-  const owners = await readdir(join(directory, 'github.com'), { withFileTypes: true }).catch(
-    () => [],
-  );
+// The mirrors under github.com/<owner>/<repo>.git; a symlink is no mirror, and neither is a folder
+// whose name is not the lower-case name that the service gives a mirror. An owner's folder that
+// can't be read is logged and skipped, so it never hides the mirrors of the other owners.
+export async function listMirrors(
+  directory: string,
+  log: MirrorContext['log'],
+): Promise<RepoName[]> {
+  const owners = await readDirectoryEntries(join(directory, 'github.com'));
 
   const perOwner = await Promise.all(
     owners
       .filter((owner) => owner.isDirectory())
       .map(async (owner) => {
-        const repos = await readdir(join(directory, 'github.com', owner.name), {
-          withFileTypes: true,
-        }).catch(() => []);
+        const repos = await readOwnerEntries(directory, owner.name, log);
 
         return repos
           .filter((repo) => repo.isDirectory() && repo.name.endsWith(MIRROR_SUFFIX))
@@ -29,4 +31,18 @@ export async function listMirrors(directory: string): Promise<RepoName[]> {
   );
 
   return perOwner.flat().filter((repo) => repo !== null);
+}
+
+async function readOwnerEntries(
+  directory: string,
+  owner: string,
+  log: MirrorContext['log'],
+): Promise<Dirent[]> {
+  try {
+    return await readDirectoryEntries(join(directory, 'github.com', owner));
+  } catch (error) {
+    log(`git-mirror: skipped the mirrors of ${owner}: ${formatCause(error)}`);
+
+    return [];
+  }
 }

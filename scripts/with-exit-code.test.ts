@@ -44,8 +44,8 @@ test('it prints nothing for an ExitError whose tool has already said why', async
   expect(printed).toStrictEqual([]);
 });
 
-test('it lets any other error propagate', () => {
-  expect(
+test('it lets any other error propagate', async () => {
+  await expect(
     withExitCode(
       () => {},
       () => Promise.reject(new TypeError('a bug')),

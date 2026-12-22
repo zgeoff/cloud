@@ -96,19 +96,15 @@ test('#runOnHost it stops with ssh’s exit code when the command fails, and pas
     host: 'geoffcloud',
   };
 
-  const failure = await runOnHost(io, ['true']).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(runOnHost(io, ['true'])).rejects.toMatchObject({ exitCode: 255 });
 
-  expect(failure).toMatchObject({ exitCode: 255 });
   expect(errors).toStrictEqual(['ssh: connect refused\n']);
 });
 
-test('#runOnHost it stops with 124 when the command outlives its timeout', () => {
+test('#runOnHost it stops with 124 when the command outlives its timeout', async () => {
   const stub = buildStubRunner(() => ({ exitCode: 143, timedOut: true }));
 
-  expect(
+  await expect(
     runOnHost({ run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' }, [
       'true',
     ]),

@@ -182,7 +182,8 @@ test('it builds the head of main from its archive, checks it on a fresh imp, rem
   ]);
 
   expect(source).toStartWith(join(tmpdir(), 'agent-image-build-'));
-  expect(access(source)).rejects.toMatchObject({ code: 'ENOENT' });
+
+  await expect(access(source)).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
 test('it builds an older commit on main, and runs that commit’s bash check when it predates the bun one', async () => {

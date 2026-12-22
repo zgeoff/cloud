@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { expireHolds } from './expire-holds.ts';
+import { formatCause } from './format-cause.ts';
 import { listMirrors } from './list-mirrors.ts';
 import { pickFailureKind } from './pick-failure-kind.ts';
 import { refreshMirrorSize } from './refresh-mirror-size.ts';
@@ -8,13 +9,21 @@ import { runRepoIDCheck } from './run-repo-id-check.ts';
 import type { MirrorContext, RepoName } from './types.ts';
 import { writePublicCheck } from './write-public-check.ts';
 
-const UPKEEP_CONCURRENCY = 4;
-
 // One pass over the mirrors, a few at a time, each under its lock: removes one that no request has
 // used for 30 days, checks that its repo is still public and its GitHub repo ID once a day, and
 // ends the holds that have run out. A mirror whose earlier upkeep is still under way is skipped.
 export async function runUpkeep(context: MirrorContext): Promise<void> {
-  const mirrors = await listMirrors(context.config.directory);
+  try {
+    await runUpkeepPass(context);
+  } catch (error) {
+    context.log(`git-mirror: the upkeep pass failed: ${formatCause(error)}`);
+  }
+}
+
+const UPKEEP_CONCURRENCY = 4;
+
+async function runUpkeepPass(context: MirrorContext): Promise<void> {
+  const mirrors = await listMirrors(context.config.directory, context.log);
 
   const queue = mirrors.filter((repo) => !context.upkeeps.has(repo.path));
 
@@ -32,8 +41,8 @@ async function runLockedUpkeep(context: MirrorContext, repo: RepoName): Promise<
 
   try {
     await context.lock.run(repo.path, () => runMirrorUpkeep(context, repo));
-  } catch {
-    context.log(`git-mirror: the upkeep failed: ${repo.path}`);
+  } catch (error) {
+    context.log(`git-mirror: the upkeep failed: ${repo.path}: ${formatCause(error)}`);
   } finally {
     context.upkeeps.delete(repo.path);
   }

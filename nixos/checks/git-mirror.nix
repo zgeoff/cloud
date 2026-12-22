@@ -269,6 +269,7 @@ let
         ./create-mirror-state.ts
         ./expire-holds.ts
         ./find-remote-ref.ts
+        ./format-cause.ts
         ./format-metrics.ts
         ./list-mirrors.ts
         ./load-git-mirror-config.ts
@@ -280,6 +281,7 @@ let
         ./pick-fetch-outcome.ts
         ./pick-wanted-commit.ts
         ./read-commit.ts
+        ./read-directory-entries.ts
         ./read-mirror-refs.ts
         ./read-repo-id.ts
         ./refresh-mirror-size.ts

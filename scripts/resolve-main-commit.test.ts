@@ -64,7 +64,7 @@ test('it refuses a commit that main does not hold', async () => {
 
   const sha = await ctx.repo.git(['-C', ctx.repo.seed, 'rev-parse', 'HEAD']);
 
-  expect(
+  await expect(
     resolveMainCommit(
       { run: ctx.stub.run, printOut: () => {}, printErr: () => {} },
       ctx.clone,
@@ -86,7 +86,7 @@ test('it stops with git’s exit code for a name that is no commit', async () =>
   await ctx.repo.git(['-C', ctx.repo.seed, 'push', '-q', 'origin', 'main']);
   await ctx.repo.git(['clone', '-q', ctx.repo.origin, ctx.clone]);
 
-  expect(
+  await expect(
     resolveMainCommit(
       { run: ctx.stub.run, printOut: () => {}, printErr: () => {} },
       ctx.clone,

@@ -12,10 +12,10 @@ async function setupTest() {
   return { directory };
 }
 
-test('it rejects with the ENOSPC error of a full device', () => {
+test('it rejects with the ENOSPC error of a full device', async () => {
   const write = buildStubFullVolumeWrite();
 
-  expect(write('/dev/null', new Blob(['bytes']))).rejects.toMatchObject({ code: 'ENOSPC' });
+  await expect(write('/dev/null', new Blob(['bytes']))).rejects.toMatchObject({ code: 'ENOSPC' });
 });
 
 test('it leaves the first byte of the file at the path, as a write cut short does', async () => {

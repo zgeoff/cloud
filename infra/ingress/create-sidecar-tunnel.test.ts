@@ -22,6 +22,6 @@ test("it returns the tunnel's connector token as a secret", async () => {
     tunnelName: 'geoff-cloud-atc',
   });
 
-  expect(isSecret(tunnel.tunnelToken)).resolves.toBeTrue();
-  expect(resolveOutput(tunnel.tunnelToken)).resolves.toBe('atc-tunnel-token-4f2a');
+  await expect(isSecret(tunnel.tunnelToken)).resolves.toBeTrue();
+  await expect(resolveOutput(tunnel.tunnelToken)).resolves.toBe('atc-tunnel-token-4f2a');
 });

@@ -60,6 +60,7 @@ test('#createKeyedLock runs the next work of a key after work that threw', async
 
   const result = await next.catch(() => 'next failed');
 
-  expect(failed).rejects.toThrow('boom');
+  await expect(failed).rejects.toThrow('boom');
+
   expect(result).toBe('done');
 });

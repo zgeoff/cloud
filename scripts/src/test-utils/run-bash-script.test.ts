@@ -199,7 +199,7 @@ test.each(['ssh', 'scp', 'sftp', 'rsync', 'tailscale'])(
   async (tool) => {
     const ctx = await setupTest();
 
-    expect(runBashScript({ ...ctx, args: [], commands: [tool], env: {} })).rejects.toThrow(
+    await expect(runBashScript({ ...ctx, args: [], commands: [tool], env: {} })).rejects.toThrow(
       `never links ${tool}`,
     );
   },
@@ -208,9 +208,9 @@ test.each(['ssh', 'scp', 'sftp', 'rsync', 'tailscale'])(
 test('it refuses to link a command named by its path', async () => {
   const ctx = await setupTest();
 
-  expect(runBashScript({ ...ctx, args: [], commands: ['/usr/bin/ssh'], env: {} })).rejects.toThrow(
-    'never links /usr/bin/ssh',
-  );
+  await expect(
+    runBashScript({ ...ctx, args: [], commands: ['/usr/bin/ssh'], env: {} }),
+  ).rejects.toThrow('never links /usr/bin/ssh');
 });
 
 test('it refuses a stub folder whose remote tool is a link', async () => {
@@ -219,7 +219,7 @@ test('it refuses a stub folder whose remote tool is a link', async () => {
   await writeFile(join(ctx.tempDirectory, 'elsewhere'), '');
   await symlink(join(ctx.tempDirectory, 'elsewhere'), join(ctx.stubDirectory, 'ssh'));
 
-  expect(runBashScript({ ...ctx, args: [], commands: [], env: {} })).rejects.toThrow(
+  await expect(runBashScript({ ...ctx, args: [], commands: [], env: {} })).rejects.toThrow(
     'is no stand-in',
   );
 });

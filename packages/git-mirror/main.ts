@@ -45,16 +45,8 @@ await runStartup(context);
 
 const server = await serveCloneMirror(config.socketPath, createCloneMirror(context));
 
-async function runOneUpkeep(): Promise<void> {
-  try {
-    await runUpkeep(context);
-  } catch {
-    context.log('git-mirror: the upkeep pass failed');
-  }
-}
-
 const upkeepTimer = setInterval(() => {
-  void runOneUpkeep();
+  void runUpkeep(context);
 }, UPKEEP_INTERVAL_MS);
 
 // before the listening line, so a SIGTERM that follows it always stops the service cleanly

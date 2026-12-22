@@ -39,11 +39,11 @@ test("it writes the credential as ghcr.io's basic auth in the docker config", as
   });
 });
 
-test('it keeps the docker config secret, as the token is', () => {
+test('it keeps the docker config secret, as the token is', async () => {
   const args = buildGHCRPullSecretArgs(output('atc'), {
     username: 'octo-puller',
     token: secret('ghp_fake0token0for0tests0only0000000000'),
   });
 
-  expect(isSecret(args.stringData['.dockerconfigjson'])).resolves.toBeTrue();
+  await expect(isSecret(args.stringData['.dockerconfigjson'])).resolves.toBeTrue();
 });

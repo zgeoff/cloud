@@ -132,7 +132,7 @@ test('it resolves whenRegistered for a registration that started before the wait
     custom: true,
   });
 
-  expect(
+  await expect(
     stub.whenRegistered('cloudflare:index/dnsRecord:DnsRecord::preview-webhook'),
   ).resolves.toBeUndefined();
 });

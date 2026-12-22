@@ -111,7 +111,7 @@ test.each([
   },
 );
 
-test('it refuses a call with another token as unauthorized', () => {
+test('it refuses a call with another token as unauthorized', async () => {
   const impd = startStubImpdImages({
     url: 'https://impd.test',
     token: 'impd-token-for-tests',
@@ -122,5 +122,5 @@ test('it refuses a call with another token as unauthorized', () => {
 
   const client = createImpClient({ url: 'https://impd.test', token: 'another-token' });
 
-  expect(client.images.list()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(client.images.list()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });

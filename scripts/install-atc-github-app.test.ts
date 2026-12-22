@@ -104,7 +104,7 @@ test('it stops with the host message when the first mint fails', async () => {
 
   const ctx = await setupTest({ run: tools.run });
 
-  expect(
+  await expect(
     installATCGitHubApp(ctx.context, {
       secrets: [],
       tokens: [],
