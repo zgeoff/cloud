@@ -36,9 +36,9 @@ let
   # the Bun of the pinned imp's host/Dockerfile, from the release of the Bun it pins: the image
   # digest of the oven/bun stage and the hash of the release's bun-linux-x64.zip
   impBunRelease = findBunRelease {
-    "1.4.5" = {
-      digest = "sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18";
-      hash = "sha256-lFWbO1KJlaSUUvnyQEzsdPLv19BuCgAKjNIUsCw2Zus=";
+    "1.5.0" = {
+      digest = "sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8";
+      hash = "sha256-qIJw1DASw90L9B8Zd691OFHDg7F5yImuHbqCLENTO44=";
     };
   } (builtins.readFile "${imp}/host/Dockerfile");
 
@@ -592,7 +592,7 @@ let
         elysia@2.0.0-rc.7 sha512-7/zHOdnNA811ymhApLBpnCWjxNx4rqp+GZqTPUCEUIKz/uZ+cMM2c+rdeBw59drFoUXPX8y22QRdO6iq0ge96Q==
         exact-mirror@1.2.8 sha512-4bEKVLTggcLb7nZHwVBUryDqsToSZvQsJ/mzxYtb4fl4agzMyLELyQgG8oFIyy+oYLQbSOIQtiS0GllAC3z11g==
         memoirist@1.2.4 sha512-4ZQz65pzZQl1fQEy0EPplIo+rzn0c1vzrqhrdnswr2IKYoPje58p2hZCCeiDD3iB0Bh6OVIaScirDIw8S5qHaQ==
-        typebox@1.4.8 sha512-f+JRzrqPeTFAPWt7V8GA5T42MZHOIpjLVAqZYo/wQ4Wze/hjd3xz4Vul2ps53Bky1Ko+fees1Pe7CWH121Rhaw==
+        typebox@1.4.9 sha512-ZGAzjd4RT7qn4w1XmZ/J9tp8xM3rhBUcdJICsFcDhuGIaptSNJ8wbkvWDmi/1Q5Tt7ci41J2Zo4TWibq5F+tsw==
         EOF
         sort expected > expected-sorted
         diff -u expected-sorted locked
@@ -652,8 +652,8 @@ let
         }
         unpack typebox ${
           pkgs.fetchurl {
-            url = "https://registry.npmjs.org/typebox/-/typebox-1.4.8.tgz";
-            hash = "sha512-f+JRzrqPeTFAPWt7V8GA5T42MZHOIpjLVAqZYo/wQ4Wze/hjd3xz4Vul2ps53Bky1Ko+fees1Pe7CWH121Rhaw==";
+            url = "https://registry.npmjs.org/typebox/-/typebox-1.4.9.tgz";
+            hash = "sha512-ZGAzjd4RT7qn4w1XmZ/J9tp8xM3rhBUcdJICsFcDhuGIaptSNJ8wbkvWDmi/1Q5Tt7ci41J2Zo4TWibq5F+tsw==";
           }
         }
         cat > $out/app.ts <<'EOF'
