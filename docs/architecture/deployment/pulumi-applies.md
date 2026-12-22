@@ -5,9 +5,7 @@ for a push to `main` pass. It applies the code's state over whatever the live st
 next apply overwrites drift. The guard holds a plan only when the plan changes the tailnet policy.
 The `switch-host` job switches the host first, as
 [Host switches](host-switches.md#the-unattended-switch) says, and GitHub skips `release` when that
-switch holds or fails. `release` also holds the run, and applies nothing, when a commit it covers
-touches a host input that `deployed/host` lacks, because the apply must never run against an older
-host than the commit needs. After the apply, the job advances `deployed/prod`.
+switch holds or fails. After the apply, the job advances `deployed/prod`.
 
 ```mermaid
 flowchart TD

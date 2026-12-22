@@ -5,21 +5,12 @@
 # the runbook section to follow, and exits 1. With OUTCOME apply it prints nothing and exits 0. Any
 # other OUTCOME, an empty one included, and a missing REVISION are usage errors (exit 2).
 #
-# With HOST_HELD=true, the run is held because the host lacks a host input of the revision
-# (decide-prod-apply.sh): it fails with an error that names the host switch to run, whatever OUTCOME
-# says, since the plan's guard never ran.
-#
-#   OUTCOME=<apply|held> HOST_HELD=<true|false> REVISION=<commit> bash scripts/fail-held-prod-apply.sh
+#   OUTCOME=<apply|held> REVISION=<commit> bash scripts/fail-held-prod-apply.sh
 set -euo pipefail
 
 if [ -z "${REVISION:-}" ]; then
   echo "fail-held-prod-apply: set REVISION" >&2
   exit 2
-fi
-
-if [ "${HOST_HELD:-}" = true ]; then
-  echo "::error::Revision $REVISION is held until the host is switched, so prod is behind main. Follow docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch."
-  exit 1
 fi
 
 case "${OUTCOME:-}" in

@@ -193,17 +193,14 @@ docs/
 - The `release` job of the `Main` workflow applies each merged change to a Pulumi input once every
   test job of the run passed on `main`, over whatever the live state holds. See
   `docs/runbooks/prod-apply.md` for its runs. It applies every change, deletes and replacements
-  included, but holds two kinds. Its guard holds a change to the tailnet policy for the owner's
-  review of the diff, and the job holds a change that waits on a host switch, as the next bullet
-  says. It runs no drift check, and its apply reverts a change made by hand to a resource the code
+  included, but its guard holds a change to the tailnet policy for the owner's review of the diff.
+  It runs no drift check, and its apply reverts a change made by hand to a resource the code
   declares. Make such a change in code. The host's scheduled drift check reports drift, but it skips
   every Onidel and Kubernetes resource, so nothing reports a hand change to one of those before the
   apply reverts it.
 - When the `switch-host` job holds or fails, it fails the run, and GitHub skips `release`, so
-  nothing applies. `release` also holds the run itself, and applies nothing, when `deployed/host`
-  lacks a host input of the revision, so an apply never runs against an older host than the revision
-  needs. Ship a new nixie model profile, its gateway route and its grant in one PR, and `Main`
-  switches the host before it applies them.
+  nothing applies. Ship a new nixie model profile, its gateway route and its grant in one PR, and
+  `Main` switches the host before it applies them.
 - A change to any VM input but its name, its IPv6 setting and its firewall group, such as a new CPU
   count, fails the apply. Each such change replaces the VM, and the VM sets `protect`.
 - pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. The infra code sets

@@ -1,13 +1,12 @@
 # Apply changes to production
 
 Preview production changes before merging. The release applies every merged change to a Pulumi
-input, deletes and replacements included. It holds a change to the tailnet policy. It also holds a
-change that touches a host input, such as a nixie model's gateway route, until the host runs it. The
-`switch-host` job switches the host first, and when that switch holds or fails, the run skips the
-release. The VM is protected, so a change that replaces it fails the apply. If the release holds the
-apply or the apply stops partway, recover from the exact revision you reviewed. When you apply by
-hand, check for drift at the deployed revision before changing production. Check again at the
-applied revision before moving `deployed/prod`. See
+input, deletes and replacements included. It holds a change to the tailnet policy. The `switch-host`
+job switches the host first, and when that switch holds or fails, the run skips the release. The VM
+is protected, so a change that replaces it fails the apply. If the release holds the apply or the
+apply stops partway, recover from the exact revision you reviewed. When you apply by hand, check for
+drift at the deployed revision before changing production. Check again at the applied revision
+before moving `deployed/prod`. See
 [Production Pulumi applies](../architecture/deployment/pulumi-applies.md).
 
 ## Preview a change before merging
@@ -73,12 +72,10 @@ applied revision before moving `deployed/prod`. See
 
 ## Answer a held run
 
-1. The release holds a run for a change to the tailnet policy. It also holds a run when
-   `deployed/host` lacks a host input of the revision, and its summary says so. For a host hold,
-   follow [Read a held, failed or skipped switch](#read-a-held-failed-or-skipped-switch). For a
-   tailnet policy hold, fetch `main` and the remote tag. Compare the tag with the held revision from
-   the release summary. If the tag points to the held revision or a descendant, go to step 3. If the
-   tag does not cover the held revision, continue to step 2.
+1. The release holds a run for a change to the tailnet policy. Fetch `main` and the remote tag.
+   Compare the tag with the held revision from the release summary. If the tag points to the held
+   revision or a descendant, go to step 3. If the tag does not cover the held revision, continue to
+   step 2.
 2. A held revision can include earlier changes that never reached production. Review the full
    refreshed plan through [Apply by hand](#apply-by-hand). To withdraw the change, revert it through
    a PR and check that push run for any remaining hold. Expect a clean apply and tag move, or a push

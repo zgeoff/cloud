@@ -136,9 +136,7 @@ check copies. A test fails when the flake reads a path that the list lacks, and 
 is no input of the `nixos-checks` job in `.github/ci.yml`. The job compares the commit the run
 tested with the commit that `deployed/host` holds. It does nothing when the tag already holds the
 commit. It fails when the tag is no ancestor of the commit, because the owner must say what the host
-runs. A held or failed switch fails the job, and GitHub skips `release`. `release` also checks the
-host itself before the apply, and holds when the host lacks a host input of the commit, so an apply
-never runs against an older host than the commit needs.
+runs. A held or failed switch fails the job, and GitHub skips `release`.
 
 ### What holds a switch
 
