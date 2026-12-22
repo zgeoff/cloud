@@ -104,6 +104,8 @@ test('it waits for the idle sweep under way before its stop resolves', async () 
     spend: null,
   });
 
+  onTestFinished(() => service.stop());
+
   const held = { sweep: false };
 
   await waitForCondition(async () => {
