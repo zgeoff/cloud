@@ -127,7 +127,7 @@
     "test:images": "rig images",
     "test:fixtures": "rig fixtures",
     "test:e2e": "rig e2e",
-    "check:alerts": "bun scripts/install-alert-tools.ts && bash scripts/run-bats.sh alert-rules",
+    "check:alerts": "bun scripts/install-alert-tools.ts && bun run test:alert-rules",
     "ci:publish-agent-image": "bun scripts/publish-image.ts agent",
     "test:alert-rules": "rig alert-rules"
   },
