@@ -123,8 +123,7 @@ slow-tests:
     run-when-changed:
       - deploy/nixie/config.yaml
       - deploy/nixie/config.fixtures.test.ts
-      - infra/shared/render-nixie-config.ts
-      - infra/shared/build-nixie-imp-config.ts
+      - infra/shared/**
       - infra/cluster/create-nixie.ts
       - infra/package.json
       - packages/topology/**
