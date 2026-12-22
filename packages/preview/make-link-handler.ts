@@ -18,7 +18,7 @@ export function makeLinkHandler(deps: PreviewDeps): (request: Request) => Promis
       return new Response('not found\n', { status: 404 });
     }
 
-    const preview = deps.store.findPreview(key);
+    const preview = resolveStandingPreview(deps, key);
     const page = pickPreviewPage(preview, url);
 
     if (preview === null || page !== null) {
@@ -36,6 +36,23 @@ function parseLinkPath(path: string): PreviewKey | null {
   const repo = match?.groups?.['repo'];
 
   return repo === undefined ? null : { repo, number: Number(match?.groups?.['number']) };
+}
+
+// A booting row with no boot under way lost its end to a failed write. It fails here, as the next
+// start of the service would fail it, so its page offers the retry.
+function resolveStandingPreview(deps: PreviewDeps, key: PreviewKey): Preview | null {
+  const preview = deps.store.findPreview(key);
+
+  if (preview?.phase !== 'booting' || deps.pendingBoots.size > 0) {
+    return preview;
+  }
+
+  deps.store.updatePhase(preview, ['booting'], {
+    phase: 'failed',
+    detail: "the boot's end was not recorded",
+  });
+
+  return deps.store.findPreview(key);
 }
 
 interface StatusPage extends PreviewPage {
@@ -184,7 +201,7 @@ function startPreviewBoot(deps: PreviewDeps, preview: Preview): void {
 }
 
 // a boot records its own failure, so it rejects only when that record fails, as on a full disk; the
-// next start of the service marks its preview failed
+// preview's next open with no boot under way marks it failed
 async function removeSettledBoot(
   deps: PreviewDeps,
   preview: Preview,

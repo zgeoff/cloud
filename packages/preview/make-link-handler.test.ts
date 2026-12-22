@@ -814,10 +814,32 @@ test('it logs a boot whose end it cannot write, and keeps serving', async () => 
     );
   });
 
+  // the disk has room again
+  const repaired = new Database(ctx.databasePath);
+
+  repaired.run('DROP TRIGGER refuse_settled');
+  repaired.close();
+
   const response = await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/17'));
+  const text = await response.text();
 
   expect({ status: response.status, pending: ctx.pendingBoots.size }).toStrictEqual({
-    status: 202,
+    status: 502,
     pending: 0,
   });
+
+  expect(text).toInclude('href="/acme/greenhouse/17?retry=1"');
+
+  const retried = await ctx.handler(
+    new Request('http://geoffcloud:8417/acme/greenhouse/17?retry=1'),
+  );
+
+  const retriedJob = Promise.all(ctx.pendingBoots);
+
+  expect({ status: retried.status, pending: ctx.pendingBoots.size }).toStrictEqual({
+    status: 202,
+    pending: 1,
+  });
+
+  await retriedJob;
 });
