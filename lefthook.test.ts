@@ -14,12 +14,12 @@ import { createGitOrigin, readGitEnv } from '@zgeoff/testing/git';
 import { $ } from 'bun';
 import { z } from 'zod';
 
-test('it runs test:scripts before a force-push of a shell change rebased onto a moved main', async () => {
+test('it runs lint:nix before a force-push of a nix change rebased onto a moved main', async () => {
   const ctx = await setupTest();
 
   await $`git switch --quiet -c feature`.env(ctx.env).cwd(ctx.repo).quiet();
 
-  writeFileSync(join(ctx.repo, 'deploy.sh'), 'echo deploy\n');
+  writeFileSync(join(ctx.repo, 'flake.nix'), '{ }\n');
 
   await $`git add -A && git commit --quiet -m feature && git push --quiet -u origin feature`
     .env(ctx.env)
@@ -38,11 +38,11 @@ test('it runs test:scripts before a force-push of a shell change rebased onto a 
   await $`${ctx.lefthook} run pre-push`.env(ctx.env).cwd(ctx.repo).quiet();
 
   expect(readFileSync(ctx.ranLog, 'utf8')).toBe(
-    'format:check\ncheck:pulumi-pins\ncheck:topology\ntypecheck\ntest:scripts\n',
+    'format:check\nlint:nix\ncheck:pulumi-pins\ncheck:topology\ntypecheck\n',
   );
 });
 
-test('it skips test:scripts before a force-push of a rebased branch whose moved main changed a shell file', async () => {
+test('it skips lint:nix before a force-push of a rebased branch whose moved main changed a nix file', async () => {
   const ctx = await setupTest();
 
   await $`git switch --quiet -c feature`.env(ctx.env).cwd(ctx.repo).quiet();
@@ -56,7 +56,7 @@ test('it skips test:scripts before a force-push of a rebased branch whose moved 
 
   await $`git switch --quiet main`.env(ctx.env).cwd(ctx.repo).quiet();
 
-  writeFileSync(join(ctx.repo, 'deploy.sh'), 'echo deploy\n');
+  writeFileSync(join(ctx.repo, 'flake.nix'), '{ }\n');
 
   await $`git add -A && git commit --quiet -m moved && git push --quiet origin main && git switch --quiet feature && git rebase --quiet main`
     .env(ctx.env)
@@ -285,13 +285,9 @@ async function setupTest() {
   );
 
   // each script a pre-push job runs records its name; files:branch is the real one
-  const recorders = [
-    'format:check',
-    'check:pulumi-pins',
-    'check:topology',
-    'typecheck',
-    'test:scripts',
-  ].map((name): [string, string] => [name, `echo ${name} >> ${ranLog}`]);
+  const recorders = ['format:check', 'check:pulumi-pins', 'check:topology', 'typecheck'].map(
+    (name): [string, string] => [name, `echo ${name} >> ${ranLog}`],
+  );
 
   writeFileSync(
     join(repo, 'package.json'),

@@ -12,8 +12,8 @@ trim_trailing_whitespace = true
 max_line_length = off
 trim_trailing_whitespace = false
 
-# shfmt reads these (a .bats file takes the .sh style), so no caller passes it printer flags
-[*.{sh,bats}]
+# shfmt reads these, so no caller passes it printer flags
+[*.sh]
 switch_case_indent = true
 space_redirects = true
 

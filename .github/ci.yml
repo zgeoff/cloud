@@ -32,7 +32,6 @@ scripts:
   - test:git-mirror
   # the boxxy server install, which installs on its own from its own lockfile
   - check:boxxy-install
-  - test:scripts
 timeout-minutes: 15
 
 # One entry per slow-test job in main.yml. Each path is one the test reads, from the groups of the
