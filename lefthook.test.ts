@@ -111,7 +111,20 @@ test('it leaves out each baseline job that one of its own pre-push jobs replaces
   await $`git switch --quiet -c feature`.env(ctx.env).cwd(ctx.repo).quiet();
 
   copyFileSync(join(import.meta.dir, 'lefthook.yml'), join(ctx.repo, 'lefthook.yml'));
-  symlinkSync(join(import.meta.dir, 'node_modules'), join(ctx.repo, 'node_modules'));
+
+  const bin = join(ctx.repo, 'node_modules', '.bin');
+
+  // the jobs' commands do nothing here: running each real check takes the test past its limit on a
+  // busy machine
+  mkdirSync(bin, { recursive: true });
+
+  symlinkSync(
+    join(import.meta.dir, 'node_modules', '@zgeoff'),
+    join(ctx.repo, 'node_modules', '@zgeoff'),
+  );
+
+  writeFileSync(join(bin, 'diet'), '#!/bin/sh\n', { mode: 0o755 });
+  writeFileSync(join(bin, 'oxlint'), '#!/bin/sh\n', { mode: 0o755 });
   writeFileSync(join(ctx.repo, '.gitignore'), 'node_modules\n');
 
   await $`git add -A && git commit --quiet -m feature && git push --quiet -u origin feature`

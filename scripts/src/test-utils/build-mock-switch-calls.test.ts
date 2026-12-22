@@ -1,0 +1,29 @@
+import { expect, test } from 'bun:test';
+import { buildMockSwitchCalls } from './build-mock-switch-calls.ts';
+
+test('it builds the ssh and docker calls for the host, the home and the image it is given', () => {
+  const calls = buildMockSwitchCalls({ host: 'root@other.test', home: '/h', nixImage: 'nix:1' });
+
+  expect([calls.build[11], calls.copy[8], calls.copy.at(-2), calls.access]).toStrictEqual([
+    'nix:1',
+    '/h/.ssh/known_hosts:/root/.ssh/known_hosts:ro',
+    'ssh://root@other.test',
+    ['ssh', '-o', 'BatchMode=yes', 'root@other.test', 'true'],
+  ]);
+});
+
+test('it quotes an activation with no expected commit as printf %q quotes an empty value', () => {
+  const calls = buildMockSwitchCalls({ host: 'root@geoffcloud', home: '/h', nixImage: 'nix:1' });
+
+  expect(calls.activation('abc').at(-1)).toContain(
+    `activate-system ${calls.built} abc '' ; status=$?;`,
+  );
+});
+
+test('it names the failed system and commit in a rollback', () => {
+  const calls = buildMockSwitchCalls({ host: 'root@geoffcloud', home: '/h', nixImage: 'nix:1' });
+
+  expect(calls.rollback('abc').at(-1)).toContain(
+    `activate-system --roll-back ${calls.built} abc ; status=$?;`,
+  );
+});
