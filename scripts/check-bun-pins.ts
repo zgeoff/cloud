@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadAgentImagePins } from './load-agent-image-pins.ts';
 import type { Runner } from './run-process.ts';
@@ -11,9 +12,12 @@ export interface CheckBunPinsOptions {
 }
 
 export async function checkBunPins(options: Readonly<CheckBunPinsOptions>): Promise<number> {
-  const imagePins = await loadAgentImagePins(join(options.root, 'images/agent/Dockerfile'));
+  const dockerfile = join(options.root, 'images/agent/Dockerfile');
 
-  const held = collectImageBunVersions(imagePins);
+  const imagePins = await loadAgentImagePins(dockerfile);
+  const text = await readFile(dockerfile, 'utf8');
+
+  const held = collectImageBunVersions(imagePins, text);
 
   const pins = await readRepoPins(options.run);
 
@@ -42,9 +46,14 @@ export async function checkBunPins(options: Readonly<CheckBunPinsOptions>): Prom
   return 1;
 }
 
-function collectImageBunVersions(imagePins: Readonly<Record<string, string>>): string[] {
+// an ARG that the install loop does not name installs nothing
+function collectImageBunVersions(
+  imagePins: Readonly<Record<string, string>>,
+  dockerfile: string,
+): string[] {
   return Object.entries(imagePins)
     .filter(([name]) => /^BUN(?:_[A-Z]+)*_VERSION$/u.test(name))
+    .filter(([name]) => dockerfile.includes(`"$${name} $${name.replace(/_VERSION$/u, '_SHA256')}"`))
     .map(([, version]) => version);
 }
 
@@ -104,8 +113,10 @@ async function readRepoPin(run: Runner, repo: string): Promise<RepoPin | Error |
 
   // read as the image's bun shim (images/agent/bin/bun) reads it
   const [line = ''] = result.stdout.toString().split('\n');
+  const version = line.replaceAll(/[ \t\r]/gu, '').replace(/^v/u, '');
 
-  return { repo, version: line.replaceAll(/[ \t\r]/gu, '').replace(/^v/u, '') };
+  // the shim runs the default for an empty pin, so it names no version
+  return version === '' ? undefined : { repo, version };
 }
 
 if (import.meta.main) {

@@ -1,6 +1,9 @@
 import type { StubHandler } from './build-stub-runner.ts';
 
-// The 404's stderr matches gh 2.102.0 (2026-12-22), from
+const notFoundBody =
+  '{"message":"Not Found","documentation_url":"https://docs.github.com/rest/repos/contents#get-repository-content","status":"404"}';
+
+// The 404's stdout and stderr match gh 2.102.0 (2026-12-22), from
 // `gh api repos/zgeoff/cloud/contents/.no-such-file`.
 export interface StubRepoGHScenario {
   // each listed repository's .bun-version, with null for a repository that has none
@@ -34,7 +37,7 @@ export function buildStubRepoGH(scenario: Readonly<StubRepoGHScenario>): StubHan
     }
 
     return version === null
-      ? { exitCode: 1, stderr: 'gh: Not Found (HTTP 404)\n' }
+      ? { exitCode: 1, stdout: notFoundBody, stderr: 'gh: Not Found (HTTP 404)\n' }
       : { stdout: version };
   };
 }

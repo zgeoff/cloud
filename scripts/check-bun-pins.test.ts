@@ -24,11 +24,13 @@ test('it passes when the image holds every pin, skipping a repository without on
 
   await writeFile(
     join(ctx.root, 'images', 'agent', 'Dockerfile'),
-    'ARG BUN_VERSION=1.2.0\nARG BUN_OLDER_VERSION=1.1.0\n',
+    'ARG BUN_VERSION=1.2.0\nARG BUN_OLDER_VERSION=1.1.0\nRUN for pin in "$BUN_VERSION $BUN_SHA256" "$BUN_OLDER_VERSION $BUN_OLDER_SHA256"; do :; done\n',
   );
 
   const stub = buildStubRunner(
-    buildStubRepoGH({ bunVersions: { alpha: '1.2.0\n', beta: 'v1.1.0\r\n', gamma: null } }),
+    buildStubRepoGH({
+      bunVersions: { alpha: '1.2.0\n', beta: 'v1.1.0\r\n', gamma: null, delta: '\n' },
+    }),
   );
 
   const status = await checkBunPins({ ...ctx, run: stub.run });
@@ -47,7 +49,7 @@ test('it fails naming each repository whose pin the image lacks', async () => {
 
   await writeFile(
     join(ctx.root, 'images', 'agent', 'Dockerfile'),
-    'ARG BUN_VERSION=1.2.0\nARG NODE_VERSION=1.3.0\n',
+    'ARG BUN_VERSION=1.2.0\nARG NODE_VERSION=1.3.0\nRUN for pin in "$BUN_VERSION $BUN_SHA256"; do :; done\n',
   );
 
   const stub = buildStubRunner(
@@ -57,6 +59,7 @@ test('it fails naming each repository whose pin the image lacks', async () => {
   const status = await checkBunPins({ ...ctx, run: stub.run });
 
   expect(status).toBe(1);
+  expect(ctx.printOut).not.toHaveBeenCalled();
 
   expect(ctx.printErr.mock.calls).toStrictEqual([
     [
@@ -73,6 +76,29 @@ test('it passes for the checked-in agent image with a repository on Bun 1.5.0', 
   const status = await checkBunPins({ ...ctx, root: join(import.meta.dir, '..'), run: stub.run });
 
   expect(status).toBe(0);
+  expect(ctx.printErr).not.toHaveBeenCalled();
+});
+
+test('it fails for a pin whose ARG the install loop does not name', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    join(ctx.root, 'images', 'agent', 'Dockerfile'),
+    'ARG BUN_VERSION=1.2.0\nARG BUN_NEXT_VERSION=1.3.0\nRUN for pin in "$BUN_VERSION $BUN_SHA256"; do :; done\n',
+  );
+
+  const stub = buildStubRunner(buildStubRepoGH({ bunVersions: { alpha: '1.3.0\n' } }));
+
+  const status = await checkBunPins({ ...ctx, run: stub.run });
+
+  expect(status).toBe(1);
+  expect(ctx.printOut).not.toHaveBeenCalled();
+
+  expect(ctx.printErr.mock.calls).toStrictEqual([
+    [
+      'zgeoff/alpha pins Bun 1.3.0, which the agent image lacks\nfix: add the version, as the Bun versions section of docs/runbooks/agent-image.md says\n',
+    ],
+  ]);
 });
 
 test('it fails when no repository has a pin', async () => {
@@ -85,6 +111,7 @@ test('it fails when no repository has a pin', async () => {
   const status = await checkBunPins({ ...ctx, run: stub.run });
 
   expect(status).toBe(1);
+  expect(ctx.printOut).not.toHaveBeenCalled();
   expect(ctx.printErr.mock.calls).toStrictEqual([['no repository has a .bun-version\n']]);
 });
 
@@ -115,5 +142,6 @@ test.each([
   const status = await checkBunPins({ ...ctx, run: stub.run });
 
   expect(status).toBe(1);
+  expect(ctx.printOut).not.toHaveBeenCalled();
   expect(ctx.printErr.mock.calls).toStrictEqual([[row.message]]);
 });

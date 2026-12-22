@@ -124,8 +124,9 @@ check_tool npm "" npm --version
 # version the image holds.
 bun_dir=$(mktemp -d /run/agent-image-bun.XXXXXX)
 check_tool bun "$BUN_VERSION" env -C "$bun_dir" bun --version
-for pinned in "$BUN_VERSION" "$BUN_NEXT_VERSION" "$BUN_OLDER_VERSION" "$BUN_OLDEST_VERSION" \
-  "$BUN_LEGACY_VERSION"; do
+for name in "${!BUN_@}"; do
+  [[ "$name" == *_VERSION ]] || continue
+  pinned=${!name}
   echo "$pinned" > "$bun_dir/.bun-version"
   check_tool "bun $pinned" "$pinned" env -C "$bun_dir" bun --version
   check_tool "bunx $pinned" "$pinned" env -C "$bun_dir" bunx --version

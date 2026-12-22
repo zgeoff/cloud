@@ -18,12 +18,22 @@ test('it lists the repositories of the scenario', async () => {
     '.[] | select(.archived or .fork | not) | .name',
   ]);
 
-  expect(result.stdout.toString()).toBe('alpha\nbeta\n');
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({ exitCode: 0, stdout: 'alpha\nbeta\n', stderr: '' });
 });
 
 test.each([
   { repo: 'alpha', exitCode: 0, stdout: '1.2.3\n', stderr: '' },
-  { repo: 'beta', exitCode: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)\n' },
+  {
+    repo: 'beta',
+    exitCode: 1,
+    stdout:
+      '{"message":"Not Found","documentation_url":"https://docs.github.com/rest/repos/contents#get-repository-content","status":"404"}',
+    stderr: 'gh: Not Found (HTTP 404)\n',
+  },
   {
     repo: 'gamma',
     exitCode: 97,

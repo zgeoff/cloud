@@ -46,16 +46,16 @@ sessions would lose work. See
 ## Bun versions
 
 The agent image holds every Bun that a zgeoff repository pins in its `.bun-version`. The release
-check's `bun-pins` job fails when a public repository pins one that the image lacks. It cannot read
-a private repository, so add such a pin when the repository moves.
+check's `bun-pins` job fails when a public repository that is neither archived nor a fork pins one
+that the image lacks. It cannot read a private repository, so add such a pin when the repository
+moves.
 
 1. Read the `bun-linux-x64.zip` line of the release's `SHASUMS256.txt`, at
    `https://github.com/oven-sh/bun/releases/download/bun-v<version>/SHASUMS256.txt`.
 2. In `images/agent/Dockerfile`, add a `BUN_<NAME>_VERSION` and `BUN_<NAME>_SHA256` pair, and name
    it in the `RUN` loop below them. Leave `BUN_VERSION`, which `/opt/bun/default` links to, until
    `@noslop/cli` names another Bun in its `engines`.
-3. Name the new version in the loop of `scripts/agent-image-check-guest.sh`.
-4. Remove a pair only when no repository pins its version.
+3. Remove a pair, and its entry in the `RUN` loop, only when no repository pins its version.
 
 ## `AgentImageBuildFailed`
 
