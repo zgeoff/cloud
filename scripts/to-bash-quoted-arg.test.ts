@@ -12,7 +12,9 @@ test.each([
   { value: '#a#', quoted: String.raw`\#a#` },
   { value: 'one\ntwo', quoted: String.raw`$'one\ntwo'` },
   { value: `a\\b'c\t"$"`, quoted: String.raw`$'a\\b\'c\t"$"'` },
-  { value: 'é\u{1}', quoted: String.raw`$'é\001'` },
+
+  // interpolated, because Bun 1.4 escapes a non-ASCII character written inside String.raw
+  { value: 'é\u{1}', quoted: String.raw`$'${'é'}\001'` },
 ])('it quotes $value as bash printf does', async (row) => {
   const printed = await runProcess(['bash', '-c', 'printf %q "$1"', '_', row.value], {
     env: { PATH: '/usr/bin:/bin', LC_ALL: 'C.UTF-8' },
