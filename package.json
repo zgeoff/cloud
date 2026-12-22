@@ -98,7 +98,7 @@
     "ci:fail-held-prod-apply": "bun scripts/fail-held-prod-apply.ts",
     "ci:move-deployed-prod": "bun scripts/move-deployed-prod.ts",
     "ci:check-nixie-doctor": "bun scripts/run-nixie-doctor-check.ts",
-    "ci:require-nixie-check": "bash scripts/require-nixie-check.sh",
+    "ci:require-nixie-check": "bun scripts/require-nixie-check.ts",
     "ci:alert-prod-apply": "bash scripts/alert-prod-apply.sh",
     "ci:write-nixos-checks-cache": "bash scripts/write-nixos-checks-cache.sh",
     "ci:remove-stale-nixos-checks-caches": "bash scripts/remove-stale-nixos-checks-caches.sh",

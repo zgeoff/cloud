@@ -1,57 +1,45 @@
-import { expect, test } from 'bun:test';
-import { join } from 'node:path';
-import { runBashScript } from '@zgeoff/testing/bin';
-import { createTempDir } from '@zgeoff/testing/fs';
+import { expect, mock, test } from 'bun:test';
+import { requireNixieCheck } from './require-nixie-check.ts';
 
 function setupTest() {
-  const temp = createTempDir('require-nixie-check-');
+  const printOut = mock<(text: string) => void>();
 
   return {
-    tempDirectory: temp.path,
-    stubDirectory: join(temp.path, 'bin'),
-    script: join(import.meta.dir, 'require-nixie-check.sh'),
-    args: [],
-    commands: [],
-    env: {},
+    printOut,
+    require: (doctorOutcome: string) => requireNixieCheck({ doctorOutcome, printOut }),
   };
 }
 
-test('it passes when the doctor succeeded', async () => {
+test('it passes when the doctor succeeded', () => {
   const ctx = setupTest();
+  const exitCode = ctx.require('success');
 
-  const result = await runBashScript({ ...ctx, env: { NIXIE_DOCTOR_CHECK: 'success' } });
-
-  expect(result).toStrictEqual({
+  expect({ exitCode, stdout: ctx.printOut.mock.calls.flat().join('') }).toStrictEqual({
     exitCode: 0,
     stdout: "nixie's prod doctor passed\n",
-    stderr: '',
   });
 });
 
 test.each([
   { title: 'fails and names the outcome when the doctor failed', outcome: 'failure' },
   { title: 'fails when the doctor was cancelled', outcome: 'cancelled' },
-])('it $title', async (row) => {
+])('it $title', (row) => {
   const ctx = setupTest();
+  const exitCode = ctx.require(row.outcome);
 
-  const result = await runBashScript({ ...ctx, env: { NIXIE_DOCTOR_CHECK: row.outcome } });
-
-  expect(result).toStrictEqual({
+  expect({ exitCode, stdout: ctx.printOut.mock.calls.flat().join('') }).toStrictEqual({
     exitCode: 1,
     stdout: `::error::nixie's prod doctor ended '${row.outcome}'; the apply job's step Check nixie with its doctor logs why\n`,
-    stderr: '',
   });
 });
 
-test('it fails when the doctor gave no outcome', async () => {
+test('it fails when the doctor gave no outcome', () => {
   const ctx = setupTest();
+  const exitCode = ctx.require('');
 
-  const result = await runBashScript(ctx);
-
-  expect(result).toStrictEqual({
+  expect({ exitCode, stdout: ctx.printOut.mock.calls.flat().join('') }).toStrictEqual({
     exitCode: 1,
     stdout:
       "::error::nixie's prod doctor ended ''; the apply job's step Check nixie with its doctor logs why\n",
-    stderr: '',
   });
 });
