@@ -173,7 +173,8 @@ function printDryRun(options: Readonly<OpsOptions>, command: Readonly<Command>) 
 async function runMainPushRunCheck(options: Readonly<OpsOptions>): Promise<number> {
   const active: string[] = [];
 
-  for (const status of ['in_progress', 'queued', 'waiting', 'pending', 'requested']) {
+  // the order a run moves in, so one that moves on between two queries is still seen by a later one
+  for (const status of ['requested', 'pending', 'waiting', 'queued', 'in_progress']) {
     const listed = await options.run([
       'gh',
       'run',
@@ -198,7 +199,6 @@ async function runMainPushRunCheck(options: Readonly<OpsOptions>): Promise<numbe
       return listed.exitCode;
     }
 
-    // an answer that is no list of runs throws, so the verb never runs on it
     const runs: unknown = JSON.parse(listed.stdout.toString());
 
     if (!Array.isArray(runs)) {

@@ -280,16 +280,55 @@ test('it up refuses naming each deploy prod run that is in progress or waiting',
     exitCode: 1,
     stdout: '',
     stderr:
-      'ops: a Main run of a push has not completed; wait for it, then run the verb again:\n  in_progress https://github.com/zgeoff/cloud/actions/runs/42\n  waiting https://github.com/zgeoff/cloud/actions/runs/46\n',
+      'ops: a Main run of a push has not completed; wait for it, then run the verb again:\n  waiting https://github.com/zgeoff/cloud/actions/runs/46\n  in_progress https://github.com/zgeoff/cloud/actions/runs/42\n',
   });
 
   expect(result.calls).toStrictEqual(
-    ['in_progress', 'queued', 'waiting', 'pending', 'requested'].map((status) => ({
+    ['requested', 'pending', 'waiting', 'queued', 'in_progress'].map((status) => ({
       argv: ctx.listRuns(status),
       options: {},
     })),
   );
 });
+
+test.each([{ verb: 'up' }, { verb: 'cancel-prod-lock' }])(
+  'it $verb refuses for a run that starts between two queries',
+  async (row) => {
+    const ctx = setupTest();
+
+    // the run is queued when gh is first asked, and in progress from then on; gh help run list
+    const states = ['queued'];
+
+    const result = await ctx.run([row.verb, '--yes'], (call) => {
+      const state = states.shift() ?? 'in_progress';
+
+      return {
+        stdout:
+          call.argv[10] === state
+            ? `[{"status":"${state}","url":"https://github.com/zgeoff/cloud/actions/runs/47"}]\n`
+            : '[]\n',
+      };
+    });
+
+    expect({
+      exitCode: result.exitCode,
+      stdout: ctx.printOut.mock.calls.flat().join(''),
+      stderr: ctx.printErr.mock.calls.flat().join(''),
+    }).toStrictEqual({
+      exitCode: 1,
+      stdout: '',
+      stderr:
+        'ops: a Main run of a push has not completed; wait for it, then run the verb again:\n  in_progress https://github.com/zgeoff/cloud/actions/runs/47\n',
+    });
+
+    expect(result.calls).toStrictEqual(
+      ['requested', 'pending', 'waiting', 'queued', 'in_progress'].map((status) => ({
+        argv: ctx.listRuns(status),
+        options: {},
+      })),
+    );
+  },
+);
 
 test('it up runs the up script from the repo root when no deploy prod run is unfinished', async () => {
   const ctx = setupTest();
@@ -307,7 +346,7 @@ test('it up runs the up script from the repo root when no deploy prod run is unf
   }).toStrictEqual({ exitCode: 0, stdout: 'Update succeeded\n', stderr: '' });
 
   expect(result.calls).toStrictEqual([
-    ...['in_progress', 'queued', 'waiting', 'pending', 'requested'].map((status) => ({
+    ...['requested', 'pending', 'waiting', 'queued', 'in_progress'].map((status) => ({
       argv: ctx.listRuns(status),
       options: {},
     })),
@@ -334,7 +373,7 @@ test('it up stops with gh s error and exit when gh cannot list the runs', async 
     stderr: 'To get started with GitHub CLI, please run:  gh auth login\n',
   });
 
-  expect(result.calls).toStrictEqual([{ argv: ctx.listRuns('in_progress'), options: {} }]);
+  expect(result.calls).toStrictEqual([{ argv: ctx.listRuns('requested'), options: {} }]);
 });
 
 test('it up runs nothing when gh answers with no list of runs', async () => {
@@ -519,7 +558,7 @@ test('it cancel prod lock runs pulumi cancel on prod from infra when no deploy p
   });
 
   expect(result.calls).toStrictEqual([
-    ...['in_progress', 'queued', 'waiting', 'pending', 'requested'].map((status) => ({
+    ...['requested', 'pending', 'waiting', 'queued', 'in_progress'].map((status) => ({
       argv: ctx.listRuns(status),
       options: {},
     })),
@@ -564,7 +603,7 @@ test('it cancel prod lock refuses while a deploy prod run is queued', async () =
   });
 
   expect(result.calls).toStrictEqual(
-    ['in_progress', 'queued', 'waiting', 'pending', 'requested'].map((status) => ({
+    ['requested', 'pending', 'waiting', 'queued', 'in_progress'].map((status) => ({
       argv: ctx.listRuns(status),
       options: {},
     })),
@@ -671,21 +710,20 @@ test('it store nixie verify kubeconfig exits 2 without a call for an argument', 
 });
 
 test('it has a package script for each verb and none other', async () => {
-  const ctx = setupTest();
-
-  // with no verb it only prints the usage that names the verbs
-  await ctx.run([]);
-
   const manifest = await import('../package.json');
-
-  const verbs = ctx.printErr.mock.calls
-    .flat()
-    .join('')
-    .replace(/^.*one of: /u, '')
-    .trim()
-    .split(' ');
 
   expect(
     Object.entries(manifest.scripts).filter(([name]) => name.startsWith('ops:')),
-  ).toStrictEqual(verbs.map((verb) => [`ops:${verb}`, `bun scripts/ops.ts ${verb}`]));
+  ).toStrictEqual(
+    [
+      'switch-host',
+      'main-run',
+      'preview',
+      'up',
+      'switch-agent-image',
+      'host',
+      'cancel-prod-lock',
+      'store-nixie-verify-kubeconfig',
+    ].map((verb) => [`ops:${verb}`, `bun scripts/ops.ts ${verb}`]),
+  );
 });
