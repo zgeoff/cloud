@@ -41,14 +41,7 @@
       "project": ["**/*.ts"]
     }
   },
-  "ignoreDependencies": [
-    "@stylistic/eslint-plugin",
-    "@zgeoff/agent-hooks",
-    "@zgeoff/diet",
-    "bats",
-    "bats-assert",
-    "bats-support"
-  ],
+  "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
   "ignoreBinaries": ["go", "op", "shellcheck", "shfmt"],
   "ignoreWorkspaces": ["sdk/*"]
 }

@@ -16,10 +16,7 @@
     ],
     "catalog": {
       "@impz/client": "9.0.0-rc.5",
-      "@impz/testing": "9.0.0-rc.5",
-      "bats": "1.13.0",
-      "bats-assert": "2.2.4",
-      "bats-support": "0.3.0"
+      "@impz/testing": "9.0.0-rc.5"
     }
   },
   "type": "module",
@@ -39,7 +36,6 @@
     "test:git-mirror": "cd packages/git-mirror && bun test --randomize",
     "test:related": "bun scripts/run-related-tests.ts",
     "test:related-root": "rig related",
-    "test:scripts": "bash scripts/run-bats.sh scripts",
     "test:atc-gateway-fixture": "bash images/atc-gateway/run-fixture-tests.sh",
     "test:nixie-backup-fixture": "rig fixtures deploy/nixie/backup/restore.fixtures.test.ts",
     "test:files-backup-fixture": "rig fixtures deploy/files/backup/backup.fixtures.test.ts",
@@ -152,9 +148,6 @@
     "@zgeoff/rig": "0.3.21",
     "@zgeoff/std": "0.8.4",
     "@zgeoff/testing": "0.5.11",
-    "bats": "catalog:",
-    "bats-assert": "catalog:",
-    "bats-support": "catalog:",
     "knip": "6.53.0",
     "lefthook": "2.3.2",
     "msw": "3.0.10",

@@ -165,7 +165,8 @@ test('it takes back the hold that an earlier attempt of the run left', async () 
 test('it leaves no kubeconfig and takes nothing when 1password does not answer', async () => {
   const ctx = await setupTest();
 
-  // op's text for an item that is not in the vault, as shell/print-op-error.sh records it
+  // op's text for an item that is not in the vault, from community reports of op 2; 1Password's CLI
+  // docs, checked on 2026-10-08 when op 2.40.0 was current, don't give it
   createStubBin(ctx.stubDirectory, 'op', {
     answers: [
       {

@@ -98,14 +98,6 @@ pre-push:
       files: bun run --silent files:branch
       glob: '*.ts'
       run: bun scripts/run-related-tests.ts {files}
-    - name: test:scripts
-      # every shell suite, for a branch that changes a shell file; deletions count, so a branch
-      # that deletes a script still runs the suites that may source it
-      skip:
-        - run:
-            files=$(bun run --silent files:branch --include-deleted --glob '**/*.sh' --glob
-            'images/agent/sbin/**') && test -z "$files"
-      run: bun run test:scripts
     - name: provider
       # Deletions count: a branch that only deletes provider/ files must still
       # run the check, so this listing keeps them.

@@ -1,8 +1,8 @@
 ---
 name: project-testing
 description:
-  'The test facts of the cloud repo, the testing rules it replaces, and its harnesses: the shell
-  suites and their stand-ins, the stand-ins that keep tests off the real hosts, the infra and
+  'The test facts of the cloud repo, the testing rules it replaces, and its harnesses: the stand-ins
+  that keep tests off the real hosts, the tests of shell scripts and Docker images, the infra and
   health-check test utils, and the stub runner of the TypeScript operator scripts. Load it beside
   testing before you write or review a test in cloud.'
 metadata:
@@ -23,7 +23,7 @@ metadata:
 | Fact          | Where                                                                                                                                                                                                                                                                                                                   |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Test commands | [`rig.config.ts`](../../../rig.config.ts) holds each test command's file suffix and per-test timeout. `bun run test:e2e` runs the journeys in `scripts/e2e/` through `rig e2e`, which first builds each program that `rig.config.ts` declares, and `bun run test` leaves them out                                                                                                                                   |
-| Test utils    | the `src/test-utils/` folder of the package, such as [`infra/src/test-utils/`](../../../infra/src/test-utils/) or [`scripts/src/test-utils/`](../../../scripts/src/test-utils/); [`scripts/src/test-utils/shell/`](../../../scripts/src/test-utils/shell/) for a shell suite; [`nixos/checks/test-utils/`](../../../nixos/checks/test-utils/) for a NixOS check |
+| Test utils    | the `src/test-utils/` folder of the package, such as [`infra/src/test-utils/`](../../../infra/src/test-utils/) or [`scripts/src/test-utils/`](../../../scripts/src/test-utils/); [`scripts/src/test-utils/shell/`](../../../scripts/src/test-utils/shell/) for the helpers written in shell; [`nixos/checks/test-utils/`](../../../nixos/checks/test-utils/) for a NixOS check |
 
 ## Departures
 
@@ -33,15 +33,14 @@ metadata:
 
 ## Suites in CI
 
-- Add a suite by creating a `.bats` file and tagging it, on the line after its shebang, with
-  `# bats file_tags=suite:<group>`. `run-bats.sh <group>` runs each tracked or untracked `.bats`
-  file tagged with that group, so it never runs an untagged file.
-- Give a suite that needs no Docker the `scripts` group, which `bun run test:scripts` runs. Give a
-  Docker suite the group of the `test:*` script that runs it, such as `alert-rules` for
-  `check:alerts`.
-- When a suite starts to read a new file, add that file's path to the `run-when-changed` globs of
-  the suite's entry under `slow-tests` in [`ci.yml`](../../../.github/ci.yml), if it has one.
-  `main.yml` runs a slow suite only when one of its paths changes.
+- Give a test that needs Docker, KVM or a downloaded tool a lane's file suffix, such as
+  `<name>.images.test.ts`, so `bun run test` leaves it out. The lanes and their
+  time limits are in [`rig.config.ts`](../../../rig.config.ts). Run one file of a lane with
+  `bun run test:<lane> <file>`.
+- Name a lane's test in the package script that its CI job runs, such as `test:nixie-config`.
+- When a slow test starts to read a new file, add that file's path to the `run-when-changed` globs of
+  its job's entry under `slow-tests` in [`ci.yml`](../../../.github/ci.yml), if it has one.
+  `main.yml` runs a slow test only when one of its paths changes.
 - Read the `nixos-checks` job of the `Main` run after you merge a change to a check's inputs. It
   blocks neither the merge nor [`switch-geoffcloud.sh`](../../../scripts/switch-geoffcloud.sh),
   so a commit whose checks failed reaches the host at the next switch.
@@ -52,25 +51,23 @@ metadata:
 
 The scripts under test operate the live host, so a slip here changes production. Never let a case
 reach a real host, the tailnet, 1Password, Onidel, Cloudflare, the Pulumi state or the internet.
-When a suite needs a download, fetch it in a build step before the cases, and fetch pinned inputs
+When a test needs a download, fetch it in a build step before the tests, and fetch pinned inputs
 only.
 
 - Never run `ssh`, `scp`, `sftp`, `rsync` or `tailscale` against a destination that isn't loopback.
   OpenSSH reads the config in the passwd home, not `$HOME`, so `ssh root@geoffcloud` in a test
   reaches the real host.
-- In a suite whose script can call any of those five, put a stand-in for all five in the case's
-  `bin` folder, through
-  [`create_stub_remote_tools`](../../../scripts/src/test-utils/shell/create-stub-remote-tools.sh) for the ones
-  no other stand-in covers. Then call
-  [`require_remote_tool_stubs`](../../../scripts/src/test-utils/shell/require-remote-tool-stubs.sh) in
-  `setup_test`, which fails the case when a call would fall through to `/usr/bin`.
-- Hand a call to the real tool only for a loopback destination. In each ssh stand-in, include the
-  lines that [`print_ssh_pass_through`](../../../scripts/src/test-utils/shell/print-ssh-pass-through.sh)
-  prints. Hand docker only a `unix://` socket inside the case tree, `$BATS_TEST_TMPDIR`.
+- In a bun test, run a shell script only through `runBashScript` from `@zgeoff/testing/bin`, unless the
+  script needs the real Docker. `runBashScript` stands in for those five tools, and the script sees
+  only the commands and variables the test names.
+- Hand a call to the real `ssh` only for a loopback destination, through
+  [`createStubLoopbackSsh`](../../../scripts/src/test-utils/create-stub-loopback-ssh.ts). Hand a call
+  to the real `docker` only for a socket in the test's own folder, through
+  [`createStubLoopbackDocker`](../../../scripts/src/test-utils/create-stub-loopback-docker.ts).
 - Produce a failure from real state on loopback when real state can produce it, such as a dead port
   (`127.0.0.1:1`) or a missing socket.
-- Run a read or write that a file mode should refuse through
-  [`run_with_file_modes`](../../../scripts/src/test-utils/shell/run-with-file-modes.sh). Root ignores file
+- Run a script that a file mode should refuse through
+  [`writeFileModesScript`](../../../scripts/src/test-utils/write-file-modes-script.ts). Root ignores file
   modes, and the imp agent sessions run as root.
 - Stand in for `getent hosts` and for curl to a URL that isn't loopback. In the `getent` stand-in's
   own test, call the real `getent` with `-s files`, which reads the hosts file and never asks DNS.
@@ -115,7 +112,7 @@ only.
 Follow these rules for the TypeScript scripts in `scripts/`, and for the TypeScript tests of the bash
 scripts in `scripts/host/`.
 
-- Run every subprocess through the script's injected `Runner`. In a test, pass
+- Run every subprocess of a TypeScript script through the script's injected `Runner`. In a test, pass
   [`buildStubRunner`](../../../scripts/src/test-utils/build-stub-runner.ts), which exits 97 with
   `unexpected: <argv>` on any call that no stand-in handles.
 - Stand in for a remote tool with a `build-stub-<tool>.ts` file in `scripts/src/test-utils/`. Match the
@@ -130,47 +127,35 @@ scripts in `scripts/host/`.
 - Assert that no secret appears in any recorded argv, and that each secret reaches its call on
   stdin.
 
-## Shell suites
+## Shell scripts
 
-- Name each case `@test "it <words>"`. Run the cases whose title holds a phrase with
-  `CASE='<phrase>' bash scripts/run-bats.sh <group>`.
-- Load [`setup.bash`](../../../scripts/src/test-utils/bats/setup.bash) from both `setup_file` and
-  `setup`, and call `stop_timeout_watchdog` first in every `teardown`, for the reason in its
-  comment.
-- In `setup`, load the stand-in scripts the suite uses, set `umask 022`, and set
-  `tree="$BATS_TEST_TMPDIR"`, the case tree.
-- Write one `setup_test` per suite, called first in each case, that wires the stand-ins every case
-  needs and holds no scenario data.
-- Run the script under test with `env -i` and a `PATH`, `HOME` and `TMPDIR` in the case tree, with
-  `$tree/bin`, the case's `bin` folder, first on `PATH`.
-- Compare the whole stdout, stderr and stand-in call log. Use `run -<status> --separate-stderr`
-  with `assert_output` and `assert_stderr`, and `diff` the call log against a heredoc. To pin exact
-  bytes, such as a trailing newline that `run` drops, write the output to a file and `cmp` it.
-- Poll with `wait_for` from [`wait-for.sh`](../../../scripts/src/test-utils/shell/wait-for.sh), and step time
-  with [`create_stub_clock`](../../../scripts/src/test-utils/shell/create-stub-clock.sh).
+To test a shell script, follow the `testing` skill's "Shell script testing" reference, with these
+additions.
 
-A NixOS check's cases can call only `wait_for` of the shell helpers, because
+- Call `createStubBin` through a `create-stub-<thing>.ts` helper in
+  [`scripts/src/test-utils/`](../../../scripts/src/test-utils/), with its own test, when two test files need
+  the same stand-in. Search there before you write one.
+- Match the real tool's exit codes and messages in a stand-in, and cite the docs or code you took them
+  from, with the tool's version and the date. When the real output differs between CI's version and a
+  developer's, pass the test when the output matches either version exactly.
+- Write a helper in shell, in [`shell/`](../../../scripts/src/test-utils/shell/), only for a NixOS check
+  or a container, which can't load a TypeScript helper, or to wrap a whole test run, as
+  `with-fixture-images.sh` does. Test it in bun, in a `<file>.test.ts` beside it.
+
+Of the shell helpers, call only `wait_for` in a NixOS check's cases, because
 [`build-shell-lib-source.nix`](../../../nixos/checks/test-utils/build-shell-lib-source.nix) copies
 only `wait-for.sh` into the checks.
 
-## Shell stand-ins
+## Docker tests
 
-- Put each script that writes or starts a stand-in in `scripts/src/test-utils/shell/`, with its own
-  `<file>.bats`, never inline in a suite.
-  Name it `create-stub-<thing>.sh` when it writes an executable, and `start-stub-<thing>.sh` when it
-  runs a process.
-- Make a tool stand-in log its argv as one JSON line, match the real tool's exit codes and messages,
-  and end with `*) echo "unexpected: $*" >&2; exit 97`. When the real output differs between CI's
-  version and a developer's, pass the case when the output matches either version exactly.
-- Stand in for gh only through [`create-stub-gh.sh`](../../../scripts/src/test-utils/shell/create-stub-gh.sh). Write
-  each response in the case, for the exact argv the script sends, and cite its source. Put a long
-  body that several suites replay in [`gh-recordings/`](../../../scripts/src/test-utils/shell/gh-recordings/).
-- When you check a stand-in against docs instead of the real tool, as
-  [`create-stub-op.sh`](../../../scripts/src/test-utils/shell/create-stub-op.sh) is, record the pages, the tool
-  version and the date in its header.
-- When a `test:scripts` suite needs a tool that a developer's host may lack, check for it in
-  `setup`. Call `skip` when it is missing, and fail when `CI` is set. Never skip a Docker suite.
-- Run a Docker suite under
-  [`with-fixture-images.sh`](../../../scripts/src/test-utils/shell/with-fixture-images.sh). Put `$FIXTURE_RUN`
-  in every container and volume name, and remove the containers before the volumes. Run each image
-  with the user and security settings that production gives it.
+- Read the image a test runs from the variable that its package script sets, with
+  [`readRequiredEnv`](../../../scripts/src/test-utils/read-required-env.ts), which fails a run without it.
+  Never skip a Docker test.
+- Run a test that uses the atc gateway's images under
+  [`with-fixture-images.sh`](../../../scripts/src/test-utils/shell/with-fixture-images.sh), which builds
+  them once and shares them between the files it runs.
+- Put `$FIXTURE_RUN` or [`createRunID`](../../../scripts/src/test-utils/create-run-id.ts) in every container
+  and volume name, so two runs on one Docker daemon never share a name.
+- Register each container, volume and network with
+  [`registerDockerCleanup`](../../../scripts/src/test-utils/register-docker-cleanup.ts) before you create it.
+- Run each image with the user and security settings that production gives it.

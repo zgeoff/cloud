@@ -15,11 +15,18 @@ with `bun run test:nixos <check>`.
   checks when that file changes. For a shell helper from `scripts/src/test-utils/shell/`, add it to
   [`build-shell-lib-source.nix`](../../../../nixos/checks/test-utils/build-shell-lib-source.nix)
   too.
-- Render a module check's cases through
-  [`render-cases.nix`](../../../../nixos/checks/test-utils/render-cases.nix) into the `.bats` file
-  that the check runs with bats, as [`preview.nix`](../../../../nixos/checks/preview.nix) does.
-  Give each case a `title` and a `script`. Each script runs in a subshell of its own, so it may set
-  an EXIT trap. The subshell runs with errexit, nounset and pipefail.
+- Render a module check's cases with
+  [`render-cases.nix`](../../../../nixos/checks/test-utils/render-cases.nix), and run them with the
+  command from
+  [`build-run-cases-command.nix`](../../../../nixos/checks/test-utils/build-run-cases-command.nix),
+  as [`preview.nix`](../../../../nixos/checks/preview.nix) does. The command runs each case as a
+  `bun test` test. Give each case a `title` and a `script`. Each script runs in a bash of its own,
+  so you may set an EXIT trap in it. It starts in a fresh directory, with errexit, nounset and
+  pipefail.
+- Assert in a script with the functions of
+  [`assert.sh`](../../../../nixos/checks/test-utils/assert.sh), such as
+  `assert_equal <actual> <expected>`. Write any other assert in plain bash, and print what you
+  expected and what you got.
 - Put a shared Nix helper or stand-in in
   [`nixos/checks/test-utils/`](../../../../nixos/checks/test-utils/), one export per file, with a
   test in [`test-utils-check.nix`](../../../../nixos/checks/test-utils-check.nix). Import that check

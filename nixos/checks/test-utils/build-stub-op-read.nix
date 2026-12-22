@@ -8,8 +8,8 @@
 #
 # What it assumes of op, which nixos/checks/test-utils-check.nix pins: install-imp-dns-token.sh
 # reads each value with exactly `op read --no-newline <reference>`. The error line follows the
-# text that 1Password users report for op 2, as scripts/src/test-utils/shell/print-op-error.sh
-# records it; no real op runs in a test.
+# text that 1Password users report for op 2. 1Password's CLI docs, checked on 2026-10-08 when op
+# 2.40.0 was current, don't give it, and no real op runs in a test.
 { pkgs }:
 values:
 pkgs.writeShellApplication {
