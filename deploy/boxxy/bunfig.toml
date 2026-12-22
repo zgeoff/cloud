@@ -50,4 +50,8 @@ minimumReleaseAgeExcludes = [
   "@zgeoff/std",
   "@zgeoff/testing",
   "@zgeoff/kysely-bun-sqlite",
+  # bun-types 1.5.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
+  "bun-types",
+  # @types/bun 1.5.0 (published 2026-12-19) ages past the gate ~2026-12-26 — remove then (audit-fix)
+  "@types/bun",
 ]
