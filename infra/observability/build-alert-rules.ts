@@ -180,6 +180,23 @@ const majorPageFaultsRule: AlertRule = {
   },
 };
 
+// The chart's rule counts the reserved huge page pool as used memory, about half of the host, so it
+// fires while the memory that the cluster and the host run in has room. This one leaves the pool out.
+const memoryHighUtilizationRule: AlertRule = {
+  alert: 'NodeMemoryHighUtilization',
+  expr: [
+    '100 - node_memory_MemAvailable_bytes{job="node-exporter"}',
+    '/ (node_memory_MemTotal_bytes{job="node-exporter"}',
+    '- node_memory_HugePages_Total{job="node-exporter"}',
+    '* node_memory_Hugepagesize_bytes{job="node-exporter"}) * 100 > 90',
+  ].join(' '),
+  for: '15m',
+  labels: { severity: 'warning' },
+  annotations: {
+    summary: 'geoffcloud uses {{ $value | humanize }}% of its memory outside the huge page pool.',
+  },
+};
+
 export function buildAlertRules(inputs: AlertRuleInputs = {}): readonly AlertRuleGroup[] {
   const atcRules = (inputs.atcDaemons ?? []).map((daemon) => buildATCDaemonRule(daemon));
 
@@ -207,6 +224,7 @@ export function buildAlertRules(inputs: AlertRuleInputs = {}): readonly AlertRul
         ...nixieRules,
         oomKilledRule,
         majorPageFaultsRule,
+        memoryHighUtilizationRule,
       ],
     },
     buildATCSignInRules(),

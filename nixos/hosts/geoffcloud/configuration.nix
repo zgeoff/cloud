@@ -285,8 +285,9 @@ in
       pool = "tank";
       arcMaxMiB = 3206;
     };
-    # the pool's 4096 MiB below, plus 16384 MiB on ordinary pages for the elastic agent imps
-    ramBudgetMiB = 20480;
+    # the pool's 15360 MiB below, plus 3072 MiB on ordinary pages for an elastic imp that finds the
+    # pool full: impd refuses an imp off the pool whose maximum is larger than that share
+    ramBudgetMiB = 18432;
     hostFirewall = "none";
     tailscaleAuthKeyFile = "/var/lib/imp-host/secrets/tailscale-authkey";
     environmentFile = "/var/lib/imp-host/secrets/imp-host.env";
@@ -330,23 +331,28 @@ in
     settings.IMP_MCP_PUBLIC_URL = "https://${impdMCPRouteExposure.hostname}";
     settings.IMP_MCP_PUBLIC_PORT = impdMCPListenerExposure.port;
     publicPorts = [ "127.0.0.1:${impdMCPListenerPort}:${impdMCPListenerPort}" ];
-    # every imp of fixed memory runs on the host's pool of 2 MiB pages, restored and woken through
-    # a page handler (docs/architecture/compute/guest-memory.md#huge-pages)
+    # every imp, fixed or elastic, runs on the host's pool of 2 MiB pages, restored and woken
+    # through a page handler (docs/architecture/compute/guest-memory.md#huge-pages)
     settings.IMP_HUGE_PAGES = "2M";
+    settings.IMP_ELASTIC_POOL_PAGES = "on";
+    # an elastic imp whose cold boot finds the pool full runs on ordinary 4 KiB pages: with several
+    # of them active, imps on transparent huge pages slow down many times over on this VM and stay
+    # slow
+    settings.IMP_ELASTIC_TRANSPARENT_HUGE_PAGES = "off";
     # the most data a slept imp's memory file may hold for impd to warm it into the page cache after
     # the sleep. A warm of an agent imp's file, about 1.8 GiB, would push most of the ZFS ARC out
     settings.IMP_WARM_CAP_MIB = "256";
     # the budget kept for nixie's sandboxes, which serve people waiting on a turn: the most nixie
     # has run at once is 6, a conversation (512 MiB) and five of at most 512 MiB each. impd keeps
-    # it in the whole budget and in the pool, where the pool's other 1024 MiB hold one more imp of
-    # fixed memory up to 1024 MiB; every other kind of imp boots elastic, off the pool
+    # it in the whole budget and in the pool, where every other imp shares the pool's other
+    # 12288 MiB
     settings.IMP_PRIORITY_RAM_MIB = 3072;
     settings.IMP_PRIORITY_IMPS = "nixie-*";
     # none of it kept in the ordinary-page budget: nixie's sandboxes run on the pool, and a kept
-    # 3072 MiB there would only take room from the elastic agent imps
+    # 3072 MiB there would leave no room for an elastic imp that finds the pool full
     settings.IMP_PRIORITY_ORDINARY_RAM_MIB = 0;
-    # image builders boot elastic in the ordinary-page budget, off the pool. impd admits a builder
-    # at its max, which fits the 16384 MiB of the budget past the pool
+    # image builders boot elastic on the pool, and off it when it is full. impd admits a builder off
+    # the pool only when its max fits the 3072 MiB of the budget past the pool
     settings.IMP_BUILD_MEMORY_MIB = 1024;
     settings.IMP_BUILD_MAX_MEMORY_MIB = 2048;
     # the name of this impd in each imp identity token that its broker signs. A service stores the
@@ -368,14 +374,15 @@ in
     };
   };
 
-  # the pool of 2 MiB pages that impd's huge pages run on: 4096 MiB for the imps of fixed memory,
-  # nixie's sandboxes and 1024 MiB more, set apart from ramBudgetMiB. The 16384 MiB of budget past
-  # the pool is impd's ordinary-page budget, where the elastic agent imps run: the host has no
-  # ordinary memory for a budget past 20480 MiB, so the pool gives up that part. systemd-sysctl
-  # reserves the pool early in boot, before memory fragments, and applies a smaller pool at the
-  # activation by freeing unused pages; no page is made on demand past it, because Firecracker maps
-  # the pool without a reservation and a page the kernel cannot make kills the guest
-  boot.kernel.sysctl."vm.nr_hugepages" = 2048;
+  # the pool of 2 MiB pages that impd's huge pages run on: 15360 MiB, 3072 MiB of it kept for
+  # nixie's sandboxes, set apart from ramBudgetMiB. With every imp asleep and the ZFS ARC at its cap,
+  # the host has about 20300 MiB for imps, so the budget of 18432 MiB leaves about 1900 MiB for the
+  # cluster to grow into. systemd-sysctl reserves the pool early in boot, before memory fragments.
+  # An activation that grows the pool gets only the pages the kernel finds free and contiguous
+  # (docs/runbooks/host-switches.md#grow-the-huge-page-pool). No page is made on demand past the
+  # pool, because Firecracker maps the pool without a reservation and a page the kernel cannot make
+  # kills the guest
+  boot.kernel.sysctl."vm.nr_hugepages" = 7680;
 
   # the kernel's default read-ahead on the root disk and on k3s's zvol, in place of the 8 MiB the
   # kernel derives for vda and the 64 MiB it derives for the zvol, at which Alloy's journal reads
@@ -621,12 +628,11 @@ in
         cloneMirror = {
           socket = topology.gitMirror.socket;
         };
-        # harness imps boot elastic, off the huge page pool, so the agents leave the pool to nixie's
-        # sandboxes. When the host supports them, impd asks for transparent huge pages at an elastic
-        # imp's cold boot, and drops that hint at a wake. An imp keeps the memory it was created with.
-        # impd refuses a max past the ordinary-page budget, but below it a boot or wake reserves the
-        # same memory whatever the max, and each grow needs the governor's room, so the extra GiB
-        # costs the host only while an agent uses it. At a
+        # harness imps boot elastic on the huge page pool (IMP_ELASTIC_POOL_PAGES above), and on
+        # ordinary pages when the pool is full. An imp keeps the memory it was created with. impd
+        # refuses an imp off the pool whose max is past the ordinary-page budget. Below it, a boot
+        # or wake reserves the same memory whatever the max, and each grow needs room in the pool
+        # and in the budget, so the extra GiB costs the host only while an agent uses it. At a
         # 2048 MiB max, a 2.6 GiB working set swapped and took 91-99 s to read back; at 3072 MiB
         # it took 0.2 s
         memoryMib = 1024;

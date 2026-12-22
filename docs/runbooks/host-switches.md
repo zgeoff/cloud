@@ -65,7 +65,8 @@ To test NixOS on a pushed branch before merging, run
    `bash scripts/stop-ordinary-page-imps.sh --plan root@geoffcloud`. Get the owner's approval for
    the listed stop order, if any, before using `--stop-ordinary-page-imps`. If an image builder
    blocks the plan, wait for the build to finish. If stopping guests fails partway, review a fresh
-   plan before resuming.
+   plan before resuming. When the change grows the pool, go to
+   [Grow the huge page pool](#grow-the-huge-page-pool) before step 7.
 
 7. Wait for any running `switch-host` job to end, because the activation takes the host's switch
    lock and refuses while another switch holds it. Then, from a clean checkout of `main` at
@@ -74,6 +75,33 @@ To test NixOS on a pushed branch before merging, run
    failed units or nixie advisories even when the tag moves. After an imp upgrade,
    [check the host's agent image build](./agent-image.md#the-hosts-build) for the intended imp-base
    version.
+
+## Grow the huge page pool
+
+A host that has run for weeks holds few free blocks of 2 MiB, so a switch that grows the pool can
+come up short and roll back. Reboot first, then switch while memory is still free. The reboot starts
+the system the host already runs, so `deployed/host` and the host's record stay right.
+
+1. Do steps 1 to 6 of [Prepare and switch](#prepare-and-switch). Get the owner's approval for the
+   reboot and for stopping the guests.
+2. From a clean `main`, run `bun run ops:switch-host -- --build-only`, so the switch after the
+   reboot finds the build in its cache. Expect `built /nix/store/…`.
+3. The reboot ends every process on the host. Check that `/nix/var/nix/profiles/system` and
+   `/run/current-system` name the same path, then run `bun run ops:host -- 'systemctl reboot'`. Open
+   the Onidel console if SSH doesn't return.
+4. Wait until `bash scripts/check-nixie-ready.sh root@geoffcloud` passes, because the switch rolls
+   back from a short pool only when the checks passed before it.
+5. Count the free blocks of 2 MiB:
+
+   ```bash
+   bun run ops:host -- "awk '{ n += \$(NF-1) + 2 * \$NF } END { print n }' /proc/buddyinfo"
+   ```
+
+   Expect at least the pages the change adds to `vm.nr_hugepages`. When the count is lower, run
+   `bun run ops:host -- 'echo 1 > /proc/sys/vm/compact_memory'` and count again.
+
+6. Do step 7 of [Prepare and switch](#prepare-and-switch) with `--stop-ordinary-page-imps`. Expect
+   `reserved its whole hugetlb pool` with the new page count, and `deployed/host` to move.
 
 ## Recover a failed switch
 

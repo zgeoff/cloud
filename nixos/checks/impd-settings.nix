@@ -43,6 +43,37 @@ let
       '';
     }
     {
+      title = "it runs the elastic imps of impd on the pool, and turns off transparent huge pages for one that finds it full";
+      script = ''
+        assert_equal ${toString (builtins.length envScripts)} 1
+        settings=$(sed -n 's|^export IMP_SETTINGS=\(/nix/store/[a-z0-9]\{32\}-imp-host-settings\.env\)$|\1|p' ${lib.head envScripts})
+        grep '^IMP_ELASTIC_' "$settings" | sort > actual
+
+        diff -u - actual <<'EOF'
+        IMP_ELASTIC_POOL_PAGES=on
+        IMP_ELASTIC_TRANSPARENT_HUGE_PAGES=off
+        EOF
+      '';
+    }
+    {
+      # impd refuses an imp off the pool whose maximum is past the budget less the pool
+      title = "it leaves 3072 MiB of the impd budget past the pool, which holds the maximum of each elastic imp";
+      script = ''
+        past_pool=${
+          toString (
+            geoffcloud.config.services.imp.ramBudgetMiB
+            - 2 * geoffcloud.config.boot.kernel.sysctl."vm.nr_hugepages"
+          )
+        }
+        harness_max=${toString geoffcloud.config.services.atc-daemon.targets.geoffcloud.maxMemoryMib}
+        builder_max=${toString geoffcloud.config.services.imp.settings.IMP_BUILD_MAX_MEMORY_MIB}
+        preview_max=${toString geoffcloud.config.services.preview.impMaxMemoryMib}
+
+        assert_equal "$past_pool" 3072
+        assert_equal "$harness_max $builder_max $preview_max" "3072 2048 2048"
+      '';
+    }
+    {
       title = "it caps the memory file that impd warms after a sleep at 256 MiB of data";
       script = ''
         assert_equal ${toString (builtins.length envScripts)} 1

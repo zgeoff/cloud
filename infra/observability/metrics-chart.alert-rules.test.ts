@@ -104,7 +104,7 @@ test('it renders the grafana claim on the retaining class with no volume name', 
   });
 });
 
-test('it renders the node exporter alerts with no major page faults rule', async () => {
+test('it renders the node exporter alerts with no major page faults or memory utilization rule', async () => {
   const ctx = await setupTest();
 
   const result = await runAlertTool({
@@ -139,10 +139,15 @@ test('it renders the node exporter alerts with no major page faults rule', async
 
   const alerts = new Set(names);
 
-  // build-alert-rules.ts builds the NodeMemoryMajorPagesFaults that replaces the chart's, and the
-  // chart's other node alerts stay
+  // build-alert-rules.ts builds the two that replace the chart's, and the chart's other node alerts
+  // stay
   expect({
     NodeMemoryMajorPagesFaults: alerts.has('NodeMemoryMajorPagesFaults'),
     NodeMemoryHighUtilization: alerts.has('NodeMemoryHighUtilization'),
-  }).toStrictEqual({ NodeMemoryMajorPagesFaults: false, NodeMemoryHighUtilization: true });
+    NodeSystemSaturation: alerts.has('NodeSystemSaturation'),
+  }).toStrictEqual({
+    NodeMemoryMajorPagesFaults: false,
+    NodeMemoryHighUtilization: false,
+    NodeSystemSaturation: true,
+  });
 });

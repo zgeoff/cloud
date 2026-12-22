@@ -76,7 +76,9 @@ while its sync sidecar retries, so freshness rules look for recent successful fe
 fetches with no changes. Prometheus alerts separately on host build lag and a stale lag check. It
 can alert on a recorded agent image build failure while the previous image stays in use. Container
 memory kills can alert without a sustained crash loop. Require a memory or I/O stall alongside major
-page faults before alerting because waking a guest can produce faults on its own.
+page faults before alerting because waking a guest can produce faults on its own. Measure memory use
+without the reserved huge page pool, because the kernel counts the whole pool as used even when no
+guest runs on it.
 
 ## Logs and sign-in events
 

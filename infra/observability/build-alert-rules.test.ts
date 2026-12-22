@@ -115,6 +115,16 @@ test.each([
                 'geoffcloud takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
             },
           },
+          {
+            alert: 'NodeMemoryHighUtilization',
+            expr: '100 - node_memory_MemAvailable_bytes{job="node-exporter"} / (node_memory_MemTotal_bytes{job="node-exporter"} - node_memory_HugePages_Total{job="node-exporter"} * node_memory_Hugepagesize_bytes{job="node-exporter"}) * 100 > 90',
+            for: '15m',
+            labels: { severity: 'warning' },
+            annotations: {
+              summary:
+                'geoffcloud uses {{ $value | humanize }}% of its memory outside the huge page pool.',
+            },
+          },
         ],
       },
       buildATCSignInRules(),
@@ -244,6 +254,16 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
           annotations: {
             summary:
               'geoffcloud takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
+          },
+        },
+        {
+          alert: 'NodeMemoryHighUtilization',
+          expr: '100 - node_memory_MemAvailable_bytes{job="node-exporter"} / (node_memory_MemTotal_bytes{job="node-exporter"} - node_memory_HugePages_Total{job="node-exporter"} * node_memory_Hugepagesize_bytes{job="node-exporter"}) * 100 > 90',
+          for: '15m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'geoffcloud uses {{ $value | humanize }}% of its memory outside the huge page pool.',
           },
         },
       ],
@@ -390,6 +410,16 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
               'geoffcloud takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
           },
         },
+        {
+          alert: 'NodeMemoryHighUtilization',
+          expr: '100 - node_memory_MemAvailable_bytes{job="node-exporter"} / (node_memory_MemTotal_bytes{job="node-exporter"} - node_memory_HugePages_Total{job="node-exporter"} * node_memory_Hugepagesize_bytes{job="node-exporter"}) * 100 > 90',
+          for: '15m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'geoffcloud uses {{ $value | humanize }}% of its memory outside the huge page pool.',
+          },
+        },
       ],
     },
     buildATCSignInRules(),
@@ -533,6 +563,16 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
           annotations: {
             summary:
               'geoffcloud takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
+          },
+        },
+        {
+          alert: 'NodeMemoryHighUtilization',
+          expr: '100 - node_memory_MemAvailable_bytes{job="node-exporter"} / (node_memory_MemTotal_bytes{job="node-exporter"} - node_memory_HugePages_Total{job="node-exporter"} * node_memory_Hugepagesize_bytes{job="node-exporter"}) * 100 > 90',
+          for: '15m',
+          labels: { severity: 'warning' },
+          annotations: {
+            summary:
+              'geoffcloud uses {{ $value | humanize }}% of its memory outside the huge page pool.',
           },
         },
       ],
