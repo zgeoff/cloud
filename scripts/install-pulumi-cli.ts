@@ -10,7 +10,6 @@ export interface InstallPulumiCLIOptions {
   // infra's package.json, whose pins name the releases to install
   readonly infraManifestPath: string;
 
-  // the directory the CLI goes in
   readonly runnerTemp: string;
 
   // the runner's GITHUB_PATH file
