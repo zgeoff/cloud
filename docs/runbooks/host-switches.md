@@ -60,13 +60,12 @@ To test NixOS on a pushed branch before merging, run
    snapshot before retrying.
 
 6. Activation can restart services. The switch gives no warning before it stops or restarts k3s, and
-   nixie can stay down for minutes after a k3s restart. When nixie stays down, the checks after the
-   activation fail. The switch rolls back when those checks passed before it. Stopping guests
-   discards their running state and keeps their disks. For a huge page pool change that needs guest
-   stops, run `bash scripts/stop-ordinary-page-imps.sh --plan root@geoffcloud`. Get the owner's
-   approval for the listed stop order, if any, before using `--stop-ordinary-page-imps`. If an image
-   builder blocks the plan, wait for the build to finish. If stopping guests fails partway, review a
-   fresh plan before resuming.
+   nixie can stay down for minutes after a k3s restart. Stopping guests discards their running state
+   and keeps their disks. For a huge page pool change that needs guest stops, run
+   `bash scripts/stop-ordinary-page-imps.sh --plan root@geoffcloud`. Get the owner's approval for
+   the listed stop order, if any, before using `--stop-ordinary-page-imps`. If an image builder
+   blocks the plan, wait for the build to finish. If stopping guests fails partway, review a fresh
+   plan before resuming.
 
 7. Wait for any running `switch-host` job to end, because the activation takes the host's switch
    lock and refuses while another switch holds it. Then, from a clean checkout of `main` at

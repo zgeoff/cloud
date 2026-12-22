@@ -165,15 +165,7 @@ docs/
 - Never use `nixos-rebuild build`, because the repo mounts read-only. Never switch by hand after a
   failed build, and never re-evaluate the flake to switch.
 - The script doesn't compare the host's releases with the cluster's, and gives no warning before a
-  k3s restart. You see each failure only after the activation:
-  - when nixie does not accept the commit's impd major, it reports itself not ready, so the health
-    checks fail, and the script rolls back if they passed before the switch;
-  - when a k3s restart leaves nixie down, the same checks fail, with the same rollback;
-  - when the atc gateway runs another major than the daemon pin, each call it makes to that daemon
-    fails, with an error that names the side to upgrade. No health check calls the gateway, so
-    nothing rolls back;
-  - when a session needs a secret kind that the atc daemon pin does not accept, atc refuses the
-    session, and nothing rolls back.
+  k3s restart.
 - Expect downtime if the releases are incompatible or the activation stops or restarts k3s. When a
   compatible gateway or nixie is available, roll it out first to avoid version skew.
 - The script runs these health checks before and after the activation:
