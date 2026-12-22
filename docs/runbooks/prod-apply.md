@@ -300,7 +300,7 @@ after you lose the environment or the Tailscale credential.
    `bun run ops:host -- 'test -r /var/lib/tank-cloud/host-secrets/drift-check/credentials && echo present' < /dev/null`,
    and expect `present`. When the command prints nothing, install the file with
    `bash scripts/install-drift-check-credentials.sh`. Until both checks pass, a failed activation
-   sends no alert from the host, and the switch goes ahead all the same.
+   sends no alert from the host, and the unattended switch still goes ahead.
 5. In `host-switch`, set the `DEPLOY_TAG_APP_CLIENT_ID`, `DEPLOY_TAG_APP_PRIVATE_KEY` and
    `DISCORD_WEBHOOK_URL` secrets. The first two are those of `release`, which move `deployed/host`.
    The third is the production alert webhook, which the drift check uses too. Set no

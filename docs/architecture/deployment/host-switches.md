@@ -3,8 +3,8 @@
 The `Main` workflow switches the NixOS host before it applies a change that touches a host input,
 and the owner switches it by hand with `bun run ops:switch-host` when the workflow's switch holds.
 Both build the commit and activate that exact build. The host and the cluster can ship changes
-separately, and a switch compares no release of one with a release of the other. Either one moves
-`deployed/host` to the commit after it verifies the running build and its dependencies. See
+separately, and a switch doesn't compare their releases. Either switch moves `deployed/host` to the
+commit after it verifies the running build and its dependencies. See
 [the unattended switch](#the-unattended-switch).
 
 ```mermaid
@@ -43,7 +43,7 @@ with the releases the new build runs, so a mismatch shows only after the activat
   fails, and the error names the side to upgrade. The gateway still lists the daemon, as
   `mismatched`. No check after the activation calls the gateway, so the switch doesn't roll back.
 - When impd stores a secret kind that the atc daemon pin doesn't accept, atc refuses a session that
-  needs it, such as with `auth_secret_mismatch`. The switch doesn't roll back.
+  needs it, with an error such as `auth_secret_mismatch`. The switch doesn't roll back.
 
 A change that needs a new gateway or nixie is safe once the cluster runs a compatible one, so roll
 that out first.
@@ -51,10 +51,10 @@ that out first.
 ## The active system
 
 The command copies the system and its dependencies only after the build succeeds and returns a valid
-Nix store path. An activation can stop or restart `k3s.service`, and neither switch warns first. The
-single-node cluster can lose nixie for minutes while k3s recovers. When nixie stays down, the
-[checks after the activation](#the-checks-and-the-rollback) fail. The switch rolls back when those
-checks passed before it.
+Nix store path. An activation can stop or restart `k3s.service`, and neither the owner's switch nor
+the unattended one warns first. The single-node cluster can lose nixie for minutes while k3s
+recovers. When nixie stays down, the [checks after the activation](#the-checks-and-the-rollback)
+fail. The switch rolls back when those checks passed before it.
 
 During a window to change the huge page pool, pass `--stop-ordinary-page-imps` to stop the running
 and sleeping guests that the command finds on ordinary pages before activation reserves the pool.

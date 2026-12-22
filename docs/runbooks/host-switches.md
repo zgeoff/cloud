@@ -42,9 +42,9 @@ To test NixOS on a pushed branch before merging, run
    [mismatch does](../architecture/deployment/host-switches.md#release-compatibility).
 
    When no nixie release accepts both impd majors, ask the owner how to run the upgrade before you
-   merge the imp bump. The `switch-host` job holds the imp pin move. A switch by hand then rolls
-   back when the checks passed before it, because the old nixie stops being ready on the new impd,
-   and `deployed/host` stays where it was.
+   merge the imp bump. The `switch-host` job holds the imp pin move. The old nixie stops being ready
+   on the new impd, so a switch by hand then rolls back when the checks passed before it, and
+   `deployed/host` stays where it was.
 
 4. An imp migration can prevent the previous impd from opening the database. Before an imp change,
    leave the old impd running and run
