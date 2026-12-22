@@ -613,10 +613,7 @@ test('it has a package script for each verb and none other', async () => {
 
   // with no verb it only prints the usage that names the verbs
   const usage = await runBashScript({ ...ctx, args: [] });
-
-  const manifest: { scripts: Record<string, string> } = await Bun.file(
-    join(import.meta.dir, '../package.json'),
-  ).json();
+  const manifest = await import('../package.json');
 
   const verbs = usage.stderr
     .replace(/^.*one of: /u, '')

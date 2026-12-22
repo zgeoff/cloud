@@ -15,14 +15,14 @@ async function setupTest() {
   const secrets = join(hostDirectory, 'secrets');
   const envFile = join(secrets, 'imp-host.env');
   const tokenFile = join(secrets, 'dns-api-token');
-  const script = join(temp.path, 'run.sh');
+  const modeBound = join(temp.path, 'run.sh');
   const installer = join(import.meta.dir, 'install-imp-dns-token.sh');
 
   await mkdir(secrets, { recursive: true });
 
-  // bound by file modes as root too
+  // for a case that a file mode refuses, which must bind a run as root too
   await writeFile(
-    script,
+    modeBound,
     `source '${join(import.meta.dir, 'src/test-utils/shell/run-with-file-modes.sh')}'\nrun_with_file_modes "$BASH" '${installer}'\n`,
   );
 
@@ -31,7 +31,8 @@ async function setupTest() {
   return {
     tempDirectory: temp.path,
     stubDirectory: join(temp.path, 'bin'),
-    script,
+    script: installer,
+    modeBound,
     hostDirectory,
     hostStubDirectory: join(temp.path, 'host-bin'),
     secrets,
@@ -39,19 +40,7 @@ async function setupTest() {
     tokenFile,
 
     // what the script runs, and its host side too when it runs here
-    commands: [
-      'bash',
-      'chmod',
-      'chown',
-      'grep',
-      'id',
-      'mktemp',
-      'mountpoint',
-      'mv',
-      'rm',
-      'setpriv',
-      'stat',
-    ],
+    commands: ['bash', 'chmod', 'chown', 'grep', 'mktemp', 'mountpoint', 'mv', 'rm', 'stat'],
     env,
     local: { ...env, IMP_HOST: 'local' },
   };
@@ -435,7 +424,13 @@ test('it fails with exit 1 and leaves both files when the host may not write the
   await writeFile(ctx.envFile, 'IMP_FOO=bar\n');
   await chmod(ctx.secrets, 0o500);
 
-  const result = await runBashScript({ ...ctx, args: [], env: ctx.local });
+  const result = await runBashScript({
+    ...ctx,
+    args: [],
+    env: ctx.local,
+    script: ctx.modeBound,
+    commands: [...ctx.commands, 'id', 'setpriv'],
+  });
 
   // so the temp folder can be removed
   await chmod(ctx.secrets, 0o700);

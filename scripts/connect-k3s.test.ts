@@ -12,7 +12,7 @@ import { runBashScript } from './src/test-utils/run-bash-script.ts';
 async function setupTest() {
   const temp = createTempDir('connect-k3s-');
   const vaultDirectory = join(temp.path, 'vault');
-  const script = join(temp.path, 'run.sh');
+  const modeBound = join(temp.path, 'run.sh');
 
   await mkdir(join(temp.path, 'scripts'));
   await mkdir(join(temp.path, 'packages', 'topology'), { recursive: true });
@@ -28,20 +28,23 @@ async function setupTest() {
     join(temp.path, 'packages', 'topology', 'constants.json'),
   );
 
-  // run by its relative name, which bash's error text carries, and bound by file modes as root too
+  // for a case that a file mode refuses, which must bind a run as root too
   await writeFile(
-    script,
+    modeBound,
     `source '${join(import.meta.dir, 'src/test-utils/shell/run-with-file-modes.sh')}'\nrun_with_file_modes "$BASH" scripts/connect-k3s.sh "$@"\n`,
   );
 
   return {
     tempDirectory: temp.path,
     stubDirectory: join(temp.path, 'bin'),
-    script,
+
+    // relative, as bash's error text carries it
+    script: 'scripts/connect-k3s.sh',
+    modeBound,
     vaultDirectory,
     dotenv: join(temp.path, '.env'),
     document: join(vaultDirectory, 'cloud-deploy', 'k3s-kubeconfig', 'kubeconfig.yaml'),
-    commands: ['id', 'setpriv', 'jq', 'dirname', 'sed', 'grep'],
+    commands: ['jq', 'dirname', 'sed', 'grep'],
     env: {},
   };
 }
@@ -429,7 +432,12 @@ test('it fails with exit 1 after storing when it may not append to env', async (
   await writeFile(ctx.dotenv, 'ONIDEL_API_KEY=op://cloud/onidel/credential\n');
   await chmod(ctx.dotenv, 0o444);
 
-  const result = await runBashScript({ ...ctx, args: [] });
+  const result = await runBashScript({
+    ...ctx,
+    args: [],
+    script: ctx.modeBound,
+    commands: [...ctx.commands, 'id', 'setpriv'],
+  });
 
   expect(result).toStrictEqual({
     exitCode: 1,
@@ -479,7 +487,12 @@ test('it completes env on a second run after a failed env write', async () => {
   await writeFile(ctx.dotenv, 'ONIDEL_API_KEY=op://cloud/onidel/credential\n');
   await chmod(ctx.dotenv, 0o444);
 
-  const first = await runBashScript({ ...ctx, args: [] });
+  const first = await runBashScript({
+    ...ctx,
+    args: [],
+    script: ctx.modeBound,
+    commands: [...ctx.commands, 'id', 'setpriv'],
+  });
 
   const firstCalls = readStubCalls(ctx.stubDirectory).length;
 

@@ -92,6 +92,7 @@ test('it sends the copy to the host IMPD DB HOST names', async () => {
 test('it exits 1 with the hosts report when the copy fails its integrity check', async () => {
   const ctx = await setupTest();
 
+  // the real sqlite3's report on a damaged index, as nixos/checks/impd-restore.nix checks it
   const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
@@ -124,6 +125,7 @@ test('it exits 1 with the hosts report when the copy fails its integrity check',
 test('it exits 125 with podmans error when imp host is not running', async () => {
   const ctx = await setupTest();
 
+  // podman 5's line and exit for a container that does not exist
   const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {

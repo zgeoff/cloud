@@ -10,9 +10,9 @@ export interface StubKubeconfigOpOptions {
   readonly failAt?: 'document-create' | 'document-edit';
 }
 
-// An op stand-in for connect-k3s.sh's item and document calls, after www.1password.dev/cli (read
-// 2026-10-08), not a real op: the error texts, their frame and exit 1 come from community reports,
-// and the rate-limit text from www.1password.dev/service-accounts/rate-limits/.
+// Stands in for connect-k3s.sh's item and document calls of op 2.40.0, after www.1password.dev/cli
+// (read 2026-10-08). The error texts, their frame and exit 1 come from community reports, and the
+// rate-limit text from www.1password.dev/service-accounts/rate-limits/.
 export function createStubKubeconfigOp(
   directory: string,
   options: StubKubeconfigOpOptions,
