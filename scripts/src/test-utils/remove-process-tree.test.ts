@@ -26,7 +26,7 @@ test('it kills the process and its grandchild', async () => {
 
   onTestFinished(() => {
     try {
-      process.kill(-parent.pid, 'SIGKILL');
+      process.kill(-parent.pid, 'SIGTERM');
     } catch {
       // the group has no process left
     }
