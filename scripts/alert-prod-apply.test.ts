@@ -430,7 +430,8 @@ test('it fails with ops status and posts nothing when the reference does not res
 
   await writeFile(ctx.envFile, 'ALERT_WEBHOOK_URL=op://cloud-deploy/alert-webhook/credential\n');
 
-  // op's text for an item that is not in the vault, as shell/print-op-error.sh records it
+  // op's text for an item that is not in the vault, from community reports of op 2; 1Password's CLI
+  // docs, checked on 2026-10-08 when op 2.40.0 was current, don't give it
   createStubBin(ctx.stubDirectory, 'op', {
     answers: [
       {
