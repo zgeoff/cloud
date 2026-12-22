@@ -129,12 +129,15 @@ test('it renderCases fails a case that runs past its limit, and shows what it pr
   expect(run.output).toContain('the case ran past its limit of 1 s');
 });
 
-test('it renderCases defines assert, which fails a command that fails and prints it', () => {
+test('it renderCases defines assert, which fails a command that fails and prints its exit status', () => {
   const ctx = setupTest();
   const run = ctx.runFixture('unmet');
 
-  expect(run.report).toStrictEqual({ status: 1, results: ['fail it asserts a false test'] });
-  expect(run.output).toContain('expression : [ 1 -eq 2 ]\n');
+  expect(run.report).toStrictEqual({ status: 1, results: ['fail it asserts a failing command'] });
+
+  expect(run.output).toContain(
+    '-- assertion failed --\nexpression : bash -c exit 3\nexpected : exit status 0\nactual   : exit status 3\n',
+  );
 });
 
 test('it renderCases sources each file of sources before the cases', () => {

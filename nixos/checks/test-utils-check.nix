@@ -2463,8 +2463,8 @@ let
       ]);
       unmet = buildRunCasesCommand "unmet-cases" (renderCases [
         {
-          title = "it asserts a false test";
-          script = "assert [ 1 -eq 2 ]";
+          title = "it asserts a failing command";
+          script = "assert bash -c 'exit 3'";
         }
       ]);
       outside = buildRunCasesCommand "outside-cases" (renderCases [
