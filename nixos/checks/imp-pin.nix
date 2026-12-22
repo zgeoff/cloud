@@ -2,7 +2,7 @@
 # lib/collect-imp-pin-mismatches.nix, and fails with every mismatch, so a bump of the module
 # without the image, or of the image without the module, fails here instead of reaching the host.
 # The release is the version in the pinned imp source's package.json. The cases first test the
-# comparison, each on its own pair, in a fresh directory, as a bats test.
+# comparison, each on its own pair, in a fresh directory, as a bun test.
 # Run: bun run test:nixos imp-pin
 {
   nixpkgs,
@@ -13,6 +13,7 @@ let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   collectImpPinMismatches = import ../lib/collect-imp-pin-mismatches.nix { inherit lib; };
 
@@ -90,17 +91,11 @@ let
 in
 pkgs.runCommand "imp-pin-check"
   {
-    nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
-    ];
     # the shared test utilities pass their own tests before any case relies on them
     inherit testUtilsCheck;
   }
   ''
-    bats --timing --print-output-on-failure ${pkgs.writeText "imp-pin.bats" (renderCases cases)}
+    ${buildRunCasesCommand "imp-pin" (renderCases cases)}
 
     mismatches=${lib.escapeShellArg (lib.concatLines hostMismatches)}
     if [ -n "$mismatches" ]; then

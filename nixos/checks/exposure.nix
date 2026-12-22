@@ -4,7 +4,7 @@
 # longer matches, fails here instead of reaching the host. The cases first test the comparison:
 # each evaluates its own config through test-utils/build-module-system.nix, with
 # inet cloud_host's module and imp's module for their options, or extends geoffcloud's, compares
-# it with its own entries, and runs on its own, in a fresh directory, as a bats test.
+# it with its own entries, and runs on its own, in a fresh directory, as a bun test.
 # Run: bun run test:nixos exposure
 {
   nixpkgs,
@@ -15,6 +15,7 @@ let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
   collectExposureMismatches = import ../lib/collect-exposure-mismatches.nix { inherit lib; };
@@ -1337,17 +1338,11 @@ let
 in
 pkgs.runCommand "exposure-check"
   {
-    nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
-    ];
     # the shared test utilities pass their own tests before any case relies on them
     inherit testUtilsCheck;
   }
   ''
-    bats --timing --print-output-on-failure ${pkgs.writeText "exposure.bats" (renderCases cases)}
+    ${buildRunCasesCommand "exposure" (renderCases cases)}
 
     mismatches=${lib.escapeShellArg (lib.concatLines hostMismatches)}
     if [ -n "$mismatches" ]; then

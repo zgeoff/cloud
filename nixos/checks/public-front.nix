@@ -2,13 +2,14 @@
 # under its default ACME issuer, which geoffcloud does not enable now that impd's route moved to a
 # tunnel, and checks it whole, then has the front's own Caddy build, which holds the rate limit
 # handler, validate it. public-front-vm boots the front with Caddy's local CA instead, so this check
-# is the one that covers the ACME issuer. Each case runs on its own, in a fresh directory, as a bats test.
+# is the one that covers the ACME issuer. Each case runs on its own, in a fresh directory, as a bun test.
 # Run: bun run test:nixos public-front
 { nixpkgs, imp }:
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
   caddy =
@@ -104,16 +105,12 @@ in
 pkgs.runCommand "public-front-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.diffutils
     ];
     # the shared test utilities pass their own tests before any case relies on them
     inherit testUtilsCheck;
   }
   ''
-    bats --timing --print-output-on-failure ${pkgs.writeText "public-front.bats" (renderCases cases)}
+    ${buildRunCasesCommand "public-front" (renderCases cases)}
     touch $out
   ''

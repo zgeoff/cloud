@@ -2,7 +2,7 @@
 # checks the service, the config.json it links and the module's assertions; one case reads the
 # config.json that geoffcloud's own config links instead. Each other case evaluates its own config
 # through test-utils/build-module-system.nix, most as buildDaemonSystem's valid config with the
-# options the case sets. Each runs on its own, in a fresh directory, as a bats test, which reports each case and fails the check when any case fails.
+# options the case sets. Each runs on its own, in a fresh directory, as a bun test, which reports each case and fails the check when any case fails.
 # No case starts atc, so a token file that atc refuses at start passes here: atc-daemon-vm starts
 # the daemon as the host does.
 # Run: bun run test:nixos atc-daemon
@@ -15,6 +15,7 @@ let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
   collectFailedAssertions = import ./test-utils/collect-failed-assertions.nix;
@@ -711,10 +712,6 @@ in
 pkgs.runCommand "atc-daemon-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.diffutils
       pkgs.gnused
       pkgs.jq
@@ -723,6 +720,6 @@ pkgs.runCommand "atc-daemon-check"
     inherit testUtilsCheck;
   }
   ''
-    bats --timing --print-output-on-failure ${pkgs.writeText "atc-daemon.bats" (renderCases cases)}
+    ${buildRunCasesCommand "atc-daemon" (renderCases cases)}
     touch $out
   ''

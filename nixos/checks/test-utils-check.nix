@@ -1,13 +1,14 @@
 # Tests the checks' shared test utilities: the shell helper in scripts/src/test-utils/shell that the
 # checks source (wait-for.sh), and the Nix helpers and stand-ins in nixos/checks/test-utils. The
 # checks that use them build this first, so a broken utility fails every check that relies on it
-# instead of passing silently. renderCases' own tests come first, as a plain .bats file, since the
-# cases after them are rendered by it; a failing one stops the build. Every other test is a case
-# renderCases renders into a .bats file that bats runs, each in a fresh directory of its own, with
-# the bats-support and bats-assert libraries. The cases are titled "it <unit> ...".
+# instead of passing silently. renderCases' own tests come first, in test-utils/check-run-cases.ts,
+# since the cases after them run through what it tests; a failing one stops the build. Every other
+# test is a case renderCases renders and run-cases.ts runs, each in a fresh directory of its own,
+# with the asserts of test-utils/assert.sh. The cases are titled "it <unit> ...".
 { pkgs, imp }:
 let
   lib = pkgs.lib;
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   testLib = import ./test-utils/build-shell-lib-source.nix { inherit lib; };
   renderCases = import ./test-utils/render-cases.nix {
     inherit lib;
@@ -1130,7 +1131,10 @@ let
 
         diff -u real.out stub.out
         diff -u real.err stub.err
-        assert_not_equal "$(cat stub.out)" ""
+        if [ -z "$(cat stub.out)" ]; then
+          echo "the stand-in printed no version" >&2
+          exit 1
+        fi
       '';
     }
     {
@@ -2339,252 +2343,173 @@ let
       '';
     }
   ];
-  # renderCases' own tests, as a plain .bats file: the cases after them are rendered by it, so a
-  # failing one stops the build before they run. Each runs bats on a file renderCases rendered.
-  renderCasesTests = pkgs.writeText "render-cases.bats" ''
-    bats_require_minimum_version 1.5.0
-
-    setup() {
-      bats_load_library bats-support
-      bats_load_library bats-assert
-      cd "$BATS_TEST_TMPDIR"
-    }
-
-    @test "it renderCases runs each case's script in a fresh directory of its own, under its title" {
-      export log=$PWD
-
-      bats --formatter tap ${
-        pkgs.writeText "rendered-cases.bats" (renderCases [
+  # What renderCases' own tests, check-run-cases.ts, run and read. renderCases does not render that
+  # file: the cases after it run through the runner it tests, so a runner that passed every case
+  # could not fail them. Each command is the one a check runs.
+  renderCasesFixtures = pkgs.writeText "render-cases-fixtures.json" (
+    builtins.toJSON {
+      rendered = buildRunCasesCommand "rendered-cases" (renderCases [
+        {
+          title = "it writes where it runs";
+          script = ''
+            pwd > "$log/first-dir"
+            ls -A > "$log/first-listing"
+            cat > "$log/first-heredoc" <<'EOF'
+            kept at the start of its line
+            EOF
+          '';
+        }
+        {
+          title = "it writes where it runs, again";
+          script = ''
+            pwd > "$log/second-dir"
+          '';
+        }
+      ]);
+      failing = buildRunCasesCommand "failing-cases" (renderCases [
+        {
+          title = "it passes before";
+          script = "true";
+        }
+        {
+          title = "it asserts two values equal";
+          script = "assert_equal one two";
+        }
+        {
+          title = "it passes after";
+          script = "true";
+        }
+      ]);
+      errexit = buildRunCasesCommand "errexit-cases" (renderCases [
+        {
+          title = "it stops at the failing command";
+          script = ''
+            false
+            touch ran-on
+          '';
+        }
+      ]);
+      strict = buildRunCasesCommand "strict-cases" (renderCases [
+        {
+          title = "it reads an unset variable";
+          script = ''
+            echo "$unset_variable"
+          '';
+        }
+        {
+          title = "it fails in a pipe";
+          script = ''
+            false | cat
+          '';
+        }
+      ]);
+      trap = buildRunCasesCommand "trap-cases" (renderCases [
+        {
+          title = "it sets a trap and starts a process";
+          script = ''
+            trap 'echo trapped > "$log/trapped"' EXIT
+            sleep 60 &
+            echo $! > "$log/pid"
+          '';
+        }
+      ]);
+      readOnly = buildRunCasesCommand "read-only-cases" (renderCases [
+        {
+          title = "it leaves read-only folders";
+          script = ''
+            pwd > "$log/dir"
+            mkdir -p kept/inner
+            touch kept/inner/file
+            chmod -R a-w kept
+          '';
+        }
+      ]);
+      hung = buildRunCasesCommand "hung-cases" (
+        (import ./test-utils/render-cases.nix {
+          inherit lib;
+          limitSeconds = 1;
+        })
+          [
+            {
+              title = "it hangs";
+              script = ''
+                echo "before the hang"
+                sleep 60
+              '';
+            }
+          ]
+      );
+      sourced = buildRunCasesCommand "sourced-cases" (
+        (import ./test-utils/render-cases.nix {
+          inherit lib;
+          sources = [ (pkgs.writeText "greet.sh" "greet() { echo hello; }") ];
+        })
+          [
+            {
+              title = "it calls a sourced function";
+              script = "assert_equal \"$(greet)\" hello";
+            }
+          ]
+      );
+      within = buildRunCasesCommand "within-cases" (renderCases [
+        {
+          title = "it takes the low bound";
+          script = "assert_within 5 5 9";
+        }
+        {
+          title = "it takes the high bound";
+          script = "assert_within 5 9 9";
+        }
+      ]);
+      outside = buildRunCasesCommand "outside-cases" (renderCases [
+        {
+          title = "it takes a value below";
+          script = "assert_within 5 4 9";
+        }
+        {
+          title = "it takes a value above";
+          script = "assert_within 5 10 9";
+        }
+        {
+          title = "it takes a word";
+          script = "assert_within 5 six 9";
+        }
+        {
+          title = "it takes an empty value";
+          script = "assert_within 5 '' 9";
+        }
+      ]);
+      rendersUnderscore =
+        (builtins.tryEval (renderCases [
           {
-            title = "it writes where it runs";
-            script = ''
-              pwd > "$log/first-dir"
-              ls -A > "$log/first-listing"
-              cat > "$log/first-heredoc" <<'EOF'
-              kept at the start of its line
-              EOF
-            '';
+            title = "it reads IMPD_HEALTH_URL";
+            script = "true";
           }
+        ])).success;
+      rendersWithoutIt =
+        (builtins.tryEval (renderCases [
           {
-            title = "it writes where it runs, again";
-            script = ''
-              pwd > "$log/second-dir"
-            '';
+            title = "reads the url";
+            script = "true";
           }
-        ])
-      } > out 2>&1
-
-      printf '%s\n' 1..2 'ok 1 it writes where it runs' 'ok 2 it writes where it runs, again' > expected
-      diff -u expected out
-      assert_equal "$(cat first-listing)" ""
-      assert_equal "$(cat first-heredoc)" "kept at the start of its line"
-      assert_not_equal "$(cat first-dir)" "$(cat second-dir)"
-      assert_not_equal "$(cat first-dir)" "$log"
-    }
-
-    @test "it renderCases fails the run for a case whose assertion fails, and passes the cases around it" {
-      run -1 bats --formatter tap ${
-        pkgs.writeText "failing-cases.bats" (renderCases [
+        ])).success;
+      rendersTwice =
+        (builtins.tryEval (renderCases [
           {
-            title = "it passes before";
+            title = "it reads the url";
             script = "true";
           }
           {
-            title = "it asserts two values equal";
-            script = "assert_equal one two";
+            title = "it reads the url";
+            script = "false";
           }
-          {
-            title = "it passes after";
-            script = "true";
-          }
-        ])
-      }
-
-      assert_line "ok 1 it passes before"
-      assert_line "not ok 2 it asserts two values equal"
-      assert_line "ok 3 it passes after"
+        ])).success;
     }
-
-    @test "it renderCases ends a case at its first failing command" {
-      run -1 bats --formatter tap ${
-        pkgs.writeText "errexit-cases.bats" (renderCases [
-          {
-            title = "it stops at the failing command";
-            script = ''
-              false
-              touch ran-on
-            '';
-          }
-        ])
-      }
-
-      assert_line "not ok 1 it stops at the failing command"
-    }
-
-    @test "it renderCases ends a case at the first unset variable and the first failing pipe stage" {
-      run -1 bats --formatter tap ${
-        pkgs.writeText "strict-cases.bats" (renderCases [
-          {
-            title = "it reads an unset variable";
-            script = ''
-              echo "$unset_variable"
-            '';
-          }
-          {
-            title = "it fails in a pipe";
-            script = ''
-              false | cat
-            '';
-          }
-        ])
-      }
-
-      assert_line "not ok 1 it reads an unset variable"
-      assert_line "not ok 2 it fails in a pipe"
-    }
-
-    @test "it renderCases lets a case set an EXIT trap and leave a background process running" {
-      export log=$PWD
-
-      # a background process that kept bats' output descriptor open would hold the run until it ends
-      run timeout 20 bats --formatter tap ${
-        pkgs.writeText "trap-cases.bats" (renderCases [
-          {
-            title = "it sets a trap and starts a process";
-            script = ''
-              trap 'echo trapped > "$log/trapped"' EXIT
-              sleep 60 &
-              echo $! > "$log/pid"
-            '';
-          }
-        ])
-      }
-      kill "$(cat pid)" || true
-
-      assert_success
-      assert_line "ok 1 it sets a trap and starts a process"
-      assert_equal "$(cat trapped)" trapped
-    }
-
-    @test "it renderCases sources each file of sources before the cases" {
-      run bats --formatter tap ${
-        pkgs.writeText "sourced-cases.bats" (
-          (import ./test-utils/render-cases.nix {
-            inherit lib;
-            sources = [ (pkgs.writeText "greet.sh" "greet() { echo hello; }") ];
-          })
-            [
-              {
-                title = "it calls a sourced function";
-                script = "assert_equal \"$(greet)\" hello";
-              }
-            ]
-        )
-      }
-
-      assert_success
-      assert_line "ok 1 it calls a sourced function"
-    }
-
-    @test "it renderCases defines assert_within, which takes a whole number from low to high" {
-      run bats --formatter tap ${
-        pkgs.writeText "within-cases.bats" (renderCases [
-          {
-            title = "it takes the low bound";
-            script = "assert_within 5 5 9";
-          }
-          {
-            title = "it takes the high bound";
-            script = "assert_within 5 9 9";
-          }
-        ])
-      }
-
-      assert_success
-    }
-
-    @test "it renderCases defines assert_within, which fails a value that is below, above or no number" {
-      run -1 bats --formatter tap ${
-        pkgs.writeText "outside-cases.bats" (renderCases [
-          {
-            title = "it takes a value below";
-            script = "assert_within 5 4 9";
-          }
-          {
-            title = "it takes a value above";
-            script = "assert_within 5 10 9";
-          }
-          {
-            title = "it takes a word";
-            script = "assert_within 5 six 9";
-          }
-          {
-            title = "it takes an empty value";
-            script = "assert_within 5 '' 9";
-          }
-        ])
-      }
-
-      assert_line "not ok 1 it takes a value below"
-      assert_line "not ok 2 it takes a value above"
-      assert_line "not ok 3 it takes a word"
-      assert_line "not ok 4 it takes an empty value"
-    }
-
-    @test "it renderCases rejects a title with an underscore" {
-      rendered=${
-        lib.boolToString
-          (builtins.tryEval (renderCases [
-            {
-              title = "it reads IMPD_HEALTH_URL";
-              script = "true";
-            }
-          ])).success
-      }
-
-      assert_equal "$rendered" false
-    }
-
-    @test "it renderCases rejects a title that does not start with it" {
-      rendered=${
-        lib.boolToString
-          (builtins.tryEval (renderCases [
-            {
-              title = "reads the url";
-              script = "true";
-            }
-          ])).success
-      }
-
-      assert_equal "$rendered" false
-    }
-
-    @test "it renderCases rejects two cases with one title, where the second would replace the first" {
-      rendered=${
-        lib.boolToString
-          (builtins.tryEval (renderCases [
-            {
-              title = "it reads the url";
-              script = "true";
-            }
-            {
-              title = "it reads the url";
-              script = "false";
-            }
-          ])).success
-      }
-
-      assert_equal "$rendered" false
-    }
-  '';
+  );
 in
 pkgs.runCommand "test-utils-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.curl
       pkgs.diffutils
       pkgs.gnutar
@@ -2599,7 +2524,7 @@ pkgs.runCommand "test-utils-check"
     # fixed, so the modes the tests assert do not depend on the builder's umask
     umask 022
 
-    bats --timing --print-output-on-failure ${renderCasesTests}
-    bats --timing --print-output-on-failure ${pkgs.writeText "test-utils-check.bats" (renderCases cases)}
+    FIXTURES_FILE=${renderCasesFixtures} ${pkgs.bun}/bin/bun test ${./test-utils/check-run-cases.ts}
+    ${buildRunCasesCommand "test-utils-check" (renderCases cases)}
     touch $out
   ''

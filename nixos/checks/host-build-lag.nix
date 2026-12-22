@@ -3,13 +3,14 @@
 # directory on an ephemeral loopback port, with the stand-in podman of
 # test-utils/build-stub-imp-host-podman.nix for imp-host. Each case runs on its own, in a fresh
 # directory, with its own answers, state, textfile directory and current system, and the script
-# under env -i with a HOME and TMPDIR of its own, as a bats test.
+# under env -i with a HOME and TMPDIR of its own, as a bun test.
 # Run: bun run test:nixos host-build-lag
 { nixpkgs, imp }:
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
   stubImpHostPodman = import ./test-utils/build-stub-imp-host-podman.nix { inherit pkgs; };
@@ -605,10 +606,6 @@ in
 pkgs.runCommand "host-build-lag-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.coreutils
       pkgs.diffutils
       pkgs.gnused
@@ -622,6 +619,6 @@ pkgs.runCommand "host-build-lag-check"
   ''
     # fixed, so the modes the cases assert do not depend on the builder's umask
     umask 022
-    bats --timing --print-output-on-failure ${pkgs.writeText "host-build-lag.bats" (renderCases cases)}
+    ${buildRunCasesCommand "host-build-lag" (renderCases cases)}
     touch $out
   ''

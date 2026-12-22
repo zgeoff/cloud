@@ -1,7 +1,7 @@
 # Evaluates networking.cloudHost apart from any host's config and checks the inet cloud_host table
 # it renders and the module's assertions, then pins geoffcloud's own table whole and checks its
 # syntax with nft. Each module case evaluates its own config through
-# test-utils/build-module-system.nix. Each case runs on its own, in a fresh directory, as a bats test, which reports each case and fails the check when any case
+# test-utils/build-module-system.nix. Each case runs on its own, in a fresh directory, as a bun test, which reports each case and fails the check when any case
 # fails.
 # Run: bun run test:nixos cloud-host-firewall
 {
@@ -13,6 +13,7 @@ let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
   collectFailedAssertions = import ./test-utils/collect-failed-assertions.nix;
@@ -472,10 +473,6 @@ in
 pkgs.runCommand "cloud-host-firewall-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.diffutils
       pkgs.nftables
     ];
@@ -483,6 +480,6 @@ pkgs.runCommand "cloud-host-firewall-check"
     inherit testUtilsCheck;
   }
   ''
-    bats --timing --print-output-on-failure ${pkgs.writeText "cloud-host-firewall.bats" (renderCases cases)}
+    ${buildRunCasesCommand "cloud-host-firewall" (renderCases cases)}
     touch $out
   ''

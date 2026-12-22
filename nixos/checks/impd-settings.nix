@@ -1,7 +1,7 @@
 # Reads the settings file that geoffcloud's imp-host unit hands impd, the file the imp module writes
 # from services.imp.settings and its env script exports as IMP_SETTINGS, and checks the settings the
 # host sets there, with the userfaultfd device that its huge pages need. Each case runs in a fresh
-# directory, as a bats test.
+# directory, as a bun test.
 # Run: bun run test:nixos impd-settings
 {
   nixpkgs,
@@ -12,6 +12,7 @@ let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
 
   # the imp module's env script, the one ExecStartPre step whose store name ends in imp-host-env
@@ -169,10 +170,6 @@ in
 pkgs.runCommand "impd-settings-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.diffutils
       pkgs.gnugrep
       pkgs.gnused
@@ -182,6 +179,6 @@ pkgs.runCommand "impd-settings-check"
     inherit testUtilsCheck;
   }
   ''
-    bats --timing --print-output-on-failure ${pkgs.writeText "impd-settings.bats" (renderCases cases)}
+    ${buildRunCasesCommand "impd-settings" (renderCases cases)}
     touch $out
   ''

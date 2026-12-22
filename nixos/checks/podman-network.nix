@@ -12,6 +12,7 @@ let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   topology = import ../topology.nix;
   networkFiles = lib.filterAttrs (
@@ -47,16 +48,12 @@ in
 pkgs.runCommand "podman-network-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.jq
     ];
     # the shared test utilities pass their own tests before any case relies on them
     inherit testUtilsCheck;
   }
   ''
-    bats --timing --print-output-on-failure ${pkgs.writeText "podman-network.bats" (renderCases cases)}
+    ${buildRunCasesCommand "podman-network" (renderCases cases)}
     touch $out
   ''

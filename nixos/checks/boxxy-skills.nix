@@ -1,13 +1,14 @@
 # Checks services.boxxy-skills: the units the module generates, and the keeping script run in the
 # build sandbox against a bare repo that each case builds in its own directory, with commits of
 # chosen committer dates, in place of GitHub. Each case runs the script under env -i with a HOME and
-# TMPDIR of its own, as a bats test.
+# TMPDIR of its own, as a bun test.
 # Run: bun run test:nixos boxxy-skills
 { nixpkgs, imp }:
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
 
@@ -302,10 +303,6 @@ in
 pkgs.runCommand "boxxy-skills-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.coreutils
       pkgs.diffutils
       pkgs.git
@@ -318,6 +315,6 @@ pkgs.runCommand "boxxy-skills-check"
   ''
     # fixed, so the modes the cases assert do not depend on the builder's umask
     umask 022
-    bats --timing --print-output-on-failure ${pkgs.writeText "boxxy-skills.bats" (renderCases cases)}
+    ${buildRunCasesCommand "boxxy-skills" (renderCases cases)}
     touch $out
   ''

@@ -2,7 +2,7 @@
 # Cloudflare tunnel, and the host's TLS front it replaced, from geoffcloud's own config: the unit
 # runs cloudflared on the tunnel's token as a credential, waits for the file instead of failing the
 # switch, and needs the tank/cloud bind that holds the file. The front serves no route, and its
-# port 443 stays shut. Each case runs in a fresh directory, as a bats test.
+# port 443 stays shut. Each case runs in a fresh directory, as a bun test.
 # Run: bun run test:nixos cloudflared-impz
 {
   nixpkgs,
@@ -13,6 +13,7 @@ let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   unit = geoffcloud.config.systemd.services.cloudflared-impz;
   config = geoffcloud.config;
@@ -53,10 +54,6 @@ in
 pkgs.runCommand "cloudflared-impz-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.diffutils
       pkgs.gnused
     ];
@@ -64,6 +61,6 @@ pkgs.runCommand "cloudflared-impz-check"
     inherit testUtilsCheck;
   }
   ''
-    bats --timing --print-output-on-failure ${pkgs.writeText "cloudflared-impz.bats" (renderCases cases)}
+    ${buildRunCasesCommand "cloudflared-impz" (renderCases cases)}
     touch $out
   ''
