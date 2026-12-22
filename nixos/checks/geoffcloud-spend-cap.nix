@@ -2,7 +2,7 @@
 # the model and prices that geoffcloud's preview unit hands the service, against a stand-in model
 # API (test-utils/run-stub-model-api.py, started by test-utils/start-stub-server.sh) in the build
 # sandbox, and checks the count that one reply adds to the proxy's store. Each case runs on its
-# own, in a fresh directory, with its own stand-in, proxy and store, as a bats test.
+# own, in a fresh directory, with its own stand-in, proxy and store, as a bun test.
 # Run: bun run test:nixos geoffcloud-spend-cap
 {
   pkgs,
@@ -13,6 +13,7 @@ let
   lib = pkgs.lib;
   testLib = import ./test-utils/build-shell-lib-source.nix { inherit lib; };
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix {
     inherit lib;
     sources = [
@@ -120,10 +121,6 @@ in
 pkgs.runCommand "geoffcloud-spend-cap-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.curl
       pkgs.diffutils
       pkgs.gnugrep
@@ -134,6 +131,6 @@ pkgs.runCommand "geoffcloud-spend-cap-check"
     inherit testUtilsCheck;
   }
   ''
-    bats --timing --print-output-on-failure ${pkgs.writeText "geoffcloud-spend-cap.bats" (renderCases cases)}
+    ${buildRunCasesCommand "geoffcloud-spend-cap" (renderCases cases)}
     touch $out
   ''

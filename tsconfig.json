@@ -10,6 +10,7 @@
     "*.js",
     "scripts/**/*.ts",
     "scripts/e2e/**/*.ts",
+    "nixos/**/*.ts",
     "rig.config.ts",
     "ci-config.test.ts"
   ],

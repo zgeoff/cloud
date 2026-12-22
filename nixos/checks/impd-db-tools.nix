@@ -2,7 +2,7 @@
 # the argument checks copy-impd-db-host makes before it touches anything. The copy itself needs
 # Podman and the imp-host container, so the impd-restore rehearsal runs it in its VM. Each case
 # runs on its own, in a fresh directory, with the tool under env -i and a HOME and TMPDIR of its
-# own, as a bats test, which reports each case and fails the check when
+# own, as a bun test, which reports each case and fails the check when
 # any case fails.
 # Run: bun run test:nixos impd-db-tools
 { nixpkgs, imp }:
@@ -10,6 +10,7 @@ let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   tools = pkgs.callPackage ../packages/impd-db-tools { };
   copy = "${tools.copy}/bin/copy-impd-db-host";
@@ -52,10 +53,6 @@ in
 pkgs.runCommand "impd-db-tools-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.coreutils
       pkgs.diffutils
     ];
@@ -65,6 +62,6 @@ pkgs.runCommand "impd-db-tools-check"
   ''
     # fixed, so the modes the cases assert do not depend on the builder's umask
     umask 022
-    bats --timing --print-output-on-failure ${pkgs.writeText "impd-db-tools.bats" (renderCases cases)}
+    ${buildRunCasesCommand "impd-db-tools" (renderCases cases)}
     touch $out
   ''

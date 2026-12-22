@@ -4,13 +4,14 @@
 # test-utils/build-stub-agent-image-bun.nix for the build script's run, and the stand-in sleep of
 # test-utils/build-stub-sleep.nix for its pauses, with 3 tries for impd. Each case runs on its own,
 # in a fresh directory, with its own origin, impd state, credentials and state directory, and the
-# script under env -i with a HOME and TMPDIR of its own, as a bats test.
+# script under env -i with a HOME and TMPDIR of its own, as a bun test.
 # Run: bun run test:nixos agent-image-build
 { nixpkgs, imp }:
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
   stubImpHostPodman = import ./test-utils/build-stub-imp-host-podman.nix { inherit pkgs; };
@@ -1093,10 +1094,6 @@ in
 pkgs.runCommand "agent-image-build-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.coreutils
       pkgs.diffutils
       pkgs.git
@@ -1108,6 +1105,6 @@ pkgs.runCommand "agent-image-build-check"
   ''
     # fixed, so the modes the cases assert do not depend on the builder's umask
     umask 022
-    bats --timing --print-output-on-failure ${pkgs.writeText "agent-image-build.bats" (renderCases cases)}
+    ${buildRunCasesCommand "agent-image-build" (renderCases cases)}
     touch $out
   ''

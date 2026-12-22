@@ -3,13 +3,14 @@
 # (test-utils/build-stub-imp-host-podman.nix) and a stand-in sleep (test-utils/build-stub-sleep.nix),
 # and builds the package to check that it carries the service's modules and none of its tests,
 # and that its typed impd client loads from the dependencies it carries.
-# Each case runs on its own, in a fresh directory, as a bats test.
+# Each case runs on its own, in a fresh directory, as a bun test.
 # Run: bun run test:nixos preview
 { nixpkgs, imp }:
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
   collectFailedAssertions = import ./test-utils/collect-failed-assertions.nix;
@@ -974,10 +975,6 @@ in
 pkgs.runCommand "preview-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.diffutils
       pkgs.gnused
       pkgs.findutils
@@ -987,6 +984,6 @@ pkgs.runCommand "preview-check"
     inherit testUtilsCheck;
   }
   ''
-    bats --timing --print-output-on-failure ${pkgs.writeText "preview.bats" (renderCases cases)}
+    ${buildRunCasesCommand "preview" (renderCases cases)}
     touch $out
   ''

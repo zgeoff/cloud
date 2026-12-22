@@ -2,13 +2,14 @@
 # settings that name them, the restart it asks of imp-host, and each assertion that refuses a client list impd's parser would
 # refuse. Each case evaluates its own config, beside imp's module, through
 # test-utils/build-module-system.nix, and runs in
-# a fresh directory as a bats test.
+# a fresh directory as a bun test.
 # Run: bun run test:nixos impd-service-clients
 { nixpkgs, imp }:
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
   collectFailedAssertions = import ./test-utils/collect-failed-assertions.nix;
@@ -289,10 +290,6 @@ in
 pkgs.runCommand "impd-service-clients-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.diffutils
       pkgs.jq
     ];
@@ -300,6 +297,6 @@ pkgs.runCommand "impd-service-clients-check"
     inherit testUtilsCheck;
   }
   ''
-    bats --timing --print-output-on-failure ${pkgs.writeText "impd-service-clients.bats" (renderCases cases)}
+    ${buildRunCasesCommand "impd-service-clients" (renderCases cases)}
     touch $out
   ''

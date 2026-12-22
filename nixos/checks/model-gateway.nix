@@ -4,7 +4,7 @@
 # (test-utils/run-stub-model-api.py, started by test-utils/start-stub-server.sh) in the build
 # sandbox: the config moves only the model listener, the store, the override and the token file
 # into the case's directory, and points each route at the stand-in. Each case runs on its own, in
-# a fresh directory, as a bats test.
+# a fresh directory, as a bun test.
 # Run: bun run test:nixos model-gateway
 {
   nixpkgs,
@@ -16,6 +16,7 @@ let
   lib = nixpkgs.lib;
   testLib = import ./test-utils/build-shell-lib-source.nix { inherit lib; };
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix {
     inherit lib;
     sources = [
@@ -668,10 +669,6 @@ in
 pkgs.runCommand "model-gateway-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.curl
       pkgs.diffutils
       pkgs.gnugrep
@@ -682,6 +679,6 @@ pkgs.runCommand "model-gateway-check"
     inherit testUtilsCheck;
   }
   ''
-    bats --timing --print-output-on-failure ${pkgs.writeText "model-gateway.bats" (renderCases cases)}
+    ${buildRunCasesCommand "model-gateway" (renderCases cases)}
     touch $out
   ''

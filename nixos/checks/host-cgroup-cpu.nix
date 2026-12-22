@@ -3,7 +3,7 @@
 # sandbox against a cgroup tree that the case writes, since the sandbox has no /sys. One case
 # serves the written file through a real node-exporter's textfile collector on loopback. Each case
 # runs on its own, in a fresh directory, with its own tree and textfile directory, and the script
-# under env -i with a HOME and TMPDIR of its own, as a bats test.
+# under env -i with a HOME and TMPDIR of its own, as a bun test.
 # checks/host-cgroup-cpu-vm.nix runs the service against a real cgroup tree.
 # Run: bun run test:nixos host-cgroup-cpu
 { nixpkgs, imp }:
@@ -12,6 +12,7 @@ let
   lib = nixpkgs.lib;
   testLib = import ./test-utils/build-shell-lib-source.nix { inherit lib; };
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix {
     inherit lib;
     sources = [ "${testLib}/wait-for.sh" ];
@@ -357,10 +358,6 @@ in
 pkgs.runCommand "host-cgroup-cpu-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.coreutils
       pkgs.curl
       pkgs.diffutils
@@ -374,6 +371,6 @@ pkgs.runCommand "host-cgroup-cpu-check"
   ''
     # fixed, so the modes the cases assert do not depend on the builder's umask
     umask 022
-    bats --timing --print-output-on-failure ${pkgs.writeText "host-cgroup-cpu.bats" (renderCases cases)}
+    ${buildRunCasesCommand "host-cgroup-cpu" (renderCases cases)}
     touch $out
   ''

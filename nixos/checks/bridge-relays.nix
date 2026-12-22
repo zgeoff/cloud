@@ -2,7 +2,7 @@
 # flake's pinned imp input), and checks the socket and the services each relay adds, the ports they
 # admit in inet cloud_host and open on imp-host's bridge, and the assertion of each. Each case evaluates
 # its own config through test-utils/build-module-system.nix and runs on its own, in a fresh
-# directory, as a bats test, which reports each case and fails the check
+# directory, as a bun test, which reports each case and fails the check
 # when any case fails.
 # Run: bun run test:nixos bridge-relays
 { nixpkgs, imp }:
@@ -10,6 +10,7 @@ let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
   collectFailedAssertions = import ./test-utils/collect-failed-assertions.nix;
@@ -268,10 +269,6 @@ in
 pkgs.runCommand "bridge-relays-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.diffutils
       pkgs.jq
     ];
@@ -279,6 +276,6 @@ pkgs.runCommand "bridge-relays-check"
     inherit testUtilsCheck;
   }
   ''
-    bats --timing --print-output-on-failure ${pkgs.writeText "bridge-relays.bats" (renderCases cases)}
+    ${buildRunCasesCommand "bridge-relays" (renderCases cases)}
     touch $out
   ''

@@ -1,13 +1,14 @@
 # Checks services.drift-check: the units the module generates, the store tree the check runs
 # from, and the Pulumi CLI it ships, run in the build sandbox. scripts/run-host-drift-check.bats
 # tests the scripts themselves, and checks/drift-check-vm.nix runs the unit on a booted VM. Each
-# case runs on its own, in a fresh directory, as a bats test.
+# case runs on its own, in a fresh directory, as a bun test.
 # Run: bun run test:nixos drift-check
 { nixpkgs, imp }:
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
 
@@ -196,7 +197,11 @@ let
       title = "it ships the imp provider plugin, which starts in the sandbox and prints its port";
       script = ''
         timeout 10 ${cfg.impzPlugin}/bin/pulumi-resource-impz < /dev/null > port || true
-        assert_regex "$(head -n 1 port)" '^[0-9]+$'
+        line=$(head -n 1 port)
+        if ! [[ "$line" =~ ^[0-9]+$ ]]; then
+          echo "the plugin printed no port: $line" >&2
+          exit 1
+        fi
       '';
     }
     {
@@ -212,10 +217,6 @@ in
 pkgs.runCommand "drift-check-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.coreutils
       pkgs.diffutils
       pkgs.findutils
@@ -228,6 +229,6 @@ pkgs.runCommand "drift-check-check"
   ''
     # fixed, so the modes the cases assert do not depend on the builder's umask
     umask 022
-    bats --timing --print-output-on-failure ${pkgs.writeText "drift-check.bats" (renderCases cases)}
+    ${buildRunCasesCommand "drift-check" (renderCases cases)}
     touch $out
   ''

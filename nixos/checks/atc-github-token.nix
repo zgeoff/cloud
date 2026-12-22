@@ -2,7 +2,7 @@
 # minter and credential helper scripts, run in the build sandbox. Each script case runs the script's
 # own file with bash, on a PATH of a stand-in curl and the script's real tools, so no case reaches
 # the network: the stand-in records its argv and its stdin, and answers with the case's status and
-# body. Each case signs with a fixture key it generates, never a real one, and runs as a bats test
+# body. Each case signs with a fixture key it generates, never a real one, and runs as a bun test
 # in a fresh directory.
 # Run: bun run test:nixos atc-github-token
 {
@@ -14,6 +14,7 @@ let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
 
@@ -391,7 +392,8 @@ let
         ${helperCase}
         echo ghs_fixture.token-1 > run/token
 
-        printf 'protocol=https\nhost=github.com\n\n' | ${pkgs.bash}/bin/bash helper get > actual
+        printf 'protocol=https\nhost=github.com\n\n' > request
+        ${pkgs.bash}/bin/bash helper get < request > actual
 
         printf 'username=x-access-token\npassword=ghs_fixture.token-1\n' > expected
         diff -u expected actual
@@ -401,9 +403,10 @@ let
       title = "it answers git nothing with no token published or an empty one";
       script = ''
         ${helperCase}
-        printf 'protocol=https\nhost=github.com\n\n' | ${pkgs.bash}/bin/bash helper get > missing
+        printf 'protocol=https\nhost=github.com\n\n' > request
+        ${pkgs.bash}/bin/bash helper get < request > missing
         touch run/token
-        printf 'protocol=https\nhost=github.com\n\n' | ${pkgs.bash}/bin/bash helper get > empty
+        ${pkgs.bash}/bin/bash helper get < request > empty
 
         diff -u /dev/null missing
         diff -u /dev/null empty
@@ -415,8 +418,10 @@ let
         ${helperCase}
         echo ghs_fixture.token-1 > run/token
 
-        printf 'protocol=https\nhost=github.com\npassword=other\n\n' | ${pkgs.bash}/bin/bash helper store > stored
-        printf 'protocol=https\nhost=github.com\n\n' | ${pkgs.bash}/bin/bash helper erase > erased
+        printf 'protocol=https\nhost=github.com\npassword=other\n\n' > request
+        ${pkgs.bash}/bin/bash helper store < request > stored
+        printf 'protocol=https\nhost=github.com\n\n' > request
+        ${pkgs.bash}/bin/bash helper erase < request > erased
 
         diff -u /dev/null stored
         diff -u /dev/null erased
@@ -428,10 +433,6 @@ in
 pkgs.runCommand "atc-github-token-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.coreutils
       pkgs.diffutils
       pkgs.git
@@ -446,6 +447,6 @@ pkgs.runCommand "atc-github-token-check"
   ''
     # fixed, so the modes the cases assert do not depend on the builder's umask
     umask 022
-    bats --timing --print-output-on-failure ${pkgs.writeText "atc-github-token.bats" (renderCases cases)}
+    ${buildRunCasesCommand "atc-github-token" (renderCases cases)}
     touch $out
   ''

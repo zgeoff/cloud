@@ -4,7 +4,7 @@
 # build sandbox, or, for the timeout it gives curl, with a stand-in curl that records its call
 # (test-utils/build-stub-curl.nix) and answers at once. Each case runs on its own, in a fresh
 # directory, with its own stand-in on an ephemeral port or its own call log, its own textfile
-# directory, and the probe and stand-in under env -i with a HOME and TMPDIR of their own, as a bats test, which reports each case and fails the check when any case
+# directory, and the probe and stand-in under env -i with a HOME and TMPDIR of their own, as a bun test, which reports each case and fails the check when any case
 # fails.
 # Run: bun run test:nixos impd-local-health
 { nixpkgs, imp }:
@@ -13,6 +13,7 @@ let
   lib = nixpkgs.lib;
   topology = import ../topology.nix;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix {
     inherit lib;
     sources = [ ./test-utils/start-stub-server.sh ];
@@ -597,7 +598,10 @@ let
         # the textfile directory
         assert_equal "$(ls -A out)" impd_local_health.prom
         new_inode=$(stat -c %i out/impd_local_health.prom)
-        assert_not_equal "$new_inode" "$old_inode"
+        if [ "$new_inode" = "$old_inode" ]; then
+          echo "the probe rewrote the textfile in place, at inode $new_inode" >&2
+          exit 1
+        fi
         # what the old reader sees
         assert_equal "$(cat <&4)" 'impd_local_health_up 0'
         # the file's mode
@@ -712,10 +716,6 @@ in
 pkgs.runCommand "impd-local-health-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.coreutils
       pkgs.diffutils
       pkgs.gnused
@@ -729,6 +729,6 @@ pkgs.runCommand "impd-local-health-check"
   ''
     # fixed, so the modes the cases assert do not depend on the builder's umask
     umask 022
-    bats --timing --print-output-on-failure ${pkgs.writeText "impd-local-health.bats" (renderCases cases)}
+    ${buildRunCasesCommand "impd-local-health" (renderCases cases)}
     touch $out
   ''

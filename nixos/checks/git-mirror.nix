@@ -3,13 +3,14 @@
 # the package to check that it carries the service's modules and none of its tests, and that
 # the contract and its dependencies load from it with installs off. The git daemon unit's address
 # against the exposure registry is checked in exposure.nix, and the units run in git-mirror-vm.nix.
-# Each case runs on its own, in a fresh directory, as a bats test.
+# Each case runs on its own, in a fresh directory, as a bun test.
 # Run: bun run test:nixos git-mirror
 { nixpkgs, imp }:
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = nixpkgs.lib;
   testUtilsCheck = import ./test-utils-check.nix { inherit pkgs imp; };
+  buildRunCasesCommand = import ./test-utils/build-run-cases-command.nix { inherit pkgs; };
   renderCases = import ./test-utils/render-cases.nix { inherit lib; };
   buildModuleSystem = import ./test-utils/build-module-system.nix { inherit pkgs; };
   package = pkgs.callPackage ../packages/git-mirror.nix { };
@@ -331,10 +332,6 @@ in
 pkgs.runCommand "git-mirror-check"
   {
     nativeBuildInputs = [
-      (pkgs.bats.withLibraries (p: [
-        p.bats-support
-        p.bats-assert
-      ]))
       pkgs.diffutils
       pkgs.gnused
       pkgs.findutils
@@ -344,6 +341,6 @@ pkgs.runCommand "git-mirror-check"
     inherit testUtilsCheck;
   }
   ''
-    bats --timing --print-output-on-failure ${pkgs.writeText "git-mirror.bats" (renderCases cases)}
+    ${buildRunCasesCommand "git-mirror" (renderCases cases)}
     touch $out
   ''
