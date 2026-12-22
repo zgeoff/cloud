@@ -484,10 +484,19 @@ test('it fails with ssh exit 255 and changes nothing when the host refuses the c
   });
 
   expect(
-    readStubCalls(ctx.stubDirectory)
-      .slice(-1)
-      .map((call) => ({ name: call.name, destination: call.argv[2] })),
-  ).toStrictEqual([{ name: 'ssh', destination: 'ssh://root@127.0.0.1:1' }]);
+    readStubCalls(ctx.stubDirectory).map((call) => `${call.name} ${call.argv[2]}`),
+  ).toStrictEqual([
+    'op op://cloud/r2-pulumi-state-read/backend-url',
+    'op op://cloud/r2-pulumi-state-read/access-key-id',
+    'op op://cloud/r2-pulumi-state-read/secret-access-key',
+    'op op://cloud-deploy/pulumi-passphrase/credential',
+    'op op://cloud/cloudflare-read/credential',
+    'op op://cloud/tailscale-read/client-id',
+    'op op://cloud/tailscale-read/client-secret',
+    'op op://cloud/tailscale-read/tailnet',
+    'op op://cloud-deploy/alert-webhook/credential',
+    'ssh ssh://root@127.0.0.1:1',
+  ]);
 
   expect(readdirSync(ctx.secrets)).toStrictEqual([]);
 });
