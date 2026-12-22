@@ -175,3 +175,65 @@ test('it fails rather than skipping the apply when git cannot read the commits s
 
   expect(summaryText).toBe('');
 });
+
+test('it refuses a revision that is not on main', async () => {
+  const ctx = await setupTest();
+
+  await ctx.git(['tag', 'deployed/prod']);
+  await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+  const head = await createGitCommit(ctx.repo, ctx.gitEnv, { 'infra/index.ts': 'export {};\n' });
+  const result = await runBashScript({ ...ctx, env: { ...ctx.env, REVISION: head } });
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: `${head} is not on main\n`,
+  });
+
+  const outputText = await Bun.file(ctx.output).text();
+
+  expect(outputText).toBe('');
+});
+
+test('it refuses to decide when deployed prod is no ancestor of the revision', async () => {
+  const ctx = await setupTest();
+
+  await ctx.git(['switch', '-q', '-c', 'side']);
+
+  const side = await createGitCommit(ctx.repo, ctx.gitEnv, { 'docs/side.md': 'side\n' });
+
+  await ctx.git(['tag', 'deployed/prod']);
+  await ctx.git(['switch', '-q', 'main']);
+
+  const head = await createGitCommit(ctx.repo, ctx.gitEnv, { 'infra/index.ts': 'export {};\n' });
+
+  await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+  const result = await runBashScript({ ...ctx, env: { ...ctx.env, REVISION: head } });
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: `decide-prod-apply: deployed/prod at ${side} is not an ancestor of ${head}; set the tag by hand at the live revision\n`,
+  });
+
+  const outputText = await Bun.file(ctx.output).text();
+
+  expect(outputText).toBe('');
+});
+
+test('it requires the revision', async () => {
+  const ctx = await setupTest();
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: 'decide-prod-apply: set REVISION\n',
+  });
+
+  const outputText = await Bun.file(ctx.output).text();
+
+  expect(outputText).toBe('');
+});
