@@ -56,7 +56,9 @@ only.
 - Never run `ssh`, `scp`, `sftp`, `rsync` or `tailscale` against a destination that isn't loopback.
   OpenSSH reads the config in the passwd home, not `$HOME`, so `ssh root@geoffcloud` in a test
   reaches the real host.
-- Run a shell script only through `runBashScript` from `@zgeoff/testing/bin`. It stands in for those five tools, and the script sees only the commands and variables the test names.
+- In a bun test, run a shell script only through `runBashScript` from `@zgeoff/testing/bin`, unless the
+  script needs the real Docker. `runBashScript` stands in for those five tools, and the script sees
+  only the commands and variables the test names.
 - Hand a call to the real tool only for a loopback destination, through
   [`createStubLoopbackSsh`](../../../scripts/src/test-utils/create-stub-loopback-ssh.ts), or
   [`createStubLoopbackDocker`](../../../scripts/src/test-utils/create-stub-loopback-docker.ts) for a
@@ -109,7 +111,7 @@ only.
 Follow these rules for the TypeScript scripts in `scripts/`, and for the TypeScript tests of the bash
 scripts in `scripts/host/`.
 
-- Run every subprocess through the script's injected `Runner`. In a test, pass
+- Run every subprocess of a TypeScript script through the script's injected `Runner`. In a test, pass
   [`buildStubRunner`](../../../scripts/src/test-utils/build-stub-runner.ts), which exits 97 with
   `unexpected: <argv>` on any call that no stand-in handles.
 - Stand in for a remote tool with a `build-stub-<tool>.ts` file in `scripts/src/test-utils/`. Match the
@@ -135,9 +137,9 @@ additions.
 - Match the real tool's exit codes and messages in a stand-in, and cite the docs or code you took them
   from, with the tool's version and the date. When the real output differs between CI's version and a
   developer's, pass the test when the output matches either version exactly.
-- Write a helper in shell, in [`shell/`](../../../scripts/src/test-utils/shell/), only when a NixOS check or a
-  container runs it. Neither can load the TypeScript helpers. Test it in bun, in a `<file>.test.ts`
-  beside it.
+- Write a helper in shell, in [`shell/`](../../../scripts/src/test-utils/shell/), only for a NixOS check
+  or a container, which can't load a TypeScript helper, or to wrap a whole test run, as
+  `with-fixture-images.sh` does. Test it in bun, in a `<file>.test.ts` beside it.
 
 A NixOS check's cases can call only `wait_for` of the shell helpers, because
 [`build-shell-lib-source.nix`](../../../nixos/checks/test-utils/build-shell-lib-source.nix) copies
@@ -148,7 +150,7 @@ only `wait-for.sh` into the checks.
 - Read the image a test runs from the variable that its package script sets, with
   [`readRequiredEnv`](../../../scripts/src/test-utils/read-required-env.ts), which fails a run without it.
   Never skip a Docker test.
-- Run a test of the atc gateway's images under
+- Run a test that uses the atc gateway's images under
   [`with-fixture-images.sh`](../../../scripts/src/test-utils/shell/with-fixture-images.sh), which builds
   them once for every file it runs.
 - Put `$FIXTURE_RUN` or [`createRunID`](../../../scripts/src/test-utils/create-run-id.ts) in every container
