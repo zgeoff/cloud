@@ -1,7 +1,6 @@
 // with-fixture-images.sh itself, so this runs outside it; the first two cases build the images.
 import { expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
@@ -155,7 +154,10 @@ test('it reports a failed build with its log and runs nothing', async () => {
 
   // gh sent no unexpected request, and the command did not run after a failed build
   expect(api.unexpected).toStrictEqual([]);
-  expect(existsSync(join(ctx.tree, 'ran'))).toBeFalse();
+
+  const entries = await readdir(ctx.tree);
+
+  expect(entries).not.toContain('ran');
 });
 
 // the gh stand-in answers only a call that carries all three opt-outs, and the case passes none,
@@ -219,5 +221,7 @@ test('it runs the release fetch with ghs telemetry and update check off', async 
     `["gh","release","download","${ctx.release}","-R","zgeoff/atc","-p","atc-gateway-linux-x64","-p","SHA256SUMS","-D","WORK"]\n`,
   );
 
-  expect(existsSync(join(ctx.tree, 'ran'))).toBeFalse();
+  const entries = await readdir(ctx.tree);
+
+  expect(entries).not.toContain('ran');
 });

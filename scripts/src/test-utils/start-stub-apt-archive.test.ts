@@ -1,6 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
@@ -66,7 +65,9 @@ test('it serves a file under its root and records the get with the host name', a
     '200 archive.ubuntu.com /ubuntu/dists/noble/Release\n',
   );
 
-  expect(existsSync(join(ctx.directory, 'unexpected'))).toBeFalse();
+  const entries = await readdir(ctx.directory);
+
+  expect(entries.toSorted()).toStrictEqual(['requests', 'root']);
 });
 
 test('it answers 404 for a path it does not hold', async () => {
@@ -144,5 +145,7 @@ test('it refuses another method and records it as unexpected', async () => {
     'POST /ubuntu/dists/noble/Release\n',
   );
 
-  expect(existsSync(join(ctx.directory, 'requests'))).toBeFalse();
+  const entries = await readdir(ctx.directory);
+
+  expect(entries.toSorted()).toStrictEqual(['root', 'unexpected']);
 });

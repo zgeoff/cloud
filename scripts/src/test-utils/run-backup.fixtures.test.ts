@@ -140,6 +140,7 @@ test('it runs the backup entrypoint with the arguments', async () => {
 
   await runBackupShell({
     ...ctx,
+    runCommand: runChecked,
     script: `restic init -q
 mkdir /tmp/a && echo a > /tmp/a/gateway.db
 (cd /tmp/a && restic backup -q --tag atc-gateway --host atc-gateway --time "2020-01-06 10:00:00" .)
@@ -212,7 +213,11 @@ test('it names the backup container after the case while it runs', async () => {
 test('it shares the state volume between run backup shell and run backup', async () => {
   const ctx = await setupTest();
 
-  await runBackupShell({ ...ctx, script: 'echo in state > /state/marker\n' });
+  await runBackupShell({
+    ...ctx,
+    script: 'echo in state > /state/marker\n',
+    runCommand: runChecked,
+  });
 
   const result = await runBackup(ctx.name, ctx.image, '--entrypoint', '/bin/cat', '/state/marker');
 
@@ -222,7 +227,11 @@ test('it shares the state volume between run backup shell and run backup', async
 test('it shares the repository volume between run backup shell and run backup', async () => {
   const ctx = await setupTest();
 
-  await runBackupShell({ ...ctx, script: 'echo in repo > /repo/marker\n' });
+  await runBackupShell({
+    ...ctx,
+    script: 'echo in repo > /repo/marker\n',
+    runCommand: runChecked,
+  });
 
   const result = await runBackup(ctx.name, ctx.image, '--entrypoint', '/bin/cat', '/repo/marker');
 

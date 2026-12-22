@@ -5,6 +5,7 @@ import { expect, test } from 'bun:test';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { run } from '@zgeoff/testing/process';
 import { z } from 'zod';
 import { createRunID } from './create-run-id.ts';
 import { readRequiredEnv } from './read-required-env.ts';
@@ -84,8 +85,13 @@ test('it mints a numbered token that expires an hour later for an installation',
 test('it fails closed on any other request and logs each request', async () => {
   const ctx = await setupTest();
   const answer = await ctx.callStub('GET', '/repos/acme/widgets');
-  const logs = await runChecked(['docker', 'logs', ctx.name]);
+  const logs = await run(['docker', 'logs', ctx.name]);
 
   expect(answer).toBe('500 {"message":"stub-github-token-api answers no other request"}');
-  expect(logs.stdout).toBe('listening\nGET /repos/acme/widgets 500\n');
+
+  expect(logs).toStrictEqual({
+    exitCode: 0,
+    stdout: 'listening\nGET /repos/acme/widgets 500\n',
+    stderr: '',
+  });
 });

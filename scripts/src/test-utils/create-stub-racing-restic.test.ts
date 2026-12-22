@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
 import { createStubRacingRestic } from './create-stub-racing-restic.ts';
@@ -53,7 +52,10 @@ test('it passes a failed race scripts status through and runs no restic', async 
   const result = await run([...ctx.command, 'restore', 'latest']);
 
   expect(result).toStrictEqual({ exitCode: 3, stdout: '', stderr: 'race failed\n' });
-  expect(existsSync(join(ctx.state, 'log'))).toBeFalse();
+
+  const stateFiles = await readdir(ctx.state);
+
+  expect(stateFiles).not.toContain('log');
 });
 
 test('it hands every other call to the real restic unchanged', async () => {
@@ -65,7 +67,12 @@ test('it hands every other call to the real restic unchanged', async () => {
   const result = await run([...ctx.command, 'snapshots', '--json']);
 
   expect(result).toStrictEqual({ exitCode: 0, stdout: 'snapshots --json\n', stderr: '' });
-  expect([existsSync(ctx.races), existsSync(join(ctx.state, 'log'))]).toStrictEqual([false, false]);
+
+  const stateFiles = await readdir(ctx.state);
+  const caseFiles = await readdir(dirname(ctx.races));
+
+  expect(stateFiles).toStrictEqual([]);
+  expect(caseFiles).not.toContain('races');
 });
 
 test('it passes the real restics exit code through', async () => {

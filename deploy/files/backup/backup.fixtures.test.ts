@@ -81,8 +81,9 @@ async function setupTest() {
         mode,
       ),
 
+    // a shell in the backup image, which fails the test when the script fails
     runShell: (shellScript: string, ...options: readonly string[]) =>
-      runBackupShell({ name, image, tree, script: shellScript, options }),
+      runBackupShell({ name, image, tree, script: shellScript, options, runCommand: runChecked }),
   };
 }
 
@@ -168,10 +169,11 @@ sqlite3 /tmp/copy.db 'SELECT id FROM uploads'
     ...ctx.scriptOptions,
   );
 
-  expect(result).toMatchObject({
+  expect(result).toStrictEqual({
     exitCode: 0,
     stdout: `wal before: present
 CCCCCCCCCCCCCCCCCCCCCC\n`,
+    stderr: expect.toBeString(),
   });
 });
 
@@ -183,7 +185,7 @@ test('it stops before restic without files db', async () => {
 
   const repository = await ctx.runShell('ls -A /repo\n');
 
-  expect(repository.stdout).toBe('');
+  expect(repository).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 });
 
 // The service wrote one upload after the backup's metadata copy, and left a WAL beside its
@@ -222,8 +224,9 @@ cat /state/files/AAAAAAAAAAAAAAAAAAAAAA
 sqlite3 /state/files.db 'SELECT id FROM uploads'
 `);
 
-  expect(state.stdout).toBe(
-    `/state:
+  expect(state).toStrictEqual({
+    exitCode: 0,
+    stdout: `/state:
 .files-backup.lock
 files
 files.db
@@ -232,7 +235,8 @@ files.db
 AAAAAAAAAAAAAAAAAAAAAA
 a screenshot
 AAAAAAAAAAAAAAAAAAAAAA\n`,
-  );
+    stderr: '',
+  });
 });
 
 // A snapshot whose metadata copy is not a database: the restore stops before it touches the state.
@@ -260,11 +264,13 @@ the restored files-backup.db failed the integrity check\n`,
 sqlite3 /state/files.db 'SELECT id FROM uploads'
 `);
 
-  expect(state.stdout).toBe(
-    `.files-backup.lock
+  expect(state).toStrictEqual({
+    exitCode: 0,
+    stdout: `.files-backup.lock
 files.db
 LIVELIVELIVELIVELIVELI\n`,
-  );
+    stderr: '',
+  });
 });
 
 // Another job holds the lock, as a manual job does beside the CronJob's run: the backup stops
@@ -331,11 +337,13 @@ cat /state/files/EEEEEEEEEEEEEEEEEEEEEE
 sqlite3 /state/files.db 'SELECT id FROM uploads'
 `);
 
-  expect(state.stdout).toBe(
-    `EEEEEEEEEEEEEEEEEEEEEE
+  expect(state).toStrictEqual({
+    exitCode: 0,
+    stdout: `EEEEEEEEEEEEEEEEEEEEEE
 the first upload
 EEEEEEEEEEEEEEEEEEEEEE\n`,
-  );
+    stderr: '',
+  });
 });
 
 // The state volume is a small tmpfs with too little room left for the snapshot's metadata copy: the
@@ -380,7 +388,7 @@ sqlite3 /state/files.db 'SELECT id FROM uploads'
     ...ctx.scriptOptions,
   );
 
-  expect(result).toMatchObject({
+  expect(result).toStrictEqual({
     exitCode: 0,
     stdout: `status 1
 cp: write error: No space left on device
@@ -394,6 +402,7 @@ filler
 /state/files:
 LIVELIVELIVELIVELIVELI
 LIVELIVELIVELIVELIVELI\n`,
+    stderr: expect.toBeString(),
   });
 });
 

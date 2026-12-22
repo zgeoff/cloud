@@ -28,7 +28,7 @@ async function setupTest() {
     'RESTIC_IMAGE',
   );
 
-  registerDockerCleanup({ containers: [name], volumes: [`${name}-data`] });
+  registerDockerCleanup({ containers: [name, `${name}-setup`], volumes: [`${name}-data`] });
 
   const agentHash = new Bun.CryptoHasher('sha256').update('agent-token-image-test').digest('hex');
   const ownerHash = new Bun.CryptoHasher('sha256').update('owner-token-image-test').digest('hex');
@@ -61,6 +61,8 @@ async function setupTest() {
     'docker',
     'run',
     '--rm',
+    '--name',
+    `${name}-setup`,
     '--user',
     '0',
     '--entrypoint',

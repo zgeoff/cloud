@@ -13,6 +13,9 @@ export interface BackupShell {
 
   // `docker run` options in pairs, after the defaults, so a later one replaces a default.
   readonly options?: readonly string[];
+
+  // What runs the command. A set-up call passes runChecked, so a failed shell fails the test.
+  readonly runCommand?: typeof run;
 }
 
 // A shell in the backup image as runBackup runs it, with <tree>/seed read-only at /seed. A later
@@ -28,7 +31,9 @@ export function runBackupShell(shell: BackupShell): Promise<RunResult> {
     });
   }
 
-  return run(
+  const runCommand = shell.runCommand ?? run;
+
+  return runCommand(
     [
       'docker',
       'run',

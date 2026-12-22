@@ -68,13 +68,13 @@ async function setupTest() {
 
     // runs a script in the backup shell, fails the test on a failed one, and returns its stdout
     runShell: async (shellScript: string) => {
-      const result = await runBackupShell({ name, image, tree, script: shellScript });
-
-      if (result.exitCode !== 0) {
-        throw new Error(
-          `the backup shell exited ${result.exitCode}:\n${result.stdout}${result.stderr}`,
-        );
-      }
+      const result = await runBackupShell({
+        name,
+        image,
+        tree,
+        script: shellScript,
+        runCommand: runChecked,
+      });
 
       return result.stdout;
     },

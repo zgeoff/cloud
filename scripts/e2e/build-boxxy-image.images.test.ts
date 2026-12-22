@@ -416,9 +416,10 @@ test("it carries git, and noslop and Codex at the agent image's pins", async () 
   );
 
   // Codex warns on stderr that its home is under /tmp, so the case leaves stderr be
-  expect(result).toMatchObject({
+  expect(result).toStrictEqual({
     exitCode: 0,
     stdout: `${manifest.dependencies['@noslop/cli']}\ncodex-cli ${codex}\n`,
+    stderr: expect.toBeString(),
   });
 });
 
@@ -427,11 +428,12 @@ test('it carries Claude Code on its PATH for noslop', async () => {
 
   const result = await ctx.runInImage('claude --version');
 
-  expect(result).toMatchObject({
+  expect(result).toStrictEqual({
     exitCode: 0,
     stdout: expect.toSatisfy((text: string) =>
       /^[0-9]+\.[0-9]+\.[0-9]+ \(Claude Code\)\n$/u.test(text),
     ),
+    stderr: expect.toBeString(),
   });
 });
 
@@ -440,10 +442,11 @@ test('it runs bwrap as its user', async () => {
 
   const result = await ctx.runInImage('id -u && bwrap --version');
 
-  expect(result).toMatchObject({
+  expect(result).toStrictEqual({
     exitCode: 0,
     stdout: expect.toSatisfy((text: string) =>
       /^65532\nbubblewrap [0-9]+\.[0-9]+\.[0-9]+\n$/u.test(text),
     ),
+    stderr: expect.toBeString(),
   });
 });

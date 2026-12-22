@@ -1,4 +1,4 @@
-import { lstatSync, lutimesSync, readdirSync } from 'node:fs';
+import { chmodSync, lstatSync, lutimesSync, readdirSync } from 'node:fs';
 import { appendFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -44,7 +44,7 @@ export async function createStubAptSuite(
     await mkdir(join(root, 'DEBIAN'), { recursive: true });
     await writeFile(join(root, 'DEBIAN/control'), control);
 
-    writeEpochTimes(root);
+    normalizeTree(root);
 
     await runChecked(
       ['dpkg-deb', '--root-owner-group', '-Zgzip', '--build', root, join(archive, deb)],
@@ -85,13 +85,20 @@ ${indexes.join('')}`,
   );
 }
 
-function writeEpochTimes(path: string): void {
-  if (lstatSync(path).isDirectory()) {
+// the .deb records each file's mode and time, so both are set and neither follows the caller's
+// umask or clock
+function normalizeTree(path: string): void {
+  const isDirectory = lstatSync(path).isDirectory();
+
+  if (isDirectory) {
     for (const entry of readdirSync(path)) {
-      writeEpochTimes(join(path, entry));
+      normalizeTree(join(path, entry));
     }
   }
 
+  const mode = isDirectory ? 0o755 : 0o644;
+
+  chmodSync(path, mode);
   lutimesSync(path, 0, 0);
 }
 

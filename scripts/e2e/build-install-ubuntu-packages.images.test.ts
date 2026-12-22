@@ -84,11 +84,8 @@ async function setupTest() {
 
   return {
     codename: release.stdout.trim(),
-    snapshot,
     live: join(tree, 'archive/ubuntu'),
     frozen: join(tree, 'archive/ubuntu/20260101T000000Z'),
-    repo,
-    tree,
     runInContainer,
     writeFaults: (line: string) => writeFile(join(tree, 'faults'), `${line}\n`),
 
@@ -131,6 +128,7 @@ async function setupTest() {
 
       return {
         exitCode: result.exitCode,
+        stdout: result.stdout,
         stderr: result.stderr.replaceAll(/^W: The repository .* is not signed\.\n/gmu, ''),
       };
     },
@@ -152,7 +150,7 @@ test('it installs a pin that the live archive replaced as the snapshot holds it'
 
   const result = await ctx.runStep('cloud-stub=1.0-1');
 
-  expect(result).toStrictEqual({ exitCode: 0, stderr: '' });
+  expect(result).toStrictEqual({ exitCode: 0, stdout: expect.toBeString(), stderr: '' });
 
   const installed = await ctx.runInContainer('dpkg-query', '-W', 'cloud-stub');
   const requests = await ctx.runInContainer('grep', ' /ubuntu/[^d]*pool/', '/run/stub/requests');
@@ -190,7 +188,7 @@ test('it resolves an unpinned dependency as the snapshot holds it when the live 
 
   const result = await ctx.runStep('cloud-stub=1.0-1');
 
-  expect(result).toStrictEqual({ exitCode: 0, stderr: '' });
+  expect(result).toStrictEqual({ exitCode: 0, stdout: expect.toBeString(), stderr: '' });
 
   const installed = await ctx.runInContainer('dpkg-query', '-W', 'cloud-stub', 'cloud-stub-lib');
 
@@ -212,7 +210,7 @@ test('it fetches a file from the live archive first', async () => {
 
   const result = await ctx.runStep('cloud-stub=1.0-1');
 
-  expect(result).toStrictEqual({ exitCode: 0, stderr: '' });
+  expect(result).toStrictEqual({ exitCode: 0, stdout: expect.toBeString(), stderr: '' });
 
   const requests = await ctx.runInContainer('grep', ' /ubuntu/[^d]*pool/', '/run/stub/requests');
 
@@ -237,7 +235,7 @@ test('it fetches a file from the snapshot when the live archive fails to serve i
 
   const result = await ctx.runStep('cloud-stub=1.0-1');
 
-  expect(result).toStrictEqual({ exitCode: 0, stderr: '' });
+  expect(result).toStrictEqual({ exitCode: 0, stdout: expect.toBeString(), stderr: '' });
 
   const installed = await ctx.runInContainer('dpkg-query', '-W', 'cloud-stub');
   const requests = await ctx.runInContainer('grep', ' /ubuntu/[^d]*pool/', '/run/stub/requests');
@@ -273,6 +271,7 @@ E: Some index files failed to download. They have been ignored, or old ones used
 
   expect(result).toStrictEqual({
     exitCode: 0,
+    stdout: expect.toBeString(),
     stderr: `${failure}install-ubuntu-packages: apt-get update exited 100, again in 10s
 ${failure}install-ubuntu-packages: apt-get update exited 100, again in 20s
 `,
@@ -317,6 +316,7 @@ test('it fetches a file again after a wait when the snapshot fails to serve it a
 
   expect(result).toStrictEqual({
     exitCode: 0,
+    stdout: expect.toBeString(),
     stderr: `E: Failed to fetch http://snapshot.ubuntu.com${deb}  503  Service Unavailable [IP: 127.0.0.1 80]
 E: Some files failed to download
 install-ubuntu-packages: apt-get install exited 100, again in 10s
@@ -356,6 +356,7 @@ E: Some index files failed to download. They have been ignored, or old ones used
 
   expect(result).toStrictEqual({
     exitCode: 100,
+    stdout: expect.toBeString(),
     stderr: `${[10, 20, 40, 80]
       .map(
         (pause) =>
@@ -396,7 +397,7 @@ test('it leaves the image s own apt sources and no pin', async () => {
 
   const result = await ctx.runStep('cloud-stub=1.0-1');
 
-  expect(result).toStrictEqual({ exitCode: 0, stderr: '' });
+  expect(result).toStrictEqual({ exitCode: 0, stdout: expect.toBeString(), stderr: '' });
 
   const after = await ctx.runInContainer(
     'sh',
@@ -408,17 +409,17 @@ test('it leaves the image s own apt sources and no pin', async () => {
 });
 
 test('it refuses a call without a package', async () => {
-  const ctx = await setupTest();
+  const tree = createTempDir('install-ubuntu-packages-').path;
 
   const result = await run([
     'env',
     '-i',
     'PATH=/usr/bin:/bin',
-    `HOME=${ctx.tree}`,
-    `TMPDIR=${ctx.tree}`,
+    `HOME=${tree}`,
+    `TMPDIR=${tree}`,
     'sh',
-    join(ctx.repo, 'images/agent/sbin/install-ubuntu-packages'),
-    ctx.snapshot,
+    join(import.meta.dir, '../../images/agent/sbin/install-ubuntu-packages'),
+    'http://snapshot.ubuntu.com/ubuntu/20260101T000000Z/',
   ]);
 
   expect(result).toStrictEqual({

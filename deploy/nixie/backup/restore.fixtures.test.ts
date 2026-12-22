@@ -123,8 +123,9 @@ async function setupTest() {
   };
 
   // one run of the CronJob's pod, the staging init container then the job, with the pod's user,
-  // security settings and mounts, and the two local repos in place of R2
-  const runJob = async () => {
+  // security settings and mounts, and the two local repos in place of R2. A set-up run passes
+  // runChecked, so a failed job fails the test.
+  const runJob = async (runCommand = run) => {
     await runChecked([
       'docker',
       'run',
@@ -144,7 +145,7 @@ async function setupTest() {
       '/state/backup',
     ]);
 
-    return run([
+    return runCommand([
       'docker',
       'run',
       '--rm',
@@ -326,7 +327,7 @@ test('it keeps the newest sets key snapshot alone and every data snapshot', asyn
   const ctx = await setupTest();
 
   await ctx.writeSets('1:scheduled');
-  await ctx.runJob();
+  await ctx.runJob(runChecked);
   await ctx.writeSets('2:forget');
 
   const result = await ctx.runJob();
@@ -394,9 +395,9 @@ test('it restores keys db and the nixie db of the same set from the two repos', 
   const ctx = await setupTest();
 
   await ctx.writeSets('1:scheduled');
-  await ctx.runJob();
+  await ctx.runJob(runChecked);
   await ctx.writeSets('2:forget');
-  await ctx.runJob();
+  await ctx.runJob(runChecked);
 
   await ctx.runShell(`echo 'nixie.db of set 3' | RESTIC_REPOSITORY=/repos/data RESTIC_PASSWORD=data-fixture-only \\
   restic backup -q --host nixie --tag set-3 --tag kind-scheduled --stdin --stdin-filename nixie.db
@@ -444,7 +445,7 @@ done
 
   const result = await ctx.runRestore('restore');
 
-  expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+  expect(result).toStrictEqual({ exitCode: 0, stdout: expect.toBeString(), stderr: '' });
 
   const copy = await ctx.runShell('cat /tmp/nixie-backup/nixie.db /tmp/nixie-backup/keys.db\n');
 
@@ -459,7 +460,7 @@ test('it reads a backup set only from a snapshots tags', async () => {
   const ctx = await setupTest();
 
   await ctx.writeSets('1:scheduled');
-  await ctx.runJob();
+  await ctx.runJob(runChecked);
 
   await ctx.runShell(`echo 'a note' | RESTIC_REPOSITORY=/repos/keys RESTIC_PASSWORD=key-fixture-only \\
   restic backup -q --host set-99 --stdin --stdin-filename set-99
@@ -467,7 +468,7 @@ test('it reads a backup set only from a snapshots tags', async () => {
 
   const result = await ctx.runRestore('restore');
 
-  expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+  expect(result).toStrictEqual({ exitCode: 0, stdout: expect.toBeString(), stderr: '' });
 
   const copy = await ctx.runShell('cat /tmp/nixie-backup/nixie.db /tmp/nixie-backup/keys.db\n');
 
@@ -484,9 +485,9 @@ test('it restores the newer set when a backup run removes the picked key snapsho
   const race = join(ctx.tree, 'race.sh');
 
   await ctx.writeSets('1:scheduled');
-  await ctx.runJob();
+  await ctx.runJob(runChecked);
   await ctx.writeSets('2:scheduled');
-  await ctx.runJob();
+  await ctx.runJob(runChecked);
 
   await mkdir(bin);
 
@@ -523,8 +524,9 @@ keys forget -q --keep-last 1 --prune > /dev/null
     `${race}:/opt/race/race.sh:ro`,
   );
 
-  expect(result).toMatchObject({
+  expect(result).toStrictEqual({
     exitCode: 0,
+    stdout: expect.toBeString(),
     stderr: `Fatal: failed to find snapshot: snapshot filter (Paths:[] Tags:[[set-2, publish-2]] Hosts:[]): no snapshot found\n`,
   });
 
@@ -541,9 +543,9 @@ test('it restores the nixie db that SNAPSHOT names beside the newest keys db', a
   const ctx = await setupTest();
 
   await ctx.writeSets('1:scheduled');
-  await ctx.runJob();
+  await ctx.runJob(runChecked);
   await ctx.writeSets('2:scheduled');
-  await ctx.runJob();
+  await ctx.runJob(runChecked);
 
   const olderReceipt = await ctx.readReceiptText(1);
 
@@ -551,7 +553,7 @@ test('it restores the nixie db that SNAPSHOT names beside the newest keys db', a
 
   const result = await ctx.runRestore('restore', '-e', `SNAPSHOT=${older}`);
 
-  expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+  expect(result).toStrictEqual({ exitCode: 0, stdout: expect.toBeString(), stderr: '' });
 
   const copy = await ctx.runShell('cat /tmp/nixie-backup/nixie.db /tmp/nixie-backup/keys.db\n');
 
@@ -567,7 +569,7 @@ test('it restores a SNAPSHOT of an earlier publish whose set is higher', async (
   const ctx = await setupTest();
 
   await ctx.writeSets('5:scheduled');
-  await ctx.runJob();
+  await ctx.runJob(runChecked);
 
   const earlierReceipt = await ctx.readReceiptText(5);
 
@@ -575,11 +577,11 @@ test('it restores a SNAPSHOT of an earlier publish whose set is higher', async (
 
   await ctx.runShell('rm -r /state/backup/000000000005\n');
   await ctx.writeSets('2:scheduled');
-  await ctx.runJob();
+  await ctx.runJob(runChecked);
 
   const result = await ctx.runRestore('restore', '-e', `SNAPSHOT=${earlier}`);
 
-  expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+  expect(result).toStrictEqual({ exitCode: 0, stdout: expect.toBeString(), stderr: '' });
 
   const copy = await ctx.runShell('cat /tmp/nixie-backup/nixie.db /tmp/nixie-backup/keys.db\n');
 
@@ -592,7 +594,7 @@ test('it refuses a SNAPSHOT whose set is newer than the key repos', async () => 
   const ctx = await setupTest();
 
   await ctx.writeSets('1:scheduled');
-  await ctx.runJob();
+  await ctx.runJob(runChecked);
 
   const listing =
     await ctx.runShell(`echo 'nixie.db of set 2' | RESTIC_REPOSITORY=/repos/data RESTIC_PASSWORD=data-fixture-only \\
@@ -621,7 +623,7 @@ test('it refuses a SNAPSHOT that holds no backup set', async () => {
   const ctx = await setupTest();
 
   await ctx.writeSets('1:scheduled');
-  await ctx.runJob();
+  await ctx.runJob(runChecked);
 
   const listing =
     await ctx.runShell(`mkdir /tmp/old && echo old > /tmp/old/nixie.db && echo old > /tmp/old/keys.db
@@ -649,7 +651,7 @@ test('it refuses a restore into a copy directory that is not empty', async () =>
   const ctx = await setupTest();
 
   await ctx.writeSets('1:scheduled');
-  await ctx.runJob();
+  await ctx.runJob(runChecked);
   await ctx.runShell("echo 'already here' > /tmp/nixie-backup/nixie.db\n");
 
   const result = await ctx.runRestore('restore');
@@ -691,7 +693,7 @@ test('it lists both repos in ls mode', async () => {
   const ctx = await setupTest();
 
   await ctx.writeSets('1:forget');
-  await ctx.runJob();
+  await ctx.runJob(runChecked);
 
   const result = await ctx.runRestore('ls');
 

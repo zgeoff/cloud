@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -30,14 +29,12 @@ test.skipIf(skipsWithoutDpkg)(
       'cloud-stub-lib=2.0-1',
     );
 
-    const stubDeb = await readFile(join(archive, 'pool/main/cloud-stub_1.0-1_all.deb'));
-    const libDeb = await readFile(join(archive, 'pool/main/cloud-stub-lib_2.0-1_all.deb'));
-
     const index = await readFile(
       join(archive, 'dists/noble-updates/main/binary-amd64/Packages'),
       'utf8',
     );
 
+    // each size and hash is that of the .deb, read once with stat and sha256sum
     expect(index).toBe(`Package: cloud-stub
 Version: 1.0-1
 Architecture: all
@@ -45,8 +42,8 @@ Maintainer: stub <stub@example.invalid>
 Depends: cloud-stub-lib
 Description: stub package
 Filename: pool/main/cloud-stub_1.0-1_all.deb
-Size: ${stubDeb.byteLength}
-SHA256: ${new Bun.CryptoHasher('sha256').update(stubDeb).digest('hex')}
+Size: 520
+SHA256: 19a7ccc04c4aab22904042cfafe06302884f7af9ef7d78e8380c4634dd89b483
 
 Package: cloud-stub-lib
 Version: 2.0-1
@@ -54,8 +51,8 @@ Architecture: all
 Maintainer: stub <stub@example.invalid>
 Description: stub package
 Filename: pool/main/cloud-stub-lib_2.0-1_all.deb
-Size: ${libDeb.byteLength}
-SHA256: ${new Bun.CryptoHasher('sha256').update(libDeb).digest('hex')}
+Size: 512
+SHA256: 34c3692669ed6db762484a311e7c87fc7734fd8932818c45368e0dfc1d868e47
 
 `);
   },
@@ -102,8 +99,6 @@ test.skipIf(skipsWithoutDpkg)(
 
     await createStubAptSuite(join(ctx.directory, 'archive'), 'noble-security', 'cloud-stub=1.0-1');
 
-    const main = await readFile(join(dists, 'main/binary-amd64/Packages'));
-    const info = await stat(join(dists, 'main/binary-amd64/Packages'));
     const release = await readFile(join(dists, 'Release'), 'utf8');
 
     expect(release).toBe(`Origin: Ubuntu
@@ -113,16 +108,21 @@ Date: Thu, 01 Jan 2026 00:00:00 UTC
 Architectures: amd64
 Components: main universe restricted multiverse
 SHA256:
- ${new Bun.CryptoHasher('sha256').update(main).digest('hex')} ${info.size} main/binary-amd64/Packages
+ eb6bdf2147aaba4e3d62e730574501320e2a5b9e20678f7fd086cf9ea68c9a29 248 main/binary-amd64/Packages
  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 0 universe/binary-amd64/Packages
  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 0 restricted/binary-amd64/Packages
  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 0 multiverse/binary-amd64/Packages
 `);
 
-    expect([
-      existsSync(join(dists, 'InRelease')),
-      existsSync(join(dists, 'Release.gpg')),
-    ]).toStrictEqual([false, false]);
+    const entries = await readdir(dists);
+
+    expect(entries.toSorted()).toStrictEqual([
+      'Release',
+      'main',
+      'multiverse',
+      'restricted',
+      'universe',
+    ]);
   },
 );
 
