@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { updateEnv } from '@zgeoff/testing';
-import { createStubBin } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubLoopbackSsh } from './create-stub-loopback-ssh.ts';
 import { runBashScript } from './run-bash-script.ts';
@@ -19,7 +19,7 @@ async function setupTest() {
 test('it hands a loopback call to the real ssh, which refuses a dead port with exit 255', async () => {
   const ctx = await setupTest();
 
-  const ssh = createStubLoopbackSsh(ctx.stubDirectory);
+  createStubLoopbackSsh(ctx.stubDirectory);
 
   const result = await runBashScript({
     ...ctx,
@@ -34,14 +34,17 @@ test('it hands a loopback call to the real ssh, which refuses a dead port with e
     stderr: 'ssh: connect to host 127.0.0.1 port 1: Connection refused\r\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'ssh://root@127.0.0.1:1', 'true'],
-  ]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'ssh://root@127.0.0.1:1', 'true']]);
 });
 
-// the .invalid names never resolve, so a broken guard reaches no host
+// 127.0.0.2 is loopback too, so a broken guard only reaches a dead local port
 test.each([
-  { call: 'to another destination', args: ['-o', 'BatchMode=yes', 'root@host.invalid', 'true'] },
+  {
+    call: 'to another destination',
+    args: ['-o', 'BatchMode=yes', 'ssh://root@127.0.0.2:1', 'true'],
+  },
   {
     call: 'with an option after the destination',
     args: ['-o', 'BatchMode=yes', 'ssh://root@127.0.0.1:1', '-v'],

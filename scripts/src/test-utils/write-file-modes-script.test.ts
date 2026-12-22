@@ -21,19 +21,18 @@ async function setupTest() {
   };
 }
 
-test.skipIf(process.getuid?.() === 0 && !Bun.which('setpriv') && !process.env['CI'])(
-  'it runs a command whose path holds an apostrophe, with its arguments',
-  async () => {
-    const ctx = await setupTest();
+test.skipIf(
+  process.getuid?.() === 0 && Bun.which('setpriv') === null && process.env['CI'] === undefined,
+)('it runs a command whose path holds an apostrophe, with its arguments', async () => {
+  const ctx = await setupTest();
 
-    await writeFile(ctx.command, 'printf "%s\\n" "$@"\n');
+  await writeFile(ctx.command, 'printf "%s\\n" "$@"\n');
 
-    const commands = await writeFileModesScript(ctx.script, ctx.command);
-    const result = await runBashScript({ ...ctx, args: ['two words', 'one'], commands, env: {} });
+  const commands = await writeFileModesScript(ctx.script, ctx.command);
+  const result = await runBashScript({ ...ctx, args: ['two words', 'one'], commands, env: {} });
 
-    expect(result).toStrictEqual({ exitCode: 0, stdout: 'two words\none\n', stderr: '' });
-  },
-);
+  expect(result).toStrictEqual({ exitCode: 0, stdout: 'two words\none\n', stderr: '' });
+});
 
 test.each([
   { user: 'root', uid: 0, commands: ['id', 'setpriv'] },

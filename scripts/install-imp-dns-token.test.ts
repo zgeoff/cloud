@@ -404,7 +404,9 @@ test('it stops with op exit 1 and changes nothing when the token item is missing
   expect(readdirSync(ctx.secrets)).toStrictEqual(['imp-host.env']);
 });
 
-test.skipIf(process.getuid?.() === 0 && !Bun.which('setpriv') && !process.env['CI'])(
+test.skipIf(
+  process.getuid?.() === 0 && Bun.which('setpriv') === null && process.env['CI'] === undefined,
+)(
   'it fails with exit 1 and leaves both files when the host may not write the secrets directory',
   async () => {
     const ctx = await setupTest();

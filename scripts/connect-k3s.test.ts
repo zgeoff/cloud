@@ -419,130 +419,128 @@ test('it fails with op exit 1 and keeps the stored kubeconfig when the edit is r
   expect(dotenv).toBe('ONIDEL_API_KEY=op://cloud/onidel/credential\n');
 });
 
-test.skipIf(process.getuid?.() === 0 && !Bun.which('setpriv') && !process.env['CI'])(
-  'it fails with exit 1 after storing when it may not append to env',
-  async () => {
-    const ctx = await setupTest();
+test.skipIf(
+  process.getuid?.() === 0 && Bun.which('setpriv') === null && process.env['CI'] === undefined,
+)('it fails with exit 1 after storing when it may not append to env', async () => {
+  const ctx = await setupTest();
 
-    createStubBin(ctx.stubDirectory, 'ssh', {
-      answers: [{ args: [], stdout: '    server: https://127.0.0.1:6443\n' }],
-    });
+  createStubBin(ctx.stubDirectory, 'ssh', {
+    answers: [{ args: [], stdout: '    server: https://127.0.0.1:6443\n' }],
+  });
 
-    createStubKubeconfigOp(ctx.stubDirectory, ctx);
+  createStubKubeconfigOp(ctx.stubDirectory, ctx);
 
-    await writeFile(ctx.dotenv, 'ONIDEL_API_KEY=op://cloud/onidel/credential\n');
-    await chmod(ctx.dotenv, 0o444);
+  await writeFile(ctx.dotenv, 'ONIDEL_API_KEY=op://cloud/onidel/credential\n');
+  await chmod(ctx.dotenv, 0o444);
 
-    const result = await runBashScript({
-      ...ctx,
-      args: [],
-      script: ctx.modeBound,
-      commands: [...ctx.commands, ...ctx.modeBoundCommands],
-    });
+  const result = await runBashScript({
+    ...ctx,
+    args: [],
+    script: ctx.modeBound,
+    commands: [...ctx.commands, ...ctx.modeBoundCommands],
+  });
 
-    expect(result).toStrictEqual({
-      exitCode: 1,
-      stdout: '',
-      stderr: 'scripts/connect-k3s.sh: line 23: .env: Permission denied\n',
-    });
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: 'scripts/connect-k3s.sh: line 23: .env: Permission denied\n',
+  });
 
-    expect(
-      readStubCalls(ctx.stubDirectory).map((call) => ({ name: call.name, argv: call.argv })),
-    ).toStrictEqual([
-      { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
-      { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
-      {
-        name: 'op',
-        argv: [
-          'document',
-          'create',
-          '--vault',
-          'cloud-deploy',
-          '--title',
-          'k3s-kubeconfig',
-          '--file-name',
-          'kubeconfig.yaml',
-          '-',
-        ],
-      },
-    ]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => ({ name: call.name, argv: call.argv })),
+  ).toStrictEqual([
+    { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
+    { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
+    {
+      name: 'op',
+      argv: [
+        'document',
+        'create',
+        '--vault',
+        'cloud-deploy',
+        '--title',
+        'k3s-kubeconfig',
+        '--file-name',
+        'kubeconfig.yaml',
+        '-',
+      ],
+    },
+  ]);
 
-    const document = await Bun.file(ctx.document).text();
+  const document = await Bun.file(ctx.document).text();
 
-    expect(document).toBe('    server: https://geoffcloud:6443\n');
+  expect(document).toBe('    server: https://geoffcloud:6443\n');
 
-    const dotenv = await Bun.file(ctx.dotenv).text();
+  const dotenv = await Bun.file(ctx.dotenv).text();
 
-    expect(dotenv).toBe('ONIDEL_API_KEY=op://cloud/onidel/credential\n');
-  },
-);
+  expect(dotenv).toBe('ONIDEL_API_KEY=op://cloud/onidel/credential\n');
+});
 
-test.skipIf(process.getuid?.() === 0 && !Bun.which('setpriv') && !process.env['CI'])(
-  'it completes env on a second run after a failed env write',
-  async () => {
-    const ctx = await setupTest();
+test.skipIf(
+  process.getuid?.() === 0 && Bun.which('setpriv') === null && process.env['CI'] === undefined,
+)('it completes env on a second run after a failed env write', async () => {
+  const ctx = await setupTest();
 
-    createStubBin(ctx.stubDirectory, 'ssh', {
-      answers: [{ args: [], stdout: '    server: https://127.0.0.1:6443\n' }],
-    });
+  createStubBin(ctx.stubDirectory, 'ssh', {
+    answers: [{ args: [], stdout: '    server: https://127.0.0.1:6443\n' }],
+  });
 
-    createStubKubeconfigOp(ctx.stubDirectory, ctx);
+  createStubKubeconfigOp(ctx.stubDirectory, ctx);
 
-    await writeFile(ctx.dotenv, 'ONIDEL_API_KEY=op://cloud/onidel/credential\n');
-    await chmod(ctx.dotenv, 0o444);
+  await writeFile(ctx.dotenv, 'ONIDEL_API_KEY=op://cloud/onidel/credential\n');
+  await chmod(ctx.dotenv, 0o444);
 
-    const first = await runBashScript({
-      ...ctx,
-      args: [],
-      script: ctx.modeBound,
-      commands: [...ctx.commands, ...ctx.modeBoundCommands],
-    });
+  const first = await runBashScript({
+    ...ctx,
+    args: [],
+    script: ctx.modeBound,
+    commands: [...ctx.commands, ...ctx.modeBoundCommands],
+  });
 
-    const firstCalls = readStubCalls(ctx.stubDirectory).length;
+  const firstCalls = readStubCalls(ctx.stubDirectory).length;
 
-    // the arrangement: the first run stored the kubeconfig and failed on .env
-    expect(first.stderr).toBe('scripts/connect-k3s.sh: line 23: .env: Permission denied\n');
+  // the arrangement: the first run stored the kubeconfig and failed on .env
+  expect(first.stderr).toBe('scripts/connect-k3s.sh: line 23: .env: Permission denied\n');
 
-    await chmod(ctx.dotenv, 0o644);
+  await chmod(ctx.dotenv, 0o644);
 
-    const result = await runBashScript({ ...ctx, args: [] });
+  const result = await runBashScript({ ...ctx, args: [] });
 
-    expect(result).toStrictEqual({
-      exitCode: 0,
-      stdout: 'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes\n',
-      stderr: '',
-    });
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: 'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes\n',
+    stderr: '',
+  });
 
-    expect(
-      readStubCalls(ctx.stubDirectory)
-        .slice(firstCalls)
-        .map((call) => ({ name: call.name, argv: call.argv })),
-    ).toStrictEqual([
-      { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
-      { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
-      {
-        name: 'op',
-        argv: [
-          'document',
-          'edit',
-          'k3s-kubeconfig',
-          '--vault',
-          'cloud-deploy',
-          '--file-name',
-          'kubeconfig.yaml',
-          '-',
-        ],
-      },
-    ]);
+  expect(
+    readStubCalls(ctx.stubDirectory)
+      .slice(firstCalls)
+      .map((call) => ({ name: call.name, argv: call.argv })),
+  ).toStrictEqual([
+    { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
+    { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
+    {
+      name: 'op',
+      argv: [
+        'document',
+        'edit',
+        'k3s-kubeconfig',
+        '--vault',
+        'cloud-deploy',
+        '--file-name',
+        'kubeconfig.yaml',
+        '-',
+      ],
+    },
+  ]);
 
-    const document = await Bun.file(ctx.document).text();
+  const document = await Bun.file(ctx.document).text();
 
-    expect(document).toBe('    server: https://geoffcloud:6443\n');
+  expect(document).toBe('    server: https://geoffcloud:6443\n');
 
-    const dotenv = await Bun.file(ctx.dotenv).text();
+  const dotenv = await Bun.file(ctx.dotenv).text();
 
-    expect(dotenv).toBe(
-      'ONIDEL_API_KEY=op://cloud/onidel/credential\n\n# k3s API over the tailnet (#6)\nK3S_KUBECONFIG=op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml\n',
-    );
-  },
-);
+  expect(dotenv).toBe(
+    'ONIDEL_API_KEY=op://cloud/onidel/credential\n\n# k3s API over the tailnet (#6)\nK3S_KUBECONFIG=op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml\n',
+  );
+});
