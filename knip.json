@@ -32,7 +32,6 @@
       "entry": [
         "scripts/build-agent-image.ts",
         "scripts/promote-agent-image.ts",
-        "scripts/nixie-api/nixie-api-check-calls.ts",
         "scripts/src/test-utils/run-stub-kubectl-proxy.ts"
       ],
       "project": ["scripts/**/*.ts", "scripts/e2e/**/*.ts", "images/**/*.ts"]
