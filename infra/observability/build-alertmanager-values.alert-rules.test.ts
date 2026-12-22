@@ -239,5 +239,5 @@ test('it cuts the title of an alert with a long name and namespace within discor
     stderr: '',
   });
 
-  expect([...result.stdout]).toHaveLength(228);
+  expect(result.stdout).toHaveLength(228);
 });
