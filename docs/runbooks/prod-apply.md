@@ -22,9 +22,10 @@ before moving `deployed/prod`. See
 
    Expect a refreshed plan for the branch against production.
 
-2. A replacement or deletion can interrupt service or remove data, and the release applies it with
-   no hold. Check each one and resolve every unexpected operation before merging. If the plan
-   changes the Tailscale policy, have the owner review the full diff because Pulumi replaces the
+2. A replacement or deletion can interrupt service or remove data, and the release does not hold one
+   for review. Replacing the protected VM fails the apply. Check each replacement and deletion, and
+   resolve every unexpected operation before merging. If the plan changes the Tailscale policy, the
+   release holds the apply, so have the owner review the full diff, because Pulumi replaces the
    whole policy. Expect a plan that matches the intended change.
 3. After the merge, [read the push run](#read-a-run). Expect a release outcome for a revision that
    includes your change.
