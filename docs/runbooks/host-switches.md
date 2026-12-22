@@ -89,8 +89,15 @@ the system the host already runs, so `deployed/host` and the host's record stay 
 3. The reboot ends every process on the host. Check that `/nix/var/nix/profiles/system` and
    `/run/current-system` name the same path, then run `bun run ops:host -- 'systemctl reboot'`. Open
    the Onidel console if SSH doesn't return.
-4. Wait until `bash scripts/check-nixie-ready.sh root@geoffcloud` passes, because the switch rolls
-   back from a short pool only when the checks passed before it.
+4. Run the switch's three checks until each passes. The switch rolls back from a short pool only
+   when all three passed before it, so stop here if one keeps failing.
+
+   ```bash
+   bash scripts/check-nixie-ready.sh root@geoffcloud &&
+     bash scripts/check-impd-artifacts.sh root@geoffcloud &&
+     bash scripts/check-hugetlb-pool.sh root@geoffcloud
+   ```
+
 5. Count the free blocks of 2 MiB:
 
    ```bash

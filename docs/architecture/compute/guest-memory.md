@@ -36,6 +36,10 @@ guest on ordinary pages can use its share of the whole budget while leaving the 
 When you reserve memory for sandboxes that use the pool, keep `IMP_PRIORITY_ORDINARY_RAM_MIB` at
 zero so an elastic guest that finds the pool full can use the ordinary-page budget.
 
+The build of a boot template counts as a non-priority guest of the same size, so it can't take the
+priority share. If the build doesn't fit, the daemon skips it and boots the guest without a
+template.
+
 When admitting a non-priority guest, the daemon never puts priority guests to sleep to make room. If
 measured use exceeds the budget, it can put idle priority guests to sleep to bring usage back down.
 
@@ -49,12 +53,13 @@ those decisions and accounts for live reservations when checking measured use.
 
 For a guest that uses the pool, the daemon checks whether enough pages remain after accounting for
 pending launches and pages that running guests can still access. A fixed guest counts its full size,
-and an elastic guest counts its boot memory plus what it has added. To admit a non-priority guest or
-let one grow, the daemon must leave the unused priority share free. Firecracker maps pool pages
-without reserving them, and the kernel supplies pages only from the pool, so Firecracker can exit
-with `SIGBUS` if the pool runs out. Keep the pool check ahead of attempts to free RAM. If the pool
-is short, the daemon refuses a wake or a growth step without putting guests to sleep, and the guest
-that asked keeps its memory.
+and an elastic guest counts its boot memory plus what it has added or been promised. To admit a
+non-priority guest or let one grow, the daemon must leave the unused priority share free.
+Firecracker maps pool pages without reserving them, and the kernel supplies pages only from the
+pool, so Firecracker can exit with `SIGBUS` if the pool runs out. Keep the pool check ahead of
+attempts to free RAM. If the pool is short, the daemon refuses a wake or a growth step without
+putting guests to sleep, and the guest that asked keeps its memory. Before it refuses growth, it
+takes spare pool memory back from idle elastic guests.
 
 When the daemon wakes a guest, it chooses the page type from the snapshot. Before launching a
 pool-backed boot or wake, the daemon requires read and write access to `/dev/userfaultfd` for the

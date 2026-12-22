@@ -139,5 +139,5 @@ case "$mode" in
       "the pool" >&2
     exit 1
     ;;
-  stop) echo "== stopped ${#order[@]} imps; each keeps its disk and boots cold on the pool at its next use" ;;
+  stop) echo "== stopped ${#order[@]} imps; each keeps its disk and boots cold at its next use, on the pool if it has room" ;;
 esac
