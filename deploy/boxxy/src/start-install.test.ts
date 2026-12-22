@@ -300,12 +300,10 @@ test('it refuses to start when GitHub mints the read App no token, and leaves th
 test('it cancels the refresh of the read token when the start fails after the mint', async () => {
   const ctx = await setupTest();
 
-  const failure = await ctx.startInstall(buildMockInstallEnv('/dev/null')).then(
-    () => undefined,
-    (error: unknown) => error,
-  );
+  await expect(ctx.startInstall(buildMockInstallEnv('/dev/null'))).rejects.toMatchObject({
+    code: 'ENOTDIR',
+  });
 
-  expect(failure).toMatchObject({ code: 'ENOTDIR' });
   expect(ctx.countPendingRefreshes()).toBe(0);
 });
 
@@ -541,12 +539,9 @@ test('it stops the public door with the server', async () => {
 
   await started.stop();
 
-  const reached = await fetch(`${started.doorURL}/.well-known/oauth-authorization-server`).then(
-    () => true,
-    () => false,
-  );
-
-  expect(reached).toBe(false);
+  await expect(
+    fetch(`${started.doorURL}/.well-known/oauth-authorization-server`),
+  ).rejects.toMatchObject({ code: 'ECONNREFUSED' });
 });
 
 test('it starts with no door when neither door variable is set', async () => {
