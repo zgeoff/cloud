@@ -102,3 +102,19 @@ test('it refuses and records a call that names a URL on its command line', async
     ['https://example.invalid/hook'],
   ]);
 });
+
+test('it refuses a call whose arguments join to the same text but split elsewhere', async () => {
+  const ctx = setupTest();
+
+  createStubLoopbackCurl(ctx.stubDirectory);
+
+  // real curl would read application/json as a second URL
+  await writeFile(
+    ctx.script,
+    `curl -fsS --config <(echo 'url = "http://127.0.0.1:1/hook"') '-H Content-Type:' application/json --data @-\n`,
+  );
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toHaveProperty('exitCode', 97);
+});

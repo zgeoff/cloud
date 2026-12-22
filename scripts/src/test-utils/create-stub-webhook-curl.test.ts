@@ -82,3 +82,18 @@ test('it refuses a call that no alert script makes, and logs it', async () => {
     ['refused', '--cloud-review-invalid-option'],
   ]);
 });
+
+test('it refuses a call whose arguments join to the same text but split elsewhere', async () => {
+  const ctx = await setupTest();
+
+  createStubWebhookCurl(ctx.stubDirectory);
+
+  await writeFile(
+    ctx.script,
+    `curl -fsS --config <(echo 'url = "https://x"') '-H Content-Type:' application/json --data @-\n`,
+  );
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toHaveProperty('exitCode', 97);
+});

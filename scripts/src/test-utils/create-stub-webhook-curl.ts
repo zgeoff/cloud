@@ -38,8 +38,7 @@ export function createStubWebhookCurl(
     [
       '#!/bin/bash',
       'args=("$@")',
-      `shape='-fsS --config -H Content-Type: application/json --data @-'`,
-      'if [ "$#" = 7 ] && [ "$1 $2 $4 $5 $6 $7" = "$shape" ]; then',
+      'if [ "$#" = 7 ] && [ "$1" = -fsS ] && [ "$2" = --config ] && [ "$4" = -H ] && [ "$5" = "Content-Type: application/json" ] && [ "$6" = --data ] && [ "$7" = @- ]; then',
       '  url="$(/bin/cat "$3")"',
       '  args[2]="$url"',
       String.raw`  [[ "$url" =~ ^url\ =\ \"https://[^\"]*\"$ ]] || args=(refused "$@")`,

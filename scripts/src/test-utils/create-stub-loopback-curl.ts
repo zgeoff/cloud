@@ -17,8 +17,7 @@ export function createStubLoopbackCurl(directory: string): StubBin {
   const script = [
     '#!/bin/bash',
     'refuse() { echo "unexpected: curl $*" >&2; exit 97; }',
-    `shape='-fsS --config -H Content-Type: application/json --data @-'`,
-    '[ "$#" = 7 ] && [ "$1 $2 $4 $5 $6 $7" = "$shape" ] || refuse "$@"',
+    '[ "$#" = 7 ] && [ "$1" = -fsS ] && [ "$2" = --config ] && [ "$4" = -H ] && [ "$5" = "Content-Type: application/json" ] && [ "$6" = --data ] && [ "$7" = @- ] || refuse "$@"',
     String.raw`[[ "$3" =~ ^url\ =\ \"http://127\.0\.0\.1:[0-9]+/[^\"[:space:]]*\"$ ]] || refuse "$@"`,
 
     // -q reads no .curlrc only as the first argument
