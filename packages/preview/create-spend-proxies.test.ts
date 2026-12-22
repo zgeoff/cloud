@@ -187,7 +187,7 @@ test('it logs each later line of a proxy under the imp name', async () => {
     ctx.lines.includes('pv-0a1b2c3d-7: {"event":"request","path":"/pv-0a1b2c3d-7/v1/models"}'),
   );
 
-  expect(logged).resolves.toBeUndefined();
+  await expect(logged).resolves.toBeUndefined();
 });
 
 test('it fails a call whose proxy never prints its start line', async () => {
@@ -206,7 +206,7 @@ test('it fails a call whose proxy never prints its start line', async () => {
     ctx.deps,
   );
 
-  expect(proxies.holdProxy('pv-0a1b2c3d-7')).rejects.toThrow(
+  await expect(proxies.holdProxy('pv-0a1b2c3d-7')).rejects.toThrow(
     'the counting proxy for pv-0a1b2c3d-7 did not start',
   );
 });

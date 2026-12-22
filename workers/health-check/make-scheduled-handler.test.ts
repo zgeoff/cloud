@@ -165,10 +165,10 @@ test.each([
   ['a target with no url', '[{"name":"atc"}]'],
   ['a target whose name is not a string', '[{"name":1,"url":"https://atc.geoff.cloud"}]'],
   ['a null target', '[null]'],
-])('it refuses TARGETS that holds %s', (_kind, targets) => {
+])('it refuses TARGETS that holds %s', async (_kind, targets) => {
   const ctx = setupTest();
 
-  expect(
+  await expect(
     ctx.scheduled(undefined, { STATE: buildStubR2Bucket(), TARGETS: targets }),
   ).rejects.toThrowWithMessage(Error, 'TARGETS must be a JSON array of { name, url }');
 });

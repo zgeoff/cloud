@@ -89,7 +89,7 @@ test("it signs the App's JWT with its key, issued by its client ID from a minute
   ).toBeTrue();
 });
 
-test('it rejects an installation answer whose ID is not a number', () => {
+test('it rejects an installation answer whose ID is not a number', async () => {
   network.use(
     http.get(`${githubAPIURL}/repos/acme/greenhouse/installation`, () =>
       HttpResponse.json({ id: '7001', account: { login: 'acme' } }),
@@ -98,12 +98,12 @@ test('it rejects an installation answer whose ID is not a number', () => {
 
   const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
 
-  expect(
+  await expect(
     client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toMatchObject({ name: 'ZodError', issues: [{ path: ['id'] }] });
 });
 
-test('it rejects an access token answer without a token', () => {
+test('it rejects an access token answer without a token', async () => {
   network.use(
     http.post(`${githubAPIURL}/app/installations/:id/access_tokens`, () =>
       HttpResponse.json({}, { status: 201 }),
@@ -112,17 +112,17 @@ test('it rejects an access token answer without a token', () => {
 
   const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
 
-  expect(
+  await expect(
     client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toMatchObject({ name: 'ZodError', issues: [{ path: ['token'] }] });
 });
 
-test('it rejects a call to a repository the App is not installed on', () => {
+test('it rejects a call to a repository the App is not installed on', async () => {
   uninstalledRepos.add('acme/greenhouse');
 
   const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
 
-  expect(
+  await expect(
     client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toThrowWithMessage(
     Error,
@@ -157,7 +157,7 @@ test('#readComposeFile returns null for a commit without the file', async () => 
   expect(result).toBeNull();
 });
 
-test('#readComposeFile rejects when GitHub fails', () => {
+test('#readComposeFile rejects when GitHub fails', async () => {
   network.use(
     http.get(`${githubAPIURL}/repos/acme/greenhouse/contents/preview/compose.yaml`, () =>
       HttpResponse.json({ message: 'Bad credentials' }, { status: 401 }),
@@ -166,7 +166,7 @@ test('#readComposeFile rejects when GitHub fails', () => {
 
   const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
 
-  expect(
+  await expect(
     client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toThrowWithMessage(
     Error,
@@ -174,7 +174,7 @@ test('#readComposeFile rejects when GitHub fails', () => {
   );
 });
 
-test('#readComposeFile rejects with the bare status when GitHub fails with a body that is not JSON', () => {
+test('#readComposeFile rejects with the bare status when GitHub fails with a body that is not JSON', async () => {
   network.use(
     http.get(
       `${githubAPIURL}/repos/acme/greenhouse/contents/preview/compose.yaml`,
@@ -184,7 +184,7 @@ test('#readComposeFile rejects with the bare status when GitHub fails with a bod
 
   const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
 
-  expect(
+  await expect(
     client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toThrowWithMessage(
     Error,
@@ -192,7 +192,7 @@ test('#readComposeFile rejects with the bare status when GitHub fails with a bod
   );
 });
 
-test('#readComposeFile rejects with the permission GitHub names when the App lacks one', () => {
+test('#readComposeFile rejects with the permission GitHub names when the App lacks one', async () => {
   // GitHub's answer to an App without a permission (docs.github.com/en/rest:
   // authentication/permissions-required-for-github-apps)
   network.use(
@@ -206,7 +206,7 @@ test('#readComposeFile rejects with the permission GitHub names when the App lac
 
   const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
 
-  expect(
+  await expect(
     client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toThrowWithMessage(
     Error,
@@ -214,7 +214,7 @@ test('#readComposeFile rejects with the permission GitHub names when the App lac
   );
 });
 
-test('#readComposeFile rejects with the status and the permission when the refusal body breaks off', () => {
+test('#readComposeFile rejects with the status and the permission when the refusal body breaks off', async () => {
   network.use(
     http.get(
       `${githubAPIURL}/repos/acme/greenhouse/contents/preview/compose.yaml`,
@@ -232,7 +232,7 @@ test('#readComposeFile rejects with the status and the permission when the refus
 
   const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
 
-  expect(
+  await expect(
     client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toThrowWithMessage(
     Error,
@@ -316,7 +316,7 @@ test('#updatePreviewComment edits the marked comment past the first page of comm
   );
 });
 
-test('#readComposeFile rejects a contents answer whose content is not a string', () => {
+test('#readComposeFile rejects a contents answer whose content is not a string', async () => {
   network.use(
     http.get(`${githubAPIURL}/repos/acme/greenhouse/contents/preview/compose.yaml`, () =>
       HttpResponse.json({ type: 'file', encoding: 'base64', content: 42 }),
@@ -325,22 +325,22 @@ test('#readComposeFile rejects a contents answer whose content is not a string',
 
   const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
 
-  expect(
+  await expect(
     client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toMatchObject({ name: 'ZodError', issues: [{ path: ['content'] }] });
 });
 
-test('#updatePreviewComment rejects an App answer without a slug', () => {
+test('#updatePreviewComment rejects an App answer without a slug', async () => {
   network.use(http.get(`${githubAPIURL}/app`, () => HttpResponse.json({ name: 'Acme previews' })));
 
   const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
 
-  expect(
+  await expect(
     client.updatePreviewComment({ repo: 'acme/greenhouse', number: 17, body: 'first' }),
   ).rejects.toMatchObject({ name: 'ZodError', issues: [{ path: ['slug'] }] });
 });
 
-test('#updatePreviewComment rejects a comments page whose comment has no ID', () => {
+test('#updatePreviewComment rejects a comments page whose comment has no ID', async () => {
   network.use(
     http.get(`${githubAPIURL}/repos/acme/greenhouse/issues/17/comments`, () =>
       HttpResponse.json([{ body: 'hello', user: { login: 'acme-previews[bot]' } }]),
@@ -349,7 +349,7 @@ test('#updatePreviewComment rejects a comments page whose comment has no ID', ()
 
   const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
 
-  expect(
+  await expect(
     client.updatePreviewComment({ repo: 'acme/greenhouse', number: 17, body: 'first' }),
   ).rejects.toMatchObject({ name: 'ZodError', issues: [{ path: [0, 'id'] }] });
 });

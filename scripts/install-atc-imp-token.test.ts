@@ -129,7 +129,7 @@ test.each([
       env: { OP_SERVICE_ACCOUNT_TOKEN: 'ops_fixture_env' },
     });
 
-    expect(
+    await expect(
       installATCImpToken(ctx.context, {
         secrets: [],
         tokens: [buildMockImpToken()],
@@ -176,7 +176,7 @@ test.each([
       env: { OP_SERVICE_ACCOUNT_TOKEN: 'ops_fixture_env' },
     });
 
-    expect(
+    await expect(
       installATCImpToken(ctx.context, {
         secrets: [],
         tokens: [buildMockImpToken()],
@@ -201,7 +201,7 @@ test('it passes the host check’s stderr through, before its verdict', async ()
     env: { OP_SERVICE_ACCOUNT_TOKEN: 'ops_fixture_env' },
   });
 
-  expect(
+  await expect(
     installATCImpToken(ctx.context, {
       secrets: [],
       tokens: [buildMockImpToken()],
@@ -246,7 +246,7 @@ test.each([
       env: { OP_SERVICE_ACCOUNT_TOKEN: 'ops_fixture_env' },
     });
 
-    expect(
+    await expect(
       installATCImpToken(ctx.context, {
         secrets: [],
         tokens: [token],
@@ -280,7 +280,7 @@ test.each([
       env: { OP_SERVICE_ACCOUNT_TOKEN: 'ops_fixture_env' },
     });
 
-    expect(
+    await expect(
       installATCImpToken(ctx.context, { secrets: [], tokens, hasItem: false, hostFiles }),
     ).rejects.toMatchObject({
       exitCode: 1,
@@ -340,7 +340,7 @@ test.each([
     env: { OP_SERVICE_ACCOUNT_TOKEN: 'ops_fixture_env' },
   });
 
-  expect(
+  await expect(
     installATCImpToken(ctx.context, { secrets: [], tokens: [], hasItem: false, hostFiles: [] }),
   ).rejects.toMatchObject({ exitCode: 1 });
 

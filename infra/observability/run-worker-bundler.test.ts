@@ -45,7 +45,7 @@ test('it fails with the bundler reason when an import cannot be resolved', async
 
   await writeFile(entrypoint, "import { greet } from './missing.ts';\nexport default greet;\n");
 
-  expect(runWorkerBundler(entrypoint)).rejects.toThrowWithMessage(
+  await expect(runWorkerBundler(entrypoint)).rejects.toThrowWithMessage(
     Error,
     `bundle of ${entrypoint} failed: Could not resolve: "./missing.ts"`,
   );

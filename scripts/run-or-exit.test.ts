@@ -37,17 +37,17 @@ test('it stops with the exit code of a command that fails, after its stderr', as
     ['op', 'vault', 'get', 'missing'],
   );
 
-  expect(run).rejects.toStrictEqual(new ExitError(4, ''));
+  await expect(run).rejects.toStrictEqual(new ExitError(4, ''));
 
   await run.catch(() => {});
 
   expect(printed).toStrictEqual(['no such vault\n']);
 });
 
-test('it stops with 124 when a command times out, as timeout exits', () => {
+test('it stops with 124 when a command times out, as timeout exits', async () => {
   const stub = buildStubRunner(() => ({ exitCode: 143, timedOut: true }));
 
-  expect(
+  await expect(
     runOrExit(
       { run: stub.run, printOut: () => {}, printErr: () => {} },
       ['impz', 'image', 'build'],

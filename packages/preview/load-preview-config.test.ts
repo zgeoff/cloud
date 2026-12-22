@@ -169,7 +169,7 @@ test.each([
     'PREVIEW_SPEND_PRICES',
     '{"input":1,"cache_write":1.25,"cache_write_1h":2,"cached_input":0.1,"output":5,"long_prompt":{"input":2,"cache_write":2.5,"cache_write_1h":4,"cached_input":0.2,"output":7.5}}',
   ],
-])('it rejects counting proxy settings with %s', (_label, name, value) => {
+])('it rejects counting proxy settings with %s', async (_label, name, value) => {
   const files = new Map([
     ['/run/credentials/preview.service/webhook-secret', 'stub-webhook-secret\n'],
     ['/run/credentials/preview.service/github-app-client-id', 'Iv23liStubPreviewApp\n'],
@@ -177,7 +177,7 @@ test.each([
     ['/run/credentials/preview.service/imp-token', 'imp_stubpreview.stub-secret\n'],
   ]);
 
-  expect(
+  await expect(
     loadPreviewConfig(
       {
         CREDENTIALS_DIRECTORY: '/run/credentials/preview.service',
@@ -204,8 +204,8 @@ test.each([
   ).rejects.toThrow(name);
 });
 
-test('it rejects an empty credential', () => {
-  expect(
+test('it rejects an empty credential', async () => {
+  await expect(
     loadPreviewConfig(
       {
         CREDENTIALS_DIRECTORY: '/run/credentials/preview.service',
@@ -223,8 +223,8 @@ test('it rejects an empty credential', () => {
   ).rejects.toThrowWithMessage(Error, 'the credential webhook-secret is empty');
 });
 
-test("it rejects an App key that is not a PEM private key, and leaves the key's text out", () => {
-  expect(
+test("it rejects an App key that is not a PEM private key, and leaves the key's text out", async () => {
+  await expect(
     loadPreviewConfig(
       {
         CREDENTIALS_DIRECTORY: '/run/credentials/preview.service',
@@ -242,8 +242,8 @@ test("it rejects an App key that is not a PEM private key, and leaves the key's 
   ).rejects.toThrowWithMessage(Error, 'the credential github-app-key is not a PEM private key');
 });
 
-test('it rejects a repository that is not owner/name', () => {
-  expect(
+test('it rejects a repository that is not owner/name', async () => {
+  await expect(
     loadPreviewConfig(
       {
         CREDENTIALS_DIRECTORY: '/run/credentials/preview.service',
@@ -264,8 +264,8 @@ test('it rejects a repository that is not owner/name', () => {
   );
 });
 
-test('it rejects a slot count that is not a positive integer', () => {
-  expect(
+test('it rejects a slot count that is not a positive integer', async () => {
+  await expect(
     loadPreviewConfig(
       {
         CREDENTIALS_DIRECTORY: '/run/credentials/preview.service',
@@ -314,8 +314,8 @@ test('it reads the boot and max memory of an elastic imp', async () => {
 test.each([
   ['below the boot memory', '512'],
   ['past 4 times the boot memory', '4608'],
-])('it rejects a max memory %s', (_label, maxMemory) => {
-  expect(
+])('it rejects a max memory %s', async (_label, maxMemory) => {
+  await expect(
     loadPreviewConfig(
       {
         CREDENTIALS_DIRECTORY: '/run/credentials/preview.service',
@@ -338,8 +338,8 @@ test.each([
   );
 });
 
-test('it rejects a listener without a port', () => {
-  expect(
+test('it rejects a listener without a port', async () => {
+  await expect(
     loadPreviewConfig(
       {
         CREDENTIALS_DIRECTORY: '/run/credentials/preview.service',
@@ -357,8 +357,8 @@ test('it rejects a listener without a port', () => {
   ).rejects.toThrowWithMessage(Error, '100.64.0.10 is not host:port');
 });
 
-test('it rejects a missing setting', () => {
-  expect(
+test('it rejects a missing setting', async () => {
+  await expect(
     loadPreviewConfig({ CREDENTIALS_DIRECTORY: '/run/credentials/preview.service' }, () =>
       Promise.resolve('a-secret'),
     ),

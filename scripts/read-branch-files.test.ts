@@ -86,7 +86,7 @@ test('it rejects a repository with no origin', async () => {
 
   await $`git remote remove origin`.env(ctx.env).cwd(ctx.repo).quiet();
 
-  expect(readBranchFiles({ cwd: ctx.repo, env: ctx.env })).rejects.toThrowWithMessage(
+  await expect(readBranchFiles({ cwd: ctx.repo, env: ctx.env })).rejects.toThrowWithMessage(
     Error,
     /cannot find the base of this branch/u,
   );

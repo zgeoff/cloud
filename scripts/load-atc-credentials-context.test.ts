@@ -109,7 +109,7 @@ test('it reads the 1Password token from the settings file the environment names'
 test('it stops with exit 2 when the settings file is missing and the environment has no token', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     loadATCCredentialsContext({
       run: ctx.run,
       env: { HOME: ctx.directory },
@@ -131,7 +131,7 @@ test.each([
 
   await writeFile(join(ctx.directory, 'settings.json'), settings);
 
-  expect(
+  await expect(
     loadATCCredentialsContext({
       run: ctx.run,
       env: { CLOUD_OP_SETTINGS: join(ctx.directory, 'settings.json') },
@@ -149,7 +149,7 @@ test('it stops when the settings file is not JSON', async () => {
 
   await writeFile(join(ctx.directory, 'settings.json'), 'not json');
 
-  expect(
+  await expect(
     loadATCCredentialsContext({
       run: ctx.run,
       env: { CLOUD_OP_SETTINGS: join(ctx.directory, 'settings.json') },

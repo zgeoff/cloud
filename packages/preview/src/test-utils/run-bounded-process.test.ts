@@ -73,7 +73,7 @@ test('it names the step, its elapsed time, the parts it waits on and its output 
 
   ctx.deadline.resolve();
 
-  expect(running).rejects.toThrowWithMessage(
+  await expect(running).rejects.toThrowWithMessage(
     Error,
     'the stalled step did not finish within 2000 ms (stopped after 2000 ms, waiting on exit, stdout, stderr); stdout: partial\n; stderr: stuck\n; process group:\n4242 4242 1 S do_wait sh -c stalled\n',
   );
@@ -106,7 +106,7 @@ test('it stops at its bound, waiting on the pipes alone, when a grandchild keeps
 
   ctx.deadline.resolve();
 
-  expect(running).rejects.toThrowWithMessage(
+  await expect(running).rejects.toThrowWithMessage(
     Error,
     'the step with a straggler did not finish within 2000 ms (stopped after 0 ms, waiting on stdout, stderr); stdout: ; stderr: ; process group:\n4243 4242 1 S hrtimer_nanosleep sleep 5\n',
   );

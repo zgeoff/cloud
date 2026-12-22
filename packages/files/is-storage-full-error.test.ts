@@ -3,8 +3,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { isStorageFullError } from './is-storage-full-error.ts';
 
-test('it recognises the error of a write to a full device', () => {
-  expect(writeFile('/dev/full', 'bytes')).rejects.toSatisfy((thrown: unknown) =>
+test('it recognises the error of a write to a full device', async () => {
+  await expect(writeFile('/dev/full', 'bytes')).rejects.toSatisfy((thrown: unknown) =>
     isStorageFullError(thrown),
   );
 });
@@ -26,8 +26,8 @@ test('it recognises the error of an insert into a full SQLite database', () => {
   );
 });
 
-test('it does not take a missing directory for a full volume', () => {
-  expect(writeFile('/nonexistent-dir-7f3a/file', 'bytes')).rejects.toSatisfy(
+test('it does not take a missing directory for a full volume', async () => {
+  await expect(writeFile('/nonexistent-dir-7f3a/file', 'bytes')).rejects.toSatisfy(
     (thrown: unknown) => !isStorageFullError(thrown),
   );
 });

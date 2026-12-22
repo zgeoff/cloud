@@ -13,8 +13,8 @@ test('it resolves once the condition holds', async () => {
   expect(state.ready).toBe(true);
 });
 
-test('it fails when the condition never holds before the timeout', () => {
-  expect(waitForCondition(() => false, { timeoutMs: 50 })).rejects.toThrow(
+test('it fails when the condition never holds before the timeout', async () => {
+  await expect(waitForCondition(() => false, { timeoutMs: 50 })).rejects.toThrow(
     'the condition did not hold before the wait timed out',
   );
 });

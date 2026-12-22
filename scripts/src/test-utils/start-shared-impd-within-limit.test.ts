@@ -32,7 +32,7 @@ test('it resolves with the impd and the manage token it mints when the impd star
   expect(ctx.clock.countPending()).toBe(0);
 });
 
-test('it rejects with an error that names the impd start when the impd does not start within the limit', () => {
+test('it rejects with an error that names the impd start when the impd does not start within the limit', async () => {
   const ctx = setupTest();
 
   const starting = startSharedImpdWithinLimit({
@@ -44,7 +44,10 @@ test('it rejects with an error that names the impd start when the impd does not 
 
   ctx.clock.advance(300);
 
-  expect(starting).rejects.toThrowWithMessage(Error, 'the shared impd did not start within 0.3 s');
+  await expect(starting).rejects.toThrowWithMessage(
+    Error,
+    'the shared impd did not start within 0.3 s',
+  );
 });
 
 test('it stops an impd that starts after the limit once, and mints it no token', async () => {

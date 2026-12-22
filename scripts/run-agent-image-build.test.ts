@@ -104,7 +104,7 @@ test('it throws exit code 75, which the host’s timer retries, when the build o
     },
   );
 
-  expect(build).rejects.toStrictEqual(
+  await expect(build).rejects.toStrictEqual(
     new ExitError(
       75,
       'impz image build did not finish within 45m; impd may still finish agent-abc1234, so read impz image ls before a retry',

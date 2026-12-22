@@ -38,6 +38,7 @@ test('it releases the lock after a callback rejects', async () => {
 
   const result = await next;
 
-  expect(failing).rejects.toThrowWithMessage(Error, 'impd LEASED: the imp holds a lease');
+  await expect(failing).rejects.toThrowWithMessage(Error, 'impd LEASED: the imp holds a lease');
+
   expect(result).toBe('ran');
 });

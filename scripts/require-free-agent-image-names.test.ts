@@ -19,11 +19,11 @@ test('it passes names the imp host does not hold', async () => {
   await expect(result).toResolve();
 });
 
-test('it refuses an image name the host holds', () => {
+test('it refuses an image name the host holds', async () => {
   const imp = buildStubImp({ images: [{ name: 'agent-abc1234', digest: 'imp-build-1' }] });
   const stub = buildStubRunner(imp.handler);
 
-  expect(
+  await expect(
     requireFreeAgentImageNames(
       { run: stub.run, printOut: () => {}, printErr: () => {} },
       { image: 'agent-abc1234', check: 'agent-check-abc1234' },
@@ -35,7 +35,7 @@ test('it refuses an image name the host holds', () => {
   });
 });
 
-test('it refuses a check imp name the host holds', () => {
+test('it refuses a check imp name the host holds', async () => {
   const imp = buildStubImp({
     images: [],
     imps: [{ name: 'agent-check-abc1234', image: 'agent-1' }],
@@ -43,7 +43,7 @@ test('it refuses a check imp name the host holds', () => {
 
   const stub = buildStubRunner(imp.handler);
 
-  expect(
+  await expect(
     requireFreeAgentImageNames(
       { run: stub.run, printOut: () => {}, printErr: () => {} },
       { image: 'agent-abc1234', check: 'agent-check-abc1234' },

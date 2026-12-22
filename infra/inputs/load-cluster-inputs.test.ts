@@ -37,7 +37,7 @@ test('it returns the kubeconfig and the Connect credentials, and no gateway whil
   });
 });
 
-test('it marks the Connect credentials secret', () => {
+test('it marks the Connect credentials secret', async () => {
   const inputs = loadClusterInputs(buildStubConfig({ cluster: 'managed' }), {
     K3S_KUBECONFIG: 'apiVersion: v1',
     ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
@@ -45,10 +45,10 @@ test('it marks the Connect credentials secret', () => {
 
   invariant(inputs !== undefined, 'expected the cluster inputs');
 
-  expect(isSecret(inputs.onePasswordConnectCredentials)).resolves.toBeTrue();
+  await expect(isSecret(inputs.onePasswordConnectCredentials)).resolves.toBeTrue();
 });
 
-test('it carries the Connect credentials file as given', () => {
+test('it carries the Connect credentials file as given', async () => {
   const inputs = loadClusterInputs(buildStubConfig({ cluster: 'managed' }), {
     K3S_KUBECONFIG: 'apiVersion: v1',
     ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
@@ -56,7 +56,9 @@ test('it carries the Connect credentials file as given', () => {
 
   invariant(inputs !== undefined, 'expected the cluster inputs');
 
-  expect(resolveOutput(inputs.onePasswordConnectCredentials)).resolves.toBe('{"verifier":{}}');
+  await expect(resolveOutput(inputs.onePasswordConnectCredentials)).resolves.toBe(
+    '{"verifier":{}}',
+  );
 });
 
 test('it loads the gateway from the same stack config and environment when atcGateway is set', () => {

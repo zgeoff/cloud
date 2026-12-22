@@ -49,12 +49,12 @@ test.each(['first', 'second'])(
   },
 );
 
-test('#startScriptsImpd answers a fault the test sets', () => {
+test('#startScriptsImpd answers a fault the test sets', async () => {
   const ctx = setupTest();
 
   ctx.impd.fail('images/list', { code: 'FORBIDDEN', status: 403 });
 
-  expect(ctx.client.images.list()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(ctx.client.images.list()).rejects.toMatchObject({ code: 'FORBIDDEN' });
 });
 
 // each case runs a test file of its own under bun, in a folder with no bunfig, so the root preload

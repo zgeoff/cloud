@@ -74,18 +74,18 @@ test('#loadImpJSON parses the answer of the call it runs with --json', async () 
   expect(stub.calls.map((call) => call.argv)).toStrictEqual([['impz', 'ls', '--json']]);
 });
 
-test('#loadImpJSON stops when imp prints no JSON, naming the call without --json', () => {
+test('#loadImpJSON stops when imp prints no JSON, naming the call without --json', async () => {
   const stub = buildStubRunner(() => ({ stdout: 'NAME  IMAGE\n' }));
 
-  expect(
+  await expect(
     loadImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {} }, ['image', 'ls']),
   ).rejects.toMatchObject({ exitCode: 1, message: 'no JSON from impz image ls' });
 });
 
-test('#loadImpJSON stops with imp’s exit code when the call fails', () => {
+test('#loadImpJSON stops with imp’s exit code when the call fails', async () => {
   const stub = buildStubRunner(() => ({ exitCode: 4, stderr: 'imp: UNAUTHORIZED\n' }));
 
-  expect(
+  await expect(
     loadImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {} }, ['ls']),
   ).rejects.toMatchObject({ exitCode: 4 });
 });
@@ -118,12 +118,12 @@ test('#loadHostImpJSON reads impd’s tokens through the CLI in imp-host over ss
   ]);
 });
 
-test('#loadHostImpJSON stops with podman’s exit code when imp-host is stopped', () => {
+test('#loadHostImpJSON stops with podman’s exit code when imp-host is stopped', async () => {
   const stub = buildStubRunner(
     buildStubCredentialsHost(buildMockCredentialsHostScenario({ stoppedAt: 'secret-ls' })).answer,
   );
 
-  expect(
+  await expect(
     loadHostImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' }, [
       'secret',
       'ls',
@@ -131,10 +131,10 @@ test('#loadHostImpJSON stops with podman’s exit code when imp-host is stopped'
   ).rejects.toMatchObject({ exitCode: 125 });
 });
 
-test('#loadHostImpJSON stops when imp prints something other than JSON, naming the call without --json', () => {
+test('#loadHostImpJSON stops when imp prints something other than JSON, naming the call without --json', async () => {
   const stub = buildStubRunner(() => ({ stdout: 'imp: unknown command\n' }));
 
-  expect(
+  await expect(
     loadHostImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' }, [
       'secret',
       'ls',

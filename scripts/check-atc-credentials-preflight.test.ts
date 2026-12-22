@@ -89,7 +89,7 @@ test('it stops with op’s message when the 1Password vault is missing', async (
 
   const ctx = await setupTest({ run: tools.run });
 
-  expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({
+  await expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({
     exitCode: 1,
     message: '',
   });
@@ -110,7 +110,7 @@ test('it stops before reaching the host when atc-key is not installed', async ()
 
   const ctx = await setupTest({ run: tools.run });
 
-  expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({
+  await expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({
     exitCode: 1,
     message: 'atc-key is not on PATH; nothing changed',
   });
@@ -127,7 +127,8 @@ test('it stops with ssh’s exit 255 when the host is unreachable', async () => 
 
   const ctx = await setupTest({ run: tools.run });
 
-  expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({ exitCode: 255 });
+  await expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({ exitCode: 255 });
+
   expect(ctx.err.join('')).toBe('ssh: connect to host geoffcloud port 22: Connection refused\r\n');
 });
 
@@ -146,7 +147,7 @@ test.each([
 
   const ctx = await setupTest({ run: tools.run });
 
-  expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({
+  await expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({
     exitCode: 1,
     message: 'impd lacks grantableTokens; nothing changed',
   });
@@ -182,7 +183,7 @@ test('it stops before any change when impd lacks a secret that atc-cloud may gra
 
   const ctx = await setupTest({ run: tools.run });
 
-  expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({
+  await expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({
     exitCode: 1,
     message:
       "impd lacks github-imp-agents, linear-imp-agents, pepys-telemetry, gh-read, gh-build, codex-chatgpt, which atc-cloud may grant; add each with\n'impz secret add' in imp-host, then rerun. Nothing changed",
@@ -210,7 +211,10 @@ test.each([
 
     const ctx = await setupTest({ run: tools.run });
 
-    expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({ exitCode: 125 });
+    await expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({
+      exitCode: 125,
+    });
+
     expect(tools.calls.at(-1)?.argv[6]).toBe(line);
 
     expect(ctx.err.join('')).toBe(
@@ -228,7 +232,8 @@ test('it stops with op’s message when op item list fails', async () => {
 
   const ctx = await setupTest({ run: tools.run });
 
-  expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({ exitCode: 1 });
+  await expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({ exitCode: 1 });
+
   expect(tools.calls.at(-1)?.argv.slice(0, 3)).toStrictEqual(['op', 'item', 'list']);
   expect(ctx.err.join('')).toStartWith('[ERROR] 2026/10/07 12:00:00 (429) Too Many Requests');
 });
@@ -245,7 +250,8 @@ test('it stops with install’s message when the host cannot create the secrets 
 
   const ctx = await setupTest({ run: tools.run });
 
-  expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({ exitCode: 1 });
+  await expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({ exitCode: 1 });
+
   expect(ctx.out.join('')).toBe('\n== preflight\n');
 
   expect(ctx.err.join('')).toBe(

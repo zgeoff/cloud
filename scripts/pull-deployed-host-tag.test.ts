@@ -20,13 +20,13 @@ test('it fetches the deployed host tag into the clone', async () => {
   ]);
 });
 
-test('it throws when the deployed host tag cannot be fetched', () => {
+test('it throws when the deployed host tag cannot be fetched', async () => {
   const loading = pullDeployedHostTag(
     buildStubRunner(() => ({ exitCode: 128, stderr: "fatal: couldn't find remote ref\n" })),
     '/clone',
   );
 
-  expect(loading).rejects.toThrow(
+  await expect(loading).rejects.toThrow(
     "git fetch of deployed/host failed: fatal: couldn't find remote ref",
   );
 });

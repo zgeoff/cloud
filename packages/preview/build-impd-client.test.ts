@@ -119,26 +119,26 @@ test('#readImp returns null for an imp impd does not know', async () => {
   expect(result).toBeNull();
 });
 
-test('#sleepImp rejects with impd error code for an imp impd does not know', () => {
+test('#sleepImp rejects with impd error code for an imp impd does not know', async () => {
   const ctx = setupTest();
 
-  expect(ctx.client.sleepImp('pv-0a1b2c3d-7')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(ctx.client.sleepImp('pv-0a1b2c3d-7')).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
-test('#sleepImp names impd and its error code in the message of a refusal', () => {
+test('#sleepImp names impd and its error code in the message of a refusal', async () => {
   const ctx = setupTest();
 
-  expect(ctx.client.sleepImp('pv-0a1b2c3d-7')).rejects.toThrowWithMessage(
+  await expect(ctx.client.sleepImp('pv-0a1b2c3d-7')).rejects.toThrowWithMessage(
     Error,
     'impd NOT_FOUND: imp pv-0a1b2c3d-7 not found',
   );
 });
 
-test('#readImps rejects with UNAUTHORIZED when impd refuses the token', () => {
+test('#readImps rejects with UNAUTHORIZED when impd refuses the token', async () => {
   const ctx = setupTest();
   const client = buildImpdClient(ctx.impd.url, 'imp_wrong.token');
 
-  expect(client.readImps()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(client.readImps()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
 test('#installGrant adds the secret to an imp that lacks it', async () => {
@@ -266,10 +266,10 @@ test('#runCommand returns the output of both streams in the order impd sent them
   expect(result).toStrictEqual({ code: 1, output: 'pulling seed\nseed: exited 1\n' });
 });
 
-test('#runCommand rejects with impd error code for an imp impd does not know', () => {
+test('#runCommand rejects with impd error code for an imp impd does not know', async () => {
   const ctx = setupTest();
 
-  expect(ctx.client.runCommand('pv-0a1b2c3d-7', ['true'])).rejects.toMatchObject({
+  await expect(ctx.client.runCommand('pv-0a1b2c3d-7', ['true'])).rejects.toMatchObject({
     code: 'NOT_FOUND',
   });
 });

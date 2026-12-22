@@ -71,16 +71,16 @@ test('it throws for a config that is not JSON, so no image is guessed', async ()
     },
   );
 
-  expect(loading).rejects.toThrow();
+  await expect(loading).rejects.toThrow();
 });
 
-test('it throws when the NixOS file is missing at the deployed host tag', () => {
+test('it throws when the NixOS file is missing at the deployed host tag', async () => {
   const loading = readTargetAgentImages(
     buildStubRunner(() => ({ exitCode: 128, stderr: 'fatal: not a git repository\n' })),
     { atcConfigs: [], nix: { clone: '/clone', file: 'configuration.nix' } },
   );
 
-  expect(loading).rejects.toThrow(
+  await expect(loading).rejects.toThrow(
     'git show of configuration.nix at deployed/host failed: fatal: not a git repository',
   );
 });

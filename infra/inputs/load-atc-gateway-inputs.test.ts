@@ -106,7 +106,7 @@ test('it throws naming the field when the stack config fails the schema', () => 
   );
 });
 
-test('it marks every daemon token secret', () => {
+test('it marks every daemon token secret', async () => {
   const config = buildMockATCGatewayConfig({
     daemons: { geoffcloud: {}, 'home-pc': {} },
     defaultDaemon: 'geoffcloud',
@@ -127,7 +127,7 @@ test('it marks every daemon token secret', () => {
 
   invariant(result.atcGateway !== undefined, 'expected the gateway inputs');
 
-  expect(
+  await expect(
     Promise.all(
       Object.entries(result.atcGateway.secrets.tokens).map(async ([name, token]) => [
         name,
@@ -140,7 +140,7 @@ test('it marks every daemon token secret', () => {
   ]);
 });
 
-test('it gives each daemon the token from its own ATC_GATEWAY_TOKEN_<NAME> variable', () => {
+test('it gives each daemon the token from its own ATC_GATEWAY_TOKEN_<NAME> variable', async () => {
   const config = buildMockATCGatewayConfig({
     daemons: { geoffcloud: {}, 'home-pc': {} },
     defaultDaemon: 'geoffcloud',
@@ -163,7 +163,7 @@ test('it gives each daemon the token from its own ATC_GATEWAY_TOKEN_<NAME> varia
 
   invariant(tokens !== undefined, 'expected the gateway inputs');
 
-  expect(
+  await expect(
     Promise.all(
       Object.entries(tokens).map(async ([name, token]) => [name, await resolveOutput(token)]),
     ),
@@ -173,7 +173,7 @@ test('it gives each daemon the token from its own ATC_GATEWAY_TOKEN_<NAME> varia
   ]);
 });
 
-test('it marks every backup value secret when the backup variables are set', () => {
+test('it marks every backup value secret when the backup variables are set', async () => {
   const config = buildMockATCGatewayConfig({
     daemons: { geoffcloud: {} },
     defaultDaemon: 'geoffcloud',
@@ -200,13 +200,13 @@ test('it marks every backup value secret when the backup variables are set', () 
 
   invariant(backup !== undefined, 'expected the backup secrets');
 
-  expect(isSecret(backup.repository)).resolves.toBeTrue();
-  expect(isSecret(backup.password)).resolves.toBeTrue();
-  expect(isSecret(backup.accessKeyID)).resolves.toBeTrue();
-  expect(isSecret(backup.secretAccessKey)).resolves.toBeTrue();
+  await expect(isSecret(backup.repository)).resolves.toBeTrue();
+  await expect(isSecret(backup.password)).resolves.toBeTrue();
+  await expect(isSecret(backup.accessKeyID)).resolves.toBeTrue();
+  await expect(isSecret(backup.secretAccessKey)).resolves.toBeTrue();
 });
 
-test('it carries the backup values, with the restic repository built from the R2 endpoint and bucket', () => {
+test('it carries the backup values, with the restic repository built from the R2 endpoint and bucket', async () => {
   const config = buildMockATCGatewayConfig({
     daemons: { geoffcloud: {} },
     defaultDaemon: 'geoffcloud',
@@ -233,13 +233,13 @@ test('it carries the backup values, with the restic repository built from the R2
 
   invariant(backup !== undefined, 'expected the backup secrets');
 
-  expect(resolveOutput(backup.repository)).resolves.toBe(
+  await expect(resolveOutput(backup.repository)).resolves.toBe(
     's3:https://0123456789abcdef.r2.cloudflarestorage.com/atc-gateway-backups/atc-gateway',
   );
 
-  expect(resolveOutput(backup.password)).resolves.toBe('p'.repeat(32));
-  expect(resolveOutput(backup.accessKeyID)).resolves.toBe('a'.repeat(32));
-  expect(resolveOutput(backup.secretAccessKey)).resolves.toBe('s'.repeat(64));
+  await expect(resolveOutput(backup.password)).resolves.toBe('p'.repeat(32));
+  await expect(resolveOutput(backup.accessKeyID)).resolves.toBe('a'.repeat(32));
+  await expect(resolveOutput(backup.secretAccessKey)).resolves.toBe('s'.repeat(64));
 });
 
 test("it throws when a daemon's token is missing from the environment it is given", () => {

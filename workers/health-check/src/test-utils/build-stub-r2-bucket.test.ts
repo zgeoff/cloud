@@ -2,12 +2,12 @@ import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { buildStubR2Bucket } from './build-stub-r2-bucket.ts';
 
-test('it reads a key never put as null', () => {
-  expect(buildStubR2Bucket().get('state:atc')).resolves.toBeNull();
+test('it reads a key never put as null', async () => {
+  await expect(buildStubR2Bucket().get('state:atc')).resolves.toBeNull();
 });
 
-test('it reads a stored key as an R2 object body with the metadata of a single-part upload', () => {
-  expect(buildStubR2Bucket({ 'state:atc': 'up' }).get('state:atc')).resolves.toStrictEqual({
+test('it reads a stored key as an R2 object body with the metadata of a single-part upload', async () => {
+  await expect(buildStubR2Bucket({ 'state:atc': 'up' }).get('state:atc')).resolves.toStrictEqual({
     key: 'state:atc',
     version: expect.toSatisfy((value: string) => /^[0-9a-f]{32}$/u.test(value)),
     size: 2,
@@ -32,7 +32,7 @@ test('it reads a stored key as an R2 object body with the metadata of a single-p
 test('it reads back the text of a value it was given', async () => {
   const stored = await buildStubR2Bucket({ 'state:atc': 'up' }).get('state:atc');
 
-  expect(stored?.text()).resolves.toBe('up');
+  await expect(stored?.text()).resolves.toBe('up');
 });
 
 test('it marks the body used once it is read', async () => {
@@ -59,8 +59,8 @@ test('it replaces the value of a key on put', async () => {
   expect(Object.fromEntries(bucket.objects)).toStrictEqual({ 'state:atc': 'tunnel-down' });
 });
 
-test('it resolves a put with the R2 object it stored', () => {
-  expect(buildStubR2Bucket().put('state:atc', 'tunnel-down')).resolves.toStrictEqual({
+test('it resolves a put with the R2 object it stored', async () => {
+  await expect(buildStubR2Bucket().put('state:atc', 'tunnel-down')).resolves.toStrictEqual({
     key: 'state:atc',
     version: expect.toSatisfy((value: string) => /^[0-9a-f]{32}$/u.test(value)),
     size: 11,
