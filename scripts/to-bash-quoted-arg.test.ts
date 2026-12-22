@@ -20,8 +20,12 @@ test.each([
     env: { PATH: '/usr/bin:/bin', LC_ALL: 'C.UTF-8' },
   });
 
-  expect([toBashQuotedArg(row.value), printed.stdout.toString()]).toStrictEqual([
-    row.quoted,
-    row.quoted,
-  ]);
+  expect([
+    toBashQuotedArg(row.value),
+    {
+      exitCode: printed.exitCode,
+      stdout: printed.stdout.toString(),
+      stderr: printed.stderr.toString(),
+    },
+  ]).toStrictEqual([row.quoted, { exitCode: 0, stdout: row.quoted, stderr: '' }]);
 });

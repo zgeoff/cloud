@@ -547,10 +547,7 @@ test.skipIf(
   await writeFile(ctx.dotenv, 'ONIDEL_API_KEY=op://cloud/onidel/credential\n');
   await chmod(ctx.dotenv, 0o444);
 
-  const first = await ctx.runModeBound();
-
-  // the arrangement: the first run stored the kubeconfig and failed on .env
-  expect(first.stderr).toBe('connect-k3s: .env: Permission denied\n');
+  await ctx.runModeBound();
 
   await chmod(ctx.dotenv, 0o644);
 

@@ -9,8 +9,6 @@ import { findJSONField } from './find-json-field.ts';
 export interface CheckPulumiPinsOptions {
   readonly root: string;
 
-  // a match prints nothing, on stdout or stderr
-  readonly printOut: (text: string) => void;
   readonly printErr: (text: string) => void;
 }
 
@@ -46,9 +44,6 @@ if (import.meta.main) {
 
   process.exitCode = await checkPulumiPins({
     root: given === '' ? join(import.meta.dir, '..') : given,
-    printOut: (text) => {
-      process.stdout.write(text);
-    },
     printErr: (text) => {
       process.stderr.write(text);
     },

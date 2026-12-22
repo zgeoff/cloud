@@ -177,7 +177,12 @@ test('it runs an attached program in the folder given', async () => {
     captureStdout: true,
   });
 
-  expect(result.stdout.toString()).toBe(`${basename(directory)}\n`);
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: Buffer.from(`${basename(directory)}\n`),
+    stderr: Buffer.alloc(0),
+    timedOut: false,
+  });
 });
 
 test('it reports an attached program ended by a signal as 128 plus its number', async () => {

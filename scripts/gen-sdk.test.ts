@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { genSDK } from './gen-sdk.ts';
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
+import type { StubAnswer, StubHandler } from './src/test-utils/build-stub-runner.ts';
 
 // The stand-ins answer for bun and pulumi. Pulumi's writes the folder that `pulumi package
 // gen-sdk --language nodejs --out sdk/.gen` writes, checked with Pulumi 3.276.0 on 2026-12-22.
@@ -31,16 +32,10 @@ async function setupTest() {
     printOut,
     printErr,
 
-    // runs the generation, failing the command whose first two words are given
-    generate: async (failing?: string) => {
-      const runner = buildStubRunner(async (call) => {
-        const command = call.argv.slice(0, 2).join(' ');
-
-        if (command === failing) {
-          return { exitCode: 3, stderr: `${command} failed\n` };
-        }
-
-        if (command === 'pulumi package') {
+    // runs the generation; a handler given here answers a command before the stand-ins do
+    generate: async (...handlers: readonly StubHandler[]) => {
+      const runner = buildStubRunner(...handlers, async (call) => {
+        if (call.argv.slice(0, 2).join(' ') === 'pulumi package') {
           await mkdir(join(repo, 'sdk', '.gen', 'nodejs'), { recursive: true });
 
           await writeFile(
@@ -117,7 +112,13 @@ test.each([
   { failing: 'bun install', calls: 3, keepsSDK: false },
 ])('it stops with the exit code of a failed $failing', async (row) => {
   const ctx = await setupTest();
-  const result = await ctx.generate(row.failing);
+
+  // keyed by the command's first two words, so every other command reaches the stand-ins
+  const failures: Readonly<Record<string, StubAnswer>> = {
+    [row.failing]: { exitCode: 3, stderr: `${row.failing} failed\n` },
+  };
+
+  const result = await ctx.generate((call) => failures[call.argv.slice(0, 2).join(' ')]);
 
   expect({
     exitCode: result.exitCode,
