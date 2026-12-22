@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
+import { lstatSync } from 'node:fs';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
@@ -243,7 +243,7 @@ test('it releases the run s lock and removes the kubeconfig', async () => {
     },
   });
 
-  expect(existsSync(ctx.env.KUBECONFIG)).toBeFalse();
+  expect(lstatSync(ctx.env.KUBECONFIG, { throwIfNoEntry: false })).toBeUndefined();
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),

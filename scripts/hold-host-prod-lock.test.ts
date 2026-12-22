@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
+import { lstatSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readStubCalls } from '@zgeoff/testing/bin';
@@ -153,7 +153,7 @@ test('it releases the invocation s lock', async () => {
     },
   });
 
-  expect(existsSync(ctx.env.LOCK_STATUS_FILE)).toBeFalse();
+  expect(lstatSync(ctx.env.LOCK_STATUS_FILE, { throwIfNoEntry: false })).toBeUndefined();
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),

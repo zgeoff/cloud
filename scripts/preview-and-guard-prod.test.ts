@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
+import { lstatSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
@@ -253,7 +253,10 @@ test('it stops before the preview with the sdk build s status when the build fai
   const summary = await readFile(ctx.env.GITHUB_STEP_SUMMARY, 'utf8');
 
   expect({ output, summary }).toStrictEqual({ output: '', summary: '' });
-  expect(existsSync(join(ctx.env.RUNNER_TEMP, 'plan.json'))).toBeFalse();
+
+  expect(
+    lstatSync(join(ctx.env.RUNNER_TEMP, 'plan.json'), { throwIfNoEntry: false }),
+  ).toBeUndefined();
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => ({
