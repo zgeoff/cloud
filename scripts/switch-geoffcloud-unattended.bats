@@ -120,8 +120,7 @@ setup_test() {
 # commit, pushes both to origin, and names the calls the stand-ins log.
 arrange_revision() {
   define_calls
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
   echo '    imp.url = "github:zgeoff/impz/091d533e";' > "$tree/clone/nixos/flake.nix"
   echo '{"nodes":{"imp":{"locked":{"rev":"091d533e"}}}}' > "$tree/clone/nixos/flake.lock"

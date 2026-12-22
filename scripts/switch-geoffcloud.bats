@@ -134,12 +134,10 @@ setup_test() {
 @test "it activates the store path its build printed" {
   local commit
   setup_test "$tree"
-  mkdir -p "$tree/clone/nixos/packages"
-  echo committed > "$tree/clone/nixos/marker"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
   mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
+  echo committed > "$tree/clone/nixos/marker"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/marker nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" add nixos/marker nixos/hosts/geoffcloud/configuration.nix
   git -C "$tree/clone" commit -qm marker
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
@@ -188,7 +186,6 @@ EOF
   run -0 diff - "$tree/build-saw-files" << 'EOF'
 nixos/hosts/geoffcloud/configuration.nix
 nixos/marker
-nixos/packages/atc.nix
 EOF
   run -0 diff - "$tree/build-saw/nixos/marker" <<< committed
   git -C "$tree/origin.git" rev-parse refs/tags/deployed/host > "$tree/deployed-host"
@@ -200,11 +197,10 @@ EOF
   setup_test "$tree"
   earlier="$(git -C "$tree/clone" rev-parse HEAD)"
   git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -249,11 +245,10 @@ EOF
 while read -r _ _ ref; do case "$ref" in refs/tags/*) exit 1 ;; esac; done
 EOF
   chmod +x "$tree/origin.git/hooks/pre-receive"
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -327,11 +322,10 @@ EOF
   setup_test "$tree"
   earlier="$(git -C "$tree/clone" rev-parse HEAD)"
   git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -380,11 +374,10 @@ EOF
   setup_test "$tree"
   earlier="$(git -C "$tree/clone" rev-parse HEAD)"
   git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -426,11 +419,10 @@ EOF
   setup_test "$tree"
   earlier="$(git -C "$tree/clone" rev-parse HEAD)"
   git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
   git -C "$tree/clone" commit -q --allow-empty -m 'a newer commit that a switch-host run switched'
@@ -485,12 +477,10 @@ EOF
 @test "it prints the failed units the host reports after the switch" {
   local commit
   setup_test "$tree"
-  mkdir -p "$tree/clone/nixos/packages"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
   mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -538,12 +528,10 @@ EOF
 @test "it builds the checked commit when the checkout is edited during the build" {
   local commit
   setup_test "$tree"
-  mkdir -p "$tree/clone/nixos/packages"
-  echo committed > "$tree/clone/nixos/marker"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
   mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
+  echo committed > "$tree/clone/nixos/marker"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/marker nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" add nixos/marker nixos/hosts/geoffcloud/configuration.nix
   git -C "$tree/clone" commit -qm marker
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
@@ -593,12 +581,10 @@ EOF
 @test "it never builds an untracked file" {
   local commit
   setup_test "$tree"
-  mkdir -p "$tree/clone/nixos/packages"
-  echo committed > "$tree/clone/nixos/marker"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
   mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
+  echo committed > "$tree/clone/nixos/marker"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/marker nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" add nixos/marker nixos/hosts/geoffcloud/configuration.nix
   git -C "$tree/clone" commit -qm marker
   git -C "$tree/clone" push -q origin main
   echo '{ }' > "$tree/clone/nixos/untracked.nix"
@@ -646,7 +632,6 @@ EOF
   run -0 diff - "$tree/build-saw-files" << 'EOF'
 nixos/hosts/geoffcloud/configuration.nix
 nixos/marker
-nixos/packages/atc.nix
 EOF
 }
 
@@ -657,12 +642,10 @@ EOF
 @test "it builds the checked commit when a commit lands after the check" {
   local checked
   setup_test "$tree"
-  mkdir -p "$tree/clone/nixos/packages"
-  echo committed > "$tree/clone/nixos/marker"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
   mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
+  echo committed > "$tree/clone/nixos/marker"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/marker nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" add nixos/marker nixos/hosts/geoffcloud/configuration.nix
   git -C "$tree/clone" commit -qm marker
   git -C "$tree/clone" push -q origin main
   checked="$(git -C "$tree/clone" rev-parse HEAD)"
@@ -748,10 +731,9 @@ EOF
   setup_test "$tree"
   earlier="$(git -C "$tree/clone" rev-parse HEAD)"
   git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
   git -C "$tree/clone" commit -qm 'pin imp 3.4.0'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
@@ -796,10 +778,9 @@ EOF
   setup_test "$tree"
   earlier="$(git -C "$tree/clone" rev-parse HEAD)"
   git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
   git -C "$tree/clone" commit -qm 'pin imp 3.4.0'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
@@ -843,10 +824,9 @@ EOF
 @test "it stops each imp on 4 kib pages in its stop order before the activation in the pool window" {
   local commit
   setup_test "$tree"
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
   git -C "$tree/clone" commit -qm 'pin imp 3.4.0'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
@@ -904,10 +884,9 @@ EOF
   setup_test "$tree"
   earlier="$(git -C "$tree/clone" rev-parse HEAD)"
   git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
   git -C "$tree/clone" commit -qm 'pin imp 3.4.0'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
@@ -948,10 +927,9 @@ EOF
   setup_test "$tree"
   earlier="$(git -C "$tree/clone" rev-parse HEAD)"
   git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
   git -C "$tree/clone" commit -qm 'pin imp 3.4.0'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
@@ -1010,10 +988,9 @@ EOF
   setup_test "$tree"
   earlier="$(git -C "$tree/clone" rev-parse HEAD)"
   git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
   git -C "$tree/clone" commit -qm 'pin imp 3.4.0'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
@@ -1073,12 +1050,10 @@ EOF
 @test "it switches the host that the environment names" {
   local commit
   setup_test "$tree"
-  mkdir -p "$tree/clone/nixos/packages"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
   mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -1410,12 +1385,10 @@ EOF
 @test "it never switches after a failed build" {
   local commit
   setup_test "$tree"
-  mkdir -p "$tree/clone/nixos/packages"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
   mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -1451,12 +1424,10 @@ EOF
   tree="$(mktemp -d -p /tmp)"
   socket_tree="$tree"
   setup_test "$tree"
-  mkdir -p "$tree/clone/nixos/packages"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
   mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -1485,12 +1456,10 @@ EOF
 @test "it never switches when the build prints no system path" {
   local commit
   setup_test "$tree"
-  mkdir -p "$tree/clone/nixos/packages"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
   mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -1518,12 +1487,10 @@ EOF
 @test "it never activates when the copy fails" {
   local commit
   setup_test "$tree"
-  mkdir -p "$tree/clone/nixos/packages"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
   mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -1557,11 +1524,10 @@ EOF
 @test "it fails, rolling nothing back, when the host is unreachable" {
   local commit
   setup_test "$tree"
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc and imp'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -1599,12 +1565,10 @@ EOF
   setup_test "$tree"
   earlier="$(git -C "$tree/clone" rev-parse HEAD)"
   git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
-  mkdir -p "$tree/clone/nixos/packages"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
   mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -1657,11 +1621,10 @@ EOF
   setup_test "$tree"
   earlier="$(git -C "$tree/clone" rev-parse HEAD)"
   git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -1698,11 +1661,10 @@ EOF
   setup_test "$tree"
   earlier="$(git -C "$tree/clone" rev-parse HEAD)"
   git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
   echo '## switch' > "$tree/summary"
@@ -1757,11 +1719,10 @@ EOF
   setup_test "$tree"
   earlier="$(git -C "$tree/clone" rev-parse HEAD)"
   git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
-  mkdir -p "$tree/clone/nixos/packages" "$tree/clone/nixos/hosts/geoffcloud"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
+  mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -1804,12 +1765,10 @@ EOF
 @test "it rolls back and fails when the connection drops as it reads the system the host runs after the switch" {
   local commit
   setup_test "$tree"
-  mkdir -p "$tree/clone/nixos/packages"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
   mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -1860,12 +1819,10 @@ EOF
   setup_test "$tree"
   earlier="$(git -C "$tree/clone" rev-parse HEAD)"
   git -C "$tree/clone" push -q origin "$earlier:refs/tags/deployed/host"
-  mkdir -p "$tree/clone/nixos/packages"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
   mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
@@ -1912,12 +1869,10 @@ EOF
 @test "it switches and moves the tag when listing the failed units fails" {
   local commit
   setup_test "$tree"
-  mkdir -p "$tree/clone/nixos/packages"
-  echo '  version = "2.26.2";' > "$tree/clone/nixos/packages/atc.nix"
   mkdir -p "$tree/clone/nixos/hosts/geoffcloud"
   echo "$imp_host_pin" > "$tree/clone/nixos/hosts/geoffcloud/configuration.nix"
-  git -C "$tree/clone" add nixos/packages/atc.nix nixos/hosts/geoffcloud/configuration.nix
-  git -C "$tree/clone" commit -qm 'pin atc'
+  git -C "$tree/clone" add nixos/hosts/geoffcloud/configuration.nix
+  git -C "$tree/clone" commit -qm 'pin imp'
   git -C "$tree/clone" push -q origin main
   commit="$(git -C "$tree/clone" rev-parse HEAD)"
 
