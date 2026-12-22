@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { expireHolds } from './expire-holds.ts';
+import { formatCause } from './format-cause.ts';
 import { listMirrors } from './list-mirrors.ts';
 import { pickFailureKind } from './pick-failure-kind.ts';
 import { refreshMirrorSize } from './refresh-mirror-size.ts';
@@ -22,7 +23,7 @@ export async function runUpkeep(context: MirrorContext): Promise<void> {
 const UPKEEP_CONCURRENCY = 4;
 
 async function runUpkeepPass(context: MirrorContext): Promise<void> {
-  const mirrors = await listMirrors(context.config.directory);
+  const mirrors = await listMirrors(context.config.directory, context.log);
 
   const queue = mirrors.filter((repo) => !context.upkeeps.has(repo.path));
 
@@ -86,8 +87,4 @@ async function runMirrorUpkeep(context: MirrorContext, repo: RepoName): Promise<
 
   await expireHolds(context, mirrorPath);
   await refreshMirrorSize(context, repo);
-}
-
-function formatCause(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

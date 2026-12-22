@@ -52,6 +52,8 @@ export async function createTestMirror(limits: Partial<Limits> = {}): Promise<Te
     await api.stop();
     await Promise.all(origins.map((origin) => origin.remove()));
 
+    // a test may lock a folder, which has to open again before the root can go
+    await Bun.$`chmod -R u+rwx ${root}`;
     await rm(root, { recursive: true, force: true });
   });
 
