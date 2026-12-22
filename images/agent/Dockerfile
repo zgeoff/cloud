@@ -160,13 +160,19 @@ RUN echo "node: downloading" \
 
 # Bun, at each version that a zgeoff repo pins in its .bun-version, so a session
 # runs the Bun its checkout pins: each in /opt/bun/<version>, with
-# /opt/bun/default linked to BUN_VERSION, the newest. /usr/local/bin/bun and
+# /opt/bun/default linked to BUN_VERSION. /usr/local/bin/bun and
 # bunx are bin/bun, which runs the version that the nearest .bun-version pins,
 # and the default without one. A repo that moves to a version no pin below
-# names adds a pin here. Each sum is bun-linux-x64.zip's line in the release's
-# SHASUMS256.txt.
+# names adds a pin here, and the release check fails until it does
+# (scripts/check-bun-pins.ts). Each sum is bun-linux-x64.zip's line in the
+# release's SHASUMS256.txt.
+#
+# BUN_VERSION is not always the newest: noslop and boxxy below run on it, so it
+# is the Bun that @noslop/cli names in its engines, and it moves when that does.
 ARG BUN_VERSION=1.4.5
 ARG BUN_SHA256=94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb
+ARG BUN_NEXT_VERSION=1.5.0
+ARG BUN_NEXT_SHA256=a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e
 ARG BUN_OLDER_VERSION=1.4.4
 ARG BUN_OLDER_SHA256=bf8ccbfb2b0b80159e0f9a6d15c55317add8077534dbc6130a3edb52fccb395c
 ARG BUN_OLDEST_VERSION=1.4.3
@@ -174,8 +180,9 @@ ARG BUN_OLDEST_SHA256=3e730528d89775f03f87f05c06787c4df4099d0a37f3f252e7b829cb23
 # slooks still pins 1.3.13
 ARG BUN_LEGACY_VERSION=1.3.13
 ARG BUN_LEGACY_SHA256=79c0771fa8b92c33aae41e15a0e0d307ea99d0e2f00317c71c6c53237a78e25a
-RUN for pin in "$BUN_VERSION $BUN_SHA256" "$BUN_OLDER_VERSION $BUN_OLDER_SHA256" \
-      "$BUN_OLDEST_VERSION $BUN_OLDEST_SHA256" "$BUN_LEGACY_VERSION $BUN_LEGACY_SHA256"; do \
+RUN for pin in "$BUN_VERSION $BUN_SHA256" "$BUN_NEXT_VERSION $BUN_NEXT_SHA256" \
+      "$BUN_OLDER_VERSION $BUN_OLDER_SHA256" "$BUN_OLDEST_VERSION $BUN_OLDEST_SHA256" \
+      "$BUN_LEGACY_VERSION $BUN_LEGACY_SHA256"; do \
       version=${pin% *} sum=${pin#* } \
    && curl -fsSL ${CURL_RETRY} -o /tmp/bun.zip \
         "https://github.com/oven-sh/bun/releases/download/bun-v${version}/bun-linux-x64.zip" \

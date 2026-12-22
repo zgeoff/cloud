@@ -43,6 +43,19 @@ sessions would lose work. See
    image list with `bun run ops:host -- 'podman exec imp-host impz image ls'`. If promotion
    succeeded, the `agent` alias points to the image that passed its check.
 
+## Bun versions
+
+Keep every Bun that a zgeoff repository pins in its `.bun-version` installed in the agent image. The
+release check's `bun-pins` job fails when a public repository that is neither archived nor a fork
+pins one that the image lacks. The job cannot read a private repository, so when a private
+repository moves to a Bun that the image lacks, add that version yourself.
+
+1. Read the `bun-linux-x64.zip` line of the release's `SHASUMS256.txt`, at
+   `https://github.com/oven-sh/bun/releases/download/bun-v<version>/SHASUMS256.txt`.
+2. In `images/agent/Dockerfile`, add a `BUN_<NAME>_VERSION` and `BUN_<NAME>_SHA256` pair, and name
+   it in the `RUN` loop below them. Leave `BUN_VERSION`, which `/opt/bun/default` links to, until
+   `@noslop/cli` names another Bun in its `engines`.
+
 ## `AgentImageBuildFailed`
 
 1. Impd can keep building after the caller times out. Run

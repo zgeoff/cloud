@@ -7,6 +7,9 @@ name: release check
 # pull requests with the release check app's token, so CI runs on them, which it would not for a
 # GITHUB_TOKEN pull request. The release bump merge workflow merges the ones labelled auto-merge.
 #
+# The bun-pins job fails when a public zgeoff repository pins a Bun that the agent image lacks. It is
+# a job of its own, so its failure never holds back a bump.
+#
 # The app needs the repository permissions Contents (write) and Pull requests (write), and the
 # secrets RELEASE_CHECK_APP_CLIENT_ID and RELEASE_CHECK_APP_PRIVATE_KEY.
 on:
@@ -24,6 +27,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  bun-pins:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Compare the agent image with each repository's Bun pin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_TELEMETRY: '0'
+          DO_NOT_TRACK: '1'
+          GH_NO_UPDATE_NOTIFIER: '1'
+        run: bun run --silent ci:check-bun-pins
+
   check:
     runs-on: ubuntu-slim
     timeout-minutes: 5

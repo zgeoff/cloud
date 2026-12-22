@@ -108,6 +108,7 @@
     "ci:write-nixos-checks-cache": "bash scripts/write-nixos-checks-cache.sh",
     "ci:remove-stale-nixos-checks-caches": "bash scripts/remove-stale-nixos-checks-caches.sh",
     "ci:open-kvm": "bash scripts/open-kvm.sh",
+    "ci:check-bun-pins": "bun scripts/check-bun-pins.ts",
     "ci:write-release-bumps": "bun scripts/release/run-write-release-bumps.ts",
     "ci:set-release-bot-identity": "bun scripts/release/run-set-release-bot-identity.ts",
     "ci:bump-releases": "bun scripts/release/run-release-bumps.ts",
