@@ -1,4 +1,5 @@
 import type { Clock } from '@zgeoff/std';
+import type { AttachedIO } from './run-attached-or-exit.ts';
 
 export type RegistryAnswer =
   | { readonly digest: string }
@@ -39,4 +40,14 @@ export type AliasVerdict =
 export interface AliasMoveReport {
   readonly outcome: 'moved' | 'skipped' | 'failed';
   readonly message: string;
+}
+
+// what a script that writes an image's build context takes
+export interface ImageContextOptions extends AttachedIO {
+  // the folder to write the context into
+  readonly args: readonly string[];
+  readonly repo: string;
+
+  // the folder that holds a download's folder
+  readonly tempDirectory: string;
 }

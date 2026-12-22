@@ -1,6 +1,6 @@
 # The atc-gateway image: atc's released binary on distroless, as the nonroot user.
-# The build context holds the binary as ./atc-gateway, fetched and checked by
-# scripts/fetch-atc-release.sh; nothing is downloaded inside the build.
+# The build context holds the binary as ./atc-gateway, downloaded and checked by
+# scripts/download-atc-release.ts; nothing is downloaded inside the build.
 # GATEWAY_PORT is the gateway's port, from packages/topology/constants.json; the build fails
 # without it.
 ARG BASE_IMAGE

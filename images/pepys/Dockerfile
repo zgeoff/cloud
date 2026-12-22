@@ -1,6 +1,6 @@
 # The cloud-pepys image: the pepys host binary, ingest and the API compiled to one binary each, and
 # the consumer modules, on the distroless base that images/atc-gateway/versions.env pins, as the
-# nonroot user. scripts/write-pepys-image-context.sh writes the build context; nothing is
+# nonroot user. scripts/write-pepys-image-context.ts writes the build context; nothing is
 # downloaded or compiled inside the build. Each container names its own command.
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}

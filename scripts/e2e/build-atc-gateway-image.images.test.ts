@@ -1,14 +1,14 @@
 // The gateway image with the Deployment's flags and container security; not the gateway-to-daemon
 // transport (the registry's daemon is a dead address) or k3s. Run it through
-// images/atc-gateway/run-fixture-tests.sh.
+// scripts/run-atc-gateway-fixture-tests.ts.
 import { expect, test } from 'bun:test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { z } from 'zod';
+import { readVersionPin } from '../read-version-pin.ts';
 import { createRunID } from '../src/test-utils/create-run-id.ts';
 import { readRequiredEnv } from '../src/test-utils/read-required-env.ts';
-import { readVersionPin } from '../src/test-utils/read-version-pin.ts';
 import { registerDockerCleanup } from '../src/test-utils/register-docker-cleanup.ts';
 import { runChecked } from '../src/test-utils/run-checked.ts';
 import { startGateway } from '../src/test-utils/start-gateway.ts';

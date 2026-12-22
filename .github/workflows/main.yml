@@ -340,7 +340,7 @@ jobs:
         with:
           go-version-file: provider/go.mod
           cache: ${{ github.ref == 'refs/heads/main' }}
-          # tools.sum holds the linters check.sh runs with go tool
+          # tools.sum holds the linters check-provider.ts runs with go tool
           cache-dependency-path: |
             provider/go.sum
             provider/tools.sum

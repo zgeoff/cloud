@@ -1,6 +1,6 @@
-import { createStubBin } from '@zgeoff/testing/bin';
-import type { StubBin } from '@zgeoff/testing/bin';
-import { toShellArg } from '../../to-shell-arg.ts';
+import { copyFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { StubAnswer, StubHandler } from './build-stub-runner.ts';
 
 export interface StubGhReleaseDownloadOptions {
   readonly tag: string;
@@ -11,41 +11,40 @@ export interface StubGhReleaseDownloadOptions {
 }
 
 // Stands in for the gh that downloads a release's assets: `gh release download <tag> -R <repo>`,
-// one `-p <asset>` per asset, then `-D <dir>`. It copies each asset into <dir>. A call of any other
-// shape ends with exit 97 and `unexpected: <argv>`. The script it writes needs cp on PATH.
+// one `-p <asset>` per asset, then `-D <dir>`. It copies each asset into <dir>, and leaves a call
+// of any other shape to the next handler.
 export function createStubGhReleaseDownload(
-  directory: string,
-  options: StubGhReleaseDownloadOptions,
-): StubBin {
-  const names = Object.keys(options.assets);
-
+  options: Readonly<StubGhReleaseDownloadOptions>,
+): StubHandler {
   const expected = [
+    'gh',
     'release',
     'download',
     options.tag,
     '-R',
     options.repo,
-    ...names.flatMap((name) => ['-p', name]),
+    ...Object.keys(options.assets).flatMap((name) => ['-p', name]),
     '-D',
   ];
 
-  const matches = expected.map((arg, index) => `[ "\${${index + 1}}" = ${toShellArg(arg)} ]`);
+  return (call) => {
+    const isDownload = Bun.deepEquals(call.argv.slice(0, -1), expected);
 
-  const copies = Object.entries(options.assets).map(
-    ([name, source]) => `cp ${toShellArg(source)} "$dir"/${toShellArg(name)}`,
-  );
+    return isDownload ? writeAssets(options.assets, call.argv.at(-1) ?? '') : undefined;
+  };
+}
 
-  return createStubBin(directory, 'gh', {
-    script: [
-      '#!/bin/bash',
-      `if ! { [ "$#" = ${expected.length + 1} ] && ${matches.join(' && ')}; }; then`,
-      '  echo "unexpected: $*" >&2',
-      '  exit 97',
-      'fi',
-      'set -e',
-      `dir="\${${expected.length + 1}}"`,
-      ...copies,
-      '',
-    ].join('\n'),
-  });
+async function writeAssets(
+  assets: Readonly<Record<string, string>>,
+  directory: string,
+): Promise<StubAnswer> {
+  try {
+    for (const [name, source] of Object.entries(assets)) {
+      await copyFile(source, join(directory, name));
+    }
+
+    return {};
+  } catch (error) {
+    return { exitCode: 1, stderr: `${String(error)}\n` };
+  }
 }

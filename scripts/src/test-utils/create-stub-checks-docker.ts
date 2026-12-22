@@ -1,6 +1,7 @@
-import { createStubBin } from '@zgeoff/testing/bin';
-import type { StubBin } from '@zgeoff/testing/bin';
-import { toShellArg } from '../../to-shell-arg.ts';
+import { cp, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { findJSONField } from '../../find-json-field.ts';
+import type { StubAnswer, StubCall, StubHandler } from './build-stub-runner.ts';
 
 export interface StubChecksDockerOptions {
   // what `nix eval --raw` prints for the flake's check names
@@ -14,96 +15,121 @@ export interface StubChecksDockerOptions {
   // where each derivation call leaves a copy of the folder mounted at /src
   readonly sourceCopy?: string;
 
-  // the file `nix-store -qR` prints, one store path per line
-  readonly closureFile?: string;
+  // what `nix-store -qR` prints, one store path per line
+  readonly closure?: string;
 
-  // the file `nix path-info --json` prints, whose references the copy checks
-  readonly pathInfoFile?: string;
+  // what `nix path-info --json` prints, whose references the copy checks
+  readonly pathInfo?: string;
 }
 
-const answers = `case "$*" in
-  "run "*" eval --raw path:/src?dir=nixos#checks.x86_64-linux --apply "*)
-    if [ -n "$eval_error" ]; then echo "$eval_error" >&2; exit 1; fi
-    printf '%s' "$checks"
-    ;;
-  "run "*" path-info --derivation "*)
-    src=""
-    for arg in "$@"; do
-      case "$arg" in *":/src:ro") src="\${arg%:/src:ro}" ;; esac
-    done
-    if [ -n "$source_copy" ]; then
-      rm -rf "$source_copy"
-      cp -R "$src" "$source_copy"
-    fi
-    if [ -n "$derivation_error" ]; then echo "$derivation_error" >&2; exit 1; fi
-    for arg in "$@"; do
-      case "$arg" in
-        "path:/src?dir=nixos#checks.x86_64-linux."*)
-          echo "/nix/store/00000000000000000000000000000000-\${arg#path:/src?dir=nixos#checks.x86_64-linux.}.drv"
-          ;;
-      esac
-    done
-    ;;
-  "run "*" build --no-link -L "*)
-    if [ -n "$build_error" ]; then echo "$build_error" >&2; exit 1; fi
-    ;;
-  "run "*" nix-store -qR --include-outputs "*)
-    cat "$closure"
-    ;;
-  "run "*" path-info --json --stdin")
-    cat > /dev/null
-    cat "$path_info"
-    ;;
-  "run "*" copy --no-recursive --stdin --to file:///cache?compression=zstd")
-    cache=""
-    for arg in "$@"; do
-      case "$arg" in *":/cache") cache="\${arg%:/cache}" ;; esac
-    done
-    mapfile -t paths
-    for path in "\${paths[@]}"; do
-      references=()
-      if [ -n "$path_info" ]; then
-        mapfile -t references < <(jq -r --arg path "$path" '.[$path].references // [] | .[]' "$path_info")
-      fi
-      for reference in "\${references[@]}"; do
-        name="\${reference#/nix/store/}"
-        if ! printf '%s\\n' "\${paths[@]}" | grep -qxF "$reference" && [ ! -f "$cache/\${name%%-*}.narinfo" ]; then
-          echo "error: cannot add '$path' to the binary cache because the reference '$reference' is not valid" >&2
-          exit 1
-        fi
-      done
-    done
-    printf 'StoreDir: /nix/store\\n' > "$cache/nix-cache-info"
-    for path in "\${paths[@]}"; do
-      name="\${path#/nix/store/}"
-      printf 'StorePath: %s\\n' "$path" > "$cache/\${name%%-*}.narinfo"
-    done
-    ;;
-  *)
-    echo "unexpected: $*" >&2
-    exit 97
-    ;;
-esac
-`;
-
-// Stands in for the docker that the NixOS checks' scripts run Nix in; needs cat, cp, grep, jq and
-// rm. Its nix calls exit 1 on failure, as nix 2.35.2 did in the pinned image (checked 2026-10-08,
-// 10-15 and 10-28); the copy refuses a path whose reference the cache lacks, as that nix does.
+// Stands in for the docker that the NixOS checks' scripts run Nix in. Its nix calls exit 1 on
+// failure, as nix 2.35.2 did in the pinned image (checked 2026-10-08, 10-15 and 10-28); the copy
+// refuses a path whose reference the cache lacks, as that nix does.
 export function createStubChecksDocker(
-  directory: string,
-  options: StubChecksDockerOptions = {},
-): StubBin {
-  const settings = [
-    ['checks', options.checks],
-    ['eval_error', options.evalError],
-    ['derivation_error', options.derivationError],
-    ['build_error', options.buildError],
-    ['source_copy', options.sourceCopy],
-    ['closure', options.closureFile],
-    ['path_info', options.pathInfoFile],
-  ].map(([name, value]) => `${name}=${toShellArg(value ?? '')}`);
+  options: Readonly<StubChecksDockerOptions> = {},
+): StubHandler {
+  const answerCall: StubHandler = (call) =>
+    call.argv.slice(0, 2).join(' ') === 'docker run' ? answerRun(options, call) : undefined;
 
-  return createStubBin(directory, 'docker', {
-    script: ['#!/bin/bash', ...settings, answers].join('\n'),
-  });
+  return answerCall;
+}
+
+const checksAttribute = 'path:/src?dir=nixos#checks.x86_64-linux';
+
+function answerRun(
+  options: Readonly<StubChecksDockerOptions>,
+  call: StubCall,
+): ReturnType<StubHandler> {
+  const line = call.argv.join(' ');
+
+  if (line.includes(` eval --raw ${checksAttribute} --apply `)) {
+    return buildNixAnswer(options.evalError, options.checks);
+  }
+
+  if (line.includes(' path-info --derivation ')) {
+    return runDerivation(options, call);
+  }
+
+  if (line.includes(' build --no-link -L ')) {
+    return buildNixAnswer(options.buildError, '');
+  }
+
+  if (line.includes(' nix-store -qR --include-outputs ')) {
+    return { stdout: options.closure ?? '' };
+  }
+
+  if (line.endsWith(' path-info --json --stdin')) {
+    return { stdout: options.pathInfo ?? '' };
+  }
+
+  return line.endsWith(' copy --no-recursive --stdin --to file:///cache?compression=zstd')
+    ? runCopy(options, call)
+    : undefined;
+}
+
+function buildNixAnswer(error: string | undefined, stdout: string | undefined): StubAnswer {
+  return error === undefined ? { stdout: stdout ?? '' } : { exitCode: 1, stderr: `${error}\n` };
+}
+
+async function runDerivation(
+  options: Readonly<StubChecksDockerOptions>,
+  call: StubCall,
+): Promise<StubAnswer> {
+  if (options.sourceCopy !== undefined) {
+    await rm(options.sourceCopy, { recursive: true, force: true });
+
+    await cp(readMount(call, ':/src:ro'), options.sourceCopy, {
+      recursive: true,
+      verbatimSymlinks: true,
+    });
+  }
+
+  const check = call.argv.at(-1)?.slice(checksAttribute.length + 1) ?? '';
+
+  return buildNixAnswer(
+    options.derivationError,
+    `/nix/store/00000000000000000000000000000000-${check}.drv\n`,
+  );
+}
+
+function readMount(call: StubCall, target: string): string {
+  return call.argv.find((arg) => arg.endsWith(target))?.slice(0, -target.length) ?? '';
+}
+
+async function runCopy(
+  options: Readonly<StubChecksDockerOptions>,
+  call: StubCall,
+): Promise<StubAnswer> {
+  const cache = readMount(call, ':/cache');
+  const infos: unknown = JSON.parse(options.pathInfo ?? '{}');
+  const paths = call.stdin.split('\n').filter((path) => path !== '');
+
+  for (const path of paths) {
+    const references = findJSONField(findJSONField(infos, path), 'references');
+
+    for (const reference of Array.isArray(references) ? references.map(String) : []) {
+      const isHeld = await Bun.file(buildInfoPath(cache, reference)).exists();
+
+      if (!paths.includes(reference) && !isHeld) {
+        return {
+          exitCode: 1,
+          stderr: `error: cannot add '${path}' to the binary cache because the reference '${reference}' is not valid\n`,
+        };
+      }
+    }
+  }
+
+  await writeFile(join(cache, 'nix-cache-info'), 'StoreDir: /nix/store\n');
+
+  for (const path of paths) {
+    await writeFile(buildInfoPath(cache, path), `StorePath: ${path}\n`);
+  }
+
+  return {};
+}
+
+function buildInfoPath(cache: string, storePath: string): string {
+  const name = storePath.slice('/nix/store/'.length).split('-')[0] ?? '';
+
+  return join(cache, `${name}.narinfo`);
 }

@@ -36,17 +36,20 @@ test('it pins the nix image by tag and digest', async () => {
   });
 });
 
-test('it is the one source both nix scripts read', async () => {
+test('it is the one source each nix script reads', async () => {
   const ctx = setupTest();
 
   const texts = await Promise.all(
-    ['run-nixos-checks.sh', 'switch-geoffcloud.sh'].map((script) =>
+    ['run-nixos-checks.ts', 'write-nixos-checks-cache.ts', 'switch-geoffcloud.sh'].map((script) =>
       Bun.file(join(ctx.scripts, script)).text(),
     ),
   );
 
   expect(texts).toSatisfyAll(
-    (text: string) => /source .*\/nix-image\.sh/u.test(text) && !/[n]ixos\/nix/u.test(text),
+    (text: string) =>
+      /source .*\/nix-image\.sh|nixImagePath: join\(import\.meta\.dir, 'nix-image\.sh'\)/u.test(
+        text,
+      ) && !/[n]ixos\/nix/u.test(text),
   );
 });
 

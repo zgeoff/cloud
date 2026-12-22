@@ -1,6 +1,6 @@
 // The backup script as the backup CronJob and the restore Job run it; not R2 or k3s. The whole
 // backup, wipe and restore of a running gateway is the journey in scripts/e2e/. Run it through
-// images/atc-gateway/run-fixture-tests.sh.
+// scripts/run-atc-gateway-fixture-tests.ts.
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -8,10 +8,10 @@ import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
 import { z } from 'zod';
+import { readVersionPin } from '../../../scripts/read-version-pin.ts';
 import { createRunID } from '../../../scripts/src/test-utils/create-run-id.ts';
 import { normalizeResticOutput } from '../../../scripts/src/test-utils/normalize-restic-output.ts';
 import { readRequiredEnv } from '../../../scripts/src/test-utils/read-required-env.ts';
-import { readVersionPin } from '../../../scripts/src/test-utils/read-version-pin.ts';
 import { registerDockerCleanup } from '../../../scripts/src/test-utils/register-docker-cleanup.ts';
 import { runBackupShell } from '../../../scripts/src/test-utils/run-backup-shell.ts';
 import { runBackup } from '../../../scripts/src/test-utils/run-backup.ts';

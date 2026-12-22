@@ -1,35 +1,32 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { lstatSync, readdirSync } from 'node:fs';
-import { chmod, copyFile, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { basename, join, relative } from 'node:path';
-import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { buildRealProgramHandler } from './src/test-utils/build-real-program-handler.ts';
+import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
+import type { StubCall, StubHandler } from './src/test-utils/build-stub-runner.ts';
 import { createStubGhReleaseDownload } from './src/test-utils/create-stub-gh-release-download.ts';
-import { toShellArg } from './to-shell-arg.ts';
+import { writePepysImageContext } from './write-pepys-image-context.ts';
 
-// The bun stand-in runs -e and the route check on the real bun, and fakes the compile script. The
-// deployment's pepys hands its call to a stand-in beside the others, so one log holds every call.
+// The route projection and the route check run on the real bun, and stand-ins answer the compile
+// script and the deployment's pepys.
 async function setupTest() {
   const temp = createTempDir('write-pepys-image-context-');
   const root = join(import.meta.dir, '..');
   const repo = join(temp.path, 'repo');
   const release = join(temp.path, 'release');
-  const stubDirectory = join(temp.path, 'bin');
+  const scratch = join(temp.path, 'tmp');
   const binary = join(release, 'pepys-host-linux-x64');
   const sums = join(release, 'SHA256SUMS');
   const pepysBin = join(repo, 'deploy', 'pepys', 'node_modules', '.bin');
-
-  const scripts = [
-    'write-pepys-image-context.sh',
-    'fetch-pepys-release.sh',
-    'check-pepys-routes.ts',
-    'build-pepys-route-table.ts',
-  ];
+  const scripts = ['check-pepys-routes.ts', 'build-pepys-route-table.ts'];
 
   await mkdir(join(repo, 'scripts'), { recursive: true });
   await mkdir(join(repo, 'images', 'pepys'), { recursive: true });
   await mkdir(pepysBin, { recursive: true });
   await mkdir(release);
+  await mkdir(scratch);
 
   await Promise.all(
     scripts.map((name) => copyFile(join(import.meta.dir, name), join(repo, 'scripts', name))),
@@ -53,55 +50,51 @@ async function setupTest() {
     `PEPYS_RELEASE=v0.4.0\nPEPYS_HOST_ASSET=pepys-host-linux-x64\nPEPYS_HOST_ASSET_SHA256=${hash}\n`,
   );
 
-  createStubGhReleaseDownload(stubDirectory, {
+  const gh = createStubGhReleaseDownload({
     tag: 'v0.4.0',
     repo: 'zgeoff/pepys',
     assets: { 'pepys-host-linux-x64': binary, SHA256SUMS: sums },
   });
 
-  createStubBin(stubDirectory, 'bun', {
-    script: [
-      '#!/bin/sh',
-      'case "$1" in',
-      `  -e | scripts/check-pepys-routes.ts) exec ${toShellArg(process.execPath)} "$@" ;;`,
-      'esac',
-      'if [ "$#" = 2 ] && [ "$1" = deploy/pepys/compile-entries.ts ]; then',
-      '  echo program > "$2/pepys-ingest"',
-      '  echo program > "$2/pepys-api"',
-      'else',
-      '  echo "unexpected: $*" >&2',
-      '  exit 97',
-      'fi',
-      '',
-    ].join('\n'),
+  const pepysPath = join(pepysBin, 'pepys');
 
-    // the route check's call is logged once its stdin ends, so after the call that feeds it
-    recordStdin: true,
-  });
+  await writeFile(pepysPath, '', { mode: 0o755 });
 
-  const pepys = createStubBin(stubDirectory, 'pepys', {
-    script: [
-      '#!/bin/sh',
-      '[ "$1 $2 $3" = "build deployment.ts --out" ] || exit 97',
-      'mkdir -p "$4/ledger"',
-      'echo module > "$4/ledger/0123abcd.wasm"',
-      `echo '{"consumers":[]}' > "$4/consumers.json"`,
-      '',
-    ].join('\n'),
-  });
+  // the compile script, which writes one program per entry
+  const runCompile = async (call: StubCall) => {
+    const out = call.argv[2] ?? '';
 
-  await writeFile(join(pepysBin, 'pepys'), `#!/bin/sh\nexec ${toShellArg(pepys.path)} "$@"\n`);
-  await chmod(join(pepysBin, 'pepys'), 0o755);
+    await copyFile(binary, join(out, 'pepys-ingest'));
+    await copyFile(binary, join(out, 'pepys-api'));
+
+    return {};
+  };
+
+  // the build of the deployment, which writes its consumer modules
+  const runPepys = async (call: StubCall) => {
+    const out = call.argv[4] ?? '';
+
+    await mkdir(join(out, 'ledger'), { recursive: true });
+    await copyFile(binary, join(out, 'ledger', '0123abcd.wasm'));
+    await writeFile(join(out, 'consumers.json'), '{"consumers":[]}\n');
+
+    return {};
+  };
+
+  const runBun = buildRealProgramHandler(['bun']);
+
+  // the only two bun calls that reach the real bun
+  const runChecks: StubHandler = (call) =>
+    call.argv.slice(0, 2).join(' ') === 'bun -e' ||
+    call.argv.join(' ') === 'bun scripts/check-pepys-routes.ts deploy/pepys/ingest-routes.json'
+      ? runBun(call)
+      : undefined;
 
   const context = join(temp.path, 'context');
 
   return {
-    tempDirectory: temp.path,
-    stubDirectory,
-    script: join(repo, 'scripts', 'write-pepys-image-context.sh'),
-    args: [context],
-    commands: ['bash', 'cp', 'dirname', 'grep', 'install', 'mkdir', 'mktemp', 'rm', 'sha256sum'],
-    env: {},
+    scratch,
+    pepysPath,
     context,
     repo,
     deployment: join(repo, 'deploy', 'pepys', 'deployment.ts'),
@@ -115,6 +108,46 @@ async function setupTest() {
         cwd: 'repo',
       },
     ],
+
+    // writes the context, and reports each call but the ones that check and install the binary
+    writeContext: async (args: readonly string[]) => {
+      const printOut = mock<(text: string) => void>();
+      const printErr = mock<(text: string) => void>();
+
+      const runner = buildStubRunner(
+        gh,
+        (call) =>
+          call.argv.slice(0, 2).join(' ') === 'bun deploy/pepys/compile-entries.ts'
+            ? runCompile(call)
+            : undefined,
+        (call) =>
+          call.argv.slice(0, 4).join(' ') === `${pepysPath} build deployment.ts --out`
+            ? runPepys(call)
+            : undefined,
+        runChecks,
+        buildRealProgramHandler(['install', 'sha256sum']),
+      );
+
+      const exitCode = await writePepysImageContext({
+        args,
+        repo,
+        tempDirectory: scratch,
+        runAttached: runner.run,
+        printOut,
+        printErr,
+      });
+
+      return {
+        output: {
+          exitCode,
+          stdout: printOut.mock.calls.flat().join(''),
+          stderr: printErr.mock.calls.flat().join(''),
+        },
+        calls: runner.calls
+          .filter((call) => !['install', 'sha256sum'].includes(call.argv[0] ?? ''))
+          .map((call) => ({ argv: call.argv, cwd: basename(call.options.cwd ?? '') })),
+      };
+    },
   };
 }
 
@@ -135,9 +168,9 @@ test('it writes the binaries the modules and the dockerfile into the context', a
     '{"routes":[{"source":"example","route":"/hooks/example","reach":"public"}],"secretVariables":["EXAMPLE_SECRET"]}\n',
   );
 
-  const result = await runBashScript(ctx);
+  const result = await ctx.writeContext([ctx.context]);
 
-  expect(result).toStrictEqual({ exitCode: 0, stdout: expect.toBeString(), stderr: '' });
+  expect(result.output).toStrictEqual({ exitCode: 0, stdout: expect.toBeString(), stderr: '' });
 
   const written = readdirSync(ctx.context, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
@@ -152,12 +185,7 @@ test('it writes the binaries the modules and the dockerfile into the context', a
     'pepys-ingest',
   ]);
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({
-      argv: [call.name, call.argv].flat(),
-      cwd: basename(call.cwd),
-    })),
-  ).toStrictEqual([
+  expect(result.calls).toStrictEqual([
     ...ctx.check,
     {
       argv: [
@@ -172,12 +200,12 @@ test('it writes the binaries the modules and the dockerfile into the context', a
         '-p',
         'SHA256SUMS',
         '-D',
-        expect.toStartWith(join(ctx.tempDirectory, 'tmp', 'tmp.')),
+        expect.toStartWith(join(ctx.scratch, 'tmp.')),
       ],
-      cwd: 'repo',
+      cwd: '',
     },
     {
-      argv: ['pepys', 'build', 'deployment.ts', '--out', `${ctx.context}/modules`],
+      argv: [ctx.pepysPath, 'build', 'deployment.ts', '--out', `${ctx.context}/modules`],
       cwd: 'pepys',
     },
     { argv: ['bun', 'deploy/pepys/compile-entries.ts', ctx.context], cwd: 'repo' },
@@ -201,20 +229,15 @@ test('it stops before the download when the route table differs from the deploym
     '{"routes":[{"source":"example","route":"/hooks/other","reach":"public"}],"secretVariables":["EXAMPLE_SECRET"]}\n',
   );
 
-  const result = await runBashScript(ctx);
+  const result = await ctx.writeContext([ctx.context]);
 
-  expect(result).toStrictEqual({
+  expect(result.output).toStrictEqual({
     exitCode: 1,
     stdout: expect.toBeString(),
     stderr: expect.toInclude('/hooks/example'),
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({
-      argv: [call.name, call.argv].flat(),
-      cwd: basename(call.cwd),
-    })),
-  ).toStrictEqual(ctx.check);
+  expect(result.calls).toStrictEqual(ctx.check);
 });
 
 test('it stops before the download when the route table leaves out a sender route', async () => {
@@ -235,20 +258,15 @@ test('it stops before the download when the route table leaves out a sender rout
     '{"routes":[{"source":"example","route":"/hooks/example","reach":"public"}],"secretVariables":["EXAMPLE_SECRET"]}\n',
   );
 
-  const result = await runBashScript(ctx);
+  const result = await ctx.writeContext([ctx.context]);
 
-  expect(result).toStrictEqual({
+  expect(result.output).toStrictEqual({
     exitCode: 1,
     stdout: expect.toBeString(),
     stderr: expect.toInclude('"route": "/relayed/hooks/example"'),
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({
-      argv: [call.name, call.argv].flat(),
-      cwd: basename(call.cwd),
-    })),
-  ).toStrictEqual(ctx.check);
+  expect(result.calls).toStrictEqual(ctx.check);
 });
 
 test('it stops before any step when the deployment is not installed', async () => {
@@ -256,27 +274,41 @@ test('it stops before any step when the deployment is not installed', async () =
 
   await rm(join(ctx.repo, 'deploy', 'pepys', 'node_modules'), { recursive: true });
 
-  const result = await runBashScript(ctx);
+  const result = await ctx.writeContext([ctx.context]);
 
-  expect(result).toStrictEqual({
+  expect(result.output).toStrictEqual({
     exitCode: 1,
     stdout: '',
     stderr: expect.toInclude('deploy/pepys is not installed'),
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(result.calls).toStrictEqual([]);
   expect(lstatSync(ctx.context, { throwIfNoEntry: false })).toBeUndefined();
 });
 
 test('it refuses to run without a context folder', async () => {
   const ctx = await setupTest();
-  const result = await runBashScript({ ...ctx, args: [] });
+  const result = await ctx.writeContext([]);
 
-  expect(result).toStrictEqual({
+  expect(result.output).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: 'usage: write-pepys-image-context.sh <dir>\n',
+    stderr: 'usage: write-pepys-image-context.ts <dir>\n',
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(result.calls).toStrictEqual([]);
+});
+
+test('it refuses an empty context folder', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.writeContext(['']);
+
+  expect(result).toStrictEqual({
+    output: {
+      exitCode: 2,
+      stdout: '',
+      stderr: 'usage: write-pepys-image-context.ts <dir>\n',
+    },
+    calls: [],
+  });
 });

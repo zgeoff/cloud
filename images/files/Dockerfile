@@ -1,6 +1,6 @@
 # The files service image: the service compiled to one binary by `bun build --compile`, on the
 # distroless base that images/atc-gateway/versions.env pins, as the nonroot user. The build context
-# holds the binary as ./files, which scripts/write-files-image-context.sh compiles; nothing is
+# holds the binary as ./files, which scripts/write-files-image-context.ts compiles; nothing is
 # downloaded inside the build.
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}

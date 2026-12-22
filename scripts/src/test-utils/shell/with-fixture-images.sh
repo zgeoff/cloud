@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # with_fixture_images <command...>: builds the atc-gateway image from the pinned, checked
-# release (scripts/fetch-atc-release.sh) and the backup image from the pinned restic base,
+# release (scripts/download-atc-release.ts) and the backup image from the pinned restic base,
 # as the fixture suites need them, under tags that carry a random per-run id. It then runs
 # the command with FIXTURE_RUN (that id), FIXTURE_GATEWAY_IMAGE and FIXTURE_BACKUP_IMAGE
 # in its environment, removes both images, and returns the command's exit status. When
@@ -30,7 +30,7 @@ with_fixture_images() (
   trap 'docker rmi -f "$FIXTURE_GATEWAY_IMAGE" "$FIXTURE_BACKUP_IMAGE" cloud/atc-gateway-image cloud/atc-gateway-backup-image > /dev/null 2>&1 || true; rm -rf "$work" || true' EXIT
   # shellcheck disable=SC2153 # BASE_IMAGE and RESTIC_IMAGE come from versions.env
   if ! {
-    GH_TELEMETRY=0 DO_NOT_TRACK=1 GH_NO_UPDATE_NOTIFIER=1 "$repo/scripts/fetch-atc-release.sh" "$work/context" &&
+    GH_TELEMETRY=0 DO_NOT_TRACK=1 GH_NO_UPDATE_NOTIFIER=1 bun "$repo/scripts/download-atc-release.ts" "$work/context" &&
       cp "$repo/images/atc-gateway/Dockerfile" "$work/context/" &&
       gateway_port="$(jq -er .atc.gatewayPort "$repo/packages/topology/constants.json")" &&
       docker build -q --build-arg "BASE_IMAGE=$BASE_IMAGE" --build-arg "GATEWAY_PORT=$gateway_port" \

@@ -1,6 +1,6 @@
 // The image run as the pod runs it. Docker's AppArmor profile and masked /proc stop bwrap, and on
 // Ubuntu kernel.apparmor_restrict_unprivileged_userns must be 0, as the CI job sets it. Not covered:
-// k3s, an agent session, a review or a merge. Run it through images/boxxy/run-image-tests.sh.
+// k3s, an agent session, a review or a merge. Run it through scripts/run-image-tests.ts.
 import { expect, test } from 'bun:test';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -15,7 +15,7 @@ import { runChecked } from '../src/test-utils/run-checked.ts';
 import { startStubGitHubTokenAPI } from '../src/test-utils/start-stub-github-token-api.ts';
 
 function setupTest() {
-  const script = 'images/boxxy/run-image-tests.sh';
+  const script = 'scripts/run-image-tests.ts';
   const image = readRequiredEnv('BOXXY_IMAGE', script);
   const name = `boxxy-image-${readRequiredEnv('BOXXY_RUN', script)}-${createRunID()}`;
   const tree = createTempDir('boxxy-image-').path;

@@ -1,5 +1,5 @@
 // The stand-in for GitHub's installation token endpoint, against a client container on its network.
-// It runs the boxxy image's bun, so images/boxxy/run-image-tests.sh runs it with the boxxy image
+// It runs the boxxy image's bun, so scripts/run-image-tests.ts runs it with the boxxy image
 // test.
 import { expect, test } from 'bun:test';
 import { mkdir } from 'node:fs/promises';
@@ -14,7 +14,7 @@ import { runChecked } from './run-checked.ts';
 import { startStubGitHubTokenAPI } from './start-stub-github-token-api.ts';
 
 async function setupTest() {
-  const script = 'images/boxxy/run-image-tests.sh';
+  const script = 'scripts/run-image-tests.ts';
   const image = readRequiredEnv('BOXXY_IMAGE', script);
   const name = `stub-github-token-api-${readRequiredEnv('BOXXY_RUN', script)}-${createRunID()}`;
   const directory = join(createTempDir('stub-github-token-api-').path, 'stub');
