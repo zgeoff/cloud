@@ -34,8 +34,9 @@ metadata:
 ## Suites in CI
 
 - Give a test that needs Docker, KVM or a downloaded tool a lane's file suffix, such as
-  `<name>.images.test.ts`, so `bun run test` leaves it out. [`rig.config.ts`](../../../rig.config.ts)
-  holds the lanes and each one's time limit. Run one file of a lane with `bun run test:<lane> <file>`.
+  `<name>.images.test.ts`, so `bun run test` leaves it out. The lanes and their
+  time limits are in [`rig.config.ts`](../../../rig.config.ts). Run one file of a lane with
+  `bun run test:<lane> <file>`.
 - Name a lane's test in the package script that its CI job runs, such as `test:nixie-config`.
 - When a slow test starts to read a new file, add that file's path to the `run-when-changed` globs of
   its job's entry under `slow-tests` in [`ci.yml`](../../../.github/ci.yml), if it has one.
@@ -128,7 +129,7 @@ scripts in `scripts/host/`.
 
 ## Shell scripts
 
-Test a shell script as the `testing` skill's "Shell script testing" reference says, with these
+To test a shell script, follow the `testing` skill's "Shell script testing" reference, with these
 additions.
 
 - Call `createStubBin` through a `create-stub-<thing>.ts` helper in
@@ -141,7 +142,7 @@ additions.
   or a container, which can't load a TypeScript helper, or to wrap a whole test run, as
   `with-fixture-images.sh` does. Test it in bun, in a `<file>.test.ts` beside it.
 
-A NixOS check's cases can call only `wait_for` of the shell helpers, because
+Of the shell helpers, call only `wait_for` in a NixOS check's cases, because
 [`build-shell-lib-source.nix`](../../../nixos/checks/test-utils/build-shell-lib-source.nix) copies
 only `wait-for.sh` into the checks.
 

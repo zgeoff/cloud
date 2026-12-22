@@ -21,7 +21,8 @@ with `bun run test:nixos <check>`.
   [`build-run-cases-command.nix`](../../../../nixos/checks/test-utils/build-run-cases-command.nix),
   as [`preview.nix`](../../../../nixos/checks/preview.nix) does. The command runs each case as a
   `bun test` test. Give each case a `title` and a `script`. Each script runs in a bash of its own,
-  in a fresh directory, with errexit, nounset and pipefail, so you may set an EXIT trap in it.
+  so you may set an EXIT trap in it. It starts in a fresh directory, with errexit, nounset and
+  pipefail.
 - Assert in a script with the functions of
   [`assert.sh`](../../../../nixos/checks/test-utils/assert.sh), such as
   `assert_equal <actual> <expected>`. Write any other assert in plain bash, and print what you
