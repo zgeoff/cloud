@@ -1,7 +1,7 @@
 // with-fixture-images.sh itself, so this runs outside it; the first two cases build the images.
 import { expect, test } from 'bun:test';
 import { mkdir, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
@@ -178,15 +178,10 @@ test('it runs the release fetch with ghs telemetry and update check off', async 
 
   expect(result).toStrictEqual({ exitCode: 1, stdout: ctx.failedBuild, stderr: '' });
 
-  // the fetch downloads into its own mktemp directory under TMPDIR, so that path is masked
-  const workDirectory = new RegExp(`^${join(ctx.tree, 'tmp')}/tmp\\.[A-Za-z0-9]+$`, 'u');
+  const calls = gh.readCalls();
+  const directories = calls.map((call) => call.argv.at(-1) ?? '');
 
-  const calls = gh.readCalls().map((call) => ({
-    argv: call.argv.map((arg) => arg.replace(workDirectory, 'WORK')),
-    env: call.env,
-  }));
-
-  expect(calls).toStrictEqual([
+  expect(calls.map((call) => ({ argv: call.argv.slice(0, -1), env: call.env }))).toStrictEqual([
     {
       argv: [
         'release',
@@ -199,11 +194,15 @@ test('it runs the release fetch with ghs telemetry and update check off', async 
         '-p',
         'SHA256SUMS',
         '-D',
-        'WORK',
       ],
       env: { GH_TELEMETRY: '0', DO_NOT_TRACK: '1', GH_NO_UPDATE_NOTIFIER: '1' },
     },
   ]);
+
+  // the fetch downloads into its own mktemp directory under TMPDIR
+  expect(
+    directories.map((path) => ({ parent: dirname(path), name: basename(path) })),
+  ).toStrictEqual([{ parent: join(ctx.tree, 'tmp'), name: expect.toStartWith('tmp.') }]);
 
   const entries = await readdir(ctx.tree);
 
