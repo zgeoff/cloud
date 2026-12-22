@@ -1,21 +1,25 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { readGitEnv, runGit } from '@zgeoff/testing/git';
+import { lint } from './lint.ts';
+import { buildRealProgramHandler } from './src/test-utils/build-real-program-handler.ts';
+import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
+import type { StubHandler } from './src/test-utils/build-stub-runner.ts';
 
 // Each tool exits 1 on findings, checked on 2026-10-14 through `docker run` with nixpkgs' nixfmt
-// 1.5.0, deadnix 1.3.2 and ruff 0.15.14. The script lints a copy of itself, never the real repo.
+// 1.5.0, deadnix 1.3.2 and ruff 0.15.14. The script lints a copy of the pin, never the real repo.
 async function setupTest() {
   const temp = createTempDir('lint-');
   const repo = join(temp.path, 'repo');
   const gitEnv = readGitEnv(join(temp.path, 'home'));
+  const printOut = mock<(text: string) => void>();
+  const printErr = mock<(text: string) => void>();
 
   await mkdir(join(repo, 'scripts'), { recursive: true });
   await runGit(repo, gitEnv, ['init', '-q', '-b', 'main']);
   await runGit(repo, gitEnv, ['config', 'maintenance.auto', 'false']);
-  await copyFile(join(import.meta.dir, 'lint.sh'), join(repo, 'scripts', 'lint.sh'));
   await copyFile(join(import.meta.dir, 'nix-image.sh'), join(repo, 'scripts', 'nix-image.sh'));
   await runGit(repo, gitEnv, ['add', 'scripts']);
 
@@ -25,6 +29,7 @@ async function setupTest() {
 
   // a tool's container, up to the nixpkgs packages it names
   const shell = (volume: string) => [
+    'docker',
     'run',
     '--rm',
     '-v',
@@ -42,16 +47,38 @@ async function setupTest() {
     'path:/src/nixos',
   ];
 
+  const stringEnv = Object.fromEntries(
+    Object.entries(gitEnv).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])),
+  );
+
   return {
-    tempDirectory: temp.path,
-    stubDirectory: join(temp.path, 'bin'),
-    script: 'scripts/lint.sh',
-    cwd: repo,
-    commands: ['dirname', 'git', 'sort'],
-    env: { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
     repo,
     gitEnv,
     shell,
+    printOut,
+    printErr,
+
+    // runs the lint over the real git listing, with docker answered by the handler
+    run: async (args: readonly string[], volume: string, ...docker: readonly StubHandler[]) => {
+      const runner = buildStubRunner(buildRealProgramHandler(['git'], stringEnv), ...docker);
+
+      const exitCode = await lint({
+        args,
+        repo,
+        nixImagePath: join(repo, 'scripts', 'nix-image.sh'),
+        volume,
+        run: runner.run,
+        runAttached: runner.run,
+        printOut,
+        printErr,
+      });
+
+      return {
+        exitCode,
+        docker: runner.calls.map((call) => call.argv).filter((argv) => argv[0] === 'docker'),
+        calls: runner.calls,
+      };
+    },
   };
 }
 
@@ -64,37 +91,27 @@ test('it lints the nix files under nixos with nixfmt and deadnix', async () => {
   await writeFile(join(ctx.repo, 'nixos', 'checks', 'a.nix'), '{ }\n');
   await writeFile(join(ctx.repo, 'other', 'b.nix'), '{ }\n');
 
-  const shell = ctx.shell('cloud-lint-store');
+  const result = await ctx.run(['nix'], '', () => ({}));
 
-  const nixfmt = [
-    shell,
-    'nixpkgs#nixfmt',
-    '-c',
-    'nixfmt',
-    '--check',
-    'nixos/checks/a.nix',
-    'nixos/flake.nix',
-  ].flat();
+  expect({
+    exitCode: result.exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 
-  const deadnix = [
-    shell,
-    'nixpkgs#deadnix',
-    '-c',
-    'deadnix',
-    '--fail',
-    'nixos/checks/a.nix',
-    'nixos/flake.nix',
-  ].flat();
-
-  createStubBin(ctx.stubDirectory, 'docker', { answers: [{ args: nixfmt }, { args: deadnix }] });
-
-  const result = await runBashScript({ ...ctx, args: ['nix'] });
-
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([['docker', nixfmt].flat(), ['docker', deadnix].flat()]);
+  expect(result.docker).toStrictEqual(
+    [
+      ['nixfmt', '--check'],
+      ['deadnix', '--fail'],
+    ].map((command) =>
+      [
+        ctx.shell('cloud-lint-store'),
+        [`nixpkgs#${command[0]}`, '-c'],
+        command,
+        ['nixos/checks/a.nix', 'nixos/flake.nix'],
+      ].flat(),
+    ),
+  );
 });
 
 test('it lints every python file git lists with ruff check and ruff format', async () => {
@@ -112,40 +129,27 @@ test('it lints every python file git lists with ruff check and ruff format', asy
   await runGit(ctx.repo, ctx.gitEnv, ['add', 'gone.py', 'scripts/b.py']);
   await rm(join(ctx.repo, 'gone.py'));
 
-  const shell = ctx.shell('cloud-lint-store');
+  const result = await ctx.run(['py'], '', () => ({}));
 
-  const check = [
-    shell,
-    'nixpkgs#ruff',
-    '-c',
-    'ruff',
-    'check',
-    '--no-cache',
-    'nixos/checks/run-stub.py',
-    'scripts/b.py',
-  ].flat();
+  expect({
+    exitCode: result.exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 
-  const format = [
-    shell,
-    'nixpkgs#ruff',
-    '-c',
-    'ruff',
-    'format',
-    '--check',
-    '--no-cache',
-    'nixos/checks/run-stub.py',
-    'scripts/b.py',
-  ].flat();
-
-  createStubBin(ctx.stubDirectory, 'docker', { answers: [{ args: check }, { args: format }] });
-
-  const result = await runBashScript({ ...ctx, args: ['py'] });
-
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([['docker', check].flat(), ['docker', format].flat()]);
+  expect(result.docker).toStrictEqual(
+    [
+      ['ruff', 'check', '--no-cache'],
+      ['ruff', 'format', '--check', '--no-cache'],
+    ].map((command) =>
+      [
+        ctx.shell('cloud-lint-store'),
+        ['nixpkgs#ruff', '-c'],
+        command,
+        ['nixos/checks/run-stub.py', 'scripts/b.py'],
+      ].flat(),
+    ),
+  );
 });
 
 test('it runs in the store volume the environment names', async () => {
@@ -154,23 +158,27 @@ test('it runs in the store volume the environment names', async () => {
   await mkdir(join(ctx.repo, 'nixos'));
   await writeFile(join(ctx.repo, 'nixos', 'flake.nix'), '{ }\n');
 
-  const shell = ctx.shell('ci-lint-store');
-  const nixfmt = [shell, 'nixpkgs#nixfmt', '-c', 'nixfmt', '--check', 'nixos/flake.nix'].flat();
-  const deadnix = [shell, 'nixpkgs#deadnix', '-c', 'deadnix', '--fail', 'nixos/flake.nix'].flat();
+  const result = await ctx.run(['nix'], 'ci-lint-store', () => ({}));
 
-  createStubBin(ctx.stubDirectory, 'docker', { answers: [{ args: nixfmt }, { args: deadnix }] });
+  expect({
+    exitCode: result.exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 
-  const result = await runBashScript({
-    ...ctx,
-    args: ['nix'],
-    env: { ...ctx.env, LINT_STORE_VOLUME: 'ci-lint-store' },
-  });
-
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([['docker', nixfmt].flat(), ['docker', deadnix].flat()]);
+  expect(result.docker).toStrictEqual(
+    [
+      ['nixfmt', '--check'],
+      ['deadnix', '--fail'],
+    ].map((command) =>
+      [
+        ctx.shell('ci-lint-store'),
+        [`nixpkgs#${command[0]}`, '-c'],
+        command,
+        ['nixos/flake.nix'],
+      ].flat(),
+    ),
+  );
 });
 
 test('it runs every tool of the kind then exits 1 when one failed', async () => {
@@ -179,57 +187,66 @@ test('it runs every tool of the kind then exits 1 when one failed', async () => 
   await mkdir(join(ctx.repo, 'nixos'));
   await writeFile(join(ctx.repo, 'nixos', 'flake.nix'), '{ }\n');
 
-  const shell = ctx.shell('cloud-lint-store');
-  const nixfmt = [shell, 'nixpkgs#nixfmt', '-c', 'nixfmt', '--check', 'nixos/flake.nix'].flat();
-  const deadnix = [shell, 'nixpkgs#deadnix', '-c', 'deadnix', '--fail', 'nixos/flake.nix'].flat();
+  const result = await ctx.run(['nix'], '', (call) =>
+    call.argv.includes('nixfmt') ? { stdout: 'nixfmt: findings\n', exitCode: 1 } : {},
+  );
 
-  createStubBin(ctx.stubDirectory, 'docker', {
-    answers: [{ args: nixfmt, stdout: 'nixfmt: findings\n', exitCode: 1 }, { args: deadnix }],
-  });
+  expect({
+    exitCode: result.exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({ exitCode: 1, stdout: 'nixfmt: findings\n', stderr: '' });
 
-  const result = await runBashScript({ ...ctx, args: ['nix'] });
-
-  expect(result).toStrictEqual({ exitCode: 1, stdout: 'nixfmt: findings\n', stderr: '' });
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([['docker', nixfmt].flat(), ['docker', deadnix].flat()]);
+  expect(result.docker).toStrictEqual(
+    [
+      ['nixfmt', '--check'],
+      ['deadnix', '--fail'],
+    ].map((command) =>
+      [
+        ctx.shell('cloud-lint-store'),
+        [`nixpkgs#${command[0]}`, '-c'],
+        command,
+        ['nixos/flake.nix'],
+      ].flat(),
+    ),
+  );
 });
 
 test('it fails when there is no file of the kind', async () => {
   const ctx = await setupTest();
+  const result = await ctx.run(['py'], '');
 
-  createStubBin(ctx.stubDirectory, 'docker', { answers: [] });
+  expect({
+    exitCode: result.exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({ exitCode: 1, stdout: '', stderr: 'lint.ts: no py files to lint\n' });
 
-  const result = await runBashScript({ ...ctx, args: ['py'] });
-
-  expect(result).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr: 'lint.sh: no py files to lint\n',
-  });
-
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(result.docker).toStrictEqual([]);
 });
 
 test('it rejects an unknown kind with its usage', async () => {
   const ctx = await setupTest();
+  const result = await ctx.run(['go'], '');
 
-  createStubBin(ctx.stubDirectory, 'docker', { answers: [] });
+  expect({
+    exitCode: result.exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({ exitCode: 2, stdout: '', stderr: 'usage: lint.ts nix|py\n' });
 
-  const result = await runBashScript({ ...ctx, args: ['go'] });
-
-  expect(result).toStrictEqual({ exitCode: 2, stdout: '', stderr: 'usage: lint.sh nix|py\n' });
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(result.calls).toStrictEqual([]);
 });
 
 test('it rejects a call without a kind with its usage', async () => {
   const ctx = await setupTest();
+  const result = await ctx.run([], '');
 
-  createStubBin(ctx.stubDirectory, 'docker', { answers: [] });
+  expect({
+    exitCode: result.exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({ exitCode: 2, stdout: '', stderr: 'usage: lint.ts nix|py\n' });
 
-  const result = await runBashScript({ ...ctx, args: [] });
-
-  expect(result).toStrictEqual({ exitCode: 2, stdout: '', stderr: 'usage: lint.sh nix|py\n' });
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(result.calls).toStrictEqual([]);
 });

@@ -1,58 +1,48 @@
-import { expect, test } from 'bun:test';
-import { join } from 'node:path';
-import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
-import { createTempDir } from '@zgeoff/testing/fs';
+import { expect, mock, test } from 'bun:test';
+import { openKVM } from './open-kvm.ts';
+import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
+import type { StubHandler } from './src/test-utils/build-stub-runner.ts';
 
-// The sudo stand-in runs nothing as root. A denied call answers as sudo 1.9.17p2 did on 2026-10-14
-// for `sudo -k true` with no controlling terminal; a hosted runner's sudo needs no password.
+// The stand-in answers for sudo alone, so nothing runs as root. A denied call answers as sudo
+// 1.9.17p2 did on 2026-10-14 for `sudo -k true` with no controlling terminal; a hosted runner's
+// sudo needs no password.
 function setupTest() {
-  const temp = createTempDir('open-kvm-');
-  const stubDirectory = join(temp.path, 'bin');
-
-  createStubBin(stubDirectory, 'sudo', {
-    script: [
-      '#!/bin/sh',
-      'if [ -n "$STUB_SUDO_DENIED" ]; then',
-      '  echo "sudo: a terminal is required to read the password; either use the -S option to read from standard input or configure an askpass helper" >&2',
-      '  echo "sudo: a password is required" >&2',
-      '  exit 1',
-      'fi',
-      'case "$*" in',
-      '  "tee /etc/udev/rules.d/99-kvm4all.rules") exec cat ;;',
-      '  "udevadm control --reload-rules" | "udevadm trigger --name-match=kvm") ;;',
-      '  *) echo "unexpected: $*" >&2; exit 97 ;;',
-      'esac',
-      '',
-    ].join('\n'),
-    recordStdin: true,
-  });
+  const printOut = mock<(text: string) => void>();
+  const printErr = mock<(text: string) => void>();
 
   return {
-    tempDirectory: temp.path,
-    stubDirectory,
-    script: join(import.meta.dir, 'open-kvm.sh'),
-    args: [],
-    commands: ['cat'],
+    printOut,
+    printErr,
+    open: async (sudo: StubHandler) => {
+      const runner = buildStubRunner(sudo);
+
+      const exitCode = await openKVM({ runAttached: runner.run, printOut, printErr });
+
+      return {
+        exitCode,
+        calls: runner.calls.map((call) => ({ argv: call.argv, stdin: call.stdin })),
+      };
+    },
   };
 }
 
 test('it writes the rule then reloads and triggers udev', async () => {
   const ctx = setupTest();
 
-  const result = await runBashScript({ ...ctx, env: {} });
+  // tee copies its stdin to stdout
+  const result = await ctx.open((call) => ({ stdout: call.stdin }));
 
-  expect(result).toStrictEqual({
+  expect({
+    exitCode: result.exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 0,
     stdout: 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"\n',
     stderr: '',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({
-      argv: [call.name, call.argv].flat(),
-      stdin: call.stdin,
-    })),
-  ).toStrictEqual([
+  expect(result.calls).toStrictEqual([
     {
       argv: ['sudo', 'tee', '/etc/udev/rules.d/99-kvm4all.rules'],
       stdin: 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"\n',
@@ -65,16 +55,24 @@ test('it writes the rule then reloads and triggers udev', async () => {
 test('it fails with the sudo error before any udev call when sudo needs a password', async () => {
   const ctx = setupTest();
 
-  const result = await runBashScript({ ...ctx, env: { STUB_SUDO_DENIED: '1' } });
+  const result = await ctx.open(() => ({
+    exitCode: 1,
+    stderr:
+      'sudo: a terminal is required to read the password; either use the -S option to read from standard input or configure an askpass helper\nsudo: a password is required\n',
+  }));
 
-  expect(result).toStrictEqual({
+  expect({
+    exitCode: result.exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 1,
     stdout: '',
     stderr:
       'sudo: a terminal is required to read the password; either use the -S option to read from standard input or configure an askpass helper\nsudo: a password is required\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([['sudo', 'tee', '/etc/udev/rules.d/99-kvm4all.rules']]);
+  expect(result.calls.map((call) => call.argv)).toStrictEqual([
+    ['sudo', 'tee', '/etc/udev/rules.d/99-kvm4all.rules'],
+  ]);
 });

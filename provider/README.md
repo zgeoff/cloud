@@ -52,7 +52,7 @@ Set `onidel:apiKey` as a Pulumi stack secret or supply `ONIDEL_API_KEY`. If you 
 Keep the provider's resources and API calls as they are. Update dependencies or fix the overlay or generator config for an existing call. Keep raw VM responses out of logs because they can contain the root password.
 
 1. Correct the API spec in `provider/spec/onidel.overlay.yaml` or change the generator config in `provider/internal/onidelapi/oapi-codegen.yaml`. From the repo root, run `(cd provider && go generate ./internal/onidelapi)` and `bun run provider:check`.
-2. Install `jq`. Match the Pulumi CLI version to the version of `@pulumi/pulumi` pinned in `infra/package.json`. From the repo root, run `bun run sdk:gen` to replace `sdk/onidel/`. Include the generated Go client and SDK changes in your pull request. CI compares the SDK with fresh output.
+2. Match the Pulumi CLI version to the version of `@pulumi/pulumi` pinned in `infra/package.json`. From the repo root, run `bun run sdk:gen` to replace `sdk/onidel/`. Include the generated Go client and SDK changes in your pull request. CI compares the SDK with fresh output.
 3. With Docker running, run `bun run check:onidel-vendor`. If Nix reports a mismatch, set `vendorHash` in `nixos/packages/onidel-provider.nix` to the computed hash and rerun the check.
 
 ## Documentation
