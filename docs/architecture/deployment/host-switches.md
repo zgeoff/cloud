@@ -37,10 +37,11 @@ daemon that manages imp guests, for its sandboxes. A switch compares neither the
 with the releases the new build runs, so a mismatch shows only after the activation:
 
 - When nixie doesn't accept the commit's impd major, nixie reports itself not ready. The
-  [checks after the activation](#the-checks-and-the-rollback) fail, and the switch rolls back.
-- When the gateway runs another atc major than the daemon pin, every gateway call fails, and the
-  error names the side to upgrade. No check after the activation calls the gateway, so the switch
-  doesn't roll back.
+  [checks after the activation](#the-checks-and-the-rollback) fail. The switch rolls back when those
+  checks passed before it.
+- When the gateway runs another atc major than the daemon pin, every gateway call to that daemon
+  fails, and the error names the side to upgrade. The gateway still lists the daemon, as
+  `mismatched`. No check after the activation calls the gateway, so the switch doesn't roll back.
 - When impd stores a secret kind that the atc daemon pin doesn't accept, atc refuses a session that
   needs it, such as with `auth_secret_mismatch`. The switch doesn't roll back.
 
@@ -52,7 +53,8 @@ that out first.
 The command copies the system and its dependencies only after the build succeeds and returns a valid
 Nix store path. An activation can stop or restart `k3s.service`, and neither switch warns first. The
 single-node cluster can lose nixie for minutes while k3s recovers. When nixie stays down, the
-[checks after the activation](#the-checks-and-the-rollback) fail, and the switch rolls back.
+[checks after the activation](#the-checks-and-the-rollback) fail. The switch rolls back when those
+checks passed before it.
 
 During a window to change the huge page pool, pass `--stop-ordinary-page-imps` to stop the running
 and sleeping guests that the command finds on ordinary pages before activation reserves the pool.
@@ -167,7 +169,8 @@ holds when:
 
 The switch neither holds nor warns on a release mismatch, a k3s restart or a huge page pool change.
 When one of them leaves nixie not ready or the pool short, the checks after the switch fail, and the
-rollback runs. A gateway of another atc major fails no check, so nothing rolls back.
+rollback runs if those checks passed before the switch. A gateway of another atc major fails no
+check, so nothing rolls back.
 
 ### The lock
 

@@ -41,13 +41,18 @@ To test NixOS on a pushed branch before merging, run
    first. See what each
    [mismatch does](../architecture/deployment/host-switches.md#release-compatibility).
 
-   When no nixie release accepts both impd majors, merge the nixie bump with the imp bump. The
-   `switch-host` job of the merge's `Main` run holds the imp pin move, and GitHub skips `release`,
-   so the old nixie keeps running. Switch the host by hand as
-   [Switch a held change](#switch-a-held-change) says, then rerun the run's failed jobs with
-   `gh run rerun <run_id> --failed`. From the switch until the rerun's apply rolls out the new
-   nixie, nixie can't reach impd. The apply waits up to 30 minutes for the new nixie to report
-   ready. If the apply times out, follow the steps for [a failed apply](./prod-apply.md#read-a-run).
+   When no nixie release accepts both impd majors, roll out the new nixie before the switch. A
+   switch that starts while the old nixie is ready rolls back, because the old nixie stops being
+   ready on the new impd. A switch whose checks already fail rolls nothing back.
+
+   1. Merge the nixie bump alone, and let its `Main` run apply it. Expect the new nixie to report
+      itself not ready, and to stay without impd until the switch. The run can fail for that reason.
+   2. Merge the imp bump. The `switch-host` job of its `Main` run holds the imp pin move, and GitHub
+      skips `release`.
+   3. Switch the host by hand as [Switch a held change](#switch-a-held-change) says. This switch has
+      no rollback, so after any failure, follow [Recover a failed switch](#recover-a-failed-switch).
+   4. Rerun the failed jobs of the imp bump's run with `gh run rerun <run_id> --failed`. If the
+      apply fails, follow the steps for [a failed apply](./prod-apply.md#read-a-run).
 
 4. An imp migration can prevent the previous impd from opening the database. Before an imp change,
    leave the old impd running and run
@@ -64,12 +69,12 @@ To test NixOS on a pushed branch before merging, run
 
 6. Activation can restart services. The switch gives no warning before it stops or restarts k3s, and
    nixie can stay down for minutes after a k3s restart. When nixie stays down, the checks after the
-   activation fail, and the switch rolls back. Stopping guests discards their running state and
-   keeps their disks. For a huge page pool change that needs guest stops, run
-   `bash scripts/stop-ordinary-page-imps.sh --plan root@geoffcloud`. Get the owner's approval for
-   the listed stop order, if any, before using `--stop-ordinary-page-imps`. If an image builder
-   blocks the plan, wait for the build to finish. If stopping guests fails partway, review a fresh
-   plan before resuming.
+   activation fail. The switch rolls back when those checks passed before it. Stopping guests
+   discards their running state and keeps their disks. For a huge page pool change that needs guest
+   stops, run `bash scripts/stop-ordinary-page-imps.sh --plan root@geoffcloud`. Get the owner's
+   approval for the listed stop order, if any, before using `--stop-ordinary-page-imps`. If an image
+   builder blocks the plan, wait for the build to finish. If stopping guests fails partway, review a
+   fresh plan before resuming.
 
 7. Wait for any running `switch-host` job to end, because the activation takes the host's switch
    lock and refuses while another switch holds it. Then, from a clean checkout of `main` at

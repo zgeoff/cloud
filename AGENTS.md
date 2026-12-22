@@ -167,10 +167,10 @@ docs/
 - The script compares no release of the host with one of the cluster, and gives no warning before a
   k3s restart. Each failure shows after the activation:
   - a nixie that does not accept the commit's impd major reports itself not ready, so the health
-    checks fail and the script rolls back;
-  - a k3s restart that leaves nixie down fails the same check, and the script rolls back;
-  - an atc gateway of another major than the daemon pin fails each gateway call, with an error that
-    names the side to upgrade. No health check calls the gateway, so nothing rolls back;
+    checks fail, and the script rolls back when they passed before the switch;
+  - a k3s restart that leaves nixie down fails the same check, with the same rollback;
+  - an atc gateway of another major than the daemon pin fails each call to that daemon, with an
+    error that names the side to upgrade. No health check calls the gateway, so nothing rolls back;
   - atc refuses a session that needs a secret kind its daemon pin does not accept, and nothing rolls
     back.
 - Expect downtime if the releases are incompatible or the activation stops or restarts k3s. When a
