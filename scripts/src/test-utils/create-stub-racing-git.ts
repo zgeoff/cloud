@@ -17,6 +17,7 @@ export function createStubRacingGit(directory: string, clone: string): void {
 
   const script = [
     '#!/bin/bash',
+    'export GIT_ALLOW_PROTOCOL=file',
     'if [[ " $* " == *" rev-parse origin/main "* ]]; then',
     `  ${real} "$@" || exit`,
     `  echo moved > ${toShellArg(join(clone, 'nixos', 'marker'))}`,
