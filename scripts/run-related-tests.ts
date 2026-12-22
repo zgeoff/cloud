@@ -45,6 +45,11 @@ export async function runRelatedTests(paths: readonly string[], cwd: string): Pr
 }
 
 function resolvePackageDir(test: string, cwd: string): string | undefined {
+  // a lane's test needs what its own command sets up, and the root run drops it
+  if (/\.(?:alert-rules|fixtures|images|nixos)\.test\.ts$/u.test(test)) {
+    return undefined;
+  }
+
   for (
     let directory = dirname(test);
     directory !== '.' && directory !== '/';
