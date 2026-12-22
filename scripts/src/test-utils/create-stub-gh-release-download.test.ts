@@ -1,91 +1,87 @@
 import { expect, test } from 'bun:test';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubGhReleaseDownload } from './create-stub-gh-release-download.ts';
 
 async function setupTest() {
-  const temp = createTempDir('create-stub-gh-release-download-');
-  const source = join(temp.path, 'source');
+  const directory = createTempDir('create-stub-gh-release-download-').path;
+  const source = join(directory, 'source');
+  const out = join(directory, 'out');
 
   await writeFile(source, 'an asset\n');
+  await mkdir(out);
 
-  return {
-    tempDirectory: temp.path,
-    stubDirectory: join(temp.path, 'bin'),
-    script: join(temp.path, 'run.sh'),
-    args: [],
-    commands: ['cat', 'cp', 'mkdir'],
-    env: {},
-    source,
-  };
+  return { directory, source, out };
 }
 
 test('it copies each asset into the folder the call names', async () => {
   const ctx = await setupTest();
 
-  createStubGhReleaseDownload(ctx.stubDirectory, {
+  const gh = createStubGhReleaseDownload({
     tag: 'v1.0.0',
     repo: 'example/tool',
     assets: { tool: ctx.source, sums: ctx.source },
   });
 
-  await writeFile(
-    ctx.script,
-    'mkdir out\ngh release download v1.0.0 -R example/tool -p tool -p sums -D out\ncat out/tool out/sums\n',
+  const answer = await gh({
+    argv: [...'gh release download v1.0.0 -R example/tool -p tool -p sums -D'.split(' '), ctx.out],
+    stdin: '',
+    options: {},
+  });
+
+  expect(answer).toStrictEqual({});
+
+  const texts = await Promise.all(
+    ['tool', 'sums'].map((name) => readFile(join(ctx.out, name), 'utf8')),
   );
 
-  const result = await runBashScript(ctx);
-
-  expect(result).toStrictEqual({ exitCode: 0, stdout: 'an asset\nan asset\n', stderr: '' });
+  expect(texts).toStrictEqual(['an asset\n', 'an asset\n']);
 });
 
 test('it fails when it cannot copy one of several assets', async () => {
   const ctx = await setupTest();
 
-  createStubGhReleaseDownload(ctx.stubDirectory, {
+  const gh = createStubGhReleaseDownload({
     tag: 'v1.0.0',
     repo: 'example/tool',
-    assets: { tool: join(ctx.tempDirectory, 'missing'), sums: ctx.source },
+    assets: { tool: join(ctx.directory, 'missing'), sums: ctx.source },
   });
 
-  await writeFile(
-    ctx.script,
-    'mkdir out\ngh release download v1.0.0 -R example/tool -p tool -p sums -D out\n',
-  );
-
-  const result = await runBashScript(ctx);
-
-  expect(result).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr: expect.toEndWith('No such file or directory\n'),
+  const answer = await gh({
+    argv: [...'gh release download v1.0.0 -R example/tool -p tool -p sums -D'.split(' '), ctx.out],
+    stdin: '',
+    options: {},
   });
+
+  expect(answer).toStrictEqual({ exitCode: 1, stderr: expect.toInclude('ENOENT') });
 });
 
-test('it refuses a download of another release, and logs it', async () => {
+test('it leaves a download of another release to the next handler', async () => {
   const ctx = await setupTest();
 
-  createStubGhReleaseDownload(ctx.stubDirectory, {
+  const gh = createStubGhReleaseDownload({
     tag: 'v1.0.0',
     repo: 'example/tool',
     assets: { tool: ctx.source },
   });
 
-  await writeFile(ctx.script, 'gh release download v2.0.0 -R example/tool -p tool -D out\n');
-
-  const result = await runBashScript(ctx);
-
-  expect(result).toStrictEqual({
-    exitCode: 97,
-    stdout: '',
-    stderr: 'unexpected: release download v2.0.0 -R example/tool -p tool -D out\n',
+  const answer = gh({
+    argv: [
+      'gh',
+      'release',
+      'download',
+      'v2.0.0',
+      '-R',
+      'example/tool',
+      '-p',
+      'tool',
+      '-D',
+      ctx.out,
+    ],
+    stdin: '',
+    options: {},
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    ['gh', 'release', 'download', 'v2.0.0', '-R', 'example/tool', '-p', 'tool', '-D', 'out'],
-  ]);
+  expect(answer).toBeUndefined();
 });

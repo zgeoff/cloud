@@ -1,6 +1,6 @@
 // The image that ships, built from the real context, read through its filesystem and config; not
 // that the programs start (`bun run check:pepys-api-binary` covers the API) or k3s. Run it through
-// images/pepys/run-image-tests.sh.
+// scripts/run-image-tests.ts.
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -16,7 +16,7 @@ interface FilesystemEntry {
 }
 
 function setupTest() {
-  const script = 'images/pepys/run-image-tests.sh';
+  const script = 'scripts/run-image-tests.ts';
   const image = readRequiredEnv('PEPYS_IMAGE', script);
   const name = `pepys-image-${readRequiredEnv('PEPYS_RUN', script)}-${createRunID()}`;
   const tree = createTempDir('pepys-image-').path;

@@ -1,5 +1,5 @@
 // The image run as the cluster runs it; not k3s, the tunnel or Cloudflare's own limits. Run it
-// through images/files/run-image-tests.sh.
+// through scripts/run-image-tests.ts.
 import { expect, test } from 'bun:test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -7,9 +7,9 @@ import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
 import { z } from 'zod';
+import { readVersionPin } from '../read-version-pin.ts';
 import { createRunID } from '../src/test-utils/create-run-id.ts';
 import { readRequiredEnv } from '../src/test-utils/read-required-env.ts';
-import { readVersionPin } from '../src/test-utils/read-version-pin.ts';
 import { registerDockerCleanup } from '../src/test-utils/register-docker-cleanup.ts';
 import { runChecked } from '../src/test-utils/run-checked.ts';
 
@@ -17,7 +17,7 @@ import { runChecked } from '../src/test-utils/run-checked.ts';
 // and the service on it with the hashes of two fixed test tokens, as the cluster runs it. It
 // returns once /healthz answers.
 async function setupTest() {
-  const script = 'images/files/run-image-tests.sh';
+  const script = 'scripts/run-image-tests.ts';
   const image = readRequiredEnv('FILES_IMAGE', script);
   const name = `files-image-${readRequiredEnv('FILES_RUN', script)}-${createRunID()}`;
   const tree = createTempDir('files-image-').path;

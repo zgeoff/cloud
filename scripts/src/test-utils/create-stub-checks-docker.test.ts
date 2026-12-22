@@ -2,114 +2,102 @@ import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { toShellArg } from '../../to-shell-arg.ts';
 import { createStubChecksDocker } from './create-stub-checks-docker.ts';
 
 function setupTest() {
-  const temp = createTempDir('create-stub-checks-docker-');
-
-  return {
-    tempDirectory: temp.path,
-    stubDirectory: join(temp.path, 'bin'),
-    script: join(temp.path, 'run.sh'),
-    args: [],
-    commands: ['cat', 'cp', 'grep', 'jq', 'rm'],
-    env: {},
-  };
+  return { directory: createTempDir('create-stub-checks-docker-').path };
 }
 
 test('it prints the check names as given, with no added newline', async () => {
-  const ctx = setupTest();
+  const docker = createStubChecksDocker({ checks: 'one\ntwo' });
 
-  createStubChecksDocker(ctx.stubDirectory, { checks: 'one\ntwo' });
+  const answer = await docker({
+    argv: `docker run x eval --raw path:/src?dir=nixos#checks.x86_64-linux --apply f`.split(' '),
+    stdin: '',
+    options: {},
+  });
 
-  await writeFile(
-    ctx.script,
-    "docker run x eval --raw 'path:/src?dir=nixos#checks.x86_64-linux' --apply f\n",
-  );
-
-  const result = await runBashScript(ctx);
-
-  expect(result).toStrictEqual({ exitCode: 0, stdout: 'one\ntwo', stderr: '' });
+  expect(answer).toStrictEqual({ stdout: 'one\ntwo' });
 });
 
 test('it prints a derivation for each check and copies the source mount', async () => {
   const ctx = setupTest();
-  const source = join(ctx.tempDirectory, 'source');
-  const copy = join(ctx.tempDirectory, 'copy');
+  const source = join(ctx.directory, 'source');
+  const copy = join(ctx.directory, 'copy');
 
   await mkdir(source);
   await writeFile(join(source, 'flake.nix'), '{ }\n');
 
-  createStubChecksDocker(ctx.stubDirectory, { sourceCopy: copy });
+  const docker = createStubChecksDocker({ sourceCopy: copy });
 
-  await writeFile(
-    ctx.script,
-    `docker run -v ${toShellArg(`${source}:/src:ro`)} x path-info --derivation 'path:/src?dir=nixos#checks.x86_64-linux.one'\n`,
-  );
+  const answer = await docker({
+    argv: [
+      'docker',
+      'run',
+      '-v',
+      `${source}:/src:ro`,
+      'x',
+      'path-info',
+      '--derivation',
+      'path:/src?dir=nixos#checks.x86_64-linux.one',
+    ],
+    stdin: '',
+    options: {},
+  });
 
-  const result = await runBashScript(ctx);
-
-  expect(result).toStrictEqual({
-    exitCode: 0,
+  expect(answer).toStrictEqual({
     stdout: '/nix/store/00000000000000000000000000000000-one.drv\n',
-    stderr: '',
   });
 
   expect(existsSync(join(copy, 'flake.nix'))).toBeTrue();
 });
 
 test('it fails a build with the error it was given', async () => {
-  const ctx = setupTest();
+  const docker = createStubChecksDocker({ buildError: "error: cannot build 'a'" });
 
-  createStubChecksDocker(ctx.stubDirectory, { buildError: "error: cannot build 'a'" });
-
-  await writeFile(ctx.script, 'docker run x build --no-link -L y\n');
-
-  const result = await runBashScript(ctx);
-
-  expect(result).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr: "error: cannot build 'a'\n",
+  const answer = await docker({
+    argv: ['docker', 'run', 'x', 'build', '--no-link', '-L', 'y'],
+    stdin: '',
+    options: {},
   });
+
+  expect(answer).toStrictEqual({ exitCode: 1, stderr: "error: cannot build 'a'\n" });
 });
 
 test('it refuses to copy a path whose reference the cache lacks', async () => {
   const ctx = setupTest();
-  const cache = join(ctx.tempDirectory, 'cache');
-  const pathInfoFile = join(ctx.tempDirectory, 'path-info');
 
-  await mkdir(cache);
-  await writeFile(pathInfoFile, '{"/nix/store/aaaa-one":{"references":["/nix/store/bbbb-two"]}}\n');
+  const docker = createStubChecksDocker({
+    pathInfo: '{"/nix/store/aaaa-one":{"references":["/nix/store/bbbb-two"]}}\n',
+  });
 
-  createStubChecksDocker(ctx.stubDirectory, { pathInfoFile });
+  const answer = await docker({
+    argv: [
+      'docker',
+      'run',
+      '-v',
+      `${ctx.directory}:/cache`,
+      'x',
+      'copy',
+      '--no-recursive',
+      '--stdin',
+      '--to',
+      'file:///cache?compression=zstd',
+    ],
+    stdin: '/nix/store/aaaa-one\n',
+    options: {},
+  });
 
-  await writeFile(
-    ctx.script,
-    `echo /nix/store/aaaa-one | docker run -v ${toShellArg(`${cache}:/cache`)} x copy --no-recursive --stdin --to 'file:///cache?compression=zstd'\n`,
-  );
-
-  const result = await runBashScript(ctx);
-
-  expect(result).toStrictEqual({
+  expect(answer).toStrictEqual({
     exitCode: 1,
-    stdout: '',
     stderr:
       "error: cannot add '/nix/store/aaaa-one' to the binary cache because the reference '/nix/store/bbbb-two' is not valid\n",
   });
 });
 
-test('it refuses a call that neither script makes', async () => {
-  const ctx = setupTest();
+test('it leaves a call that neither script makes to the next handler', () => {
+  const docker = createStubChecksDocker();
 
-  createStubChecksDocker(ctx.stubDirectory);
-
-  await writeFile(ctx.script, 'docker ps\n');
-
-  const result = await runBashScript(ctx);
-
-  expect(result).toStrictEqual({ exitCode: 97, stdout: '', stderr: 'unexpected: ps\n' });
+  expect(docker({ argv: ['docker', 'ps'], stdin: '', options: {} })).toBeUndefined();
 });

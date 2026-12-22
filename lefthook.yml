@@ -103,9 +103,9 @@ pre-push:
       # run the check, so this listing keeps them.
       skip:
         - run:
-            files=$(bun run --silent files:branch --include-deleted --glob 'provider/**') && test -z
-            "$files"
-      run: bash provider/check.sh
+            files=$(bun run --silent files:branch --include-deleted --glob 'provider/**' --glob
+            scripts/check-provider.ts) && test -z "$files"
+      run: bun scripts/check-provider.ts
     - name: sdk
       # sdk:gen builds the provider and needs the Pulumi CLI, so it runs only for a branch that
       # changes the provider or the SDK; deletions count, as for the provider job

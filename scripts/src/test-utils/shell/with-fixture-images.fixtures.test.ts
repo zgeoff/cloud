@@ -1,12 +1,12 @@
 // with-fixture-images.sh itself, so this runs outside it; the first two cases build the images.
 import { expect, test } from 'bun:test';
-import { mkdir, readdir } from 'node:fs/promises';
+import { mkdir, readdir, symlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
 import { z } from 'zod';
-import { readVersionPin } from '../read-version-pin.ts';
+import { readVersionPin } from '../../../read-version-pin.ts';
 import { runChecked } from '../run-checked.ts';
 import { startStubGitHubAPI } from '../start-stub-github-api.ts';
 
@@ -16,10 +16,15 @@ async function setupTest() {
 
   await mkdir(join(tree, 'home'));
   await mkdir(join(tree, 'tmp'));
+  await mkdir(join(tree, 'bun'));
+  await symlink(process.execPath, join(tree, 'bun/bun'));
 
   return {
     tree,
     wrapper,
+
+    // a folder of bun alone, for the wrapper's release download
+    bunDirectory: join(tree, 'bun'),
     release: await readVersionPin(
       join(import.meta.dir, '../../../../images/atc-gateway/versions.env'),
       'ATC_RELEASE',
@@ -135,7 +140,7 @@ test('it reports a failed build with its log and runs nothing', async () => {
 
   const result = await run(
     ctx.command(
-      'PATH=/usr/bin:/bin',
+      `PATH=${ctx.bunDirectory}:/usr/bin:/bin`,
       `GH_CONFIG_DIR=${join(ctx.tree, 'gh')}`,
       'GH_TELEMETRY=0',
       'DO_NOT_TRACK=1',
@@ -174,7 +179,7 @@ test('it runs the release fetch with ghs telemetry and update check off', async 
     recordEnv: ['GH_TELEMETRY', 'DO_NOT_TRACK', 'GH_NO_UPDATE_NOTIFIER'],
   });
 
-  const result = await run(ctx.command(`PATH=${bin}:/usr/bin:/bin`));
+  const result = await run(ctx.command(`PATH=${bin}:${ctx.bunDirectory}:/usr/bin:/bin`));
 
   expect(result).toStrictEqual({ exitCode: 1, stdout: ctx.failedBuild, stderr: '' });
 

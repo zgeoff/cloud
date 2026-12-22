@@ -1,14 +1,14 @@
 // An operator restores the atc gateway's state from a backup, as docs/runbooks/atc-gateway.md
 // describes. Each step needs the state the one before left, so the journey checks as it goes. Run it
-// through images/atc-gateway/run-fixture-tests.sh.
+// through scripts/run-atc-gateway-fixture-tests.ts.
 import { expect, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { readVersionPin } from '../read-version-pin.ts';
 import { createRunID } from '../src/test-utils/create-run-id.ts';
 import { normalizeResticOutput } from '../src/test-utils/normalize-restic-output.ts';
 import { readRequiredEnv } from '../src/test-utils/read-required-env.ts';
-import { readVersionPin } from '../src/test-utils/read-version-pin.ts';
 import { registerDockerCleanup } from '../src/test-utils/register-docker-cleanup.ts';
 import { runBackupShell } from '../src/test-utils/run-backup-shell.ts';
 import { runBackup } from '../src/test-utils/run-backup.ts';

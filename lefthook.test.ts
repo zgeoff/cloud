@@ -301,7 +301,6 @@ async function setupTest() {
 
   // the jobs that run a file of cloud's rather than a package script record their name the same way
   mkdirSync(join(repo, 'scripts'));
-  mkdirSync(join(repo, 'provider'));
 
   writeFileSync(
     join(repo, 'scripts/lint.ts'),
@@ -313,7 +312,10 @@ async function setupTest() {
     `import { appendFileSync } from 'node:fs';\n\nappendFileSync(${JSON.stringify(ranLog)}, 'check:sdk\\n');\n`,
   );
 
-  writeFileSync(join(repo, 'provider/check.sh'), `echo provider:check >> ${ranLog}\n`);
+  writeFileSync(
+    join(repo, 'scripts/check-provider.ts'),
+    `import { appendFileSync } from 'node:fs';\n\nappendFileSync(${JSON.stringify(ranLog)}, 'provider:check\\n');\n`,
+  );
 
   writeFileSync(
     join(repo, 'scripts/run-related-tests.ts'),

@@ -75,7 +75,13 @@ slow-tests:
       - scripts/src/test-utils/shell/wait-for.sh
       - scripts/src/test-utils/shell/start-stub-discord-webhook.sh
       - scripts/src/test-utils/shell/create-stub-kubectl.sh
-      - scripts/run-nixos-checks.sh
+      - scripts/run-nixos-checks.ts
+      - scripts/read-nix-image.ts
+      - scripts/probe-file.ts
+      - scripts/probe-filled.ts
+      - scripts/run-attached-or-exit.ts
+      - scripts/with-held-signals.ts
+      - scripts/held-signal-error.ts
       - scripts/nix-image.sh
       - scripts/open-kvm.ts
       - scripts/run-attached-process.ts
@@ -85,7 +91,7 @@ slow-tests:
       - scripts/install-imp-dns-token.sh
       - scripts/host/write-atc-gateway-token.sh
       - .bun-version
-      - scripts/write-nixos-checks-cache.sh
+      - scripts/write-nixos-checks-cache.ts
       - scripts/remove-stale-nixos-checks-caches.ts
 
   # The agent image build and check, the programs' journeys, and the programs' tests that stub the
@@ -98,7 +104,19 @@ slow-tests:
     run-when-changed:
       - images/atc-gateway/**
       - packages/topology/**
-      - scripts/fetch-atc-release.sh
+      - scripts/run-atc-gateway-fixture-tests.ts
+      - scripts/build-missing-program-result.ts
+      - scripts/download-atc-release.ts
+      - scripts/download-release.ts
+      - scripts/exit-error.ts
+      - scripts/get-exit-code.ts
+      - scripts/held-signal-error.ts
+      - scripts/read-version-pin.ts
+      - scripts/run-attached-or-exit.ts
+      - scripts/run-attached-process.ts
+      - scripts/run-process.ts
+      - scripts/with-exit-code.ts
+      - scripts/with-held-signals.ts
       - scripts/e2e/build-atc-gateway-image.images.test.ts
       - scripts/e2e/journey-atc-gateway-restore.fixtures.test.ts
       - infra/cluster/build-atc-gateway-spec.ts
@@ -157,6 +175,10 @@ slow-tests:
       - scripts/install-pulumi-cli.ts
       - scripts/gen-sdk.ts
       - scripts/check-sdk.ts
+      - scripts/check-provider.ts
+      - scripts/run-attached-or-exit.ts
+      - scripts/exit-error.ts
+      - scripts/with-exit-code.ts
       - scripts/run-attached-process.ts
       - scripts/run-process.ts
       - scripts/build-missing-program-result.ts

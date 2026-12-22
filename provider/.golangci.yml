@@ -1,4 +1,4 @@
-# golangci-lint for the provider, run by check.sh. Only staticcheck and unused: go vet and
+# golangci-lint for the provider, run by scripts/check-provider.ts. Only staticcheck and unused: go vet and
 # gofmt already run there, and deadcode covers what unused cannot see across packages.
 version: "2"
 run:

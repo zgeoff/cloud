@@ -2,7 +2,7 @@
 # node_modules, on the Debian Bun base that images/boxxy/versions.env pins, as uid 65532. It
 # carries git, which the process worker fetches its mirrors with, noslop for the review process,
 # Codex and Claude Code, which noslop reviews with, and bubblewrap, which can sandbox a process in
-# its own namespaces. The build context comes from scripts/write-boxxy-image-context.sh; only git,
+# its own namespaces. The build context comes from scripts/write-boxxy-image-context.ts; only git,
 # its certificates and bubblewrap install inside the build.
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}

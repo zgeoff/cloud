@@ -1,6 +1,25 @@
 // This file imports nothing outside Bun, because the release workflows run it without node_modules.
 import type { ReleaseRecord } from './release-registry.ts';
 
+// what builds every image: the image test and the files it imports, less the scripts of one image
+const imageBuildInputs = [
+  'scripts/run-image-tests.ts',
+  'scripts/build-missing-program-result.ts',
+  'scripts/exit-error.ts',
+  'scripts/get-exit-code.ts',
+  'scripts/held-signal-error.ts',
+  'scripts/make-logged-runner.ts',
+  'scripts/read-version-pin.ts',
+  'scripts/run-attached-or-exit.ts',
+  'scripts/run-attached-process.ts',
+  'scripts/run-process.ts',
+  'scripts/src/test-utils/create-run-id.ts',
+  'scripts/types.ts',
+  'scripts/with-built-images.ts',
+  'scripts/with-exit-code.ts',
+  'scripts/with-held-signals.ts',
+];
+
 // the images that this repository builds and pins, which the main run's pin job pins by pull request
 export const cloudImagesRecord: ReleaseRecord = {
   name: 'cloud-images',
@@ -16,7 +35,8 @@ export const cloudImagesRecord: ReleaseRecord = {
           'packages/files',
           'images/files',
           'images/atc-gateway/versions.env',
-          'scripts/write-files-image-context.sh',
+          'scripts/write-files-image-context.ts',
+          ...imageBuildInputs,
           'bun.lock',
           '.bun-version',
         ],
@@ -33,8 +53,10 @@ export const cloudImagesRecord: ReleaseRecord = {
           'deploy/pepys/ingest-routes.json',
           'images/pepys',
           'images/atc-gateway/versions.env',
-          'scripts/write-pepys-image-context.sh',
-          'scripts/fetch-pepys-release.sh',
+          'scripts/write-pepys-image-context.ts',
+          'scripts/download-pepys-release.ts',
+          'scripts/download-release.ts',
+          ...imageBuildInputs,
           'scripts/check-pepys-routes.ts',
           'scripts/build-pepys-route-table.ts',
           '.bun-version',
@@ -52,7 +74,9 @@ export const cloudImagesRecord: ReleaseRecord = {
           'images/boxxy',
           'images/agent/noslop',
           'images/agent/Dockerfile',
-          'scripts/write-boxxy-image-context.sh',
+          'scripts/write-boxxy-image-context.ts',
+          'scripts/load-agent-image-pins.ts',
+          ...imageBuildInputs,
           '.bun-version',
         ],
       },
