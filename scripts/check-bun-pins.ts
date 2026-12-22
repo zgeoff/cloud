@@ -114,7 +114,7 @@ async function readRepoPin(run: Runner, repo: string): Promise<RepoPin | Error |
       : new Error(`reading the .bun-version of zgeoff/${repo} failed: ${stderr}`);
   }
 
-  // read as the image's bun shim (images/agent/bin/bun) reads it
+  // read as the image's bun shim (images/agent/bin/bun.sh) reads it
   const [line = ''] = result.stdout.toString().split('\n');
   const version = line.replaceAll(/[ \t\r]/gu, '').replace(/^v/u, '');
 

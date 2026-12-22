@@ -17,7 +17,7 @@ trim_trailing_whitespace = false
 switch_case_indent = true
 space_redirects = true
 
-[images/agent/sbin/setup-swap]
+[images/agent/sbin/setup-swap.sh]
 switch_case_indent = true
 space_redirects = true
 
@@ -25,6 +25,6 @@ space_redirects = true
 switch_case_indent = true
 space_redirects = true
 
-[images/agent/bin/bun]
+[images/agent/bin/bun.sh]
 switch_case_indent = true
 space_redirects = true
