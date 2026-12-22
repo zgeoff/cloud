@@ -1,4 +1,5 @@
-import { cp, rm, writeFile } from 'node:fs/promises';
+import { existsSync, mkdirSync } from 'node:fs';
+import { cp, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { findJSONField } from '../../find-json-field.ts';
 import type { StubAnswer, StubCall, StubHandler } from './build-stub-runner.ts';
@@ -12,7 +13,7 @@ export interface StubChecksDockerOptions {
   readonly derivationError?: string;
   readonly buildError?: string;
 
-  // where each derivation call leaves a copy of the folder mounted at /src
+  // where the first derivation call leaves a copy of the folder mounted at /src
   readonly sourceCopy?: string;
 
   // what `nix-store -qR` prints, one store path per line
@@ -75,9 +76,10 @@ async function runDerivation(
   options: Readonly<StubChecksDockerOptions>,
   call: StubCall,
 ): Promise<StubAnswer> {
-  if (options.sourceCopy !== undefined) {
-    await rm(options.sourceCopy, { recursive: true, force: true });
+  // of several calls at once, only the one that makes the folder copies into it
+  const isFirst = options.sourceCopy !== undefined && tryCreateFolder(options.sourceCopy);
 
+  if (options.sourceCopy !== undefined && isFirst) {
     await cp(readMount(call, ':/src:ro'), options.sourceCopy, {
       recursive: true,
       verbatimSymlinks: true,
@@ -90,6 +92,20 @@ async function runDerivation(
     options.derivationError,
     `/nix/store/00000000000000000000000000000000-${check}.drv\n`,
   );
+}
+
+function tryCreateFolder(path: string): boolean {
+  try {
+    mkdirSync(path);
+
+    return true;
+  } catch (error) {
+    if (existsSync(path)) {
+      return false;
+    }
+
+    throw error;
+  }
 }
 
 function readMount(call: StubCall, target: string): string {

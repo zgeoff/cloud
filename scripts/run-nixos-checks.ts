@@ -13,6 +13,7 @@ import { readNixImage } from './read-nix-image.ts';
 import type { AttachedIO } from './run-attached-or-exit.ts';
 import { runAttachedOrExit } from './run-attached-or-exit.ts';
 import { runAttachedProcess } from './run-attached-process.ts';
+import { runConcurrently } from './run-concurrently.ts';
 import { withExitCode } from './with-exit-code.ts';
 import { withHeldSignals } from './with-held-signals.ts';
 
@@ -188,9 +189,12 @@ async function probeEntry(path: string): Promise<boolean> {
   }
 }
 
+// one evaluation held at most 1.9 GB, so four fit a 16 GB runner
+const evaluationsAtOnce = 4;
+
 // Each check is evaluated to its derivation in a container of its own, and the derivations are
 // built in another: a nix keeps the heap of everything it evaluated until it exits, and one that
-// evaluated every check held about 5.5 GB, which left the VMs too little of the 7 GB cap.
+// evaluated every check ran out of the 7 GB cap.
 async function runSnapshotChecks(
   checksRun: ChecksRun,
   request: Readonly<Request>,
@@ -207,22 +211,12 @@ async function runSnapshotChecks(
   const hasKVM = derivationsOut !== undefined || canOpenKVM;
   const missing = hasKVM ? [] : checks.filter((check) => isKVMCheck(check));
   const built = checks.filter((check) => !missing.includes(check));
-  const derivations: string[] = [];
 
-  for (const check of built) {
-    const evaluated = await runAttachedOrExit(
-      checksRun.options,
-      [
-        ...buildSourceArgv(checksRun, snapshot),
-        'path-info',
-        '--derivation',
-        `path:/src?dir=nixos#checks.x86_64-linux.${check}`,
-      ],
-      { captureStdout: true },
-    );
+  const evaluated = await runConcurrently(built, evaluationsAtOnce, (check) =>
+    readDerivations(checksRun, snapshot, check),
+  );
 
-    derivations.push(...splitLines(evaluated.stdout.toString()));
-  }
+  const derivations = evaluated.flat();
 
   if (derivationsOut !== undefined) {
     const sorted = derivations.toSorted((left, right) =>
@@ -344,6 +338,25 @@ const kvmChecks: ReadonlySet<string> = new Set([
 
 function isKVMCheck(check: string): boolean {
   return kvmChecks.has(check) || check.startsWith('impd-restore-');
+}
+
+async function readDerivations(
+  checksRun: ChecksRun,
+  snapshot: string,
+  check: string,
+): Promise<readonly string[]> {
+  const evaluated = await runAttachedOrExit(
+    checksRun.options,
+    [
+      ...buildSourceArgv(checksRun, snapshot),
+      'path-info',
+      '--derivation',
+      `path:/src?dir=nixos#checks.x86_64-linux.${check}`,
+    ],
+    { captureStdout: true },
+  );
+
+  return splitLines(evaluated.stdout.toString());
 }
 
 function splitLines(text: string): readonly string[] {
