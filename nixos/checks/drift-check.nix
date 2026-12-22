@@ -76,6 +76,7 @@ let
                 ExecStart = "${pkgs.bun}/bin/bun --no-install ${cfg.tree}/scripts/run-host-drift-check.ts";
                 ExecStopPost = "-+${pkgs.coreutils}/bin/env HOME=/root KUBECONFIG=/etc/rancher/k3s/k3s.yaml ${pkgs.bun}/bin/bun --no-install ${cfg.tree}/scripts/hold-host-prod-lock.ts release";
                 LoadCredential = [ "drift-check:/var/lib/secrets/drift-check/credentials" ];
+                KillMode = "mixed";
                 TimeoutStartSec = "3h";
                 DynamicUser = true;
                 StateDirectory = "drift-check";

@@ -165,6 +165,9 @@ in
         ExecStart = "${bun} ${tree}/scripts/run-host-drift-check.ts";
         ExecStopPost = holdLock "release";
         LoadCredential = [ "drift-check:${cfg.credentialsFile}" ];
+        # only the main process gets the stop signal and passes it on: a second SIGTERM would make
+        # pulumi quit at once
+        KillMode = "mixed";
         # the wait for the prod lock, up to 6300 s, and the check, up to 2700 s, with room for the
         # alert
         TimeoutStartSec = "3h";
