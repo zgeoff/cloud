@@ -1,10 +1,9 @@
 import { expect, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { readStubCalls } from '@zgeoff/testing/bin';
+import { readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubWebhookCurl } from '../../scripts/src/test-utils/create-stub-webhook-curl.ts';
-import { runBashScript } from '../../scripts/src/test-utils/run-bash-script.ts';
 
 // The credentials folder systemd makes, with the credential "alert", and the state folder.
 async function setupTest() {

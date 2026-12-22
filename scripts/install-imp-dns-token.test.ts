@@ -3,11 +3,10 @@ import { chmodSync, readdirSync, statSync } from 'node:fs';
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { registerTestCleanup } from '@zgeoff/testing';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubBashSsh } from './src/test-utils/create-stub-bash-ssh.ts';
 import { createStubLoopbackSsh } from './src/test-utils/create-stub-loopback-ssh.ts';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 import { writeFileModesScript } from './src/test-utils/write-file-modes-script.ts';
 
 // the host is the folder host/, and its secrets folder holds no file yet

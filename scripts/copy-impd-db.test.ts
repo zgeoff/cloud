@@ -1,10 +1,9 @@
 import { expect, test } from 'bun:test';
 import { copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubLoopbackSsh } from './src/test-utils/create-stub-loopback-ssh.ts';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 async function setupTest() {
   const temp = createTempDir('copy-impd-db-');

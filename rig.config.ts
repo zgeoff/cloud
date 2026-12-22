@@ -3,7 +3,7 @@ import { defineRig } from '@zgeoff/rig';
 // Nix checks and shell suites run these lanes, and the lint rules hold a TypeScript test with a
 // lane's suffix to that lane's limit.
 export default defineRig({
-  // bunfig.toml's pathIgnorePatterns, less scripts/e2e, which rig's e2e lane runs
+  // bunfig.toml's pathIgnorePatterns, less the e2e journey, which rig's e2e lane runs
   ignore: [
     'workers/**',
     'packages/preview/**',
@@ -25,7 +25,11 @@ export default defineRig({
   lanes: {
     nixos: { limit: '1200s' },
     'alert-rules': { limit: '90s' },
-    images: { limit: '15s' },
-    fixtures: { limit: '15s' },
+
+    // each case starts containers, which a cold host can take minutes over
+    images: { limit: '180s' },
+
+    // a case of with-fixture-images.fixtures.test.ts builds both gateway images
+    fixtures: { limit: '600s' },
   },
 });

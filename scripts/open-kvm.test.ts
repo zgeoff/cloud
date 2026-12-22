@@ -1,8 +1,7 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 // The sudo stand-in runs nothing as root. A denied call answers as sudo 1.9.17p2 did on 2026-10-14
 // for `sudo -k true` with no controlling terminal; a hosted runner's sudo needs no password.

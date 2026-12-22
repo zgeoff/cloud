@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { startStubServer } from '@zgeoff/testing/server';
 import invariant from 'tiny-invariant';
-import { runBashScript } from './scripts/src/test-utils/run-bash-script.ts';
 
 async function setupTest() {
   const temp = createTempDir('curl-retry-');

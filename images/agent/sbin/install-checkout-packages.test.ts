@@ -4,11 +4,10 @@ import { existsSync } from 'node:fs';
 import { mkdir, open, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
-import { createStubBin } from '@zgeoff/testing/bin';
+import { createStubBin, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { runProcess } from '../../../scripts/run-process.ts';
 import { removeProcessTree } from '../../../scripts/src/test-utils/remove-process-tree.ts';
-import { runBashScript } from '../../../scripts/src/test-utils/run-bash-script.ts';
 
 async function setupTest() {
   const temp = createTempDir('install-checkout-packages-');

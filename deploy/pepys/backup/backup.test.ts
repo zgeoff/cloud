@@ -1,9 +1,8 @@
 import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin } from '@zgeoff/testing/bin';
+import { createStubBin, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { runBashScript } from '../../../scripts/src/test-utils/run-bash-script.ts';
 
 async function setupTest() {
   const temp = createTempDir('pepys-backup-');

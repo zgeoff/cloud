@@ -1,9 +1,8 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { readStubCalls } from '@zgeoff/testing/bin';
+import { readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubWebhookCurl } from './src/test-utils/create-stub-webhook-curl.ts';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 function setupTest() {
   const temp = createTempDir('alert-scheduled-drift-');

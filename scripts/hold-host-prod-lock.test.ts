@@ -2,11 +2,10 @@ import { expect, test } from 'bun:test';
 import { lstatSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { readStubCalls } from '@zgeoff/testing/bin';
+import { readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubLeaseKubectl } from './src/test-utils/create-stub-lease-kubectl.ts';
 import { isLeaseTimeWithin } from './src/test-utils/is-lease-time-within.ts';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 async function setupTest() {
   const temp = createTempDir('hold-host-prod-lock-');

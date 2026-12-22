@@ -2,9 +2,9 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubLoopbackDocker } from './create-stub-loopback-docker.ts';
-import { runBashScript } from './run-bash-script.ts';
 
 function setupTest() {
   const temp = createTempDir('loopback-docker-');

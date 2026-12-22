@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { chmod, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { runBashScript } from '../src/test-utils/run-bash-script.ts';
 import { writeFileModesScript } from '../src/test-utils/write-file-modes-script.ts';
 
 // a system whose etc, units and wrapper link into a store folder, as a toplevel's do

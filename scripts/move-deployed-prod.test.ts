@@ -1,9 +1,8 @@
 import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 // The gh answers follow docs.github.com/en/rest/git/refs#update-a-reference and gh_api's manual,
 // read 2026-10-14, unchecked against a real gh. The docs settle neither the 422 message of a move

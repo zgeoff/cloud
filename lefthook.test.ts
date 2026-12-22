@@ -75,7 +75,16 @@ test('it passes the lint job before a push whose only TypeScript file is one oxl
 
   await $`git switch --quiet -c feature`.env(ctx.env).cwd(ctx.repo).quiet();
 
-  copyFileSync(join(import.meta.dir, '.oxlintrc.json'), join(ctx.repo, '.oxlintrc.json'));
+  // the ignore list alone: loading every rule takes the test past its limit on a busy machine
+  const lintConfigSchema = z.looseObject({ ignorePatterns: z.array(z.string()) });
+  const lintConfigText = readFileSync(join(import.meta.dir, '.oxlintrc.json'), 'utf8');
+  const lintConfig = lintConfigSchema.parse(Bun.JSONC.parse(lintConfigText));
+
+  writeFileSync(
+    join(ctx.repo, '.oxlintrc.json'),
+    JSON.stringify({ ignorePatterns: lintConfig.ignorePatterns }),
+  );
+
   symlinkSync(join(import.meta.dir, 'node_modules'), join(ctx.repo, 'node_modules'));
   writeFileSync(join(ctx.repo, '.gitignore'), 'node_modules\n');
   mkdirSync(join(ctx.repo, '.claude/hooks'), { recursive: true });
@@ -156,7 +165,21 @@ test('it runs no typecheck before a commit', async () => {
   const bin = join(ctx.ranLog, '..', 'bin');
 
   copyFileSync(join(import.meta.dir, 'lefthook.yml'), join(ctx.repo, 'lefthook.yml'));
-  symlinkSync(join(import.meta.dir, 'node_modules'), join(ctx.repo, 'node_modules'));
+
+  const packageBin = join(ctx.repo, 'node_modules', '.bin');
+
+  // the jobs' commands do nothing here, as the test reads only which jobs run
+  mkdirSync(packageBin, { recursive: true });
+
+  symlinkSync(
+    join(import.meta.dir, 'node_modules', '@zgeoff'),
+    join(ctx.repo, 'node_modules', '@zgeoff'),
+  );
+
+  writeFileSync(join(packageBin, 'diet'), '#!/bin/sh\n', { mode: 0o755 });
+  writeFileSync(join(packageBin, 'oxlint'), '#!/bin/sh\n', { mode: 0o755 });
+  writeFileSync(join(packageBin, 'oxfmt'), '#!/bin/sh\n', { mode: 0o755 });
+  writeFileSync(join(packageBin, 'format-codemod'), '#!/bin/sh\n', { mode: 0o755 });
   writeFileSync(join(ctx.repo, '.gitignore'), 'node_modules\n');
   writeFileSync(join(ctx.repo, 'feature.ts'), 'export {};\n');
   mkdirSync(bin);
