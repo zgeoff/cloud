@@ -1016,15 +1016,10 @@ jobs:
 
       # a held, failed or cancelled run posts to Discord; the step runs after the lock's release
       - name: Alert on Discord
-        if: >-
-          failure() || cancelled() || steps.outcome.outputs.outcome == 'held' ||
-          steps.decide.outputs.host_held == 'true'
+        if: failure() || cancelled() || steps.outcome.outputs.outcome == 'held'
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          ALERT_KIND: ${{ steps.decide.outputs.host_held == 'true' && 'host-behind' || '' }}
-          OUTCOME:
-            ${{ steps.decide.outputs.host_held == 'true' && 'held' || steps.outcome.outputs.outcome
-            }}
+          OUTCOME: ${{ steps.outcome.outputs.outcome }}
           RUN_URL:
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: bun run ci:alert-prod-apply
@@ -1032,12 +1027,9 @@ jobs:
       # the job's last step: a held run fails here, after the lock's release and the alert, so its
       # commit shows a red X while prod is behind main
       - name: Fail the held run
-        if: >-
-          ${{ !cancelled() && (steps.outcome.outputs.outcome == 'held' ||
-          steps.decide.outputs.host_held == 'true') }}
+        if: ${{ !cancelled() && steps.outcome.outputs.outcome == 'held' }}
         env:
           OUTCOME: ${{ steps.outcome.outputs.outcome }}
-          HOST_HELD: ${{ steps.decide.outputs.host_held }}
         run: bun run --silent ci:fail-held-prod-apply
 
   # the release's check stage, after a release that applied: it fails when nixie's API check or its
