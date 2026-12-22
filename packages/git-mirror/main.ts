@@ -1,9 +1,11 @@
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createBackgroundWork } from '@zgeoff/std';
 import { createCloneMirror } from './create-clone-mirror.ts';
 import { createKeyedLock } from './create-keyed-lock.ts';
 import { createMetrics } from './create-metrics.ts';
 import { createMirrorState } from './create-mirror-state.ts';
+import { formatCause } from './format-cause.ts';
 import { loadGitMirrorConfig } from './load-git-mirror-config.ts';
 import { makeGitRunner } from './make-git-runner.ts';
 import { runStartup } from './run-startup.ts';
@@ -45,21 +47,36 @@ await runStartup(context);
 
 const server = await serveCloneMirror(config.socketPath, createCloneMirror(context));
 
+const background = createBackgroundWork({
+  onError: (error, label) => {
+    context.log(`git-mirror: ${label} failed: ${formatCause(error)}`);
+  },
+});
+
 const upkeepTimer = setInterval(() => {
-  void runUpkeep(context);
+  background.run('the upkeep of the mirrors', () => runUpkeep(context));
 }, UPKEEP_INTERVAL_MS);
 
 // before the listening line, so a SIGTERM that follows it always stops the service cleanly
-async function stopService(): Promise<void> {
-  clearInterval(upkeepTimer);
-
-  await server.stop();
-
-  process.exit(0);
-}
+const terminated = Promise.withResolvers<undefined>();
 
 process.once('SIGTERM', () => {
-  void stopService();
+  terminated.resolve(undefined);
 });
 
 console.log(`git-mirror listening on ${config.socketPath}`);
+
+await terminated.promise;
+
+clearInterval(upkeepTimer);
+
+// a stop that fails prints its error and exits 1
+await server.stop();
+
+const stopped = await background.stop(5000);
+
+if (stopped.unfinished.length > 0) {
+  context.log(`git-mirror: stopped with work unfinished: ${stopped.unfinished.join(', ')}`);
+}
+
+process.exit(0);
