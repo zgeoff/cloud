@@ -143,7 +143,7 @@
     "@tsconfig/strictest": "2.0.9",
     "@types/bun": "1.5.0",
     "@zgeoff/agent-hooks": "0.3.24",
-    "@zgeoff/bun-test-extended": "0.2.4",
+    "@zgeoff/bun-test-extended": "0.2.5",
     "@zgeoff/chex": "0.10.10",
     "@zgeoff/cloud-topology": "workspace:*",
     "@zgeoff/diet": "0.3.15",
