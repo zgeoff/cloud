@@ -18,6 +18,8 @@ scripts:
   - check:restore-job
   # the shell scripts with no .sh name, which the shared shell check skips
   - lint:shell-extensionless
+  # a new shell script needs a reason in chex.config.ts
+  - check:shell-scripts
   # the Pulumi CLI, at infra's pin, that the preview test of the port-forward guard runs
   - ci:install-pulumi-cli
   # the unit tests, with the CLI that the script above installed on PATH, which the later steps of a
