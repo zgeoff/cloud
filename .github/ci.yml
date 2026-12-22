@@ -81,7 +81,6 @@ slow-tests:
       - .bun-version
       - scripts/write-nixos-checks-cache.sh
       - scripts/remove-stale-nixos-checks-caches.ts
-      - scripts/run-process.ts
 
   # The agent image build and check, the programs' journeys, and the programs' tests that stub the
   # build. The job stores the agent image that ships, so it runs on every push.
@@ -150,8 +149,6 @@ slow-tests:
       - infra/package.json
       - package.json
       - scripts/install-pulumi-cli.ts
-      - scripts/find-json-field.ts
-      - scripts/run-process.ts
       - scripts/gen-sdk.ts
       - scripts/check-sdk.ts
       - scripts/run-attached-process.ts
