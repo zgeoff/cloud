@@ -14,11 +14,12 @@ function setupTest() {
 test('it kills the process and its grandchild', async () => {
   const ctx = setupTest();
 
+  // the parent becomes a sleep once its child is gone, so it cannot exit before the SIGKILL
   const parent = Bun.spawn(
     [
       'sh',
       '-c',
-      `sh -c 'sleep 60 & echo $! > "$0.part"; mv "$0.part" "$0"; wait' "$0"; :`,
+      `sh -c 'sleep 60 & echo $! > "$0.part"; mv "$0.part" "$0"; wait' "$0"; exec sleep 60`,
       ctx.grandchildFile,
     ],
     { detached: true },
@@ -39,7 +40,7 @@ test('it kills the process and its grandchild', async () => {
   await parent.exited;
 
   await waitFor(async () => {
-    const stat = await Bun.file(`/proc/${grandchild}/stat`)
+    const stat = await Bun.file(`/proc/${grandchild.trim()}/stat`)
       .text()
       .catch(() => '0 (gone) X');
 
