@@ -16,6 +16,7 @@ interface TestConfig {
   readonly run: Runner;
 
   readonly graceMs?: number;
+  readonly printErr?: (text: string) => void;
 }
 
 function setupTest(config: TestConfig) {
@@ -36,9 +37,11 @@ function setupTest(config: TestConfig) {
     graceMs: config.graceMs ?? 5000,
     run: config.run,
     printOut: () => {},
-    printErr: (text) => {
-      err.push(text);
-    },
+    printErr:
+      config.printErr ??
+      ((text) => {
+        err.push(text);
+      }),
   });
 
   onTestFinished(() => {
@@ -313,6 +316,25 @@ test('it prints why a step failed and still runs the steps before it', async () 
   expect(ctx.err).toStrictEqual([
     'stopped by SIGTERM; cleaning up\n',
     'EACCES: permission denied\n',
+  ]);
+});
+
+test('it exits 1 and prints why when the cleanup fails outside a step', async () => {
+  const printErr = mock<(text: string) => void>(() => {
+    throw new Error('EPIPE: broken pipe');
+  });
+
+  const ctx = setupTest({ run: buildStubRunner().run, printErr });
+
+  ctx.signals.emit('SIGTERM');
+
+  const exitCode = await ctx.exited;
+
+  expect(exitCode).toBe(1);
+
+  expect(printErr.mock.calls).toStrictEqual([
+    ['stopped by SIGTERM; cleaning up\n'],
+    ['clean up after SIGTERM failed: EPIPE: broken pipe\n'],
   ]);
 });
 
