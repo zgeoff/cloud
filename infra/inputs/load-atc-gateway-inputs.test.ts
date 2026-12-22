@@ -395,10 +395,10 @@ test('it carries the nixie service token, as a secret, while NIXIE_ATC_TOKEN is 
     { readRelease: () => '7.14.0', warn: () => {} },
   ).atcGateway?.secrets.serviceTokens;
 
-  invariant(serviceTokens?.['nixie'] !== undefined, 'expected the nixie service token');
+  invariant(serviceTokens?.nixie !== undefined, 'expected the nixie service token');
 
-  const marked = await isSecret(serviceTokens['nixie']);
-  const value = await resolveOutput(serviceTokens['nixie']);
+  const marked = await isSecret(serviceTokens.nixie);
+  const value = await resolveOutput(serviceTokens.nixie);
 
   expect(Object.keys(serviceTokens)).toStrictEqual(['nixie']);
   expect(marked).toBe(true);
@@ -414,10 +414,10 @@ test('it carries the boxxy service token, as a secret, while BOXXY_ATC_TOKEN is 
     { readRelease: () => '7.14.0', warn: () => {} },
   ).atcGateway?.secrets.serviceTokens;
 
-  invariant(serviceTokens?.['boxxy'] !== undefined, 'expected the boxxy service token');
+  invariant(serviceTokens?.boxxy !== undefined, 'expected the boxxy service token');
 
-  const marked = await isSecret(serviceTokens['boxxy']);
-  const value = await resolveOutput(serviceTokens['boxxy']);
+  const marked = await isSecret(serviceTokens.boxxy);
+  const value = await resolveOutput(serviceTokens.boxxy);
 
   expect(Object.keys(serviceTokens)).toStrictEqual(['boxxy']);
   expect(marked).toBe(true);
