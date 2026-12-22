@@ -100,7 +100,8 @@ export async function startInstall(
       dependencies,
     );
   } catch (error) {
-    keeper.stop();
+    await keeper.stop();
+
     throw error;
   }
 }
@@ -172,10 +173,15 @@ async function startServerWithToken(
       ...server,
       // the door stops answering before the server stops
       stop: async () => {
-        keeper.stop();
+        // cancels the next refresh at once; its wait for one in flight holds up neither stop below
+        const refreshEnded = keeper.stop();
 
-        await serving?.stop();
-        await server.stop();
+        try {
+          await serving?.stop();
+          await server.stop();
+        } finally {
+          await refreshEnded;
+        }
       },
     },
     replay,

@@ -53,7 +53,7 @@ export async function runProcess(
   const [stdout, stderr] = await Promise.all([
     readPipe(spawned.stdout, stops.release),
     readPipe(spawned.stderr, stops.release),
-    spawned.exited,
+    stops.waitForExit(),
   ]);
 
   stops.unsubscribe();
@@ -85,6 +85,7 @@ function trySpawn(argv: readonly string[], options: Readonly<RunOptions>, ownGro
 }
 
 const defaultTimeoutMs = 600_000;
+const releaseDelayMs = 100;
 
 interface Child {
   readonly spawned: Readonly<Pick<Bun.Subprocess, 'pid' | 'kill' | 'exited'>>;
@@ -96,6 +97,16 @@ function subscribeToStops(child: Readonly<Child>, options: Readonly<RunOptions>)
 
   // the flag, not the signal, marks a timeout: a child can also die of its own SIGTERM
   let timedOut = false;
+  let hasExited = false;
+  let isForced = false;
+
+  // the group's pipes close as SIGKILL ends its processes; one still open this long after the child
+  // exits belongs to a descendant that left the group, and release frees the read of it
+  const scheduleRelease = () => {
+    setTimeout(() => {
+      release.abort();
+    }, releaseDelayMs);
+  };
 
   const timer = setTimeout(() => {
     timedOut = true;
@@ -110,8 +121,11 @@ function subscribeToStops(child: Readonly<Child>, options: Readonly<RunOptions>)
   const onForceStop = () => {
     sendSignal(child, 'SIGKILL');
 
-    // release frees the pipes that a descendant outside the group holds
-    void stopReadsAfterExit(child, release);
+    isForced = true;
+
+    if (hasExited) {
+      scheduleRelease();
+    }
   };
 
   subscribeToAbort(options.signal, onStop);
@@ -120,6 +134,15 @@ function subscribeToStops(child: Readonly<Child>, options: Readonly<RunOptions>)
   return {
     release: release.signal,
     hasTimedOut: () => timedOut,
+    waitForExit: async () => {
+      await child.spawned.exited;
+
+      hasExited = true;
+
+      if (isForced) {
+        scheduleRelease();
+      }
+    },
     unsubscribe: () => {
       clearTimeout(timer);
       options.signal?.removeEventListener('abort', onStop);
@@ -142,18 +165,6 @@ function sendSignal(child: Readonly<Child>, signal: 'SIGTERM' | 'SIGKILL') {
   }
 }
 
-// the group's pipes close as SIGKILL ends its processes; one still open this long after the child
-// exits belongs to a descendant that left the group
-const releaseDelayMs = 100;
-
-async function stopReadsAfterExit(child: Readonly<Child>, release: Readonly<AbortController>) {
-  await child.spawned.exited;
-
-  await Bun.sleep(releaseDelayMs);
-
-  release.abort();
-}
-
 function subscribeToAbort(signal: AbortSignal | undefined, listener: () => void) {
   if (signal?.aborted === true) {
     listener();
@@ -165,9 +176,10 @@ function subscribeToAbort(signal: AbortSignal | undefined, listener: () => void)
 async function readPipe(pipe: ReadableStream<Uint8Array>, release: AbortSignal) {
   const reader = pipe.getReader();
   const chunks: Uint8Array[] = [];
+  let cancelling: Promise<void> | undefined;
 
   const onRelease = () => {
-    void reader.cancel();
+    cancelling = reader.cancel();
   };
 
   subscribeToAbort(release, onRelease);
@@ -178,6 +190,8 @@ async function readPipe(pipe: ReadableStream<Uint8Array>, release: AbortSignal) 
     }
   } finally {
     release.removeEventListener('abort', onRelease);
+
+    await cancelling;
   }
 
   return Buffer.concat(chunks);

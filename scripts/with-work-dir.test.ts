@@ -47,7 +47,7 @@ test('it registers the removal before mkdtemp ends, and the removal waits for th
   const seen: string[] = [];
 
   // the body never ends, as a script's own steps park after an interrupt
-  void withWorkDir(
+  const running = withWorkDir(
     {
       registerCleanup: (step) => {
         steps.push(() => step({ run: buildStubRunner().run, printOut() {}, printErr() {} }));
@@ -72,6 +72,7 @@ test('it registers the removal before mkdtemp ends, and the removal waits for th
   expect(registeredAtCall).toBe(1);
   expect(work).toStartWith(join(tmpdir(), 'with-work-dir-'));
   expect(existsSync(work)).toBe(false);
+  expect(Bun.peek.status(running)).toBe('pending');
 });
 
 test('it leaves the directory to an interrupt while the body runs, and drops that step after', async () => {

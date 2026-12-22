@@ -1,4 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
+import { createBackgroundWork } from '@zgeoff/std';
 import { createActor } from 'xstate';
 import type { RunningProxy } from './proxy-machine.ts';
 import { proxyMachine } from './proxy-machine.ts';
@@ -11,14 +12,23 @@ function setupTest() {
     child.kill('SIGKILL');
   });
 
-  return { running: { process: child, origin: 'http://127.0.0.1:41000' } };
+  const background = createBackgroundWork({
+    onError: (error) => {
+      throw error;
+    },
+  });
+
+  return { running: { process: child, origin: 'http://127.0.0.1:41000' }, background };
 }
 
 test('it starts one proxy for the calls that ask during its start and answers each with its origin', async () => {
   const ctx = setupTest();
   const started = Promise.withResolvers<RunningProxy>();
   const startProxy = mock(() => started.promise);
-  const actor = createActor(proxyMachine, { input: { imp: 'pv-0a1b2c3d-7', startProxy } });
+
+  const actor = createActor(proxyMachine, {
+    input: { imp: 'pv-0a1b2c3d-7', startProxy, background: ctx.background },
+  });
 
   actor.start();
 
@@ -48,7 +58,7 @@ test('it refuses the calls that wait when a stop comes during the start, and kil
   const started = Promise.withResolvers<RunningProxy>();
 
   const actor = createActor(proxyMachine, {
-    input: { imp: 'pv-0a1b2c3d-7', startProxy: () => started.promise },
+    input: { imp: 'pv-0a1b2c3d-7', startProxy: () => started.promise, background: ctx.background },
   });
 
   actor.start();
@@ -90,11 +100,14 @@ test('it refuses the calls that wait when a stop comes during the start, and kil
 });
 
 test('it refuses the calls that wait with the error of a start that fails', async () => {
+  const ctx = setupTest();
+
   const actor = createActor(proxyMachine, {
     input: {
       imp: 'pv-0a1b2c3d-7',
       startProxy: () =>
         Promise.reject(new Error('the counting proxy for pv-0a1b2c3d-7 did not start')),
+      background: ctx.background,
     },
   });
 
@@ -123,7 +136,11 @@ test('it keeps a running proxy through an idle check while a call holds it', asy
   const ctx = setupTest();
 
   const actor = createActor(proxyMachine, {
-    input: { imp: 'pv-0a1b2c3d-7', startProxy: () => Promise.resolve(ctx.running) },
+    input: {
+      imp: 'pv-0a1b2c3d-7',
+      startProxy: () => Promise.resolve(ctx.running),
+      background: ctx.background,
+    },
   });
 
   actor.start();

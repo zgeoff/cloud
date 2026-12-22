@@ -2,6 +2,7 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createBackgroundWork } from '@zgeoff/std';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildSpendProxyIO } from './build-spend-proxy-io.ts';
 import { createPreviewStore } from './create-preview-store.ts';
@@ -35,6 +36,11 @@ async function setupTest() {
         lines.push(line);
       },
       io: buildSpendProxyIO(),
+      background: createBackgroundWork({
+        onError: (error, label) => {
+          lines.push(`${label} failed: ${String(error)}`);
+        },
+      }),
     },
   };
 }

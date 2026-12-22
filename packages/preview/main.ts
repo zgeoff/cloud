@@ -4,13 +4,15 @@ import { startPreviewService } from './start-preview-service.ts';
 const config = await loadPreviewConfig(process.env, (path) => Bun.file(path).text());
 
 const service = startPreviewService(config);
+const terminated = Promise.withResolvers<undefined>();
 
 process.once('SIGTERM', () => {
-  void stopService(service);
+  terminated.resolve(undefined);
 });
 
-async function stopService(running: ReturnType<typeof startPreviewService>): Promise<void> {
-  await running.stop();
+await terminated.promise;
 
-  process.exit(0);
-}
+// a stop that fails prints its error and exits 1
+await service.stop();
+
+process.exit(0);

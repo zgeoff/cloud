@@ -269,11 +269,60 @@ test('it mints no token once stopped', async () => {
 
   const keeper = await ctx.startKeeper();
 
-  keeper.stop();
+  await keeper.stop();
+
   ctx.clock.advance(2 * 3_600_000);
 
   expect({ pending: ctx.clock.countPending(), mints: installationTokens.length }).toStrictEqual({
     pending: 0,
     mints: 1,
   });
+});
+
+test('it waits for a refresh in flight when it stops, and saves no token from it', async () => {
+  const ctx = setupTest();
+  const asked = Promise.withResolvers<undefined>();
+  const answered = Promise.withResolvers<undefined>();
+
+  // before the keeper's own stop, which waits for the refresh
+  onTestFinished(() => {
+    answered.resolve(undefined);
+  });
+
+  const keeper = await ctx.startKeeper();
+
+  network.use(
+    http.post('https://api.github.com/app/installations/:id/access_tokens', async () => {
+      asked.resolve(undefined);
+
+      await answered.promise;
+
+      return HttpResponse.json(
+        { token: 'ghs_stubRead2', expires_at: '2026-12-16T11:45:00.000Z' },
+        { status: 201 },
+      );
+    }),
+  );
+
+  ctx.clock.advance(45 * 60_000);
+
+  await asked.promise;
+
+  const stopping = keeper.stop();
+
+  // a stop that waits for nothing settles within one turn of the event loop
+  const turned = Promise.withResolvers<undefined>();
+
+  setImmediate(turned.resolve);
+
+  await turned.promise;
+
+  const whileRefreshing = Bun.peek.status(stopping);
+
+  answered.resolve(undefined);
+
+  await stopping;
+
+  expect(whileRefreshing).toBe('pending');
+  expect(ctx.savedTokens).toStrictEqual(['ghs_stubRead1']);
 });

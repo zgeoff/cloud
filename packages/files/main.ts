@@ -36,16 +36,20 @@ const stopSweep = startExpirySweep({
 });
 
 // before the listening line, so a SIGTERM that follows it always stops the service cleanly
+const terminated = Promise.withResolvers<undefined>();
+
 process.once('SIGTERM', () => {
-  stopSweep();
-  void stopService();
+  terminated.resolve(undefined);
 });
 
 console.log(`files listening on port ${config.port}`);
 
-async function stopService(): Promise<void> {
-  await service.stop();
+await terminated.promise;
 
-  store.close();
-  process.exit(0);
-}
+stopSweep();
+
+// a stop that fails prints its error and exits 1
+await service.stop();
+
+store.close();
+process.exit(0);
