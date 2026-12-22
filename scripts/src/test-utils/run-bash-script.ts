@@ -1,5 +1,5 @@
 import { onTestFinished } from 'bun:test';
-import { lstatSync, mkdirSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { constants } from 'node:os';
 import { join } from 'node:path';
 import { createStubBin, linkCommands } from '@zgeoff/testing/bin';
@@ -14,7 +14,8 @@ export interface BashScriptRun {
   // The test's own temp folder. HOME and TMPDIR are its home and tmp folders.
   readonly tempDirectory: string;
 
-  // The real commands to link into the stub folder. A stand-in of the same name stays.
+  // The real commands to link into the stub folder. A stand-in of the same name stays, and a link
+  // that an earlier call made goes.
   readonly commands: readonly string[];
 
   // The script's whole environment, besides PATH, HOME and TMPDIR, which this call sets.
@@ -99,12 +100,22 @@ function writeCommands(directory: string, commands: readonly string[]): void {
     }
   }
 
+  removeLinks(directory);
+
   linkCommands(
     directory,
     commands.filter(
       (name) => lstatSync(join(directory, name), { throwIfNoEntry: false })?.isFile() !== true,
     ),
   );
+}
+
+function removeLinks(directory: string): void {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    if (entry.isSymbolicLink()) {
+      rmSync(join(directory, entry.name));
+    }
+  }
 }
 
 function removeProcessGroup(pid: number): void {

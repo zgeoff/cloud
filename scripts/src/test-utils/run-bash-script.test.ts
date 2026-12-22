@@ -111,13 +111,31 @@ test('it fails a command that the test neither names nor stands in for', async (
   });
 });
 
+test('it unlinks a command that only an earlier call named', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(ctx.script, 'cat /dev/null\n');
+  await runBashScript({ ...ctx, args: [], commands: ['cat'], env: {} });
+
+  const result = await runBashScript({ ...ctx, args: [], commands: [], env: {} });
+
+  expect(result).toStrictEqual({
+    exitCode: 127,
+    stdout: '',
+    stderr: `${ctx.script}: line 1: cat: command not found\n`,
+  });
+});
+
 test.each(['ssh', 'scp', 'sftp', 'rsync', 'tailscale'])(
   'it answers %s with a stand-in that logs the call and exits 97',
   async (tool) => {
     const ctx = await setupTest();
 
     // the call runs only once the name resolves to the stand-in, so a broken guard runs no real tool
-    await writeFile(ctx.script, '[ "$(command -v "$1")" = "$PATH/$1" ] || exit 1\n"$1" kettle\n');
+    await writeFile(
+      ctx.script,
+      '[ "$(command -v "$1")" = "$PATH/$1" ] && [ ! -L "$PATH/$1" ] || exit 1\n"$1" kettle\n',
+    );
 
     const result = await runBashScript({ ...ctx, args: [tool], commands: [], env: {} });
 
@@ -138,7 +156,10 @@ test("it keeps a test's own stand-in for a remote tool", async () => {
 
   createStubBin(ctx.stubDirectory, 'ssh', { answers: [{ args: [], stdout: 'stub ssh\n' }] });
 
-  await writeFile(ctx.script, '[ "$(command -v ssh)" = "$PATH/ssh" ] || exit 1\nssh kettle\n');
+  await writeFile(
+    ctx.script,
+    '[ "$(command -v ssh)" = "$PATH/ssh" ] && [ ! -L "$PATH/ssh" ] || exit 1\nssh kettle\n',
+  );
 
   const result = await runBashScript({ ...ctx, args: [], commands: [], env: {} });
 
