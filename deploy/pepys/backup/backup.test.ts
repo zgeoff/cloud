@@ -68,12 +68,8 @@ test('it refuses to run without a target bucket', async () => {
   expect({
     failed: result.exitCode !== 0,
     stdout: result.stdout,
-    stderr: result.stderr,
-  }).toStrictEqual({
-    failed: true,
-    stdout: '',
-    stderr: expect.toInclude('set PEPYS_BACKUP_BUCKET'),
-  });
+    isNamed: result.stderr.includes('set PEPYS_BACKUP_BUCKET'),
+  }).toStrictEqual({ failed: true, stdout: '', isNamed: true });
 
   expect(ctx.rclone.readCalls()).toStrictEqual([]);
 });
