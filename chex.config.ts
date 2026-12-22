@@ -6,7 +6,6 @@ const agentImage =
   'runs in the agent image, to build it, boot it, start a session or launch a program';
 
 const hostUnit = 'a NixOS unit or package of the host runs it, and Nix builds it with shellcheck';
-const operator = 'an operator runs it, and a NixOS check runs it in a VM';
 const nixCheck = 'runs in a NixOS check, whose sandbox or VM loads no TypeScript helper';
 const overSSH = "travels to the host on ssh's stdin, where there is no checkout to import from";
 
@@ -44,8 +43,9 @@ export default defineChex({
       'nixos/modules/switch-alert.sh': hostUnit,
       'nixos/packages/impd-db-tools/copy-impd-db-host.sh': hostUnit,
       'nixos/packages/impd-db-tools/restore-impd-db.sh': hostUnit,
-      'scripts/copy-impd-db.sh': operator,
-      'scripts/install-imp-dns-token.sh': operator,
+      'scripts/copy-impd-db.sh':
+        'an operator runs it, and the host switch names it when it holds a change of the imp pin',
+      'scripts/install-imp-dns-token.sh': 'an operator runs it, and a NixOS check runs it in a VM',
 
       'scripts/host/activate-system.sh': overSSH,
       'scripts/host/check-atc-imp-token.sh': overSSH,
