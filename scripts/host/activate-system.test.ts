@@ -42,7 +42,9 @@ async function setupTest() {
     tempDirectory: temp.path,
     stubDirectory,
     script: join(import.meta.dir, 'activate-system.sh'),
-    commands: ['bash', 'mkdir', 'dirname', 'flock', 'tail', 'cat', 'readlink'],
+
+    // flock stays out: a case that reaches the lock adds it, and skips on a host without it
+    commands: ['bash', 'mkdir', 'dirname', 'tail', 'cat', 'readlink'],
     env: {
       STATE_DIR: state,
       LOCK_FILE: join(temp.path, 'run', 'lock'),
@@ -57,346 +59,436 @@ async function setupTest() {
   };
 }
 
-test('it activates the system and records the running one as previous when the host records the expected commit', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(ctx.switches, `aaaa ${ctx.running}\n`);
-
-  const result = await runBashScript({ ...ctx, args: [ctx.next, 'bbbb', 'aaaa'] });
-
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    ['nix-env', '-p', ctx.profile, '--set', ctx.next],
-    [
-      'switch-to-configuration',
-      join(ctx.next, 'bin', 'switch-to-configuration'),
-      'closed',
-      'switch',
-    ],
-  ]);
-
-  const switches = await readFile(ctx.switches, 'utf8');
-
-  expect(switches).toBe(`aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
-
-  const previous = await readFile(ctx.previous, 'utf8');
-
-  expect(previous).toBe(`aaaa ${ctx.running}\n`);
-});
-
-test('it refuses a system when the host records another commit than the expected one', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(ctx.switches, `aaaa ${ctx.running}\ncccc ${ctx.running}\n`);
-
-  const result = await runBashScript({ ...ctx, args: [ctx.next, 'bbbb', 'aaaa'] });
-
-  expect(result).toStrictEqual({
-    exitCode: 70,
-    stdout: '',
-    stderr: `refused: the host records cccc for its running system ${ctx.running}, but deployed/host held aaaa when this switch started; a newer switch ran, or the tag is stale\n`,
-  });
-
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
-
-  const switches = await readFile(ctx.switches, 'utf8');
-
-  expect(switches).toBe(`aaaa ${ctx.running}\ncccc ${ctx.running}\n`);
-  expect(existsSync(ctx.previous)).toBeFalse();
-});
-
-test('it refuses when the host records no commit for its running system', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(ctx.switches, '');
-
-  const result = await runBashScript({ ...ctx, args: [ctx.next, 'bbbb', 'aaaa'] });
-
-  expect(result).toStrictEqual({
-    exitCode: 70,
-    stdout: '',
-    stderr: `refused: the host records no commit for its running system ${ctx.running}, but deployed/host held aaaa when this switch started; a newer switch ran, or the tag is stale\n`,
-  });
-
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
-
-  const switches = await readFile(ctx.switches, 'utf8');
-
-  expect(switches).toBe('');
-  expect(existsSync(ctx.previous)).toBeFalse();
-});
-
-test('it activates with no commit comparison when it gets no expected commit', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(ctx.switches, `aaaa ${ctx.running}\ncccc ${ctx.running}\n`);
-
-  const result = await runBashScript({ ...ctx, args: [ctx.next, 'bbbb', ''] });
-
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    ['nix-env', '-p', ctx.profile, '--set', ctx.next],
-    [
-      'switch-to-configuration',
-      join(ctx.next, 'bin', 'switch-to-configuration'),
-      'closed',
-      'switch',
-    ],
-  ]);
-
-  const previous = await readFile(ctx.previous, 'utf8');
-
-  expect(previous).toBe(`cccc ${ctx.running}\n`);
-});
-
-test("it records the previous system's commit as unknown when the host records none and no commit is expected", async () => {
-  const ctx = await setupTest();
-
-  await writeFile(ctx.switches, '');
-
-  const result = await runBashScript({ ...ctx, args: [ctx.next, 'bbbb', ''] });
-
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    ['nix-env', '-p', ctx.profile, '--set', ctx.next],
-    [
-      'switch-to-configuration',
-      join(ctx.next, 'bin', 'switch-to-configuration'),
-      'closed',
-      'switch',
-    ],
-  ]);
-
-  const previous = await readFile(ctx.previous, 'utf8');
-
-  expect(previous).toBe(`unknown ${ctx.running}\n`);
-});
-
-test('it refuses without waiting while another switch holds the lock', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(ctx.switches, `aaaa ${ctx.running}\n`);
-
-  // flock holds the switch lock while the script runs, as a switch that still runs does
-  const wrapper = join(ctx.tempDirectory, 'locked.sh');
-
-  await writeFile(wrapper, 'lock="$1"\nshift\nexec flock "$lock" bash "$@"\n');
-
-  const result = await runBashScript({
-    ...ctx,
-    script: wrapper,
-    args: [ctx.env.LOCK_FILE, ctx.script, ctx.next, 'bbbb', 'aaaa'],
-    commands: [...ctx.commands, 'flock'],
-  });
-
-  expect(result).toStrictEqual({
-    exitCode: 75,
-    stdout: '',
-    stderr: `refused: another switch holds ${ctx.env.LOCK_FILE}\n`,
-  });
-
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
-
-  const switches = await readFile(ctx.switches, 'utf8');
-
-  expect(switches).toBe(`aaaa ${ctx.running}\n`);
-  expect(existsSync(ctx.previous)).toBeFalse();
-});
-
-test("it passes the activation's failure status back after it records the commit", async () => {
-  const ctx = await setupTest();
-
-  await writeFile(ctx.switches, `aaaa ${ctx.running}\n`);
-
-  createStubBin(ctx.stubDirectory, 'switch-to-configuration', {
-    answers: [{ args: [], exitCode: 4 }],
-  });
-
-  const result = await runBashScript({ ...ctx, args: [ctx.next, 'bbbb', 'aaaa'] });
-
-  expect(result).toStrictEqual({ exitCode: 4, stdout: '', stderr: '' });
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    ['nix-env', '-p', ctx.profile, '--set', ctx.next],
-    [
-      'switch-to-configuration',
-      join(ctx.next, 'bin', 'switch-to-configuration'),
-      'closed',
-      'switch',
-    ],
-  ]);
-
-  const switches = await readFile(ctx.switches, 'utf8');
-
-  expect(switches).toBe(`aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
-});
-
-test('it rolls a failed switch back to the recorded previous system, wherever the running system points', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(ctx.switches, `aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
-  await writeFile(ctx.previous, `aaaa ${ctx.running}\n`);
-  await rm(ctx.env.CURRENT_SYSTEM);
-  await symlink(ctx.next, ctx.env.CURRENT_SYSTEM);
-
-  const result = await runBashScript({ ...ctx, args: ['--roll-back', ctx.next, 'bbbb'] });
-
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    ['nix-env', '-p', ctx.profile, '--set', ctx.running],
-    [
-      'switch-to-configuration',
-      join(ctx.running, 'bin', 'switch-to-configuration'),
-      'closed',
-      'switch',
-    ],
-  ]);
-
-  const switches = await readFile(ctx.switches, 'utf8');
-
-  expect(switches).toBe(`aaaa ${ctx.running}\nbbbb ${ctx.next}\naaaa ${ctx.running}\n`);
-});
-
-test("it passes the rollback's failure status back after it records the previous system", async () => {
-  const ctx = await setupTest();
-
-  await writeFile(ctx.switches, `aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
-  await writeFile(ctx.previous, `aaaa ${ctx.running}\n`);
-
-  createStubBin(ctx.stubDirectory, 'switch-to-configuration', {
-    answers: [{ args: [], exitCode: 4 }],
-  });
-
-  const result = await runBashScript({ ...ctx, args: ['--roll-back', ctx.next, 'bbbb'] });
-
-  expect(result).toStrictEqual({ exitCode: 4, stdout: '', stderr: '' });
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    ['nix-env', '-p', ctx.profile, '--set', ctx.running],
-    [
-      'switch-to-configuration',
-      join(ctx.running, 'bin', 'switch-to-configuration'),
-      'closed',
-      'switch',
-    ],
-  ]);
-});
-
-test('it refuses a rollback when a later switch ran after the failed one', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(ctx.switches, `aaaa ${ctx.running}\nbbbb ${ctx.next}\ncccc ${ctx.running}\n`);
-  await writeFile(ctx.previous, `aaaa ${ctx.running}\n`);
-
-  const result = await runBashScript({ ...ctx, args: ['--roll-back', ctx.next, 'bbbb'] });
-
-  expect(result).toStrictEqual({
-    exitCode: 70,
-    stdout: '',
-    stderr: `refused: the host's last switch is 'cccc ${ctx.running}', not the failed bbbb ${ctx.next}, so a later switch ran\n`,
-  });
-
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
-
-  const switches = await readFile(ctx.switches, 'utf8');
-
-  expect(switches).toBe(`aaaa ${ctx.running}\nbbbb ${ctx.next}\ncccc ${ctx.running}\n`);
-});
-
-test('it refuses a rollback when the host records no switch', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(ctx.previous, `aaaa ${ctx.running}\n`);
-
-  const result = await runBashScript({ ...ctx, args: ['--roll-back', ctx.next, 'bbbb'] });
-
-  expect(result).toStrictEqual({
-    exitCode: 70,
-    stdout: '',
-    stderr: `refused: the host's last switch is 'none', not the failed bbbb ${ctx.next}, so a later switch ran\n`,
-  });
-
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
-});
-
-test('it fails a rollback when the host records no previous system', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(ctx.switches, `aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
-
-  const result = await runBashScript({ ...ctx, args: ['--roll-back', ctx.next, 'bbbb'] });
-
-  expect(result).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr: 'the host names no previous system to roll back to (none)\n',
-  });
-
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
-});
-
-test('it fails a rollback when the recorded previous system is gone from the store', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(ctx.switches, `aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
-
-  const collected = join(ctx.tempDirectory, 'store', 'collected');
-
-  await writeFile(ctx.previous, `aaaa ${collected}\n`);
-
-  const result = await runBashScript({ ...ctx, args: ['--roll-back', ctx.next, 'bbbb'] });
-
-  expect(result).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr: `the host names no previous system to roll back to (aaaa ${collected})\n`,
-  });
-
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
-});
-
-test('it refuses a rollback without waiting while another switch holds the lock', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(ctx.switches, `aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
-  await writeFile(ctx.previous, `aaaa ${ctx.running}\n`);
-
-  // flock holds the switch lock while the script runs, as a switch that still runs does
-  const wrapper = join(ctx.tempDirectory, 'locked.sh');
-
-  await writeFile(wrapper, 'lock="$1"\nshift\nexec flock "$lock" bash "$@"\n');
-
-  const result = await runBashScript({
-    ...ctx,
-    script: wrapper,
-    args: [ctx.env.LOCK_FILE, ctx.script, '--roll-back', ctx.next, 'bbbb'],
-    commands: [...ctx.commands, 'flock'],
-  });
-
-  expect(result).toStrictEqual({
-    exitCode: 75,
-    stdout: '',
-    stderr: `refused: another switch holds ${ctx.env.LOCK_FILE}\n`,
-  });
-
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
-});
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  'it activates the system and records the running one as previous when the host records the expected commit',
+  async () => {
+    const ctx = await setupTest();
+
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\n`);
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock'],
+      args: [ctx.next, 'bbbb', 'aaaa'],
+    });
+
+    expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+
+    expect(
+      readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+    ).toStrictEqual([
+      ['nix-env', '-p', ctx.profile, '--set', ctx.next],
+      [
+        'switch-to-configuration',
+        join(ctx.next, 'bin', 'switch-to-configuration'),
+        'closed',
+        'switch',
+      ],
+    ]);
+
+    const switches = await readFile(ctx.switches, 'utf8');
+
+    expect(switches).toBe(`aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
+
+    const previous = await readFile(ctx.previous, 'utf8');
+
+    expect(previous).toBe(`aaaa ${ctx.running}\n`);
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  'it refuses a system when the host records another commit than the expected one',
+  async () => {
+    const ctx = await setupTest();
+
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\ncccc ${ctx.running}\n`);
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock'],
+      args: [ctx.next, 'bbbb', 'aaaa'],
+    });
+
+    expect(result).toStrictEqual({
+      exitCode: 70,
+      stdout: '',
+      stderr: `refused: the host records cccc for its running system ${ctx.running}, but deployed/host held aaaa when this switch started; a newer switch ran, or the tag is stale\n`,
+    });
+
+    expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+
+    const switches = await readFile(ctx.switches, 'utf8');
+
+    expect(switches).toBe(`aaaa ${ctx.running}\ncccc ${ctx.running}\n`);
+    expect(existsSync(ctx.previous)).toBeFalse();
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  'it refuses when the host records no commit for its running system',
+  async () => {
+    const ctx = await setupTest();
+
+    await writeFile(ctx.switches, '');
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock'],
+      args: [ctx.next, 'bbbb', 'aaaa'],
+    });
+
+    expect(result).toStrictEqual({
+      exitCode: 70,
+      stdout: '',
+      stderr: `refused: the host records no commit for its running system ${ctx.running}, but deployed/host held aaaa when this switch started; a newer switch ran, or the tag is stale\n`,
+    });
+
+    expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+
+    const switches = await readFile(ctx.switches, 'utf8');
+
+    expect(switches).toBe('');
+    expect(existsSync(ctx.previous)).toBeFalse();
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  'it activates with no commit comparison when it gets no expected commit',
+  async () => {
+    const ctx = await setupTest();
+
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\ncccc ${ctx.running}\n`);
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock'],
+      args: [ctx.next, 'bbbb', ''],
+    });
+
+    expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+
+    expect(
+      readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+    ).toStrictEqual([
+      ['nix-env', '-p', ctx.profile, '--set', ctx.next],
+      [
+        'switch-to-configuration',
+        join(ctx.next, 'bin', 'switch-to-configuration'),
+        'closed',
+        'switch',
+      ],
+    ]);
+
+    const previous = await readFile(ctx.previous, 'utf8');
+
+    expect(previous).toBe(`cccc ${ctx.running}\n`);
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  "it records the previous system's commit as unknown when the host records none and no commit is expected",
+  async () => {
+    const ctx = await setupTest();
+
+    await writeFile(ctx.switches, '');
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock'],
+      args: [ctx.next, 'bbbb', ''],
+    });
+
+    expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+
+    expect(
+      readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+    ).toStrictEqual([
+      ['nix-env', '-p', ctx.profile, '--set', ctx.next],
+      [
+        'switch-to-configuration',
+        join(ctx.next, 'bin', 'switch-to-configuration'),
+        'closed',
+        'switch',
+      ],
+    ]);
+
+    const previous = await readFile(ctx.previous, 'utf8');
+
+    expect(previous).toBe(`unknown ${ctx.running}\n`);
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  'it refuses without waiting while another switch holds the lock',
+  async () => {
+    const ctx = await setupTest();
+
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\n`);
+
+    // flock holds the switch lock while the script runs, as a switch that still runs does
+    const wrapper = join(ctx.tempDirectory, 'locked.sh');
+
+    await writeFile(wrapper, 'lock="$1"\nshift\nexec flock "$lock" bash "$@"\n');
+
+    const result = await runBashScript({
+      ...ctx,
+      script: wrapper,
+      args: [ctx.env.LOCK_FILE, ctx.script, ctx.next, 'bbbb', 'aaaa'],
+      commands: [...ctx.commands, 'flock'],
+    });
+
+    expect(result).toStrictEqual({
+      exitCode: 75,
+      stdout: '',
+      stderr: `refused: another switch holds ${ctx.env.LOCK_FILE}\n`,
+    });
+
+    expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+
+    const switches = await readFile(ctx.switches, 'utf8');
+
+    expect(switches).toBe(`aaaa ${ctx.running}\n`);
+    expect(existsSync(ctx.previous)).toBeFalse();
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  "it passes the activation's failure status back after it records the commit",
+  async () => {
+    const ctx = await setupTest();
+
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\n`);
+
+    createStubBin(ctx.stubDirectory, 'switch-to-configuration', {
+      answers: [{ args: [], exitCode: 4 }],
+    });
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock'],
+      args: [ctx.next, 'bbbb', 'aaaa'],
+    });
+
+    expect(result).toStrictEqual({ exitCode: 4, stdout: '', stderr: '' });
+
+    expect(
+      readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+    ).toStrictEqual([
+      ['nix-env', '-p', ctx.profile, '--set', ctx.next],
+      [
+        'switch-to-configuration',
+        join(ctx.next, 'bin', 'switch-to-configuration'),
+        'closed',
+        'switch',
+      ],
+    ]);
+
+    const switches = await readFile(ctx.switches, 'utf8');
+
+    expect(switches).toBe(`aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  'it rolls a failed switch back to the recorded previous system, wherever the running system points',
+  async () => {
+    const ctx = await setupTest();
+
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
+    await writeFile(ctx.previous, `aaaa ${ctx.running}\n`);
+    await rm(ctx.env.CURRENT_SYSTEM);
+    await symlink(ctx.next, ctx.env.CURRENT_SYSTEM);
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock'],
+      args: ['--roll-back', ctx.next, 'bbbb'],
+    });
+
+    expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+
+    expect(
+      readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+    ).toStrictEqual([
+      ['nix-env', '-p', ctx.profile, '--set', ctx.running],
+      [
+        'switch-to-configuration',
+        join(ctx.running, 'bin', 'switch-to-configuration'),
+        'closed',
+        'switch',
+      ],
+    ]);
+
+    const switches = await readFile(ctx.switches, 'utf8');
+
+    expect(switches).toBe(`aaaa ${ctx.running}\nbbbb ${ctx.next}\naaaa ${ctx.running}\n`);
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  "it passes the rollback's failure status back after it records the previous system",
+  async () => {
+    const ctx = await setupTest();
+
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
+    await writeFile(ctx.previous, `aaaa ${ctx.running}\n`);
+
+    createStubBin(ctx.stubDirectory, 'switch-to-configuration', {
+      answers: [{ args: [], exitCode: 4 }],
+    });
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock'],
+      args: ['--roll-back', ctx.next, 'bbbb'],
+    });
+
+    expect(result).toStrictEqual({ exitCode: 4, stdout: '', stderr: '' });
+
+    expect(
+      readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+    ).toStrictEqual([
+      ['nix-env', '-p', ctx.profile, '--set', ctx.running],
+      [
+        'switch-to-configuration',
+        join(ctx.running, 'bin', 'switch-to-configuration'),
+        'closed',
+        'switch',
+      ],
+    ]);
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  'it refuses a rollback when a later switch ran after the failed one',
+  async () => {
+    const ctx = await setupTest();
+
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\nbbbb ${ctx.next}\ncccc ${ctx.running}\n`);
+    await writeFile(ctx.previous, `aaaa ${ctx.running}\n`);
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock'],
+      args: ['--roll-back', ctx.next, 'bbbb'],
+    });
+
+    expect(result).toStrictEqual({
+      exitCode: 70,
+      stdout: '',
+      stderr: `refused: the host's last switch is 'cccc ${ctx.running}', not the failed bbbb ${ctx.next}, so a later switch ran\n`,
+    });
+
+    expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+
+    const switches = await readFile(ctx.switches, 'utf8');
+
+    expect(switches).toBe(`aaaa ${ctx.running}\nbbbb ${ctx.next}\ncccc ${ctx.running}\n`);
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  'it refuses a rollback when the host records no switch',
+  async () => {
+    const ctx = await setupTest();
+
+    await writeFile(ctx.previous, `aaaa ${ctx.running}\n`);
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock'],
+      args: ['--roll-back', ctx.next, 'bbbb'],
+    });
+
+    expect(result).toStrictEqual({
+      exitCode: 70,
+      stdout: '',
+      stderr: `refused: the host's last switch is 'none', not the failed bbbb ${ctx.next}, so a later switch ran\n`,
+    });
+
+    expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  'it fails a rollback when the host records no previous system',
+  async () => {
+    const ctx = await setupTest();
+
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock'],
+      args: ['--roll-back', ctx.next, 'bbbb'],
+    });
+
+    expect(result).toStrictEqual({
+      exitCode: 1,
+      stdout: '',
+      stderr: 'the host names no previous system to roll back to (none)\n',
+    });
+
+    expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  'it fails a rollback when the recorded previous system is gone from the store',
+  async () => {
+    const ctx = await setupTest();
+
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
+
+    const collected = join(ctx.tempDirectory, 'store', 'collected');
+
+    await writeFile(ctx.previous, `aaaa ${collected}\n`);
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock'],
+      args: ['--roll-back', ctx.next, 'bbbb'],
+    });
+
+    expect(result).toStrictEqual({
+      exitCode: 1,
+      stdout: '',
+      stderr: `the host names no previous system to roll back to (aaaa ${collected})\n`,
+    });
+
+    expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  'it refuses a rollback without waiting while another switch holds the lock',
+  async () => {
+    const ctx = await setupTest();
+
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
+    await writeFile(ctx.previous, `aaaa ${ctx.running}\n`);
+
+    // flock holds the switch lock while the script runs, as a switch that still runs does
+    const wrapper = join(ctx.tempDirectory, 'locked.sh');
+
+    await writeFile(wrapper, 'lock="$1"\nshift\nexec flock "$lock" bash "$@"\n');
+
+    const result = await runBashScript({
+      ...ctx,
+      script: wrapper,
+      args: [ctx.env.LOCK_FILE, ctx.script, '--roll-back', ctx.next, 'bbbb'],
+      commands: [...ctx.commands, 'flock'],
+    });
+
+    expect(result).toStrictEqual({
+      exitCode: 75,
+      stdout: '',
+      stderr: `refused: another switch holds ${ctx.env.LOCK_FILE}\n`,
+    });
+
+    expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  },
+);
 
 test('it fails with a usage error when it gets one argument', async () => {
   const ctx = await setupTest();
