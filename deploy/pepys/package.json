@@ -14,7 +14,7 @@
     "@pepys/source-github": "0.6.2",
     "@pepys/source-telemetry": "0.6.2",
     "@zgeoff/boxxy-pepys": "1.1.0",
-    "@zgeoff/std": "0.8.2"
+    "@zgeoff/std": "0.8.3"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
