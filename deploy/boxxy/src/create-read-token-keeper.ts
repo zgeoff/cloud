@@ -1,5 +1,6 @@
 import { createPrivateKey } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
+import { createBackgroundWork } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 import { createInstallationToken } from './create-installation-token.ts';
 import type { InstallConfig } from './types.ts';
@@ -8,8 +9,8 @@ import type { InstallConfig } from './types.ts';
 export interface ReadTokenKeeper {
   readonly token: string;
 
-  // cancels the next refresh; a refresh in flight schedules none after it
-  readonly stop: () => void;
+  // cancels the next refresh, and waits for one in flight, which schedules none after it
+  readonly stop: () => Promise<void>;
 }
 
 export type CreatedReadTokenKeeper =
@@ -71,9 +72,19 @@ export async function createReadTokenKeeper(
   let stopped = false;
   let cancel = () => {};
 
+  const background = createBackgroundWork({
+    onError: (error, label) => {
+      dependencies.writeLog({
+        level: 'error',
+        message: `boxxy server failed to ${label}`,
+        reason: String(error),
+      });
+    },
+  });
+
   const scheduleRefresh = (delayMs: number): void => {
     cancel = dependencies.clock.schedule(() => {
-      void refresh();
+      background.run('refresh its read token', refresh);
     }, delayMs);
   };
 
@@ -125,10 +136,20 @@ export async function createReadTokenKeeper(
       get token() {
         return current.token;
       },
-      stop: () => {
+      stop: async () => {
         stopped = true;
 
         cancel();
+
+        const ended = await background.stop(5000);
+
+        if (ended.unfinished.length > 0) {
+          dependencies.writeLog({
+            level: 'warn',
+            message: 'boxxy server stopped with work unfinished',
+            unfinished: ended.unfinished.join(', '),
+          });
+        }
       },
     },
   };

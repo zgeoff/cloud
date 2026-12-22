@@ -1,3 +1,4 @@
+import type { BackgroundWork } from '@zgeoff/std';
 import { toSettledResult } from '@zgeoff/std';
 import { applySlotEvictions } from './apply-slot-evictions.ts';
 import type { PhaseChange, Preview, PreviewKey } from './create-preview-store.ts';
@@ -8,7 +9,11 @@ import { runPreviewBoot } from './run-preview-boot.ts';
 import type { PreviewDeps } from './types.ts';
 import { waitForHealthy } from './wait-for-healthy.ts';
 
-export function makeLinkHandler(deps: PreviewDeps): (request: Request) => Promise<Response> {
+interface LinkHandlerDeps extends PreviewDeps {
+  readonly background: Pick<BackgroundWork, 'run'>;
+}
+
+export function makeLinkHandler(deps: LinkHandlerDeps): (request: Request) => Promise<Response> {
   return async (request) => {
     const url = new URL(request.url);
 
@@ -135,7 +140,7 @@ function buildNoPreviewPage(key: PreviewKey): StatusPage {
   };
 }
 
-async function openPreview(deps: PreviewDeps, preview: Preview): Promise<Response> {
+async function openPreview(deps: LinkHandlerDeps, preview: Preview): Promise<Response> {
   const isCurrent = preview.phase === 'ready' && preview.builtSHA === preview.headSHA;
 
   // a boot holds the slot lock until it settles, which can take minutes, so a page waits instead
@@ -206,7 +211,7 @@ async function checkWokenStack(deps: PreviewDeps, preview: Preview): Promise<boo
   return health.healthy;
 }
 
-function startPreviewBoot(deps: PreviewDeps, preview: Preview): void {
+function startPreviewBoot(deps: LinkHandlerDeps, preview: Preview): void {
   // a second open while the first one's boot starts finds the phase moved, and boots nothing
   if (!tryUpdatePhase(deps, preview, { phase: 'booting' })) {
     return;
@@ -216,7 +221,10 @@ function startPreviewBoot(deps: PreviewDeps, preview: Preview): void {
   const boot = runPreviewBoot(deps, { ...preview, phase: 'booting' });
 
   deps.pendingBoots.add(boot);
-  void removeSettledBoot(deps, preview, boot);
+
+  deps.background.run(`end the boot of ${formatPreview(preview)}`, () =>
+    removeSettledBoot(deps, preview, boot),
+  );
 }
 
 // a boot records its own failure, so it rejects only when that record fails, as on a full disk; the

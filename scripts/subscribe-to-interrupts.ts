@@ -1,4 +1,5 @@
 import { constants } from 'node:os';
+import { createBackgroundWork } from '@zgeoff/std';
 import { ExitError } from './exit-error.ts';
 import type { ScriptIO } from './run-or-exit.ts';
 import type { RunResult, Runner } from './run-process.ts';
@@ -62,12 +63,27 @@ export function subscribeToInterrupts(
   const steps: CleanupStep[] = [];
   const io: ScriptIO = { run: options.run, printOut: options.printOut, printErr: options.printErr };
 
+  // each cleanup step prints its own failure; any other failure ends the process with code 1
+  const background = createBackgroundWork({
+    onError: (error, label) => {
+      // the print can fail too, as when stderr is what broke
+      try {
+        options.printErr(`${label} failed: ${formatError(error)}\n`);
+      } finally {
+        options.exit(1);
+      }
+    },
+  });
+
   const listeners = interrupts.map((signal) => {
     const onInterrupt = () => {
       // a second signal changes nothing, so SIGKILL stops the cleanup
       if (!commands.stop.signal.aborted) {
         commands.stop.abort();
-        void runCleanup({ ...options, io, steps, commands }, signal);
+
+        background.run(`clean up after ${signal}`, () =>
+          runCleanup({ ...options, io, steps, commands }, signal),
+        );
       }
     };
 
@@ -97,6 +113,10 @@ export function subscribeToInterrupts(
       }
     },
   };
+}
+
+function formatError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 interface Cleanup {
@@ -147,7 +167,7 @@ async function tryCleanupStep(io: Readonly<ScriptIO>, step: CleanupStep) {
   try {
     await step(io);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = formatError(error);
 
     if (!(error instanceof ExitError) || message !== '') {
       io.printErr(`${message}\n`);
