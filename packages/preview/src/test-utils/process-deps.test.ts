@@ -42,12 +42,9 @@ test('it lists the processes of the group that the spawned process leads, the le
 
   expect(lines).toSatisfyAll((line: string) => line.split(/\s+/u)[1] === String(child.pid));
 
-  expect(lines).toContainEqual(
-    expect.toSatisfy(
-      (line: string) =>
-        line.split(/\s+/u)[0] === String(child.pid) && line.endsWith(`touch ${ready}; wait`),
-    ),
-  );
+  const leader = lines.find((line) => line.split(/\s+/u)[0] === String(child.pid));
+
+  expect(leader).toEndWith(`touch ${ready}; wait`);
 });
 
 test('it kills the process group that the spawned process leads', async () => {
