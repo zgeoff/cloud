@@ -39,8 +39,6 @@ test('it stops with the exit code of a command that fails, after its stderr', as
 
   await expect(run).rejects.toStrictEqual(new ExitError(4, ''));
 
-  await run.catch(() => {});
-
   expect(printed).toStrictEqual(['no such vault\n']);
 });
 
