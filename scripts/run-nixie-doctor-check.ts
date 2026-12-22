@@ -1,6 +1,7 @@
 import { constants } from 'node:fs';
 import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { toSettledResult } from '@zgeoff/std';
 import { createNixieVerifyKubeconfig } from './nixie-verify/create-nixie-verify-kubeconfig.ts';
 import { findNixieVersion } from './nixie-verify/find-nixie-version.ts';
 import { readAdminCluster } from './nixie-verify/read-admin-cluster.ts';
@@ -125,10 +126,7 @@ export async function runNixieDoctorCheck(
   const paths = { checkout, kubeconfigDirectory, version, apiHost };
 
   // the container and the kubeconfig go even when a step throws, and the throw then goes on
-  const outcome = await startAndRunContainer(options, paths).then(
-    (exitCode) => ({ exitCode }),
-    (error: unknown) => ({ error }),
-  );
+  const outcome = await toSettledResult(startAndRunContainer(options, paths));
 
   const removed = await runBounded(options.run, ['docker', 'rm', '--force', container], {
     env,
@@ -137,8 +135,8 @@ export async function runNixieDoctorCheck(
 
   await rm(kubeconfigDirectory, { recursive: true, force: true });
 
-  if ('error' in outcome) {
-    throw outcome.error;
+  if (outcome.status === 'rejected') {
+    throw outcome.reason;
   }
 
   if (removed.exitCode !== 0) {
@@ -149,7 +147,7 @@ export async function runNixieDoctorCheck(
     return 1;
   }
 
-  return outcome.exitCode;
+  return outcome.value;
 }
 
 interface BoundedRunOptions extends Omit<RunOptions, 'forceStop'> {

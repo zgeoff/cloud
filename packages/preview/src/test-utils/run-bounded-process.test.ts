@@ -136,15 +136,9 @@ test('it kills the process and names the failure when the process listing fails'
 
   ctx.deadline.resolve();
 
-  const failure = await running.then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toBeInstanceOf(Error);
-
-  expect(String(failure)).toEndWith(
-    'process group:\n(the listing failed: ps exited with code 1)\n',
+  await expect(running).rejects.toThrowWithMessage(
+    Error,
+    /process group:\n\(the listing failed: ps exited with code 1\)\n$/u,
   );
 
   expect(existsSync(`/proc/${String(childPID)}`)).toBeFalse();
@@ -174,15 +168,9 @@ test('it kills the process and names the hang when the process listing never fin
 
   ctx.deadline.resolve();
 
-  const failure = await running.then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toBeInstanceOf(Error);
-
-  expect(String(failure)).toEndWith(
-    'process group:\n(the listing did not finish within 1000 ms)\n',
+  await expect(running).rejects.toThrowWithMessage(
+    Error,
+    /process group:\n\(the listing did not finish within 1000 ms\)\n$/u,
   );
 
   expect(existsSync(`/proc/${String(childPID)}`)).toBeFalse();

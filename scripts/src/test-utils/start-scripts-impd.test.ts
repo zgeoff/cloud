@@ -23,14 +23,9 @@ test('#startScriptsImpd lists each call a test makes, with the name and ref of a
 
   await ctx.client.images.list();
 
-  const added = await ctx.client.images
-    .add({ name: 'nixie-fetch', ref: 'ghcr.io/zgeoff/nixie-fetch@sha256:aa' })
-    .then(
-      () => null,
-      (error: unknown) => error,
-    );
-
-  expect(added).not.toBeNull();
+  await expect(
+    ctx.client.images.add({ name: 'nixie-fetch', ref: 'ghcr.io/zgeoff/nixie-fetch@sha256:aa' }),
+  ).rejects.toBeInstanceOf(Error);
 
   expect(ctx.impd.calls).toStrictEqual([
     'images/list',

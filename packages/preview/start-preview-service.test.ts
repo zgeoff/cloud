@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { toSettledResult } from '@zgeoff/std';
 import { createPreviewStore } from './create-preview-store.ts';
 import { startPreviewImpd } from './src/test-utils/start-preview-impd.ts';
 import { stubApp } from './src/test-utils/stub-app.ts';
@@ -135,21 +136,17 @@ test('it keeps the model route listener closed until every imp has the public eg
 
   await waitForCondition(() => held.policy);
 
-  const reached = await fetch(`http://127.0.0.1:${String(port)}/`).then(
-    () => true,
-    () => false,
-  );
+  await expect(fetch(`http://127.0.0.1:${String(port)}/`)).rejects.toMatchObject({
+    code: 'ECONNREFUSED',
+  });
 
   ctx.impd.thaw();
 
-  await waitForCondition(() =>
-    fetch(`http://127.0.0.1:${String(port)}/`).then(
-      () => true,
-      () => false,
-    ),
-  );
+  await waitForCondition(async () => {
+    const probed = await toSettledResult(fetch(`http://127.0.0.1:${String(port)}/`));
 
-  expect(reached).toBeFalse();
+    return probed.status === 'fulfilled';
+  });
 
   const modes = await ctx.impd.readEgressModes();
 
@@ -216,12 +213,11 @@ test("it sends a preview's model call from its route listener to that preview's 
 
   onTestFinished(() => service.stop());
 
-  await waitForCondition(() =>
-    fetch(`http://127.0.0.1:${String(port)}/`).then(
-      () => true,
-      () => false,
-    ),
-  );
+  await waitForCondition(async () => {
+    const probed = await toSettledResult(fetch(`http://127.0.0.1:${String(port)}/`));
+
+    return probed.status === 'fulfilled';
+  });
 
   const response = await fetch(`http://127.0.0.1:${String(port)}/pv-0a1b2c3d-7/v1/messages`, {
     method: 'POST',

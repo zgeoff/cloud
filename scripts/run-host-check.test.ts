@@ -96,12 +96,8 @@ test('#runOnHost it stops with ssh’s exit code when the command fails, and pas
     host: 'geoffcloud',
   };
 
-  const failure = await runOnHost(io, ['true']).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(runOnHost(io, ['true'])).rejects.toMatchObject({ exitCode: 255 });
 
-  expect(failure).toMatchObject({ exitCode: 255 });
   expect(errors).toStrictEqual(['ssh: connect refused\n']);
 });
 
