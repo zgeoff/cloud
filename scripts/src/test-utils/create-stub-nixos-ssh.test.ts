@@ -1,0 +1,104 @@
+import { expect, test } from 'bun:test';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createTempDir } from '@zgeoff/testing/fs';
+import { createGitCommit, readGitEnv, readGitHead, runGit } from '@zgeoff/testing/git';
+import { createStubNixosSsh } from './create-stub-nixos-ssh.ts';
+import { runBashScript } from './run-bash-script.ts';
+
+function setupTest() {
+  const temp = createTempDir('create-stub-nixos-ssh-');
+
+  return {
+    tempDirectory: temp.path,
+    stubDirectory: join(temp.path, 'bin'),
+    script: join(temp.path, 'run.sh'),
+    args: [],
+    commands: [],
+    env: {},
+  };
+}
+
+test('it gives each answer of a command in order, then the last one again', async () => {
+  const ctx = setupTest();
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    answers: { pool: [{ stdout: 'first\n' }, { stdout: 'second\n', exitCode: 1 }] },
+  });
+
+  const pool = String.raw`ssh -o BatchMode=yes root@geoffcloud "sysctl -n vm.nr_hugepages; sed -n 's/^vm\\.nr_hugepages=//p' /etc/sysctl.d/60-nixos.conf"`;
+
+  await writeFile(ctx.script, `${pool}\n${pool}\n${pool}\n`);
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({ exitCode: 1, stdout: 'first\nsecond\nsecond\n', stderr: '' });
+});
+
+test('it records what arrives on stdin', async () => {
+  const ctx = setupTest();
+
+  const ssh = createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@other.test',
+    answers: { readRunningManifest: { stdout: 'manifest\n' } },
+  });
+
+  await writeFile(
+    ctx.script,
+    "echo script | ssh -o BatchMode=yes root@other.test 'bash -s -- /run/current-system'\n",
+  );
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: 'manifest\n', stderr: '' });
+  expect(ssh.readCalls().map((call) => call.stdin)).toStrictEqual(['script\n']);
+});
+
+test('it refuses a command the test named no answer for', async () => {
+  const ctx = setupTest();
+
+  createStubNixosSsh(ctx.stubDirectory, { answers: {} });
+
+  await writeFile(ctx.script, 'ssh -o BatchMode=yes root@geoffcloud true\n');
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({
+    exitCode: 97,
+    stdout: '',
+    stderr: 'unexpected: ssh -o BatchMode=yes root@geoffcloud true\n',
+  });
+});
+
+test('it moves the tag as an activation arrives, and on no other call', async () => {
+  const ctx = setupTest();
+  const repository = join(ctx.tempDirectory, 'repository');
+  const gitEnv = readGitEnv(join(ctx.tempDirectory, 'home'));
+
+  await runGit(ctx.tempDirectory, gitEnv, ['init', '-q', '-b', 'main', repository]);
+
+  const commit = await createGitCommit(repository, gitEnv, {});
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    answers: { access: {}, activate: { commit, stderr: 'activated\n' } },
+    tagMovedAtActivation: { repository: join(repository, '.git'), commit },
+  });
+
+  await writeFile(
+    ctx.script,
+    'ssh -o BatchMode=yes root@geoffcloud true\nssh -o BatchMode=yes root@geoffcloud "x activate-system y"\n',
+  );
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({
+    exitCode: 97,
+    stdout: '',
+    stderr: 'unexpected: ssh -o BatchMode=yes root@geoffcloud x activate-system y\n',
+  });
+
+  const tagged = await runGit(repository, gitEnv, ['rev-parse', 'refs/tags/deployed/host']);
+  const head = await readGitHead(repository, gitEnv);
+
+  expect(tagged.trim()).toBe(head);
+});
