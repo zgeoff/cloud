@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { createStubBin } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubLoopbackSsh } from './src/test-utils/create-stub-loopback-ssh.ts';
 import { runBashScript } from './src/test-utils/run-bash-script.ts';
@@ -28,7 +28,7 @@ function setupTest() {
 test('it stops each imp on 4 kib pages in sorted order and leaves the rest', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: ctx.list,
@@ -53,18 +53,20 @@ test('it stops each imp on 4 kib pages in sorted order and leaves the rest', asy
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ctx.list,
-    ctx.pages,
-    ctx.stop('anvil'),
-    ctx.stop('teapot'),
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', ...ctx.list],
+    ['ssh', ...ctx.pages],
+    ['ssh', ...ctx.stop('anvil')],
+    ['ssh', ...ctx.stop('teapot')],
   ]);
 });
 
 test('it leaves a sleeping imp whose snapshot file a wake removed when its vm file says 2 mib', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: ctx.list,
@@ -83,13 +85,18 @@ test('it leaves a sleeping imp whose snapshot file a wake removed when its vm fi
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([ctx.list, ctx.pages]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', ...ctx.list],
+    ['ssh', ...ctx.pages],
+  ]);
 });
 
 test('it stops the imps imp stop order names first in that order', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: ctx.list,
@@ -116,19 +123,21 @@ test('it stops the imps imp stop order names first in that order', async () => {
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ctx.list,
-    ctx.pages,
-    ctx.stop('quill'),
-    ctx.stop('teapot'),
-    ctx.stop('anvil'),
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', ...ctx.list],
+    ['ssh', ...ctx.pages],
+    ['ssh', ...ctx.stop('quill')],
+    ['ssh', ...ctx.stop('teapot')],
+    ['ssh', ...ctx.stop('anvil')],
   ]);
 });
 
 test('it stops the imps imp stop last names last in that order', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: ctx.list,
@@ -159,20 +168,22 @@ test('it stops the imps imp stop last names last in that order', async () => {
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ctx.list,
-    ctx.pages,
-    ctx.stop('barrow'),
-    ctx.stop('quill'),
-    ctx.stop('teapot'),
-    ctx.stop('anvil'),
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', ...ctx.list],
+    ['ssh', ...ctx.pages],
+    ['ssh', ...ctx.stop('barrow')],
+    ['ssh', ...ctx.stop('quill')],
+    ['ssh', ...ctx.stop('teapot')],
+    ['ssh', ...ctx.stop('anvil')],
   ]);
 });
 
 test('it prints the stop order and stops nothing with plan', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: ctx.list,
@@ -196,13 +207,18 @@ test('it prints the stop order and stops nothing with plan', async () => {
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([ctx.list, ctx.pages]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', ...ctx.list],
+    ['ssh', ...ctx.pages],
+  ]);
 });
 
 test('it fails naming each imp on 4 kib pages with check', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: ctx.list,
@@ -222,13 +238,18 @@ test('it fails naming each imp on 4 kib pages with check', async () => {
       'imp teapot: its sleeping guest is on 4 KiB pages\nstop each with `bash scripts/stop-ordinary-page-imps.sh <host>`, so it boots cold on the pool\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([ctx.list, ctx.pages]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', ...ctx.list],
+    ['ssh', ...ctx.pages],
+  ]);
 });
 
 test('it stops nothing and fails naming each image builder on 4 kib pages', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: ctx.list,
@@ -248,13 +269,18 @@ test('it stops nothing and fails naming each image builder on 4 kib pages', asyn
       'image builder imp-build-k7m2q9xw: its running guest is on 4 KiB pages, and impz stop does not take a builder\nwait for each build to end, then run this again\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([ctx.list, ctx.pages]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', ...ctx.list],
+    ['ssh', ...ctx.pages],
+  ]);
 });
 
 test('it fails check naming an image builder on 4 kib pages when no other imp is', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: ctx.list,
@@ -274,13 +300,18 @@ test('it fails check naming an image builder on 4 kib pages when no other imp is
       'image builder imp-build-k7m2q9xw: its running guest is on 4 KiB pages, and impz stop does not take a builder\nwait for each build to end, then run this again\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([ctx.list, ctx.pages]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', ...ctx.list],
+    ['ssh', ...ctx.pages],
+  ]);
 });
 
 test('it passes check when every guest is on 2 mib pages', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: ctx.list,
@@ -299,12 +330,18 @@ test('it passes check when every guest is on 2 mib pages', async () => {
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([ctx.list, ctx.pages]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', ...ctx.list],
+    ['ssh', ...ctx.pages],
+  ]);
 });
 
 test('it stops with ssh s exit code when the host refuses the connection', async () => {
   const ctx = setupTest();
-  const ssh = createStubLoopbackSsh(ctx.stubDirectory);
+
+  createStubLoopbackSsh(ctx.stubDirectory);
 
   const result = await runBashScript({ ...ctx, args: ['ssh://root@127.0.0.1:1'], env: {} });
 
@@ -314,7 +351,7 @@ test('it stops with ssh s exit code when the host refuses the connection', async
     stderr: 'ssh: connect to host 127.0.0.1 port 1: Connection refused\r\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ctx.list.with(2, 'ssh://root@127.0.0.1:1'),
-  ]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([['ssh', ...ctx.list.with(2, 'ssh://root@127.0.0.1:1')]]);
 });

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { createStubBin } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
@@ -24,7 +24,7 @@ test('it passes at once when every part is ready', async () => {
 
   createStubBin(ctx.stubDirectory, 'timeout', { script: '#!/bin/sh\nshift 3\nexec "$@"\n' });
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -42,8 +42,13 @@ test('it passes at once when every part is ready', async () => {
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
+  expect(
+    readStubCalls(ctx.stubDirectory)
+      .filter((call) => call.name !== 'sleep' && call.name !== 'timeout')
+      .map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
     [
+      'ssh',
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
@@ -59,7 +64,7 @@ test('it passes naming each advisory part that is not ready', async () => {
 
   createStubBin(ctx.stubDirectory, 'timeout', { script: '#!/bin/sh\nshift 3\nexec "$@"\n' });
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -78,8 +83,13 @@ test('it passes naming each advisory part that is not ready', async () => {
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
+  expect(
+    readStubCalls(ctx.stubDirectory)
+      .filter((call) => call.name !== 'sleep' && call.name !== 'timeout')
+      .map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
     [
+      'ssh',
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
@@ -95,7 +105,7 @@ test('it pauses 10 seconds after each try that is not ready', async () => {
 
   createStubBin(ctx.stubDirectory, 'timeout', { script: '#!/bin/sh\nshift 3\nexec "$@"\n' });
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -127,8 +137,13 @@ test('it pauses 10 seconds after each try that is not ready', async () => {
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual(
+  expect(
+    readStubCalls(ctx.stubDirectory)
+      .filter((call) => call.name !== 'sleep' && call.name !== 'timeout')
+      .map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual(
     Array.from({ length: 3 }, () => [
+      'ssh',
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
@@ -146,7 +161,7 @@ test('it fails after 30 tries naming each part that is not ready', async () => {
 
   createStubBin(ctx.stubDirectory, 'timeout', { script: '#!/bin/sh\nshift 3\nexec "$@"\n' });
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -167,8 +182,13 @@ test('it fails after 30 tries naming each part that is not ready', async () => {
       'nixie is not ready after 30 tries: imp_host: impd 4.0.0 refuses imp client 3.2.1; model: the check took longer than 2000 ms\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual(
+  expect(
+    readStubCalls(ctx.stubDirectory)
+      .filter((call) => call.name !== 'sleep' && call.name !== 'timeout')
+      .map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual(
     Array.from({ length: 30 }, () => [
+      'ssh',
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
@@ -211,7 +231,7 @@ test('it passes naming the dependency parts once a degraded nixie reports ready'
 
   createStubBin(ctx.stubDirectory, 'timeout', { script: '#!/bin/sh\nshift 3\nexec "$@"\n' });
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -236,8 +256,13 @@ test('it passes naming the dependency parts once a degraded nixie reports ready'
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual(
+  expect(
+    readStubCalls(ctx.stubDirectory)
+      .filter((call) => call.name !== 'sleep' && call.name !== 'timeout')
+      .map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual(
     Array.from({ length: 2 }, () => [
+      'ssh',
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
@@ -253,7 +278,7 @@ test('it fails after 30 tries naming each dependency part that is not ready', as
 
   createStubBin(ctx.stubDirectory, 'timeout', { script: '#!/bin/sh\nshift 3\nexec "$@"\n' });
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -273,8 +298,13 @@ test('it fails after 30 tries naming each dependency part that is not ready', as
     stderr: 'nixie is not ready after 30 tries: imp_host: impd 4.0.0 refuses imp client 3.2.1\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual(
+  expect(
+    readStubCalls(ctx.stubDirectory)
+      .filter((call) => call.name !== 'sleep' && call.name !== 'timeout')
+      .map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual(
     Array.from({ length: 30 }, () => [
+      'ssh',
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
@@ -292,7 +322,7 @@ test('it fails with the last error when no report comes back', async () => {
 
   createStubBin(ctx.stubDirectory, 'timeout', { script: '#!/bin/sh\nshift 3\nexec "$@"\n' });
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       { args: [], exitCode: 1, stderr: 'Error from server (NotFound): pods "nixie-0" not found\n' },
     ],
@@ -307,8 +337,13 @@ test('it fails with the last error when no report comes back', async () => {
       'nixie is not ready after 30 tries: no report from nixie-0: Error from server (NotFound): pods "nixie-0" not found\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual(
+  expect(
+    readStubCalls(ctx.stubDirectory)
+      .filter((call) => call.name !== 'sleep' && call.name !== 'timeout')
+      .map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual(
     Array.from({ length: 30 }, () => [
+      'ssh',
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
@@ -328,7 +363,7 @@ test('it ends each try after 20 seconds and fails naming the hang', async () => 
     answers: [{ args: [], exitCode: 124 }],
   });
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -347,7 +382,11 @@ test('it ends each try after 20 seconds and fails naming the hang', async () => 
       'nixie is not ready after 30 tries: no report from nixie-0: the try took longer than 20 s\n',
   });
 
-  expect(ssh.readCalls()).toStrictEqual([]);
+  expect(
+    readStubCalls(ctx.stubDirectory).filter(
+      (call) => call.name !== 'sleep' && call.name !== 'timeout',
+    ),
+  ).toStrictEqual([]);
 
   expect(timeout.readCalls().map((call) => call.argv)).toStrictEqual(
     Array.from({ length: 30 }, () => [
@@ -375,7 +414,7 @@ test('it rejects a ready report from a try that then hangs', async () => {
     script: '#!/bin/sh\nshift 3\n"$@" || true\nexit 124\n',
   });
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -394,8 +433,13 @@ test('it rejects a ready report from a try that then hangs', async () => {
       'nixie is not ready after 30 tries: no report from nixie-0: the try took longer than 20 s\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual(
+  expect(
+    readStubCalls(ctx.stubDirectory)
+      .filter((call) => call.name !== 'sleep' && call.name !== 'timeout')
+      .map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual(
     Array.from({ length: 30 }, () => [
+      'ssh',
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
@@ -411,7 +455,7 @@ test('it counts a try that the kill after the deadline ends as a hang', async ()
     answers: [{ args: [], exitCode: 137 }],
   });
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -430,7 +474,11 @@ test('it counts a try that the kill after the deadline ends as a hang', async ()
       'nixie is not ready after 30 tries: no report from nixie-0: the try took longer than 20 s\n',
   });
 
-  expect(ssh.readCalls()).toStrictEqual([]);
+  expect(
+    readStubCalls(ctx.stubDirectory).filter(
+      (call) => call.name !== 'sleep' && call.name !== 'timeout',
+    ),
+  ).toStrictEqual([]);
 
   expect(timeout.readCalls().map((call) => call.argv)).toStrictEqual(
     Array.from({ length: 30 }, () => [
@@ -454,8 +502,7 @@ test('it prints its usage without a host', async () => {
   const ctx = setupTest();
 
   createStubBin(ctx.stubDirectory, 'timeout', { script: '#!/bin/sh\nshift 3\nexec "$@"\n' });
-
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', { answers: [] });
+  createStubBin(ctx.stubDirectory, 'ssh', { answers: [] });
 
   const result = await runBashScript({ ...ctx, args: [], env: {} });
 
@@ -465,5 +512,9 @@ test('it prints its usage without a host', async () => {
     stderr: 'usage: check-nixie-ready.sh <host>\n',
   });
 
-  expect(ssh.readCalls()).toStrictEqual([]);
+  expect(
+    readStubCalls(ctx.stubDirectory).filter(
+      (call) => call.name !== 'sleep' && call.name !== 'timeout',
+    ),
+  ).toStrictEqual([]);
 });

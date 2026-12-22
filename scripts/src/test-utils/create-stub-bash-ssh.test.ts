@@ -50,9 +50,9 @@ test("it runs the command here with its stdin and the host's PATH", async () => 
 
   expect(result).toStrictEqual({ exitCode: 3, stdout: 'host tool ran\n', stderr: '' });
 
-  expect(ctx.ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'root@geoffcloud', command],
-  ]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', command]]);
 });
 
 test("it forwards none of the caller's environment", async () => {

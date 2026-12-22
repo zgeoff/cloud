@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { createStubBin } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubLoopbackSsh } from './src/test-utils/create-stub-loopback-ssh.ts';
 import { runBashScript } from './src/test-utils/run-bash-script.ts';
@@ -22,7 +22,7 @@ function setupTest() {
 test('it passes when the host reserved its whole pool', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [{ args: [], stdout: '6144\n6144\n' }],
   });
 
@@ -34,15 +34,15 @@ test('it passes when the host reserved its whole pool', async () => {
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'root@geoffcloud', ctx.query],
-  ]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', ctx.query]]);
 });
 
 test('it passes when the system configures no pool', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [{ args: [], stdout: '0\n' }],
   });
 
@@ -54,15 +54,15 @@ test('it passes when the system configures no pool', async () => {
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'root@geoffcloud', ctx.query],
-  ]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', ctx.query]]);
 });
 
 test('it fails naming both counts when the pool is short', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [{ args: [], stdout: '4100\n6144\n' }],
   });
 
@@ -75,15 +75,15 @@ test('it fails naming both counts when the pool is short', async () => {
       'root@geoffcloud reserved 4100 of its 6144 hugetlb pages, so impd refuses each boot and wake past them; reboot the host, which reserves the whole pool early in boot, then switch again\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'root@geoffcloud', ctx.query],
-  ]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', ctx.query]]);
 });
 
 test('it fails naming both counts when one is not a number', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [{ args: [], stdout: '6144\n6144 # pool\n' }],
   });
 
@@ -96,14 +96,15 @@ test('it fails naming both counts when one is not a number', async () => {
       "root@geoffcloud reports '6144' reserved and '6144 # pool' configured hugetlb pages, which are not both numbers\n",
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'root@geoffcloud', ctx.query],
-  ]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', ctx.query]]);
 });
 
 test('it stops with ssh s exit code when the host refuses the connection', async () => {
   const ctx = setupTest();
-  const ssh = createStubLoopbackSsh(ctx.stubDirectory);
+
+  createStubLoopbackSsh(ctx.stubDirectory);
 
   const result = await runBashScript({ ...ctx, args: ['ssh://root@127.0.0.1:1'], env: {} });
 
@@ -113,7 +114,7 @@ test('it stops with ssh s exit code when the host refuses the connection', async
     stderr: 'ssh: connect to host 127.0.0.1 port 1: Connection refused\r\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'ssh://root@127.0.0.1:1', ctx.query],
-  ]);
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'ssh://root@127.0.0.1:1', ctx.query]]);
 });

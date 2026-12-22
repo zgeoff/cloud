@@ -428,7 +428,7 @@ test('it refuses and writes nothing when the secrets directory is not a mount po
 test('it fails with ssh exit 255 and changes nothing when the host refuses the connection', async () => {
   const ctx = await setupTest();
 
-  const ssh = createStubLoopbackSsh(ctx.stubDirectory);
+  createStubLoopbackSsh(ctx.stubDirectory);
 
   createStubBin(ctx.stubDirectory, 'op', {
     answers: [
@@ -483,6 +483,11 @@ test('it fails with ssh exit 255 and changes nothing when the host refuses the c
     stderr: 'ssh: connect to host 127.0.0.1 port 1: Connection refused\r\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv[2])).toStrictEqual(['ssh://root@127.0.0.1:1']);
+  expect(
+    readStubCalls(ctx.stubDirectory)
+      .slice(-1)
+      .map((call) => ({ name: call.name, destination: call.argv[2] })),
+  ).toStrictEqual([{ name: 'ssh', destination: 'ssh://root@127.0.0.1:1' }]);
+
   expect(readdirSync(ctx.secrets)).toStrictEqual([]);
 });

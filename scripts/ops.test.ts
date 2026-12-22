@@ -383,7 +383,7 @@ test('it switch agent image runs the switch script with the image', async () => 
 test('it host runs the command on geoffcloud with the caller s stdin', async () => {
   const ctx = await setupTest();
 
-  const ssh = createStubBashSsh(ctx.stubDirectory, {
+  createStubBashSsh(ctx.stubDirectory, {
     host: 'root@geoffcloud',
     hostDirectory: ctx.hostDirectory,
     hostStubDirectory: ctx.hostStubDirectory,
@@ -397,8 +397,11 @@ test('it host runs the command on geoffcloud with the caller s stdin', async () 
 
   expect(result).toStrictEqual({ exitCode: 0, stdout: 'a value sent on stdin\n', stderr: '' });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
     [
+      'ssh',
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
@@ -410,7 +413,7 @@ test('it host runs the command on geoffcloud with the caller s stdin', async () 
 test('it host runs the command on the host GEOFFCLOUD HOST names and passes its exit through', async () => {
   const ctx = await setupTest();
 
-  const ssh = createStubBashSsh(ctx.stubDirectory, {
+  createStubBashSsh(ctx.stubDirectory, {
     host: 'root@cloud-staging',
     hostDirectory: ctx.hostDirectory,
     hostStubDirectory: ctx.hostStubDirectory,
@@ -424,8 +427,10 @@ test('it host runs the command on the host GEOFFCLOUD HOST names and passes its 
 
   expect(result).toStrictEqual({ exitCode: 3, stdout: 'inactive\n', stderr: '' });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'root@cloud-staging', 'bash -c "echo inactive; exit 3"'],
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', '-o', 'BatchMode=yes', 'root@cloud-staging', 'bash -c "echo inactive; exit 3"'],
   ]);
 });
 

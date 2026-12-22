@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { createStubBin } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
@@ -18,7 +18,7 @@ function setupTest() {
 test('it passes when impd reports no bad artifact', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [{ args: [], stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
   });
 
@@ -30,15 +30,17 @@ test('it passes when impd reports no bad artifact', async () => {
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
   ]);
 });
 
 test('it fails when impd predates the artifact check', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [{ args: [], stdout: '{"version":"8.20.0"}\n' }],
   });
 
@@ -50,15 +52,17 @@ test('it fails when impd predates the artifact check', async () => {
     stderr: 'impd 8.20.0 predates the artifact check, which impd 8.21.0 added\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
   ]);
 });
 
 test('it fails naming the one bad artifact', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -77,15 +81,17 @@ test('it fails naming the one bad artifact', async () => {
       "impd's image pv-base has its disk missing\nre-add each image from its reference with `impz image add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)\n",
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
   ]);
 });
 
 test('it names each artifact without a name by its id and gives the checkpoint hint', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -104,8 +110,10 @@ test('it names each artifact without a name by its id and gives the checkpoint h
       "impd's checkpoint ckp-07f3 has its disk unreadable\nimpd's sleep slp-0a1b has its disk missing\ndelete each checkpoint whose disk is gone with `impz checkpoint rm <imp> <checkpoint>`, after `impz checkpoint unpin <imp> <checkpoint>` when it is pinned\n",
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
   ]);
 });
 
@@ -122,7 +130,7 @@ test('it says how many more bad artifacts impd counts than it lists', async () =
     parts: [{ part: 'disk', problem: 'missing' }],
   }));
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -143,15 +151,17 @@ test('it says how many more bad artifacts impd counts than it lists', async () =
     ].join('\n'),
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
   ]);
 });
 
 test('it stops with podman exit code when imp host is gone', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -169,14 +179,17 @@ test('it stops with podman exit code when imp host is gone', async () => {
     stderr: 'Error: no container with name or ID "imp-host" found: no such container\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
   ]);
 });
 
 test('it prints its usage without a host', async () => {
   const ctx = setupTest();
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', { answers: [] });
+
+  createStubBin(ctx.stubDirectory, 'ssh', { answers: [] });
 
   const result = await runBashScript({ ...ctx, args: [], env: {} });
 
@@ -186,12 +199,13 @@ test('it prints its usage without a host', async () => {
     stderr: 'usage: check-impd-artifacts.sh <host>\n',
   });
 
-  expect(ssh.readCalls()).toStrictEqual([]);
+  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
 });
 
 test('it prints its usage for an empty host and never calls ssh', async () => {
   const ctx = setupTest();
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', { answers: [] });
+
+  createStubBin(ctx.stubDirectory, 'ssh', { answers: [] });
 
   const result = await runBashScript({ ...ctx, args: [''], env: {} });
 
@@ -201,13 +215,13 @@ test('it prints its usage for an empty host and never calls ssh', async () => {
     stderr: 'usage: check-impd-artifacts.sh <host>\n',
   });
 
-  expect(ssh.readCalls()).toStrictEqual([]);
+  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
 });
 
 test('it quotes a checkpoint name that holds a newline so its part stays on one line', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -226,15 +240,17 @@ test('it quotes a checkpoint name that holds a newline so its part stays on one 
       'impd\'s checkpoint "before\\nafter" has its disk missing\ndelete each checkpoint whose disk is gone with `impz checkpoint rm <imp> <checkpoint>`, after `impz checkpoint unpin <imp> <checkpoint>` when it is pinned\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
   ]);
 });
 
 test('it tells the operator to make a bad template again from an imp', async () => {
   const ctx = setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -253,7 +269,9 @@ test('it tells the operator to make a bad template again from an imp', async () 
       "impd's template node-base has its disk missing\nremove each template with `impz image rm <name>` and make it again with `impz template create <imp> <name>`\n",
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
   ]);
 });

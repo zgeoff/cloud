@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubLoopbackSsh } from './src/test-utils/create-stub-loopback-ssh.ts';
 import { runBashScript } from './src/test-utils/run-bash-script.ts';
@@ -26,7 +26,7 @@ async function setupTest() {
 test('it sends the copy to geoffcloud with the label and prints the hosts report', async () => {
   const ctx = await setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -46,8 +46,15 @@ test('it sends the copy to geoffcloud with the label and prints the hosts report
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => ({
+      name: call.name,
+      argv: call.argv,
+      stdin: call.stdin,
+    })),
+  ).toStrictEqual([
     {
+      name: 'ssh',
       argv: ['-o', 'BatchMode=yes', 'root@geoffcloud', 'copy-impd-db-host imp-0.29.0-pre-0.30.0'],
       stdin: '',
     },
@@ -57,7 +64,7 @@ test('it sends the copy to geoffcloud with the label and prints the hosts report
 test('it sends the copy to the host IMPD DB HOST names', async () => {
   const ctx = await setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -81,8 +88,15 @@ test('it sends the copy to the host IMPD DB HOST names', async () => {
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => ({
+      name: call.name,
+      argv: call.argv,
+      stdin: call.stdin,
+    })),
+  ).toStrictEqual([
     {
+      name: 'ssh',
       argv: ['-o', 'BatchMode=yes', 'root@imp-staging', 'copy-impd-db-host imp-0.29.0-pre-0.30.0'],
       stdin: '',
     },
@@ -93,7 +107,7 @@ test('it exits 1 with the hosts report when the copy fails its integrity check',
   const ctx = await setupTest();
 
   // the real sqlite3's report on a damaged index, as nixos/checks/impd-restore.nix checks it
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -114,8 +128,15 @@ test('it exits 1 with the hosts report when the copy fails its integrity check',
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => ({
+      name: call.name,
+      argv: call.argv,
+      stdin: call.stdin,
+    })),
+  ).toStrictEqual([
     {
+      name: 'ssh',
       argv: ['-o', 'BatchMode=yes', 'root@geoffcloud', 'copy-impd-db-host imp-0.29.0-pre-0.30.0'],
       stdin: '',
     },
@@ -126,7 +147,7 @@ test('it exits 125 with podmans error when imp host is not running', async () =>
   const ctx = await setupTest();
 
   // podman 5's line and exit for a container that does not exist
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', {
+  createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
       {
         args: [],
@@ -145,8 +166,15 @@ test('it exits 125 with podmans error when imp host is not running', async () =>
     stderr: 'Error: no container with name or ID "imp-host" found: no such container\n',
   });
 
-  expect(ssh.readCalls().map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => ({
+      name: call.name,
+      argv: call.argv,
+      stdin: call.stdin,
+    })),
+  ).toStrictEqual([
     {
+      name: 'ssh',
       argv: ['-o', 'BatchMode=yes', 'root@geoffcloud', 'copy-impd-db-host imp-0.29.0-pre-0.30.0'],
       stdin: '',
     },
@@ -156,7 +184,7 @@ test('it exits 125 with podmans error when imp host is not running', async () =>
 test('it fails with ssh exit 255 when the host refuses the connection', async () => {
   const ctx = await setupTest();
 
-  const ssh = createStubLoopbackSsh(ctx.stubDirectory);
+  createStubLoopbackSsh(ctx.stubDirectory);
 
   const result = await runBashScript({
     ...ctx,
@@ -170,15 +198,23 @@ test('it fails with ssh exit 255 when the host refuses the connection', async ()
     stderr: 'ssh: connect to host 127.0.0.1 port 1: Connection refused\r\n',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['-o', 'BatchMode=yes', 'ssh://root@127.0.0.1:1', 'copy-impd-db-host imp-0.29.0-pre-0.30.0'],
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+  ).toStrictEqual([
+    [
+      'ssh',
+      '-o',
+      'BatchMode=yes',
+      'ssh://root@127.0.0.1:1',
+      'copy-impd-db-host imp-0.29.0-pre-0.30.0',
+    ],
   ]);
 });
 
 test('it stops with exit 1 and its usage before any call when no label is given', async () => {
   const ctx = await setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', { answers: [] });
+  createStubBin(ctx.stubDirectory, 'ssh', { answers: [] });
 
   const result = await runBashScript({ ...ctx, args: [], env: {} });
 
@@ -189,13 +225,13 @@ test('it stops with exit 1 and its usage before any call when no label is given'
       'copy-impd-db.sh: line 17: 1: usage: copy-impd-db.sh <label>, such as imp-0.29.0-pre-0.30.0\n',
   });
 
-  expect(ssh.readCalls()).toStrictEqual([]);
+  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
 });
 
 test('it stops with exit 1 before any call when the label holds another character', async () => {
   const ctx = await setupTest();
 
-  const ssh = createStubBin(ctx.stubDirectory, 'ssh', { answers: [] });
+  createStubBin(ctx.stubDirectory, 'ssh', { answers: [] });
 
   const result = await runBashScript({ ...ctx, args: ['../imp 0.29'], env: {} });
 
@@ -205,5 +241,5 @@ test('it stops with exit 1 before any call when the label holds another characte
     stderr: "the label may hold only letters, digits, '.', '_' and '-'\n",
   });
 
-  expect(ssh.readCalls()).toStrictEqual([]);
+  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
 });
