@@ -76,6 +76,11 @@ test('it passes for the checked-in agent image with a repository on Bun 1.5.0', 
   const status = await checkBunPins({ ...ctx, root: join(import.meta.dir, '..'), run: stub.run });
 
   expect(status).toBe(0);
+
+  expect(ctx.printOut.mock.calls).toStrictEqual([
+    ['the agent image holds every pinned Bun: 1 repositories\n'],
+  ]);
+
   expect(ctx.printErr).not.toHaveBeenCalled();
 });
 
@@ -84,7 +89,7 @@ test('it fails for a pin whose ARG the install loop does not name', async () => 
 
   await writeFile(
     join(ctx.root, 'images', 'agent', 'Dockerfile'),
-    'ARG BUN_VERSION=1.2.0\nARG BUN_NEXT_VERSION=1.3.0\nRUN for pin in "$BUN_VERSION $BUN_SHA256"; do :; done\n',
+    'ARG BUN_VERSION=1.2.0\nARG BUN_NEXT_VERSION=1.3.0\n# "$BUN_NEXT_VERSION $BUN_NEXT_SHA256"\nRUN for pin in "$BUN_VERSION $BUN_SHA256"; do :; done\n',
   );
 
   const stub = buildStubRunner(buildStubRepoGH({ bunVersions: { alpha: '1.3.0\n' } }));

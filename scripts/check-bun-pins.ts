@@ -46,14 +46,17 @@ export async function checkBunPins(options: Readonly<CheckBunPinsOptions>): Prom
   return 1;
 }
 
-// an ARG that the install loop does not name installs nothing
+// an ARG that the install loop does not name installs nothing, whatever a comment says of it
 function collectImageBunVersions(
   imagePins: Readonly<Record<string, string>>,
   dockerfile: string,
 ): string[] {
+  const code = dockerfile.replaceAll(/^\s*#.*\n/gmu, '');
+  const loop = /^RUN for pin in (?<list>[^;]*); do/mu.exec(code)?.groups?.['list'] ?? '';
+
   return Object.entries(imagePins)
     .filter(([name]) => /^BUN(?:_[A-Z]+)*_VERSION$/u.test(name))
-    .filter(([name]) => dockerfile.includes(`"$${name} $${name.replace(/_VERSION$/u, '_SHA256')}"`))
+    .filter(([name]) => loop.includes(`"$${name} $${name.replace(/_VERSION$/u, '_SHA256')}"`))
     .map(([, version]) => version);
 }
 
