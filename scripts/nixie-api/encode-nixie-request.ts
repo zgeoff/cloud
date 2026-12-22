@@ -39,7 +39,7 @@ export interface NixieRequest<Procedure extends NixieProcedure> {
   readonly signal?: AbortSignal;
 }
 
-export type NixieAnswer =
+type NixieAnswer =
   | { readonly ok: true; readonly output: unknown }
   | {
       readonly ok: false;

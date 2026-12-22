@@ -29,11 +29,7 @@
       "project": ["**/*.ts"]
     },
     ".": {
-      "entry": [
-        "scripts/build-agent-image.ts",
-        "scripts/promote-agent-image.ts",
-        "scripts/src/test-utils/run-stub-kubectl-proxy.ts"
-      ],
+      "entry": ["scripts/build-agent-image.ts", "scripts/promote-agent-image.ts"],
       "project": ["scripts/**/*.ts", "scripts/e2e/**/*.ts", "images/**/*.ts"]
     },
     "deploy/boxxy": {
