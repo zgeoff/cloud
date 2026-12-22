@@ -1,0 +1,227 @@
+// with-fixture-images.sh itself, so this runs outside it; the first two cases build the images.
+import { expect, test } from 'bun:test';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createTempDir } from '@zgeoff/testing/fs';
+import { run } from '@zgeoff/testing/process';
+import { z } from 'zod';
+import { readVersionPin } from '../read-version-pin.ts';
+import { runChecked } from '../run-checked.ts';
+import { startStubGitHubAPI } from '../start-stub-github-api.ts';
+
+async function setupTest() {
+  const tree = createTempDir('with-fixture-images-').path;
+  const wrapper = join(import.meta.dir, 'with-fixture-images.sh');
+
+  await mkdir(join(tree, 'home'));
+  await mkdir(join(tree, 'tmp'));
+
+  return {
+    tree,
+    wrapper,
+    release: await readVersionPin(
+      join(import.meta.dir, '../../../../images/atc-gateway/versions.env'),
+      'ATC_RELEASE',
+    ),
+
+    // the wrapper run with an environment of the case's own, around `touch <tree>/ran`
+    command: (...env: readonly string[]) => [
+      'env',
+      '-i',
+      `HOME=${join(tree, 'home')}`,
+      `TMPDIR=${join(tree, 'tmp')}`,
+      ...env,
+      'bash',
+      '-c',
+      'source "$1"; with_fixture_images touch "$2/ran"',
+      '_',
+      wrapper,
+      tree,
+    ],
+
+    // the failed build's report, which holds gh's own message
+    failedBuild:
+      'FAIL the images did not build from the pinned, checked binary and pinned bases\n    release not found\n',
+  };
+}
+
+// The command checks that both images exist while it runs, then exits 7. The run id is random, so
+// the case reads it from the output, then compares the whole output with it.
+test('it runs the command with both images built then removes them and returns its status', async () => {
+  const ctx = await setupTest();
+
+  const result = await run(
+    [
+      'bash',
+      ctx.wrapper,
+      'bash',
+      '-c',
+      `docker image inspect "$FIXTURE_GATEWAY_IMAGE" "$FIXTURE_BACKUP_IMAGE" > /dev/null &&
+    echo "run=$FIXTURE_RUN gateway=$FIXTURE_GATEWAY_IMAGE backup=$FIXTURE_BACKUP_IMAGE"; exit 7`,
+    ],
+
+    // a job that keeps the images for its push sets this, and this case keeps none
+    { env: { KEEP_FIXTURE_IMAGES_TO: '' } },
+  );
+
+  const runID = /^run=(?<id>[0-9a-f]{8}) /mu.exec(result.stdout)?.groups?.['id'];
+
+  expect(runID, `no run id in the output: ${result.stdout}`).toBeString();
+
+  expect(result).toStrictEqual({
+    exitCode: 7,
+    stdout: `built atc-gateway:fixture-${runID} and atc-gateway-backup:fixture-${runID}\nrun=${runID} gateway=atc-gateway:fixture-${runID} backup=atc-gateway-backup:fixture-${runID}\n`,
+    stderr: '',
+  });
+
+  const left = await Promise.all(
+    ['atc-gateway', 'atc-gateway-backup'].map((image) =>
+      runChecked(['docker', 'images', '-q', '--filter', `reference=${image}:fixture-${runID}`]),
+    ),
+  );
+
+  expect(left.map((listing) => listing.stdout)).toStrictEqual(['', '']);
+});
+
+// The kept file holds both images under the names the store job pushes from, and the command still
+// runs against the fixture images.
+test('it saves both images under the names of the store job when asked to keep them', async () => {
+  const ctx = await setupTest();
+
+  const kept = join(ctx.tree, 'kept.tar');
+
+  const result = await run(['bash', ctx.wrapper, 'true'], {
+    env: { KEEP_FIXTURE_IMAGES_TO: kept },
+  });
+
+  expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+
+  const manifest = await runChecked(['tar', '-xOf', kept, 'manifest.json']);
+
+  const imageSchema = z.object({ RepoTags: z.array(z.string()) });
+  const parsed: unknown = JSON.parse(manifest.stdout);
+
+  const tags = z
+    .array(imageSchema)
+    .parse(parsed)
+    .flatMap((image) => image.RepoTags);
+
+  expect(tags.toSorted()).toStrictEqual([
+    'cloud/atc-gateway-backup-image:latest',
+    'cloud/atc-gateway-image:latest',
+  ]);
+
+  const left = await runChecked([
+    'docker',
+    'images',
+    '-q',
+    '--filter',
+    'reference=cloud/atc-gateway*-image',
+  ]);
+
+  expect(left.stdout).toBe('');
+});
+
+// gh reaches only the loopback stand-in, which knows no release. gh sends its two lookups at once,
+// so the requests are sorted, and the release tag's slash is escaped as gh escapes it.
+test('it reports a failed build with its log and runs nothing', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.tree, 'gh'));
+  await mkdir(join(ctx.tree, 'no-certs'));
+
+  const api = await startStubGitHubAPI(ctx.tree);
+
+  const result = await run(
+    ctx.command(
+      'PATH=/usr/bin:/bin',
+      `GH_CONFIG_DIR=${join(ctx.tree, 'gh')}`,
+      'GH_TELEMETRY=0',
+      'DO_NOT_TRACK=1',
+      'GH_NO_UPDATE_NOTIFIER=1',
+      `GH_HOST=127.0.0.1:${api.port}`,
+      `SSL_CERT_FILE=${api.certificate}`,
+      `SSL_CERT_DIR=${join(ctx.tree, 'no-certs')}`,
+    ),
+  );
+
+  expect(result).toStrictEqual({ exitCode: 1, stdout: ctx.failedBuild, stderr: '' });
+
+  expect(api.requests.toSorted()).toStrictEqual([
+    `GET /api/v3/repos/zgeoff/atc/releases/tags/${ctx.release.replaceAll('/', '%2F')}`,
+    `POST /api/graphql RepositoryReleaseByTag tagName=${ctx.release}`,
+  ]);
+
+  // gh sent no unexpected request, and the command did not run after a failed build
+  expect(api.unexpected).toStrictEqual([]);
+
+  const entries = await readdir(ctx.tree);
+
+  expect(entries).not.toContain('ran');
+});
+
+// the gh stand-in answers only a call that carries all three opt-outs, and the case passes none,
+// so a match shows the helper's own; its answer is gh's for a missing release, which
+// start-stub-github-api.test.ts pins against the real gh
+test('it runs the release fetch with ghs telemetry and update check off', async () => {
+  const ctx = await setupTest();
+
+  const bin = join(ctx.tree, 'bin');
+  const calls = join(ctx.tree, 'calls');
+  const responses = join(ctx.tree, 'gh-responses');
+
+  await mkdir(bin);
+
+  await runChecked([
+    'bash',
+    '-c',
+    'source "$1"; create_stub_gh "$2" "$3" "$4"',
+    '_',
+    join(import.meta.dir, 'create-stub-gh.sh'),
+    bin,
+    calls,
+    responses,
+  ]);
+
+  await writeFile(
+    responses,
+    `${JSON.stringify({
+      argv: [
+        'gh',
+        'release',
+        'download',
+        ctx.release,
+        '-R',
+        'zgeoff/atc',
+        '-p',
+        'atc-gateway-linux-x64',
+        '-p',
+        'SHA256SUMS',
+        '-D',
+        null,
+      ],
+      env: { GH_TELEMETRY: '0', DO_NOT_TRACK: '1', GH_NO_UPDATE_NOTIFIER: '1' },
+      stderr: 'release not found\n',
+      exit: 1,
+    })}\n`,
+  );
+
+  const result = await run(ctx.command(`PATH=${bin}:/usr/bin:/bin`));
+
+  expect(result).toStrictEqual({ exitCode: 1, stdout: ctx.failedBuild, stderr: '' });
+
+  // the fetch downloads into its own mktemp directory under TMPDIR, so that path is masked
+  const log = await Bun.file(calls).text();
+
+  const temporary = join(ctx.tree, 'tmp');
+
+  const workDirectory = new RegExp(`${temporary}/tmp\\.[A-Za-z0-9]+`, 'gu');
+
+  expect(log.replaceAll(workDirectory, 'WORK')).toBe(
+    `["gh","release","download","${ctx.release}","-R","zgeoff/atc","-p","atc-gateway-linux-x64","-p","SHA256SUMS","-D","WORK"]\n`,
+  );
+
+  const entries = await readdir(ctx.tree);
+
+  expect(entries).not.toContain('ran');
+});

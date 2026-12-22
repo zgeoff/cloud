@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # The boxxy image test: it first installs the server install in deploy/boxxy, whose test helpers
-# write the deployment the suite puts. It then writes the build context with
+# write the deployment the tests put. It then writes the build context with
 # scripts/write-boxxy-image-context.sh, builds the image on the base that images/boxxy/versions.env
-# pins, under a tag that carries a random per-run id, runs the boxxy-image suite
-# (images/boxxy/boxxy-image.bats) with BOXXY_IMAGE and BOXXY_RUN set, and removes the image and the
+# pins, under a tag that carries a random per-run id, runs
+# scripts/e2e/build-boxxy-image.images.test.ts and the GitHub token stand-in's test with BOXXY_IMAGE and BOXXY_RUN set, and removes the image and the
 # context after. With KEEP_IMAGE_AS set
 # to a name, it also tags the tested image by that name and keeps that tag, so a later step pushes
-# the bytes that the suites ran against. When the build fails it prints the build log and exits 1.
+# the bytes that the tests ran against. When the build fails it prints the build log and exits 1.
 # The main run runs it as `bun run test:boxxy-image`, after `bun install`.
 #
 #   bash images/boxxy/run-image-tests.sh
@@ -36,4 +36,5 @@ echo "built $BOXXY_IMAGE"
 if [ -n "${KEEP_IMAGE_AS:-}" ]; then
   docker tag "$BOXXY_IMAGE" "$KEEP_IMAGE_AS"
 fi
-bash scripts/run-bats.sh boxxy-image
+bun run test:images scripts/e2e/build-boxxy-image.images.test.ts \
+  scripts/src/test-utils/start-stub-github-token-api.images.test.ts

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # The pepys image test: it writes the real build context with scripts/write-pepys-image-context.sh,
 # builds images/pepys/Dockerfile from it on the pinned distroless base under a tag that carries a
-# random per-run id, runs the pepys-image suite (images/pepys/pepys-image.bats) with PEPYS_IMAGE and
+# random per-run id, runs scripts/e2e/build-pepys-image.images.test.ts with PEPYS_IMAGE and
 # PEPYS_RUN set, and removes the image and the context after. With KEEP_IMAGE_AS set to a name, it
 # also tags the tested image by that name and keeps that tag, so a later step pushes the bytes that
-# the suite ran against. When the build fails it prints the build log and exits 1.
+# the tests ran against. When the build fails it prints the build log and exits 1.
 #
 # The context needs `bun install --frozen-lockfile` in deploy/pepys, zig and wasm-tools on PATH, and
 # GH_TOKEN, because `pepys build` compiles each consumer and the host binary comes from the pinned
@@ -35,4 +35,4 @@ echo "built $PEPYS_IMAGE"
 if [ -n "${KEEP_IMAGE_AS:-}" ]; then
   docker tag "$PEPYS_IMAGE" "$KEEP_IMAGE_AS"
 fi
-bash scripts/run-bats.sh pepys-image
+bun run test:images scripts/e2e/build-pepys-image.images.test.ts

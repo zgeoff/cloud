@@ -145,6 +145,30 @@ test('it runs a test inside a package with its own bunfig.toml from that package
   expect(run.stderr.toString()).toInclude('1 pass');
 });
 
+test('it leaves a lane test inside a package to the root related tests script', async () => {
+  const ctx = await setupTest();
+
+  writeFileSync(
+    join(ctx.directory, 'package.json'),
+    JSON.stringify({ scripts: { 'test:related-root': 'true' } }),
+  );
+
+  mkdirSync(join(ctx.directory, 'src/pkg'));
+  writeFileSync(join(ctx.directory, 'src/pkg/bunfig.toml'), '');
+
+  writeFileSync(
+    join(ctx.directory, 'src/pkg/a.images.test.ts'),
+    "import { expect, test } from 'bun:test';\n\ntest('it needs an image', () => {\n  expect(1 + 1).toBe(3);\n});\n",
+  );
+
+  const run = Bun.spawnSync(
+    [process.execPath, join(import.meta.dir, 'run-related-tests.ts'), 'src/pkg/a.images.test.ts'],
+    { cwd: ctx.directory },
+  );
+
+  expect(run.exitCode).toBe(0);
+});
+
 test('it stops at the first failing run and exits with its failing code', async () => {
   const ctx = await setupTest();
 

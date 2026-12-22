@@ -90,28 +90,30 @@ slow-tests:
       - images/atc-gateway/**
       - packages/topology/**
       - scripts/fetch-atc-release.sh
-      - scripts/run-bats.sh
-      - scripts/src/test-utils/bats/**
-      - scripts/e2e/journey-atc-gateway-restore.bats
-      - package.json
+      - scripts/e2e/build-atc-gateway-image.images.test.ts
+      - scripts/e2e/journey-atc-gateway-restore.fixtures.test.ts
       - infra/cluster/build-atc-gateway-spec.ts
       - infra/cluster/create-atc-gateway-backup-job.ts
       - infra/cluster/build-atc-gateway-backup-pod-spec.ts
-      - scripts/src/test-utils/shell/**
+      - scripts/src/test-utils/**
+      - infra/src/test-utils/pin-faker-seed.ts
+      - rig.config.ts
+      - bunfig.toml
+      - bun.lock
+      - .bun-version
+      - package.json
 
   test-backup-fixtures:
     run-when-changed:
       - deploy/files/backup/**
       - deploy/nixie/backup/**
-      - scripts/run-bats.sh
       - scripts/login-ghcr.ts
-      - scripts/src/test-utils/bats/**
-      - scripts/src/test-utils/shell/run-backup.sh
-      - scripts/src/test-utils/shell/run-backup-shell.sh
-      - scripts/src/test-utils/shell/normalize-restic-output.sh
-      - scripts/src/test-utils/shell/create-case-tree.sh
-      - scripts/src/test-utils/shell/create-stub-racing-restic.sh
       - infra/Pulumi.prod.yaml
+      - scripts/src/test-utils/**
+      - infra/src/test-utils/pin-faker-seed.ts
+      - rig.config.ts
+      - bunfig.toml
+      - bun.lock
       - .bun-version
       - package.json
 
@@ -120,17 +122,17 @@ slow-tests:
   test-nixie-config:
     run-when-changed:
       - deploy/nixie/config.yaml
-      - deploy/nixie/config.bats
-      - infra/shared/render-nixie-config.ts
-      - infra/shared/build-nixie-imp-config.ts
+      - deploy/nixie/config.fixtures.test.ts
+      - infra/shared/**
       - infra/cluster/create-nixie.ts
       - infra/package.json
       - packages/topology/**
       - infra/Pulumi.prod.yaml
       - scripts/parse-nixie-sandbox-manifest.ts
-      - scripts/run-bats.sh
-      - scripts/src/test-utils/bats/**
-      - scripts/src/test-utils/shell/create-case-tree.sh
+      - scripts/src/test-utils/**
+      - infra/src/test-utils/pin-faker-seed.ts
+      - rig.config.ts
+      - bunfig.toml
       - bun.lock
       - .bun-version
       - package.json
