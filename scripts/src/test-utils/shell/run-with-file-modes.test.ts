@@ -5,22 +5,26 @@ import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { runBashScript } from '../run-bash-script.ts';
+import { writeFileModesScript } from '../write-file-modes-script.ts';
 
 async function setupTest() {
   const temp = createTempDir('run-with-file-modes-');
   const script = join(temp.path, 'run.sh');
+  const command = join(temp.path, 'command.sh');
 
-  await writeFile(script, 'source "$1"\nshift\nrun_with_file_modes "$@"\n');
+  await writeFile(command, 'exec "$@"\n');
+
+  const fileModesCommands = await writeFileModesScript(script, command);
 
   return {
     tree: temp.path,
-    runWithFileModes: (...command: readonly string[]) =>
+    runWithFileModes: (...args: readonly string[]) =>
       runBashScript({
         script,
-        args: [join(import.meta.dir, 'run-with-file-modes.sh'), ...command],
+        args,
         stubDirectory: join(temp.path, 'bin'),
         tempDirectory: temp.path,
-        commands: ['bash', 'id', 'mktemp', 'setpriv'],
+        commands: ['bash', 'id', 'mktemp', ...fileModesCommands],
         env: {},
       }),
   };

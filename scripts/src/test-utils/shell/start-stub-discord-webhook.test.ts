@@ -46,12 +46,13 @@ async function setupTest() {
   return {
     directory,
 
-    // real curl, which prints the answer's body, then its status on a line of its own
+    // Real curl, which prints the answer's body, then its status on a line of its own. Each call
+    // links its commands into a folder of its own, so calls that run together share none.
     runCurl: (path: string, ...args: readonly string[]) =>
       runBashScript({
         script: curlScript,
         args: [path, ...args],
-        stubDirectory,
+        stubDirectory: createTempDir('curl-bin-').path,
         tempDirectory: temp.path,
         commands: ['cat', 'curl'],
         env: {},
@@ -71,7 +72,7 @@ test('it takes a json post with 204 and records its path and body', async () => 
     '{"content":"first"}',
   );
 
-  await ctx.runCurl(
+  const second = await ctx.runCurl(
     '/api/webhooks/123/token-a',
     '-H',
     'Content-Type: application/json',
@@ -85,6 +86,7 @@ test('it takes a json post with 204 and records its path and body', async () => 
   const records = await readdir(ctx.directory);
 
   expect(first).toStrictEqual({ exitCode: 0, stdout: '\n204', stderr: '' });
+  expect(second).toStrictEqual({ exitCode: 0, stdout: '\n204', stderr: '' });
   expect(requests).toBe('POST /api/webhooks/123/token-a\nPOST /api/webhooks/123/token-a\n');
   expect(firstBody).toBe('{"content":"first"}');
   expect(secondBody).toBe('{"content":"second"}');
@@ -94,7 +96,7 @@ test('it takes a json post with 204 and records its path and body', async () => 
 test('it records each of two posts that arrive together under its own number', async () => {
   const ctx = await setupTest();
 
-  await Promise.all([
+  const results = await Promise.all([
     ctx.runCurl(
       '/api/webhooks/123/token-a',
       '-H',
@@ -114,6 +116,11 @@ test('it records each of two posts that arrive together under its own number', a
   const bodies = await Promise.all([
     ctx.readRecord('bodies/1.json'),
     ctx.readRecord('bodies/2.json'),
+  ]);
+
+  expect(results).toStrictEqual([
+    { exitCode: 0, stdout: '\n204', stderr: '' },
+    { exitCode: 0, stdout: '\n204', stderr: '' },
   ]);
 
   expect(bodies.toSorted()).toStrictEqual(['{"content":"first"}', '{"content":"second"}']);

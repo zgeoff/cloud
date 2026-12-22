@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { runBashScript } from '../run-bash-script.ts';
@@ -16,7 +16,6 @@ async function setupTest() {
 
   await mkdir(stubDirectory);
   await writeFile(join(temp.path, 'now'), '0\n');
-  await writeFile(join(temp.path, 'pauses'), '');
   await writeFile(clock, '#!/bin/bash\necho "$(< now)"\n', { mode: 0o755 });
 
   await writeFile(pause, '#!/bin/bash\necho "$1" >> pauses\necho "$(($(< now) + 1))" > now\n', {
@@ -72,10 +71,10 @@ echo "status $? after $polls polls"
     { WAIT_FOR_CLOCK: ctx.clock, WAIT_FOR_SLEEP: ctx.pause },
   );
 
-  const pauses = await ctx.readPauses();
+  const entries = await readdir(ctx.tree);
 
   expect(result).toStrictEqual({ exitCode: 0, stdout: 'status 0 after 1 polls\n', stderr: '' });
-  expect(pauses).toBe('');
+  expect(entries).not.toContain('pauses');
 });
 
 // each failed poll before the deadline pauses, which moves the clock one second, so the fourth poll
