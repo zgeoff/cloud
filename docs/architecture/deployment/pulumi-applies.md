@@ -38,7 +38,7 @@ cannot resolve the tag, the candidate is off `main`, or the tag and candidate ha
 Move the tag only forward in Git history during an automated release. A failed apply can leave some
 resources changed. If the apply succeeds and the tag move fails, the tag can still point to the
 previous revision. Verify the live revision before correcting the tag. The job moves the tag before
-checking nixie's API and running its doctor, so either check can fail after the tag advances.
+running nixie's doctor, so that check can fail after the tag advances.
 
 ## The plan guard
 
