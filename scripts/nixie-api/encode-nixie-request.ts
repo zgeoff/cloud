@@ -25,7 +25,7 @@ type FindByPath<Router, Path extends string> = Path extends `${infer Group}/${in
 
 // it distributes over a union of procedures, so a request for any one of several procedures takes
 // any one of their inputs
-export type NixieInput<Procedure extends NixieProcedure> = Procedure extends NixieProcedure
+type NixieInput<Procedure extends NixieProcedure> = Procedure extends NixieProcedure
   ? FindByPath<ContractInputs, Procedure>
   : never;
 
@@ -39,7 +39,7 @@ export interface NixieRequest<Procedure extends NixieProcedure> {
   readonly signal?: AbortSignal;
 }
 
-export type NixieAnswer =
+type NixieAnswer =
   | { readonly ok: true; readonly output: unknown }
   | {
       readonly ok: false;

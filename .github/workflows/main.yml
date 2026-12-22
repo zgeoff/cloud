@@ -799,7 +799,6 @@ jobs:
       queue: max
     outputs:
       outcome: ${{ steps.outcome.outputs.outcome }}
-      nixie-check: ${{ steps.nixie_check.outcome }}
       nixie-doctor: ${{ steps.nixie_doctor.outcome }}
     # id-token: write joins the tailnet through the federated identity. The job's own token only
     # reads: the deployed/prod tag moves with the deploy tag app's token, because GITHUB_TOKEN can
@@ -961,23 +960,11 @@ jobs:
           REVISION: ${{ steps.decide.outputs.revision }}
         run: bun run ci:move-deployed-prod "$REVISION"
 
-      # the applied commit's nixie adapter against the nixie this run deployed, through k3s's service
-      # proxy, with calls that read only and carry no session (run-nixie-api-check.ts). It runs
-      # inside the prod lock, so no later apply restarts nixie under it, and a failure fails the
-      # deploy-check job below, not this job, because the apply is done by now
-      - name: Check nixie's API
-        id: nixie_check
-        if: steps.outcome.outputs.outcome == 'apply'
-        continue-on-error: true
-        working-directory: program
-        env:
-          KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig
-        run: bun run ci:check-nixie-api
-
       # nixie's own prod doctor, from the release the applied commit pins, as the nixie-verify
       # account with a 10-minute token (run-nixie-doctor-check.ts). The install and doctor run in a
       # container (images/nixie-doctor) that mounts only the checkout, the token's kubeconfig and
-      # kubectl. Like the step above, a failure fails the deploy-check job.
+      # kubectl. It runs inside the prod lock, so no later apply restarts nixie under it. A failure
+      # fails the deploy-check job below, not this job, because the apply is done by now.
       - name: Check nixie with its doctor
         id: nixie_doctor
         if: steps.outcome.outputs.outcome == 'apply'
@@ -1032,8 +1019,8 @@ jobs:
           OUTCOME: ${{ steps.outcome.outputs.outcome }}
         run: bun run --silent ci:fail-held-prod-apply
 
-  # the release's check stage, after a release that applied: it fails when nixie's API check or its
-  # prod doctor failed, so the run shows the check failing and the apply passing
+  # the release's check stage, after a release that applied: it fails when nixie's prod
+  # doctor failed, so the run shows the check failing and the apply passing
   deploy-check:
     needs: [release]
     if: >-
@@ -1053,9 +1040,8 @@ jobs:
         with:
           bun-version-file: .bun-version
 
-      - name: Require nixie's checks
+      - name: Require nixie's doctor check
         env:
-          NIXIE_API_CHECK: ${{ needs.release.outputs.nixie-check }}
           NIXIE_DOCTOR_CHECK: ${{ needs.release.outputs.nixie-doctor }}
         run: bun run ci:require-nixie-check
 

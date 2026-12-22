@@ -97,9 +97,9 @@ Before the verification token expires, run `bun run ops:store-nixie-verify-kubec
 Check for a new `nixie-prod-kubeconfig` in `nixie`. The command prints when the requested 90-day
 token expires.
 
-1. If the deploy check fails, read the API and doctor results in the release job before you retry.
-   The check can fail after the `deployed/prod` tag moves. [Load the helpers](#set-up-the-commands)
-   and run `nixie_kube exec nixie-0 -c nixie -- nixie health`. Expect all dependencies to be ready.
+1. If the deploy check fails, read the doctor result in the release job before you retry. The check
+   can fail after the `deployed/prod` tag moves. [Load the helpers](#set-up-the-commands) and run
+   `nixie_kube exec nixie-0 -c nixie -- nixie health`. Expect all dependencies to be ready.
 
 ## Failures
 
