@@ -93,7 +93,7 @@
     "ci:hold-deploy-prod-lock": "bash scripts/hold-deploy-prod-lock.sh",
     "ci:cancel-deploy-prod-update": "bash scripts/cancel-deploy-prod-update.sh",
     "ci:retry-transient-pulumi": "bash scripts/retry-transient-pulumi.sh",
-    "ci:wait-for-k3s-api": "bash scripts/wait-for-k3s-api.sh",
+    "ci:wait-for-k3s-api": "bun scripts/wait-for-k3s-api.ts",
     "ci:decide-prod-outcome": "bun scripts/decide-prod-outcome.ts",
     "ci:fail-held-prod-apply": "bun scripts/fail-held-prod-apply.ts",
     "ci:move-deployed-prod": "bun scripts/move-deployed-prod.ts",
