@@ -1,98 +1,133 @@
-import { expect, test } from 'bun:test';
-import { join } from 'node:path';
-import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
-import { createTempDir } from '@zgeoff/testing/fs';
+import { expect, mock, test } from 'bun:test';
+import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
+import type { Runner } from './run-process.ts';
+import { buildStubK3sCurl } from './src/test-utils/build-stub-k3s-curl.ts';
+import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
+import { waitForK3sAPI } from './wait-for-k3s-api.ts';
 
 function setupTest() {
-  const temp = createTempDir('wait-for-k3s-api-');
-  const stubDirectory = join(temp.path, 'bin');
+  const clock = createFakeClock();
+  const printErr = mock<(text: string) => void>();
 
-  createStubBin(stubDirectory, 'sleep');
+  // waits to the end, stepping the clock through each pause
+  const wait = async (run: Runner) => {
+    let isSettled = false;
+
+    const waiting = (async () => {
+      try {
+        return await waitForK3sAPI({ run, clock, port: 6443, printErr });
+      } finally {
+        isSettled = true;
+      }
+    })();
+
+    await runClockUntil(clock, () => isSettled, { maxMs: 100_000 });
+
+    return waiting;
+  };
 
   return {
-    tempDirectory: temp.path,
-    stubDirectory,
-    script: join(import.meta.dir, 'wait-for-k3s-api.sh'),
-    commands: ['dirname', 'jq', 'seq'],
-
-    // the calls the script makes
+    clock,
+    printErr,
+    wait,
     curl: ['curl', '-sk', '-o', '/dev/null', '--max-time', '5', 'https://geoffcloud:6443/livez'],
-    pause: ['sleep', '2'],
   };
 }
 
 test('it returns at once when the first try answers', async () => {
   const ctx = setupTest();
+  const runner = buildStubRunner(buildStubK3sCurl(0));
 
-  createStubBin(ctx.stubDirectory, 'curl', {
-    answers: [{ args: ctx.curl.slice(1) }],
+  const exitCode = await waitForK3sAPI({
+    run: runner.run,
+    clock: ctx.clock,
+    port: 6443,
+    printErr: ctx.printErr,
   });
 
-  const result = await runBashScript({ ...ctx, args: [], env: {} });
+  expect({ exitCode, stderr: ctx.printErr.mock.calls.flat().join('') }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
 
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([ctx.curl]);
+  expect(runner.calls.map((call) => call.argv)).toStrictEqual([ctx.curl]);
+  expect(ctx.clock.delays).toStrictEqual([]);
 });
 
 test('it pauses 2 seconds after each try that does not answer', async () => {
   const ctx = setupTest();
+  const stub = buildStubK3sCurl(2);
+  const pausesBeforeEachTry: number[] = [];
 
-  createStubBin(ctx.stubDirectory, 'curl', {
-    answers: [
-      // curl -s exits 28 when no answer comes within --max-time; curl.se/docs/manpage.html
-      ...Array.from({ length: 2 }, () => ({ args: ctx.curl.slice(1), exitCode: 28 })),
-      { args: ctx.curl.slice(1) },
-    ],
+  const runner = buildStubRunner((call) => {
+    pausesBeforeEachTry.push(ctx.clock.delays.length);
+
+    return stub(call);
   });
 
-  const result = await runBashScript({ ...ctx, args: [], env: {} });
+  const exitCode = await ctx.wait(runner.run);
 
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+  expect({ exitCode, stderr: ctx.printErr.mock.calls.flat().join('') }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([ctx.curl, ctx.pause, ctx.curl, ctx.pause, ctx.curl]);
+  expect(runner.calls.map((call) => call.argv)).toStrictEqual(
+    Array.from({ length: 3 }, () => ctx.curl),
+  );
+
+  expect(pausesBeforeEachTry).toStrictEqual(Array.from({ length: 3 }, (_, index) => index));
+  expect(ctx.clock.delays).toStrictEqual(Array.from({ length: 2 }, () => 2000));
 });
 
 test('it returns when the last of 30 tries answers', async () => {
   const ctx = setupTest();
+  const stub = buildStubK3sCurl(29);
+  const pausesBeforeEachTry: number[] = [];
 
-  createStubBin(ctx.stubDirectory, 'curl', {
-    answers: [
-      // curl -s exits 28 when no answer comes within --max-time; curl.se/docs/manpage.html
-      ...Array.from({ length: 29 }, () => ({ args: ctx.curl.slice(1), exitCode: 28 })),
-      { args: ctx.curl.slice(1) },
-    ],
+  const runner = buildStubRunner((call) => {
+    pausesBeforeEachTry.push(ctx.clock.delays.length);
+
+    return stub(call);
   });
 
-  const result = await runBashScript({ ...ctx, args: [], env: {} });
+  const exitCode = await ctx.wait(runner.run);
 
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+  expect({ exitCode, stderr: ctx.printErr.mock.calls.flat().join('') }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([...Array.from({ length: 29 }, () => [ctx.curl, ctx.pause]).flat(), ctx.curl]);
+  expect(runner.calls.map((call) => call.argv)).toStrictEqual(
+    Array.from({ length: 30 }, () => ctx.curl),
+  );
+
+  expect(pausesBeforeEachTry).toStrictEqual(Array.from({ length: 30 }, (_, index) => index));
+  expect(ctx.clock.delays).toStrictEqual(Array.from({ length: 29 }, () => 2000));
 });
 
 test('it fails naming the api after 30 tries that do not answer', async () => {
   const ctx = setupTest();
+  const stub = buildStubK3sCurl(30);
+  const pausesBeforeEachTry: number[] = [];
 
-  createStubBin(ctx.stubDirectory, 'curl', {
-    answers: [{ args: ctx.curl.slice(1), exitCode: 28 }],
+  const runner = buildStubRunner((call) => {
+    pausesBeforeEachTry.push(ctx.clock.delays.length);
+
+    return stub(call);
   });
 
-  const result = await runBashScript({ ...ctx, args: [], env: {} });
+  const exitCode = await ctx.wait(runner.run);
 
-  expect(result).toStrictEqual({
+  expect({ exitCode, stderr: ctx.printErr.mock.calls.flat().join('') }).toStrictEqual({
     exitCode: 1,
-    stdout: '',
     stderr: "k3s's API on geoffcloud:6443 did not answer\n",
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual(Array.from({ length: 30 }, () => [ctx.curl, ctx.pause]).flat());
+  expect(runner.calls.map((call) => call.argv)).toStrictEqual(
+    Array.from({ length: 30 }, () => ctx.curl),
+  );
+
+  expect(pausesBeforeEachTry).toStrictEqual(Array.from({ length: 30 }, (_, index) => index));
+  expect(ctx.clock.delays).toStrictEqual(Array.from({ length: 30 }, () => 2000));
 });

@@ -1,23 +1,22 @@
-import { expect, test } from 'bun:test';
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
-import { createTempDir } from '@zgeoff/testing/fs';
+import { expect, mock, test } from 'bun:test';
+import { removeStaleNixosChecksCaches } from './remove-stale-nixos-checks-caches.ts';
+import type { Runner } from './run-process.ts';
+import { buildStubCacheGH } from './src/test-utils/build-stub-cache-gh.ts';
+import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
 
-// The gh answers follow `gh cache list --help`, `gh cache delete --help` (gh 2.102.0, 2026-10-28)
-// and `gh help exit-codes` (2026-10-12): the list prints what --jq does, and a failure exits 1.
 function setupTest() {
-  const temp = createTempDir('remove-stale-nixos-checks-caches-');
+  const printOut = mock<(text: string) => void>();
+  const printErr = mock<(text: string) => void>();
 
   return {
-    tempDirectory: temp.path,
-    stubDirectory: join(temp.path, 'bin'),
-    script: join(import.meta.dir, 'remove-stale-nixos-checks-caches.sh'),
-    commands: ['mktemp', 'rm'],
-    env: {},
+    printOut,
+    printErr,
+    remove: (run: Runner, args: readonly string[]) =>
+      removeStaleNixosChecksCaches({ run, args, printOut, printErr }),
 
     // the call that lists the caches
     list: [
+      'gh',
       'cache',
       'list',
       '--key',
@@ -37,100 +36,104 @@ function setupTest() {
 test('it deletes every cache an earlier run saved', async () => {
   const ctx = setupTest();
 
-  createStubBin(ctx.stubDirectory, 'gh', {
-    answers: [
-      {
-        args: ctx.list,
+  const runner = buildStubRunner(
+    buildStubCacheGH({
+      list: {
         stdout:
           '31 nixos-checks-store-main-903\n17 nixos-checks-store-main-901\n12 nixos-checks-store-main-899\n',
       },
-      { args: ['cache', 'delete', '17'] },
-      { args: ['cache', 'delete', '12'] },
-    ],
-  });
+      deletes: { '17': {}, '12': {} },
+    }),
+  );
 
-  const result = await runBashScript({ ...ctx, args: ['nixos-checks-store-main-903'] });
+  const exitCode = await ctx.remove(runner.run, ['nixos-checks-store-main-903']);
 
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    ['gh', ctx.list].flat(),
+  expect(runner.calls.map((call) => call.argv)).toStrictEqual([
+    ctx.list,
     ['gh', 'cache', 'delete', '17'],
     ['gh', 'cache', 'delete', '12'],
   ]);
-
-  expect(readdirSync(join(ctx.tempDirectory, 'tmp'))).toStrictEqual([]);
 });
 
 test('it deletes nothing when the kept cache is alone', async () => {
   const ctx = setupTest();
 
-  createStubBin(ctx.stubDirectory, 'gh', {
-    answers: [{ args: ctx.list, stdout: '31 nixos-checks-store-main-903\n' }],
-  });
+  const runner = buildStubRunner(
+    buildStubCacheGH({ list: { stdout: '31 nixos-checks-store-main-903\n' }, deletes: {} }),
+  );
 
-  const result = await runBashScript({ ...ctx, args: ['nixos-checks-store-main-903'] });
+  const exitCode = await ctx.remove(runner.run, ['nixos-checks-store-main-903']);
 
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([['gh', ctx.list].flat()]);
+  expect(runner.calls.map((call) => call.argv)).toStrictEqual([ctx.list]);
 });
 
 test('it keeps a cache that a later run saved', async () => {
   const ctx = setupTest();
 
-  createStubBin(ctx.stubDirectory, 'gh', {
-    answers: [
-      {
-        args: ctx.list,
+  const runner = buildStubRunner(
+    buildStubCacheGH({
+      list: {
         stdout:
           '40 nixos-checks-store-main-907\n31 nixos-checks-store-main-903\n17 nixos-checks-store-main-901\n',
       },
-      { args: ['cache', 'delete', '17'] },
-    ],
-  });
+      deletes: { '17': {} },
+    }),
+  );
 
-  const result = await runBashScript({ ...ctx, args: ['nixos-checks-store-main-903'] });
+  const exitCode = await ctx.remove(runner.run, ['nixos-checks-store-main-903']);
 
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([['gh', ctx.list].flat(), ['gh', 'cache', 'delete', '17']]);
+  expect(runner.calls.map((call) => call.argv)).toStrictEqual([
+    ctx.list,
+    ['gh', 'cache', 'delete', '17'],
+  ]);
 });
 
 test('it names a cache it could not delete and goes on', async () => {
   const ctx = setupTest();
 
-  createStubBin(ctx.stubDirectory, 'gh', {
-    answers: [
-      {
-        args: ctx.list,
+  const runner = buildStubRunner(
+    buildStubCacheGH({
+      list: {
         stdout:
           '31 nixos-checks-store-main-903\n17 nixos-checks-store-main-901\n12 nixos-checks-store-main-899\n',
       },
-      { args: ['cache', 'delete', '17'], stderr: 'HTTP 404: Not Found\n', exitCode: 1 },
-      { args: ['cache', 'delete', '12'] },
-    ],
-  });
+      deletes: { '17': { stderr: 'HTTP 404: Not Found\n', exitCode: 1 }, '12': {} },
+    }),
+  );
 
-  const result = await runBashScript({ ...ctx, args: ['nixos-checks-store-main-903'] });
+  const exitCode = await ctx.remove(runner.run, ['nixos-checks-store-main-903']);
 
-  expect(result).toStrictEqual({
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 0,
     stdout: '',
     stderr:
       'HTTP 404: Not Found\nremove-stale-nixos-checks-caches: left nixos-checks-store-main-901\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    ['gh', ctx.list].flat(),
+  expect(runner.calls.map((call) => call.argv)).toStrictEqual([
+    ctx.list,
     ['gh', 'cache', 'delete', '17'],
     ['gh', 'cache', 'delete', '12'],
   ]);
@@ -139,37 +142,43 @@ test('it names a cache it could not delete and goes on', async () => {
 test('it fails with the gh error when the list fails', async () => {
   const ctx = setupTest();
 
-  createStubBin(ctx.stubDirectory, 'gh', {
-    answers: [{ args: ctx.list, stderr: 'HTTP 503: Service Unavailable\n', exitCode: 1 }],
-  });
+  const runner = buildStubRunner(
+    buildStubCacheGH({
+      list: { stderr: 'HTTP 503: Service Unavailable\n', exitCode: 1 },
+      deletes: {},
+    }),
+  );
 
-  const result = await runBashScript({ ...ctx, args: ['nixos-checks-store-main-903'] });
+  const exitCode = await ctx.remove(runner.run, ['nixos-checks-store-main-903']);
 
-  expect(result).toStrictEqual({
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 1,
     stdout: '',
     stderr: 'HTTP 503: Service Unavailable\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([['gh', ctx.list].flat()]);
-
-  expect(readdirSync(join(ctx.tempDirectory, 'tmp'))).toStrictEqual([]);
+  expect(runner.calls.map((call) => call.argv)).toStrictEqual([ctx.list]);
 });
 
 test('it fails with its usage without a kept key', async () => {
   const ctx = setupTest();
+  const runner = buildStubRunner();
 
-  createStubBin(ctx.stubDirectory, 'gh', { answers: [] });
+  const exitCode = await ctx.remove(runner.run, []);
 
-  const result = await runBashScript({ ...ctx, args: [] });
-
-  expect(result).toStrictEqual({
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: 'usage: remove-stale-nixos-checks-caches.sh <kept cache key>\n',
+    stderr: 'usage: remove-stale-nixos-checks-caches.ts <kept cache key>\n',
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(runner.calls).toStrictEqual([]);
 });

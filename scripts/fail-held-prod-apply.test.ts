@@ -1,29 +1,27 @@
-import { expect, test } from 'bun:test';
-import { join } from 'node:path';
-import { runBashScript } from '@zgeoff/testing/bin';
-import { createTempDir } from '@zgeoff/testing/fs';
+import { expect, mock, test } from 'bun:test';
+import { failHeldProdApply } from './fail-held-prod-apply.ts';
 
 function setupTest() {
-  const temp = createTempDir('fail-held-prod-apply-');
+  const printOut = mock<(text: string) => void>();
+  const printErr = mock<(text: string) => void>();
 
   return {
-    tempDirectory: temp.path,
-    stubDirectory: join(temp.path, 'bin'),
-    script: join(import.meta.dir, 'fail-held-prod-apply.sh'),
-    args: [],
-    commands: [],
+    printOut,
+    printErr,
+    fail: (outcome: string, revision: string) =>
+      failHeldProdApply({ outcome, revision, printOut, printErr }),
   };
 }
 
-test('it fails a held run and names the runbook section to follow', async () => {
+test('it fails a held run and names the runbook section to follow', () => {
   const ctx = setupTest();
+  const exitCode = ctx.fail('held', '2222222222222222222222222222222222222222');
 
-  const result = await runBashScript({
-    ...ctx,
-    env: { OUTCOME: 'held', REVISION: '2222222222222222222222222222222222222222' },
-  });
-
-  expect(result).toStrictEqual({
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 1,
     stdout:
       '::error::The guard held the apply of revision 2222222222222222222222222222222222222222, so prod is behind main. Follow docs/runbooks/prod-apply.md#answer-a-held-run.\n',
@@ -31,40 +29,39 @@ test('it fails a held run and names the runbook section to follow', async () => 
   });
 });
 
-test('it passes a run that applied', async () => {
+test('it passes a run that applied', () => {
   const ctx = setupTest();
+  const exitCode = ctx.fail('apply', '2222222222222222222222222222222222222222');
 
-  const result = await runBashScript({
-    ...ctx,
-    env: { OUTCOME: 'apply', REVISION: '2222222222222222222222222222222222222222' },
-  });
-
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 });
 
-test('it refuses an outcome it does not know as a usage error', async () => {
+test('it refuses an outcome it does not know as a usage error', () => {
   const ctx = setupTest();
+  const exitCode = ctx.fail('Held', '2222222222222222222222222222222222222222');
 
-  const result = await runBashScript({
-    ...ctx,
-    env: { OUTCOME: 'Held', REVISION: '2222222222222222222222222222222222222222' },
-  });
-
-  expect(result).toStrictEqual({
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 2,
     stdout: '',
     stderr: "fail-held-prod-apply: OUTCOME is 'Held', not apply or held\n",
   });
 });
 
-test('it refuses a missing revision as a usage error', async () => {
+test('it refuses a missing revision as a usage error', () => {
   const ctx = setupTest();
+  const exitCode = ctx.fail('held', '');
 
-  const result = await runBashScript({ ...ctx, env: { OUTCOME: 'held' } });
-
-  expect(result).toStrictEqual({
-    exitCode: 2,
-    stdout: '',
-    stderr: 'fail-held-prod-apply: set REVISION\n',
-  });
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({ exitCode: 2, stdout: '', stderr: 'fail-held-prod-apply: set REVISION\n' });
 });

@@ -76,7 +76,8 @@ slow-tests:
       - scripts/host/write-atc-gateway-token.sh
       - .bun-version
       - scripts/write-nixos-checks-cache.sh
-      - scripts/remove-stale-nixos-checks-caches.sh
+      - scripts/remove-stale-nixos-checks-caches.ts
+      - scripts/run-process.ts
 
   # The agent image build and check, the programs' journeys, and the programs' tests that stub the
   # build. The job stores the agent image that ships, so it runs on every push.
@@ -146,7 +147,9 @@ slow-tests:
       - package.json
       - scripts/gen-sdk.sh
       - scripts/check-sdk.sh
-      - scripts/install-pulumi-cli.sh
+      - scripts/install-pulumi-cli.ts
+      - scripts/find-json-field.ts
+      - scripts/run-process.ts
 
   # Builds and tests the images that ship, and keeps them for the store job.
   images: always

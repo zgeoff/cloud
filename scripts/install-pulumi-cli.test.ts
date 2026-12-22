@@ -1,70 +1,56 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { chmod, copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { $ } from 'bun';
-import { toShellArg } from './to-shell-arg.ts';
+import { installPulumiCLI } from './install-pulumi-cli.ts';
+import { buildRealProgramHandler } from './src/test-utils/build-real-program-handler.ts';
+import { buildStubReleaseCurl } from './src/test-utils/build-stub-release-curl.ts';
+import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
 
-// The curl stand-in answers a missing file as curl 8.5.0 did for an HTTP 404 with -f, checked
-// against the npm registry on 2026-10-13. Which status get.pulumi.com sends is not checked.
 async function setupTest() {
   const temp = createTempDir('install-pulumi-cli-');
-  const repo = join(temp.path, 'repo');
   const release = join(temp.path, 'release');
   const served = join(temp.path, 'pulumi');
   const runnerTemp = join(temp.path, 'runner-temp');
   const githubPath = join(temp.path, 'github-path');
-  const stubDirectory = join(temp.path, 'bin');
+  const infra = join(temp.path, 'package.json');
+  const printOut = mock<(text: string) => void>();
+  const printErr = mock<(text: string) => void>();
 
-  await mkdir(join(repo, 'scripts'), { recursive: true });
-  await mkdir(join(repo, 'infra'));
   await mkdir(join(release, 'pulumi'), { recursive: true });
   await mkdir(served);
   await mkdir(runnerTemp);
 
-  await copyFile(
-    join(import.meta.dir, 'install-pulumi-cli.sh'),
-    join(repo, 'scripts', 'install-pulumi-cli.sh'),
+  // the real checksum, archive and extracted CLI run on the case's files, in the C locale
+  const runner = buildStubRunner(
+    buildStubReleaseCurl(served),
+    buildRealProgramHandler(['sha256sum', 'tar', join(runnerTemp, 'pulumi', 'pulumi')], {
+      PATH: process.env['PATH'] ?? '',
+      LC_ALL: 'C',
+    }),
   );
 
-  createStubBin(stubDirectory, 'curl', {
-    script: [
-      '#!/bin/sh',
-      'base=https://get.pulumi.com/releases/sdk/',
-      'file="$(basename "$2")"',
-      'if [ "$#" != 2 ] || [ "$base$file" != "$2" ] || { [ "$1" != -fsSLO ] && [ "$1" != -fsSL ]; }; then',
-      '  echo "unexpected: $*" >&2',
-      '  exit 97',
-      'fi',
-      `served=${toShellArg(served)}`,
-      'if [ ! -f "$served/$file" ]; then',
-      '  echo "curl: (22) The requested URL returned error: 404" >&2',
-      '  exit 22',
-      'fi',
-      'if [ "$1" = -fsSLO ]; then exec cp "$served/$file" "./$file"; fi',
-      'exec cat "$served/$file"',
-      '',
-    ].join('\n'),
-  });
-
   return {
-    tempDirectory: temp.path,
-    stubDirectory,
-    script: 'scripts/install-pulumi-cli.sh',
-    args: [],
-    cwd: repo,
-    commands: ['basename', 'cat', 'cp', 'dirname', 'grep', 'gzip', 'jq', 'sha256sum', 'tar'],
-    env: { RUNNER_TEMP: runnerTemp, GITHUB_PATH: githubPath },
-    infra: join(repo, 'infra', 'package.json'),
+    infra,
     release,
-    served,
     cli: join(release, 'pulumi', 'pulumi'),
     tarball: join(served, 'pulumi-v1.2.3-linux-x64.tar.gz'),
     checksums: join(served, 'pulumi-1.2.3-checksums.txt'),
     runnerTemp,
     githubPath,
+    runner,
+    printOut,
+    printErr,
+    install: (paths: Readonly<{ runnerTemp: string; githubPath: string }>) =>
+      installPulumiCLI({
+        run: runner.run,
+        infraManifestPath: infra,
+        ...paths,
+        printOut,
+        printErr,
+      }),
   };
 }
 
@@ -91,19 +77,31 @@ test('it installs the pinned release and adds it to the path', async () => {
 
   await writeFile(ctx.githubPath, '/earlier/bin\n');
 
-  const result = await runBashScript(ctx);
+  const exitCode = await ctx.install(ctx);
 
-  expect(result).toStrictEqual({
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 0,
     stdout: 'pulumi-v1.2.3-linux-x64.tar.gz: OK\npulumi plugin install resource kubernetes 4.5.6\n',
     stderr: '',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
+  expect(ctx.runner.calls.map((call) => call.argv)).toStrictEqual([
     ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz'],
     ['curl', '-fsSL', 'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt'],
+    ['sha256sum', '-c', '-'],
+    ['tar', '-xzf', 'pulumi-v1.2.3-linux-x64.tar.gz'],
+    [
+      join(ctx.runnerTemp, 'pulumi', 'pulumi'),
+      'plugin',
+      'install',
+      'resource',
+      'kubernetes',
+      '4.5.6',
+    ],
   ]);
 
   const installed = await Bun.file(join(ctx.runnerTemp, 'pulumi', 'pulumi')).bytes();
@@ -130,19 +128,23 @@ test('it installs no plugin when infra pins no kubernetes provider', async () =>
 
   await writeFile(ctx.checksums, `${sum}  pulumi-v1.2.3-linux-x64.tar.gz\n`);
 
-  const result = await runBashScript(ctx);
+  const exitCode = await ctx.install(ctx);
 
-  expect(result).toStrictEqual({
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 1,
     stdout: 'pulumi-v1.2.3-linux-x64.tar.gz: OK\n',
     stderr: '',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
+  expect(ctx.runner.calls.map((call) => call.argv)).toStrictEqual([
     ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz'],
     ['curl', '-fsSL', 'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt'],
+    ['sha256sum', '-c', '-'],
+    ['tar', '-xzf', 'pulumi-v1.2.3-linux-x64.tar.gz'],
   ]);
 });
 
@@ -158,19 +160,22 @@ test('it refuses a tarball whose checksum does not match', async () => {
     '1111111111111111111111111111111111111111111111111111111111111111  pulumi-v1.2.3-linux-x64.tar.gz\n',
   );
 
-  const result = await runBashScript(ctx);
+  const exitCode = await ctx.install(ctx);
 
-  expect(result).toStrictEqual({
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 1,
     stdout: 'pulumi-v1.2.3-linux-x64.tar.gz: FAILED\n',
     stderr: 'sha256sum: WARNING: 1 computed checksum did NOT match\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
+  expect(ctx.runner.calls.map((call) => call.argv)).toStrictEqual([
     ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz'],
     ['curl', '-fsSL', 'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt'],
+    ['sha256sum', '-c', '-'],
   ]);
 
   expect(existsSync(join(ctx.runnerTemp, 'pulumi'))).toBeFalse();
@@ -189,22 +194,47 @@ test('it fails when the checksum file lacks the tarball', async () => {
     '1111111111111111111111111111111111111111111111111111111111111111  pulumi-v1.2.3-darwin-arm64.tar.gz\n',
   );
 
-  const result = await runBashScript(ctx);
+  const exitCode = await ctx.install(ctx);
 
-  expect(result).toStrictEqual({
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 1,
     stdout: '',
     stderr: "sha256sum: 'standard input': no properly formatted checksum lines found\n",
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
+  expect(ctx.runner.calls.map((call) => call.argv)).toStrictEqual([
     ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz'],
     ['curl', '-fsSL', 'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt'],
+    ['sha256sum', '-c', '-'],
   ]);
 
   expect(existsSync(join(ctx.runnerTemp, 'pulumi'))).toBeFalse();
+  expect(existsSync(ctx.githubPath)).toBeFalse();
+});
+
+test('it fails when the checksum file does not download', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(ctx.infra, '{"dependencies":{"@pulumi/pulumi":"1.2.3"}}\n');
+  await writeFile(ctx.tarball, 'archive');
+
+  const exitCode = await ctx.install(ctx);
+
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr:
+      "curl: (22) The requested URL returned error: 404\nsha256sum: 'standard input': no properly formatted checksum lines found\n",
+  });
+
   expect(existsSync(ctx.githubPath)).toBeFalse();
 });
 
@@ -213,47 +243,71 @@ test('it fails with curls error when the release is missing', async () => {
 
   await writeFile(ctx.infra, '{"dependencies":{"@pulumi/pulumi":"9.9.9"}}\n');
 
-  const result = await runBashScript(ctx);
+  const exitCode = await ctx.install(ctx);
 
-  expect(result).toStrictEqual({
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 22,
     stdout: '',
     stderr: 'curl: (22) The requested URL returned error: 404\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
+  expect(ctx.runner.calls.map((call) => call.argv)).toStrictEqual([
     ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/pulumi-v9.9.9-linux-x64.tar.gz'],
   ]);
 
   expect(existsSync(ctx.githubPath)).toBeFalse();
 });
 
-test('it requires the runner temp directory', async () => {
+test('it rejects a runner temp directory that does not exist', async () => {
   const ctx = await setupTest();
-  const result = await runBashScript({ ...ctx, env: { GITHUB_PATH: ctx.githubPath } });
 
-  expect(result).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr:
-      'scripts/install-pulumi-cli.sh: line 13: RUNNER_TEMP: set RUNNER_TEMP to the directory the CLI goes in\n',
+  await writeFile(ctx.infra, '{"dependencies":{"@pulumi/pulumi":"1.2.3"}}\n');
+
+  const installing = ctx.install({
+    runnerTemp: join(ctx.runnerTemp, 'missing'),
+    githubPath: ctx.githubPath,
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  await expect(installing).rejects.toMatchObject({ code: 'ENOENT' });
+
+  expect(ctx.runner.calls).toStrictEqual([]);
+});
+
+test('it requires the runner temp directory', async () => {
+  const ctx = await setupTest();
+  const exitCode = await ctx.install({ runnerTemp: '', githubPath: ctx.githubPath });
+
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: 'install-pulumi-cli: RUNNER_TEMP: set RUNNER_TEMP to the directory the CLI goes in\n',
+  });
+
+  expect(ctx.runner.calls).toStrictEqual([]);
 });
 
 test('it requires the github path file', async () => {
   const ctx = await setupTest();
-  const result = await runBashScript({ ...ctx, env: { RUNNER_TEMP: ctx.runnerTemp } });
+  const exitCode = await ctx.install({ runnerTemp: ctx.runnerTemp, githubPath: '' });
 
-  expect(result).toStrictEqual({
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
     exitCode: 1,
     stdout: '',
     stderr:
-      'scripts/install-pulumi-cli.sh: line 14: GITHUB_PATH: set GITHUB_PATH to the file that takes the paths for later steps\n',
+      'install-pulumi-cli: GITHUB_PATH: set GITHUB_PATH to the file that takes the paths for later steps\n',
   });
 
-  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  expect(ctx.runner.calls).toStrictEqual([]);
 });
