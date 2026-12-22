@@ -333,6 +333,9 @@ in
     # every imp of fixed memory runs on the host's pool of 2 MiB pages, restored and woken through
     # a page handler (docs/architecture/compute/guest-memory.md#huge-pages)
     settings.IMP_HUGE_PAGES = "2M";
+    # every elastic imp cold-boots on ordinary 4 KiB pages: with several of them active, the ones on
+    # transparent huge pages slow down many times over on this VM and stay slow
+    settings.IMP_ELASTIC_TRANSPARENT_HUGE_PAGES = "off";
     # the most data a slept imp's memory file may hold for impd to warm it into the page cache after
     # the sleep. A warm of an agent imp's file, about 1.8 GiB, would push most of the ZFS ARC out
     settings.IMP_WARM_CAP_MIB = "256";
@@ -622,11 +625,10 @@ in
           socket = topology.gitMirror.socket;
         };
         # harness imps boot elastic, off the huge page pool, so the agents leave the pool to nixie's
-        # sandboxes. When the host supports them, impd asks for transparent huge pages at an elastic
-        # imp's cold boot, and drops that hint at a wake. An imp keeps the memory it was created with.
-        # impd refuses a max past the ordinary-page budget, but below it a boot or wake reserves the
-        # same memory whatever the max, and each grow needs the governor's room, so the extra GiB
-        # costs the host only while an agent uses it. At a
+        # sandboxes, and they run on ordinary pages (IMP_ELASTIC_TRANSPARENT_HUGE_PAGES above). An
+        # imp keeps the memory it was created with. impd refuses a max past the ordinary-page budget,
+        # but below it a boot or wake reserves the same memory whatever the max, and each grow needs
+        # the governor's room, so the extra GiB costs the host only while an agent uses it. At a
         # 2048 MiB max, a 2.6 GiB working set swapped and took 91-99 s to read back; at 3072 MiB
         # it took 0.2 s
         memoryMib = 1024;

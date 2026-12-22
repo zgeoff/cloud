@@ -43,6 +43,18 @@ let
       '';
     }
     {
+      title = "it turns off transparent huge pages for the elastic imps of impd";
+      script = ''
+        assert_equal ${toString (builtins.length envScripts)} 1
+        settings=$(sed -n 's|^export IMP_SETTINGS=\(/nix/store/[a-z0-9]\{32\}-imp-host-settings\.env\)$|\1|p' ${lib.head envScripts})
+        grep '^IMP_ELASTIC_TRANSPARENT_HUGE_PAGES=' "$settings" > actual
+
+        diff -u - actual <<'EOF'
+        IMP_ELASTIC_TRANSPARENT_HUGE_PAGES=off
+        EOF
+      '';
+    }
+    {
       title = "it caps the memory file that impd warms after a sleep at 256 MiB of data";
       script = ''
         assert_equal ${toString (builtins.length envScripts)} 1

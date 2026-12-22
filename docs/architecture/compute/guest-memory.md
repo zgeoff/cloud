@@ -22,7 +22,8 @@ fragmented memory can reserve fewer pages than you set in `vm.nr_hugepages`.
 With `IMP_HUGE_PAGES` enabled, the daemon uses the pool at cold boot for fixed guests whose memory
 size is a whole number of huge pages. A fixed guest of any other size boots on ordinary pages. With
 `IMP_ELASTIC_TRANSPARENT_HUGE_PAGES` enabled, the daemon can request transparent huge pages when it
-cold-boots an elastic guest on a kernel that supports them.
+cold-boots an elastic guest on a kernel that supports them. geoff.cloud turns that setting off, so
+its elastic guests run on ordinary pages.
 
 ## Reserved capacity
 
