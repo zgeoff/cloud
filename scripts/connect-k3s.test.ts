@@ -1,56 +1,126 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { readdirSync } from 'node:fs';
-import { chmod, copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { connectK3s } from './connect-k3s.ts';
+import { buildRealProgramHandler } from './src/test-utils/build-real-program-handler.ts';
+import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
+import type { StubAnswer, StubCall, StubHandler } from './src/test-utils/build-stub-runner.ts';
 import { createStubKubeconfigOp } from './src/test-utils/create-stub-kubeconfig-op.ts';
 import { writeFileModesScript } from './src/test-utils/write-file-modes-script.ts';
+import { toShellArg } from './to-shell-arg.ts';
 
-// runs connect-k3s.sh from a copy beside the shared constants it reads, with the temp folder, whose
-// .env it writes, as its working directory
+// the temp folder holds the vault and the .env, which the script writes
 async function setupTest() {
   const temp = createTempDir('connect-k3s-');
   const vaultDirectory = join(temp.path, 'vault');
+  const dotenv = join(temp.path, '.env');
+  const constants = join(temp.path, 'constants.json');
+  const program = join(temp.path, 'connect-k3s');
   const modeBound = join(temp.path, 'run.sh');
 
-  await mkdir(join(temp.path, 'scripts'));
-  await mkdir(join(temp.path, 'packages', 'topology'), { recursive: true });
   await mkdir(join(vaultDirectory, 'cloud-deploy'), { recursive: true });
+  await writeFile(constants, '{"k3s":{"apiPort":6443}}\n');
 
-  await copyFile(
-    join(import.meta.dir, 'connect-k3s.sh'),
-    join(temp.path, 'scripts', 'connect-k3s.sh'),
+  // the real program, for a case that a file mode refuses, which must bind a run as root too
+  await writeFile(
+    program,
+    `exec ${toShellArg(process.execPath)} ${toShellArg(join(import.meta.dir, 'connect-k3s.ts'))} "$@"\n`,
   );
 
-  await copyFile(
-    join(import.meta.dir, '../packages/topology/constants.json'),
-    join(temp.path, 'packages', 'topology', 'constants.json'),
+  const modeBoundCommands = await writeFileModesScript(modeBound, program);
+
+  const printOut = mock<(text: string) => void>();
+  const printErr = mock<(text: string) => void>();
+  const answered: ((call: StubCall) => StubAnswer | undefined)[] = [];
+  const stubDirectory = join(temp.path, 'bin');
+
+  // runs the stand-in file at the folder's path in place of the program, never one from the PATH
+  const runStub = (name: string): StubHandler => {
+    const path = join(stubDirectory, name);
+    const answerStub = buildRealProgramHandler([path], { PATH: '/usr/bin:/bin' });
+
+    return (call) =>
+      call.argv[0] === name
+        ? answerStub({ ...call, argv: [path, ...call.argv.slice(1)] })
+        : undefined;
+  };
+
+  const runner = buildStubRunner(
+    (call) => answered.map((handler) => handler(call)).find((found) => found !== undefined),
+    runStub('op'),
+    buildRealProgramHandler(['grep'], { PATH: '/usr/bin:/bin' }),
   );
 
-  // for a case that a file mode refuses, which must bind a run as root too
-  const modeBoundCommands = await writeFileModesScript(modeBound, 'scripts/connect-k3s.sh');
+  const answer = (
+    name: string,
+    stub: Readonly<{
+      answers: readonly Readonly<{
+        args: readonly string[];
+        stdout?: string;
+        stderr?: string;
+        exitCode?: number;
+      }>[];
+    }>,
+  ) => {
+    // an empty args list answers any call of the program
+    answered.push((call) =>
+      call.argv[0] === name
+        ? stub.answers.find(
+            (row) => row.args.length === 0 || Bun.deepEquals(row.args, call.argv.slice(1)),
+          )
+        : undefined,
+    );
+  };
 
   return {
-    tempDirectory: temp.path,
-    stubDirectory: join(temp.path, 'bin'),
-
-    // relative, as bash's error text carries it
-    script: 'scripts/connect-k3s.sh',
-    modeBound,
-    modeBoundCommands,
+    stubDirectory,
     vaultDirectory,
-    dotenv: join(temp.path, '.env'),
+    dotenv,
+    constants,
     document: join(vaultDirectory, 'cloud-deploy', 'k3s-kubeconfig', 'kubeconfig.yaml'),
-    commands: ['jq', 'dirname', 'sed', 'grep'],
-    env: {},
+    answer,
+    calls: () =>
+      runner.calls
+        .map((call) => ({ name: call.argv[0], argv: call.argv.slice(1) }))
+        .filter((call) => call.name !== 'grep'),
+    connect: async (args: readonly string[]) => {
+      const exitCode = await connectK3s({
+        args,
+        constantsPath: constants,
+        dotenvPath: dotenv,
+        run: runner.run,
+        runAttached: runner.run,
+        printOut,
+        printErr,
+      });
+
+      return {
+        exitCode,
+        stdout: printOut.mock.calls.flat().join(''),
+        stderr: printErr.mock.calls.flat().join(''),
+      };
+    },
+
+    // runs from the temp folder, whose .env the program reads and writes
+    runModeBound: () =>
+      runBashScript({
+        tempDirectory: temp.path,
+        stubDirectory,
+        script: modeBound,
+        args: [],
+        commands: ['grep', ...modeBoundCommands],
+        env: {},
+      }),
   };
 }
 
 test('it stores a new kubeconfig with the tailnet server and adds its reference to env', async () => {
   const ctx = await setupTest();
 
-  createStubBin(ctx.stubDirectory, 'ssh', {
+  ctx.answer('ssh', {
     answers: [
       {
         args: [],
@@ -64,7 +134,7 @@ test('it stores a new kubeconfig with the tailnet server and adds its reference 
 
   await writeFile(ctx.dotenv, 'ONIDEL_API_KEY=op://cloud/onidel/credential\n');
 
-  const result = await runBashScript({ ...ctx, args: [] });
+  const result = await ctx.connect([]);
 
   expect(result).toStrictEqual({
     exitCode: 0,
@@ -72,9 +142,7 @@ test('it stores a new kubeconfig with the tailnet server and adds its reference 
     stderr: '',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({ name: call.name, argv: call.argv })),
-  ).toStrictEqual([
+  expect(ctx.calls()).toStrictEqual([
     { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
     {
@@ -93,6 +161,11 @@ test('it stores a new kubeconfig with the tailnet server and adds its reference 
     },
   ]);
 
+  // the kubeconfig is in no argv, and op gets it on stdin
+  expect(ctx.calls().flatMap((call) => call.argv)).toSatisfyAll(
+    (arg: string) => !arg.includes('apiVersion'),
+  );
+
   const document = await Bun.file(ctx.document).text();
 
   expect(document).toBe(
@@ -109,7 +182,7 @@ test('it stores a new kubeconfig with the tailnet server and adds its reference 
 test('it replaces the stored kubeconfig and leaves an env that has its reference', async () => {
   const ctx = await setupTest();
 
-  createStubBin(ctx.stubDirectory, 'ssh', {
+  ctx.answer('ssh', {
     answers: [{ args: [], stdout: 'apiVersion: v1\n    server: https://127.0.0.1:6443\n' }],
   });
 
@@ -119,7 +192,7 @@ test('it replaces the stored kubeconfig and leaves an env that has its reference
   await writeFile(ctx.document, 'old: kubeconfig\n');
   await writeFile(ctx.dotenv, 'K3S_KUBECONFIG=op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml\n');
 
-  const result = await runBashScript({ ...ctx, args: [] });
+  const result = await ctx.connect([]);
 
   expect(result).toStrictEqual({
     exitCode: 0,
@@ -127,9 +200,7 @@ test('it replaces the stored kubeconfig and leaves an env that has its reference
     stderr: '',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({ name: call.name, argv: call.argv })),
-  ).toStrictEqual([
+  expect(ctx.calls()).toStrictEqual([
     { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
     {
@@ -159,7 +230,7 @@ test('it replaces the stored kubeconfig and leaves an env that has its reference
 test('it reads the named host and points the server at it', async () => {
   const ctx = await setupTest();
 
-  createStubBin(ctx.stubDirectory, 'ssh', {
+  ctx.answer('ssh', {
     answers: [{ args: [], stdout: '    server: https://127.0.0.1:6443\n' }],
   });
 
@@ -167,7 +238,7 @@ test('it reads the named host and points the server at it', async () => {
 
   await writeFile(ctx.dotenv, 'K3S_KUBECONFIG=op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml\n');
 
-  const result = await runBashScript({ ...ctx, args: ['geoffcloud-2'] });
+  const result = await ctx.connect(['geoffcloud-2']);
 
   expect(result).toStrictEqual({
     exitCode: 0,
@@ -175,9 +246,7 @@ test('it reads the named host and points the server at it', async () => {
     stderr: '',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({ name: call.name, argv: call.argv })),
-  ).toStrictEqual([
+  expect(ctx.calls()).toStrictEqual([
     { name: 'ssh', argv: ['root@geoffcloud-2', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
     {
@@ -204,23 +273,21 @@ test('it reads the named host and points the server at it', async () => {
 test('it writes env with its reference when none is there', async () => {
   const ctx = await setupTest();
 
-  createStubBin(ctx.stubDirectory, 'ssh', {
+  ctx.answer('ssh', {
     answers: [{ args: [], stdout: '    server: https://127.0.0.1:6443\n' }],
   });
 
   createStubKubeconfigOp(ctx.stubDirectory, ctx);
 
-  const result = await runBashScript({ ...ctx, args: [] });
+  const result = await ctx.connect([]);
 
   expect(result).toStrictEqual({
     exitCode: 0,
     stdout: 'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes\n',
-    stderr: 'grep: .env: No such file or directory\n',
+    stderr: `grep: ${ctx.dotenv}: No such file or directory\n`,
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({ name: call.name, argv: call.argv })),
-  ).toStrictEqual([
+  expect(ctx.calls()).toStrictEqual([
     { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
     {
@@ -250,7 +317,7 @@ test('it fails with ssh exit 255 and stores nothing when the host does not answe
   const ctx = await setupTest();
 
   // OpenSSH's sshconnect.c line for a host that does not answer, ended with CR LF
-  createStubBin(ctx.stubDirectory, 'ssh', {
+  ctx.answer('ssh', {
     answers: [
       {
         args: [],
@@ -264,7 +331,7 @@ test('it fails with ssh exit 255 and stores nothing when the host does not answe
 
   await writeFile(ctx.dotenv, 'ONIDEL_API_KEY=op://cloud/onidel/credential\n');
 
-  const result = await runBashScript({ ...ctx, args: [] });
+  const result = await ctx.connect([]);
 
   expect(result).toStrictEqual({
     exitCode: 255,
@@ -272,9 +339,9 @@ test('it fails with ssh exit 255 and stores nothing when the host does not answe
     stderr: 'ssh: connect to host geoffcloud port 22: Connection timed out\r\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({ name: call.name, argv: call.argv })),
-  ).toStrictEqual([{ name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] }]);
+  expect(ctx.calls()).toStrictEqual([
+    { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
+  ]);
 
   expect(readdirSync(join(ctx.vaultDirectory, 'cloud-deploy'))).toStrictEqual([]);
 
@@ -286,7 +353,7 @@ test('it fails with ssh exit 255 and stores nothing when the host does not answe
 test('it fails with exit 1 and stores nothing when the host has no k3s kubeconfig', async () => {
   const ctx = await setupTest();
 
-  createStubBin(ctx.stubDirectory, 'ssh', {
+  ctx.answer('ssh', {
     answers: [
       {
         args: [],
@@ -300,7 +367,7 @@ test('it fails with exit 1 and stores nothing when the host has no k3s kubeconfi
 
   await writeFile(ctx.dotenv, 'ONIDEL_API_KEY=op://cloud/onidel/credential\n');
 
-  const result = await runBashScript({ ...ctx, args: [] });
+  const result = await ctx.connect([]);
 
   expect(result).toStrictEqual({
     exitCode: 1,
@@ -308,9 +375,9 @@ test('it fails with exit 1 and stores nothing when the host has no k3s kubeconfi
     stderr: 'cat: /etc/rancher/k3s/k3s.yaml: No such file or directory\n',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({ name: call.name, argv: call.argv })),
-  ).toStrictEqual([{ name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] }]);
+  expect(ctx.calls()).toStrictEqual([
+    { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
+  ]);
 
   expect(readdirSync(join(ctx.vaultDirectory, 'cloud-deploy'))).toStrictEqual([]);
 
@@ -322,7 +389,7 @@ test('it fails with exit 1 and stores nothing when the host has no k3s kubeconfi
 test('it fails with op exit 1 and leaves env when the new document is refused', async () => {
   const ctx = await setupTest();
 
-  createStubBin(ctx.stubDirectory, 'ssh', {
+  ctx.answer('ssh', {
     answers: [{ args: [], stdout: '    server: https://127.0.0.1:6443\n' }],
   });
 
@@ -330,7 +397,7 @@ test('it fails with op exit 1 and leaves env when the new document is refused', 
 
   await writeFile(ctx.dotenv, 'ONIDEL_API_KEY=op://cloud/onidel/credential\n');
 
-  const result = await runBashScript({ ...ctx, args: [] });
+  const result = await ctx.connect([]);
 
   expect(result).toStrictEqual({
     exitCode: 1,
@@ -339,9 +406,7 @@ test('it fails with op exit 1 and leaves env when the new document is refused', 
       "[ERROR] 2026/10/07 12:00:00 (429) Too Many Requests: You've reached the maximum number of this type of requests this service account is allowed to make. Please retry in 59 minutes or try other requests.\n",
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({ name: call.name, argv: call.argv })),
-  ).toStrictEqual([
+  expect(ctx.calls()).toStrictEqual([
     { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
     {
@@ -370,7 +435,7 @@ test('it fails with op exit 1 and leaves env when the new document is refused', 
 test('it fails with op exit 1 and keeps the stored kubeconfig when the edit is refused', async () => {
   const ctx = await setupTest();
 
-  createStubBin(ctx.stubDirectory, 'ssh', {
+  ctx.answer('ssh', {
     answers: [{ args: [], stdout: '    server: https://127.0.0.1:6443\n' }],
   });
 
@@ -380,7 +445,7 @@ test('it fails with op exit 1 and keeps the stored kubeconfig when the edit is r
   await writeFile(ctx.document, 'old: kubeconfig\n');
   await writeFile(ctx.dotenv, 'ONIDEL_API_KEY=op://cloud/onidel/credential\n');
 
-  const result = await runBashScript({ ...ctx, args: [] });
+  const result = await ctx.connect([]);
 
   expect(result).toStrictEqual({
     exitCode: 1,
@@ -389,9 +454,7 @@ test('it fails with op exit 1 and keeps the stored kubeconfig when the edit is r
       "[ERROR] 2026/10/07 12:00:00 (429) Too Many Requests: You've reached the maximum number of this type of requests this service account is allowed to make. Please retry in 59 minutes or try other requests.\n",
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({ name: call.name, argv: call.argv })),
-  ).toStrictEqual([
+  expect(ctx.calls()).toStrictEqual([
     { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
     {
@@ -432,17 +495,12 @@ test.skipIf(
   await writeFile(ctx.dotenv, 'ONIDEL_API_KEY=op://cloud/onidel/credential\n');
   await chmod(ctx.dotenv, 0o444);
 
-  const result = await runBashScript({
-    ...ctx,
-    args: [],
-    script: ctx.modeBound,
-    commands: [...ctx.commands, ...ctx.modeBoundCommands],
-  });
+  const result = await ctx.runModeBound();
 
   expect(result).toStrictEqual({
     exitCode: 1,
     stdout: '',
-    stderr: 'scripts/connect-k3s.sh: line 23: .env: Permission denied\n',
+    stderr: 'connect-k3s: .env: Permission denied\n',
   });
 
   expect(
@@ -489,21 +547,15 @@ test.skipIf(
   await writeFile(ctx.dotenv, 'ONIDEL_API_KEY=op://cloud/onidel/credential\n');
   await chmod(ctx.dotenv, 0o444);
 
-  const first = await runBashScript({
-    ...ctx,
-    args: [],
-    script: ctx.modeBound,
-    commands: [...ctx.commands, ...ctx.modeBoundCommands],
-  });
-
-  const firstCalls = readStubCalls(ctx.stubDirectory).length;
-
-  // the arrangement: the first run stored the kubeconfig and failed on .env
-  expect(first.stderr).toBe('scripts/connect-k3s.sh: line 23: .env: Permission denied\n');
+  await ctx.runModeBound();
 
   await chmod(ctx.dotenv, 0o644);
 
-  const result = await runBashScript({ ...ctx, args: [] });
+  ctx.answer('ssh', {
+    answers: [{ args: [], stdout: '    server: https://127.0.0.1:6443\n' }],
+  });
+
+  const result = await ctx.connect([]);
 
   expect(result).toStrictEqual({
     exitCode: 0,
@@ -511,11 +563,7 @@ test.skipIf(
     stderr: '',
   });
 
-  expect(
-    readStubCalls(ctx.stubDirectory)
-      .slice(firstCalls)
-      .map((call) => ({ name: call.name, argv: call.argv })),
-  ).toStrictEqual([
+  expect(ctx.calls()).toStrictEqual([
     { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
     {
@@ -542,4 +590,15 @@ test.skipIf(
   expect(dotenv).toBe(
     'ONIDEL_API_KEY=op://cloud/onidel/credential\n\n# k3s API over the tailnet (#6)\nK3S_KUBECONFIG=op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml\n',
   );
+});
+
+test('it fails with exit 1 and calls nothing when the constants hold no api port', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(ctx.constants, '{"k3s":{}}\n');
+
+  const result = await ctx.connect([]);
+
+  expect(result).toStrictEqual({ exitCode: 1, stdout: '', stderr: '' });
+  expect(ctx.calls()).toStrictEqual([]);
 });

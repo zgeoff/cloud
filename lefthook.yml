@@ -83,11 +83,11 @@ pre-push:
     - name: lint:nix
       skip:
         - run: files=$(bun run --silent files:branch --glob '**/*.nix') && test -z "$files"
-      run: bash scripts/lint.sh nix
+      run: bun scripts/lint.ts nix
     - name: lint:py
       skip:
         - run: files=$(bun run --silent files:branch --glob '**/*.py') && test -z "$files"
-      run: bash scripts/lint.sh py
+      run: bun scripts/lint.ts py
     - name: pulumi pins
       run: bun run check:pulumi-pins
     - name: topology
@@ -113,4 +113,4 @@ pre-push:
         - run:
             files=$(bun run --silent files:branch --include-deleted --glob 'provider/**' --glob
             'sdk/**') && test -z "$files"
-      run: bash scripts/check-sdk.sh
+      run: bun scripts/check-sdk.ts

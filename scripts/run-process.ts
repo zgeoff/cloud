@@ -1,6 +1,9 @@
 // It imports nothing outside Bun: the agent image's git archive runs scripts from a clone without
 // node_modules.
 
+import { buildMissingProgramResult } from './build-missing-program-result.ts';
+import { getExitCode } from './get-exit-code.ts';
+
 export interface RunOptions {
   // the whole of the child's stdin; without it, the child reads /dev/null
   readonly stdin?: Buffer;
@@ -40,12 +43,7 @@ export async function runProcess(
   const spawned = trySpawn(argv, options, ownGroup);
 
   if (spawned instanceof Error) {
-    return {
-      exitCode: 127,
-      stdout: Buffer.alloc(0),
-      stderr: Buffer.from(`${argv[0] ?? ''}: ${spawned.message}\n`),
-      timedOut: false,
-    };
+    return buildMissingProgramResult(argv, spawned);
   }
 
   const stops = subscribeToStops({ spawned, ownGroup }, options);
@@ -195,28 +193,4 @@ async function readPipe(pipe: ReadableStream<Uint8Array>, release: AbortSignal) 
   }
 
   return Buffer.concat(chunks);
-}
-
-const signalNumbers: Readonly<Record<string, number>> = {
-  SIGHUP: 1,
-  SIGINT: 2,
-  SIGQUIT: 3,
-  SIGKILL: 9,
-  SIGPIPE: 13,
-  SIGTERM: 15,
-};
-
-function getExitCode(
-  spawned: Readonly<{ exitCode: number | null; signalCode: NodeJS.Signals | number | null }>,
-) {
-  if (spawned.exitCode !== null) {
-    return spawned.exitCode;
-  }
-
-  // Bun gives a signal with no name, such as a real-time one, as its number
-  if (typeof spawned.signalCode === 'number') {
-    return 128 + spawned.signalCode;
-  }
-
-  return 128 + (signalNumbers[spawned.signalCode ?? ''] ?? 0);
 }

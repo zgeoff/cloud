@@ -46,16 +46,16 @@ bun run ops:switch-host
 bun run ops:cancel-prod-lock -- --dry-run --yes
 ```
 
-Preview any [operator command](./scripts/ops.sh) with `--dry-run`.
+Preview any [operator command](./scripts/ops.ts) with `--dry-run`.
 
 ## Features
 
 - **[Every change is a PR](./docs/architecture/overview.md#deployments-and-health):** one Pulumi
   program declares the cloud and the cluster, and one NixOS flake declares the host.
-- **[Private by default](./docs/architecture/network/traffic.md#public-https):** a public route
-  needs a reason and a line in the [exposure registry](./docs/reference/exposure.md).
-- **[Production drift checks](./docs/runbooks/prod-apply.md#resolve-production-drift):** the release
-  job fails on drift Pulumi detects before or after an apply.
+- **[Private by default](./docs/architecture/network/traffic.md#public-https):** give each public
+  route a reason and a line in the [exposure registry](./docs/reference/exposure.md).
+- **[Production drift checks](./docs/runbooks/prod-apply.md#resolve-production-drift):** a timer on
+  the host reports drift, except on Onidel and Kubernetes resources.
 - **[Build before switching](./docs/architecture/deployment/host-switches.md#the-active-system):**
   the host activates a system only after it builds.
 - **[An Onidel provider](./provider/README.md):** nobody else had written one, so this repo has a

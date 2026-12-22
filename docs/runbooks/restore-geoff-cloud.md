@@ -228,7 +228,7 @@ covers.
    `AssertPathExists` with a runtime drop-in for one start attempt. Remove the drop-in and reload
    systemd when the attempt ends. Expect `k3s kubectl get nodes` to show Ready. If the start fails,
    check what k3s wrote before trying again.
-2. Verify the fresh cluster before running `bash scripts/connect-k3s.sh`. If you publish the wrong
+2. Verify the fresh cluster before running `bun scripts/connect-k3s.ts`. If you publish the wrong
    kubeconfig, you can apply changes to another cluster. Check that the resulting `k3s-kubeconfig`
    document in `cloud-deploy` reaches the fresh cluster, because applies use the kubeconfig. Keep
    the Pulumi cluster mode `managed`.

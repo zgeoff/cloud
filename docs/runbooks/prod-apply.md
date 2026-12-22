@@ -22,9 +22,10 @@ before moving `deployed/prod`. See
 
    Expect a refreshed plan for the branch against production.
 
-2. A replacement or deletion can interrupt service or remove data, and the release applies it with
-   no hold. Check each one and resolve every unexpected operation before merging. If the plan
-   changes the Tailscale policy, have the owner review the full diff because Pulumi replaces the
+2. A replacement or deletion can interrupt service or remove data, and the release does not hold one
+   for review. Replacing the protected VM fails the apply. Check each replacement and deletion, and
+   resolve every unexpected operation before merging. If the plan changes the Tailscale policy, the
+   release holds the apply, so have the owner review the full diff, because Pulumi replaces the
    whole policy. Expect a plan that matches the intended change.
 3. After the merge, [read the push run](#read-a-run). Expect a release outcome for a revision that
    includes your change.
@@ -223,7 +224,7 @@ before moving `deployed/prod`. See
    Expect all installer references to resolve.
 
 2. Get vault access and root SSH, and check that the host secrets mount is in place. From the
-   checkout, run `bash scripts/install-drift-check-credentials.sh`. Expect the installer to report a
+   checkout, run `bun scripts/install-drift-check-credentials.ts`. Expect the installer to report a
    root-only file.
 3. If the timer is missing, [switch the host](./host-switches.md#prepare-and-switch) from `main`.
    Expect the timer to appear in `systemctl list-timers drift-check.timer` on the host. Run the host
@@ -296,7 +297,7 @@ after you lose the environment or the Tailscale credential.
    the file. Run
    `bun run ops:host -- 'test -r /var/lib/tank-cloud/host-secrets/drift-check/credentials && echo present' < /dev/null`,
    and expect `present`. When the command prints nothing, install the file with
-   `bash scripts/install-drift-check-credentials.sh`. Until both checks pass, a failed activation
+   `bun scripts/install-drift-check-credentials.ts`. Until both checks pass, a failed activation
    sends no alert from the host, and the unattended switch still goes ahead.
 5. In `host-switch`, set the `DEPLOY_TAG_APP_CLIENT_ID`, `DEPLOY_TAG_APP_PRIVATE_KEY` and
    `DISCORD_WEBHOOK_URL` secrets. The first two are those of `release`, which move `deployed/host`.
@@ -346,7 +347,7 @@ after you lose the environment or the Tailscale credential.
 ## Find an operator command
 
 Use the `ops:` scripts in [package.json](../../package.json). Put `--dry-run` immediately after `--`
-to see the command and its preflight. See [the operator script](../../scripts/ops.sh). Pass host
+to see the command and its preflight. See [the operator script](../../scripts/ops.ts). Pass host
 secrets on standard input because Tailscale SSH logs the remote command line. See the prerequisites
 for [host switches and branch checks](./host-switches.md#prepare-and-switch) and
 [nixie verification](./nixie.md#check-a-deploy).

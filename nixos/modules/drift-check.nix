@@ -2,7 +2,7 @@
 # refresh of prod on the host, so the Pulumi passphrase and the state's read token never reach a
 # GitHub runner. scripts/run-host-drift-check.sh runs it, with the repo's check and alert scripts
 # beside it. The service reads its credentials file through systemd's credentials and starts only
-# once that file exists, so a switch before scripts/install-drift-check-credentials.sh installs
+# once that file exists, so a switch before scripts/install-drift-check-credentials.ts installs
 # it skips the check instead of failing it.
 #
 # The check holds the prod lock, which the `release` job also takes, so neither uses the state while the
@@ -65,7 +65,7 @@ in
       type = lib.types.str;
       example = "/var/lib/tank-cloud/host-secrets/drift-check/credentials";
       description = ''
-        The root-only file of KEY=VALUE lines that scripts/install-drift-check-credentials.sh
+        The root-only file of KEY=VALUE lines that scripts/install-drift-check-credentials.ts
         writes. systemd copies it into the service's credentials at each start.
       '';
     };

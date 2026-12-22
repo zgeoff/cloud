@@ -68,7 +68,7 @@ in
   # textfile metrics
   services.host-cgroup-cpu.enable = true;
   # the daily drift check of prod (docs/runbooks/prod-apply.md). Its credentials file sits on
-  # host-secrets, installed by scripts/install-drift-check-credentials.sh; until it exists, the
+  # host-secrets, installed by scripts/install-drift-check-credentials.ts; until it exists, the
   # unit is skipped.
   services.drift-check = {
     enable = true;
