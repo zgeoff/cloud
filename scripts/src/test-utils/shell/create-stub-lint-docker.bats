@@ -33,17 +33,17 @@ setup_test() {
   setup_test "$tree"
 
   run -0 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" STUB_FAILING_TOOLS='ruff' \
-    docker run --rm example/image nix shell nixpkgs#shfmt -c shfmt -d a.sh
+    docker run --rm example/image nix shell nixpkgs#nixfmt -c nixfmt --check a.nix
 
   refute_output
   refute_stderr
-  diff - "$tree/calls" <<< '["docker","run","--rm","example/image","nix","shell","nixpkgs#shfmt","-c","shfmt","-d","a.sh"]'
+  diff - "$tree/calls" <<< '["docker","run","--rm","example/image","nix","shell","nixpkgs#nixfmt","-c","nixfmt","--check","a.nix"]'
 }
 
 @test "it fails a named tool with its findings and exit 1" {
   setup_test "$tree"
 
-  run -1 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" STUB_FAILING_TOOLS='shfmt deadnix' \
+  run -1 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" STUB_FAILING_TOOLS='ruff deadnix' \
     docker run --rm example/image nix shell nixpkgs#deadnix -c deadnix --fail a.nix
 
   assert_output 'deadnix: findings'
@@ -54,7 +54,7 @@ setup_test() {
 @test "it answers each tool lint sh runs" {
   setup_test "$tree"
 
-  for tool in shellcheck shfmt nixfmt deadnix ruff actionlint; do
+  for tool in nixfmt deadnix ruff; do
     run -1 --separate-stderr env -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" STUB_LOG="$tree/calls" STUB_FAILING_TOOLS="$tool" \
       docker run --rm example/image nix shell "nixpkgs#$tool" -c "$tool"
     assert_output "$tool: findings"

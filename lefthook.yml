@@ -57,8 +57,6 @@ pre-push:
   exclude_tags:
     - chex-format:check
     - chex-lint
-    - chex-shell
-    - chex-workflows
     - chex-typecheck
     - chex-test
   jobs:
@@ -76,18 +74,12 @@ pre-push:
       files: bun run --silent files:branch
       glob: '*.{js,mjs,cjs,ts,mts,cts}'
       run: bun x oxlint --no-error-on-unmatched-pattern {files}
-    # the four linters run their pinned tools in the Nix image, so they need Docker; each lints the
+    # the two linters run their pinned tools in the Nix image, so they need Docker; each lints the
     # whole tree, and runs only for a branch that changes a file of its kind
     #
     # A job whose run takes no {files} skips when no pushed commit's file matches its glob, even
     # with a files command, and after a rebase the pushed commits are main's. So each whole-tree
     # job skips on the branch's own files instead, and runs when that listing fails.
-    - name: lint:sh
-      skip:
-        - run:
-            files=$(bun run --silent files:branch --glob '**/*.sh' --glob 'images/agent/sbin/**'
-            --glob '.editorconfig') && test -z "$files"
-      run: bash scripts/lint.sh sh
     - name: lint:nix
       skip:
         - run: files=$(bun run --silent files:branch --glob '**/*.nix') && test -z "$files"
@@ -96,11 +88,6 @@ pre-push:
       skip:
         - run: files=$(bun run --silent files:branch --glob '**/*.py') && test -z "$files"
       run: bash scripts/lint.sh py
-    - name: lint:actions
-      skip:
-        - run:
-            files=$(bun run --silent files:branch --glob '.github/workflows/**') && test -z "$files"
-      run: bash scripts/lint.sh actions
     - name: pulumi pins
       run: bun run check:pulumi-pins
     - name: topology

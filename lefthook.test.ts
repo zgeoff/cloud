@@ -14,7 +14,7 @@ import { createGitOrigin, readGitEnv } from '@zgeoff/testing/git';
 import { $ } from 'bun';
 import { z } from 'zod';
 
-test('it runs lint:sh and test:scripts before a force-push of a shell change rebased onto a moved main', async () => {
+test('it runs test:scripts before a force-push of a shell change rebased onto a moved main', async () => {
   const ctx = await setupTest();
 
   await $`git switch --quiet -c feature`.env(ctx.env).cwd(ctx.repo).quiet();
@@ -38,11 +38,11 @@ test('it runs lint:sh and test:scripts before a force-push of a shell change reb
   await $`${ctx.lefthook} run pre-push`.env(ctx.env).cwd(ctx.repo).quiet();
 
   expect(readFileSync(ctx.ranLog, 'utf8')).toBe(
-    'format:check\nlint:sh\ncheck:pulumi-pins\ncheck:topology\ntypecheck\ntest:scripts\n',
+    'format:check\ncheck:pulumi-pins\ncheck:topology\ntypecheck\ntest:scripts\n',
   );
 });
 
-test('it skips the shell jobs before a force-push of a rebased branch whose moved main changed a shell file', async () => {
+test('it skips test:scripts before a force-push of a rebased branch whose moved main changed a shell file', async () => {
   const ctx = await setupTest();
 
   await $`git switch --quiet -c feature`.env(ctx.env).cwd(ctx.repo).quiet();
@@ -133,14 +133,7 @@ test('it leaves out each baseline job that one of its own pre-push jobs replaces
 
   expect({ exitCode: result.exitCode, excluded }).toStrictEqual({
     exitCode: 0,
-    excluded: [
-      'chex-format:check',
-      'chex-lint',
-      'chex-shell',
-      'chex-workflows',
-      'chex-typecheck',
-      'chex-test',
-    ],
+    excluded: ['chex-format:check', 'chex-lint', 'chex-typecheck', 'chex-test'],
   });
 });
 
