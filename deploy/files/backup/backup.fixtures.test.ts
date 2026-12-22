@@ -30,7 +30,7 @@ async function setupTest() {
     'backupImage',
   );
 
-  const image = process.env['BACKUP_IMAGE'] || pinned;
+  const image = process.env['BACKUP_IMAGE'] ?? pinned;
 
   await mkdir(join(tree, 'seed'));
   await runChecked(['chmod', '-R', 'a+rwX', join(tree, 'seed')]);

@@ -347,7 +347,11 @@ test('it keeps the newest sets key snapshot alone and every data snapshot', asyn
     [['/keys.db'], ['set-2', 'kind-forget', 'publish-2']],
   ]);
 
-  expect(data.map((snapshot) => snapshot.tags[0]).toSorted()).toStrictEqual(['set-1', 'set-2']);
+  expect(data.flatMap((snapshot) => snapshot.tags.slice(0, 1)).toSorted()).toStrictEqual([
+    'set-1',
+    'set-2',
+  ]);
+
   expect([receipt.status, receipt.removedKeySnapshotIDs?.length]).toStrictEqual(['published', 1]);
 });
 

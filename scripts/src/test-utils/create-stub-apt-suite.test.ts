@@ -9,7 +9,7 @@ import { runChecked } from './run-checked.ts';
 
 // A host without dpkg-deb skips these cases, so a branch can push from it; CI sets CI and has
 // dpkg-deb, so there a missing one fails each case.
-const skipsWithoutDpkg = Bun.which('dpkg-deb') === null && !process.env['CI'];
+const skipsWithoutDpkg = Bun.which('dpkg-deb') === null && process.env['CI'] === undefined;
 
 function setupTest() {
   const temp = createTempDir('create-stub-apt-suite-');

@@ -399,7 +399,9 @@ test('it exits 1 and names each missing variable', async () => {
 test("it carries git, and noslop and Codex at the agent image's pins", async () => {
   const ctx = setupTest();
 
-  const packageFile = await Bun.file(join(ctx.repo, 'images/agent/noslop/package.json')).json();
+  const packageFile: unknown = await Bun.file(
+    join(ctx.repo, 'images/agent/noslop/package.json'),
+  ).json();
 
   const manifest = z
     .object({ dependencies: z.object({ '@noslop/cli': z.string() }) })
