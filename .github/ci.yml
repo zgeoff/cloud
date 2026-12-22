@@ -82,6 +82,7 @@ slow-tests:
       - scripts/probe-file.ts
       - scripts/probe-filled.ts
       - scripts/run-attached-or-exit.ts
+      - scripts/run-concurrently.ts
       - scripts/with-held-signals.ts
       - scripts/held-signal-error.ts
       - scripts/nix-image.sh
