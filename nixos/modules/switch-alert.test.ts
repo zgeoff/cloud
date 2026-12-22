@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { readStubCalls } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubWebhookCurl } from '../../scripts/src/test-utils/create-stub-webhook-curl.ts';
 import { runBashScript } from '../../scripts/src/test-utils/run-bash-script.ts';
@@ -35,14 +36,21 @@ test('it posts that the activation failed with the last commit the host recorded
 
   await writeFile(ctx.switches, 'aaaa /nix/store/old\nbbbb /nix/store/new\n');
 
-  const curl = createStubWebhookCurl(ctx.stubDirectory);
+  createStubWebhookCurl(ctx.stubDirectory);
 
   const result = await runBashScript(ctx);
 
   expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 
-  expect(curl.readCalls().map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
+  expect(
+    readStubCalls(ctx.stubDirectory).map((call) => ({
+      name: call.name,
+      argv: call.argv,
+      stdin: call.stdin,
+    })),
+  ).toStrictEqual([
     {
+      name: 'webhook-curl',
       argv: [
         '-fsS',
         '--config',
@@ -69,19 +77,22 @@ test('it posts with no commit when the host recorded none', async () => {
     '# alerts\nALERT_WEBHOOK_URL=https://discord.example/api/webhooks/1/secret\n',
   );
 
-  const curl = createStubWebhookCurl(ctx.stubDirectory);
+  createStubWebhookCurl(ctx.stubDirectory);
 
   const result = await runBashScript(ctx);
 
   expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 
-  expect(curl.readCalls().map((call) => call.stdin)).toStrictEqual([
+  expect(readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.stdin])).toStrictEqual([
     [
-      '{',
-      '  "content": "The host switch\'s activation failed on geoffcloud (last commit recorded: none). Read journalctl -u switch-geoffcloud -b, then follow docs/runbooks/host-switches.md#recover-a-failed-switch."',
-      '}',
-      '',
-    ].join('\n'),
+      'webhook-curl',
+      [
+        '{',
+        '  "content": "The host switch\'s activation failed on geoffcloud (last commit recorded: none). Read journalctl -u switch-geoffcloud -b, then follow docs/runbooks/host-switches.md#recover-a-failed-switch."',
+        '}',
+        '',
+      ].join('\n'),
+    ],
   ]);
 });
 
@@ -108,7 +119,7 @@ test('it fails before curl runs when the credentials hold no webhook', async () 
 
   await ctx.credential('# no webhook\n');
 
-  const curl = createStubWebhookCurl(ctx.stubDirectory);
+  createStubWebhookCurl(ctx.stubDirectory);
 
   const result = await runBashScript(ctx);
 
@@ -118,5 +129,5 @@ test('it fails before curl runs when the credentials hold no webhook', async () 
     stderr: 'switch-alert: the credentials file holds no ALERT_WEBHOOK_URL\n',
   });
 
-  expect(curl.readCalls()).toStrictEqual([]);
+  expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
 });

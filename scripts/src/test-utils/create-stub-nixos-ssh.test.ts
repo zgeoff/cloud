@@ -70,12 +70,39 @@ test('it refuses a command the test named no answer for', async () => {
   });
 });
 
-test('it moves the tag as an activation arrives, and on no other call', async () => {
+test('it leaves the tag alone on a call that is no activation', async () => {
   const ctx = setupTest();
   const repository = join(ctx.tempDirectory, 'repository');
   const gitEnv = readGitEnv(join(ctx.tempDirectory, 'home'));
 
   await runGit(ctx.tempDirectory, gitEnv, ['init', '-q', '-b', 'main', repository]);
+  await runGit(repository, gitEnv, ['config', 'maintenance.auto', 'false']);
+
+  const commit = await createGitCommit(repository, gitEnv, {});
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    answers: { access: {} },
+    tagMovedAtActivation: { repository: join(repository, '.git'), commit },
+  });
+
+  await writeFile(ctx.script, 'ssh -o BatchMode=yes root@geoffcloud true\n');
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+
+  const tags = await runGit(repository, gitEnv, ['tag', '--list']);
+
+  expect(tags).toBe('');
+});
+
+test('it moves the tag as an activation arrives', async () => {
+  const ctx = setupTest();
+  const repository = join(ctx.tempDirectory, 'repository');
+  const gitEnv = readGitEnv(join(ctx.tempDirectory, 'home'));
+
+  await runGit(ctx.tempDirectory, gitEnv, ['init', '-q', '-b', 'main', repository]);
+  await runGit(repository, gitEnv, ['config', 'maintenance.auto', 'false']);
 
   const commit = await createGitCommit(repository, gitEnv, {});
 
