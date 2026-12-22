@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { toShellArg } from '../../to-shell-arg.ts';
 import { createStubChecksDocker } from './create-stub-checks-docker.ts';
 import { runBashScript } from './run-bash-script.ts';
 
@@ -46,7 +47,7 @@ test('it prints a derivation for each check and copies the source mount', async 
 
   await writeFile(
     ctx.script,
-    `docker run -v '${source}:/src:ro' x path-info --derivation 'path:/src?dir=nixos#checks.x86_64-linux.one'\n`,
+    `docker run -v ${toShellArg(`${source}:/src:ro`)} x path-info --derivation 'path:/src?dir=nixos#checks.x86_64-linux.one'\n`,
   );
 
   const result = await runBashScript(ctx);
@@ -88,7 +89,7 @@ test('it refuses to copy a path whose reference the cache lacks', async () => {
 
   await writeFile(
     ctx.script,
-    `echo /nix/store/aaaa-one | docker run -v '${cache}:/cache' x copy --no-recursive --stdin --to 'file:///cache?compression=zstd'\n`,
+    `echo /nix/store/aaaa-one | docker run -v ${toShellArg(`${cache}:/cache`)} x copy --no-recursive --stdin --to 'file:///cache?compression=zstd'\n`,
   );
 
   const result = await runBashScript(ctx);

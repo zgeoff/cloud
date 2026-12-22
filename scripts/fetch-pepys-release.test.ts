@@ -47,22 +47,6 @@ async function setupTest() {
     sums,
     pins: join(repo, 'images', 'pepys', 'versions.env'),
     hash: new Bun.CryptoHasher('sha256').update('host binary for tests\n').digest('hex'),
-
-    // the one call the script makes, whose download folder changes on each run
-    download: [
-      'gh',
-      'release',
-      'download',
-      'v0.4.0',
-      '-R',
-      'zgeoff/pepys',
-      '-p',
-      'pepys-host-linux-x64',
-      '-p',
-      'SHA256SUMS',
-      '-D',
-      expect.toStartWith(join(temp.path, 'tmp', 'tmp.')),
-    ],
   };
 }
 
@@ -82,7 +66,22 @@ test('it installs the host binary read only and executable when both checks matc
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([ctx.download]);
+  ).toStrictEqual([
+    [
+      'gh',
+      'release',
+      'download',
+      'v0.4.0',
+      '-R',
+      'zgeoff/pepys',
+      '-p',
+      'pepys-host-linux-x64',
+      '-p',
+      'SHA256SUMS',
+      '-D',
+      expect.toStartWith(join(ctx.tempDirectory, 'tmp', 'tmp.')),
+    ],
+  ]);
 
   const binaryText = await Bun.file(join(ctx.context, 'pepys-host')).text();
 
@@ -114,7 +113,22 @@ test('it stops with no binary when the release sums differ', async () => {
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([ctx.download]);
+  ).toStrictEqual([
+    [
+      'gh',
+      'release',
+      'download',
+      'v0.4.0',
+      '-R',
+      'zgeoff/pepys',
+      '-p',
+      'pepys-host-linux-x64',
+      '-p',
+      'SHA256SUMS',
+      '-D',
+      expect.toStartWith(join(ctx.tempDirectory, 'tmp', 'tmp.')),
+    ],
+  ]);
 
   expect(lstatSync(join(ctx.context, 'pepys-host'), { throwIfNoEntry: false })).toBeUndefined();
 });
@@ -139,7 +153,22 @@ test('it stops with no binary when the pin differs', async () => {
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([ctx.download]);
+  ).toStrictEqual([
+    [
+      'gh',
+      'release',
+      'download',
+      'v0.4.0',
+      '-R',
+      'zgeoff/pepys',
+      '-p',
+      'pepys-host-linux-x64',
+      '-p',
+      'SHA256SUMS',
+      '-D',
+      expect.toStartWith(join(ctx.tempDirectory, 'tmp', 'tmp.')),
+    ],
+  ]);
 
   expect(lstatSync(join(ctx.context, 'pepys-host'), { throwIfNoEntry: false })).toBeUndefined();
 });

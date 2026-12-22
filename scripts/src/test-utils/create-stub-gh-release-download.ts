@@ -42,6 +42,7 @@ export function createStubGhReleaseDownload(
       '  echo "unexpected: $*" >&2',
       '  exit 97',
       'fi',
+      'set -e',
       `dir="\${${expected.length + 1}}"`,
       ...copies,
       '',

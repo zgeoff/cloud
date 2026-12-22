@@ -66,10 +66,6 @@ async function setupTest() {
     checksums: join(served, 'pulumi-1.2.3-checksums.txt'),
     runnerTemp,
     githubPath,
-    calls: [
-      ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz'],
-      ['curl', '-fsSL', 'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt'],
-    ],
   };
 }
 
@@ -106,7 +102,10 @@ test('it installs the pinned release and adds it to the path', async () => {
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual(ctx.calls);
+  ).toStrictEqual([
+    ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz'],
+    ['curl', '-fsSL', 'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt'],
+  ]);
 
   const installed = await Bun.file(join(ctx.runnerTemp, 'pulumi', 'pulumi')).bytes();
   const built = await Bun.file(ctx.cli).bytes();
@@ -142,7 +141,10 @@ test('it installs no plugin when infra pins no kubernetes provider', async () =>
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual(ctx.calls);
+  ).toStrictEqual([
+    ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz'],
+    ['curl', '-fsSL', 'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt'],
+  ]);
 });
 
 test('it refuses a tarball whose checksum does not match', async () => {
@@ -167,7 +169,10 @@ test('it refuses a tarball whose checksum does not match', async () => {
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual(ctx.calls);
+  ).toStrictEqual([
+    ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz'],
+    ['curl', '-fsSL', 'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt'],
+  ]);
 
   expect(existsSync(join(ctx.runnerTemp, 'pulumi'))).toBeFalse();
   expect(existsSync(ctx.githubPath)).toBeFalse();
@@ -195,7 +200,10 @@ test('it fails when the checksum file lacks the tarball', async () => {
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual(ctx.calls);
+  ).toStrictEqual([
+    ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz'],
+    ['curl', '-fsSL', 'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt'],
+  ]);
 
   expect(existsSync(join(ctx.runnerTemp, 'pulumi'))).toBeFalse();
   expect(existsSync(ctx.githubPath)).toBeFalse();
