@@ -1,8 +1,10 @@
+import { Database } from 'bun:sqlite';
 import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { systemClock } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { buildGitHubClient } from './build-github-client.ts';
 import { buildImpdClient } from './build-impd-client.ts';
@@ -31,6 +33,7 @@ async function setupTest<Impd extends { readonly url: string; readonly token: st
 
   const pendingBoots = new Set<Promise<void>>();
 
+  const logs: string[] = [];
   const clock = createFakeClock({ startMs: Date.parse('2026-10-15T09:00:00Z') });
 
   const deps: PreviewDeps = {
@@ -61,10 +64,20 @@ async function setupTest<Impd extends { readonly url: string; readonly token: st
     withSlotLock: makeSlotLock(),
     now: clock.now,
     sleep: clock.sleep,
-    log: () => {},
+    log: (line) => {
+      logs.push(line);
+    },
   };
 
-  return { handler: makeLinkHandler(deps), store, impd, pendingBoots, clock };
+  return {
+    handler: makeLinkHandler(deps),
+    store,
+    databasePath: join(directory, 'previews.sqlite'),
+    impd,
+    logs,
+    pendingBoots,
+    clock,
+  };
 }
 
 test('it sleeps the running preview when a second one opens with one slot', async () => {
@@ -769,4 +782,42 @@ test('it answers 404 for a path that names no pull request', async () => {
   const response = await ctx.handler(new Request('http://geoffcloud:8417/acme'));
 
   expect(response.status).toBe(404);
+});
+
+test('it logs a boot whose end it cannot write, and keeps serving', async () => {
+  const impd = startPreviewImpd();
+
+  const ctx = await setupTest(impd);
+
+  ctx.store.upsertHead({
+    repo: 'acme/greenhouse',
+    number: 17,
+    imp: 'pv-0a1b2c3d-17',
+    headSHA: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  });
+
+  // a second connection adds a trigger that refuses every write of a settled phase, as a full disk
+  // would
+  const database = new Database(ctx.databasePath);
+
+  database.run(
+    "CREATE TRIGGER refuse_settled BEFORE UPDATE ON previews WHEN NEW.phase <> 'booting' BEGIN SELECT RAISE(FAIL, 'database or disk is full'); END",
+  );
+
+  database.close();
+
+  await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/17'));
+
+  await waitFor(() => {
+    expect(ctx.logs).toContain(
+      "acme/greenhouse#17: the boot's end was not recorded: database or disk is full",
+    );
+  });
+
+  const response = await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/17'));
+
+  expect({ status: response.status, pending: ctx.pendingBoots.size }).toStrictEqual({
+    status: 202,
+    pending: 0,
+  });
 });

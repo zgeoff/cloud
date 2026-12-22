@@ -1,3 +1,4 @@
+import { toSettledResult } from '@zgeoff/std';
 import { applySlotEvictions } from './apply-slot-evictions.ts';
 import type { Preview, PreviewKey } from './create-preview-store.ts';
 import { parsePreviewContract } from './parse-preview-contract.ts';
@@ -179,12 +180,23 @@ function startPreviewBoot(deps: PreviewDeps, preview: Preview): void {
   const boot = runPreviewBoot(deps, { ...preview, phase: 'booting' });
 
   deps.pendingBoots.add(boot);
-  void removeSettledBoot(deps.pendingBoots, boot);
+  void removeSettledBoot(deps, preview, boot);
 }
 
-async function removeSettledBoot(pending: Set<Promise<void>>, boot: Promise<void>): Promise<void> {
-  // a boot never rejects: it records its own failure
-  await boot;
+// a boot records its own failure, so it rejects only when that record fails, as on a full disk; the
+// next start of the service marks its preview failed
+async function removeSettledBoot(
+  deps: PreviewDeps,
+  preview: Preview,
+  boot: Promise<void>,
+): Promise<void> {
+  const settled = await toSettledResult(boot);
 
-  pending.delete(boot);
+  deps.pendingBoots.delete(boot);
+
+  if (settled.status === 'rejected') {
+    const cause = settled.reason instanceof Error ? settled.reason.message : String(settled.reason);
+
+    deps.log(`${preview.repo}#${preview.number}: the boot's end was not recorded: ${cause}`);
+  }
 }
