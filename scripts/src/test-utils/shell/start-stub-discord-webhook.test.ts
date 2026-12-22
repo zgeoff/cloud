@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { runBashScript } from '../run-bash-script.ts';
 
 // Starts the stand-in, which runs until the test ends. Its output goes to a file, because it would
 // hold the start script's pipes open. python3 is the system's: a version manager's shim needs the

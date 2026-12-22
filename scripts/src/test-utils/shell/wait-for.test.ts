@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { runBashScript } from '../run-bash-script.ts';
 
 // The clock prints the second in <temp>/now. The pause records its argument, then moves the clock on
 // by one second, so a deadline costs no real time.
