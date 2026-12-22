@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { readGitEnv, runGit } from '@zgeoff/testing/git';
 import { createSwitchCommit } from './src/test-utils/create-switch-commit.ts';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 async function setupTest() {
   const temp = createTempDir('check-switch-sources-');

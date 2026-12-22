@@ -2,10 +2,9 @@ import { expect, test } from 'bun:test';
 import { readdirSync } from 'node:fs';
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubChecksDocker } from './src/test-utils/create-stub-checks-docker.ts';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 import { writeFileModesScript } from './src/test-utils/write-file-modes-script.ts';
 
 // The repository the git stand-in stands for starts empty, with nothing for ls-files to list. No

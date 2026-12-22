@@ -2,10 +2,9 @@ import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { updateEnv } from '@zgeoff/testing';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubLoopbackSsh } from './create-stub-loopback-ssh.ts';
-import { runBashScript } from './run-bash-script.ts';
 
 async function setupTest() {
   const temp = createTempDir('create-stub-loopback-ssh-');

@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { readGitEnv, runGit } from '@zgeoff/testing/git';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 // A clone of a bare origin with three commits and deployed/host on the first.
 async function setupTest() {

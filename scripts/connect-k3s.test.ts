@@ -2,10 +2,9 @@ import { expect, test } from 'bun:test';
 import { readdirSync } from 'node:fs';
 import { chmod, copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubKubeconfigOp } from './src/test-utils/create-stub-kubeconfig-op.ts';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 import { writeFileModesScript } from './src/test-utils/write-file-modes-script.ts';
 
 // runs connect-k3s.sh from a copy beside the shared constants it reads, with the temp folder, whose

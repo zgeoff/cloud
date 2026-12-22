@@ -1,10 +1,9 @@
 import { expect, test } from 'bun:test';
 import { chmod, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubBashSsh } from './create-stub-bash-ssh.ts';
-import { runBashScript } from './run-bash-script.ts';
 
 async function setupTest() {
   const temp = createTempDir('create-stub-bash-ssh-');

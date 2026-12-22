@@ -2,10 +2,9 @@ import { expect, test } from 'bun:test';
 import { lstatSync, readdirSync } from 'node:fs';
 import { chmod, copyFile, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { basename, join, relative } from 'node:path';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubGhReleaseDownload } from './src/test-utils/create-stub-gh-release-download.ts';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 import { toShellArg } from './to-shell-arg.ts';
 
 // The bun stand-in runs -e and the route check on the real bun, and fakes the compile script. The

@@ -1,12 +1,11 @@
 import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { readStubCalls } from '@zgeoff/testing/bin';
+import { readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { readGitEnv, runGit } from '@zgeoff/testing/git';
 import { createStubRacingGit } from './create-stub-racing-git.ts';
 import { createSwitchCommit } from './create-switch-commit.ts';
-import { runBashScript } from './run-bash-script.ts';
 
 async function setupTest() {
   const temp = createTempDir('create-stub-racing-git-');

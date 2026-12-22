@@ -1,10 +1,9 @@
 import { expect, test } from 'bun:test';
 import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { readGitEnv, runGit } from '@zgeoff/testing/git';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 // Each tool exits 1 on findings, checked on 2026-10-14 through `docker run` with nixpkgs' nixfmt
 // 1.5.0, deadnix 1.3.2 and ruff 0.15.14. The script lints a copy of itself, never the real repo.

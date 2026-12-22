@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { toShellArg } from '../../to-shell-arg.ts';
 import { createStubChecksDocker } from './create-stub-checks-docker.ts';
-import { runBashScript } from './run-bash-script.ts';
 
 function setupTest() {
   const temp = createTempDir('create-stub-checks-docker-');

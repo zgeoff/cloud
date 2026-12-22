@@ -1,9 +1,8 @@
 import { expect, test } from 'bun:test';
 import { mkdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { runBashScript } from '../../../scripts/src/test-utils/run-bash-script.ts';
 
 // lays out a fake /opt/bun with Bun 1.4.2 and 1.4.3, the default linked to 1.4.3, and bun and
 // bunx linked to the shim, as /usr/local/bin/bun and bunx are in the image

@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubWebhookCurl } from './create-stub-webhook-curl.ts';
-import { runBashScript } from './run-bash-script.ts';
 
 async function setupTest() {
   const temp = createTempDir('create-stub-webhook-curl-');

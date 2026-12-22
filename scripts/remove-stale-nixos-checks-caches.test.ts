@@ -1,9 +1,8 @@
 import { expect, test } from 'bun:test';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 // The gh answers follow `gh cache list --help`, `gh cache delete --help` (gh 2.102.0, 2026-10-28)
 // and `gh help exit-codes` (2026-10-12): the list prints what --jq does, and a failure exits 1.

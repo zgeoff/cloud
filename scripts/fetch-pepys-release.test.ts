@@ -2,10 +2,9 @@ import { expect, test } from 'bun:test';
 import { lstatSync, readdirSync, statSync } from 'node:fs';
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { readStubCalls } from '@zgeoff/testing/bin';
+import { readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubGhReleaseDownload } from './src/test-utils/create-stub-gh-release-download.ts';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 // A repository copy that holds the script, and a release of v0.4.0: the host binary and a
 // SHA256SUMS that each test writes, which the gh stand-in downloads.

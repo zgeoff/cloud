@@ -2,10 +2,9 @@ import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { chmod, copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { $ } from 'bun';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 import { toShellArg } from './to-shell-arg.ts';
 
 // The curl stand-in answers a missing file as curl 8.5.0 did for an HTTP 404 with -f, checked

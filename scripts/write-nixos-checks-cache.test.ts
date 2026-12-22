@@ -2,10 +2,9 @@ import { expect, test } from 'bun:test';
 import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { readStubCalls } from '@zgeoff/testing/bin';
+import { readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubChecksDocker } from './src/test-utils/create-stub-checks-docker.ts';
-import { runBashScript } from './src/test-utils/run-bash-script.ts';
 
 // The empty GITHUB_OUTPUT the runner provides, and the files the docker stand-in answers from.
 async function setupTest() {
