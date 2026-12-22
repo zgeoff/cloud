@@ -1,3 +1,16 @@
+import type { Clock } from '@zgeoff/std';
+
+export type RegistryAnswer =
+  | { readonly digest: string }
+  | { readonly missing: true }
+  | { readonly error: string };
+
+export interface ManifestReadOptions {
+  readonly githubToken: string | undefined;
+  readonly clock: Pick<Clock, 'sleep'>;
+  readonly printErr: (text: string) => void;
+}
+
 export interface TargetImageFiles {
   // an atc config file: JSON with targets.<name>.image
   readonly atcConfigs: readonly string[];

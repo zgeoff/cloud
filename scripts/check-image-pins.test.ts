@@ -2,6 +2,8 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
+import { makeAnswerQueue } from '@zgeoff/testing/mocks';
 import { HttpResponse, http } from 'msw';
 import { checkImagePins } from './check-image-pins.ts';
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
@@ -52,8 +54,9 @@ async function setupTest() {
 
   const printOut = mock<(text: string) => void>();
   const printErr = mock<(text: string) => void>();
+  const clock = createFakeClock();
 
-  return { root, stub, printOut, printErr };
+  return { root, stub, printOut, printErr, clock };
 }
 
 test('it passes when a release tag names its pinned digest, asking once for a pin two files hold', async () => {
@@ -90,6 +93,7 @@ test('it passes when a release tag names its pinned digest, asking once for a pi
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(0);
@@ -126,6 +130,7 @@ test('it fails a release pin whose tag names another digest at the registry', as
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(1);
@@ -161,6 +166,7 @@ test('it reads a pin from a TypeScript key that ends in Image', async () => {
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(1);
@@ -192,6 +198,7 @@ test('it fails a release pin whose tag the registry does not have', async () => 
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(1);
@@ -234,6 +241,7 @@ test('it passes an upstream pin whose tag moved, while the registry still serves
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(0);
@@ -267,6 +275,7 @@ test('it fails an upstream pin whose digest the registry no longer serves', asyn
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(1);
@@ -286,25 +295,51 @@ test('it fails a pin whose registry answers with an error', async () => {
     `    image = "gcr.io/distroless/cc:nonroot@sha256:${'6'.repeat(64)}";\n`,
   );
 
+  const unavailable = makeAnswerQueue([
+    new HttpResponse(null, { status: 503 }),
+    new HttpResponse(null, { status: 503 }),
+    new HttpResponse(null, { status: 503 }),
+    new HttpResponse(null, { status: 503 }),
+  ]);
+
   network.use(
-    http.head(
-      `https://gcr.io/v2/distroless/cc/manifests/sha256:${'6'.repeat(64)}`,
-      () => new HttpResponse(null, { status: 503 }),
-    ),
+    http.head(`https://gcr.io/v2/distroless/cc/manifests/sha256:${'6'.repeat(64)}`, unavailable),
   );
 
-  const exitCode = await checkImagePins({
+  const checking = checkImagePins({
     args: [ctx.root],
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
-  expect(exitCode).toBe(1);
+  let settled = false;
 
-  expect(ctx.printErr).toHaveBeenCalledExactlyOnceWith(
-    `check-image-pins: nixos/hosts/geoffcloud/configuration.nix: gcr.io/distroless/cc:nonroot: cannot read gcr.io/distroless/cc@sha256:${'6'.repeat(64)}: the registry answered 503\n`,
-  );
+  const watch = (async () => {
+    await checking;
+
+    settled = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => settled, { maxMs: 200_000 });
+  await watch;
+
+  const exitCode = await checking;
+
+  const pin = `gcr.io/distroless/cc@sha256:${'6'.repeat(64)}`;
+
+  expect(exitCode).toBe(1);
+  expect(ctx.clock.delays).toStrictEqual([10_000, 30_000, 60_000]);
+
+  expect(ctx.printErr.mock.calls).toStrictEqual([
+    [`reading the manifest of ${pin} failed (the registry answered 503); try 2 of 4 in 10 s\n`],
+    [`reading the manifest of ${pin} failed (the registry answered 503); try 3 of 4 in 30 s\n`],
+    [`reading the manifest of ${pin} failed (the registry answered 503); try 4 of 4 in 60 s\n`],
+    [
+      `check-image-pins: nixos/hosts/geoffcloud/configuration.nix: gcr.io/distroless/cc:nonroot: cannot read ${pin}: the registry answered 503\n`,
+    ],
+  ]);
 
   expect(ctx.printOut).not.toHaveBeenCalled();
 });
@@ -328,6 +363,7 @@ test('it fails a ghcr.io pin without asking the registry when there is no GitHub
     run: stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(1);
@@ -356,6 +392,7 @@ test('it fails a digest with an extra hex digit, without asking the registry', a
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(1);
@@ -383,6 +420,7 @@ test('it fails an image reference whose digest was removed', async () => {
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(1);
@@ -404,6 +442,7 @@ test('it fails a lowercase Dockerfile from without a digest', async () => {
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(1);
@@ -426,6 +465,7 @@ test('it fails a digest on a line that holds no image reference', async () => {
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(1);
@@ -464,6 +504,7 @@ test('it reads a quoted Nix image and a tag-only key, which is not an image refe
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(0);
@@ -486,6 +527,7 @@ test('it skips an imp agent image name, which impd holds and no registry does', 
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(0);
@@ -509,6 +551,7 @@ test('it skips the imp agent alias, which impd holds and no registry does', asyn
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(0);
@@ -532,6 +575,7 @@ test('it skips an image placeholder that a runbook fills in before it creates th
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(0);
@@ -555,6 +599,7 @@ test('it fails a lowercase image name without a digest, which a placeholder neve
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(1);
@@ -577,6 +622,7 @@ test('it fails an agent- name that is not a short sha, without a digest', async 
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(1);
@@ -596,6 +642,7 @@ test('it fails, naming the file, when a pin file is missing', async () => {
     run: ctx.stub.run,
     printOut: ctx.printOut,
     printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(1);
@@ -606,16 +653,16 @@ test('it fails, naming the file, when a pin file is missing', async () => {
 });
 
 test('it prints its usage and exits 2 for more than one argument', async () => {
-  const printOut = mock<(text: string) => void>();
-  const printErr = mock<(text: string) => void>();
+  const ctx = await setupTest();
 
   const exitCode = await checkImagePins({
     args: ['one', 'two'],
-    run: buildStubRunner().run,
-    printOut,
-    printErr,
+    run: ctx.stub.run,
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+    clock: ctx.clock,
   });
 
   expect(exitCode).toBe(2);
-  expect(printErr).toHaveBeenCalledExactlyOnceWith('usage: check-image-pins.ts [repo root]\n');
+  expect(ctx.printErr).toHaveBeenCalledExactlyOnceWith('usage: check-image-pins.ts [repo root]\n');
 });

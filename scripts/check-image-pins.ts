@@ -1,16 +1,19 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Clock } from '@zgeoff/std';
+import { systemClock } from '@zgeoff/std';
 import { missingGitHubTokenText, readGitHubToken } from './read-github-token.ts';
 import type { Runner } from './run-process.ts';
 import { runProcess } from './run-process.ts';
-import type { RegistryAnswer } from './try-read-manifest-digest.ts';
 import { tryReadManifestDigest } from './try-read-manifest-digest.ts';
+import type { ManifestReadOptions, RegistryAnswer } from './types.ts';
 
 export interface CheckImagePinsOptions {
   readonly args: readonly string[];
   readonly run: Runner;
   readonly printOut: (text: string) => void;
   readonly printErr: (text: string) => void;
+  readonly clock: Pick<Clock, 'sleep'>;
 }
 
 const usage = 'usage: check-image-pins.ts [repo root]\n';
@@ -43,7 +46,11 @@ export async function checkImagePins(options: Readonly<CheckImagePinsOptions>): 
     return 1;
   }
 
-  const answers = await readRegistryDigests(loaded.pins, loaded.githubToken);
+  const answers = await readRegistryDigests(loaded.pins, {
+    githubToken: loaded.githubToken,
+    clock: options.clock,
+    printErr: options.printErr,
+  });
 
   return printReport(loaded.pins, answers, options);
 }
@@ -163,7 +170,7 @@ function parseLine(prefix: string, file: string, line: string): Pin | string | u
 
 async function readRegistryDigests(
   pins: readonly Pin[],
-  githubToken: string | undefined,
+  readOptions: Readonly<ManifestReadOptions>,
 ): Promise<Readonly<Record<string, RegistryAnswer>>> {
   const distinct = new Map(
     pins.map((pin) => toManifestRequest(pin)).map((request) => [request.key, request]),
@@ -174,7 +181,7 @@ async function readRegistryDigests(
       async (request) =>
         [
           request.key,
-          await tryReadManifestDigest(request.name, request.reference, githubToken),
+          await tryReadManifestDigest(request.name, request.reference, readOptions),
         ] as const,
     ),
   );
@@ -263,5 +270,6 @@ if (import.meta.main) {
     printErr: (text) => {
       process.stderr.write(text);
     },
+    clock: systemClock,
   });
 }
