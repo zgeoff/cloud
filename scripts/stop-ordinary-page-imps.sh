@@ -135,9 +135,9 @@ done
 
 case "$mode" in
   check)
-    echo "stop each with \`bash scripts/stop-ordinary-page-imps.sh <host>\`, so it boots cold on" \
-      "the pool" >&2
+    echo "stop each with \`bash scripts/stop-ordinary-page-imps.sh <host>\`, so its next" \
+      "boot can take the pool" >&2
     exit 1
     ;;
-  stop) echo "== stopped ${#order[@]} imps; each keeps its disk and boots cold at its next use, on the pool if it has room" ;;
+  stop) echo "== stopped ${#order[@]} imps; each keeps its disk and needs a cold boot at its next use" ;;
 esac

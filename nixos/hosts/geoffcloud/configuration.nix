@@ -379,11 +379,11 @@ in
   # the host has about 20300 MiB for imps, so the budget of 18432 MiB leaves about 1900 MiB for the
   # cluster to grow into. The 12288 MiB past nixie's share hold 12 agent imps of 1024 MiB when none
   # has grown, or 6 when 3 of them have grown to 3072 MiB. The build of a boot template for a fixed
-  # imp takes the imp's size from the same 12288 MiB until it ends. systemd-sysctl reserves the pool early in boot, before memory fragments.
-  # An activation that grows the pool gets only the pages the kernel finds free and contiguous
-  # (docs/runbooks/host-switches.md#grow-the-huge-page-pool). No page is made on demand past the
-  # pool, because Firecracker maps the pool without a reservation and a page the kernel cannot make
-  # kills the guest
+  # imp takes the imp's size from the same 12288 MiB until it ends. systemd-sysctl reserves the pool
+  # early in boot, before memory fragments. An activation that grows the pool gets only the pages the
+  # kernel finds free and contiguous (docs/runbooks/host-switches.md#grow-the-huge-page-pool). No
+  # page is made on demand past the pool, because Firecracker maps the pool without a reservation and
+  # a page the kernel cannot make kills the guest
   boot.kernel.sysctl."vm.nr_hugepages" = 7680;
 
   # the kernel's default read-ahead on the root disk and on k3s's zvol, in place of the 8 MiB the
