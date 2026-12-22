@@ -42,14 +42,14 @@ test('it passes at once when every part is ready', async () => {
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual(
-    Array.from({ length: 1 }, () => [
+  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
+    [
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
       'k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health',
-    ]),
-  );
+    ],
+  ]);
 
   expect(ctx.sleep.readCalls()).toStrictEqual([]);
 });
@@ -78,14 +78,14 @@ test('it passes naming each advisory part that is not ready', async () => {
     stderr: '',
   });
 
-  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual(
-    Array.from({ length: 1 }, () => [
+  expect(ssh.readCalls().map((call) => call.argv)).toStrictEqual([
+    [
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
       'k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health',
-    ]),
-  );
+    ],
+  ]);
 
   expect(ctx.sleep.readCalls()).toStrictEqual([]);
 });
@@ -245,9 +245,7 @@ test('it passes naming the dependency parts once a degraded nixie reports ready'
     ]),
   );
 
-  expect(ctx.sleep.readCalls().map((call) => call.argv)).toStrictEqual(
-    Array.from({ length: 1 }, () => ['10']),
-  );
+  expect(ctx.sleep.readCalls().map((call) => call.argv)).toStrictEqual([['10']]);
 });
 
 test('it fails after 30 tries naming each dependency part that is not ready', async () => {
