@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
+import { readStubCalls } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { ops } from './ops.ts';
 import { runProcess } from './run-process.ts';
@@ -474,18 +475,21 @@ test.each([
 ])('it waits for its command to answer $signal and passes its exit through', async (row) => {
   const ctx = setupTest();
 
-  createStubBin(ctx.stubDirectory, 'ssh', {
-    script: [
-      '#!/bin/bash',
+  await mkdir(ctx.stubDirectory, { recursive: true });
 
-      // started before the trap, which a forked child holds until it becomes sleep
+  // a plain script, because createStubBin's stand-in passes on a signal that the group already sent
+  await writeFile(
+    join(ctx.stubDirectory, 'ssh'),
+    [
+      '#!/bin/bash',
       '/bin/sleep 30 > /dev/null 2>&1 &',
       `trap 'kill "$!" 2>/dev/null; echo stopped; exit 7' ${row.trap}`,
       'echo ready',
       'wait',
       '',
     ].join('\n'),
-  });
+    { mode: 0o755 },
+  );
 
   const subprocess = Bun.spawn(
     [process.execPath, join(import.meta.dir, 'ops.ts'), 'host', 'bash -c true'],
