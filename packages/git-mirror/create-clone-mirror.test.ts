@@ -573,6 +573,7 @@ test('#answer logs the repo path of a refused request, and nothing else of its U
   });
 
   await ctx.mirror.answer({ url: 'https://github.com/example-org/widgets', ref: 'missing' });
+  await ctx.mirror.waitForBackgroundClone();
 
   expect(ctx.logs).toStrictEqual([
     'git-mirror: answered ok: false, the URL is not a github.com repo URL',
