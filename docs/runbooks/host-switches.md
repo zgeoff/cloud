@@ -74,10 +74,10 @@ To test NixOS on a pushed branch before merging, run
 7. Wait for any running `switch-host` job to end, because the activation takes the host's switch
    lock and refuses while another switch holds it. Then, from a clean checkout of `main` at
    `origin/main`, run `bun run ops:switch-host`. Pass `--stop-ordinary-page-imps` after `--` when
-   step 6 needs it. Expect the live checks to pass and the `deployed/host` tag to move. Read each
-   warning the switch prints. Review any failed units or nixie advisories even when the tag moves.
-   After an imp upgrade, [check the host's agent image build](./agent-image.md#the-hosts-build) for
-   the intended imp-base version.
+   step 6 needs it. Expect the live checks to pass and the `deployed/host` tag to move. Review any
+   failed units or nixie advisories even when the tag moves. After an imp upgrade,
+   [check the host's agent image build](./agent-image.md#the-hosts-build) for the intended imp-base
+   version.
 
 ## Recover a failed switch
 
@@ -88,10 +88,12 @@ To test NixOS on a pushed branch before merging, run
    host runs the new system. After `which still fails the checks` or
    `the rollback to <commit> failed`, the host can run either system. Then follow whichever of steps
    3 to 5 fits.
-2. The host posts a failed activation to the drift check's Discord webhook, even when the runner
-   that started it is gone. Activation can continue after SSH drops, and the boot profile can change
-   before the running system does. Wait for any activation in progress to finish. Check the journal
-   with `bun run ops:host -- 'journalctl -u switch-geoffcloud -b --no-pager'`. Compare
+2. When the host has the alert unit and
+   [its credentials file](./prod-apply.md#set-up-the-host-switch-identity), it posts a failed
+   activation to the drift check's Discord webhook, even when the runner that started it is gone.
+   Activation can continue after SSH drops, and the boot profile can change before the running
+   system does. Wait for any activation in progress to finish. Check the journal with
+   `bun run ops:host -- 'journalctl -u switch-geoffcloud -b --no-pager'`. Compare
    `/run/current-system` and `/nix/var/nix/profiles/system` with the store path printed by the
    switch. If SSH stays down, use the Onidel console. Identify what is running and what will boot
    before retrying.
