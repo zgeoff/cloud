@@ -49,6 +49,9 @@ jobs:
       # Renovate bump's included
       - name: Onidel vendor hash
         if: ${{ !cancelled() }}
+        env:
+          # the linters' store volume (scripts/lint.sh), which already holds nixpkgs
+          NIX_STORE_VOLUME: cloud-lint-store
         run: bun run check:onidel-vendor
 
       # each release tag still names its pinned digest, and each upstream digest is still served
