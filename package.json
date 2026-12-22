@@ -88,7 +88,7 @@
     "nixie:check-stream": "bun scripts/check-nixie-stream.ts",
     "nixie:check-sandbox": "bun scripts/check-nixie-fetch-sandbox.ts",
     "sdk:build": "tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json",
-    "lint:shell-extensionless": "shellcheck --external-sources -- images/agent/bin/* images/agent/sbin/* && shfmt -d -- images/agent/bin/* images/agent/sbin/*",
+    "lint:shell-extensionless": "files=$(ls images/agent/bin/* images/agent/sbin/* | grep -vE '\\.(ts|sh)$') && shellcheck --external-sources -- $files && shfmt -d -- $files",
     "lint:nix": "bash scripts/lint.sh nix",
     "lint:py": "bash scripts/lint.sh py",
     "ci:decide-prod-apply": "bash scripts/decide-prod-apply.sh",

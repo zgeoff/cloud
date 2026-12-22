@@ -7,12 +7,14 @@
     "infra/**/*.ts",
     "packages/**/*.ts",
     "deploy/**/*.ts",
+    "images/**/*.ts",
     "*.js",
     "scripts/**/*.ts",
     "scripts/e2e/**/*.ts",
     "nixos/**/*.ts",
     "rig.config.ts",
-    "ci-config.test.ts"
+    "ci-config.test.ts",
+    "agent-image-curl-retry.test.ts"
   ],
   // the pepys deployment and the boxxy server install each install and type-check on their own
   "exclude": [
