@@ -31,6 +31,22 @@ test('it passes the arguments to the script and returns its stdout', async () =>
   expect(result).toStrictEqual({ exitCode: 0, stdout: 'kettle|two words\n', stderr: '' });
 });
 
+test('it gives the script the stdin the caller names', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(ctx.script, 'cat\n');
+
+  const result = await runBashScript({
+    ...ctx,
+    args: [],
+    commands: ['cat'],
+    env: {},
+    stdin: 'two words\n',
+  });
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: 'two words\n', stderr: '' });
+});
+
 test('it returns the exit code and stderr of a failed script without throwing', async () => {
   const ctx = await setupTest();
 

@@ -161,7 +161,7 @@ RUN echo "node: downloading" \
 # Bun, at each version that a zgeoff repo pins in its .bun-version, so a session
 # runs the Bun its checkout pins: each in /opt/bun/<version>, with
 # /opt/bun/default linked to BUN_VERSION. /usr/local/bin/bun and
-# bunx are bin/bun, which runs the version that the nearest .bun-version pins,
+# bunx are bin/bun.sh, which runs the version that the nearest .bun-version pins,
 # and the default without one. A repo that moves to a version no pin below
 # names adds a pin here, and the release check fails until it does
 # (scripts/check-bun-pins.ts). Each sum is bun-linux-x64.zip's line in the
@@ -194,7 +194,7 @@ RUN for pin in "$BUN_VERSION $BUN_SHA256" "$BUN_NEXT_VERSION $BUN_NEXT_SHA256" \
    || exit 1; \
     done \
  && ln -s "$BUN_VERSION" /opt/bun/default
-COPY bin/bun /usr/local/bin/bun
+COPY bin/bun.sh /usr/local/bin/bun
 RUN ln -s bun /usr/local/bin/bunx
 
 # A Claude Code SessionStart hook that installs the packages a checkout locks, when it has no
@@ -418,7 +418,7 @@ COPY services.d/overcommit.json /etc/imp/services.d/overcommit.json
 # 1.4 GiB, which leaves a 2 GiB imp without free memory; with no swap the guest
 # stops answering, and with swap it slows down.
 # Git keeps the script executable, and COPY keeps its mode.
-COPY sbin/setup-swap /usr/local/sbin/setup-swap
+COPY sbin/setup-swap.sh /usr/local/sbin/setup-swap
 COPY services.d/swap.json /etc/imp/services.d/swap.json
 
 ENV PATH=/root/go/bin:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
