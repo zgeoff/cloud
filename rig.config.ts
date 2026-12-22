@@ -1,6 +1,6 @@
 import { defineRig } from '@zgeoff/rig';
 
-// Nix checks and shell suites run these lanes, and the lint rules hold a TypeScript test with a
+// Nix checks and shell scripts run these lanes, and the lint rules hold a TypeScript test with a
 // lane's suffix to that lane's limit.
 export default defineRig({
   // bunfig.toml's pathIgnorePatterns, less the e2e journey, which rig's e2e lane runs
