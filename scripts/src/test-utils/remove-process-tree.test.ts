@@ -33,7 +33,9 @@ test('it kills the process and its grandchild', async () => {
     }
   });
 
-  const grandchild = await waitFor(() => Bun.file(ctx.grandchildFile).text());
+  const pidText = await waitFor(() => Bun.file(ctx.grandchildFile).text());
+
+  const grandchild = pidText.trim();
 
   removeProcessTree(parent.pid);
 
