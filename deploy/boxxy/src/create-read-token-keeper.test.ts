@@ -19,7 +19,7 @@ function setupTest() {
     savedTokens.push(token);
   };
 
-  let save = keepToken;
+  let save: (token: string) => unknown = keepToken;
 
   const dependencies = {
     fetch,
@@ -28,7 +28,7 @@ function setupTest() {
       logs.push(entry);
     },
     writeToken: async (token: string) => {
-      save(token);
+      await save(token);
     },
   };
 
@@ -48,6 +48,23 @@ function setupTest() {
         save = keepToken;
         throw new Error('disk full');
       };
+    },
+
+    // the next save waits for this promise before it keeps its token; resolves once that save starts
+    holdNextSave: (held: Promise<unknown>): Promise<undefined> => {
+      const started = Promise.withResolvers<undefined>();
+
+      save = async (token) => {
+        save = keepToken;
+
+        started.resolve(undefined);
+
+        await held;
+
+        keepToken(token);
+      };
+
+      return started.promise;
     },
     app,
     createKeeper: (readApp: typeof app) => createReadTokenKeeper(readApp, dependencies),
@@ -269,11 +286,43 @@ test('it mints no token once stopped', async () => {
 
   const keeper = await ctx.startKeeper();
 
-  keeper.stop();
+  await keeper.stop();
+
   ctx.clock.advance(2 * 3_600_000);
 
   expect({ pending: ctx.clock.countPending(), mints: installationTokens.length }).toStrictEqual({
     pending: 0,
     mints: 1,
   });
+});
+
+test('it waits for a refresh in flight when it stops', async () => {
+  const ctx = setupTest();
+  const saving = Promise.withResolvers<undefined>();
+
+  const keeper = await ctx.startKeeper();
+
+  const started = ctx.holdNextSave(saving.promise);
+
+  ctx.clock.advance(45 * 60_000);
+
+  await started;
+
+  const stopping = keeper.stop();
+
+  // a stop that waits for nothing settles within one turn of the event loop
+  const turned = Promise.withResolvers<undefined>();
+
+  setImmediate(turned.resolve);
+
+  await turned.promise;
+
+  const whileSaving = Bun.peek.status(stopping);
+
+  saving.resolve(undefined);
+
+  await stopping;
+
+  expect(whileSaving).toBe('pending');
+  expect(ctx.savedTokens).toStrictEqual(['ghs_stubRead1', 'ghs_stubRead2']);
 });

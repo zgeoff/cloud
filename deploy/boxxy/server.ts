@@ -1,4 +1,3 @@
-import type { RunningServer } from '@boxxy/server';
 import { startSpawn } from '@boxxy/spawn-subprocess';
 import { systemClock } from '@zgeoff/std';
 import { buildEvaluatorCommandPrefix } from './src/build-evaluator-command-prefix.ts';
@@ -41,14 +40,17 @@ if (started.replay.kind === 'failed') {
 
 // Kubernetes stops the pod with SIGTERM: the server stops claiming, waits for the work in flight
 // and stops its evaluators before the process exits
+const terminated = Promise.withResolvers<undefined>();
+
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
-    void stopAndExit(server);
+    terminated.resolve(undefined);
   });
 }
 
-async function stopAndExit(running: RunningServer): Promise<void> {
-  await running.stop();
+await terminated.promise;
 
-  process.exit(0);
-}
+// a stop that fails prints its error and exits 1
+await server.stop();
+
+process.exit(0);
