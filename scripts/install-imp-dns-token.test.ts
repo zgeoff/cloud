@@ -1,12 +1,14 @@
 import { expect, test } from 'bun:test';
-import { readdirSync, statSync } from 'node:fs';
+import { chmodSync, readdirSync, statSync } from 'node:fs';
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { registerTestCleanup } from '@zgeoff/testing';
 import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubBashSsh } from './src/test-utils/create-stub-bash-ssh.ts';
 import { createStubLoopbackSsh } from './src/test-utils/create-stub-loopback-ssh.ts';
 import { runBashScript } from './src/test-utils/run-bash-script.ts';
+import { writeFileModesScript } from './src/test-utils/write-file-modes-script.ts';
 
 // the host is the folder host/, and its secrets folder holds no file yet
 async function setupTest() {
@@ -21,10 +23,7 @@ async function setupTest() {
   await mkdir(secrets, { recursive: true });
 
   // for a case that a file mode refuses, which must bind a run as root too
-  await writeFile(
-    modeBound,
-    `source '${join(import.meta.dir, 'src/test-utils/shell/run-with-file-modes.sh')}'\nrun_with_file_modes "$BASH" '${installer}'\n`,
-  );
+  const modeBoundCommands = await writeFileModesScript(modeBound, installer);
 
   const env = { IMP_ENV_FILE: envFile, IMP_DNS_TOKEN_FILE: tokenFile, IMP_SECRETS_MOUNT: '' };
 
@@ -33,6 +32,7 @@ async function setupTest() {
     stubDirectory: join(temp.path, 'bin'),
     script: installer,
     modeBound,
+    modeBoundCommands,
     hostDirectory,
     hostStubDirectory: join(temp.path, 'host-bin'),
     secrets,
@@ -404,68 +404,73 @@ test('it stops with op exit 1 and changes nothing when the token item is missing
   expect(readdirSync(ctx.secrets)).toStrictEqual(['imp-host.env']);
 });
 
-test('it fails with exit 1 and leaves both files when the host may not write the secrets directory', async () => {
-  const ctx = await setupTest();
+test.skipIf(process.getuid?.() === 0 && !Bun.which('setpriv') && !process.env['CI'])(
+  'it fails with exit 1 and leaves both files when the host may not write the secrets directory',
+  async () => {
+    const ctx = await setupTest();
 
-  createStubBin(ctx.stubDirectory, 'op', {
-    answers: [
-      {
-        args: ['read', '--no-newline', 'op://cloud/imp-dns-cloudflare/credential'],
-        stdout: 'cf_test_TOKEN-0123456789abcdefghij',
-      },
-      {
-        args: ['read', '--no-newline', 'op://cloud/imp-dns-cloudflare/acme-email'],
-        stdout: 'acme@example.net',
-      },
-    ],
-  });
+    createStubBin(ctx.stubDirectory, 'op', {
+      answers: [
+        {
+          args: ['read', '--no-newline', 'op://cloud/imp-dns-cloudflare/credential'],
+          stdout: 'cf_test_TOKEN-0123456789abcdefghij',
+        },
+        {
+          args: ['read', '--no-newline', 'op://cloud/imp-dns-cloudflare/acme-email'],
+          stdout: 'acme@example.net',
+        },
+      ],
+    });
 
-  await writeFile(ctx.tokenFile, 'cf_test_TOKEN-old-0123456789abcdefg');
-  await writeFile(ctx.envFile, 'IMP_FOO=bar\n');
-  await chmod(ctx.secrets, 0o500);
+    await writeFile(ctx.tokenFile, 'cf_test_TOKEN-old-0123456789abcdefg');
+    await writeFile(ctx.envFile, 'IMP_FOO=bar\n');
+    await chmod(ctx.secrets, 0o500);
 
-  const result = await runBashScript({
-    ...ctx,
-    args: [],
-    env: ctx.local,
-    script: ctx.modeBound,
-    commands: [...ctx.commands, 'id', 'setpriv'],
-  });
+    // the kit's cleanups run last first, so this one runs before the temp folder's removal
+    registerTestCleanup(() => {
+      chmodSync(ctx.secrets, 0o700);
+    });
 
-  // so the temp folder can be removed
-  await chmod(ctx.secrets, 0o700);
+    const result = await runBashScript({
+      ...ctx,
+      args: [],
+      env: ctx.local,
+      script: ctx.modeBound,
+      commands: [...ctx.commands, ...ctx.modeBoundCommands],
+    });
 
-  // uutils mktemp names the file it tried, whose suffix is random
-  const stderr = result.stderr.replace(/\.[A-Za-z0-9]{6}"$/mu, '.<random>"');
+    // uutils mktemp names the file it tried, whose suffix is random
+    const stderr = result.stderr.replace(/\.[A-Za-z0-9]{6}"$/mu, '.<random>"');
 
-  expect({ ...result, stderr }).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr: expect.toBeOneOf([
-      // GNU coreutils mktemp
-      `mktemp: failed to create file via template '${ctx.tokenFile}.XXXXXX': Permission denied\n`,
+    expect({ ...result, stderr }).toStrictEqual({
+      exitCode: 1,
+      stdout: '',
+      stderr: expect.toBeOneOf([
+        // GNU coreutils mktemp
+        `mktemp: failed to create file via template '${ctx.tokenFile}.XXXXXX': Permission denied\n`,
 
-      // uutils coreutils mktemp 0.10.0
-      `mktemp: Permission denied (os error 13) at path "${ctx.tokenFile}.<random>"\n`,
-    ]),
-  });
+        // uutils coreutils mktemp 0.10.0
+        `mktemp: Permission denied (os error 13) at path "${ctx.tokenFile}.<random>"\n`,
+      ]),
+    });
 
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({ name: call.name, argv: call.argv })),
-  ).toStrictEqual([
-    { name: 'op', argv: ['read', '--no-newline', 'op://cloud/imp-dns-cloudflare/credential'] },
-    { name: 'op', argv: ['read', '--no-newline', 'op://cloud/imp-dns-cloudflare/acme-email'] },
-  ]);
+    expect(
+      readStubCalls(ctx.stubDirectory).map((call) => ({ name: call.name, argv: call.argv })),
+    ).toStrictEqual([
+      { name: 'op', argv: ['read', '--no-newline', 'op://cloud/imp-dns-cloudflare/credential'] },
+      { name: 'op', argv: ['read', '--no-newline', 'op://cloud/imp-dns-cloudflare/acme-email'] },
+    ]);
 
-  const token = await Bun.file(ctx.tokenFile).text();
+    const token = await Bun.file(ctx.tokenFile).text();
 
-  expect(token).toBe('cf_test_TOKEN-old-0123456789abcdefg');
+    expect(token).toBe('cf_test_TOKEN-old-0123456789abcdefg');
 
-  const envText = await Bun.file(ctx.envFile).text();
+    const envText = await Bun.file(ctx.envFile).text();
 
-  expect(envText).toBe('IMP_FOO=bar\n');
-  expect(readdirSync(ctx.secrets).toSorted()).toStrictEqual(['dns-api-token', 'imp-host.env']);
-});
+    expect(envText).toBe('IMP_FOO=bar\n');
+    expect(readdirSync(ctx.secrets).toSorted()).toStrictEqual(['dns-api-token', 'imp-host.env']);
+  },
+);
 
 test('it refuses and writes nothing when the secrets directory is not a mount point', async () => {
   const ctx = await setupTest();
