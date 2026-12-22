@@ -41,8 +41,7 @@ function printErrText(io: Readonly<ScriptIO>, text: string) {
   }
 }
 
-// elastic, as the harness imps boot, so the check runs on base pages and leaves the host's huge-page
-// pool, where impd runs each imp of fixed memory, to nixie's sandboxes
+// elastic, as the harness imps boot, so the check runs on the pages an agent session gets
 const checkImpMemory = ['--memory', '1024', '--max-memory', '2048'] as const;
 
 // the check downloads gitleaks and sweeps the whole image, so it gets longer than a call's default

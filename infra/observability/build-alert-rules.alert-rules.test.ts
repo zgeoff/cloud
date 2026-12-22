@@ -321,3 +321,63 @@ test.each([
 
   expect(result).toStrictEqual({ exitCode: 0, stdout: '  SUCCESS\n\n', stderr: '' });
 });
+
+// NodeMemoryHighUtilization reads node-exporter's memory gauges, here of a 32 GiB host whose pool of
+// 7168 pages takes 14 GiB. The chart's rule reads both cases as over 90% used.
+
+test.each([
+  {
+    behaviour: 'stays silent with 2 GiB available beside the huge page pool',
+    available: '2147483648x40',
+    alerts: [],
+  },
+  {
+    behaviour: 'fires with 1 GiB available beside the huge page pool',
+    available: '1073741824x40',
+    alerts: [
+      {
+        exp_labels: { severity: 'warning', job: 'node-exporter', instance: 'stu-test:9100' },
+        exp_annotations: {
+          summary: 'geoffcloud uses 94.44% of its memory outside the huge page pool.',
+        },
+      },
+    ],
+  },
+])('it $behaviour', async (row) => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.config, 'rules.json'), JSON.stringify({ groups: buildAlertRules() }));
+
+  const host = 'job="node-exporter",instance="stu-test:9100"';
+
+  await writeFile(
+    join(ctx.config, 'test.json'),
+    JSON.stringify({
+      rule_files: ['rules.json'],
+      evaluation_interval: '30s',
+      tests: [
+        {
+          interval: '1m',
+          input_series: [
+            { series: `node_memory_MemAvailable_bytes{${host}}`, values: row.available },
+            { series: `node_memory_MemTotal_bytes{${host}}`, values: '34359738368x40' },
+            { series: `node_memory_HugePages_Total{${host}}`, values: '7168x40' },
+            { series: `node_memory_Hugepagesize_bytes{${host}}`, values: '2097152x40' },
+          ],
+          alert_rule_test: [
+            { eval_time: '20m', alertname: 'NodeMemoryHighUtilization', exp_alerts: row.alerts },
+          ],
+        },
+      ],
+    }),
+  );
+
+  const result = await runAlertTool({
+    tool: 'promtool',
+    args: ['test', 'rules', 'test.json'],
+    tempDirectory: ctx.tempDirectory,
+    cwd: ctx.config,
+  });
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '  SUCCESS\n\n', stderr: '' });
+});

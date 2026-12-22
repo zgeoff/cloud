@@ -61,11 +61,16 @@ To test NixOS on a pushed branch before merging, run
 
 6. Activation can restart services. The switch gives no warning before it stops or restarts k3s, and
    nixie can stay down for minutes after a k3s restart. Stopping guests discards their running state
-   and keeps their disks. For a huge page pool change that needs guest stops, run
-   `bash scripts/stop-ordinary-page-imps.sh --plan root@geoffcloud`. Get the owner's approval for
-   the listed stop order, if any, before using `--stop-ordinary-page-imps`. If an image builder
-   blocks the plan, wait for the build to finish. If stopping guests fails partway, review a fresh
-   plan before resuming.
+   and keeps their disks. When a change grows the huge page pool, follow
+   [Grow the huge page pool](#grow-the-huge-page-pool), which says when to do this step. For any
+   huge page pool change, run `bash scripts/stop-ordinary-page-imps.sh --plan root@geoffcloud`.
+   Leave the sleeping guests in the plan alone, because they hold no memory and the switch doesn't
+   check them. When the plan lists a running guest, get the owner's approval to stop it. Then pass
+   `--stop-ordinary-page-imps` in step 7, which stops every guest in the plan, the sleeping ones
+   too. To spare the sleeping guests, leave out the flag and stop each running guest by name with
+   `bun run ops:host -- 'podman exec imp-host impz stop <name>'`. If an image builder blocks the
+   plan, wait for the build to finish. If stopping guests fails partway, review a fresh plan before
+   resuming.
 
 7. Wait for any running `switch-host` job to end, because the activation takes the host's switch
    lock and refuses while another switch holds it. Then, from a clean checkout of `main` at
@@ -74,6 +79,41 @@ To test NixOS on a pushed branch before merging, run
    failed units or nixie advisories even when the tag moves. After an imp upgrade,
    [check the host's agent image build](./agent-image.md#the-hosts-build) for the intended imp-base
    version.
+
+## Grow the huge page pool
+
+A host that has run for weeks holds few free blocks of 2 MiB, so a switch that grows the pool can
+come up short and roll back. Reboot first, then switch while memory is still free. The reboot starts
+the system the host already runs, so `deployed/host` and the host's record stay right.
+
+1. Do steps 1 to 5 of [Prepare and switch](#prepare-and-switch). Get the owner's approval for the
+   reboot, which puts running guests to sleep.
+2. From a clean `main`, run `bun run ops:switch-host -- --build-only`, so the switch after the
+   reboot finds the build in its cache. Expect `built /nix/store/…`.
+3. The reboot ends every process on the host. Check that `/nix/var/nix/profiles/system` and
+   `/run/current-system` name the same path, then run `bun run ops:host -- 'systemctl reboot'`. Open
+   the Onidel console if SSH doesn't return.
+4. Run the switch's three checks until each passes. The switch rolls back from a short pool only
+   when all three passed before it, so stop here if one keeps failing.
+
+   ```bash
+   bash scripts/check-nixie-ready.sh root@geoffcloud &&
+     bash scripts/check-impd-artifacts.sh root@geoffcloud &&
+     bash scripts/check-hugetlb-pool.sh root@geoffcloud
+   ```
+
+5. Count the free blocks of 2 MiB:
+
+   ```bash
+   bun run ops:host -- "awk '{ n += \$(NF-1) + 2 * \$NF } END { print n }' /proc/buddyinfo"
+   ```
+
+   Expect at least the pages the change adds to `vm.nr_hugepages`. When the count is lower, run
+   `bun run ops:host -- 'echo 1 > /proc/sys/vm/compact_memory'` and count again.
+
+6. Do step 6 of [Prepare and switch](#prepare-and-switch) now, because a guest can wake after the
+   reboot. Then do step 7. Expect `reserved its whole hugetlb pool` with the new page count, and
+   `deployed/host` to move.
 
 ## Recover a failed switch
 

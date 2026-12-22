@@ -48,7 +48,7 @@ test('it stops each imp on 4 kib pages in sorted order and leaves the rest', asy
   expect(result).toStrictEqual({
     exitCode: 0,
     stdout:
-      '== stop order on root@geoffcloud: anvil, teapot\n== stop anvil: its running guest is on 4 KiB pages\n== stop teapot: its sleeping guest is on 4 KiB pages\n== stopped 2 imps; each keeps its disk and boots cold on the pool at its next use\n',
+      '== stop order on root@geoffcloud: anvil, teapot\n== stop anvil: its running guest is on 4 KiB pages\n== stop teapot: its sleeping guest is on 4 KiB pages\n== stopped 2 imps; each keeps its disk and needs a cold boot at its next use\n',
     stderr: '',
   });
 
@@ -118,7 +118,7 @@ test('it stops the imps imp stop order names first in that order', async () => {
   expect(result).toStrictEqual({
     exitCode: 0,
     stdout:
-      '== stop order on root@geoffcloud: quill, teapot, anvil\n== stop quill: its sleeping guest is on 4 KiB pages\n== stop teapot: its sleeping guest is on 4 KiB pages\n== stop anvil: its running guest is on 4 KiB pages\n== stopped 3 imps; each keeps its disk and boots cold on the pool at its next use\n',
+      '== stop order on root@geoffcloud: quill, teapot, anvil\n== stop quill: its sleeping guest is on 4 KiB pages\n== stop teapot: its sleeping guest is on 4 KiB pages\n== stop anvil: its running guest is on 4 KiB pages\n== stopped 3 imps; each keeps its disk and needs a cold boot at its next use\n',
     stderr: '',
   });
 
@@ -163,7 +163,7 @@ test('it stops the imps imp stop last names last in that order', async () => {
   expect(result).toStrictEqual({
     exitCode: 0,
     stdout:
-      '== stop order on root@geoffcloud: barrow, quill, teapot, anvil\n== stop barrow: its sleeping guest is on 4 KiB pages\n== stop quill: its sleeping guest is on 4 KiB pages\n== stop teapot: its sleeping guest is on 4 KiB pages\n== stop anvil: its running guest is on 4 KiB pages\n== stopped 4 imps; each keeps its disk and boots cold on the pool at its next use\n',
+      '== stop order on root@geoffcloud: barrow, quill, teapot, anvil\n== stop barrow: its sleeping guest is on 4 KiB pages\n== stop quill: its sleeping guest is on 4 KiB pages\n== stop teapot: its sleeping guest is on 4 KiB pages\n== stop anvil: its running guest is on 4 KiB pages\n== stopped 4 imps; each keeps its disk and needs a cold boot at its next use\n',
     stderr: '',
   });
 
@@ -234,7 +234,7 @@ test('it fails naming each imp on 4 kib pages with check', async () => {
     exitCode: 1,
     stdout: '== stop order on root@geoffcloud: teapot\n',
     stderr:
-      'imp teapot: its sleeping guest is on 4 KiB pages\nstop each with `bash scripts/stop-ordinary-page-imps.sh <host>`, so it boots cold on the pool\n',
+      'imp teapot: its sleeping guest is on 4 KiB pages\nstop each with `bash scripts/stop-ordinary-page-imps.sh <host>`, so its next boot can take the pool\n',
   });
 
   expect(

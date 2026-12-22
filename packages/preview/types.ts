@@ -19,8 +19,7 @@ export interface PreviewSettings {
   readonly impDomain: string;
   readonly impImage: string;
 
-  // each imp boots elastic at impMemoryMib and grows to impMaxMemoryMib under pressure, so it runs on
-  // the host's base pages; impd runs an imp of fixed memory on the huge-page pool
+  // each imp boots elastic at impMemoryMib and grows to impMaxMemoryMib under pressure
   readonly impMemoryMib: number;
   readonly impMaxMemoryMib: number;
 

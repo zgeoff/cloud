@@ -138,8 +138,8 @@ in
       type = lib.types.ints.positive;
       default = 1024;
       description = ''
-        Each preview imp's boot memory. The imp boots elastic, on base pages, so it stays off the
-        host's huge page pool.
+        Each preview imp's boot memory. The imp boots elastic, on the host's huge page pool when
+        IMP_ELASTIC_POOL_PAGES is on and the pool has room.
       '';
     };
 

@@ -17,8 +17,8 @@
 # RAM budget less the pool (buildBudgets in packages/daemon/src/imp-ops/governor/build-budgets.ts).
 # When a pool change leaves that share short, impd's enforcement sleeps such guests at a time it
 # picks, and a wake that the share refuses boots a fixed-memory imp cold onto the pool. This script
-# makes the same move once, in an order the operator picks. It also stops each elastic imp, such as
-# a dev imp, which runs on 4 KiB pages and cannot boot onto the pool.
+# makes the same move once, in an order the operator picks. It also stops each elastic imp on 4 KiB
+# pages, which boots cold onto the pool when impd runs with IMP_ELASTIC_POOL_PAGES=on.
 # `impz stop` frees the imp's memory and its snapshot, and keeps its disk; the guest's processes
 # and sessions end. impd records the page size as `"hugePages": "2M"` in the imp's vm.json at each
 # cold boot and in each snapshot/meta.json it writes, under /var/lib/imp/imps/<id>/ in imp-host
@@ -135,9 +135,9 @@ done
 
 case "$mode" in
   check)
-    echo "stop each with \`bash scripts/stop-ordinary-page-imps.sh <host>\`, so it boots cold on" \
-      "the pool" >&2
+    echo "stop each with \`bash scripts/stop-ordinary-page-imps.sh <host>\`, so its next" \
+      "boot can take the pool" >&2
     exit 1
     ;;
-  stop) echo "== stopped ${#order[@]} imps; each keeps its disk and boots cold on the pool at its next use" ;;
+  stop) echo "== stopped ${#order[@]} imps; each keeps its disk and needs a cold boot at its next use" ;;
 esac
