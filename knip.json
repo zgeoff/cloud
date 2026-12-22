@@ -49,6 +49,6 @@
     "bats-assert",
     "bats-support"
   ],
-  "ignoreBinaries": ["go", "op"],
+  "ignoreBinaries": ["go", "op", "shellcheck", "shfmt"],
   "ignoreWorkspaces": ["sdk/*"]
 }

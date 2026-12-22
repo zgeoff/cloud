@@ -792,8 +792,7 @@ jobs:
     # One release at a time, and never cancel one in progress: a cancelled apply leaves the stack
     # half changed. queue: max keeps every waiting run, so no run takes the place of another. Each
     # run decides once it holds the group, so an older commit's run that starts after a newer
-    # commit's finds its commit already deployed, and the tag only moves forward. actionlint 1.7.12
-    # rejects the queue key, so .github/actionlint.yaml ignores that error.
+    # commit's finds its commit already deployed, and the tag only moves forward.
     concurrency:
       group: release
       cancel-in-progress: false

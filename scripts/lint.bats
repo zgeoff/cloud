@@ -2,14 +2,14 @@
 # bats file_tags=suite:scripts
 # Test for lint.sh: in a real git repository in the case tree, it lints each kind of file git
 # lists (tracked, or untracked and not ignored), leaving out .claude/, ignored files and deleted
-# ones; it finds an extensionless sh or bash script by its shebang; it runs every tool of the kind
-# in the pinned Nix image with the repo mounted read-only, and exits 1 when any tool failed after
-# running them all; it fails when there is no file of the kind, and on an unknown kind. docker is a
-# stand-in (create-stub-lint-docker.sh) that logs its argv, so no container runs. Each case runs a
-# copy of the script under `env -i`, with git's global and system config off.
+# ones; it runs every tool of the kind in the pinned Nix image with the repo mounted read-only, in
+# the store volume the environment names, and exits 1 when any tool failed after running them all; it
+# fails when there is no file of the kind, and on an unknown kind. docker is a stand-in
+# (create-stub-lint-docker.sh) that logs its argv, so no container runs. Each case runs a copy of the
+# script under `env -i`, with git's global and system config off.
 #
 #   bash scripts/run-bats.sh
-#   CASE='shell' bash scripts/run-bats.sh
+#   CASE='python' bash scripts/run-bats.sh
 
 setup_file() {
   load 'src/test-utils/bats/setup'
@@ -40,31 +40,6 @@ setup_test() {
   env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$tree/repo" add scripts
 }
 
-@test "it lints every shell file git lists with shellcheck and shfmt" {
-  setup_test "$tree"
-  mkdir -p "$tree/repo/images/sbin" "$tree/repo/ignored" "$tree/repo/.claude/hooks"
-  echo '/ignored/' > "$tree/repo/.gitignore"
-  printf '#!/usr/bin/env bash\ntrue\n' > "$tree/repo/scripts/b.sh"
-  printf '#!/bin/sh\ntrue\n' > "$tree/repo/images/sbin/setup"
-  printf '#!/usr/bin/env python3\nprint()\n' > "$tree/repo/images/sbin/tool"
-  printf 'plain text\n' > "$tree/repo/images/README"
-  printf '#!/usr/bin/env bash\ntrue\n' > "$tree/repo/ignored/c.sh"
-  printf '#!/usr/bin/env bash\ntrue\n' > "$tree/repo/.claude/hooks/d.sh"
-  printf '#!/usr/bin/env bash\ntrue\n' > "$tree/repo/gone.sh"
-  env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$tree/repo" add gone.sh scripts/b.sh
-  rm "$tree/repo/gone.sh"
-
-  run -0 --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" bash scripts/lint.sh sh
-
-  refute_output
-  refute_stderr
-
-  run -0 diff - "$tree/calls" << EOF
-["docker","run","--rm","-v","cloud-lint-store:/nix","-v","$tree/repo:/src:ro","-w","/src","$NIX_IMAGE","nix","--extra-experimental-features","nix-command flakes","shell","--inputs-from","path:/src/nixos","nixpkgs#shellcheck","-c","shellcheck","-x","images/sbin/setup","scripts/b.sh","scripts/lint.sh","scripts/nix-image.sh"]
-["docker","run","--rm","-v","cloud-lint-store:/nix","-v","$tree/repo:/src:ro","-w","/src","$NIX_IMAGE","nix","--extra-experimental-features","nix-command flakes","shell","--inputs-from","path:/src/nixos","nixpkgs#shfmt","-c","shfmt","-d","images/sbin/setup","scripts/b.sh","scripts/lint.sh","scripts/nix-image.sh"]
-EOF
-}
-
 @test "it lints the nix files under nixos with nixfmt and deadnix" {
   setup_test "$tree"
   mkdir -p "$tree/repo/nixos/checks" "$tree/repo/other"
@@ -83,10 +58,17 @@ EOF
 EOF
 }
 
-@test "it lints the python files with ruff check and ruff format" {
+@test "it lints every python file git lists with ruff check and ruff format" {
   setup_test "$tree"
-  mkdir -p "$tree/repo/nixos/checks"
+  mkdir -p "$tree/repo/nixos/checks" "$tree/repo/ignored" "$tree/repo/.claude/hooks"
+  echo '/ignored/' > "$tree/repo/.gitignore"
   echo 'print()' > "$tree/repo/nixos/checks/run-stub.py"
+  echo 'print()' > "$tree/repo/scripts/b.py"
+  echo 'print()' > "$tree/repo/ignored/c.py"
+  echo 'print()' > "$tree/repo/.claude/hooks/d.py"
+  echo 'print()' > "$tree/repo/gone.py"
+  env -i PATH=/usr/bin:/bin HOME="$tree/home" TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$tree/repo" add gone.py scripts/b.py
+  rm "$tree/repo/gone.py"
 
   run -0 --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" bash scripts/lint.sh py
 
@@ -94,25 +76,24 @@ EOF
   refute_stderr
 
   run -0 diff - "$tree/calls" << EOF
-["docker","run","--rm","-v","cloud-lint-store:/nix","-v","$tree/repo:/src:ro","-w","/src","$NIX_IMAGE","nix","--extra-experimental-features","nix-command flakes","shell","--inputs-from","path:/src/nixos","nixpkgs#ruff","-c","ruff","check","--no-cache","nixos/checks/run-stub.py"]
-["docker","run","--rm","-v","cloud-lint-store:/nix","-v","$tree/repo:/src:ro","-w","/src","$NIX_IMAGE","nix","--extra-experimental-features","nix-command flakes","shell","--inputs-from","path:/src/nixos","nixpkgs#ruff","-c","ruff","format","--check","--no-cache","nixos/checks/run-stub.py"]
+["docker","run","--rm","-v","cloud-lint-store:/nix","-v","$tree/repo:/src:ro","-w","/src","$NIX_IMAGE","nix","--extra-experimental-features","nix-command flakes","shell","--inputs-from","path:/src/nixos","nixpkgs#ruff","-c","ruff","check","--no-cache","nixos/checks/run-stub.py","scripts/b.py"]
+["docker","run","--rm","-v","cloud-lint-store:/nix","-v","$tree/repo:/src:ro","-w","/src","$NIX_IMAGE","nix","--extra-experimental-features","nix-command flakes","shell","--inputs-from","path:/src/nixos","nixpkgs#ruff","-c","ruff","format","--check","--no-cache","nixos/checks/run-stub.py","scripts/b.py"]
 EOF
 }
 
-@test "it lints the workflows with actionlint in the store volume the environment names" {
+@test "it runs in the store volume the environment names" {
   setup_test "$tree"
-  mkdir -p "$tree/repo/.github/workflows"
-  echo 'name: CI' > "$tree/repo/.github/workflows/ci.yml"
-  echo 'name: other' > "$tree/repo/.github/workflows/other.yaml"
-  echo 'name: not a workflow' > "$tree/repo/.github/dependabot.yml"
+  mkdir -p "$tree/repo/nixos"
+  echo '{ }' > "$tree/repo/nixos/flake.nix"
 
-  run -0 --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" LINT_STORE_VOLUME=ci-lint-store bash scripts/lint.sh actions
+  run -0 --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" LINT_STORE_VOLUME=ci-lint-store bash scripts/lint.sh nix
 
   refute_output
   refute_stderr
 
   run -0 diff - "$tree/calls" << EOF
-["docker","run","--rm","-v","ci-lint-store:/nix","-v","$tree/repo:/src:ro","-w","/src","$NIX_IMAGE","nix","--extra-experimental-features","nix-command flakes","shell","--inputs-from","path:/src/nixos","nixpkgs#actionlint","-c","actionlint",".github/workflows/ci.yml",".github/workflows/other.yaml"]
+["docker","run","--rm","-v","ci-lint-store:/nix","-v","$tree/repo:/src:ro","-w","/src","$NIX_IMAGE","nix","--extra-experimental-features","nix-command flakes","shell","--inputs-from","path:/src/nixos","nixpkgs#nixfmt","-c","nixfmt","--check","nixos/flake.nix"]
+["docker","run","--rm","-v","ci-lint-store:/nix","-v","$tree/repo:/src:ro","-w","/src","$NIX_IMAGE","nix","--extra-experimental-features","nix-command flakes","shell","--inputs-from","path:/src/nixos","nixpkgs#deadnix","-c","deadnix","--fail","nixos/flake.nix"]
 EOF
 }
 
@@ -151,7 +132,7 @@ EOF
   run -2 --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" bash scripts/lint.sh go
 
   refute_output
-  assert_stderr 'usage: lint.sh sh|nix|py|actions'
+  assert_stderr 'usage: lint.sh nix|py'
 
   refute [ -e "$tree/calls" ]
 
@@ -164,5 +145,5 @@ EOF
   run -2 --separate-stderr env -C "$tree/repo" -i PATH="$tree/bin:/usr/bin:/bin" HOME="$tree/home" TMPDIR="$tree/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 STUB_LOG="$tree/calls" bash scripts/lint.sh
 
   refute_output
-  assert_stderr 'usage: lint.sh sh|nix|py|actions'
+  assert_stderr 'usage: lint.sh nix|py'
 }
