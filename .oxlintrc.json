@@ -276,6 +276,12 @@
       }
     },
     {
+      // the alert checks' test util finds the installed tools as scripts/install-alert-tools.ts
+      // does, from the env
+      "files": ["infra/src/test-utils/resolve-alert-tools-dir.ts"],
+      "rules": { "no-restricted-properties": "off" }
+    },
+    {
       // the guard's preview test hands this fixture program its case directory through the env
       "files": ["infra/src/test-utils/port-forward-guard-program/index.ts"],
       "rules": { "no-restricted-properties": "off" }
