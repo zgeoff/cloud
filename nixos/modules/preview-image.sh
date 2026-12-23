@@ -12,9 +12,11 @@
 # add boots a builder imp and pulls the image again. Otherwise it adds the reference under the
 # name, which impd points at the new image in place of any older one. It then pins the name, unless
 # the name already holds a pin, so that impd's image eviction keeps the image while no preview imp
-# runs; an add under a name that exists keeps the name's pin. PODMAN and SLEEP name the podman and
-# sleep it runs (default: the ones on PATH, the package's own), so nixos/checks/preview.nix can
-# swap in stand-ins.
+# runs; an add under a name that exists keeps the name's pin. imp-host's impz can be 9.0.0-rc.7 or a
+# later one, which renames the image commands, refuses --json and prints a failure as JSON. Before
+# each list the script asks for the help of `impz create`, which only the later one has. PODMAN and
+# SLEEP name the podman and sleep it runs (default: the ones on PATH, the package's own), so
+# nixos/checks/preview.nix can swap in stand-ins.
 podman="${PODMAN:-podman}"
 pause="${SLEEP:-sleep}"
 tries="${PREVIEW_IMAGE_WAIT_TRIES:-300}"
@@ -37,6 +39,24 @@ check_ready() {
   fi
 }
 
+# asked again at each try, since a podman failure also reads as the older impz
+choose_commands() {
+  if "$podman" exec -e HOME=/root imp-host impz create --help > /dev/null 2>&1; then
+    list=(images list)
+    add=(images add "$ref" --name "$name")
+    pin=(images pin "$name")
+  else
+    list=(image ls --json)
+    add=(image add "$ref" --name "$name" --json)
+    pin=(image pin "$name")
+  fi
+}
+
+is_unauthorized() {
+  [[ $(cat "$err") == "impz: unauthorized: "* ]] ||
+    tail -n 1 "$err" | jq -e '.error.code == "UNAUTHORIZED"' > /dev/null 2>&1
+}
+
 # Each impz call names root's home in imp-host, where impz finds impd's token. Podman sets a
 # default HOME from the container's /etc/passwd as this unit's mounts show it, and a mount
 # namespace made before imp-host's container started shows no such file, so HOME would be empty.
@@ -47,11 +67,14 @@ while :; do
   if [ -z "$ready" ] && check_ready; then
     ready=1
   fi
-  if [ -n "$ready" ] && images=$("$podman" exec -e HOME=/root imp-host impz image ls --json 2> "$err"); then
-    break
+  if [ -n "$ready" ]; then
+    choose_commands
+    if images=$("$podman" exec -e HOME=/root imp-host impz "${list[@]}" 2> "$err"); then
+      break
+    fi
   fi
   error=$(cat "$err")
-  if [[ $error == "impz: unauthorized: "* ]]; then
+  if is_unauthorized; then
     # a failed check, such as one that imp-host's stop cuts short, names its failure in the try's
     # error and leaves the wait running
     facts=$("$podman" exec -i imp-host sh -s -- /root/.config/impz/token /proc < "$token_facts" 2>&1) ||
@@ -78,11 +101,11 @@ if [ "$current" != "$ref" ]; then
   else
     echo "preview-image: adding $ref to impd as $name, in place of $current"
   fi
-  "$podman" exec -e HOME=/root imp-host impz image add "$ref" --name "$name" --json > /dev/null
+  "$podman" exec -e HOME=/root imp-host impz "${add[@]}" > /dev/null
 fi
 
 if [ "$pinned" != true ]; then
   echo "preview-image: pinning $name"
-  "$podman" exec -e HOME=/root imp-host impz image pin "$name"
+  "$podman" exec -e HOME=/root imp-host impz "${pin[@]}" > /dev/null
 fi
 echo "preview-image: impd holds $name at $ref, pinned"

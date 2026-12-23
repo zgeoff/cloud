@@ -12,7 +12,7 @@
 # What it assumes of the real image, which nixos/checks/test-utils-check.nix pins to the
 # flake's imp input: imp's module runs imp-host from the image's own command; and `impz info --json`
 # prints JSON with the version in its version field, where `impz info` prints text, with the version
-# first. The real one prints more; copy-impd-db-host reads only the version. Once a file /json-only
+# first. The real one prints more; copy-impd-db-host reads only the version. Once a file /next-cli
 # exists in the container, impz answers as from its new command layout on: `impz info` prints JSON,
 # and --json is an unknown flag, which exits 2 with its error as JSON.
 { pkgs }:
@@ -24,8 +24,8 @@ let
     executable = true;
     text = ''
       #!/bin/sh
-      if [ "$*" = "info --json" ] && [ -e /json-only ]; then echo '{"error":{"kind":"usage","message":"unknown flag --json for info (see --help)"}}' >&2; exit 2; fi
-      if [ "$*" = "info --json" ] || { [ "$*" = info ] && [ -e /json-only ]; }; then echo '{"version":"${tag}"}'; exit 0; fi
+      if [ "$*" = "info --json" ] && [ -e /next-cli ]; then echo '{"error":{"kind":"usage","message":"unknown flag --json for info (see --help)"}}' >&2; exit 2; fi
+      if [ "$*" = "info --json" ] || { [ "$*" = info ] && [ -e /next-cli ]; }; then echo '{"version":"${tag}"}'; exit 0; fi
       if [ "$*" != info ]; then echo "unexpected: impz $*" >&2; exit 97; fi
       echo 'version     ${tag}'
     '';

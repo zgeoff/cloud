@@ -1,6 +1,7 @@
 import { constants } from 'node:os';
 import { createBackgroundWork } from '@zgeoff/std';
 import { ExitError } from './exit-error.ts';
+import { makeImpzRunner } from './make-impz-runner.ts';
 import type { ScriptIO } from './run-or-exit.ts';
 import type { RunResult, Runner } from './run-process.ts';
 import { runProcess } from './run-process.ts';
@@ -36,7 +37,7 @@ const processTrapOptions: InterruptTrapOptions = {
   signals: process,
   exit: (code) => process.exit(code),
   graceMs: 5000,
-  run: runProcess,
+  run: makeImpzRunner(runProcess),
   printOut: (text) => {
     process.stdout.write(text);
   },

@@ -284,7 +284,15 @@ function buildProcedureResponse(
 
       return buildRPCResult({});
     })
-    .with('grants/list', () => buildRPCResult(imp.grants))
+    .with('grants/details', () =>
+      buildRPCResult(
+        imp.grants.map((secret) => {
+          const paths = stub.grantPaths.get(`${imp.name} ${secret}`);
+
+          return { secret, filter: paths === undefined ? null : { paths }, scope: null };
+        }),
+      ),
+    )
     .with('grants/add', () => {
       const secret = String(input['secret']);
       const filter = grantFilterSchema.safeParse(input['filter']);

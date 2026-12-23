@@ -374,7 +374,7 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           )
           machine.succeed("podman exec imp-host mkdir -p /var/lib/imp/db")
           machine.succeed("podman cp /tmp/impd-db-seed/. imp-host:/var/lib/imp/db")
-          machine.succeed("podman exec imp-host touch /json-only")
+          machine.succeed("podman exec imp-host touch /next-cli")
           flag_status = machine.execute("podman exec imp-host impz info --json")[0]
           assert flag_status == 2, f"impz info --json exits {flag_status}"
 

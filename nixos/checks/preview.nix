@@ -572,6 +572,7 @@ let
         diff -u /dev/null err
         diff -u - impd/calls <<'EOF'
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
         ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
         ["exec","-e","HOME=/root","imp-host","impz","image","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base","--json"]
         ["exec","-e","HOME=/root","imp-host","impz","image","pin","pv-base"]
@@ -603,6 +604,7 @@ let
         diff -u /dev/null err
         diff -u - impd/calls <<'EOF'
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
         ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
         ["exec","-e","HOME=/root","imp-host","impz","image","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base","--json"]
         EOF
@@ -629,6 +631,7 @@ let
         diff -u /dev/null err
         diff -u - impd/calls <<'EOF'
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
         ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
         EOF
         diff -u before.json impd/images.json
@@ -654,6 +657,7 @@ let
         diff -u /dev/null err
         diff -u - impd/calls <<'EOF'
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
         ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
         ["exec","-e","HOME=/root","imp-host","impz","image","pin","pv-base"]
         EOF
@@ -685,6 +689,7 @@ let
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
         ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
         ["exec","-e","HOME=/root","imp-host","impz","image","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base","--json"]
         ["exec","-e","HOME=/root","imp-host","impz","image","pin","pv-base"]
@@ -745,8 +750,10 @@ let
         assert_equal "$(cat err)" "preview-image: try 1: impz: unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>; impz's token file: missing"
         diff -u - impd/calls <<'EOF'
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
         ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
         ["exec","-i","imp-host","sh","-s","--","/root/.config/impz/token","/proc"]
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
         ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
         ["exec","-e","HOME=/root","imp-host","impz","image","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base","--json"]
         ["exec","-e","HOME=/root","imp-host","impz","image","pin","pv-base"]
@@ -827,6 +834,7 @@ let
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
         ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
         ["exec","-e","HOME=/root","imp-host","impz","image","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base","--json"]
         ["exec","-e","HOME=/root","imp-host","impz","image","pin","pv-base"]
@@ -907,6 +915,69 @@ let
       '';
     }
     {
+      title = "it adds and pins the image with the commands of the impz that has create, and checks the token file when that impz prints a refused call as JSON";
+      script = ''
+        mkdir home tmp impd
+        echo '[]' > impd/images.json
+        touch impd/next-cli
+        echo 1 > impd/unauthorized
+        mkdir -p impd/container/root/.config/impz impd/container/proc
+        ln -s ../../../var/lib/imp/token impd/container/root/.config/impz/token
+        printf 'btime 1793300000\n' > impd/container/proc/stat
+
+        status=0
+        env -i HOME="$PWD/home" TMPDIR="$PWD/tmp" PODMAN=${stubImpHostPodman} IMPD_STATE="$PWD/impd" \
+          SLEEP=${stubSleep} SLEEP_LOG="$PWD/sleep.log" \
+          PREVIEW_IMAGE_NAME=pv-base PREVIEW_IMAGE_REF=ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"} \
+          ${imageScript} > out 2> err || status=$?
+
+        assert_equal "$status" 0
+        diff -u - out <<'EOF'
+        preview-image: adding ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"} to impd as pv-base
+        preview-image: pinning pv-base
+        preview-image: impd holds pv-base at ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}, pinned
+        EOF
+        diff -u - err <<'EOF'
+        preview-image: try 1: {"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>"}}; impz's token file: missing
+        EOF
+        diff -u - impd/calls <<'EOF'
+        ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
+        ["exec","-i","imp-host","sh","-s","--","/root/.config/impz/token","/proc"]
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","pin","pv-base"]
+        EOF
+        # impd's images
+        assert_equal "$(jq -c 'map([.name, .ref, .pinned])' impd/images.json)" '[["pv-base","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}",true]]'
+      '';
+    }
+    {
+      title = "it fails with the JSON error of the impz that has create when the add fails";
+      script = ''
+        mkdir home tmp impd
+        echo '[]' > impd/images.json
+        touch impd/next-cli
+        echo 'image ghcr.io/example/imp-base:1.2.3: pull failed' > impd/add-error
+
+        status=0
+        env -i HOME="$PWD/home" TMPDIR="$PWD/tmp" PODMAN=${stubImpHostPodman} IMPD_STATE="$PWD/impd" \
+          SLEEP=${stubSleep} SLEEP_LOG="$PWD/sleep.log" \
+          PREVIEW_IMAGE_NAME=pv-base PREVIEW_IMAGE_REF=ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"} \
+          ${imageScript} > out 2> err || status=$?
+
+        assert_equal "$status" 2
+        # the output
+        assert_equal "$(cat out)" "preview-image: adding ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"} to impd as pv-base"
+        # the error
+        assert_equal "$(cat err)" '{"error":{"kind":"usage","message":"image ghcr.io/example/imp-base:1.2.3: pull failed"}}'
+        # impd's images
+        assert_equal "$(cat impd/images.json)" '[]'
+      '';
+    }
+    {
       title = "it packages the service modules without the tests, mocks or stand-ins";
       script = ''
         cat > expected <<'EOF'
@@ -919,6 +990,14 @@ let
         ./counting-proxy-config-schema.ts
         ./create-preview-store.ts
         ./create-spend-proxies.ts
+        ./either-impd/build-create-refusal.ts
+        ./either-impd/build-impd-call.ts
+        ./either-impd/create-operation-schema.ts
+        ./either-impd/parse-procedure.ts
+        ./either-impd/send-to-either-impd.ts
+        ./either-impd/send-under-either-name.ts
+        ./either-impd/to-procedure-url.ts
+        ./either-impd/wait-for-created-imp.ts
         ./github-request-error.ts
         ./load-preview-config.ts
         ./main.ts

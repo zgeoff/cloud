@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildImpdClient } from './build-impd-client.ts';
 import { startPreviewImpd } from './src/test-utils/start-preview-impd.ts';
+import { startScriptedImpd } from './src/test-utils/start-scripted-impd.ts';
 import { startStubImpd } from './src/test-utils/start-stub-impd.ts';
 
 function setupTest() {
@@ -159,7 +160,7 @@ test('#installGrant leaves an imp that holds the secret without a second grant',
   await ctx.impd.seedImp({ name: 'pv-0a1b2c3d-7', grants: ['gh'] });
   await ctx.client.installGrant('pv-0a1b2c3d-7', 'gh');
 
-  expect(ctx.impd.calls).toStrictEqual(['grants/list pv-0a1b2c3d-7']);
+  expect(ctx.impd.calls).toStrictEqual(['grants/details pv-0a1b2c3d-7']);
 });
 
 test('#removeGrantsExcept removes every grant of the imp outside the kept secrets', async () => {
@@ -183,7 +184,7 @@ test('#removeGrantsExcept leaves an imp that holds only kept secrets without a r
   await ctx.impd.seedImp({ name: 'pv-0a1b2c3d-7', grants: ['gh'] });
   await ctx.client.removeGrantsExcept('pv-0a1b2c3d-7', ['gh', 'model-sonnet-counted']);
 
-  expect(ctx.impd.calls).toStrictEqual(['grants/list pv-0a1b2c3d-7']);
+  expect(ctx.impd.calls).toStrictEqual(['grants/details pv-0a1b2c3d-7']);
 });
 
 test('#installPathGrant narrows a grant the imp already holds to the paths it names', async () => {
@@ -272,4 +273,90 @@ test('#runCommand rejects with impd error code for an imp impd does not know', a
   await expect(ctx.client.runCommand('pv-0a1b2c3d-7', ['true'])).rejects.toMatchObject({
     code: 'NOT_FOUND',
   });
+});
+
+test('#createImp returns the imp once the next impd, which answers a create at once, has made it', async () => {
+  const operation = { id: 'op-1', kind: 'imp.create', impId: 'imp-1', error: null };
+
+  const next = startScriptedImpd({
+    'imps/create': [Response.json({ json: { ...operation, state: 'queued' } })],
+    'operations/wait': [Response.json({ json: { ...operation, state: 'succeeded' } })],
+    'imps/get': [
+      Response.json({
+        json: {
+          id: 'imp-1',
+          name: 'pv-0a1b2c3d-7',
+          state: 'running',
+          lastActiveAt: '2026-10-15T08:00:00.000Z',
+        },
+        meta: [['date', 'lastActiveAt']],
+      }),
+    ],
+  });
+
+  const client = buildImpdClient(next.url, 'stub-token');
+
+  const result = await client.createImp({
+    name: 'pv-0a1b2c3d-7',
+    image: 'base',
+    memoryMib: 1024,
+    maxMemoryMib: 2048,
+    httpPort: 3000,
+  });
+
+  expect(result).toStrictEqual({
+    name: 'pv-0a1b2c3d-7',
+    state: 'running',
+    lastUsedAt: new Date('2026-10-15T08:00:00.000Z'),
+  });
+});
+
+test('#removeImp removes an imp on the next impd, which renames the call', async () => {
+  const next = startScriptedImpd({ 'imps/remove': [Response.json({ json: {} })] });
+  const client = buildImpdClient(next.url, 'stub-token');
+
+  await client.removeImp('pv-0a1b2c3d-7');
+
+  expect(next.calls.map((call) => call.procedure)).toStrictEqual(['imps/destroy', 'imps/remove']);
+});
+
+test('#removeGrantsExcept reads and removes grants on the next impd, which renames both calls', async () => {
+  const next = startScriptedImpd({
+    'grants/list': [
+      Response.json({
+        json: [
+          { secret: 'gh', filter: null, scope: null },
+          { secret: 'search-api', filter: null, scope: null },
+        ],
+      }),
+    ],
+    'grants/remove': [Response.json({ json: {} })],
+  });
+
+  const client = buildImpdClient(next.url, 'stub-token');
+
+  await client.removeGrantsExcept('pv-0a1b2c3d-7', ['gh']);
+
+  expect(next.calls).toStrictEqual([
+    {
+      procedure: 'grants/details',
+      body: { json: { name: 'pv-0a1b2c3d-7' } },
+      authorization: 'Bearer stub-token',
+    },
+    {
+      procedure: 'grants/list',
+      body: { json: { name: 'pv-0a1b2c3d-7' } },
+      authorization: 'Bearer stub-token',
+    },
+    {
+      procedure: 'grants/delete',
+      body: { json: { name: 'pv-0a1b2c3d-7', secret: 'search-api' } },
+      authorization: 'Bearer stub-token',
+    },
+    {
+      procedure: 'grants/remove',
+      body: { json: { name: 'pv-0a1b2c3d-7', secret: 'search-api' } },
+      authorization: 'Bearer stub-token',
+    },
+  ]);
 });

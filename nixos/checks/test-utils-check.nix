@@ -2069,7 +2069,7 @@ let
       script = ''
         mkdir home tmp impd
         echo 4.5.6 > impd/version
-        touch impd/json-only
+        touch impd/next-cli
 
         flag_status=0
         env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
@@ -2311,6 +2311,89 @@ let
       '';
     }
     {
+      title = "it buildStubImpHostPodman fails the help of impz create without next-cli, and leaves the unauthorized count alone";
+      script = ''
+        mkdir home tmp impd
+        echo 1 > impd/unauthorized
+
+        status=0
+        env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
+          ${stubImpHostPodman} exec imp-host impz create --help > out 2> err || status=$?
+
+        assert_equal "$status" 1
+        diff -u /dev/null out
+        # the error
+        assert_equal "$(cat err)" 'impz: unknown command create'
+        # the refusals left
+        assert_equal "$(cat impd/unauthorized)" 1
+      '';
+    }
+    {
+      title = "it buildStubImpHostPodman answers the renamed image calls as JSON lines with next-cli";
+      script = ''
+        mkdir home tmp impd
+        touch impd/next-cli
+        echo '[{"id":"img-1","name":"base","ref":"ghcr.io/example/base:1.0.0","digest":"imp-build-aa","source":"oci","createdAt":"2026-02-03T04:05:06.000Z","sizeBytes":12,"pinned":false}]' > impd/images.json
+
+        status=0
+        {
+          env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
+          ${stubImpHostPodman} exec imp-host impz create --help &&
+          env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
+          ${stubImpHostPodman} exec imp-host impz images list &&
+          env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
+          ${stubImpHostPodman} exec imp-host impz images add ghcr.io/example/base:2.0.0 --name base &&
+          env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
+          ${stubImpHostPodman} exec imp-host impz images pin base
+        } > out 2> err || status=$?
+
+        assert_equal "$status" 0
+        diff -u /dev/null err
+        digest=$(printf '%s' ghcr.io/example/base:2.0.0 | sha256sum | cut -d' ' -f1)
+        diff -u - out <<EOF
+        Usage: impz create <name>
+        [{"id":"img-1","name":"base","ref":"ghcr.io/example/base:1.0.0","digest":"imp-build-aa","source":"oci","createdAt":"2026-02-03T04:05:06.000Z","sizeBytes":12,"pinned":false}]
+        {"id":"base","name":"base","ref":"ghcr.io/example/base:2.0.0","digest":"imp-build-$digest","source":"oci","createdAt":"2026-01-01T00:00:00.000Z","sizeBytes":0,"pinned":false}
+        {}
+        EOF
+        # impd's images
+        assert_equal "$(jq -c 'map([.name, .ref, .pinned])' impd/images.json)" '[["base","ghcr.io/example/base:2.0.0",true]]'
+      '';
+    }
+    {
+      title = "it buildStubImpHostPodman prints each failed call as a JSON line with next-cli, and fails an older name as unexpected";
+      script = ''
+        mkdir home tmp impd
+        touch impd/next-cli
+        echo '[]' > impd/images.json
+        echo 1 > impd/unauthorized
+        echo 'pull failed' > impd/add-error
+
+        refused=0
+        env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
+          ${stubImpHostPodman} exec imp-host impz images list > out 2> err || refused=$?
+        missing=0
+        env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
+          ${stubImpHostPodman} exec imp-host impz images pin base >> out 2>> err || missing=$?
+        failed=0
+        env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
+          ${stubImpHostPodman} exec imp-host impz images add ghcr.io/example/base:1.0.0 --name base >> out 2>> err || failed=$?
+        older=0
+        env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
+          ${stubImpHostPodman} exec imp-host impz image ls --json >> out 2>> err || older=$?
+
+        # the exit statuses
+        assert_equal "$refused $missing $failed $older" "1 1 2 97"
+        diff -u /dev/null out
+        diff -u - err <<'EOF'
+        {"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>"}}
+        {"error":{"kind":"refused","code":"NOT_FOUND","message":"image base not found"}}
+        {"error":{"kind":"usage","message":"pull failed"}}
+        unexpected: exec imp-host impz image ls --json
+        EOF
+      '';
+    }
+    {
       title = "it buildStubImpHostPodman refuses to run without the impd state directory";
       script = ''
         mkdir home tmp
@@ -2325,15 +2408,18 @@ let
       '';
     }
     {
-      title = "it buildStubImpHostPodman holds to preview-image: it reaches impd only through the podman it is given, with the five calls the stand-in answers";
+      title = "it buildStubImpHostPodman holds to preview-image: it reaches impd only through the podman it is given, with the six calls the stand-in answers";
       script = ''
         podman_cmd=$(grep -cxF 'podman="''${PODMAN:-podman}"' ${../modules/preview-image.sh} || true)
         health_url=$(grep -cxF 'health_url=http://127.0.0.1:7070/health' ${../modules/preview-image.sh} || true)
         health=$(grep -cxF '  health=$("$podman" exec imp-host curl -sS --max-time 5 "$health_url" 2> "$err") || return 1' ${../modules/preview-image.sh} || true)
-        list=$(grep -cxF '  if [ -n "$ready" ] && images=$("$podman" exec -e HOME=/root imp-host impz image ls --json 2> "$err"); then' ${../modules/preview-image.sh} || true)
+        help=$(grep -cxF '  if "$podman" exec -e HOME=/root imp-host impz create --help > /dev/null 2>&1; then' ${../modules/preview-image.sh} || true)
+        older=$(grep -cxE '    (list=\(image ls --json\)|add=\(image add "\$ref" --name "\$name" --json\)|pin=\(image pin "\$name"\))' ${../modules/preview-image.sh} || true)
+        later=$(grep -cxE '    (list=\(images list\)|add=\(images add "\$ref" --name "\$name"\)|pin=\(images pin "\$name"\))' ${../modules/preview-image.sh} || true)
+        list=$(grep -cxF '    if images=$("$podman" exec -e HOME=/root imp-host impz "''${list[@]}" 2> "$err"); then' ${../modules/preview-image.sh} || true)
         facts=$(grep -cxF '    facts=$("$podman" exec -i imp-host sh -s -- /root/.config/impz/token /proc < "$token_facts" 2>&1) ||' ${../modules/preview-image.sh} || true)
-        add=$(grep -cxF '  "$podman" exec -e HOME=/root imp-host impz image add "$ref" --name "$name" --json > /dev/null' ${../modules/preview-image.sh} || true)
-        pin=$(grep -cxF '  "$podman" exec -e HOME=/root imp-host impz image pin "$name"' ${../modules/preview-image.sh} || true)
+        add=$(grep -cxF '  "$podman" exec -e HOME=/root imp-host impz "''${add[@]}" > /dev/null' ${../modules/preview-image.sh} || true)
+        pin=$(grep -cxF '  "$podman" exec -e HOME=/root imp-host impz "''${pin[@]}" > /dev/null' ${../modules/preview-image.sh} || true)
         calls=$(grep -cF '"$podman"' ${../modules/preview-image.sh} || true)
         # a podman call by name, outside a comment, would pass the stand-in by
         direct=$(grep -cE '^[^#]*(^|[ ;&|($])podman ' ${../modules/preview-image.sh} || true)
@@ -2341,11 +2427,14 @@ let
         assert_equal "$podman_cmd" 1
         assert_equal "$health_url" 1
         assert_equal "$health" 1
+        assert_equal "$help" 1
+        assert_equal "$older" 3
+        assert_equal "$later" 3
         assert_equal "$list" 1
         assert_equal "$facts" 1
         assert_equal "$add" 1
         assert_equal "$pin" 1
-        assert_equal "$calls" 5
+        assert_equal "$calls" 6
         assert_equal "$direct" 0
       '';
     }

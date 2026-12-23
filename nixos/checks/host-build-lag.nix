@@ -284,7 +284,7 @@ let
         ln -s "$PWD/store/bbbb-nixos-system-geoffcloud" current-system
         echo "${green} $PWD/store/bbbb-nixos-system-geoffcloud" > state/switches
         echo 2.3.0 > impd/version
-        touch impd/json-only
+        touch impd/next-cli
 
         run_check
 

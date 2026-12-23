@@ -158,7 +158,7 @@ test('it reports a version and the exec requirement check from system.info, whic
   expect(result).toStrictEqual({ json: { version: '2.3.0', features: { execRequire: true } } });
 });
 
-test('it lists the secrets granted to an imp, as impd grants.list does', async () => {
+test('it lists the grants of an imp, as impd grants.details does', async () => {
   const impd = startStubImpd();
 
   impd.imps.set('pv-0a1b2c3d-17', {
@@ -174,7 +174,7 @@ test('it lists the secrets granted to an imp, as impd grants.list does', async (
     grants: ['gh'],
   });
 
-  const response = await fetch(`${impd.url}/rpc/grants/list`, {
+  const response = await fetch(`${impd.url}/rpc/grants/details`, {
     method: 'POST',
     headers: { authorization: `Bearer ${impd.token}`, 'content-type': 'application/json' },
     body: JSON.stringify({ json: { name: 'pv-0a1b2c3d-17' } }),
@@ -182,7 +182,7 @@ test('it lists the secrets granted to an imp, as impd grants.list does', async (
 
   const result = await response.json();
 
-  expect(result).toStrictEqual({ json: ['gh'] });
+  expect(result).toStrictEqual({ json: [{ secret: 'gh', filter: null, scope: null }] });
 });
 
 test('it grants a secret once and records the path filter of each later grant, as impd grants.add does', async () => {

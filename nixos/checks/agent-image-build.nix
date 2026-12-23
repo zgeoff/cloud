@@ -194,6 +194,7 @@ let
         EOF
         diff -u /dev/null stderr
         jq -c . > expected <<EOF
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
         ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
         ["container","inspect","--format","{{.Id}}","imp-host"]
         ["exec","imp-host","stat","-c","%a","/usr/local/bin/impz"]
@@ -221,6 +222,32 @@ let
         # the failed builds
         assert [ ! -e state/failed ]
         assert [ ! -L state/failed ]
+        # the textfile metric
+        assert_metric "$pin" 0
+      '';
+    }
+    {
+      title = "it lists the images with the command of the impz that has create";
+      script = ''
+        ${setupTest}
+        mkdir -p origin/images/agent
+        echo 'ARG ATC_VERSION=1.0.0' > origin/images/agent/Dockerfile
+        git -C origin add -A && git -C origin commit -q -m "pin atc 1.0.0"
+        pin=$(git -C origin rev-parse HEAD)
+        image="agent-$(git -C origin rev-parse --short "$pin")"
+        jq -n --arg name "$image" \
+          '[{id: "img-1", name: $name, ref: "", digest: "imp-build-aa", source: "build", createdAt: "2026-01-01T00:00:00.000Z", sizeBytes: 0, pinned: true, aliases: ["agent"]}]' > impd/images.json
+        touch impd/next-cli
+
+        run_build
+
+        assert_equal "$status" 0
+        assert_equal "$(cat stdout)" "agent-image-build: impd holds $image, built from $pin; nothing to build"
+        diff -u /dev/null stderr
+        diff -u - impd/calls <<'EOF'
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
+        EOF
         # the textfile metric
         assert_metric "$pin" 0
       '';
@@ -281,7 +308,10 @@ let
         assert_equal "$(cat stdout)" "agent-image-build: impd holds $image, built from $pin; nothing to build"
         diff -u /dev/null stderr
         # the podman calls
-        assert_equal "$(cat impd/calls)" '["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]'
+        diff -u - impd/calls <<'EOF'
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
+        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
+        EOF
         # the build calls
         assert [ ! -e build/calls ]
         assert [ ! -L build/calls ]
@@ -485,11 +515,13 @@ let
         # the script's stderr
         assert_equal "$(cat stderr)" "agent-image-build: the build of $image from $pin timed out, timeout 1 of 3: ; the next run builds $image again"
         jq -c . > expected <<EOF
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
         ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
         ["container","inspect","--format","{{.Id}}","imp-host"]
         ["exec","imp-host","stat","-c","%a","/usr/local/bin/impz"]
         ["exec","imp-host","cat","/usr/local/bin/impz"]
         ["container","inspect","--format","{{.Id}}","imp-host"]
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
         ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
         EOF
         diff -u expected impd/calls
@@ -539,11 +571,13 @@ let
         # the script's stderr
         assert_equal "$(cat stderr)" "agent-image-build: the build of $image from $pin timed out, timeout 2 of 3: ; the next run builds $image again"
         jq -c . > expected <<EOF
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
         ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
         ["container","inspect","--format","{{.Id}}","imp-host"]
         ["exec","imp-host","stat","-c","%a","/usr/local/bin/impz"]
         ["exec","imp-host","cat","/usr/local/bin/impz"]
         ["container","inspect","--format","{{.Id}}","imp-host"]
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
         ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
         EOF
         diff -u expected impd/calls
@@ -691,7 +725,7 @@ let
         assert_equal "$status" 1
         diff -u /dev/null stdout
         # the script's stderr
-        assert_equal "$(cat stderr)" "agent-image-build: impd holds $image from $pin unchecked after its build timed out; remove the image with impz image rm, then remove $PWD/state/failed/$pin to build it again"
+        assert_equal "$(cat stderr)" "agent-image-build: impd holds $image from $pin unchecked after its build timed out; remove the image with impz images remove, or impz image rm before impz has that command, then remove $PWD/state/failed/$pin to build it again"
         # the build calls
         assert [ ! -e build/calls ]
         # the failed build's time
@@ -884,7 +918,10 @@ let
         assert_equal "$(cat stdout)" "agent-image-build: the build of $image from $pin failed at 2026-01-02T03:04:05Z; remove $PWD/state/failed/$pin to build it again"
         diff -u /dev/null stderr
         # the podman calls
-        assert_equal "$(cat impd/calls)" '["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]'
+        diff -u - impd/calls <<'EOF'
+        ["exec","-e","HOME=/root","imp-host","impz","create","--help"]
+        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
+        EOF
         # the build calls
         assert [ ! -e build/calls ]
         assert [ ! -L build/calls ]
