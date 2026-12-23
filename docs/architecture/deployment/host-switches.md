@@ -79,7 +79,9 @@ three must pass. The command also prints the failed systemd units, without faili
 them.
 
 When the activation fails, or the checks after it fail, and the checks passed before the switch, the
-command rolls the host back. It activates the system the host ran before, under the same lock, and
+command rolls the host back. It first puts back
+[the atc daemon's database](../data/backup-and-recovery.md#the-atc-daemons-database) if the failed
+system's atc migrated it. It then activates the system the host ran before, under the same lock, and
 records the commit of that system again. Then it runs the checks once more, and fails. Its last line
 holds the reason for the failure, a semicolon, and one of these outcomes:
 

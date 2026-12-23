@@ -24,7 +24,9 @@
 #
 # A rollback refuses (exit 70) unless the last line of $STATE_DIR/switches is the failed switch's
 # own, so it never undoes a later switch, and fails (exit 1) when $STATE_DIR/previous names no
-# system. It then points the profile back at the previous system, records it, and switches to it.
+# system. It has the failed system put back the atc daemon's database from before its atc migrated it
+# (nixos/modules/atc-daemon-database.sh), and goes on when that fails. It then points the profile back
+# at the previous system, records it, and switches to it.
 # It reads neither the running system nor the profile, so it works after an activation that failed
 # partway, such as in the boot loader's install.
 #
@@ -86,6 +88,14 @@ if [ -n "$roll_back" ]; then
   if [ -z "${previous_system:-}" ] || [ ! -d "$previous_system" ]; then
     echo "the host names no previous system to roll back to (${previous:-none})" >&2
     exit 1
+  fi
+  # A newer atc in the failed system may have migrated the daemon's database, and the previous atc
+  # refuses to start on that. The previous system can lack the tool, so this runs the failed one's. The
+  # activation wrote $state_dir/previous as it began, so a copy from then on is its own.
+  atc_database="$system/sw/bin/atc-daemon-database"
+  if [ -x "$atc_database" ]; then
+    "$atc_database" roll-back "$(date -u -r "$state_dir/previous" +%Y%m%dT%H%M%SZ)" >&2 ||
+      echo "atc's database was not put back, so check atc-daemon after the rollback" >&2
   fi
   switch_to "$previous_system" "$previous_commit"
   exit 0

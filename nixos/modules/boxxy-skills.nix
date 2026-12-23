@@ -1,7 +1,8 @@
 # The skills folders (docs/architecture/compute/coding-sessions.md#skills-folders): a timer runs
 # boxxy-skills.sh every ten minutes, and once at boot, as a user of its own. The script keeps a
 # read-only checkout of zgeoff/skills at each commit that hq's recipes may pin, in
-# /var/lib/boxxy-skills/<commit>/, which the atc daemon hands to the agent sessions it starts.
+# /var/lib/boxxy-skills/<commit>/, which the atc daemon hands to the agent sessions it starts, and
+# the link /var/lib/boxxy-skills/current to the newest one.
 {
   config,
   lib,

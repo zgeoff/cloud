@@ -45,6 +45,19 @@ impd can move aside secret files without a row in the rolled-back database. The 
 replacement before it starts the matched daemon. A failure after replacement can leave the restored
 database in place, with the old state in the saved copy.
 
+## The atc daemon's database
+
+The atc daemon migrates its database when a newer version first starts, and an older version refuses
+to start on the result. So the daemon's unit saves the database before a version that differs from
+the last one starts, while nothing writes to it. The host keeps the newest three copies in
+`/var/lib/atc-daemon/database-copies` for undoing an upgrade. They are on the same disk as the
+original, so a lost disk takes them too.
+
+When a switch [rolls back](../deployment/host-switches.md#the-checks-and-the-rollback), it puts back
+the copy that the failed system saved, unless the newer version ran no migration. After a restore,
+atc lists no session that started after the copy, though the session's imp still runs. The replaced
+database stays beside the copies with those sessions in it.
+
 ## Nixie records and keys
 
 Keep nixie's encrypted records, their wrapped record keys and the original `deployment_key` together
