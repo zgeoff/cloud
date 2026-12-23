@@ -1,4 +1,5 @@
 import { createTestNetwork } from '@zgeoff/testing/fetch';
-import { handlers } from './handlers.ts';
+import { createFakeGitHub } from '@zgeoff/testing/github';
 
-export const network = createTestNetwork({ handlers });
+export const github = createFakeGitHub();
+export const network = createTestNetwork({ handlers: github.handlers });

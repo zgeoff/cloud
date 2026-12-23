@@ -11,8 +11,9 @@ import { buildImpdClient } from './build-impd-client.ts';
 import { createPreviewStore } from './create-preview-store.ts';
 import { makeSlotLock } from './make-slot-lock.ts';
 import { makeWebhookHandler } from './make-webhook-handler.ts';
-import { composeFiles, installationTokens, issueComments } from './src/test-utils/constants.ts';
 import { githubAPIURL } from './src/test-utils/github-api-url.ts';
+import { github } from './src/test-utils/network.ts';
+import { seedAppInstallation } from './src/test-utils/seed-app-installation.ts';
 import { startPreviewImpd } from './src/test-utils/start-preview-impd.ts';
 import { stubApp } from './src/test-utils/stub-app.ts';
 import type { PreviewDeps } from './types.ts';
@@ -72,10 +73,21 @@ test('it posts one comment with the tailnet link when a pull request opens', asy
 
   const ctx = await setupTest(impd);
 
-  composeFiles.set(
-    'acme/greenhouse@4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
-    'services:\n  web:\n    image: nginx\n',
-  );
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+    files: { 'preview/compose.yaml': 'services:\n  web:\n    image: nginx\n' },
+  });
+
+  github.branches.seed({
+    repo: 'acme/greenhouse',
+    name: 'fern-beds',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+  });
+
+  github.pulls.seed({ repo: 'acme/greenhouse', number: 17, head: 'fern-beds' });
 
   const body = JSON.stringify({
     action: 'opened',
@@ -102,13 +114,15 @@ test('it posts one comment with the tailnet link when a pull request opens', asy
 
   expect(response.status).toBe(204);
 
-  expect(issueComments).toStrictEqual([
+  expect(github.issueComments.list()).toStrictEqual([
     {
       id: expect.toBeNumber(),
       author: 'acme-previews[bot]',
       repo: 'acme/greenhouse',
       number: 17,
       body: expect.toInclude('**Preview:** http://geoffcloud:8417/acme/greenhouse/17'),
+      createdAt: expect.toBeString(),
+      updatedAt: expect.toBeString(),
     },
   ]);
 });
@@ -118,8 +132,21 @@ test('it edits the same comment when a push moves the head of the pull request',
 
   const ctx = await setupTest(impd);
 
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
-  composeFiles.set('acme/greenhouse@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.seed({
+    repo: 'acme/greenhouse',
+    name: 'fern-beds',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  });
+
+  github.pulls.seed({ repo: 'acme/greenhouse', number: 17, head: 'fern-beds' });
 
   const opened = JSON.stringify({
     action: 'opened',
@@ -142,6 +169,18 @@ test('it edits the same comment when a push moves the head of the pull request',
       },
       body: opened,
     }),
+  );
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    parents: ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'],
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.update(
+    { repo: 'acme/greenhouse', name: 'fern-beds' },
+    { sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' },
   );
 
   const pushed = JSON.stringify({
@@ -167,13 +206,15 @@ test('it edits the same comment when a push moves the head of the pull request',
     }),
   );
 
-  expect(issueComments).toStrictEqual([
+  expect(github.issueComments.list()).toStrictEqual([
     {
       id: expect.toBeNumber(),
       author: 'acme-previews[bot]',
       repo: 'acme/greenhouse',
       number: 17,
       body: expect.toInclude('Opening the link boots `bbbbbbb`'),
+      createdAt: expect.toBeString(),
+      updatedAt: expect.toBeString(),
     },
   ]);
 });
@@ -183,7 +224,33 @@ test('it keeps a preview ended when a push arrives after its pull request closed
 
   const ctx = await setupTest(impd);
 
-  composeFiles.set('acme/greenhouse@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'services: {}\n');
+  const installation = seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.seed({
+    repo: 'acme/greenhouse',
+    name: 'fern-beds',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  });
+
+  github.pulls.seed({ repo: 'acme/greenhouse', number: 17, head: 'fern-beds', state: 'closed' });
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    parents: ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'],
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.update(
+    { repo: 'acme/greenhouse', name: 'fern-beds' },
+    { sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' },
+  );
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -222,7 +289,11 @@ test('it keeps a preview ended when a push arrives after its pull request closed
     phase: 'ended',
   });
 
-  expect(issueComments).toStrictEqual([]);
+  expect(
+    github.requests
+      .filter((sent) => sent.method !== 'GET')
+      .map((sent) => `${sent.method} ${sent.path}`),
+  ).toStrictEqual([`POST /app/installations/${installation.id}/access_tokens`]);
 });
 
 test('it keeps the newer head when an older push still reads GitHub as a newer one arrives', async () => {
@@ -230,8 +301,28 @@ test('it keeps the newer head when an older push still reads GitHub as a newer o
 
   const ctx = await setupTest(impd);
 
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
-  composeFiles.set('acme/greenhouse@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    parents: ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'],
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.seed({
+    repo: 'acme/greenhouse',
+    name: 'fern-beds',
+    sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+  });
+
+  github.pulls.seed({ repo: 'acme/greenhouse', number: 17, head: 'fern-beds' });
 
   const reached = Promise.withResolvers<void>();
   const gate = Promise.withResolvers<void>();
@@ -325,7 +416,33 @@ test('it keeps a pull request ended when a push arrives after a close it saw bef
 
   const ctx = await setupTest(impd);
 
-  composeFiles.set('acme/greenhouse@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'services: {}\n');
+  const installation = seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.seed({
+    repo: 'acme/greenhouse',
+    name: 'fern-beds',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  });
+
+  github.pulls.seed({ repo: 'acme/greenhouse', number: 17, head: 'fern-beds', state: 'closed' });
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    parents: ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'],
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.update(
+    { repo: 'acme/greenhouse', name: 'fern-beds' },
+    { sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' },
+  );
 
   const closed = JSON.stringify({
     action: 'closed',
@@ -374,13 +491,34 @@ test('it keeps a pull request ended when a push arrives after a close it saw bef
   );
 
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })?.phase).toBe('ended');
-  expect(issueComments).toStrictEqual([]);
+
+  expect(
+    github.requests
+      .filter((sent) => sent.method !== 'GET')
+      .map((sent) => `${sent.method} ${sent.path}`),
+  ).toStrictEqual([`POST /app/installations/${installation.id}/access_tokens`]);
 });
 
 test('it posts the ended comment again when GitHub redelivers a close', async () => {
   const impd = startPreviewImpd();
 
   const ctx = await setupTest(impd);
+
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.seed({
+    repo: 'acme/greenhouse',
+    name: 'fern-beds',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  });
+
+  github.pulls.seed({ repo: 'acme/greenhouse', number: 17, head: 'fern-beds', state: 'closed' });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -415,13 +553,15 @@ test('it posts the ended comment again when GitHub redelivers a close', async ()
     }),
   );
 
-  expect(issueComments).toStrictEqual([
+  expect(github.issueComments.list()).toStrictEqual([
     {
       id: expect.toBeNumber(),
       author: 'acme-previews[bot]',
       repo: 'acme/greenhouse',
       number: 17,
       body: expect.toInclude('**Preview ended.**'),
+      createdAt: expect.toBeString(),
+      updatedAt: expect.toBeString(),
     },
   ]);
 });
@@ -431,7 +571,21 @@ test('it refuses an unsigned delivery', async () => {
 
   const ctx = await setupTest(impd);
 
-  composeFiles.set('acme/greenhouse@4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.seed({
+    repo: 'acme/greenhouse',
+    name: 'fern-beds',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+  });
+
+  github.pulls.seed({ repo: 'acme/greenhouse', number: 17, head: 'fern-beds' });
 
   const response = await ctx.handler(
     new Request('http://preview.test/webhook', {
@@ -452,7 +606,7 @@ test('it refuses an unsigned delivery', async () => {
   );
 
   expect(response.status).toBe(401);
-  expect(issueComments).toStrictEqual([]);
+  expect(github.requests).toStrictEqual([]);
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })).toBeNull();
 });
 
@@ -461,7 +615,21 @@ test('it refuses a delivery signed with another secret', async () => {
 
   const ctx = await setupTest(impd);
 
-  composeFiles.set('acme/greenhouse@4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.seed({
+    repo: 'acme/greenhouse',
+    name: 'fern-beds',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+  });
+
+  github.pulls.seed({ repo: 'acme/greenhouse', number: 17, head: 'fern-beds' });
 
   const body = JSON.stringify({
     action: 'opened',
@@ -487,7 +655,7 @@ test('it refuses a delivery signed with another secret', async () => {
   );
 
   expect(response.status).toBe(401);
-  expect(issueComments).toStrictEqual([]);
+  expect(github.requests).toStrictEqual([]);
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })).toBeNull();
 });
 
@@ -496,7 +664,21 @@ test('it refuses a delivery whose body changed after it was signed', async () =>
 
   const ctx = await setupTest(impd);
 
-  composeFiles.set('acme/greenhouse@4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.seed({
+    repo: 'acme/greenhouse',
+    name: 'fern-beds',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+  });
+
+  github.pulls.seed({ repo: 'acme/greenhouse', number: 17, head: 'fern-beds' });
 
   const signedBody = JSON.stringify({ action: 'labeled', number: 17 });
 
@@ -522,7 +704,7 @@ test('it refuses a delivery whose body changed after it was signed', async () =>
   );
 
   expect(response.status).toBe(401);
-  expect(issueComments).toStrictEqual([]);
+  expect(github.requests).toStrictEqual([]);
 });
 
 test('it posts nothing for a repository the service does not list', async () => {
@@ -530,7 +712,21 @@ test('it posts nothing for a repository the service does not list', async () => 
 
   const ctx = await setupTest(impd);
 
-  composeFiles.set('acme/orchard@4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c', 'services: {}\n');
+  seedAppInstallation(['acme/orchard']);
+
+  github.commits.seed({
+    repo: 'acme/orchard',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.seed({
+    repo: 'acme/orchard',
+    name: 'fern-beds',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+  });
+
+  github.pulls.seed({ repo: 'acme/orchard', number: 17, head: 'fern-beds' });
 
   const body = JSON.stringify({
     action: 'opened',
@@ -556,7 +752,7 @@ test('it posts nothing for a repository the service does not list', async () => 
   );
 
   expect(response.status).toBe(204);
-  expect(issueComments).toStrictEqual([]);
+  expect(github.requests).toStrictEqual([]);
 });
 
 test('it posts the link for a repository its owner wildcard lists', async () => {
@@ -564,7 +760,21 @@ test('it posts the link for a repository its owner wildcard lists', async () => 
 
   const ctx = await setupTest(impd);
 
-  composeFiles.set('nursery/seedlings@4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c', 'services: {}\n');
+  seedAppInstallation(['nursery/seedlings']);
+
+  github.commits.seed({
+    repo: 'nursery/seedlings',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.seed({
+    repo: 'nursery/seedlings',
+    name: 'fern-beds',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+  });
+
+  github.pulls.seed({ repo: 'nursery/seedlings', number: 3, head: 'fern-beds' });
 
   const body = JSON.stringify({
     action: 'opened',
@@ -589,13 +799,15 @@ test('it posts the link for a repository its owner wildcard lists', async () => 
     }),
   );
 
-  expect(issueComments).toStrictEqual([
+  expect(github.issueComments.list()).toStrictEqual([
     {
       id: expect.toBeNumber(),
       author: 'acme-previews[bot]',
       repo: 'nursery/seedlings',
       number: 3,
       body: expect.toInclude('**Preview:** http://geoffcloud:8417/nursery/seedlings/3'),
+      createdAt: expect.toBeString(),
+      updatedAt: expect.toBeString(),
     },
   ]);
 });
@@ -605,7 +817,28 @@ test('it posts nothing for a pull request from a fork', async () => {
 
   const ctx = await setupTest(impd);
 
-  composeFiles.set('acme/greenhouse@4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.repos.seed({ fullName: 'stranger/greenhouse', parent: 'acme/greenhouse', private: true });
+
+  github.commits.seed({
+    repo: 'stranger/greenhouse',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.seed({
+    repo: 'stranger/greenhouse',
+    name: 'fern-beds',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+  });
+
+  github.pulls.seed({
+    repo: 'acme/greenhouse',
+    number: 17,
+    headRepo: 'stranger/greenhouse',
+    head: 'fern-beds',
+  });
 
   const body = JSON.stringify({
     action: 'opened',
@@ -630,13 +863,29 @@ test('it posts nothing for a pull request from a fork', async () => {
     }),
   );
 
-  expect(issueComments).toStrictEqual([]);
+  expect(github.requests).toStrictEqual([]);
 });
 
 test('it posts nothing for a head commit without preview/compose.yaml', async () => {
   const impd = startPreviewImpd();
 
   const ctx = await setupTest(impd);
+
+  const installation = seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+    files: { 'README.md': '# greenhouse\n' },
+  });
+
+  github.branches.seed({
+    repo: 'acme/greenhouse',
+    name: 'fern-beds',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+  });
+
+  github.pulls.seed({ repo: 'acme/greenhouse', number: 17, head: 'fern-beds' });
 
   const body = JSON.stringify({
     action: 'opened',
@@ -661,13 +910,33 @@ test('it posts nothing for a head commit without preview/compose.yaml', async ()
     }),
   );
 
-  expect(issueComments).toStrictEqual([]);
+  expect(
+    github.requests
+      .filter((sent) => sent.method !== 'GET')
+      .map((sent) => `${sent.method} ${sent.path}`),
+  ).toStrictEqual([`POST /app/installations/${installation.id}/access_tokens`]);
 });
 
 test('it removes the imp and says the preview ended when the pull request closes', async () => {
   const impd = startPreviewImpd();
 
   const ctx = await setupTest(impd);
+
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.seed({
+    repo: 'acme/greenhouse',
+    name: 'fern-beds',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+  });
+
+  github.pulls.seed({ repo: 'acme/greenhouse', number: 17, head: 'fern-beds', state: 'closed' });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -706,13 +975,15 @@ test('it removes the imp and says the preview ended when the pull request closes
   expect(heldImps).toStrictEqual([]);
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })?.phase).toBe('ended');
 
-  expect(issueComments).toStrictEqual([
+  expect(github.issueComments.list()).toStrictEqual([
     {
       id: expect.toBeNumber(),
       author: 'acme-previews[bot]',
       repo: 'acme/greenhouse',
       number: 17,
       body: expect.toInclude('**Preview ended.**'),
+      createdAt: expect.toBeString(),
+      updatedAt: expect.toBeString(),
     },
   ]);
 });
@@ -721,6 +992,22 @@ test('it removes the counting proxy and its count with the imp when the pull req
   const impd = startPreviewImpd();
 
   const ctx = await setupTest(impd);
+
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.seed({
+    repo: 'acme/greenhouse',
+    name: 'fern-beds',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+  });
+
+  github.pulls.seed({ repo: 'acme/greenhouse', number: 17, head: 'fern-beds', state: 'closed' });
 
   const removeProxy = mock(async () => {});
 
@@ -772,6 +1059,22 @@ test('it removes the imp of a closed pull request it holds no record of, and pos
 
   const ctx = await setupTest(impd);
 
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.branches.seed({
+    repo: 'acme/greenhouse',
+    name: 'fern-beds',
+    sha: '4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+  });
+
+  github.pulls.seed({ repo: 'acme/greenhouse', number: 17, head: 'fern-beds', state: 'closed' });
+
   await ctx.impd.seedImp({ name: 'pv-0bcd7c17-17', state: 'sleeping', grants: ['gh'] });
 
   const body = JSON.stringify({
@@ -800,7 +1103,7 @@ test('it removes the imp of a closed pull request it holds no record of, and pos
   const heldImps = await ctx.impd.client.imps.list({});
 
   expect(heldImps).toStrictEqual([]);
-  expect(issueComments).toStrictEqual([]);
+  expect(github.requests).toStrictEqual([]);
 });
 
 test('it answers a ping with no change', async () => {
@@ -822,13 +1125,15 @@ test('it answers a ping with no change', async () => {
   );
 
   expect(response.status).toBe(204);
-  expect(issueComments).toStrictEqual([]);
+  expect(github.requests).toStrictEqual([]);
 });
 
 test("it answers the App's installation delivery with no change and mints no token", async () => {
   const impd = startPreviewImpd();
 
   const ctx = await setupTest(impd);
+
+  seedAppInstallation(['acme/greenhouse']);
 
   // GitHub sends every App this event when an account installs it, whatever events it subscribes to
   const body = JSON.stringify({
@@ -849,7 +1154,7 @@ test("it answers the App's installation delivery with no change and mints no tok
   );
 
   expect(response.status).toBe(204);
-  expect(installationTokens).toStrictEqual([]);
+  expect(github.requests).toStrictEqual([]);
 });
 
 test('it answers 404 on any path but /webhook', async () => {
