@@ -69,7 +69,7 @@ test.each([
 
     // short sleeps: a SIGINT that lands in a forked sleep before its exec is lost to it, and the
     // shell's trap runs only once that sleep ends
-    sleep: 'while :; do sleep 0.1; done; exit 1',
+    sleep: 'while :; do sleep 0.1; done',
     trap: 'trap "exit 0" INT; ',
   },
 ] as const)('it cleans up, starts no other command and ends by $signal to $to', async (row) => {
