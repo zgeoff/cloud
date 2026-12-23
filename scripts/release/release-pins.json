@@ -13,8 +13,8 @@
     "tag": "10.0.0-rc.6"
   },
   "atc-gateway-image": {
-    "version": "10.0.0-rc.3",
-    "digest": "sha256:ef22b0ff0ef2494f91fbaf2d0440187dc24a1d8c80b3b20be2714b53c8bc310e"
+    "version": "10.0.0-rc.6",
+    "digest": "sha256:aa1877a556c68d94e2469c7178229cdd8fdef65458d7d9e79da8f0639ef4b064"
   },
   "atc-gateway-backup-image": {
     "tag": "2.24.0-r2",
