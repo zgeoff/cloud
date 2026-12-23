@@ -74,7 +74,6 @@ export function buildImpdClient(baseURL: string, token: string): ImpdClient {
           policy: publicEgress,
         });
 
-        // impd answers before the imp runs, and a create that fails later throws here
         await waitForOperation(client, operation.id);
 
         const imp = await client.imps.get({ name: options.name });

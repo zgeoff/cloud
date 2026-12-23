@@ -48,10 +48,32 @@ interface ExecSocketData {
   readonly ticketImp: string | null;
 }
 
+interface StubOperation {
+  readonly id: string;
+  readonly kind: 'imp.create';
+  readonly impId: string;
+  readonly parentId: null;
+  readonly principal: null;
+  readonly retryKey: null;
+  readonly state: 'succeeded';
+  readonly currentStep: null;
+  readonly steps: readonly never[];
+  readonly result: null;
+  readonly error: null;
+  readonly cancelRequested: false;
+  readonly revision: number;
+  readonly createdAt: Date;
+  readonly startedAt: Date;
+  readonly endedAt: Date;
+}
+
 export interface StubImpd {
   readonly url: string;
   readonly token: string;
   readonly imps: Map<string, StubImp>;
+
+  // the ended record of each create, by its ID, which outlives the imp
+  readonly operations: Map<string, StubOperation>;
 
   readonly impDomain: string;
   readonly apps: Map<string, StubApp>;
@@ -97,6 +119,7 @@ export function startStubImpd(options: StubImpdOptions = {}): StubImpd {
     url: '',
     token,
     imps: new Map(),
+    operations: new Map(),
     impDomain: 'imps.example.test',
     apps: new Map(),
     proxied: [],
@@ -247,16 +270,20 @@ function buildProcedureResponse(
       stub.egressModes.set(created.name, policy.data.mode);
     }
 
-    return buildRPCResult(buildCreateOperation(stub, created.name, 'running'));
+    const operation = buildCreateOperation(created.name, stub.now());
+
+    stub.operations.set(operation.id, operation);
+
+    return buildRPCResult({ ...operation, state: 'running', revision: 1, endedAt: null });
   }
 
   if (procedure === 'operations/wait') {
     const id = String(input['id']);
-    const target = [...stub.imps.keys()].find((each) => id === `create-${each}`);
+    const operation = stub.operations.get(id);
 
-    return target === undefined
+    return operation === undefined
       ? buildRPCError(404, 'NOT_FOUND', `operation ${id} not found`)
-      : buildRPCResult(buildCreateOperation(stub, target, 'succeeded'));
+      : buildRPCResult(operation);
   }
 
   if (imp === undefined) {
@@ -393,25 +420,24 @@ function toImpRecord(imp: StubImp) {
   };
 }
 
-// impd's record of a create: the call answers while the create runs, and a wait answers once it ends
-function buildCreateOperation(stub: StubImpd, name: string, state: 'running' | 'succeeded') {
+function buildCreateOperation(name: string, at: Date): StubOperation {
   return {
-    id: `create-${name}`,
+    id: crypto.randomUUID(),
     kind: 'imp.create',
     impId: `imp-${name}`,
     parentId: null,
     principal: null,
     retryKey: null,
-    state,
+    state: 'succeeded',
     currentStep: null,
     steps: [],
     result: null,
     error: null,
     cancelRequested: false,
-    revision: state === 'running' ? 1 : 2,
-    createdAt: stub.now(),
-    startedAt: stub.now(),
-    endedAt: state === 'running' ? null : stub.now(),
+    revision: 2,
+    createdAt: at,
+    startedAt: at,
+    endedAt: at,
   };
 }
 

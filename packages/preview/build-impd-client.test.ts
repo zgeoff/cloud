@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
+import { TEST_TOKEN, startTestImpd } from '@impz/testing';
 import { buildImpdClient } from './build-impd-client.ts';
 import { startPreviewImpd } from './src/test-utils/start-preview-impd.ts';
 import { startStubImpd } from './src/test-utils/start-stub-impd.ts';
@@ -59,46 +60,28 @@ test('#createImp creates the imp under the public egress policy, which keeps its
 });
 
 test('#createImp rejects with impd error code when the create fails after impd took it', async () => {
-  const ctx = setupTest();
+  const impd = await startTestImpd({ env: { IMP_RAM_BUDGET_MIB: '256' } });
 
-  ctx.impd.fail('operations/wait', {
-    status: 200,
-    body: {
-      json: {
-        id: 'op-1',
-        kind: 'imp.create',
-        impId: null,
-        parentId: null,
-        principal: null,
-        retryKey: null,
-        state: 'failed',
-        currentStep: null,
-        steps: [],
-        result: null,
-        error: { code: 'RAM_BUDGET_EXCEEDED', message: 'not enough RAM' },
-        cancelRequested: false,
-        revision: 3,
-        createdAt: '2026-10-15T08:00:00.000Z',
-        startedAt: null,
-        endedAt: null,
-      },
-      meta: [['date', 'createdAt']],
-    },
-  });
+  onTestFinished(impd.stop);
 
-  const creating = ctx.client.createImp({
+  await impd.seedImage('base');
+
+  const client = buildImpdClient(impd.url, TEST_TOKEN);
+
+  const creating = client.createImp({
     name: 'pv-0a1b2c3d-7',
     image: 'base',
-    memoryMib: 1024,
-    maxMemoryMib: 2048,
+    memoryMib: 512,
+    maxMemoryMib: 512,
     httpPort: 3000,
   });
 
   await expect(creating).rejects.toMatchObject({
     name: 'ImpdError',
     code: 'RAM_BUDGET_EXCEEDED',
-    message: 'impd RAM_BUDGET_EXCEEDED: not enough RAM',
   });
+
+  expect(impd.calls.map((call) => call.procedure)).toContain('operations/wait');
 });
 
 test('#updatePublicEgress puts an existing imp under the public egress policy', async () => {

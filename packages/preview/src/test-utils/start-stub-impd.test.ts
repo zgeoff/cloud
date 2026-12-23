@@ -50,18 +50,38 @@ test('it answers a procedure in the oRPC envelope, with each date named in meta'
   });
 });
 
-test('it answers a create with an operation that runs, and a wait for it with one that succeeded, as impd does', async () => {
-  const impd = startStubImpd();
+test('it answers a create with an operation that runs, and a wait with the ended one, also once the imp is gone', async () => {
+  const now = new Date('2026-10-15T08:00:00.000Z');
+
+  const impd = startStubImpd({ now: () => now });
   const client = createImpClient({ url: impd.url, token: impd.token });
 
   const operation = await client.imps.create({ name: 'pv-0a1b2c3d-17', image: 'base' });
+
+  await client.imps.destroy({ name: 'pv-0a1b2c3d-17' });
+
   const ended = await waitForOperation(client, operation.id);
 
-  expect([operation.state, ended.state, ended.impId]).toStrictEqual([
-    'running',
-    'succeeded',
-    'imp-pv-0a1b2c3d-17',
-  ]);
+  expect(operation).toStrictEqual({
+    id: expect.any(String),
+    kind: 'imp.create',
+    impId: 'imp-pv-0a1b2c3d-17',
+    parentId: null,
+    principal: null,
+    retryKey: null,
+    state: 'running',
+    currentStep: null,
+    steps: [],
+    result: null,
+    error: null,
+    cancelRequested: false,
+    revision: 1,
+    createdAt: now,
+    startedAt: now,
+    endedAt: null,
+  });
+
+  expect(ended).toStrictEqual({ ...operation, state: 'succeeded', revision: 2, endedAt: now });
 });
 
 test('it answers a wait for an operation it does not hold with NOT_FOUND', async () => {
