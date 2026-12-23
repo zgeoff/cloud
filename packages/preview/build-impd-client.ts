@@ -1,5 +1,6 @@
 import type { ExecHandle, Imp, ImpClient } from '@impz/client';
 import { ExecError, ORPCError, createImpClient } from '@impz/client';
+import { sendToEitherImpd } from './either-impd/send-to-either-impd.ts';
 import type { ImpActivity } from './plan-slot-evictions.ts';
 
 interface ImpCreateOptions {
@@ -57,7 +58,12 @@ const publicEgress = { mode: 'public', allow: [] } as const;
 
 export function buildImpdClient(baseURL: string, token: string): ImpdClient {
   // imp's typed client, so a change to impd's contract fails the type check here
-  const client = createImpClient({ url: baseURL, token, connect: (url) => new WebSocket(url) });
+  const client = createImpClient({
+    url: baseURL,
+    token,
+    fetch: sendToEitherImpd,
+    connect: (url) => new WebSocket(url),
+  });
 
   return {
     createImp: (options) =>
@@ -160,7 +166,7 @@ async function readImpActivity(client: ImpClient, name: string): Promise<ImpActi
 }
 
 async function installImpGrant(client: ImpClient, name: string, secret: string): Promise<void> {
-  const granted = await client.grants.list({ name });
+  const granted = await readGrantedSecrets(client, name);
 
   if (granted.includes(secret)) {
     return;
@@ -169,12 +175,19 @@ async function installImpGrant(client: ImpClient, name: string, secret: string):
   await client.grants.add({ name, secret });
 }
 
+// the next impd's grants.list answers whole grants, which are what grants.details answers today
+async function readGrantedSecrets(client: ImpClient, name: string): Promise<string[]> {
+  const grants = await client.grants.details({ name });
+
+  return grants.map((grant) => grant.secret);
+}
+
 async function removeImpGrantsExcept(
   client: ImpClient,
   name: string,
   kept: readonly string[],
 ): Promise<void> {
-  const granted = await client.grants.list({ name });
+  const granted = await readGrantedSecrets(client, name);
 
   for (const secret of granted.filter((held) => !kept.includes(held))) {
     await client.grants.delete({ name, secret });

@@ -16,6 +16,7 @@
 #   - unauthorized, optional: a count of calls still to fail once unreachable has none left, each
 #     as impz fails a call that impd refuses with 401, which the stand-in counts down;
 #   - add-error, optional: a message the next `image add` fails with, as impz fails a call;
+#   - next-cli, optional: when it exists, impz answers as the release after 9.0.0-rc.7 does;
 #   - script-error, optional: a message the next `exec -i imp-host sh -s` fails with, with status
 #     125, as podman fails an exec in a container that stops;
 #   - version, optional: the imp version that `impz info` prints;
@@ -32,7 +33,16 @@
 # image add <ref> --name <name> --json` points <name> at <ref> in images.json, in place of any
 # image of that name and with that image's pin, and prints the image. `exec imp-host impz image pin
 # <name>` pins the image of that name and prints nothing, or fails with "impz: NOT_FOUND: image <name> not
-# found" when images.json holds none. `exec imp-host impz info`, with a version file, prints
+# found" when images.json holds none. `exec imp-host impz create --help` fails with status 1, and
+# neither it nor its answer below counts down unauthorized.
+#
+# With next-cli, `impz create --help` prints a usage line and exits 0, and the image calls are
+# `images list`, `images add <ref> --name <name>` and `images pin <name>`, which prints {}. Each
+# prints its JSON on one line, and the older names fail as unexpected. A failed call prints one line,
+# {"error":{"kind","code","message"}}, and exits 1, except the add that add-error fails, which has
+# the kind usage and no code, and exits 2.
+#
+# `exec imp-host impz info`, with a version file, prints
 # the first line of `impz info`, the version, its label padded to 12 characters, and no other line.
 # `exec imp-host curl -sS --max-time 5 http://127.0.0.1:7070/health` prints impd's /health body,
 # with ready false while starting counts down and ready true after. `exec -i imp-host sh -s --
@@ -61,6 +71,8 @@
 # and 'Error: no such container "<name>"' and exits 125 for an inspect of a container that does
 # not exist (checked against podman 5); an exec exits with the status of the command it runs, whose
 # messages here are GNU coreutils'. The id, digest, time and size the stand-in writes are its own, not impd's.
+# With next-cli it assumes what zgeoff/impz has after 9.0.0-rc.7, in
+# apps/cli/src/commands/images-command.ts and apps/cli/src/cli/print-failure.ts.
 # nixos/checks/test-utils-check.nix tests it.
 { pkgs }:
 pkgs.lib.getExe (
@@ -78,6 +90,21 @@ pkgs.lib.getExe (
         exit 2
       fi
       jq -cn '$ARGS.positional' --args -- "$@" >> "$IMPD_STATE/calls"
+      next_cli=
+      json_format=(.)
+      if [ -e "$IMPD_STATE/next-cli" ]; then
+        next_cli=1
+        json_format=(-c .)
+      fi
+      fail_impz() {
+        if [ -n "$next_cli" ]; then
+          jq -cn --arg code "$1" --arg message "$3" '{error: {kind: "refused", code: $code, message: $message}}' >&2
+        else
+          echo "impz: $2$3" >&2
+        fi
+        exit 1
+      }
+      unauthorized='unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>'
       home_given=
       if [ "$#" -ge 3 ] && [ "$1 $2" = "exec -e" ] && [ "''${3#HOME=}" != "$3" ]; then
         home_given=1
@@ -91,6 +118,14 @@ pkgs.lib.getExe (
           echo 'Error: no container with name or ID "imp-host" found: no such container' >&2
           exit 125
         fi
+      fi
+      if [ "$*" = "exec imp-host impz create --help" ]; then
+        if [ -n "$next_cli" ]; then
+          echo 'Usage: impz create <name>'
+          exit 0
+        fi
+        echo 'impz: unknown command create' >&2
+        exit 1
       fi
       if [ "$*" = "exec imp-host curl -sS --max-time 5 http://127.0.0.1:7070/health" ]; then
         ready=true
@@ -118,8 +153,7 @@ pkgs.lib.getExe (
         exec ${pkgs.dash}/bin/dash -s -- "''${paths[@]}"
       fi
       if [ "$#" -ge 3 ] && [ "$1 $2 $3" = "exec imp-host impz" ] && [ -e "$IMPD_STATE/stale-view" ] && [ -z "$home_given" ]; then
-        echo 'impz: unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>' >&2
-        exit 1
+        fail_impz UNAUTHORIZED "" "$unauthorized"
       fi
       if [ "$#" -eq 4 ] && [ "$1 $2 $3" = "exec imp-host cat" ]; then
         if [ ! -f "$IMPD_STATE/container$4" ]; then
@@ -141,12 +175,23 @@ pkgs.lib.getExe (
         left=$(cat "$IMPD_STATE/unauthorized")
         if [ "$left" -gt 0 ]; then
           echo $((left - 1)) > "$IMPD_STATE/unauthorized"
-          echo 'impz: unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>' >&2
-          exit 1
+          fail_impz UNAUTHORIZED "" "$unauthorized"
         fi
       fi
+      if [ -n "$next_cli" ] && [ "$#" -ge 4 ] && [ "$1 $2 $3" = "exec imp-host impz" ]; then
+        # the older form of the call, which the answers below match
+        case "$# $4 ''${5:-}" in
+          "5 images list") set -- exec imp-host impz image ls --json ;;
+          "8 images add") set -- "''${@:1:3}" image "''${@:5}" --json ;;
+          "6 images pin") set -- "''${@:1:3}" image "''${@:5}" ;;
+          *" image "*)
+            echo "unexpected: $*" >&2
+            exit 97
+            ;;
+        esac
+      fi
       if [ "$*" = "exec imp-host impz image ls --json" ]; then
-        jq . "$IMPD_STATE/images.json"
+        jq "''${json_format[@]}" "$IMPD_STATE/images.json"
         exit 0
       fi
       if [ "$*" = "exec imp-host impz info" ] && [ -s "$IMPD_STATE/version" ]; then
@@ -156,8 +201,13 @@ pkgs.lib.getExe (
       if [ "$#" -eq 9 ] && [ "$1 $2 $3 $4 $5" = "exec imp-host impz image add" ] &&
         [ "$7" = --name ] && [ "$9" = --json ]; then
         if [ -e "$IMPD_STATE/add-error" ]; then
-          echo "impz: $(cat "$IMPD_STATE/add-error")" >&2
+          message=$(cat "$IMPD_STATE/add-error")
           rm "$IMPD_STATE/add-error"
+          if [ -n "$next_cli" ]; then
+            jq -cn --arg message "$message" '{error: {kind: "usage", message: $message}}' >&2
+            exit 2
+          fi
+          echo "impz: $message" >&2
           exit 1
         fi
         image=$(jq -n --arg name "$8" --arg ref "$6" --arg digest "imp-build-$(printf '%s' "$6" | sha256sum | cut -d' ' -f1)" \
@@ -165,16 +215,18 @@ pkgs.lib.getExe (
         image=$(jq --argjson image "$image" '$image + {pinned: (map(select(.name == $image.name) | .pinned == true) | any)}' "$IMPD_STATE/images.json")
         jq --argjson image "$image" '[.[] | select(.name != $image.name)] + [$image]' "$IMPD_STATE/images.json" > "$IMPD_STATE/images.json.new"
         mv "$IMPD_STATE/images.json.new" "$IMPD_STATE/images.json"
-        jq . <<< "$image"
+        jq "''${json_format[@]}" <<< "$image"
         exit 0
       fi
       if [ "$#" -eq 6 ] && [ "$1 $2 $3 $4 $5" = "exec imp-host impz image pin" ]; then
         if ! jq -e --arg name "$6" 'any(.[]; .name == $name)' "$IMPD_STATE/images.json" > /dev/null; then
-          echo "impz: NOT_FOUND: image $6 not found" >&2
-          exit 1
+          fail_impz NOT_FOUND "NOT_FOUND: " "image $6 not found"
         fi
         jq --arg name "$6" 'map(if .name == $name then .pinned = true else . end)' "$IMPD_STATE/images.json" > "$IMPD_STATE/images.json.new"
         mv "$IMPD_STATE/images.json.new" "$IMPD_STATE/images.json"
+        if [ -n "$next_cli" ]; then
+          echo '{}'
+        fi
         exit 0
       fi
       if [ "$*" = "container inspect --format {{.Id}} imp-host" ]; then

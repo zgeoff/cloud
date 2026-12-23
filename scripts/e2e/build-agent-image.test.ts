@@ -110,6 +110,7 @@ test.each([
     const left = await readdir(ctx.temporary);
 
     expect(calls).toStrictEqual([
+      ['create', '--help'],
       ['image', 'ls', '--json'],
       ['ls', '--json'],
       [
