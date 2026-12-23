@@ -79,6 +79,7 @@ test('#createImp rejects with impd error code when the create fails after impd t
   await expect(creating).rejects.toMatchObject({
     name: 'ImpdError',
     code: 'RAM_BUDGET_EXCEEDED',
+    message: expect.stringMatching(/^impd RAM_BUDGET_EXCEEDED: .*RAM budget/v),
   });
 
   expect(impd.calls.map((call) => call.procedure)).toContain('operations/wait');
