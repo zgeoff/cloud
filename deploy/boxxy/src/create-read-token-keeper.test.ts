@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { generateKeyPairSync } from 'node:crypto';
+import { setImmediate as waitForImmediate } from 'node:timers/promises';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createFakeGitHub } from '@zgeoff/testing/github';
@@ -68,6 +69,19 @@ function setupTest() {
       return created.keeper;
     },
 
+    // The mints the keeper has asked GitHub for, refused ones too. A mint for another installation,
+    // which GitHub refuses, takes the same route, so it arrives after any the keeper has in flight.
+    countAskedMints: async () => {
+      await fetch('https://api.github.com/app/installations/1/access_tokens', {
+        method: 'POST',
+        body: '{}',
+      });
+
+      return github.requests.filter(
+        (sent) => sent.path === `/app/installations/${app.installationID}/access_tokens`,
+      ).length;
+    },
+
     // resolves once the stand-in has minted this many tokens
     waitForMints: (count: number) =>
       waitFor(() => {
@@ -93,6 +107,22 @@ test('it mints the read App a token of its installation that reads contents and 
         expiresAt: '2026-12-16T11:00:00Z',
       },
     ],
+  });
+});
+
+test("it signs its App's JWT as issued a minute before the clock, for ten minutes", async () => {
+  const ctx = setupTest();
+
+  seedReadApp(ctx.github, { tokens: ['ghs_first'] });
+
+  await ctx.startKeeper();
+
+  const claims = ctx.github.requests[0]?.headers['authorization']?.split('.')[1] ?? '';
+
+  expect(JSON.parse(Buffer.from(claims, 'base64url').toString())).toStrictEqual({
+    iat: Date.parse('2026-12-16T09:59:00.000Z') / 1000,
+    exp: Date.parse('2026-12-16T10:09:00.000Z') / 1000,
+    iss: 'Iv23liStubReadApp',
   });
 });
 
@@ -141,9 +171,12 @@ test('it keeps its first token until 15 minutes before it expires', async () => 
 
   ctx.clock.advance(45 * 60_000 - 1);
 
+  const mints = await ctx.countAskedMints();
+
   // a refresh that has fired leaves no schedule until it ends
-  expect({ token: keeper.token, pending: ctx.clock.countPending() }).toStrictEqual({
+  expect({ token: keeper.token, mints, pending: ctx.clock.countPending() }).toStrictEqual({
     token: 'ghs_first',
+    mints: 1,
     pending: 1,
   });
 });
@@ -277,10 +310,17 @@ test('it mints no token once stopped', async () => {
 
   await keeper.stop();
 
-  expect({
-    pending: ctx.clock.countPending(),
-    mints: ctx.github.tokens.list().length,
-  }).toStrictEqual({
+  // work that the stop left queued gets its turn before the clock moves
+  await waitForImmediate();
+
+  const pendingOnceStopped = ctx.clock.countPending();
+
+  ctx.clock.advance(2 * 3_600_000);
+
+  const mints = await ctx.countAskedMints();
+
+  expect({ pendingOnceStopped, pending: ctx.clock.countPending(), mints }).toStrictEqual({
+    pendingOnceStopped: 0,
     pending: 0,
     mints: 1,
   });

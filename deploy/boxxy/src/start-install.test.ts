@@ -19,6 +19,7 @@ import { buildMockDeploymentFiles } from './test-utils/build-mock-deployment-fil
 import { buildMockInstallEnv } from './test-utils/build-mock-install-env.ts';
 import { buildMockPepysFeedDeploymentFiles } from './test-utils/build-mock-pepys-feed-deployment-files.ts';
 import { callBoxxyRPC } from './test-utils/call-boxxy-rpc.ts';
+import { failNextMint } from './test-utils/fail-next-mint.ts';
 import { network } from './test-utils/network.ts';
 import { seedReadApp } from './test-utils/seed-read-app.ts';
 import { stubReadApp } from './test-utils/stub-read-app.ts';
@@ -336,6 +337,22 @@ test('it refuses to start when the read App has no such installation, and leaves
   expect(written).toStrictEqual([]);
 });
 
+test('it rejects, and schedules no refresh, when it cannot save its first read token', async () => {
+  const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
+  await expect(ctx.startInstall(buildMockInstallEnv('/dev/null'))).rejects.toMatchObject({
+    code: 'ENOTDIR',
+    path: '/dev/null/git',
+  });
+
+  expect({
+    mints: ctx.github.tokens.list().length,
+    pending: ctx.countPendingRefreshes(),
+  }).toStrictEqual({ mints: 1, pending: 0 });
+});
+
 test('it cancels the refresh of the read token when the start fails after the mint', async () => {
   const ctx = await setupTest();
 
@@ -397,6 +414,59 @@ test('it stops serving while a refresh of the read token waits on GitHub, and wa
   await stopping;
 
   expect(whileRefreshing).toBe('pending');
+});
+
+test('it stops while a refresh of the read token waits on GitHub, and schedules no retry once GitHub fails it', async () => {
+  const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
+  const asked = Promise.withResolvers<undefined>();
+  const answered = Promise.withResolvers<undefined>();
+
+  // before the install's own stop, which waits for the refresh
+  onTestFinished(() => {
+    answered.resolve(undefined);
+  });
+
+  const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
+
+  failNextMint(ctx.github);
+
+  // answers through the failure above once the test lets it
+  ctx.github.intercept(async (_request, answer) => {
+    asked.resolve(undefined);
+
+    await answered.promise;
+
+    return answer();
+  });
+
+  ctx.fireRefreshes();
+
+  await asked.promise;
+
+  const stopping = started.stop();
+
+  await waitFor(
+    async () => {
+      const probed = await toSettledResult(fetch(started.url));
+
+      invariant(probed.status === 'rejected', 'the server still answers');
+    },
+    { timeoutMs: 2000 },
+  );
+
+  const whileRefreshing = Bun.peek.status(stopping);
+
+  answered.resolve(undefined);
+
+  await stopping;
+
+  expect({ whileRefreshing, pending: ctx.countPendingRefreshes() }).toStrictEqual({
+    whileRefreshing: 'pending',
+    pending: 0,
+  });
 });
 
 test('it files an item after a restart on the saved version, and puts no kept input', async () => {
