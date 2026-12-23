@@ -11,11 +11,10 @@
 # failed copy fails the start, while the older atc can still open the database.
 #
 # roll-back runs as root, and before the switch back to a system with an older atc, which starts the
-# daemon again. <since> is a UTC time such as 20261224T093000Z, and the oldest copy from then on holds
-# the database as the older atc left it. With no such copy, it changes nothing. Otherwise it stops the
-# daemon, so a migration in progress ends first. When the copy has other migrations than the database,
-# it moves the database to $COPIES_DIR/<UTC time>-replaced/ and puts the copy in its place. The older atc
-# lists no session that started after the copy.
+# daemon again. It stops the daemon first. <since> is a UTC time such as 20261224T093000Z, and the
+# oldest copy from then on holds the database as the older atc left it. When that copy has other
+# migrations than the database, it moves the database to $COPIES_DIR/<UTC time>-replaced/ and puts the
+# copy in its place. The older atc lists no session that started after the copy.
 #
 # Inputs, set by the module: STATE_DIR (the folder of atc.db), COPIES_DIR, VERSION, KEEP.
 staged="$COPIES_DIR/.staged"
@@ -78,6 +77,9 @@ save() {
 
 roll_back() {
   local since="$1" names name copy=""
+  # a save or a migration in progress ends first
+  systemctl stop atc-daemon.service
+
   names=$(list_copies)
   for name in $names; do
     if [[ ! "$name" < "$since" ]]; then
@@ -90,25 +92,22 @@ roll_back() {
     return
   fi
 
-  systemctl stop atc-daemon.service
-  # the older version then saves nothing at its start, and the version it replaces saves again
-  as_atc cp "$copy/last-version" "$COPIES_DIR/last-version"
-
   local current saved aside
   current=$(read_migrations "$STATE_DIR")
   saved=$(read_migrations "$copy")
   if [ "$saved" = "$current" ]; then
     echo "atc-daemon-database: the database has the migrations of $copy, so it stays"
-    return
+  else
+    aside="$COPIES_DIR/$(date -u +%Y%m%dT%H%M%SZ)-replaced"
+    stage "$copy"
+    as_atc mkdir "$aside"
+    move_database "$STATE_DIR" "$aside"
+    move_database "$staged" "$STATE_DIR"
+    as_atc rmdir "$staged"
+    echo "atc-daemon-database: put back $copy and kept the newer database in $aside"
   fi
-
-  aside="$COPIES_DIR/$(date -u +%Y%m%dT%H%M%SZ)-replaced"
-  stage "$copy"
-  as_atc mkdir "$aside"
-  move_database "$STATE_DIR" "$aside"
-  move_database "$staged" "$STATE_DIR"
-  as_atc rmdir "$staged"
-  echo "atc-daemon-database: put back $copy and kept the newer database in $aside"
+  # the older version then saves nothing at its start, and the version it replaces saves again
+  as_atc cp "$copy/last-version" "$COPIES_DIR/last-version"
 }
 
 case "${1:-}" in

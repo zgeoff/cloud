@@ -49,16 +49,14 @@ database in place, with the old state in the saved copy.
 
 The atc daemon migrates its database when a newer version first starts, and an older version refuses
 to start on the result. So the daemon's unit saves the database before a version that differs from
-the last one starts, while nothing writes to it. A failed copy fails the start, because the older
-version can still open the database then. The host keeps the newest three copies in
+the last one starts, while nothing writes to it. The host keeps the newest three copies in
 `/var/lib/atc-daemon/database-copies` for undoing an upgrade. They are on the same disk as the
 original, so a lost disk takes them too.
 
 When a switch [rolls back](../deployment/host-switches.md#the-checks-and-the-rollback), it puts back
-the copy that the failed system saved, unless the newer version ran no migration. A switch that
-saved no copy leaves the database alone. After a restore, atc lists no session that started after
-the copy, though the session's imp still runs. The replaced database stays beside the copies with
-those sessions in it.
+the copy that the failed system saved, unless the newer version ran no migration. After a restore,
+atc lists no session that started after the copy, though the session's imp still runs. The replaced
+database stays beside the copies with those sessions in it.
 
 ## Nixie records and keys
 

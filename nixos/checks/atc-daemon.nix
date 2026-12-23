@@ -241,7 +241,7 @@ let
       '';
     }
     {
-      title = "it leaves the database and the daemon alone when every copy is from before the time given";
+      title = "it leaves the database alone when every copy is from before the time given";
       script = ''
         ${setupDatabase}
         migrate 001_base
@@ -251,7 +251,8 @@ let
 
         run_tool roll-back 20260601T000001Z > stdout
 
-        assert_equal "$(cat stdout)" "atc-daemon-database: no copy to put back from 20260601T000001Z on"
+        assert_equal "$(cat stdout)" "systemctl stop atc-daemon.service
+        atc-daemon-database: no copy to put back from 20260601T000001Z on"
         assert_equal "$(read_migrations state)" "001_base 002_later"
       '';
     }
@@ -532,7 +533,7 @@ let
             ExecStartPre = [
               "LINK"
               "STAGE"
-                "DATABASE save"
+              "DATABASE save"
             ];
             ExecStart = "${atc}/bin/atc daemon --listen 100.64.0.1:8415 --token-file /run/atc-daemon/gateway-token";
             User = "atc";
