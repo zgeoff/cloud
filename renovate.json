@@ -4,6 +4,18 @@
   "rebaseWhen": "conflicted",
   "packageRules": [
     {
+      "description": "A change to deploy/pepys rebuilds the cloud-pepys image, and the new image goes live with no review, so its first-party bumps stay out of the preset's first-party group, whose other packages would ride along. The folder has its own bun.lock, so this pull request and the group's never write the same lock file",
+      "matchFileNames": ["deploy/pepys/**"],
+      "matchPackageNames": ["@zgeoff/**", "@impz/**", "@atcx/**", "@heynixie/**"],
+      "groupName": "pepys deployment"
+    },
+    {
+      "description": "A change to deploy/boxxy rebuilds the cloud-boxxy image and goes live the same way, so its first-party bumps get their own pull request too. The @boxxy rule below holds the server's own packages for a reviewer",
+      "matchFileNames": ["deploy/boxxy/**"],
+      "matchPackageNames": ["@zgeoff/**", "@impz/**", "@atcx/**", "@heynixie/**"],
+      "groupName": "boxxy deployment"
+    },
+    {
       "description": "The release check bumps @heynixie/contract and @heynixie/pulumi-k8s in the nixie bump pull request, beside the nixie image pin (scripts/release/release-registry.ts), so the scripts' nixie calls type-check against the release that deploys and the kit that registers nixie matches its image. A Renovate bump would move either package without the image",
       "matchDepNames": ["@heynixie/contract", "@heynixie/pulumi-k8s"],
       "enabled": false
