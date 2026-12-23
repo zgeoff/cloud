@@ -56,11 +56,11 @@ test('#startScriptsImpd lists a request with a refused token, and leaves it out 
   const [listed] = await Promise.allSettled([refused.images.list()]);
 
   expect({
-    status: listed.status,
+    listed,
     calls: ctx.impd.calls,
     requests: ctx.impd.requests.map((request) => [request.path, request.authorization]),
   }).toStrictEqual({
-    status: 'rejected',
+    listed: { status: 'rejected', reason: expect.objectContaining({ code: 'UNAUTHORIZED' }) },
     calls: [],
     requests: [['/rpc/images/list', 'Bearer another-token']],
   });

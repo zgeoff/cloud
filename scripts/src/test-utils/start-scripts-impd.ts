@@ -92,7 +92,9 @@ export function startScriptsImpd(): ScriptsImpd {
     token,
     fail: (...args) => impd.fail(...args),
     client: impd.client,
-    stubImage: (ref, image) => impd.stubImage(ref, image),
+    stubImage: (ref, image) => {
+      impd.stubImage(ref, image);
+    },
     get requests() {
       return impd.requests.slice(firstRequest);
     },
