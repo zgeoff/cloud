@@ -175,7 +175,7 @@ test('#installGrant adds the secret to an imp that lacks it', async () => {
   await ctx.impd.seedSecret('gh');
   await ctx.client.installGrant('pv-0a1b2c3d-7', 'gh');
 
-  const grants = await ctx.impd.client.grants.list({ name: 'pv-0a1b2c3d-7' });
+  const grants = await ctx.impd.client.grants.listNames({ name: 'pv-0a1b2c3d-7' });
 
   expect(grants).toStrictEqual(['gh']);
 });
@@ -186,7 +186,7 @@ test('#installGrant leaves an imp that holds the secret without a second grant',
   await ctx.impd.seedImp({ name: 'pv-0a1b2c3d-7', grants: ['gh'] });
   await ctx.client.installGrant('pv-0a1b2c3d-7', 'gh');
 
-  expect(ctx.impd.calls).toStrictEqual(['grants/list pv-0a1b2c3d-7']);
+  expect(ctx.impd.calls).toStrictEqual(['grants/listNames pv-0a1b2c3d-7']);
 });
 
 test('#removeGrantsExcept removes every grant of the imp outside the kept secrets', async () => {
@@ -199,7 +199,7 @@ test('#removeGrantsExcept removes every grant of the imp outside the kept secret
 
   await ctx.client.removeGrantsExcept('pv-0a1b2c3d-7', ['gh', 'model-sonnet-counted']);
 
-  const grants = await ctx.impd.client.grants.list({ name: 'pv-0a1b2c3d-7' });
+  const grants = await ctx.impd.client.grants.listNames({ name: 'pv-0a1b2c3d-7' });
 
   expect(grants).toStrictEqual(['gh', 'model-sonnet-counted']);
 });
@@ -210,7 +210,7 @@ test('#removeGrantsExcept leaves an imp that holds only kept secrets without a r
   await ctx.impd.seedImp({ name: 'pv-0a1b2c3d-7', grants: ['gh'] });
   await ctx.client.removeGrantsExcept('pv-0a1b2c3d-7', ['gh', 'model-sonnet-counted']);
 
-  expect(ctx.impd.calls).toStrictEqual(['grants/list pv-0a1b2c3d-7']);
+  expect(ctx.impd.calls).toStrictEqual(['grants/listNames pv-0a1b2c3d-7']);
 });
 
 test('#installPathGrant narrows a grant the imp already holds to the paths it names', async () => {
@@ -222,7 +222,7 @@ test('#installPathGrant narrows a grant the imp already holds to the paths it na
     '/pv-0a1b2c3d-7/**',
   ]);
 
-  const grants = await ctx.impd.client.grants.list({ name: 'pv-0a1b2c3d-7' });
+  const grants = await ctx.impd.client.grants.listNames({ name: 'pv-0a1b2c3d-7' });
 
   expect(grants).toStrictEqual(['preview-model-counted']);
 

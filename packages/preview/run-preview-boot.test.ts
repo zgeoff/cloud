@@ -294,7 +294,7 @@ test('it grants the model secret beside the GitHub secret, so the stack reaches 
   await pendingWatch;
   await pendingJob;
 
-  const grants = await ctx.impd.client.grants.list({ name: 'pv-0a1b2c3d-17' });
+  const grants = await ctx.impd.client.grants.listNames({ name: 'pv-0a1b2c3d-17' });
 
   expect(grants).toStrictEqual(['gh', 'preview-model']);
 });
@@ -1168,8 +1168,8 @@ test('it rebuilds an existing imp in place and takes the port of the new commit'
     'imps/list',
     'imps/setPolicy pv-0a1b2c3d-17',
     'imps/update pv-0a1b2c3d-17',
-    'grants/list pv-0a1b2c3d-17',
-    'grants/list pv-0a1b2c3d-17',
+    'grants/listNames pv-0a1b2c3d-17',
+    'grants/listNames pv-0a1b2c3d-17',
     'exec/ticket pv-0a1b2c3d-17',
     'system/features',
     'system/info',
@@ -1310,8 +1310,8 @@ test('it adds the grant to an existing imp that lacks it, even after an earlier 
     'imps/list',
     'imps/setPolicy pv-0a1b2c3d-17',
     'imps/update pv-0a1b2c3d-17',
-    'grants/list pv-0a1b2c3d-17',
-    'grants/list pv-0a1b2c3d-17',
+    'grants/listNames pv-0a1b2c3d-17',
+    'grants/listNames pv-0a1b2c3d-17',
     'grants/add pv-0a1b2c3d-17',
     'exec/ticket pv-0a1b2c3d-17',
     'system/features',

@@ -105,7 +105,7 @@ export function buildImpdClient(baseURL: string, token: string): ImpdClient {
       }),
     removeImp: (name) =>
       withImpdErrors(async () => {
-        await client.imps.destroy({ name });
+        await client.imps.remove({ name });
       }),
     installGrant: (name, secret) => withImpdErrors(() => installImpGrant(client, name, secret)),
 
@@ -178,7 +178,7 @@ async function readImpActivity(client: ImpClient, name: string): Promise<ImpActi
 }
 
 async function installImpGrant(client: ImpClient, name: string, secret: string): Promise<void> {
-  const granted = await client.grants.list({ name });
+  const granted = await client.grants.listNames({ name });
 
   if (granted.includes(secret)) {
     return;
@@ -192,10 +192,10 @@ async function removeImpGrantsExcept(
   name: string,
   kept: readonly string[],
 ): Promise<void> {
-  const granted = await client.grants.list({ name });
+  const granted = await client.grants.listNames({ name });
 
   for (const secret of granted.filter((held) => !kept.includes(held))) {
-    await client.grants.delete({ name, secret });
+    await client.grants.remove({ name, secret });
   }
 }
 

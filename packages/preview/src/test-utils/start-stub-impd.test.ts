@@ -58,7 +58,7 @@ test('it answers a create with an operation that runs, and a wait with the ended
 
   const operation = await client.imps.create({ name: 'pv-0a1b2c3d-17', image: 'base' });
 
-  await client.imps.destroy({ name: 'pv-0a1b2c3d-17' });
+  await client.imps.remove({ name: 'pv-0a1b2c3d-17' });
 
   const ended = await waitForOperation(client, operation.id);
 
@@ -205,7 +205,7 @@ test('it reports a version and the exec requirement check from system.info, whic
   expect(result).toStrictEqual({ json: { version: '2.3.0', features: { execRequire: true } } });
 });
 
-test('it lists the secrets granted to an imp, as impd grants.list does', async () => {
+test('it lists the secrets granted to an imp, as impd grants.listNames does', async () => {
   const impd = startStubImpd();
 
   impd.imps.set('pv-0a1b2c3d-17', {
@@ -221,7 +221,7 @@ test('it lists the secrets granted to an imp, as impd grants.list does', async (
     grants: ['gh'],
   });
 
-  const response = await fetch(`${impd.url}/rpc/grants/list`, {
+  const response = await fetch(`${impd.url}/rpc/grants/listNames`, {
     method: 'POST',
     headers: { authorization: `Bearer ${impd.token}`, 'content-type': 'application/json' },
     body: JSON.stringify({ json: { name: 'pv-0a1b2c3d-17' } }),
@@ -308,7 +308,7 @@ test('it refuses a grant whose host another grant of the imp covers, as impd gra
   expect(impd.imps.get('pv-0a1b2c3d-17')?.grants).toStrictEqual(['model-sonnet']);
 });
 
-test('it removes a grant and its path filter, as impd grants.delete does', async () => {
+test('it removes a grant and its path filter, as impd grants.remove does', async () => {
   const impd = startStubImpd();
 
   impd.imps.set('pv-0a1b2c3d-17', {
@@ -326,7 +326,7 @@ test('it removes a grant and its path filter, as impd grants.delete does', async
 
   impd.grantPaths.set('pv-0a1b2c3d-17 model-sonnet', ['/pv-0a1b2c3d-17/**']);
 
-  const response = await fetch(`${impd.url}/rpc/grants/delete`, {
+  const response = await fetch(`${impd.url}/rpc/grants/remove`, {
     method: 'POST',
     headers: { authorization: `Bearer ${impd.token}`, 'content-type': 'application/json' },
     body: JSON.stringify({ json: { name: 'pv-0a1b2c3d-17', secret: 'model-sonnet' } }),
@@ -353,7 +353,7 @@ test('it answers the removal of a grant the imp lacks with oRPC NOT_FOUND error 
     grants: ['gh'],
   });
 
-  const response = await fetch(`${impd.url}/rpc/grants/delete`, {
+  const response = await fetch(`${impd.url}/rpc/grants/remove`, {
     method: 'POST',
     headers: { authorization: `Bearer ${impd.token}`, 'content-type': 'application/json' },
     body: JSON.stringify({ json: { name: 'pv-0a1b2c3d-17', secret: 'model-sonnet' } }),

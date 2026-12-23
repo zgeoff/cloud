@@ -314,13 +314,13 @@ function buildProcedureResponse(
 
       return buildRPCResult(policy);
     })
-    .with('imps/destroy', () => {
+    .with('imps/remove', () => {
       stub.imps.delete(imp.name);
       stub.egressModes.delete(imp.name);
 
       return buildRPCResult({});
     })
-    .with('grants/list', () => buildRPCResult(imp.grants))
+    .with('grants/listNames', () => buildRPCResult(imp.grants))
     .with('grants/add', () => {
       const secret = String(input['secret']);
       const filter = grantFilterSchema.safeParse(input['filter']);
@@ -349,7 +349,7 @@ function buildProcedureResponse(
 
       return buildRPCResult({});
     })
-    .with('grants/delete', () => {
+    .with('grants/remove', () => {
       const secret = String(input['secret']);
 
       if (!imp.grants.includes(secret)) {
