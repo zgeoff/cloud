@@ -198,7 +198,8 @@ check_system_manifests() {
   fi
 }
 
-# the folder of the copy that this switch took of impd's database, which its rollback puts back
+# the folder of the copy that this switch took of impd's database, which the activation records for
+# a rollback to put back
 impd_copy=
 
 # copy_impd_db: a copy of impd's database when this switch moves imp. With no deployed/host tag, no
@@ -273,7 +274,7 @@ else
   copy_impd_db
 fi
 
-# activate <system> <commit> <expected commit>: as nixos-rebuild 26.11 (nix.py: set_profile,
+# activate <system> <commit> <expected commit> [<copy of impd's database>]: as nixos-rebuild 26.11 (nix.py: set_profile,
 # switch_to_configuration), the profile first, so a boot after a failed activation still picks the
 # system, then its switch-to-configuration, all under the host's switch lock
 # (host/activate-system.sh), which records the commit for the host's build lag check. The script
@@ -319,7 +320,7 @@ fail_switch() {
     exit 1
   fi
   echo "== roll back $host from ${commit:0:7}" >&2
-  activate --roll-back "$built" "$commit" ${impd_copy:+"$impd_copy"} || status=$?
+  activate --roll-back "$built" "$commit" || status=$?
   if [ "$status" != 0 ]; then
     report_outcome "$1; the rollback to ${back:-the previous system} failed with exit $status"
     exit 1
@@ -342,7 +343,7 @@ checks_before=passed
 run_health_checks || checks_before=failed
 echo "== switch $host"
 activate_status=0
-activate "$built" "$commit" "$recorded_commit" || activate_status=$?
+activate "$built" "$commit" "$recorded_commit" ${impd_copy:+"$impd_copy"} || activate_status=$?
 # the host's lock refused, or another switch held it (host/activate-system.sh): nothing changed
 if [ "$activate_status" = 70 ] || [ "$activate_status" = 75 ]; then
   if [ "$activate_status" = 70 ] && [ -z "$unattended" ]; then

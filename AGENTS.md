@@ -184,7 +184,7 @@ docs/
   schema migration and imp version in `COPY-INFO`. Never tar the live `imp.sqlite*` files: impd runs
   in WAL mode, so such a copy can tear.
 - The rollback of a switch that copied impd's database puts that copy back when the newer impd
-  migrated the database. Any other restore needs the owner's approval first, because it drops every
+  migrated the database. Get the owner's approval before any other restore, because it drops every
   change made in impd since the copy. Follow `docs/runbooks/restore-geoff-cloud.md`. The host's
   `/var/lib/imp` is empty: `tank/imp` has a legacy mountpoint inside imp-host.
 

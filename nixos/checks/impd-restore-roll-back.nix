@@ -13,10 +13,10 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
     { image28, ... }:
     ''
       def write_memories(database, memories):
-          """Adds impd's tables of sleep memories to <database>, with a tag for each imp and
-          artifact in <memories>."""
-          tables = "CREATE TABLE artifact_tags (scope TEXT, name TEXT, artifact_id TEXT, PRIMARY KEY (scope, name)); CREATE TABLE artifact_holders (artifact_id TEXT, holder TEXT, PRIMARY KEY (artifact_id, holder));"
-          rows = "".join(f"INSERT INTO artifact_tags VALUES ('imp:{name}', 'sleep', '{artifact}');" for name, artifact in memories)
+          """Adds impd's tables of imps and sleep memories to <database>, with an imp and its 'sleep'
+          tag for each (name, artifact, disk size) in <memories>."""
+          tables = "CREATE TABLE imps (id TEXT PRIMARY KEY, disk_bytes INTEGER, disk_grow_pending INTEGER); CREATE TABLE artifact_tags (scope TEXT, name TEXT, artifact_id TEXT, PRIMARY KEY (scope, name)); CREATE TABLE artifact_holders (artifact_id TEXT, holder TEXT, PRIMARY KEY (artifact_id, holder));"
+          rows = "".join(f"INSERT INTO imps VALUES ('{name}', {size}, 0); INSERT INTO artifact_tags VALUES ('imp:{name}', 'sleep', '{artifact}');" for name, artifact, size in memories)
           machine.succeed(f"sqlite3 {database} \"{tables}{rows}\"")
 
 
@@ -33,8 +33,12 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           or an empty string for a switch that took none."""
           machine.succeed("mkdir -p /var/lib/host-build-lag")
           machine.succeed(f"echo 'aaaa {ctx['old_path']}' > /var/lib/host-build-lag/previous")
+          if copy:
+              machine.succeed(f"echo {copy} > /var/lib/host-build-lag/impd-copy")
+          else:
+              machine.succeed("rm -f /var/lib/host-build-lag/impd-copy")
           machine.succeed(f"printf '%s\n' 'aaaa {ctx['old_path']}' 'bbbb {ctx['base_path']}' > /var/lib/host-build-lag/switches")
-          return machine.execute(f"bash ${../../scripts/host/activate-system.sh} --roll-back {ctx['base_path']} bbbb {copy} 2>&1")
+          return machine.execute(f"bash ${../../scripts/host/activate-system.sh} --roll-back {ctx['base_path']} bbbb 2>&1")
 
 
       def assert_rolled_back(ctx):
@@ -56,24 +60,24 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
       with subtest("it puts the copy back before the older imp-host starts, keeps the newer database, and marks only the memories used since the copy"):
           ctx = setup_test()
           write_dataset(["0001_init", "053_add_artifacts", "080_newer"], "newer", "dummy-secret-value")
-          write_newer_memories([("kept", "slp-kept"), ("again", "slp-again-newer")])
+          write_newer_memories([("kept", "slp-kept", 1), ("again", "slp-again-newer", 1), ("grown", "slp-grown", 2)])
           newer_sum = machine.succeed("mount -t zfs tank/imp /mnt/imp && sha256sum < /mnt/imp/db/imp.sqlite && umount /mnt/imp")
           copy = "/root/imp-db-backups/pre-bbbb-20261224T093000"
           write_copy(copy, ["0001_init", "053_add_artifacts"], "older", "${image28.digestRef}")
-          write_memories(f"{copy}/imp.sqlite", [("kept", "slp-kept"), ("again", "slp-again-older"), ("used", "slp-used")])
+          write_memories(f"{copy}/imp.sqlite", [("kept", "slp-kept", 1), ("again", "slp-again-older", 1), ("grown", "slp-grown", 1), ("used", "slp-used", 1)])
           copy_sum = machine.succeed(f"sha256sum {copy}/imp.sqlite")
 
           status, out = roll_back(ctx, copy)
 
           assert status == 0, f"exit {status}: {out}"
-          assert "imps that lose the memory they slept with, and boot from their disks: 2\n" in out, out
+          assert "imps that lose the memory they slept with, and boot from their disks: 3\n" in out, out
           assert_rolled_back(ctx)
           marker = read_database("SELECT v FROM marker")
           assert marker == ["older"], f"the database is {marker}"
           tags = read_database("SELECT scope, artifact_id FROM artifact_tags")
           assert tags == ["imp:kept|slp-kept"], f"the memories that can still wake are {tags}"
           holders = read_database("SELECT holder, artifact_id FROM artifact_holders ORDER BY holder")
-          assert holders == ["imp:again|slp-again-older", "imp:used|slp-used"], f"the used memories are {holders}"
+          assert holders == ["imp:again|slp-again-older", "imp:grown|slp-grown", "imp:used|slp-used"], f"the used memories are {holders}"
           saved_sum = machine.succeed("sha256sum < $(ls -d /root/imp-db-backups/pre-restore-*)/imp.sqlite")
           assert saved_sum == newer_sum, "the newer database was not kept"
           saved_secret = machine.succeed("cat $(ls -d /root/imp-db-backups/pre-restore-*)/secrets/glm")
@@ -82,6 +86,27 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           assert copy_after == copy_sum, "the copy itself changed"
           leftovers = machine.succeed("find /root/imp-db-backups -maxdepth 1 -name '.read.*'; find /run -maxdepth 1 -name 'impd-restore.*'")
           assert leftovers == "", f"the script left {leftovers}"
+
+
+      with subtest("it puts the copy back when the newer imp-host migrated only its operations, and ends the operations that were open at the copy"):
+          ctx = setup_test()
+          write_dataset(["0001_init"], "newer", "dummy-secret-value")
+          copy = "/root/imp-db-backups/pre-bbbb-20261224T093000"
+          write_copy(copy, ["0001_init"], "older", "${image28.digestRef}")
+          durable = "CREATE TABLE kysely_migration_durable (name TEXT PRIMARY KEY, timestamp TEXT); INSERT INTO kysely_migration_durable VALUES ('durable_002_create_operations', 't');"
+          operations = "CREATE TABLE operations (id TEXT PRIMARY KEY, state TEXT, error_code TEXT, error_message TEXT, ended_at INTEGER); INSERT INTO operations VALUES ('op-done', 'succeeded', NULL, NULL, 1), ('op-queued', 'queued', NULL, NULL, NULL), ('op-running', 'running', NULL, NULL, NULL);"
+          machine.succeed(f"sqlite3 {copy}/imp.sqlite \"{durable}{operations}\"")
+          machine.succeed(f"mount -t zfs tank/imp /mnt/imp && sqlite3 /mnt/imp/db/imp.sqlite \"{durable}INSERT INTO kysely_migration_durable VALUES ('durable_004_newer', 't');\" && umount /mnt/imp")
+
+          status, out = roll_back(ctx, copy)
+
+          assert status == 0, f"exit {status}: {out}"
+          assert "operations that were open at the copy, and are now failed: 2\n" in out, out
+          assert_rolled_back(ctx)
+          marker = read_database("SELECT v FROM marker")
+          assert marker == ["older"], f"the database is {marker}"
+          states = read_database("SELECT id, state, error_code, ended_at > 1 FROM operations ORDER BY id")
+          assert states == ["op-done|succeeded||0", "op-queued|failed|DATABASE_PUT_BACK|1", "op-running|failed|DATABASE_PUT_BACK|1"], f"the operations are {states}"
 
 
       with subtest("it leaves a database that the newer imp-host did not migrate"):
@@ -119,7 +144,7 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           machine.succeed("mount -t zfs tank/imp /mnt/imp && rm /mnt/imp/db/imp.sqlite-wal /mnt/imp/db/imp.sqlite-shm && printf 'no database, only text that sqlite3 refuses\n' > /mnt/imp/db/imp.sqlite && umount /mnt/imp")
           copy = "/root/imp-db-backups/pre-bbbb-20261224T093000"
           write_copy(copy, ["0001_init", "053_add_artifacts"], "older", "${image28.digestRef}")
-          write_memories(f"{copy}/imp.sqlite", [("kept", "slp-kept")])
+          write_memories(f"{copy}/imp.sqlite", [("kept", "slp-kept", 1)])
 
           status, out = roll_back(ctx, copy)
 
@@ -140,7 +165,7 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
 
           assert status == 0, f"exit {status}: {out}"
           assert "restore-impd-db: the original database is saved in " in out, out
-          assert "impd's database was not put back, so check imp-host after the rollback\n" in out, out
+          assert "impd's database was not put back, so the older impd may stay down; put it back by hand (docs/runbooks/restore-geoff-cloud.md)\n" in out, out
           assert_rolled_back(ctx)
           sums = read_database_sums()
           assert sums == db_sums, f"the database changed: {sums}"

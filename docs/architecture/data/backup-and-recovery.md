@@ -41,13 +41,12 @@ The local database copy is stored on the same pool as the original.
 A switch that moves the imp pin takes this copy itself, and its
 [rollback](../deployment/host-switches.md#the-checks-and-the-rollback) puts it back when the newer
 impd migrated the database. Changes made after the copy are then gone from impd: an imp made since
-is no longer listed, though its disk stays, and a token revoked since works again. The replaced
-database stays in `/root/imp-db-backups/pre-restore-<time>`.
+is no longer listed, though its disk stays, and a token revoked since works again.
 
 An imp that was asleep at the copy can have run since, so its saved memory no longer matches its
 disk. Any restore compares the copy with the replaced database, and impd boots each such imp from
-its disk, with the processes it had gone. An imp that was running at the copy also boots from its
-disk. An imp that stayed asleep wakes with its memory.
+its disk, with the processes it had gone. impd would also finish operations that were open at the
+copy, such as a wake, so any restore marks them as failed.
 
 Before you run `restore-impd-db` by hand, stop the imp-host service and container and unmount the
 guest dataset. The tool checks the copy, migration and target image before it changes the live

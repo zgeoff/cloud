@@ -23,7 +23,12 @@
 # would corrupt the disk. impd takes the 'sleep' tag off a memory before a guest runs from it or
 # boots without it, so a memory that the replaced database still tags was never used. The script
 # marks every other one as used in the database it puts back, the way impd does, and impd then
-# boots those imps from their disks. When it cannot read the replaced database, it marks them all.
+# boots those imps from their disks. A disk that grew since is no match for the memory either. When
+# it cannot read the replaced database, it marks them all.
+#
+# impd finishes an operation that its database holds open before it looks at any of that, so a wake
+# that the copy caught halfway would run again from its memory. The operation has ended or been cut
+# since, so the script marks each open one as failed.
 #
 # It fails closed: every check runs before anything changes, and on any error
 # it starts nothing and switches nothing. It preserves the stopped database and its WAL files
@@ -173,13 +178,23 @@ copy_to_scratch() {
   fi
 }
 
+# read_migrations <database>: every migration it had, from both of impd's lists, of which an older
+# database has only the first
+read_migrations() {
+  local lists
+  lists="$("$sqlite" "$1" "SELECT name FROM sqlite_master WHERE name IN ('kysely_migration', 'kysely_migration_durable') ORDER BY name;")" || return
+  while read -r list; do
+    "$sqlite" "$1" "SELECT name FROM $list ORDER BY name;" || return
+  done <<< "$lists"
+}
+
+copy_migrations="$(read_migrations "$copy/imp.sqlite")"
+
 if [ -n "$roll_back" ]; then
   step "compare the migrations"
-  read_migrations='SELECT name FROM kysely_migration ORDER BY name;'
-  copy_migrations="$("$sqlite" "$copy/imp.sqlite" "$read_migrations")"
   copy_to_scratch
-  # a database that cannot be read is replaced
-  if migrations="$("$sqlite" "$scratch/imp.sqlite" "$read_migrations")" &&
+  # the older impd could not read a database that sqlite3 cannot read either, so that one is replaced
+  if migrations="$(read_migrations "$scratch/imp.sqlite")" &&
     [ "$migrations" = "$copy_migrations" ]; then
     echo "the database has the migrations of $copy, so it stays"
     exit 0
@@ -217,36 +232,49 @@ echo "saved: $saved"
 state="the original database is saved in $saved; nothing was started or switched"
 
 source="$copy/imp.sqlite"
-# before this migration, impd kept no artifact for a sleeping imp's memory. A copy that has it and
-# not the tables below fails here, with nothing changed
-if [ -n "$("$sqlite" "$copy/imp.sqlite" "SELECT name FROM kysely_migration WHERE name = '053_add_artifacts';")" ]; then
+marks=""
+# Before the migrations that the two tests below name, impd kept no artifact for a sleeping imp's
+# memory, and no operations. A copy that has one and not its tables fails here, with nothing changed.
+if grep -qx '053_add_artifacts' <<< "$copy_migrations"; then
   step "mark the memories used since the copy"
-  # one "imp:<imp> <artifact>" line for each imp that has the memory of a sleep
-  read_memories="SELECT scope || ' ' || artifact_id FROM artifact_tags WHERE name = 'sleep' AND scope GLOB 'imp:?*';"
+  # one "imp:<imp> <artifact> <disk size> <grow pending>" line for each imp that sleeps with a memory
+  read_memories="SELECT artifact_tags.scope || ' ' || artifact_tags.artifact_id || ' ' || imps.disk_bytes || ' ' || imps.disk_grow_pending
+FROM artifact_tags JOIN imps ON artifact_tags.scope = 'imp:' || imps.id WHERE artifact_tags.name = 'sleep';"
   copy_memories="$("$sqlite" "$copy/imp.sqlite" "$read_memories")"
   copy_to_scratch
   unused_memories="$("$sqlite" "$scratch/imp.sqlite" "$read_memories")" || unused_memories=""
-  marks=""
   used_count=0
-  while read -r holder artifact; do
-    if [ -z "$holder" ] || grep -qxF -- "$holder $artifact" <<< "$unused_memories"; then
+  while read -r memory; do
+    if [ -z "$memory" ] || grep -qxF -- "$memory" <<< "$unused_memories"; then
       continue
     fi
-    [[ "$holder $artifact" =~ ^imp:[A-Za-z0-9_-]+\ [A-Za-z0-9_-]+$ ]] || fail "cannot read the memory '$holder $artifact' of the copy"
+    [[ "$memory" =~ ^imp:[A-Za-z0-9_-]+\ [A-Za-z0-9_-]+\ [0-9]+\ [0-9]+$ ]] || fail "a memory of the copy has an ID that this script does not know"
+    read -r holder artifact _ <<< "$memory"
     # what impd writes when a guest resumes from the memory: the imp holds it, and no tag names it
     marks+="INSERT OR IGNORE INTO artifact_holders (artifact_id, holder) VALUES ('$artifact', '$holder');
 DELETE FROM artifact_tags WHERE scope = '$holder' AND name = 'sleep';
 "
     used_count=$((used_count + 1))
   done <<< "$copy_memories"
-  if [ "$used_count" -gt 0 ]; then
-    source="$saved/put-back.sqlite"
-    cp "$copy/imp.sqlite" "$source"
-    "$sqlite" -bail "$source" "BEGIN;
+  echo "imps that lose the memory they slept with, and boot from their disks: $used_count"
+fi
+if grep -qx 'durable_002_create_operations' <<< "$copy_migrations"; then
+  step "end the operations that were open at the copy"
+  open_count="$("$sqlite" "$copy/imp.sqlite" "SELECT count(*) FROM operations WHERE state IN ('queued', 'running');")"
+  if [ "$open_count" -gt 0 ]; then
+    marks+="UPDATE operations SET state = 'failed', error_code = 'DATABASE_PUT_BACK',
+error_message = 'the database was put back from a copy taken while this ran',
+ended_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000 WHERE state IN ('queued', 'running');
+"
+  fi
+  echo "operations that were open at the copy, and are now failed: $open_count"
+fi
+if [ -n "$marks" ]; then
+  source="$saved/put-back.sqlite"
+  cp "$copy/imp.sqlite" "$source"
+  "$sqlite" -bail "$source" "BEGIN;
 $marks
 COMMIT;"
-  fi
-  echo "imps that lose the memory they slept with, and boot from their disks: $used_count"
 fi
 
 step "stage and check the copy"
@@ -261,7 +289,13 @@ sync -f "$staged"
 
 step "publish"
 rm -f "$db/imp.sqlite-wal" "$db/imp.sqlite-shm"
-mv -f "$staged" "$db/imp.sqlite"
+if ! mv -f "$staged" "$db/imp.sqlite"; then
+  # the database without its WAL can lack the newest writes, and impd would start on it
+  for file in imp.sqlite-wal imp.sqlite-shm; do
+    if [ -e "$saved/$file" ]; then cp -p "$saved/$file" "$db/$file"; fi
+  done
+  fail "the copy could not go in place"
+fi
 sync -f "$db/imp.sqlite"
 "$cmp" -s "$source" "$db/imp.sqlite" || fail "the published database differs from the copy"
 state="the copy is in place (the original is in $saved); nothing was started or switched"

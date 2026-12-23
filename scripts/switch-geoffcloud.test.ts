@@ -301,7 +301,7 @@ test("it copies impd's database before it changes the host when the commits move
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
       pool: [{ stdout: '0\n' }],
-      activate: { commit, expected: earlier },
+      activate: { commit, expected: earlier, copy: '/root/imp-db-backups/pre' },
       readCurrent: { stdout: `${ctx.calls.built}\n` },
       listFailedUnits: {},
     },
@@ -320,7 +320,7 @@ test("it copies impd's database before it changes the host when the commits move
     ctx.calls.copy,
     ctx.calls.copyDatabase(commit),
     ...ctx.calls.checks,
-    ctx.calls.activation(commit, earlier),
+    ctx.calls.activation(commit, earlier, '/root/imp-db-backups/pre'),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
     ...ctx.calls.checks,
@@ -480,7 +480,7 @@ test("it copies impd's database when it cannot read an imp pin", async () => {
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
       pool: [{ stdout: '0\n' }],
-      activate: { commit, expected: earlier },
+      activate: { commit, expected: earlier, copy: '/root/imp-db-backups/pre' },
       readCurrent: { stdout: `${ctx.calls.built}\n` },
       listFailedUnits: {},
     },
@@ -495,7 +495,7 @@ test("it copies impd's database when it cannot read an imp pin", async () => {
     ctx.calls.copy,
     ctx.calls.copyDatabase(commit),
     ...ctx.calls.checks,
-    ctx.calls.activation(commit, earlier),
+    ctx.calls.activation(commit, earlier, '/root/imp-db-backups/pre'),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
     ...ctx.calls.checks,
@@ -1702,7 +1702,7 @@ test('it rolls back to the previous system and fails when nixie is not ready aft
   expect(deployedHost).toBe(earlier);
 });
 
-test("it hands the rollback the copy it took of impd's database", async () => {
+test("it records the copy it took of impd's database with the activation, for the rollback", async () => {
   const ctx = await setupTest();
   const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
 
@@ -1746,10 +1746,10 @@ test("it hands the rollback the copy it took of impd's database", async () => {
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
       pool: [{ stdout: '0\n' }],
-      activate: { commit, expected: earlier },
+      activate: { commit, expected: earlier, copy },
       readCurrent: { stdout: `${ctx.calls.built}\n` },
       listFailedUnits: {},
-      rollBack: { commit, copy },
+      rollBack: { commit },
     },
   });
 
@@ -1766,13 +1766,13 @@ test("it hands the rollback the copy it took of impd's database", async () => {
     ctx.calls.copy,
     ctx.calls.copyDatabase(commit),
     ...ctx.calls.checks,
-    ctx.calls.activation(commit, earlier),
+    ctx.calls.activation(commit, earlier, copy),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
     ctx.calls.nixie,
     ctx.calls.images,
     ctx.calls.pool,
-    ctx.calls.rollback(commit, copy),
+    ctx.calls.rollback(commit),
     ...ctx.calls.checks,
   ]);
 });
