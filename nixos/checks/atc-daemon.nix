@@ -24,8 +24,24 @@ let
   atc = pkgs.callPackage ../packages/atc.nix { };
   # the first of a service's ExecStartPre: the script that links config.json
   linkScriptOf = service: builtins.head service.serviceConfig.ExecStartPre;
-  # replaces the store paths of the link and staging scripts with LINK and STAGE
-  maskScripts = "sed -E 's|/nix/store/[a-z0-9]{32}-atc-daemon-link-config|LINK|; s|/nix/store/[a-z0-9]{32}-atc-daemon-stage-gateway-token|STAGE|'";
+  # the module's database tool, which a script case runs on folders of its own
+  databaseTool = lib.getExe (
+    lib.findFirst (package: lib.getName package == "atc-daemon-database") null
+      (buildDaemonSystem { }).config.environment.systemPackages
+  );
+  # a database whose migrations are the names given to migrate, and the variables the tool reads
+  setupDatabase = ''
+    mkdir state system-a system-b
+    export STATE_DIR="$PWD/state" COPIES_DIR="$PWD/copies" CURRENT_SYSTEM="$PWD/system-a" KEEP=3
+    migrate() {
+      ${pkgs.sqlite}/bin/sqlite3 state/atc.db "create table if not exists kysely_migration (name text)"
+      ${pkgs.sqlite}/bin/sqlite3 state/atc.db "insert into kysely_migration values ('$1')"
+    }
+    save() { VERSION="$1" ${databaseTool} save; }
+    list_copies() { ls copies | sed 's/^[0-9TZ]*-//' | paste -sd ' '; }
+  '';
+  # replaces the store paths of the link, staging and database scripts with LINK, STAGE and DATABASE
+  maskScripts = "sed -E 's|/nix/store/[a-z0-9]{32}-atc-daemon-link-config|LINK|; s|/nix/store/[a-z0-9]{32}-atc-daemon-stage-gateway-token|STAGE|; s|/nix/store/[a-z0-9]{32}-atc-daemon-database/bin/atc-daemon-database|DATABASE|'";
   # the module's system for a valid services.atc-daemon: one target, granted to one principal and
   # named as the default; a case passes, as <options>, each option its scenario sets
   buildDaemonSystem =
@@ -76,6 +92,7 @@ let
               ExecStartPre = [
                 "LINK"
                 "STAGE"
+                "DATABASE save"
               ];
               ExecStart = "${atc}/bin/atc daemon --listen 100.64.0.1:8415 --token-file /run/atc-daemon/gateway-token";
               User = "atc";
@@ -113,8 +130,9 @@ let
 
           config=$(sed -n 's|^ln -sfn \(/nix/store/[a-z0-9]\{32\}-atc-daemon-config\.json\) .*$|\1|p' ${linkScriptOf service})
           # NixOS adds PATH to every service's environment; ExecStartPre holds the link and staging
-          # scripts, store paths the module builds: case "it links a config.json ..." checks the
-          # first, and atc-daemon-vm runs the second
+          # scripts and the database tool, store paths the module builds: case "it links a
+          # config.json ..." checks the first, atc-daemon-vm runs the second, and the "it saves"
+          # cases run the third
           jq -S . <<'EOF' | sed "s|$config|CONFIG|g" | ${maskScripts} > actual
           ${builtins.toJSON {
             inherit (service)
@@ -131,6 +149,87 @@ let
 
           diff -u expected actual
         '';
+    }
+    {
+      title = "it saves the database and its WAL, with the path of the running system, before the first start of a version";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        echo fixture-wal > state/atc.db-wal
+
+        save 1.0.0 > stdout
+
+        copy=$(echo copies/*-before-1.0.0)
+        assert_equal "$(cat stdout)" "atc-daemon-database: saved $PWD/$copy"
+        assert_equal "$(ls "$copy" | paste -sd ' ')" "atc.db atc.db-wal system"
+        cmp state/atc.db "$copy/atc.db"
+        cmp state/atc.db-wal "$copy/atc.db-wal"
+        assert_equal "$(cat "$copy/system")" "$PWD/system-a"
+        assert_equal "$(cat copies/last-version)" 1.0.0
+      '';
+    }
+    {
+      title = "it saves no second copy when the same version starts again";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        save 1.0.0
+        migrate 002_later
+
+        save 1.0.0 > stdout
+
+        assert_equal "$(cat stdout)" ""
+        assert_equal "$(list_copies)" "before-1.0.0 last-version"
+      '';
+    }
+    {
+      title = "it saves no copy on a host with no database yet";
+      script = ''
+        ${setupDatabase}
+
+        save 1.0.0
+
+        assert_equal "$(list_copies)" last-version
+      '';
+    }
+    {
+      title = "it saves a fourth copy in place of the oldest";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        mkdir -p copies/20260101T000000Z-before-0.1.0 copies/20260102T000000Z-before-0.2.0
+        mkdir copies/20260103T000000Z-before-0.3.0
+
+        save 1.0.0
+
+        assert_equal "$(list_copies)" "before-0.2.0 before-0.3.0 before-1.0.0 last-version"
+      '';
+    }
+    {
+      title = "it keeps the database on a rollback from a system that saved no copy";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        save 1.0.0
+        migrate 002_later
+
+        ${databaseTool} roll-back "$PWD/system-b" > stdout
+
+        assert_equal "$(cat stdout)" "atc-daemon-database: no copy to put back from $PWD/system-b"
+      '';
+    }
+    {
+      title = "it keeps the database on a rollback when the version ran no migration";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        save 1.0.0
+
+        ${databaseTool} roll-back "$PWD/system-a" > stdout
+
+        copy=$(echo copies/*-before-1.0.0)
+        assert_equal "$(cat stdout)" "atc-daemon-database: the database has the migrations of $PWD/$copy, so it stays"
+      '';
     }
     {
       title = "it starts atc through a wrapper that reads each environment credential into its variable, and passes each file in as a credential";
@@ -359,6 +458,7 @@ let
             ExecStartPre = [
               "LINK"
               "STAGE"
+                "DATABASE save"
             ];
             ExecStart = "${atc}/bin/atc daemon --listen 100.64.0.1:8415 --token-file /run/atc-daemon/gateway-token";
             User = "atc";

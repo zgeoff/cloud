@@ -81,7 +81,14 @@ covers.
    migrations, including durable migrations if present, with the target imp release. Expect
    compatibility with both stores. If only impd is incompatible, use
    [the database rollback](#2-roll-impds-database-back) with a matching copy.
-2. Keep the Onidel console open because activation can restart services or cut off SSH. As root on
+2. An older atc can't start on a database that a newer one migrated. If the selected generation runs
+   an older atc, put back
+   [the copy from before the upgrade](../architecture/data/backup-and-recovery.md#the-atc-daemons-database).
+   atc then no longer lists the sessions that started after that copy. As root on the host, run
+   `ls /var/lib/atc-daemon/database-copies` and check that the newest copy is from before the
+   version you are leaving. Then run `atc-daemon-database roll-back`. Expect `put back`, or
+   `so it stays` when the upgrade ran no migration.
+3. Keep the Onidel console open because activation can restart services or cut off SSH. As root on
    the host, select the checked generation and run the switch. Expect `/run/current-system` to
    resolve to the selected generation. If activation fails, check the running and boot generations
    at the console before retrying.
@@ -92,7 +99,7 @@ covers.
        /nix/var/nix/profiles/system-<generation>-link/bin/switch-to-configuration switch
    ```
 
-3. After the switch, check the service that prompted the rollback and run
+4. After the switch, check the service that prompted the rollback and run
    [the final checks](#after-any-restore). A service can start even when it cannot read its data.
    Confirm you can use the service and read its data.
 
