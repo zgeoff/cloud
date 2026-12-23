@@ -14,7 +14,7 @@
     "@boxxy/sink-jsonl": "0.13.2",
     "@boxxy/spawn-subprocess": "0.13.2",
     "@boxxy/worker-process": "0.13.2",
-    "@zgeoff/boxxy-atc": "3.0.0",
+    "@zgeoff/boxxy-atc": "4.0.0",
     "@zgeoff/boxxy-imp-auth": "1.0.0",
     "@zgeoff/boxxy-noslop": "2.0.0",
     "@zgeoff/boxxy-passkey": "1.0.0",
