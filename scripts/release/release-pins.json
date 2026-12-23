@@ -67,8 +67,8 @@
     "sum": "2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2"
   },
   "files-image": {
-    "tag": "dc941b5cbef577dace8377842c36cdd3c9dc67d0",
-    "digest": "sha256:784b5c62d41e90f6ac678272b99caee8ecd1c15f304027416041d1495e78e063"
+    "tag": "d7dafe680cc7616e6bd7f61586b5b20dfd6a7af8",
+    "digest": "sha256:8f761337d51fe2df947a707b16ce5edd8d969901dda8ae5d720d50edbe7b3817"
   },
   "pepys-image": {
     "tag": "0.6.3-9b5d481ec8e0",
