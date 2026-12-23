@@ -20,7 +20,7 @@ export function createStubImpHost(directory: string, options: StubImpHostOptions
   const log = join(directory, 'impz-calls');
   const refusal = 'unknown command $1 (see impz --help)';
 
-  const printed = /\bcreate\b/u.test(options.impz)
+  const printed = /(?:^|[\s|])create[|)]/u.test(options.impz)
     ? `{\\"error\\":{\\"kind\\":\\"usage\\",\\"message\\":\\"${refusal}\\"}}`
     : `impz: ${refusal}`;
 
