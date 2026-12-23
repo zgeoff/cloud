@@ -1,10 +1,10 @@
 # Switch the geoff.cloud host
 
 The `Main` workflow switches the host to the revision it applies, then applies Pulumi, so a change
-that touches both ships as one pull request with no step from you, an imp upgrade included. When the
-change moves the disk layout, or changes how the host boots or who can reach it, the workflow holds,
-and you switch the host by hand. Switch by hand from a clean checkout of `main`. Neither switch
-warns when the cluster runs an atc gateway or a nixie that the new host can't talk to, or when the
+that touches both, an imp upgrade included, ships as one pull request with no step from you. When
+the change alters the disk layout, how the host boots or who can reach it, the workflow holds, and
+you switch the host by hand. Switch by hand from a clean checkout of `main`. Neither switch warns
+when the cluster runs an atc gateway or a nixie that the new host can't talk to, or when the
 activation stops or restarts k3s. Expect downtime until the cluster catches up. See
 [how host switches work](../architecture/deployment/host-switches.md).
 
@@ -36,7 +36,7 @@ To test NixOS on a pushed branch before merging, run
    first. See what each
    [mismatch does](../architecture/deployment/host-switches.md#release-compatibility).
 
-   The old nixie stops being ready on an impd major it doesn't accept, so the switch rolls back when
+   A nixie that doesn't accept the new impd major stops being ready, so the switch rolls back when
    the checks passed before it, and `deployed/host` stays where it was.
 
 3. An imp migration can prevent the previous impd from opening the database. Before an imp change,
@@ -113,10 +113,9 @@ the system the host already runs, so `deployed/host` and the host's record stay 
 
 1. Read the outcome at the end of the switch's last line, after the failure's reason. When it is
    `rolled back to <commit>, which passes the checks`, the host runs its previous system again and
-   `deployed/host` never moved. Every later push repeats the switch and the rollback, and applies
-   nothing, until you fix the change or revert it. After you revert a release bump, label the bump
-   that the release check opens again `needs-review`, or it merges again. Any other outcome leaves
-   the host broken, so go on to step 2. After
+   `deployed/host` never moved. Fix the change, and switch again. When you revert a release bump,
+   the release check opens the bump again. Label that pull request `needs-review`, or it merges
+   again. Any other outcome leaves the host broken, so go on to step 2. After
    `no rollback, the checks failed before the switch too`, the host runs the new system. After
    `which still fails the checks` or `the rollback to <commit> failed`, the host can run either
    system. Then follow whichever of steps 3 to 5 fits.

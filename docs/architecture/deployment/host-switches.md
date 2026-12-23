@@ -165,8 +165,7 @@ holds when:
   both systems, with `scripts/host/read-system-manifest.sh`, and holds when it cannot read one.
 
 An imp upgrade goes ahead, because the switch copies impd's database first and
-[the rollback](#the-checks-and-the-rollback) puts that copy back. It loses the turns that run in
-imps at that moment. boxxy runs a lost step again, and nixie retries its turn.
+[the rollback](#the-checks-and-the-rollback) puts that copy back.
 
 The switch neither holds nor warns on a release mismatch, a k3s restart or a huge page pool change.
 When one of them leaves nixie not ready or the pool short, the checks after the switch fail, and the

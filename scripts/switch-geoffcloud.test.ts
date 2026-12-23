@@ -3324,7 +3324,28 @@ test("it copies impd's database after the holds when an unattended revision move
 
   const result = await runBashScript({ ...ctx, args: ['--unattended', commit, recorded] });
 
-  expect(result.exitCode).toBe(0);
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      `== build ${commit.slice(0, 7)}`,
+      `built ${ctx.calls.built}`,
+      '== copy to root@geoffcloud',
+      "== copy impd's database on root@geoffcloud",
+      'copy: /root/imp-db-backups/pre',
+      '== check root@geoffcloud before the switch',
+      '== nixie ready: store, imp_host',
+      '== impd reports no bad artifact',
+      '== root@geoffcloud configures no hugetlb pool',
+      '== switch root@geoffcloud',
+      `== root@geoffcloud runs ${ctx.calls.built}`,
+      '== nixie ready: store, imp_host',
+      '== impd reports no bad artifact',
+      '== root@geoffcloud configures no hugetlb pool',
+      `== root@geoffcloud runs ${commit.slice(0, 7)}`,
+      '',
+    ].join('\n'),
+    stderr: '',
+  });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,

@@ -29,7 +29,7 @@ can boot after an image build in [Guest images](./guest-images.md).
 
 You can pick up upstream releases without adding a cloud-specific trigger to their repositories. The
 release check polls GitHub on a schedule or on dispatch. It picks the highest numeric version among
-the stable releases it lists with the dependency's tag prefix, and for imp among its prereleases
+the stable releases it lists with the dependency's tag prefix. For imp, it picks among prereleases
 too. If a repository publishes several packages, use a search window large enough to find the
 dependency's tags. The release check stops if a version line it reads is missing or ambiguous or if
 no listed version tag matches. After the release check finds a version, the writer starts each bump
@@ -101,7 +101,7 @@ head even if the base changes the diff.
 The app sets the version label from the largest version increase across the pins that advance. Patch
 and minor bumps can merge on green checks. Major bumps require review, as do pre-1.0 minor bumps by
 default. A dependency can opt in to automatic merges for pre-1.0 minor bumps, as Codex does. imp
-opts in to every release, majors and prereleases included, because the
+opts in to automatic merges for every release, majors and prereleases included, because the
 [host switch](./host-switches.md#the-checks-and-the-rollback) rolls back a release that breaks the
 host. For Nixie, the bot expects an explicit statement of no migrations in the target and listed
 intervening releases. The bot holds the PR if migration information is missing. The reader refuses
@@ -114,5 +114,5 @@ bot identity. It requires `auto-merge`, holds for `needs-review`, and accepts ch
 dependency's registered pin targets and their associated files, including an updated pin table. The
 job waits for `pr / checks` to succeed and for the other reported check runs, apart from its own
 merge check, to finish with passing conclusions. It asks GitHub to squash only the head it checked,
-so a new push needs its own decision. For host pins, the `Main` run runs the NixOS checks before it
-switches the host.
+so a new push needs its own decision. For host pins, the `Main` workflow runs the NixOS checks
+before it switches the host.
