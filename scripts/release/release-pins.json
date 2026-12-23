@@ -67,15 +67,15 @@
     "sum": "2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2"
   },
   "files-image": {
-    "tag": "b60b22cd72105afba1f45b7b07027aba6ef0cf9b",
-    "digest": "sha256:e4c010f2ed6eb642bbd563892d518b5e5534ead01b727ee414bc90cd8a63a357"
+    "tag": "fe90cef0337c38ad44e7ede7049cc79a83ceec2a",
+    "digest": "sha256:49266a45d5a5e768154a2be291430922c082d8db27076d828f336410a1dc8d8d"
   },
   "pepys-image": {
     "tag": "0.6.3-38c21d598531",
     "digest": "sha256:feb05d7d34f45607861450f27953ad7c4a6f244fe53990a441cb78bc279f8d68"
   },
   "boxxy-image": {
-    "tag": "b60b22cd72105afba1f45b7b07027aba6ef0cf9b",
-    "digest": "sha256:e7dfc04ee03d636a356f9675c2dbe2760824d320d2a1fa1f01949ae5c9f686ab"
+    "tag": "fe90cef0337c38ad44e7ede7049cc79a83ceec2a",
+    "digest": "sha256:1d1e0c386f73411cc6d07ed30e0c0b99b0d91976b30da7061c5c87e1bace99ec"
   }
 }
