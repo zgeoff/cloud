@@ -317,7 +317,18 @@ test('#removeImp removes an imp on the next impd, which renames the call', async
 
   await client.removeImp('pv-0a1b2c3d-7');
 
-  expect(next.calls.map((call) => call.procedure)).toStrictEqual(['imps/destroy', 'imps/remove']);
+  expect(next.calls).toStrictEqual([
+    {
+      procedure: 'imps/destroy',
+      body: { json: { name: 'pv-0a1b2c3d-7' } },
+      authorization: 'Bearer stub-token',
+    },
+    {
+      procedure: 'imps/remove',
+      body: { json: { name: 'pv-0a1b2c3d-7' } },
+      authorization: 'Bearer stub-token',
+    },
+  ]);
 });
 
 test('#removeGrantsExcept reads and removes grants on the next impd, which renames both calls', async () => {

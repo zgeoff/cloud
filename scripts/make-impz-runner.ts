@@ -17,8 +17,9 @@ export function makeImpzRunner(run: Runner): Runner {
 
     const help = await run([impCLI, 'create', '--help'], probeOptions);
 
-    // a probe that a signal stopped says nothing of the CLI, and a cleanup still calls it
-    if (!help.timedOut && help.exitCode < 128) {
+    // impz itself exits 0, 1 or 2 here. Any other status, such as one from a signal or a CLI that
+    // did not start, says nothing of the CLI, and a cleanup still calls it.
+    if (!help.timedOut && help.exitCode <= 2) {
       known = help.exitCode === 0;
     }
 
@@ -28,7 +29,8 @@ export function makeImpzRunner(run: Runner): Runner {
   return async (argv, options = {}) => {
     const [program, ...args] = argv;
 
-    if (program !== impCLI) {
+    // exec and cp keep their names, and the words after them can be a path or a command in the guest
+    if (program !== impCLI || args[0] === 'exec' || args[0] === 'cp') {
       return run(argv, options);
     }
 
@@ -49,12 +51,6 @@ const renamedCommands: Readonly<Record<string, string>> = {
 
 function renameArgs(args: readonly string[]): readonly string[] {
   const [command = '', ...rest] = args;
-
-  // what follows these names a path or a command in the guest, which can hold any word
-  if (command === 'exec' || command === 'cp') {
-    return args;
-  }
-
   const operands = rest.filter((arg) => arg !== '--json');
 
   if (command === 'image') {

@@ -37,10 +37,6 @@ test.each([
     ['remove', 'agent-check-abc1234'],
   ],
   [['info', '--json'], ['info']],
-  [
-    ['exec', 'agent-check-abc1234', '--', 'tool', '--json'],
-    ['exec', 'agent-check-abc1234', '--', 'tool', '--json'],
-  ],
 ])('it runs impz %j as %j on an impz that has create', async (args, renamed) => {
   const stub = buildStubRunner(() => ({ stdout: '[]\n' }));
   const run = makeImpzRunner(stub.run);
@@ -77,8 +73,11 @@ test('it runs each call as written on an impz that lacks create, and asks for th
   ]);
 });
 
-test('it asks for the help again after a signal stopped the first ask', async () => {
-  const exitCodes = [143, 0];
+test.each([
+  ['a signal stopped it', 143],
+  ['impz did not start', 127],
+])('it asks for the help again when %s, with exit code %d', async (_reason, firstExitCode) => {
+  const exitCodes = [firstExitCode, 0];
 
   const stub = buildStubRunner((call) =>
     call.argv[1] === 'create' ? { exitCode: exitCodes.shift() ?? 0 } : {},
@@ -97,11 +96,15 @@ test('it asks for the help again after a signal stopped the first ask', async ()
   ]);
 });
 
-test('it passes a call of another program through without asking impz', async () => {
+test.each([
+  [['git', 'rm', '--json']],
+  [['impz', 'exec', 'agent-check-abc1234', '--', 'tool', '--json']],
+  [['impz', 'cp', 'new', 'agent-check-abc1234:/rm']],
+])('it passes %j through without asking for the help', async (argv) => {
   const stub = buildStubRunner(() => ({}));
   const run = makeImpzRunner(stub.run);
 
-  await run(['git', 'rm', '--json']);
+  await run(argv, { timeoutMs: 5000 });
 
-  expect(stub.calls.map((call) => call.argv)).toStrictEqual([['git', 'rm', '--json']]);
+  expect(stub.calls).toStrictEqual([{ argv, stdin: '', options: { timeoutMs: 5000 } }]);
 });
