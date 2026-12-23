@@ -120,7 +120,7 @@ test('it answers the protected resource metadata on its public Host', async () =
       bearer_methods_supported: ['header'],
       resource: 'https://atc.fixture.invalid/mcp',
       resource_name: 'atc',
-      scopes_supported: ['read', 'message', 'spawn', 'kill', 'transcript'],
+      scopes_supported: ['read', 'message', 'spawn', 'kill', 'transcript', 'widen'],
     },
   });
 });

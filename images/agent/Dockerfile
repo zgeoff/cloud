@@ -11,7 +11,7 @@
 
 # imp-base, pinned to the multi-arch index digest. Check a bump with:
 #   gh attestation verify oci://ghcr.io/zgeoff/imp-base:X.Y.Z --repo zgeoff/impz
-FROM ghcr.io/zgeoff/imp-base:9.0.0-rc.5@sha256:eecf0b43a88dc6a4f971a6dc42dac669ee6c8094fb13d976acc026878439ba3b
+FROM ghcr.io/zgeoff/imp-base:9.0.0-rc.7@sha256:8f0f51b8f7fa02214d59c44d6da8b1de0f1d386058d67199f6745974b6c0139d
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -89,8 +89,8 @@ ENV DISABLE_UPDATES=1
 # own binary in. The sum is atc-linux-x64's line in the release's SHA256SUMS:
 #   gh release download "@zgeoff/atc@$VERSION" -R zgeoff/atc -p SHA256SUMS -p atc-linux-x64
 #   sha256sum -c --ignore-missing SHA256SUMS
-ARG ATC_VERSION=10.0.0-rc.3
-ARG ATC_SHA256=c724d66b1b3a1e51ca012ac934073244a304ab4fe30bba218ba2eb7bfcbba494
+ARG ATC_VERSION=10.0.0-rc.6
+ARG ATC_SHA256=3403611da41744e2fb53cdcaa23cdd1c7e9dd82b19d9d9b6ae155d831356dbdc
 RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/atc \
       "https://github.com/zgeoff/atc/releases/download/%40zgeoff/atc%40${ATC_VERSION}/atc-linux-x64" \
  && echo "${ATC_SHA256}  /usr/local/bin/atc" | sha256sum -c - \
@@ -100,8 +100,8 @@ RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/atc \
 # rg. The sum is the asset digest GitHub lists on the release:
 #   gh api repos/openai/codex/releases/tags/rust-v$VERSION \
 #     --jq '.assets[] | select(.name=="codex-package-x86_64-unknown-linux-musl.tar.gz") | .digest'
-ARG CODEX_VERSION=0.179.0
-ARG CODEX_SHA256=415bdd1152999b6d54c36986fb8f0b6fcf0ed6dfd1fdeab6f3137273cf1eb3cf
+ARG CODEX_VERSION=0.180.0
+ARG CODEX_SHA256=2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2
 RUN curl -fsSL ${CURL_RETRY} -o /tmp/codex.tar.gz \
       "https://github.com/openai/codex/releases/download/rust-v${CODEX_VERSION}/codex-package-x86_64-unknown-linux-musl.tar.gz" \
  && echo "${CODEX_SHA256}  /tmp/codex.tar.gz" | sha256sum -c - \
@@ -266,8 +266,8 @@ RUN curl -fsSL ${CURL_RETRY} -o /tmp/op.zip \
 # for --plugin-dir. The sum is the tarball's. The release bump (scripts/release/) checks the
 # tarball against npm's dist.integrity, its sha512, and writes this pin:
 #   npm view auto-mode@$VERSION dist.tarball dist.integrity
-ARG AUTO_MODE_VERSION=4.0.8
-ARG AUTO_MODE_SHA256=d2978707926a9c95eb22b465a095c9b678a8ff9f01d021222d6d2e21ef706988
+ARG AUTO_MODE_VERSION=4.0.9
+ARG AUTO_MODE_SHA256=6544adf6d1453e4f6cae7b9584071576507a01535f170e6dcd1f3c8e3ee3e50b
 RUN curl -fsSL ${CURL_RETRY} -o /tmp/auto-mode.tgz \
       "https://registry.npmjs.org/auto-mode/-/auto-mode-${AUTO_MODE_VERSION}.tgz" \
  && echo "${AUTO_MODE_SHA256}  /tmp/auto-mode.tgz" | sha256sum -c - \
@@ -286,7 +286,7 @@ RUN curl -fsSL ${CURL_RETRY} -o /tmp/auto-mode.tgz \
 # bump (scripts/release/) writes both and regenerates the lock:
 #   cd images/agent/noslop && bun install --lockfile-only --no-cache
 # bin/noslop runs the CLI on /opt/bun/default, whatever Bun a checkout pins.
-ARG NOSLOP_VERSION=0.4.39
+ARG NOSLOP_VERSION=0.5.0
 COPY noslop/package.json noslop/bun.lock noslop/bunfig.toml /opt/noslop/
 RUN jq -e --arg version "$NOSLOP_VERSION" '.dependencies["@noslop/cli"] == $version'       /opt/noslop/package.json > /dev/null  && cd /opt/noslop  && BUN_INSTALL_CACHE_DIR=/tmp/noslop-cache /opt/bun/default/bun install       --frozen-lockfile --production --ignore-scripts  && rm -rf /tmp/noslop-cache
 COPY bin/noslop /usr/local/bin/noslop
