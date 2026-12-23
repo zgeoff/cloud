@@ -398,10 +398,13 @@ test.each([
 });
 
 test.each([
-  [8, 'impz: unauthorized: set IMP_TOKEN\n'],
+  [
+    8,
+    'impz: unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>\n',
+  ],
   [
     9,
-    '{"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN"}}\n',
+    '{"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>"}}\n',
   ],
 ] as const)(
   'it prints the refusal of a listing on an impz %i host and stops',

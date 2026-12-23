@@ -27,7 +27,13 @@ test.each([
     stdout: '',
     stderr: 'impz: unknown command list (see impz --help)\n',
   },
-  { version: 9, call: 'list --help', exitCode: 0, stdout: 'List imps\n', stderr: '' },
+  {
+    version: 9,
+    call: 'list --help',
+    exitCode: 0,
+    stdout: 'List imps (impz list v9.0.0)\n',
+    stderr: '',
+  },
   { version: 9, call: 'info', exitCode: 0, stdout: '{"version":"8.21.0"}\n', stderr: '' },
   {
     version: 9,

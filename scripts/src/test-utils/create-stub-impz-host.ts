@@ -93,7 +93,7 @@ function buildImpzScript(options: Readonly<StubImpzHostOptions>): string {
           `  "ls --json --builders" | "ls --builders") printf '%s' ${lsRefusal} >&2; exit 2 ;;`,
           `  "info") printf '%s' ${info} ;;`,
           `  "list --builders") ${listing} ;;`,
-          '  "list --help") echo "List imps" ;;',
+          '  "list --help") echo "List imps (impz list v9.0.0)" ;;',
           `  "stop "*) echo '{"state":"stopped"}' ;;`,
         ];
 
