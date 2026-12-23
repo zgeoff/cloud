@@ -1,114 +1,114 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { expect, test } from 'bun:test';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { runBashScript } from '@zgeoff/testing/bin';
+import { createTempDir } from '@zgeoff/testing/fs';
 import { runProcess } from '../run-process.ts';
-import { startStubImpd } from '../src/test-utils/start-stub-impd.ts';
+import { startScriptsImpd } from '../src/test-utils/start-scripts-impd.ts';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), 'read-impd-health-'));
+  const temp = createTempDir('read-impd-health-');
+  const home = join(temp.path, 'home');
 
-  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  await mkdir(home);
 
-  const script = await readFile(new URL('read-impd-health.sh', import.meta.url));
+  const script = await readFile(new URL('read-impd-health.sh', import.meta.url), 'utf8');
+
+  const impd = startScriptsImpd();
 
   return {
-    directory,
-    script,
-    env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin', HOME: directory },
+    home,
+    impd,
+    port: new URL(impd.url).port,
+
+    // ssh sends the script on stdin to `bash -s`, so `-s` stands where a script's path would
+    run: {
+      script: '-s',
+      stdin: script,
+      stubDirectory: join(temp.path, 'bin'),
+      tempDirectory: temp.path,
+      commands: ['curl', 'env', 'head', 'mktemp', 'rm'],
+    },
   };
 }
 
 test('it prints the status and then impd’s body for an impd that is ready', async () => {
   const ctx = await setupTest();
-
-  const impd = startStubImpd('imp_fixture_good', {
-    status: 200,
-    body: '{"status":"ok","ready":true,"warnings":[]}',
-  });
-
-  const result = await runProcess(['bash', '-s', '--', String(impd.port)], {
-    stdin: ctx.script,
-    env: ctx.env,
-  });
+  const result = await runBashScript({ ...ctx.run, args: ['--', ctx.port], env: {} });
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: Buffer.from('200\n{"status":"ok","ready":true,"warnings":[]}'),
-    stderr: Buffer.from(''),
-    timedOut: false,
+    stdout: '200\n{"status":"ok","ready":true,"warnings":[]}',
+    stderr: '',
   });
 
-  expect(impd.requests).toStrictEqual([
-    { method: 'GET', target: '/health', authorization: null, body: '' },
+  expect(ctx.impd.requests).toStrictEqual([
+    { method: 'GET', path: '/health', authorization: null, body: '' },
   ]);
 });
 
 test('it prints the status and then impd’s body for an impd that is not ready', async () => {
   const ctx = await setupTest();
 
-  const impd = startStubImpd('imp_fixture_good', { status: 503, body: '{"ready":false}' });
+  ctx.impd.fail('/health', { status: 503, body: { ready: false } });
 
-  const result = await runProcess(['bash', '-s', '--', String(impd.port)], {
-    stdin: ctx.script,
-    env: ctx.env,
-  });
+  const result = await runBashScript({ ...ctx.run, args: ['--', ctx.port], env: {} });
 
-  expect(result.stdout.toString()).toBe('503\n{"ready":false}');
+  expect(result.stdout).toBe('503\n{"ready":false}');
 });
 
-test('it prints no more than 64 KiB of the body', async () => {
+test('it prints only the first 64 KiB of a body of 70,000 bytes', async () => {
   const ctx = await setupTest();
 
-  const impd = startStubImpd('imp_fixture_good', { status: 200, body: 'x'.repeat(70_000) });
+  ctx.impd.fail('/health', { status: 200, body: 'x'.repeat(70_000) });
 
-  const result = await runProcess(['bash', '-s', '--', String(impd.port)], {
-    stdin: ctx.script,
-    env: ctx.env,
-  });
+  const result = await runBashScript({ ...ctx.run, args: ['--', ctx.port], env: {} });
 
-  expect(result.stdout.toString()).toBe(`200\n${'x'.repeat(65_536)}`);
+  expect(result.stdout).toBe(`200\n${'x'.repeat(65_536)}`);
 });
 
 test('it prints 000 and no body when nothing answers on the port', async () => {
   const ctx = await setupTest();
-  const result = await runProcess(['bash', '-s', '--', '1'], { stdin: ctx.script, env: ctx.env });
+  const result = await runBashScript({ ...ctx.run, args: ['--', '1'], env: {} });
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: Buffer.from('000\n'),
-    stderr: Buffer.from(''),
-    timedOut: false,
+    stdout: '000\n',
+    stderr: '',
   });
 });
 
 test('it keeps a proxy variable and a .curlrc off its request', async () => {
   const ctx = await setupTest();
 
-  const impd = startStubImpd('imp_fixture_good');
+  await writeFile(join(ctx.home, '.curlrc'), 'proxy = "http://127.0.0.1:1"\n');
 
-  await writeFile(join(ctx.directory, '.curlrc'), 'proxy = "http://127.0.0.1:1"\n');
-
-  const result = await runProcess(['bash', '-s', '--', String(impd.port)], {
-    stdin: ctx.script,
-    env: { ...ctx.env, http_proxy: 'http://127.0.0.1:1', ALL_PROXY: 'http://127.0.0.1:1' },
+  const result = await runBashScript({
+    ...ctx.run,
+    args: ['--', ctx.port],
+    env: { http_proxy: 'http://127.0.0.1:1', ALL_PROXY: 'http://127.0.0.1:1' },
   });
 
-  expect(result.stdout.toString()).toBe('200\n{"ready":true}');
+  expect(result.stdout).toBe('200\n{"status":"ok","ready":true,"warnings":[]}');
 });
 
 test('it sends a plain curl under the same .curlrc and proxy to the dead proxy', async () => {
   const ctx = await setupTest();
 
-  const impd = startStubImpd('imp_fixture_good');
-
-  await writeFile(join(ctx.directory, '.curlrc'), 'proxy = "http://127.0.0.1:1"\n');
+  await writeFile(join(ctx.home, '.curlrc'), 'proxy = "http://127.0.0.1:1"\n');
 
   const result = await runProcess(
-    ['curl', '-s', '-o', '/dev/null', '-w', '%{http_code}', `http://127.0.0.1:${impd.port}/health`],
-    { env: { ...ctx.env, http_proxy: 'http://127.0.0.1:1', ALL_PROXY: 'http://127.0.0.1:1' } },
+    ['curl', '-s', '-o', '/dev/null', '-w', '%{http_code}', `http://127.0.0.1:${ctx.port}/health`],
+    {
+      env: {
+        PATH: process.env['PATH'],
+        HOME: ctx.home,
+        http_proxy: 'http://127.0.0.1:1',
+        ALL_PROXY: 'http://127.0.0.1:1',
+      },
+    },
   );
 
   expect(result.stdout.toString()).toBe('000');
-  expect(impd.requests).toStrictEqual([]);
+  expect(ctx.impd.requests).toStrictEqual([]);
 });

@@ -5,12 +5,12 @@
     "": {
       "name": "agent-image-noslop",
       "dependencies": {
-        "@noslop/cli": "0.4.39",
+        "@noslop/cli": "0.4.41",
       },
     },
   },
   "packages": {
-    "@noslop/cli": ["@noslop/cli@0.4.39", "", { "dependencies": { "oxc-parser": "0.162.0" }, "peerDependencies": { "zod": "^4.6.7" }, "bin": { "noslop": "cli.js" } }, "sha512-14xTZ/226VPjRKrTOaQAsC7XzrsvGepj4f79eeyp6nTfGj3ylffwqlTDL/Evr+mIFIXBIlALuRi/yEgWc8c1Ag=="],
+    "@noslop/cli": ["@noslop/cli@0.4.41", "", { "dependencies": { "oxc-parser": "0.162.0" }, "peerDependencies": { "zod": "^4.6.7" }, "bin": { "noslop": "cli.js" } }, "sha512-xbOm7GDHCOs8E084WZHvsOt41LSiVbgP5FNEKtaG0aO7MSR68JK9Kc3QT1jq4lsbBKpFAbfhTo0nSuEfJKkgUA=="],
 
     "@oxc-parser/binding-android-arm-eabi": ["@oxc-parser/binding-android-arm-eabi@0.162.0", "", { "os": "android", "cpu": "arm" }, "sha512-zQPzW27l3cG4C35bgQRErvfJnpeeO3A0Aj8raXQMH7619SS+Wjlg+m3hB2QQXGPrGP+ea3ZyAI9YLwXcwP3aBA=="],
 

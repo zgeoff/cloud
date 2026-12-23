@@ -16,7 +16,7 @@
     ],
     "catalog": {
       "@impz/client": "9.0.0-rc.5",
-      "@impz/testing": "9.0.0-rc.5",
+      "@impz/testing": "9.0.0-rc.6",
       "graphql": "17.1.0"
     }
   },

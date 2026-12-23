@@ -49,6 +49,78 @@ test.each(['first', 'second'])(
   },
 );
 
+test('#startScriptsImpd lists a request with a refused token, and leaves it out of the calls', async () => {
+  const ctx = setupTest();
+  const refused = createImpClient({ url: ctx.impd.url, token: 'another-token' });
+
+  const [listed] = await Promise.allSettled([refused.images.list()]);
+
+  expect({
+    listed,
+    calls: ctx.impd.calls,
+    requests: ctx.impd.requests.map((request) => [request.path, request.authorization]),
+  }).toStrictEqual({
+    listed: { status: 'rejected', reason: expect.objectContaining({ code: 'UNAUTHORIZED' }) },
+    calls: [],
+    requests: [['/rpc/images/list', 'Bearer another-token']],
+  });
+});
+
+test('#startScriptsImpd lists a request with no token', async () => {
+  const ctx = setupTest();
+
+  await fetch(`${ctx.impd.url}/health`);
+
+  expect(ctx.impd.requests.map((request) => [request.path, request.authorization])).toStrictEqual([
+    ['/health', null],
+  ]);
+});
+
+test.each(['first', 'second'])(
+  '#startScriptsImpd starts the %s of two tests with no image the other added',
+  async () => {
+    const ctx = setupTest();
+
+    ctx.impd.stubImage(
+      'ghcr.io/zgeoff/nixie-fetch@sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa',
+      { digest: 'sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa' },
+    );
+
+    const before = await ctx.client.images.list();
+
+    await ctx.client.images.add({
+      name: 'nixie-fetch',
+      ref: 'ghcr.io/zgeoff/nixie-fetch@sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa',
+    });
+
+    expect(before).toStrictEqual([]);
+  },
+);
+
+test('#startScriptsImpd adds an image from a stubbed reference, outside the calls it lists', async () => {
+  const ctx = setupTest();
+
+  ctx.impd.stubImage(
+    'ghcr.io/zgeoff/nixie-fetch@sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa',
+    { digest: 'sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa' },
+  );
+
+  await ctx.impd.client.images.add({
+    name: 'nixie-fetch',
+    ref: 'ghcr.io/zgeoff/nixie-fetch@sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa',
+  });
+
+  const held = await ctx.client.images.list();
+
+  expect({
+    digest: held.find((image) => image.name === 'nixie-fetch')?.digest,
+    calls: ctx.impd.calls,
+  }).toStrictEqual({
+    digest: 'sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa',
+    calls: ['images/list'],
+  });
+});
+
 test('#startScriptsImpd answers a fault the test sets', async () => {
   const ctx = setupTest();
 
