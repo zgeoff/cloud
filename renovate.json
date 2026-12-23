@@ -4,17 +4,19 @@
   "rebaseWhen": "conflicted",
   "packageRules": [
     {
-      "description": "A change to deploy/pepys rebuilds the cloud-pepys image, and the new image goes live with no review, so its first-party bumps stay out of the preset's first-party group, whose other packages would ride along. The folder has its own bun.lock, so this pull request and the group's never write the same lock file",
+      "description": "A change to deploy/pepys rebuilds the cloud-pepys image, and the new image goes live with no review, so its first-party bumps stay out of the preset's first-party group, whose other packages would ride along. The folder has its own bun.lock, so this pull request and the group's never write the same lock file. automerge false holds it for a person, because the merge restarts the live server",
       "matchFileNames": ["deploy/pepys/**"],
       "matchPackageNames": ["@zgeoff/**", "@impz/**", "@atcx/**", "@heynixie/**", "@wringer/**"],
       "groupName": "pepys deployment",
+      "automerge": false,
       "separateMajorMinor": false
     },
     {
-      "description": "A change to deploy/boxxy rebuilds the cloud-boxxy image and goes live the same way, so its first-party bumps get their own pull request too. The @boxxy rule below holds the server's own packages for a reviewer",
+      "description": "A change to deploy/boxxy rebuilds the cloud-boxxy image and goes live the same way, so its first-party bumps get their own pull request too. automerge false holds it for a person: the merge restarts the live server, and the plug-ins pin @boxxy packages of their own, so a plug-in bump can bring in newer @boxxy code while the @boxxy rule below holds the server's own",
       "matchFileNames": ["deploy/boxxy/**"],
       "matchPackageNames": ["@zgeoff/**", "@impz/**", "@atcx/**", "@heynixie/**", "@wringer/**"],
       "groupName": "boxxy deployment",
+      "automerge": false,
       "separateMajorMinor": false
     },
     {
