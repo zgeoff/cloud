@@ -12,6 +12,7 @@ import { createPreviewStore } from './create-preview-store.ts';
 import { makeSlotLock } from './make-slot-lock.ts';
 import { makeWebhookHandler } from './make-webhook-handler.ts';
 import { githubAPIURL } from './src/test-utils/github-api-url.ts';
+import { holdGitHubAnswer } from './src/test-utils/hold-github-answer.ts';
 import { github } from './src/test-utils/network.ts';
 import { seedAppInstallation } from './src/test-utils/seed-app-installation.ts';
 import { startPreviewImpd } from './src/test-utils/start-preview-impd.ts';
@@ -289,11 +290,11 @@ test('it keeps a preview ended when a push arrives after its pull request closed
     phase: 'ended',
   });
 
-  expect(
-    github.requests
-      .filter((sent) => sent.method !== 'GET')
-      .map((sent) => `${sent.method} ${sent.path}`),
-  ).toStrictEqual([`POST /app/installations/${installation.id}/access_tokens`]);
+  expect(github.requests.map((sent) => `${sent.method} ${sent.path}`)).toStrictEqual([
+    'GET /repos/acme/greenhouse/installation',
+    `POST /app/installations/${installation.id}/access_tokens`,
+    'GET /repos/acme/greenhouse/contents/preview/compose.yaml?ref=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+  ]);
 });
 
 test('it keeps the newer head when an older push still reads GitHub as a newer one arrives', async () => {
@@ -324,25 +325,10 @@ test('it keeps the newer head when an older push still reads GitHub as a newer o
 
   github.pulls.seed({ repo: 'acme/greenhouse', number: 17, head: 'fern-beds' });
 
-  const reached = Promise.withResolvers<void>();
-  const gate = Promise.withResolvers<void>();
-
-  // the older head's compose read stalls until the newer delivery is in, then reads GitHub
-  const handler = makeWebhookHandler({
-    ...ctx.deps,
-    github: {
-      ...ctx.deps.github,
-      readComposeFile: async (repo, sha) => {
-        if (sha.startsWith('a')) {
-          reached.resolve();
-
-          await gate.promise;
-        }
-
-        return ctx.deps.github.readComposeFile(repo, sha);
-      },
-    },
-  });
+  // the older head's compose read stalls on GitHub until the newer delivery is in
+  const olderRead = holdGitHubAnswer(
+    'GET /repos/acme/greenhouse/contents/preview/compose.yaml?ref=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  );
 
   const older = JSON.stringify({
     action: 'synchronize',
@@ -368,7 +354,7 @@ test('it keeps the newer head when an older push still reads GitHub as a newer o
     },
   });
 
-  const olderDone = handler(
+  const olderDone = ctx.handler(
     new Request('http://preview.test/webhook', {
       method: 'POST',
       headers: {
@@ -379,9 +365,9 @@ test('it keeps the newer head when an older push still reads GitHub as a newer o
     }),
   );
 
-  await reached.promise;
+  await olderRead.reached;
 
-  const newerDone = handler(
+  const newerDone = ctx.handler(
     new Request('http://preview.test/webhook', {
       method: 'POST',
       headers: {
@@ -393,7 +379,7 @@ test('it keeps the newer head when an older push still reads GitHub as a newer o
   );
 
   // an unserialized newer delivery stores its head within 2 event-loop turns; a serialized one
-  // waits behind the older delivery and stores nothing until the gate opens
+  // waits behind the older delivery and stores nothing until GitHub answers it
   for (
     let turn = 0;
     turn < 100 && ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 }) === null;
@@ -402,7 +388,7 @@ test('it keeps the newer head when an older push still reads GitHub as a newer o
     await waitForImmediate();
   }
 
-  gate.resolve();
+  olderRead.release();
 
   await Promise.all([olderDone, newerDone]);
 
@@ -492,11 +478,11 @@ test('it keeps a pull request ended when a push arrives after a close it saw bef
 
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })?.phase).toBe('ended');
 
-  expect(
-    github.requests
-      .filter((sent) => sent.method !== 'GET')
-      .map((sent) => `${sent.method} ${sent.path}`),
-  ).toStrictEqual([`POST /app/installations/${installation.id}/access_tokens`]);
+  expect(github.requests.map((sent) => `${sent.method} ${sent.path}`)).toStrictEqual([
+    'GET /repos/acme/greenhouse/installation',
+    `POST /app/installations/${installation.id}/access_tokens`,
+    'GET /repos/acme/greenhouse/contents/preview/compose.yaml?ref=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+  ]);
 });
 
 test('it posts the ended comment again when GitHub redelivers a close', async () => {
@@ -910,11 +896,11 @@ test('it posts nothing for a head commit without preview/compose.yaml', async ()
     }),
   );
 
-  expect(
-    github.requests
-      .filter((sent) => sent.method !== 'GET')
-      .map((sent) => `${sent.method} ${sent.path}`),
-  ).toStrictEqual([`POST /app/installations/${installation.id}/access_tokens`]);
+  expect(github.requests.map((sent) => `${sent.method} ${sent.path}`)).toStrictEqual([
+    'GET /repos/acme/greenhouse/installation',
+    `POST /app/installations/${installation.id}/access_tokens`,
+    'GET /repos/acme/greenhouse/contents/preview/compose.yaml?ref=4d2a7c1e9b0f3a5d6c8e7f1a2b3c4d5e6f7a8b9c',
+  ]);
 });
 
 test('it removes the imp and says the preview ended when the pull request closes', async () => {

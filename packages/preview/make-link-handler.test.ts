@@ -621,17 +621,17 @@ test('it rebuilds a ready preview once a push moved its head', async () => {
   github.commits.seed({
     repo: 'acme/greenhouse',
     sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-    files: { 'preview/compose.yaml': 'services: {}\n' },
+    files: { 'preview/compose.yaml': 'x-preview:\n  port: 8080\nservices: {}\n' },
   });
 
   github.commits.seed({
     repo: 'acme/greenhouse',
     sha: 'cccccccccccccccccccccccccccccccccccccccc',
     parents: ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'],
-    files: { 'preview/compose.yaml': 'services: {}\n' },
+    files: { 'preview/compose.yaml': 'x-preview:\n  port: 3000\nservices: {}\n' },
   });
 
-  ctx.impd.apps.set('pv-0a1b2c3d-17', { address: '0.0.0.0', port: 8080 });
+  ctx.impd.apps.set('pv-0a1b2c3d-17', { address: '0.0.0.0', port: 3000 });
 
   const response = await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/17'));
 
@@ -657,6 +657,9 @@ test('it rebuilds a ready preview once a push moved its head', async () => {
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })?.builtSHA).toBe(
     'cccccccccccccccccccccccccccccccccccccccc',
   );
+
+  // the port that the new head's compose file names
+  expect(ctx.impd.imps.get('pv-0a1b2c3d-17')?.httpPort).toBe(3000);
 });
 
 test('it says the preview ended once its pull request closed', async () => {
