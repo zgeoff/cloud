@@ -20,7 +20,7 @@
 #     125, as podman fails an exec in a container that stops;
 #   - version, optional: the imp version that `impz info` and `impz info --json` print;
 #   - json-only, optional: when it exists, impz answers as from its new command layout on:
-#     `impz info` prints JSON, and --json is an unknown flag, which exits 2;
+#     `impz info` prints JSON, and --json is an unknown flag, which exits 2 with its error as JSON;
 #   - stale-view, optional: when it exists, every `exec imp-host impz` call that passes no
 #     `-e HOME=<home>` fails as impz fails a call that impd refuses with 401, as real Podman's exec
 #     does from a mount namespace made before the container started (preview-image-vm.nix shows it);
@@ -153,7 +153,7 @@ pkgs.lib.getExe (
         exit 0
       fi
       if [ "$*" = "exec imp-host impz info --json" ] && [ -e "$IMPD_STATE/json-only" ]; then
-        echo 'unknown flag --json' >&2
+        echo '{"error":{"kind":"usage","message":"unknown flag --json for info (see --help)"}}' >&2
         exit 2
       fi
       if [ -s "$IMPD_STATE/version" ] && { [ "$*" = "exec imp-host impz info --json" ] ||

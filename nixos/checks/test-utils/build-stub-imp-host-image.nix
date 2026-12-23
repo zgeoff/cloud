@@ -14,7 +14,7 @@
 # prints JSON with the version in its version field, where `impz info` prints text, with the version
 # first. The real one prints more; copy-impd-db-host reads only the version. Once a file /json-only
 # exists in the container, impz answers as from its new command layout on: `impz info` prints JSON,
-# and --json is an unknown flag, which exits 2.
+# and --json is an unknown flag, which exits 2 with its error as JSON.
 { pkgs }:
 tag:
 let
@@ -24,7 +24,7 @@ let
     executable = true;
     text = ''
       #!/bin/sh
-      if [ "$*" = "info --json" ] && [ -e /json-only ]; then echo 'unknown flag --json' >&2; exit 2; fi
+      if [ "$*" = "info --json" ] && [ -e /json-only ]; then echo '{"error":{"kind":"usage","message":"unknown flag --json for info (see --help)"}}' >&2; exit 2; fi
       if [ "$*" = "info --json" ] || { [ "$*" = info ] && [ -e /json-only ]; }; then echo '{"version":"${tag}"}'; exit 0; fi
       if [ "$*" != info ]; then echo "unexpected: impz $*" >&2; exit 97; fi
       echo 'version     ${tag}'

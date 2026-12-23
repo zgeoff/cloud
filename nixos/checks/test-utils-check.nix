@@ -884,7 +884,6 @@ let
           assert_equal "$(cat info.out)" 'version     0.28.0'
           diff -u /dev/null info.err
           assert_equal "$json_status" 0
-          # impz info --json's output
           assert_equal "$(cat json.out)" '{"version":"0.28.0"}'
           diff -u /dev/null json.err
           assert_equal "$other_status" 97
@@ -920,10 +919,12 @@ let
 
         # the command's own answer, past the one for a named imp
         json=$(grep -cF 'io.print(formatJson(info));' "$info" || true)
+        flag=$(grep -cxF '    json: jsonArg,' "$info" || true)
 
         assert_equal "$first" "['version',info.version],"
         assert_equal "$pads" 1
         assert_equal "$json" 1
+        assert_equal "$flag" 1
       '';
     }
     {
@@ -2055,7 +2056,6 @@ let
           ${stubImpHostPodman} exec imp-host impz info --json > out 2> err || status=$?
 
         assert_equal "$status" 0
-        # the printed info
         assert_equal "$(cat out)" '{"version":"4.5.6"}'
         diff -u /dev/null err
       '';
@@ -2076,10 +2076,8 @@ let
 
         assert_equal "$flag_status" 2
         diff -u /dev/null flag.out
-        # the error for the flag
-        assert_equal "$(cat flag.err)" 'unknown flag --json'
+        assert_equal "$(cat flag.err)" '{"error":{"kind":"usage","message":"unknown flag --json for info (see --help)"}}'
         assert_equal "$status" 0
-        # the printed info
         assert_equal "$(cat out)" '{"version":"4.5.6"}'
         diff -u /dev/null err
       '';
