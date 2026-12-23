@@ -149,11 +149,28 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           status, out = roll_back(ctx, copy)
 
           assert status == 0, f"exit {status}: {out}"
+          assert "sqlite3 finds the database damaged, so the copy replaces it\n" in out, out
           assert_rolled_back(ctx)
           marker = read_database("SELECT v FROM marker")
           assert marker == ["older"], f"the database is {marker}"
           tags = read_database("SELECT scope, artifact_id FROM artifact_tags")
           assert tags == [], f"the memories that can still wake are {tags}"
+
+
+      with subtest("it leaves a newer database whose migrations it cannot find, and still switches back"):
+          ctx = setup_test()
+          write_dataset(["0001_init"], "newer", "dummy-secret-value")
+          machine.succeed("mount -t zfs tank/imp /mnt/imp && sqlite3 /mnt/imp/db/imp.sqlite 'DROP TABLE kysely_migration' && umount /mnt/imp")
+          copy = "/root/imp-db-backups/pre-bbbb-20261224T093000"
+          write_copy(copy, ["0001_init"], "older", "${image28.digestRef}")
+
+          status, out = roll_back(ctx, copy)
+
+          assert status == 0, f"exit {status}: {out}"
+          assert "restore-impd-db: cannot read the database's migrations: " in out, out
+          assert_rolled_back(ctx)
+          marker = read_database("SELECT v FROM marker")
+          assert marker == ["newer"], f"the database is {marker}"
 
 
       with subtest("it changes no database, says so and still switches back when it cannot read the copy's memories"):

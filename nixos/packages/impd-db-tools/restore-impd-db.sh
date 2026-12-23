@@ -193,11 +193,18 @@ copy_migrations="$(read_migrations "$copy/imp.sqlite")"
 if [ -n "$roll_back" ]; then
   step "compare the migrations"
   copy_to_scratch
-  # the older impd could not read a database that sqlite3 cannot read either, so that one is replaced
-  if migrations="$(read_migrations "$scratch/imp.sqlite")" &&
-    [ "$migrations" = "$copy_migrations" ]; then
-    echo "the database has the migrations of $copy, so it stays"
-    exit 0
+  if migrations="$(read_migrations "$scratch/imp.sqlite" 2> "$scratch/error")"; then
+    if [ "$migrations" = "$copy_migrations" ]; then
+      echo "the database has the migrations of $copy, so it stays"
+      exit 0
+    fi
+  # SQLITE_CORRUPT and SQLITE_NOTADB, which sqlite3 names in its message in every version, and in its
+  # exit status only in some: no impd can start on such a database, so the copy replaces it
+  elif grep -qE '\((11|26)\)$' "$scratch/error"; then
+    echo "sqlite3 finds the database damaged, so the copy replaces it"
+  else
+    # any other failure says nothing of the database, which the older impd may still open
+    fail "cannot read the database's migrations: $(cat "$scratch/error")"
   fi
 fi
 

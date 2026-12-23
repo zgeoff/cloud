@@ -15,12 +15,12 @@
 #    replaces the system of a newer switch, whoever ran it, and a host that records nothing for its
 #    running system refuses too;
 # 2. writes "<commit> <store path>" of the running system to $STATE_DIR/previous, the system a
-#    rollback returns to, with "unknown" when the host records no commit for it. It writes the copy
-#    that the switch took of impd's database to $STATE_DIR/impd-copy, and removes that file when the
-#    switch took none, so a rollback never finds the copy of another switch;
+#    rollback returns to, with "unknown" when the host records no commit for it;
 # 3. points the system profile at <system>, so a boot after a failed activation still picks it;
 # 4. records "<commit> <system>" in $STATE_DIR/switches, which the host's build lag check reads
-#    (nixos/modules/host-build-lag.sh), because the store path does not hold the commit;
+#    (nixos/modules/host-build-lag.sh), because the store path does not hold the commit. Just before,
+#    it writes the copy that the switch took of impd's database to $STATE_DIR/impd-copy, or removes
+#    that file when the switch took none, so the file always belongs to the last recorded switch;
 # 5. runs the system's switch-to-configuration switch, with the lock's descriptor closed so no unit
 #    that the activation starts keeps the lock.
 #
@@ -29,9 +29,8 @@
 # system. It has the failed system put back the atc daemon's database from before its atc migrated it
 # (nixos/modules/atc-daemon-database.sh). When $STATE_DIR/impd-copy names a copy of impd's
 # database, it has the failed system put that back too, if its impd migrated the database
-# (nixos/packages/impd-db-tools/restore-impd-db.sh). It goes on when either fails. It then points the profile back
-# at the previous system, records it, and switches to it.
-# It reads neither the running system nor the profile, so it works after an activation that failed
+# (nixos/packages/impd-db-tools/restore-impd-db.sh). It goes on when either fails. It then points the
+# profile back at the previous system, records it, and switches to it. It reads neither the running system nor the profile, so it works after an activation that failed
 # partway, such as in the boot loader's install.
 #
 # It exits 75 without waiting when another switch holds the lock, and with the failure's status
@@ -72,9 +71,14 @@ if ! flock -n 9; then
   exit 75
 fi
 
-# switch_to <system> <commit>: steps 3 to 5
+# switch_to <system> <commit> [<copy of impd's database>]: steps 3 to 5
 switch_to() {
   nix-env -p "$profile" --set "$1"
+  if [ -n "${3:-}" ]; then
+    echo "$3" > "$state_dir/impd-copy"
+  else
+    rm -f "$state_dir/impd-copy"
+  fi
   echo "$2 $1" >> "$state_dir/switches"
   "$1/bin/switch-to-configuration" switch 9>&-
 }
@@ -123,9 +127,4 @@ if [ -n "$expected" ] && [ "$recorded" != "$expected" ]; then
 fi
 
 echo "${recorded:-unknown} $running" > "$state_dir/previous"
-if [ -n "${4:-}" ]; then
-  echo "$4" > "$state_dir/impd-copy"
-else
-  rm -f "$state_dir/impd-copy"
-fi
-switch_to "$system" "$commit"
+switch_to "$system" "$commit" "${4:-}"
