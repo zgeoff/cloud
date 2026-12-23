@@ -2,6 +2,8 @@ import { onTestFinished } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createFakeGitHub } from '@zgeoff/testing/github';
+import type { FakeGitHub } from '@zgeoff/testing/github';
 import { createCloneMirror } from '../../create-clone-mirror.ts';
 import type { CloneMirror } from '../../create-clone-mirror.ts';
 import { createKeyedLock } from '../../create-keyed-lock.ts';
@@ -11,19 +13,20 @@ import { makeGitRunner } from '../../make-git-runner.ts';
 import type { Limits, MirrorContext } from '../../types.ts';
 import { createFixtureOrigin } from './create-fixture-origin.ts';
 import type { FixtureOrigin } from './create-fixture-origin.ts';
-import { startStubGitHubAPI } from './start-stub-github-api.ts';
-import type { StubGitHubAPI } from './start-stub-github-api.ts';
 
 export interface TestMirror {
   readonly context: MirrorContext;
   readonly mirror: CloneMirror;
-  readonly api: StubGitHubAPI;
+  readonly github: FakeGitHub;
+
+  // from then on, nothing listens at the API's address
+  readonly stopGitHub: () => Promise<void>;
   readonly directory: string;
   readonly stateDirectory: string;
   readonly logs: string[];
   readonly advanceClock: (durationMs: number) => void;
 
-  // a fixture origin, which the stub GitHub API also serves with the repo ID 1
+  // a fixture origin, whose public repo the fake GitHub also serves
   readonly createOrigin: (fullName: string) => Promise<FixtureOrigin>;
 }
 
@@ -45,11 +48,12 @@ export async function createTestMirror(limits: Partial<Limits> = {}): Promise<Te
   const directory = join(root, 'mirrors');
   const stateDirectory = join(root, 'state');
   const homeDirectory = join(root, 'home');
-  const api = startStubGitHubAPI();
+  const github = createFakeGitHub();
+  const server = github.startServer();
   const origins: FixtureOrigin[] = [];
 
   onTestFinished(async () => {
-    await api.stop();
+    await server.stop();
     await Promise.all(origins.map((origin) => origin.remove()));
 
     // a test may lock a folder, which has to open again before the root can go
@@ -71,7 +75,7 @@ export async function createTestMirror(limits: Partial<Limits> = {}): Promise<Te
       directory,
       stateDirectory,
       gitBinary: 'git',
-      githubAPIURL: api.url,
+      githubAPIURL: server.url,
       address: '169.254.77.1',
       port: 9418,
       limits: { ...DEFAULT_LIMITS, ...limits },
@@ -97,7 +101,8 @@ export async function createTestMirror(limits: Partial<Limits> = {}): Promise<Te
   return {
     context,
     mirror: createCloneMirror(context),
-    api,
+    github,
+    stopGitHub: server.stop,
     directory,
     stateDirectory,
     logs,
@@ -108,7 +113,7 @@ export async function createTestMirror(limits: Partial<Limits> = {}): Promise<Te
       const origin = await createFixtureOrigin(fixtures, fullName);
 
       origins.push(origin);
-      api.setRepo(fullName, { id: 1, defaultBranch: 'main' });
+      github.repos.seed({ fullName });
 
       return origin;
     },
