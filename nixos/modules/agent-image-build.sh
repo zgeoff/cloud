@@ -28,8 +28,10 @@
 # script fails after the alias moved to the
 # image leaves no record and writes 0, because the alias is on the newest commit's image. A newer
 # commit has no record, so the metric follows the newest commit and the
-# AgentImageBuildFailed alert resolves on its own once a build passes. A run that exits before it
-# knows the outcome leaves the file as it was.
+# AgentImageBuildFailed alert resolves on its own once a build passes. A run that got no list of
+# images from impd writes 1, since no image can be built until impd answers, and the next run that
+# gets the list writes the outcome. Any other run that exits before it knows the outcome leaves the
+# file as it was.
 #
 # An image that impd holds pinned, which only a passed check does, but without the agent alias, as
 # when its build ran on an impd without image aliases, gets no build: the script runs
@@ -100,6 +102,7 @@ last=
 until images=$("$PODMAN" exec -e HOME=/root imp-host impz images list 2> "$err"); do
   if [ "$try" -ge "$tries" ]; then
     echo "agent-image-build: impd listed no images after $tries tries: $(cat "$err"); the next run tries again"
+    write_metric 1
     exit 0
   fi
   if [ "$(cat "$err")" != "$last" ]; then
