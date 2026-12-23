@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { chmod, mkdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
-import { startStubServer } from '@zgeoff/testing/server';
 import { measureDirectorySize } from './measure-directory-size.ts';
 import { runUpkeep } from './run-upkeep.ts';
 import { createTestMirror } from './src/test-utils/create-test-mirror.ts';
@@ -74,20 +73,20 @@ test('#runUpkeep leaves the check time alone when the check fails for another re
 test('#runUpkeep removes a mirror whose path a different GitHub repo now holds', async () => {
   const ctx = await setupTest();
 
-  // the fake GitHub can't put another repo at a path it holds
-  const other = startStubServer(() => Response.json({ id: 2, default_branch: 'main' }));
+  const sentBefore = ctx.github.requests.length;
 
+  ctx.github.repos.update('example-org/widgets', { id: 2 });
   ctx.advanceClock(86_400_000);
 
-  await runUpkeep({
-    ...ctx.context,
-    config: { ...ctx.context.config, githubAPIURL: other.url },
-  });
+  await runUpkeep(ctx.context);
 
   const mirror = await stat(ctx.mirrorPath).catch(() => null);
 
   expect(mirror).toBeNull();
-  expect(other.requests.map((sent) => sent.path)).toStrictEqual(['/repos/example-org/widgets']);
+
+  expect(ctx.github.requests.slice(sentBefore).map((sent) => sent.path)).toStrictEqual([
+    '/repos/example-org/widgets',
+  ]);
 });
 
 test('#runUpkeep keeps a mirror whose repo ID is the one it recorded, and checks again a day later', async () => {

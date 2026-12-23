@@ -2,7 +2,6 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
-import { startStubServer } from '@zgeoff/testing/server';
 import { createCloneMirror } from './create-clone-mirror.ts';
 import { createTestMirror } from './src/test-utils/create-test-mirror.ts';
 import type { Limits } from './types.ts';
@@ -848,24 +847,22 @@ test('#answer removes the mirror when the fetch finds the daily repo ID check ov
   await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
   await ctx.mirror.waitForBackgroundClone();
 
-  // the fake GitHub can't put another repo at a path it holds
-  const other = startStubServer(() => Response.json({ id: 2, default_branch: 'main' }));
+  const sentBefore = ctx.github.requests.length;
 
-  const mirrorOfOther = createCloneMirror({
-    ...ctx.context,
-    config: { ...ctx.context.config, githubAPIURL: other.url },
-  });
-
+  ctx.github.repos.update('example-org/widgets', { id: 2 });
   ctx.advanceClock(86_400_000);
 
-  const answer = await mirrorOfOther.answer({ url: ctx.url, ref: 'main' });
+  const answer = await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
 
   const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets.git')).catch(
     () => null,
   );
 
   expect([answer.ok, mirror]).toStrictEqual([false, null]);
-  expect(other.requests.map((sent) => sent.path)).toStrictEqual(['/repos/example-org/widgets']);
+
+  expect(ctx.github.requests.slice(sentBefore).map((sent) => sent.path)).toStrictEqual([
+    '/repos/example-org/widgets',
+  ]);
 });
 
 test('#answer leaves the visibility check time alone when the daily repo ID check falls due right after the fetch finds it current', async () => {
