@@ -1,9 +1,8 @@
 # Agent Guidelines
 
-Infrastructure as code for `geoff.cloud`, the owner's general-purpose private cloud on the tailnet:
-one Onidel VM running a single-node k3s cluster, with imp microVMs on the host as the first
-workload. Read [the architecture overview](docs/architecture/overview.md) for how the system fits
-together, and [the docs index](docs/README.md) for the rest. Linear holds the planned work.
+Infrastructure as code for `geoff.cloud`, the owner's general-purpose private cloud on the tailnet.
+Read [the architecture overview](docs/architecture/overview.md) for how the system fits together,
+and [the docs index](docs/README.md) for the rest. Linear holds the planned work.
 
 ## Vision
 
@@ -119,14 +118,13 @@ replacements included. It holds a change to the tailnet policy for the owner. Se
   says.
 - Get the owner's review of the diff before an apply that changes the tailnet policy, because
   Pulumi's `Acl` replaces the whole Tailscale policy file.
-- Change a declared resource in code. The next apply reverts a change made by hand, and the
-  scheduled drift check never reports one to an Onidel or Kubernetes resource.
+- Change a declared resource in code, because the next apply reverts a change made by hand.
 - Read [the plan guard](docs/architecture/deployment/pulumi-applies.md#the-plan-guard) before you
   change a VM input, or a Secret or ConfigMap with a fixed name. Some of those changes fail the
   apply.
 - Never apply while a `Main` run of a push is unfinished. `bun run ops:up` refuses then.
 - When you apply by hand, follow [the runbook](docs/runbooks/prod-apply.md#apply-by-hand). It checks
-  for drift before and after the apply. Record both results before you move the tag.
+  for drift before and after the apply. Record the results before you move the tag.
 
 ## Choices that need the owner
 
