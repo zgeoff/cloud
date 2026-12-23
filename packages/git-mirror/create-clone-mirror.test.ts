@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
+import { startStubServer } from '@zgeoff/testing/server';
 import { createCloneMirror } from './create-clone-mirror.ts';
 import { createTestMirror } from './src/test-utils/create-test-mirror.ts';
 import type { Limits } from './types.ts';
@@ -392,7 +393,17 @@ test('#answer starts no background clone while the mirrors total the limit, and 
 test('#answer ends a background clone at the clone limit even while the repo lookup is slow, and frees the clone slot', async () => {
   const ctx = await setupTest({ cloneLimitMs: 100 });
 
-  ctx.api.setDelay(3000);
+  const gate = Promise.withResolvers<void>();
+
+  onTestFinished(() => {
+    gate.resolve();
+  });
+
+  ctx.github.intercept(async (_request, answer) => {
+    await gate.promise;
+
+    return answer();
+  });
 
   const startedMs = performance.now();
 
@@ -429,7 +440,7 @@ test('#answer runs one background clone at a time', async () => {
 test('#answer makes no mirror of a repo that GitHub does not serve', async () => {
   const ctx = await setupTest();
 
-  ctx.api.removeRepo('example-org/widgets');
+  ctx.github.repos.update('example-org/widgets', { private: true });
 
   await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
   await ctx.mirror.waitForBackgroundClone();
@@ -820,7 +831,7 @@ test('#answer leaves the visibility check time alone when the fetch finds the da
 
   const before = await readFile(checkFile, 'utf8');
 
-  await ctx.api.stop();
+  await ctx.stopGitHub();
 
   ctx.advanceClock(86_400_000);
 
@@ -837,16 +848,24 @@ test('#answer removes the mirror when the fetch finds the daily repo ID check ov
   await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
   await ctx.mirror.waitForBackgroundClone();
 
-  ctx.api.setRepo('example-org/widgets', { id: 2, defaultBranch: 'main' });
+  // the fake GitHub can't put another repo at a path it holds
+  const other = startStubServer(() => Response.json({ id: 2, default_branch: 'main' }));
+
+  const mirrorOfOther = createCloneMirror({
+    ...ctx.context,
+    config: { ...ctx.context.config, githubAPIURL: other.url },
+  });
+
   ctx.advanceClock(86_400_000);
 
-  const answer = await ctx.mirror.answer({ url: ctx.url, ref: 'main' });
+  const answer = await mirrorOfOther.answer({ url: ctx.url, ref: 'main' });
 
   const mirror = await stat(join(ctx.directory, 'github.com/example-org/widgets.git')).catch(
     () => null,
   );
 
   expect([answer.ok, mirror]).toStrictEqual([false, null]);
+  expect(other.requests.map((sent) => sent.path)).toStrictEqual(['/repos/example-org/widgets']);
 });
 
 test('#answer leaves the visibility check time alone when the daily repo ID check falls due right after the fetch finds it current', async () => {

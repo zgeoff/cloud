@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { chmod, mkdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
+import { startStubServer } from '@zgeoff/testing/server';
 import { measureDirectorySize } from './measure-directory-size.ts';
 import { runUpkeep } from './run-upkeep.ts';
 import { createTestMirror } from './src/test-utils/create-test-mirror.ts';
@@ -73,14 +74,20 @@ test('#runUpkeep leaves the check time alone when the check fails for another re
 test('#runUpkeep removes a mirror whose path a different GitHub repo now holds', async () => {
   const ctx = await setupTest();
 
-  ctx.api.setRepo('example-org/widgets', { id: 2, defaultBranch: 'main' });
+  // the fake GitHub can't put another repo at a path it holds
+  const other = startStubServer(() => Response.json({ id: 2, default_branch: 'main' }));
+
   ctx.advanceClock(86_400_000);
 
-  await runUpkeep(ctx.context);
+  await runUpkeep({
+    ...ctx.context,
+    config: { ...ctx.context.config, githubAPIURL: other.url },
+  });
 
   const mirror = await stat(ctx.mirrorPath).catch(() => null);
 
   expect(mirror).toBeNull();
+  expect(other.requests.map((sent) => sent.path)).toStrictEqual(['/repos/example-org/widgets']);
 });
 
 test('#runUpkeep keeps a mirror whose repo ID is the one it recorded, and checks again a day later', async () => {
@@ -99,7 +106,6 @@ test('#runUpkeep keeps a mirror whose repo ID is the one it recorded, and checks
 test('#runUpkeep does not ask GitHub for the repo ID again within a day', async () => {
   const ctx = await setupTest();
 
-  ctx.api.setRepo('example-org/widgets', { id: 2, defaultBranch: 'main' });
   ctx.advanceClock(3_600_000);
 
   await runUpkeep(ctx.context);
@@ -107,12 +113,17 @@ test('#runUpkeep does not ask GitHub for the repo ID again within a day', async 
   const mirror = await stat(ctx.mirrorPath);
 
   expect(mirror.isDirectory()).toBe(true);
+
+  // the background clone's own lookup, and none after it
+  expect(ctx.github.requests.map((sent) => `${sent.method} ${sent.path}`)).toStrictEqual([
+    'GET /repos/example-org/widgets',
+  ]);
 });
 
 test('#runUpkeep removes a mirror when GitHub serves no public repo at its path', async () => {
   const ctx = await setupTest();
 
-  ctx.api.removeRepo('example-org/widgets');
+  ctx.github.repos.update('example-org/widgets', { private: true });
   ctx.advanceClock(86_400_000);
 
   await runUpkeep(ctx.context);
@@ -232,8 +243,6 @@ test('#runUpkeep removes a mirror that has no recorded repo ID instead of taking
 
   await ctx.context.state.removeMirror('github.com/example-org/widgets.git');
 
-  ctx.api.setRepo('example-org/widgets', { id: 2, defaultBranch: 'main' });
-
   await runUpkeep(ctx.context);
 
   const mirror = await stat(ctx.mirrorPath).catch(() => null);
@@ -268,7 +277,7 @@ test('#runUpkeep leaves the visibility check time alone while the daily repo ID 
   const ctx = await setupTest();
   const before = await readFile(join(ctx.mirrorPath, 'public-check'), 'utf8');
 
-  await ctx.api.stop();
+  await ctx.stopGitHub();
 
   ctx.advanceClock(86_400_000);
 

@@ -1,72 +1,115 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { verify } from 'node:crypto';
 import { systemClock } from '@zgeoff/std';
 import { createFakeClock } from '@zgeoff/testing/clock';
-import { HttpResponse, http } from 'msw';
+import { HttpResponse } from 'msw';
 import { buildGitHubClient, previewCommentMarker } from './build-github-client.ts';
-import {
-  composeFiles,
-  installationTokens,
-  issueComments,
-  uninstalledRepos,
-} from './src/test-utils/constants.ts';
 import { githubAPIURL } from './src/test-utils/github-api-url.ts';
-import { network } from './src/test-utils/network.ts';
+import { github } from './src/test-utils/network.ts';
+import { replaceGitHubAnswer } from './src/test-utils/replace-github-answer.ts';
+import { seedAppInstallation } from './src/test-utils/seed-app-installation.ts';
 import { stubApp, stubAppPublicKey } from './src/test-utils/stub-app.ts';
 
+function setupTest() {
+  // GitHub checks the App's JWT by the real time, and the JWT holds whole seconds
+  const clock = createFakeClock({ startMs: Math.floor(systemClock.now() / 1000) * 1000 });
+
+  return { clock, client: buildGitHubClient(githubAPIURL, stubApp, clock.now) };
+}
+
 test('it mints a new installation token for each call, so no token outlives its call', async () => {
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
+  const ctx = setupTest();
+  const installation = seedAppInstallation(['acme/greenhouse']);
 
-  const recordAuthorization = mock((authorization: string | null) => authorization);
+  github.installations.update(installation.id, { tokens: ['ghs_first', 'ghs_second'] });
 
-  // an answer of nothing passes the request on to the stand-in's own handler
-  network.use(
-    http.all('*', (info) => {
-      recordAuthorization(info.request.headers.get('authorization'));
-    }),
-  );
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  await ctx.client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  await ctx.client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
 
-  await client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
-  await client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  expect(github.tokens.list().map((token) => token.token)).toStrictEqual([
+    'ghs_first',
+    'ghs_second',
+  ]);
 
-  expect(installationTokens.map((token) => token.token)).toStrictEqual(['ghs_stub1', 'ghs_stub2']);
+  // the App's own JWT, which starts with its base64url header, asks for each token
+  const asApp = expect.toStartWith('Bearer eyJ');
+  const lookup = 'GET /repos/acme/greenhouse/installation';
+  const mint = `POST /app/installations/${installation.id}/access_tokens`;
+
+  const read =
+    'GET /repos/acme/greenhouse/contents/preview/compose.yaml?ref=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
   expect(
-    recordAuthorization.mock.calls
-      .flat()
-      .filter((authorization) => authorization?.startsWith('Bearer ghs_') === true),
-  ).toStrictEqual(['Bearer ghs_stub1', 'Bearer ghs_stub2']);
-});
-
-test('it scopes each installation token to the one repository the call touches', async () => {
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
-
-  await client.readComposeFile('nursery/seedlings', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
-
-  expect(installationTokens).toStrictEqual([
-    { token: 'ghs_stub1', repos: ['nursery/seedlings'], expiresAt: expect.toBeValidDate() },
+    github.requests.map((sent) => [`${sent.method} ${sent.path}`, sent.headers['authorization']]),
+  ).toStrictEqual([
+    [lookup, asApp],
+    [mint, asApp],
+    [read, 'Bearer ghs_first'],
+    [lookup, asApp],
+    [mint, asApp],
+    [read, 'Bearer ghs_second'],
   ]);
 });
 
-test("it signs the App's JWT with its key, issued by its client ID from a minute before now to nine minutes after", async () => {
-  const clock = createFakeClock({ startMs: Math.floor(systemClock.now() / 1000) * 1000 });
-  const recordJWT = mock((authorization: string) => authorization);
+test('it scopes each installation token to the one repository the call touches', async () => {
+  const ctx = setupTest();
+  const installation = seedAppInstallation(['nursery/seedlings', 'nursery/orchids']);
 
-  // an answer of nothing passes the request on to the stand-in's own handler
-  network.use(
-    http.get(`${githubAPIURL}/repos/acme/greenhouse/installation`, (info) => {
-      recordJWT(info.request.headers.get('authorization') ?? '');
-    }),
+  github.installations.update(installation.id, { tokens: ['ghs_first'] });
+
+  github.commits.seed({
+    repo: 'nursery/seedlings',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  // GitHub times the token in whole seconds
+  const mintedFromMs = Math.floor(Date.now() / 1000) * 1000;
+
+  await ctx.client.readComposeFile('nursery/seedlings', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+
+  const mintedToMs = Date.now();
+  const minted = github.tokens.list();
+
+  expect(minted).toStrictEqual([
+    {
+      token: 'ghs_first',
+      installationID: installation.id,
+      repos: ['nursery/seedlings'],
+      expiresAt: expect.toBeString(),
+    },
+  ]);
+
+  expect(Date.parse(minted[0]?.expiresAt ?? '')).toBeWithin(
+    mintedFromMs + 3_600_000,
+    mintedToMs + 3_600_000 + 1,
   );
+});
 
-  const client = buildGitHubClient(githubAPIURL, stubApp, clock.now);
+test("it signs the App's JWT with its key, issued by its client ID from a minute before now to nine minutes after", async () => {
+  const ctx = setupTest();
 
-  await client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  await ctx.client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
 
   const [header = '', claims = '', signature = ''] =
-    recordJWT.mock.calls.at(0)?.[0].slice('Bearer '.length).split('.') ?? [];
+    github.requests
+      .find((sent) => sent.path === '/repos/acme/greenhouse/installation')
+      ?.headers['authorization']?.slice('Bearer '.length)
+      .split('.') ?? [];
 
   expect(JSON.parse(Buffer.from(header, 'base64url').toString())).toStrictEqual({
     alg: 'RS256',
@@ -74,8 +117,8 @@ test("it signs the App's JWT with its key, issued by its client ID from a minute
   });
 
   expect(JSON.parse(Buffer.from(claims, 'base64url').toString())).toStrictEqual({
-    iat: clock.now() / 1000 - 60,
-    exp: clock.now() / 1000 + 540,
+    iat: ctx.clock.now() / 1000 - 60,
+    exp: ctx.clock.now() / 1000 + 540,
     iss: 'Iv23liStubPreviewApp',
   });
 
@@ -90,40 +133,45 @@ test("it signs the App's JWT with its key, issued by its client ID from a minute
 });
 
 test('it rejects an installation answer whose ID is not a number', async () => {
-  network.use(
-    http.get(`${githubAPIURL}/repos/acme/greenhouse/installation`, () =>
-      HttpResponse.json({ id: '7001', account: { login: 'acme' } }),
-    ),
-  );
+  const ctx = setupTest();
 
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  seedAppInstallation(['acme/greenhouse']);
+
+  replaceGitHubAnswer({
+    method: 'GET',
+    path: '/repos/acme/greenhouse/installation',
+    build: () => HttpResponse.json({ id: '7001', account: { login: 'acme' } }),
+  });
 
   await expect(
-    client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
+    ctx.client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toMatchObject({ name: 'ZodError', issues: [{ path: ['id'] }] });
 });
 
 test('it rejects an access token answer without a token', async () => {
-  network.use(
-    http.post(`${githubAPIURL}/app/installations/:id/access_tokens`, () =>
-      HttpResponse.json({}, { status: 201 }),
-    ),
-  );
+  const ctx = setupTest();
+  const installation = seedAppInstallation(['acme/greenhouse']);
 
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  replaceGitHubAnswer({
+    method: 'POST',
+    path: `/app/installations/${installation.id}/access_tokens`,
+    build: () => HttpResponse.json({}, { status: 201 }),
+  });
 
   await expect(
-    client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
+    ctx.client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toMatchObject({ name: 'ZodError', issues: [{ path: ['token'] }] });
 });
 
 test('it rejects a call to a repository the App is not installed on', async () => {
-  uninstalledRepos.add('acme/greenhouse');
+  const ctx = setupTest();
 
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  seedAppInstallation(['acme/orchard']);
+
+  github.repos.seed({ fullName: 'acme/greenhouse', private: true });
 
   await expect(
-    client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
+    ctx.client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toThrowWithMessage(
     Error,
     'GitHub GET /repos/acme/greenhouse/installation: HTTP 404: Not Found',
@@ -131,14 +179,17 @@ test('it rejects a call to a repository the App is not installed on', async () =
 });
 
 test('#readComposeFile reads preview/compose.yaml at the commit', async () => {
-  composeFiles.set(
-    'acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-    'services:\n  web: {}\n',
-  );
+  const ctx = setupTest();
 
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  seedAppInstallation(['acme/greenhouse']);
 
-  const result = await client.readComposeFile(
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services:\n  web: {}\n' },
+  });
+
+  const result = await ctx.client.readComposeFile(
     'acme/greenhouse',
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   );
@@ -147,9 +198,17 @@ test('#readComposeFile reads preview/compose.yaml at the commit', async () => {
 });
 
 test('#readComposeFile returns null for a commit without the file', async () => {
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  const ctx = setupTest();
 
-  const result = await client.readComposeFile(
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'README.md': '# greenhouse\n' },
+  });
+
+  const result = await ctx.client.readComposeFile(
     'acme/greenhouse',
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   );
@@ -158,16 +217,24 @@ test('#readComposeFile returns null for a commit without the file', async () => 
 });
 
 test('#readComposeFile rejects when GitHub fails', async () => {
-  network.use(
-    http.get(`${githubAPIURL}/repos/acme/greenhouse/contents/preview/compose.yaml`, () =>
-      HttpResponse.json({ message: 'Bad credentials' }, { status: 401 }),
-    ),
-  );
+  const ctx = setupTest();
 
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  replaceGitHubAnswer({
+    method: 'GET',
+    path: '/repos/acme/greenhouse/contents/preview/compose.yaml',
+    build: () => HttpResponse.json({ message: 'Bad credentials' }, { status: 401 }),
+  });
 
   await expect(
-    client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
+    ctx.client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toThrowWithMessage(
     Error,
     'GitHub GET /repos/acme/greenhouse/contents/preview/compose.yaml?ref=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: HTTP 401: Bad credentials',
@@ -175,17 +242,24 @@ test('#readComposeFile rejects when GitHub fails', async () => {
 });
 
 test('#readComposeFile rejects with the bare status when GitHub fails with a body that is not JSON', async () => {
-  network.use(
-    http.get(
-      `${githubAPIURL}/repos/acme/greenhouse/contents/preview/compose.yaml`,
-      () => new HttpResponse('<html>Bad gateway</html>', { status: 502 }),
-    ),
-  );
+  const ctx = setupTest();
 
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  replaceGitHubAnswer({
+    method: 'GET',
+    path: '/repos/acme/greenhouse/contents/preview/compose.yaml',
+    build: () => new HttpResponse('<html>Bad gateway</html>', { status: 502 }),
+  });
 
   await expect(
-    client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
+    ctx.client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toThrowWithMessage(
     Error,
     'GitHub GET /repos/acme/greenhouse/contents/preview/compose.yaml?ref=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: HTTP 502',
@@ -193,21 +267,19 @@ test('#readComposeFile rejects with the bare status when GitHub fails with a bod
 });
 
 test('#readComposeFile rejects with the permission GitHub names when the App lacks one', async () => {
-  // GitHub's answer to an App without a permission (docs.github.com/en/rest:
-  // authentication/permissions-required-for-github-apps)
-  network.use(
-    http.get(`${githubAPIURL}/repos/acme/greenhouse/contents/preview/compose.yaml`, () =>
-      HttpResponse.json(
-        { message: 'Resource not accessible by integration', status: '403' },
-        { status: 403, headers: { 'x-accepted-github-permissions': 'contents=read' } },
-      ),
-    ),
-  );
+  const ctx = setupTest();
+  const installation = seedAppInstallation(['acme/greenhouse']);
 
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  github.installations.update(installation.id, { permissions: { pull_requests: 'write' } });
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
   await expect(
-    client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
+    ctx.client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toThrowWithMessage(
     Error,
     'GitHub GET /repos/acme/greenhouse/contents/preview/compose.yaml?ref=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: HTTP 403: Resource not accessible by integration (the App needs contents=read)',
@@ -215,25 +287,32 @@ test('#readComposeFile rejects with the permission GitHub names when the App lac
 });
 
 test('#readComposeFile rejects with the status and the permission when the refusal body breaks off', async () => {
-  network.use(
-    http.get(
-      `${githubAPIURL}/repos/acme/greenhouse/contents/preview/compose.yaml`,
-      () =>
-        new HttpResponse(
-          new ReadableStream({
-            start: (controller) => {
-              controller.error(new Error('connection reset'));
-            },
-          }),
-          { status: 403, headers: { 'x-accepted-github-permissions': 'contents=read' } },
-        ),
-    ),
-  );
+  const ctx = setupTest();
 
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  replaceGitHubAnswer({
+    method: 'GET',
+    path: '/repos/acme/greenhouse/contents/preview/compose.yaml',
+    build: () =>
+      new HttpResponse(
+        new ReadableStream({
+          start: (controller) => {
+            controller.error(new Error('connection reset'));
+          },
+        }),
+        { status: 403, headers: { 'x-accepted-github-permissions': 'contents=read' } },
+      ),
+  });
 
   await expect(
-    client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
+    ctx.client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toThrowWithMessage(
     Error,
     'GitHub GET /repos/acme/greenhouse/contents/preview/compose.yaml?ref=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: HTTP 403 (the App needs contents=read)',
@@ -241,115 +320,158 @@ test('#readComposeFile rejects with the status and the permission when the refus
 });
 
 test('#updatePreviewComment posts a comment that starts with the marker', async () => {
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  const ctx = setupTest();
 
-  await client.updatePreviewComment({ repo: 'acme/greenhouse', number: 17, body: 'first' });
+  seedAppInstallation(['acme/greenhouse']);
 
-  expect(issueComments).toStrictEqual([
+  github.pulls.seed({
+    repo: 'acme/greenhouse',
+    number: 17,
+    head: 'fern-beds',
+    files: { 'beds.txt': 'ferns\n' },
+  });
+
+  await ctx.client.updatePreviewComment({ repo: 'acme/greenhouse', number: 17, body: 'first' });
+
+  expect(github.issueComments.list()).toStrictEqual([
     {
       id: expect.toBeNumber(),
       author: 'acme-previews[bot]',
       repo: 'acme/greenhouse',
       number: 17,
       body: `${previewCommentMarker}\nfirst`,
+      createdAt: expect.toBeString(),
+      updatedAt: expect.toBeString(),
     },
   ]);
 });
 
 test("#updatePreviewComment posts its own comment when another user's comment carries the marker", async () => {
-  issueComments.push({
-    id: 1,
+  const ctx = setupTest();
+
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.pulls.seed({
+    repo: 'acme/greenhouse',
+    number: 17,
+    head: 'fern-beds',
+    files: { 'beds.txt': 'ferns\n' },
+  });
+
+  const quoted = github.issueComments.seed({
     author: 'fern-reviewer',
     repo: 'acme/greenhouse',
     number: 17,
     body: `${previewCommentMarker}\nquoted from the preview`,
   });
 
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  await ctx.client.updatePreviewComment({ repo: 'acme/greenhouse', number: 17, body: 'first' });
 
-  await client.updatePreviewComment({ repo: 'acme/greenhouse', number: 17, body: 'first' });
-
-  expect(issueComments).toStrictEqual([
-    {
-      id: 1,
-      author: 'fern-reviewer',
-      repo: 'acme/greenhouse',
-      number: 17,
-      body: `${previewCommentMarker}\nquoted from the preview`,
-    },
+  expect(github.issueComments.list()).toStrictEqual([
+    quoted,
     {
       id: expect.toBeNumber(),
       author: 'acme-previews[bot]',
       repo: 'acme/greenhouse',
       number: 17,
       body: `${previewCommentMarker}\nfirst`,
+      createdAt: expect.toBeString(),
+      updatedAt: expect.toBeString(),
     },
   ]);
 });
 
 test('#updatePreviewComment edits the marked comment past the first page of comments', async () => {
-  issueComments.push(
-    ...Array.from({ length: 100 }, (_, index) => ({
-      id: index + 1,
+  const ctx = setupTest();
+
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.pulls.seed({
+    repo: 'acme/greenhouse',
+    number: 17,
+    head: 'fern-beds',
+    files: { 'beds.txt': 'ferns\n' },
+  });
+
+  for (let note = 1; note <= 100; note += 1) {
+    github.issueComments.seed({
       author: 'fern-reviewer',
       repo: 'acme/greenhouse',
       number: 17,
-      body: `a review note ${index}`,
-    })),
-    {
-      id: 101,
-      author: 'acme-previews[bot]',
-      repo: 'acme/greenhouse',
-      number: 17,
-      body: `${previewCommentMarker}\nfirst`,
-    },
-  );
+      body: `a review note ${note}`,
+    });
+  }
 
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  const marked = github.issueComments.seed({
+    author: 'acme-previews[bot]',
+    repo: 'acme/greenhouse',
+    number: 17,
+    body: `${previewCommentMarker}\nfirst`,
+  });
 
-  await client.updatePreviewComment({ repo: 'acme/greenhouse', number: 17, body: 'second' });
+  await ctx.client.updatePreviewComment({ repo: 'acme/greenhouse', number: 17, body: 'second' });
 
-  expect(issueComments).toBeArrayOfSize(101);
-
-  expect(issueComments.find((comment) => comment.id === 101)?.body).toBe(
-    `${previewCommentMarker}\nsecond`,
-  );
+  expect(github.issueComments.list()).toBeArrayOfSize(101);
+  expect(github.issueComments.read(marked.id)?.body).toBe(`${previewCommentMarker}\nsecond`);
 });
 
 test('#readComposeFile rejects a contents answer whose content is not a string', async () => {
-  network.use(
-    http.get(`${githubAPIURL}/repos/acme/greenhouse/contents/preview/compose.yaml`, () =>
-      HttpResponse.json({ type: 'file', encoding: 'base64', content: 42 }),
-    ),
-  );
+  const ctx = setupTest();
 
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  replaceGitHubAnswer({
+    method: 'GET',
+    path: '/repos/acme/greenhouse/contents/preview/compose.yaml',
+    build: () => HttpResponse.json({ type: 'file', encoding: 'base64', content: 42 }),
+  });
 
   await expect(
-    client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
+    ctx.client.readComposeFile('acme/greenhouse', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
   ).rejects.toMatchObject({ name: 'ZodError', issues: [{ path: ['content'] }] });
 });
 
 test('#updatePreviewComment rejects an App answer without a slug', async () => {
-  network.use(http.get(`${githubAPIURL}/app`, () => HttpResponse.json({ name: 'Acme previews' })));
+  const ctx = setupTest();
 
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  seedAppInstallation(['acme/greenhouse']);
+
+  replaceGitHubAnswer({
+    method: 'GET',
+    path: '/app',
+    build: () => HttpResponse.json({ name: 'Acme previews' }),
+  });
 
   await expect(
-    client.updatePreviewComment({ repo: 'acme/greenhouse', number: 17, body: 'first' }),
+    ctx.client.updatePreviewComment({ repo: 'acme/greenhouse', number: 17, body: 'first' }),
   ).rejects.toMatchObject({ name: 'ZodError', issues: [{ path: ['slug'] }] });
 });
 
 test('#updatePreviewComment rejects a comments page whose comment has no ID', async () => {
-  network.use(
-    http.get(`${githubAPIURL}/repos/acme/greenhouse/issues/17/comments`, () =>
-      HttpResponse.json([{ body: 'hello', user: { login: 'acme-previews[bot]' } }]),
-    ),
-  );
+  const ctx = setupTest();
 
-  const client = buildGitHubClient(githubAPIURL, stubApp, systemClock.now);
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.pulls.seed({
+    repo: 'acme/greenhouse',
+    number: 17,
+    head: 'fern-beds',
+    files: { 'beds.txt': 'ferns\n' },
+  });
+
+  replaceGitHubAnswer({
+    method: 'GET',
+    path: '/repos/acme/greenhouse/issues/17/comments',
+    build: () => HttpResponse.json([{ body: 'hello', user: { login: 'acme-previews[bot]' } }]),
+  });
 
   await expect(
-    client.updatePreviewComment({ repo: 'acme/greenhouse', number: 17, body: 'first' }),
+    ctx.client.updatePreviewComment({ repo: 'acme/greenhouse', number: 17, body: 'first' }),
   ).rejects.toMatchObject({ name: 'ZodError', issues: [{ path: [0, 'id'] }] });
 });

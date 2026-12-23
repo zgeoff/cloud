@@ -8,7 +8,7 @@ import { run } from '@zgeoff/testing/process';
 import { z } from 'zod';
 import { readVersionPin } from '../../../read-version-pin.ts';
 import { runChecked } from '../run-checked.ts';
-import { startStubGitHubAPI } from '../start-stub-github-api.ts';
+import { startStubGitHubEnterprise } from '../start-stub-github-enterprise.ts';
 
 async function setupTest() {
   const tree = createTempDir('with-fixture-images-').path;
@@ -128,15 +128,18 @@ test('it saves both images under the names of the store job when asked to keep t
   expect(left.stdout).toBe('');
 });
 
-// gh reaches only the loopback stand-in, which knows no release. gh sends its two lookups at once,
-// so the requests are sorted, and the release tag's slash is escaped as gh escapes it.
+// gh reaches only the loopback stand-in, whose repo has no release. gh sends its two lookups at
+// once, so the requests are sorted, and the release tag's slash is escaped as gh escapes it.
 test('it reports a failed build with its log and runs nothing', async () => {
   const ctx = await setupTest();
 
   await mkdir(join(ctx.tree, 'gh'));
   await mkdir(join(ctx.tree, 'no-certs'));
 
-  const api = await startStubGitHubAPI(ctx.tree);
+  const stub = await startStubGitHubEnterprise(ctx.tree);
+
+  stub.github.repos.seed({ fullName: 'zgeoff/atc' });
+  stub.github.tokens.seed({ token: 'ghp_kiln', user: 'mira' });
 
   const result = await run(
     ctx.command(
@@ -145,21 +148,30 @@ test('it reports a failed build with its log and runs nothing', async () => {
       'GH_TELEMETRY=0',
       'DO_NOT_TRACK=1',
       'GH_NO_UPDATE_NOTIFIER=1',
-      `GH_HOST=127.0.0.1:${api.port}`,
-      `SSL_CERT_FILE=${api.certificate}`,
+      `GH_HOST=${stub.host}`,
+      'GH_ENTERPRISE_TOKEN=ghp_kiln',
+      `SSL_CERT_FILE=${stub.certificate}`,
       `SSL_CERT_DIR=${join(ctx.tree, 'no-certs')}`,
     ),
   );
 
   expect(result).toStrictEqual({ exitCode: 1, stdout: ctx.failedBuild, stderr: '' });
 
-  expect(api.requests.toSorted()).toStrictEqual([
+  expect(
+    stub.github.requests.map((sent) => `${sent.method} ${sent.path}`).toSorted(),
+  ).toStrictEqual([
     `GET /api/v3/repos/zgeoff/atc/releases/tags/${ctx.release.replaceAll('/', '%2F')}`,
-    `POST /api/graphql RepositoryReleaseByTag tagName=${ctx.release}`,
+    'POST /api/graphql',
   ]);
 
-  // gh sent no unexpected request, and the command did not run after a failed build
-  expect(api.unexpected).toStrictEqual([]);
+  const lookup: unknown = JSON.parse(
+    stub.github.requests.find((sent) => sent.path === '/api/graphql')?.body ?? '',
+  );
+
+  expect(lookup).toMatchObject({
+    query: expect.toStartWith('query RepositoryReleaseByTag('),
+    variables: { tagName: ctx.release },
+  });
 
   const entries = await readdir(ctx.tree);
 
@@ -167,8 +179,8 @@ test('it reports a failed build with its log and runs nothing', async () => {
 });
 
 // the case passes none of the three opt-outs, so the ones gh receives are the helper's own; the
-// stand-in's answer is gh's for a missing release, which start-stub-github-api.test.ts pins against
-// the real gh
+// stand-in's answer is gh's for a missing release, which start-stub-github-enterprise.test.ts pins
+// against the real gh
 test('it runs the release fetch with ghs telemetry and update check off', async () => {
   const ctx = await setupTest();
 

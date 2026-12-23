@@ -11,8 +11,9 @@ import { buildImpdClient } from './build-impd-client.ts';
 import { createPreviewStore } from './create-preview-store.ts';
 import { makeLinkHandler } from './make-link-handler.ts';
 import { makeSlotLock } from './make-slot-lock.ts';
-import { composeFiles } from './src/test-utils/constants.ts';
 import { githubAPIURL } from './src/test-utils/github-api-url.ts';
+import { github } from './src/test-utils/network.ts';
+import { seedAppInstallation } from './src/test-utils/seed-app-installation.ts';
 import { startPreviewImpd } from './src/test-utils/start-preview-impd.ts';
 import { startStubImpd } from './src/test-utils/start-stub-impd.ts';
 import { stubApp } from './src/test-utils/stub-app.ts';
@@ -115,7 +116,13 @@ test('it sleeps the running preview when a second one opens with one slot', asyn
     headSHA: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
   });
 
-  composeFiles.set('acme/greenhouse@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
   await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/18'));
 
@@ -164,8 +171,19 @@ test('it runs one preview when two first opens with one slot arrive at once', as
     headSHA: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
   });
 
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
-  composeFiles.set('acme/greenhouse@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
   await Promise.all([
     ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/17')),
@@ -219,7 +237,13 @@ test('it keeps both previews running when two slots fit them', async () => {
     headSHA: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
   });
 
-  composeFiles.set('acme/greenhouse@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
   // the app listens on the imp's own address, so impd's proxy reaches it
   ctx.impd.apps.set('pv-0a1b2c3d-18', { address: '0.0.0.0', port: 8080 });
@@ -285,10 +309,15 @@ test('it answers a first open with the booting page and boots the head commit', 
     headSHA: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
   });
 
-  composeFiles.set(
-    'acme/greenhouse@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-    'x-preview:\n  port: 3000\n  health: /healthz\nservices: {}\n',
-  );
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    files: {
+      'preview/compose.yaml': 'x-preview:\n  port: 3000\n  health: /healthz\nservices: {}\n',
+    },
+  });
 
   ctx.impd.apps.set('pv-0a1b2c3d-18', { address: '0.0.0.0', port: 3000 });
 
@@ -370,10 +399,13 @@ test('it answers a ready preview with a waiting page while another preview boots
 test('it wakes a sleeping ready preview, checks its health and redirects to its imp', async () => {
   const ctx = await setupTest(startStubImpd());
 
-  composeFiles.set(
-    'acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-    'x-preview:\n  health: /healthz\nservices: {}\n',
-  );
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'x-preview:\n  health: /healthz\nservices: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -418,10 +450,13 @@ test.each(['running', 'sleeping'] as const)(
   async (state) => {
     const ctx = await setupTest(startStubImpd());
 
-    composeFiles.set(
-      'acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-      'x-preview:\n  health: /healthz\nservices: {}\n',
-    );
+    seedAppInstallation(['acme/greenhouse']);
+
+    github.commits.seed({
+      repo: 'acme/greenhouse',
+      sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      files: { 'preview/compose.yaml': 'x-preview:\n  health: /healthz\nservices: {}\n' },
+    });
 
     ctx.store.upsertHead({
       repo: 'acme/greenhouse',
@@ -468,10 +503,13 @@ test.each(['running', 'sleeping'] as const)(
 test('it boots a woken preview again when its stack never answers', async () => {
   const ctx = await setupTest(startStubImpd());
 
-  composeFiles.set(
-    'acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-    'x-preview:\n  health: /healthz\nservices: {}\n',
-  );
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'x-preview:\n  health: /healthz\nservices: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -578,8 +616,22 @@ test('it rebuilds a ready preview once a push moved its head', async () => {
     grants: ['gh'],
   });
 
-  composeFiles.set('acme/greenhouse@cccccccccccccccccccccccccccccccccccccccc', 'services: {}\n');
-  ctx.impd.apps.set('pv-0a1b2c3d-17', { address: '0.0.0.0', port: 8080 });
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'x-preview:\n  port: 8080\nservices: {}\n' },
+  });
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'cccccccccccccccccccccccccccccccccccccccc',
+    parents: ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'],
+    files: { 'preview/compose.yaml': 'x-preview:\n  port: 3000\nservices: {}\n' },
+  });
+
+  ctx.impd.apps.set('pv-0a1b2c3d-17', { address: '0.0.0.0', port: 3000 });
 
   const response = await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/17'));
 
@@ -605,6 +657,9 @@ test('it rebuilds a ready preview once a push moved its head', async () => {
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })?.builtSHA).toBe(
     'cccccccccccccccccccccccccccccccccccccccc',
   );
+
+  // the port that the new head's compose file names
+  expect(ctx.impd.imps.get('pv-0a1b2c3d-17')?.httpPort).toBe(3000);
 });
 
 test('it says the preview ended once its pull request closed', async () => {
@@ -672,7 +727,14 @@ test('it boots a failed preview again when the retry link opens', async () => {
     detail: 'the build exited 1',
   });
 
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
   ctx.impd.apps.set('pv-0a1b2c3d-17', { address: '0.0.0.0', port: 8080 });
 
   await ctx.handler(new Request('http://geoffcloud:8417/acme/greenhouse/17?retry=1'));
@@ -700,7 +762,13 @@ test('it boots a failed preview again when the retry link opens', async () => {
 test('it shows the failure page and boots nothing more when the booting page reloads after a failed retry', async () => {
   const ctx = await setupTest(startStubImpd());
 
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -797,6 +865,14 @@ test('it logs a boot whose end it cannot write, and keeps serving', async () => 
 
   const ctx = await setupTest(impd);
 
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'README.md': '# greenhouse\n' },
+  });
+
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
     number: 17,
@@ -856,6 +932,14 @@ test('it serves the page that reloads while it cannot mark a lost boot as failed
   const impd = startPreviewImpd();
 
   const ctx = await setupTest(impd);
+
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'README.md': '# greenhouse\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',

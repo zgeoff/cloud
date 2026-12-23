@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { PublicDoor } from '@boxxy/auth-oauth';
@@ -9,7 +9,7 @@ import { startSpawn } from '@boxxy/spawn-subprocess';
 import { createTestIdentityIssuer } from '@impz/testing/identity';
 import { systemClock, toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
-import { HttpResponse, http } from 'msw';
+import { createFakeGitHub } from '@zgeoff/testing/github';
 import invariant from 'tiny-invariant';
 import { buildInstallPaths } from './build-install-paths.ts';
 import type { LivePutReplay } from './run-live-put-replay.ts';
@@ -19,7 +19,10 @@ import { buildMockDeploymentFiles } from './test-utils/build-mock-deployment-fil
 import { buildMockInstallEnv } from './test-utils/build-mock-install-env.ts';
 import { buildMockPepysFeedDeploymentFiles } from './test-utils/build-mock-pepys-feed-deployment-files.ts';
 import { callBoxxyRPC } from './test-utils/call-boxxy-rpc.ts';
+import { failNextMint } from './test-utils/fail-next-mint.ts';
 import { network } from './test-utils/network.ts';
+import { seedReadApp } from './test-utils/seed-read-app.ts';
+import { stubReadApp } from './test-utils/stub-read-app.ts';
 
 async function setupTest() {
   const dataFolder = await mkdtemp(path.join(tmpdir(), 'boxxy-install-'));
@@ -44,6 +47,11 @@ async function setupTest() {
       };
     },
   };
+
+  // GitHub checks the App's JWT, and times each token, by the clock the install signs with
+  const github = createFakeGitHub({ clock });
+
+  network.use(...github.handlers);
 
   const writeLog = () => {};
 
@@ -86,6 +94,7 @@ async function setupTest() {
 
   return {
     dataFolder,
+    github,
     start,
     startInstall: (env: Record<string, string | undefined>) =>
       startInstall(env, { fetch, installFolder, clock, spawn: startSpawn, writeLog }),
@@ -130,6 +139,9 @@ async function setupTest() {
 
 test('it puts a version with every part hosted when the deploy caller calls versions.put', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
 
   const url = started.url;
@@ -147,6 +159,9 @@ test('it puts a version with every part hosted when the deploy caller calls vers
 
 test('it puts a version whose recipe runs on the atc-session worker and reports to atc-message', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
 
   const answer = await callBoxxyRPC(started.url, 'deploy-token-3333', 'versions/put', {
@@ -162,6 +177,9 @@ test('it puts a version whose recipe runs on the atc-session worker and reports 
 
 test("it puts a version whose source runs on the pepys feed plug-in's workflow-failing event", async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
 
   const answer = await callBoxxyRPC(started.url, 'deploy-token-3333', 'versions/put', {
@@ -177,6 +195,9 @@ test("it puts a version whose source runs on the pepys feed plug-in's workflow-f
 
 test('it refuses a draft when it starts with no sandbox for the evaluator', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
 
   const answer = await callBoxxyRPC(started.url, 'owner-token-1111', 'draft/put', {
@@ -199,6 +220,9 @@ test('it refuses a draft when it starts with no sandbox for the evaluator', asyn
 
 test('it refuses every call of the deploy caller but versions.put', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
 
   const url = started.url;
@@ -222,6 +246,9 @@ test.each([['owner-token-1111'], ['lead-agent-token-2222']])(
   'it answers an item list for the caller with %s',
   async (token) => {
     const ctx = await setupTest();
+
+    seedReadApp(ctx.github);
+
     const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
 
     const url = started.url;
@@ -234,6 +261,9 @@ test.each([['owner-token-1111'], ['lead-agent-token-2222']])(
 
 test('it refuses a call whose token names no caller', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
 
   const url = started.url;
@@ -245,6 +275,9 @@ test('it refuses a call whose token names no caller', async () => {
 
 test('it refuses a put whose skills pin is not a full commit hash', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
 
   const url = started.url;
@@ -283,14 +316,13 @@ test('it refuses to start without a secret, and leaves the data folder empty', a
   expect(written).toStrictEqual([]);
 });
 
-test('it refuses to start when GitHub mints the read App no token, and leaves the data folder empty', async () => {
+test('it refuses to start when the read App has no such installation, and leaves the data folder empty', async () => {
   const ctx = await setupTest();
 
-  network.use(
-    http.post('https://api.github.com/app/installations/:id/access_tokens', () =>
-      HttpResponse.json({ message: 'Not Found', status: '404' }, { status: 404 }),
-    ),
-  );
+  ctx.github.apps.seed({
+    clientID: stubReadApp.clientID,
+    privateKey: stubReadApp.privateKeyPEM,
+  });
 
   const started = await ctx.startInstall(buildMockInstallEnv(ctx.dataFolder));
 
@@ -305,18 +337,42 @@ test('it refuses to start when GitHub mints the read App no token, and leaves th
   expect(written).toStrictEqual([]);
 });
 
-test('it cancels the refresh of the read token when the start fails after the mint', async () => {
+test('it rejects, and schedules no refresh, when it cannot save its first read token', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
 
   await expect(ctx.startInstall(buildMockInstallEnv('/dev/null'))).rejects.toMatchObject({
     code: 'ENOTDIR',
+    path: '/dev/null/git',
   });
 
-  expect(ctx.countPendingRefreshes()).toBe(0);
+  expect({
+    mints: ctx.github.tokens.list().length,
+    pending: ctx.countPendingRefreshes(),
+  }).toStrictEqual({ mints: 1, pending: 0 });
+});
+
+test('it cancels the refresh of the read token when the start fails after the mint', async () => {
+  const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
+  // a folder where the store's file belongs, so the store can't open
+  await mkdir(buildInstallPaths(ctx.dataFolder).store);
+
+  await expect(ctx.startInstall(buildMockInstallEnv(ctx.dataFolder))).rejects.toThrow();
+
+  expect({
+    mints: ctx.github.tokens.list().length,
+    pending: ctx.countPendingRefreshes(),
+  }).toStrictEqual({ mints: 1, pending: 0 });
 });
 
 test('it stops serving while a refresh of the read token waits on GitHub, and waits for the refresh', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
 
   const asked = Promise.withResolvers<undefined>();
   const answered = Promise.withResolvers<undefined>();
@@ -328,15 +384,13 @@ test('it stops serving while a refresh of the read token waits on GitHub, and wa
 
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
 
-  network.use(
-    http.post('https://api.github.com/app/installations/:id/access_tokens', async () => {
-      asked.resolve(undefined);
+  ctx.github.intercept(async (_request, answer) => {
+    asked.resolve(undefined);
 
-      await answered.promise;
+    await answered.promise;
 
-      return HttpResponse.json({ message: 'Server Error' }, { status: 500 });
-    }),
-  );
+    return answer();
+  });
 
   ctx.fireRefreshes();
 
@@ -362,8 +416,63 @@ test('it stops serving while a refresh of the read token waits on GitHub, and wa
   expect(whileRefreshing).toBe('pending');
 });
 
+test('it stops while a refresh of the read token waits on GitHub, and schedules no retry once GitHub fails it', async () => {
+  const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
+  const asked = Promise.withResolvers<undefined>();
+  const answered = Promise.withResolvers<undefined>();
+
+  // before the install's own stop, which waits for the refresh
+  onTestFinished(() => {
+    answered.resolve(undefined);
+  });
+
+  const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
+
+  failNextMint(ctx.github);
+
+  // answers through the failure above once the test lets it
+  ctx.github.intercept(async (_request, answer) => {
+    asked.resolve(undefined);
+
+    await answered.promise;
+
+    return answer();
+  });
+
+  ctx.fireRefreshes();
+
+  await asked.promise;
+
+  const stopping = started.stop();
+
+  await waitFor(
+    async () => {
+      const probed = await toSettledResult(fetch(started.url));
+
+      invariant(probed.status === 'rejected', 'the server still answers');
+    },
+    { timeoutMs: 2000 },
+  );
+
+  const whileRefreshing = Bun.peek.status(stopping);
+
+  answered.resolve(undefined);
+
+  await stopping;
+
+  expect({ whileRefreshing, pending: ctx.countPendingRefreshes() }).toStrictEqual({
+    whileRefreshing: 'pending',
+    pending: 0,
+  });
+});
+
 test('it files an item after a restart on the saved version, and puts no kept input', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
 
   const env = buildMockInstallEnv(ctx.dataFolder);
 
@@ -394,18 +503,23 @@ test('it files an item after a restart on the saved version, and puts no kept in
 test("it saves the read App's token where git's credential helper reads it, for the server alone", async () => {
   const ctx = await setupTest();
 
+  seedReadApp(ctx.github, { tokens: ['ghs_first'] });
+
   await ctx.start(buildMockInstallEnv(ctx.dataFolder));
 
   const file = Bun.file(buildInstallPaths(ctx.dataFolder).gitToken);
 
   expect({ token: await file.text(), mode: (await file.stat()).mode & 0o777 }).toStrictEqual({
-    token: 'ghs_stubRead1',
+    token: 'ghs_first',
     mode: 0o600,
   });
 });
 
 test('it starts with no live version when it has never kept a put', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
 
   expect(started.replay).toStrictEqual({ kind: 'none' });
@@ -413,6 +527,8 @@ test('it starts with no live version when it has never kept a put', async () => 
 
 test('it puts the last passing put again when the store has no saved live version', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
 
   const env = buildMockInstallEnv(ctx.dataFolder);
 
@@ -439,6 +555,8 @@ test('it puts the last passing put again when the store has no saved live versio
 test('it keeps serving and reports the failure when the kept put is refused', async () => {
   const ctx = await setupTest();
 
+  seedReadApp(ctx.github);
+
   await ctx.writeKeptPut(
     JSON.stringify({ commit: 'c0ffee', files: buildMockDeploymentFiles(['Read'], 'main') }),
   );
@@ -457,6 +575,8 @@ test('it keeps serving and reports the failure when the kept put is refused', as
 
 test('it starts the public door and answers auth.listClients to the owner token', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
 
   const started = await ctx.start(
     buildMockInstallEnv(ctx.dataFolder, {
@@ -487,6 +607,8 @@ test('it starts the public door and answers auth.listClients to the owner token'
 test('it keeps the door database out of the files the backup copies', async () => {
   const ctx = await setupTest();
 
+  seedReadApp(ctx.github);
+
   await ctx.start(
     buildMockInstallEnv(ctx.dataFolder, {
       BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.example.test',
@@ -504,6 +626,8 @@ test('it keeps the door database out of the files the backup copies', async () =
 
 test('it files an item as the owner through a tool call with a token from a passkey sign-in', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
 
   const started = await ctx.start(
     buildMockInstallEnv(ctx.dataFolder, {
@@ -558,6 +682,8 @@ test('it files an item as the owner through a tool call with a token from a pass
 test('it refuses auth.listClients to a token the door never issued', async () => {
   const ctx = await setupTest();
 
+  seedReadApp(ctx.github);
+
   const started = await ctx.start(
     buildMockInstallEnv(ctx.dataFolder, {
       BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.example.test',
@@ -583,6 +709,8 @@ test('it refuses auth.listClients to a token the door never issued', async () =>
 test('it stops the public door with the server', async () => {
   const ctx = await setupTest();
 
+  seedReadApp(ctx.github);
+
   const started = await ctx.start(
     buildMockInstallEnv(ctx.dataFolder, {
       BOXXY_DOOR_PUBLIC_URL: 'https://boxxy.example.test',
@@ -601,6 +729,9 @@ test('it stops the public door with the server', async () => {
 
 test('it starts with no door when neither door variable is set', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
   const answer = await callBoxxyRPC(started.url, 'owner-token-1111', 'auth/listClients', {});
 
@@ -639,6 +770,9 @@ test.each([
 
 test('it files an item as the caller the imp door gives an imp, under the broker filler bearer', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
   const impd = await createTestIdentityIssuer({ issuer: 'imp-host-a' });
 
   const started = await ctx.start(
@@ -689,6 +823,9 @@ test('it files an item as the caller the imp door gives an imp, under the broker
 
 test('it files an item as the owner when the owner token comes with a listed imp identity', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
   const impd = await createTestIdentityIssuer({ issuer: 'imp-host-a' });
 
   const started = await ctx.start(
@@ -739,6 +876,9 @@ test('it files an item as the owner when the owner token comes with a listed imp
 
 test('it names no caller for a verified imp that the imp list leaves out', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
   const impd = await createTestIdentityIssuer({ issuer: 'imp-host-a' });
 
   const started = await ctx.start(
@@ -780,6 +920,9 @@ test.each([
   ],
 ])('it refuses a call whose imp identity token is %s', async (_, claims) => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
   const impd = await createTestIdentityIssuer({ issuer: 'imp-host-a' });
 
   const started = await ctx.start(
@@ -812,6 +955,9 @@ test.each([
 
 test('it files an item as the caller the imp door gives an imp while the public door is on', async () => {
   const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
   const impd = await createTestIdentityIssuer({ issuer: 'imp-host-a' });
 
   const started = await ctx.start(

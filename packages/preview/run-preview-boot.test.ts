@@ -9,10 +9,11 @@ import { buildImpdClient } from './build-impd-client.ts';
 import { createPreviewStore } from './create-preview-store.ts';
 import { makeSlotLock } from './make-slot-lock.ts';
 import { runPreviewBoot } from './run-preview-boot.ts';
-import { composeFiles } from './src/test-utils/constants.ts';
 import { githubAPIURL } from './src/test-utils/github-api-url.ts';
+import { github } from './src/test-utils/network.ts';
 import { processDeps } from './src/test-utils/process-deps.ts';
 import { runBoundedProcess } from './src/test-utils/run-bounded-process.ts';
+import { seedAppInstallation } from './src/test-utils/seed-app-installation.ts';
 import { startPreviewImpd } from './src/test-utils/start-preview-impd.ts';
 import { startStubImpd } from './src/test-utils/start-stub-impd.ts';
 import { stubApp } from './src/test-utils/stub-app.ts';
@@ -76,10 +77,15 @@ async function setupTest<Impd extends { readonly url: string; readonly token: st
 test('it creates the imp with the contract port and the grant, then builds and probes the head commit', async () => {
   const ctx = await setupTest(startStubImpd());
 
-  composeFiles.set(
-    'acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-    'x-preview:\n  port: 3000\n  health: /healthz\nservices: {}\n',
-  );
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: {
+      'preview/compose.yaml': 'x-preview:\n  port: 3000\n  health: /healthz\nservices: {}\n',
+    },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -160,7 +166,13 @@ test('it creates the imp with the contract port and the grant, then builds and p
 test("it starts the stack with compose.yaml and compose.broker.yaml, with the broker's CA bundle, when the commit has the broker file", async () => {
   const ctx = await setupTest(startStubImpd());
 
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -236,7 +248,13 @@ test('it grants the model secret beside the GitHub secret, so the stack reaches 
   await impd.seedSecret('gh');
   await impd.seedSecret('preview-model');
 
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -284,7 +302,13 @@ test('it grants the model secret beside the GitHub secret, so the stack reaches 
 test('it grants the model secret for the preview own route only, and passes the route to the stack, when the previews have counting proxies', async () => {
   const ctx = await setupTest(startStubImpd());
 
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -364,7 +388,13 @@ test('it grants the model secret for the preview own route only, and passes the 
 test('it swaps the uncounted model grant of an imp that booted before the counting proxies for the counted one, which impd refuses beside it', async () => {
   const ctx = await setupTest(startStubImpd());
 
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -445,7 +475,13 @@ test('it swaps the uncounted model grant of an imp that booted before the counti
 test('it swaps the counted model grant of an imp for the uncounted one once the previews run without counting proxies', async () => {
   const ctx = await setupTest(startStubImpd());
 
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -537,7 +573,14 @@ test("it writes the route into the stack's .env after the commit's own lines, so
 
   const headSHA = revParsed.trim();
 
-  composeFiles.set(`acme/greenhouse@${headSHA}`, 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: headSHA,
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
   ctx.impd.apps.set('pv-0a1b2c3d-17', { address: '0.0.0.0', port: 8080 });
   ctx.store.upsertHead({ repo: 'acme/greenhouse', number: 17, imp: 'pv-0a1b2c3d-17', headSHA });
   ctx.store.updatePhase({ repo: 'acme/greenhouse', number: 17 }, ['waiting'], { phase: 'booting' });
@@ -628,7 +671,14 @@ test.skipIf(Bun.which('docker') === null)(
 
     const headSHA = revParsed.trim();
 
-    composeFiles.set(`acme/greenhouse@${headSHA}`, compose);
+    seedAppInstallation(['acme/greenhouse']);
+
+    github.commits.seed({
+      repo: 'acme/greenhouse',
+      sha: headSHA,
+      files: { 'preview/compose.yaml': compose },
+    });
+
     ctx.impd.apps.set('pv-0a1b2c3d-17', { address: '0.0.0.0', port: 8080 });
     ctx.store.upsertHead({ repo: 'acme/greenhouse', number: 17, imp: 'pv-0a1b2c3d-17', headSHA });
 
@@ -735,7 +785,14 @@ test("it leaves no route in the stack's .env once the previews run without count
 
   const headSHA = revParsed.trim();
 
-  composeFiles.set(`acme/greenhouse@${headSHA}`, 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: headSHA,
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
   ctx.impd.apps.set('pv-0a1b2c3d-17', { address: '0.0.0.0', port: 8080 });
   ctx.store.upsertHead({ repo: 'acme/greenhouse', number: 17, imp: 'pv-0a1b2c3d-17', headSHA });
   ctx.store.updatePhase({ repo: 'acme/greenhouse', number: 17 }, ['waiting'], { phase: 'booting' });
@@ -785,7 +842,13 @@ test("it leaves no route in the stack's .env once the previews run without count
 test('it requires the broker for the build when the model secret is the only grant', async () => {
   const ctx = await setupTest(startStubImpd());
 
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -835,7 +898,13 @@ test('it requires the broker for the build when the model secret is the only gra
 test('it records the tail of the build output when the build fails', async () => {
   const ctx = await setupTest(startStubImpd());
 
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -886,7 +955,20 @@ test('it records the tail of the build output when the build fails', async () =>
 test('it leaves a newer head waiting, not failed, when the older head it booted fails', async () => {
   const ctx = await setupTest(startStubImpd());
 
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    parents: ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'],
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -950,10 +1032,15 @@ test('it leaves a newer head waiting, not failed, when the older head it booted 
 test("it fails the boot, naming the port, when the app listens on the guest's loopback alone", async () => {
   const ctx = await setupTest(startStubImpd());
 
-  composeFiles.set(
-    'acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-    'x-preview:\n  port: 3000\n  health: /healthz\nservices: {}\n',
-  );
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: {
+      'preview/compose.yaml': 'x-preview:\n  port: 3000\n  health: /healthz\nservices: {}\n',
+    },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -1013,10 +1100,20 @@ test("it fails the boot, naming the port, when the app listens on the guest's lo
 test('it rebuilds an existing imp in place and takes the port of the new commit', async () => {
   const ctx = await setupTest(startStubImpd());
 
-  composeFiles.set(
-    'acme/greenhouse@cccccccccccccccccccccccccccccccccccccccc',
-    'x-preview:\n  port: 4000\nservices: {}\n',
-  );
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'cccccccccccccccccccccccccccccccccccccccc',
+    parents: ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'],
+    files: { 'preview/compose.yaml': 'x-preview:\n  port: 4000\nservices: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -1086,10 +1183,13 @@ test('it puts a sleeping existing imp under the public egress policy before it w
 
   const ctx = await setupTest(impd);
 
-  composeFiles.set(
-    'acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-    'x-preview:\n  port: 3000\nservices: {}\n',
-  );
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'x-preview:\n  port: 3000\nservices: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -1149,10 +1249,13 @@ test('it puts a sleeping existing imp under the public egress policy before it w
 test('it adds the grant to an existing imp that lacks it, even after an earlier build', async () => {
   const ctx = await setupTest(startStubImpd());
 
-  composeFiles.set(
-    'acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-    'x-preview:\n  port: 3000\nservices: {}\n',
-  );
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'x-preview:\n  port: 3000\nservices: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -1223,7 +1326,13 @@ test('it leaves a preview ended when its pull request closed during the boot', a
 
   const ctx = await setupTest(impd);
 
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -1270,7 +1379,13 @@ test('it removes the imp it started when the pull request closed before the imp 
 
   await impd.seedSecret('gh');
 
-  composeFiles.set('acme/greenhouse@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'services: {}\n');
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'preview/compose.yaml': 'services: {}\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
@@ -1317,6 +1432,14 @@ test('it fails the boot when the head commit has no preview/compose.yaml', async
   const impd = startPreviewImpd();
 
   const ctx = await setupTest(impd);
+
+  seedAppInstallation(['acme/greenhouse']);
+
+  github.commits.seed({
+    repo: 'acme/greenhouse',
+    sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    files: { 'README.md': '# greenhouse\n' },
+  });
 
   ctx.store.upsertHead({
     repo: 'acme/greenhouse',
