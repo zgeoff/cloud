@@ -1331,10 +1331,11 @@ let
         mount=$(grep -cxF 'mnt="$(mktemp -d /run/impd-restore.XXXXXX)"' ${../packages/impd-db-tools/restore-impd-db.sh} || true)
         db=$(grep -cxF 'db="$mnt/db"' ${../packages/impd-db-tools/restore-impd-db.sh} || true)
         staged_file=$(grep -cxF 'staged="$db/imp.sqlite.restore"' ${../packages/impd-db-tools/restore-impd-db.sh} || true)
-        staged=$(grep -cxF '"$cmp" -s "$copy/imp.sqlite" "$staged" || fail "the staged file differs from the copy"' \
+        staged=$(grep -cxF '"$cmp" -s "$source" "$staged" || fail "the staged file differs from the copy"' \
           ${../packages/impd-db-tools/restore-impd-db.sh} || true)
-        published=$(grep -cxF '"$cmp" -s "$copy/imp.sqlite" "$db/imp.sqlite" || fail "the published database differs from the copy"' \
+        published=$(grep -cxF '"$cmp" -s "$source" "$db/imp.sqlite" || fail "the published database differs from the copy"' \
           ${../packages/impd-db-tools/restore-impd-db.sh} || true)
+        source=$(grep -cxF 'source="$copy/imp.sqlite"' ${../packages/impd-db-tools/restore-impd-db.sh} || true)
         saved=$(grep -cxF '    "$cmp" -s "$db/$file" "$saved/$file" || fail "the saved $file differs from the original"' \
           ${../packages/impd-db-tools/restore-impd-db.sh} || true)
         calls=$(grep -cF '"$cmp"' ${../packages/impd-db-tools/restore-impd-db.sh} || true)
@@ -1345,6 +1346,7 @@ let
         assert_equal "$staged_file" 1
         assert_equal "$staged" 1
         assert_equal "$published" 1
+        assert_equal "$source" 1
         assert_equal "$saved" 1
         assert_equal "$calls" 3
       '';

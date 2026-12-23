@@ -9,7 +9,7 @@
     };
     # imp's host module (zgeoff/impz docs/guides/nixos.md); pinned by flake.lock
     imp = {
-      url = "github:zgeoff/impz/ccdfadfc";
+      url = "github:zgeoff/impz/734624f3";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -184,6 +184,9 @@
         inherit nixpkgs imp;
       };
       checks.x86_64-linux.impd-restore-saved-failures = import ./checks/impd-restore-saved-failures.nix {
+        inherit nixpkgs imp;
+      };
+      checks.x86_64-linux.impd-restore-roll-back = import ./checks/impd-restore-roll-back.nix {
         inherit nixpkgs imp;
       };
       checks.x86_64-linux.impd-restore-reset = import ./checks/impd-restore-reset.nix {

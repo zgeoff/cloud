@@ -93,7 +93,7 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
               "restarting sysinit-reactivation.target",
               "reloading the following units: dbus-broker.service",
               "warning: the following units failed: fail-on-switch.service",
-              "restore-impd-db: failed at line 196",
+              "restore-impd-db: failed at line 338",
               f"restore-impd-db: the copy is in place (the original is in {saved}); "
               "the switch or start did not finish; imp-host is stopped again",
           ], err
