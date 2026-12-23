@@ -532,7 +532,7 @@ in
 
   # atc's daemon for the atc gateway (docs/architecture/compute/coding-sessions.md#gateway-and-daemon). The token
   # files are root-only and staged by scripts/install-atc-gateway-credentials.ts; systemd passes them in as
-  # credentials. principals lists each gateway client ID (`atc-gateway clients list`) with
+  # credentials. principals lists each gateway client ID (`atc-gateway auth client list`) with
   # the targets it may reach; a client not listed here is refused every request. The target,
   # the claude and codex agents and the auth profiles match the home-pc daemon's `cloud` target;
   # the boxxy agents, and the github-read and github-build profiles they select, run on this daemon

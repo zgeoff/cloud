@@ -96,7 +96,8 @@ test('it restores a stored client after a backup a wipe and a restore', async ()
   await ctx.start();
 
   const added = await ctx.runGateway(
-    'clients',
+    'auth',
+    'client',
     'add',
     'fixture-client',
     '--redirect-uri',
@@ -160,7 +161,7 @@ Summary: Restored 2 files/dirs (SIZE) in T\n`,
 
   expect(restored).toBe('gateway.db 65532 65532 644\nmcp-auth.db 65532 65532 600\n');
 
-  const clients = await ctx.runGateway('clients', 'list');
+  const clients = await ctx.runGateway('auth', 'client', 'list');
 
   expect(clients.stdout).toBe(
     `${clientID}  fixture-client  https://client.fixture.invalid/callback\n`,

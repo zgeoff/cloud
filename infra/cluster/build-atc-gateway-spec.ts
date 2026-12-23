@@ -138,7 +138,7 @@ function buildGatewayContainer(inputs: GatewaySpecInputs) {
 
     envFrom: [{ secretRef: { name: inputs.tokens } }],
 
-    // for `kubectl exec … atc-gateway clients`, which has no --state-dir of its own here;
+    // for `kubectl exec … atc-gateway auth client`, which has no --state-dir of its own here;
     // it must equal --state-dir, or atc-gateway exits on the conflict
     env: [{ name: 'ATC_GATEWAY_STATE_DIR', value: stateDir }],
     volumeMounts: [
