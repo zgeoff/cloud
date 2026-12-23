@@ -59,6 +59,7 @@ export default defineChex({
       'scripts/alert-prod-apply.sh': hostSwitch,
       'scripts/check-hugetlb-pool.sh': hostSwitch,
       'scripts/check-imp-pin.sh': hostSwitch,
+      'scripts/check-imp-start.sh': hostSwitch,
       'scripts/check-impd-artifacts.sh': hostSwitch,
       'scripts/check-nixie-ready.sh': hostSwitch,
       'scripts/check-switch-access.sh': hostSwitch,

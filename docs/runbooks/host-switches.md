@@ -1,12 +1,13 @@
 # Switch the geoff.cloud host
 
 The `Main` workflow switches the host to the revision it applies, then applies Pulumi, so a change
-that touches both ships as one pull request with no step from you. When the change moves the imp pin
-or the disk layout, or changes how the host boots or who can reach it, the workflow holds, and you
-switch the host by hand. Switch by hand from a clean checkout of `main`. Neither switch warns when
-the cluster runs an atc gateway or a nixie that the new host can't talk to, or when the activation
-stops or restarts k3s. Expect downtime until the cluster catches up. See
-[how host switches work](../architecture/deployment/host-switches.md).
+that touches both, an imp upgrade included, ships as one pull request with no step from you. When
+the change alters the disk layout, how the host boots or who can reach it, the workflow holds, and
+you switch the host by hand. The workflow also holds an imp upgrade while the host fails a health
+check. Fix the host, and the workflow switches it on the next push. Switch by hand from a clean
+checkout of `main`. Neither switch warns when the cluster runs an atc gateway or a nixie that the
+new host can't talk to, or when the activation stops or restarts k3s. Expect downtime until the
+cluster catches up. See [how host switches work](../architecture/deployment/host-switches.md).
 
 ## Switch a held change
 
@@ -24,15 +25,11 @@ stops or restarts k3s. Expect downtime until the cluster catches up. See
 To test NixOS on a pushed branch before merging, run
 `bun run ops:main-run -- --tests nixos-checks <branch>` with GitHub workflow access.
 
-1. For an imp upgrade, review the release notes for database migrations and host changes. Check that
-   the release bump pins the NixOS module, imp-host, imp-base and Pulumi provider to the intended
-   release.
-
-2. Find the merge's `Main` run with `gh run list --workflow main.yml --branch main --event push`,
+1. Find the merge's `Main` run with `gh run list --workflow main.yml --branch main --event push`,
    and read its `nixos-checks` job. The switch doesn't read that job, so it can switch a commit
    whose NixOS checks failed.
 
-3. The gateway loses access to the daemon when the host runs another atc major, and nixie loses impd
+2. The gateway loses access to the daemon when the host runs another atc major, and nixie loses impd
    when the host runs an impd major it doesn't accept. To keep them up, roll the cluster out first.
    Follow [the gateway rollout](./atc-gateway.md#roll-out-an-atc-release) through the pod image
    check, and [deploy a nixie release](./nixie.md#deploy-or-upgrade) that accepts both impd majors.
@@ -40,42 +37,40 @@ To test NixOS on a pushed branch before merging, run
    first. See what each
    [mismatch does](../architecture/deployment/host-switches.md#release-compatibility).
 
-   When no nixie release accepts both impd majors, ask the owner how to run the upgrade before you
-   merge the imp bump. The `switch-host` job holds the imp pin move. The old nixie stops being ready
-   on the new impd, so a switch by hand then rolls back when the checks passed before it, and
-   `deployed/host` stays where it was.
+   A nixie that doesn't accept the new impd major stops being ready, so the switch rolls back when
+   the checks passed before it, and `deployed/host` stays where it was.
 
-4. An imp migration can prevent the previous impd from opening the database. Before an imp change,
-   leave the old impd running. The switch in step 7 copies its database to
-   `/root/imp-db-backups/pre-<commit>-<time>`, and switches nothing when the copy fails. When step 7
+3. An imp migration can prevent the previous impd from opening the database. Before an imp change,
+   leave the old impd running. The switch in step 6 copies its database to
+   `/root/imp-db-backups/pre-<commit>-<time>`, and switches nothing when the copy fails. When step 6
    rolls back from an impd that migrated the database, it puts that copy back, and
    [drops what changed in impd since](../architecture/data/backup-and-recovery.md#imp-disks-and-the-impd-database).
    Keep the matching host generation for a
    [database restore](./restore-geoff-cloud.md#2-roll-impds-database-back).
 
-5. Before a change that could leave the host unbootable or unreachable, get the owner's approval to
+4. Before a change that could leave the host unbootable or unreachable, get the owner's approval to
    create an Onidel system disk snapshot. The snapshot covers only `/dev/vda`. Run
    `op run --env-file=.env -- bun run onidel:snapshot pre-<change>`. Expect to see the snapshot
    under that name in Onidel. If the command fails after submitting the request, look up the
    snapshot before retrying.
 
-6. Activation can restart services. The switch gives no warning before it stops or restarts k3s, and
+5. Activation can restart services. The switch gives no warning before it stops or restarts k3s, and
    nixie can stay down for minutes after a k3s restart. Stopping guests discards their running state
    and keeps their disks. When a change grows the huge page pool, follow
    [Grow the huge page pool](#grow-the-huge-page-pool), which says when to do this step. For any
    huge page pool change, run `bash scripts/stop-ordinary-page-imps.sh --plan root@geoffcloud`.
    Leave the sleeping guests in the plan alone, because they hold no memory and the switch doesn't
    check them. When the plan lists a running guest, get the owner's approval to stop it. Then pass
-   `--stop-ordinary-page-imps` in step 7, which stops every guest in the plan, the sleeping ones
+   `--stop-ordinary-page-imps` in step 6, which stops every guest in the plan, the sleeping ones
    too. To spare the sleeping guests, leave out the flag and stop each running guest by name with
    `bun run ops:host -- 'podman exec imp-host impz stop <name>'`. If an image builder blocks the
    plan, wait for the build to finish. If stopping guests fails partway, review a fresh plan before
    resuming.
 
-7. Wait for any running `switch-host` job to end, because the activation takes the host's switch
+6. Wait for any running `switch-host` job to end, because the activation takes the host's switch
    lock and refuses while another switch holds it. Then, from a clean checkout of `main` at
    `origin/main`, run `bun run ops:switch-host`. Pass `--stop-ordinary-page-imps` after `--` when
-   step 6 needs it. Expect the live checks to pass and the `deployed/host` tag to move. Review any
+   step 5 needs it. Expect the live checks to pass and the `deployed/host` tag to move. Review any
    failed units or nixie advisories even when the tag moves. After an imp upgrade,
    [check the host's agent image build](./agent-image.md#the-hosts-build) for the intended imp-base
    version.
@@ -86,20 +81,21 @@ A host that has run for weeks holds few free blocks of 2 MiB, so a switch that g
 come up short and roll back. Reboot first, then switch while memory is still free. The reboot starts
 the system the host already runs, so `deployed/host` and the host's record stay right.
 
-1. Do steps 1 to 5 of [Prepare and switch](#prepare-and-switch). Get the owner's approval for the
+1. Do steps 1 to 4 of [Prepare and switch](#prepare-and-switch). Get the owner's approval for the
    reboot, which puts running guests to sleep.
 2. From a clean `main`, run `bun run ops:switch-host -- --build-only`, so the switch after the
    reboot finds the build in its cache. Expect `built /nix/store/…`.
 3. The reboot ends every process on the host. Check that `/nix/var/nix/profiles/system` and
    `/run/current-system` name the same path, then run `bun run ops:host -- 'systemctl reboot'`. Open
    the Onidel console if SSH doesn't return.
-4. Run the switch's three checks until each passes. The switch rolls back from a short pool only
-   when all three passed before it, so stop here if one keeps failing.
+4. Run the switch's four checks until each passes. The switch rolls back from a short pool only when
+   all four passed before it, so stop here if one keeps failing.
 
    ```bash
    bash scripts/check-nixie-ready.sh root@geoffcloud &&
      bash scripts/check-impd-artifacts.sh root@geoffcloud &&
-     bash scripts/check-hugetlb-pool.sh root@geoffcloud
+     bash scripts/check-hugetlb-pool.sh root@geoffcloud &&
+     bash scripts/check-imp-start.sh root@geoffcloud
    ```
 
 5. Count the free blocks of 2 MiB:
@@ -111,19 +107,20 @@ the system the host already runs, so `deployed/host` and the host's record stay 
    Expect at least the pages the change adds to `vm.nr_hugepages`. When the count is lower, run
    `bun run ops:host -- 'echo 1 > /proc/sys/vm/compact_memory'` and count again.
 
-6. Do step 6 of [Prepare and switch](#prepare-and-switch) now, because a guest can wake after the
-   reboot. Then do step 7. Expect `reserved its whole hugetlb pool` with the new page count, and
+6. Do step 5 of [Prepare and switch](#prepare-and-switch) now, because a guest can wake after the
+   reboot. Then do step 6. Expect `reserved its whole hugetlb pool` with the new page count, and
    `deployed/host` to move.
 
 ## Recover a failed switch
 
 1. Read the outcome at the end of the switch's last line, after the failure's reason. When it is
    `rolled back to <commit>, which passes the checks`, the host runs its previous system again and
-   `deployed/host` never moved. Fix the change, and switch again. Any other outcome leaves the host
-   broken, so go on to step 2. After `no rollback, the checks failed before the switch too`, the
-   host runs the new system. After `which still fails the checks` or
-   `the rollback to <commit> failed`, the host can run either system. Then follow whichever of steps
-   3 to 5 fits.
+   `deployed/host` never moved. Fix the change, and switch again. When you revert a release bump,
+   the release check opens the bump again. Label that pull request `needs-review`, or it merges
+   again. Any other outcome leaves the host broken, so go on to step 2. After
+   `no rollback, the checks failed before the switch too`, the host runs the new system. After
+   `which still fails the checks` or `the rollback to <commit> failed`, the host can run either
+   system. Then follow whichever of steps 3 to 5 fits.
 2. When the host has the alert unit and
    [its credentials file](./prod-apply.md#set-up-the-host-switch-identity), it posts a failed
    activation to the drift check's Discord webhook, even when the runner that started it is gone.

@@ -153,15 +153,16 @@ docs/
 - The `switch-host` job of the `Main` workflow switches the host to the revision it applies, before
   the `release` job, when a commit after `deployed/host` touches a host input
   (`scripts/host-inputs.txt`). It runs `scripts/switch-geoffcloud.sh --unattended`, which holds the
-  switch when the commits move the imp pin or the disk layout, or change how the host boots or who
-  can reach it, because no agent can put those right. It also holds when the job cannot SSH to the
-  host. A held switch exits 3 and leaves the profile untouched. When the commits cause the hold,
-  every later run holds too, until the owner switches by hand. A hold on the host's state clears on
-  the first run after the owner fixes that state. Every switch activates under a lock on the host,
-  and refuses when the host records another commit than `deployed/host` held at the switch's start.
-  Every switch moves the tag with a lease. When the tag names a commit that `main` does not hold, a
-  switch by hand refuses before its build, because a newer `switch-host` run may have moved the tag.
-  Pull `main` and switch again. See `docs/architecture/deployment/host-switches.md`.
+  switch when the commits change the disk layout, how the host boots or who can reach it, because no
+  agent can put those right. It also holds when the job cannot SSH to the host, and when the switch
+  moves the imp pin on a host that already fails a health check. A held switch exits 3 and leaves
+  the profile untouched. When the commits cause the hold, every later run holds too, until the owner
+  switches by hand. A hold on the host's state clears on the first run after the owner fixes that
+  state. Every switch activates under a lock on the host, and refuses when the host records another
+  commit than `deployed/host` held at the switch's start. Every switch moves the tag with a lease.
+  When the tag names a commit that `main` does not hold, a switch by hand refuses before its build,
+  because a newer `switch-host` run may have moved the tag. Pull `main` and switch again. See
+  `docs/architecture/deployment/host-switches.md`.
 - Never use `nixos-rebuild build`, because the repo mounts read-only. Never switch by hand after a
   failed build, and never re-evaluate the flake to switch.
 - The script doesn't compare the host's releases with the cluster's, and gives no warning before a
@@ -172,17 +173,18 @@ docs/
   - nixie's `/health/ready` reports every readiness part and dependency ready (an advisory part
     never fails it);
   - impd reports no artifact whose disk file is missing or unreadable;
-  - the host reserved all of the hugetlb pool it configures.
+  - the host reserved all of the hugetlb pool it configures;
+  - impd starts a throwaway imp, runs a command in it and removes it.
 - When the activation or the checks after it fail, and the checks passed before, the script rolls
   the host back to the system it ran, checks again, and fails. Its last line ends with the outcome
   of the rollback. When the checks failed before the switch too, the script rolls nothing back. Then
   follow [Recover a failed switch](docs/runbooks/host-switches.md#recover-a-failed-switch) for the
   outcome.
-- A switch by hand that moves the imp pin copies impd's database first, and stops with nothing
-  switched when the copy fails. To take a copy yourself, run `bash scripts/copy-impd-db.sh <label>`.
-  It takes a `VACUUM INTO` copy inside imp-host while impd runs, and records its integrity check,
-  schema migration and imp version in `COPY-INFO`. Never tar the live `imp.sqlite*` files: impd runs
-  in WAL mode, so such a copy can tear.
+- A switch that moves the imp pin copies impd's database first, and stops with nothing switched when
+  the copy fails. To take a copy yourself, run `bash scripts/copy-impd-db.sh <label>`. It takes a
+  `VACUUM INTO` copy inside imp-host while impd runs, and records its integrity check, schema
+  migration and imp version in `COPY-INFO`. Never tar the live `imp.sqlite*` files: impd runs in WAL
+  mode, so such a copy can tear.
 - The rollback of a switch that copied impd's database puts that copy back when the newer impd
   migrated the database. Get the owner's approval before any other restore, because it drops every
   change made in impd since the copy. Follow `docs/runbooks/restore-geoff-cloud.md`. The host's

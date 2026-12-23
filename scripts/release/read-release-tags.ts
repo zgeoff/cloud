@@ -6,10 +6,16 @@ import { runChecked } from './run-checked.ts';
 // beside it asks for more of them (ReleaseRecord.releaseLimit)
 const defaultReleaseLimit = 30;
 
+export interface ReadReleaseTagsOptions {
+  readonly limit?: number | undefined;
+
+  readonly includePrereleases?: boolean | undefined;
+}
+
 export async function readReleaseTags(
   run: Runner,
   repo: string,
-  limit = defaultReleaseLimit,
+  options: Readonly<ReadReleaseTagsOptions> = {},
 ): Promise<string[] | Error> {
   const listed = await runChecked(run, [
     'gh',
@@ -18,9 +24,9 @@ export async function readReleaseTags(
     '-R',
     repo,
     '--exclude-drafts',
-    '--exclude-pre-releases',
+    ...(options.includePrereleases === true ? [] : ['--exclude-pre-releases']),
     '--limit',
-    String(limit),
+    String(options.limit ?? defaultReleaseLimit),
     '--json',
     'tagName',
   ]);
