@@ -58,6 +58,49 @@ test('#createImp creates the imp under the public egress policy, which keeps its
   expect(modes).toStrictEqual(new Map([['pv-0a1b2c3d-7', 'public']]));
 });
 
+test('#createImp rejects with impd error code when the create fails after impd took it', async () => {
+  const ctx = setupTest();
+
+  ctx.impd.fail('operations/wait', {
+    status: 200,
+    body: {
+      json: {
+        id: 'op-1',
+        kind: 'imp.create',
+        impId: null,
+        parentId: null,
+        principal: null,
+        retryKey: null,
+        state: 'failed',
+        currentStep: null,
+        steps: [],
+        result: null,
+        error: { code: 'RAM_BUDGET_EXCEEDED', message: 'not enough RAM' },
+        cancelRequested: false,
+        revision: 3,
+        createdAt: '2026-10-15T08:00:00.000Z',
+        startedAt: null,
+        endedAt: null,
+      },
+      meta: [['date', 'createdAt']],
+    },
+  });
+
+  const creating = ctx.client.createImp({
+    name: 'pv-0a1b2c3d-7',
+    image: 'base',
+    memoryMib: 1024,
+    maxMemoryMib: 2048,
+    httpPort: 3000,
+  });
+
+  await expect(creating).rejects.toMatchObject({
+    name: 'ImpdError',
+    code: 'RAM_BUDGET_EXCEEDED',
+    message: 'impd RAM_BUDGET_EXCEEDED: not enough RAM',
+  });
+});
+
 test('#updatePublicEgress puts an existing imp under the public egress policy', async () => {
   const ctx = setupTest();
 

@@ -247,7 +247,16 @@ function buildProcedureResponse(
       stub.egressModes.set(created.name, policy.data.mode);
     }
 
-    return buildRPCResult(toImpRecord(created));
+    return buildRPCResult(buildCreateOperation(stub, created.name, 'running'));
+  }
+
+  if (procedure === 'operations/wait') {
+    const id = String(input['id']);
+    const target = [...stub.imps.keys()].find((each) => id === `create-${each}`);
+
+    return target === undefined
+      ? buildRPCError(404, 'NOT_FOUND', `operation ${id} not found`)
+      : buildRPCResult(buildCreateOperation(stub, target, 'succeeded'));
   }
 
   if (imp === undefined) {
@@ -381,6 +390,28 @@ function toImpRecord(imp: StubImp) {
     createdAt: new Date(imp.createdAt),
     lastActiveAt: new Date(imp.lastActiveAt),
     ...(imp.lastRequestAt !== null && { lastRequestAt: new Date(imp.lastRequestAt) }),
+  };
+}
+
+// impd's record of a create: the call answers while the create runs, and a wait answers once it ends
+function buildCreateOperation(stub: StubImpd, name: string, state: 'running' | 'succeeded') {
+  return {
+    id: `create-${name}`,
+    kind: 'imp.create',
+    impId: `imp-${name}`,
+    parentId: null,
+    principal: null,
+    retryKey: null,
+    state,
+    currentStep: null,
+    steps: [],
+    result: null,
+    error: null,
+    cancelRequested: false,
+    revision: state === 'running' ? 1 : 2,
+    createdAt: stub.now(),
+    startedAt: stub.now(),
+    endedAt: state === 'running' ? null : stub.now(),
   };
 }
 

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createImpClient, waitForOperation } from '@impz/client';
 import { z } from 'zod';
 import { startStubImpd } from './start-stub-impd.ts';
 
@@ -49,13 +50,39 @@ test('it answers a procedure in the oRPC envelope, with each date named in meta'
   });
 });
 
+test('it answers a create with an operation that runs, and a wait for it with one that succeeded, as impd does', async () => {
+  const impd = startStubImpd();
+  const client = createImpClient({ url: impd.url, token: impd.token });
+
+  const operation = await client.imps.create({ name: 'pv-0a1b2c3d-17', image: 'base' });
+  const ended = await waitForOperation(client, operation.id);
+
+  expect([operation.state, ended.state, ended.impId]).toStrictEqual([
+    'running',
+    'succeeded',
+    'imp-pv-0a1b2c3d-17',
+  ]);
+});
+
+test('it answers a wait for an operation it does not hold with NOT_FOUND', async () => {
+  const impd = startStubImpd();
+  const client = createImpClient({ url: impd.url, token: impd.token });
+
+  await expect(client.operations.wait({ id: 'create-pv-0a1b2c3d-17' })).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+  });
+});
+
 test('it creates an imp active from its creation and with no request, as impd does', async () => {
   const impd = startStubImpd({ now: () => new Date('2026-10-15T08:00:00.000Z') });
+  const client = createImpClient({ url: impd.url, token: impd.token });
 
-  const response = await fetch(`${impd.url}/rpc/imps/create`, {
+  await client.imps.create({ name: 'pv-0a1b2c3d-17', image: 'base', memoryMib: 2048 });
+
+  const response = await fetch(`${impd.url}/rpc/imps/get`, {
     method: 'POST',
     headers: { authorization: `Bearer ${impd.token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ json: { name: 'pv-0a1b2c3d-17', image: 'base', memoryMib: 2048 } }),
+    body: JSON.stringify({ json: { name: 'pv-0a1b2c3d-17' } }),
   });
 
   const body = await response.json();

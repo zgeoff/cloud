@@ -1,5 +1,11 @@
 import type { ExecHandle, Imp, ImpClient } from '@impz/client';
-import { ExecError, ORPCError, createImpClient } from '@impz/client';
+import {
+  ExecError,
+  ORPCError,
+  OperationError,
+  createImpClient,
+  waitForOperation,
+} from '@impz/client';
 import type { ImpActivity } from './plan-slot-evictions.ts';
 
 interface ImpCreateOptions {
@@ -62,7 +68,16 @@ export function buildImpdClient(baseURL: string, token: string): ImpdClient {
   return {
     createImp: (options) =>
       withImpdErrors(async () => {
-        const imp = await client.imps.create({ ...options, backup: false, policy: publicEgress });
+        const operation = await client.imps.create({
+          ...options,
+          backup: false,
+          policy: publicEgress,
+        });
+
+        // impd answers before the imp runs, and a create that fails later throws here
+        await waitForOperation(client, operation.id);
+
+        const imp = await client.imps.get({ name: options.name });
 
         return toImpActivity(imp);
       }),
@@ -129,7 +144,11 @@ async function withImpdErrors<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call();
   } catch (error) {
-    if (error instanceof ORPCError || error instanceof ExecError) {
+    if (
+      error instanceof ORPCError ||
+      error instanceof ExecError ||
+      error instanceof OperationError
+    ) {
       throw new ImpdError(String(error.code), error.message, error);
     }
 

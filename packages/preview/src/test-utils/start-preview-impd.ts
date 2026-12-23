@@ -1,7 +1,7 @@
 import { onTestFinished } from 'bun:test';
 import { createImpClient } from '@impz/client';
 import type { TestImpd } from '@impz/testing';
-import { startTestImpd } from '@impz/testing';
+import { createReadyImp, startTestImpd } from '@impz/testing';
 import { z } from 'zod';
 
 interface PreviewImpSeed {
@@ -102,7 +102,7 @@ export function startPreviewImpd(): PreviewImpd {
         .map((call) => formatCall(call.procedure, call.input));
     },
     seedImp: async (options) => {
-      await impd.client.imps.create({
+      await createReadyImp(impd.client, {
         name: options.name,
         image: options.image ?? 'base',
         memoryMib: 2048,
