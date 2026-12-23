@@ -920,11 +920,13 @@ let
         # the command's own answer, past the one for a named imp
         json=$(grep -cF 'io.print(formatJson(info));' "$info" || true)
         flag=$(grep -cxF '    json: jsonArg,' "$info" || true)
+        guard=$(grep -cxF '      if (ctx.values.json === true) {' "$info" || true)
 
         assert_equal "$first" "['version',info.version],"
         assert_equal "$pads" 1
         assert_equal "$json" 1
         assert_equal "$flag" 1
+        assert_equal "$guard" 1
       '';
     }
     {
