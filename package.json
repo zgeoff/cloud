@@ -15,8 +15,8 @@
       "workers/*"
     ],
     "catalog": {
-      "@impz/client": "9.0.0-rc.6",
-      "@impz/testing": "9.0.0-rc.6",
+      "@impz/client": "9.0.0-rc.7",
+      "@impz/testing": "9.0.0-rc.7",
       "graphql": "17.1.0"
     }
   },
