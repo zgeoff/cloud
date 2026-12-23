@@ -863,6 +863,10 @@ test('#answer removes the mirror when the fetch finds the daily repo ID check ov
   expect(ctx.github.requests.slice(sentBefore).map((sent) => sent.path)).toStrictEqual([
     '/repos/example-org/widgets',
   ]);
+
+  expect(ctx.logs).toContain(
+    'git-mirror: removed the mirror, the repo ID is not the one the mirror was made from: github.com/example-org/widgets.git',
+  );
 });
 
 test('#answer leaves the visibility check time alone when the daily repo ID check falls due right after the fetch finds it current', async () => {

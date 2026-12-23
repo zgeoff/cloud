@@ -87,6 +87,10 @@ test('#runUpkeep removes a mirror whose path a different GitHub repo now holds',
   expect(ctx.github.requests.slice(sentBefore).map((sent) => sent.path)).toStrictEqual([
     '/repos/example-org/widgets',
   ]);
+
+  expect(ctx.logs).toContain(
+    'git-mirror: removed the mirror, the repo ID is not the one the mirror was made from: github.com/example-org/widgets.git',
+  );
 });
 
 test('#runUpkeep keeps a mirror whose repo ID is the one it recorded, and checks again a day later', async () => {
