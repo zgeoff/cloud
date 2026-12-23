@@ -18,7 +18,7 @@ function setupTest() {
     // the two remote commands every mode runs, and the one that stops an imp
     list: [
       ...to,
-      "podman exec imp-host sh -c 'impz ls --json --builders 2>/dev/null || impz list --builders'",
+      "podman exec imp-host sh -c 'if impz list --help >/dev/null 2>&1; then impz list --builders; else impz ls --json --builders; fi'",
     ],
     pages: [
       ...to,
@@ -363,6 +363,7 @@ test.each([
   [
     8,
     [
+      ['list', '--help'],
       ['ls', '--json', '--builders'],
       ['stop', 'anvil'],
     ],
@@ -370,7 +371,7 @@ test.each([
   [
     9,
     [
-      ['ls', '--json', '--builders'],
+      ['list', '--help'],
       ['list', '--builders'],
       ['stop', 'anvil'],
     ],
@@ -395,3 +396,22 @@ test.each([
 
   expect(host.readImpzCalls()).toStrictEqual(calls);
 });
+
+test.each([
+  [8, 'impz: unauthorized: set IMP_TOKEN\n'],
+  [
+    9,
+    '{"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN"}}\n',
+  ],
+] as const)(
+  'it prints the refusal of a listing on an impz %i host and stops',
+  async (version, refusal) => {
+    const ctx = setupTest();
+
+    createStubImpzHost(ctx.stubDirectory, { version, listingRefusal: refusal });
+
+    const result = await runBashScript({ ...ctx, args: ['root@geoffcloud'], env: {} });
+
+    expect(result).toStrictEqual({ exitCode: 1, stdout: '', stderr: refusal });
+  },
+);

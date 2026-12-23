@@ -309,7 +309,7 @@ test('it stops when impd cannot create the sandbox, and names it for impz list',
 
   expect(printErr.mock.calls).toStrictEqual([
     [
-      'check-nixie-fetch-sandbox: cannot create sandbox fetch-check-1a2b3c4d: {"error":{"kind":"refused","code":"NOT_FOUND","message":"no image by that name"}}; look for it with impz list\n',
+      'check-nixie-fetch-sandbox: cannot create sandbox fetch-check-1a2b3c4d: {"error":{"kind":"refused","code":"NOT_FOUND","message":"image nixie-fetch-9c4e2a71b0d3 not found","data":{"kind":"image","name":"nixie-fetch-9c4e2a71b0d3"}}}; look for it with impz list\n',
     ],
   ]);
 });

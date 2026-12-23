@@ -50,8 +50,9 @@ host="$1"
 imps_dir=/var/lib/imp/imps
 
 # The host switch runs this against the impz of the old release, which lists with `ls` and prints
-# JSON only with --json. A later impz has `list` alone and always prints JSON.
-records="$(ssh -o BatchMode=yes "$host" "podman exec imp-host sh -c 'impz ls --json --builders 2>/dev/null || impz list --builders'")"
+# JSON only with --json. A later impz has `list` alone and always prints JSON. The help of `list`
+# tells them apart without impd, so a refusal from impd reaches the operator as it is.
+records="$(ssh -o BatchMode=yes "$host" "podman exec imp-host sh -c 'if impz list --help >/dev/null 2>&1; then impz list --builders; else impz ls --json --builders; fi'")"
 # one `<id> <name> <state> <kind>` line per imp, its kind `user` or `builder`
 imps="$(jq -r '.[] | "\(.id) \(.name) \(.state) \(.kind // "user")"' <<< "$records")"
 # one `<id> <snapshot pages> <vm pages>` line per imp folder, each 2M or 4K

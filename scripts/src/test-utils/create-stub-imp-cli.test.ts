@@ -73,7 +73,7 @@ test('it answers a failing call with buildStubImp’s exit code and stderr', asy
     exitCode: 1,
     stdout: Buffer.from(''),
     stderr: Buffer.from(
-      '{"error":{"kind":"refused","code":"NOT_FOUND","message":"imp agent-check-abc1234 not found"}}\n',
+      '{"error":{"kind":"refused","code":"NOT_FOUND","message":"imp agent-check-abc1234 not found","data":{"kind":"imp","name":"agent-check-abc1234"}}}\n',
     ),
     timedOut: false,
   });

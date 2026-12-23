@@ -75,7 +75,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     readRunningManifest: ssh('bash -s -- /run/current-system'),
     readNewManifest: ssh(`bash -s -- '${built}'`),
     listImps: ssh(
-      "podman exec imp-host sh -c 'impz ls --json --builders 2>/dev/null || impz list --builders'",
+      "podman exec imp-host sh -c 'if impz list --help >/dev/null 2>&1; then impz list --builders; else impz ls --json --builders; fi'",
     ),
     readImpPages: ssh(
       String.raw`podman exec imp-host sh -c 'cd /var/lib/imp/imps && for d in *; do s=4K; v=4K; grep -qs "\"hugePages\": \"2M\"" "$d/snapshot/meta.json" && s=2M; grep -qs "\"hugePages\": \"2M\"" "$d/vm.json" && v=2M; echo "$d $s $v"; done'`,

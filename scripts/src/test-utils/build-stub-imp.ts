@@ -144,11 +144,15 @@ function removeImage(state: StubImpState, name: string): StubAnswer {
   const index = state.images.findIndex((image) => image.name === name);
 
   if (index === -1) {
-    return buildRefusal('NOT_FOUND', `image ${name} not found`);
+    return buildNotFound('image', name);
   }
 
-  if (state.imps.some((imp) => imp.image === name)) {
-    return buildRefusal('CONFLICT', `image ${name} is in use`);
+  const reasons = listImageUses(state, name);
+
+  if (reasons.length > 0) {
+    const message = `image ${name} is ${reasons.join(' and ')}`;
+
+    return buildRefusal('CONFLICT', message, { kind: 'image', name });
   }
 
   state.images.splice(index, 1);
@@ -156,13 +160,47 @@ function removeImage(state: StubImpState, name: string): StubAnswer {
   return buildSilentAnswer();
 }
 
+interface StubResource {
+  readonly kind: 'image' | 'imp';
+  readonly name: string;
+}
+
+function buildNotFound(kind: StubResource['kind'], name: string): StubAnswer {
+  return buildRefusal('NOT_FOUND', `${kind} ${name} not found`, { kind, name });
+}
+
 // impz 9.0.0 prints `{}` for a call with nothing to say, and a refused call as one JSON line on
-// stderr with exit 1 (apps/cli/src/cli/build-impz-plugin.ts and print-failure.ts in zgeoff/impz)
-function buildRefusal(code: 'CONFLICT' | 'NOT_FOUND', message: string): StubAnswer {
+// stderr with exit 1, with the data of impd's error
+// (apps/cli/src/cli/build-impz-plugin.ts, build-failure.ts and print-failure.ts in zgeoff/impz)
+function buildRefusal(
+  code: 'CONFLICT' | 'NOT_FOUND',
+  message: string,
+  data: Readonly<StubResource>,
+): StubAnswer {
   return {
     exitCode: 1,
-    stderr: `${JSON.stringify({ error: { kind: 'refused', code, message } })}\n`,
+    stderr: `${JSON.stringify({ error: { kind: 'refused', code, message, data } })}\n`,
   };
+}
+
+// why impd refuses to remove an image, in its words
+// (services/daemon/src/imps/images/image-service.ts in zgeoff/impz)
+function listImageUses(state: StubImpState, name: string): readonly string[] {
+  const users = state.imps.filter((imp) => imp.image === name).length;
+  const aliases = state.images.find((image) => image.name === name)?.aliases ?? [];
+  const reasons: string[] = [];
+
+  if (users > 0) {
+    reasons.push(`used by ${users} imp(s)`);
+  }
+
+  if (aliases.length > 0) {
+    reasons.push(
+      `pointed at by alias ${aliases.join(', ')}; remove ${aliases.length === 1 ? 'it' : 'them'} with image unalias first`,
+    );
+  }
+
+  return reasons;
 }
 
 function buildSilentAnswer(): StubAnswer {
@@ -176,7 +214,7 @@ function pinImage(state: StubImpState, name: string, isPinned: boolean): StubAns
   if (image === undefined) {
     // impd answers a missing name to a pin with the NOT_FOUND a remove gives
     // (packages/daemon/src/imps/images/image-service.ts in zgeoff/impz)
-    return buildRefusal('NOT_FOUND', `image ${name} not found`);
+    return buildNotFound('image', name);
   }
 
   state.images[index] = { ...image, isPinned };
@@ -190,7 +228,7 @@ function aliasImage(state: StubImpState, alias: string, name: string): StubAnswe
   }
 
   if (!state.images.some((image) => image.name === name)) {
-    return buildRefusal('NOT_FOUND', `image ${name} not found`);
+    return buildNotFound('image', name);
   }
 
   // an alias names one image, so it leaves the image that held it
@@ -208,11 +246,11 @@ function aliasImage(state: StubImpState, alias: string, name: string): StubAnswe
 
 function createImp(state: StubImpState, name: string, image: string): StubAnswer {
   if (!state.images.some((record) => record.name === image)) {
-    return buildRefusal('NOT_FOUND', `image ${image} not found`);
+    return buildNotFound('image', image);
   }
 
   if (state.imps.some((imp) => imp.name === name)) {
-    return buildRefusal('CONFLICT', `imp ${name} already exists`);
+    return buildRefusal('CONFLICT', `imp ${name} already exists`, { kind: 'imp', name });
   }
 
   state.imps.push({ name, image });
@@ -224,7 +262,7 @@ function removeImp(state: StubImpState, name: string): StubAnswer {
   const index = state.imps.findIndex((imp) => imp.name === name);
 
   if (index === -1) {
-    return buildRefusal('NOT_FOUND', `imp ${name} not found`);
+    return buildNotFound('imp', name);
   }
 
   state.imps.splice(index, 1);

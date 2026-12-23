@@ -23,7 +23,7 @@ sessions would lose work. See
      dir=/var/lib/tank-cloud/host-secrets/agent-image-build
      install -d -m 0700 "$dir" &&
        test ! -e "$dir/imp-token" &&
-       build_token=$(podman exec imp-host impz tokens create agent-image-build --scope manage) &&
+       build_token=$(podman exec imp-host impz tokens create agent-image-build --scope manage --human) &&
        test -n "$build_token" &&
        (umask 377 && printf "%s\n" "$build_token" > "$dir/imp-token") &&
        echo ok

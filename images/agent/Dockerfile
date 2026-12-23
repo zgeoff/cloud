@@ -2,7 +2,7 @@
 # It holds binaries only: no configuration, no login state and no secret. atc
 # sets those up per session at launch. Build it on the imp host, from a clean
 # checkout of the zgeoff/cloud commit on main that the image records:
-#   impz images build images/agent --name "agent-$(git rev-parse --short HEAD)"
+#   impz image build images/agent --name "agent-$(git rev-parse --short HEAD)"
 # docs/runbooks/agent-image.md covers the build, an update and a rollback.
 #
 # Every pin below is a reviewed change. The image name carries the commit, so

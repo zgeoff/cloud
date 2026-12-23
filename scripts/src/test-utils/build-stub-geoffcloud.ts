@@ -118,16 +118,12 @@ function buildImpAnswer(state: StubState, call: ImpCall): RemoteResult {
   }
 
   if (!state.sandboxes.has(call.name)) {
-    // impz 9.0.0 keeps its old text for a failed exec, and prints one JSON line for any other refusal
-    // (apps/cli/src/cli/print-failure.ts in zgeoff/impz)
-    const message = `no imp named ${call.name}`;
-
-    const stderr =
-      call.verb === 'exec'
-        ? `impz: ${message}\n`
-        : `${JSON.stringify({ error: { kind: 'refused', code: 'NOT_FOUND', message } })}\n`;
-
-    return { exitCode: 1, stdout: '', stderr };
+    // impz 9.0.0 keeps its old text and exit 255 for a failed exec, and prints one JSON line with
+    // exit 1 for any other refusal (apps/cli/src/exec/advance-exec.ts and cli/print-failure.ts in
+    // zgeoff/impz)
+    return call.verb === 'exec'
+      ? { exitCode: 255, stdout: '', stderr: `impz: NOT_FOUND: imp ${call.name} not found\n` }
+      : { exitCode: 1, stdout: '', stderr: buildNotFoundLine('imp', call.name) };
   }
 
   if (call.verb === 'remove') {
@@ -146,7 +142,11 @@ function buildImpAnswer(state: StubState, call: ImpCall): RemoteResult {
 }
 
 function buildCreateAnswer(state: StubState, call: ImpCall): RemoteResult {
-  if (!/ --image nixie-fetch-[\da-f]{12} --policy public --memory 192$/u.test(call.command)) {
+  const image = / --image (?<image>nixie-fetch-[\da-f]{12}) --policy public --memory 192$/u.exec(
+    call.command,
+  )?.groups?.['image'];
+
+  if (image === undefined) {
     return { exitCode: 97, stdout: '', stderr: `unexpected: ${call.command}` };
   }
 
@@ -154,7 +154,7 @@ function buildCreateAnswer(state: StubState, call: ImpCall): RemoteResult {
     return {
       exitCode: state.scenario.createExitCode,
       stdout: '',
-      stderr: `${JSON.stringify({ error: { kind: 'refused', code: 'NOT_FOUND', message: 'no image by that name' } })}\n`,
+      stderr: buildNotFoundLine('image', image),
     };
   }
 
@@ -165,4 +165,13 @@ function buildCreateAnswer(state: StubState, call: ImpCall): RemoteResult {
     stdout: `${JSON.stringify({ name: call.name, state: 'running' })}\n`,
     stderr: '',
   };
+}
+
+// impd's NOT_FOUND names what is missing in its data too
+// (services/daemon/src/platform/errors/build-not-found-error.ts in zgeoff/impz)
+function buildNotFoundLine(kind: 'image' | 'imp', name: string): string {
+  const message = `${kind} ${name} not found`;
+  const error = { kind: 'refused', code: 'NOT_FOUND', message, data: { kind, name } };
+
+  return `${JSON.stringify({ error })}\n`;
 }

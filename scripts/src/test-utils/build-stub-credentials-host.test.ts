@@ -154,14 +154,13 @@ test('it adds glm from the line on stdin and prints it with droppedGrants, as im
 
   expect(host.secretValues).toStrictEqual({ glm: 'zai_fixture_key' });
 
-  expect(JSON.parse(result.stdout.toString())).toStrictEqual({
-    name: 'glm',
-    kind: 'static',
-    rules: [{ host: 'api.z.ai', header: 'authorization', scheme: 'bearer' }],
-    env: [],
-    imps: [],
-    createdAt: '2026-10-07T12:00:00.000Z',
-    droppedGrants: 0,
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: Buffer.from(
+      '{"name":"glm","kind":"static","rules":[{"host":"api.z.ai","header":"authorization","scheme":"bearer"}],"env":[],"imps":[],"createdAt":"2026-10-07T12:00:00.000Z","droppedGrants":0}\n',
+    ),
+    stderr: Buffer.from(''),
+    timedOut: false,
   });
 });
 
@@ -238,14 +237,47 @@ test('it fails the mint as impd does, writing no file, when a secret atc-cloud m
     { stdin: script },
   );
 
-  expect(result.exitCode).toBe(1);
-
-  expect(result.stderr.toString()).toBe(
-    '{"error":{"kind":"refused","code":"NOT_FOUND","message":"secret claude-setup-token not found"}}\n',
-  );
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: Buffer.from(''),
+    stderr: Buffer.from('impz: NOT_FOUND: secret claude-setup-token not found\n'),
+    timedOut: false,
+  });
 
   expect(scenario.files).toStrictEqual({});
   expect(scenario.tokens).toStrictEqual([]);
+});
+
+test('it answers whoami for the saved token with the whole identity on one line', async () => {
+  const script = await readHostScript('check-atc-imp-token.sh');
+
+  const scenario = buildMockCredentialsHostScenario({
+    files: { 'imp-token': { content: 'imp_fixture_saved\n', mode: '400' } },
+  });
+
+  const stub = buildStubRunner(buildStubCredentialsHost(scenario).answer);
+
+  const result = await stub.run(
+    [
+      'ssh',
+      '-o',
+      'BatchMode=yes',
+      '-o',
+      'ConnectTimeout=15',
+      'root@geoffcloud',
+      "'bash' '-s' '--' '/var/lib/atc-daemon-secrets' '7070' 'podman' 'exec' '-e' 'IMP_TOKEN' '-e' 'IMP_URL' 'imp-host' 'impz'",
+    ],
+    { stdin: script },
+  );
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: Buffer.from(
+      '{"kind":"token","name":"atc-cloud","scope":"manage","imps":["harness-*"],"grantable":["glm","claude-setup-token","github-imp-agents","linear-imp-agents","op-connect","pepys-telemetry","gh-read","gh-build","codex-chatgpt"],"imageRefPrefix":null,"grants":[{"scope":"manage","on":{"names":["harness-*"]}}]}\n',
+    ),
+    stderr: Buffer.from(''),
+    timedOut: false,
+  });
 });
 
 test('it fails podman exec as podman does when imp-host is stopped', async () => {
@@ -263,11 +295,14 @@ test('it fails podman exec as podman does when imp-host is stopped', async () =>
     "'podman' 'exec' 'imp-host' 'impz' 'info'",
   ]);
 
-  expect(result.exitCode).toBe(125);
-
-  expect(result.stderr.toString()).toBe(
-    'Error: no container with name or ID "imp-host" found: no such container\n',
-  );
+  expect(result).toStrictEqual({
+    exitCode: 125,
+    stdout: Buffer.from(''),
+    stderr: Buffer.from(
+      'Error: no container with name or ID "imp-host" found: no such container\n',
+    ),
+    timedOut: false,
+  });
 });
 
 test('it stats the secrets directory and its files as stat -c prints them, and fails for a gone one', async () => {

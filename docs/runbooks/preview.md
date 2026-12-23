@@ -50,7 +50,8 @@ after you close its pull request. See the
      install -d -m 0700 "$dir"
      test ! -e "$dir/imp-token"
      umask 077
-     token=$(podman exec imp-host impz tokens create preview --scope manage --imps "pv-*" --grantable gh,preview-model-counted)
+     # --human prints the token alone
+     token=$(podman exec imp-host impz tokens create preview --scope manage --imps "pv-*" --grantable gh,preview-model-counted --human)
      test -n "$token"
      printf "%s\n" "$token" > "$dir/imp-token.new"
      mv "$dir/imp-token.new" "$dir/imp-token"'

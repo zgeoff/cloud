@@ -158,7 +158,7 @@ function createSecret(state: HostState, stdin: string) {
   state.scenario.secrets.push(secret);
 
   // imp 1.0.0 prints the added secret with droppedGrants (SecretAddedSchema)
-  return { stdout: `${JSON.stringify({ ...secret, droppedGrants: 0 }, null, 2)}\n` };
+  return { stdout: `${JSON.stringify({ ...secret, droppedGrants: 0 })}\n` };
 }
 
 // imp's module runs imp-host with --rm, so a stopped imp-host leaves no container; podman's
@@ -168,7 +168,7 @@ const stoppedError = 'Error: no container with name or ID "imp-host" found: no s
 function buildReadAnswer(state: HostState, [step, value]: readonly [string, unknown]): StubAnswer {
   return state.scenario.stoppedAt === step
     ? { exitCode: 125, stderr: stoppedError }
-    : { stdout: `${JSON.stringify(value, null, 2)}\n` };
+    : { stdout: `${JSON.stringify(value)}\n` };
 }
 
 const hostScripts = {
@@ -294,15 +294,10 @@ function createImpToken(state: HostState) {
   );
 
   // impd's tokens.create fails with NOT_FOUND for a grantable name no secret has
-  // (packages/daemon/src/auth/token-store.ts), and the CLI prints it as one JSON line, exit 1
-  // (apps/cli/src/cli/print-failure.ts in zgeoff/impz)
+  // (services/daemon/src/identity/auth/token-store.ts), and the mint runs with --human, so the CLI
+  // prints it as a line of text, exit 1 (apps/cli/src/cli/print-failure.ts in zgeoff/impz)
   if (missing !== undefined) {
-    const message = `secret ${missing} not found`;
-
-    return {
-      exitCode: 1,
-      stderr: `${JSON.stringify({ error: { kind: 'refused', code: 'NOT_FOUND', message } })}\n`,
-    };
+    return { exitCode: 1, stderr: `impz: NOT_FOUND: secret ${missing} not found\n` };
   }
 
   // impd keeps the order of the --grantable list (packages/daemon/src/identity/auth/token-store.ts)
@@ -353,13 +348,25 @@ function installGitHubApp(state: HostState, rest: string): StubAnswer {
   return { stdout: `${saved}ok: atc-github-token published a new token\n` };
 }
 
+// what impz prints for `tokens whoami` with the token the mint script makes: the identity impd
+// answers, with the grant its scope and imps make
+// (services/daemon/src/surface/create-token-routes.ts in zgeoff/impz)
+const mintedIdentity = {
+  kind: 'token',
+  name: 'atc-cloud',
+  scope: 'manage',
+  imps: ['harness-*'],
+  grantable: mintGrantable,
+  imageRefPrefix: null,
+  grants: [{ scope: 'manage', on: { names: ['harness-*'] } }],
+};
+
 function checkTokenFile(state: HostState): StubAnswer {
   if (state.scenario.files['imp-token'] === undefined) {
     return { exitCode: 120 };
   }
 
-  // what imp's CLI prints for `tokens whoami` (apps/cli/src/commands/tokens-command.ts)
-  return state.scenario.tokenCheck ?? { stdout: '{"kind":"token","name":"atc-cloud"}\n' };
+  return state.scenario.tokenCheck ?? { stdout: `${JSON.stringify(mintedIdentity)}\n` };
 }
 
 function buildStatAnswer(state: HostState): StubAnswer {

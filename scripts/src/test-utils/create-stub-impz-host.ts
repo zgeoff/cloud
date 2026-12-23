@@ -10,6 +10,9 @@ export interface StubImpzHostOptions {
   readonly info?: string;
   readonly imps?: string;
 
+  // What impz prints on stderr when impd refuses the listing, with exit 1 in place of the imps.
+  readonly listingRefusal?: string;
+
   // What the read of each imp's page size prints.
   readonly pages?: string;
 }
@@ -64,25 +67,33 @@ function buildImpzScript(options: Readonly<StubImpzHostOptions>): string {
   const info = toShellArg(`${options.info ?? '{}'}\n`);
   const imps = toShellArg(`${options.imps ?? '[]'}\n`);
 
+  const listing =
+    options.listingRefusal === undefined
+      ? `printf '%s' ${imps}`
+      : `printf '%s' ${toShellArg(options.listingRefusal)} >&2; exit 1`;
+
   // impz 8 prints JSON only with --json, and has ls where impz 9 has list. impz 9.0.0 refuses
   // --json and ls as usage errors, exit 2, in one JSON line on stderr
-  // (apps/cli/src/cli/print-failure.ts in zgeoff/impz)
-  const refusal = toShellArg('{"error":{"kind":"usage","message":"unknown command or option"}}\n');
+  // (apps/cli/src/main.ts and cli/print-failure.ts in zgeoff/impz)
+  const jsonRefusal = buildUsageRefusal('unknown flag --json for info (see --help)');
+  const lsRefusal = buildUsageRefusal('unknown command ls (see impz --help)');
 
   const answers =
     options.version === 8
       ? [
           `  "info --json") printf '%s' ${info} ;;`,
           '  "info") echo "version     8.0.0" ;;',
-          `  "ls --json --builders") printf '%s' ${imps} ;;`,
+          `  "ls --json --builders") ${listing} ;;`,
           '  "ls --builders") echo "NAME  STATE" ;;',
-          '  "list --builders") echo "impz: unknown command list" >&2; exit 2 ;;',
+          '  "list --builders" | "list --help") echo "impz: unknown command list (see impz --help)" >&2; exit 2 ;;',
           '  "stop "*) ;;',
         ]
       : [
-          `  "info --json" | "ls --json --builders") printf '%s' ${refusal} >&2; exit 2 ;;`,
+          `  "info --json") printf '%s' ${jsonRefusal} >&2; exit 2 ;;`,
+          `  "ls --json --builders" | "ls --builders") printf '%s' ${lsRefusal} >&2; exit 2 ;;`,
           `  "info") printf '%s' ${info} ;;`,
-          `  "list --builders") printf '%s' ${imps} ;;`,
+          `  "list --builders") ${listing} ;;`,
+          '  "list --help") echo "List imps" ;;',
           `  "stop "*) echo '{"state":"stopped"}' ;;`,
         ];
 
@@ -94,4 +105,8 @@ function buildImpzScript(options: Readonly<StubImpzHostOptions>): string {
     'esac',
     '',
   ].join('\n');
+}
+
+function buildUsageRefusal(message: string): string {
+  return toShellArg(`${JSON.stringify({ error: { kind: 'usage', message } })}\n`);
 }
