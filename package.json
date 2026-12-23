@@ -132,7 +132,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@faker-js/faker": "10.6.0",
-    "@heynixie/contract": "0.180.1",
+    "@heynixie/contract": "0.182.1",
     "@impz/client": "catalog:",
     "@impz/testing": "catalog:",
     "@mswjs/interceptors": "0.45.15",
