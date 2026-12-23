@@ -197,8 +197,9 @@ says, so `boxxy item watch --awaiting`, `item send` and `item edit` all work wit
 
 ## Sign in from Claude Code
 
-Sign in once the image that serves the door runs, and again after the volume is lost. Between the
-merge that sets `boxxy.publicDoor` and the apply of the pull request that pins the new image,
+Sign in once the image that serves the door runs, and again after the volume is lost. Expect a
+server older than the CLI version in these steps to refuse the commands. Between the merge that sets
+`boxxy.publicDoor` and the apply of the pull request that pins the new image,
 `https://boxxy.geoff.cloud/mcp` answers 502. Only the install's owner token can run `boxxy auth`: a
 token the door issued gets `door_token_refused`.
 
