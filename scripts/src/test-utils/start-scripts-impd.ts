@@ -10,6 +10,16 @@ export interface ScriptsImpd {
   readonly token: string;
   readonly fail: TestImpd['fail'];
 
+  // a client with the impd's root token, for state a test starts with: `calls` leaves its calls out
+  readonly client: TestImpd['client'];
+
+  // the stub stays for the file's later tests, because the impd has no way to remove one
+  readonly stubImage: TestImpd['stubImage'];
+
+  // every request the test sent the impd, with any token or none, in order. Read this to prove that
+  // nothing was sent: the impd refuses a request with another token, and `calls` leaves it out
+  readonly requests: TestImpd['requests'];
+
   // each procedure the test called with the right token, in order, as `<router>/<procedure>` or
   // `images/add <name> <ref>`
   readonly calls: readonly string[];
@@ -57,6 +67,7 @@ export function startScriptsImpd(): ScriptsImpd {
   const impd = sharedImpd.impd;
   const token = sharedImpd.token;
   const first = impd.calls.length;
+  const firstRequest = impd.requests.length;
 
   onTestFinished(async () => {
     impd.clearFaults();
@@ -70,6 +81,11 @@ export function startScriptsImpd(): ScriptsImpd {
     url: impd.url,
     token,
     fail: (...args) => impd.fail(...args),
+    client: impd.client,
+    stubImage: (ref, image) => impd.stubImage(ref, image),
+    get requests() {
+      return impd.requests.slice(firstRequest);
+    },
     get calls() {
       return impd.calls
         .filter((call, index) => index >= first && call.authorization === `Bearer ${token}`)

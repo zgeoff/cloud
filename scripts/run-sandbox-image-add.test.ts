@@ -2,9 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { createImpClient } from '@impz/client';
 import { runSandboxImageAdd } from './run-sandbox-image-add.ts';
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
-import { network } from './src/test-utils/network.ts';
 import { startScriptsImpd } from './src/test-utils/start-scripts-impd.ts';
-import { startStubImpdImages } from './src/test-utils/start-stub-impd-images.ts';
 
 function setupTest() {
   const printOut = mock<(text: string) => void>();
@@ -16,22 +14,23 @@ function setupTest() {
 test('it adds each manifest image that impd lacks, skips one it holds, and never prints the token', async () => {
   const ctx = setupTest();
 
-  const impd = startStubImpdImages({
-    url: 'https://impd.test',
-    token: 'nixie-impd-token-for-tests',
-    images: [
-      {
-        name: 'nixie-fetch-77aa88bb99cc',
-        ref: 'ghcr.io/zgeoff/nixie-fetch@sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa',
-        digest: 'sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa',
-      },
-    ],
+  ctx.impd.stubImage(
+    'ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff',
+    { digest: 'sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff' },
+  );
+
+  ctx.impd.stubImage(
+    'ghcr.io/zgeoff/nixie-fetch@sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa',
+    { digest: 'sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa' },
+  );
+
+  await ctx.impd.client.images.add({
+    name: 'nixie-fetch-77aa88bb99cc',
+    ref: 'ghcr.io/zgeoff/nixie-fetch@sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa',
   });
 
-  network.use(...impd.handlers);
-
   const runner = buildStubRunner(
-    (call) => (call.argv[0] === 'sops' ? { stdout: 'nixie-impd-token-for-tests' } : undefined),
+    (call) => (call.argv[0] === 'sops' ? { stdout: ctx.impd.token } : undefined),
     (call) =>
       call.argv.join(' ') === 'nixie sandbox-manifest'
         ? {
@@ -55,11 +54,11 @@ test('it adds each manifest image that impd lacks, skips one it holds, and never
   const printed: (readonly [string, number])[] = [];
 
   const exitCode = await runSandboxImageAdd({
-    env: { IMPD_URL: 'https://impd.test', NIXIE_SECRETS_FILE: '/etc/nixie/secrets/secrets.yaml' },
+    env: { IMPD_URL: ctx.impd.url, NIXIE_SECRETS_FILE: '/etc/nixie/secrets/secrets.yaml' },
     run: runner.run,
     createImpClient: connect,
     printOut: (text) => {
-      printed.push([text, impd.calls.length]);
+      printed.push([text, ctx.impd.calls.length]);
     },
     printErr: ctx.printErr,
   });
@@ -67,13 +66,13 @@ test('it adds each manifest image that impd lacks, skips one it holds, and never
   expect(exitCode).toBe(0);
 
   expect(connect).toHaveBeenCalledExactlyOnceWith({
-    url: 'https://impd.test',
-    token: 'nixie-impd-token-for-tests',
+    url: ctx.impd.url,
+    token: ctx.impd.token,
   });
 
-  expect(impd.calls).toStrictEqual([
-    'images.list',
-    'images.add nixie-conversation-5c0ffee0aa11 ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff',
+  expect(ctx.impd.calls).toStrictEqual([
+    'images/list',
+    'images/add nixie-conversation-5c0ffee0aa11 ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff',
   ]);
 
   expect(runner.calls.map((call) => call.argv)).toStrictEqual([
@@ -182,7 +181,7 @@ test('it exits 1 with no add when impd holds a manifest name at another digest',
   });
 
   expect(exitCode).toBe(1);
-  expect(ctx.impd.calls).toStrictEqual(['images/list']);
+  expect(ctx.impd.requests.map((request) => request.path)).toStrictEqual(['/rpc/images/list']);
 
   expect(ctx.printErr.mock.calls).toStrictEqual([
     [
@@ -210,7 +209,7 @@ test('it exits 1 with no impd call when sops cannot read the token', async () =>
   });
 
   expect(exitCode).toBe(1);
-  expect(ctx.impd.calls).toStrictEqual([]);
+  expect(ctx.impd.requests).toStrictEqual([]);
 
   expect(ctx.printErr.mock.calls).toStrictEqual([
     [
@@ -258,7 +257,7 @@ test('it exits 1 with no add when impd refuses to list its images', async () => 
   });
 
   expect(exitCode).toBe(1);
-  expect(ctx.impd.calls).toStrictEqual(['images/list']);
+  expect(ctx.impd.requests.map((request) => request.path)).toStrictEqual(['/rpc/images/list']);
 
   expect(ctx.printErr.mock.calls).toStrictEqual([
     ['run-sandbox-image-add: impd did not list its images: Internal server error\n'],
@@ -285,7 +284,7 @@ test('it exits 1 with no impd call when nixie cannot print its sandbox manifest'
   });
 
   expect(exitCode).toBe(1);
-  expect(ctx.impd.calls).toStrictEqual([]);
+  expect(ctx.impd.requests).toStrictEqual([]);
 
   expect(ctx.printErr.mock.calls).toStrictEqual([
     [
@@ -321,7 +320,7 @@ test("it exits 1 with no impd call when the manifest holds a ref outside nixie's
   });
 
   expect(exitCode).toBe(1);
-  expect(ctx.impd.calls).toStrictEqual([]);
+  expect(ctx.impd.requests).toStrictEqual([]);
 
   expect(ctx.printErr.mock.calls).toStrictEqual([
     [
