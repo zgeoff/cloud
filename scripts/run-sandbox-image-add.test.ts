@@ -29,6 +29,8 @@ test('it adds each manifest image that impd lacks, skips one it holds, and never
     ref: 'ghcr.io/zgeoff/nixie-fetch@sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa',
   });
 
+  const seededRequests = ctx.impd.requests.length;
+
   const runner = buildStubRunner(
     (call) => (call.argv[0] === 'sops' ? { stdout: ctx.impd.token } : undefined),
     (call) =>
@@ -73,6 +75,28 @@ test('it adds each manifest image that impd lacks, skips one it holds, and never
   expect(ctx.impd.calls).toStrictEqual([
     'images/list',
     'images/add nixie-conversation-5c0ffee0aa11 ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff',
+  ]);
+
+  // every add, whatever its token: the calls above leave out one the impd refused
+  const adds = ctx.impd.requests
+    .slice(seededRequests)
+    .filter((request) => request.path === '/rpc/images/add')
+    .map((request) => {
+      const body: unknown = JSON.parse(request.body);
+
+      return { authorization: request.authorization, body };
+    });
+
+  expect(adds).toStrictEqual([
+    {
+      authorization: `Bearer ${ctx.impd.token}`,
+      body: {
+        json: {
+          name: 'nixie-conversation-5c0ffee0aa11',
+          ref: 'ghcr.io/zgeoff/nixie-conversation@sha256:5c0ffee0aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff',
+        },
+      },
+    },
   ]);
 
   expect(runner.calls.map((call) => call.argv)).toStrictEqual([
@@ -257,7 +281,10 @@ test('it exits 1 with no add when impd refuses to list its images', async () => 
   });
 
   expect(exitCode).toBe(1);
-  expect(ctx.impd.requests.map((request) => request.path)).toStrictEqual(['/rpc/images/list']);
+
+  expect(ctx.impd.requests.map((request) => [request.path, request.authorization])).toStrictEqual([
+    ['/rpc/images/list', `Bearer ${ctx.impd.token}`],
+  ]);
 
   expect(ctx.printErr.mock.calls).toStrictEqual([
     ['run-sandbox-image-add: impd did not list its images: Internal server error\n'],

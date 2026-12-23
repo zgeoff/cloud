@@ -49,25 +49,53 @@ test.each(['first', 'second'])(
   },
 );
 
-test('#startScriptsImpd lists each request a test sends, with a refused token or none', async () => {
+test('#startScriptsImpd lists a request with a refused token, and leaves it out of the calls', async () => {
   const ctx = setupTest();
   const refused = createImpClient({ url: ctx.impd.url, token: 'another-token' });
 
-  await expect(refused.images.list()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
-
-  await fetch(`${ctx.impd.url}/health`);
+  const [listed] = await Promise.allSettled([refused.images.list()]);
 
   expect({
+    status: listed.status,
     calls: ctx.impd.calls,
     requests: ctx.impd.requests.map((request) => [request.path, request.authorization]),
   }).toStrictEqual({
+    status: 'rejected',
     calls: [],
-    requests: [
-      ['/rpc/images/list', 'Bearer another-token'],
-      ['/health', null],
-    ],
+    requests: [['/rpc/images/list', 'Bearer another-token']],
   });
 });
+
+test('#startScriptsImpd lists a request with no token', async () => {
+  const ctx = setupTest();
+
+  await fetch(`${ctx.impd.url}/health`);
+
+  expect(ctx.impd.requests.map((request) => [request.path, request.authorization])).toStrictEqual([
+    ['/health', null],
+  ]);
+});
+
+test.each(['first', 'second'])(
+  '#startScriptsImpd starts the %s of two tests with no image the other added',
+  async () => {
+    const ctx = setupTest();
+
+    ctx.impd.stubImage(
+      'ghcr.io/zgeoff/nixie-fetch@sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa',
+      { digest: 'sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa' },
+    );
+
+    const before = await ctx.client.images.list();
+
+    await ctx.client.images.add({
+      name: 'nixie-fetch',
+      ref: 'ghcr.io/zgeoff/nixie-fetch@sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa',
+    });
+
+    expect(before).toStrictEqual([]);
+  },
+);
 
 test('#startScriptsImpd adds an image from a stubbed reference, outside the calls it lists', async () => {
   const ctx = setupTest();
@@ -84,15 +112,11 @@ test('#startScriptsImpd adds an image from a stubbed reference, outside the call
 
   const held = await ctx.client.images.list();
 
-  // the first add on an impd also holds the builder image that pulls it
   expect({
-    images: held.map((image) => `${image.name} ${image.digest}`),
+    digest: held.find((image) => image.name === 'nixie-fetch')?.digest,
     calls: ctx.impd.calls,
   }).toStrictEqual({
-    images: [
-      expect.toStartWith('imp-builder sha256:'),
-      'nixie-fetch sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa',
-    ],
+    digest: 'sha256:77aa88bb99cc00dd11ee22ff33004455667788990011223344556677889900aa',
     calls: ['images/list'],
   });
 });

@@ -68,9 +68,19 @@ export function startScriptsImpd(): ScriptsImpd {
   const token = sharedImpd.token;
   const first = impd.calls.length;
   const firstRequest = impd.requests.length;
+  let hasSeeded = false;
 
   onTestFinished(async () => {
     impd.clearFaults();
+
+    // a test that adds no image skips the list, so a test that never drives images can't fail on it
+    const hasAdded = impd.requests
+      .slice(firstRequest)
+      .some((request) => request.path === '/rpc/images/add');
+
+    if (!hasSeeded && !hasAdded) {
+      return;
+    }
 
     for (const image of await impd.client.images.list()) {
       await impd.client.images.delete({ name: image.name });
@@ -91,7 +101,11 @@ export function startScriptsImpd(): ScriptsImpd {
         .filter((call, index) => index >= first && call.authorization === `Bearer ${token}`)
         .map((call) => formatCall(call.procedure, call.input));
     },
-    seedImage: (name) => impd.seedImage(name),
+    seedImage: (name) => {
+      hasSeeded = true;
+
+      return impd.seedImage(name);
+    },
   };
 }
 
