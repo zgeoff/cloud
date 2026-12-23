@@ -3,25 +3,9 @@
   "compilerOptions": {
     "types": ["bun", "@zgeoff/bun-test-extended"]
   },
-  "include": [
-    "infra/**/*.ts",
-    "packages/**/*.ts",
-    "deploy/**/*.ts",
-    "images/**/*.ts",
-    "*.js",
-    "scripts/**/*.ts",
-    "scripts/e2e/**/*.ts",
-    "nixos/**/*.ts",
-    "rig.config.ts",
-    "ci-config.test.ts",
-    "agent-image-curl-retry.test.ts"
-  ],
-  // the pepys deployment and the boxxy server install each install and type-check on their own
-  "exclude": [
-    "node_modules",
-    "bower_components",
-    "jspm_packages",
-    "deploy/pepys/**",
-    "deploy/boxxy/**"
-  ]
+  // a wildcard skips a dot-named folder
+  "include": ["**/*", ".claude/hooks/*.ts"],
+  // the SDK is generated and fails the strict options; the pepys deployment and the boxxy server
+  // install each install and type-check on their own
+  "exclude": ["**/dist", "tmp", "sdk/onidel", "deploy/pepys/*.ts", "deploy/boxxy"]
 }
