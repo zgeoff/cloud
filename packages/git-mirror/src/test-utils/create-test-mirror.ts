@@ -53,7 +53,6 @@ export async function createTestMirror(limits: Partial<Limits> = {}): Promise<Te
   const origins: FixtureOrigin[] = [];
 
   onTestFinished(async () => {
-    await server.stop();
     await Promise.all(origins.map((origin) => origin.remove()));
 
     // a test may lock a folder, which has to open again before the root can go
