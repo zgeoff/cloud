@@ -163,7 +163,9 @@ Summary: Restored 2 files/dirs (SIZE) in T\n`,
 
   const clients = await ctx.runGateway('auth', 'client', 'list');
 
-  expect(clients.stdout).toBe(
-    `${clientID}  fixture-client  https://client.fixture.invalid/callback\n`,
-  );
+  expect(clients).toStrictEqual({
+    exitCode: 0,
+    stdout: `${clientID}  fixture-client  https://client.fixture.invalid/callback\n`,
+    stderr: '',
+  });
 });
