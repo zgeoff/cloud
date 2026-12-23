@@ -148,7 +148,7 @@
     "@zgeoff/oxlint-config": "0.16.17",
     "@zgeoff/rig": "0.3.21",
     "@zgeoff/std": "0.8.4",
-    "@zgeoff/testing": "0.5.11",
+    "@zgeoff/testing": "0.5.13",
     "knip": "6.53.0",
     "lefthook": "2.3.2",
     "msw": "3.0.10",
