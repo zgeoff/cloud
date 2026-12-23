@@ -3,10 +3,11 @@
 The `Main` workflow switches the host to the revision it applies, then applies Pulumi, so a change
 that touches both, an imp upgrade included, ships as one pull request with no step from you. When
 the change alters the disk layout, how the host boots or who can reach it, the workflow holds, and
-you switch the host by hand. Switch by hand from a clean checkout of `main`. Neither switch warns
-when the cluster runs an atc gateway or a nixie that the new host can't talk to, or when the
-activation stops or restarts k3s. Expect downtime until the cluster catches up. See
-[how host switches work](../architecture/deployment/host-switches.md).
+you switch the host by hand. The workflow also holds an imp upgrade while the host fails a health
+check. Fix the host, and the workflow switches it on the next push. Switch by hand from a clean
+checkout of `main`. Neither switch warns when the cluster runs an atc gateway or a nixie that the
+new host can't talk to, or when the activation stops or restarts k3s. Expect downtime until the
+cluster catches up. See [how host switches work](../architecture/deployment/host-switches.md).
 
 ## Switch a held change
 
@@ -87,13 +88,14 @@ the system the host already runs, so `deployed/host` and the host's record stay 
 3. The reboot ends every process on the host. Check that `/nix/var/nix/profiles/system` and
    `/run/current-system` name the same path, then run `bun run ops:host -- 'systemctl reboot'`. Open
    the Onidel console if SSH doesn't return.
-4. Run the switch's three checks until each passes. The switch rolls back from a short pool only
-   when all three passed before it, so stop here if one keeps failing.
+4. Run the switch's four checks until each passes. The switch rolls back from a short pool only when
+   all four passed before it, so stop here if one keeps failing.
 
    ```bash
    bash scripts/check-nixie-ready.sh root@geoffcloud &&
      bash scripts/check-impd-artifacts.sh root@geoffcloud &&
-     bash scripts/check-hugetlb-pool.sh root@geoffcloud
+     bash scripts/check-hugetlb-pool.sh root@geoffcloud &&
+     bash scripts/check-imp-start.sh root@geoffcloud
    ```
 
 5. Count the free blocks of 2 MiB:

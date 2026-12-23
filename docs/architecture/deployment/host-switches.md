@@ -72,11 +72,12 @@ Before the activation and again after it, the command runs the same health check
 
 - nixie's `/health/ready` reports every listed part and dependency ready;
 - impd reports zero missing or unreadable boot and restore artifacts;
-- when the system configures a huge page pool, the kernel reserved at least that many pages.
+- when the system configures a huge page pool, the kernel reserved at least that many pages;
+- impd starts a throwaway imp, runs a command in it and removes it.
 
-A ready service can still have an unusable artifact or too few pages for a guest to boot, so all
-three must pass. The command also prints the failed systemd units, without failing the switch on
-them.
+A ready service can still have an unusable artifact, too few pages for a guest to boot or an impd
+that starts no guest, so all four must pass. The command also prints the failed systemd units,
+without failing the switch on them.
 
 When the activation fails, or the checks after it fail, and the checks passed before the switch, the
 command rolls the host back. It first puts back
@@ -118,7 +119,7 @@ flowchart TD
     Push["Checked push to main"] --> Decide{"Host input changed since deployed/host?"}
     Decide -->|No| Skip["Skip the switch"]
     Decide -->|Yes| Build["Build and copy"]
-    Build --> Hold{"Boot, access or disk change?"}
+    Build --> Hold{"Boot, access or disk change, or impd upgrade on a failing host?"}
     Hold -->|Yes| Held["Hold, alert, skip the apply"]
     Hold -->|No| Lock["Activate under the host lock"]
     Lock --> Checks{"Checks pass?"}
@@ -162,9 +163,11 @@ holds when:
   installer, mount table or mount units, any of which can stop the host booting;
 - the new system changes the sshd configuration, the Tailscale settings or the nftables rules, any
   of which can cut off access to the host. The switch compares a hash of each such file and unit on
-  both systems, with `scripts/host/read-system-manifest.sh`, and holds when it cannot read one.
+  both systems, with `scripts/host/read-system-manifest.sh`, and holds when it cannot read one;
+- the switch moves the imp pin and the host already fails a health check. Without a rollback, a
+  newer impd's migration would stay.
 
-An imp upgrade goes ahead, because the switch copies impd's database first and
+An imp upgrade on a healthy host goes ahead, because the switch copies impd's database first and
 [a rollback](#the-checks-and-the-rollback) can put that copy back.
 
 The switch neither holds nor warns on a release mismatch, a k3s restart or a huge page pool change.

@@ -17,6 +17,11 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   const run = ['docker', 'run', '--rm', '--network', 'host', '-v', 'geoffcloud-nix-store:/nix'];
   const nixie = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health');
   const images = ssh('podman exec imp-host impz info --json');
+  const manifest = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie sandbox-manifest');
+
+  const startImp = ssh(
+    "podman exec imp-host sh -c 'n=switch-check-$(date +%s); impz new $n --image nixie-fetch-0123456789ab --memory 192 --policy none --no-backup > /dev/null && impz exec $n -- true; s=$?; impz rm $n > /dev/null || s=1; exit $s'",
+  );
 
   const pool = ssh(
     String.raw`sysctl -n vm.nr_hugepages; sed -n 's/^vm\.nr_hugepages=//p' /etc/sysctl.d/60-nixos.conf`,
@@ -66,9 +71,11 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     nixie,
     images,
     pool,
+    manifest,
+    startImp,
 
     // the health checks that run before and after the activation
-    checks: [nixie, images, pool],
+    checks: [nixie, images, pool, manifest, startImp],
     access: ssh('true'),
     readCurrent: [...ssh('readlink'), '/run/current-system'],
     listFailedUnits: [...ssh('systemctl'), '--failed', '--no-legend', '--plain'],

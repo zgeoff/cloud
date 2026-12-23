@@ -10,6 +10,9 @@ interface NixosSshAnswers {
   readonly nixie?: readonly RemoteAnswer[];
   readonly images?: readonly RemoteAnswer[];
   readonly pool?: readonly RemoteAnswer[];
+
+  // The start of a throwaway imp; unset: it works.
+  readonly startImp?: readonly RemoteAnswer[];
   readonly access?: RemoteAnswer;
   readonly readCurrent?: RemoteAnswer;
   readonly listFailedUnits?: RemoteAnswer;
@@ -92,6 +95,10 @@ function buildAnswers(
     ...buildCommandAnswers(calls.nixie, given.nixie ?? []),
     ...buildCommandAnswers(calls.images, given.images ?? []),
     ...buildCommandAnswers(calls.pool, given.pool ?? []),
+    ...buildCommandAnswers(calls.manifest, [
+      { stdout: '{"fetch":{"name":"nixie-fetch-0123456789ab"}}\n' },
+    ]),
+    ...buildCommandAnswers(calls.startImp, given.startImp ?? [{}]),
     ...buildCommandAnswers(calls.access, [given.access]),
     ...buildCommandAnswers(calls.readCurrent, [given.readCurrent]),
     ...buildCommandAnswers(calls.listFailedUnits, [given.listFailedUnits]),
