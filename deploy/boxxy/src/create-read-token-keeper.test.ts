@@ -2,16 +2,21 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { generateKeyPairSync } from 'node:crypto';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
-import { HttpResponse, http } from 'msw';
+import { createFakeGitHub } from '@zgeoff/testing/github';
 import invariant from 'tiny-invariant';
 import type { ReadTokenKeeper } from './create-read-token-keeper.ts';
 import { createReadTokenKeeper } from './create-read-token-keeper.ts';
-import { installationTokens } from './test-utils/constants.ts';
+import { failNextMint } from './test-utils/fail-next-mint.ts';
 import { network } from './test-utils/network.ts';
+import { seedReadApp } from './test-utils/seed-read-app.ts';
 import { stubReadApp } from './test-utils/stub-read-app.ts';
 
 function setupTest() {
   const clock = createFakeClock({ startMs: Date.parse('2026-12-16T10:00:00.000Z') });
+  const github = createFakeGitHub({ clock });
+
+  network.use(...github.handlers);
+
   const logs: Readonly<Record<string, string>>[] = [];
   const savedTokens: string[] = [];
 
@@ -40,6 +45,7 @@ function setupTest() {
 
   return {
     clock,
+    github,
     logs,
     savedTokens,
     // the next save throws, and each save after it keeps its token
@@ -52,7 +58,7 @@ function setupTest() {
     app,
     createKeeper: (readApp: typeof app) => createReadTokenKeeper(readApp, dependencies),
 
-    // starts the keeper on the stand-in App, and stops it when the test ends
+    // starts the keeper on the read App, and stops it when the test ends
     startKeeper: async (): Promise<ReadTokenKeeper> => {
       const created = await createReadTokenKeeper(app, dependencies);
 
@@ -65,7 +71,7 @@ function setupTest() {
     // resolves once the stand-in has minted this many tokens
     waitForMints: (count: number) =>
       waitFor(() => {
-        invariant(installationTokens.length === count, `waiting for mint ${count}`);
+        invariant(github.tokens.list().length === count, `waiting for mint ${count}`);
       }),
   };
 }
@@ -73,29 +79,25 @@ function setupTest() {
 test('it mints the read App a token of its installation that reads contents and pull requests only', async () => {
   const ctx = setupTest();
 
+  seedReadApp(ctx.github, { tokens: ['ghs_first'] });
+
   const keeper = await ctx.startKeeper();
 
-  expect({ token: keeper.token, minted: installationTokens }).toStrictEqual({
-    token: 'ghs_stubRead1',
+  expect({ token: keeper.token, minted: ctx.github.tokens.list() }).toStrictEqual({
+    token: 'ghs_first',
     minted: [
       {
-        token: 'ghs_stubRead1',
-        installationID: '91234567',
+        token: 'ghs_first',
+        installationID: 91_234_567,
         permissions: { contents: 'read', pull_requests: 'read', metadata: 'read' },
-        expiresAt: '2026-12-16T11:00:00.000Z',
+        expiresAt: '2026-12-16T11:00:00Z',
       },
     ],
   });
 });
 
-test('it refuses, naming the App, its installation and the status, when GitHub mints no token', async () => {
+test('it refuses, naming the App, its installation and the status, when GitHub knows no such App', async () => {
   const ctx = setupTest();
-
-  network.use(
-    http.post('https://api.github.com/app/installations/:id/access_tokens', () =>
-      HttpResponse.json({ message: 'Bad credentials', status: '401' }, { status: 401 }),
-    ),
-  );
 
   expect(await ctx.createKeeper(ctx.app)).toStrictEqual({
     kind: 'refused',
@@ -133,30 +135,37 @@ test('it refuses, naming the App and its installation, a key that is not RSA', a
 test('it keeps its first token until 15 minutes before it expires', async () => {
   const ctx = setupTest();
 
+  seedReadApp(ctx.github, { tokens: ['ghs_first'] });
+
   const keeper = await ctx.startKeeper();
 
   ctx.clock.advance(45 * 60_000 - 1);
 
-  expect({ token: keeper.token, mints: installationTokens.length }).toStrictEqual({
-    token: 'ghs_stubRead1',
-    mints: 1,
+  // a refresh that has fired leaves no schedule until it ends
+  expect({ token: keeper.token, pending: ctx.clock.countPending() }).toStrictEqual({
+    token: 'ghs_first',
+    pending: 1,
   });
 });
 
 test('it holds a fresh token once 15 minutes of the first remain', async () => {
   const ctx = setupTest();
 
+  seedReadApp(ctx.github, { tokens: ['ghs_first', 'ghs_second'] });
+
   const keeper = await ctx.startKeeper();
 
   ctx.clock.advance(45 * 60_000);
 
-  await ctx.waitForMints(2);
-
-  expect(keeper.token).toBe('ghs_stubRead2');
+  await waitFor(() => {
+    expect(keeper.token).toBe('ghs_second');
+  });
 });
 
 test('it saves its first token and each refreshed token for git', async () => {
   const ctx = setupTest();
+
+  seedReadApp(ctx.github, { tokens: ['ghs_first', 'ghs_second'] });
 
   await ctx.startKeeper();
 
@@ -168,11 +177,13 @@ test('it saves its first token and each refreshed token for git', async () => {
     invariant(ctx.savedTokens.length === 2, 'waiting for the second save');
   });
 
-  expect(ctx.savedTokens).toStrictEqual(['ghs_stubRead1', 'ghs_stubRead2']);
+  expect(ctx.savedTokens).toStrictEqual(['ghs_first', 'ghs_second']);
 });
 
 test('it mints and saves again a minute after a refreshed token fails to save', async () => {
   const ctx = setupTest();
+
+  seedReadApp(ctx.github, { tokens: ['ghs_first', 'ghs_second', 'ghs_third'] });
 
   await ctx.startKeeper();
 
@@ -194,7 +205,7 @@ test('it mints and saves again a minute after a refreshed token fails to save', 
   });
 
   expect({ saved: ctx.savedTokens, logs: ctx.logs }).toStrictEqual({
-    saved: ['ghs_stubRead1', 'ghs_stubRead3'],
+    saved: ['ghs_first', 'ghs_third'],
     logs: [
       {
         level: 'error',
@@ -208,15 +219,11 @@ test('it mints and saves again a minute after a refreshed token fails to save', 
 test('it keeps its token and logs the failure when a refresh fails', async () => {
   const ctx = setupTest();
 
+  seedReadApp(ctx.github, { tokens: ['ghs_first'] });
+
   const keeper = await ctx.startKeeper();
 
-  network.use(
-    http.post(
-      'https://api.github.com/app/installations/:id/access_tokens',
-      () => HttpResponse.json({ message: 'Server Error' }, { status: 500 }),
-      { once: true },
-    ),
-  );
+  failNextMint(ctx.github);
 
   ctx.clock.advance(45 * 60_000);
 
@@ -225,7 +232,7 @@ test('it keeps its token and logs the failure when a refresh fails', async () =>
   });
 
   expect({ token: keeper.token, logs: ctx.logs }).toStrictEqual({
-    token: 'ghs_stubRead1',
+    token: 'ghs_first',
     logs: [
       {
         level: 'error',
@@ -241,15 +248,12 @@ test('it keeps its token and logs the failure when a refresh fails', async () =>
 test('it tries a failed refresh again a minute later', async () => {
   const ctx = setupTest();
 
+  seedReadApp(ctx.github, { tokens: ['ghs_first', 'ghs_second', 'ghs_third'] });
+
   const keeper = await ctx.startKeeper();
 
-  network.use(
-    http.post(
-      'https://api.github.com/app/installations/:id/access_tokens',
-      () => HttpResponse.json({ message: 'Server Error' }, { status: 500 }),
-      { once: true },
-    ),
-  );
+  // GitHub mints the second token, and its answer is lost
+  failNextMint(ctx.github);
 
   ctx.clock.advance(45 * 60_000);
 
@@ -259,21 +263,24 @@ test('it tries a failed refresh again a minute later', async () => {
 
   ctx.clock.advance(60_000);
 
-  await ctx.waitForMints(2);
-
-  expect(keeper.token).toBe('ghs_stubRead2');
+  await waitFor(() => {
+    expect(keeper.token).toBe('ghs_third');
+  });
 });
 
 test('it mints no token once stopped', async () => {
   const ctx = setupTest();
 
+  seedReadApp(ctx.github, { tokens: ['ghs_first'] });
+
   const keeper = await ctx.startKeeper();
 
   await keeper.stop();
 
-  ctx.clock.advance(2 * 3_600_000);
-
-  expect({ pending: ctx.clock.countPending(), mints: installationTokens.length }).toStrictEqual({
+  expect({
+    pending: ctx.clock.countPending(),
+    mints: ctx.github.tokens.list().length,
+  }).toStrictEqual({
     pending: 0,
     mints: 1,
   });
@@ -289,20 +296,17 @@ test('it waits for a refresh in flight when it stops, and saves no token from it
     answered.resolve(undefined);
   });
 
+  seedReadApp(ctx.github, { tokens: ['ghs_first', 'ghs_second'] });
+
   const keeper = await ctx.startKeeper();
 
-  network.use(
-    http.post('https://api.github.com/app/installations/:id/access_tokens', async () => {
-      asked.resolve(undefined);
+  ctx.github.intercept(async (_request, answer) => {
+    asked.resolve(undefined);
 
-      await answered.promise;
+    await answered.promise;
 
-      return HttpResponse.json(
-        { token: 'ghs_stubRead2', expires_at: '2026-12-16T11:45:00.000Z' },
-        { status: 201 },
-      );
-    }),
-  );
+    return answer();
+  });
 
   ctx.clock.advance(45 * 60_000);
 
@@ -324,5 +328,5 @@ test('it waits for a refresh in flight when it stops, and saves no token from it
   await stopping;
 
   expect(whileRefreshing).toBe('pending');
-  expect(ctx.savedTokens).toStrictEqual(['ghs_stubRead1']);
+  expect(ctx.savedTokens).toStrictEqual(['ghs_first']);
 });

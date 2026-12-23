@@ -6,6 +6,7 @@ import { openSQLiteStore } from '@boxxy/server/adapters';
 import { startSpawn } from '@boxxy/spawn-subprocess';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { createFakeGitHub } from '@zgeoff/testing/github';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { buildInstallPaths } from './build-install-paths.ts';
@@ -13,8 +14,8 @@ import { buildServerParts } from './build-server-parts.ts';
 import { createReadTokenKeeper } from './create-read-token-keeper.ts';
 import { parseInstallEnv } from './parse-install-env.ts';
 import { buildMockInstallEnv } from './test-utils/build-mock-install-env.ts';
-import { githubReads, installationTokens } from './test-utils/constants.ts';
 import { network } from './test-utils/network.ts';
+import { seedReadApp } from './test-utils/seed-read-app.ts';
 
 // The pinned paths and atc plug-ins read their GitHub token at each call, and the install relies on
 // that to hand them each refreshed token: these tests fail on a plug-in that copies the token once.
@@ -33,6 +34,11 @@ async function setupTest(options: SetupOptions = {}) {
   invariant(parsed.kind === 'ok', 'the mock environment parses');
 
   const clock = createFakeClock({ startMs: Date.parse('2026-12-16T10:00:00.000Z') });
+  const github = createFakeGitHub({ clock });
+
+  network.use(...github.handlers);
+
+  seedReadApp(github, { tokens: ['ghs_first', 'ghs_second'] });
 
   const created = await createReadTokenKeeper(parsed.config.readApp, {
     fetch,
@@ -41,7 +47,7 @@ async function setupTest(options: SetupOptions = {}) {
     writeToken: async () => {},
   });
 
-  invariant(created.kind === 'started', 'the stand-in App mints a token');
+  invariant(created.kind === 'started', 'the read App mints a token');
   onTestFinished(created.keeper.stop);
 
   const paths = buildInstallPaths(dataFolder);
@@ -71,13 +77,16 @@ async function setupTest(options: SetupOptions = {}) {
 
   return {
     parts,
+    github,
 
     // moves the clock to 15 minutes before the first token expires, and waits for the refresh
     refreshReadToken: async () => {
+      const held = created.keeper.token;
+
       clock.advance(45 * 60_000);
 
       await waitFor(() => {
-        invariant(installationTokens.length === 2, 'waiting for the refresh');
+        invariant(created.keeper.token !== held, 'waiting for the refresh');
       });
     },
 
@@ -126,26 +135,40 @@ async function setupTest(options: SetupOptions = {}) {
 test('it sends the changed-paths function the read token current at each call', async () => {
   const ctx = await setupTest();
 
+  ctx.github.repos.seed({ fullName: 'acme/widgets', private: true, files: { 'README.md': '' } });
+  ctx.github.pulls.seed({ repo: 'acme/widgets', number: 7, files: { 'README.md': 'Widgets' } });
+
   await ctx.runChangedPaths();
   await ctx.refreshReadToken();
   await ctx.runChangedPaths();
 
-  expect(githubReads).toStrictEqual([
-    { path: '/repos/acme/widgets/pulls/7', authorization: 'Bearer ghs_stubRead1' },
-    { path: '/repos/acme/widgets/pulls/7', authorization: 'Bearer ghs_stubRead2' },
+  expect(
+    ctx.github.requests
+      .filter((sent) => sent.method === 'GET')
+      .map((sent) => ({ path: sent.path, authorization: sent.headers['authorization'] })),
+  ).toStrictEqual([
+    { path: '/repos/acme/widgets/pulls/7', authorization: 'Bearer ghs_first' },
+    { path: '/repos/acme/widgets/pulls/7', authorization: 'Bearer ghs_second' },
   ]);
 });
 
 test("it sends the atc plug-in's default-branch read the read token current at each call", async () => {
   const ctx = await setupTest();
 
+  ctx.github.repos.seed({ fullName: 'acme/widgets', private: true });
+  ctx.github.repos.seed({ fullName: 'acme/gadgets', private: true });
+
   await ctx.startAtcSession('acme/widgets');
   await ctx.refreshReadToken();
   await ctx.startAtcSession('acme/gadgets');
 
-  expect(githubReads).toStrictEqual([
-    { path: '/repos/acme/widgets', authorization: 'Bearer ghs_stubRead1' },
-    { path: '/repos/acme/gadgets', authorization: 'Bearer ghs_stubRead2' },
+  expect(
+    ctx.github.requests
+      .filter((sent) => sent.method === 'GET')
+      .map((sent) => ({ path: sent.path, authorization: sent.headers['authorization'] })),
+  ).toStrictEqual([
+    { path: '/repos/acme/widgets', authorization: 'Bearer ghs_first' },
+    { path: '/repos/acme/gadgets', authorization: 'Bearer ghs_second' },
   ]);
 });
 

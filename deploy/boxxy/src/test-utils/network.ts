@@ -1,4 +1,4 @@
 import { createTestNetwork } from '@zgeoff/testing/fetch';
-import { handlers } from './handlers.ts';
 
-export const network = createTestNetwork({ handlers });
+// each test adds the services it calls
+export const network = createTestNetwork({ handlers: [] });

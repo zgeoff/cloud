@@ -1,9 +1,9 @@
 # The server install installs on its own, apart from the repo's workspaces, with the repo's isolated
 # linker and release-age gate. The image copies this folder with its node_modules.
 
-# runs the install's test network, which answers GitHub's API, and keeps its stand-in state per test
+# runs the install's test network, which fails a test on a request that no handler answers
 [test]
-preload = ["./src/test-utils/network.ts", "./src/test-utils/register-test-state.ts"]
+preload = ["./src/test-utils/network.ts"]
 
 [install]
 linker = "isolated"
