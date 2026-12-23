@@ -32,6 +32,7 @@ export default defineChex({
       'scripts/agent-image-check-guest.sh': 'travels into a running agent image on stdin',
 
       'nixos/modules/agent-image-build.sh': hostUnit,
+      'nixos/modules/atc-daemon-database.sh': hostUnit,
       'nixos/modules/atc-git-credential.sh': hostUnit,
       'nixos/modules/atc-github-token.sh': hostUnit,
       'nixos/modules/boxxy-skills.sh': hostUnit,

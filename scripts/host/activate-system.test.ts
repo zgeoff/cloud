@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -321,6 +321,54 @@ test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
     const switches = await readFile(ctx.switches, 'utf8');
 
     expect(switches).toBe(`aaaa ${ctx.running}\nbbbb ${ctx.next}\naaaa ${ctx.running}\n`);
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined).each([
+  { label: 'puts back', exitCode: 0, stderr: '' },
+  {
+    label: 'fails to put back',
+    exitCode: 1,
+    stderr: "atc's database was not put back, so check atc-daemon after the rollback\n",
+  },
+])(
+  "it rolls back after the failed system's atc database tool $label a copy from since the activation began",
+  async (row) => {
+    const ctx = await setupTest();
+
+    const tools = join(ctx.next, 'sw', 'bin');
+
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
+    await writeFile(ctx.previous, `aaaa ${ctx.running}\n`);
+    await utimes(ctx.previous, new Date(0), new Date('2026-12-24T09:30:00Z'));
+
+    const tool = createStubBin(ctx.stubDirectory, 'atc-daemon-database', {
+      answers: [{ args: [], exitCode: row.exitCode }],
+    });
+
+    await mkdir(tools, { recursive: true });
+    await symlink(tool.path, join(tools, 'atc-daemon-database'));
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock', 'date'],
+      args: ['--roll-back', ctx.next, 'bbbb'],
+    });
+
+    expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: row.stderr });
+
+    expect(
+      readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+    ).toStrictEqual([
+      ['atc-daemon-database', 'roll-back', '20261224T093000Z'],
+      ['nix-env', '-p', ctx.profile, '--set', ctx.running],
+      [
+        'switch-to-configuration',
+        join(ctx.running, 'bin', 'switch-to-configuration'),
+        'closed',
+        'switch',
+      ],
+    ]);
   },
 );
 

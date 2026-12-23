@@ -22,7 +22,7 @@
   },
   "type": "module",
   "scripts": {
-    "audit": "bun audit --ignore=GHSA-q747-mqgr-4gh7",
+    "audit": "bun audit",
     "deadcode": "bash scripts/run-knip.sh",
     "files:branch": "bun scripts/read-branch-files.ts",
     "lint": "oxlint",
@@ -149,7 +149,7 @@
     "@zgeoff/oxlint-config": "0.16.21",
     "@zgeoff/rig": "0.3.21",
     "@zgeoff/std": "0.8.4",
-    "@zgeoff/testing": "0.5.13",
+    "@zgeoff/testing": "0.5.15",
     "graphql": "catalog:",
     "knip": "6.53.0",
     "lefthook": "2.3.2",
