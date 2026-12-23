@@ -286,6 +286,19 @@ test('it refuses to remove a missing imp', async () => {
   expect(result.stderr.toString()).toBe('impz: NOT_FOUND: imp agent-check-abc1234 not found\n');
 });
 
+test('it refuses the help of create as an impz without that command does', async () => {
+  const stub = buildStubRunner(buildStubImp({ images: [] }).handler);
+
+  const result = await stub.run(['impz', 'create', '--help']);
+
+  expect(result).toStrictEqual({
+    exitCode: 2,
+    stdout: Buffer.from(''),
+    stderr: Buffer.from('impz: unknown command create\n'),
+    timedOut: false,
+  });
+});
+
 test('it fails closed with exit 97 on any other imp call, and leaves other programs alone', async () => {
   const imp = buildStubImp({ images: [] });
   const stub = buildStubRunner(imp.handler);

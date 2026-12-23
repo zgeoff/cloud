@@ -93,6 +93,9 @@ const impCommands: readonly (readonly [string, ImpCommand])[] = [
   ],
   ['ls --json', (state) => ({ stdout: `${JSON.stringify(state.imps)}\n` })],
   ['rm *', (state, args) => removeImp(state, args[1] ?? '')],
+
+  // the stand-in is an impz without `create`, and each impz exits 2 for a command it does not know
+  ['create --help', () => ({ exitCode: 2, stderr: 'impz: unknown command create\n' })],
 ];
 
 function buildImpAnswer(state: StubImpState, call: StubCall): StubAnswer | Promise<StubAnswer> {
