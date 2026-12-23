@@ -6,7 +6,7 @@
 #
 # impd verifies its own artifacts, the images, templates, checkpoints, sleep states and boot
 # templates that its imps boot and restore from, and lists the ones with a missing or unreadable
-# file in the `artifacts` field of `impz info --json`: `bad` holds at most 50 of them, oldest
+# file in the `artifacts` field of `impz info`: `bad` holds at most 50 of them, oldest
 # first, and `badCount` counts them all. The check reads that field over one `podman exec` through
 # ssh, so it needs no knowledge of where impd keeps its files. A database restored across a
 # preview-image change can name an image whose file a later impd removed, and the preview-image
@@ -22,7 +22,10 @@ if [ "$#" -ne 1 ] || [ -z "$1" ]; then
 fi
 host="$1"
 
-info="$(ssh -o BatchMode=yes "$host" "podman exec imp-host impz info --json")"
+# The host switch runs this check against the impz of the old release before it and of the new one
+# after it. The old impz prints JSON only with --json, and the new one refuses the flag and always
+# prints JSON.
+info="$(ssh -o BatchMode=yes "$host" "podman exec imp-host sh -c 'impz info --json 2>/dev/null || impz info'")"
 if ! jq -e '.artifacts | type == "object"' <<< "$info" > /dev/null; then
   version="$(jq -r '.version // "unknown"' <<< "$info")"
   echo "impd $version predates the artifact check, which impd 8.21.0 added" >&2

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { createStubBin, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { createStubImpHost } from './src/test-utils/create-stub-imp-host.ts';
 import { createStubNixosSsh } from './src/test-utils/create-stub-nixos-ssh.ts';
 
 function setupTest() {
@@ -12,7 +13,7 @@ function setupTest() {
     stubDirectory: join(temp.path, 'bin'),
     script: join(import.meta.dir, 'check-imp-start.sh'),
     args: ['root@geoffcloud'],
-    commands: ['jq', 'timeout'],
+    commands: ['bash', 'jq', 'sh', 'timeout'],
     env: {},
   };
 }
@@ -40,7 +41,7 @@ test('it fails with the reason when impd cannot start the imp', async () => {
     exitCode: 1,
     stdout: '',
     stderr:
-      'impz: the VM did not start\nimpd could not start an imp, run a command in it and remove it; look for a switch-check imp left behind with `impz ls`\n',
+      "impz: the VM did not start\nimpd could not start an imp, run a command in it and remove it; look for a switch-check imp left behind in impz's list\n",
   });
 });
 
@@ -55,4 +56,52 @@ test('it fails when nixie names no fetch image', async () => {
     exitCode: 1,
     stderr: "cannot read an image to start an imp on from nixie's sandbox manifest\n",
   });
+});
+
+test.each([
+  { release: 'an impz with new and rm', names: 'new|rm', start: 'new', remove: 'rm' },
+  {
+    release: 'an impz with create and remove',
+    names: 'create|remove',
+    start: 'create',
+    remove: 'remove',
+  },
+])('it starts and removes the imp with $release', async (row) => {
+  const ctx = setupTest();
+  const host = createStubImpHost(ctx.stubDirectory, { impz: `${row.names}|exec) exit 0 ;;` });
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+
+  expect(host.readImpzCalls()).toStrictEqual([
+    'create --help',
+    `${row.start} switch-check-1700000000 --image nixie-fetch-0123456789ab --memory 192 --policy none --no-backup`,
+    'exec switch-check-1700000000 -- true',
+    `${row.remove} switch-check-1700000000`,
+  ]);
+});
+
+test('it fails and removes the imp when its command never ends', async () => {
+  const ctx = setupTest();
+
+  const host = createStubImpHost(ctx.stubDirectory, {
+    impz: 'new|rm) exit 0 ;; exec) exec sleep 60 ;;',
+  });
+
+  // the script's limit of 30 s, cut to 0.1 s
+  const script = await Bun.file(ctx.script).text();
+
+  const quick = join(ctx.tempDirectory, 'check-imp-start.sh');
+
+  await Bun.write(quick, script.replaceAll('timeout -k 5 30 ', 'timeout -k 5 0.1 '));
+
+  const result = await runBashScript({
+    ...ctx,
+    script: quick,
+    commands: [...ctx.commands, 'sleep'],
+  });
+
+  expect(result.exitCode).toBe(1);
+  expect(host.readImpzCalls().at(-1)).toBe('rm switch-check-1700000000');
 });
