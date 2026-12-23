@@ -151,9 +151,9 @@ kernel, every later push holds until the owner switches the host by hand. A hold
 state, such as no SSH access, clears on the first push after the owner fixes that state. The switch
 holds when:
 
-- the commits since the host's commit move the imp pin, which needs
-  [a copy of impd's database](../../runbooks/host-switches.md#prepare-and-switch) first, because
-  impd's migrations run forward only;
+- the commits since the host's commit move the imp pin, because impd's migrations run forward only,
+  and the rollback puts no database back. The owner's switch
+  [copies impd's database](../../runbooks/host-switches.md#prepare-and-switch) first;
 - those commits touch the disk layout or the ZFS datasets, which need a disk snapshot first;
 - the new system differs from the running one in kernel, initrd, kernel parameters, boot loader
   installer, mount table or mount units, any of which can stop the host booting;

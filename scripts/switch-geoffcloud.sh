@@ -16,6 +16,12 @@
 # With --stop-ordinary-page-imps it stops each imp on 4 KiB pages before the activation reserves the
 # hugetlb pool (stop-ordinary-page-imps.sh).
 #
+# When the commits since deployed/host move the imp pin (check-imp-pin.sh), the operator's switch
+# copies impd's database first (copy-impd-db.sh), because an older impd refuses a database that a
+# newer one has migrated, and the rollback puts no database back. It also copies when it cannot read
+# the pins. A failed copy stops the switch with nothing changed. IMP_SKIP_DB_COPY=1 switches with no
+# copy, such as when impd is down and the switch is its fix.
+#
 # Every switch runs the health checks before and after the activation: nixie's /health/ready
 # (check-nixie-ready.sh), impd's artifacts (check-impd-artifacts.sh) and the hugetlb pool
 # (check-hugetlb-pool.sh). When the activation or the checks after it fail, and the checks passed
@@ -192,6 +198,24 @@ check_system_manifests() {
   fi
 }
 
+# copy_impd_db: a copy of impd's database when this switch moves imp. With no deployed/host tag, no
+# switch has run on this host, so there is no database to lose.
+copy_impd_db() {
+  local pin
+  [ -n "$recorded_commit" ] || return 0
+  pin="$(bash "$(dirname "${BASH_SOURCE[0]}")/check-imp-pin.sh" "$recorded_commit" "$commit")" || pin=unknown
+  [ "$pin" != same ] || return 0
+  if [ "${IMP_SKIP_DB_COPY:-}" = 1 ]; then
+    echo "== made no copy of impd's database (IMP_SKIP_DB_COPY=1)"
+    return
+  fi
+  echo "== copy impd's database on $host"
+  if ! IMPD_DB_HOST="$host" bash "$(dirname "${BASH_SOURCE[0]}")/copy-impd-db.sh" "pre-${commit:0:7}"; then
+    echo "impd's database could not be copied, so nothing was switched; fix the cause and switch again, or switch with no copy: IMP_SKIP_DB_COPY=1" >&2
+    exit 1
+  fi
+}
+
 verified_commit=""
 if [ -n "$unattended" ]; then
   require_unattended_revision
@@ -234,6 +258,9 @@ docker run --rm --network host -v geoffcloud-nix-store:/nix \
 
 if [ -n "$unattended" ]; then
   hold_on_failure check_system_manifests
+else
+  # the unattended switch holds when imp moves, so it has nothing to copy
+  copy_impd_db
 fi
 
 # activate <system> <commit> <expected commit>: as nixos-rebuild 26.11 (nix.py: set_profile,

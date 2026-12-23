@@ -30,7 +30,15 @@ async function setupTest() {
   // the script's own git calls don't get the test's config, which turns maintenance off
   await runGit(origin, gitEnv, ['config', 'maintenance.auto', 'false']);
   await runGit(clone, gitEnv, ['config', 'maintenance.auto', 'false']);
-  await runGit(clone, gitEnv, ['commit', '-q', '--allow-empty', '-m', 'init']);
+
+  // the commit that a test tags as the host's: the same imp pins as the commits the tests add
+  await createSwitchCommit(clone, gitEnv, {
+    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/091d533e";\n',
+    'nixos/flake.lock': '{"nodes":{"imp":{"locked":{"rev":"091d533e"}}}}\n',
+    'nixos/hosts/geoffcloud/configuration.nix':
+      'image = "ghcr.io/zgeoff/imp-host:3.4.0";\nhostName = "geoffcloud";\n',
+  });
+
   await runGit(clone, gitEnv, ['push', '-q', 'origin', 'main']);
   await mkdir(join(clone, 'scripts', 'host'), { recursive: true });
 
@@ -38,9 +46,11 @@ async function setupTest() {
   await Promise.all(
     [
       'check-hugetlb-pool.sh',
+      'check-imp-pin.sh',
       'check-impd-artifacts.sh',
       'check-nixie-ready.sh',
       'check-switch-sources.sh',
+      'copy-impd-db.sh',
       'host/activate-system.sh',
       'host/read-system-manifest.sh',
       'nix-image.sh',
@@ -174,7 +184,12 @@ test('it activates the store path its build printed', async () => {
     .map((entry) => relative(ctx.buildSaw, join(entry.parentPath, entry.name)))
     .toSorted();
 
-  expect(sawFiles).toStrictEqual(['nixos/hosts/geoffcloud/configuration.nix', 'nixos/marker']);
+  expect(sawFiles).toStrictEqual([
+    'nixos/flake.lock',
+    'nixos/flake.nix',
+    'nixos/hosts/geoffcloud/configuration.nix',
+    'nixos/marker',
+  ]);
 
   const sawMarker = await Bun.file(join(ctx.buildSaw, 'nixos', 'marker')).text();
 
@@ -255,6 +270,199 @@ test('it moves deployed host from an earlier commit to the switched one', async 
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
 
   expect(deployedHost).toBe(commit);
+});
+
+test("it copies impd's database before it changes the host when the commits move the imp pin", async () => {
+  const ctx = await setupTest();
+  const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${earlier}:refs/tags/deployed/host`]);
+
+  const commit = await ctx.commit({
+    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/1234abcd";\n',
+  });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.calls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    answers: {
+      copyDatabase: { commit, stdout: 'copy: /root/imp-db-backups/pre\n' },
+      nixie: [
+        {
+          stdout:
+            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+        },
+      ],
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [{ stdout: '0\n' }],
+      activate: { commit, expected: earlier },
+      readCurrent: { stdout: `${ctx.calls.built}\n` },
+      listFailedUnits: {},
+    },
+  });
+
+  const result = await runBashScript(ctx);
+
+  expect(result.exitCode).toBe(0);
+
+  expect(result.stdout).toInclude(
+    "== copy impd's database on root@geoffcloud\ncopy: /root/imp-db-backups/pre\n== check root@geoffcloud before the switch\n",
+  );
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.build,
+    ctx.calls.copy,
+    ctx.calls.copyDatabase(commit),
+    ...ctx.calls.checks,
+    ctx.calls.activation(commit, earlier),
+    ctx.calls.readCurrent,
+    ctx.calls.listFailedUnits,
+    ...ctx.calls.checks,
+  ]);
+});
+
+test("it stops with nothing switched, saying how to go on, when impd's database cannot be copied", async () => {
+  const ctx = await setupTest();
+  const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${earlier}:refs/tags/deployed/host`]);
+
+  const commit = await ctx.commit({
+    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/1234abcd";\n',
+  });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.calls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    answers: { copyDatabase: { commit, stderr: 'no container imp-host\n', exitCode: 1 } },
+  });
+
+  const result = await runBashScript({ ...ctx, args: ['--stop-ordinary-page-imps'] });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 1,
+    stderr:
+      "no container imp-host\nimpd's database could not be copied, so nothing was switched; fix the cause and switch again, or switch with no copy: IMP_SKIP_DB_COPY=1\n",
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.build,
+    ctx.calls.copy,
+    ctx.calls.copyDatabase(commit),
+  ]);
+});
+
+test('it switches with no database copy when IMP_SKIP_DB_COPY is 1', async () => {
+  const ctx = await setupTest();
+  const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${earlier}:refs/tags/deployed/host`]);
+
+  const commit = await ctx.commit({
+    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/1234abcd";\n',
+  });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.calls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    answers: {
+      nixie: [
+        {
+          stdout:
+            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+        },
+      ],
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [{ stdout: '0\n' }],
+      activate: { commit, expected: earlier },
+      readCurrent: { stdout: `${ctx.calls.built}\n` },
+      listFailedUnits: {},
+    },
+  });
+
+  const result = await runBashScript({ ...ctx, env: { ...ctx.env, IMP_SKIP_DB_COPY: '1' } });
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toInclude("== made no copy of impd's database (IMP_SKIP_DB_COPY=1)\n");
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.build,
+    ctx.calls.copy,
+    ...ctx.calls.checks,
+    ctx.calls.activation(commit, earlier),
+    ctx.calls.readCurrent,
+    ctx.calls.listFailedUnits,
+    ...ctx.calls.checks,
+  ]);
+});
+
+test("it copies impd's database when it cannot read an imp pin", async () => {
+  const ctx = await setupTest();
+  const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${earlier}:refs/tags/deployed/host`]);
+
+  const commit = await ctx.commit({
+    'nixos/flake.lock': 'not json\n',
+  });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.calls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    answers: {
+      copyDatabase: { commit },
+      nixie: [
+        {
+          stdout:
+            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+        },
+      ],
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [{ stdout: '0\n' }],
+      activate: { commit, expected: earlier },
+      readCurrent: { stdout: `${ctx.calls.built}\n` },
+      listFailedUnits: {},
+    },
+  });
+
+  const result = await runBashScript(ctx);
+
+  expect(result.exitCode).toBe(0);
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.build,
+    ctx.calls.copy,
+    ctx.calls.copyDatabase(commit),
+    ...ctx.calls.checks,
+    ctx.calls.activation(commit, earlier),
+    ctx.calls.readCurrent,
+    ctx.calls.listFailedUnits,
+    ...ctx.calls.checks,
+  ]);
 });
 
 test('it fails naming the command that moves deployed host when origin refuses the tag', async () => {
@@ -863,7 +1071,12 @@ test('it never builds an untracked file', async () => {
     .map((entry) => relative(ctx.buildSaw, join(entry.parentPath, entry.name)))
     .toSorted();
 
-  expect(sawFiles).toStrictEqual(['nixos/hosts/geoffcloud/configuration.nix', 'nixos/marker']);
+  expect(sawFiles).toStrictEqual([
+    'nixos/flake.lock',
+    'nixos/flake.nix',
+    'nixos/hosts/geoffcloud/configuration.nix',
+    'nixos/marker',
+  ]);
 });
 
 test('it builds the checked commit when a commit lands after the check', async () => {
@@ -2986,7 +3199,7 @@ test('it holds a revision that moves the imp pin and builds nothing', async () =
     exitCode: 3,
     stdout: '',
     stderr: [
-      "held: the change moves the imp pin; copy impd's database first with scripts/copy-impd-db.sh, then switch by hand",
+      "held: the change moves the imp pin; review the release notes, then switch by hand, which copies impd's database first",
       '',
     ].join('\n'),
   });

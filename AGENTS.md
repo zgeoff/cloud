@@ -178,10 +178,11 @@ docs/
   of the rollback. When the checks failed before the switch too, the script rolls nothing back. Then
   follow [Recover a failed switch](docs/runbooks/host-switches.md#recover-a-failed-switch) for the
   outcome.
-- Before a switch that changes imp, copy impd's database with
-  `bash scripts/copy-impd-db.sh <label>`. It takes a `VACUUM INTO` copy inside imp-host while impd
-  runs, and records its integrity check, schema migration and imp version in `COPY-INFO`. Never tar
-  the live `imp.sqlite*` files: impd runs in WAL mode, so such a copy can tear.
+- A switch by hand that moves the imp pin copies impd's database first, and stops with nothing
+  switched when the copy fails. To take a copy yourself, run `bash scripts/copy-impd-db.sh <label>`.
+  It takes a `VACUUM INTO` copy inside imp-host while impd runs, and records its integrity check,
+  schema migration and imp version in `COPY-INFO`. Never tar the live `imp.sqlite*` files: impd runs
+  in WAL mode, so such a copy can tear.
 - A restore of impd's database is one-way, because migrations run forward only. Get the owner's
   approval first, and follow `docs/runbooks/restore-geoff-cloud.md`. The host's `/var/lib/imp` is
   empty: `tank/imp` has a legacy mountpoint inside imp-host.

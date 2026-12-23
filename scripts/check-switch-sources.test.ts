@@ -18,7 +18,7 @@ async function setupTest() {
     stubDirectory: join(temp.path, 'bin'),
     script: join(import.meta.dir, 'check-switch-sources.sh'),
     cwd: repo,
-    commands: ['git', 'grep', 'jq', 'paste'],
+    commands: ['bash', 'dirname', 'git', 'grep', 'jq', 'paste'],
     env: { GIT_ALLOW_PROTOCOL: 'file', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
     commit: (files: Readonly<Record<string, string>>) => createSwitchCommit(repo, gitEnv, files),
   };
@@ -80,7 +80,7 @@ test('it holds a change to the imp input in the flake', async () => {
     exitCode: 3,
     stdout: '',
     stderr:
-      "held: the change moves the imp pin; copy impd's database first with scripts/copy-impd-db.sh, then switch by hand\n",
+      "held: the change moves the imp pin; review the release notes, then switch by hand, which copies impd's database first\n",
   });
 });
 
@@ -108,7 +108,7 @@ test('it holds a change to the imp entry of the lock', async () => {
     exitCode: 3,
     stdout: '',
     stderr:
-      "held: the change moves the imp pin; copy impd's database first with scripts/copy-impd-db.sh, then switch by hand\n",
+      "held: the change moves the imp pin; review the release notes, then switch by hand, which copies impd's database first\n",
   });
 });
 
@@ -170,7 +170,7 @@ test('it holds a change to the imp-host image pin', async () => {
     exitCode: 3,
     stdout: '',
     stderr:
-      "held: the change moves the imp pin; copy impd's database first with scripts/copy-impd-db.sh, then switch by hand\n",
+      "held: the change moves the imp pin; review the release notes, then switch by hand, which copies impd's database first\n",
   });
 });
 
@@ -203,7 +203,7 @@ test('it holds a change to the imp-base image pin', async () => {
     exitCode: 3,
     stdout: '',
     stderr:
-      "held: the change moves the imp pin; copy impd's database first with scripts/copy-impd-db.sh, then switch by hand\n",
+      "held: the change moves the imp pin; review the release notes, then switch by hand, which copies impd's database first\n",
   });
 });
 
@@ -264,7 +264,7 @@ test('it holds a change that moves imp and the disk layout with both reasons', a
     exitCode: 3,
     stdout: '',
     stderr: [
-      "held: the change moves the imp pin; copy impd's database first with scripts/copy-impd-db.sh, then switch by hand",
+      "held: the change moves the imp pin; review the release notes, then switch by hand, which copies impd's database first",
       "held: the change touches the disk layout or the ZFS datasets (nixos/modules/imp-dataset-key.nix); get the owner's approval for a disk snapshot first, then switch by hand",
       '',
     ].join('\n'),
@@ -276,6 +276,8 @@ test('it holds when git cannot read a commit it compares', async () => {
 
   const running = await ctx.commit({
     'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/091d533e";\n',
+    'nixos/flake.lock': '{"nodes":{"imp":{"locked":{"rev":"091d533e"}}}}\n',
+    'nixos/hosts/geoffcloud/configuration.nix': 'image = "ghcr.io/zgeoff/imp-host:9.0.0";\n',
   });
 
   const result = await runBashScript({

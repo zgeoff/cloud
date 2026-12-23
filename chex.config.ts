@@ -44,7 +44,7 @@ export default defineChex({
       'nixos/packages/impd-db-tools/copy-impd-db-host.sh': hostUnit,
       'nixos/packages/impd-db-tools/restore-impd-db.sh': hostUnit,
       'scripts/copy-impd-db.sh':
-        'an operator runs it, and the host switch names it when it holds a change of the imp pin',
+        'an operator runs it, and so does the switch by hand when the imp pin moves',
       'scripts/install-imp-dns-token.sh': 'an operator runs it, and a NixOS check runs it in a VM',
 
       'scripts/host/activate-system.sh': overSSH,
@@ -57,6 +57,7 @@ export default defineChex({
 
       'scripts/alert-prod-apply.sh': hostSwitch,
       'scripts/check-hugetlb-pool.sh': hostSwitch,
+      'scripts/check-imp-pin.sh': hostSwitch,
       'scripts/check-impd-artifacts.sh': hostSwitch,
       'scripts/check-nixie-ready.sh': hostSwitch,
       'scripts/check-switch-access.sh': hostSwitch,
