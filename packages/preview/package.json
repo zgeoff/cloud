@@ -16,7 +16,8 @@
     "@mswjs/interceptors": "0.45.15",
     "@types/bun": "1.5.0",
     "@zgeoff/bun-test-extended": "0.2.5",
-    "@zgeoff/testing": "0.5.11",
+    "@zgeoff/testing": "0.5.12",
+    "graphql": "catalog:",
     "msw": "3.0.10"
   }
 }

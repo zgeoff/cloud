@@ -16,7 +16,8 @@
     ],
     "catalog": {
       "@impz/client": "9.0.0-rc.5",
-      "@impz/testing": "9.0.0-rc.5"
+      "@impz/testing": "9.0.0-rc.5",
+      "graphql": "17.1.0"
     }
   },
   "type": "module",
@@ -148,7 +149,8 @@
     "@zgeoff/oxlint-config": "0.16.17",
     "@zgeoff/rig": "0.3.21",
     "@zgeoff/std": "0.8.4",
-    "@zgeoff/testing": "0.5.11",
+    "@zgeoff/testing": "0.5.12",
+    "graphql": "catalog:",
     "knip": "6.53.0",
     "lefthook": "2.3.2",
     "msw": "3.0.10",
