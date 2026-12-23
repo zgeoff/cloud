@@ -594,6 +594,9 @@ in
           sessionUrl = false;
         };
       };
+      # A session that boxxy didn't start loads every shared skill, at the newest commit. The boxxy
+      # entries set none, because boxxy names its own skills at a pinned commit in each spawn.
+      everySkill = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
       noArtifactEnv.CLAUDE_CODE_DISABLE_ARTIFACT = "1";
       claudeEnv = noArtifactEnv // {
         CLOUD_FILES_URL = "https://${filesExposure.hostname}/api/files";
@@ -714,6 +717,7 @@ in
           };
           settings = claudeSettings;
           env = claudeEnv;
+          skills = everySkill;
         };
         # the agents that hq's recipes run on the boxxy server's atc plug-in: triage runs as
         # boxxy-read and every other agent recipe as boxxy-build. Each takes the Claude profiles with
@@ -750,11 +754,14 @@ in
         };
         # a Codex session signs in with the ChatGPT subscription through the codex profile, and
         # sends its log records to pepys through the pepys-telemetry profile
-        codex.auth.profiles = [
-          "codex"
-          "github"
-          "pepys-telemetry"
-        ];
+        codex = {
+          auth.profiles = [
+            "codex"
+            "github"
+            "pepys-telemetry"
+          ];
+          skills = everySkill;
+        };
       };
       principals = {
         # ChatGPT's connector, added 2026-10-04
