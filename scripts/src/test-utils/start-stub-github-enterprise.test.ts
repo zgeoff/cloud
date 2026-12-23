@@ -71,7 +71,10 @@ test('it makes a real gh release download report the release not found', async (
     ctx.github.requests.find((sent) => sent.path === '/api/graphql')?.body ?? '',
   );
 
-  expect(lookup).toMatchObject({ variables: { tagName: 'v1.0.0' } });
+  expect(lookup).toMatchObject({
+    query: expect.toStartWith('query RepositoryReleaseByTag('),
+    variables: { tagName: 'v1.0.0' },
+  });
 
   const downloads = await ctx.readDownloads();
 

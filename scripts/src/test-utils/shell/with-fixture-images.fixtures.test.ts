@@ -168,7 +168,10 @@ test('it reports a failed build with its log and runs nothing', async () => {
     stub.github.requests.find((sent) => sent.path === '/api/graphql')?.body ?? '',
   );
 
-  expect(lookup).toMatchObject({ variables: { tagName: ctx.release } });
+  expect(lookup).toMatchObject({
+    query: expect.toStartWith('query RepositoryReleaseByTag('),
+    variables: { tagName: ctx.release },
+  });
 
   const entries = await readdir(ctx.tree);
 
