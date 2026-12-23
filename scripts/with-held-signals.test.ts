@@ -68,8 +68,9 @@ test.each([
     group: true,
 
     // short sleeps: a SIGINT that lands in a forked sleep before its exec is lost to it, and the
-    // shell's trap runs only once that sleep ends
-    sleep: 'while :; do sleep 0.1; done',
+    // shell's trap runs only once that sleep ends; 300 of them bound the shell to about 30 s when no
+    // SIGINT comes
+    sleep: 'i=0; while [ "$i" -lt 300 ]; do sleep 0.1; i=$((i + 1)); done; exit 1',
     trap: 'trap "exit 0" INT; ',
   },
 ] as const)('it cleans up, starts no other command and ends by $signal to $to', async (row) => {
