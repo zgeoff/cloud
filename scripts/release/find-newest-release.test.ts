@@ -37,5 +37,5 @@ test('it takes a prerelease newer than every release when the caller includes th
     findNewestRelease(['v8.25.0', 'v9.0.0-rc.2', 'v9.0.0-rc.10'], 'v', {
       includePrereleases: true,
     }),
-  ).toBe('9.0.0-rc.10');
+  ).toStrictEqual('9.0.0-rc.10');
 });
