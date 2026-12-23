@@ -92,6 +92,27 @@ test('it fails, printing no answer, when a commit has no pins to read', async ()
   });
 });
 
+test('it fails, printing no answer, when the lock has no imp entry at either commit', async () => {
+  const ctx = await setupTest();
+
+  const running = await ctx.commit({
+    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/091d533e";\n',
+    'nixos/flake.lock': '{"nodes":{"imp_2":{"locked":{"rev":"091d533e"}}}}\n',
+    'nixos/hosts/geoffcloud/configuration.nix': 'image = "ghcr.io/zgeoff/imp-host:9.0.0";\n',
+  });
+
+  const revision = await ctx.commit({
+    'nixos/flake.lock': '{"nodes":{"imp_2":{"locked":{"rev":"1234abcd"}}}}\n',
+  });
+
+  const result = await runBashScript({ ...ctx, args: [running, revision] });
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+  });
+});
+
 test('it fails with a usage error when it gets one argument', async () => {
   const ctx = await setupTest();
   const result = await runBashScript({ ...ctx, args: ['HEAD'] });

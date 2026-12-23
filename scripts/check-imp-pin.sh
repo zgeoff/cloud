@@ -26,7 +26,7 @@ read_lines() {
 
 read_pins() {
   read_lines "$1" nixos/flake.nix 'github:zgeoff/impz/' || return
-  git show "$1:nixos/flake.lock" | jq -c '.nodes.imp.locked' || return
+  git show "$1:nixos/flake.lock" | jq -ce '.nodes.imp.locked' || return
   read_lines "$1" nixos/hosts/geoffcloud/configuration.nix 'ghcr\.io/zgeoff/imp-(host|base):' || return
 }
 

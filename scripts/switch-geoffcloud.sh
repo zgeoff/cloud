@@ -19,7 +19,7 @@
 # When the commits since deployed/host move the imp pin (check-imp-pin.sh), the operator's switch
 # copies impd's database first (copy-impd-db.sh), because an older impd refuses a database that a
 # newer one has migrated, and the rollback puts no database back. It also copies when it cannot read
-# the pins. A failed copy stops the switch with nothing changed. IMP_SKIP_DB_COPY=1 switches with no
+# the pins. A failed copy stops the switch before it stops an imp or activates anything. IMP_SKIP_DB_COPY=1 switches with no
 # copy, such as when impd is down and the switch is its fix.
 #
 # Every switch runs the health checks before and after the activation: nixie's /health/ready
