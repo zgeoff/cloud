@@ -85,6 +85,9 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
 
     // the activation of the built system for the commit, with the commit the host must record
     activation: (commit: string, expected = '') => activationOf([built, commit, expected]),
-    rollback: (commit: string) => activationOf(['--roll-back', built, commit]),
+
+    // the rollback of that activation, with the copy of impd's database that the switch took, if any
+    rollback: (commit: string, copy?: string) =>
+      activationOf(['--roll-back', built, commit, ...(copy === undefined ? [] : [copy])]),
   };
 }

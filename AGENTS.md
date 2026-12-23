@@ -183,9 +183,10 @@ docs/
   It takes a `VACUUM INTO` copy inside imp-host while impd runs, and records its integrity check,
   schema migration and imp version in `COPY-INFO`. Never tar the live `imp.sqlite*` files: impd runs
   in WAL mode, so such a copy can tear.
-- A restore of impd's database is one-way, because migrations run forward only. Get the owner's
-  approval first, and follow `docs/runbooks/restore-geoff-cloud.md`. The host's `/var/lib/imp` is
-  empty: `tank/imp` has a legacy mountpoint inside imp-host.
+- The rollback of a switch that copied impd's database puts that copy back when the newer impd
+  migrated the database. Any other restore needs the owner's approval first, because it drops every
+  change made in impd since the copy. Follow `docs/runbooks/restore-geoff-cloud.md`. The host's
+  `/var/lib/imp` is empty: `tank/imp` has a legacy mountpoint inside imp-host.
 
 ## Pulumi applies
 

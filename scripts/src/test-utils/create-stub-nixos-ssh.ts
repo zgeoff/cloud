@@ -24,7 +24,9 @@ interface NixosSshAnswers {
 
   // The activation it answers: the commit, and the commit the host must record.
   readonly activate?: RemoteAnswer & { readonly commit: string; readonly expected?: string };
-  readonly rollBack?: RemoteAnswer & { readonly commit: string };
+
+  // The rollback it answers: the failed commit, and the copy of impd's database the switch took.
+  readonly rollBack?: RemoteAnswer & { readonly commit: string; readonly copy?: string };
 }
 
 export interface StubNixosSshOptions {
@@ -109,7 +111,7 @@ function buildAnswers(
     ...[given.rollBack].flatMap((answer) =>
       answer === undefined
         ? []
-        : buildCommandAnswers(calls.rollback(answer.commit), [toRemoteAnswer(answer)]),
+        : buildCommandAnswers(calls.rollback(answer.commit, answer.copy), [toRemoteAnswer(answer)]),
     ),
   ];
 }

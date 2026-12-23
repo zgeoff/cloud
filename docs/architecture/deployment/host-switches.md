@@ -81,9 +81,12 @@ them.
 When the activation fails, or the checks after it fail, and the checks passed before the switch, the
 command rolls the host back. It first puts back
 [the atc daemon's database](../data/backup-and-recovery.md#the-atc-daemons-database) if the failed
-system's atc migrated it. It then activates the system the host ran before, under the same lock, and
-records the commit of that system again. Then it runs the checks once more, and fails. Its last line
-holds the reason for the failure, a semicolon, and one of these outcomes:
+system's atc migrated it. When the switch copied impd's database and the failed system's impd
+migrated it, the rollback also puts
+[that copy](../data/backup-and-recovery.md#imp-disks-and-the-impd-database) back. It then activates
+the system the host ran before, under the same lock, and records the commit of that system again.
+Then it runs the checks once more, and fails. Its last line holds the reason for the failure, a
+semicolon, and one of these outcomes:
 
 - `rolled back to <commit>, which passes the checks`;
 - `rolled back to <commit>, which still fails the checks`;
@@ -154,7 +157,9 @@ state, such as no SSH access, clears on the first push after the owner fixes tha
 holds when:
 
 - the commits since the host's commit move the imp pin, because impd's migrations run forward only,
-  and the rollback [puts no database back](../../runbooks/host-switches.md#prepare-and-switch);
+  and only the owner's switch
+  [copies the database](../../runbooks/host-switches.md#prepare-and-switch) that a rollback puts
+  back;
 - those commits touch the disk layout or the ZFS datasets, which need a disk snapshot first;
 - the new system differs from the running one in kernel, initrd, kernel parameters, boot loader
   installer, mount table or mount units, any of which can stop the host booting;

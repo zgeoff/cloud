@@ -4,7 +4,7 @@
 # switch-geoffcloud, so it survives a dropped ssh session (scripts/switch-geoffcloud.sh):
 #
 #   bash activate-system.sh <system> <commit> [<expected commit>]
-#   bash activate-system.sh --roll-back <failed system> <failed commit>
+#   bash activate-system.sh --roll-back <failed system> <failed commit> [<copy of impd's database>]
 #
 # Under an exclusive lock on $LOCK_FILE, which no second switch takes while one runs, an activation:
 #
@@ -25,7 +25,9 @@
 # A rollback refuses (exit 70) unless the last line of $STATE_DIR/switches is the failed switch's
 # own, so it never undoes a later switch, and fails (exit 1) when $STATE_DIR/previous names no
 # system. It has the failed system put back the atc daemon's database from before its atc migrated it
-# (nixos/modules/atc-daemon-database.sh), and goes on when that fails. It then points the profile back
+# (nixos/modules/atc-daemon-database.sh). Given the copy that the failed switch took of impd's
+# database, it has the failed system put that back too, when its impd migrated the database
+# (nixos/packages/impd-db-tools/restore-impd-db.sh). It goes on when either fails. It then points the profile back
 # at the previous system, records it, and switches to it.
 # It reads neither the running system nor the profile, so it works after an activation that failed
 # partway, such as in the boot loader's install.
@@ -40,12 +42,12 @@
 # CURRENT_SYSTEM (/run/current-system).
 set -euo pipefail
 
-usage="usage: activate-system.sh <system> <commit> [<expected commit>] | --roll-back <failed system> <failed commit>"
+usage="usage: activate-system.sh <system> <commit> [<expected commit>] | --roll-back <failed system> <failed commit> [<copy of impd's database>]"
 roll_back=
 if [ "${1:-}" = --roll-back ]; then
   roll_back=1
   shift
-  if [ "$#" != 2 ]; then
+  if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
     echo "$usage" >&2
     exit 2
   fi
@@ -96,6 +98,12 @@ if [ -n "$roll_back" ]; then
   if [ -x "$atc_database" ]; then
     "$atc_database" roll-back "$(date -u -r "$state_dir/previous" +%Y%m%dT%H%M%SZ)" >&2 ||
       echo "atc's database was not put back, so check atc-daemon after the rollback" >&2
+  fi
+  # a switch that took no copy gives none, and then imp-host is left alone
+  impd_copy="${3:-}"
+  if [ -n "$impd_copy" ]; then
+    "$system/sw/bin/restore-impd-db" --roll-back "$impd_copy" "$previous_system" >&2 ||
+      echo "impd's database was not put back, so check imp-host after the rollback" >&2
   fi
   switch_to "$previous_system" "$previous_commit"
   exit 0

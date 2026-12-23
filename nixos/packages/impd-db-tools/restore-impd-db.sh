@@ -9,7 +9,23 @@
 # whose imp-host runs under Podman, as imp 6.0.0 and later run it. The order pairs them safely: restore the database while impd is stopped, then activate that
 # generation, then start imp-host and check it runs the copy's image. A runtime mask cannot
 # hold impd down through a switch on NixOS (the units in /etc outrank /run), so nothing here
-# relies on one. It fails closed: every check runs before anything changes, and on any error
+# relies on one.
+#
+#   restore-impd-db --roll-back /root/imp-db-backups/<copy> <system>
+#
+# is the part of a failed switch's rollback that goes before the switch back to <system>, the store
+# path of the system the host ran before (scripts/host/activate-system.sh). It stops imp-host. When
+# the failed system's impd migrated the database, it puts the copy back, and it activates and
+# starts nothing, because the switch back does. When the database has the copy's migrations, it
+# leaves it as it is.
+#
+# An imp that was asleep at the copy can have run since, and its old memory over its newer disk
+# would corrupt the disk. impd takes the 'sleep' tag off a memory before a guest runs from it or
+# boots without it, so a memory that the replaced database still tags was never used. The script
+# marks every other one as used in the database it puts back, the way impd does, and impd then
+# boots those imps from their disks. When it cannot read the replaced database, it marks them all.
+#
+# It fails closed: every check runs before anything changes, and on any error
 # it starts nothing and switches nothing. It preserves the stopped database and its WAL files
 # in /root/imp-db-backups/pre-restore-<UTC time>/, stages the copy beside the database,
 # checks it there, publishes it with one rename, and moves on only after a clean unmount.
@@ -18,6 +34,11 @@
 # where the package puts the pinned sqlite3 first), so the rehearsals in
 # nixos/checks/impd-restore*.nix can put a stand-in in place of one.
 
+roll_back=
+if [ "${1:-}" = --roll-back ]; then
+  roll_back=1
+  shift
+fi
 copy="${1:?usage: restore-impd-db /root/imp-db-backups/<copy> <generation>}"
 generation="${2:?usage: restore-impd-db /root/imp-db-backups/<copy> <generation>}"
 profiles="${NIX_PROFILES_DIR:-/nix/var/nix/profiles}"
@@ -81,6 +102,10 @@ fi
   fail "the copy's newest migration differs from COPY-INFO"
 
 step "check the host"
+if [ -n "$roll_back" ]; then
+  # a migration in progress ends first
+  "$systemctl" stop "${units[@]}" || fail "cannot stop imp-host"
+fi
 for unit in "${units[@]}"; do
   unit_state="$("$systemctl" show -p ActiveState --value "$unit")" || fail "cannot read $unit's state"
   case "$unit_state" in
@@ -94,9 +119,14 @@ for unit in "${units[@]}"; do
     fail "the $unit container still runs; stop it before a restore"
   fi
 done
-[[ "$generation" =~ ^[0-9]+$ ]] || fail "the generation must be a number, such as 14"
-target="$profiles/system-$generation-link"
-[ -x "$target/bin/switch-to-configuration" ] || fail "generation $generation does not exist"
+if [ -n "$roll_back" ]; then
+  target="$generation"
+  [ -x "$target/bin/switch-to-configuration" ] || fail "$target is no system"
+else
+  [[ "$generation" =~ ^[0-9]+$ ]] || fail "the generation must be a number, such as 14"
+  target="$profiles/system-$generation-link"
+  [ -x "$target/bin/switch-to-configuration" ] || fail "generation $generation does not exist"
+fi
 target_unit="$target/etc/systemd/system/imp-host.service"
 # imp before 6.0.0 ran imp-host under Docker, which this script neither lists nor inspects
 grep -q '/bin/podman run ' "$target_unit" ||
@@ -116,6 +146,9 @@ cleanup() {
   if [ -n "${staged:-}" ] && [ -e "$staged" ]; then
     rm -f "$staged"
   fi
+  if [ -n "${scratch:-}" ]; then
+    rm -rf "$scratch"
+  fi
   if [ "${mounted:-false}" = true ]; then
     umount "$mnt" || echo "restore-impd-db: $dataset is still mounted at $mnt; unmount it by hand" >&2
   fi
@@ -124,9 +157,36 @@ cleanup() {
 trap cleanup EXIT
 db="$mnt/db"
 [ -f "$db/imp.sqlite" ] || fail "$db/imp.sqlite is missing; is $dataset impd's dataset?"
+umask 077
+
+# copy_to_scratch: the stopped database and its WAL in $scratch, to read there, because opening a
+# database in WAL mode writes beside it
+copy_to_scratch() {
+  if [ -n "${scratch:-}" ]; then
+    return
+  fi
+  install -d -m 0700 "$backups"
+  scratch="$(mktemp -d "$backups/.read.XXXXXX")"
+  cp "$db/imp.sqlite" "$scratch/imp.sqlite"
+  if [ -e "$db/imp.sqlite-wal" ]; then
+    cp "$db/imp.sqlite-wal" "$scratch/imp.sqlite-wal"
+  fi
+}
+
+if [ -n "$roll_back" ]; then
+  step "compare the migrations"
+  read_migrations='SELECT name FROM kysely_migration ORDER BY name;'
+  copy_migrations="$("$sqlite" "$copy/imp.sqlite" "$read_migrations")"
+  copy_to_scratch
+  # a database that cannot be read is replaced
+  if migrations="$("$sqlite" "$scratch/imp.sqlite" "$read_migrations")" &&
+    [ "$migrations" = "$copy_migrations" ]; then
+    echo "the database has the migrations of $copy, so it stays"
+    exit 0
+  fi
+fi
 
 step "preserve the stopped database"
-umask 077
 saved="$backups/pre-restore-$(date -u +%Y%m%dT%H%M%S)"
 install -d -m 0700 "$backups"
 mkdir -m 0700 "$saved"
@@ -156,12 +216,45 @@ done
 echo "saved: $saved"
 state="the original database is saved in $saved; nothing was started or switched"
 
+source="$copy/imp.sqlite"
+# before this migration, impd kept no artifact for a sleeping imp's memory. A copy that has it and
+# not the tables below fails here, with nothing changed
+if [ -n "$("$sqlite" "$copy/imp.sqlite" "SELECT name FROM kysely_migration WHERE name = '053_add_artifacts';")" ]; then
+  step "mark the memories used since the copy"
+  # one "imp:<imp> <artifact>" line for each imp that has the memory of a sleep
+  read_memories="SELECT scope || ' ' || artifact_id FROM artifact_tags WHERE name = 'sleep' AND scope GLOB 'imp:?*';"
+  copy_memories="$("$sqlite" "$copy/imp.sqlite" "$read_memories")"
+  copy_to_scratch
+  unused_memories="$("$sqlite" "$scratch/imp.sqlite" "$read_memories")" || unused_memories=""
+  marks=""
+  used_count=0
+  while read -r holder artifact; do
+    if [ -z "$holder" ] || grep -qxF -- "$holder $artifact" <<< "$unused_memories"; then
+      continue
+    fi
+    [[ "$holder $artifact" =~ ^imp:[A-Za-z0-9_-]+\ [A-Za-z0-9_-]+$ ]] || fail "cannot read the memory '$holder $artifact' of the copy"
+    # what impd writes when a guest resumes from the memory: the imp holds it, and no tag names it
+    marks+="INSERT OR IGNORE INTO artifact_holders (artifact_id, holder) VALUES ('$artifact', '$holder');
+DELETE FROM artifact_tags WHERE scope = '$holder' AND name = 'sleep';
+"
+    used_count=$((used_count + 1))
+  done <<< "$copy_memories"
+  if [ "$used_count" -gt 0 ]; then
+    source="$saved/put-back.sqlite"
+    cp "$copy/imp.sqlite" "$source"
+    "$sqlite" -bail "$source" "BEGIN;
+$marks
+COMMIT;"
+  fi
+  echo "imps that lose the memory they slept with, and boot from their disks: $used_count"
+fi
+
 step "stage and check the copy"
 staged="$db/imp.sqlite.restore"
-cp "$copy/imp.sqlite" "$staged"
+cp "$source" "$staged"
 chown --reference="$db/imp.sqlite" "$staged"
 chmod --reference="$db/imp.sqlite" "$staged"
-"$cmp" -s "$copy/imp.sqlite" "$staged" || fail "the staged file differs from the copy"
+"$cmp" -s "$source" "$staged" || fail "the staged file differs from the copy"
 [ "$("$sqlite" "file:$staged?mode=ro&immutable=1" 'PRAGMA integrity_check;')" = ok ] ||
   fail "the staged file fails integrity_check"
 sync -f "$staged"
@@ -170,14 +263,22 @@ step "publish"
 rm -f "$db/imp.sqlite-wal" "$db/imp.sqlite-shm"
 mv -f "$staged" "$db/imp.sqlite"
 sync -f "$db/imp.sqlite"
-"$cmp" -s "$copy/imp.sqlite" "$db/imp.sqlite" || fail "the published database differs from the copy"
+"$cmp" -s "$source" "$db/imp.sqlite" || fail "the published database differs from the copy"
 state="the copy is in place (the original is in $saved); nothing was started or switched"
 
 step "unmount"
 trap - EXIT
+if [ -n "${scratch:-}" ]; then
+  rm -rf "$scratch"
+fi
 umount "$mnt" || fail "cannot unmount $mnt"
 mounted=false
 rmdir "$mnt"
+
+if [ -n "$roll_back" ]; then
+  echo "put back $copy (migration $copy_migration); the replaced database is in $saved"
+  exit 0
+fi
 
 state="the copy is in place (the original is in $saved); the switch or start did not finish"
 starting=true

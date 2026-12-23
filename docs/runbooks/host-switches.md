@@ -47,8 +47,10 @@ To test NixOS on a pushed branch before merging, run
 
 4. An imp migration can prevent the previous impd from opening the database. Before an imp change,
    leave the old impd running. The switch in step 7 copies its database to
-   `/root/imp-db-backups/pre-<commit>-<time>`, and switches nothing when the copy fails. Keep the
-   matching host generation for a
+   `/root/imp-db-backups/pre-<commit>-<time>`, and switches nothing when the copy fails. A rollback
+   in step 7 puts that copy back, and
+   [drops what changed in impd since](../architecture/data/backup-and-recovery.md#imp-disks-and-the-impd-database).
+   To go back after the switch has passed its checks, keep the matching host generation for a
    [database restore](./restore-geoff-cloud.md#2-roll-impds-database-back).
 
 5. Before a change that could leave the host unbootable or unreachable, get the owner's approval to
@@ -131,6 +133,10 @@ the system the host already runs, so `deployed/host` and the host's record stay 
    `/run/current-system` and `/nix/var/nix/profiles/system` with the store path printed by the
    switch. If SSH stays down, use the Onidel console. Identify what is running and what will boot
    before retrying.
+
+   When the journal says `impd's database was not put back`, the previous impd can refuse the newer
+   database and stay down. Read the reason on the lines before it, and
+   [restore the copy by hand](./restore-geoff-cloud.md#2-roll-impds-database-back).
 
 3. If the new system is running after a failed live check, such as after `no rollback`, the host
    records the switch's commit and `deployed/host` stays behind, so a rerun refuses with exit 70.

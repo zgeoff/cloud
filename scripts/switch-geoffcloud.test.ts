@@ -364,6 +364,43 @@ test("it stops with nothing switched, saying how to go on, when impd's database 
   ]);
 });
 
+test('it stops with nothing switched when the copy names no folder that a rollback could use', async () => {
+  const ctx = await setupTest();
+  const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${earlier}:refs/tags/deployed/host`]);
+
+  const commit = await ctx.commit({
+    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/1234abcd";\n',
+  });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.calls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    answers: { copyDatabase: { commit, stdout: 'copied\n' } },
+  });
+
+  const result = await runBashScript({ ...ctx, args: ['--stop-ordinary-page-imps'] });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 1,
+    stderr:
+      "impd's database could not be copied, so nothing was switched; fix the cause and switch again, or switch with no copy: IMP_SKIP_DB_COPY=1\n",
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.build,
+    ctx.calls.copy,
+    ctx.calls.copyDatabase(commit),
+  ]);
+});
+
 test('it switches with no database copy when IMP_SKIP_DB_COPY is 1', async () => {
   const ctx = await setupTest();
   const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
@@ -434,7 +471,7 @@ test("it copies impd's database when it cannot read an imp pin", async () => {
 
   createStubNixosSsh(ctx.stubDirectory, {
     answers: {
-      copyDatabase: { commit },
+      copyDatabase: { commit, stdout: 'copy: /root/imp-db-backups/pre\n' },
       nixie: [
         {
           stdout:
@@ -1663,6 +1700,81 @@ test('it rolls back to the previous system and fails when nixie is not ready aft
   const deployedHost = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/host']);
 
   expect(deployedHost).toBe(earlier);
+});
+
+test("it hands the rollback the copy it took of impd's database", async () => {
+  const ctx = await setupTest();
+  const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${earlier}:refs/tags/deployed/host`]);
+
+  const commit = await ctx.commit({
+    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/1234abcd";\n',
+  });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  const copy = '/root/imp-db-backups/pre-1234567-20261224T093000';
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.calls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    answers: {
+      copyDatabase: {
+        commit,
+        stdout: `path ${copy}/imp.sqlite\ncopy: ${copy} (4096 bytes, mode 600)\n`,
+      },
+      nixie: [
+        {
+          stdout:
+            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+        },
+        {
+          stdout:
+            '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}\n',
+          stderr: 'command terminated with exit code 1\n',
+          exitCode: 1,
+        },
+        {
+          stdout:
+            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+        },
+      ],
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [{ stdout: '0\n' }],
+      activate: { commit, expected: earlier },
+      readCurrent: { stdout: `${ctx.calls.built}\n` },
+      listFailedUnits: {},
+      rollBack: { commit, copy },
+    },
+  });
+
+  const result = await runBashScript(ctx);
+
+  expect(result.exitCode).toBe(1);
+
+  expect(result.stderr).toEndWith(
+    `failed; rolled back to ${earlier.slice(0, 7)}, which passes the checks\n`,
+  );
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.calls.build,
+    ctx.calls.copy,
+    ctx.calls.copyDatabase(commit),
+    ...ctx.calls.checks,
+    ctx.calls.activation(commit, earlier),
+    ctx.calls.readCurrent,
+    ctx.calls.listFailedUnits,
+    ctx.calls.nixie,
+    ctx.calls.images,
+    ctx.calls.pool,
+    ctx.calls.rollback(commit, copy),
+    ...ctx.calls.checks,
+  ]);
 });
 
 test('it switches the host that the environment names', async () => {
