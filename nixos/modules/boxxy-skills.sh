@@ -10,8 +10,11 @@
 #   succeeded, so a half-written or still-writable folder never holds a commit's name. The rename
 #   stays in one folder, because renaming a read-only folder into another folder needs write access
 #   to it. Folders are 0555, and files 0444, or 0555 when the repo marks them executable.
-# - Each folder named for a full commit hash that is not kept goes, and so does each
-#   .export-<full commit hash> folder, which an earlier run left when it stopped before its rename.
+# - $STATE_DIR/current links to the folder of the newest commit on $BRANCH, which the daemon reads for
+#   each session that boxxy didn't start. A rename puts each link in place, so a reader finds the old
+#   folder or the new one.
+# - Each folder named for a full commit hash that is not kept goes, unless current links to it, and so
+#   does each .export-<full commit hash> folder, which an earlier run left when it stopped before its rename.
 #   Nothing else under $STATE_DIR does.
 #
 # A failed fetch changes no folder and fails the run. A commit whose unpack fails leaves no folder,
@@ -70,10 +73,16 @@ for commit in $kept; do
   fi
 done
 
+newest=${kept%%$'\n'*}
+if [ -d "$STATE_DIR/$newest" ]; then
+  ln -sfn "$newest" "$STATE_DIR/.current"
+  mv -T "$STATE_DIR/.current" "$STATE_DIR/current"
+fi
+
 for folder in "$STATE_DIR"/*; do
   name=$(basename "$folder")
 
-  if ! is_commit "$name" || [ ! -d "$folder" ] || grep -qx "$name" <<< "$kept"; then
+  if ! is_commit "$name" || [ ! -d "$folder" ] || [ "$folder" -ef "$STATE_DIR/current" ] || grep -qx "$name" <<< "$kept"; then
     continue
   fi
 

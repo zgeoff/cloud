@@ -46,6 +46,28 @@ let
     install -m 0600 "$CREDENTIALS_DIRECTORY/gateway-token" ${stagedTokenFile}
   '';
 
+  # Copies atc's database before the first start of each atc version, and puts a copy back
+  # (docs/architecture/data/backup-and-recovery.md#the-atc-daemons-database). The save runs before each
+  # start of the daemon. A rollback runs the tool of the system it leaves, from sw/bin
+  # (scripts/host/activate-system.sh). A check sets the variables to paths of its own.
+  databaseTool = pkgs.writeShellApplication {
+    name = "atc-daemon-database";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.findutils
+      pkgs.sqlite
+      pkgs.systemd
+      pkgs.util-linux
+    ];
+    text = ''
+      STATE_DIR=''${STATE_DIR:-${home}/.local/state/atc}
+      COPIES_DIR=''${COPIES_DIR:-${home}/database-copies}
+      VERSION=''${VERSION:-${lib.getVersion cfg.package}}
+      KEEP=''${KEEP:-3}
+    ''
+    + builtins.readFile ./atc-daemon-database.sh;
+  };
+
   # Starts atc with each environment credential in its variable. For each entry the wrapper reads
   # systemd's copy of the file from $CREDENTIALS_DIRECTORY, drops the trailing newline, and exports
   # it. It holds the value in no shell variable of its own, so no configured name can collide with one. It names a missing or empty credential in its message and never prints a value. Wrapping
@@ -373,6 +395,8 @@ in
     };
     users.groups.atc = { };
 
+    environment.systemPackages = [ databaseTool ];
+
     systemd.services.atc-daemon-env-credentials = lib.mkIf (cfg.environmentCredentials != { }) {
       description = "Check the atc daemon's environment credential files";
       # the credential files may live on a mount that is absent, as in the lost-disk boot: the
@@ -412,6 +436,7 @@ in
         ExecStartPre = [
           linkConfig
           stageGatewayToken
+          "${lib.getExe databaseTool} save"
         ];
 
         ExecStart = lib.escapeShellArgs (

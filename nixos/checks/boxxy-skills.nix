@@ -179,7 +179,7 @@ let
         assert_equal "$status" 0
         diff -u /dev/null stderr
         # the folders: the newest 20 commits, which are the last 20 of the file
-        diff -u <(tail -n 20 hashes | sort) <(ls -A state | grep -v '^\.repo\.git$' | sort)
+        diff -u <(tail -n 20 hashes | sort) <(ls -A state | grep -vxE '\.repo\.git|current' | sort)
       '';
     }
     {
@@ -195,7 +195,7 @@ let
 
         assert_equal "$status" 0
         diff -u /dev/null stderr
-        diff -u <(sort recent) <(ls -A state | grep -v '^\.repo\.git$' | sort)
+        diff -u <(sort recent) <(ls -A state | grep -vxE '\.repo\.git|current' | sort)
       '';
     }
     {
@@ -211,7 +211,7 @@ let
         # the modes of the folders and the file
         assert_equal "$(stat -c '%a' "state/$hash" "state/$hash/skills" "state/$hash/skills/notes.md")" "$(printf '555\n555\n444')"
         # the folders beside it
-        assert_equal "$(ls -A state | sort)" "$(printf '%s\n.repo.git' "$hash" | sort)"
+        assert_equal "$(ls -A state | sort)" "$(printf '%s\n.repo.git\ncurrent' "$hash" | sort)"
       '';
     }
     {
@@ -247,7 +247,7 @@ let
 
         assert_equal "$status" 0
         # the state directory
-        assert_equal "$(ls -A state | sort)" "$(printf '%s\n.repo.git\nnotes.txt\nother-folder' "$(cat hash)" | sort)"
+        assert_equal "$(ls -A state | sort)" "$(printf '%s\n.repo.git\ncurrent\nnotes.txt\nother-folder' "$(cat hash)" | sort)"
       '';
     }
     {
@@ -263,7 +263,7 @@ let
         run_keep
 
         assert_equal "$status" 0
-        assert_equal "$(ls -A state | sort)" "$(printf '%s\n.export-notes\n.exporting\n.repo.git' "$(cat hash)" | sort)"
+        assert_equal "$(ls -A state | sort)" "$(printf '%s\n.export-notes\n.exporting\n.repo.git\ncurrent' "$(cat hash)" | sort)"
       '';
     }
     {
@@ -279,6 +279,37 @@ let
 
         assert_equal "$status" 0
         assert_equal "$(stat -c '%a' "state/$hash/skills/run.sh" "state/$hash/skills/notes.md")" "$(printf '555\n444')"
+      '';
+    }
+    {
+      title = "it moves current to the folder of the newest commit";
+      script = ''
+        ${setupTest}
+        commit 3 first
+        run_keep
+        newest=$(commit 1 second)
+
+        run_keep
+
+        assert_equal "$status" 0
+        assert_equal "$(readlink state/current)" "$newest"
+      '';
+    }
+    {
+      title = "it keeps the folder that current links to, past its window, when the export of the newest commit fails";
+      script = ''
+        ${setupTest}
+        linked=$(commit 100 first)
+        run_keep
+        newest=$(commit 1 second)
+        # a file in the folder's place fails the export's rename
+        touch "state/$newest"
+
+        KEEP_NEWEST=1 run_keep
+
+        assert_equal "$status" 1
+        assert_equal "$(readlink state/current)" "$linked"
+        assert_equal "$(cat state/current/skills/first.md)" "# first"
       '';
     }
     {
