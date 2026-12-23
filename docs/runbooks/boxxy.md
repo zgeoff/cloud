@@ -207,7 +207,7 @@ token the door issued gets `door_token_refused`.
    ```bash
    export BOXXY_URL=https://boxxy-api.geoff.cloud
    export BOXXY_TOKEN="$(op read op://cloud-deploy/boxxy-owner-token/credential)"
-   bunx @boxxy/cli@0.9.13 auth enroll
+   bunx @boxxy/cli@0.15.0 auth passkey enroll
    ```
 
    Open the printed link, sign in to Cloudflare Access as the owner, and create a passkey.
@@ -215,7 +215,7 @@ token the door issued gets `door_token_refused`.
 2. Register Claude Code as a client, and copy the client ID the command prints:
 
    ```bash
-   bunx @boxxy/cli@0.9.13 auth clients add claude-code --redirect-uri http://localhost:33418/callback
+   bunx @boxxy/cli@0.15.0 auth client add claude-code --redirect-uri http://localhost:33418/callback
    ```
 
 3. In Claude Code's `boxxy` MCP server entry, set `url` to `https://boxxy.geoff.cloud/mcp`,
@@ -231,11 +231,11 @@ Connect nixie after you enroll a passkey, and again after the volume is lost.
    [Sign in from Claude Code](#sign-in-from-claude-code), register nixie:
 
    ```bash
-   bunx @boxxy/cli@0.9.16 auth clients add nixie --redirect-uri https://nixie.geoff.cloud/connections/google/return
+   bunx @boxxy/cli@0.15.0 auth client add nixie --redirect-uri https://nixie.geoff.cloud/connections/google/return
    ```
 
    Expect a client ID. When the command refuses with `client_name_taken`, read the ID with
-   `bunx @boxxy/cli@0.9.16 auth clients list`.
+   `bunx @boxxy/cli@0.15.0 auth client list`.
 
 2. Put the client ID in the `boxxy` entry's `clientID` in `deploy/nixie/config.yaml`, and merge.
    Expect the `release` job of the `Main` run to pass.
