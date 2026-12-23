@@ -6,15 +6,16 @@
 #   atc-daemon-database roll-back <since>
 #
 # save runs as the atc user before each start of the daemon, so nothing writes the database. When
-# $VERSION is not the version that $COPIES_DIR/last-version records, it copies atc.db, with its WAL,
-# to $COPIES_DIR/<UTC time>-before-<version>/ beside the version that last-version held, keeps the newest $KEEP copies and records the version. A
-# failed copy fails the start, while the older atc can still open the database.
+# $VERSION is not the version that $COPIES_DIR/last-version records, it copies atc.db, with its WAL
+# and last-version, to $COPIES_DIR/<UTC time>-before-<version>/, keeps the newest $KEEP copies and
+# records the version. A failed copy fails the start, while the older atc can still open the database.
 #
 # roll-back runs as root, and before the switch back to a system with an older atc, which starts the
-# daemon again. It stops the daemon first. <since> is a UTC time such as 20261224T093000Z, and the
-# oldest copy from then on holds the database as the older atc left it. When that copy has other
-# migrations than the database, it moves the database to $COPIES_DIR/<UTC time>-replaced/ and puts the
-# copy in its place. The older atc lists no session that started after the copy.
+# daemon again. <since> is a UTC time such as 20261224T093000Z, and the oldest copy from then on holds
+# the database as the older atc left it. With no such copy, it changes nothing. Otherwise it stops the
+# daemon, and when that copy has other migrations than the database, it moves the database to
+# $COPIES_DIR/<UTC time>-replaced/ and puts the copy in its place. The older atc lists no session that
+# started after the copy.
 #
 # Inputs, set by the module: STATE_DIR (the folder of atc.db), COPIES_DIR, VERSION, KEEP.
 staged="$COPIES_DIR/.staged"
@@ -77,9 +78,6 @@ save() {
 
 roll_back() {
   local since="$1" names name copy=""
-  # a save or a migration in progress ends first
-  systemctl stop atc-daemon.service
-
   names=$(list_copies)
   for name in $names; do
     if [[ ! "$name" < "$since" ]]; then
@@ -91,6 +89,9 @@ roll_back() {
     echo "atc-daemon-database: no copy to put back from $since on"
     return
   fi
+
+  # a migration in progress ends first
+  systemctl stop atc-daemon.service
 
   local current saved aside
   current=$(read_migrations "$STATE_DIR")

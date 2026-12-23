@@ -87,6 +87,8 @@ pkgs.testers.runNixOSTest {
       defaultTarget = "fixture";
       principals.fixture-client.targets = [ "fixture" ];
     };
+    # a test VM leaves out switch-to-configuration, which a host rollback runs
+    system.switch.enable = true;
     networking.hosts."127.0.0.1" = [ apiHost ];
     security.pki.certificateFiles = [ "${fixtures}/tls-cert.pem" ];
     systemd.services.stub-token-api = {
@@ -174,10 +176,11 @@ pkgs.testers.runNixOSTest {
         )
 
         machine.succeed(f"atc-daemon-database roll-back {since}")
+        state = machine.succeed("systemctl show -P ActiveState atc-daemon.service").strip()
+        assert state != "active", "atc-daemon.service runs after the rollback of its database"
 
-        # with no unit named, it clears the start count of the credential check too, which the starts
-        # above and the ones below would take past systemd's limit
-        machine.succeed("systemctl reset-failed; systemctl start atc-daemon.service")
+        # the program that a host rollback runs next, which has to start the stopped daemon
+        machine.succeed("/run/current-system/bin/switch-to-configuration test")
         assert_serving()
         found = machine.succeed(f"{sqlite} {database} \"select count(*) from kysely_migration where name = '999_later'\"").strip()
         assert found == "0", f"the database holds {found} rows of the later migration"
