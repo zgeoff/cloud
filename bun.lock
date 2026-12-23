@@ -17,7 +17,7 @@
         "@types/bun": "1.5.0",
         "@zgeoff/agent-hooks": "0.3.24",
         "@zgeoff/bun-test-extended": "0.2.5",
-        "@zgeoff/chex": "0.10.19",
+        "@zgeoff/chex": "0.10.21",
         "@zgeoff/cloud-topology": "workspace:*",
         "@zgeoff/diet": "0.3.15",
         "@zgeoff/format-codemod": "0.4.2",
@@ -723,7 +723,7 @@
 
     "@zgeoff/bun-test-extended": ["@zgeoff/bun-test-extended@0.2.5", "", { "dependencies": { "jest-extended": "7.0.0", "jest-matcher-utils": "30.5.2" } }, "sha512-ACs3hSj1OgnnGXP9sizH2y9OyCVzzzvfkcWiGv8rK88dkgfrmhjeVl4F/CXeZFTk6huBpz1UHNUFFm+lfiwZxA=="],
 
-    "@zgeoff/chex": ["@zgeoff/chex@0.10.19", "", { "dependencies": { "@zgeoff/commitlint-config": "0.1.2", "@zgeoff/std": "0.8.4", "oxc-parser": "0.163.0", "ts-pattern": "5.9.2", "yaml": "2.9.1" }, "bin": { "chex": "src/cli.ts" } }, "sha512-+bQd2rNzDDd1z6BQWN3Ou0jTOYCg451snVZUdKW7H060yKpb/xCkwNLpBPx14mKA834NBBx+sKnStdUm8WVubA=="],
+    "@zgeoff/chex": ["@zgeoff/chex@0.10.21", "", { "dependencies": { "@zgeoff/commitlint-config": "0.1.2", "@zgeoff/std": "0.8.5", "oxc-parser": "0.163.0", "ts-pattern": "5.9.2", "yaml": "2.9.1" }, "bin": { "chex": "src/cli.ts" } }, "sha512-mTEasUKKtItvHXDcxn1B0+NgN0Rs84Oyh7hBZb6CNO36+7IWai3e0LG6dqIfvQeXxUEQXz/QftIpdllJg+H4Qg=="],
 
     "@zgeoff/cloud-files": ["@zgeoff/cloud-files@workspace:packages/files"],
 
@@ -1358,6 +1358,8 @@
     "@pulumi/pulumi/@opentelemetry/sdk-trace-node": ["@opentelemetry/sdk-trace-node@2.12.1", "", { "dependencies": { "@opentelemetry/context-async-hooks": "2.12.1", "@opentelemetry/core": "2.12.1", "@opentelemetry/sdk-trace-base": "2.12.1" }, "peerDependencies": { "@opentelemetry/api": ">=1.0.0 <1.10.0" } }, "sha512-nRe0mimXZHknAEW2PKN9VbmML+93il5okotyDIUMhgYJ0QPM999fsh7djH6HDheyAbXO/C24t/B4fOQbNap8Vw=="],
 
     "@typescript-eslint/visitor-keys/eslint-visitor-keys": ["eslint-visitor-keys@5.0.1", "", {}, "sha512-tD40eHxA35h0PEIZNeIjkHoDR4YjjJp34biM0mDvplBe//mB+IHCqHDGV7pxF+7MklTvighcCPPZC7ynWyjdTA=="],
+
+    "@zgeoff/chex/@zgeoff/std": ["@zgeoff/std@0.8.5", "", {}, "sha512-neBJvzBWDlvOgajtOhZAkYQDJlYT3UmNdvHQ7sOkR95uuXFgCsxcgKg3xkJPuyM9Asksmm9rSfCSbS2U2meEYA=="],
 
     "@zgeoff/cloud-git-mirror/@orpc/client": ["@orpc/client@1.17.3", "", { "dependencies": { "@orpc/shared": "1.17.3", "@orpc/standard-server": "1.17.3", "@orpc/standard-server-fetch": "1.17.3", "@orpc/standard-server-peer": "1.17.3" } }, "sha512-6vGRv0f+fXoSxOg0vDtHcYzpHJKgifHN0ftwKx47FY6xxfWbMJBYj9EUJ2dYWI6FAbLIzvLZ8G/8MDawJ0Usiw=="],
 
