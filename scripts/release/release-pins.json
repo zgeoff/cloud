@@ -1,52 +1,52 @@
 {
   "atc-agent": {
-    "version": "10.0.0-rc.3",
-    "sum": "c724d66b1b3a1e51ca012ac934073244a304ab4fe30bba218ba2eb7bfcbba494"
+    "version": "10.0.0-rc.6",
+    "sum": "3403611da41744e2fb53cdcaa23cdd1c7e9dd82b19d9d9b6ae155d831356dbdc"
   },
   "atc-daemon": {
-    "version": "10.0.0-rc.3",
-    "sum": "c724d66b1b3a1e51ca012ac934073244a304ab4fe30bba218ba2eb7bfcbba494"
+    "version": "10.0.0-rc.6",
+    "sum": "3403611da41744e2fb53cdcaa23cdd1c7e9dd82b19d9d9b6ae155d831356dbdc"
   },
   "atc-gateway": {
-    "version": "10.0.0-rc.3",
-    "sum": "e8fd169b4fd1bf0fc06fd96838e5db47d748555de91ecf2576ec33368111c0b5",
-    "tag": "10.0.0-rc.3"
+    "version": "10.0.0-rc.6",
+    "sum": "0ea116b46de47b202d7ea6e4ead475b2f1ee988481157600ae166535553068c2",
+    "tag": "10.0.0-rc.6"
   },
   "atc-gateway-image": {
-    "version": "10.0.0-rc.3",
-    "digest": "sha256:ef22b0ff0ef2494f91fbaf2d0440187dc24a1d8c80b3b20be2714b53c8bc310e"
+    "version": "10.0.0-rc.6",
+    "digest": "sha256:aa1877a556c68d94e2469c7178229cdd8fdef65458d7d9e79da8f0639ef4b064"
   },
   "atc-gateway-backup-image": {
     "tag": "2.24.0-r2",
     "digest": "sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377"
   },
   "imp-host": {
-    "version": "9.0.0-rc.5",
-    "digest": "sha256:6e6701cc7b3d60f6fbfb9c9731b137704dd20d6aa72ef60ee1e7c0e000fb6edc",
-    "commit": "ccdfadfc"
+    "version": "9.0.0-rc.7",
+    "digest": "sha256:733b77ab33487d7a9e69c8cf9e610936eacd309acec48e22a878bafe8bbfabcc",
+    "commit": "734624f3"
   },
   "imp-base": {
-    "version": "9.0.0-rc.5",
-    "digest": "sha256:eecf0b43a88dc6a4f971a6dc42dac669ee6c8094fb13d976acc026878439ba3b"
+    "version": "9.0.0-rc.7",
+    "digest": "sha256:8f0f51b8f7fa02214d59c44d6da8b1de0f1d386058d67199f6745974b6c0139d"
   },
   "imp-pulumi-plugin": {
-    "version": "9.0.0-rc.5",
-    "sum": "6f7fdc5370744077a817abb7339496e78e5ef76470eeafcfebe96434c730ee04"
+    "version": "9.0.0-rc.7",
+    "sum": "390d0ef2f2d0233fc8e6f9ac4b6133bc603598c124914365b861c9d0b03c2e98"
   },
   "nixie": {
-    "version": "0.180.1",
-    "digest": "sha256:6cb05ae7ed4df4491d88211ea2599a8cabe1bd3ad642e87294b612426b065b84"
+    "version": "0.182.2",
+    "digest": "sha256:0c7975ac3ae6898e0302cc1e9f8ca983fd8a10a1a5ef9e5da42b5e6b13abd024"
   },
   "nixie-web": {
-    "version": "0.180.1",
-    "digest": "sha256:12715eaeb3d5089d03cf0d310b7df42f43d928c6e04b3e102e87cafa88f6b9ac"
+    "version": "0.182.2",
+    "digest": "sha256:a0370568f2e97d178fa1fdee7581447e387dc5e2f1c0b42d715a9315109be37d"
   },
   "nixie-backup": {
-    "version": "0.180.1",
-    "digest": "sha256:fc9bd9df0210d35021051c338f2ee1ac85b4c3b1dd84f74e05761916d2df4ab6"
+    "version": "0.182.2",
+    "digest": "sha256:301a9df29f95c6ca427765bd3b23a13d30145458172796d68f6d9e98a21cfcbd"
   },
   "nixie-contract": {
-    "version": "0.180.1"
+    "version": "0.182.2"
   },
   "pepys-host": {
     "version": "0.6.3",
@@ -60,22 +60,22 @@
     "sum": "6544adf6d1453e4f6cae7b9584071576507a01535f170e6dcd1f3c8e3ee3e50b"
   },
   "noslop": {
-    "version": "0.4.41"
+    "version": "0.5.0"
   },
   "codex": {
     "version": "0.180.0",
     "sum": "2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2"
   },
   "files-image": {
-    "tag": "b60b22cd72105afba1f45b7b07027aba6ef0cf9b",
-    "digest": "sha256:e4c010f2ed6eb642bbd563892d518b5e5534ead01b727ee414bc90cd8a63a357"
+    "tag": "d7dafe680cc7616e6bd7f61586b5b20dfd6a7af8",
+    "digest": "sha256:8f761337d51fe2df947a707b16ce5edd8d969901dda8ae5d720d50edbe7b3817"
   },
   "pepys-image": {
-    "tag": "0.6.3-38c21d598531",
-    "digest": "sha256:feb05d7d34f45607861450f27953ad7c4a6f244fe53990a441cb78bc279f8d68"
+    "tag": "0.6.3-9b5d481ec8e0",
+    "digest": "sha256:4228a76e5f8084a6a3cc429d51be2688f3bbefbbc9d78444277a73877b28055f"
   },
   "boxxy-image": {
-    "tag": "b60b22cd72105afba1f45b7b07027aba6ef0cf9b",
-    "digest": "sha256:e7dfc04ee03d636a356f9675c2dbe2760824d320d2a1fa1f01949ae5c9f686ab"
+    "tag": "dc941b5cbef577dace8377842c36cdd3c9dc67d0",
+    "digest": "sha256:8fc295cc4449a92a3cd6e91182e04d7235b255d816f25d0585ab2228d0ecb703"
   }
 }

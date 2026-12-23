@@ -100,3 +100,14 @@ test('it holds a flagged 0.x minor update for review even when the record lets 0
     planBumpLabels('0.172.0', ['0.160.1'], ['migrations'], { mergeZeroMinors: true }),
   ).toStrictEqual(['update:minor', 'migrations', 'needs-review']);
 });
+
+test.each([
+  { update: 'major', version: '10.0.0', pinned: '9.4.0' },
+  { update: 'minor', version: '0.32.0', pinned: '0.31.0' },
+  { update: 'patch', version: '9.0.0-rc.8', pinned: '9.0.0-rc.7' },
+])('it lets a $update update merge on its own when the record merges every release', (row) => {
+  expect(planBumpLabels(row.version, [row.pinned], [], { mergeEveryRelease: true })).toStrictEqual([
+    `update:${row.update}`,
+    'auto-merge',
+  ]);
+});

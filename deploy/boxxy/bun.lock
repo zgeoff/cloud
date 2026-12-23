@@ -14,7 +14,7 @@
         "@boxxy/worker-process": "0.14.7",
         "@zgeoff/boxxy-atc": "5.0.0",
         "@zgeoff/boxxy-imp-auth": "1.0.0",
-        "@zgeoff/boxxy-noslop": "2.1.0",
+        "@zgeoff/boxxy-noslop": "2.1.2",
         "@zgeoff/boxxy-passkey": "1.0.0",
         "@zgeoff/boxxy-paths": "2.0.0",
         "@zgeoff/boxxy-pepys": "1.1.0",
@@ -331,7 +331,7 @@
 
     "@zgeoff/boxxy-imp-auth": ["@zgeoff/boxxy-imp-auth@1.0.0", "", { "dependencies": { "@impz/client": "8.25.0", "@zgeoff/std": "0.8.2", "zod": "4.6.7" } }, "sha512-I8tiJFIl7fVwB+fK0cud76PA/KaZg7BU2P8tas6KAl0aQXmUhTKTAERmYVQxiLKMUqV6dlXsKnYgC9S9Bd73AQ=="],
 
-    "@zgeoff/boxxy-noslop": ["@zgeoff/boxxy-noslop@2.1.0", "", { "dependencies": { "@boxxy/github": "0.13.2", "@boxxy/kit": "0.13.2", "@boxxy/worker-process": "0.13.2", "zod": "4.6.7" } }, "sha512-Lsq8U1bDYlMqz0Zp/VA585bTRrsQtu0qgcZKkSLETeolvwQOwu1L3WVgq8zs9ikur/ZUIDYnSU/05Svs95niGA=="],
+    "@zgeoff/boxxy-noslop": ["@zgeoff/boxxy-noslop@2.1.2", "", { "dependencies": { "@boxxy/github": "0.13.2", "@boxxy/kit": "0.13.2", "@boxxy/worker-process": "0.13.2", "zod": "4.6.7" } }, "sha512-q56JTcrzCmSgn5phem6E/L9lYw/HM6oEDBBHqf3JicqVUnZ+8EVtH6hRZKaWd593fWGVpvZZV0fFzUtX9IHa+A=="],
 
     "@zgeoff/boxxy-passkey": ["@zgeoff/boxxy-passkey@1.0.0", "", { "dependencies": { "@boxxy/auth-oauth": "0.9.11" } }, "sha512-e175E5RPS/1TDtkQyTfLupOVZsE0gfHJB3WUzw6ApMGlGvlUGfonKkojgf1UCyleDoOECsd8ynW6ajN9vbVDmg=="],
 

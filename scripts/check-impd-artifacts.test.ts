@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { createStubImpHost } from './src/test-utils/create-stub-imp-host.ts';
 
 function setupTest() {
   const temp = createTempDir('check-impd-artifacts-');
@@ -32,7 +33,13 @@ test('it passes when impd reports no bad artifact', async () => {
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
   ).toStrictEqual([
-    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+    [
+      'ssh',
+      '-o',
+      'BatchMode=yes',
+      'root@geoffcloud',
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
+    ],
   ]);
 });
 
@@ -54,7 +61,13 @@ test('it fails when impd predates the artifact check', async () => {
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
   ).toStrictEqual([
-    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+    [
+      'ssh',
+      '-o',
+      'BatchMode=yes',
+      'root@geoffcloud',
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
+    ],
   ]);
 });
 
@@ -83,7 +96,13 @@ test('it fails naming the one bad artifact', async () => {
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
   ).toStrictEqual([
-    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+    [
+      'ssh',
+      '-o',
+      'BatchMode=yes',
+      'root@geoffcloud',
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
+    ],
   ]);
 });
 
@@ -112,7 +131,13 @@ test('it names each artifact without a name by its id and gives the checkpoint h
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
   ).toStrictEqual([
-    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+    [
+      'ssh',
+      '-o',
+      'BatchMode=yes',
+      'root@geoffcloud',
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
+    ],
   ]);
 });
 
@@ -153,7 +178,13 @@ test('it says how many more bad artifacts impd counts than it lists', async () =
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
   ).toStrictEqual([
-    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+    [
+      'ssh',
+      '-o',
+      'BatchMode=yes',
+      'root@geoffcloud',
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
+    ],
   ]);
 });
 
@@ -181,7 +212,13 @@ test('it stops with podman exit code when imp host is gone', async () => {
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
   ).toStrictEqual([
-    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+    [
+      'ssh',
+      '-o',
+      'BatchMode=yes',
+      'root@geoffcloud',
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
+    ],
   ]);
 });
 
@@ -242,7 +279,13 @@ test('it quotes a checkpoint name that holds a newline so its part stays on one 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
   ).toStrictEqual([
-    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+    [
+      'ssh',
+      '-o',
+      'BatchMode=yes',
+      'root@geoffcloud',
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
+    ],
   ]);
 });
 
@@ -271,6 +314,33 @@ test('it tells the operator to make a bad template again from an imp', async () 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
   ).toStrictEqual([
-    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'podman exec imp-host impz info --json'],
+    [
+      'ssh',
+      '-o',
+      'BatchMode=yes',
+      'root@geoffcloud',
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
+    ],
   ]);
+});
+
+test('it passes with an impz that refuses --json and prints JSON without it', async () => {
+  const ctx = setupTest();
+
+  createStubImpHost(ctx.stubDirectory, {
+    impz: `create) exit 0 ;; info) [ "$#" = 1 ] || exit 2; echo '{"version":"9.0.0","artifacts":{"bad":[],"badCount":0}}' ;;`,
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    args: ['root@geoffcloud'],
+    commands: [...ctx.commands, 'bash', 'sh'],
+    env: {},
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: '== impd reports no bad artifact\n',
+    stderr: '',
+  });
 });
