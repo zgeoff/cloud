@@ -80,8 +80,13 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     ),
     impStop: (name: string) => ssh(`podman exec imp-host impz stop ${name}`),
 
-    // the activation of the built system for the commit, with the commit the host must record
-    activation: (commit: string, expected = '') => activationOf([built, commit, expected]),
+    // the copy of impd's database before a switch to the commit
+    copyDatabase: (commit: string) => ssh(`copy-impd-db-host pre-${commit.slice(0, 7)}`),
+
+    // the activation of the built system for the commit, with the commit the host must record and the
+    // copy of impd's database that the switch took, if any
+    activation: (commit: string, expected = '', copy?: string) =>
+      activationOf([built, commit, expected, ...(copy === undefined ? [] : [copy])]),
     rollback: (commit: string) => activationOf(['--roll-back', built, commit]),
   };
 }

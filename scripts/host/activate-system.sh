@@ -3,7 +3,7 @@
 # switch goes through. The switch sends it on ssh's stdin and runs it as the transient unit
 # switch-geoffcloud, so it survives a dropped ssh session (scripts/switch-geoffcloud.sh):
 #
-#   bash activate-system.sh <system> <commit> [<expected commit>]
+#   bash activate-system.sh <system> <commit> [<expected commit> [<copy of impd's database>]]
 #   bash activate-system.sh --roll-back <failed system> <failed commit>
 #
 # Under an exclusive lock on $LOCK_FILE, which no second switch takes while one runs, an activation:
@@ -18,16 +18,19 @@
 #    rollback returns to, with "unknown" when the host records no commit for it;
 # 3. points the system profile at <system>, so a boot after a failed activation still picks it;
 # 4. records "<commit> <system>" in $STATE_DIR/switches, which the host's build lag check reads
-#    (nixos/modules/host-build-lag.sh), because the store path does not hold the commit;
+#    (nixos/modules/host-build-lag.sh), because the store path does not hold the commit. Just before,
+#    it writes the copy that the switch took of impd's database to $STATE_DIR/impd-copy, or removes
+#    that file when the switch took none, so the file always belongs to the last recorded switch;
 # 5. runs the system's switch-to-configuration switch, with the lock's descriptor closed so no unit
 #    that the activation starts keeps the lock.
 #
 # A rollback refuses (exit 70) unless the last line of $STATE_DIR/switches is the failed switch's
 # own, so it never undoes a later switch, and fails (exit 1) when $STATE_DIR/previous names no
 # system. It has the failed system put back the atc daemon's database from before its atc migrated it
-# (nixos/modules/atc-daemon-database.sh), and goes on when that fails. It then points the profile back
-# at the previous system, records it, and switches to it.
-# It reads neither the running system nor the profile, so it works after an activation that failed
+# (nixos/modules/atc-daemon-database.sh). When $STATE_DIR/impd-copy names a copy of impd's
+# database, it has the failed system put that back too, if its impd migrated the database
+# (nixos/packages/impd-db-tools/restore-impd-db.sh). It goes on when either fails. It then points the
+# profile back at the previous system, records it, and switches to it. It reads neither the running system nor the profile, so it works after an activation that failed
 # partway, such as in the boot loader's install.
 #
 # It exits 75 without waiting when another switch holds the lock, and with the failure's status
@@ -40,7 +43,7 @@
 # CURRENT_SYSTEM (/run/current-system).
 set -euo pipefail
 
-usage="usage: activate-system.sh <system> <commit> [<expected commit>] | --roll-back <failed system> <failed commit>"
+usage="usage: activate-system.sh <system> <commit> [<expected commit> [<copy of impd's database>]] | --roll-back <failed system> <failed commit>"
 roll_back=
 if [ "${1:-}" = --roll-back ]; then
   roll_back=1
@@ -49,7 +52,7 @@ if [ "${1:-}" = --roll-back ]; then
     echo "$usage" >&2
     exit 2
   fi
-elif [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
+elif [ "$#" -lt 2 ] || [ "$#" -gt 4 ]; then
   echo "$usage" >&2
   exit 2
 fi
@@ -68,9 +71,14 @@ if ! flock -n 9; then
   exit 75
 fi
 
-# switch_to <system> <commit>: steps 3 to 5
+# switch_to <system> <commit> [<copy of impd's database>]: steps 3 to 5
 switch_to() {
   nix-env -p "$profile" --set "$1"
+  if [ -n "${3:-}" ]; then
+    echo "$3" > "$state_dir/impd-copy"
+  else
+    rm -f "$state_dir/impd-copy"
+  fi
   echo "$2 $1" >> "$state_dir/switches"
   "$1/bin/switch-to-configuration" switch 9>&-
 }
@@ -97,6 +105,11 @@ if [ -n "$roll_back" ]; then
     "$atc_database" roll-back "$(date -u -r "$state_dir/previous" +%Y%m%dT%H%M%SZ)" >&2 ||
       echo "atc's database was not put back, so check atc-daemon after the rollback" >&2
   fi
+  # a switch that took no copy records none, and then imp-host is left alone
+  if [ -f "$state_dir/impd-copy" ]; then
+    "$system/sw/bin/restore-impd-db" --roll-back "$(cat "$state_dir/impd-copy")" "$previous_system" >&2 ||
+      echo "impd's database was not put back, so the older impd may stay down; put it back by hand (docs/runbooks/restore-geoff-cloud.md)" >&2
+  fi
   switch_to "$previous_system" "$previous_commit"
   exit 0
 fi
@@ -114,4 +127,4 @@ if [ -n "$expected" ] && [ "$recorded" != "$expected" ]; then
 fi
 
 echo "${recorded:-unknown} $running" > "$state_dir/previous"
-switch_to "$system" "$commit"
+switch_to "$system" "$commit" "${4:-}"

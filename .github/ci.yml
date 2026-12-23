@@ -93,6 +93,7 @@ slow-tests:
       - scripts/get-exit-code.ts
       - scripts/install-imp-dns-token.sh
       - scripts/host/write-atc-gateway-token.sh
+      - scripts/host/activate-system.sh
       - .bun-version
       - scripts/write-nixos-checks-cache.ts
       - scripts/remove-stale-nixos-checks-caches.ts

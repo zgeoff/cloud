@@ -7,9 +7,8 @@
 #
 # It holds when the change:
 #
-# - moves the imp pin, which needs copy-impd-db.sh and a review of the release notes: the imp input
-#   in nixos/flake.nix and nixos/flake.lock, and the imp-host and imp-base image pins in
-#   nixos/hosts/geoffcloud/configuration.nix;
+# - moves the imp pin (check-imp-pin.sh), which needs a review of the release notes and a copy of
+#   impd's database, which the switch by hand takes;
 # - changes the disk layout or the ZFS datasets, which need an Onidel disk snapshot first:
 #   nixos/hosts/geoffcloud/disko.nix, nixos/modules/tank-cloud.nix and
 #   nixos/modules/imp-dataset-key.nix.
@@ -30,29 +29,13 @@ running="$1"
 revision="$2"
 reasons=()
 
-# a file's lines that match <pattern> at <commit>, or the git failure
-read_lines() {
-  local commit="$1" file="$2" pattern="$3" text
-  text="$(git show "$commit:$file")" || return
-  grep -E "$pattern" <<< "$text" || true
-}
-
-read_imp_lock() {
-  git show "$1:nixos/flake.lock" | jq -c '.nodes.imp.locked'
-}
-
 # a failing git or jq is a hold, never a no-change
-if ! before="$(read_lines "$running" nixos/flake.nix 'github:zgeoff/impz/')" ||
-  ! after="$(read_lines "$revision" nixos/flake.nix 'github:zgeoff/impz/')" ||
-  ! lock_before="$(read_imp_lock "$running")" ||
-  ! lock_after="$(read_imp_lock "$revision")" ||
-  ! pins_before="$(read_lines "$running" nixos/hosts/geoffcloud/configuration.nix 'ghcr\.io/zgeoff/imp-(host|base):')" ||
-  ! pins_after="$(read_lines "$revision" nixos/hosts/geoffcloud/configuration.nix 'ghcr\.io/zgeoff/imp-(host|base):')"; then
+if ! imp_pin="$(bash "$(dirname "${BASH_SOURCE[0]}")/check-imp-pin.sh" "$running" "$revision")"; then
   echo "held: git could not read the imp pins at $running and $revision, so the switch cannot tell whether imp moves" >&2
   exit 3
 fi
-if [ "$before" != "$after" ] || [ "$lock_before" != "$lock_after" ] || [ "$pins_before" != "$pins_after" ]; then
-  reasons+=("the change moves the imp pin; copy impd's database first with scripts/copy-impd-db.sh, then switch by hand")
+if [ "$imp_pin" = moved ]; then
+  reasons+=("the change moves the imp pin; review the release notes, then switch by hand, which copies impd's database first")
 fi
 
 if ! storage="$(git diff --name-only "$running" "$revision" -- \

@@ -5,17 +5,16 @@ that touches both ships as one pull request with no step from you. When the chan
 or the disk layout, or changes how the host boots or who can reach it, the workflow holds, and you
 switch the host by hand. Switch by hand from a clean checkout of `main`. Neither switch warns when
 the cluster runs an atc gateway or a nixie that the new host can't talk to, or when the activation
-stops or restarts k3s. Expect downtime until the cluster catches up. Copy impd's database before
-changing imp. See [how host switches work](../architecture/deployment/host-switches.md).
+stops or restarts k3s. Expect downtime until the cluster catches up. See
+[how host switches work](../architecture/deployment/host-switches.md).
 
 ## Switch a held change
 
 1. Read the held switch's reason in the `switch-host` job of the `Main` push run, as
    [Read a held, failed or skipped switch](./prod-apply.md#read-a-held-failed-or-skipped-switch)
    says. A hold changes neither the host nor `deployed/host`.
-2. Do the step in [Prepare and switch](#prepare-and-switch) that fits the reason. Copy impd's
-   database before an imp change, and get the owner's approval for a snapshot before a change to the
-   disk layout, boot or access.
+2. Do the step in [Prepare and switch](#prepare-and-switch) that fits the reason. Get the owner's
+   approval for a snapshot before a change to the disk layout, boot or access.
 3. Run `bun run ops:switch-host` from a clean `main`. Expect the switch to move `deployed/host`, and
    the next push run to switch nothing and apply the held change. To apply a revision that the held
    run skipped, run `gh run rerun <run_id> --failed` on its push run.
@@ -47,10 +46,11 @@ To test NixOS on a pushed branch before merging, run
    `deployed/host` stays where it was.
 
 4. An imp migration can prevent the previous impd from opening the database. Before an imp change,
-   leave the old impd running and run
-   `bash scripts/copy-impd-db.sh imp-<old_version>-pre-<new_version>`. Check the copy's SQLite
-   integrity result in `COPY-INFO` under `/root/imp-db-backups/`. Expect `integrity ok`. Keep the
-   matching host generation for a
+   leave the old impd running. The switch in step 7 copies its database to
+   `/root/imp-db-backups/pre-<commit>-<time>`, and switches nothing when the copy fails. When step 7
+   rolls back from an impd that migrated the database, it puts that copy back, and
+   [drops what changed in impd since](../architecture/data/backup-and-recovery.md#imp-disks-and-the-impd-database).
+   Keep the matching host generation for a
    [database restore](./restore-geoff-cloud.md#2-roll-impds-database-back).
 
 5. Before a change that could leave the host unbootable or unreachable, get the owner's approval to

@@ -19,8 +19,17 @@ interface NixosSshAnswers {
   readonly readImpPages?: RemoteAnswer;
   readonly stopImps?: readonly string[];
 
-  // The activation it answers: the commit, and the commit the host must record.
-  readonly activate?: RemoteAnswer & { readonly commit: string; readonly expected?: string };
+  // The copy of impd's database it answers, named for the commit it switches to.
+  readonly copyDatabase?: RemoteAnswer & { readonly commit: string };
+
+  // The activation it answers: the commit, the commit the host must record, and the copy of impd's
+  // database the switch took.
+  readonly activate?: RemoteAnswer & {
+    readonly commit: string;
+    readonly expected?: string;
+    readonly copy?: string;
+  };
+
   readonly rollBack?: RemoteAnswer & { readonly commit: string };
 }
 
@@ -91,10 +100,15 @@ function buildAnswers(
     ...buildCommandAnswers(calls.listImps, [given.listImps]),
     ...buildCommandAnswers(calls.readImpPages, [given.readImpPages]),
     ...stopImps.flatMap((name) => buildCommandAnswers(calls.impStop(name), [{}])),
+    ...[given.copyDatabase].flatMap((answer) =>
+      answer === undefined
+        ? []
+        : buildCommandAnswers(calls.copyDatabase(answer.commit), [toRemoteAnswer(answer)]),
+    ),
     ...[given.activate].flatMap((answer) =>
       answer === undefined
         ? []
-        : buildCommandAnswers(calls.activation(answer.commit, answer.expected), [
+        : buildCommandAnswers(calls.activation(answer.commit, answer.expected, answer.copy), [
             toRemoteAnswer(answer),
           ]),
     ),

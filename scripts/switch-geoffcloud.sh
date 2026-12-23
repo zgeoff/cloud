@@ -16,6 +16,12 @@
 # With --stop-ordinary-page-imps it stops each imp on 4 KiB pages before the activation reserves the
 # hugetlb pool (stop-ordinary-page-imps.sh).
 #
+# When the commits since deployed/host move the imp pin (check-imp-pin.sh), the operator's switch
+# copies impd's database first (copy-impd-db.sh), because an older impd refuses a database that a
+# newer one has migrated, and the rollback puts this copy back. It also copies when it cannot read
+# the pins. A failed copy stops the switch before it stops an imp or activates anything. IMP_SKIP_DB_COPY=1 switches with no
+# copy, such as when impd is down and the switch is its fix.
+#
 # Every switch runs the health checks before and after the activation: nixie's /health/ready
 # (check-nixie-ready.sh), impd's artifacts (check-impd-artifacts.sh) and the hugetlb pool
 # (check-hugetlb-pool.sh). When the activation or the checks after it fail, and the checks passed
@@ -192,6 +198,35 @@ check_system_manifests() {
   fi
 }
 
+# the folder of the copy that this switch took of impd's database, which the activation records for
+# a rollback to put back
+impd_copy=
+
+# copy_impd_db: a copy of impd's database when this switch moves imp. With no deployed/host tag, no
+# switch has run on this host, so there is no database to lose.
+copy_impd_db() {
+  local pin said
+  [ -n "$recorded_commit" ] || return 0
+  pin="$(bash "$(dirname "${BASH_SOURCE[0]}")/check-imp-pin.sh" "$recorded_commit" "$commit")" || pin=unknown
+  [ "$pin" != same ] || return 0
+  if [ "${IMP_SKIP_DB_COPY:-}" = 1 ]; then
+    echo "== made no copy of impd's database (IMP_SKIP_DB_COPY=1)"
+    return
+  fi
+  echo "== copy impd's database on $host"
+  if said="$(IMPD_DB_HOST="$host" bash "$(dirname "${BASH_SOURCE[0]}")/copy-impd-db.sh" "pre-${commit:0:7}")"; then
+    printf '%s\n' "$said"
+    # copy-impd-db-host's last line is "copy: <folder> (<size and mode>)"
+    impd_copy="$(sed -nE 's|^copy: (/root/imp-db-backups/[A-Za-z0-9._-]+)( .*)?$|\1|p' <<< "$said" | tail -n 1)"
+  else
+    if [ -n "$said" ]; then printf '%s\n' "$said"; fi
+  fi
+  if [ -z "$impd_copy" ]; then
+    echo "impd's database could not be copied, so nothing was switched; fix the cause and switch again, or switch with no copy: IMP_SKIP_DB_COPY=1" >&2
+    exit 1
+  fi
+}
+
 verified_commit=""
 if [ -n "$unattended" ]; then
   require_unattended_revision
@@ -234,9 +269,12 @@ docker run --rm --network host -v geoffcloud-nix-store:/nix \
 
 if [ -n "$unattended" ]; then
   hold_on_failure check_system_manifests
+else
+  # the unattended switch holds when imp moves, so it has nothing to copy
+  copy_impd_db
 fi
 
-# activate <system> <commit> <expected commit>: as nixos-rebuild 26.11 (nix.py: set_profile,
+# activate <system> <commit> <expected commit> [<copy of impd's database>]: as nixos-rebuild 26.11 (nix.py: set_profile,
 # switch_to_configuration), the profile first, so a boot after a failed activation still picks the
 # system, then its switch-to-configuration, all under the host's switch lock
 # (host/activate-system.sh), which records the commit for the host's build lag check. The script
@@ -273,8 +311,8 @@ report_outcome() {
 
 # fail_switch <why>: a failed activation, or a failure after it. When the checks passed before the
 # switch, it rolls the host back under the lock to the system the activation recorded as previous,
-# which refuses when another switch ran since, and checks again. It always fails, and never moves
-# the tag.
+# which refuses when another switch ran since, and checks again. The rollback puts back impd's
+# database when this switch copied it. It always fails, and never moves the tag.
 fail_switch() {
   local back="${recorded_commit:0:7}" status=0
   if [ "$checks_before" != passed ]; then
@@ -305,7 +343,7 @@ checks_before=passed
 run_health_checks || checks_before=failed
 echo "== switch $host"
 activate_status=0
-activate "$built" "$commit" "$recorded_commit" || activate_status=$?
+activate "$built" "$commit" "$recorded_commit" ${impd_copy:+"$impd_copy"} || activate_status=$?
 # the host's lock refused, or another switch held it (host/activate-system.sh): nothing changed
 if [ "$activate_status" = 70 ] || [ "$activate_status" = 75 ]; then
   if [ "$activate_status" = 70 ] && [ -z "$unattended" ]; then

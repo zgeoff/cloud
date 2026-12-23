@@ -43,7 +43,7 @@ async function setupTest() {
     script: join(import.meta.dir, 'activate-system.sh'),
 
     // flock stays out: a case that reaches the lock adds it, and skips on a host without it
-    commands: ['bash', 'mkdir', 'dirname', 'tail', 'cat', 'readlink'],
+    commands: ['bash', 'mkdir', 'dirname', 'tail', 'cat', 'readlink', 'rm'],
     env: {
       STATE_DIR: state,
       LOCK_FILE: join(temp.path, 'run', 'lock'),
@@ -55,6 +55,7 @@ async function setupTest() {
     profile: join(temp.path, 'profile'),
     switches: join(state, 'switches'),
     previous: join(state, 'previous'),
+    impdCopy: join(state, 'impd-copy'),
   };
 }
 
@@ -373,6 +374,78 @@ test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined).each
 );
 
 test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  "it records the copy of impd's database it was given, and drops it in an activation with none",
+  async () => {
+    const ctx = await setupTest();
+
+    const run = { ...ctx, commands: [...ctx.commands, 'flock'] };
+
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\n`);
+
+    await runBashScript({
+      ...run,
+      args: [ctx.next, 'bbbb', 'aaaa', '/root/imp-db-backups/pre-bbbb'],
+    });
+
+    const recorded = await readFile(ctx.impdCopy, 'utf8');
+
+    await runBashScript({ ...run, args: [ctx.next, 'bbbb', 'aaaa'] });
+
+    expect(recorded).toBe('/root/imp-db-backups/pre-bbbb\n');
+    expect(existsSync(ctx.impdCopy)).toBeFalse();
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined).each([
+  { label: 'puts back', exitCode: 0, stderr: '' },
+  {
+    label: 'fails to put back',
+    exitCode: 1,
+    stderr:
+      "impd's database was not put back, so the older impd may stay down; put it back by hand (docs/runbooks/restore-geoff-cloud.md)\n",
+  },
+])(
+  "it rolls back after the failed system's restore tool $label the copy of impd's database that the activation recorded",
+  async (row) => {
+    const ctx = await setupTest();
+
+    const tools = join(ctx.next, 'sw', 'bin');
+
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\nbbbb ${ctx.next}\n`);
+    await writeFile(ctx.previous, `aaaa ${ctx.running}\n`);
+    await writeFile(ctx.impdCopy, '/root/imp-db-backups/pre-bbbb\n');
+
+    const tool = createStubBin(ctx.stubDirectory, 'restore-impd-db', {
+      answers: [{ args: [], exitCode: row.exitCode }],
+    });
+
+    await mkdir(tools, { recursive: true });
+    await symlink(tool.path, join(tools, 'restore-impd-db'));
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock'],
+      args: ['--roll-back', ctx.next, 'bbbb'],
+    });
+
+    expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: row.stderr });
+
+    expect(
+      readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
+    ).toStrictEqual([
+      ['restore-impd-db', '--roll-back', '/root/imp-db-backups/pre-bbbb', ctx.running],
+      ['nix-env', '-p', ctx.profile, '--set', ctx.running],
+      [
+        'switch-to-configuration',
+        join(ctx.running, 'bin', 'switch-to-configuration'),
+        'closed',
+        'switch',
+      ],
+    ]);
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
   "it passes the rollback's failure status back after it records the previous system",
   async () => {
     const ctx = await setupTest();
@@ -545,7 +618,7 @@ test('it fails with a usage error when it gets one argument', async () => {
     exitCode: 2,
     stdout: '',
     stderr:
-      'usage: activate-system.sh <system> <commit> [<expected commit>] | --roll-back <failed system> <failed commit>\n',
+      "usage: activate-system.sh <system> <commit> [<expected commit> [<copy of impd's database>]] | --roll-back <failed system> <failed commit>\n",
   });
 
   expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
@@ -559,7 +632,7 @@ test('it fails with a usage error when a rollback gets one argument', async () =
     exitCode: 2,
     stdout: '',
     stderr:
-      'usage: activate-system.sh <system> <commit> [<expected commit>] | --roll-back <failed system> <failed commit>\n',
+      "usage: activate-system.sh <system> <commit> [<expected commit> [<copy of impd's database>]] | --roll-back <failed system> <failed commit>\n",
   });
 
   expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
