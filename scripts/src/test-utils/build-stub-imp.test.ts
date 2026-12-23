@@ -17,7 +17,7 @@ test('it lists each image with the name, ref and digest the scripts read', async
   const imp = buildStubImp({ images: [{ name: 'agent-abc1234', digest: 'imp-build-2' }] });
   const stub = buildStubRunner(imp.handler);
 
-  const result = await stub.run(['impz', 'image', 'ls', '--json']);
+  const result = await stub.run(['impz', 'images', 'list']);
 
   expect(result.stdout.toString()).toBe(
     '[{"name":"agent-abc1234","ref":"imp/agent-abc1234:latest","digest":"imp-build-2","createdAt":"2026-01-01T00:00:00.000Z","pinned":false,"aliases":[]}]\n',
@@ -34,7 +34,7 @@ test('it builds an image from a folder and reads the folder’s Dockerfile when 
 
   const result = await stub.run([
     'impz',
-    'image',
+    'images',
     'build',
     ctx.directory,
     '--name',
@@ -53,14 +53,18 @@ test('it builds an image from a folder and reads the folder’s Dockerfile when 
 test('it fails a build with the scenario’s error and adds no image', async () => {
   const ctx = await setupTest();
 
-  const imp = buildStubImp({ images: [], buildError: 'imp: BUILD_FAILED: the build exited 1' });
+  const imp = buildStubImp({
+    images: [],
+    buildError: '{"error":{"kind":"refused","code":"BUILD_FAILED","message":"the build exited 1"}}',
+  });
+
   const stub = buildStubRunner(imp.handler);
 
   await writeFile(join(ctx.directory, 'Dockerfile'), 'FROM scratch\n');
 
   const result = await stub.run([
     'impz',
-    'image',
+    'images',
     'build',
     ctx.directory,
     '--name',
@@ -70,7 +74,9 @@ test('it fails a build with the scenario’s error and adds no image', async () 
   expect(result).toStrictEqual({
     exitCode: 1,
     stdout: Buffer.from(''),
-    stderr: Buffer.from('imp: BUILD_FAILED: the build exited 1\n'),
+    stderr: Buffer.from(
+      '{"error":{"kind":"refused","code":"BUILD_FAILED","message":"the build exited 1"}}\n',
+    ),
     timedOut: false,
   });
 
@@ -87,7 +93,7 @@ test('it answers a build that outlives its timeout as the runner does, and adds 
 
   const result = await stub.run([
     'impz',
-    'image',
+    'images',
     'build',
     ctx.directory,
     '--name',
@@ -108,7 +114,7 @@ test('it removes an image no imp uses', async () => {
   const imp = buildStubImp({ images: [{ name: 'agent-abc1234', digest: 'imp-build-2' }] });
   const stub = buildStubRunner(imp.handler);
 
-  const result = await stub.run(['impz', 'image', 'rm', 'agent-abc1234']);
+  const result = await stub.run(['impz', 'images', 'remove', 'agent-abc1234']);
 
   expect(result.exitCode).toBe(0);
   expect(imp.images).toStrictEqual([]);
@@ -118,12 +124,14 @@ test('it refuses to remove a missing image', async () => {
   const imp = buildStubImp({ images: [] });
   const stub = buildStubRunner(imp.handler);
 
-  const result = await stub.run(['impz', 'image', 'rm', 'agent-abc1234']);
+  const result = await stub.run(['impz', 'images', 'remove', 'agent-abc1234']);
 
   expect(result).toStrictEqual({
     exitCode: 1,
     stdout: Buffer.from(''),
-    stderr: Buffer.from('impz: NOT_FOUND: image agent-abc1234 not found\n'),
+    stderr: Buffer.from(
+      '{"error":{"kind":"refused","code":"NOT_FOUND","message":"image agent-abc1234 not found"}}\n',
+    ),
     timedOut: false,
   });
 });
@@ -136,10 +144,14 @@ test('it refuses to remove an image an imp uses', async () => {
 
   const stub = buildStubRunner(imp.handler);
 
-  const result = await stub.run(['impz', 'image', 'rm', 'agent-abc1234']);
+  const result = await stub.run(['impz', 'images', 'remove', 'agent-abc1234']);
 
   expect(result.exitCode).toBe(1);
-  expect(result.stderr.toString()).toBe('impz: CONFLICT: image agent-abc1234 is in use\n');
+
+  expect(result.stderr.toString()).toBe(
+    '{"error":{"kind":"refused","code":"CONFLICT","message":"image agent-abc1234 is in use"}}\n',
+  );
+
   expect(imp.images).toStrictEqual([{ name: 'agent-abc1234', digest: 'imp-build-2' }]);
 });
 
@@ -153,11 +165,11 @@ test('it pins an image and leaves the other images alone', async () => {
 
   const stub = buildStubRunner(imp.handler);
 
-  const result = await stub.run(['impz', 'image', 'pin', 'agent-abc1234']);
+  const result = await stub.run(['impz', 'images', 'pin', 'agent-abc1234']);
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: Buffer.from(''),
+    stdout: Buffer.from('{}\n'),
     stderr: Buffer.from(''),
     timedOut: false,
   });
@@ -172,23 +184,25 @@ test('it refuses to pin a missing image', async () => {
   const imp = buildStubImp({ images: [] });
   const stub = buildStubRunner(imp.handler);
 
-  const result = await stub.run(['impz', 'image', 'pin', 'agent-abc1234']);
+  const result = await stub.run(['impz', 'images', 'pin', 'agent-abc1234']);
 
   expect(result).toStrictEqual({
     exitCode: 1,
     stdout: Buffer.from(''),
-    stderr: Buffer.from('impz: NOT_FOUND: image agent-abc1234 not found\n'),
+    stderr: Buffer.from(
+      '{"error":{"kind":"refused","code":"NOT_FOUND","message":"image agent-abc1234 not found"}}\n',
+    ),
     timedOut: false,
   });
 });
 
-test('it creates an imp on an image and prints its name', async () => {
+test('it creates an imp on an image and prints it', async () => {
   const imp = buildStubImp({ images: [{ name: 'agent-abc1234', digest: 'imp-build-2' }] });
   const stub = buildStubRunner(imp.handler);
 
   const result = await stub.run([
     'impz',
-    'new',
+    'create',
     'agent-check-abc1234',
     '--image',
     'agent-abc1234',
@@ -198,7 +212,7 @@ test('it creates an imp on an image and prints its name', async () => {
     '2048',
   ]);
 
-  expect(result.stdout.toString()).toBe('agent-check-abc1234\n');
+  expect(result.stdout.toString()).toBe('{"name":"agent-check-abc1234","image":"agent-abc1234"}\n');
   expect(imp.imps).toStrictEqual([{ name: 'agent-check-abc1234', image: 'agent-abc1234' }]);
 });
 
@@ -208,7 +222,7 @@ test('it refuses an imp on a missing image', async () => {
 
   const result = await stub.run([
     'impz',
-    'new',
+    'create',
     'agent-check-abc1234',
     '--image',
     'agent-abc1234',
@@ -219,7 +233,11 @@ test('it refuses an imp on a missing image', async () => {
   ]);
 
   expect(result.exitCode).toBe(1);
-  expect(result.stderr.toString()).toBe('impz: NOT_FOUND: image agent-abc1234 not found\n');
+
+  expect(result.stderr.toString()).toBe(
+    '{"error":{"kind":"refused","code":"NOT_FOUND","message":"image agent-abc1234 not found"}}\n',
+  );
+
   expect(imp.imps).toStrictEqual([]);
 });
 
@@ -233,7 +251,7 @@ test('it refuses an imp under a taken name', async () => {
 
   const result = await stub.run([
     'impz',
-    'new',
+    'create',
     'agent-check-abc1234',
     '--image',
     'agent-abc1234',
@@ -244,7 +262,10 @@ test('it refuses an imp under a taken name', async () => {
   ]);
 
   expect(result.exitCode).toBe(1);
-  expect(result.stderr.toString()).toBe('impz: CONFLICT: imp agent-check-abc1234 already exists\n');
+
+  expect(result.stderr.toString()).toBe(
+    '{"error":{"kind":"refused","code":"CONFLICT","message":"imp agent-check-abc1234 already exists"}}\n',
+  );
 });
 
 test('it lists the imps', async () => {
@@ -255,7 +276,7 @@ test('it lists the imps', async () => {
 
   const stub = buildStubRunner(imp.handler);
 
-  const result = await stub.run(['impz', 'ls', '--json']);
+  const result = await stub.run(['impz', 'list']);
 
   expect(result.stdout.toString()).toBe(
     '[{"name":"agent-check-abc1234","image":"agent-abc1234"}]\n',
@@ -270,7 +291,7 @@ test('it removes an imp', async () => {
 
   const stub = buildStubRunner(imp.handler);
 
-  const result = await stub.run(['impz', 'rm', 'agent-check-abc1234']);
+  const result = await stub.run(['impz', 'remove', 'agent-check-abc1234']);
 
   expect(result.exitCode).toBe(0);
   expect(imp.imps).toStrictEqual([]);
@@ -280,10 +301,13 @@ test('it refuses to remove a missing imp', async () => {
   const imp = buildStubImp({ images: [] });
   const stub = buildStubRunner(imp.handler);
 
-  const result = await stub.run(['impz', 'rm', 'agent-check-abc1234']);
+  const result = await stub.run(['impz', 'remove', 'agent-check-abc1234']);
 
   expect(result.exitCode).toBe(1);
-  expect(result.stderr.toString()).toBe('impz: NOT_FOUND: imp agent-check-abc1234 not found\n');
+
+  expect(result.stderr.toString()).toBe(
+    '{"error":{"kind":"refused","code":"NOT_FOUND","message":"imp agent-check-abc1234 not found"}}\n',
+  );
 });
 
 test('it fails closed with exit 97 on any other imp call, and leaves other programs alone', async () => {
@@ -310,7 +334,7 @@ test('it unpins a pinned image and lists it as unpinned', async () => {
 
   const stub = buildStubRunner(imp.handler);
 
-  const result = await stub.run(['impz', 'image', 'unpin', 'agent-abc1234']);
+  const result = await stub.run(['impz', 'images', 'unpin', 'agent-abc1234']);
 
   expect(result.exitCode).toBe(0);
 
@@ -329,8 +353,8 @@ test('it moves an alias to one image, and lists it on that image only', async ()
 
   const stub = buildStubRunner(imp.handler);
 
-  const moved = await stub.run(['impz', 'image', 'alias', 'agent', 'agent-bbb2222']);
-  const missing = await stub.run(['impz', 'image', 'alias', 'agent', 'agent-absent']);
+  const moved = await stub.run(['impz', 'images', 'alias', 'agent', 'agent-bbb2222']);
+  const missing = await stub.run(['impz', 'images', 'alias', 'agent', 'agent-absent']);
 
   expect(moved.exitCode).toBe(0);
   expect(missing.exitCode).toBe(1);
@@ -340,7 +364,7 @@ test('it moves an alias to one image, and lists it on that image only', async ()
 test('it reports the imageAliases feature in info', async () => {
   const stub = buildStubRunner(buildStubImp({ images: [], hasImageAliases: false }).handler);
 
-  const result = await stub.run(['impz', 'info', '--json']);
+  const result = await stub.run(['impz', 'info']);
 
   expect(result.stdout.toString()).toBe('{"features":{"imageAliases":false}}\n');
 });
@@ -349,17 +373,20 @@ test('it answers info and image alias with the scenario answers in place of its 
   const stub = buildStubRunner(
     buildStubImp({
       images: [{ name: 'agent-aaa1111', digest: 'imp-build-1' }],
-      infoAnswer: { exitCode: 2, stderr: 'impz: unknown command inspect\n' },
+      infoAnswer: {
+        exitCode: 2,
+        stderr: '{"error":{"kind":"usage","message":"unknown command inspect"}}\n',
+      },
       aliasAnswer: { exitCode: 143, timedOut: true },
     }).handler,
   );
 
-  const info = await stub.run(['impz', 'info', '--json']);
-  const alias = await stub.run(['impz', 'image', 'alias', 'agent', 'agent-aaa1111']);
+  const info = await stub.run(['impz', 'info']);
+  const alias = await stub.run(['impz', 'images', 'alias', 'agent', 'agent-aaa1111']);
 
   expect([info.exitCode, info.stderr.toString()]).toStrictEqual([
     2,
-    'impz: unknown command inspect\n',
+    '{"error":{"kind":"usage","message":"unknown command inspect"}}\n',
   ]);
 
   expect([alias.exitCode, alias.timedOut]).toStrictEqual([143, true]);

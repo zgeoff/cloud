@@ -18,7 +18,7 @@ export async function runAgentImageCheck(
   io: Readonly<InterruptibleIO>,
   target: Readonly<AgentImageCheck>,
 ): Promise<boolean> {
-  // registered before the CLI's `new`, since impd can create the imp after an interrupt stops the CLI,
+  // registered before the CLI's `create`, since impd can create the imp after an interrupt stops the CLI,
   // and the caller found its name free
   const dropCleanup = io.registerCleanup((cleanupIO) => removeCheckImp(cleanupIO, target.check));
 
@@ -30,7 +30,7 @@ export async function runAgentImageCheck(
 }
 
 async function removeCheckImp(io: Readonly<ScriptIO>, check: string) {
-  const removed = await runOrExit(io, buildImpArgv(['rm', check]));
+  const removed = await runOrExit(io, buildImpArgv(['remove', check]));
 
   printErrText(io, removed.stdout.toString());
 }
@@ -50,7 +50,7 @@ const checkTimeoutMs = 1_800_000;
 async function runCheckOnImp(io: Readonly<ScriptIO>, target: Readonly<AgentImageCheck>) {
   const created = await runOrExit(
     io,
-    buildImpArgv(['new', target.check, '--image', target.image, ...checkImpMemory]),
+    buildImpArgv(['create', target.check, '--image', target.image, ...checkImpMemory]),
   );
 
   printErrText(io, created.stdout.toString());

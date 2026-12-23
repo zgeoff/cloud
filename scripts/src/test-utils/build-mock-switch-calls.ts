@@ -16,7 +16,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   const ssh = (command: string) => ['ssh', '-o', 'BatchMode=yes', options.host, command];
   const run = ['docker', 'run', '--rm', '--network', 'host', '-v', 'geoffcloud-nix-store:/nix'];
   const nixie = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health');
-  const images = ssh('podman exec imp-host impz info --json');
+  const images = ssh("podman exec imp-host sh -c 'impz info --json 2>/dev/null || impz info'");
 
   const pool = ssh(
     String.raw`sysctl -n vm.nr_hugepages; sed -n 's/^vm\.nr_hugepages=//p' /etc/sysctl.d/60-nixos.conf`,
@@ -74,7 +74,9 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     listFailedUnits: [...ssh('systemctl'), '--failed', '--no-legend', '--plain'],
     readRunningManifest: ssh('bash -s -- /run/current-system'),
     readNewManifest: ssh(`bash -s -- '${built}'`),
-    listImps: ssh('podman exec imp-host impz ls --json --builders'),
+    listImps: ssh(
+      "podman exec imp-host sh -c 'impz ls --json --builders 2>/dev/null || impz list --builders'",
+    ),
     readImpPages: ssh(
       String.raw`podman exec imp-host sh -c 'cd /var/lib/imp/imps && for d in *; do s=4K; v=4K; grep -qs "\"hugePages\": \"2M\"" "$d/snapshot/meta.json" && s=2M; grep -qs "\"hugePages\": \"2M\"" "$d/vm.json" && v=2M; echo "$d $s $v"; done'`,
     ),

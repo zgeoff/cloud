@@ -35,13 +35,13 @@ after you close its pull request. See the
    PEM key in the `cloud` vault items in step 4. Check that you can read all three vault entries
    before staging the credentials.
 3. If you revoke an impd token, its saved value stops working immediately. Before minting a token,
-   run `impz secret ls` inside imp-host to check for `gh` and `preview-model-counted`. Restore
-   missing secrets with `impz secret add` through standard input. Use the approved read-only GitHub
+   run `impz secrets list` inside imp-host to check for `gh` and `preview-model-counted`. Restore
+   missing secrets with `impz secrets add` through standard input. Use the approved read-only GitHub
    token with `--kind github` for `gh`. For `preview-model-counted`, use `NIXIE_MODEL_CREDENTIAL`
    from `.env` and the binding in `infra/impd/`. Reuse a saved `imp-token` that still authenticates.
    If the value is lost and the record remains, get owner approval before revoking the record with
-   `bun run ops:host -- 'podman exec imp-host impz token rm preview'`. Move any unusable token file
-   aside on the encrypted dataset. Mint the token once the name is free and the file is absent.
+   `bun run ops:host -- 'podman exec imp-host impz tokens remove preview'`. Move any unusable token
+   file aside on the encrypted dataset. Mint the token once the name is free and the file is absent.
 
    ```bash
    bun run ops:host -- 'set -eu
@@ -50,13 +50,13 @@ after you close its pull request. See the
      install -d -m 0700 "$dir"
      test ! -e "$dir/imp-token"
      umask 077
-     token=$(podman exec imp-host impz token new preview --scope manage --imps "pv-*" --grantable gh,preview-model-counted)
+     token=$(podman exec imp-host impz tokens create preview --scope manage --imps "pv-*" --grantable gh,preview-model-counted)
      test -n "$token"
      printf "%s\n" "$token" > "$dir/imp-token.new"
      mv "$dir/imp-token.new" "$dir/imp-token"'
    ```
 
-   Run `impz token ls` inside imp-host and check that the `preview` record has both grants. Check
+   Run `impz tokens list` inside imp-host and check that the `preview` record has both grants. Check
    that `imp-token` is nonempty. After minting, if the record exists without a usable token file,
    check for a usable staged file before revoking the record.
 
@@ -122,7 +122,7 @@ after you close its pull request. See the
    preview guest and disk. Keep the repository on the host allowlist and in the App installation
    until cleanup finishes. Restore either entry first if it was removed. Close the pull requests
    with previews. Check each link for HTTP `410`. The link can return `410` before cleanup finishes,
-   so also check that each guest is absent from `impz ls` inside imp-host. If either check fails,
+   so also check that each guest is absent from `impz list` inside imp-host. If either check fails,
    fix the delivery or cleanup error and redeliver the close event. If GitHub no longer offers the
    close delivery, ask the owner before reopening and closing the pull request to send a fresh one.
 2. Once the owner removes the repository from the App, GitHub stops sending events for that

@@ -137,10 +137,12 @@ test('it builds the head of main from its archive, checks it on a fresh imp, rem
   expect(ctx.out).toStrictEqual([`agent-${short} imp-build-stub-agent-${short} check passed\n`]);
 
   expect(ctx.err.join('')).toBe(
-    `building agent-${short} from ${sha}; impz image build shows no progress off a terminal\n` +
+    `building agent-${short} from ${sha}; impz images build shows no progress off a terminal\n` +
+      `{"name":"agent-${short}"}\n` +
       `checking agent-${short} on a fresh imp, agent-check-${short}\n` +
-      `agent-check-${short}\n` +
+      `{"name":"agent-check-${short}","image":"agent-${short}"}\n` +
       '== 0 failed\n' +
+      '{}\n' +
       `moved the agent alias to agent-${short}\n`,
   );
 
@@ -158,13 +160,13 @@ test('it builds the head of main from its archive, checks it on a fresh imp, rem
   expect(imp.imps).toStrictEqual([]);
 
   expect(impCalls.map((call) => call.argv)).toStrictEqual([
-    ['impz', 'image', 'ls', '--json'],
-    ['impz', 'ls', '--json'],
-    ['impz', 'image', 'build', join(source, 'images/agent'), '--name', `agent-${short}`],
-    ['impz', 'image', 'ls', '--json'],
+    ['impz', 'images', 'list'],
+    ['impz', 'list'],
+    ['impz', 'images', 'build', join(source, 'images/agent'), '--name', `agent-${short}`],
+    ['impz', 'images', 'list'],
     [
       'impz',
-      'new',
+      'create',
       `agent-check-${short}`,
       '--image',
       `agent-${short}`,
@@ -174,11 +176,11 @@ test('it builds the head of main from its archive, checks it on a fresh imp, rem
       '2048',
     ],
     ['bun', join(source, 'scripts/check-agent-image.ts'), '--imp', `agent-check-${short}`],
-    ['impz', 'rm', `agent-check-${short}`],
-    ['impz', 'image', 'pin', `agent-${short}`],
-    ['impz', 'info', '--json'],
-    ['impz', 'image', 'alias', 'agent', `agent-${short}`],
-    ['impz', 'image', 'ls', '--json'],
+    ['impz', 'remove', `agent-check-${short}`],
+    ['impz', 'images', 'pin', `agent-${short}`],
+    ['impz', 'info'],
+    ['impz', 'images', 'alias', 'agent', `agent-${short}`],
+    ['impz', 'images', 'list'],
   ]);
 
   expect(source).toStartWith(join(tmpdir(), 'agent-image-build-'));
@@ -287,10 +289,12 @@ test('it removes the image and the imp when the check fails', async () => {
   expect(ctx.out).toStrictEqual([`agent-${short} check failed; removed the image\n`]);
 
   expect(ctx.err.join('')).toBe(
-    `building agent-${short} from ${sha}; impz image build shows no progress off a terminal\n` +
+    `building agent-${short} from ${sha}; impz images build shows no progress off a terminal\n` +
+      `{"name":"agent-${short}"}\n` +
       `checking agent-${short} on a fresh imp, agent-check-${short}\n` +
-      `agent-check-${short}\n` +
-      '== 2 failed\n',
+      `{"name":"agent-check-${short}","image":"agent-${short}"}\n` +
+      '== 2 failed\n' +
+      '{}\n',
   );
 
   expect(imp.images).toStrictEqual([]);
@@ -298,8 +302,8 @@ test('it removes the image and the imp when the check fails', async () => {
   expect(impCalls.filter((call) => call.argv.includes('alias'))).toStrictEqual([]);
 
   expect(impCalls.slice(-2).map((call) => call.argv)).toStrictEqual([
-    ['impz', 'rm', `agent-check-${short}`],
-    ['impz', 'image', 'rm', `agent-${short}`],
+    ['impz', 'remove', `agent-check-${short}`],
+    ['impz', 'images', 'remove', `agent-${short}`],
   ]);
 });
 
@@ -377,7 +381,11 @@ test('it fails without an imp when the build fails', async () => {
   const sha = await ctx.repo.git(['-C', ctx.repo.seed, 'rev-parse', 'HEAD']);
   const short = await ctx.repo.git(['-C', ctx.repo.seed, 'rev-parse', '--short', 'HEAD']);
 
-  const imp = buildStubImp({ images: [], buildError: 'imp: BUILD_FAILED: the build exited 1' });
+  const imp = buildStubImp({
+    images: [],
+    buildError: '{"error":{"kind":"refused","code":"BUILD_FAILED","message":"the build exited 1"}}',
+  });
+
   const stub = buildStubRunner(buildRealProgramHandler(['git', 'tar'], ctx.repo.env), imp.handler);
 
   const exitCode = await createAgentImage({
@@ -393,9 +401,9 @@ test('it fails without an imp when the build fails', async () => {
   expect(ctx.out).toStrictEqual([]);
 
   expect(ctx.err.join('')).toBe(
-    `building agent-${short} from ${sha}; impz image build shows no progress off a terminal\n` +
-      'imp: BUILD_FAILED: the build exited 1\n' +
-      `impz image build failed for agent-${short}\n`,
+    `building agent-${short} from ${sha}; impz images build shows no progress off a terminal\n` +
+      '{"error":{"kind":"refused","code":"BUILD_FAILED","message":"the build exited 1"}}\n' +
+      `impz images build failed for agent-${short}\n`,
   );
 
   expect(imp.images).toStrictEqual([]);
@@ -427,7 +435,7 @@ test('it leaves the image to an interrupt from the build on, newest of the steps
   const stub = buildStubRunner(
     buildRealProgramHandler(['git', 'tar'], ctx.repo.env),
     async (call) => {
-      if (call.argv[1] === 'image' && call.argv[2] === 'build') {
+      if (call.argv[1] === 'images' && call.argv[2] === 'build') {
         await steps.at(-1)?.();
       }
     },
@@ -451,7 +459,7 @@ test('it leaves the image to an interrupt from the build on, newest of the steps
   expect(exitCode).toBe(0);
 
   expect(interrupt.calls.map((call) => call.argv)).toStrictEqual([
-    ['impz', 'image', 'rm', `agent-${short}`],
+    ['impz', 'images', 'remove', `agent-${short}`],
   ]);
 });
 
@@ -496,8 +504,8 @@ test('it exits 75 when the build outlives AGENT_IMAGE_BUILD_TIMEOUT, and gives t
   expect(build?.options.timeoutMs).toBe(1_200_000);
 
   expect(ctx.err.join('')).toBe(
-    `building agent-${short} from ${sha}; impz image build shows no progress off a terminal\n` +
-      `impz image build did not finish within 20m; impd may still finish agent-${short}, so read impz image ls before a retry\n`,
+    `building agent-${short} from ${sha}; impz images build shows no progress off a terminal\n` +
+      `impz images build did not finish within 20m; impd may still finish agent-${short}, so read impz images list before a retry\n`,
   );
 
   expect(imp.images).toStrictEqual([]);
@@ -522,7 +530,11 @@ test('it gives the build 45 minutes when AGENT_IMAGE_BUILD_TIMEOUT is unset', as
   await ctx.repo.git(['-C', ctx.repo.seed, 'push', '-q', 'origin', 'main', 'deployed/host']);
   await ctx.repo.git(['clone', '-q', ctx.repo.origin, ctx.clone]);
 
-  const imp = buildStubImp({ images: [], buildError: 'imp: BUILD_FAILED' });
+  const imp = buildStubImp({
+    images: [],
+    buildError: '{"error":{"kind":"refused","code":"BUILD_FAILED","message":"the build failed"}}',
+  });
+
   const stub = buildStubRunner(buildRealProgramHandler(['git', 'tar'], ctx.repo.env), imp.handler);
 
   await createAgentImage({
@@ -621,12 +633,12 @@ test('it refuses an image name that is taken', async () => {
   expect(exitCode).toBe(1);
 
   expect(ctx.err).toStrictEqual([
-    `image agent-${short} already exists: remove it with impz image rm, or build another commit\n`,
+    `image agent-${short} already exists: remove it with impz images remove, or build another commit\n`,
   ]);
 
   expect(
     stub.calls.filter((call) => call.argv[0] === 'impz').map((call) => call.argv),
-  ).toStrictEqual([['impz', 'image', 'ls', '--json']]);
+  ).toStrictEqual([['impz', 'images', 'list']]);
 
   expect(imp.images).toStrictEqual([{ name: `agent-${short}`, digest: 'imp-build-1' }]);
 });
@@ -668,14 +680,14 @@ test('it refuses a check imp name that is taken', async () => {
   expect(exitCode).toBe(1);
 
   expect(ctx.err).toStrictEqual([
-    `imp agent-check-${short} already exists: remove it with impz rm first\n`,
+    `imp agent-check-${short} already exists: remove it with impz remove first\n`,
   ]);
 
   expect(
     stub.calls.filter((call) => call.argv[0] === 'impz').map((call) => call.argv),
   ).toStrictEqual([
-    ['impz', 'image', 'ls', '--json'],
-    ['impz', 'ls', '--json'],
+    ['impz', 'images', 'list'],
+    ['impz', 'list'],
   ]);
 });
 
@@ -791,8 +803,8 @@ test('it unpins every older agent image except the newest passing one, the targe
   expect(exitCode).toBe(0);
 
   expect(unpinCalls.map((call) => call.argv)).toStrictEqual([
-    ['impz', 'image', 'unpin', 'agent-3333333'],
-    ['impz', 'image', 'unpin', 'agent-4444444'],
+    ['impz', 'images', 'unpin', 'agent-3333333'],
+    ['impz', 'images', 'unpin', 'agent-4444444'],
   ]);
 
   expect(
@@ -837,8 +849,12 @@ test('it logs an unpin that fails, goes on to the next image, and still passes t
 
   const stub = buildStubRunner(
     (call) =>
-      call.argv.join(' ') === 'impz image unpin agent-3333333'
-        ? { exitCode: 1, stderr: 'impz: NOT_FOUND: image agent-3333333 not found\n' }
+      call.argv.join(' ') === 'impz images unpin agent-3333333'
+        ? {
+            exitCode: 1,
+            stderr:
+              '{"error":{"kind":"refused","code":"NOT_FOUND","message":"image agent-3333333 not found"}}\n',
+          }
         : undefined,
     buildRealProgramHandler(['git', 'tar'], ctx.repo.env),
     imp.handler,
@@ -861,7 +877,7 @@ test('it logs an unpin that fails, goes on to the next image, and still passes t
     exitCode: 0,
     unpinLogs: [
       'unpinned agent-2222222; impd may evict it when it frees disk\n',
-      'could not unpin agent-3333333: impz: NOT_FOUND: image agent-3333333 not found\n',
+      'could not unpin agent-3333333: {"error":{"kind":"refused","code":"NOT_FOUND","message":"image agent-3333333 not found"}}\n',
       'unpinned agent-4444444; impd may evict it when it frees disk\n',
     ],
   });
@@ -996,7 +1012,7 @@ test('it goes on to the next unpin when the runner rejects one', async () => {
 
   const stub = buildStubRunner(
     (call) =>
-      call.argv.join(' ') === 'impz image unpin agent-2222222'
+      call.argv.join(' ') === 'impz images unpin agent-2222222'
         ? Promise.reject(new Error('spawn failed'))
         : undefined,
     buildRealProgramHandler(['git', 'tar'], ctx.repo.env),
@@ -1048,7 +1064,7 @@ test('it pins an image again when a target names it while the unpins run', async
       const result = await stub.run(argv, options);
 
       // a switch writes its config just after the unpin
-      if (argv.join(' ') === 'impz image unpin agent-2222222') {
+      if (argv.join(' ') === 'impz images unpin agent-2222222') {
         await writeFile(config, JSON.stringify({ targets: { cloud: { image: 'agent-2222222' } } }));
       }
 
@@ -1299,14 +1315,16 @@ test('it tries again when impd refuses the pin that repairs an unpin a switch ov
     cwd: ctx.clone,
     targetConfigs: [config],
     run: async (argv, options) => {
-      if (argv.join(' ') === 'impz image pin agent-2222222') {
+      if (argv.join(' ') === 'impz images pin agent-2222222') {
         pins += 1;
 
         if (pins <= 1) {
           return {
             exitCode: 1,
             stdout: Buffer.from(''),
-            stderr: Buffer.from('impz: pin refused\n'),
+            stderr: Buffer.from(
+              '{"error":{"kind":"refused","code":"CONFLICT","message":"pin refused"}}\n',
+            ),
             timedOut: false,
           };
         }
@@ -1315,7 +1333,7 @@ test('it tries again when impd refuses the pin that repairs an unpin a switch ov
       const result = await stub.run(argv, options);
 
       // a switch writes its config just after the unpin
-      if (argv.join(' ') === 'impz image unpin agent-2222222') {
+      if (argv.join(' ') === 'impz images unpin agent-2222222') {
         await writeFile(config, JSON.stringify({ targets: { cloud: { image: 'agent-2222222' } } }));
       }
 
@@ -1364,7 +1382,7 @@ test('it tries again when the pin that repairs an overtaken unpin fails to run',
     cwd: ctx.clone,
     targetConfigs: [config],
     run: async (argv, options) => {
-      if (argv.join(' ') === 'impz image pin agent-2222222') {
+      if (argv.join(' ') === 'impz images pin agent-2222222') {
         pins += 1;
 
         if (pins <= 1) {
@@ -1375,7 +1393,7 @@ test('it tries again when the pin that repairs an overtaken unpin fails to run',
       const result = await stub.run(argv, options);
 
       // a switch writes its config just after the unpin
-      if (argv.join(' ') === 'impz image unpin agent-2222222') {
+      if (argv.join(' ') === 'impz images unpin agent-2222222') {
         await writeFile(config, JSON.stringify({ targets: { cloud: { image: 'agent-2222222' } } }));
       }
 
@@ -1424,14 +1442,16 @@ test('it fails the build and names the image when impd keeps refusing the repair
     cwd: ctx.clone,
     targetConfigs: [config],
     run: async (argv, options) => {
-      if (argv.join(' ') === 'impz image pin agent-2222222') {
+      if (argv.join(' ') === 'impz images pin agent-2222222') {
         pins += 1;
 
         if (pins >= 1) {
           return {
             exitCode: 1,
             stdout: Buffer.from(''),
-            stderr: Buffer.from('impz: pin refused\n'),
+            stderr: Buffer.from(
+              '{"error":{"kind":"refused","code":"CONFLICT","message":"pin refused"}}\n',
+            ),
             timedOut: false,
           };
         }
@@ -1440,7 +1460,7 @@ test('it fails the build and names the image when impd keeps refusing the repair
       const result = await stub.run(argv, options);
 
       // a switch writes its config just after the unpin
-      if (argv.join(' ') === 'impz image unpin agent-2222222') {
+      if (argv.join(' ') === 'impz images unpin agent-2222222') {
         await writeFile(config, JSON.stringify({ targets: { cloud: { image: 'agent-2222222' } } }));
       }
 
@@ -1587,7 +1607,7 @@ test.each([['an impd without the imageAliases feature', { hasImageAliases: false
     });
 
     const aliasCalls = stub.calls.filter(
-      (call) => call.argv.slice(1, 3).join(' ') === 'image alias',
+      (call) => call.argv.slice(1, 3).join(' ') === 'images alias',
     );
 
     expect(exitCode).toBe(0);
@@ -1607,13 +1627,22 @@ test.each([['an impd without the imageAliases feature', { hasImageAliases: false
 test.each([
   [
     'an image alias that fails',
-    { aliasAnswer: { exitCode: 1, stderr: 'impz: CONFLICT: alias is reserved\n' } },
+    {
+      aliasAnswer: {
+        exitCode: 1,
+        stderr: '{"error":{"kind":"refused","code":"CONFLICT","message":"alias is reserved"}}\n',
+      },
+    },
   ],
   ['an image alias that times out', { aliasAnswer: { exitCode: 143, timedOut: true } }],
   [
     'an impd with the feature whose impz exits 2 for the unknown command image alias',
     {
-      aliasAnswer: { exitCode: 2, stderr: 'impz: unknown command image alias (see impz --help)\n' },
+      aliasAnswer: {
+        exitCode: 2,
+        stderr:
+          '{"error":{"kind":"usage","message":"unknown command image alias (see impz --help)"}}\n',
+      },
     },
   ],
   [
@@ -1622,21 +1651,32 @@ test.each([
       aliasAnswer: {
         exitCode: 2,
         timedOut: true,
-        stderr: 'impz: unknown command image alias (see impz --help)\n',
+        stderr:
+          '{"error":{"kind":"usage","message":"unknown command image alias (see impz --help)"}}\n',
       },
     },
   ],
   [
     'an unknown command that exits 1',
-    { aliasAnswer: { exitCode: 1, stderr: 'impz: unknown command image alias\n' } },
+    {
+      aliasAnswer: {
+        exitCode: 1,
+        stderr: '{"error":{"kind":"usage","message":"unknown command image alias"}}\n',
+      },
+    },
   ],
   [
     'an info that is an unknown command',
-    { infoAnswer: { exitCode: 2, stderr: 'impz: unknown command inspect\n' } },
+    {
+      infoAnswer: {
+        exitCode: 2,
+        stderr: '{"error":{"kind":"usage","message":"unknown command inspect"}}\n',
+      },
+    },
   ],
   [
     'an info that exits 0 with an unknown command message',
-    { infoAnswer: { stderr: 'impz: unknown command inspect\n' } },
+    { infoAnswer: { stderr: '{"error":{"kind":"usage","message":"unknown command inspect"}}\n' } },
   ],
   ['an info that times out', { infoAnswer: { exitCode: 143, timedOut: true } }],
 ])('it exits 1 and keeps the image pinned on %s', async (_title, scenario) => {

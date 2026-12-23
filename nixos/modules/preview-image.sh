@@ -47,11 +47,12 @@ while :; do
   if [ -z "$ready" ] && check_ready; then
     ready=1
   fi
-  if [ -n "$ready" ] && images=$("$podman" exec -e HOME=/root imp-host impz image ls --json 2> "$err"); then
+  if [ -n "$ready" ] && images=$("$podman" exec -e HOME=/root imp-host impz images list 2> "$err"); then
     break
   fi
   error=$(cat "$err")
-  if [[ $error == "impz: unauthorized: "* ]]; then
+  # impz ends a failure with one line of JSON, whose code says what impd refused
+  if tail -n 1 "$err" | jq -e '.error.code == "UNAUTHORIZED"' > /dev/null 2>&1; then
     # a failed check, such as one that imp-host's stop cuts short, names its failure in the try's
     # error and leaves the wait running
     facts=$("$podman" exec -i imp-host sh -s -- /root/.config/impz/token /proc < "$token_facts" 2>&1) ||
@@ -78,11 +79,11 @@ if [ "$current" != "$ref" ]; then
   else
     echo "preview-image: adding $ref to impd as $name, in place of $current"
   fi
-  "$podman" exec -e HOME=/root imp-host impz image add "$ref" --name "$name" --json > /dev/null
+  "$podman" exec -e HOME=/root imp-host impz images add "$ref" --name "$name" > /dev/null
 fi
 
 if [ "$pinned" != true ]; then
   echo "preview-image: pinning $name"
-  "$podman" exec -e HOME=/root imp-host impz image pin "$name"
+  "$podman" exec -e HOME=/root imp-host impz images pin "$name" > /dev/null
 fi
 echo "preview-image: impd holds $name at $ref, pinned"

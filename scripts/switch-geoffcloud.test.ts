@@ -1030,9 +1030,9 @@ test('it fails the switch naming the missing artifact, with no rollback when imp
     ].join('\n'),
     stderr: [
       "impd's image pv-base has its disk missing",
-      "re-add each image from its reference with `impz image add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)",
+      "re-add each image from its reference with `impz images add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)",
       "impd's image pv-base has its disk missing",
-      "re-add each image from its reference with `impz image add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)",
+      "re-add each image from its reference with `impz images add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)",
       `the checks after the switch to ${commit.slice(0, 7)} failed; no rollback, the checks failed before the switch too`,
       '',
     ].join('\n'),

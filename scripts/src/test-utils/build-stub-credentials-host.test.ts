@@ -135,7 +135,7 @@ test('it exits 120 for a missing saved token, as the real check script does', as
   expect(real.exitCode).toBe(120);
 });
 
-test('it adds glm from the line on stdin and prints it with droppedGrants, as impz secret add does', async () => {
+test('it adds glm from the line on stdin and prints it with droppedGrants, as impz secrets add does', async () => {
   const host = buildStubCredentialsHost(buildMockCredentialsHostScenario({ secrets: [] }));
   const stub = buildStubRunner(host.answer);
 
@@ -147,7 +147,7 @@ test('it adds glm from the line on stdin and prints it with droppedGrants, as im
       '-o',
       'ConnectTimeout=15',
       'root@geoffcloud',
-      "'podman' 'exec' '-i' 'imp-host' 'impz' 'secret' 'add' 'glm' '--kind' 'custom' '--hosts' 'api.z.ai' '--header' 'authorization' '--scheme' 'bearer' '--json'",
+      "'podman' 'exec' '-i' 'imp-host' 'impz' 'secrets' 'add' 'glm' '--kind' 'custom' '--hosts' 'api.z.ai' '--header' 'authorization' '--scheme' 'bearer'",
     ],
     { stdin: Buffer.from('zai_fixture_key\n') },
   );
@@ -239,7 +239,11 @@ test('it fails the mint as impd does, writing no file, when a secret atc-cloud m
   );
 
   expect(result.exitCode).toBe(1);
-  expect(result.stderr.toString()).toBe('impz: NOT_FOUND: secret claude-setup-token not found\n');
+
+  expect(result.stderr.toString()).toBe(
+    '{"error":{"kind":"refused","code":"NOT_FOUND","message":"secret claude-setup-token not found"}}\n',
+  );
+
   expect(scenario.files).toStrictEqual({});
   expect(scenario.tokens).toStrictEqual([]);
 });
@@ -256,7 +260,7 @@ test('it fails podman exec as podman does when imp-host is stopped', async () =>
     '-o',
     'ConnectTimeout=15',
     'root@geoffcloud',
-    "'podman' 'exec' 'imp-host' 'impz' 'info' '--json'",
+    "'podman' 'exec' 'imp-host' 'impz' 'info'",
   ]);
 
   expect(result.exitCode).toBe(125);

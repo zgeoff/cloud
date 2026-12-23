@@ -25,7 +25,7 @@ a running guest and marks the copy unsynced if it cannot freeze the guest's file
 skip a guest if you opt it out, the guest is busy or impd cannot copy it. Read the backup's manifest
 to see which of the host's guests it includes.
 
-`impz backup restore` creates stopped guests through the running daemon. Start with an empty guest
+`impz backups restore` creates stopped guests through the running daemon. Start with an empty guest
 inventory when you restore all guests, unless you request a merge. The daemon stops a merge on a
 duplicate guest name. If the backup includes the optional database copy, restoring all guests can
 import token records and secret metadata. Keep the secret values separately. Metadata and grants

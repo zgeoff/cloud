@@ -23,21 +23,21 @@ pod and host probes before investigating the guest. See
    token and credentials file are a matching pair. If a write fails, restore the previous pair
    before resuming releases.
 
-4. If `impz secret ls` in `imp-host` does not show `op-connect`, seed the secret before Pulumi
+4. If `impz secrets list` in `imp-host` does not show `op-connect`, seed the secret before Pulumi
    imports it. Send the token over SSH stdin because SSH arguments appear in the host journal.
 
    ```bash
    (
      set -o pipefail
      op read --no-newline op://cloud-deploy/onepassword-connect-token/credential |
-       ssh root@geoffcloud podman exec -i imp-host impz secret add op-connect \
+       ssh root@geoffcloud podman exec -i imp-host impz secrets add op-connect \
          --kind static --hosts op-connect.imp.internal --header authorization \
          --scheme bearer --upstream http://10.88.0.1:18081
    )
    ```
 
-   Expect `impz secret ls --json` to show the binding from the command. If you cannot add the
-   secret, list secrets before retrying. Investigate any mismatch before applying.
+   Expect `impz secrets list` to show the binding from the command. If you cannot add the secret,
+   list secrets before retrying. Investigate any mismatch before applying.
 
 5. Resume [the manual apply procedure](./prod-apply.md#apply-by-hand) at the refreshed preview.
    Expect adoption on setup or credential updates on rotation. Stop if the binding changes because
@@ -47,8 +47,8 @@ pod and host probes before investigating the guest. See
    changes through the manual apply procedure and repeat the guest read.
 
 6. Use an imp that has the `op-connect` grant. If you need a test imp, get the owner's approval
-   before running `impz grant <imp_name> op-connect` in `imp-host` because the grant gives the imp
-   read access to the vault. Expect [the guest read](#check-access) to exit with status `0`.
+   before running `impz grants add <imp_name> op-connect` in `imp-host` because the grant gives the
+   imp read access to the vault. Expect [the guest read](#check-access) to exit with status `0`.
 
 7. Revoking a token cannot be undone. After you verify a guest read during rotation, get the owner's
    approval to
@@ -92,6 +92,6 @@ and host probes as root on `geoffcloud`.
 
    Expect exit status `0`. If the host gets `200` and the broker returns `502`, check
    `systemctl status onepassword-connect-relay.socket` on the host. If access is denied, use
-   `impz grants <imp_name> --filters` in `imp-host` to check the grant and its scope. If the grant
-   covers the read, have the owner check that the token is valid for the running server and that the
-   token and server both have access to `imp`.
+   `impz grants list <imp_name>` in `imp-host` to check the grant and its scope. If the grant covers
+   the read, have the owner check that the token is valid for the running server and that the token
+   and server both have access to `imp`.

@@ -47,7 +47,7 @@ test('it connects the host’s probe only to an address the scenario lets the ho
   expect(dropped.stdout).toBe('probe-exit:124\n');
 });
 
-test('it answers a sandbox’s probe from the sandbox’s reach once impz new has created it', async () => {
+test('it answers a sandbox’s probe from the sandbox’s reach once impz create has created it', async () => {
   const host = buildStubGeoffcloud({
     manifest:
       '{"fetch":"ghcr.io/zgeoff/nixie-fetch:0.3.0@sha256:9c4e2a71b0d35f68e1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708"}',
@@ -62,7 +62,7 @@ test('it answers a sandbox’s probe from the sandbox’s reach once impz new ha
   });
 
   const created = await host.runRemote(
-    'podman exec imp-host impz new fetch-check-1a2b3c4d --image nixie-fetch-9c4e2a71b0d3 --policy public --memory 192',
+    'podman exec imp-host impz create fetch-check-1a2b3c4d --image nixie-fetch-9c4e2a71b0d3 --policy public --memory 192',
   );
 
   const probe = await host.runRemote(
@@ -88,12 +88,13 @@ test('it refuses impz exec and impz rm on a sandbox that does not exist, as imp 
     createExitCode: 0,
   });
 
-  const removed = await host.runRemote('podman exec imp-host impz rm fetch-check-1a2b3c4d');
+  const removed = await host.runRemote('podman exec imp-host impz remove fetch-check-1a2b3c4d');
 
   expect(removed).toStrictEqual({
     exitCode: 1,
     stdout: '',
-    stderr: 'impz: no imp named fetch-check-1a2b3c4d\n',
+    stderr:
+      '{"error":{"kind":"refused","code":"NOT_FOUND","message":"no imp named fetch-check-1a2b3c4d"}}\n',
   });
 });
 
@@ -112,7 +113,7 @@ test('it refuses a sandbox that is not public on a nixie fetch image', async () 
   });
 
   const created = await host.runRemote(
-    'podman exec imp-host impz new fetch-check-1a2b3c4d --image nixie-fetch-9c4e2a71b0d3',
+    'podman exec imp-host impz create fetch-check-1a2b3c4d --image nixie-fetch-9c4e2a71b0d3',
   );
 
   expect(created.exitCode).toBe(97);

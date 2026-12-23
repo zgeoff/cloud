@@ -74,7 +74,9 @@ function buildAnswer(state: StubState, command: string): RemoteResult {
     return { exitCode: 0, stdout: stdoutOf(state.scenario), stderr: '' };
   }
 
-  const imp = /^podman exec imp-host impz (?<verb>new|exec|rm) (?<name>\S+)/u.exec(command)?.groups;
+  const imp = /^podman exec imp-host impz (?<verb>create|exec|remove) (?<name>\S+)/u.exec(
+    command,
+  )?.groups;
 
   if (imp === undefined) {
     return buildProbeAnswer(state.scenario.hostReaches, hostProbe.exec(command)?.groups, command);
@@ -111,18 +113,27 @@ const pageFetch =
   /^podman exec imp-host impz exec \S+ -- bash -c '\/usr\/local\/bin\/bun -e '\\''const page = await fetch\("https:\/\/example\.com\/"\); .*'\\'''$/u;
 
 function buildImpAnswer(state: StubState, call: ImpCall): RemoteResult {
-  if (call.verb === 'new') {
+  if (call.verb === 'create') {
     return buildCreateAnswer(state, call);
   }
 
   if (!state.sandboxes.has(call.name)) {
-    return { exitCode: 1, stdout: '', stderr: `impz: no imp named ${call.name}\n` };
+    // impz 9.0.0 keeps its old text for a failed exec, and prints one JSON line for any other refusal
+    // (apps/cli/src/cli/print-failure.ts in zgeoff/impz)
+    const message = `no imp named ${call.name}`;
+
+    const stderr =
+      call.verb === 'exec'
+        ? `impz: ${message}\n`
+        : `${JSON.stringify({ error: { kind: 'refused', code: 'NOT_FOUND', message } })}\n`;
+
+    return { exitCode: 1, stdout: '', stderr };
   }
 
-  if (call.verb === 'rm') {
+  if (call.verb === 'remove') {
     state.sandboxes.delete(call.name);
 
-    return { exitCode: 0, stdout: '', stderr: '' };
+    return { exitCode: 0, stdout: '{}\n', stderr: '' };
   }
 
   return pageFetch.test(call.command)
@@ -143,11 +154,15 @@ function buildCreateAnswer(state: StubState, call: ImpCall): RemoteResult {
     return {
       exitCode: state.scenario.createExitCode,
       stdout: '',
-      stderr: 'impz: no image by that name\n',
+      stderr: `${JSON.stringify({ error: { kind: 'refused', code: 'NOT_FOUND', message: 'no image by that name' } })}\n`,
     };
   }
 
   state.sandboxes.add(call.name);
 
-  return { exitCode: 0, stdout: `${call.name} running\n`, stderr: '' };
+  return {
+    exitCode: 0,
+    stdout: `${JSON.stringify({ name: call.name, state: 'running' })}\n`,
+    stderr: '',
+  };
 }

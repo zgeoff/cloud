@@ -48,7 +48,7 @@ test('it stops with 124 when a command times out, as timeout exits', async () =>
   await expect(
     runOrExit(
       { run: stub.run, printOut: () => {}, printErr: () => {} },
-      ['impz', 'image', 'build'],
+      ['impz', 'images', 'build'],
       {
         timeoutMs: 1000,
       },

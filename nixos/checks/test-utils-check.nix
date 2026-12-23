@@ -877,7 +877,7 @@ let
           json_status=0
           sh impz-script info --json > json.out 2> json.err || json_status=$?
           other_status=0
-          sh impz-script ls > other.out 2> other.err || other_status=$?
+          sh impz-script list > other.out 2> other.err || other_status=$?
 
           assert_equal "$info_status" 0
           # impz info's output
@@ -889,7 +889,7 @@ let
           assert_equal "$other_status" 97
           diff -u /dev/null other.out
           # another impz command's error
-          assert_equal "$(cat other.err)" 'unexpected: impz ls'
+          assert_equal "$(cat other.err)" 'unexpected: impz list'
           assert_equal "$tmp_mode" drwxrwxrwt
         '';
       }
@@ -1591,21 +1591,15 @@ let
 
         status=0
         env -i HOME="$PWD/home" IMPD_STATE="$PWD/impd" IMPD_TOKEN_FILE="$PWD/impd/token" \
-          ${stubImpzHostImage.impz} image ls --json > out 2> err || status=$?
+          ${stubImpzHostImage.impz} images list > out 2> err || status=$?
 
         assert_equal "$status" 0
         diff -u - out <<'EOF'
-        [
-          {
-            "name": "base",
-            "ref": "ghcr.io/example/base:1.0.0",
-            "pinned": false
-          }
-        ]
+        [{"name":"base","ref":"ghcr.io/example/base:1.0.0","pinned":false}]
         EOF
         diff -u /dev/null err
         diff -u - impd/calls <<'EOF'
-        ["image","ls","--json"]
+        ["images","list"]
         EOF
       '';
     }
@@ -1618,12 +1612,12 @@ let
 
         status=0
         (cd work && env -i HOME= IMPD_STATE="$PWD/../impd" IMPD_TOKEN_FILE="$PWD/../impd/token" \
-          ${stubImpzHostImage.impz} image ls --json > ../out 2> ../err) || status=$?
+          ${stubImpzHostImage.impz} images list > ../out 2> ../err) || status=$?
 
         assert_equal "$status" 1
         diff -u /dev/null out
         diff -u - err <<'EOF'
-        impz: unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>
+        {"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>"}}
         EOF
       '';
     }
@@ -1637,11 +1631,11 @@ let
 
         status=0
         env -i HOME="$PWD/home" IMPD_STATE="$PWD/impd" IMPD_TOKEN_FILE="$PWD/impd/token" \
-          ${stubImpzHostImage.impz} image ls --json > out 2> err || status=$?
+          ${stubImpzHostImage.impz} images list > out 2> err || status=$?
 
         assert_equal "$status" 1
         diff -u - err <<'EOF'
-        impz: unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>
+        {"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>"}}
         EOF
       '';
     }
@@ -1654,15 +1648,17 @@ let
 
         status=0
         env -i HOME="$PWD/home" IMP_TOKEN=imp_fixture_root IMPD_STATE="$PWD/impd" IMPD_TOKEN_FILE="$PWD/impd/token" \
-          ${stubImpzHostImage.impz} image add ghcr.io/example/base:1.0.0 --name pv-base --json > out 2> err || status=$?
+          ${stubImpzHostImage.impz} images add ghcr.io/example/base:1.0.0 --name pv-base > out 2> err || status=$?
         env -i HOME="$PWD/home" IMP_TOKEN=imp_fixture_root IMPD_STATE="$PWD/impd" IMPD_TOKEN_FILE="$PWD/impd/token" \
-          ${stubImpzHostImage.impz} image pin pv-base >> out 2>> err || status=$?
+          ${stubImpzHostImage.impz} images pin pv-base >> out 2>> err || status=$?
 
         assert_equal "$status" 0
         # impd's images
         assert_equal "$(jq -c 'map([.name, .ref, .pinned])' impd/images.json)" '[["pv-base","ghcr.io/example/base:1.0.0",true]]'
         # the added image's name
-        assert_equal "$(jq -c .name out)" '"pv-base"'
+        assert_equal "$(jq -c '.name // empty' out)" '"pv-base"'
+        # the pin's answer
+        assert_equal "$(tail -n 1 out)" '{}'
         diff -u /dev/null err
       '';
     }
@@ -1706,25 +1702,15 @@ let
 
         status=0
         env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
-          ${stubImpHostPodman} exec imp-host impz image ls --json > out 2> err || status=$?
+          ${stubImpHostPodman} exec imp-host impz images list > out 2> err || status=$?
 
         assert_equal "$status" 0
         diff -u - out <<'EOF'
-        [
-          {
-            "id": "img-1",
-            "name": "base",
-            "ref": "ghcr.io/example/base:1.0.0",
-            "digest": "imp-build-aa",
-            "source": "oci",
-            "createdAt": "2026-02-03T04:05:06.000Z",
-            "sizeBytes": 12
-          }
-        ]
+        [{"id":"img-1","name":"base","ref":"ghcr.io/example/base:1.0.0","digest":"imp-build-aa","source":"oci","createdAt":"2026-02-03T04:05:06.000Z","sizeBytes":12}]
         EOF
         diff -u /dev/null err
         # the recorded call
-        assert_equal "$(cat impd/calls)" '["exec","imp-host","impz","image","ls","--json"]'
+        assert_equal "$(cat impd/calls)" '["exec","imp-host","impz","images","list"]'
       '';
     }
     {
@@ -1735,7 +1721,7 @@ let
 
         status=0
         env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
-          ${stubImpHostPodman} exec imp-host impz image add ghcr.io/example/base:1.0.0 --name pv-base --json > out 2> err || status=$?
+          ${stubImpHostPodman} exec imp-host impz images add ghcr.io/example/base:1.0.0 --name pv-base > out 2> err || status=$?
 
         assert_equal "$status" 0
         # the printed image
@@ -1753,7 +1739,7 @@ let
 
         status=0
         env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
-          ${stubImpHostPodman} exec imp-host impz image add ghcr.io/example/base:1.0.0 --name pv-base --json > out 2> err || status=$?
+          ${stubImpHostPodman} exec imp-host impz images add ghcr.io/example/base:1.0.0 --name pv-base > out 2> err || status=$?
 
         assert_equal "$status" 0
         # the printed image
@@ -1764,17 +1750,17 @@ let
       '';
     }
     {
-      title = "it buildStubImpHostPodman pins the image of the name it is given, prints nothing, and leaves the other images alone";
+      title = "it buildStubImpHostPodman pins the image of the name it is given, prints an empty JSON object, and leaves the other images alone";
       script = ''
         mkdir home tmp impd
         echo '[{"id":"img-1","name":"base","ref":"ghcr.io/example/base:1.0.0","digest":"imp-build-aa","source":"oci","createdAt":"2026-02-03T04:05:06.000Z","sizeBytes":12,"pinned":false},{"id":"img-2","name":"pv-base","ref":"ghcr.io/example/base:0.9.0","digest":"imp-build-bb","source":"oci","createdAt":"2026-02-03T04:05:06.000Z","sizeBytes":12,"pinned":false}]' > impd/images.json
 
         status=0
         env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
-          ${stubImpHostPodman} exec imp-host impz image pin pv-base > out 2> err || status=$?
+          ${stubImpHostPodman} exec imp-host impz images pin pv-base > out 2> err || status=$?
 
         assert_equal "$status" 0
-        diff -u /dev/null out
+        assert_equal "$(cat out)" '{}'
         diff -u /dev/null err
         # impd's images
         assert_equal "$(jq -c 'map([.name, .pinned])' impd/images.json)" '[["base",false],["pv-base",true]]'
@@ -1788,12 +1774,12 @@ let
 
         status=0
         env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
-          ${stubImpHostPodman} exec imp-host impz image pin pv-base > out 2> err || status=$?
+          ${stubImpHostPodman} exec imp-host impz images pin pv-base > out 2> err || status=$?
 
         assert_equal "$status" 1
         diff -u /dev/null out
         # the error
-        assert_equal "$(cat err)" "impz: NOT_FOUND: image pv-base not found"
+        assert_equal "$(cat err)" '{"error":{"kind":"refused","code":"NOT_FOUND","message":"image pv-base not found"}}'
         # impd's images
         assert_equal "$(cat impd/images.json)" '[]'
       '';
@@ -1807,10 +1793,10 @@ let
 
         first_status=0
         env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
-          ${stubImpHostPodman} exec imp-host impz image ls --json > first.out 2> first.err || first_status=$?
+          ${stubImpHostPodman} exec imp-host impz images list > first.out 2> first.err || first_status=$?
         second_status=0
         env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
-          ${stubImpHostPodman} exec imp-host impz image ls --json > second.out 2> second.err || second_status=$?
+          ${stubImpHostPodman} exec imp-host impz images list > second.out 2> second.err || second_status=$?
 
         assert_equal "$first_status" 125
         diff -u /dev/null first.out
@@ -1833,7 +1819,7 @@ let
         for call in first second third; do
           status=0
           env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
-            ${stubImpHostPodman} exec imp-host impz image ls --json > "$call.out" 2> "$call.err" || status=$?
+            ${stubImpHostPodman} exec imp-host impz images list > "$call.out" 2> "$call.err" || status=$?
           echo "$status" > "$call.status"
         done
 
@@ -1845,7 +1831,7 @@ let
         assert_equal "$(cat second.status)" 1
         diff -u /dev/null second.out
         # the second call's error
-        assert_equal "$(cat second.err)" 'impz: unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>'
+        assert_equal "$(cat second.err)" '{"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>"}}'
         # the third call's exit status
         assert_equal "$(cat third.status)" 0
         # the third call's output
@@ -2001,12 +1987,12 @@ let
 
         status=0
         env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
-          ${stubImpHostPodman} exec imp-host impz image add ghcr.io/example/base:1.0.0 --name pv-base --json > out 2> err || status=$?
+          ${stubImpHostPodman} exec imp-host impz images add ghcr.io/example/base:1.0.0 --name pv-base > out 2> err || status=$?
 
-        assert_equal "$status" 1
+        assert_equal "$status" 2
         diff -u /dev/null out
         # the error
-        assert_equal "$(cat err)" "impz: image ghcr.io/example/base:1.0.0: pull failed"
+        assert_equal "$(cat err)" '{"error":{"kind":"usage","message":"image ghcr.io/example/base:1.0.0: pull failed"}}'
         # impd's images
         assert_equal "$(cat impd/images.json)" '[]'
       '';
@@ -2019,14 +2005,14 @@ let
 
         status=0
         env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
-          ${stubImpHostPodman} exec imp-host impz image rm 'two words' > out 2> err || status=$?
+          ${stubImpHostPodman} exec imp-host impz images remove 'two words' > out 2> err || status=$?
 
         assert_equal "$status" 97
         diff -u /dev/null out
         # the error
-        assert_equal "$(cat err)" "unexpected: exec imp-host impz image rm two words"
+        assert_equal "$(cat err)" "unexpected: exec imp-host impz images remove two words"
         # the recorded call
-        assert_equal "$(cat impd/calls)" '["exec","imp-host","impz","image","rm","two words"]'
+        assert_equal "$(cat impd/calls)" '["exec","imp-host","impz","images","remove","two words"]'
       '';
     }
     {
@@ -2156,14 +2142,14 @@ let
 
         status=0
         env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
-          ${stubImpHostPodman} exec -e HOME=/root imp-host impz image ls --json > out 2> err || status=$?
+          ${stubImpHostPodman} exec -e HOME=/root imp-host impz images list > out 2> err || status=$?
 
         assert_equal "$status" 0
         # the images
         assert_equal "$(cat out)" '[]'
         diff -u /dev/null err
         # the recorded call
-        assert_equal "$(cat impd/calls)" '["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]'
+        assert_equal "$(cat impd/calls)" '["exec","-e","HOME=/root","imp-host","impz","images","list"]'
       '';
     }
     {
@@ -2175,15 +2161,15 @@ let
 
         bare_status=0
         env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
-          ${stubImpHostPodman} exec imp-host impz image ls --json > bare.out 2> bare.err || bare_status=$?
+          ${stubImpHostPodman} exec imp-host impz images list > bare.out 2> bare.err || bare_status=$?
         named_status=0
         env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
-          ${stubImpHostPodman} exec -e HOME=/root imp-host impz image ls --json > named.out 2> named.err || named_status=$?
+          ${stubImpHostPodman} exec -e HOME=/root imp-host impz images list > named.out 2> named.err || named_status=$?
 
         assert_equal "$bare_status" 1
         diff -u /dev/null bare.out
         # the error without HOME
-        assert_equal "$(cat bare.err)" 'impz: unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>'
+        assert_equal "$(cat bare.err)" '{"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>"}}'
         assert_equal "$named_status" 0
         # the images with HOME
         assert_equal "$(cat named.out)" '[]'
@@ -2314,7 +2300,7 @@ let
         mkdir home tmp
 
         status=0
-        env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" ${stubImpHostPodman} exec imp-host impz image ls --json > out 2> err || status=$?
+        env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" ${stubImpHostPodman} exec imp-host impz images list > out 2> err || status=$?
 
         assert_equal "$status" 2
         diff -u /dev/null out
@@ -2328,10 +2314,10 @@ let
         podman_cmd=$(grep -cxF 'podman="''${PODMAN:-podman}"' ${../modules/preview-image.sh} || true)
         health_url=$(grep -cxF 'health_url=http://127.0.0.1:7070/health' ${../modules/preview-image.sh} || true)
         health=$(grep -cxF '  health=$("$podman" exec imp-host curl -sS --max-time 5 "$health_url" 2> "$err") || return 1' ${../modules/preview-image.sh} || true)
-        list=$(grep -cxF '  if [ -n "$ready" ] && images=$("$podman" exec -e HOME=/root imp-host impz image ls --json 2> "$err"); then' ${../modules/preview-image.sh} || true)
+        list=$(grep -cxF '  if [ -n "$ready" ] && images=$("$podman" exec -e HOME=/root imp-host impz images list 2> "$err"); then' ${../modules/preview-image.sh} || true)
         facts=$(grep -cxF '    facts=$("$podman" exec -i imp-host sh -s -- /root/.config/impz/token /proc < "$token_facts" 2>&1) ||' ${../modules/preview-image.sh} || true)
-        add=$(grep -cxF '  "$podman" exec -e HOME=/root imp-host impz image add "$ref" --name "$name" --json > /dev/null' ${../modules/preview-image.sh} || true)
-        pin=$(grep -cxF '  "$podman" exec -e HOME=/root imp-host impz image pin "$name"' ${../modules/preview-image.sh} || true)
+        add=$(grep -cxF '  "$podman" exec -e HOME=/root imp-host impz images add "$ref" --name "$name" > /dev/null' ${../modules/preview-image.sh} || true)
+        pin=$(grep -cxF '  "$podman" exec -e HOME=/root imp-host impz images pin "$name" > /dev/null' ${../modules/preview-image.sh} || true)
         calls=$(grep -cF '"$podman"' ${../modules/preview-image.sh} || true)
         # a podman call by name, outside a comment, would pass the stand-in by
         direct=$(grep -cE '^[^#]*(^|[ ;&|($])podman ' ${../modules/preview-image.sh} || true)

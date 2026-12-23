@@ -11,9 +11,9 @@ sessions would lose work. See
 
 1. If you lost the existing token's value or need to replace it, get the owner's approval to revoke
    the token and remove any stale file. Revoking the token blocks builds that still use it. Use
-   `bun run ops:host -- 'podman exec imp-host impz token rm agent-image-build'` to revoke the token.
-   Remove any stale file. Check that both the token record and the file are gone before you create a
-   replacement.
+   `bun run ops:host -- 'podman exec imp-host impz tokens remove agent-image-build'` to revoke the
+   token. Remove any stale file. Check that both the token record and the file are gone before you
+   create a replacement.
 2. The token grants host-wide access. Have the owner stage it, or run this with the owner's approval
    and root SSH access. Wait for impd and the host secrets mount. Confirm the token record and file
    are absent.
@@ -23,7 +23,7 @@ sessions would lose work. See
      dir=/var/lib/tank-cloud/host-secrets/agent-image-build
      install -d -m 0700 "$dir" &&
        test ! -e "$dir/imp-token" &&
-       build_token=$(podman exec imp-host impz token new agent-image-build --scope manage) &&
+       build_token=$(podman exec imp-host impz tokens create agent-image-build --scope manage) &&
        test -n "$build_token" &&
        (umask 377 && printf "%s\n" "$build_token" > "$dir/imp-token") &&
        echo ok
@@ -40,7 +40,7 @@ sessions would lose work. See
 
 1. Read the journal with `bun run ops:host -- 'journalctl -u agent-image-build'`. Look for a passing
    check for the intended commit because an earlier passing build can hide a failure. Check the
-   image list with `bun run ops:host -- 'podman exec imp-host impz image ls'`. If promotion
+   image list with `bun run ops:host -- 'podman exec imp-host impz images list'`. If promotion
    succeeded, the `agent` alias points to the image that passed its check.
 
 ## Bun versions
@@ -59,12 +59,12 @@ repository moves to a Bun that the image lacks, add that version yourself.
 ## `AgentImageBuildFailed`
 
 1. Impd can keep building after the caller times out. Run
-   `bun run ops:host -- 'podman exec imp-host impz image builds'`. Wait while the build appears in
+   `bun run ops:host -- 'podman exec imp-host impz images builds'`. Wait while the build appears in
    the list. Then [check the journal and image list](#the-hosts-build) for the failed commit. Check
    whether the image exists and passed its check. If `agent` points to that image, stop here.
 2. Deleting an image can break a target that boots it by name. If the image exists without a passing
    check, confirm that no alias or target needs it. Get the owner's approval before running
-   `bun run ops:host -- 'podman exec imp-host impz image rm agent-<short-sha>'`. Expect the
+   `bun run ops:host -- 'podman exec imp-host impz images remove agent-<short-sha>'`. Expect the
    unchecked image to be gone. Keep a passing image pinned for promotion.
 3. If you find in the journal that imp-host was replaced and the next run will retry, wait for that
    run. For a recorded failure, fix the cause before you clear the record because clearing it can
@@ -87,12 +87,12 @@ repository moves to a Bun that the image lacks, add that version yourself.
    to be in progress.
 2. Moving `agent` changes which image new sessions boot. Use the build record and the image list to
    choose a pinned image you know works. Run
-   `bun run ops:host -- 'podman exec imp-host impz image alias agent agent-<good-sha>'`. Expect
+   `bun run ops:host -- 'podman exec imp-host impz images alias agent agent-<good-sha>'`. Expect
    `agent` to point to the selected image. Spawn a fresh session on a target that follows `agent`
-   and confirm its image with `impz ls` on the host.
+   and confirm its image with `impz list` on the host.
 3. Once you unpin the bad image, impd can evict it. If no target needs the image by name, get the
    owner's approval to run
-   `bun run ops:host -- 'podman exec imp-host impz image unpin agent-<bad-sha>'`. Expect the bad
+   `bun run ops:host -- 'podman exec imp-host impz images unpin agent-<bad-sha>'`. Expect the bad
    image to be unpinned. If unpinning fails, keep the timer stopped.
 4. Keep the timer stopped until a fix under `images/agent/` merges because the timer can rebuild an
    evicted image or promote a pinned one. If the host reboots first, repeat step 1 and check the

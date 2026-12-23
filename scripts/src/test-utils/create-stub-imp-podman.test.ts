@@ -27,8 +27,8 @@ test('it answers the atc-cloud mint as the scenario says, and logs the call', as
     'exec',
     'imp-host',
     'impz',
-    'token',
-    'new',
+    'tokens',
+    'create',
     'atc-cloud',
     '--scope',
     'manage',
@@ -36,6 +36,7 @@ test('it answers the atc-cloud mint as the scenario says, and logs the call', as
     'harness-*',
     '--grantable',
     'glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt',
+    '--human',
   ]);
 
   expect(result).toStrictEqual({
@@ -48,17 +49,26 @@ test('it answers the atc-cloud mint as the scenario says, and logs the call', as
   const calls = await readFile(join(ctx.directory, 'podman-calls'), 'utf8');
 
   expect(calls).toBe(
-    '["podman","exec","imp-host","impz","token","new","atc-cloud","--scope","manage","--imps","harness-*","--grantable","glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt"]\n',
+    '["podman","exec","imp-host","impz","tokens","create","atc-cloud","--scope","manage","--imps","harness-*","--grantable","glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt","--human"]\n',
   );
 });
 
 test('it ends any other call with exit 97', async () => {
   const ctx = await setupTest();
   const podman = await createStubImpPodman(ctx.directory, { stdout: '', stderr: '', exitCode: 0 });
-  const result = await runProcess([podman, 'exec', 'imp-host', 'impz', 'token', 'rm', 'atc-cloud']);
+
+  const result = await runProcess([
+    podman,
+    'exec',
+    'imp-host',
+    'impz',
+    'tokens',
+    'remove',
+    'atc-cloud',
+  ]);
 
   expect(result.exitCode).toBe(97);
-  expect(result.stderr.toString()).toBe('unexpected: exec imp-host impz token rm atc-cloud\n');
+  expect(result.stderr.toString()).toBe('unexpected: exec imp-host impz tokens remove atc-cloud\n');
 });
 
 test('it answers the call it is given, and logs the IMP_TOKEN and IMP_URL it got', async () => {
@@ -67,23 +77,11 @@ test('it answers the call it is given, and logs the IMP_TOKEN and IMP_URL it got
   const podman = await createStubImpPodman(
     ctx.directory,
     { stdout: '{"kind":"token","name":"atc-cloud"}\n', stderr: '', exitCode: 0 },
-    ['exec', '-e', 'IMP_TOKEN', '-e', 'IMP_URL', 'imp-host', 'impz', 'token', 'whoami', '--json'],
+    ['exec', '-e', 'IMP_TOKEN', '-e', 'IMP_URL', 'imp-host', 'impz', 'tokens', 'whoami'],
   );
 
   const result = await runProcess(
-    [
-      podman,
-      'exec',
-      '-e',
-      'IMP_TOKEN',
-      '-e',
-      'IMP_URL',
-      'imp-host',
-      'impz',
-      'token',
-      'whoami',
-      '--json',
-    ],
+    [podman, 'exec', '-e', 'IMP_TOKEN', '-e', 'IMP_URL', 'imp-host', 'impz', 'tokens', 'whoami'],
     {
       env: {
         PATH: process.env['PATH'] ?? '/usr/bin:/bin',
@@ -103,7 +101,7 @@ test('it logs an unset IMP_TOKEN and IMP_URL as null', async () => {
   const ctx = await setupTest();
   const podman = await createStubImpPodman(ctx.directory, { stdout: '', stderr: '', exitCode: 0 });
 
-  await runProcess([podman, 'exec', 'imp-host', 'impz', 'token', 'rm', 'atc-cloud'], {
+  await runProcess([podman, 'exec', 'imp-host', 'impz', 'tokens', 'remove', 'atc-cloud'], {
     env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin' },
   });
 

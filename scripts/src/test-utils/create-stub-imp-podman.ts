@@ -12,8 +12,8 @@ const mintCall = [
   'exec',
   'imp-host',
   'impz',
-  'token',
-  'new',
+  'tokens',
+  'create',
   'atc-cloud',
   '--scope',
   'manage',
@@ -21,6 +21,7 @@ const mintCall = [
   'harness-*',
   '--grantable',
   'glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt',
+  '--human',
 ];
 
 export async function createStubImpPodman(
@@ -31,8 +32,9 @@ export async function createStubImpPodman(
   const path = join(bin, 'podman');
   const expected = JSON.stringify(['podman', ...call]);
 
-  // imp 1.0.0 prints a new token's secret alone on stdout, after a notice on stderr, and exits 1
-  // when it fails (packages/cli/src/commands/tokens.ts and run-action.ts at 4211437b)
+  // impz 9.0.0's `tokens create --human` prints the new secret alone on stdout, after a notice on
+  // stderr, and a refused call exits 1 (apps/cli/src/commands/tokens-command.ts and
+  // cli/print-failure.ts in zgeoff/impz)
   const script = `#!/usr/bin/env bash
 argv="$(printf '%s\\0' podman "$@" | jq -cRs 'split("\\u0000")[:-1]')"
 printf '%s\\n' "$argv" >> ${toShellArg(join(bin, 'podman-calls'))}

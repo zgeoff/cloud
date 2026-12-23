@@ -26,7 +26,7 @@
 # JSON.stringify(…, null, 2)). A running or sleeping imp counts as on 2 MiB pages when either file
 # says so, because a wake between the listing and the read removes the snapshot's file; with
 # neither, it is on 4 KiB pages. An imp in another state has no guest. The script lists the imps
-# with `impz ls --json --builders`, since a plain listing leaves out the image builders impd runs
+# with `impz list --builders`, since a plain listing leaves out the image builders impd runs
 # for builds, and reads the files with one `podman exec`, both over ssh. `impz stop` does not take
 # a builder, so a builder on 4 KiB pages fails every mode before any stop: run the script again
 # once its build ends. --check exits 1 when it finds an imp on 4 KiB pages, and an ssh failure
@@ -49,7 +49,9 @@ fi
 host="$1"
 imps_dir=/var/lib/imp/imps
 
-records="$(ssh -o BatchMode=yes "$host" "podman exec imp-host impz ls --json --builders")"
+# The host switch runs this against the impz of the old release, which lists with `ls` and prints
+# JSON only with --json. A later impz has `list` alone and always prints JSON.
+records="$(ssh -o BatchMode=yes "$host" "podman exec imp-host sh -c 'impz ls --json --builders 2>/dev/null || impz list --builders'")"
 # one `<id> <name> <state> <kind>` line per imp, its kind `user` or `builder`
 imps="$(jq -r '.[] | "\(.id) \(.name) \(.state) \(.kind // "user")"' <<< "$records")"
 # one `<id> <snapshot pages> <vm pages>` line per imp folder, each 2M or 4K

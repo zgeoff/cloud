@@ -98,7 +98,7 @@ const secretAdd = toLine([
   '-i',
   'imp-host',
   'impz',
-  'secret',
+  'secrets',
   'add',
   'glm',
   '--kind',
@@ -109,7 +109,6 @@ const secretAdd = toLine([
   'authorization',
   '--scheme',
   'bearer',
-  '--json',
 ]);
 
 function answerPodmanCall(state: HostState, line: string, stdin: string) {
@@ -118,15 +117,12 @@ function answerPodmanCall(state: HostState, line: string, stdin: string) {
   }
 
   const reads = {
-    [toLine(['podman', 'exec', 'imp-host', 'impz', 'info', '--json'])]: [
-      'info',
-      state.scenario.info,
-    ],
-    [toLine(['podman', 'exec', 'imp-host', 'impz', 'secret', 'ls', '--json'])]: [
+    [toLine(['podman', 'exec', 'imp-host', 'impz', 'info'])]: ['info', state.scenario.info],
+    [toLine(['podman', 'exec', 'imp-host', 'impz', 'secrets', 'list'])]: [
       'secret-ls',
       state.scenario.secrets,
     ],
-    [toLine(['podman', 'exec', 'imp-host', 'impz', 'token', 'ls', '--json'])]: [
+    [toLine(['podman', 'exec', 'imp-host', 'impz', 'tokens', 'list'])]: [
       'token-ls',
       state.scenario.tokens,
     ],
@@ -143,7 +139,7 @@ function toLine(words: readonly string[]): string {
 
 function createSecret(state: HostState, stdin: string) {
   if (state.scenario.secretAddError !== undefined) {
-    // imp 1.0.0 exits 2 for a usage error (packages/cli/src/run-action.ts)
+    // impz 9.0.0 exits 2 for a usage error (apps/cli/src/cli/print-failure.ts)
     return { exitCode: 2, stderr: `${state.scenario.secretAddError}\n` };
   }
 
@@ -298,9 +294,15 @@ function createImpToken(state: HostState) {
   );
 
   // impd's tokens.create fails with NOT_FOUND for a grantable name no secret has
-  // (packages/daemon/src/auth/token-store.ts), and the CLI prints it as one line, exit 1
+  // (packages/daemon/src/auth/token-store.ts), and the CLI prints it as one JSON line, exit 1
+  // (apps/cli/src/cli/print-failure.ts in zgeoff/impz)
   if (missing !== undefined) {
-    return { exitCode: 1, stderr: `impz: NOT_FOUND: secret ${missing} not found\n` };
+    const message = `secret ${missing} not found`;
+
+    return {
+      exitCode: 1,
+      stderr: `${JSON.stringify({ error: { kind: 'refused', code: 'NOT_FOUND', message } })}\n`,
+    };
   }
 
   // impd keeps the order of the --grantable list (packages/daemon/src/identity/auth/token-store.ts)
@@ -323,8 +325,8 @@ function createImpToken(state: HostState) {
 
   state.scenario.files['imp-token'] = { content: minted, mode: '400' };
 
-  // imp 1.0.0 prints the new token's secret alone on stdout, after its notice on stderr
-  // (packages/cli/src/commands/tokens.ts)
+  // impz 9.0.0's `tokens create --human` prints the new secret alone on stdout, after its notice on
+  // stderr (apps/cli/src/commands/tokens-command.ts)
   return { stderr: notice };
 }
 
@@ -356,7 +358,7 @@ function checkTokenFile(state: HostState): StubAnswer {
     return { exitCode: 120 };
   }
 
-  // what imp's CLI prints for `token whoami --json` (packages/cli/src/commands/tokens.ts)
+  // what imp's CLI prints for `tokens whoami` (apps/cli/src/commands/tokens-command.ts)
   return state.scenario.tokenCheck ?? { stdout: '{"kind":"token","name":"atc-cloud"}\n' };
 }
 

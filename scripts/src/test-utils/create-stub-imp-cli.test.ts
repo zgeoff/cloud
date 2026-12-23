@@ -22,7 +22,7 @@ test('it keeps the imps that one call creates for the next call, and logs each a
 
   await runProcess([
     join(imp.bin, 'impz'),
-    'new',
+    'create',
     'agent-check-abc1234',
     '--image',
     'agent-abc1234',
@@ -32,7 +32,7 @@ test('it keeps the imps that one call creates for the next call, and logs each a
     '2048',
   ]);
 
-  const listed = await runProcess([join(imp.bin, 'impz'), 'ls', '--json']);
+  const listed = await runProcess([join(imp.bin, 'impz'), 'list']);
 
   expect(listed).toStrictEqual({
     exitCode: 0,
@@ -46,7 +46,7 @@ test('it keeps the imps that one call creates for the next call, and logs each a
 
   expect(calls).toStrictEqual([
     [
-      'new',
+      'create',
       'agent-check-abc1234',
       '--image',
       'agent-abc1234',
@@ -55,7 +55,7 @@ test('it keeps the imps that one call creates for the next call, and logs each a
       '--max-memory',
       '2048',
     ],
-    ['ls', '--json'],
+    ['list'],
   ]);
 
   expect(state).toStrictEqual({
@@ -67,12 +67,14 @@ test('it keeps the imps that one call creates for the next call, and logs each a
 test('it answers a failing call with buildStubImp’s exit code and stderr', async () => {
   const ctx = await setupTest();
   const imp = await createStubImpCLI(ctx.directory, { images: [] });
-  const result = await runProcess([join(imp.bin, 'impz'), 'rm', 'agent-check-abc1234']);
+  const result = await runProcess([join(imp.bin, 'impz'), 'remove', 'agent-check-abc1234']);
 
   expect(result).toStrictEqual({
     exitCode: 1,
     stdout: Buffer.from(''),
-    stderr: Buffer.from('impz: NOT_FOUND: imp agent-check-abc1234 not found\n'),
+    stderr: Buffer.from(
+      '{"error":{"kind":"refused","code":"NOT_FOUND","message":"imp agent-check-abc1234 not found"}}\n',
+    ),
     timedOut: false,
   });
 });
