@@ -92,11 +92,10 @@ for each of its ports. The policy admits only the shared tunnel's cloudflared to
 
 impd publishes DNS-only A records for `dash.impz.geoff.cloud` and `*.impz.geoff.cloud` at imp-host's
 separate tailnet address. impd also owns `_acme-challenge.impz.geoff.cloud`, which it writes to get
-its certificate, so never declare any of the three in Pulumi. imp-host serves the dashboard and
-routes each guest hostname to that guest's web service. Keep the bare `impz.geoff.cloud` on Pulumi's
-public tunnel. When a preview can serve requests, the tailnet listener redirects to the preview
-guest's hostname. See the [preview lifecycle](../compute/preview-lifecycle.md) for when the service
-can redirect.
+its certificate. imp-host serves the dashboard and routes each guest hostname to that guest's web
+service. Keep the bare `impz.geoff.cloud` on Pulumi's public tunnel. When a preview can serve
+requests, the tailnet listener redirects to the preview guest's hostname. See the
+[preview lifecycle](../compute/preview-lifecycle.md) for when the service can redirect.
 
 Tailscale grants add access. The production apply runner and `home-pc` can reach the VM's Kubernetes
 API port over TCP through explicit grants. The broad member grant excludes TCP on that port. The

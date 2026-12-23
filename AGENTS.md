@@ -3,8 +3,7 @@
 Infrastructure as code for `geoff.cloud`, the owner's general-purpose private cloud on the tailnet:
 one Onidel VM running a single-node k3s cluster, with imp microVMs on the host as the first
 workload. Read [the architecture overview](docs/architecture/overview.md) for how the system fits
-together, and find every other doc in [the docs index](docs/README.md). Linear holds the planned
-work.
+together, and [the docs index](docs/README.md) for the rest. Linear holds the planned work.
 
 ## Vision
 
@@ -21,19 +20,19 @@ Aim every design, build and review decision at these goals:
 
 ## Required reading
 
-Load the skills for the work before you start it. This file doesn't repeat their rules.
+Load the skills for the work before you start it.
 
-| Work                                                      | Skills                                 |
-| --------------------------------------------------------- | -------------------------------------- |
-| Writing, reviewing or renaming TypeScript                 | `code-style`, `project-code-style`     |
-| Designing, writing or reviewing tests                     | `testing`, `project-testing`           |
-| Adding, changing or reviewing a workflow or a job         | `ci-design`, `project-ci-design`       |
-| Writing committed prose: docs, READMEs, skills, this file | `docs-writing`                         |
-| Writing or editing a skill                                | `skill-writing`, `cold-read`, `deslop` |
+| Work                                                           | Skills                                 |
+| -------------------------------------------------------------- | -------------------------------------- |
+| Writing, reviewing or renaming TypeScript                      | `code-style`, `project-code-style`     |
+| Designing, writing or reviewing tests                          | `testing`, `project-testing`           |
+| Adding, changing or reviewing a workflow or a job              | `ci-design`, `project-ci-design`       |
+| Writing any committed prose, such as docs, skills or this file | `docs-writing`                         |
+| Writing or editing a skill                                     | `skill-writing`, `cold-read`, `deslop` |
 
-For a skill, do every step in the "Check it" section of `skill-writing`, and fill in the `## Checks`
-section of the PR template. This repo keeps no copy of the last three skills, so load them from your
-agent's own install.
+When you write or edit a skill, do every step in the "Check it" section of `skill-writing`, and fill
+in the `## Checks` section of the PR template. Load `skill-writing`, `cold-read` and `deslop` from
+your agent's own install, because this repo keeps no copy of them.
 
 ## Code
 
@@ -51,23 +50,25 @@ agent's own install.
 - Rerun the test files you're working on by naming them, as the `project-testing` skill says. Leave
   folders, lanes and whole suites to CI, because on a small host they are slow and can time out
   tests your change didn't break.
-- Run `bun run lint` and `bun run typecheck` over the whole repo before a push. `bun run format`
-  fixes formatting.
+- Run `bun run lint` and `bun run typecheck` over the whole repo before a push. Use `bun run format`
+  to fix formatting.
 - Fix what the lefthook hooks report. The pre-push hook runs the related tests and the docs checks,
   so don't run `bun run test:related` by hand first. Run `bun run check:docs` when a skill you load
   says to.
-- Leave `bun run lint:full`, the type-aware lint, to CI. It runs through `tsrs-lint`, because stock
-  tsgolint runs out of memory under 2 GiB.
-- Run an operator action, such as a host switch, a workflow dispatch or an apply, through its
-  `bun run ops:<verb>` script, never the script or workflow behind it. See
+- Leave the heavier checks to CI, such as the type-aware `bun run lint:full`, because the host may
+  have little memory. `lint:full` runs through `tsrs-lint`, because stock tsgolint runs out of
+  memory under 2 GiB.
+- When an operator action has a `bun run ops:<verb>` script, such as a host switch, a workflow
+  dispatch or an apply, run that script, never the script or workflow behind it. See
   [Find an operator command](docs/runbooks/prod-apply.md#find-an-operator-command).
 
 ## Public repo and secrets
 
 - This repo is public. Secrets live in the 1Password `cloud-deploy` vault, and a few other items
-  stay in `cloud`. `.env` holds only `op://` references, resolved with
+  stay in `cloud`. `.env` holds only `op://` references. Resolve them with
   `op run --env-file=.env -- <command>`.
-- Never print a secret, and never log a whole Onidel VM object: the API returns the root password.
+- Never print a secret, and never log a whole Onidel VM object, because the API returns the root
+  password.
 - Never put a secret in the command line of an SSH session to the host, including the `kubectl`
   arguments and inline scripts it runs, because
   [the command line reaches Loki](docs/architecture/operations/health-and-alerts.md#logs-and-sign-in-events).
@@ -80,8 +81,7 @@ agent's own install.
 - Never write to `/dev/vdb` on the host directly, because it holds the ZFS pool `tank` and imp's
   data. ZFS commands on `tank`, such as `zpool trim tank`, are fine. The one exception is
   [Recover the data disk](docs/runbooks/restore-geoff-cloud.md#recover-the-data-disk).
-- Never run `flush ruleset` on the host, and keep `networking.nftables.flushRuleset` off. A flush
-  drops
+- Never run `flush ruleset`, and keep `networking.nftables.flushRuleset` off. A flush drops
   [the tables of imp, k3s and Podman](docs/architecture/network/traffic.md#host-firewall-and-pod-policies).
 - Never declare in Pulumi the DNS records that impd owns, which are listed in
   [Tailnet ingress and host ports](docs/architecture/network/traffic.md#tailnet-ingress-and-host-ports).
@@ -90,11 +90,11 @@ agent's own install.
 - Get the owner's approval before you restore impd's database, because a restore drops every change
   made in impd since the copy. Follow
   [Restore geoff.cloud](docs/runbooks/restore-geoff-cloud.md#2-roll-impds-database-back). The
-  rollback of a failed switch restores its own copy without approval.
+  automatic rollback of a failed switch needs no approval.
 
 ## Host switches
 
-The `Main` run switches the host after each merge that changes a host input. See
+The `Main` run switches the host when merged commits change a host input. See
 [how host switches work](docs/architecture/deployment/host-switches.md).
 
 - Switch by hand only to clear a held switch, recover a failed one or roll the host back. Follow
@@ -104,13 +104,15 @@ The `Main` run switches the host after each merge that changes a host input. See
   which runs as root on the host.
 - Never use `nixos-rebuild build`, because the repo mounts read-only. Never switch by hand after a
   failed build, and never re-evaluate the flake to switch.
-- Expect downtime when the activation restarts k3s or the cluster's releases don't match the host's.
-  The switch warns about neither, so roll out a compatible gateway or nixie first when there is one.
+- Expect downtime when the activation stops or restarts k3s, or when the host's releases are
+  incompatible with the cluster's. The switch warns about neither. When a compatible gateway or
+  nixie is available, roll it out first.
 
 ## Pulumi applies
 
-The `release` job of the `Main` run applies each merged change to a Pulumi input, deletes and
-replacements included. See [how applies work](docs/architecture/deployment/pulumi-applies.md).
+The `release` job of the `Main` run applies merged changes to Pulumi inputs, deletes and
+replacements included. It holds a change to the tailnet policy for the owner. See
+[how applies work](docs/architecture/deployment/pulumi-applies.md).
 
 - Preview every live change first, as
   [Preview a change before merging](docs/runbooks/prod-apply.md#preview-a-change-before-merging)
@@ -122,10 +124,9 @@ replacements included. See [how applies work](docs/architecture/deployment/pulum
 - Read [the plan guard](docs/architecture/deployment/pulumi-applies.md#the-plan-guard) before you
   change a VM input, or a Secret or ConfigMap with a fixed name. Some of those changes fail the
   apply.
-- Never apply while the `release` job of a `Main` run of a push is running. `bun run ops:up` refuses
-  then.
-- Apply by hand only as [Apply by hand](docs/runbooks/prod-apply.md#apply-by-hand) says, with
-  `bun run drift` before and after the apply. Record both results before you move the tag.
+- Never apply while a `Main` run of a push is unfinished. `bun run ops:up` refuses then.
+- When you apply by hand, follow [the runbook](docs/runbooks/prod-apply.md#apply-by-hand). It checks
+  for drift before and after the apply. Record both results before you move the tag.
 
 ## Choices that need the owner
 
