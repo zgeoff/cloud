@@ -11,7 +11,7 @@
 
 # imp-base, pinned to the multi-arch index digest. Check a bump with:
 #   gh attestation verify oci://ghcr.io/zgeoff/imp-base:X.Y.Z --repo zgeoff/impz
-FROM ghcr.io/zgeoff/imp-base:9.0.0-rc.5@sha256:eecf0b43a88dc6a4f971a6dc42dac669ee6c8094fb13d976acc026878439ba3b
+FROM ghcr.io/zgeoff/imp-base:9.0.0-rc.7@sha256:8f0f51b8f7fa02214d59c44d6da8b1de0f1d386058d67199f6745974b6c0139d
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -89,8 +89,8 @@ ENV DISABLE_UPDATES=1
 # own binary in. The sum is atc-linux-x64's line in the release's SHA256SUMS:
 #   gh release download "@zgeoff/atc@$VERSION" -R zgeoff/atc -p SHA256SUMS -p atc-linux-x64
 #   sha256sum -c --ignore-missing SHA256SUMS
-ARG ATC_VERSION=10.0.0-rc.3
-ARG ATC_SHA256=c724d66b1b3a1e51ca012ac934073244a304ab4fe30bba218ba2eb7bfcbba494
+ARG ATC_VERSION=10.0.0-rc.6
+ARG ATC_SHA256=3403611da41744e2fb53cdcaa23cdd1c7e9dd82b19d9d9b6ae155d831356dbdc
 RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/atc \
       "https://github.com/zgeoff/atc/releases/download/%40zgeoff/atc%40${ATC_VERSION}/atc-linux-x64" \
  && echo "${ATC_SHA256}  /usr/local/bin/atc" | sha256sum -c - \
@@ -286,7 +286,7 @@ RUN curl -fsSL ${CURL_RETRY} -o /tmp/auto-mode.tgz \
 # bump (scripts/release/) writes both and regenerates the lock:
 #   cd images/agent/noslop && bun install --lockfile-only --no-cache
 # bin/noslop runs the CLI on /opt/bun/default, whatever Bun a checkout pins.
-ARG NOSLOP_VERSION=0.4.41
+ARG NOSLOP_VERSION=0.5.0
 COPY noslop/package.json noslop/bun.lock noslop/bunfig.toml /opt/noslop/
 RUN jq -e --arg version "$NOSLOP_VERSION" '.dependencies["@noslop/cli"] == $version'       /opt/noslop/package.json > /dev/null  && cd /opt/noslop  && BUN_INSTALL_CACHE_DIR=/tmp/noslop-cache /opt/bun/default/bun install       --frozen-lockfile --production --ignore-scripts  && rm -rf /tmp/noslop-cache
 COPY bin/noslop /usr/local/bin/noslop

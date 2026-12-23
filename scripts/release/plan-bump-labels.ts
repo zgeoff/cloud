@@ -8,7 +8,10 @@ export function planBumpLabels(
   version: string,
   pinned: readonly string[],
   flags: readonly string[],
-  options: { readonly mergeZeroMinors?: boolean | undefined } = {},
+  options: {
+    readonly mergeZeroMinors?: boolean | undefined;
+    readonly mergeEveryRelease?: boolean | undefined;
+  } = {},
 ): readonly string[] | Error {
   const target = parseReleaseVersion(version);
   const invalid = [version, ...pinned].find((each) => parseReleaseVersion(each) === undefined);
@@ -31,9 +34,12 @@ export function planBumpLabels(
   }
 
   // from 1.0 on, patch and minor updates merge on their own; a 0.x minor release is the breaking one
-  const review =
+  const breaking =
     update === 'major' ||
-    (update === 'minor' && target.major === 0 && options.mergeZeroMinors !== true) ||
+    (update === 'minor' && target.major === 0 && options.mergeZeroMinors !== true);
+
+  const review =
+    (breaking && options.mergeEveryRelease !== true) ||
     flags.some((flag) => !mergingFlags.has(flag));
 
   return [`update:${update}`, ...flags, review ? 'needs-review' : 'auto-merge'];

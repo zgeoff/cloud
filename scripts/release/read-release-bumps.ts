@@ -85,10 +85,12 @@ async function readRecordBump(run: Runner, record: ReleaseRecord, pinned: readon
 async function readNewest(run: Runner, record: ReleaseRecord) {
   const repo = record.repo;
   const prefix = record.tagPrefix;
+  const includePrereleases = record.mergeEveryRelease;
 
-  const tags = await readReleaseTags(run, repo, record.releaseLimit);
+  const tags = await readReleaseTags(run, repo, { limit: record.releaseLimit, includePrereleases });
 
-  const newest = tags instanceof Error ? undefined : findNewestRelease(tags, prefix);
+  const newest =
+    tags instanceof Error ? undefined : findNewestRelease(tags, prefix, { includePrereleases });
 
   if (tags instanceof Error) {
     return tags;

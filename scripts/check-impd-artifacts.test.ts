@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { createStubImpzHost } from './src/test-utils/create-stub-impz-host.ts';
+import { createStubImpHost } from './src/test-utils/create-stub-imp-host.ts';
 
 function setupTest() {
   const temp = createTempDir('check-impd-artifacts-');
@@ -14,7 +14,8 @@ function setupTest() {
     commands: ['jq'],
 
     // the one remote command, which reads the answer of an old or a new impz
-    remoteInfo: "podman exec imp-host sh -c 'impz info --json 2>/dev/null || impz info'",
+    remoteInfo:
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
   };
 }
 
@@ -263,28 +264,6 @@ test('it tells the operator to make a bad template again from an imp', async () 
   ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', ctx.remoteInfo]]);
 });
 
-test.each([
-  [8, [['info', '--json']]],
-  [9, [['info', '--json'], ['info']]],
-] as const)('it reads the answer of an impz %i host', async (version, calls) => {
-  const ctx = setupTest();
-
-  const host = createStubImpzHost(ctx.stubDirectory, {
-    version,
-    info: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}',
-  });
-
-  const result = await runBashScript({ ...ctx, args: ['root@geoffcloud'], env: {} });
-
-  expect(result).toStrictEqual({
-    exitCode: 0,
-    stdout: '== impd reports no bad artifact\n',
-    stderr: '',
-  });
-
-  expect(host.readImpzCalls()).toStrictEqual(calls);
-});
-
 test('it stops with ssh’s exit code when ssh fails', async () => {
   const ctx = setupTest();
 
@@ -300,5 +279,26 @@ test('it stops with ssh’s exit code when ssh fails', async () => {
     exitCode: 255,
     stdout: '',
     stderr: 'ssh: connect to host geoffcloud port 22: timed out\n',
+  });
+});
+
+test('it passes with an impz that refuses --json and prints JSON without it', async () => {
+  const ctx = setupTest();
+
+  createStubImpHost(ctx.stubDirectory, {
+    impz: `create) exit 0 ;; info) [ "$#" = 1 ] || exit 2; echo '{"version":"9.0.0","artifacts":{"bad":[],"badCount":0}}' ;;`,
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    args: ['root@geoffcloud'],
+    commands: [...ctx.commands, 'bash', 'sh'],
+    env: {},
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: '== impd reports no bad artifact\n',
+    stderr: '',
   });
 });

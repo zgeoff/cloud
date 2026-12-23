@@ -16,7 +16,16 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   const ssh = (command: string) => ['ssh', '-o', 'BatchMode=yes', options.host, command];
   const run = ['docker', 'run', '--rm', '--network', 'host', '-v', 'geoffcloud-nix-store:/nix'];
   const nixie = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health');
-  const images = ssh("podman exec imp-host sh -c 'impz info --json 2>/dev/null || impz info'");
+
+  const images = ssh(
+    "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
+  );
+
+  const manifest = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie sandbox-manifest');
+
+  const startImp = ssh(
+    "podman exec imp-host sh -c 'n=switch-check-$(date +%s); new=new; rm=rm; if impz create --help > /dev/null 2>&1; then new=create; rm=remove; fi; timeout -k 5 30 impz $new $n --image nixie-fetch-0123456789ab --memory 192 --policy none --no-backup > /dev/null && timeout -k 5 30 impz exec $n -- true; s=$?; timeout -k 5 30 impz $rm $n > /dev/null || s=1; exit $s'",
+  );
 
   const pool = ssh(
     String.raw`sysctl -n vm.nr_hugepages; sed -n 's/^vm\.nr_hugepages=//p' /etc/sysctl.d/60-nixos.conf`,
@@ -66,9 +75,11 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     nixie,
     images,
     pool,
+    manifest,
+    startImp,
 
     // the health checks that run before and after the activation
-    checks: [nixie, images, pool],
+    checks: [nixie, images, pool, manifest, startImp],
     access: ssh('true'),
     readCurrent: [...ssh('readlink'), '/run/current-system'],
     listFailedUnits: [...ssh('systemctl'), '--failed', '--no-legend', '--plain'],
@@ -82,8 +93,13 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     ),
     impStop: (name: string) => ssh(`podman exec imp-host impz stop ${name}`),
 
-    // the activation of the built system for the commit, with the commit the host must record
-    activation: (commit: string, expected = '') => activationOf([built, commit, expected]),
+    // the copy of impd's database before a switch to the commit
+    copyDatabase: (commit: string) => ssh(`copy-impd-db-host pre-${commit.slice(0, 7)}`),
+
+    // the activation of the built system for the commit, with the commit the host must record and the
+    // copy of impd's database that the switch took, if any
+    activation: (commit: string, expected = '', copy?: string) =>
+      activationOf([built, commit, expected, ...(copy === undefined ? [] : [copy])]),
     rollback: (commit: string) => activationOf(['--roll-back', built, commit]),
   };
 }

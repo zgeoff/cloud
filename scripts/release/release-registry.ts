@@ -130,6 +130,10 @@ export interface ReleaseRecord {
   // lets a minor bump of a 0.x release merge on its own, as it does from 1.0 on; majors still wait
   // for review. Unset, a 0.x minor bump waits, because most 0.x minors break.
   readonly mergeZeroMinors?: boolean;
+
+  // takes every release, prereleases included, and lets each bump merge on its own, majors too: the
+  // checks after the host switch and its rollback catch a release that breaks the host
+  readonly mergeEveryRelease?: true;
 }
 
 const version = { kind: 'version' } as const;

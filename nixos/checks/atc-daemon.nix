@@ -24,8 +24,28 @@ let
   atc = pkgs.callPackage ../packages/atc.nix { };
   # the first of a service's ExecStartPre: the script that links config.json
   linkScriptOf = service: builtins.head service.serviceConfig.ExecStartPre;
-  # replaces the store paths of the link and staging scripts with LINK and STAGE
-  maskScripts = "sed -E 's|/nix/store/[a-z0-9]{32}-atc-daemon-link-config|LINK|; s|/nix/store/[a-z0-9]{32}-atc-daemon-stage-gateway-token|STAGE|'";
+  # The runtime every database case needs: a database whose migrations are the names given to
+  # migrate, the variables the tool reads, and the tool's script with a systemctl that records its
+  # calls. atc-daemon-vm runs the packaged tool.
+  setupDatabase = ''
+    export PATH="${lib.makeBinPath [ pkgs.sqlite ]}:$PWD/bin:$PATH"
+    mkdir bin state
+    printf '#!%s\necho "systemctl $*"\n' "$BASH" > bin/systemctl
+    chmod +x bin/systemctl
+    export STATE_DIR="$PWD/state" COPIES_DIR="$PWD/copies" KEEP=3
+    migrate() {
+      sqlite3 state/atc.db "create table if not exists kysely_migration (name text)"
+      sqlite3 state/atc.db "insert into kysely_migration values ('$1')"
+    }
+    read_migrations() { sqlite3 "$1/atc.db" 'select name from kysely_migration' | paste -sd ' '; }
+    run_tool() { VERSION="''${VERSION:-1.0.0}" bash -euo pipefail ${../modules/atc-daemon-database.sh} "$@"; }
+    save() { VERSION="$1" run_tool save; }
+    list_copies() { ls copies | sed 's/^[0-9TZ]*-//' | paste -sd ' '; }
+    # gives the copy that save just made the time given, so a case can order its copies
+    date_copy() { mv copies/*-before-"$1" "copies/$2-before-$1"; }
+  '';
+  # replaces the store paths of the link, staging and database scripts with LINK, STAGE and DATABASE
+  maskScripts = "sed -E 's|/nix/store/[a-z0-9]{32}-atc-daemon-link-config|LINK|; s|/nix/store/[a-z0-9]{32}-atc-daemon-stage-gateway-token|STAGE|; s|/nix/store/[a-z0-9]{32}-atc-daemon-database/bin/atc-daemon-database|DATABASE|'";
   # the module's system for a valid services.atc-daemon: one target, granted to one principal and
   # named as the default; a case passes, as <options>, each option its scenario sets
   buildDaemonSystem =
@@ -76,6 +96,7 @@ let
               ExecStartPre = [
                 "LINK"
                 "STAGE"
+                "DATABASE save"
               ];
               ExecStart = "${atc}/bin/atc daemon --listen 100.64.0.1:8415 --token-file /run/atc-daemon/gateway-token";
               User = "atc";
@@ -113,8 +134,9 @@ let
 
           config=$(sed -n 's|^ln -sfn \(/nix/store/[a-z0-9]\{32\}-atc-daemon-config\.json\) .*$|\1|p' ${linkScriptOf service})
           # NixOS adds PATH to every service's environment; ExecStartPre holds the link and staging
-          # scripts, store paths the module builds: case "it links a config.json ..." checks the
-          # first, and atc-daemon-vm runs the second
+          # scripts and the database tool, store paths the module builds: case "it links a
+          # config.json ..." checks the first, atc-daemon-vm runs the second, and the "it saves"
+          # cases run the third
           jq -S . <<'EOF' | sed "s|$config|CONFIG|g" | ${maskScripts} > actual
           ${builtins.toJSON {
             inherit (service)
@@ -131,6 +153,157 @@ let
 
           diff -u expected actual
         '';
+    }
+    {
+      title = "it saves the database and its WAL before the first start of a version";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        echo fixture-wal > state/atc.db-wal
+
+        save 1.0.0 > stdout
+
+        copy=$(echo copies/*-before-1.0.0)
+        assert_equal "$(cat stdout)" "atc-daemon-database: saved $PWD/$copy"
+        assert_equal "$(ls "$copy" | paste -sd ' ')" "atc.db atc.db-wal last-version"
+        cmp state/atc.db "$copy/atc.db"
+        cmp state/atc.db-wal "$copy/atc.db-wal"
+        assert_equal "$(cat copies/last-version)" 1.0.0
+      '';
+    }
+    {
+      title = "it saves no second copy when the same version starts again";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        save 1.0.0
+        migrate 002_later
+
+        save 1.0.0 > stdout
+
+        assert_equal "$(cat stdout)" ""
+        assert_equal "$(list_copies)" "before-1.0.0 last-version"
+      '';
+    }
+    {
+      title = "it saves no copy on a host with no database yet";
+      script = ''
+        ${setupDatabase}
+        save 1.0.0
+
+        assert_equal "$(list_copies)" last-version
+      '';
+    }
+    {
+      title = "it saves a fourth copy in place of the oldest";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        mkdir -p copies/20260101T000000Z-before-0.1.0 copies/20260102T000000Z-before-0.2.0
+        mkdir copies/20260103T000000Z-before-0.3.0
+
+        save 1.0.0
+
+        assert_equal "$(list_copies)" "before-0.2.0 before-0.3.0 before-1.0.0 last-version"
+      '';
+    }
+    {
+      title = "it fails and leaves the version unrecorded when it cannot copy the database";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        mkdir state/atc.db-wal
+
+        status=0
+        save 1.0.0 2> stderr || status=$?
+
+        assert_equal "$status" 1
+        assert_equal "$(list_copies)" ""
+      '';
+    }
+    {
+      title = "it puts back the copy from before the migration and keeps the newer database";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        save 2.0.0
+        date_copy 2.0.0 20260601T000000Z
+        migrate 002_later
+
+        run_tool roll-back 20260601T000000Z > stdout
+
+        aside=$(echo copies/*-replaced)
+        assert_equal "$(cat stdout)" "systemctl stop atc-daemon.service
+        atc-daemon-database: put back $PWD/copies/20260601T000000Z-before-2.0.0 and kept the newer database in $PWD/$aside"
+        assert_equal "$(read_migrations state)" 001_base
+        assert_equal "$(read_migrations "$aside")" "001_base 002_later"
+        assert_equal "$(list_copies)" "before-2.0.0 replaced last-version"
+      '';
+    }
+    {
+      title = "it leaves the database and the daemon alone when every copy is from before the time given";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        save 2.0.0
+        date_copy 2.0.0 20260601T000000Z
+        migrate 002_later
+
+        run_tool roll-back 20260601T000001Z > stdout
+
+        assert_equal "$(cat stdout)" "atc-daemon-database: no copy to put back from 20260601T000001Z on"
+        assert_equal "$(read_migrations state)" "001_base 002_later"
+      '';
+    }
+    {
+      title = "it leaves the database when the version ran no migration, and saves again at its next start";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        save 2.0.0
+        date_copy 2.0.0 20260601T000000Z
+
+        run_tool roll-back 20260601T000000Z > stdout
+        save 2.0.0
+
+        assert_equal "$(cat stdout)" "systemctl stop atc-daemon.service
+        atc-daemon-database: the database has the migrations of $PWD/copies/20260601T000000Z-before-2.0.0, so it stays"
+        assert_equal "$(list_copies)" "before-2.0.0 before-2.0.0 last-version"
+      '';
+    }
+    {
+      title = "it puts back the oldest copy from the time given on, when a newer copy has the later migrations";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        save 2.0.0
+        date_copy 2.0.0 20260601T000000Z
+        migrate 002_later
+        save 3.0.0
+        date_copy 3.0.0 20260602T000000Z
+
+        run_tool roll-back 20260601T000000Z
+
+        assert_equal "$(read_migrations state)" 001_base
+      '';
+    }
+    {
+      title = "it saves no copy when the version it went back to starts";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        save 1.0.0
+        date_copy 1.0.0 20260601T000000Z
+        save 2.0.0
+        date_copy 2.0.0 20260602T000000Z
+        migrate 002_later
+        run_tool roll-back 20260602T000000Z
+
+        save 1.0.0 > stdout
+
+        assert_equal "$(cat stdout)" ""
+        assert_equal "$(list_copies)" "before-1.0.0 before-2.0.0 replaced last-version"
+      '';
     }
     {
       title = "it starts atc through a wrapper that reads each environment credential into its variable, and passes each file in as a credential";
@@ -359,6 +532,7 @@ let
             ExecStartPre = [
               "LINK"
               "STAGE"
+              "DATABASE save"
             ];
             ExecStart = "${atc}/bin/atc daemon --listen 100.64.0.1:8415 --token-file /run/atc-daemon/gateway-token";
             User = "atc";
@@ -554,7 +728,7 @@ let
         '';
     }
     {
-      title = "it links geoffcloud a config.json whose target names the agent image and its atc, boots each imp elastic at 1024 MiB up to 3072 MiB, and rebinds a session whose profiles changed, whose claude, boxxy-build and boxxy-read sign in through the broker profiles, whose pepys-telemetry profile alone turns on telemetry and sets no variable, whose entries set no OpenTelemetry variable, whose codex signs in through the ChatGPT subscription and selects the pepys-telemetry profile, whose claude, boxxy-build and boxxy-read turn the Artifact tool off in settings and env, add no attribution to a commit or a pull request, and deny the question tool, whose boxxy-build and boxxy-read load no plug-in, the build entry with the github-build GitHub App profile on the repo of the session in place of github, the codex sign-in and the commit identity of the owner and the read entry with the github-read GitHub App profile on every repo as its one GitHub profile, which sets no clone credential, whose boxxy and nixie service clients may use the target, which clones its workspaces from the socket of the git mirror, and which gets the verify upload address and the op:// reference of the upload token";
+      title = "it links geoffcloud a config.json whose target names the agent image and its atc, boots each imp elastic at 1024 MiB up to 3072 MiB, and rebinds a session whose profiles changed, whose claude, boxxy-build and boxxy-read sign in through the broker profiles, whose pepys-telemetry profile alone turns on telemetry and sets no variable, whose entries set no OpenTelemetry variable, whose codex signs in through the ChatGPT subscription and selects the pepys-telemetry profile, whose claude, boxxy-build and boxxy-read turn the Artifact tool off in settings and env, add no attribution to a commit or a pull request, and deny the question tool, whose boxxy-build and boxxy-read load no plug-in, the build entry with the github-build GitHub App profile on the repo of the session in place of github, the codex sign-in and the commit identity of the owner and the read entry with the github-read GitHub App profile on every repo as its one GitHub profile, which sets no clone credential, whose boxxy and nixie service clients may use the target, which clones its workspaces from the socket of the git mirror, which gets the verify upload address and the op:// reference of the upload token, and whose claude and codex alone load every skill under the current link";
       script = ''
         jq -S . > expected <<'EOF'
         {
@@ -599,9 +773,13 @@ let
                 "CLOUD_FILES_TOKEN_REF": "op://imp/files-upload-token/credential",
                 "CLOUD_FILES_URL": "https://files.geoff.cloud/api/files"
               },
+              "skills": ["/var/lib/boxxy-skills/current/skills/*"],
               "settings": { "attribution": { "commit": "", "pr": "", "sessionUrl": false }, "enableArtifact": false, "permissions": { "deny": ["Artifact", "AskUserQuestion"] } }
             },
-            "codex": { "auth": { "profiles": ["codex", "github", "pepys-telemetry"] } }
+            "codex": {
+              "auth": { "profiles": ["codex", "github", "pepys-telemetry"] },
+              "skills": ["/var/lib/boxxy-skills/current/skills/*"]
+            }
           },
           "authProfiles": {
             "claude": {

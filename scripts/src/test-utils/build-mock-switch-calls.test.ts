@@ -20,6 +20,20 @@ test('it quotes an activation with no expected commit as printf %q quotes an emp
   );
 });
 
+test('it names the copy of the database for the short commit', () => {
+  const calls = buildMockSwitchCalls({ host: 'root@geoffcloud', home: '/h', nixImage: 'nix:1' });
+
+  expect(calls.copyDatabase('0123456789abcdef').at(-1)).toBe('copy-impd-db-host pre-0123456');
+});
+
+test("it names the copy of impd's database last in the activation of a switch that took one", () => {
+  const calls = buildMockSwitchCalls({ host: 'root@geoffcloud', home: '/h', nixImage: 'nix:1' });
+
+  expect(calls.activation('abc', 'def', '/root/imp-db-backups/pre-abc').at(-1)).toContain(
+    `activate-system ${calls.built} abc def /root/imp-db-backups/pre-abc ; status=$?;`,
+  );
+});
+
 test('it names the failed system and commit in a rollback', () => {
   const calls = buildMockSwitchCalls({ host: 'root@geoffcloud', home: '/h', nixImage: 'nix:1' });
 

@@ -627,7 +627,7 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           assert out == "", out
           # bash names the tool as PATH found it and the line of the failed expansion, the
           # script's first argument, in the file writeShellApplication wrote
-          assert err == f"{tool}: line 28: 1: usage: restore-impd-db /root/imp-db-backups/<copy> <generation>\n", err
+          assert err == f"{tool}: line 54: 1: usage: restore-impd-db /root/imp-db-backups/<copy> <generation>\n", err
           units = machine.succeed("systemctl show -p ActiveState --value imp-host").split()
           assert units == units_before, f"the units went from {units_before} to {units}"
           backups = machine.succeed("ls -A /root/imp-db-backups").split()
