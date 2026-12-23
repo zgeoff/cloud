@@ -122,8 +122,8 @@ scripts in `scripts/host/`.
   with the environment that [`createSeededGitOrigin`](../../../scripts/src/test-utils/create-seeded-git-origin.ts)
   returns.
 - Test a script in `scripts/host/` with real bash against loopback stand-ins, such as the test impd
-  of [`startScriptsImpd`](../../../scripts/src/test-utils/start-scripts-impd.ts): it travels on ssh's
-  stdin and has no `Runner`.
+  of [`startScriptsImpd`](../../../scripts/src/test-utils/start-scripts-impd.ts), because the script
+  travels on ssh's stdin and has no `Runner`.
 - Assert that no secret appears in any recorded argv, and that each secret reaches its call on
   stdin.
 
