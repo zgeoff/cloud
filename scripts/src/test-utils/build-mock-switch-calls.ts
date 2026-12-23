@@ -16,11 +16,15 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   const ssh = (command: string) => ['ssh', '-o', 'BatchMode=yes', options.host, command];
   const run = ['docker', 'run', '--rm', '--network', 'host', '-v', 'geoffcloud-nix-store:/nix'];
   const nixie = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health');
-  const images = ssh('podman exec imp-host impz info --json');
+
+  const images = ssh(
+    "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
+  );
+
   const manifest = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie sandbox-manifest');
 
   const startImp = ssh(
-    "podman exec imp-host sh -c 'n=switch-check-$(date +%s); impz new $n --image nixie-fetch-0123456789ab --memory 192 --policy none --no-backup > /dev/null && impz exec $n -- true; s=$?; impz rm $n > /dev/null || s=1; exit $s'",
+    "podman exec imp-host sh -c 'n=switch-check-$(date +%s); new=new; rm=rm; if impz create --help > /dev/null 2>&1; then new=create; rm=remove; fi; timeout -k 5 30 impz $new $n --image nixie-fetch-0123456789ab --memory 192 --policy none --no-backup > /dev/null && timeout -k 5 30 impz exec $n -- true; s=$?; timeout -k 5 30 impz $rm $n > /dev/null || s=1; exit $s'",
   );
 
   const pool = ssh(

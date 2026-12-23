@@ -1796,7 +1796,7 @@ test('it rolls back to the previous system and fails when impd starts no imp aft
     ].join('\n'),
     stderr: [
       'impz: the VM did not start',
-      'impd could not start an imp, run a command in it and remove it; look for a switch-check imp left behind with `impz ls`',
+      "impd could not start an imp, run a command in it and remove it; look for a switch-check imp left behind in impz's list",
       `== roll back root@geoffcloud from ${commit.slice(0, 7)}`,
       `the checks after the switch to ${commit.slice(0, 7)} failed; rolled back to ${earlier.slice(0, 7)}, which passes the checks`,
       '',
