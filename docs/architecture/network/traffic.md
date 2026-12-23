@@ -91,10 +91,12 @@ it. The public door has a ClusterIP Service of its own, because a NodePort Servi
 for each of its ports. The policy admits only the shared tunnel's cloudflared to the door's port.
 
 impd publishes DNS-only A records for `dash.impz.geoff.cloud` and `*.impz.geoff.cloud` at imp-host's
-separate tailnet address. imp-host serves the dashboard and routes each guest hostname to that
-guest's web service. Keep the bare `impz.geoff.cloud` on Pulumi's public tunnel. When a preview can
-serve requests, the tailnet listener redirects to the preview guest's hostname. See the
-[preview lifecycle](../compute/preview-lifecycle.md) for when the service can redirect.
+separate tailnet address. impd also owns `_acme-challenge.impz.geoff.cloud`, which it writes to get
+its certificate, so never declare any of the three in Pulumi. imp-host serves the dashboard and
+routes each guest hostname to that guest's web service. Keep the bare `impz.geoff.cloud` on Pulumi's
+public tunnel. When a preview can serve requests, the tailnet listener redirects to the preview
+guest's hostname. See the [preview lifecycle](../compute/preview-lifecycle.md) for when the service
+can redirect.
 
 Tailscale grants add access. The production apply runner and `home-pc` can reach the VM's Kubernetes
 API port over TCP through explicit grants. The broad member grant excludes TCP on that port. The
@@ -113,7 +115,8 @@ matches the rule's interface, source range and destination address, then drops o
 port. NixOS must still pass admitted packets. When a gateway pod connects to the atc daemon on the
 host's tailnet address, the packet arrives on `cni0` with the pod's source address. The separate
 rule for `home-pc` matches traffic arriving on `tailscale0`. Keep `networking.nftables.flushRuleset`
-off so a host firewall update preserves the tables that imp, k3s and Podman install.
+off so a host firewall update preserves the tables that imp, k3s and Podman install. imp's
+`inet imp_egress` table is in the imp-host container's network, so the host doesn't list it.
 
 The standard namespace egress policy excludes the tailnet and Podman ranges while leaving pod
 traffic, CoreDNS and the Kubernetes API available. k3s uses separate upstream DNS resolvers because
