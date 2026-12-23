@@ -43,7 +43,7 @@ config:
       wow-forever: 9c7ec1cfaf6ac25bea1f2f4d7c38be8894b79cb4b34cca4430679f7dd21a8bce
       zgeoff: 8b0c70a3aa87a41fc5b4180a19391b26e7480f14fbe5df862281d734804687f7
   geoff-cloud:pepys:
-    image: ghcr.io/zgeoff/cloud-pepys:0.6.2-1c59369ee88b@sha256:e138c5c130d8ff4c6f0a3945e8fd8c3397191440f75b9a155d5be3e91d76a768
+    image: ghcr.io/zgeoff/cloud-pepys:0.6.3-38c21d598531@sha256:feb05d7d34f45607861450f27953ad7c4a6f244fe53990a441cb78bc279f8d68
     apiHostname: pepys.geoff.cloud
     tailnetHostname: pepys-api.geoff.cloud
     webhookHostname: pepys-webhook.geoff.cloud
