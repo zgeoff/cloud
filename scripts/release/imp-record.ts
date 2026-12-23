@@ -9,6 +9,7 @@ export const impRecord: ReleaseRecord = {
   repo: 'zgeoff/impz',
   tagPrefix: 'v',
   source: { kind: 'image-digests', images: ['imp-host', 'imp-base'], assetDigests: true },
+  mergeEveryRelease: true,
   pins: [
     // imp's NixOS module and the imp-host image move together
     {
@@ -86,5 +87,5 @@ export const impRecord: ReleaseRecord = {
     },
   ],
   rollout:
-    "Copy impd's database, then switch the host, as `docs/runbooks/host-switches.md` (Prepare and switch) describes; rebuild the agent image for imp-base (`docs/runbooks/agent-image.md`).",
+    "The `Main` run copies impd's database, switches the host, and rolls both back when the checks after the switch fail (`docs/architecture/deployment/host-switches.md`). The host rebuilds the agent image on the new imp-base.",
 };

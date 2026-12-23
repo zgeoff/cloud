@@ -31,3 +31,11 @@ test('it finds no release without tags', () => {
 test('it skips a prerelease newer than every release', () => {
   expect(findNewestRelease(['v8.25.0', 'v9.0.0-rc', 'v8.24.0'], 'v')).toStrictEqual('8.25.0');
 });
+
+test('it takes a prerelease newer than every release when the caller includes them', () => {
+  expect(
+    findNewestRelease(['v8.25.0', 'v9.0.0-rc.2', 'v9.0.0-rc.10'], 'v', {
+      includePrereleases: true,
+    }),
+  ).toBe('9.0.0-rc.10');
+});

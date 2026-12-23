@@ -10,17 +10,17 @@
 # The first three are the operator's switch, from a clean checkout of main. --unattended is the
 # switch-host job's, on a checkout of the commit the Main run tested. It holds only what no agent can
 # undo: it prints "held: <why>" on stderr and exits 3, with the profile untouched, when the commits
-# since the host's move the imp pin or the disk layout (check-switch-sources.sh), or when the new
-# system changes how the host boots or who can reach it (host/read-system-manifest.sh).
+# since the host's change the disk layout (check-switch-sources.sh), or when the new system changes
+# how the host boots or who can reach it (host/read-system-manifest.sh).
 #
 # With --stop-ordinary-page-imps it stops each imp on 4 KiB pages before the activation reserves the
 # hugetlb pool (stop-ordinary-page-imps.sh).
 #
-# When the commits since deployed/host move the imp pin (check-imp-pin.sh), the operator's switch
-# copies impd's database first (copy-impd-db.sh), because an older impd refuses a database that a
-# newer one has migrated, and the rollback puts this copy back. It also copies when it cannot read
-# the pins. A failed copy stops the switch before it stops an imp or activates anything. IMP_SKIP_DB_COPY=1 switches with no
-# copy, such as when impd is down and the switch is its fix.
+# When the commits since deployed/host move the imp pin (check-imp-pin.sh), the switch copies impd's
+# database first (copy-impd-db.sh), because an older impd refuses a database that a newer one has
+# migrated, and the rollback puts this copy back. It also copies when it cannot read the pins. A
+# failed copy stops the switch before it stops an imp or activates anything. IMP_SKIP_DB_COPY=1
+# switches with no copy, such as when impd is down and the switch is its fix.
 #
 # Every switch runs the health checks before and after the activation: nixie's /health/ready
 # (check-nixie-ready.sh), impd's artifacts (check-impd-artifacts.sh) and the hugetlb pool
@@ -238,7 +238,7 @@ git -C "$repo" archive -o "$snapshot.tar" "$commit"
 tar -x -f "$snapshot.tar" -C "$snapshot"
 rm -f "$snapshot.tar"
 
-# what the owner prepares by hand before a switch (imp's pin, the disk layout), read from git
+# what the owner prepares by hand before a switch, a snapshot for the disk layout, read from git
 if [ -n "$unattended" ]; then
   hold_on_failure bash "$(dirname "${BASH_SOURCE[0]}")/check-switch-sources.sh" "$recorded_commit" "$commit"
 fi
@@ -269,10 +269,8 @@ docker run --rm --network host -v geoffcloud-nix-store:/nix \
 
 if [ -n "$unattended" ]; then
   hold_on_failure check_system_manifests
-else
-  # the unattended switch holds when imp moves, so it has nothing to copy
-  copy_impd_db
 fi
+copy_impd_db
 
 # activate <system> <commit> <expected commit> [<copy of impd's database>]: as nixos-rebuild 26.11 (nix.py: set_profile,
 # switch_to_configuration), the profile first, so a boot after a failed activation still picks the

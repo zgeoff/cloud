@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Says whether the commits between two switches move the imp pin, so that the new impd can migrate
-# its database past what the running one opens. check-switch-sources.sh and switch-geoffcloud.sh run
-# it in the checkout:
+# its database past what the running one opens. switch-geoffcloud.sh runs it in the checkout:
 #
 #   bash scripts/check-imp-pin.sh <running commit> <revision>
 #

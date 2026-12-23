@@ -118,7 +118,7 @@ flowchart TD
     Push["Checked push to main"] --> Decide{"Host input changed since deployed/host?"}
     Decide -->|No| Skip["Skip the switch"]
     Decide -->|Yes| Build["Build and copy"]
-    Build --> Hold{"Boot, access, disk or imp pin change?"}
+    Build --> Hold{"Boot, access or disk change?"}
     Hold -->|Yes| Held["Hold, alert, skip the apply"]
     Hold -->|No| Lock["Activate under the host lock"]
     Lock --> Checks{"Checks pass?"}
@@ -151,21 +151,22 @@ switch exits with status 3 and prints why. It leaves the system profile untouche
 running its current system. The job fails and alerts, and GitHub skips the `release` job.
 
 `deployed/host` stays behind, so each later push runs the checks again over every commit from the
-tag to its own revision. When those commits cause the hold, such as with a moved imp pin or a new
+tag to its own revision. When those commits cause the hold, such as with a new disk layout or a new
 kernel, every later push holds until the owner switches the host by hand. A hold on the host's
 state, such as no SSH access, clears on the first push after the owner fixes that state. The switch
 holds when:
 
-- the commits since the host's commit move the imp pin, because impd's migrations run forward only,
-  and only the owner's switch
-  [copies the database](../../runbooks/host-switches.md#prepare-and-switch) that a rollback puts
-  back;
-- those commits touch the disk layout or the ZFS datasets, which need a disk snapshot first;
+- the commits since the host's commit touch the disk layout or the ZFS datasets, which need a disk
+  snapshot first;
 - the new system differs from the running one in kernel, initrd, kernel parameters, boot loader
   installer, mount table or mount units, any of which can stop the host booting;
 - the new system changes the sshd configuration, the Tailscale settings or the nftables rules, any
   of which can cut off access to the host. The switch compares a hash of each such file and unit on
   both systems, with `scripts/host/read-system-manifest.sh`, and holds when it cannot read one.
+
+An imp upgrade goes ahead, because the switch copies impd's database first and
+[the rollback](#the-checks-and-the-rollback) puts that copy back. It loses the turns that run in
+imps at that moment. boxxy runs a lost step again, and nixie retries its turn.
 
 The switch neither holds nor warns on a release mismatch, a k3s restart or a huge page pool change.
 When one of them leaves nixie not ready or the pool short, the checks after the switch fail, and the
