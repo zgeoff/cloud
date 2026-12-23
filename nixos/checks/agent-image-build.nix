@@ -990,7 +990,7 @@ let
       '';
     }
     {
-      title = "it skips the run without a record or a build when imp-host does not answer in its tries";
+      title = "it skips the run without a record or a build, and reports a failure, when imp-host does not answer in its tries";
       script = ''
         ${setupTest}
         mkdir -p origin/images/agent
@@ -1019,8 +1019,7 @@ let
         assert [ ! -e state/failed ]
         assert [ ! -L state/failed ]
         # the textfile metric
-        assert [ ! -e textfile/agent_image_build.prom ]
-        assert [ ! -L textfile/agent_image_build.prom ]
+        assert_metric "$(git -C origin rev-parse HEAD)" 1
       '';
     }
     {

@@ -7,7 +7,9 @@ import { formatProbeAnswer } from './format-probe-answer.ts';
 import { buildHostImpArgv, formatImpCommand } from './imp-cli.ts';
 import type { RemoteResult, SandboxTarget } from './load-sandbox-targets.ts';
 import { loadSandboxTargets } from './load-sandbox-targets.ts';
+import { makeImpzRenameCheck } from './make-impz-rename-check.ts';
 import { parseTailnetTarget } from './parse-tailnet-target.ts';
+import { renameImpzArgs } from './rename-impz-args.ts';
 import { toShellArg } from './to-shell-arg.ts';
 
 export interface CheckFetchSandboxOptions {
@@ -140,7 +142,13 @@ async function runSandboxCheck(
   options: Readonly<CheckFetchSandboxOptions>,
   plan: Plan,
 ): Promise<number> {
-  const created = await createSandbox(options, plan.image);
+  const checkRenamed = makeImpzRenameCheck();
+
+  const renamed = await checkRenamed(() => options.runRemote(`${impCommand} create --help`));
+
+  const toInstalledArgs = renamed ? renameImpzArgs : keepArgs;
+
+  const created = await createSandbox(options, plan.image, toInstalledArgs);
 
   if (!created) {
     return 1;
@@ -152,7 +160,7 @@ async function runSandboxCheck(
     return false;
   });
 
-  const removed = await removeSandbox(options);
+  const removed = await removeSandbox(options, toInstalledArgs);
 
   if (!passed || !removed) {
     return 1;
@@ -167,20 +175,37 @@ async function runSandboxCheck(
 const impCommand = buildHostImpArgv([]).join(' ');
 const fetchSandboxMemoryMiB = 192;
 
+function keepArgs(args: readonly string[]): readonly string[] {
+  return args;
+}
+
+// turns the arguments of impz 9.0.0-rc.7 into those of the host's impz
+type ToInstalledArgs = (args: readonly string[]) => readonly string[];
+
 async function createSandbox(
   options: Readonly<CheckFetchSandboxOptions>,
   image: string,
+  toInstalledArgs: ToInstalledArgs,
 ): Promise<boolean> {
+  const args = toInstalledArgs([
+    'new',
+    options.sandboxName,
+    '--image',
+    image,
+    '--policy',
+    'public',
+    '--memory',
+    String(fetchSandboxMemoryMiB),
+  ]);
+
   // nixie runs each fetch sandbox at 192 MiB; impd's 2 GiB default does not fit beside the pool it
   // keeps for nixie's own imps.
-  const created = await options.runRemote(
-    `${impCommand} new ${options.sandboxName} --image ${image} --policy public --memory ${fetchSandboxMemoryMiB}`,
-  );
+  const created = await options.runRemote(`${impCommand} ${args.join(' ')}`);
 
   if (created.exitCode !== 0) {
     // a failed create can still leave the imp
     options.printErr(
-      `check-nixie-fetch-sandbox: cannot create sandbox ${options.sandboxName}: ${created.stderr.trim()}; look for it with ${formatImpCommand(['ls'])}\n`,
+      `check-nixie-fetch-sandbox: cannot create sandbox ${options.sandboxName}: ${created.stderr.trim()}; look for it with ${formatImpCommand(toInstalledArgs(['ls']))}\n`,
     );
 
     return false;
@@ -252,12 +277,17 @@ function printReached(
   return failures.length === 0;
 }
 
-async function removeSandbox(options: Readonly<CheckFetchSandboxOptions>): Promise<boolean> {
-  const removed = await options.runRemote(`${impCommand} rm ${options.sandboxName}`);
+async function removeSandbox(
+  options: Readonly<CheckFetchSandboxOptions>,
+  toInstalledArgs: ToInstalledArgs,
+): Promise<boolean> {
+  const args = toInstalledArgs(['rm', options.sandboxName]);
+
+  const removed = await options.runRemote(`${impCommand} ${args.join(' ')}`);
 
   if (removed.exitCode !== 0) {
     options.printErr(
-      `check-nixie-fetch-sandbox: cannot remove sandbox ${options.sandboxName}: ${removed.stderr.trim()}; remove it with ${formatImpCommand(['rm'])}\n`,
+      `check-nixie-fetch-sandbox: cannot remove sandbox ${options.sandboxName}: ${removed.stderr.trim()}; remove it with ${formatImpCommand(toInstalledArgs(['rm']))}\n`,
     );
 
     return false;

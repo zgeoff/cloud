@@ -20,6 +20,9 @@ export interface StubCredentialsHostScenario {
 
   readonly unreachable?: boolean;
 
+  // whether impz has the commands of the release after 9.0.0-rc.7; false when omitted
+  readonly hasRenamedImpz?: boolean;
+
   readonly stoppedAt?: 'info' | 'secret-ls' | 'token-ls';
   readonly installError?: string;
 
@@ -92,13 +95,7 @@ function answerHostCall(state: HostState, call: StubCall, line: string) {
   return answerPodmanCall(state, line, call.stdin) ?? answerShellCall(state, line, call.stdin);
 }
 
-const secretAdd = toLine([
-  'podman',
-  'exec',
-  '-i',
-  'imp-host',
-  'impz',
-  'secret',
+const secretAddArgs = [
   'add',
   'glm',
   '--kind',
@@ -109,24 +106,31 @@ const secretAdd = toLine([
   'authorization',
   '--scheme',
   'bearer',
-  '--json',
-]);
+];
 
 function answerPodmanCall(state: HostState, line: string, stdin: string) {
-  if (line === secretAdd) {
+  const renamed = state.scenario.hasRenamedImpz === true;
+  const imp = ['podman', 'exec', 'imp-host', 'impz'];
+
+  if (line === toLine([...imp, 'create', '--help'])) {
+    return buildHelpAnswer(state, renamed);
+  }
+
+  const secretAdd = renamed
+    ? ['secrets', ...secretAddArgs]
+    : ['secret', ...secretAddArgs, '--json'];
+
+  if (line === toLine(['podman', 'exec', '-i', 'imp-host', 'impz', ...secretAdd])) {
     return createSecret(state, stdin);
   }
 
   const reads = {
-    [toLine(['podman', 'exec', 'imp-host', 'impz', 'info', '--json'])]: [
-      'info',
-      state.scenario.info,
-    ],
-    [toLine(['podman', 'exec', 'imp-host', 'impz', 'secret', 'ls', '--json'])]: [
+    [toLine([...imp, ...(renamed ? ['info'] : ['info', '--json'])])]: ['info', state.scenario.info],
+    [toLine([...imp, ...(renamed ? ['secrets', 'list'] : ['secret', 'ls', '--json'])])]: [
       'secret-ls',
       state.scenario.secrets,
     ],
-    [toLine(['podman', 'exec', 'imp-host', 'impz', 'token', 'ls', '--json'])]: [
+    [toLine([...imp, ...(renamed ? ['tokens', 'list'] : ['token', 'ls', '--json'])])]: [
       'token-ls',
       state.scenario.tokens,
     ],
@@ -139,6 +143,21 @@ function answerPodmanCall(state: HostState, line: string, stdin: string) {
 
 function toLine(words: readonly string[]): string {
   return words.map((word) => toShellArg(word)).join(' ');
+}
+
+// imp's module runs imp-host with --rm, so a stopped imp-host leaves no container; podman's
+// message and exit code for an exec in a missing container, checked against podman 5
+const stoppedError = 'Error: no container with name or ID "imp-host" found: no such container\n';
+
+function buildHelpAnswer(state: HostState, renamed: boolean): StubAnswer {
+  // with imp-host stopped from the first read on, podman refuses the help call too
+  if (state.scenario.stoppedAt === 'info') {
+    return { exitCode: 125, stderr: stoppedError };
+  }
+
+  return renamed
+    ? { stdout: 'Create an imp\n' }
+    : { exitCode: 2, stderr: 'impz: unknown command create\n' };
 }
 
 function createSecret(state: HostState, stdin: string) {
@@ -164,10 +183,6 @@ function createSecret(state: HostState, stdin: string) {
   // imp 1.0.0 prints the added secret with droppedGrants (SecretAddedSchema)
   return { stdout: `${JSON.stringify({ ...secret, droppedGrants: 0 }, null, 2)}\n` };
 }
-
-// imp's module runs imp-host with --rm, so a stopped imp-host leaves no container; podman's
-// message and exit code for an exec in a missing container, checked against podman 5
-const stoppedError = 'Error: no container with name or ID "imp-host" found: no such container\n';
 
 function buildReadAnswer(state: HostState, [step, value]: readonly [string, unknown]): StubAnswer {
   return state.scenario.stoppedAt === step

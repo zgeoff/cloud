@@ -101,32 +101,42 @@ test.each([
   expect(tools.calls).toStrictEqual([]);
 });
 
-test('it adds glm with the z.ai key on imp’s stdin, never its argv', async () => {
-  const tools = buildStubCredentialTools({
-    op: { vaults: { cloud: {} } },
-    atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
-    host: buildMockCredentialsHostScenario({ secrets: [] }),
-  });
+test.each([
+  ['an impz that lacks create', false, 'secret', " '--json'"],
+  ['an impz that has create', true, 'secrets', ''],
+])(
+  'it adds glm with the z.ai key on stdin, never the argv, of %s',
+  async (_label, hasRenamedImpz, group, flag) => {
+    const tools = buildStubCredentialTools({
+      op: { vaults: { cloud: {} } },
+      atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
+      host: buildMockCredentialsHostScenario({ secrets: [], hasRenamedImpz }),
+    });
 
-  const ctx = await setupTest({ run: tools.run });
+    const ctx = await setupTest({ run: tools.run });
 
-  await installATCGLMSecret(ctx.context, {
-    secrets: [],
-    tokens: [],
-    hasItem: false,
-    hostFiles: [],
-  });
+    await installATCGLMSecret(ctx.context, {
+      secrets: [],
+      tokens: [],
+      hasItem: false,
+      hostFiles: [],
+    });
 
-  expect(tools.host.secretValues).toStrictEqual({ glm: 'zai_fixture_key' });
+    expect(tools.host.secretValues).toStrictEqual({ glm: 'zai_fixture_key' });
 
-  expect(tools.calls.map((call) => [call.argv.join(' '), call.stdin])).toStrictEqual([
-    ['atc-key zai', ''],
-    [
-      "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' '-i' 'imp-host' 'impz' 'secret' 'add' 'glm' '--kind' 'custom' '--hosts' 'api.z.ai' '--header' 'authorization' '--scheme' 'bearer' '--json'",
-      'zai_fixture_key\n',
-    ],
-  ]);
-});
+    expect(tools.calls.map((call) => [call.argv.join(' '), call.stdin])).toStrictEqual([
+      ['atc-key zai', ''],
+      [
+        "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'create' '--help'",
+        '',
+      ],
+      [
+        `ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' '-i' 'imp-host' 'impz' '${group}' 'add' 'glm' '--kind' 'custom' '--hosts' 'api.z.ai' '--header' 'authorization' '--scheme' 'bearer'${flag}`,
+        'zai_fixture_key\n',
+      ],
+    ]);
+  },
+);
 
 test('it prints the added secret’s name, kind and rules', async () => {
   const tools = buildStubCredentialTools({

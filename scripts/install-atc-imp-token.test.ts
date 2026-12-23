@@ -140,7 +140,7 @@ test.each([
       exitCode: 1,
       message: `/var/lib/atc-daemon-secrets/imp-token does not authenticate to impd as the token atc-cloud (empty, more
 than one line, stale or another token). impd shows a token once, so remove
-/var/lib/atc-daemon-secrets/imp-token and run 'impz token rm atc-cloud' in imp-host, then rerun to mint
+/var/lib/atc-daemon-secrets/imp-token and run 'impz tokens remove atc-cloud', or 'impz token rm atc-cloud' before impz has that command, in imp-host, then rerun to mint
 a new one`,
     });
   },
@@ -151,6 +151,11 @@ test.each([
     'the CLI’s exit 1 for any other failure',
     { exitCode: 1, stderr: 'impz: INTERNAL_SERVER_ERROR: Internal server error\n' },
     "the check on the host exited 1 (imp's CLI's exit code, or 255 from ssh), so /var/lib/atc-daemon-secrets/imp-token is unchecked; nothing changed.\nCheck impd on the host's 127.0.0.1:7070, then rerun",
+  ],
+  [
+    'exit 3 from the release after impz 9.0.0-rc.7 for an impd it cannot reach',
+    { exitCode: 3, stderr: '{"error":{"kind":"unavailable","message":"Unable to connect"}}\n' },
+    "the check on the host exited 3 (imp's CLI's exit code, or 255 from ssh), so /var/lib/atc-daemon-secrets/imp-token is unchecked; nothing changed.\nCheck impd on the host's 127.0.0.1:7070, then rerun",
   ],
   [
     'an answer without an identity',
@@ -256,7 +261,7 @@ test.each([
     ).rejects.toMatchObject({
       exitCode: 1,
       message:
-        "atc-cloud exists with another scope, imps or grantable list; fix it by hand, such as with\n'impz token set atc-cloud --grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt' in imp-host, then rerun",
+        "atc-cloud exists with another scope, imps or grantable list; fix it by hand, such as with\n'impz tokens update atc-cloud --grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt', or\n'impz token set atc-cloud --grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt' before impz has that command, in imp-host, then rerun",
     });
 
     expect(tools.calls).toStrictEqual([]);
@@ -284,7 +289,7 @@ test.each([
       installATCImpToken(ctx.context, { secrets: [], tokens, hasItem: false, hostFiles }),
     ).rejects.toMatchObject({
       exitCode: 1,
-      message: `only one exists (token: ${tokens.length > 0}, host file: ${hostFiles.length > 0}). impd shows a token once,\nso run 'impz token rm atc-cloud' in imp-host and remove /var/lib/atc-daemon-secrets/imp-token, then rerun`,
+      message: `only one exists (token: ${tokens.length > 0}, host file: ${hostFiles.length > 0}). impd shows a token once,\nso run 'impz tokens remove atc-cloud', or 'impz token rm atc-cloud' before impz has that command, in imp-host and remove /var/lib/atc-daemon-secrets/imp-token, then rerun`,
     });
 
     expect(tools.calls).toStrictEqual([]);
@@ -328,6 +333,13 @@ test('it mints atc-cloud on the host with the mint script on stdin when neither 
 test.each([
   ['the mint prints more than one line', { minted: 'imp_fixture_minted_token\nsecond line\n' }],
   ['impz token new fails', { mintError: 'impz: CONFLICT: token atc-cloud exists' }],
+  [
+    'impz tokens create fails',
+    {
+      mintError:
+        '{"error":{"kind":"refused","code":"CONFLICT","message":"token atc-cloud exists"}}',
+    },
+  ],
 ])('it saves no token when %s', async (_label: string, fault: object) => {
   const tools = buildStubCredentialTools({
     op: { vaults: {} },

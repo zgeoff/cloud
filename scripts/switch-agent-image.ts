@@ -11,6 +11,7 @@ import { findJSONField } from './find-json-field.ts';
 import { findRecord } from './find-record.ts';
 import { buildImpArgv, loadImpJSON } from './imp-cli.ts';
 import { loadCloudTarget } from './load-cloud-target.ts';
+import { makeImpzRunner } from './make-impz-runner.ts';
 import type { ScriptIO } from './run-or-exit.ts';
 import { runOrExit } from './run-or-exit.ts';
 import { runProcess } from './run-process.ts';
@@ -108,7 +109,7 @@ if (import.meta.main) {
     home: homedir(),
     cwd: process.cwd(),
     now: systemClock.now,
-    run: runProcess,
+    run: makeImpzRunner(runProcess),
     printOut: (text) => {
       process.stdout.write(text);
     },

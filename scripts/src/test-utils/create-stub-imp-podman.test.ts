@@ -111,3 +111,32 @@ test('it logs an unset IMP_TOKEN and IMP_URL as null', async () => {
 
   expect(env).toBe('{"IMP_TOKEN":null,"IMP_URL":null}\n');
 });
+
+test.each([
+  ['refuses', 'before it has create', 2, 'impz: unknown command create (see impz --help)\n'],
+  ['answers', 'once it has create', 0, ''],
+  [
+    'fails',
+    'as podman does when imp-host is stopped',
+    125,
+    'Error: no container with name or ID "imp-host" found: no such container\n',
+  ],
+] as const)('it %s the help of impz create %s', async (_verb, _label, helpExitCode, stderr) => {
+  const ctx = await setupTest();
+
+  const podman = await createStubImpPodman(ctx.directory, {
+    stdout: '',
+    stderr: '',
+    exitCode: 0,
+    helpExitCode,
+  });
+
+  const result = await runProcess([podman, 'exec', 'imp-host', 'impz', 'create', '--help']);
+
+  expect(result).toStrictEqual({
+    exitCode: helpExitCode,
+    stdout: Buffer.from(''),
+    stderr: Buffer.from(stderr),
+    timedOut: false,
+  });
+});

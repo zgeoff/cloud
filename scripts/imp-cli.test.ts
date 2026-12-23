@@ -3,6 +3,7 @@ import {
   buildHostImpArgv,
   buildImpArgv,
   formatImpCommand,
+  loadHostImpCommand,
   loadHostImpJSON,
   loadImpJSON,
 } from './imp-cli.ts';
@@ -90,33 +91,52 @@ test('#loadImpJSON stops with imp’s exit code when the call fails', async () =
   ).rejects.toMatchObject({ exitCode: 4 });
 });
 
-test('#loadHostImpJSON reads impd’s tokens through the CLI in imp-host over ssh as root', async () => {
-  const host = buildMockCredentialsHostScenario();
-  const stub = buildStubRunner(buildStubCredentialsHost(host).answer);
+test.each([
+  ['an impz that lacks create', false, "'token' 'ls' '--json'"],
+  ['an impz that has create', true, "'tokens' 'list'"],
+])(
+  '#loadHostImpJSON reads impd’s tokens over ssh as root from %s',
+  async (_label, hasRenamedImpz, words) => {
+    const host = buildMockCredentialsHostScenario({ hasRenamedImpz });
+    const stub = buildStubRunner(buildStubCredentialsHost(host).answer);
 
-  const tokens = await loadHostImpJSON(
-    { run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' },
-    ['token', 'ls'],
-  );
+    const tokens = await loadHostImpJSON(
+      { run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' },
+      ['token', 'ls'],
+    );
 
-  expect(tokens).toStrictEqual(host.tokens);
+    expect(tokens).toStrictEqual(host.tokens);
 
-  expect(stub.calls).toStrictEqual([
-    {
-      argv: [
-        'ssh',
-        '-o',
-        'BatchMode=yes',
-        '-o',
-        'ConnectTimeout=15',
-        'root@geoffcloud',
-        "'podman' 'exec' 'imp-host' 'impz' 'token' 'ls' '--json'",
-      ],
-      stdin: '',
-      options: { timeoutMs: 120_000 },
-    },
-  ]);
-});
+    expect(stub.calls).toStrictEqual([
+      {
+        argv: [
+          'ssh',
+          '-o',
+          'BatchMode=yes',
+          '-o',
+          'ConnectTimeout=15',
+          'root@geoffcloud',
+          "'podman' 'exec' 'imp-host' 'impz' 'create' '--help'",
+        ],
+        stdin: '',
+        options: { timeoutMs: 120_000 },
+      },
+      {
+        argv: [
+          'ssh',
+          '-o',
+          'BatchMode=yes',
+          '-o',
+          'ConnectTimeout=15',
+          'root@geoffcloud',
+          `'podman' 'exec' 'imp-host' 'impz' ${words}`,
+        ],
+        stdin: '',
+        options: { timeoutMs: 120_000 },
+      },
+    ]);
+  },
+);
 
 test('#loadHostImpJSON stops with podman’s exit code when imp-host is stopped', async () => {
   const stub = buildStubRunner(
@@ -132,7 +152,11 @@ test('#loadHostImpJSON stops with podman’s exit code when imp-host is stopped'
 });
 
 test('#loadHostImpJSON stops when imp prints something other than JSON, naming the call without --json', async () => {
-  const stub = buildStubRunner(() => ({ stdout: 'imp: unknown command\n' }));
+  const stub = buildStubRunner((call) =>
+    call.argv.at(-1)?.endsWith("'create' '--help'") === true
+      ? { exitCode: 2, stderr: 'impz: unknown command create\n' }
+      : { stdout: 'imp: unknown command\n' },
+  );
 
   await expect(
     loadHostImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' }, [
@@ -142,43 +166,139 @@ test('#loadHostImpJSON stops when imp prints something other than JSON, naming t
   ).rejects.toMatchObject({ exitCode: 1, message: 'no JSON from impz secret ls' });
 });
 
-test('#loadHostImpJSON sends its stdin to the CLI through podman exec -i', async () => {
-  const host = buildStubCredentialsHost(buildMockCredentialsHostScenario({ secrets: [] }));
-  const stub = buildStubRunner(host.answer);
+test.each([
+  ['an impz that lacks create', false, 'secret', " '--json'"],
+  ['an impz that has create', true, 'secrets', ''],
+])(
+  '#loadHostImpJSON sends its stdin through podman exec -i to %s, and none to the help call',
+  async (_label, hasRenamedImpz, group, flag) => {
+    const host = buildStubCredentialsHost(
+      buildMockCredentialsHostScenario({ secrets: [], hasRenamedImpz }),
+    );
 
-  await loadHostImpJSON(
-    { run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' },
-    [
+    const stub = buildStubRunner(host.answer);
+
+    await loadHostImpJSON(
+      { run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' },
+      [
+        'secret',
+        'add',
+        'glm',
+        '--kind',
+        'custom',
+        '--hosts',
+        'api.z.ai',
+        '--header',
+        'authorization',
+        '--scheme',
+        'bearer',
+      ],
+      Buffer.from('zai_fixture_key\n'),
+    );
+
+    expect(host.secretValues).toStrictEqual({ glm: 'zai_fixture_key' });
+
+    expect(stub.calls).toStrictEqual([
+      {
+        argv: [
+          'ssh',
+          '-o',
+          'BatchMode=yes',
+          '-o',
+          'ConnectTimeout=15',
+          'root@geoffcloud',
+          "'podman' 'exec' 'imp-host' 'impz' 'create' '--help'",
+        ],
+        stdin: '',
+        options: { timeoutMs: 120_000 },
+      },
+      {
+        argv: [
+          'ssh',
+          '-o',
+          'BatchMode=yes',
+          '-o',
+          'ConnectTimeout=15',
+          'root@geoffcloud',
+          `'podman' 'exec' '-i' 'imp-host' 'impz' '${group}' 'add' 'glm' '--kind' 'custom' '--hosts' 'api.z.ai' '--header' 'authorization' '--scheme' 'bearer'${flag}`,
+        ],
+        stdin: 'zai_fixture_key\n',
+        options: { timeoutMs: 120_000 },
+      },
+    ]);
+  },
+);
+
+test('#loadHostImpJSON names the renamed call when an impz that has create prints no JSON', async () => {
+  const stub = buildStubRunner(() => ({ stdout: 'NAME  KIND\n' }));
+
+  await expect(
+    loadHostImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' }, [
       'secret',
-      'add',
-      'glm',
-      '--kind',
-      'custom',
-      '--hosts',
-      'api.z.ai',
-      '--header',
-      'authorization',
-      '--scheme',
-      'bearer',
-    ],
-    Buffer.from('zai_fixture_key\n'),
+      'ls',
+    ]),
+  ).rejects.toMatchObject({ exitCode: 1, message: 'no JSON from impz secrets list' });
+});
+
+test('#loadHostImpJSON asks for the help once for all the calls of one run', async () => {
+  const stub = buildStubRunner(
+    buildStubCredentialsHost(buildMockCredentialsHostScenario({ hasRenamedImpz: true })).answer,
   );
 
-  expect(host.secretValues).toStrictEqual({ glm: 'zai_fixture_key' });
+  const io = { run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' };
 
-  expect(stub.calls).toStrictEqual([
-    {
-      argv: [
-        'ssh',
-        '-o',
-        'BatchMode=yes',
-        '-o',
-        'ConnectTimeout=15',
-        'root@geoffcloud',
-        "'podman' 'exec' '-i' 'imp-host' 'impz' 'secret' 'add' 'glm' '--kind' 'custom' '--hosts' 'api.z.ai' '--header' 'authorization' '--scheme' 'bearer' '--json'",
-      ],
-      stdin: 'zai_fixture_key\n',
-      options: { timeoutMs: 120_000 },
-    },
+  await loadHostImpJSON(io, ['secret', 'ls']);
+  await loadHostImpJSON(io, ['token', 'ls']);
+
+  expect(stub.calls.map((call) => call.argv.at(-1))).toStrictEqual([
+    "'podman' 'exec' 'imp-host' 'impz' 'create' '--help'",
+    "'podman' 'exec' 'imp-host' 'impz' 'secrets' 'list'",
+    "'podman' 'exec' 'imp-host' 'impz' 'tokens' 'list'",
   ]);
 });
+
+test.each([
+  ['ssh', 255],
+  ['podman', 125],
+])(
+  '#loadHostImpJSON asks for the help again after %s failed with %d',
+  async (_program, exitCode) => {
+    const host = buildStubCredentialsHost(
+      buildMockCredentialsHostScenario({ hasRenamedImpz: true }),
+    );
+
+    const failures = [{ exitCode }, { exitCode }];
+    const stub = buildStubRunner(() => failures.shift(), host.answer);
+    const io = { run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' };
+
+    await expect(loadHostImpJSON(io, ['secret', 'ls'])).rejects.toMatchObject({ exitCode });
+
+    await loadHostImpJSON(io, ['secret', 'ls']);
+
+    expect(stub.calls.map((call) => call.argv.at(-1))).toStrictEqual([
+      "'podman' 'exec' 'imp-host' 'impz' 'create' '--help'",
+      "'podman' 'exec' 'imp-host' 'impz' 'secret' 'ls' '--json'",
+      "'podman' 'exec' 'imp-host' 'impz' 'create' '--help'",
+      "'podman' 'exec' 'imp-host' 'impz' 'secrets' 'list'",
+    ]);
+  },
+);
+
+test.each([
+  ['an impz that lacks create', false, 'impz token rm atc-cloud'],
+  ['an impz that has create', true, 'impz tokens remove atc-cloud'],
+])(
+  '#loadHostImpCommand writes the call that a person types on %s',
+  async (_label, hasRenamedImpz, command) => {
+    const stub = buildStubRunner(
+      buildStubCredentialsHost(buildMockCredentialsHostScenario({ hasRenamedImpz })).answer,
+    );
+
+    const text = await loadHostImpCommand(
+      { run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' },
+      ['token', 'rm', 'atc-cloud'],
+    );
+
+    expect(text).toBe(command);
+  },
+);

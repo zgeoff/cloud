@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { createStubImpHost } from './src/test-utils/create-stub-imp-host.ts';
 import { createStubLoopbackSsh } from './src/test-utils/create-stub-loopback-ssh.ts';
 
 function setupTest() {
@@ -15,7 +16,10 @@ function setupTest() {
     commands: ['jq', 'awk', 'sort'],
 
     // the two remote commands every mode runs, and the one that stops an imp
-    list: [...to, 'podman exec imp-host impz ls --json --builders'],
+    list: [
+      ...to,
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz list --builders; else impz ls --json --builders; fi'",
+    ],
     pages: [
       ...to,
       String.raw`podman exec imp-host sh -c 'cd /var/lib/imp/imps && for d in *; do s=4K; v=4K; grep -qs "\"hugePages\": \"2M\"" "$d/snapshot/meta.json" && s=2M; grep -qs "\"hugePages\": \"2M\"" "$d/vm.json" && v=2M; echo "$d $s $v"; done'`,
@@ -354,3 +358,64 @@ test('it stops with ssh s exit code when the host refuses the connection', async
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
   ).toStrictEqual([['ssh', ...ctx.list.with(2, 'ssh://root@127.0.0.1:1')]]);
 });
+
+test.each([
+  [
+    'before it has create',
+    `ls) echo '[{"id":"imp_2","name":"anvil","state":"running"}]' ;; stop) ;;`,
+    ['create --help', 'ls --json --builders', 'stop anvil'],
+  ],
+  [
+    'once it has create',
+    `create) ;; list) echo '[{"id":"imp_2","name":"anvil","state":"running"}]' ;; stop) ;;`,
+    ['create --help', 'list --builders', 'stop anvil'],
+  ],
+])(
+  'it lists and stops the imps of an impz %s',
+  async (_label: string, impz: string, calls: readonly string[]) => {
+    const ctx = setupTest();
+    const host = createStubImpHost(ctx.stubDirectory, { impz, pages: 'imp_2 4K 4K\n' });
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'bash', 'sh', 'cat'],
+      args: ['root@geoffcloud'],
+      env: {},
+    });
+
+    expect({ result, calls: host.readImpzCalls() }).toStrictEqual({
+      result: {
+        exitCode: 0,
+        stdout:
+          '== stop order on root@geoffcloud: anvil\n== stop anvil: its running guest is on 4 KiB pages\n== stopped 1 imps; each keeps its disk and needs a cold boot at its next use\n',
+        stderr: '',
+      },
+      calls,
+    });
+  },
+);
+
+test.each([
+  ['before it has create', 'ls) echo "impz: refused" >&2; exit 1 ;;', 'impz: refused\n'],
+  [
+    'once it has create',
+    `create) ;; list) echo '{"error":{"kind":"refused","message":"refused"}}' >&2; exit 1 ;;`,
+    '{"error":{"kind":"refused","message":"refused"}}\n',
+  ],
+])(
+  'it stops with the refused listing of an impz %s',
+  async (_label: string, impz: string, stderr: string) => {
+    const ctx = setupTest();
+
+    createStubImpHost(ctx.stubDirectory, { impz });
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'bash', 'sh', 'cat'],
+      args: ['root@geoffcloud'],
+      env: {},
+    });
+
+    expect(result).toStrictEqual({ exitCode: 1, stdout: '', stderr });
+  },
+);

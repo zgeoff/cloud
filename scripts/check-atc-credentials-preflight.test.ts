@@ -30,29 +30,41 @@ async function setupTest(config: SetupConfig) {
   return { context, out, err };
 }
 
-test('it reads what exists, in this order, and checks the secrets mount and creates only the secrets directory', async () => {
-  const tools = buildStubCredentialTools({
-    op: { vaults: { 'cloud-deploy': { 'atc-daemon-token': 'fixture-bearer' } } },
-    atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
-    host: buildMockCredentialsHostScenario(),
-  });
+test.each([
+  [
+    'an impz that lacks create',
+    false,
+    ["'info' '--json'", "'secret' 'ls' '--json'", "'token' 'ls' '--json'"],
+  ],
+  ['an impz that has create', true, ["'info'", "'secrets' 'list'", "'tokens' 'list'"]],
+])(
+  'it reads what exists from %s, in this order, and checks the secrets mount and creates only the secrets directory',
+  async (_label, hasRenamedImpz, reads) => {
+    const tools = buildStubCredentialTools({
+      op: { vaults: { 'cloud-deploy': { 'atc-daemon-token': 'fixture-bearer' } } },
+      atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
+      host: buildMockCredentialsHostScenario({ hasRenamedImpz }),
+    });
 
-  const ctx = await setupTest({ run: tools.run });
+    const ctx = await setupTest({ run: tools.run });
 
-  await checkATCCredentialsPreflight(ctx.context);
+    await checkATCCredentialsPreflight(ctx.context);
 
-  expect(tools.calls.map((call) => call.argv.join(' '))).toStrictEqual([
-    'op vault get cloud-deploy --format json',
-    'sh -c command -v atc-key > /dev/null',
-    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'true'",
-    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'info' '--json'",
-    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'secret' 'ls' '--json'",
-    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'token' 'ls' '--json'",
-    'op item list --vault cloud-deploy --format json',
-    `ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'bash' '-c' 'mountpoint -q "$1" || { echo "$1 is not a mount point; nothing written" >&2; exit 1; }; install -d -m 0700 -o root -g root "$1"' 'bash' '/var/lib/atc-daemon-secrets'`,
-    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'ls' '/var/lib/atc-daemon-secrets'",
-  ]);
-});
+    expect(tools.calls.map((call) => call.argv.join(' '))).toStrictEqual([
+      'op vault get cloud-deploy --format json',
+      'sh -c command -v atc-key > /dev/null',
+      "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'true'",
+      "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'create' '--help'",
+      ...reads.map(
+        (words) =>
+          `ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' ${words}`,
+      ),
+      'op item list --vault cloud-deploy --format json',
+      `ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'bash' '-c' 'mountpoint -q "$1" || { echo "$1 is not a mount point; nothing written" >&2; exit 1; }; install -d -m 0700 -o root -g root "$1"' 'bash' '/var/lib/atc-daemon-secrets'`,
+      "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'ls' '/var/lib/atc-daemon-secrets'",
+    ]);
+  },
+);
 
 test('it returns impd’s secrets and tokens, the item’s presence and the host’s files', async () => {
   const host = buildMockCredentialsHostScenario({
@@ -159,42 +171,50 @@ test.each([
   ]);
 });
 
-test('it stops before any change when impd lacks a secret that atc-cloud may grant', async () => {
-  const tools = buildStubCredentialTools({
-    op: { vaults: { 'cloud-deploy': {} } },
-    atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
-    host: buildMockCredentialsHostScenario({
-      secrets: [
-        {
-          ...buildMockImpSecret({
-            name: 'claude-setup-token',
-            rules: [{ host: 'api.anthropic.com', header: 'authorization', scheme: 'bearer' }],
-          }),
-        },
-        {
-          ...buildMockImpSecret({
-            name: 'op-connect',
-            rules: [{ host: 'op-connect.imp.internal', header: 'authorization', scheme: 'bearer' }],
-          }),
-        },
-      ],
-    }),
-  });
+test.each([
+  ['an impz that lacks create', false, 'impz secret add', "'secret' 'ls' '--json'"],
+  ['an impz that has create', true, 'impz secrets add', "'secrets' 'list'"],
+])(
+  'it stops before any change when impd lacks a secret that atc-cloud may grant, on %s',
+  async (_label, hasRenamedImpz, command, words) => {
+    const tools = buildStubCredentialTools({
+      op: { vaults: { 'cloud-deploy': {} } },
+      atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
+      host: buildMockCredentialsHostScenario({
+        hasRenamedImpz,
+        secrets: [
+          {
+            ...buildMockImpSecret({
+              name: 'claude-setup-token',
+              rules: [{ host: 'api.anthropic.com', header: 'authorization', scheme: 'bearer' }],
+            }),
+          },
+          {
+            ...buildMockImpSecret({
+              name: 'op-connect',
+              rules: [
+                { host: 'op-connect.imp.internal', header: 'authorization', scheme: 'bearer' },
+              ],
+            }),
+          },
+        ],
+      }),
+    });
 
-  const ctx = await setupTest({ run: tools.run });
+    const ctx = await setupTest({ run: tools.run });
 
-  await expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({
-    exitCode: 1,
-    message:
-      "impd lacks github-imp-agents, linear-imp-agents, pepys-telemetry, gh-read, gh-build, codex-chatgpt, which atc-cloud may grant; add each with\n'impz secret add' in imp-host, then rerun. Nothing changed",
-  });
+    await expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({
+      exitCode: 1,
+      message: `impd lacks github-imp-agents, linear-imp-agents, pepys-telemetry, gh-read, gh-build, codex-chatgpt, which atc-cloud may grant; add each with\n'${command}' in imp-host, then rerun. Nothing changed`,
+    });
 
-  expect(tools.calls.at(-1)?.argv.slice(4)).toStrictEqual([
-    'ConnectTimeout=15',
-    'root@geoffcloud',
-    "'podman' 'exec' 'imp-host' 'impz' 'secret' 'ls' '--json'",
-  ]);
-});
+    expect(tools.calls.at(-1)?.argv.slice(4)).toStrictEqual([
+      'ConnectTimeout=15',
+      'root@geoffcloud',
+      `'podman' 'exec' 'imp-host' 'impz' ${words}`,
+    ]);
+  },
+);
 
 test.each([
   ['impz info', 'info', "'podman' 'exec' 'imp-host' 'impz' 'info' '--json'"],

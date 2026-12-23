@@ -51,40 +51,58 @@ test('it mints atc-cloud straight into a root-only imp-token in one rename', asy
   });
 });
 
-test('it runs impz token new once with atc-cloud’s limits, and passes imp’s notice through', async () => {
-  const ctx = await setupTest();
+test.each([
+  [
+    'token new',
+    2,
+    '["podman","exec","imp-host","impz","token","new","atc-cloud","--scope","manage","--imps","harness-*","--grantable","glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt"]',
+  ],
+  [
+    'tokens create',
+    0,
+    '["podman","exec","imp-host","impz","tokens","create","atc-cloud","--scope","manage","--imps","harness-*","--grantable","glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt","--human"]',
+  ],
+] as const)(
+  'it runs impz %s once with atc-cloud’s limits, and passes imp’s notice through',
+  async (_label, helpExitCode, mint) => {
+    const ctx = await setupTest();
 
-  await createStubImpPodman(ctx.bin, {
-    stdout: 'imp_fixture_minted_token\n',
-    stderr: 'impz: token atc-cloud made; impd shows its secret only this once\n',
-    exitCode: 0,
-  });
+    await createStubImpPodman(ctx.bin, {
+      stdout: 'imp_fixture_minted_token\n',
+      stderr: 'impz: token atc-cloud made; impd shows its secret only this once\n',
+      exitCode: 0,
+      helpExitCode,
+    });
 
-  const result = await runProcess(['bash', '-s', '--', ctx.secrets, ...buildHostImpArgv([])], {
-    stdin: ctx.script,
-    env: ctx.env,
-  });
+    const result = await runProcess(['bash', '-s', '--', ctx.secrets, ...buildHostImpArgv([])], {
+      stdin: ctx.script,
+      env: ctx.env,
+    });
 
-  const calls = await readFile(join(ctx.bin, 'podman-calls'), 'utf8');
+    const calls = await readFile(join(ctx.bin, 'podman-calls'), 'utf8');
 
-  expect(result.stdout.toString()).toBe('');
+    expect(result.stdout.toString()).toBe('');
 
-  expect(result.stderr.toString()).toBe(
-    'impz: token atc-cloud made; impd shows its secret only this once\n',
-  );
+    expect(result.stderr.toString()).toBe(
+      'impz: token atc-cloud made; impd shows its secret only this once\n',
+    );
 
-  expect(calls).toBe(
-    '["podman","exec","imp-host","impz","token","new","atc-cloud","--scope","manage","--imps","harness-*","--grantable","glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt"]\n',
-  );
-});
+    const token = await readFile(join(ctx.secrets, 'imp-token'), 'utf8');
+
+    expect(token).toBe('imp_fixture_minted_token\n');
+    expect(calls).toBe(`["podman","exec","imp-host","impz","create","--help"]\n${mint}\n`);
+  },
+);
 
 test.each([
-  ['the mint prints more than one line', 'imp_fixture_minted_token\nsecond line\n', 0],
-  ['impz token new fails', '', 1],
-])('it saves no token when %s', async (_label: string, stdout: string, exitCode: number) => {
+  ['the mint prints more than one line', 'imp_fixture_minted_token\nsecond line\n', 0, 2],
+  ['impz token new fails', '', 1, 2],
+  ['impz tokens create prints JSON over lines', '{\n  "token": "imp_fixture"\n}\n', 0, 0],
+  ['impz tokens create fails', '', 1, 0],
+] as const)('it saves no token when %s', async (_label, stdout, exitCode, helpExitCode) => {
   const ctx = await setupTest();
 
-  await createStubImpPodman(ctx.bin, { stdout, stderr: '', exitCode });
+  await createStubImpPodman(ctx.bin, { stdout, stderr: '', exitCode, helpExitCode });
 
   const result = await runProcess(['bash', '-s', '--', ctx.secrets, ...buildHostImpArgv([])], {
     stdin: ctx.script,
@@ -95,6 +113,32 @@ test.each([
 
   const files = await readdir(ctx.secrets);
 
+  expect(files).toStrictEqual([]);
+});
+
+test('it stops with podman’s error, mints nothing and saves no token when imp-host is stopped', async () => {
+  const ctx = await setupTest();
+
+  await createStubImpPodman(ctx.bin, { stdout: '', stderr: '', exitCode: 0, helpExitCode: 125 });
+
+  const result = await runProcess(['bash', '-s', '--', ctx.secrets, ...buildHostImpArgv([])], {
+    stdin: ctx.script,
+    env: ctx.env,
+  });
+
+  const calls = await readFile(join(ctx.bin, 'podman-calls'), 'utf8');
+  const files = await readdir(ctx.secrets);
+
+  expect(result).toStrictEqual({
+    exitCode: 125,
+    stdout: Buffer.from(''),
+    stderr: Buffer.from(
+      'Error: no container with name or ID "imp-host" found: no such container\n',
+    ),
+    timedOut: false,
+  });
+
+  expect(calls).toBe('["podman","exec","imp-host","impz","create","--help"]\n');
   expect(files).toStrictEqual([]);
 });
 

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { readAgentImageRetentionState } from './agent-image-retention-state.ts';
+import { makeImpzRunner } from './make-impz-runner.ts';
 import { buildStubImp } from './src/test-utils/build-stub-imp.ts';
 import type { StubCall } from './src/test-utils/build-stub-runner.ts';
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
@@ -463,4 +464,44 @@ test('it records the config file and an image that no passing check pinned', asy
   const state = await readAgentImageRetentionState(ctx.home);
 
   expect(state).toStrictEqual({ configs: [config], switchOnlyImages: ['agent-abc1234'] });
+});
+
+test('it finds and pins the image on an impz that has create', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    join(ctx.configDir, 'config.json'),
+    '{"targets":{"cloud":{"image":"agent-old"}}}\n',
+  );
+
+  const answers: Readonly<Record<string, string>> = {
+    'impz create --help': 'Create an imp\n',
+    'impz images list': '[{"name":"agent-abc1234","pinned":false}]\n',
+    'impz images pin agent-abc1234': '{"pinned":true}\n',
+  };
+
+  const stub = buildStubRunner((call) => {
+    const stdout = answers[call.argv.join(' ')];
+
+    return stdout === undefined ? undefined : { stdout };
+  });
+
+  const exitCode = await switchAgentImage({
+    args: ['agent-abc1234'],
+    home: ctx.home,
+    cwd: ctx.home,
+    now: createFakeClock({ startMs: Date.parse('2026-10-10T05:06:07Z') }).now,
+    run: makeImpzRunner(stub.run),
+    printOut: () => {},
+    printErr: () => {},
+  });
+
+  expect(exitCode).toBe(0);
+
+  expect(stub.calls.map((call) => call.argv.join(' '))).toStrictEqual([
+    'impz create --help',
+    'impz images list',
+    'impz images pin agent-abc1234',
+    'impz images pin agent-abc1234',
+  ]);
 });

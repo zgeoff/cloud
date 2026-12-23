@@ -29,18 +29,23 @@ async function setupTest(config: SetupConfig) {
   return { context, out, err };
 }
 
-test('it prints glm’s and atc-cloud’s names and limits, and each file’s owner, mode and size', async () => {
-  const tools = buildStubCredentialTools({
-    op: { vaults: {} },
-    atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
-    host: buildMockCredentialsHostScenario(),
-  });
+test.each([
+  ['an impz that lacks create', false],
+  ['an impz that has create', true],
+])(
+  'it prints glm’s and atc-cloud’s names and limits from %s, and each file’s owner, mode and size',
+  async (_label, hasRenamedImpz) => {
+    const tools = buildStubCredentialTools({
+      op: { vaults: {} },
+      atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
+      host: buildMockCredentialsHostScenario({ hasRenamedImpz }),
+    });
 
-  const ctx = await setupTest({ run: tools.run });
+    const ctx = await setupTest({ run: tools.run });
 
-  await printATCCredentials(ctx.context);
+    await printATCCredentials(ctx.context);
 
-  expect(ctx.out.join('')).toBe(`
+    expect(ctx.out.join('')).toBe(`
 == check
 {"name":"glm","kind":"static","rules":[{"host":"api.z.ai","header":"authorization","scheme":"bearer"}],"imps":[]}
 {"name":"atc-cloud","scope":"manage","imps":["harness-*"],"grantable":["claude-setup-token","github-imp-agents","glm","linear-imp-agents","op-connect","pepys-telemetry","gh-read","gh-build","codex-chatgpt"]}
@@ -48,7 +53,8 @@ test('it prints glm’s and atc-cloud’s names and limits, and each file’s ow
 /var/lib/atc-daemon-secrets/gateway-token root 400 15 bytes
 /var/lib/atc-daemon-secrets/imp-token root 400 18 bytes
 `);
-});
+  },
+);
 
 test('it fails with stat’s message when a saved file is gone', async () => {
   const tools = buildStubCredentialTools({

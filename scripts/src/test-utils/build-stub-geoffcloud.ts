@@ -12,6 +12,9 @@ export interface StubGeoffcloudScenario {
   readonly page: string;
 
   readonly createExitCode: number;
+
+  // whether impz has the commands of the release after 9.0.0-rc.7; false when omitted
+  readonly hasRenamedImpz?: boolean;
 }
 
 interface RemoteResult {
@@ -74,7 +77,19 @@ function buildAnswer(state: StubState, command: string): RemoteResult {
     return { exitCode: 0, stdout: stdoutOf(state.scenario), stderr: '' };
   }
 
-  const imp = /^podman exec imp-host impz (?<verb>new|exec|rm) (?<name>\S+)/u.exec(command)?.groups;
+  const renamed = state.scenario.hasRenamedImpz === true;
+
+  if (command === 'podman exec imp-host impz create --help') {
+    return renamed
+      ? { exitCode: 0, stdout: 'Create an imp\n', stderr: '' }
+      : { exitCode: 2, stdout: '', stderr: 'impz: unknown command create\n' };
+  }
+
+  const impCall = renamed
+    ? /^podman exec imp-host impz (?<verb>create|exec|remove) (?<name>\S+)/u
+    : /^podman exec imp-host impz (?<verb>new|exec|rm) (?<name>\S+)/u;
+
+  const imp = impCall.exec(command)?.groups;
 
   if (imp === undefined) {
     return buildProbeAnswer(state.scenario.hostReaches, hostProbe.exec(command)?.groups, command);
@@ -111,15 +126,19 @@ const pageFetch =
   /^podman exec imp-host impz exec \S+ -- bash -c '\/usr\/local\/bin\/bun -e '\\''const page = await fetch\("https:\/\/example\.com\/"\); .*'\\'''$/u;
 
 function buildImpAnswer(state: StubState, call: ImpCall): RemoteResult {
-  if (call.verb === 'new') {
+  if (call.verb === 'new' || call.verb === 'create') {
     return buildCreateAnswer(state, call);
   }
 
   if (!state.sandboxes.has(call.name)) {
-    return { exitCode: 1, stdout: '', stderr: `impz: no imp named ${call.name}\n` };
+    return {
+      exitCode: 1,
+      stdout: '',
+      stderr: buildRefusal(state, 'NOT_FOUND', `no imp named ${call.name}`),
+    };
   }
 
-  if (call.verb === 'rm') {
+  if (call.verb === 'rm' || call.verb === 'remove') {
     state.sandboxes.delete(call.name);
 
     return { exitCode: 0, stdout: '', stderr: '' };
@@ -143,11 +162,17 @@ function buildCreateAnswer(state: StubState, call: ImpCall): RemoteResult {
     return {
       exitCode: state.scenario.createExitCode,
       stdout: '',
-      stderr: 'impz: no image by that name\n',
+      stderr: buildRefusal(state, 'NOT_FOUND', 'no image by that name'),
     };
   }
 
   state.sandboxes.add(call.name);
 
   return { exitCode: 0, stdout: `${call.name} running\n`, stderr: '' };
+}
+
+function buildRefusal(state: StubState, code: string, message: string): string {
+  return state.scenario.hasRenamedImpz === true
+    ? `${JSON.stringify({ error: { kind: 'refused', code, message } })}\n`
+    : `impz: ${message}\n`;
 }

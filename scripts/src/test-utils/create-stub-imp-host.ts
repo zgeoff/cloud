@@ -6,6 +6,10 @@ export interface StubImpHostOptions {
   // The branches of a shell `case` on impz's first argument, such as `new|rm) exit 0 ;;`. impz
   // refuses any other command with exit 2, in JSON when it knows `create`, as each release does.
   readonly impz: string;
+
+  // What the read of each imp's page sizes prints, a line of `<id> <snapshot pages> <vm pages>` for
+  // each imp; nothing when omitted.
+  readonly pages?: string;
 }
 
 export interface StubImpHost {
@@ -28,6 +32,7 @@ export function createStubImpHost(directory: string, options: StubImpHostOptions
     script: `#!/bin/bash
 case "$4" in
   *sandbox-manifest) echo '{"fetch":{"name":"nixie-fetch-0123456789ab"}}' ;;
+  *'cd /var/lib/imp/imps '*) printf '%s' '${options.pages ?? ''}' ;;
   *) bash -c "$4" ;;
 esac
 `,

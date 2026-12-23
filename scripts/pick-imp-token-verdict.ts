@@ -1,8 +1,8 @@
 import { findJSONField } from './find-json-field.ts';
 
 // the host check exits 121 for a file atc cannot use, 120 for one it cannot read and 122 for a
-// token impd refuses; otherwise its exit is imp's CLI's, or ssh's 255, and its stdout is the
-// CLI's `token whoami --json` answer
+// token impd refuses; otherwise its exit is imp's CLI's, podman's 125 to 127, or ssh's 255, and its
+// stdout is the CLI's JSON answer about who the token is
 export interface ImpTokenCheck {
   readonly exitCode: number;
   readonly stdout: string;

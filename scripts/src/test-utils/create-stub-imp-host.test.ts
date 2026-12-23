@@ -72,3 +72,18 @@ test('it refuses in JSON when it knows create', async () => {
     stderr: '{"error":{"kind":"usage","message":"unknown command new (see impz --help)"}}\n',
   });
 });
+
+test('it prints the page sizes it is given for a read of the imp folders', async () => {
+  const ctx = setupTest();
+
+  createStubImpHost(ctx.stubDirectory, { impz: 'info) exit 0 ;;', pages: 'imp_1 4K 2M\n' });
+
+  await writeFile(
+    ctx.script,
+    `ssh -o BatchMode=yes root@geoffcloud "podman exec imp-host sh -c 'cd /var/lib/imp/imps && ls'"\n`,
+  );
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: 'imp_1 4K 2M\n', stderr: '' });
+});
