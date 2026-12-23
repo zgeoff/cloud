@@ -19,12 +19,12 @@
         "@zgeoff/bun-test-extended": "0.2.5",
         "@zgeoff/chex": "0.10.19",
         "@zgeoff/cloud-topology": "workspace:*",
-        "@zgeoff/diet": "0.3.15",
+        "@zgeoff/diet": "0.3.19",
         "@zgeoff/format-codemod": "0.4.2",
-        "@zgeoff/oxlint-config": "0.16.17",
+        "@zgeoff/oxlint-config": "0.16.21",
         "@zgeoff/rig": "0.3.21",
         "@zgeoff/std": "0.8.4",
-        "@zgeoff/testing": "0.5.12",
+        "@zgeoff/testing": "0.5.13",
         "graphql": "catalog:",
         "knip": "6.53.0",
         "lefthook": "2.3.2",
@@ -77,7 +77,7 @@
         "@faker-js/faker": "10.6.0",
         "@types/bun": "1.5.0",
         "@zgeoff/bun-test-extended": "0.2.5",
-        "@zgeoff/testing": "0.5.12",
+        "@zgeoff/testing": "0.5.13",
       },
     },
     "packages/git-mirror": {
@@ -92,7 +92,7 @@
         "@orpc/client": "1.17.3",
         "@types/bun": "1.5.0",
         "@zgeoff/bun-test-extended": "0.2.5",
-        "@zgeoff/testing": "0.5.12",
+        "@zgeoff/testing": "0.5.13",
         "graphql": "catalog:",
         "msw": "3.0.10",
       },
@@ -112,7 +112,7 @@
         "@mswjs/interceptors": "0.45.15",
         "@types/bun": "1.5.0",
         "@zgeoff/bun-test-extended": "0.2.5",
-        "@zgeoff/testing": "0.5.12",
+        "@zgeoff/testing": "0.5.13",
         "graphql": "catalog:",
         "msw": "3.0.10",
       },
@@ -144,7 +144,7 @@
         "@mswjs/interceptors": "0.45.15",
         "@types/bun": "1.5.0",
         "@zgeoff/bun-test-extended": "0.2.5",
-        "@zgeoff/testing": "0.5.12",
+        "@zgeoff/testing": "0.5.13",
         "msw": "3.0.10",
         "tiny-invariant": "1.3.3",
       },
@@ -744,7 +744,7 @@
 
     "@zgeoff/commitlint-config": ["@zgeoff/commitlint-config@0.1.2", "", { "peerDependencies": { "@commitlint/cli": ">=21.0.0" } }, "sha512-D5OJIMD4wBDJ4ad1z8LubHoRQNYDRtwu3LCGZj9m2TLmnpLuuN82/myTx6U7pBSteUGpqH19EJhTIthLCi1Vvg=="],
 
-    "@zgeoff/diet": ["@zgeoff/diet@0.3.15", "", { "bin": { "diet": "diet.sh" } }, "sha512-G6wkGdD3mjI2NsTK6wJRMfHb5beth2m97IMtxHRP3e2mCwrDoyzgf+VxlV4UjN6pcRchf9uJxP5j0q2Ak6layg=="],
+    "@zgeoff/diet": ["@zgeoff/diet@0.3.19", "", { "bin": { "diet": "diet.sh" } }, "sha512-HQFX8n4IwYXsAVgxE9iPlRml3y7+9XG9twe7q8BU+nOKs5h2IzR/9HF0ykqIO0Lelna6Y3UuVdtWK4HzlkPUlA=="],
 
     "@zgeoff/format-codemod": ["@zgeoff/format-codemod@0.4.2", "", { "dependencies": { "gunshi": "1.0.0-rc.13", "oxc-parser": "0.160.0" }, "bin": { "format-codemod": "dist/cli.js" } }, "sha512-CxSjQgx/wUVmSiz+04fvvKTxchc/rCDXk/exVdRn1MLyrPMcRdD1Gp4Qe+qHgtOVvWk+/MeOJXusSxydwKL1TQ=="],
 
@@ -752,7 +752,7 @@
 
     "@zgeoff/mcp-auth": ["@zgeoff/mcp-auth@0.5.5", "", { "dependencies": { "@better-auth/mcp": "1.7.15", "@better-auth/oauth-provider": "1.7.15", "@simplewebauthn/server": "14.1.0", "@zgeoff/kysely-bun-sqlite": "0.5.4", "@zgeoff/std": "0.8.2", "better-auth": "1.7.15", "reflect-metadata": "0.2.2", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "type-fest": "5.10.0", "zod": "4.6.7" }, "peerDependencies": { "elysia": ">=2.0.0-rc.3 <3.0.0", "kysely": ">=0.29.5 <0.30.0" }, "optionalPeers": ["elysia"] }, "sha512-zaeIuxp6jB9ugUKV0mGluI9P8H+V1lDBX7hjXK2OLnaBX1wsu2/3+OChyc1qftWAnZgDCcp4iEmUXfEyrkZGrg=="],
 
-    "@zgeoff/oxlint-config": ["@zgeoff/oxlint-config@0.16.17", "", { "dependencies": { "@stylistic/eslint-plugin": "6.1.0", "oxc-parser": "0.163.0" }, "peerDependencies": { "oxlint": ">=1.78.0" } }, "sha512-4VXFom3zXl3iqieDonTx2FeERIBwIFmSiE4hi9L4/84AeHR7jcFHL+jHt5WXaHZEgiXtHDWYCe3CsWC+TSzKEA=="],
+    "@zgeoff/oxlint-config": ["@zgeoff/oxlint-config@0.16.21", "", { "dependencies": { "@stylistic/eslint-plugin": "6.1.0", "oxc-parser": "0.163.0" }, "peerDependencies": { "oxlint": ">=1.78.0" } }, "sha512-JdcBjzulrzOgysDDoVuwhNuo0JV/55/vpwG4yC41ewIKi9iYreeh4GLq6IVprl3uwaqd65xeSqCOq9/rQpBHvA=="],
 
     "@zgeoff/pulumi-onidel": ["@zgeoff/pulumi-onidel@workspace:sdk/onidel"],
 
@@ -760,7 +760,7 @@
 
     "@zgeoff/std": ["@zgeoff/std@0.8.4", "", {}, "sha512-YKw9QOtfCqtGXdZ8wkuIJ+yJOOrlYNuyWOWfv7xCiMLfwCHsAzaq7mi8s1yNiKdvsAUhXF/fll0CPPNEg9EdBw=="],
 
-    "@zgeoff/testing": ["@zgeoff/testing@0.5.12", "", { "dependencies": { "@zgeoff/std": "0.8.4", "bun-pty": "0.6.3" }, "peerDependencies": { "@mswjs/interceptors": ">=0.45.11 <0.46", "@octokit/openapi-types": ">=28.0.0 <30", "graphql": ">=17.0.0 <18", "msw": ">=3.0.4 <4", "zod": ">=4.0.0 <5" }, "optionalPeers": ["@mswjs/interceptors", "@octokit/openapi-types", "graphql", "msw", "zod"] }, "sha512-A49K7oTw4XUhVA4CbgbkgUk5mgzDI4nhnhzrLAwbTsDEEs24uQeCgMwdLWLY+QyV3LxfGH6aqcQBLFGYV26D0w=="],
+    "@zgeoff/testing": ["@zgeoff/testing@0.5.13", "", { "dependencies": { "@zgeoff/std": "0.8.5", "bun-pty": "0.6.3" }, "peerDependencies": { "@mswjs/interceptors": ">=0.45.11 <0.46", "@octokit/openapi-types": ">=28.0.0 <30", "graphql": ">=17.0.0 <18", "msw": ">=3.0.4 <4", "zod": ">=4.0.0 <5" }, "optionalPeers": ["@mswjs/interceptors", "@octokit/openapi-types", "graphql", "msw", "zod"] }, "sha512-5ZGhrc04eRcuVQ+eiExJJa0dRJRE/bTivzY9zEYX+hR3v7bnS5lpYAOSNwf/N5WLBgABN/U1YI3S8WMvA9folA=="],
 
     "acorn": ["acorn@8.19.2", "", { "bin": { "acorn": "bin/acorn" } }, "sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA=="],
 
@@ -1377,6 +1377,8 @@
     "@zgeoff/rig/@zgeoff/diet": ["@zgeoff/diet@0.3.13", "", { "bin": { "diet": "diet.sh" } }, "sha512-24n1138t+xGF//x0SyBiTGAzsXNGb4DJ0RhP3XWqLVn8FroJ1jdpA4BjHKIkk39LI6UuW82eforeqOxSYu+Fog=="],
 
     "@zgeoff/rig/@zgeoff/std": ["@zgeoff/std@0.8.2", "", {}, "sha512-3GwQndxinmtbsNq8VWFFYSgtcYgBtg5PjPUNw9XyZXFqpyulndaxYaGrHr36VCN92l0NtbxDDzcnCTpflDYKFQ=="],
+
+    "@zgeoff/testing/@zgeoff/std": ["@zgeoff/std@0.8.5", "", {}, "sha512-neBJvzBWDlvOgajtOhZAkYQDJlYT3UmNdvHQ7sOkR95uuXFgCsxcgKg3xkJPuyM9Asksmm9rSfCSbS2U2meEYA=="],
 
     "better-auth/@better-auth/core": ["@better-auth/core@1.7.15", "", { "dependencies": { "@standard-schema/spec": "^1.1.0", "zod": "^4.5.4" }, "peerDependencies": { "@better-auth/utils": "^0.4.2 || ^0.5.0", "@better-fetch/fetch": "1.3.3", "@opentelemetry/api": "^1.9.0", "better-call": "1.4.4", "jose": "^6.1.0", "kysely": "^0.28.5 || ^0.29.0", "nanostores": "^1.0.1" }, "optionalPeers": ["@opentelemetry/api"] }, "sha512-BetlCGMINY5GiQocDF9X2wD+9yWrSrAecQbcZUCDqXd2pAolPr15ZrFqYyjEXX6YKUdPPWotUmo8naE4NSyEVQ=="],
 
