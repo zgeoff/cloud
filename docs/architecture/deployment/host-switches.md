@@ -72,16 +72,22 @@ Before the activation and again after it, the command runs the same health check
 
 - nixie's `/health/ready` reports every listed part and dependency ready;
 - impd reports zero missing or unreadable boot and restore artifacts;
-- when the system configures a huge page pool, the kernel reserved at least that many pages.
+- when the system configures a huge page pool, the kernel reserved at least that many pages;
+- impd starts a throwaway imp, runs a command in it and removes it.
 
-A ready service can still have an unusable artifact or too few pages for a guest to boot, so all
-three must pass. The command also prints the failed systemd units, without failing the switch on
-them.
+A ready service can still have an unusable artifact, too few pages for a guest to boot or an impd
+that starts no guest, so all four must pass. The command also prints the failed systemd units,
+without failing the switch on them.
 
 When the activation fails, or the checks after it fail, and the checks passed before the switch, the
-command rolls the host back. It activates the system the host ran before, under the same lock, and
-records the commit of that system again. Then it runs the checks once more, and fails. Its last line
-holds the reason for the failure, a semicolon, and one of these outcomes:
+command rolls the host back. It first puts back
+[the atc daemon's database](../data/backup-and-recovery.md#the-atc-daemons-database) if the failed
+system's atc migrated it. When the switch copied impd's database and the failed system's impd
+migrated it, the rollback also puts
+[that copy](../data/backup-and-recovery.md#imp-disks-and-the-impd-database) back. It then activates
+the system the host ran before, under the same lock, and records the commit of that system again.
+Then it runs the checks once more, and fails. Its last line holds the reason for the failure, a
+semicolon, and one of these outcomes:
 
 - `rolled back to <commit>, which passes the checks`;
 - `rolled back to <commit>, which still fails the checks`;
@@ -113,7 +119,7 @@ flowchart TD
     Push["Checked push to main"] --> Decide{"Host input changed since deployed/host?"}
     Decide -->|No| Skip["Skip the switch"]
     Decide -->|Yes| Build["Build and copy"]
-    Build --> Hold{"Boot, access, disk or imp pin change?"}
+    Build --> Hold{"Boot, access or disk change, or impd upgrade on a failing host?"}
     Hold -->|Yes| Held["Hold, alert, skip the apply"]
     Hold -->|No| Lock["Activate under the host lock"]
     Lock --> Checks{"Checks pass?"}
@@ -146,20 +152,23 @@ switch exits with status 3 and prints why. It leaves the system profile untouche
 running its current system. The job fails and alerts, and GitHub skips the `release` job.
 
 `deployed/host` stays behind, so each later push runs the checks again over every commit from the
-tag to its own revision. When those commits cause the hold, such as with a moved imp pin or a new
+tag to its own revision. When those commits cause the hold, such as with a new disk layout or a new
 kernel, every later push holds until the owner switches the host by hand. A hold on the host's
 state, such as no SSH access, clears on the first push after the owner fixes that state. The switch
 holds when:
 
-- the commits since the host's commit move the imp pin, which needs
-  [a copy of impd's database](../../runbooks/host-switches.md#prepare-and-switch) first, because
-  impd's migrations run forward only;
-- those commits touch the disk layout or the ZFS datasets, which need a disk snapshot first;
+- the commits since the host's commit touch the disk layout or the ZFS datasets, which need a disk
+  snapshot first;
 - the new system differs from the running one in kernel, initrd, kernel parameters, boot loader
   installer, mount table or mount units, any of which can stop the host booting;
 - the new system changes the sshd configuration, the Tailscale settings or the nftables rules, any
   of which can cut off access to the host. The switch compares a hash of each such file and unit on
-  both systems, with `scripts/host/read-system-manifest.sh`, and holds when it cannot read one.
+  both systems, with `scripts/host/read-system-manifest.sh`, and holds when it cannot read one;
+- the switch moves the imp pin and the host already fails a health check. Without a rollback, a
+  newer impd's migration would stay.
+
+An imp upgrade on a healthy host goes ahead, because the switch copies impd's database first and
+[a rollback](#the-checks-and-the-rollback) can put that copy back.
 
 The switch neither holds nor warns on a release mismatch, a k3s restart or a huge page pool change.
 When one of them leaves nixie not ready or the pool short, the checks after the switch fail, and the

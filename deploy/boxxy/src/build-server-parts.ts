@@ -91,6 +91,7 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
       ),
       // each plug-in reads its token at each call, so a getter hands it the token current then
       paths({
+        fetch: inputs.fetch,
         get token() {
           return inputs.readToken();
         },

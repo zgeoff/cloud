@@ -36,7 +36,7 @@ const notFound = { exitCode: 1, stderr: 'release not found\n' };
 const commands: readonly Command[] = [
   (scenario, args) => {
     const groups =
-      /^release list -R (?<repo>\S+) --exclude-drafts --exclude-pre-releases --limit (?<limit>\d+) --json tagName$/u.exec(
+      /^release list -R (?<repo>\S+) --exclude-drafts(?: --exclude-pre-releases)? --limit (?<limit>\d+) --json tagName$/u.exec(
         args.join(' '),
       )?.groups;
 

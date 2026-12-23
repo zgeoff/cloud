@@ -7,18 +7,18 @@
     "typecheck": "tsrs --fast -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@boxxy/auth-oauth": "0.13.2",
-    "@boxxy/github": "0.13.2",
-    "@boxxy/reporter-jsonl": "0.13.2",
-    "@boxxy/server": "0.13.2",
-    "@boxxy/sink-jsonl": "0.13.2",
-    "@boxxy/spawn-subprocess": "0.13.2",
-    "@boxxy/worker-process": "0.13.2",
-    "@zgeoff/boxxy-atc": "4.0.0",
+    "@boxxy/auth-oauth": "0.14.7",
+    "@boxxy/github": "0.14.7",
+    "@boxxy/reporter-jsonl": "0.14.7",
+    "@boxxy/server": "0.14.7",
+    "@boxxy/sink-jsonl": "0.14.7",
+    "@boxxy/spawn-subprocess": "0.14.7",
+    "@boxxy/worker-process": "0.14.7",
+    "@zgeoff/boxxy-atc": "5.0.0",
     "@zgeoff/boxxy-imp-auth": "1.0.0",
-    "@zgeoff/boxxy-noslop": "2.0.0",
+    "@zgeoff/boxxy-noslop": "2.1.2",
     "@zgeoff/boxxy-passkey": "1.0.0",
-    "@zgeoff/boxxy-paths": "1.0.0",
+    "@zgeoff/boxxy-paths": "2.0.0",
     "@zgeoff/boxxy-pepys": "1.1.0",
     "@zgeoff/boxxy-pepys-feed": "0.1.0",
     "@zgeoff/std": "0.8.4"
@@ -27,12 +27,15 @@
     "@impz/testing": "8.25.0",
     "@mswjs/interceptors": "0.45.15",
     "@types/bun": "1.5.0",
-    "@zgeoff/testing": "0.5.13",
+    "@zgeoff/testing": "0.5.15",
     "graphql": "17.1.0",
     "msw": "3.0.10",
     "tiny-invariant": "1.3.3",
     "tsrs": "0.25.0-ts7.1.0-beta",
     "typescript": "7.0.2",
     "zod": "4.6.7"
+  },
+  "overrides": {
+    "@zgeoff/mcp-auth": "0.5.9"
   }
 }
