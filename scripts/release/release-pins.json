@@ -1,16 +1,16 @@
 {
   "atc-agent": {
-    "version": "10.0.0-rc.3",
-    "sum": "c724d66b1b3a1e51ca012ac934073244a304ab4fe30bba218ba2eb7bfcbba494"
+    "version": "10.0.0-rc.5",
+    "sum": "9cbf7215492efcd3b5f3d41b785ace31513b06c961dcf668cefa796ed62e2e8c"
   },
   "atc-daemon": {
-    "version": "10.0.0-rc.3",
-    "sum": "c724d66b1b3a1e51ca012ac934073244a304ab4fe30bba218ba2eb7bfcbba494"
+    "version": "10.0.0-rc.5",
+    "sum": "9cbf7215492efcd3b5f3d41b785ace31513b06c961dcf668cefa796ed62e2e8c"
   },
   "atc-gateway": {
-    "version": "10.0.0-rc.3",
-    "sum": "e8fd169b4fd1bf0fc06fd96838e5db47d748555de91ecf2576ec33368111c0b5",
-    "tag": "10.0.0-rc.3"
+    "version": "10.0.0-rc.5",
+    "sum": "9f42e9297cef2daf250586da32632e75ba912d8c9fc32c1032958bdc410acc87",
+    "tag": "10.0.0-rc.5"
   },
   "atc-gateway-image": {
     "version": "10.0.0-rc.3",
