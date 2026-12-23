@@ -157,10 +157,10 @@ pkgs.testers.runNixOSTest {
         database = "/var/lib/atc-daemon/.local/state/atc/atc.db"
         copies = "/var/lib/atc-daemon/database-copies"
         sqlite = "runuser -u atc -- ${pkgs.sqlite}/bin/sqlite3"
-        system = machine.succeed("readlink -f /run/current-system").strip()
+        since = machine.succeed("date -u +%Y%m%dT%H%M%SZ").strip()
         # a last version other than this one, as on a host that ran an older atc
         machine.succeed("systemctl stop atc-daemon.service")
-        machine.succeed(f"echo 0.0.1 > {copies}/last-version")
+        machine.succeed(f"echo 0.0.1 | runuser -u atc -- tee {copies}/last-version")
         machine.succeed("systemctl start atc-daemon.service")
         assert_serving()
         # the migration a newer atc would add
@@ -173,7 +173,7 @@ pkgs.testers.runNixOSTest {
             "journalctl --no-pager -b -u atc-daemon.service | grep -F 999_later", timeout=60
         )
 
-        machine.succeed(f"atc-daemon-database roll-back {system}")
+        machine.succeed(f"atc-daemon-database roll-back {since}")
 
         # with no unit named, it clears the start count of the credential check too, which the starts
         # above and the ones below would take past systemd's limit

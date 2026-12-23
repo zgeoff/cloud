@@ -24,21 +24,25 @@ let
   atc = pkgs.callPackage ../packages/atc.nix { };
   # the first of a service's ExecStartPre: the script that links config.json
   linkScriptOf = service: builtins.head service.serviceConfig.ExecStartPre;
-  # the module's database tool, which a script case runs on folders of its own
-  databaseTool = lib.getExe (
-    lib.findFirst (package: lib.getName package == "atc-daemon-database") null
-      (buildDaemonSystem { }).config.environment.systemPackages
-  );
-  # a database whose migrations are the names given to migrate, and the variables the tool reads
+  # The runtime every database case needs: a database whose migrations are the names given to
+  # migrate, the variables the tool reads, and the tool's script with a systemctl that records its
+  # calls. atc-daemon-vm runs the packaged tool.
   setupDatabase = ''
-    mkdir state system-a system-b
-    export STATE_DIR="$PWD/state" COPIES_DIR="$PWD/copies" CURRENT_SYSTEM="$PWD/system-a" KEEP=3
+    export PATH="${lib.makeBinPath [ pkgs.sqlite ]}:$PWD/bin:$PATH"
+    mkdir bin state
+    printf '#!%s\necho "systemctl $*"\n' "$BASH" > bin/systemctl
+    chmod +x bin/systemctl
+    export STATE_DIR="$PWD/state" COPIES_DIR="$PWD/copies" KEEP=3
     migrate() {
-      ${pkgs.sqlite}/bin/sqlite3 state/atc.db "create table if not exists kysely_migration (name text)"
-      ${pkgs.sqlite}/bin/sqlite3 state/atc.db "insert into kysely_migration values ('$1')"
+      sqlite3 state/atc.db "create table if not exists kysely_migration (name text)"
+      sqlite3 state/atc.db "insert into kysely_migration values ('$1')"
     }
-    save() { VERSION="$1" ${databaseTool} save; }
+    read_migrations() { sqlite3 "$1/atc.db" 'select name from kysely_migration' | paste -sd ' '; }
+    run_tool() { VERSION="''${VERSION:-1.0.0}" bash -euo pipefail ${../modules/atc-daemon-database.sh} "$@"; }
+    save() { VERSION="$1" run_tool save; }
     list_copies() { ls copies | sed 's/^[0-9TZ]*-//' | paste -sd ' '; }
+    # gives the copy that save just made the time given, so a case can order its copies
+    date_copy() { mv copies/*-before-"$1" "copies/$2-before-$1"; }
   '';
   # replaces the store paths of the link, staging and database scripts with LINK, STAGE and DATABASE
   maskScripts = "sed -E 's|/nix/store/[a-z0-9]{32}-atc-daemon-link-config|LINK|; s|/nix/store/[a-z0-9]{32}-atc-daemon-stage-gateway-token|STAGE|; s|/nix/store/[a-z0-9]{32}-atc-daemon-database/bin/atc-daemon-database|DATABASE|'";
@@ -151,7 +155,7 @@ let
         '';
     }
     {
-      title = "it saves the database and its WAL, with the path of the running system, before the first start of a version";
+      title = "it saves the database and its WAL before the first start of a version";
       script = ''
         ${setupDatabase}
         migrate 001_base
@@ -161,10 +165,9 @@ let
 
         copy=$(echo copies/*-before-1.0.0)
         assert_equal "$(cat stdout)" "atc-daemon-database: saved $PWD/$copy"
-        assert_equal "$(ls "$copy" | paste -sd ' ')" "atc.db atc.db-wal system"
+        assert_equal "$(ls "$copy" | paste -sd ' ')" "atc.db atc.db-wal last-version"
         cmp state/atc.db "$copy/atc.db"
         cmp state/atc.db-wal "$copy/atc.db-wal"
-        assert_equal "$(cat "$copy/system")" "$PWD/system-a"
         assert_equal "$(cat copies/last-version)" 1.0.0
       '';
     }
@@ -186,7 +189,6 @@ let
       title = "it saves no copy on a host with no database yet";
       script = ''
         ${setupDatabase}
-
         save 1.0.0
 
         assert_equal "$(list_copies)" last-version
@@ -206,29 +208,101 @@ let
       '';
     }
     {
-      title = "it keeps the database on a rollback from a system that saved no copy";
+      title = "it fails and leaves the version unrecorded when it cannot copy the database";
       script = ''
         ${setupDatabase}
         migrate 001_base
-        save 1.0.0
-        migrate 002_later
+        mkdir state/atc.db-wal
 
-        ${databaseTool} roll-back "$PWD/system-b" > stdout
+        status=0
+        save 1.0.0 2> stderr || status=$?
 
-        assert_equal "$(cat stdout)" "atc-daemon-database: no copy to put back from $PWD/system-b"
+        assert_equal "$status" 1
+        assert_equal "$(list_copies)" ""
       '';
     }
     {
-      title = "it keeps the database on a rollback when the version ran no migration";
+      title = "it puts back the copy from before the migration and keeps the newer database";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        save 2.0.0
+        date_copy 2.0.0 20260601T000000Z
+        migrate 002_later
+
+        run_tool roll-back 20260601T000000Z > stdout
+
+        aside=$(echo copies/*-replaced)
+        assert_equal "$(cat stdout)" "systemctl stop atc-daemon.service
+        atc-daemon-database: put back $PWD/copies/20260601T000000Z-before-2.0.0 and kept the newer database in $PWD/$aside"
+        assert_equal "$(read_migrations state)" 001_base
+        assert_equal "$(read_migrations "$aside")" "001_base 002_later"
+        assert_equal "$(list_copies)" "before-2.0.0 replaced last-version"
+      '';
+    }
+    {
+      title = "it leaves the database and the daemon alone when every copy is from before the time given";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        save 2.0.0
+        date_copy 2.0.0 20260601T000000Z
+        migrate 002_later
+
+        run_tool roll-back 20260601T000001Z > stdout
+
+        assert_equal "$(cat stdout)" "atc-daemon-database: no copy to put back from 20260601T000001Z on"
+        assert_equal "$(read_migrations state)" "001_base 002_later"
+      '';
+    }
+    {
+      title = "it leaves the database when the version ran no migration, and saves again at its next start";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        save 2.0.0
+        date_copy 2.0.0 20260601T000000Z
+
+        run_tool roll-back 20260601T000000Z > stdout
+        save 2.0.0
+
+        assert_equal "$(cat stdout)" "systemctl stop atc-daemon.service
+        atc-daemon-database: the database has the migrations of $PWD/copies/20260601T000000Z-before-2.0.0, so it stays"
+        assert_equal "$(list_copies)" "before-2.0.0 before-2.0.0 last-version"
+      '';
+    }
+    {
+      title = "it puts back the oldest copy from the time given on, when a newer copy has the later migrations";
+      script = ''
+        ${setupDatabase}
+        migrate 001_base
+        save 2.0.0
+        date_copy 2.0.0 20260601T000000Z
+        migrate 002_later
+        save 3.0.0
+        date_copy 3.0.0 20260602T000000Z
+
+        run_tool roll-back 20260601T000000Z
+
+        assert_equal "$(read_migrations state)" 001_base
+      '';
+    }
+    {
+      title = "it saves no copy when the version it went back to starts";
       script = ''
         ${setupDatabase}
         migrate 001_base
         save 1.0.0
+        date_copy 1.0.0 20260601T000000Z
+        save 2.0.0
+        date_copy 2.0.0 20260602T000000Z
+        migrate 002_later
+        run_tool roll-back 20260602T000000Z
 
-        ${databaseTool} roll-back "$PWD/system-a" > stdout
+        save 1.0.0 > stdout
 
-        copy=$(echo copies/*-before-1.0.0)
-        assert_equal "$(cat stdout)" "atc-daemon-database: the database has the migrations of $PWD/$copy, so it stays"
+        assert_equal "$(cat stdout)" ""
+        assert_equal "$(list_copies)" "before-1.0.0 before-2.0.0 replaced last-version"
       '';
     }
     {

@@ -85,9 +85,9 @@ covers.
    an older atc, put back
    [the copy from before the upgrade](../architecture/data/backup-and-recovery.md#the-atc-daemons-database).
    atc then no longer lists the sessions that started after that copy. As root on the host, run
-   `ls /var/lib/atc-daemon/database-copies` and check that the newest copy is from before the
-   version you are leaving. Then run `atc-daemon-database roll-back`. Expect `put back`, or
-   `so it stays` when the upgrade ran no migration.
+   `ls /var/lib/atc-daemon/database-copies` and find the newest copy named `<time>-before-<version>`
+   for the version you are leaving. Then run `atc-daemon-database roll-back <time>` with its time.
+   Expect `put back`, or `so it stays` when the upgrade ran no migration.
 3. Keep the Onidel console open because activation can restart services or cut off SSH. As root on
    the host, select the checked generation and run the switch. Expect `/run/current-system` to
    resolve to the selected generation. If activation fails, check the running and boot generations

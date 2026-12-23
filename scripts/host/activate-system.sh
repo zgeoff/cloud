@@ -90,10 +90,11 @@ if [ -n "$roll_back" ]; then
     exit 1
   fi
   # A newer atc in the failed system may have migrated the daemon's database, and the previous atc
-  # refuses to start on that. The previous system can lack the tool, so this runs the failed one's.
+  # refuses to start on that. The previous system can lack the tool, so this runs the failed one's. The
+  # activation wrote $state_dir/previous as it began, so a copy from then on is its own.
   atc_database="$system/sw/bin/atc-daemon-database"
   if [ -x "$atc_database" ]; then
-    "$atc_database" roll-back "$system" >&2 ||
+    "$atc_database" roll-back "$(date -u -r "$state_dir/previous" +%Y%m%dT%H%M%SZ)" >&2 ||
       echo "atc's database was not put back, so check atc-daemon after the rollback" >&2
   fi
   switch_to "$previous_system" "$previous_commit"

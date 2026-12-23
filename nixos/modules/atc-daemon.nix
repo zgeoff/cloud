@@ -64,7 +64,6 @@ let
       COPIES_DIR=''${COPIES_DIR:-${home}/database-copies}
       VERSION=''${VERSION:-${lib.getVersion cfg.package}}
       KEEP=''${KEEP:-3}
-      CURRENT_SYSTEM=''${CURRENT_SYSTEM:-/run/current-system}
     ''
     + builtins.readFile ./atc-daemon-database.sh;
   };
