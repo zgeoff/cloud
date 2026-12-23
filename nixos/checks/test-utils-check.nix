@@ -874,6 +874,8 @@ let
           tmp_mode=$(grep -E ' \./tmp/?$' listing | cut -c1-10)
           info_status=0
           sh impz-script info > info.out 2> info.err || info_status=$?
+          json_status=0
+          sh impz-script info --json > json.out 2> json.err || json_status=$?
           other_status=0
           sh impz-script ls > other.out 2> other.err || other_status=$?
 
@@ -881,6 +883,10 @@ let
           # impz info's output
           assert_equal "$(cat info.out)" 'version     0.28.0'
           diff -u /dev/null info.err
+          assert_equal "$json_status" 0
+          # impz info --json's output
+          assert_equal "$(cat json.out)" '{"version":"0.28.0"}'
+          diff -u /dev/null json.err
           assert_equal "$other_status" 97
           diff -u /dev/null other.out
           # another impz command's error
@@ -905,15 +911,19 @@ let
       '';
     }
     {
-      title = "it buildStubImpHostImage holds to the pinned impz info: the version line first, each label padded to 12 characters";
+      title = "it buildStubImpHostImage holds to the pinned impz info: the version line first, each label padded to 12 characters, and the JSON of the API with --json";
       script = ''
         info=${imp}/apps/cli/src/commands/info-command.ts
         first=$(grep -A1 -F 'const lines = [' "$info" | tail -n1 | tr -d ' ')
         # impz prints each line through console.log, from 2.5 on behind its io.print
         pads=$(grep -cE '(console\.log|io\.print)\(`\$\{label\.padEnd\(12\)\}\$\{value\}`\);' "$info" || true)
 
+        # the command's own answer, past the one for a named imp
+        json=$(grep -cF 'io.print(formatJson(info));' "$info" || true)
+
         assert_equal "$first" "['version',info.version],"
         assert_equal "$pads" 1
+        assert_equal "$json" 1
       '';
     }
     {
@@ -2032,6 +2042,46 @@ let
         diff -u /dev/null err
         # the recorded call
         assert_equal "$(cat impd/calls)" '["exec","imp-host","impz","info"]'
+      '';
+    }
+    {
+      title = "it buildStubImpHostPodman prints the version as JSON for impz info --json";
+      script = ''
+        mkdir home tmp impd
+        echo 4.5.6 > impd/version
+
+        status=0
+        env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
+          ${stubImpHostPodman} exec imp-host impz info --json > out 2> err || status=$?
+
+        assert_equal "$status" 0
+        # the printed info
+        assert_equal "$(cat out)" '{"version":"4.5.6"}'
+        diff -u /dev/null err
+      '';
+    }
+    {
+      title = "it buildStubImpHostPodman refuses --json and prints JSON without it when its state names a JSON-only impz";
+      script = ''
+        mkdir home tmp impd
+        echo 4.5.6 > impd/version
+        touch impd/json-only
+
+        flag_status=0
+        env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
+          ${stubImpHostPodman} exec imp-host impz info --json > flag.out 2> flag.err || flag_status=$?
+        status=0
+        env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" IMPD_STATE="$PWD/impd" \
+          ${stubImpHostPodman} exec imp-host impz info > out 2> err || status=$?
+
+        assert_equal "$flag_status" 2
+        diff -u /dev/null flag.out
+        # the error for the flag
+        assert_equal "$(cat flag.err)" 'unknown flag --json'
+        assert_equal "$status" 0
+        # the printed info
+        assert_equal "$(cat out)" '{"version":"4.5.6"}'
+        diff -u /dev/null err
       '';
     }
     {

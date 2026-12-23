@@ -18,7 +18,9 @@
 #   - add-error, optional: a message the next `image add` fails with, as impz fails a call;
 #   - script-error, optional: a message the next `exec -i imp-host sh -s` fails with, with status
 #     125, as podman fails an exec in a container that stops;
-#   - version, optional: the imp version that `impz info` prints;
+#   - version, optional: the imp version that `impz info` and `impz info --json` print;
+#   - json-only, optional: when it exists, impz answers as from its new command layout on:
+#     `impz info` prints JSON, and --json is an unknown flag, which exits 2;
 #   - stale-view, optional: when it exists, every `exec imp-host impz` call that passes no
 #     `-e HOME=<home>` fails as impz fails a call that impd refuses with 401, as real Podman's exec
 #     does from a mount namespace made before the container started (preview-image-vm.nix shows it);
@@ -33,7 +35,8 @@
 # image of that name and with that image's pin, and prints the image. `exec imp-host impz image pin
 # <name>` pins the image of that name and prints nothing, or fails with "impz: NOT_FOUND: image <name> not
 # found" when images.json holds none. `exec imp-host impz info`, with a version file, prints
-# the first line of `impz info`, the version, its label padded to 12 characters, and no other line.
+# the first line of `impz info`, the version, its label padded to 12 characters, and no other line,
+# and `exec imp-host impz info --json` prints a JSON object that holds only the version.
 # `exec imp-host curl -sS --max-time 5 http://127.0.0.1:7070/health` prints impd's /health body,
 # with ready false while starting counts down and ready true after. `exec -i imp-host sh -s --
 # <path>...` runs dash, the sh of Debian and so of imp-host, on the script on stdin, with each
@@ -147,6 +150,15 @@ pkgs.lib.getExe (
       fi
       if [ "$*" = "exec imp-host impz image ls --json" ]; then
         jq . "$IMPD_STATE/images.json"
+        exit 0
+      fi
+      if [ "$*" = "exec imp-host impz info --json" ] && [ -e "$IMPD_STATE/json-only" ]; then
+        echo 'unknown flag --json' >&2
+        exit 2
+      fi
+      if [ -s "$IMPD_STATE/version" ] && { [ "$*" = "exec imp-host impz info --json" ] ||
+        { [ "$*" = "exec imp-host impz info" ] && [ -e "$IMPD_STATE/json-only" ]; }; }; then
+        jq -Rc '{version: .}' "$IMPD_STATE/version"
         exit 0
       fi
       if [ "$*" = "exec imp-host impz info" ] && [ -s "$IMPD_STATE/version" ]; then

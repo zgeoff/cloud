@@ -272,7 +272,31 @@ let
         # the state directory
         assert_equal "$(ls -A state)" switches
         # the podman calls
-        assert_equal "$(cat impd/calls)" '["exec","-e","HOME=/root","imp-host","impz","info"]'
+        assert_equal "$(cat impd/calls)" '["exec","-e","HOME=/root","imp-host","impz","info","--json"]'
+      '';
+    }
+    {
+      title = "it reads the imp version from an impz that prints JSON without --json and refuses the flag";
+      script = ''
+        ${setupTest}
+        ${writeGitHub null}
+        mkdir -p store/bbbb-nixos-system-geoffcloud
+        ln -s "$PWD/store/bbbb-nixos-system-geoffcloud" current-system
+        echo "${green} $PWD/store/bbbb-nixos-system-geoffcloud" > state/switches
+        echo 2.3.0 > impd/version
+        touch impd/json-only
+
+        run_check
+
+        assert_equal "$status" 0
+        diff -u /dev/null stdout
+        diff -u /dev/null stderr
+        ${maskMetrics}
+        diff -u - actual <<'EOF'
+        ${metrics "0" "0"}
+        EOF
+        # the state directory
+        assert_equal "$(ls -A state)" switches
       '';
     }
     {
@@ -540,7 +564,7 @@ let
         ln -s "$PWD/store/bbbb-nixos-system-geoffcloud" current-system
         echo "${green} $PWD/store/bbbb-nixos-system-geoffcloud" > state/switches
         echo 2.3.0 > impd/version
-        echo 1 > impd/unreachable
+        echo 2 > impd/unreachable
 
         run_check
 
