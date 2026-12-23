@@ -23,9 +23,9 @@ fi
 host="$1"
 
 # The host switch runs this check against the impz of the old release before it and of the new one
-# after it. The old impz prints JSON only with --json, and the new one refuses the flag and always
-# prints JSON.
-info="$(ssh -o BatchMode=yes "$host" "podman exec imp-host sh -c 'impz info --json 2>/dev/null || impz info'")"
+# after it. The old impz prints JSON only with --json. The new one refuses the flag, always prints
+# JSON, and alone has `create`.
+info="$(ssh -o BatchMode=yes "$host" "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'")"
 if ! jq -e '.artifacts | type == "object"' <<< "$info" > /dev/null; then
   version="$(jq -r '.version // "unknown"' <<< "$info")"
   echo "impd $version predates the artifact check, which impd 8.21.0 added" >&2

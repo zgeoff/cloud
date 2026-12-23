@@ -16,7 +16,11 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   const ssh = (command: string) => ['ssh', '-o', 'BatchMode=yes', options.host, command];
   const run = ['docker', 'run', '--rm', '--network', 'host', '-v', 'geoffcloud-nix-store:/nix'];
   const nixie = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health');
-  const images = ssh("podman exec imp-host sh -c 'impz info --json 2>/dev/null || impz info'");
+
+  const images = ssh(
+    "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
+  );
+
   const manifest = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie sandbox-manifest');
 
   const startImp = ssh(

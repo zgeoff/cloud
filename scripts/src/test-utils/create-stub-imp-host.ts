@@ -4,7 +4,7 @@ import { createStubBin } from '@zgeoff/testing/bin';
 
 export interface StubImpHostOptions {
   // The branches of a shell `case` on impz's first argument, such as `new|rm) exit 0 ;;`. impz
-  // refuses any other command with exit 2, as the real one does.
+  // refuses any other command with exit 2, in JSON when it knows `create`, as each release does.
   readonly impz: string;
 }
 
@@ -18,6 +18,11 @@ export interface StubImpHost {
 // clock reads 1700000000. The case names bash, cat and sh in its commands.
 export function createStubImpHost(directory: string, options: StubImpHostOptions): StubImpHost {
   const log = join(directory, 'impz-calls');
+  const refusal = 'unknown command $1 (see impz --help)';
+
+  const printed = /\bcreate\b/u.test(options.impz)
+    ? `{\\"error\\":{\\"kind\\":\\"usage\\",\\"message\\":\\"${refusal}\\"}}`
+    : `impz: ${refusal}`;
 
   createStubBin(directory, 'ssh', {
     script: `#!/bin/bash
@@ -36,7 +41,7 @@ esac
 echo "$*" >> '${log}'
 case "$1" in
   ${options.impz}
-  *) echo "impz: unknown command $1 (see impz --help)" >&2; exit 2 ;;
+  *) echo "${printed}" >&2; exit 2 ;;
 esac
 `,
   });

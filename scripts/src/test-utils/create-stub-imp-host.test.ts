@@ -53,3 +53,22 @@ test('it refuses an impz command that it is not given', async () => {
     stderr: 'impz: unknown command create (see impz --help)\n',
   });
 });
+
+test('it refuses in JSON when it knows create', async () => {
+  const ctx = setupTest();
+
+  createStubImpHost(ctx.stubDirectory, { impz: 'create) exit 0 ;;' });
+
+  await writeFile(
+    ctx.script,
+    'ssh -o BatchMode=yes root@geoffcloud "podman exec imp-host impz new"\n',
+  );
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: '{"error":{"kind":"usage","message":"unknown command new (see impz --help)"}}\n',
+  });
+});

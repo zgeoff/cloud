@@ -38,7 +38,7 @@ test('it passes when impd reports no bad artifact', async () => {
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
-      "podman exec imp-host sh -c 'impz info --json 2>/dev/null || impz info'",
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
     ],
   ]);
 });
@@ -66,7 +66,7 @@ test('it fails when impd predates the artifact check', async () => {
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
-      "podman exec imp-host sh -c 'impz info --json 2>/dev/null || impz info'",
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
     ],
   ]);
 });
@@ -101,7 +101,7 @@ test('it fails naming the one bad artifact', async () => {
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
-      "podman exec imp-host sh -c 'impz info --json 2>/dev/null || impz info'",
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
     ],
   ]);
 });
@@ -136,7 +136,7 @@ test('it names each artifact without a name by its id and gives the checkpoint h
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
-      "podman exec imp-host sh -c 'impz info --json 2>/dev/null || impz info'",
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
     ],
   ]);
 });
@@ -183,7 +183,7 @@ test('it says how many more bad artifacts impd counts than it lists', async () =
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
-      "podman exec imp-host sh -c 'impz info --json 2>/dev/null || impz info'",
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
     ],
   ]);
 });
@@ -217,7 +217,7 @@ test('it stops with podman exit code when imp host is gone', async () => {
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
-      "podman exec imp-host sh -c 'impz info --json 2>/dev/null || impz info'",
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
     ],
   ]);
 });
@@ -284,7 +284,7 @@ test('it quotes a checkpoint name that holds a newline so its part stays on one 
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
-      "podman exec imp-host sh -c 'impz info --json 2>/dev/null || impz info'",
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
     ],
   ]);
 });
@@ -319,7 +319,7 @@ test('it tells the operator to make a bad template again from an imp', async () 
       '-o',
       'BatchMode=yes',
       'root@geoffcloud',
-      "podman exec imp-host sh -c 'impz info --json 2>/dev/null || impz info'",
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
     ],
   ]);
 });
@@ -328,7 +328,7 @@ test('it passes with an impz that refuses --json and prints JSON without it', as
   const ctx = setupTest();
 
   createStubImpHost(ctx.stubDirectory, {
-    impz: `info) [ "$#" = 1 ] || exit 2; echo '{"version":"9.0.0","artifacts":{"bad":[],"badCount":0}}' ;;`,
+    impz: `create) exit 0 ;; info) [ "$#" = 1 ] || exit 2; echo '{"version":"9.0.0","artifacts":{"bad":[],"badCount":0}}' ;;`,
   });
 
   const result = await runBashScript({

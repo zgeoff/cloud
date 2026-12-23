@@ -102,6 +102,17 @@ test('it fails and removes the imp when its command never ends', async () => {
     commands: [...ctx.commands, 'sleep'],
   });
 
-  expect(result.exitCode).toBe(1);
-  expect(host.readImpzCalls().at(-1)).toBe('rm switch-check-1700000000');
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr:
+      "impd could not start an imp, run a command in it and remove it; look for a switch-check imp left behind in impz's list\n",
+  });
+
+  expect(host.readImpzCalls()).toStrictEqual([
+    'create --help',
+    'new switch-check-1700000000 --image nixie-fetch-0123456789ab --memory 192 --policy none --no-backup',
+    'exec switch-check-1700000000 -- true',
+    'rm switch-check-1700000000',
+  ]);
 });
