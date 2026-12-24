@@ -219,6 +219,9 @@ in
     # pinned by digest: the module's default names only its release's tag, which a later push
     # could move
     image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.10@sha256:1ceff12b5364d827f280363575f93e61f52e6a6b86130d81db0492fa295aa153";
+    # impd's database goes into impd's own backup, so a restore of the whole host brings back named
+    # tokens, their SSH keys and the connector secret definitions
+    settings.IMP_BACKUP_DATABASE = "true";
     # the module's default ("imp") is taken in the tailnet
     settings.IMP_TAILSCALE_HOSTNAME = topology.tailnet.nodes.imp.hostname;
     # the git mirror's git daemon port, which imps reach in imp-host's network
