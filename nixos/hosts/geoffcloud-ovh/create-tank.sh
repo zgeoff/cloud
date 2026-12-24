@@ -21,7 +21,7 @@ if zpool list tank > /dev/null 2>&1; then
   refuse "a pool named tank is already imported"
 fi
 # zpool import with no pool name only lists what it finds
-if zpool import 2> /dev/null | grep -qE '^ *pool: tank$'; then
+if zpool import 2> /dev/null | grep -E '^ *pool: tank$' > /dev/null; then
   refuse "a pool named tank is on these drives already; import it with 'zpool import tank'"
 fi
 for disk in "${disks[@]}"; do

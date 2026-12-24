@@ -5,7 +5,7 @@
 set -euo pipefail
 
 if ! zpool list rpool > /dev/null 2>&1; then
-  if ! zpool import 2> /dev/null | grep -qE '^ *pool: rpool$'; then
+  if ! zpool import 2> /dev/null | grep -E '^ *pool: rpool$' > /dev/null; then
     echo "destroy-rpool: no rpool here"
     exit 0
   fi
