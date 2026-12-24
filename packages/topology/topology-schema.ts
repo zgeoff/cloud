@@ -28,6 +28,7 @@ const nodeSchema = z.strictObject({ address: z.ipv4() });
 
 const nodesSchema = z.strictObject({
   geoffcloud: nodeSchema,
+  geoffcloudHome: nodeSchema,
   homePC: nodeSchema,
   imp: z.strictObject({ hostname: z.hostname(), address: z.ipv4() }),
 });

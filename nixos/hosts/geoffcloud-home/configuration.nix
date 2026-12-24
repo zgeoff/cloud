@@ -1,0 +1,187 @@
+# The home server: a host for agents' imps, on the owner's home network and the tailnet. It has no
+# public route, no cluster and none of geoffcloud's services, and it never holds the only copy of
+# anything. Its impd has its own name, so it shares no tailnet node, domain or backup repository with
+# geoffcloud's.
+{ lib, pkgs, ... }:
+let
+  topology = import ../../topology.nix;
+  atcAgents = import ../../atc-agents.nix;
+  impdPort = toString topology.imp.apiPort;
+  # impd's API through the host's own tailnet address
+  impdTailnetPort = 7071;
+in
+{
+  imports = [
+    ../geoffcloud/base.nix
+    ../../modules/agent-image-build.nix
+    ../../modules/atc-daemon.nix
+    ../../modules/boxxy-skills.nix
+  ];
+
+  networking.hostName = "geoffcloud-home";
+  networking.hostId = "c7d4190e";
+
+  # base.nix gives tag:cloud and Tailscale SSH, and the tailnet policy lets the job that switches
+  # geoffcloud log in to every tag:cloud host as root. tag:imp gets neither. OpenSSH answers on the
+  # tailnet and on the home network, by key only.
+  services.tailscale.extraUpFlags = lib.mkForce [ "--advertise-tags=${topology.tailnet.tags.imp}" ];
+
+  users.users.root.openssh.authorizedKeys.keyFiles = [ ../../keys/zgeoff-agent.pub ];
+
+  networking.firewall = {
+    enable = true;
+    trustedInterfaces = [ "tailscale0" ];
+    # OpenSSH answers on the home network too, by key only, so the server can be reached when the
+    # tailnet can't
+    interfaces.lan0 = {
+      allowedTCPPorts = [ 22 ];
+      allowedUDPPorts = [ topology.tailnet.directPort ];
+    };
+  };
+
+  # imp-host's container inherits these resolvers. A public one keeps its lookups off the home
+  # router, which the rules below close to it.
+  networking.nameservers = [
+    "1.1.1.1"
+    "9.9.9.9"
+  ];
+  networking.dhcpcd.extraConfig = "nohook resolv.conf";
+
+  # Imps never reach the home network: impd's open egress mode allows private addresses, and the
+  # router, the PC and everything else at home are on them. The rule covers imp-host's own tailscaled
+  # too, because an imp's traffic leaves the container from the same address as the daemon's.
+  networking.nftables.tables.home-network = {
+    family = "inet";
+    content = ''
+      chain forward {
+        type filter hook forward priority filter - 10; policy accept;
+        iifname "podman*" oifname "lan0" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } drop
+      }
+    '';
+  };
+
+  # impd's API on the host's tailnet address. imp-host's tailscaled sits behind the container's NAT,
+  # so a machine at home reaches it only through a distant Tailscale relay, while the host's own
+  # tailscaled connects straight over the home network. The firewall opens the port to the tailnet
+  # alone.
+  systemd.sockets.impd-tailnet = {
+    description = "impd's API for the tailnet";
+    wantedBy = [ "sockets.target" ];
+    listenStreams = [ "0.0.0.0:${toString impdTailnetPort}" ];
+  };
+  systemd.services.impd-tailnet = {
+    description = "impd's API for the tailnet";
+    serviceConfig = {
+      ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd 127.0.0.1:${impdPort}";
+      DynamicUser = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateDevices = true;
+      NoNewPrivileges = true;
+      CapabilityBoundingSet = "";
+    };
+  };
+
+  boot.zfs.extraPools = [ "bulk" ];
+
+  services.imp = {
+    enable = true;
+    zfs = {
+      pool = "fast";
+      arcMaxMiB = 8192;
+    };
+    # the pool of huge pages below, plus 4096 MiB on ordinary pages for an elastic imp that finds the
+    # pool full
+    ramBudgetMiB = 28672;
+    hostFirewall = "none";
+    tailscaleAuthKeyFile = "/var/lib/imp-host/secrets/tailscale-authkey";
+    settings = {
+      IMP_TAILSCALE_HOSTNAME = "imp-geoffcloud-home";
+      # the name of this impd in each identity token that its broker signs; no other impd may use it
+      IMP_IDENTITY_ISSUER = "geoffcloud-home";
+      # guest pages as on geoffcloud (docs/architecture/compute/guest-memory.md#huge-pages)
+      IMP_HUGE_PAGES = "2M";
+      IMP_ELASTIC_POOL_PAGES = "on";
+      IMP_ELASTIC_TRANSPARENT_HUGE_PAGES = "off";
+      IMP_BUILD_MEMORY_MIB = 1024;
+      IMP_BUILD_MAX_MEMORY_MIB = 4096;
+    };
+  };
+
+  # builds the `agent` image that coding sessions boot, from this repository's main, as geoffcloud
+  # does (docs/runbooks/agent-image.md). The token is staged by hand.
+  services.agent-image-build = {
+    enable = true;
+    impdURL = "http://127.0.0.1:${impdPort}";
+    impTokenFile = "/var/lib/agent-image-build-secrets/imp-token";
+    # no collector runs here, so the outcome stays beside the build's own state
+    textfileDir = "/var/lib/agent-image-build";
+  };
+
+  # An atc daemon of this server's own, so its sessions run with every other machine off. It listens on
+  # the tailnet alone, and a client needs its bearer token. The three files in
+  # /var/lib/atc-daemon-secrets are staged by hand (docs/runbooks/home-server.md).
+  services.atc-daemon = {
+    enable = true;
+    package = pkgs.callPackage ../../packages/atc.nix { };
+    listen = "${topology.tailnet.nodes.geoffcloudHome.address}:${toString topology.atc.daemonPort}";
+    tokenFile = "/var/lib/atc-daemon-secrets/gateway-token";
+    impTokenFile = "/var/lib/atc-daemon-secrets/imp-token";
+    # reads the private repos that a session is started on, with a read-only App of this server's own
+    githubAppToken = {
+      enable = true;
+      appFile = "/var/lib/atc-daemon-secrets/github-app.json";
+    };
+    targets.geoffcloud-home = {
+      provider = "imp";
+      url = "http://127.0.0.1:${impdPort}";
+      tokenFile = "/run/credentials/atc-daemon.service/imp-token";
+      impPrefix = "harness-";
+      image = "agent";
+      guestATC = "/usr/local/bin/atc";
+      memoryMib = 1024;
+      maxMemoryMib = 3072;
+      rebindChangedAuth = true;
+    };
+    defaultTarget = "geoffcloud-home";
+    inherit (atcAgents) authProfiles;
+    agents.claude = {
+      auth = atcAgents.claudeAuth // {
+        profiles = [
+          "claude"
+          "github"
+          "linear"
+        ];
+      };
+      settings = atcAgents.claudeSettings;
+      env = atcAgents.noArtifactEnv;
+      skills = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
+    };
+    # the client ID that the owner's machines present, as at geoffcloud's daemon
+    principals."0hpE6styFKfCcbWrvigzCp9HbZU5nVgY".targets = [ "geoffcloud-home" ];
+  };
+
+  # the shared skills that each session above loads
+  services.boxxy-skills = {
+    enable = true;
+    # no collector runs here, so nothing reads the time of the last update
+    textfileDir = "/run";
+  };
+
+  # 24 GiB of 2 MiB pages for imps: 12 imps of 2 GiB
+  boot.kernel.sysctl."vm.nr_hugepages" = 12288;
+
+  # The ZFS cache limit on the kernel command line. imp's module sets it in modprobe.d, which the
+  # initrd does not read, and the initrd loads zfs for rpool.
+  boot.kernelParams = [ "zfs.zfs_arc_max=${toString (8192 * 1024 * 1024)}" ];
+
+  environment.systemPackages = with pkgs; [
+    efibootmgr
+    git
+    gptfdisk
+    htop
+    nvme-cli
+    smartmontools
+    tmux
+  ];
+}

@@ -27,6 +27,9 @@
       "geoffcloud": {
         "address": "100.69.47.33"
       },
+      "geoffcloudHome": {
+        "address": "100.77.108.100"
+      },
       "homePC": {
         "address": "100.67.122.120"
       },
