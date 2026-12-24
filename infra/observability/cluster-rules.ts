@@ -17,6 +17,23 @@ const nodeFilesystem = 'job="node-exporter", fstype!="", mountpoint!=""';
 const nodeFree = `node_filesystem_avail_bytes{${nodeFilesystem}} / node_filesystem_size_bytes{${nodeFilesystem}}`;
 const fourDaysSeconds = 4 * 86_400;
 
+// A restart and the reason it sets arrive in one kube-state-metrics scrape, 30s apart give or take
+// jitter. A step of 15s reads each scrape's reason as the newest at some step, before the next
+// scrape can replace it, so a kill counts only when its own restart left OOMKilled.
+const containerOOMKill = [
+  '(increase(kube_pod_container_status_restarts_total[2m]) > 0',
+  'and on (namespace, pod, container)',
+  'kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1)',
+  '* on (namespace, pod) group_left (workload)',
+  'max by (namespace, pod, workload) (namespace_workload_pod:kube_pod_owner:relabel)',
+].join(' ');
+
+// promtool's test engine stops a query that holds over 10,000 samples, and one 24h subquery at
+// 15s holds more, so the day is read as four 6h subqueries that meet end to end.
+const containerOOMKillsInDay = [0, 6, 12, 18]
+  .map((hours) => `max_over_time((${containerOOMKill})[6h:15s] offset ${hours}h)`)
+  .join(' or ');
+
 // The cluster's own faults: its workloads, CronJobs, volumes, certificates and scrape targets.
 export const clusterRules: readonly WatchedRule[] = [
   defineRule({
@@ -136,20 +153,10 @@ export const clusterRules: readonly WatchedRule[] = [
     ownerIf: 'The rotation needs a restart of k3s that takes the cluster down.',
   }),
 
-  // A restart and the reason it sets arrive in one kube-state-metrics scrape, every 30s. A step every
-  // 30s reads each scrape's reason before the next scrape can replace it, and never an older one.
   defineRule({
     name: 'ContainerOOMKilled',
     folder: 'cluster',
-    query: [
-      'count by (namespace, workload) (max_over_time((',
-      '(increase(kube_pod_container_status_restarts_total[2m]) > 0',
-      'and on (namespace, pod, container)',
-      'kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1)',
-      '* on (namespace, pod) group_left (workload)',
-      'max by (namespace, pod, workload) (namespace_workload_pod:kube_pod_owner:relabel)',
-      ')[24h:30s]))',
-    ].join(' '),
+    query: `count by (namespace, workload) (${containerOOMKillsInDay})`,
     threshold: { op: '>', value: 0 },
     for: '0m',
     eventCount: true,

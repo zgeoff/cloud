@@ -1,8 +1,7 @@
-import type { CustomResourceOptions, Output, Resource } from '@pulumi/pulumi';
+import type { CustomResourceOptions, Resource } from '@pulumi/pulumi';
 import type { Provider } from '@pulumiverse/grafana';
 import { alerting, oss } from '@pulumiverse/grafana';
 import { buildDashboard } from './build-dashboard.ts';
-import type { GrafanaRuleGroup } from './build-grafana-rule-groups.ts';
 import { buildGrafanaRuleGroups } from './build-grafana-rule-groups.ts';
 import { buildSecurityPanels } from './build-security-panels.ts';
 import { buildSilentNotificationArgs } from './build-silent-notification-args.ts';
@@ -39,34 +38,28 @@ export function createGrafanaAlerting(inputs: GrafanaAlertingInputs): void {
     dependsOn: [inputs.grafana, contactPoint, muteTiming],
   });
 
+  const ruleGroupOpts = { provider: inputs.provider, dependsOn: [inputs.grafana, policy] };
+  const securityDashboard = buildDashboard('security', 'prometheus', buildSecurityPanels());
+
   for (const group of buildGrafanaRuleGroups(inputs.rules, folderUIDs)) {
-    createRuleGroup(group, { provider: inputs.provider, dependsOn: [inputs.grafana, policy] });
+    // Pulumi registers a resource in its constructor, and nothing reads a rule group's handle
+    // oxlint-disable-next-line no-new
+    new alerting.RuleGroup(`alert-rules-${group.folder}`, group.args, ruleGroupOpts);
   }
 
-  createSecurityDashboard(folderUIDs.security, opts);
+  // Pulumi registers a resource in its constructor, and nothing reads the dashboard's handle
+  // oxlint-disable-next-line no-new
+  new oss.Dashboard(
+    'dashboard-security',
+    { folder: folderUIDs.security, configJson: JSON.stringify(securityDashboard) },
+    opts,
+  );
 }
 
 function createFolder(folder: GrafanaFolder, opts: CustomResourceOptions): oss.Folder {
   return new oss.Folder(
     `alert-folder-${folder}`,
     { title: folder, uid: `geoff-cloud-${folder}` },
-    opts,
-  );
-}
-
-function createRuleGroup(group: GrafanaRuleGroup, opts: CustomResourceOptions): alerting.RuleGroup {
-  return new alerting.RuleGroup(`alert-rules-${group.folder}`, group.args, opts);
-}
-
-function createSecurityDashboard(
-  folderUID: Output<string>,
-  opts: CustomResourceOptions,
-): oss.Dashboard {
-  const dashboard = buildDashboard('security', 'prometheus', buildSecurityPanels());
-
-  return new oss.Dashboard(
-    'dashboard-security',
-    { folder: folderUID, configJson: JSON.stringify(dashboard) },
     opts,
   );
 }

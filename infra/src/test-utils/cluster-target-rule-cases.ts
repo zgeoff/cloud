@@ -104,6 +104,80 @@ export const clusterTargetRuleCases: readonly GrafanaRuleCase[] = [
       },
     ],
   },
+
+  // the kill at 30 minutes sits in the oldest of the day's 6h windows by 18h20m
+  {
+    rule: 'ContainerOOMKilled',
+    outcome: 'fires',
+    behaviour: 'still fires 18 hours after the kill, three windows back',
+    interval: '30s',
+    series: [
+      {
+        series:
+          'kube_pod_container_status_restarts_total{namespace="pepys", pod="pepys-0", container="app"}',
+        values: '0x59 1x2200',
+      },
+      {
+        series:
+          'kube_pod_container_status_last_terminated_reason{namespace="pepys", pod="pepys-0", container="app", reason="OOMKilled"}',
+        values: '1x2260',
+      },
+      {
+        series:
+          'namespace_workload_pod:kube_pod_owner:relabel{namespace="pepys", pod="pepys-0", workload="pepys", workload_type="statefulset"}',
+        values: '1x2260',
+      },
+    ],
+    evalTime: '18h20m',
+    alerts: [
+      {
+        labels: { namespace: 'pepys', workload: 'pepys', ...cloud },
+        annotations: {
+          summary: '1 container(s) of pepys/pepys were OOM-killed in the last 24 hours',
+        },
+      },
+    ],
+  },
+
+  // Jittered scrapes at 30m31s and 30m59s put the OOMKilled reason and the Error that replaces it
+  // between two 30s steps; the samples sit on a 1s grid, so only those two scrapes carry a reason
+  {
+    rule: 'ContainerOOMKilled',
+    outcome: 'fires',
+    behaviour: 'fires when jitter puts the OOM scrape and its replacement within 30 seconds',
+    interval: '1s',
+    series: [
+      {
+        series:
+          'kube_pod_container_status_restarts_total{namespace="pepys", pod="pepys-0", container="app"}',
+        values: '0x1830 1x27 2x6000',
+      },
+      {
+        series:
+          'kube_pod_container_status_last_terminated_reason{namespace="pepys", pod="pepys-0", container="app", reason="OOMKilled"}',
+        values: '_x1831 1 _x27 stale',
+      },
+      {
+        series:
+          'kube_pod_container_status_last_terminated_reason{namespace="pepys", pod="pepys-0", container="app", reason="Error"}',
+        values: '_x1859 1x6000',
+      },
+      {
+        series:
+          'namespace_workload_pod:kube_pod_owner:relabel{namespace="pepys", pod="pepys-0", workload="pepys", workload_type="statefulset"}',
+        values: '1x7900',
+      },
+    ],
+    evalTime: '2h',
+    alerts: [
+      {
+        labels: { namespace: 'pepys', workload: 'pepys', ...cloud },
+        annotations: {
+          summary: '1 container(s) of pepys/pepys were OOM-killed in the last 24 hours',
+        },
+      },
+    ],
+  },
   {
     rule: 'ContainerOOMKilled',
     outcome: 'clears',
