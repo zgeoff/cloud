@@ -1,5 +1,6 @@
 import type { Output } from '@pulumi/pulumi';
 import { topology } from '@zgeoff/cloud-topology';
+import { grafanaTailnetURL } from './grafana-tailnet-url.ts';
 import { lokiURL } from './loki-url.ts';
 
 // the textfile collector reads metrics that host timers write; node-exporter sees the host root
@@ -109,7 +110,7 @@ export function buildMetricsValues(grafana: GrafanaInputs): Record<string, unkno
 
       // each alert's generatorURL and Grafana's own links open from an imp or the PC by the host's
       // MagicDNS name
-      'grafana.ini': { server: { root_url: `http://geoffcloud:${grafana.nodePort}/` } },
+      'grafana.ini': { server: { root_url: `${grafanaTailnetURL}/` } },
 
       // no Alertmanager datasource: Grafana's own alerting needs none; Grafana keeps a datasource
       // it once provisioned, so deleteDatasources removes that copy

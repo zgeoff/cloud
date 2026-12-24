@@ -19,11 +19,10 @@ import { createGrafanaAlerting } from './create-grafana-alerting.ts';
 import { createMCPServiceAccount } from './create-mcp-service-account.ts';
 import { createMetrics } from './create-metrics.ts';
 import { createMonitors } from './create-monitors.ts';
+import { grafanaTailnetURL } from './grafana-tailnet-url.ts';
 import { lokiValues } from './loki-values.ts';
 import { observabilityNamespace } from './observability-namespace.ts';
 
-// Grafana on the host's tailnet address only: the NixOS firewall trusts tailscale0
-// and opens no public port, so http://geoffcloud:<grafanaNodePort> works from the tailnet alone.
 const grafanaNodePort = topology.k3s.grafanaNodePort;
 
 interface ClusterObservabilityOutputs {
@@ -80,7 +79,7 @@ export function createClusterObservability(
   });
 
   return {
-    grafanaURL: `http://geoffcloud:${grafanaNodePort}`,
+    grafanaURL: grafanaTailnetURL,
     grafanaAdminPassword: adminPassword.result,
   };
 }

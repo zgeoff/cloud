@@ -51,7 +51,6 @@ interface RuleBase {
   // what missed its target, and what is at risk
   readonly impact: string;
 
-  // what to do first
   readonly firstStep: string;
 
   // the panel, as folder / dashboard / panel

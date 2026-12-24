@@ -5,6 +5,7 @@ import { Secret, Service } from '@pulumi/kubernetes/core/v1';
 import { NetworkPolicy } from '@pulumi/kubernetes/networking/v1';
 import type { Output } from '@pulumi/pulumi';
 import type { BoxxyInputs } from '../inputs/index.ts';
+import { boxxyNames } from '../shared/boxxy-names.ts';
 import { createNamespace } from '../shared/create-namespace.ts';
 import { buildBoxxyDoorServiceSpec } from './build-boxxy-door-service-spec.ts';
 import { buildBoxxyEnv } from './build-boxxy-env.ts';
@@ -55,7 +56,7 @@ export function createBoxxy(
   peers: BoxxyPeers,
 ): BoxxyOutputs {
   const ingest = peers.ingest;
-  const ns = createNamespace('boxxy', cluster);
+  const ns = createNamespace(boxxyNames.namespace, cluster);
   const namespace = ns.metadata.name;
   const publicDoor = inputs.config.publicDoor;
 
@@ -124,7 +125,7 @@ export function createBoxxy(
   const statefulSet = new StatefulSet(
     'boxxy',
     {
-      metadata: { name: 'boxxy', namespace },
+      metadata: { name: boxxyNames.statefulSet, namespace },
       spec: buildBoxxySpec({
         image: inputs.config.image,
         serviceName: service.metadata.name,

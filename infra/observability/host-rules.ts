@@ -1,6 +1,7 @@
 import { topology } from '@zgeoff/cloud-topology';
 import { defineRule } from './define-rule.ts';
 import { impHealthProbeTarget } from './imp-health-probe-target.ts';
+import { impdLogStream } from './impd-log-stream.ts';
 import { toAgeSeconds } from './to-age-seconds.ts';
 import { toMissingAsZero } from './to-missing-as-zero.ts';
 import type { WatchedRule } from './types.ts';
@@ -124,7 +125,7 @@ export const hostRules: readonly WatchedRule[] = [
     firstStep:
       'Check whether ImpdLocalHealthDown fires too: when it does, impd is down; when it does not, read the tailnet route and the certificate.',
     dashboard: 'General / imp / impd errors and warnings',
-    logQuery: '{job="journal", unit="impd.service"}',
+    logQuery: impdLogStream,
     clears: 'The probe passes.',
   }),
 

@@ -185,6 +185,37 @@ export const hostRuleCases: readonly GrafanaRuleCase[] = [
   },
   {
     rule: 'NodeMemoryMajorPagesFaults',
+    outcome: 'fires',
+    behaviour: 'fires on 1000 major page faults a second while IO stalls tasks and memory does not',
+    series: [
+      {
+        series: 'node_vmstat_pgmajfault{job="node-exporter", instance="geoffcloud"}',
+        values: '0+60000x30',
+      },
+      {
+        series:
+          'node_pressure_memory_waiting_seconds_total{job="node-exporter", instance="geoffcloud"}',
+        values: '0x30',
+      },
+      {
+        series:
+          'node_pressure_io_stalled_seconds_total{job="node-exporter", instance="geoffcloud"}',
+        values: '0+12x30',
+      },
+    ],
+    evalTime: '15m',
+    alerts: [
+      {
+        labels: { job: 'node-exporter', instance: 'geoffcloud', acts: 'none' },
+        annotations: {
+          summary:
+            'geoffcloud takes 1k major page faults a second while memory or IO stalls its tasks',
+        },
+      },
+    ],
+  },
+  {
+    rule: 'NodeMemoryMajorPagesFaults',
     outcome: 'clears',
     behaviour: 'stays quiet on major page faults with no memory or IO stall',
     series: [

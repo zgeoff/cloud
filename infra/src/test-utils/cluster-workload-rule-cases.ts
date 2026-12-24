@@ -59,6 +59,36 @@ export const clusterWorkloadRuleCases: readonly GrafanaRuleCase[] = [
       },
     ],
   },
+
+  // the run at 1h succeeds, and the runs at 2h and 3h fail while the schedule moves on
+  {
+    rule: 'CronJobStale',
+    outcome: 'fires',
+    behaviour: 'fires when runs keep failing and the last success is 1.5 intervals old',
+    series: [
+      { series: 'kube_cronjob_created{namespace="pepys", cronjob="backup"}', values: '0x240' },
+      {
+        series: 'kube_cronjob_status_last_schedule_time{namespace="pepys", cronjob="backup"}',
+        values: '3600x119 7200x59 10800x59',
+      },
+      {
+        series: 'kube_cronjob_status_last_successful_time{namespace="pepys", cronjob="backup"}',
+        values: '3600x240',
+      },
+      {
+        series: 'kube_cronjob_next_schedule_time{namespace="pepys", cronjob="backup"}',
+        values: '7200x119 10800x59 14400x59',
+      },
+      { series: 'kube_cronjob_spec_suspend{namespace="pepys", cronjob="backup"}', values: '0x240' },
+    ],
+    evalTime: '165m',
+    alerts: [
+      {
+        labels: { namespace: 'pepys', cronjob: 'backup', ...cloud },
+        annotations: { summary: 'pepys/backup is 15m 0s late' },
+      },
+    ],
+  },
   {
     rule: 'CronJobStale',
     outcome: 'clears',
@@ -253,6 +283,30 @@ export const clusterWorkloadRuleCases: readonly GrafanaRuleCase[] = [
     evalTime: '20m',
     alerts: [],
   },
+  {
+    rule: 'VolumeFillingUp',
+    outcome: 'clears',
+    behaviour: 'stays quiet for a read-only host filesystem with 5% free',
+    series: [
+      {
+        series:
+          'node_filesystem_avail_bytes{job="node-exporter", device="/dev/sdb1", fstype="ext4", mountpoint="/mnt/archive"}',
+        values: '5000000000x30',
+      },
+      {
+        series:
+          'node_filesystem_size_bytes{job="node-exporter", device="/dev/sdb1", fstype="ext4", mountpoint="/mnt/archive"}',
+        values: '100000000000x30',
+      },
+      {
+        series:
+          'node_filesystem_readonly{job="node-exporter", device="/dev/sdb1", fstype="ext4", mountpoint="/mnt/archive"}',
+        values: '1x30',
+      },
+    ],
+    evalTime: '20m',
+    alerts: [],
+  },
 
   {
     rule: 'CertificateExpiresSoon',
@@ -269,6 +323,55 @@ export const clusterWorkloadRuleCases: readonly GrafanaRuleCase[] = [
       {
         labels: { job: 'kubelet', certificate: 'kubelet client', ...cloud },
         annotations: { summary: 'the kubelet client certificate expires in 10d 0h 0m 0s' },
+      },
+    ],
+  },
+  {
+    rule: 'CertificateExpiresSoon',
+    outcome: 'fires',
+    behaviour: "fires when the kubelet's server certificate has 10 days left",
+    series: [
+      {
+        series: 'kubelet_certificate_manager_server_ttl_seconds{job="kubelet", instance="node"}',
+        values: '864000x20',
+      },
+    ],
+    evalTime: '10m',
+    alerts: [
+      {
+        labels: { job: 'kubelet', certificate: 'kubelet server', ...cloud },
+        annotations: { summary: 'the kubelet server certificate expires in 10d 0h 0m 0s' },
+      },
+    ],
+  },
+
+  // every client certificate the API server sees expires in 7 to 14 days
+  {
+    rule: 'CertificateExpiresSoon',
+    outcome: 'fires',
+    behaviour: 'fires when the API server sees client certificates with under 14 days left',
+    series: [
+      {
+        series:
+          'apiserver_client_certificate_expiration_seconds_bucket{job="apiserver", le="604800"}',
+        values: '0x20',
+      },
+      {
+        series:
+          'apiserver_client_certificate_expiration_seconds_bucket{job="apiserver", le="1209600"}',
+        values: '0+10x20',
+      },
+      {
+        series:
+          'apiserver_client_certificate_expiration_seconds_bucket{job="apiserver", le="+Inf"}',
+        values: '0+10x20',
+      },
+    ],
+    evalTime: '10m',
+    alerts: [
+      {
+        labels: { job: 'apiserver', certificate: 'apiserver client', ...cloud },
+        annotations: { summary: 'the apiserver client certificate expires in 7d 1h 40m 48s' },
       },
     ],
   },

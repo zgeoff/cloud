@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { output } from '@pulumi/pulumi';
 import { buildGrafanaRuleGroups } from './build-grafana-rule-groups.ts';
 
-test('it puts each folder in one group of 60-second evaluations, with each rule as a Prometheus query and a threshold, and $value as query A', () => {
+test('it puts each folder in one group of 60-second evaluations, with each rule as a Prometheus query, a threshold and every annotation, and $value as query A', () => {
   const clusterUID = output('geoff-cloud-cluster');
   const alertPathUID = output('geoff-cloud-alert-path');
 
@@ -25,6 +25,23 @@ test('it puts each folder in one group of 60-second evaluations, with each rule 
           dashboard: 'General / Disks / Free',
           logQuery: '{unit="disk.service"}',
           clears: 'The disk has 10% free.',
+        },
+        {
+          name: 'PodRestarts',
+          folder: 'cluster',
+          query: 'pod_restarts',
+          threshold: { op: '>', value: 3 },
+          for: '10m',
+          noData: 'ok',
+          acts: 'agent',
+          target: 'pods restart under 3 times',
+          summary: 'a pod restarted {{ $value }} times',
+          impact: 'Its work restarts.',
+          firstStep: 'Read the pod logs.',
+          dashboard: 'General / Pods / Restarts',
+          clears: 'The pod stops restarting.',
+          ownerIf: 'The fix needs a paid node.',
+          runbook: 'docs/runbooks/pods.md',
         },
         {
           name: 'PathDown',
@@ -89,6 +106,40 @@ test('it puts each folder in one group of 60-second evaluations, with each rule 
                 relativeTimeRange: { from: 0, to: 0 },
                 model:
                   '{"refId":"B","type":"threshold","expression":"A","conditions":[{"evaluator":{"type":"lt","params":[0.1]}}]}',
+              },
+            ],
+          },
+          {
+            name: 'PodRestarts',
+            uid: 'PodRestarts',
+            for: '10m',
+            condition: 'B',
+            noDataState: 'OK',
+            execErrState: 'KeepLast',
+            labels: { acts: 'agent' },
+            annotations: {
+              summary: 'a pod restarted {{ $values.A.Value }} times',
+              impact: 'Its work restarts.',
+              firstStep: 'Read the pod logs.',
+              target: 'pods restart under 3 times',
+              dashboard: 'General / Pods / Restarts',
+              clears: 'The pod stops restarting.',
+              ownerIf: 'The fix needs a paid node.',
+              runbook: 'docs/runbooks/pods.md',
+            },
+            datas: [
+              {
+                refId: 'A',
+                datasourceUid: 'prometheus',
+                relativeTimeRange: { from: 600, to: 0 },
+                model: '{"refId":"A","expr":"pod_restarts","instant":true,"range":false}',
+              },
+              {
+                refId: 'B',
+                datasourceUid: '__expr__',
+                relativeTimeRange: { from: 0, to: 0 },
+                model:
+                  '{"refId":"B","type":"threshold","expression":"A","conditions":[{"evaluator":{"type":"gt","params":[3]}}]}',
               },
             ],
           },

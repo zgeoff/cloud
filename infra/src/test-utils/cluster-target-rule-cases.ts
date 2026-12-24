@@ -64,6 +64,46 @@ export const clusterTargetRuleCases: readonly GrafanaRuleCase[] = [
       },
     ],
   },
+
+  // pepys-0's app container is OOM-killed at 31 minutes, then fails again at 32 minutes, whose
+  // reason replaces OOMKilled before the next 5m step
+  {
+    rule: 'ContainerOOMKilled',
+    outcome: 'fires',
+    behaviour: 'fires when a later termination replaces the OOMKilled reason within a step',
+    interval: '1m',
+    series: [
+      {
+        series:
+          'kube_pod_container_status_restarts_total{namespace="pepys", pod="pepys-0", container="app"}',
+        values: '0x30 1 2x200',
+      },
+      {
+        series:
+          'kube_pod_container_status_last_terminated_reason{namespace="pepys", pod="pepys-0", container="app", reason="OOMKilled"}',
+        values: '_x30 1 stale',
+      },
+      {
+        series:
+          'kube_pod_container_status_last_terminated_reason{namespace="pepys", pod="pepys-0", container="app", reason="Error"}',
+        values: '_x31 1x200',
+      },
+      {
+        series:
+          'namespace_workload_pod:kube_pod_owner:relabel{namespace="pepys", pod="pepys-0", workload="pepys", workload_type="statefulset"}',
+        values: '1x232',
+      },
+    ],
+    evalTime: '2h',
+    alerts: [
+      {
+        labels: { namespace: 'pepys', workload: 'pepys', ...cloud },
+        annotations: {
+          summary: '1 container(s) of pepys/pepys were OOM-killed in the last 24 hours',
+        },
+      },
+    ],
+  },
   {
     rule: 'ContainerOOMKilled',
     outcome: 'clears',
@@ -267,6 +307,24 @@ export const clusterTargetRuleCases: readonly GrafanaRuleCase[] = [
       {
         labels: { job: 'kube-prometheus-stack-prometheus', instance: '10.42.0.9:9090', ...cloud },
         annotations: { summary: '5 scrapes passed their sample limit in the last 5 minutes' },
+      },
+    ],
+  },
+  {
+    rule: 'PrometheusScrapeSampleLimitHit',
+    outcome: 'fires',
+    behaviour: 'fires at once when a single scrape passes its sample limit',
+    series: [
+      {
+        series: `prometheus_target_scrapes_exceeded_sample_limit_total{${prometheusSeries}}`,
+        values: '0x5 1x30',
+      },
+    ],
+    evalTime: '7m',
+    alerts: [
+      {
+        labels: { job: 'kube-prometheus-stack-prometheus', instance: '10.42.0.9:9090', ...cloud },
+        annotations: { summary: '1 scrapes passed their sample limit in the last 5 minutes' },
       },
     ],
   },

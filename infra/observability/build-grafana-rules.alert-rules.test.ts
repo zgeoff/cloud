@@ -7,8 +7,9 @@ import { grafanaRuleCases } from '../src/test-utils/grafana-rule-cases.ts';
 import { runAlertTool } from '../src/test-utils/run-alert-tool.ts';
 import { buildGrafanaRules } from './build-grafana-rules.ts';
 import { buildPrometheusRuleFile } from './build-prometheus-rule-file.ts';
+import { ruleEvaluationSeconds } from './rule-evaluation-seconds.ts';
 
-// promtool evaluates each rule's query, threshold and hold once a minute, as Grafana does. The rule
+// promtool evaluates each rule's query, threshold and hold at Grafana's cadence. The rule
 // file keeps only the summary and scrapedAt annotations, which render the query's value; Grafana's
 // own rendering was checked against a local Grafana.
 async function setupTest() {
@@ -41,7 +42,7 @@ test.each(grafanaRuleCases.cases)('it evaluates $rule so it $behaviour', async (
     join(ctx.tempDirectory, 'test.json'),
     JSON.stringify({
       rule_files: ['rules.json'],
-      evaluation_interval: '1m',
+      evaluation_interval: `${ruleEvaluationSeconds}s`,
       tests: [
         {
           interval: row.interval ?? '1m',

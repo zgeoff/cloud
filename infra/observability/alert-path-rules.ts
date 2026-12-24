@@ -1,9 +1,10 @@
+import { boxxyNames } from '../shared/boxxy-names.ts';
 import { defineRule } from './define-rule.ts';
 import { prometheusJob } from './prometheus-job.ts';
 import type { AlertPathRule } from './types.ts';
 
 const prometheus = `job="${prometheusJob}"`;
-const boxxyReady = 'kube_statefulset_status_replicas_ready{namespace="boxxy", statefulset="boxxy"}';
+const boxxyReady = `kube_statefulset_status_replicas_ready{namespace="${boxxyNames.namespace}", statefulset="${boxxyNames.statefulSet}"}`;
 
 // The rules whose fault stops an alert reaching boxxy, and the heartbeat. Only the stu watcher reads
 // them, so a fault in boxxy never needs boxxy to deliver it.
@@ -30,13 +31,17 @@ export const alertPathRules: readonly AlertPathRule[] = [
     clears: 'Never, while the alert path works.',
     scrapedAt: '{{ printf "%.0f" $value }}',
   }),
+
+  // A missing appended-samples series counts as no ingestion, so a Prometheus that stops
+  // scraping itself while its queries still succeed fires the rule.
   defineRule({
     name: 'PrometheusUnhealthy',
     folder: 'alert-path',
     query: [
       `label_replace(sum by (job) (increase(prometheus_rule_evaluation_failures_total{${prometheus}}[5m])),`,
       '"problem", "rule evaluations failing", "", "")',
-      `or label_replace(sum by (job) (rate(prometheus_tsdb_head_samples_appended_total{${prometheus}}[5m])) == bool 0,`,
+      `or label_replace((sum by (job) (rate(prometheus_tsdb_head_samples_appended_total{${prometheus}}[5m]))`,
+      `or label_replace(vector(0), "job", "${prometheusJob}", "", "")) == bool 0,`,
       '"problem", "no samples ingested", "", "")',
       `or label_replace(sum by (job) (increase(prometheus_tsdb_compactions_failed_total{${prometheus}}[3h])),`,
       '"problem", "compactions failing", "", "")',
@@ -73,10 +78,13 @@ export const alertPathRules: readonly AlertPathRule[] = [
     clears: "Grafana's query of Prometheus succeeds.",
     queryFailure: 'alerting',
   }),
+
+  // A missing StatefulSet reads as 0 ready only while kube-state-metrics is up. Without it, TargetDown
+  // fires and this rule has no data.
   defineRule({
     name: 'BoxxyDown',
     folder: 'alert-path',
-    query: `max(${boxxyReady}) or vector(0)`,
+    query: `max(${boxxyReady}) or (vector(0) and on () max(up{job="kube-state-metrics"}) == 1)`,
     threshold: { op: '<', value: 1 },
     for: '5m',
     noData: 'ok',

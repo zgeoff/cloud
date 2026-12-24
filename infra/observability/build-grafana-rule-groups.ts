@@ -1,14 +1,13 @@
 import type { Input } from '@pulumi/pulumi';
 import type { alerting, types } from '@pulumiverse/grafana';
 import { buildRuleMetadata } from './build-rule-metadata.ts';
+import { ruleEvaluationSeconds } from './rule-evaluation-seconds.ts';
 import type { GrafanaFolder, GrafanaRule } from './types.ts';
 
 interface GrafanaRuleGroup {
   readonly folder: GrafanaFolder;
   readonly args: alerting.RuleGroupArgs;
 }
-
-const evaluationSeconds = 60;
 
 // One Grafana rule group per folder. Each rule queries Prometheus as refId A, at the evaluation
 // time, and its threshold step B is the rule's condition.
@@ -23,7 +22,7 @@ export function buildGrafanaRuleGroups(
     args: {
       name: folder,
       folderUid: folderUIDs[folder],
-      intervalSeconds: evaluationSeconds,
+      intervalSeconds: ruleEvaluationSeconds,
       rules: rules.filter((rule) => rule.folder === folder).map((rule) => buildGrafanaRule(rule)),
     },
   }));

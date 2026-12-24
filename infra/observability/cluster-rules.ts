@@ -135,6 +135,9 @@ export const clusterRules: readonly WatchedRule[] = [
     clears: 'The certificate has 14 days left.',
     ownerIf: 'The rotation needs a restart of k3s that takes the cluster down.',
   }),
+
+  // Each 10m window overlaps the next 5m step, and max_over_time keeps an OOMKilled reason that a
+  // later termination replaced, so no kill falls between the steps.
   defineRule({
     name: 'ContainerOOMKilled',
     folder: 'cluster',
@@ -142,7 +145,7 @@ export const clusterRules: readonly WatchedRule[] = [
       'count by (namespace, workload) (max_over_time((',
       '(increase(kube_pod_container_status_restarts_total[10m]) > 0',
       'and on (namespace, pod, container)',
-      'kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1)',
+      'max_over_time(kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}[10m]) == 1)',
       '* on (namespace, pod) group_left (workload)',
       'max by (namespace, pod, workload) (namespace_workload_pod:kube_pod_owner:relabel)',
       ')[24h:5m]))',
@@ -219,7 +222,8 @@ export const clusterRules: readonly WatchedRule[] = [
     folder: 'cluster',
     query: `increase(prometheus_target_scrapes_exceeded_sample_limit_total{job="${prometheusJob}"}[5m])`,
     threshold: { op: '>', value: 0 },
-    for: '5m',
+    for: '0m',
+    eventCount: true,
     noData: 'ok',
     acts: 'agent',
     repo: 'zgeoff/cloud',
@@ -230,6 +234,6 @@ export const clusterRules: readonly WatchedRule[] = [
       "Find the target's new series on Prometheus's TSDB status page, then drop them or raise its limit in code.",
     dashboard: 'General / Prometheus / Overview / Targets',
     logQuery: `{namespace="observability", pod=~"prometheus-.*"}`,
-    clears: 'Every scrape stays under its limit for 5 minutes.',
+    clears: '5 minutes pass with no scrape over its limit.',
   }),
 ];
