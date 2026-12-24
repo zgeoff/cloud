@@ -3,6 +3,7 @@ import { buildMockATCDaemonEndpoint } from '../src/test-utils/build-mock-atc-dae
 import { buildAlertRules } from './build-alert-rules.ts';
 import { buildATCSignInRules } from './build-atc-sign-in-rules.ts';
 import { buildDriveRules } from './build-drive-rules.ts';
+import { buildHostStateBackupRules } from './build-host-state-backup-rules.ts';
 
 test.each([
   ['no inputs', undefined],
@@ -130,6 +131,7 @@ test.each([
       },
       buildATCSignInRules(),
       buildDriveRules(),
+      buildHostStateBackupRules(),
     ]);
   },
 );
@@ -272,6 +274,7 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
     },
     buildATCSignInRules(),
     buildDriveRules(),
+    buildHostStateBackupRules(),
   ]);
 });
 
@@ -427,6 +430,7 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
     },
     buildATCSignInRules(),
     buildDriveRules(),
+    buildHostStateBackupRules(),
   ]);
 });
 
@@ -583,5 +587,6 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
     },
     buildATCSignInRules(),
     buildDriveRules(),
+    buildHostStateBackupRules(),
   ]);
 });

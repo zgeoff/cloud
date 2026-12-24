@@ -4,6 +4,7 @@ import type { ATCDaemonEndpoint } from '../inputs/index.ts';
 import { nixieGitSyncNames } from '../shared/nixie-git-sync-names.ts';
 import { buildATCSignInRules } from './build-atc-sign-in-rules.ts';
 import { buildDriveRules } from './build-drive-rules.ts';
+import { buildHostStateBackupRules } from './build-host-state-backup-rules.ts';
 import { impHealthProbeTarget } from './imp-health-probe-target.ts';
 import { nixieProbeTargets } from './nixie-probe-targets.ts';
 import { toATCDaemonProbeTarget } from './to-atc-daemon-probe-target.ts';
@@ -230,6 +231,7 @@ export function buildAlertRules(inputs: AlertRuleInputs = {}): readonly AlertRul
     },
     buildATCSignInRules(),
     buildDriveRules(),
+    buildHostStateBackupRules(),
   ];
 }
 
