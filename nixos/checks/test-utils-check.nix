@@ -910,23 +910,20 @@ let
       '';
     }
     {
-      title = "it buildStubImpHostImage holds to the pinned impz info: the version line first, each label padded to 12 characters, and the JSON of the API with --json";
+      title = "it buildStubImpHostImage holds to the pinned impz info: the JSON of the API with no flag of its own, and as text the version line first, each label padded to 12 characters";
       script = ''
         info=${imp}/apps/cli/src/commands/info-command.ts
         first=$(grep -A1 -F 'const lines = [' "$info" | tail -n1 | tr -d ' ')
-        # impz prints each line through console.log, from 2.5 on behind its io.print
-        pads=$(grep -cE '(console\.log|io\.print)\(`\$\{label\.padEnd\(12\)\}\$\{value\}`\);' "$info" || true)
+        pads=$(grep -cE '`\$\{label\.padEnd\(12\)\}\$\{value\}`' "$info" || true)
 
-        # the command's own answer, past the one for a named imp
-        json=$(grep -cF 'io.print(formatJson(info));' "$info" || true)
-        flag=$(grep -cxF '    json: jsonArg,' "$info" || true)
-        guard=$(grep -cxF '      if (ctx.values.json === true) {' "$info" || true)
+        # impz prints the first argument as JSON, and hands it to the second only with --human
+        json=$(grep -cxF '      ctx.extensions.impz.print(info, formatInfo);' "$info" || true)
+        flags=$(grep -cxF '  args: {},' "$info" || true)
 
         assert_equal "$first" "['version',info.version],"
         assert_equal "$pads" 1
         assert_equal "$json" 1
-        assert_equal "$flag" 1
-        assert_equal "$guard" 1
+        assert_equal "$flags" 1
       '';
     }
     {

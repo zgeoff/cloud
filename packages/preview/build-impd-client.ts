@@ -32,7 +32,7 @@ interface CommandOptions {
 
 // impd confines each call to the imps its token names
 export interface ImpdClient {
-  readonly createImp: (options: ImpCreateOptions) => Promise<ImpActivity>;
+  readonly createImp: (options: ImpCreateOptions) => Promise<void>;
   readonly readImp: (name: string) => Promise<ImpActivity | null>;
   readonly readImps: () => Promise<ImpActivity[]>;
   readonly sleepImp: (name: string) => Promise<void>;
@@ -75,10 +75,6 @@ export function buildImpdClient(baseURL: string, token: string): ImpdClient {
         });
 
         await waitForOperation(client, operation.id);
-
-        const imp = await client.imps.get({ name: options.name });
-
-        return toImpActivity(imp);
       }),
     readImp: (name) => readImpActivity(client, name),
     readImps: () =>
@@ -155,12 +151,6 @@ async function withImpdErrors<T>(call: () => Promise<T>): Promise<T> {
   }
 }
 
-function toImpActivity(imp: Imp): ImpActivity {
-  // an impd before 6.4.0 returns no lastRequestAt, so a preview there keeps its old idle signal
-  // rather than reading idle while in use; a boot's health probe sets it on a newer impd
-  return { name: imp.name, state: imp.state, lastUsedAt: imp.lastRequestAt ?? imp.lastActiveAt };
-}
-
 async function readImpActivity(client: ImpClient, name: string): Promise<ImpActivity | null> {
   try {
     return await withImpdErrors(async () => {
@@ -175,6 +165,12 @@ async function readImpActivity(client: ImpClient, name: string): Promise<ImpActi
 
     throw error;
   }
+}
+
+function toImpActivity(imp: Imp): ImpActivity {
+  // an impd before 6.4.0 returns no lastRequestAt, so a preview there keeps its old idle signal
+  // rather than reading idle while in use; a boot's health probe sets it on a newer impd
+  return { name: imp.name, state: imp.state, lastUsedAt: imp.lastRequestAt ?? imp.lastActiveAt };
 }
 
 async function installImpGrant(client: ImpClient, name: string, secret: string): Promise<void> {
