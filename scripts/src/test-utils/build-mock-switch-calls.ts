@@ -15,6 +15,20 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   const built = '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test';
   const ssh = (command: string) => ['ssh', '-o', 'BatchMode=yes', options.host, command];
   const run = ['docker', 'run', '--rm', '--network', 'host', '-v', 'geoffcloud-nix-store:/nix'];
+
+  // the address a test's getent gives the host's name, which the copy puts in its container's hosts
+  // file
+  const hostAddress = '100.64.0.2';
+
+  // the host's name, as the switch takes it from user@host or ssh://user@host:port; an IPv4
+  // address has no lookup
+  const hostName = options.host
+    .replace(/^ssh:\/\//u, '')
+    .replace(/^.*@/u, '')
+    .replace(/:.*$/u, '');
+
+  const isAddress = /^[0-9.]+$/u.test(hostName);
+  const addHost = isAddress ? [] : ['--add-host', `${hostName}:${hostAddress}`];
   const nixie = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health');
 
   const images = ssh(
@@ -42,6 +56,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
 
   return {
     built,
+    hostAddress,
     build: [
       ...run,
       '-v',
@@ -57,8 +72,18 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
       '--print-out-paths',
       'path:.?dir=nixos#nixosConfigurations.geoffcloud.config.system.build.toplevel',
     ],
+
+    // the runner's lookup of the host's name before the copy, none for an IPv4 address
+    resolve: isAddress ? [] : [['getent', 'ahostsv4', hostName]],
     copy: [
-      ...run,
+      'docker',
+      'run',
+      '--rm',
+      '--network',
+      'host',
+      ...addHost,
+      '-v',
+      'geoffcloud-nix-store:/nix',
       '-v',
       `${options.home}/.ssh/known_hosts:/root/.ssh/known_hosts:ro`,
       '-e',
