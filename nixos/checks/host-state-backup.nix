@@ -83,7 +83,8 @@ let
 
               cat /nix/store/HASH-staticPaths >> /run/restic-backups-host-state/includes
 
-            '' + "\n";
+            ''
+            + "\n";
             postStop = "\nrm -f /run/restic-backups-host-state/includes\n\n";
             unitConfig = {
               After = "network-online.target";
