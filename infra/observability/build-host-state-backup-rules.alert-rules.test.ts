@@ -30,7 +30,8 @@ test.each([
       {
         exp_labels: { severity: 'warning' },
         exp_annotations: {
-          summary: "geoffcloud's host state has had no backup off the host for over 36 hours.",
+          summary:
+            "geoffcloud's host state backup has reported no success in the last 36 hours, or reports nothing at all.",
           description:
             "Follow 'Find why a backup is missing' in docs/runbooks/host-state-backup.md.",
         },
@@ -51,7 +52,8 @@ test.each([
       {
         exp_labels: { severity: 'warning' },
         exp_annotations: {
-          summary: "geoffcloud's host state has had no backup off the host for over 36 hours.",
+          summary:
+            "geoffcloud's host state backup has reported no success in the last 36 hours, or reports nothing at all.",
           description:
             "Follow 'Find why a backup is missing' in docs/runbooks/host-state-backup.md.",
         },

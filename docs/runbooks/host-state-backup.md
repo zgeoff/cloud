@@ -51,7 +51,10 @@ host, and nothing can open the repository without the password.
    the live claim uses with `k3s kubectl get pv`, then move the other folder aside with the owner's
    approval.
 3. If the journal shows no run, check the three secret files, the timer and the `tank/cloud` mounts.
-4. [Run a backup now](#run-a-backup-now). The alert clears once a run succeeds.
+4. If the last run succeeded less than 36 hours ago, the alert has lost the metric. Check that
+   `host_state_backup.prom` is in `/var/lib/node-exporter/textfile` on the host, and that Prometheus
+   scrapes node-exporter, under its Targets page. A new run doesn't mend a broken scrape.
+5. [Run a backup now](#run-a-backup-now). The alert clears once a run succeeds.
 
 ## List snapshots
 
