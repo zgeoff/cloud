@@ -5,8 +5,13 @@
 # strict mode.
 #
 # It checks everything before it changes anything. It refuses when either pool is imported or can be
-# imported, when a drive is missing, when an NVMe drive already has a partition 3, or when the hard
-# drive holds any partition table or data. zpool create never runs with -f.
+# imported, when a drive is missing, when it can't read the system's partitions on an NVMe drive or
+# finds a partition 3 there, or when the hard drive shows a partition table, a filesystem or any
+# byte but zero in its first 1 MiB. zpool create never runs with -f.
+#
+# When it stops partway, run it no more: it refuses the half it made. Look at `sgdisk --print` of
+# each drive and `zpool list`, then make the missing partition or pool by hand, as the end of this
+# script does.
 
 refuse() {
   echo "create-pools: $1" >&2
@@ -21,6 +26,13 @@ require_blank() {
   if [ -n "$found" ] || { [ "$status" != 0 ] && [ "$status" != 2 ]; }; then
     refuse "$device already holds data: blkid exit $status ${found//$'\n'/ }"
   fi
+}
+
+# whether partition <number> is on <disk>. A table that sgdisk can't read refuses
+has_partition() {
+  local info
+  info=$(sgdisk --info="$2" "$1") || refuse "sgdisk cannot read the partition table of $1"
+  grep '^Partition GUID code:' <<< "$info" > /dev/null
 }
 
 # create-pools.nix sets both
@@ -40,12 +52,14 @@ for pool in fast bulk; do
 done
 for disk in "${fast_disks[@]}"; do
   [ -b "$disk" ] || refuse "$disk is not there"
-  if sgdisk --info=3 "$disk" | grep '^Partition GUID code:' > /dev/null; then
-    refuse "partition 3 already exists on $disk"
-  fi
+  has_partition "$disk" 2 || refuse "$disk has no system partition: install the system first"
+  ! has_partition "$disk" 3 || refuse "partition 3 already exists on $disk"
 done
 [ -b "$bulk_disk" ] || refuse "$bulk_disk is not there"
 require_blank "$bulk_disk"
+if ! cmp --silent --bytes=1048576 "$bulk_disk" /dev/zero; then
+  refuse "$bulk_disk holds data that blkid does not know, or cannot be read"
+fi
 
 parts=()
 labels=(fast-a fast-b)

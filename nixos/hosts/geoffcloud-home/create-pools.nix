@@ -2,6 +2,7 @@
 {
   lib,
   writeShellApplication,
+  diffutils,
   gptfdisk,
   gnugrep,
   parted,
@@ -14,6 +15,8 @@
 writeShellApplication {
   name = "create-pools";
   runtimeInputs = [
+    # cmp
+    diffutils
     gptfdisk
     gnugrep
     # partprobe

@@ -48,6 +48,10 @@ let
         flushRuleset = false;
       };
     };
+    testTakesNoRootLoginFromTheHostSwitchJob = {
+      expr = config.services.tailscale.extraUpFlags;
+      expected = [ "--advertise-tags=tag:imp" ];
+    };
     testAllowsSSHByKeyOnly = {
       expr = {
         inherit (config.services.openssh.settings)
@@ -72,7 +76,6 @@ let
       expected = ''
         chain forward {
           type filter hook forward priority filter - 10; policy accept;
-          iifname "podman*" udp sport 41641 ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } accept
           iifname "podman*" oifname "lan0" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } drop
         }
       '';
@@ -99,7 +102,10 @@ let
           imp.settings.IMP_TAILSCALE_HOSTNAME
           == geoffcloud.config.services.imp.settings.IMP_TAILSCALE_HOSTNAME;
         hasADomain = imp.settings ? IMP_DOMAIN;
-        hasABackup = lib.any (lib.hasInfix "RESTIC") (builtins.attrNames imp.settings);
+        backup = {
+          inherit (imp) backupPasswordFile environmentFile;
+          repository = imp.settings.IMP_BACKUP_REPOSITORY or null;
+        };
       };
       expected = {
         IMP_TAILSCALE_HOSTNAME = "imp-geoffcloud-home";
@@ -107,7 +113,11 @@ let
         sharesTheImage = true;
         sharesAName = false;
         hasADomain = false;
-        hasABackup = false;
+        backup = {
+          backupPasswordFile = null;
+          environmentFile = null;
+          repository = null;
+        };
       };
     };
     testRunsNoClusterAndNoPublicTunnel = {

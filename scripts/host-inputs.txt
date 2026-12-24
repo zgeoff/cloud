@@ -9,6 +9,8 @@
 # The flake and its modules. The checks only test the host, and no system holds them.
 nixos
 :(exclude)nixos/checks
+# the home server's own files, which its operator switches by hand
+:(exclude)nixos/hosts/geoffcloud-home
 # the shared constants that nixos/topology.nix and nixos/exposure.nix read
 packages/topology
 # the services whose packages the host builds from source

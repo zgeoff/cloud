@@ -2,16 +2,12 @@
 # public route, no cluster and none of geoffcloud's services, and it never holds the only copy of
 # anything. Its impd has its own name, so it shares no tailnet node, domain or backup repository with
 # geoffcloud's.
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 let
-  # the private ranges a home network can use
-  privateRanges = [
-    "10.0.0.0/8"
-    "172.16.0.0/12"
-    "192.168.0.0/16"
-  ];
   topology = import ../../topology.nix;
-  tailscaleDirectPort = topology.tailnet.directPort;
+  impdPort = toString topology.imp.apiPort;
+  # impd's API through the host's own tailnet address
+  impdTailnetPort = 7071;
 in
 {
   imports = [
@@ -22,6 +18,11 @@ in
   networking.hostName = "geoffcloud-home";
   networking.hostId = "c7d4190e";
 
+  # base.nix gives tag:cloud and Tailscale SSH, and the tailnet policy lets the job that switches
+  # geoffcloud log in to every tag:cloud host as root. tag:imp gets neither. OpenSSH answers on the
+  # tailnet and on the home network, by key only.
+  services.tailscale.extraUpFlags = lib.mkForce [ "--advertise-tags=${topology.tailnet.tags.imp}" ];
+
   users.users.root.openssh.authorizedKeys.keyFiles = [ ../../keys/zgeoff-agent.pub ];
 
   networking.firewall = {
@@ -31,7 +32,7 @@ in
     # tailnet can't
     interfaces.lan0 = {
       allowedTCPPorts = [ 22 ];
-      allowedUDPPorts = [ tailscaleDirectPort ];
+      allowedUDPPorts = [ topology.tailnet.directPort ];
     };
   };
 
@@ -44,17 +45,38 @@ in
   networking.dhcpcd.extraConfig = "nohook resolv.conf";
 
   # Imps never reach the home network: impd's open egress mode allows private addresses, and the
-  # router, the PC and everything else at home are on them. The exception is imp-host's own
-  # tailscaled, which connects straight to tailnet devices at home from this one port.
+  # router, the PC and everything else at home are on them. The rule covers imp-host's own tailscaled
+  # too, because an imp's traffic leaves the container from the same address as the daemon's.
   networking.nftables.tables.home-network = {
     family = "inet";
     content = ''
       chain forward {
         type filter hook forward priority filter - 10; policy accept;
-        iifname "podman*" udp sport ${toString tailscaleDirectPort} ip daddr { ${builtins.concatStringsSep ", " privateRanges} } accept
-        iifname "podman*" oifname "lan0" ip daddr { ${builtins.concatStringsSep ", " privateRanges} } drop
+        iifname "podman*" oifname "lan0" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } drop
       }
     '';
+  };
+
+  # impd's API on the host's tailnet address. imp-host's tailscaled sits behind the container's NAT,
+  # so a machine at home reaches it only through a distant Tailscale relay, while the host's own
+  # tailscaled connects straight over the home network. The firewall opens the port to the tailnet
+  # alone.
+  systemd.sockets.impd-tailnet = {
+    description = "impd's API for the tailnet";
+    wantedBy = [ "sockets.target" ];
+    listenStreams = [ "0.0.0.0:${toString impdTailnetPort}" ];
+  };
+  systemd.services.impd-tailnet = {
+    description = "impd's API for the tailnet";
+    serviceConfig = {
+      ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd 127.0.0.1:${impdPort}";
+      DynamicUser = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateDevices = true;
+      NoNewPrivileges = true;
+      CapabilityBoundingSet = "";
+    };
   };
 
   boot.zfs.extraPools = [ "bulk" ];
@@ -87,7 +109,7 @@ in
   # does (docs/runbooks/agent-image.md). The token is staged by hand.
   services.agent-image-build = {
     enable = true;
-    impdURL = "http://127.0.0.1:${toString topology.imp.apiPort}";
+    impdURL = "http://127.0.0.1:${impdPort}";
     impTokenFile = "/var/lib/agent-image-build-secrets/imp-token";
     # no collector runs here, so the outcome stays beside the build's own state
     textfileDir = "/var/lib/agent-image-build";

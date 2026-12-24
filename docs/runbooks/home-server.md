@@ -10,7 +10,9 @@ server up, so keep nothing on it that exists nowhere else.
 
 ## Update the server
 
-A switch that changes imp-host's unit restarts it, which stops every running imp.
+A switch that changes imp-host's unit restarts it, which stops every running imp. The commands reach
+the server at `geoffcloud-home` on the tailnet. When the tailnet is down, use the server's address
+on the home network in its place, in `nix copy` too. OpenSSH answers on both, with the same keys.
 
 1. From the repository root, open a shell in the Nix image that the repo pins.
 
@@ -33,7 +35,14 @@ A switch that changes imp-host's unit restarts it, which stops every running imp
    echo "$system"
    ```
 
-3. On the server, switch to the path that step 2 printed.
+3. On the server, check that both EFI partitions are mounted. **Stop if either is missing**: the
+   switch then writes the boot files to the system pool, where the server can't start from them.
+
+   ```bash
+   findmnt /boot && findmnt /boot-fallback
+   ```
+
+4. Switch to the path that step 2 printed.
 
    ```bash
    nix-env -p /nix/var/nix/profiles/system --set <system_path>
@@ -43,9 +52,6 @@ A switch that changes imp-host's unit restarts it, which stops every running imp
 
    Expect no failed unit. To go back, run `nix-env -p /nix/var/nix/profiles/system --rollback`, then
    `/nix/var/nix/profiles/system/bin/switch-to-configuration switch`.
-
-When the tailnet is down, reach the server at its address on the home network. OpenSSH answers there
-with the same keys.
 
 ## Give a machine access to its imps
 
@@ -60,14 +66,19 @@ with the same keys.
 2. On the machine, save the server in the CLI. Paste the token when the CLI asks for it.
 
    ```bash
-   impz login http://imp-geoffcloud-home:7070 --name geoffcloud-home
+   impz login http://geoffcloud-home:7071 --name geoffcloud-home
    ```
 
 3. Run `impz list --all`. Expect the imps of each host you saved.
 
 This impd holds its own copy of each secret. When you replace a Claude setup token on geoffcloud,
-replace `claude-setup-token` here too, with `impz secrets add claude-setup-token --replace` and the
-value on standard input.
+replace it here too:
+
+```bash
+op read op://fleet/claude-setup-token-<slot>/credential |
+  impz --host geoffcloud-home secrets add claude-setup-token \
+    --kind static --hosts api.anthropic.com --replace
+```
 
 ## Reinstall the system
 
@@ -77,36 +88,57 @@ A reinstall formats `rpool` and keeps `fast` and `bulk`.
    numbers against [the disk layout](../../nixos/hosts/geoffcloud-home/disko.nix).
 2. In the shell of [Update the server](#update-the-server), build the `toplevel`, `formatScript` and
    `mountScript` attributes of `config.system.build`, and copy all three to the installer.
-3. Destroy `rpool` alone. **Never run disko's `destroy` mode**, because it wipes both drives, `fast`
+3. Check that both NVMe drives still show a partition table, with partition 3 on each. **Stop if
+   either shows none**: the format script then treats that drive as empty and wipes the table, with
+   `fast` on it. Skip this step on new drives.
+
+   ```bash
+   for id in Samsung_SSD_980_PRO_1TB_S5GXNF0R407326D KINGSTON_SNV3S1000G_50026B7384732D6D; do
+     blkid -p "/dev/disk/by-id/nvme-$id"
+     sgdisk --info=3 "/dev/disk/by-id/nvme-$id"
+   done
+   ```
+
+   Expect `PTTYPE="gpt"` and a partition name, `fast-a` or `fast-b`, for each drive.
+
+4. Destroy `rpool` alone. **Never run disko's `destroy` mode**, because it wipes both drives, `fast`
    included.
 
    ```bash
    zpool import -N -f rpool && zpool destroy rpool
    ```
 
-4. Run the format script, then the mount script. The format script keeps each partition that exists.
-5. Install the system, and make a host key.
+5. Run the format script, then the mount script. The format script keeps each partition that exists.
+6. Install the system, and make a host key.
 
    ```bash
    nixos-install --system <system_path> --root /mnt --no-root-passwd --no-channel-copy
    ssh-keygen -A -f /mnt
    ```
 
-6. Remove the old `geoffcloud-home` and `imp-geoffcloud-home` devices in the Tailscale admin
-   console. Make two single-use, pre-approved, non-ephemeral auth keys there. Put the key for
-   `tag:cloud` in `/mnt/var/lib/tailscale/authkey`, and the key for `tag:imp` in
+7. Remove the old `geoffcloud-home` and `imp-geoffcloud-home` devices in the Tailscale admin
+   console. Make two single-use, pre-approved, non-ephemeral auth keys for `tag:imp` there. Put one
+   in `/mnt/var/lib/tailscale/authkey` and the other in
    `/mnt/var/lib/imp-host/secrets/tailscale-authkey`, each with mode `0600`.
-7. Run `umount -R /mnt && zpool export rpool`, then restart the server.
-8. When the drives hold no `fast` and no `bulk`, run `create-pools` once. It refuses a drive that
-   holds data.
-9. Make the token that builds the agent image, then start the build.
+8. Run `umount -R /mnt && zpool export rpool`, then restart the server.
+9. When the drives hold no `fast` and no `bulk`, make both, then start imp-host, which can't start
+   without `fast`. `create-pools` refuses a drive that holds data.
 
    ```bash
-   umask 077
-   mkdir -p /var/lib/agent-image-build-secrets
-   podman exec imp-host impz tokens create agent-image-build --scope manage --human \
-     > /var/lib/agent-image-build-secrets/imp-token
-   systemctl start agent-image-build
+   create-pools
+   systemctl start imp-zfs-dataset imp-host
    ```
 
-   Expect the `agent` alias in `podman exec imp-host impz images list` after the build passes.
+10. Make the token that builds the agent image, then start the build. A token of that name outlives
+    the reinstall in impd's database on `fast`, so remove it first.
+
+    ```bash
+    umask 077
+    mkdir -p /var/lib/agent-image-build-secrets
+    podman exec imp-host impz tokens remove agent-image-build || true
+    podman exec imp-host impz tokens create agent-image-build --scope manage --human \
+      > /var/lib/agent-image-build-secrets/imp-token
+    systemctl start agent-image-build
+    ```
+
+    Expect the `agent` alias in `podman exec imp-host impz images list` after the build passes.

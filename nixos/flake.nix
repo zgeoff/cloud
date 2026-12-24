@@ -151,6 +151,9 @@
         geoffcloudHome = self.nixosConfigurations.geoffcloud-home;
         geoffcloud = self.nixosConfigurations.geoffcloud;
       };
+      checks.x86_64-linux.geoffcloud-home-pools-vm = import ./checks/geoffcloud-home-pools-vm.nix {
+        inherit nixpkgs;
+      };
       checks.x86_64-linux.exposure = import ./checks/exposure.nix {
         inherit nixpkgs imp;
         geoffcloud = self.nixosConfigurations.geoffcloud;
