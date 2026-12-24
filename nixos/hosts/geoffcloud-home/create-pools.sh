@@ -38,6 +38,7 @@ has_partition() {
 # create-pools.nix sets both
 # shellcheck disable=SC2153
 read -r -a fast_disks <<< "$FAST_DISKS"
+# shellcheck disable=SC2153
 bulk_disk="$BULK_DISK"
 
 # zpool import with no pool name only lists what it finds
