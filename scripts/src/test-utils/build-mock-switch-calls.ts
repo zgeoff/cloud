@@ -78,7 +78,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
       '-v',
       'geoffcloud-nix-store:/nix',
       '-v',
-      `${options.home}/.ssh/known_hosts:/root/.ssh/known_hosts:ro`,
+      `${options.home}/.ssh/known_hosts:/etc/ssh/ssh_known_hosts:ro`,
       '-e',
       'NIX_SSHOPTS=-o BatchMode=yes',
       options.nixImage,
