@@ -260,6 +260,32 @@ test('it runs a preview again after the 1password cli crashes on concurrent map 
   ]);
 });
 
+test.each([['concurrent map iteration and map write'], ['concurrent map clone and map write']])(
+  'it runs a preview again after the 1password cli crashes on %s in its masking',
+  async (crash) => {
+    const ctx = await setupTest();
+
+    ctx.answers.push(
+      {
+        exitCode: 2,
+        stderr: `fatal error: ${crash}\n\ngoroutine 4284 [running]:\ngo.1password.io/op/op-cli/command/subprocess/masking.(*stream).flush(0x1bcd2d4d1730, 0x1bcd2d386748?)\n`,
+      },
+      { stdout: 'Resources:\n    80 unchanged\n' },
+    );
+
+    const result = await ctx.run(['bun', 'run', '--silent', 'preview', '--', '--refresh']);
+
+    expect(result).toStrictEqual({
+      exitCode: 0,
+      stdout: `fatal error: ${crash}\n\ngoroutine 4284 [running]:\ngo.1password.io/op/op-cli/command/subprocess/masking.(*stream).flush(0x1bcd2d4d1730, 0x1bcd2d386748?)\nResources:\n    80 unchanged\n`,
+      stderr:
+        'retry-transient-pulumi: try 1 of 3 failed (exit 2) on an error a later try can pass; trying again in 60s\n',
+    });
+
+    expect(ctx.calls).toHaveLength(2);
+  },
+);
+
 test('it runs a preview again after a masking crash that follows a partial line', async () => {
   const ctx = await setupTest();
 
