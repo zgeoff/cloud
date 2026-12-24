@@ -2,8 +2,9 @@
 # repository in place of R2. Three databases belong to three users and start in the states a
 # service leaves them: one with a writer that inserts while the backup runs, one closed, with no
 # -wal or -shm file, and one whose writer was killed, so both files are left. A stand-in sqlite3
-# runs the real one and, while the backup holds a database open, records the owner and mode of its
-# files and waits for the live writer to insert again. The subtests are one journey and run in
+# runs the real one and, while the backup holds a database open in its read transaction, records the
+# owner and mode of its files. On the live database it then holds the copy until the test has seen
+# the writer insert again. The subtests are one journey and run in
 # order: no secrets yet, a backup, a restore, and a run that finds a database gone.
 # It needs KVM: run `bun run test:nixos host-state-backup-vm`.
 { nixpkgs }:
@@ -15,27 +16,28 @@ let
   killed = "/var/lib/volumes/pvc-1_apps_killed/killed.db";
   sqlite = "${pkgs.sqlite}/bin/sqlite3";
 
-  # what root's sqlite3 sees while it holds a database open for the copy
+  # what root's sqlite3 sees while it holds a database open for the copy. The test makes the fifo at
+  # release, and the live database's copy waits there until the test writes to it
+  held = "/var/lib/held";
+  release = "/var/lib/release";
   observe = pkgs.writeShellScript "observe" ''
     stat -c '%n %U:%G %a' "$1" "$1-wal" "$1-shm" >> /var/lib/observed
     stat -c '%n %U:%G %a' /run/restic-backups-host-state >> /var/lib/observed
-    if [ "$1" = ${live} ]; then
-      count() { ${sqlite} -cmd '.timeout 10000' "$1" 'SELECT count(*) FROM t'; }
-      first=$(count "$1")
-      for _ in $(seq 100); do
-        [ "$(count "$1")" -gt "$first" ] && break
-        sleep 0.1
-      done
-      echo "inserted during the copy: $(( $(count "$1") > first ))" >> /var/lib/observed
+    if [ "$1" = ${live} ] && [ -p ${release} ]; then
+      touch ${held}
+      read -r _ < ${release}
     fi
   '';
+  # runs the observer before the backup, inside the read transaction that the script opened
   observingSqlite = pkgs.writeShellScriptBin "sqlite3" ''
+    args=()
     for arg in "$@"; do
       case "$arg" in
-        .backup*) exec ${sqlite} "$@" ".shell ${observe} $2" ;;
+        .backup*) args+=(".shell ${observe} $2") ;;
       esac
+      args+=("$arg")
     done
-    exec ${sqlite} "$@"
+    exec ${sqlite} "''${args[@]}"
   '';
 
   # write.py <database> live|idle|killed
@@ -165,18 +167,26 @@ pkgs.testers.runNixOSTest {
         left = machine.succeed("ls /var/lib/volumes/pvc-1_apps_killed").split()
         assert left == ["killed.db", "killed.db-shm", "killed.db-wal"], f"the killed writer left {left}"
 
+        machine.succeed("mkfifo ${release}")
         rows_before = count("${live}")
         started = int(machine.succeed("date +%s"))
-        machine.succeed(f"systemctl start {unit}")
+        machine.succeed(f"systemctl start --no-block {unit}")
+        machine.wait_for_file("${held}", timeout=60)
+        rows_held = count("${live}")
+        machine.wait_until_succeeds(f"test \"$(${sqlite} -cmd '.timeout 10000' ${live} 'SELECT count(*) FROM t')\" -gt {rows_held}", timeout=60)
+        machine.succeed("echo > ${release}", timeout=60)
+        machine.wait_until_succeeds(f"test \"$(systemctl show -P ActiveState {unit})\" = inactive", timeout=120)
         ended = int(machine.succeed("date +%s"))
         rows_after = count("${live}")
+        machine.succeed("rm ${release}")
+        result = machine.succeed(f"systemctl show -P Result {unit}").strip()
+        assert result == "success", f"the run ended in {result}"
 
         observed = machine.succeed("cat /var/lib/observed").splitlines()
         expected = []
         for user, database in [("idle", "${idle}"), ("killed", "${killed}"), ("live", "${live}")]:
             expected += [f"{database}{suffix} {user}:{user} 640" for suffix in ["", "-wal", "-shm"]]
             expected.append("/run/restic-backups-host-state root:root 700")
-        expected.append("inserted during the copy: 1")
         assert observed == expected, f"the backup saw {observed}"
 
         stamp = int(machine.succeed(f"sed -n 's/^host_state_backup_last_success_timestamp_seconds //p' {metric}"))
@@ -200,7 +210,7 @@ pkgs.testers.runNixOSTest {
             check = machine.succeed(f"${sqlite} {restored}/{name}/{name}.db 'PRAGMA integrity_check'").strip()
             assert check == "ok", f"{name} is {check}"
         rows = count(f"{restored}/live/live.db")
-        assert rows_before <= rows < rows_after, f"{rows} rows restored, between {rows_before} and {rows_after}"
+        assert rows_before <= rows <= rows_held, f"{rows} rows restored, between {rows_before} and {rows_held}"
         assert count(f"{restored}/idle/idle.db") == 100
         assert count(f"{restored}/killed/killed.db") == 100
         assert machine.succeed(f"cat {restored}/settings/store.json") == '{"a":1}\n'
