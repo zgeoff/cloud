@@ -99,10 +99,12 @@ test.each([
     expect({ exitCode, output: child.output() }).toStrictEqual({
       exitCode: code,
       output:
-        `building agent-${short} from ${sha}; impz image build shows no progress off a terminal\n` +
+        `building agent-${short} from ${sha}; impz images build shows no progress off a terminal\n` +
+        `{"name":"agent-${short}"}\n` +
         `checking agent-${short} on a fresh imp, agent-check-${short}\n` +
-        `agent-check-${short}\n` +
-        `stopped by ${signal}; cleaning up\n`,
+        `{"name":"agent-check-${short}","image":"agent-${short}"}\n` +
+        `stopped by ${signal}; cleaning up\n` +
+        '{}\n',
     });
 
     const calls = await imp.readCalls();
@@ -110,10 +112,10 @@ test.each([
     const left = await readdir(ctx.temporary);
 
     expect(calls).toStrictEqual([
-      ['image', 'ls', '--json'],
-      ['ls', '--json'],
+      ['images', 'list'],
+      ['list'],
       [
-        'image',
+        'images',
         'build',
         expect.toSatisfy((path: string) =>
           new RegExp(`^${ctx.temporary}/agent-image-build-[^/]+/src/images/agent$`, 'u').test(path),
@@ -121,9 +123,9 @@ test.each([
         '--name',
         `agent-${short}`,
       ],
-      ['image', 'ls', '--json'],
+      ['images', 'list'],
       [
-        'new',
+        'create',
         `agent-check-${short}`,
         '--image',
         `agent-${short}`,
@@ -132,8 +134,8 @@ test.each([
         '--max-memory',
         '2048',
       ],
-      ['rm', `agent-check-${short}`],
-      ['image', 'rm', `agent-${short}`],
+      ['remove', `agent-check-${short}`],
+      ['images', 'remove', `agent-${short}`],
     ]);
 
     expect(state).toStrictEqual({ images: [], imps: [] });

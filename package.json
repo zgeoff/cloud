@@ -15,14 +15,14 @@
       "workers/*"
     ],
     "catalog": {
-      "@impz/client": "9.0.0-rc.5",
-      "@impz/testing": "9.0.0-rc.5",
+      "@impz/client": "9.0.0-rc.9",
+      "@impz/testing": "9.0.0-rc.9",
       "graphql": "17.1.0"
     }
   },
   "type": "module",
   "scripts": {
-    "audit": "bun audit --ignore=GHSA-q747-mqgr-4gh7",
+    "audit": "bun audit",
     "deadcode": "bash scripts/run-knip.sh",
     "files:branch": "bun scripts/read-branch-files.ts",
     "lint": "oxlint",
@@ -132,7 +132,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@faker-js/faker": "10.6.0",
-    "@heynixie/contract": "0.180.1",
+    "@heynixie/contract": "0.183.0",
     "@impz/client": "catalog:",
     "@impz/testing": "catalog:",
     "@mswjs/interceptors": "0.45.15",
@@ -144,12 +144,12 @@
     "@zgeoff/bun-test-extended": "0.2.5",
     "@zgeoff/chex": "0.10.19",
     "@zgeoff/cloud-topology": "workspace:*",
-    "@zgeoff/diet": "0.3.19",
+    "@zgeoff/diet": "0.3.21",
     "@zgeoff/format-codemod": "0.4.2",
-    "@zgeoff/oxlint-config": "0.16.21",
+    "@zgeoff/oxlint-config": "0.16.24",
     "@zgeoff/rig": "0.3.21",
-    "@zgeoff/std": "0.8.4",
-    "@zgeoff/testing": "0.5.13",
+    "@zgeoff/std": "0.8.5",
+    "@zgeoff/testing": "0.5.15",
     "graphql": "catalog:",
     "knip": "6.53.0",
     "lefthook": "2.3.2",

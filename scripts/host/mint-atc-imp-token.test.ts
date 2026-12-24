@@ -51,7 +51,7 @@ test('it mints atc-cloud straight into a root-only imp-token in one rename', asy
   });
 });
 
-test('it runs impz token new once with atc-cloud’s limits, and passes imp’s notice through', async () => {
+test('it runs impz tokens create once with atc-cloud’s limits, and passes imp’s notice through', async () => {
   const ctx = await setupTest();
 
   await createStubImpPodman(ctx.bin, {
@@ -74,13 +74,13 @@ test('it runs impz token new once with atc-cloud’s limits, and passes imp’s 
   );
 
   expect(calls).toBe(
-    '["podman","exec","imp-host","impz","token","new","atc-cloud","--scope","manage","--imps","harness-*","--grantable","glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt"]\n',
+    '["podman","exec","imp-host","impz","tokens","create","atc-cloud","--scope","manage","--imps","harness-*","--grantable","glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt","--human"]\n',
   );
 });
 
 test.each([
   ['the mint prints more than one line', 'imp_fixture_minted_token\nsecond line\n', 0],
-  ['impz token new fails', '', 1],
+  ['impz tokens create fails', '', 1],
 ])('it saves no token when %s', async (_label: string, stdout: string, exitCode: number) => {
   const ctx = await setupTest();
 

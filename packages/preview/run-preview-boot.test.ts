@@ -153,6 +153,7 @@ test('it creates the imp with the contract port and the grant, then builds and p
         'acme/greenhouse',
         'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
         '',
+        'https://pv-0a1b2c3d-17.imps.example.test',
         '/srv/preview',
       ],
       require: ['broker'],
@@ -233,6 +234,7 @@ test("it starts the stack with compose.yaml and compose.broker.yaml, with the br
         'acme/greenhouse',
         'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
         '',
+        'https://pv-0a1b2c3d-17.imps.example.test',
         '/srv/preview',
       ],
       require: ['broker'],
@@ -294,7 +296,7 @@ test('it grants the model secret beside the GitHub secret, so the stack reaches 
   await pendingWatch;
   await pendingJob;
 
-  const grants = await ctx.impd.client.grants.list({ name: 'pv-0a1b2c3d-17' });
+  const grants = await ctx.impd.client.grants.listNames({ name: 'pv-0a1b2c3d-17' });
 
   expect(grants).toStrictEqual(['gh', 'preview-model']);
 });
@@ -379,6 +381,7 @@ test('it grants the model secret for the preview own route only, and passes the 
         'acme/greenhouse',
         'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
         'pv-0a1b2c3d-17',
+        'https://pv-0a1b2c3d-17.imps.example.test',
         '/srv/preview',
       ],
     },
@@ -542,7 +545,7 @@ test('it swaps the counted model grant of an imp for the uncounted one once the 
   expect(ctx.store.findPreview({ repo: 'acme/greenhouse', number: 17 })?.phase).toBe('ready');
 });
 
-test("it writes the route into the stack's .env after the commit's own lines, so a compose run started by hand keeps it", async () => {
+test("it writes the route and the preview's https origin into the stack's .env after the commit's own lines, so a compose run started by hand keeps them", async () => {
   const ctx = await setupTest(startStubImpd());
 
   const origin = join(ctx.directory, 'origin');
@@ -633,20 +636,23 @@ test("it writes the route into the stack's .env after the commit's own lines, so
   const written = await Bun.file(join(checkout, 'preview', '.env')).text();
 
   expect(guest.exitCode).toBe(0);
-  expect(written).toBe('NIXIE_PREVIEW_BIND=0.0.0.0\nPREVIEW_MODEL_ROUTE=pv-0a1b2c3d-17\n');
+
+  expect(written).toBe(
+    'NIXIE_PREVIEW_BIND=0.0.0.0\nNIXIE_PREVIEW_ORIGIN=https://pv-0a1b2c3d-17.imps.example.test\nPREVIEW_MODEL_ROUTE=pv-0a1b2c3d-17\n',
+  );
 });
 
 // Docker's CLI with its Compose plugin reads a project's config with no daemon; a host without the
 // CLI skips this case, and CI's runners hold it
 test.skipIf(Bun.which('docker') === null)(
-  "it keeps the route in nixie's environment for a compose command run without the boot's variables",
+  "it keeps the route and the https origin in nixie's environment for a compose command run without the boot's variables",
   async () => {
     const ctx = await setupTest(startStubImpd());
 
     const origin = join(ctx.directory, 'origin');
     const gitConfig = join(ctx.directory, 'gitconfig');
     const checkout = join(ctx.directory, 'checkout');
-    const compose = `services:\n  nixie:\n    image: nixie-preview:local\n    environment:\n      NIXIE_PREVIEW_MODEL_ROUTE: \${PREVIEW_MODEL_ROUTE:-}\n`;
+    const compose = `services:\n  nixie:\n    image: nixie-preview:local\n    environment:\n      NIXIE_PREVIEW_MODEL_ROUTE: \${PREVIEW_MODEL_ROUTE:-}\n      NIXIE_ORIGIN: \${NIXIE_PREVIEW_ORIGIN:-http://localhost:8080}\n`;
 
     await Bun.write(join(origin, 'preview', 'compose.yaml'), compose);
 
@@ -749,7 +755,14 @@ test.skipIf(Bun.which('docker') === null)(
     expect(composeConfig.exitCode).toBe(0);
 
     expect(config).toMatchObject({
-      services: { nixie: { environment: { NIXIE_PREVIEW_MODEL_ROUTE: 'pv-0a1b2c3d-17' } } },
+      services: {
+        nixie: {
+          environment: {
+            NIXIE_PREVIEW_MODEL_ROUTE: 'pv-0a1b2c3d-17',
+            NIXIE_ORIGIN: 'https://pv-0a1b2c3d-17.imps.example.test',
+          },
+        },
+      },
     });
   },
 );
@@ -836,7 +849,7 @@ test("it leaves no route in the stack's .env once the previews run without count
   const written = await Bun.file(join(checkout, 'preview', '.env')).text();
 
   expect(guest.exitCode).toBe(0);
-  expect(written).toBe('');
+  expect(written).toBe('\nNIXIE_PREVIEW_ORIGIN=https://pv-0a1b2c3d-17.imps.example.test\n');
 });
 
 test('it requires the broker for the build when the model secret is the only grant', async () => {
@@ -1168,8 +1181,8 @@ test('it rebuilds an existing imp in place and takes the port of the new commit'
     'imps/list',
     'imps/setPolicy pv-0a1b2c3d-17',
     'imps/update pv-0a1b2c3d-17',
-    'grants/list pv-0a1b2c3d-17',
-    'grants/list pv-0a1b2c3d-17',
+    'grants/listNames pv-0a1b2c3d-17',
+    'grants/listNames pv-0a1b2c3d-17',
     'exec/ticket pv-0a1b2c3d-17',
     'system/features',
     'system/info',
@@ -1310,8 +1323,8 @@ test('it adds the grant to an existing imp that lacks it, even after an earlier 
     'imps/list',
     'imps/setPolicy pv-0a1b2c3d-17',
     'imps/update pv-0a1b2c3d-17',
-    'grants/list pv-0a1b2c3d-17',
-    'grants/list pv-0a1b2c3d-17',
+    'grants/listNames pv-0a1b2c3d-17',
+    'grants/listNames pv-0a1b2c3d-17',
     'grants/add pv-0a1b2c3d-17',
     'exec/ticket pv-0a1b2c3d-17',
     'system/features',

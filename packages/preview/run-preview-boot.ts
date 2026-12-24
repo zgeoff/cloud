@@ -117,11 +117,12 @@ const composeURL =
 
 const composeSHA256 = '40343e21ca777173e69cff5dbafeb37c6f81f3b0d57d9e597f036e95eb63e76a';
 
-// Compose reads the project's .env on every command, so the route goes in it: a one-off run by hand,
-// such as `docker compose run enrol`, would otherwise recreate the service it depends on without
-// the route. A compose.broker.yaml joins with the proxy and CA bundle impd sets on the exec.
+// Compose reads the project's .env on every command, so the route and the origin go in it: a one-off
+// run by hand, such as `docker compose run enrol`, would otherwise recreate the service it depends
+// on without them. A compose.broker.yaml joins with the proxy and CA bundle impd sets on the exec.
 const bootScript = `set -eu
 export PREVIEW_MODEL_ROUTE="$3"
+export NIXIE_PREVIEW_ORIGIN="$4"
 if ! docker compose version >/dev/null 2>&1; then
   plugins=/usr/local/lib/docker/cli-plugins
   mkdir -p "$plugins"
@@ -130,8 +131,8 @@ if ! docker compose version >/dev/null 2>&1; then
   chmod 0755 "$plugins/docker-compose.part"
   mv "$plugins/docker-compose.part" "$plugins/docker-compose"
 fi
-mkdir -p "$4"
-cd "$4"
+mkdir -p "$5"
+cd "$5"
 if [ ! -d .git ]; then
   git init -q
   git remote add origin "https://github.com/$1.git"
@@ -144,8 +145,9 @@ git checkout -q --force FETCH_HEAD
 cd preview
 {
   git show FETCH_HEAD:preview/.env 2>/dev/null || true
+  printf '\\nNIXIE_PREVIEW_ORIGIN=%s\\n' "$NIXIE_PREVIEW_ORIGIN"
   if [ -n "$PREVIEW_MODEL_ROUTE" ]; then
-    printf '\\nPREVIEW_MODEL_ROUTE=%s\\n' "$PREVIEW_MODEL_ROUTE"
+    printf 'PREVIEW_MODEL_ROUTE=%s\\n' "$PREVIEW_MODEL_ROUTE"
   fi
 } > .env.part
 mv .env.part .env
@@ -179,6 +181,9 @@ async function runBuild(
       preview.repo,
       preview.headSHA,
       deps.spendProxies === null ? '' : preview.imp,
+
+      // a passkey belongs to the origin the browser opens, which is where the link redirects
+      `https://${preview.imp}.${deps.settings.impDomain}`,
       '/srv/preview',
     ],
     { requireBroker: collectGrantSecrets(deps).length > 0 },

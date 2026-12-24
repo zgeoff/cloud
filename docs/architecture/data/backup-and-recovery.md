@@ -25,7 +25,7 @@ a running guest and marks the copy unsynced if it cannot freeze the guest's file
 skip a guest if you opt it out, the guest is busy or impd cannot copy it. Read the backup's manifest
 to see which of the host's guests it includes.
 
-`impz backup restore` creates stopped guests through the running daemon. Start with an empty guest
+`impz backups restore` creates stopped guests through the running daemon. Start with an empty guest
 inventory when you restore all guests, unless you request a merge. The daemon stops a merge on a
 duplicate guest name. If the backup includes the optional database copy, restoring all guests can
 import token records and secret metadata. Keep the secret values separately. Metadata and grants
@@ -38,12 +38,35 @@ impd runs, so the copy includes committed writes from the write-ahead log. By de
 write to an unmounted backup destination, where the copy would land on the system disk in the clear.
 The local database copy is stored on the same pool as the original.
 
-Before you run `restore-impd-db`, stop the imp-host service and container and unmount the guest
-dataset. The tool checks the copy, migration and target image before it changes the live database.
-Keep the pre-restore database, its write-ahead log and the saved secret values together, because
-impd can move aside secret files without a row in the rolled-back database. The tool checks the
-replacement before it starts the matched daemon. A failure after replacement can leave the restored
-database in place, with the old state in the saved copy.
+A switch that moves the imp pin takes this copy itself, and its
+[rollback](../deployment/host-switches.md#the-checks-and-the-rollback) puts it back when the newer
+impd migrated the database. Changes made after the copy are then gone from impd: an imp made since
+is no longer listed, though its disk stays, and a token revoked since works again.
+
+An imp that was asleep at the copy can have run since, so its saved memory no longer matches its
+disk. Any restore compares the copy with the replaced database, and impd boots each such imp from
+its disk, with the processes it had gone. impd would also finish operations that were open at the
+copy, such as a wake, so any restore marks them as failed.
+
+Before you run `restore-impd-db` by hand, stop the imp-host service and container and unmount the
+guest dataset. The tool checks the copy, migration and target image before it changes the live
+database. Keep the pre-restore database, its write-ahead log and the saved secret values together,
+because impd can move aside secret files without a row in the rolled-back database. The tool checks
+the replacement before it starts the matched daemon. A failure after replacement can leave the
+restored database in place, with the old state in the saved copy.
+
+## The atc daemon's database
+
+The atc daemon migrates its database when a newer version first starts, and an older version refuses
+to start on the result. So the daemon's unit saves the database before a version that differs from
+the last one starts, while nothing writes to it. The host keeps the newest three copies in
+`/var/lib/atc-daemon/database-copies` for undoing an upgrade. They are on the same disk as the
+original, so a lost disk takes them too.
+
+When a switch [rolls back](../deployment/host-switches.md#the-checks-and-the-rollback), it puts back
+the copy that the failed system saved, unless the newer version ran no migration. After a restore,
+atc lists no session that started after the copy, though the session's imp still runs. The replaced
+database stays beside the copies with those sessions in it.
 
 ## Nixie records and keys
 

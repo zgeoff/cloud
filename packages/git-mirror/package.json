@@ -6,14 +6,14 @@
   "dependencies": {
     "@atcx/contract": "9.3.0",
     "@orpc/server": "1.17.3",
-    "@zgeoff/std": "0.8.4",
+    "@zgeoff/std": "0.8.5",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@orpc/client": "1.17.3",
     "@types/bun": "1.5.0",
     "@zgeoff/bun-test-extended": "0.2.5",
-    "@zgeoff/testing": "0.5.13",
+    "@zgeoff/testing": "0.5.15",
     "graphql": "catalog:",
     "msw": "3.0.10"
   }

@@ -2,13 +2,16 @@ import { z } from 'zod';
 
 const portSchema = z.int().min(1).max(65_535);
 
-const vmSchema = z.strictObject({
-  id: z.uuid(),
+// the public addresses of geoffcloud, the OVH server
+const hostSchema = z.strictObject({
   publicIPv4: z.ipv4(),
   publicIPv6: z.ipv6(),
   publicIPv4PrefixLength: z.int().min(0).max(32),
   publicIPv6PrefixLength: z.int().min(0).max(128),
 });
+
+// the Onidel VM, which stays until its plan is cancelled
+const vmSchema = hostSchema.extend({ id: z.uuid() });
 
 // a Tailscale ACL tag, as the policy file and `tailscale up --advertise-tags` name it
 const tagSchema = z.string().regex(/^tag:[a-z][\da-z-]*$/u);
@@ -50,6 +53,7 @@ const k3sSchema = z.strictObject({
 
 // Each object is strict, so a misspelt or stale key fails the parse instead of reading as unset.
 export const topologySchema = z.strictObject({
+  host: hostSchema,
   vm: vmSchema,
   tailnet: tailnetSchema,
   k3s: k3sSchema,

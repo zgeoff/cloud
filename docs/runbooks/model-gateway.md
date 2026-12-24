@@ -78,12 +78,12 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
 
 1. Get the owner's approval to rebind the secret because rebinding drops existing grants. In an idle
    window, load the [Nixie helpers](./nixie.md#set-up-the-commands) and run
-   `host_imp token ls < /dev/null`. Record every name the `nixie` token can grant before changing
+   `host_imp tokens list < /dev/null`. Record every name the `nixie` token can grant before changing
    the binding.
 2. When you rebind the secret, existing sandboxes lose access to it. Repeat the
    [secret setup](./nixie.md#add-nixies-model-secrets-to-impd) with `--replace --rebind`. Expect the
    gateway upstream in the secret listing.
-3. Run `host_imp token set nixie --grantable '<recorded_names>' < /dev/null` with the full
+3. Run `host_imp tokens update nixie --grantable '<recorded_names>' < /dev/null` with the full
    comma-separated list. The command replaces the token's list of secrets it can grant. If the
    update fails, keep work paused and retry with the recorded list. Verify that the token can grant
    the rebound secret again. Nixie replaces the sandboxes whose grants impd revoked.
@@ -94,15 +94,17 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
    [Set up the control token](#set-up-the-control-token). The gateway cannot start if a plan key is
    missing. Use that same key in impd for the profile. For a disk restore, stage the existing keys
    before switching. Expect the host files and impd secrets to be ready before the route switch.
-2. Have the owner sign in before you deploy the client because the gateway rejects plan requests on
-   a route without a login. After the host switch, take the config path from
-   `systemctl show -P ExecStart model-gateway` on the host and run
-   `runuser -u model-gateway -- model-gateway chatgpt-login --config <config_file> --route <route_id>`.
+2. Have the owner sign in before you merge the route, because the gateway rejects plan requests on a
+   route without a login. The `Main` run deploys the client right after it switches the host. On the
+   host, copy the config named in `systemctl show -P ExecStart model-gateway` to a temporary file
+   that the `model-gateway` user can read. Put the complete new route in the copy, with its `login`
+   paths, because the command checks the whole file. Run
+   `runuser -u model-gateway -- model-gateway chatgpt-login --config <temporary_config_file> --route <route_id>`.
    Have the owner
    [approve the device code](https://github.com/zgeoff/nixie/blob/v0.121.0/docs/runbooks/chatgpt-plan-login.md#sign-the-route-in).
-   If the code expires, run the command again. Expect `"status": "active"` for the route at
-   `/chatgpt-logins` using the same request as [status](#check-gateway-status). Then deploy the
-   client.
+   If the code expires, run the command again. Expect `Signed in`, then delete the temporary file.
+3. After the switch, expect `"status": "active"` for the route at `/chatgpt-logins` using the same
+   request as [status](#check-gateway-status).
 
 ## Raise a daily spending limit
 

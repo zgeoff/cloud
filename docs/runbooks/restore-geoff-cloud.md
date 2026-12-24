@@ -6,6 +6,14 @@ backups and callers away from the stores you are recovering until you verify the
 [Backup and recovery](../architecture/data/backup-and-recovery.md) to see what each recovery point
 covers.
 
+> [!CAUTION]
+> The host is the OVH server. [Recover a lost disk](#4-recover-a-lost-disk) and
+> [Rehearse on a scratch VM](#rehearse-on-a-scratch-vm) are for the Onidel VM that ran geoff.cloud
+> before it. Never run their `nixos-anywhere` or `zpool create` commands on the OVH server, because
+> its two drives hold the system and `tank` together. To reinstall its system and keep `tank`,
+> follow [Install the OVH server](./ovh-server.md). Where another section names Onidel's console,
+> open the server's remote console (IPMI) in the OVH control panel.
+
 | What failed                             | Where to start                                             |
 | --------------------------------------- | ---------------------------------------------------------- |
 | A guest or its disk                     | [Restore a guest](#1-restore-imps-from-restic)             |
@@ -16,12 +24,12 @@ covers.
 
 ## 1. Restore imps from restic
 
-1. Run `podman exec imp-host impz backup ls` on the host. Check the manifest for the selected UTC
+1. Run `podman exec imp-host impz backups list` on the host. Check the manifest for the selected UTC
    time because a backup can omit guests or checkpoints. Expect to find the guest and the
    checkpoints you need.
 2. Use an unused name because the restore fails if the name is taken. Run
-   `podman exec imp-host impz backup restore <name> --at <backup_time_utc>`. If the name is taken,
-   add `--as <spare_name>`. Expect the guest to appear stopped in `impz ls`.
+   `podman exec imp-host impz backups restore <name> --at <backup_time_utc>`. If the name is taken,
+   add `--as <spare_name>`. Expect the guest to appear stopped in `impz list`.
 3. Isolate the copy or stop the original guest and its writers because the copy can resume the
    original guest's jobs against live services. Then run
    `podman exec imp-host impz start <restored_name>`. Use the spare name if you supplied one. Check
@@ -42,7 +50,7 @@ covers.
    matching imp-host to start and the command to report a saved `pre-restore-*` directory. If the
    command fails, follow
    [Continue an interrupted database restore](#continue-an-interrupted-database-restore).
-4. Compare `impz ls` with the recovery point. Keep unreferenced files until you reconcile the
+4. Compare `impz list` with the recovery point. Keep unreferenced files until you reconcile the
    inventory because disks and checkpoints can remain after their database rows are gone. With impd
    up, run `bash scripts/check-impd-artifacts.sh root@geoffcloud` on generations that report
    artifact health. If `pv-base` has missing files, re-add the reference from the `preview-image`
@@ -81,7 +89,16 @@ covers.
    migrations, including durable migrations if present, with the target imp release. Expect
    compatibility with both stores. If only impd is incompatible, use
    [the database rollback](#2-roll-impds-database-back) with a matching copy.
-2. Keep the Onidel console open because activation can restart services or cut off SSH. As root on
+2. An older atc can't start on a database that a newer one migrated. If the selected generation runs
+   an older atc, put back
+   [the copy from before the upgrade](../architecture/data/backup-and-recovery.md#the-atc-daemons-database).
+   atc then no longer lists the sessions that started after that copy. As root on the host, run
+   `grep '' /var/lib/atc-daemon/database-copies/*-before-*/last-version`. It prints the atc version
+   that ran before each copy, or nothing after the colon for a version from before the host kept
+   copies. Find the newest copy from the generation's atc version, and run
+   `atc-daemon-database roll-back <time>` with the time in its name. atc stays down until the switch
+   in the next step. Expect `put back`, or `so it stays` when no migration ran since.
+3. Keep the Onidel console open because activation can restart services or cut off SSH. As root on
    the host, select the checked generation and run the switch. Expect `/run/current-system` to
    resolve to the selected generation. If activation fails, check the running and boot generations
    at the console before retrying.
@@ -92,13 +109,17 @@ covers.
        /nix/var/nix/profiles/system-<generation>-link/bin/switch-to-configuration switch
    ```
 
-3. After the switch, check the service that prompted the rollback and run
+4. After the switch, check the service that prompted the rollback and run
    [the final checks](#after-any-restore). A service can start even when it cannot read its data.
    Confirm you can use the service and read its data.
 
 ## 4. Recover a lost disk
 
 ### Recover the system disk
+
+> [!CAUTION]
+> These steps are for the Onidel VM. On the OVH server, follow
+> [Install the OVH server](./ovh-server.md).
 
 1. The system disk and pool have separate recovery points. If `vdb` survives, keep the original ZFS
    key and identify the k3s and impd versions that last wrote the pool. Use the deployed host
@@ -138,7 +159,7 @@ covers.
 
    ```bash
    nix run github:nix-community/nixos-anywhere -- \
-     --flake '.?dir=nixos#geoffcloud' --phases disko,install \
+     --flake '.?dir=nixos#geoffcloud-onidel' --phases disko,install \
      --extra-files "<staging_directory>" root@<installer_address>
    ```
 
@@ -162,6 +183,12 @@ covers.
    [the final checks](#after-any-restore).
 
 ### Recover the data disk
+
+> [!CAUTION]
+> Step 1 is for the Onidel VM. Never run its `zpool create` on the OVH server. With two blank drives
+> there, [install the server](./ovh-server.md) and
+> [make the data pool](./ovh-server.md#make-the-data-pool) in its place. Then run only step 1's
+> `zfs create`, and go on with step 2.
 
 1. You will erase the disk you name when you create `tank`. After owner approval, have Onidel attach
    an empty replacement. Confirm `/dev/vdb` is that disk and `/dev/vda` is the boot disk. If the key
@@ -190,15 +217,15 @@ covers.
    `bash scripts/install-imp-dns-token.sh` once the secrets bind and environment file exist. Start
    imp-host with callers blocked.
    [Restore the imp node's tailnet address](./leak-response.md#keep-the-tailnet-addresses) and
-   restart imp-host. Expect the selected snapshot in `podman exec imp-host impz backup ls`.
+   restart imp-host. Expect the selected snapshot in `podman exec imp-host impz backups list`.
    [Install impd's tunnel token](./host-switches.md#install-impds-tunnel-token) before returning
    public MCP traffic.
 4. When you import the database, revoked tokens can work again. Read the selected snapshot's
    manifest and check its `database` field. If the snapshot has no database copy, add the guest
    secrets by name before restoring. On the empty destination run
-   `podman exec imp-host impz backup restore --all --at <backup_time_utc>`. Expect the included
+   `podman exec imp-host impz backups restore --all --at <backup_time_utc>`. Expect the included
    guests stopped. If the restore imported a database copy, reapply revocations before refilling
-   secrets. Use `impz secret add <name> ... --replace` with the original secret bindings. Record
+   secrets. Use `impz secrets add <name> ... --replace` with the original secret bindings. Record
    exclusions and reapply skipped grants with their original filters. If the restore fails partway
    through, list the imported credentials and guests before retrying. If the restore imported the
    access records successfully, restore missing guests by name from the same recovery point. If you
@@ -219,7 +246,7 @@ covers.
    [control token](./model-gateway.md#set-up-the-control-token) and
    [plan route key](./model-gateway.md#add-the-chatgpt-plan-route) from the existing vault items.
    [Restore drift credentials](./prod-apply.md#set-up-host-drift-credentials). Expect
-   `impz token whoami` to confirm each recovered impd login. Then rebuild the cluster.
+   `impz tokens whoami` to confirm each recovered impd login. Then rebuild the cluster.
 
 ## 5. Rebuild the cluster
 

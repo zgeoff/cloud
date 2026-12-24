@@ -11,7 +11,7 @@ backup and restore design.
 1. Turn off tracing in Bash and run these helpers from the cloud checkout. Pass credential values
    through stdin or the environment because SSH logs remote command lines. After deploy, expect
    `nixie_kube get namespace nixie` to find the namespace. Once impd is available, expect
-   `host_imp token ls < /dev/null` to list the broker tokens.
+   `host_imp tokens list < /dev/null` to list the broker tokens.
 
    ```bash
    nixie_kube() { ssh root@geoffcloud k3s kubectl -n nixie "$@"; }
@@ -31,17 +31,17 @@ backup and restore design.
    (
      set -o pipefail
      op read --no-newline 'op://<vault>/<item>/credential' |
-       host_imp secret add '<secret_name>' --kind static --hosts '<profile_host>' \
+       host_imp secrets add '<secret_name>' --kind static --hosts '<profile_host>' \
          --header authorization --scheme bearer --upstream '<gateway_model_url>'
    )
    ```
 
-   Run `host_imp secret ls < /dev/null` and expect to see the name, host and upstream. See
+   Run `host_imp secrets list < /dev/null` and expect to see the name, host and upstream. See
    [Model spend](../architecture/compute/model-spend.md).
 
 2. Keep existing secret names in `grantable` in `infra/impd/build-impd-token-specs.ts` because
    removing them can break running sandboxes. For an existing token, land and apply the grant
-   changes separately before deploying the profile. Check `host_imp token ls < /dev/null` for the
+   changes separately before deploying the profile. Check `host_imp tokens list < /dev/null` for the
    old and new names under `nixie`. If the grant update fails, keep the profile out of production
    and check the secret names and bindings before retrying. For a first deploy,
    [mint the token](#mint-nixies-impd-token) once all its secrets exist.

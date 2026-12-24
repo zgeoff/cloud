@@ -56,6 +56,23 @@ test('it records what arrives on stdin', async () => {
   expect(ssh.readCalls().map((call) => call.stdin)).toStrictEqual(['script\n']);
 });
 
+test("it answers the copy of impd's database for the commit it was given alone", async () => {
+  const ctx = setupTest();
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    answers: { copyDatabase: { commit: '0123456789abcdef', stdout: 'copied\n' } },
+  });
+
+  await writeFile(
+    ctx.script,
+    'ssh -o BatchMode=yes root@geoffcloud "copy-impd-db-host pre-0123456"\nssh -o BatchMode=yes root@geoffcloud "copy-impd-db-host pre-fedcba9" 2> /dev/null\n',
+  );
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({ exitCode: 97, stdout: 'copied\n', stderr: '' });
+});
+
 test('it refuses a command the test named no answer for', async () => {
   const ctx = setupTest();
 

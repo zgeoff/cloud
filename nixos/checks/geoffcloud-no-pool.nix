@@ -1,14 +1,15 @@
 # geoffcloud's own NixOS configuration booted in a VM that has no pool disk, as the host is after it
-# loses vdb (docs/runbooks/restore-geoff-cloud.md). The VM imports the host's modules as they are, and mounts
-# every entry of the host's fileSystems but the root disk's, so a mount or a unit that needs the
+# loses tank (docs/runbooks/restore-geoff-cloud.md). The VM imports the host's modules as they are, and mounts
+# every entry of the host's fileSystems but the system disks', so a mount or a unit that needs the
 # pool at boot fails the check. The runbook's starting state is the contract: the host boots and
 # answers SSH, with k3s, imp-host, the atc daemon and the preview service stopped, and nothing
 # written into the empty mount points on the root disk.
 #
-# The VM differs from the host in three ways that are not about the pool. It reaches no network, so
+# The VM differs from the host in four ways that are not about the pool. It has no drive that reports
+# its health, so smartd, which then exits with an error, is off. It reaches no network, so
 # imp-host-image fails its pull and host-build-lag fails its query of GitHub; the check allows
 # those two failures by name. tailscaled-autoconnect is off: the VM's tailscaled has no node state,
-# so tailscale up would wait out its start timeout, where the host's node state on vda logs it in.
+# so tailscale up would wait out its start timeout, where the host's node state on its root disk logs it in.
 # Its pool of 2 MiB hugetlb pages holds 64 pages, because the host's would take more than the VM's
 # memory; the check compares the host's own pool size, which the host sets apart from impd's RAM
 # budget, with its literal.
@@ -24,10 +25,12 @@
 let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
   lib = pkgs.lib;
-  # every mount but the root disk's, which the VM's own root disk stands in for
+  # every mount but the system disks', which the VM's own root disk stands in for
   poolMounts = removeAttrs geoffcloud.config.fileSystems [
     "/"
+    "/nix"
     "/boot"
+    "/boot-fallback"
   ];
   stoppedServices = [
     "k3s"
@@ -62,6 +65,7 @@ pkgs.testers.runNixOSTest {
     virtualisation.memorySize = 2048;
     virtualisation.cores = 2;
     systemd.services.tailscaled-autoconnect.enable = false;
+    services.smartd.enable = lib.mkForce false;
     boot.kernel.sysctl."vm.nr_hugepages" = lib.mkForce vmPoolPages;
   };
 

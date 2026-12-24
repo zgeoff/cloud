@@ -71,7 +71,7 @@ async function runBuildAndCheck(options: Readonly<CreateAgentImageOptions>, run:
     if (passed) {
       // impd's image eviction removes an unpinned image that no imp has used for an hour, and a
       // daemon's target boots this one by name
-      await runOrExit(options, buildImpArgv(['image', 'pin', run.image]));
+      await runOrExit(options, buildImpArgv(['images', 'pin', run.image]));
 
       // a passing check makes the image a passing one, whatever a switch recorded before
       await forgetSwitchOnly(options, run.image);
@@ -107,7 +107,7 @@ async function runBuildAndCheck(options: Readonly<CreateAgentImageOptions>, run:
 }
 
 async function removeImage(io: Readonly<ScriptIO>, image: string) {
-  await runOrExit(io, buildImpArgv(['image', 'rm', image]));
+  await runOrExit(io, buildImpArgv(['images', 'remove', image]));
 }
 
 async function forgetSwitchOnly(options: Readonly<CreateAgentImageOptions>, image: string) {

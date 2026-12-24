@@ -71,7 +71,8 @@ test('it builds from the commit’s archive of the image, the scripts and the Bu
   expect(hasReadme).toBe(false);
 
   expect(printErr.mock.calls).toStrictEqual([
-    [`building agent-abc1234 from ${sha}; impz image build shows no progress off a terminal\n`],
+    [`building agent-abc1234 from ${sha}; impz images build shows no progress off a terminal\n`],
+    ['{"name":"agent-abc1234"}\n'],
   ]);
 });
 
@@ -107,7 +108,7 @@ test('it throws exit code 75, which the host’s timer retries, when the build o
   await expect(build).rejects.toStrictEqual(
     new ExitError(
       75,
-      'impz image build did not finish within 45m; impd may still finish agent-abc1234, so read impz image ls before a retry',
+      'impz images build did not finish within 45m; impd may still finish agent-abc1234, so read impz images list before a retry',
     ),
   );
 });

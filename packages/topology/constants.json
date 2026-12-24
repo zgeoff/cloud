@@ -1,4 +1,10 @@
 {
+  "host": {
+    "publicIPv4": "51.161.199.147",
+    "publicIPv6": "2402:1f00:8201:293::1",
+    "publicIPv4PrefixLength": 24,
+    "publicIPv6PrefixLength": 64
+  },
   "vm": {
     "id": "0f289413-258f-4115-ac81-252000998fe0",
     "publicIPv4": "104.250.100.18",

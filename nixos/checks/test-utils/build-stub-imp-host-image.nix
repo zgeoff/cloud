@@ -1,5 +1,5 @@
 # A stand-in imp-host image for the impd-restore rehearsal: busybox, whose command only sleeps,
-# with an `impz info` that prints only its version line, and a /tmp, where copy-impd-db-host makes
+# with an `impz info` that prints only the version, and a /tmp, where copy-impd-db-host makes
 # its work directory. Given a tag, it returns { archive, layout, ref, digestRef }: the image as a
 # docker save archive, which imp's module loads through services.imp.imageArchive in place of a
 # pull, the image as an OCI layout, the reference geoffcloud would pin it by,
@@ -10,9 +10,11 @@
 # derivation.
 #
 # What it assumes of the real image, which nixos/checks/test-utils-check.nix pins to the
-# flake's imp input: imp's module runs imp-host from the image's own command; and `impz info`
-# prints each line as its label padded to 12 characters, then the value, with the version first.
-# The real one prints more lines; copy-impd-db-host reads only the version.
+# flake's imp input: imp's module runs imp-host from the image's own command; and `impz info --json`
+# prints JSON with the version in its version field, where `impz info` prints text, with the version
+# first. The real one prints more; copy-impd-db-host reads only the version. Once a file /json-only
+# exists in the container, impz answers as from its new command layout on: `impz info` prints JSON,
+# and --json is an unknown flag, which exits 2 with its error as JSON.
 { pkgs }:
 tag:
 let
@@ -22,6 +24,8 @@ let
     executable = true;
     text = ''
       #!/bin/sh
+      if [ "$*" = "info --json" ] && [ -e /json-only ]; then echo '{"error":{"kind":"usage","message":"unknown flag --json for info (see --help)"}}' >&2; exit 2; fi
+      if [ "$*" = "info --json" ] || { [ "$*" = info ] && [ -e /json-only ]; }; then echo '{"version":"${tag}"}'; exit 0; fi
       if [ "$*" != info ]; then echo "unexpected: impz $*" >&2; exit 97; fi
       echo 'version     ${tag}'
     '';

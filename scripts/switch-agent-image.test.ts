@@ -80,9 +80,9 @@ test('it backs up the config, then points the cloud target at the image and keep
   expect(backupInfo.mode & 0o777).toBe(0o600);
 
   expect(stub.calls.map((call) => call.argv)).toStrictEqual([
-    ['impz', 'image', 'ls', '--json'],
-    ['impz', 'image', 'pin', 'agent-abc1234'],
-    ['impz', 'image', 'pin', 'agent-abc1234'],
+    ['impz', 'images', 'list'],
+    ['impz', 'images', 'pin', 'agent-abc1234'],
+    ['impz', 'images', 'pin', 'agent-abc1234'],
   ]);
 
   expect(imp.images.find((image) => image.name === 'agent-abc1234')?.isPinned).toBe(true);
@@ -160,7 +160,13 @@ test('it leaves the config alone when impd refuses the pin', async () => {
   const imp = buildStubImp({ images: [{ name: 'agent-abc1234', digest: 'imp-build-2' }] });
 
   const stub = buildStubRunner(
-    (call) => (call.argv[2] === 'pin' ? { exitCode: 1, stderr: 'impz: pin refused\n' } : undefined),
+    (call) =>
+      call.argv[2] === 'pin'
+        ? {
+            exitCode: 1,
+            stderr: '{"error":{"kind":"refused","code":"CONFLICT","message":"pin refused"}}\n',
+          }
+        : undefined,
     imp.handler,
   );
 
@@ -286,7 +292,12 @@ test('it stops with imp’s own exit code when the imp host cannot list its imag
 
   await writeFile(join(ctx.configDir, 'config.json'), '{"targets":{"cloud":{}}}\n');
 
-  const stub = buildStubRunner(() => ({ exitCode: 4, stderr: 'imp: UNAUTHORIZED\n' }));
+  const stub = buildStubRunner(() => ({
+    exitCode: 1,
+    stderr:
+      '{"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN"}}\n',
+  }));
+
   const printErr = mock<(text: string) => void>();
 
   const exitCode = await switchAgentImage({
@@ -301,8 +312,14 @@ test('it stops with imp’s own exit code when the imp host cannot list its imag
 
   const files = await readdir(ctx.configDir);
 
-  expect(exitCode).toBe(4);
-  expect(printErr.mock.calls).toStrictEqual([['imp: UNAUTHORIZED\n']]);
+  expect(exitCode).toBe(1);
+
+  expect(printErr.mock.calls).toStrictEqual([
+    [
+      '{"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN"}}\n',
+    ],
+  ]);
+
   expect(files).toStrictEqual(['config.json']);
 });
 
@@ -408,7 +425,10 @@ test('it restores the config when impd accepts the first pin and refuses the sec
     }
 
     if (call.argv[2] === 'pin' && pins === 2) {
-      return { exitCode: 1, stderr: 'impz: pin refused\n' };
+      return {
+        exitCode: 1,
+        stderr: '{"error":{"kind":"refused","code":"CONFLICT","message":"pin refused"}}\n',
+      };
     }
 
     return imp.handler(call);

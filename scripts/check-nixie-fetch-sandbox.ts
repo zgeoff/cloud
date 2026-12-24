@@ -174,13 +174,13 @@ async function createSandbox(
   // nixie runs each fetch sandbox at 192 MiB; impd's 2 GiB default does not fit beside the pool it
   // keeps for nixie's own imps.
   const created = await options.runRemote(
-    `${impCommand} new ${options.sandboxName} --image ${image} --policy public --memory ${fetchSandboxMemoryMiB}`,
+    `${impCommand} create ${options.sandboxName} --image ${image} --policy public --memory ${fetchSandboxMemoryMiB}`,
   );
 
   if (created.exitCode !== 0) {
     // a failed create can still leave the imp
     options.printErr(
-      `check-nixie-fetch-sandbox: cannot create sandbox ${options.sandboxName}: ${created.stderr.trim()}; look for it with ${formatImpCommand(['ls'])}\n`,
+      `check-nixie-fetch-sandbox: cannot create sandbox ${options.sandboxName}: ${created.stderr.trim()}; look for it with ${formatImpCommand(['list'])}\n`,
     );
 
     return false;
@@ -253,11 +253,11 @@ function printReached(
 }
 
 async function removeSandbox(options: Readonly<CheckFetchSandboxOptions>): Promise<boolean> {
-  const removed = await options.runRemote(`${impCommand} rm ${options.sandboxName}`);
+  const removed = await options.runRemote(`${impCommand} remove ${options.sandboxName}`);
 
   if (removed.exitCode !== 0) {
     options.printErr(
-      `check-nixie-fetch-sandbox: cannot remove sandbox ${options.sandboxName}: ${removed.stderr.trim()}; remove it with ${formatImpCommand(['rm'])}\n`,
+      `check-nixie-fetch-sandbox: cannot remove sandbox ${options.sandboxName}: ${removed.stderr.trim()}; remove it with ${formatImpCommand(['remove'])}\n`,
     );
 
     return false;

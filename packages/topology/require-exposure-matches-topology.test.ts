@@ -60,6 +60,12 @@ test('it accepts registry ports that equal their constants', () => {
         ],
       },
       {
+        host: {
+          publicIPv4: '51.161.199.147',
+          publicIPv6: '2402:1f00:8201:293::1',
+          publicIPv4PrefixLength: 24,
+          publicIPv6PrefixLength: 64,
+        },
         vm: {
           id: '0f289413-258f-4115-ac81-252000998fe0',
           publicIPv4: '104.250.100.18',
@@ -175,6 +181,12 @@ test('it names a git-mirror entry whose address differs from its constant', () =
         ],
       },
       {
+        host: {
+          publicIPv4: '51.161.199.147',
+          publicIPv6: '2402:1f00:8201:293::1',
+          publicIPv4PrefixLength: 24,
+          publicIPv6PrefixLength: 64,
+        },
         vm: {
           id: '0f289413-258f-4115-ac81-252000998fe0',
           publicIPv4: '104.250.100.18',
@@ -269,6 +281,12 @@ test('it names every registry port that differs from its constant, and a missing
         ],
       },
       {
+        host: {
+          publicIPv4: '51.161.199.147',
+          publicIPv6: '2402:1f00:8201:293::1',
+          publicIPv4PrefixLength: 24,
+          publicIPv6PrefixLength: 64,
+        },
         vm: {
           id: '0f289413-258f-4115-ac81-252000998fe0',
           publicIPv4: '104.250.100.18',

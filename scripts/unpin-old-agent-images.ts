@@ -27,7 +27,7 @@ export async function unpinOldAgentImages(
   try {
     await pullDeployedHostTag(io, retention.targetFiles.nix.clone);
 
-    const images = await loadImpJSON(io, ['image', 'ls']);
+    const images = await loadImpJSON(io, ['images', 'list']);
     const targets = await readTargets(io, retention);
 
     stale = pickAgentImagesToUnpin({
@@ -55,7 +55,7 @@ export async function unpinOldAgentImages(
     throw new ExitError(
       1,
       `a target boots ${stranded.join(', ')} but impd refused to pin it again, so impd may evict ` +
-        'it: pin it with impz image pin <image>',
+        'it: pin it with impz images pin <image>',
     );
   }
 }
@@ -107,7 +107,7 @@ async function unpinImage(
       return 'done';
     }
 
-    const result = await io.run(buildImpArgv(['image', 'unpin', image]));
+    const result = await io.run(buildImpArgv(['images', 'unpin', image]));
 
     if (result.exitCode !== 0 || result.timedOut) {
       io.printErr(`could not unpin ${image}: ${result.stderr.toString().trim()}\n`);
@@ -138,7 +138,7 @@ async function readTargetBoots(
   const targets = await readTargets(io, retention);
 
   // an alias moves, so the image list is read again to resolve it
-  const images = await loadImpJSON(io, ['image', 'ls']);
+  const images = await loadImpJSON(io, ['images', 'list']);
 
   return resolveTargetImages(images, targets.images).includes(image);
 }
@@ -164,7 +164,7 @@ async function repairPin(io: Readonly<ScriptIO>, image: string): Promise<UnpinOu
 
   io.printErr(
     `could not pin ${image} again although a target boots it now, so impd may evict it: ` +
-      `pin it with impz image pin ${image}: ${lastError}\n`,
+      `pin it with impz images pin ${image}: ${lastError}\n`,
   );
 
   return 'stranded';
@@ -175,7 +175,7 @@ async function tryPin(
   image: string,
 ): Promise<{ readonly pinned: boolean; readonly error: string }> {
   try {
-    const repin = await io.run(buildImpArgv(['image', 'pin', image]));
+    const repin = await io.run(buildImpArgv(['images', 'pin', image]));
 
     return {
       pinned: repin.exitCode === 0 && !repin.timedOut,

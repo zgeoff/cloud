@@ -79,7 +79,10 @@ if [ -z "$green_imp" ]; then
 fi
 # root's home in imp-host, where impz finds impd's token: Podman reads a default HOME through this
 # unit's mounts, which a mount namespace from before imp-host's container started leaves empty
-running_imp=$("$PODMAN" exec -e HOME=/root imp-host impz info | sed -n 's/^version  *//p') || running_imp=""
+impz_info=("$PODMAN" exec -e HOME=/root imp-host impz info)
+# impz before its new command layout prints JSON only with --json, and a later impz refuses the flag
+# and always prints JSON. The second call prints the error of a call that fails both ways.
+running_imp=$({ "${impz_info[@]}" --json 2> /dev/null || "${impz_info[@]}"; } | jq -er .version) || running_imp=""
 if [ -n "$running_imp" ] && [ "$running_imp" = "$green_imp" ]; then
   imp_lags=0
 else

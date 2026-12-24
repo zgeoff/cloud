@@ -44,7 +44,7 @@ export function switchAgentImage(options: Readonly<SwitchAgentImageOptions>): Pr
 
     // impd never evicts a pinned image, and the daemon boots this one by name. A config that
     // already names the image gets the pin too, since a refused or lost pin leaves it evictable.
-    await runOrExit(options, buildImpArgv(['image', 'pin', image]));
+    await runOrExit(options, buildImpArgv(['images', 'pin', image]));
 
     if (target.image === image && target.guestATC === guestATC) {
       options.printOut(`the cloud target already runs ${image}\n`);
@@ -57,7 +57,7 @@ export function switchAgentImage(options: Readonly<SwitchAgentImageOptions>): Pr
     // an agent image build that read the targets before this write may unpin the image after the
     // first pin, so the pin repeats once the config names the image
     try {
-      await runOrExit(options, buildImpArgv(['image', 'pin', image]));
+      await runOrExit(options, buildImpArgv(['images', 'pin', image]));
     } catch (error) {
       // a refused pin leaves the image evictable, so the target keeps the image it ran
       await copyFile(backup, config);
@@ -88,7 +88,7 @@ function parseArgs(args: readonly string[], home: string, cwd: string): readonly
 }
 
 async function requireImpImage(io: Readonly<ScriptIO>, image: string): Promise<unknown> {
-  const images = await loadImpJSON(io, ['image', 'ls']);
+  const images = await loadImpJSON(io, ['images', 'list']);
 
   const record = findRecord(images, 'name', image);
 

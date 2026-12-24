@@ -14,7 +14,7 @@ export async function runAgentImageAliasMove(
   io: Readonly<ScriptIO>,
   image: string,
 ): Promise<'moved' | 'skipped'> {
-  const info = await runImp(io, ['info', '--json']);
+  const info = await runImp(io, ['info']);
 
   const infoVerdict = pickAliasVerdictForInfo(info);
 
@@ -22,7 +22,7 @@ export async function runAgentImageAliasMove(
     return reportMove(io, image, infoVerdict);
   }
 
-  const move = await runImp(io, ['image', 'alias', agentImageAlias, image]);
+  const move = await runImp(io, ['images', 'alias', agentImageAlias, image]);
 
   return reportMove(io, image, pickAliasVerdictForMove(move));
 }

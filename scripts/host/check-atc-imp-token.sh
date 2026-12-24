@@ -5,7 +5,7 @@
 #
 #   ssh root@geoffcloud bash -s -- <dir> <impd port> podman exec -e IMP_TOKEN -e IMP_URL imp-host <imp's CLI>
 #
-# It asks impd who <dir>/imp-token is, through the CLI's `token whoami --json` on loopback. The
+# It asks impd who <dir>/imp-token is, through the CLI's `tokens whoami` on loopback. The
 # token goes from the file into podman's environment, which `podman exec -e IMP_TOKEN` copies into
 # the CLI's, so it never enters an argv or returns to the caller: only the CLI's answer returns.
 # With IMP_URL set, the CLI uses IMP_TOKEN and no saved host or token file of its own.
@@ -14,7 +14,7 @@
 # token. So a file whose token is empty or holds a byte that is not printable, non-space ASCII (a
 # second line, a CR, a space, a NUL) exits 121: bad. A path that is not a readable regular file,
 # or that cannot be read, exits 120: unchecked, not bad. A token impd refuses exits 122: bad. Any
-# other failure exits with the CLI's code, 1 for a refused connection, and stays unchecked. 120 to
+# other failure exits with the CLI's code, 3 when impd is unreachable, and stays unchecked. 120 to
 # 122 sit above the CLI's codes and below ssh's.
 set -euo pipefail
 export LC_ALL=C
@@ -38,10 +38,11 @@ check_imp_token() {
   errors="$(mktemp)"
   trap 'rm -f "$errors"' EXIT
   # podman exec without -i leaves stdin alone, which holds the rest of this script
-  IMP_TOKEN="$value" IMP_URL="http://127.0.0.1:$port" "$@" token whoami --json 2> "$errors" ||
+  IMP_TOKEN="$value" IMP_URL="http://127.0.0.1:$port" "$@" tokens whoami 2> "$errors" ||
     status=$?
-  # the CLI's one line for impd's 401 (packages/cli/src/run-action.ts in imp's repo at v2.4.1)
-  if [ "$status" -ne 0 ] && grep -q '^[^:]*: unauthorized: ' "$errors"; then
+  # the code in the CLI's JSON error line for impd's 401 (apps/cli/src/cli/print-failure.ts and
+  # run-action.ts in zgeoff/impz at 9.0.0); grep, since the host may lack jq
+  if [ "$status" -ne 0 ] && grep -q '"code":"UNAUTHORIZED"' "$errors"; then
     exit 122
   fi
   cat "$errors" >&2

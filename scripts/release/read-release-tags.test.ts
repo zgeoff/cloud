@@ -54,7 +54,18 @@ test('it gives the gh error when the list fails', async () => {
 test('it asks gh for as many releases as the caller names', async () => {
   const stub = buildStubRunner(buildStubReleaseGH({ releases: { 'zgeoff/boxxy': [] } }));
 
-  await readReleaseTags(stub.run, 'zgeoff/boxxy', 300);
+  await readReleaseTags(stub.run, 'zgeoff/boxxy', { limit: 300 });
 
   expect(stub.calls.map((call) => call.argv.slice(7, 9))).toStrictEqual([['--limit', '300']]);
+});
+
+test('it lists prereleases too when the caller asks for them', async () => {
+  const stub = buildStubRunner(
+    buildStubReleaseGH({ releases: { 'zgeoff/impz': [{ tag: 'v9.0.0-rc.1' }] } }),
+  );
+
+  const tags = await readReleaseTags(stub.run, 'zgeoff/impz', { includePrereleases: true });
+
+  expect(tags).toStrictEqual(['v9.0.0-rc.1']);
+  expect(stub.calls.flatMap((call) => call.argv)).not.toInclude('--exclude-pre-releases');
 });
