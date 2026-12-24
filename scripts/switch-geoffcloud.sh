@@ -268,18 +268,22 @@ fi
 
 echo "== copy to $host"
 # The copy's ssh runs in the container, whose DNS skips the runner's split DNS and asks the cloud's
-# resolver, which need not know a tailnet name: in the Main run of 2026-12-24 it failed with "Could
-# not resolve hostname geoffcloud" minutes after the access check reached the host. The runner's own
-# resolver, glibc through systemd-resolved, sends a tailnet name to the tailnet's DNS, as for the
-# access check and every other ssh call of this script. So the runner resolves the host, and the
-# container gets the address in its hosts file, which the image's ssh reads. getent answers an
-# IPv4 address in $host with that address, and asks no resolver for it.
+# resolver, which need not know a tailnet name. The runner's own resolver, glibc through
+# systemd-resolved, sends a tailnet name to the tailnet's DNS, as for the access check and every
+# other ssh call of this script. So the runner resolves the host, and the container gets the address
+# in its hosts file, which the image's ssh reads. getent answers an IPv4 address in $host with that
+# address, and asks no resolver for it.
 destination="${host#ssh://}"
 host_name="${destination##*@}"
 host_name="${host_name%%:*}"
 looked=0
 host_address="$(timeout 30 getent ahostsv4 "$host_name")" || looked=$?
 host_address="$(awk 'NR == 1 { print $1 }' <<< "$host_address")"
+# timeout exits 124 when the command outlives it
+if [ "$looked" = 124 ]; then
+  echo "the runner's IPv4 lookup of $host_name timed out after 30 s, so nothing was copied or switched" >&2
+  exit 1
+fi
 if [ "$looked" != 0 ] || [ -z "$host_address" ]; then
   echo "the runner's resolver has no IPv4 address for $host_name (getent exit $looked), so nothing was copied or switched" >&2
   exit 1

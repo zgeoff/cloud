@@ -2440,7 +2440,38 @@ test('it never activates when the copy fails', async () => {
   ]);
 });
 
-test("it never copies or activates when the runner's resolver has no address for the host", async () => {
+// glibc 2.39's getent exits 2 for a name it cannot find, `getent ahostsv4 999.999.999.999` included
+// (checked 2026-12-24), and coreutils' timeout exits 124 when the command outlives it
+test.each([
+  {
+    name: 'a name the resolver cannot find',
+    host: 'root@geoffcloud',
+    answer: { exitCode: 2 },
+    error:
+      "the runner's resolver has no IPv4 address for geoffcloud (getent exit 2), so nothing was copied or switched",
+  },
+  {
+    name: 'an out-of-range dotted address',
+    host: 'root@999.999.999.999',
+    answer: { exitCode: 2 },
+    error:
+      "the runner's resolver has no IPv4 address for 999.999.999.999 (getent exit 2), so nothing was copied or switched",
+  },
+  {
+    name: 'a lookup that succeeds with no address',
+    host: 'root@geoffcloud',
+    answer: { exitCode: 0 },
+    error:
+      "the runner's resolver has no IPv4 address for geoffcloud (getent exit 0), so nothing was copied or switched",
+  },
+  {
+    name: 'a lookup that times out',
+    host: 'root@geoffcloud',
+    answer: { exitCode: 124 },
+    error:
+      "the runner's IPv4 lookup of geoffcloud timed out after 30 s, so nothing was copied or switched",
+  },
+])('it never copies or activates after $name', async (row) => {
   const ctx = await setupTest();
 
   const commit = await ctx.commit({
@@ -2455,9 +2486,63 @@ test("it never copies or activates when the runner's resolver has no address for
     copy: {},
   });
 
-  // glibc 2.39's getent exits 2 for a name it cannot find
+  const calls = buildMockSwitchCalls({ host: row.host, home: ctx.home, nixImage: ctx.nixImage });
+
   createStubBin(ctx.stubDirectory, 'getent', {
-    answers: [{ args: ['ahostsv4', 'geoffcloud'], exitCode: 2 }],
+    answers: [{ args: calls.resolve.slice(1), ...row.answer }],
+  });
+
+  const result = await runBashScript({ ...ctx, env: { ...ctx.env, GEOFFCLOUD_HOST: row.host } });
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: [
+      `== build ${commit.slice(0, 7)}`,
+      `built ${ctx.calls.built}`,
+      `== copy to ${row.host}`,
+      '',
+    ].join('\n'),
+    stderr: `${row.error}\n`,
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    calls.build,
+    calls.resolve,
+  ]);
+});
+
+test('it copies to the first address the runner resolves for the host', async () => {
+  const ctx = await setupTest();
+
+  const commit = await ctx.commit({
+    'nixos/hosts/geoffcloud/configuration.nix': 'image = "ghcr.io/zgeoff/imp-host:3.4.0";\n',
+  });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  // the copy fails, so the run ends right after it
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.calls.built}\n` },
+    copy: { exitCode: 1 },
+  });
+
+  // two addresses, each with getent's three socket-type rows
+  createStubBin(ctx.stubDirectory, 'getent', {
+    answers: [
+      {
+        args: ['ahostsv4', 'geoffcloud'],
+        stdout: [
+          '100.64.0.2      STREAM geoffcloud',
+          '100.64.0.2      DGRAM  ',
+          '100.64.0.2      RAW    ',
+          '100.64.0.3      STREAM ',
+          '100.64.0.3      DGRAM  ',
+          '100.64.0.3      RAW    ',
+          '',
+        ].join('\n'),
+      },
+    ],
   });
 
   const result = await runBashScript(ctx);
@@ -2470,15 +2555,18 @@ test("it never copies or activates when the runner's resolver has no address for
       '== copy to root@geoffcloud',
       '',
     ].join('\n'),
-    stderr: [
-      "the runner's resolver has no IPv4 address for geoffcloud (getent exit 2), so nothing was copied or switched",
-      '',
-    ].join('\n'),
+    stderr: '',
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
     ctx.calls.resolve,
+    buildMockSwitchCalls({
+      host: 'root@geoffcloud',
+      home: ctx.home,
+      nixImage: ctx.nixImage,
+      hostAddress: '100.64.0.2',
+    }).copy,
   ]);
 });
 

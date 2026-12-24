@@ -9,7 +9,7 @@ export interface MockSwitchCallsOptions {
   readonly nixImage: string;
 
   // The address the runner's getent gives the host's name, which the copy puts in its container's
-  // hosts file; 100.64.0.2 when it is unset.
+  // hosts file.
   readonly hostAddress?: string;
 }
 
@@ -20,9 +20,6 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   const ssh = (command: string) => ['ssh', '-o', 'BatchMode=yes', options.host, command];
   const run = ['docker', 'run', '--rm', '--network', 'host', '-v', 'geoffcloud-nix-store:/nix'];
   const hostAddress = options.hostAddress ?? '100.64.0.2';
-
-  // the destination and the host's name, as the switch takes them from user@host or
-  // ssh://user@host:port
   const destination = options.host.replace(/^ssh:\/\//u, '');
   const hostName = destination.replace(/^.*@/u, '').replace(/:.*$/u, '');
   const nixie = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health');
@@ -69,7 +66,6 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
       'path:.?dir=nixos#nixosConfigurations.geoffcloud.config.system.build.toplevel',
     ],
 
-    // the runner's lookup of the host's name before the copy
     resolve: ['getent', 'ahostsv4', hostName],
     copy: [
       'docker',

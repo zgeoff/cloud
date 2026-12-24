@@ -3,9 +3,7 @@ import { buildMockSwitchCalls } from './build-mock-switch-calls.ts';
 
 test('it builds the ssh and docker calls for the host, the home and the image it is given', () => {
   const calls = buildMockSwitchCalls({ host: 'root@other.test', home: '/h', nixImage: 'nix:1' });
-
-  // the home of the image's root user, where its ssh reads known_hosts
-  const imageHome = '/root';
+  const imageRootHome = '/root';
 
   expect([calls.build[11], calls.resolve, calls.copy, calls.access]).toStrictEqual([
     'nix:1',
@@ -21,7 +19,7 @@ test('it builds the ssh and docker calls for the host, the home and the image it
       '-v',
       'geoffcloud-nix-store:/nix',
       '-v',
-      `/h/.ssh/known_hosts:${imageHome}/.ssh/known_hosts:ro`,
+      `/h/.ssh/known_hosts:${imageRootHome}/.ssh/known_hosts:ro`,
       '-e',
       'NIX_SSHOPTS=-o BatchMode=yes',
       'nix:1',
@@ -37,7 +35,7 @@ test('it builds the ssh and docker calls for the host, the home and the image it
   ]);
 });
 
-test('it looks up the address of an ssh url and copies to it with one scheme', () => {
+test('it builds the lookup and the copy for an ssh url with one scheme', () => {
   const calls = buildMockSwitchCalls({
     host: 'ssh://root@127.0.0.1:1',
     home: '/h',
@@ -45,8 +43,7 @@ test('it looks up the address of an ssh url and copies to it with one scheme', (
     hostAddress: '127.0.0.1',
   });
 
-  // the home of the image's root user, where its ssh reads known_hosts
-  const imageHome = '/root';
+  const imageRootHome = '/root';
 
   expect([calls.resolve, calls.copy]).toStrictEqual([
     ['getent', 'ahostsv4', '127.0.0.1'],
@@ -61,7 +58,7 @@ test('it looks up the address of an ssh url and copies to it with one scheme', (
       '-v',
       'geoffcloud-nix-store:/nix',
       '-v',
-      `/h/.ssh/known_hosts:${imageHome}/.ssh/known_hosts:ro`,
+      `/h/.ssh/known_hosts:${imageRootHome}/.ssh/known_hosts:ro`,
       '-e',
       'NIX_SSHOPTS=-o BatchMode=yes',
       'nix:1',
