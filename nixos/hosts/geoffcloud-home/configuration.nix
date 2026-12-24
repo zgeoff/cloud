@@ -127,7 +127,7 @@ in
     listen = "${topology.tailnet.nodes.geoffcloudHome.address}:${toString topology.atc.daemonPort}";
     tokenFile = "/var/lib/atc-daemon-secrets/gateway-token";
     impTokenFile = "/var/lib/atc-daemon-secrets/imp-token";
-    # reads the private repos that a session is started on
+    # reads the private repos that a session is started on, with a read-only App of this server's own
     githubAppToken = {
       enable = true;
       appFile = "/var/lib/atc-daemon-secrets/github-app.json";

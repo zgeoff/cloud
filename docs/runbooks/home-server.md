@@ -87,8 +87,13 @@ The server runs an atc daemon of its own, so its agent sessions keep running whe
 machine is off. The daemon needs three files, and doesn't start without the first two. A reinstall
 loses them.
 
-1. On the server, make the daemon's bearer token and its impd token. The `atc-home` record outlives
-   a reinstall in impd's database, so remove an old one first.
+1. On the server, run `podman exec imp-host impz secrets list`. Expect `claude-setup-token`,
+   `github-imp-agents` and `linear-imp-agents`, which a session signs in with. A reinstall keeps
+   them on `fast`. When `fast` is new, add each missing one first, because impd refuses a token that
+   names a secret it doesn't hold. Take the hosts and headers from
+   [the shared auth profiles](../../nixos/atc-agents.nix).
+2. Make the daemon's bearer token and its impd token. The `atc-home` record outlives a reinstall in
+   impd's database, so remove an old one first.
 
    ```bash
    umask 077
@@ -99,27 +104,33 @@ loses them.
      --grantable claude-setup-token,github-imp-agents,linear-imp-agents --human > imp-token
    ```
 
-2. From the repository root on your machine, copy the key of the `zgeoff-agents` GitHub App, which
-   the daemon reads private repos with.
+3. On your machine, copy the key of the read-only `geoffcloud-home-git-mirror` GitHub App, which the
+   daemon reads private repos with.
 
    ```bash
    set -o pipefail
-   op item get zgeoff-agents-github-app --vault cloud-deploy --format json |
+   op item get home-git-mirror-github-app --vault cloud --format json |
      jq -e '[.fields[] | {(.label): .value}] | add | {client_id, installation_id, private_key}
        | select(all(.[]; . != null and . != ""))' |
-     ssh root@geoffcloud-home 'umask 077; cat > /var/lib/atc-daemon-secrets/github-app.json'
+     ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home '
+       umask 077; cd /var/lib/atc-daemon-secrets &&
+       cat > github-app.new && test -s github-app.new && mv github-app.new github-app.json'
    ```
 
-3. On the server, run `systemctl restart atc-daemon && systemctl start atc-github-token`. Expect
+4. On the server, run `systemctl restart atc-daemon && systemctl start atc-github-token`. Expect
    `systemctl is-active atc-daemon` to print `active`.
 
 ## Give a machine access to its agent sessions
 
+The machine must be on the tailnet as one of the owner's own devices. The tailnet policy gives a
+tagged device, such as another server, no route to the daemon.
+
 1. On the machine, copy the bearer token.
 
    ```bash
-   (umask 077; ssh root@geoffcloud-home cat /var/lib/atc-daemon-secrets/gateway-token \
-     > ~/.config/atc/geoffcloud-home-token)
+   (umask 077; mkdir -p ~/.config/atc && cd ~/.config/atc &&
+     ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home cat /var/lib/atc-daemon-secrets/gateway-token \
+       > geoffcloud-home-token.new && mv geoffcloud-home-token.new geoffcloud-home-token)
    ```
 
 2. Add the daemon to `daemons` in `~/.config/atc/config.json`. Take `<client_id>` from
@@ -182,7 +193,10 @@ A reinstall formats `rpool` and keeps `fast` and `bulk`.
    console. Make two single-use, pre-approved, non-ephemeral auth keys for `tag:imp` there. Put one
    in `/mnt/var/lib/tailscale/authkey` and the other in
    `/mnt/var/lib/imp-host/secrets/tailscale-authkey`, each with mode `0600`.
-8. Run `umount -R /mnt && zpool export rpool`, then restart the server.
+8. Run `umount -R /mnt && zpool export rpool`, then restart the server. Then
+   [give both devices their old tailnet addresses](./leak-response.md#keep-the-tailnet-addresses),
+   because the atc daemon binds to the one in `packages/topology/constants.json`. Each machine that
+   saved the old SSH host key refuses the new one until you check it and replace it.
 9. When the drives hold no `fast` and no `bulk`, make both, then start imp-host, which can't start
    without `fast`. Check first that the hard drive is the one you mean, because `create-pools`
    erases it. The command refuses a drive with a partition table, a filesystem or data in its first
