@@ -52,6 +52,9 @@
     "version": "0.6.4",
     "sum": "89a61aafb07efdc240ae25fc3c5a49e22cb71254caa99b3cce43b8f816d3197f"
   },
+  "pepys-packages": {
+    "version": "0.6.4"
+  },
   "boxxy-cli": {
     "version": "0.15.0"
   },

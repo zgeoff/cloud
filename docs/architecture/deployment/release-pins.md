@@ -62,8 +62,8 @@ lets named packages update on release day. The writer regenerates the restore Jo
 image pin changes so they use the image selected by the stack. When a lock step returns an error,
 the writer restores the edited pins, the pin table and the registered lock files.
 
-The Pepys release bump updates the host binary pin. Update the deployment's `@pepys/*` packages and
-its Bun lock by hand alongside a new binary pin so the cloud image builds from one Pepys release.
+Update the Pepys host binary, the deployment's `@pepys/*` packages and its Bun lock together so the
+cloud image builds from one Pepys release.
 
 ## Published images
 
