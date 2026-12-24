@@ -126,11 +126,11 @@ these commands in a root shell on the host.
      the snapshot.
    - For `pepys-auth`, close the public route before the next step, so no revoked client can call:
      `k3s kubectl -n ingress scale deploy/cloudflared --replicas=0`. This takes every public route
-     of the cluster down, so include it in the owner's approval. Start Pepys. In the `api` container
-     of `pepys-host-0`, list with `pepys-api grants`, `pepys-api clients` and `pepys-api passkeys`.
-     Review each list with the owner. Remove what was revoked, and everything the owner can't
-     account for, with `pepys-api grants --revoke=<grant_id>`, `pepys-api clients remove <name>` or
-     `pepys-api passkeys remove <id>`. Then open the route with
+     of the cluster down, so include it in the owner's approval. After the next step, in the `api`
+     container of `pepys-host-0`, list with `pepys-api grants`, `pepys-api clients` and
+     `pepys-api passkeys`. Review each list with the owner. Remove what was revoked, and everything
+     the owner can't account for, with `pepys-api grants --revoke=<grant_id>`,
+     `pepys-api clients remove <name>` or `pepys-api passkeys remove <id>`. Then open the route with
      `k3s kubectl -n ingress scale deploy/cloudflared --replicas=2`.
 7. Start the service again, with `systemctl start` or `--replicas=1`. Expect it to start and to show
    a record you know. The model gateway's ChatGPT logins can be stale. If nixie's model calls fail,
