@@ -111,6 +111,7 @@
       checks.x86_64-linux.geoffcloud-ovh-eval = import ./checks/geoffcloud-ovh-eval.nix {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
         geoffcloudOVH = self.nixosConfigurations.geoffcloud-ovh;
+        staging = self.nixosConfigurations.geoffcloud-ovh-staging;
       };
       checks.x86_64-linux.geoffcloud-ovh-staging-eval = import ./checks/geoffcloud-ovh-staging-eval.nix {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
