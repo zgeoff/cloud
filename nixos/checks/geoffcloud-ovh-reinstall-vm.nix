@@ -150,6 +150,13 @@ pkgs.testers.runNixOSTest {
             both.succeed(f"ls {esp}/kernels | grep -q bzImage")
 
 
+    with subtest("it shows its SSH host key's fingerprint on the console"):
+        fingerprint = both.succeed("ssh-keygen -l -f /etc/ssh/ssh_host_ed25519_key.pub").split()[1]
+
+        # vcs1 is the text on the first virtual console, which the server's remote console shows
+        both.wait_until_succeeds(f"grep -qF {shlex.quote(fingerprint)} /dev/vcs1", timeout=60)
+
+
     with subtest("it takes the server's addresses on the NIC with the server's MAC"):
         both.wait_until_succeeds("ip -6 route show default | grep -q wan0", timeout=60)
         addresses = both.succeed("ip -o addr show dev wan0 scope global")

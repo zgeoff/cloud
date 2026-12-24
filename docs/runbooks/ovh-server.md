@@ -20,26 +20,23 @@ You need:
 - Docker on your machine, which runs Nix, so you need no local Nix;
 - the public address your machine reaches the server from;
 - a new Tailscale auth key from the admin console: single-use, pre-approved, non-ephemeral,
-  `tag:cloud`. Remove any old `geoffcloud-ovh` device there first.
+  `tag:cloud`. Remove any old `geoffcloud-ovh` device there first. Keep the key out of files on your
+  machine: you paste it into step 9.
 
 ## Install or reinstall
 
-1. Clone `main` into a new folder, and put the auth key in a second new folder, outside the clone.
+1. Clone `main` into a new folder.
 
    ```bash
    git clone https://github.com/zgeoff/cloud <clone_directory>
-   install -d -m 700 <staging_directory>/var/lib/tailscale
-   (umask 077 && cat > <staging_directory>/var/lib/tailscale/authkey)
    ```
-
-   Paste the key, then press Ctrl-D. Expect one file, readable by you alone.
 
 2. From the clone, open a shell in the Nix image that the repo pins.
 
    ```bash
    . scripts/nix-image.sh
    docker run --rm -it --network host -v geoffcloud-ovh-nix-store:/nix \
-     -v "$PWD":/src:ro -v <staging_directory>:/staging:ro \
+     -v "$PWD":/src:ro \
      -v "$HOME/.ssh/zgeoff-agent":/key:ro -w /src "$NIX_IMAGE" sh
    ```
 
@@ -83,21 +80,35 @@ You need:
 8. Mount the layout, install and reboot.
 
    ```bash
-   anywhere --store-paths "$mount" "$system" --phases disko,install,reboot --extra-files /staging
+   anywhere --store-paths "$mount" "$system" --phases disko,install,reboot
    ```
 
-   Expect the server to start from a drive and join the tailnet as `geoffcloud-ovh`. NixOS never
-   changes the firmware's boot entries. If OVH's loader does not start the drive, set the server's
+   Expect the server to start from a drive, and the remote console to show a login prompt with the
+   SSH host key's fingerprint above it, a line that ends in `(ED25519)`. NixOS never changes the
+   firmware's boot entries. If OVH's loader does not start the drive, set the server's
    `efiBootloaderPath` to `\EFI\BOOT\BOOTX64.EFI` through the OVH API, and check the remote console.
 
-9. Delete `<staging_directory>`, and check the server over the tailnet.
+9. Send the auth key to the installed server. `nixos-anywhere` accepts any SSH host key, so whoever
+   answers in the server's place receives what it sends. Never send the key through it.
 
    ```bash
-   ssh root@geoffcloud-ovh 'zpool status && findmnt /boot && findmnt /boot-fallback && zpool list -H -o name'
+   ssh -i /key -o StrictHostKeyChecking=ask -o UserKnownHostsFile=/tmp/installed_hosts root@51.161.199.147 \
+     'umask 077 && cat > /var/lib/tailscale/authkey && systemctl restart tailscaled-autoconnect'
    ```
 
-   Expect `rpool` as an `ONLINE` mirror, both EFI partitions mounted, and no `tank` in the list of
-   names.
+   `ssh` shows the server's fingerprint and asks whether to continue. Answer `yes` only when it
+   matches the fingerprint on the remote console. Otherwise answer `no`, which sends nothing. Then
+   paste the key, press Enter and press Ctrl-D. Expect the command to return after the server joins
+   the tailnet as `geoffcloud-ovh`.
+
+10. Check the server over the tailnet.
+
+    ```bash
+    ssh root@geoffcloud-ovh 'zpool status && findmnt /boot && findmnt /boot-fallback && zpool list -H -o name'
+    ```
+
+    Expect `rpool` as an `ONLINE` mirror, both EFI partitions mounted, and no `tank` in the list of
+    names.
 
 ## Close the installer's address
 

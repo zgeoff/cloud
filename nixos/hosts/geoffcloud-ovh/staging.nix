@@ -46,6 +46,27 @@ in
       extraInputRules = toAcceptRule "ip" ipv4Sources + toAcceptRule "ip6" ipv6Sources;
     };
 
+    # The installer reaches this server over SSH without checking its host key, and the remote
+    # console is the one way to it that no intermediary on the network can answer. The console's
+    # login prompt shows the key's fingerprint, and the installer sends the tailnet auth key only to
+    # a server that presents it (docs/runbooks/ovh-server.md).
+    systemd.services.ssh-fingerprint-issue = {
+      description = "Show the SSH host key's fingerprint at the console's login prompt";
+      wantedBy = [ "multi-user.target" ];
+      wants = [
+        "sshd-keygen.service"
+        "getty-pre.target"
+      ];
+      after = [ "sshd-keygen.service" ];
+      before = [ "getty-pre.target" ];
+      path = [ config.services.openssh.package ];
+      serviceConfig.Type = "oneshot";
+      script = ''
+        mkdir -p /run/issue.d
+        ssh-keygen -l -f /etc/ssh/ssh_host_ed25519_key.pub > /run/issue.d/ssh-fingerprint.issue
+      '';
+    };
+
     # what a pool transfer needs
     environment.systemPackages = with pkgs; [
       git
