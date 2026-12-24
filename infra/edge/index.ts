@@ -23,7 +23,6 @@ interface EdgeOutputs {
   readonly domain: string;
   readonly zoneID: Output<string>;
   readonly backupsBucket: Output<string>;
-  readonly pepysBackupBucket: Output<string>;
   readonly edgeFirewallID: Output<string>;
   readonly geoffcloudIPv4: Output<string>;
   readonly alwaysHTTPSValue: ZoneSetting['value'];
@@ -41,11 +40,7 @@ export function createEdge(inputs: EdgeInputs): EdgeOutputs {
     location: 'oc',
   });
 
-  // the bucket is made by hand, so only its rules are declared
-  const pepysBackupLifecycle = new R2BucketLifecycle(
-    'pepys-backup',
-    buildPepysBackupLifecycle(inputs.accountID),
-  );
+  createPepysBackupLifecycle(inputs.accountID);
 
   const host = createHost(inputs.hostOnTailnet);
   const frontRouteRecords: DnsRecord[] = [];
@@ -78,11 +73,15 @@ export function createEdge(inputs: EdgeInputs): EdgeOutputs {
     domain,
     zoneID: zone.zoneId,
     backupsBucket: backups.name,
-    pepysBackupBucket: pepysBackupLifecycle.bucketName,
     edgeFirewallID: host.firewall.id,
     geoffcloudIPv4: host.vm.mainIpv4,
     alwaysHTTPSValue: alwaysHTTPS.value,
   };
+}
+
+// the bucket is made by hand, so only its rules are declared
+function createPepysBackupLifecycle(accountID: string): R2BucketLifecycle {
+  return new R2BucketLifecycle('pepys-backup', buildPepysBackupLifecycle(accountID));
 }
 
 function createHost(hostOnTailnet: boolean): { readonly firewall: FirewallGroup; readonly vm: Vm } {
