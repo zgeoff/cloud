@@ -1,16 +1,12 @@
+import { topology } from '@zgeoff/cloud-topology';
 import type { AlertRule } from './build-alert-rules.ts';
-
-// the datasets and pools that the sender on geoffcloud reports, the defaults of
-// nixos/modules/home-copy-sender.nix
-const datasets = ['host-secrets', 'imp-db-backups', 'rancher'];
-const pools = ['rpool', 'fast', 'bulk'];
 
 // one rule per dataset and per pool, because absent() answers only for the series it names: one
 // that stops reporting would hide behind the others
 export function buildHomeCopyAlertRules(): readonly AlertRule[] {
   return [
-    ...datasets.map((dataset) => buildStaleDatasetRule(dataset)),
-    ...pools.map((pool) => buildUnhealthyPoolRule(pool)),
+    ...topology.homeCopy.datasets.map((dataset) => buildStaleDatasetRule(dataset)),
+    ...topology.homeCopy.pools.map((pool) => buildUnhealthyPoolRule(pool)),
     buildStaleRunRule(
       'HomeCopyNotRunning',
       'home_copy_last_run_timestamp_seconds',

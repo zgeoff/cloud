@@ -1,9 +1,10 @@
 # Copy the encrypted cloud datasets to the home server
 
-Each night `geoffcloud` sends the datasets of `tank/cloud` to the pool `bulk` on the home server,
-`geoffcloud-home`. The sends are raw, so the copies stay encrypted and the home server holds no key.
-Use this runbook to turn the copy on, check it, start a new copy when an old one stops taking
-increments, or restore a dataset. Run the commands as root on the server each step names.
+Once [turned on](#turn-it-on), `geoffcloud` sends the datasets of `tank/cloud` to the pool `bulk` on
+the home server, `geoffcloud-home`, each night. The sends are raw, so the copies stay encrypted and
+the home server holds no key. Use this runbook to turn the copy on, check it, start a new copy when
+an old one stops taking increments, or restore a dataset. Run the commands as root on the server
+each step names.
 
 The originals are on `geoffcloud`. `bulk` is one disk with no mirror. A copy of the cluster volume
 is crash-consistent, as after a power cut.
@@ -160,7 +161,9 @@ and leave the copy as it is. Log in to the home server with your own SSH key.
    mount -o ro /dev/zvol/bulk/restore/rancher /mnt/home-copy-restore
    ```
 
-   The nightly impd database copies are the `nightly-<time>` directories of `imp-db-backups`.
+   The nightly impd database copies are the `nightly-<time>` directories of `imp-db-backups`. Pick
+   one whose `COPY-INFO` says `integrity ok`, because a failed run can leave a directory with no
+   good copy.
 
 6. Remove the scratch dataset and the key. Check the name, because `zfs destroy` can't be undone.
 

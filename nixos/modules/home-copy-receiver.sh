@@ -71,8 +71,9 @@ receive() {
   fi
   # volmode=none: a copied volume gets no device
   zfs set quota="$QUOTA" volmode=none "$PARENT"
-  # no -F: a receive never rolls back or replaces what is there
-  zfs receive -u "$target@$2"
+  # no -F: a receive never rolls back or replaces what is there. A stream can carry properties, so
+  # none that mounts the copy, makes a volume device or reserves space is taken from it
+  zfs receive -u -o volmode=none -x mountpoint -x reservation -x refreservation "$target@$2"
   remove_old_snapshots "$target"
 }
 

@@ -19,6 +19,7 @@ const impNode = {
 
 const homeServerNode = {
   ip: topology.tailnet.nodes.geoffcloudHome.address,
+  sshPort: topology.tailnet.nodes.geoffcloudHome.sshPort,
 };
 
 const k3sAPIPort = topology.k3s.apiPort;
@@ -129,7 +130,7 @@ export const tailnetPolicy = {
     // the nightly copy of the host's encrypted datasets → the home server's OpenSSH, which lets the
     // copy's key run the receiver alone (docs/runbooks/home-copy.md). One node by address, so no
     // other tag:imp node is reached. Last, so adding it shifts no other grant
-    { src: [tags.cloud], dst: ['geoffcloud-home'], ip: [sshPort] },
+    { src: [tags.cloud], dst: ['geoffcloud-home'], ip: [`tcp:${homeServerNode.sshPort}`] },
   ],
   ssh: [
     {

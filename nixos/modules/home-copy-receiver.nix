@@ -9,6 +9,7 @@
 }:
 let
   cfg = config.services.home-copy-receiver;
+  topology = import ../topology.nix;
 
   receive = pkgs.writeShellApplication {
     name = "home-copy-receiver";
@@ -41,21 +42,13 @@ in
 
     datasets = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [
-        "host-secrets"
-        "imp-db-backups"
-        "rancher"
-      ];
+      default = topology.homeCopy.datasets;
       description = "The only dataset names the sender may name.";
     };
 
     pools = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [
-        "rpool"
-        "fast"
-        "bulk"
-      ];
+      default = topology.homeCopy.pools;
       description = "The pools whose health the sender may ask for.";
     };
 

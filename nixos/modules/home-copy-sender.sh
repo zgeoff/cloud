@@ -93,12 +93,16 @@ write_metrics() {
 
 # shellcheck disable=SC2329 # the EXIT trap calls it
 finish() {
+  local status=$?
   # the bookmarks stay; a snapshot would hold on to every block it names until the next run
   if [ -n "$made_snapshot" ]; then
-    zfs destroy -r "$ENCRYPTION_ROOT@$made_snapshot" ||
+    zfs destroy -r "$ENCRYPTION_ROOT@$made_snapshot" || {
       echo "home-copy: could not destroy $ENCRYPTION_ROOT@$made_snapshot; the next run tries again" >&2
+      status=1
+    }
   fi
   write_metrics
+  exit "$status"
 }
 
 destroy_leftover_snapshots() {
@@ -112,19 +116,24 @@ destroy_leftover_snapshots() {
   return "$status"
 }
 
-# keeps the newest copies the command has made under the label nightly; other labels, such as a
-# host switch's, stay
+# keeps the newest copies under the label nightly that passed the command's integrity check, and
+# removes what is older than them. A directory a failed copy left counts for none, and other labels,
+# such as a host switch's, stay
 remove_old_database_copies() {
-  local directory index status=0
+  local directory index good=0 status=0
   local copies=()
   for directory in "$DATABASE_COPY_DIRECTORY"/nightly-*; do
     if [[ ${directory##*/} =~ ^nightly-[0-9]{8}T[0-9]{6}$ ]] && [ -d "$directory" ]; then
       copies+=("$directory")
     fi
   done
-  # a glob expands in name order, so the oldest timestamps come first
-  for ((index = 0; index < ${#copies[@]} - kept_database_copies; index++)); do
-    rm -rf -- "${copies[index]}" || status=1
+  # a glob expands in name order, so the newest timestamps come last
+  for ((index = ${#copies[@]} - 1; index >= 0; index--)); do
+    if ((good >= kept_database_copies)); then
+      rm -rf -- "${copies[index]}" || status=1
+    elif grep -qxF 'integrity ok' "${copies[index]}/COPY-INFO" 2> /dev/null; then
+      good=$((good + 1))
+    fi
   done
   return "$status"
 }
@@ -141,7 +150,7 @@ copy_dataset() {
     return 1
   fi
 
-  newest=$(timeout -k 10 "$QUERY_TIMEOUT" "${ssh_command[@]}" "newest $name") || {
+  newest=$(timeout -s KILL "$QUERY_TIMEOUT" "${ssh_command[@]}" "newest $name") || {
     echo "home-copy: could not ask the receiver for the newest copy of $dataset, so nothing is sent" >&2
     return 1
   }
@@ -158,8 +167,9 @@ copy_dataset() {
     send+=(-i "#$newest")
   fi
 
-  timeout -k 60 "$TRANSFER_TIMEOUT" "${send[@]}" "$dataset@$made_snapshot" |
-    timeout -k 60 "$TRANSFER_TIMEOUT" "${ssh_command[@]}" "receive $name $made_snapshot" || {
+  # KILL at the deadline: a TERM with a grace period lets a command run past its limit
+  timeout -s KILL "$TRANSFER_TIMEOUT" "${send[@]}" "$dataset@$made_snapshot" |
+    timeout -s KILL "$TRANSFER_TIMEOUT" "${ssh_command[@]}" "receive $name $made_snapshot" || {
     echo "home-copy: the copy of $dataset failed" >&2
     return 1
   }
@@ -168,7 +178,7 @@ copy_dataset() {
 
 query_pools() {
   local answer pool
-  answer=$(timeout -k 10 "$QUERY_TIMEOUT" "${ssh_command[@]}" pools) || {
+  answer=$(timeout -s KILL "$QUERY_TIMEOUT" "${ssh_command[@]}" pools) || {
     echo "home-copy: could not ask the receiver about its pools" >&2
     return 1
   }

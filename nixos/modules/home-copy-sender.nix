@@ -38,11 +38,7 @@ in
 
     datasets = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [
-        "host-secrets"
-        "imp-db-backups"
-        "rancher"
-      ];
+      default = topology.homeCopy.datasets;
       description = "The children of the encryption root to copy, in the order a run sends them.";
     };
 
@@ -54,7 +50,7 @@ in
       };
       port = lib.mkOption {
         type = lib.types.port;
-        default = 22;
+        default = topology.tailnet.nodes.geoffcloudHome.sshPort;
         description = "The port of the receiver's SSH server.";
       };
       hostPublicKey = lib.mkOption {
@@ -72,11 +68,7 @@ in
 
     pools = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [
-        "rpool"
-        "fast"
-        "bulk"
-      ];
+      default = topology.homeCopy.pools;
       description = "The receiver's pools whose health each run reports.";
     };
 
@@ -95,16 +87,10 @@ in
       ];
       description = ''
         A command that makes a fresh database copy before the snapshot, in a directory
-        nightly-<UTC time> of /root/imp-db-backups. After a good copy, the run keeps the newest
-        three such directories.
+        nightly-<UTC time> of /root/imp-db-backups, with a COPY-INFO file that says
+        `integrity ok` for a good copy. After a good copy, the run keeps the newest three good ones
+        and removes what is older.
       '';
-    };
-
-    package = lib.mkOption {
-      type = lib.types.package;
-      default = send;
-      readOnly = true;
-      description = "The sender script, exposed for the flake check.";
     };
   };
 

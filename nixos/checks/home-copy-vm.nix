@@ -10,13 +10,17 @@ let
   # 64 hex characters, as keyformat=hex needs; a fixed value, never the host's key
   throwawayKey = lib.strings.replicate 8 "0f1e2d3c";
 
-  # a database copy that fails while /var/lib/fail-database-copy exists
+  # a database copy that, while /var/lib/fail-database-copy exists, fails its integrity check: it
+  # leaves its directory behind, as copy-impd-db-host does (nixos/packages/impd-db-tools)
   databaseCopy = pkgs.writeShellScript "database-copy" ''
     set -eu
-    test ! -e /var/lib/fail-database-copy
     directory=/root/imp-db-backups/$1-$(date -u +%Y%m%dT%H%M%S)
     mkdir "$directory"
     echo "copy of $(date -u +%s.%N)" > "$directory/imp.sqlite"
+    integrity=ok
+    if [ -e /var/lib/fail-database-copy ]; then integrity="row 1 missing from index"; fi
+    echo "integrity $integrity" > "$directory/COPY-INFO"
+    test "$integrity" = ok
   '';
 
   zfsNode = hostId: {
@@ -78,6 +82,14 @@ pkgs.testers.runNixOSTest {
     services.home-copy-receiver = {
       enable = true;
       senderPublicKey = sshKeys.snakeOilPublicKey;
+      # the probe names take streams that carry properties, which the sender never sends
+      datasets = [
+        "host-secrets"
+        "imp-db-backups"
+        "rancher"
+        "probe-filesystem"
+        "probe-volume"
+      ];
       pools = [
         "bulk"
         "fast"
@@ -170,7 +182,7 @@ pkgs.testers.runNixOSTest {
         source.succeed("tc qdisc add dev eth1 root tbf rate 20mbit burst 32kbit latency 400ms")
         home.succeed("zpool sync bulk && echo $(($(zpool get -H -p -o value allocated bulk) + 8000000)) > /run/allocated-before-cut")
         source.succeed("systemctl start --no-block home-copy-sender.service")
-        home.wait_until_succeeds("pgrep -f '^zfs receive -u bulk/geoffcloud/host-secrets@'", timeout=120)
+        home.wait_until_succeeds("pgrep -f '^zfs receive .*bulk/geoffcloud/host-secrets@'", timeout=120)
         # the copy's dataset takes up pool space only once the stream's data is arriving
         home.wait_until_succeeds(
             "test $(zpool get -H -p -o value allocated bulk) -gt $(cat /run/allocated-before-cut)", timeout=120
@@ -336,6 +348,40 @@ pkgs.testers.runNixOSTest {
         assert banner.startswith("SSH-2.0-"), banner
 
 
+    with subtest("it takes no mountpoint, volume device or reservation from a stream that carries them"):
+        source.succeed("zfs create -o mountpoint=none tank/probe")
+        source.succeed(
+            "zfs create -o mountpoint=/mnt/probe -o reservation=8M -o refreservation=8M -o volmode=default tank/probe/filesystem"
+        )
+        source.succeed("zfs create -V 16M -o reservation=24M -o refreservation=20M -o volmode=dev tank/probe/volume")
+
+        def send_with_properties(kind, snapshot, base=""):
+            source.succeed(f"zfs snapshot tank/probe/{kind}@{snapshot}")
+            incremental = f"-i @{base}" if base else ""
+            source.succeed(
+                f"set -o pipefail; zfs send -p {incremental} tank/probe/{kind}@{snapshot}"
+                f" | {backup_ssh} root@home 'receive probe-{kind} {snapshot}'"
+            )
+
+        def received_properties(kind):
+            names = "reservation,refreservation,volmode" + (",mountpoint" if kind == "filesystem" else "")
+            return lines(home, f"zfs get -H -o value {names} bulk/geoffcloud/probe-{kind}")
+
+        try:
+            for base, snapshot in [("", "home-copy-20260101T000000Z"), ("home-copy-20260101T000000Z", "home-copy-20260102T000000Z")]:
+                send_with_properties("filesystem", snapshot, base)
+                send_with_properties("volume", snapshot, base)
+
+                assert received_properties("filesystem") == ["none", "none", "none", "none"], received_properties("filesystem")
+                assert received_properties("volume") == ["none", "none", "none"], received_properties("volume")
+                home.succeed("udevadm settle")
+                assert home.succeed("ls /dev/zd* /dev/zvol 2> /dev/null || true") == ""
+                assert home.succeed("findmnt -rn -t zfs || true") == ""
+        finally:
+            home.succeed("zfs destroy -r bulk/geoffcloud/probe-filesystem; zfs destroy -r bulk/geoffcloud/probe-volume; true")
+            source.succeed("zfs destroy -r tank/probe")
+
+
     with subtest("it refuses an unencrypted dataset, and sends the receiver nothing"):
         before = all_copies()
         source.succeed("zfs create -o mountpoint=none tank/plain")
@@ -400,6 +446,29 @@ pkgs.testers.runNixOSTest {
         assert leftover_snapshots() == []
         run_well()
         assert copies("host-secrets")[:-1] == before["host-secrets"]
+
+
+    with subtest("it fails the run when its snapshot cannot be destroyed, and the next run destroys it"):
+        source.succeed("dd if=/dev/urandom of=/mnt/host-secrets/large bs=1M count=30 status=none && sync")
+        source.succeed("sleep 1")
+        source.succeed("tc qdisc add dev eth1 root tbf rate 20mbit burst 32kbit latency 400ms")
+        source.succeed("systemctl start --no-block home-copy-sender.service")
+        home.wait_until_succeeds("pgrep -f '^zfs receive .*bulk/geoffcloud/host-secrets@'", timeout=120)
+        [held] = [name for name in leftover_snapshots() if name.startswith("tank/cloud/host-secrets@")]
+        source.succeed(f"zfs hold keep {held}")
+        source.wait_until_succeeds('test "$(systemctl show -p ActiveState --value home-copy-sender.service)" != activating', timeout=600)
+        source.succeed("tc qdisc del dev eth1 root")
+
+        try:
+            result = source.succeed("systemctl show -p Result --value home-copy-sender.service")
+            assert result == "exit-code\n", f"{result}{journal()}"
+            assert f"home-copy: could not destroy tank/cloud@{held.split('@')[1]}" in journal(), journal()
+            assert held in leftover_snapshots()
+        finally:
+            source.succeed(f"zfs release keep {held}")
+
+        run_well()
+        assert leftover_snapshots() == []
 
 
     with subtest("it fails a dataset whose bookmark is missing, names the runbook, and copies the others"):
@@ -496,6 +565,33 @@ pkgs.testers.runNixOSTest {
         nightly = [name for name in after if name not in others]
         assert [name for name in after if name in others] == others
         assert len(nightly) == 3 and nightly[:2] == [name for name in kept if name not in others][1:], after
+
+
+    with subtest("it prunes no good database copy for the directories that failed ones leave"):
+        def database_copies():
+            """each nightly directory with whether its copy passed its check, oldest first"""
+            names = lines(source, "ls /root/imp-db-backups")
+            return [
+                (name, source.execute(f"grep -qx 'integrity ok' /root/imp-db-backups/{name}/COPY-INFO")[0] == 0)
+                for name in names
+                if name.startswith("nightly-2")
+            ]
+
+        good = [name for name, passed in database_copies() if passed]
+        source.succeed("touch /var/lib/fail-database-copy")
+        for _ in range(3):
+            run_badly()
+        source.succeed("rm /var/lib/fail-database-copy")
+
+        run_well()
+
+        after = [name for name, passed in database_copies() if passed]
+        assert after[:-1] == good[1:] and len(after) == 3, database_copies()
+
+        # once 3 good copies are newer than the failed directories, those go too
+        run_well()
+        run_well()
+        assert [passed for _, passed in database_copies()] == [True, True, True], database_copies()
 
 
     with subtest("it keeps the newest 60 bookmarks of each dataset, and every other one"):
