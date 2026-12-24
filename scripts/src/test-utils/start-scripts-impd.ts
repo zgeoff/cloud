@@ -83,7 +83,7 @@ export function startScriptsImpd(): ScriptsImpd {
     }
 
     for (const image of await impd.client.images.list()) {
-      await impd.client.images.delete({ name: image.name });
+      await impd.client.images.remove({ name: image.name });
     }
   });
 

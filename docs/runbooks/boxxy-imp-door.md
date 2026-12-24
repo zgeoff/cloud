@@ -32,25 +32,25 @@ for what the door names, refuses and passes on.
 
 1. Revoke the imp's grant of any other secret on `boxxy.imp.internal`, such as the retired `boxxy`
    secret, because impd gives an imp one secret per host and refuses a second grant.
-   `impz grants <imp>` lists what the imp holds.
+   `impz grants list <imp>` lists what the imp holds.
 
 2. Grant the secret to the imp:
 
    ```bash
-   bun run ops:host -- 'podman exec imp-host impz grant <imp> boxxy-imp-door'
+   bun run ops:host -- 'podman exec imp-host impz grants add <imp> boxxy-imp-door'
    ```
 
-   Expect `impz grants <imp>` to list `boxxy-imp-door`.
+   Expect `impz grants list <imp>` to list `boxxy-imp-door`.
 
-3. Read the issuer from the `identity` line of `impz info`, and the imp's id from the `id` field of
-   `impz info <imp> --json`:
+3. Read the issuer from `identity.issuer` in the output of `impz info`, and the imp's id from the
+   `id` field of `impz get <imp>`:
 
    ```bash
    bun run ops:host -- 'podman exec imp-host impz info'
-   bun run ops:host -- 'podman exec imp-host impz info <imp> --json'
+   bun run ops:host -- 'podman exec imp-host impz get <imp>'
    ```
 
-   Expect `identity    geoffcloud` and an `"id"` such as `0193c4d2-5e6f-7a8b-9c0d-1e2f3a4b5c6d`.
+   Expect the issuer `geoffcloud` and an id such as `0193c4d2-5e6f-7a8b-9c0d-1e2f3a4b5c6d`.
 
 4. Add the imp to `boxxy.impCallers` in `infra/Pulumi.prod.yaml` through a pull request, with the
    caller it acts as, such as `lead-agent`:
@@ -79,4 +79,4 @@ before an imp calls again: until then the door refuses every imp's call, because
 not in the pinned trust document.
 
 To unmap an imp, remove its entry through a pull request, and revoke its grant with
-`impz revoke <imp> boxxy-imp-door`.
+`impz grants remove <imp> boxxy-imp-door`.

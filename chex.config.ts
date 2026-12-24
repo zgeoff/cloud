@@ -32,19 +32,21 @@ export default defineChex({
       'scripts/agent-image-check-guest.sh': 'travels into a running agent image on stdin',
 
       'nixos/modules/agent-image-build.sh': hostUnit,
+      'nixos/modules/atc-daemon-database.sh': hostUnit,
       'nixos/modules/atc-git-credential.sh': hostUnit,
       'nixos/modules/atc-github-token.sh': hostUnit,
       'nixos/modules/boxxy-skills.sh': hostUnit,
       'nixos/modules/host-build-lag.sh': hostUnit,
       'nixos/modules/host-cgroup-cpu.sh': hostUnit,
       'nixos/modules/impd-local-health.sh': hostUnit,
+      'nixos/modules/nvme-health.sh': hostUnit,
       'nixos/modules/preview-image-token-facts.sh': hostUnit,
       'nixos/modules/preview-image.sh': hostUnit,
       'nixos/modules/switch-alert.sh': hostUnit,
       'nixos/packages/impd-db-tools/copy-impd-db-host.sh': hostUnit,
       'nixos/packages/impd-db-tools/restore-impd-db.sh': hostUnit,
       'scripts/copy-impd-db.sh':
-        'an operator runs it, and the host switch names it when it holds a change of the imp pin',
+        'an operator runs it, and so does the switch by hand when the imp pin moves',
       'scripts/install-imp-dns-token.sh': 'an operator runs it, and a NixOS check runs it in a VM',
 
       'scripts/host/activate-system.sh': overSSH,
@@ -54,9 +56,14 @@ export default defineChex({
       'scripts/host/read-impd-health.sh': overSSH,
       'scripts/host/read-system-manifest.sh': overSSH,
       'scripts/host/write-atc-gateway-token.sh': overSSH,
+      'nixos/hosts/geoffcloud-ovh/destroy-rpool.sh': overSSH,
+      'nixos/hosts/geoffcloud-ovh/create-tank.sh':
+        "an operator runs it on the OVH server, which keeps it in the system's store path",
 
       'scripts/alert-prod-apply.sh': hostSwitch,
       'scripts/check-hugetlb-pool.sh': hostSwitch,
+      'scripts/check-imp-pin.sh': hostSwitch,
+      'scripts/check-imp-start.sh': hostSwitch,
       'scripts/check-impd-artifacts.sh': hostSwitch,
       'scripts/check-nixie-ready.sh': hostSwitch,
       'scripts/check-switch-access.sh': hostSwitch,

@@ -2,7 +2,7 @@ import { agentImageAlias } from './constants.ts';
 import { findJSONField } from './find-json-field.ts';
 
 export interface AgentImagePool {
-  // the record list from `impz image ls --json`
+  // the record list from `impz images list`
   readonly images: unknown;
 
   // the image that just passed its check

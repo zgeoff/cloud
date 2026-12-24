@@ -2,11 +2,11 @@
 
 Preview production changes before merging. The release applies every merged change to a Pulumi
 input, deletes and replacements included. It holds a change to the tailnet policy. The `switch-host`
-job switches the host first, and when that switch holds or fails, the run skips the release. The VM
-is protected, so a change that replaces it fails the apply. If the release holds the apply or the
-apply stops partway, recover from the exact revision you reviewed. When you apply by hand, check for
-drift at the deployed revision before changing production. Check again at the applied revision
-before moving `deployed/prod`. See
+job switches the host first, and when that switch holds or fails, the run skips the release. The
+Onidel VM is protected, so a change that replaces it fails the apply. If the release holds the apply
+or the apply stops partway, recover from the exact revision you reviewed. When you apply by hand,
+check for drift at the deployed revision before changing production. Check again at the applied
+revision before moving `deployed/prod`. See
 [Production Pulumi applies](../architecture/deployment/pulumi-applies.md).
 
 ## Preview a change before merging
@@ -92,7 +92,7 @@ before moving `deployed/prod`. See
 2. A held switch fails the job with `held:` and its reason in the log, and posts "The host switch is
    held for a manual switch" to Discord. GitHub skips the `release` job, so nothing applies. Each
    later push checks every commit since `deployed/host` again. When the reason is about the change,
-   such as a moved imp pin or a new kernel, every later push holds until you switch the host by
+   such as a new disk layout or a new kernel, every later push holds until you switch the host by
    hand. When it is about the host, such as SSH access, the hold clears on the next push after you
    fix it. Do what the reason names, then
    [switch the host by hand](./host-switches.md#switch-a-held-change) when the change needs it.

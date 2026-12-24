@@ -205,17 +205,6 @@ models:
       effort: medium
       provider_pin: azure
       context_window: 200000
-    # OpenAI's own endpoint, the model's one standard endpoint on the ZDR list (read 15 Dec 2026),
-    # since Azure doesn't serve it and Bedrock isn't on the list. The base slug never matches the
-    # `openai/fast` priority endpoint, which a request opts into only with a service tier.
-    gpt-6-3-astra:
-      base_url: https://openrouter.ai
-      credential: deployment:openrouter
-      api: anthropic-messages
-      model: openai/gpt-6.3-astra
-      effort: medium
-      provider_pin: openai
-      context_window: 200000
     gemini-4-hydrogen:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
@@ -240,12 +229,20 @@ models:
       effort: medium
       provider_pin: google-vertex/global
       context_window: 200000
-    # Select GPT-6 Luna for a task to use the owner's ChatGPT plan. Requests go through
-    # the model gateway's plan route of the same ID (services.model-gateway in
+    # Select GPT-6.3 Astra or GPT-6 Luna for a task to use the owner's ChatGPT plan. Requests go
+    # through the model gateway's plan route of the same ID (services.model-gateway in
     # nixos/hosts/geoffcloud/configuration.nix), which holds the login and sets its token on each
-    # request. Its model secret in impd holds the route key, not a model credential
-    # (docs/runbooks/model-gateway.md#add-the-chatgpt-plan-route). The route's prices are OpenAI's
-    # API prices for the model, which the spending stop counts.
+    # request. Each model secret in impd holds the route key, not a model credential
+    # (docs/runbooks/model-gateway.md#add-the-chatgpt-plan-route). The routes' prices are OpenAI's
+    # API prices for the models, which the spending stop counts.
+    gpt-6-3-astra:
+      api: openai-responses
+      base_url: https://chatgpt.com
+      credential: deployment:gpt-6-3-astra
+      plan_login: true
+      model: gpt-6.3-astra
+      effort: medium
+      context_window: 272000
     gpt-6-luna:
       api: openai-responses
       base_url: https://chatgpt.com
@@ -345,8 +342,8 @@ models:
     gpt-6-3-astra:
       profile: gpt-6-3-astra
       description:
-        OpenAI's GPT-6.3 Astra, released December 2026, through OpenRouter. OpenAI's flagship for
-        agentic coding and the hardest professional work.
+        OpenAI's GPT-6.3 Astra, released December 2026, on the owner's ChatGPT plan. OpenAI's
+        flagship for agentic coding and the hardest professional work.
     gemini-4-hydrogen:
       profile: gemini-4-hydrogen
       description:
@@ -365,11 +362,11 @@ models:
     gpt-6-luna:
       profile: gpt-6-luna
       description: Use OpenAI's GPT-6 Luna on the owner's ChatGPT plan for work in code and files.
-  # a started task's dollar limits, which Fable 5.1 spends in a few turns at nixie's old defaults of
-  # $2 and $10. No turn limit is set, because nixie sets none unless the config does
+  # the most dollars a task's start may set as its limit. A start that sets none runs with no dollar
+  # limit, because nixie counts plan usage at API prices, and a default would stop a Claude task over
+  # money nobody pays. The gateway's day and month limits still hold. No turn limit is set either
   limits:
     taskRun:
-      default: { dollars: 5 }
       max: { dollars: 25 }
     # the spending stop's turn limits, nixie's defaults; turnCap is the most today's turns can reach
     # with a raise from the client. The dollar limits are each route's own, in the model gateway's
@@ -469,7 +466,7 @@ coding:
 
 # outside MCP servers, each through its public door (docs/reference/exposure.md: boxxy-door,
 # pepys-api, impd-mcp). Each client ID is a public client that `boxxy auth client add`,
-# `pepys-api clients add` and `impz oauth client add` made for nixie, with nixie's one OAuth return
+# `pepys-api clients add` and `impz auth client add` made for nixie, with nixie's one OAuth return
 # as its redirect URI. The entry is Geoff's approval, and each server waits on a sign-in from
 # Settings → MCP servers. Since nixie 0.128.0 each tool is available at its first listing, and the
 # allow rules in zgeoff/nixie-definitions' rules/mcp-servers.yaml run every tool of boxxy, pepys and

@@ -9,7 +9,7 @@
     };
     # imp's host module (zgeoff/impz docs/guides/nixos.md); pinned by flake.lock
     imp = {
-      url = "github:zgeoff/impz/ccdfadfc";
+      url = "github:zgeoff/impz/d1100dbd";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -23,8 +23,8 @@
       ...
     }:
     let
-      # geoffcloud's modules, which geoffcloud-no-pool boots in a VM as they are
-      geoffcloudModules = [
+      # the workloads, on whatever hardware runs them
+      workloadModules = [
         disko.nixosModules.disko
         imp.nixosModules.imp
         ./modules/impd-local-health.nix
@@ -46,8 +46,26 @@
         ./modules/tank-cloud.nix
         ./modules/imp-dataset-key.nix
         ./hosts/geoffcloud/configuration.nix
-        ./hosts/geoffcloud/disko.nix
       ];
+      ovhHardwareModules = [
+        ./hosts/geoffcloud-ovh/hardware.nix
+        ./hosts/geoffcloud-ovh/disko.nix
+      ];
+      # geoffcloud's modules, the OVH server's hardware among them, which geoffcloud-no-pool boots in
+      # a VM as they are
+      geoffcloudModules =
+        workloadModules
+        ++ ovhHardwareModules
+        ++ [
+          ./hosts/geoffcloud-ovh/arc-limit.nix
+          ./modules/nvme-health.nix
+          {
+            services.nvme-health = {
+              enable = true;
+              driveCount = 2;
+            };
+          }
+        ];
     in
     {
       nixosConfigurations.geoffcloud = nixpkgs.lib.nixosSystem {
@@ -55,7 +73,27 @@
         modules = geoffcloudModules;
       };
 
-      # bun run test:nixos builds them all. geoffcloud-eval evaluates the host config, and exposure
+      # the same workloads on the Onidel VM, the way back until its plan is cancelled
+      nixosConfigurations.geoffcloud-onidel = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = workloadModules ++ [
+          ./hosts/geoffcloud/onidel.nix
+          ./hosts/geoffcloud/disko.nix
+        ];
+      };
+
+      # the OVH server's staging system, with no workload (docs/runbooks/ovh-server.md)
+      nixosConfigurations.geoffcloud-ovh-staging = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = ovhHardwareModules ++ [
+          disko.nixosModules.disko
+          ./hosts/geoffcloud/base.nix
+          ./hosts/geoffcloud-ovh/staging.nix
+        ];
+      };
+
+      # bun run test:nixos builds them all. geoffcloud-onidel-eval evaluates the Onidel system, and
+      # geoffcloud-ovh-eval the host config and its hardware, and exposure
       # compares its firewall with the exposure registry (packages/topology/exposure.json), and
       # imp-pin compares the imp input's release with its imp-host image tag, and podman-network
       # compares its Podman default network with the topology. Every other
@@ -79,8 +117,18 @@
       # build while a switch recreates imp-host, and disk-read-ahead-vm, which sets a disk's read-ahead
       # through sysfs, and git-mirror-vm, which runs the git mirror service and its git daemon in a stand-in imp-host network. onidel-provider-vendor builds the provider's vendored Go modules, which CI's
       # checks job also runs on a Go change
-      checks.x86_64-linux.geoffcloud-eval = import ./checks/geoffcloud-eval.nix {
+      checks.x86_64-linux.geoffcloud-onidel-eval = import ./checks/geoffcloud-onidel-eval.nix {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        geoffcloudOnidel = self.nixosConfigurations.geoffcloud-onidel;
+      };
+      checks.x86_64-linux.geoffcloud-ovh-eval = import ./checks/geoffcloud-ovh-eval.nix {
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        geoffcloud = self.nixosConfigurations.geoffcloud;
+        staging = self.nixosConfigurations.geoffcloud-ovh-staging;
+      };
+      checks.x86_64-linux.geoffcloud-ovh-staging-eval = import ./checks/geoffcloud-ovh-staging-eval.nix {
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        staging = self.nixosConfigurations.geoffcloud-ovh-staging;
         geoffcloud = self.nixosConfigurations.geoffcloud;
       };
       checks.x86_64-linux.exposure = import ./checks/exposure.nix {
@@ -165,6 +213,9 @@
       checks.x86_64-linux.host-cgroup-cpu = import ./checks/host-cgroup-cpu.nix {
         inherit nixpkgs imp;
       };
+      checks.x86_64-linux.nvme-health = import ./checks/nvme-health.nix {
+        inherit nixpkgs imp;
+      };
       checks.x86_64-linux.host-cgroup-cpu-vm = import ./checks/host-cgroup-cpu-vm.nix {
         inherit nixpkgs;
       };
@@ -184,6 +235,9 @@
         inherit nixpkgs imp;
       };
       checks.x86_64-linux.impd-restore-saved-failures = import ./checks/impd-restore-saved-failures.nix {
+        inherit nixpkgs imp;
+      };
+      checks.x86_64-linux.impd-restore-roll-back = import ./checks/impd-restore-roll-back.nix {
         inherit nixpkgs imp;
       };
       checks.x86_64-linux.impd-restore-reset = import ./checks/impd-restore-reset.nix {

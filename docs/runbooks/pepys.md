@@ -60,18 +60,18 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    for the broker check. From `atc_sessions_list`, record the final component of the gateway session
    ID, the imp name, `host.id` and `host.issuer`. The final component is the daemon session ID. Use
    `host.id` and `host.issuer` for the sender identity. If the imp ID is missing, look it up by name
-   with `impz ls --json` in `imp-host`. Use `geoffcloud` when the cloud imp host omits the issuer.
+   with `impz list` in `imp-host`. Use `geoffcloud` when the cloud imp host omits the issuer.
 2. Repeat the [typed query](#change-and-check-api-access) with
    `telemetry:session:<daemon_session_id>`, the issuer, and the imp ID as `subject`. If the tailnet
    API route is off, forward `svc/pepys-host` port `8081` over SSH to localhost and query the
    forwarded port. Expect the turn's request under `json.requests`. If the result is empty, recheck
    the query inputs and allow the exporter and consumer to catch up before querying again.
-3. On the host, check `impz secret ls` inside `imp-host` and
+3. On the host, check `impz secrets list --human` inside `imp-host` and
    `systemctl is-active pepys-ingest-relay.socket`. Expect the imp on the `pepys-telemetry` row, the
    broker binding marked `(identity)` and an active socket. If the grant is missing, check
-   `atc-cloud` in `impz token ls` for `pepys-telemetry` under `GRANTABLE`. If the socket is missing,
-   [switch the host](./host-switches.md#prepare-and-switch) to the reviewed configuration that
-   defines the socket.
+   `atc-cloud` in `impz tokens list --human` for `pepys-telemetry` under `GRANTABLE`. If the socket
+   is missing, [switch the host](./host-switches.md#prepare-and-switch) to the reviewed
+   configuration that defines the socket.
 4. Rebinding the secret drops its existing grants. If the grantable list or binding differs from the
    declared configuration, restore what differs with the
    [manual apply procedure](./prod-apply.md#apply-by-hand). Expect a fresh session to receive the

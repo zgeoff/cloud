@@ -11,42 +11,40 @@ import { buildStubCredentialsHost } from './src/test-utils/build-stub-credential
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
 
 test('#buildImpArgv puts imp’s CLI before the arguments', () => {
-  expect(buildImpArgv(['image', 'rm', 'agent-abc1234'])).toStrictEqual([
+  expect(buildImpArgv(['images', 'remove', 'agent-abc1234'])).toStrictEqual([
     'impz',
-    'image',
-    'rm',
+    'images',
+    'remove',
     'agent-abc1234',
   ]);
 });
 
 test('#buildHostImpArgv runs the CLI in imp-host without -i when the call reads no stdin', () => {
-  expect(buildHostImpArgv(['token', 'ls'])).toStrictEqual([
+  expect(buildHostImpArgv(['tokens', 'list'])).toStrictEqual([
     'podman',
     'exec',
     'imp-host',
     'impz',
-    'token',
-    'ls',
+    'tokens',
+    'list',
   ]);
 });
 
 test('#buildHostImpArgv passes podman -i when the call reads stdin', () => {
-  expect(buildHostImpArgv(['secret', 'add', 'glm'], { stdin: true })).toStrictEqual([
+  expect(buildHostImpArgv(['secrets', 'add', 'glm'], { stdin: true })).toStrictEqual([
     'podman',
     'exec',
     '-i',
     'imp-host',
     'impz',
-    'secret',
+    'secrets',
     'add',
     'glm',
   ]);
 });
 
 test('#buildHostImpArgv passes each env name to podman without a value, so podman copies its own', () => {
-  expect(
-    buildHostImpArgv(['token', 'whoami', '--json'], { env: ['IMP_TOKEN', 'IMP_URL'] }),
-  ).toStrictEqual([
+  expect(buildHostImpArgv(['tokens', 'whoami'], { env: ['IMP_TOKEN', 'IMP_URL'] })).toStrictEqual([
     'podman',
     'exec',
     '-e',
@@ -55,39 +53,44 @@ test('#buildHostImpArgv passes each env name to podman without a value, so podma
     'IMP_URL',
     'imp-host',
     'impz',
-    'token',
+    'tokens',
     'whoami',
-    '--json',
   ]);
 });
 
 test('#formatImpCommand writes the call as a person types it', () => {
-  expect(formatImpCommand(['token', 'rm', 'atc-cloud'])).toBe('impz token rm atc-cloud');
+  expect(formatImpCommand(['tokens', 'remove', 'atc-cloud'])).toBe('impz tokens remove atc-cloud');
 });
 
-test('#loadImpJSON parses the answer of the call it runs with --json', async () => {
+test('#loadImpJSON parses the answer of the call it runs', async () => {
   const stub = buildStubRunner(() => ({ stdout: '[{"name":"agent-check-abc1234"}]\n' }));
 
-  const list = await loadImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {} }, ['ls']);
+  const list = await loadImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {} }, [
+    'list',
+  ]);
 
   expect(list).toStrictEqual([{ name: 'agent-check-abc1234' }]);
-  expect(stub.calls.map((call) => call.argv)).toStrictEqual([['impz', 'ls', '--json']]);
+  expect(stub.calls.map((call) => call.argv)).toStrictEqual([['impz', 'list']]);
 });
 
-test('#loadImpJSON stops when imp prints no JSON, naming the call without --json', async () => {
+test('#loadImpJSON stops when imp prints no JSON, naming the call', async () => {
   const stub = buildStubRunner(() => ({ stdout: 'NAME  IMAGE\n' }));
 
   await expect(
-    loadImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {} }, ['image', 'ls']),
-  ).rejects.toMatchObject({ exitCode: 1, message: 'no JSON from impz image ls' });
+    loadImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {} }, ['images', 'list']),
+  ).rejects.toMatchObject({ exitCode: 1, message: 'no JSON from impz images list' });
 });
 
 test('#loadImpJSON stops with imp’s exit code when the call fails', async () => {
-  const stub = buildStubRunner(() => ({ exitCode: 4, stderr: 'imp: UNAUTHORIZED\n' }));
+  const stub = buildStubRunner(() => ({
+    exitCode: 1,
+    stderr:
+      '{"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN"}}\n',
+  }));
 
   await expect(
-    loadImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {} }, ['ls']),
-  ).rejects.toMatchObject({ exitCode: 4 });
+    loadImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {} }, ['list']),
+  ).rejects.toMatchObject({ exitCode: 1 });
 });
 
 test('#loadHostImpJSON reads impd’s tokens through the CLI in imp-host over ssh as root', async () => {
@@ -96,7 +99,7 @@ test('#loadHostImpJSON reads impd’s tokens through the CLI in imp-host over ss
 
   const tokens = await loadHostImpJSON(
     { run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' },
-    ['token', 'ls'],
+    ['tokens', 'list'],
   );
 
   expect(tokens).toStrictEqual(host.tokens);
@@ -110,7 +113,7 @@ test('#loadHostImpJSON reads impd’s tokens through the CLI in imp-host over ss
         '-o',
         'ConnectTimeout=15',
         'root@geoffcloud',
-        "'podman' 'exec' 'imp-host' 'impz' 'token' 'ls' '--json'",
+        "'podman' 'exec' 'imp-host' 'impz' 'tokens' 'list'",
       ],
       stdin: '',
       options: { timeoutMs: 120_000 },
@@ -125,21 +128,21 @@ test('#loadHostImpJSON stops with podman’s exit code when imp-host is stopped'
 
   await expect(
     loadHostImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' }, [
-      'secret',
-      'ls',
+      'secrets',
+      'list',
     ]),
   ).rejects.toMatchObject({ exitCode: 125 });
 });
 
-test('#loadHostImpJSON stops when imp prints something other than JSON, naming the call without --json', async () => {
+test('#loadHostImpJSON stops when imp prints something other than JSON, naming the call', async () => {
   const stub = buildStubRunner(() => ({ stdout: 'imp: unknown command\n' }));
 
   await expect(
     loadHostImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' }, [
-      'secret',
-      'ls',
+      'secrets',
+      'list',
     ]),
-  ).rejects.toMatchObject({ exitCode: 1, message: 'no JSON from impz secret ls' });
+  ).rejects.toMatchObject({ exitCode: 1, message: 'no JSON from impz secrets list' });
 });
 
 test('#loadHostImpJSON sends its stdin to the CLI through podman exec -i', async () => {
@@ -149,7 +152,7 @@ test('#loadHostImpJSON sends its stdin to the CLI through podman exec -i', async
   await loadHostImpJSON(
     { run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' },
     [
-      'secret',
+      'secrets',
       'add',
       'glm',
       '--kind',
@@ -175,7 +178,7 @@ test('#loadHostImpJSON sends its stdin to the CLI through podman exec -i', async
         '-o',
         'ConnectTimeout=15',
         'root@geoffcloud',
-        "'podman' 'exec' '-i' 'imp-host' 'impz' 'secret' 'add' 'glm' '--kind' 'custom' '--hosts' 'api.z.ai' '--header' 'authorization' '--scheme' 'bearer' '--json'",
+        "'podman' 'exec' '-i' 'imp-host' 'impz' 'secrets' 'add' 'glm' '--kind' 'custom' '--hosts' 'api.z.ai' '--header' 'authorization' '--scheme' 'bearer'",
       ],
       stdin: 'zai_fixture_key\n',
       options: { timeoutMs: 120_000 },

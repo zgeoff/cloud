@@ -1,10 +1,10 @@
 # Health and alerts
 
 To find a failure, look at where the check runs and what it tests. A Cloudflare Worker can report a
-failure on the public path to the atc gateway even when the VM is down. While the cluster can still
-report, use the host and k3s checks to find failing listeners, dependencies and background jobs. The
-owner receives alerts in Discord and uses Grafana over the tailnet to match those alerts to metrics
-and logs.
+failure on the public path to the atc gateway even when the host is down. While the cluster can
+still report, use the host and k3s checks to find failing listeners, dependencies and background
+jobs. The owner receives alerts in Discord and uses Grafana over the tailnet to match those alerts
+to metrics and logs.
 
 ```mermaid
 flowchart LR
@@ -70,6 +70,10 @@ probe results. If a result is missing, you can't tell whether the target is reac
 probe itself can be down. Prometheus fires `TargetDown` when scrapes of a target keep failing. For
 the shared tunnel, Prometheus checks connections across replicas because one replica can still serve
 traffic when another goes down.
+
+A host timer reads each drive's own health log, because node exporter reports whether a ZFS pool is
+online but not how worn a drive is. A dead drive leaves every service up on the other half of the
+mirror, so the drive rules ask for a replacement and none of them is critical.
 
 Keep rules for failures that readiness can hide. Nixie can keep serving its last good Git checkout
 while its sync sidecar retries, so freshness rules look for recent successful fetches, including

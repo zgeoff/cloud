@@ -7,18 +7,17 @@ a tailnet identity, test another way to get back in.
 
 ## Decide what leaked
 
-1. For each snapshot, check the disk layout in use when Onidel took it. An old snapshot can still
-   contain credentials you moved off the system disk. Treat credentials as exposed if you don't know
-   when you moved them. Include SSH keys, Tailscale state and the ZFS wrapping key. Expect affected
-   snapshot IDs and credentials. See [Host storage](../architecture/data/host-storage.md).
-2. If someone accessed the Onidel account, ask the owner to regain control and revoke unfamiliar
-   access. Check which teams, API keys, snapshots and VMs someone could reach through the account.
-   Treat both disks and their credentials as exposed if someone could access the running VM. Expect
-   control of the account and an inventory of affected resources.
-3. If someone copied the data disk, treat unencrypted data and dataset metadata as exposed. Treat
-   the whole pool as exposed if the wrapping key leaked with the disk or someone read the unlocked
-   pool. If the disk and key both leaked, get approval for a recovery point and an empty replacement
-   disk. [Recover the data disk](./restore-geoff-cloud.md#recover-the-data-disk) with fresh
+1. If a drive left the server, or someone copied one, treat everything on both pools as exposed.
+   Each drive holds the ZFS key beside its half of `tank`, along with the SSH host keys, the
+   Tailscale state and every credential on the host. Expect a list of those credentials. See
+   [Host storage](../architecture/data/host-storage.md).
+2. If someone accessed the OVH account, ask the owner to regain control and revoke unfamiliar
+   access. Check which users, API keys and servers someone could reach through the account. It can
+   start the server in rescue mode and open its remote console, so treat both drives and their
+   credentials as exposed. Expect control of the account and an inventory of affected resources.
+3. If the data and the key both leaked, changing the key protects nothing already copied. Replace
+   the exposed credentials. Get approval before you make a new data pool, which needs a recovery
+   point. [Recover the data pool](./restore-geoff-cloud.md#recover-the-data-pool) with fresh
    encryption roots and a fresh wrapping key. Expect both roots to unlock and services to pass their
    checks. If only the wrapping key leaked, [change the ZFS key](#change-the-zfs-key).
 4. If a storage credential leaked, check what someone could read or write in each repository. Check
@@ -27,6 +26,11 @@ a tailnet identity, test another way to get back in.
    needed to decrypt them also leaked. Expect an inventory of repositories, their exposed contents
    and any recovery points you still trust. See
    [Backup and recovery](../architecture/data/backup-and-recovery.md).
+5. Until the owner cancels its plan, the [Onidel VM](./onidel-vm.md) and its snapshots still hold
+   old copies of the data, the key and the credentials. If someone accessed the Onidel account,
+   check which API keys, snapshots and VMs they could reach, and treat both of the VM's disks as
+   exposed. An old snapshot can still contain credentials you moved off the system disk. Expect the
+   affected snapshot IDs.
 
 ## Contain the leak
 
@@ -44,26 +48,26 @@ a tailnet identity, test another way to get back in.
 
 ## Replace exposed tailnet identities
 
-1. Before you remove a device and cut off its tailnet access, ask the owner to open Onidel's noVNC
-   console and verify root access without Tailscale. Keep the console open through enrollment.
-   Expect a root shell on the installed host or a tested
-   [rescue boot](./restore-geoff-cloud.md#recover-the-system-disk) that can mount its system disk.
+1. Before you remove a device and cut off its tailnet access, ask the owner to open the server's
+   remote console (IPMI) in the OVH control panel and verify root access without Tailscale. Keep the
+   console open through enrollment. Expect a root shell on the installed host or a tested OVH rescue
+   boot that can mount `rpool`.
 2. While the host and cluster are reachable, [apply by hand](./prod-apply.md#apply-by-hand) to
    replace the `geoffcloud-host` Tailscale key. You may be unable to use Pulumi once you lose the
    old connection. If the host and cluster are offline, ask the owner to
-   [mint a key in Tailscale](./restore-geoff-cloud.md#recover-the-system-disk). Transfer the key on
+   [mint a key in Tailscale](./restore-geoff-cloud.md#recover-the-system-pool). Transfer the key on
    stdin or stage it through rescue. Expect a nonempty, root-owned `/var/lib/tailscale/authkey` with
    mode `0600`. If only imp-host needs a new identity, go to step 4.
 3. When you reset the host, you disconnect SSH, put imps to sleep and restart the cluster. Get
    approval for the reset and those effects. Ask the owner to remove the old `geoffcloud` device in
    Tailscale. From the console, stop `tailscaled` and remove `/var/lib/tailscale/tailscaled.state`,
    `/var/lib/tailscale/ssh` and `/etc/ssh/ssh_host_*`. If using rescue, remove those paths on the
-   mounted system disk. Keep `/var/lib/tailscale/authkey` and boot the installed system. Expect a
+   mounted system pool. Keep `/var/lib/tailscale/authkey` and boot the installed system. Expect a
    new device with `tag:cloud`. If the device fails to join, check Tailscale enrollment from the
    console. If the single-use key was consumed, stage a fresh one before retrying.
 4. If the imp-host identity leaked, get approval to stop imp-host and remove its device. Tell the
    owner that stopping imp-host puts awake imps to sleep. For a lost or untrusted pool, follow
-   [data disk recovery](./restore-geoff-cloud.md#recover-the-data-disk). On a trusted pool, use that
+   [data pool recovery](./restore-geoff-cloud.md#recover-the-data-pool). On a trusted pool, use that
    procedure to stage its fresh key. Stop imp-host and remove its old device in Tailscale.
    Temporarily mount `tank/imp` on the host and remove only `tailscale/tailscaled.state` from that
    mount. Unmount before starting imp-host. Expect a new `imp-geoffcloud` device with `tag:imp`.
@@ -93,7 +97,7 @@ a tailnet identity, test another way to get back in.
    old repositories. Expect the new repositories to have fresh master keys. See
    [Restic's key design](https://restic.readthedocs.io/en/v0.18.0/design.html).
 3. For imp, update the mounted password and environment files using
-   [the host file procedure](./restore-geoff-cloud.md#recover-the-data-disk). Keep unrelated
+   [the host file procedure](./restore-geoff-cloud.md#recover-the-data-pool). Keep unrelated
    entries. Get approval to restart `imp-host`, which puts awake imps to sleep. For cluster backups,
    update both vault copies and [apply by hand](./prod-apply.md#apply-by-hand). Jobs can keep
    writing to the old destination if you update only some settings. If the apply fails, check the
@@ -107,7 +111,7 @@ a tailnet identity, test another way to get back in.
 
 ## Change the ZFS key
 
-If the wrapping key leaked and the data disk stayed under your control, change the wrapping key.
+If the wrapping key leaked and both drives stayed under your control, change the wrapping key.
 OpenZFS keeps the master keys during a wrapping key change. See
 [OpenZFS key change limits](https://openzfs.github.io/openzfs-docs/man/master/8/zfs-load-key.8.html).
 

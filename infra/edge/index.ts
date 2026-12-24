@@ -39,8 +39,8 @@ export function createEdge(inputs: EdgeInputs): EdgeOutputs {
   for (const record of buildFrontRouteRecords({
     entries: exposure.entries,
     zoneID: zone.zoneId,
-    ipv4: topology.vm.publicIPv4,
-    ipv6: topology.vm.publicIPv6,
+    ipv4: topology.host.publicIPv4,
+    ipv6: topology.host.publicIPv6,
   })) {
     frontRouteRecords.push(new DnsRecord(record.name, record.args));
   }

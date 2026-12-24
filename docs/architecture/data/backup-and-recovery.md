@@ -1,22 +1,22 @@
 # Backup and recovery
 
-The owner recovers geoff.cloud a store at a time. An Onidel snapshot covers the VM's system disk.
-The ZFS pool holds k3s state, imp state and host secrets on a separate disk. Service backups cover
-selected data on that pool, and some need keys or related data held elsewhere. You can take a
-consistent copy of one database during a live backup. When you replace live state, keep exclusive
-access to the destination.
+The owner recovers geoff.cloud a store at a time. The ZFS pool `tank` holds k3s state, imp state and
+host secrets, and the pool `rpool` holds the system. Service backups cover selected data on `tank`,
+and some need keys or related data held elsewhere. You can take a consistent copy of one database
+during a live backup. When you replace live state, keep exclusive access to the destination.
 
 Restic stores encrypted snapshots in a repository. To read a repository in Cloudflare R2, keep its
 password and access to the bucket available even if the cluster is lost. Use the repository password
 to open the backup. A service can still need its own keys to read the restored data.
 
-## The system disk and the ZFS pool
+## The system pool and the data pool
 
-Treat a system disk snapshot and the pool as separate recovery points. `bun run onidel:snapshot`
-requests a snapshot and reports its status. Onidel can still be taking the snapshot after the
-request succeeds. Restoring the system disk leaves the pool at its own point in time. Use the ZFS
-key to open the encrypted datasets on the restored host, and run software that can read the state on
-them. See [Host storage](host-storage.md) for the dataset boundaries and mount requirements.
+Nothing takes a copy of a whole pool, and the provider offers no disk snapshot. A mirror survives a
+dead drive, and a deleted file is gone from both halves. NixOS rebuilds the system on `rpool` from
+the repo, but not the service state beside it in `/var/lib`, so save that before a reinstall. A
+reinstall leaves `tank` at its own point in time. Use the ZFS key to open the encrypted datasets on
+the reinstalled host, and run software that can read the state on them. See
+[Host storage](host-storage.md) for the dataset boundaries and mount requirements.
 
 ## Imp disks and the impd database
 
@@ -25,7 +25,7 @@ a running guest and marks the copy unsynced if it cannot freeze the guest's file
 skip a guest if you opt it out, the guest is busy or impd cannot copy it. Read the backup's manifest
 to see which of the host's guests it includes.
 
-`impz backup restore` creates stopped guests through the running daemon. Start with an empty guest
+`impz backups restore` creates stopped guests through the running daemon. Start with an empty guest
 inventory when you restore all guests, unless you request a merge. The daemon stops a merge on a
 duplicate guest name. If the backup includes the optional database copy, restoring all guests can
 import token records and secret metadata. Keep the secret values separately. Metadata and grants
@@ -38,12 +38,35 @@ impd runs, so the copy includes committed writes from the write-ahead log. By de
 write to an unmounted backup destination, where the copy would land on the system disk in the clear.
 The local database copy is stored on the same pool as the original.
 
-Before you run `restore-impd-db`, stop the imp-host service and container and unmount the guest
-dataset. The tool checks the copy, migration and target image before it changes the live database.
-Keep the pre-restore database, its write-ahead log and the saved secret values together, because
-impd can move aside secret files without a row in the rolled-back database. The tool checks the
-replacement before it starts the matched daemon. A failure after replacement can leave the restored
-database in place, with the old state in the saved copy.
+A switch that moves the imp pin takes this copy itself, and its
+[rollback](../deployment/host-switches.md#the-checks-and-the-rollback) puts it back when the newer
+impd migrated the database. Changes made after the copy are then gone from impd: an imp made since
+is no longer listed, though its disk stays, and a token revoked since works again.
+
+An imp that was asleep at the copy can have run since, so its saved memory no longer matches its
+disk. Any restore compares the copy with the replaced database, and impd boots each such imp from
+its disk, with the processes it had gone. impd would also finish operations that were open at the
+copy, such as a wake, so any restore marks them as failed.
+
+Before you run `restore-impd-db` by hand, stop the imp-host service and container and unmount the
+guest dataset. The tool checks the copy, migration and target image before it changes the live
+database. Keep the pre-restore database, its write-ahead log and the saved secret values together,
+because impd can move aside secret files without a row in the rolled-back database. The tool checks
+the replacement before it starts the matched daemon. A failure after replacement can leave the
+restored database in place, with the old state in the saved copy.
+
+## The atc daemon's database
+
+The atc daemon migrates its database when a newer version first starts, and an older version refuses
+to start on the result. So the daemon's unit saves the database before a version that differs from
+the last one starts, while nothing writes to it. The host keeps the newest three copies in
+`/var/lib/atc-daemon/database-copies` for undoing an upgrade. They are on the same disk as the
+original, so a lost disk takes them too.
+
+When a switch [rolls back](../deployment/host-switches.md#the-checks-and-the-rollback), it puts back
+the copy that the failed system saved, unless the newer version ran no migration. After a restore,
+atc lists no session that started after the copy, though the session's imp still runs. The replaced
+database stays beside the copies with those sessions in it.
 
 ## Nixie records and keys
 

@@ -31,7 +31,7 @@ test('it asks impd who the saved token is through the CLI, with the token in pod
   await createStubImpPodman(
     ctx.bin,
     { stdout: '{"kind":"token","name":"atc-cloud"}\n', stderr: '', exitCode: 0 },
-    ['exec', '-e', 'IMP_TOKEN', '-e', 'IMP_URL', 'imp-host', 'impz', 'token', 'whoami', '--json'],
+    ['exec', '-e', 'IMP_TOKEN', '-e', 'IMP_URL', 'imp-host', 'impz', 'tokens', 'whoami'],
   );
 
   await writeFile(join(ctx.secrets, 'imp-token'), 'imp_fixture_good\n');
@@ -52,7 +52,7 @@ test('it asks impd who the saved token is through the CLI, with the token in pod
   });
 
   expect(calls).toBe(
-    '["podman","exec","-e","IMP_TOKEN","-e","IMP_URL","imp-host","impz","token","whoami","--json"]\n',
+    '["podman","exec","-e","IMP_TOKEN","-e","IMP_URL","imp-host","impz","tokens","whoami"]\n',
   );
 
   expect(env).toBe('{"IMP_TOKEN":"imp_fixture_good","IMP_URL":"http://127.0.0.1:7070"}\n');
@@ -64,7 +64,7 @@ test('it hands on a saved token without a trailing newline as it is', async () =
   await createStubImpPodman(
     ctx.bin,
     { stdout: '{"kind":"token","name":"atc-cloud"}\n', stderr: '', exitCode: 0 },
-    ['exec', '-e', 'IMP_TOKEN', '-e', 'IMP_URL', 'imp-host', 'impz', 'token', 'whoami', '--json'],
+    ['exec', '-e', 'IMP_TOKEN', '-e', 'IMP_URL', 'imp-host', 'impz', 'tokens', 'whoami'],
   );
 
   await writeFile(join(ctx.secrets, 'imp-token'), 'imp_fixture_good');
@@ -79,8 +79,7 @@ test('it hands on a saved token without a trailing newline as it is', async () =
   expect(env).toBe('{"IMP_TOKEN":"imp_fixture_good","IMP_URL":"http://127.0.0.1:7070"}\n');
 });
 
-// imp 2.4.1's CLI prints one line for impd's 401 when IMP_URL is set, and exits 1
-// (packages/cli/src/run-action.ts)
+// impz 9.0.0 prints one JSON line for impd's 401 and exits 1 (apps/cli/src/cli/print-failure.ts)
 test('it exits 122 with nothing printed for a token impd refuses', async () => {
   const ctx = await setupTest();
 
@@ -89,10 +88,10 @@ test('it exits 122 with nothing printed for a token impd refuses', async () => {
     {
       stdout: '',
       stderr:
-        'impz: unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>\n',
+        '{"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>"}}\n',
       exitCode: 1,
     },
-    ['exec', '-e', 'IMP_TOKEN', '-e', 'IMP_URL', 'imp-host', 'impz', 'token', 'whoami', '--json'],
+    ['exec', '-e', 'IMP_TOKEN', '-e', 'IMP_URL', 'imp-host', 'impz', 'tokens', 'whoami'],
   );
 
   await writeFile(join(ctx.secrets, 'imp-token'), 'imp_fixture_stale\n');
@@ -117,10 +116,11 @@ test('it exits with the CLI’s code and passes its line through for any other f
     ctx.bin,
     {
       stdout: '',
-      stderr: 'impz: Unable to connect. Is the computer able to access the url?\n',
-      exitCode: 1,
+      stderr:
+        '{"error":{"kind":"unavailable","message":"Unable to connect. Is the computer able to access the url?"}}\n',
+      exitCode: 3,
     },
-    ['exec', '-e', 'IMP_TOKEN', '-e', 'IMP_URL', 'imp-host', 'impz', 'token', 'whoami', '--json'],
+    ['exec', '-e', 'IMP_TOKEN', '-e', 'IMP_URL', 'imp-host', 'impz', 'tokens', 'whoami'],
   );
 
   await writeFile(join(ctx.secrets, 'imp-token'), 'imp_fixture_good\n');
@@ -131,9 +131,11 @@ test('it exits with the CLI’s code and passes its line through for any other f
   });
 
   expect(result).toStrictEqual({
-    exitCode: 1,
+    exitCode: 3,
     stdout: Buffer.from(''),
-    stderr: Buffer.from('impz: Unable to connect. Is the computer able to access the url?\n'),
+    stderr: Buffer.from(
+      '{"error":{"kind":"unavailable","message":"Unable to connect. Is the computer able to access the url?"}}\n',
+    ),
     timedOut: false,
   });
 });

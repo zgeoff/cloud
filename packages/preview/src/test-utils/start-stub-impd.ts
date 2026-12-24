@@ -48,10 +48,32 @@ interface ExecSocketData {
   readonly ticketImp: string | null;
 }
 
+interface StubOperation {
+  readonly id: string;
+  readonly kind: 'imp.create';
+  readonly impId: string;
+  readonly parentId: null;
+  readonly principal: null;
+  readonly retryKey: null;
+  readonly state: 'succeeded';
+  readonly currentStep: null;
+  readonly steps: readonly never[];
+  readonly result: null;
+  readonly error: null;
+  readonly cancelRequested: false;
+  readonly revision: number;
+  readonly createdAt: Date;
+  readonly startedAt: Date;
+  readonly endedAt: Date;
+}
+
 export interface StubImpd {
   readonly url: string;
   readonly token: string;
   readonly imps: Map<string, StubImp>;
+
+  // the ended record of each create, by its ID, which outlives the imp
+  readonly operations: Map<string, StubOperation>;
 
   readonly impDomain: string;
   readonly apps: Map<string, StubApp>;
@@ -97,6 +119,7 @@ export function startStubImpd(options: StubImpdOptions = {}): StubImpd {
     url: '',
     token,
     imps: new Map(),
+    operations: new Map(),
     impDomain: 'imps.example.test',
     apps: new Map(),
     proxied: [],
@@ -247,7 +270,20 @@ function buildProcedureResponse(
       stub.egressModes.set(created.name, policy.data.mode);
     }
 
-    return buildRPCResult(toImpRecord(created));
+    const operation = buildCreateOperation(created.name, stub.now());
+
+    stub.operations.set(operation.id, operation);
+
+    return buildRPCResult({ ...operation, state: 'running', revision: 1, endedAt: null });
+  }
+
+  if (procedure === 'operations/wait') {
+    const id = String(input['id']);
+    const operation = stub.operations.get(id);
+
+    return operation === undefined
+      ? buildRPCError(404, 'NOT_FOUND', `operation ${id} not found`)
+      : buildRPCResult(operation);
   }
 
   if (imp === undefined) {
@@ -278,13 +314,13 @@ function buildProcedureResponse(
 
       return buildRPCResult(policy);
     })
-    .with('imps/destroy', () => {
+    .with('imps/remove', () => {
       stub.imps.delete(imp.name);
       stub.egressModes.delete(imp.name);
 
       return buildRPCResult({});
     })
-    .with('grants/list', () => buildRPCResult(imp.grants))
+    .with('grants/listNames', () => buildRPCResult(imp.grants))
     .with('grants/add', () => {
       const secret = String(input['secret']);
       const filter = grantFilterSchema.safeParse(input['filter']);
@@ -313,7 +349,7 @@ function buildProcedureResponse(
 
       return buildRPCResult({});
     })
-    .with('grants/delete', () => {
+    .with('grants/remove', () => {
       const secret = String(input['secret']);
 
       if (!imp.grants.includes(secret)) {
@@ -381,6 +417,27 @@ function toImpRecord(imp: StubImp) {
     createdAt: new Date(imp.createdAt),
     lastActiveAt: new Date(imp.lastActiveAt),
     ...(imp.lastRequestAt !== null && { lastRequestAt: new Date(imp.lastRequestAt) }),
+  };
+}
+
+function buildCreateOperation(name: string, at: Date): StubOperation {
+  return {
+    id: crypto.randomUUID(),
+    kind: 'imp.create',
+    impId: `imp-${name}`,
+    parentId: null,
+    principal: null,
+    retryKey: null,
+    state: 'succeeded',
+    currentStep: null,
+    steps: [],
+    result: null,
+    error: null,
+    cancelRequested: false,
+    revision: 2,
+    createdAt: at,
+    startedAt: at,
+    endedAt: at,
   };
 }
 

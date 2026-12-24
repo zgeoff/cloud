@@ -380,7 +380,7 @@ test('it finds the boxxy CLI line behind more than 30 newer releases of other bo
   expect(
     stub.calls
       .filter((call) => call.argv.includes('--limit'))
-      .map((call) => [call.argv[4], call.argv[8]]),
+      .map((call) => [call.argv[4], call.argv[call.argv.indexOf('--limit') + 1]]),
   ).toStrictEqual([
     ['zgeoff/atc', '30'],
     ['zgeoff/impz', '30'],
@@ -432,7 +432,7 @@ test('it takes the highest version among the tags of the dependency own form', a
           { tag: '@zgeoff/atc@4.10.0' },
           { tag: '@zgeoff/atc@4.3.0' },
         ],
-        'zgeoff/impz': [{ tag: 'v1.2.3-rc.1' }, { tag: 'v1.0.1' }],
+        'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
@@ -446,6 +446,56 @@ test('it takes the highest version among the tags of the dependency own form', a
   const bumps = await readReleaseBumps(ctx.root, stub.run);
 
   expect(bumps).toStrictEqual(['atc 4.10.0 4.2.0 4.2.0 4.2.0']);
+});
+
+test('it takes a prerelease of imp and of no other dependency', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    join(ctx.root, 'images/agent/Dockerfile'),
+    `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.2.0\nARG BOXXY_CLI_VERSION=0.2.0\nARG NOSLOP_VERSION=0.4.0\nARG AUTO_MODE_VERSION=0.19.3\nARG CODEX_VERSION=0.172.0\n`,
+  );
+
+  await writeFile(join(ctx.root, 'nixos/packages/atc.nix'), '  version = "4.2.0";\n');
+
+  await writeFile(
+    join(ctx.root, 'images/atc-gateway/versions.env'),
+    'ATC_RELEASE=@zgeoff/atc@4.2.0\n',
+  );
+
+  await writeFile(
+    join(ctx.root, 'nixos/hosts/geoffcloud/configuration.nix'),
+    `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'1'.repeat(64)}";\n`,
+  );
+
+  await writeFile(
+    join(ctx.root, 'infra/Pulumi.prod.yaml'),
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
+  );
+
+  await writeFile(
+    join(ctx.root, 'package.json'),
+    '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
+  );
+
+  const stub = buildStubRunner(
+    buildStubReleaseGH({
+      releases: {
+        'zgeoff/atc': [{ tag: '@zgeoff/atc@4.3.0-rc.1' }, { tag: '@zgeoff/atc@4.2.0' }],
+        'zgeoff/impz': [{ tag: 'v1.2.3-rc.1' }, { tag: 'v1.0.1' }],
+        'zgeoff/nixie': [{ tag: 'v0.7.0' }],
+        'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
+        'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
+        'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
+        'openai/codex': [{ tag: 'rust-v0.172.0' }],
+      },
+    }),
+  );
+
+  const bumps = await readReleaseBumps(ctx.root, stub.run);
+
+  expect(bumps).toStrictEqual(['imp 1.2.3-rc.1 1.0.1 1.0.1 1.0.1']);
 });
 
 test('it finds nothing for a pin newer than the newest release', async () => {
@@ -620,7 +670,7 @@ test('it fails when a repository has no release of its form', async () => {
     buildStubReleaseGH({
       releases: {
         'zgeoff/atc': [{ tag: '@zgeoff/atc@4.3.0' }],
-        'zgeoff/impz': [{ tag: 'v1.2.3-rc.1' }],
+        'zgeoff/impz': [],
       },
     }),
   );

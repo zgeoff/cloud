@@ -45,9 +45,9 @@ test('it reads what exists, in this order, and checks the secrets mount and crea
     'op vault get cloud-deploy --format json',
     'sh -c command -v atc-key > /dev/null',
     "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'true'",
-    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'info' '--json'",
-    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'secret' 'ls' '--json'",
-    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'token' 'ls' '--json'",
+    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'info'",
+    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'secrets' 'list'",
+    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'tokens' 'list'",
     'op item list --vault cloud-deploy --format json',
     `ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'bash' '-c' 'mountpoint -q "$1" || { echo "$1 is not a mount point; nothing written" >&2; exit 1; }; install -d -m 0700 -o root -g root "$1"' 'bash' '/var/lib/atc-daemon-secrets'`,
     "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'ls' '/var/lib/atc-daemon-secrets'",
@@ -155,7 +155,7 @@ test.each([
   expect(tools.calls.at(-1)?.argv.slice(4)).toStrictEqual([
     'ConnectTimeout=15',
     'root@geoffcloud',
-    "'podman' 'exec' 'imp-host' 'impz' 'info' '--json'",
+    "'podman' 'exec' 'imp-host' 'impz' 'info'",
   ]);
 });
 
@@ -186,20 +186,20 @@ test('it stops before any change when impd lacks a secret that atc-cloud may gra
   await expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({
     exitCode: 1,
     message:
-      "impd lacks github-imp-agents, linear-imp-agents, pepys-telemetry, gh-read, gh-build, codex-chatgpt, which atc-cloud may grant; add each with\n'impz secret add' in imp-host, then rerun. Nothing changed",
+      "impd lacks github-imp-agents, linear-imp-agents, pepys-telemetry, gh-read, gh-build, codex-chatgpt, which atc-cloud may grant; add each with\n'impz secrets add' in imp-host, then rerun. Nothing changed",
   });
 
   expect(tools.calls.at(-1)?.argv.slice(4)).toStrictEqual([
     'ConnectTimeout=15',
     'root@geoffcloud',
-    "'podman' 'exec' 'imp-host' 'impz' 'secret' 'ls' '--json'",
+    "'podman' 'exec' 'imp-host' 'impz' 'secrets' 'list'",
   ]);
 });
 
 test.each([
-  ['impz info', 'info', "'podman' 'exec' 'imp-host' 'impz' 'info' '--json'"],
-  ['impz secret ls', 'secret-ls', "'podman' 'exec' 'imp-host' 'impz' 'secret' 'ls' '--json'"],
-  ['impz token ls', 'token-ls', "'podman' 'exec' 'imp-host' 'impz' 'token' 'ls' '--json'"],
+  ['impz info', 'info', "'podman' 'exec' 'imp-host' 'impz' 'info'"],
+  ['impz secrets list', 'secret-ls', "'podman' 'exec' 'imp-host' 'impz' 'secrets' 'list'"],
+  ['impz tokens list', 'token-ls', "'podman' 'exec' 'imp-host' 'impz' 'tokens' 'list'"],
 ] as const)(
   'it stops with podman’s message when %s fails',
   async (_label: string, stoppedAt: 'info' | 'secret-ls' | 'token-ls', line: string) => {

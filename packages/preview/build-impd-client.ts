@@ -1,5 +1,11 @@
 import type { ExecHandle, Imp, ImpClient } from '@impz/client';
-import { ExecError, ORPCError, createImpClient } from '@impz/client';
+import {
+  ExecError,
+  ORPCError,
+  OperationError,
+  createImpClient,
+  waitForOperation,
+} from '@impz/client';
 import type { ImpActivity } from './plan-slot-evictions.ts';
 
 interface ImpCreateOptions {
@@ -26,7 +32,7 @@ interface CommandOptions {
 
 // impd confines each call to the imps its token names
 export interface ImpdClient {
-  readonly createImp: (options: ImpCreateOptions) => Promise<ImpActivity>;
+  readonly createImp: (options: ImpCreateOptions) => Promise<void>;
   readonly readImp: (name: string) => Promise<ImpActivity | null>;
   readonly readImps: () => Promise<ImpActivity[]>;
   readonly sleepImp: (name: string) => Promise<void>;
@@ -62,9 +68,13 @@ export function buildImpdClient(baseURL: string, token: string): ImpdClient {
   return {
     createImp: (options) =>
       withImpdErrors(async () => {
-        const imp = await client.imps.create({ ...options, backup: false, policy: publicEgress });
+        const operation = await client.imps.create({
+          ...options,
+          backup: false,
+          policy: publicEgress,
+        });
 
-        return toImpActivity(imp);
+        await waitForOperation(client, operation.id);
       }),
     readImp: (name) => readImpActivity(client, name),
     readImps: () =>
@@ -91,7 +101,7 @@ export function buildImpdClient(baseURL: string, token: string): ImpdClient {
       }),
     removeImp: (name) =>
       withImpdErrors(async () => {
-        await client.imps.destroy({ name });
+        await client.imps.remove({ name });
       }),
     installGrant: (name, secret) => withImpdErrors(() => installImpGrant(client, name, secret)),
 
@@ -129,18 +139,16 @@ async function withImpdErrors<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call();
   } catch (error) {
-    if (error instanceof ORPCError || error instanceof ExecError) {
+    if (
+      error instanceof ORPCError ||
+      error instanceof ExecError ||
+      error instanceof OperationError
+    ) {
       throw new ImpdError(String(error.code), error.message, error);
     }
 
     throw error;
   }
-}
-
-function toImpActivity(imp: Imp): ImpActivity {
-  // an impd before 6.4.0 returns no lastRequestAt, so a preview there keeps its old idle signal
-  // rather than reading idle while in use; a boot's health probe sets it on a newer impd
-  return { name: imp.name, state: imp.state, lastUsedAt: imp.lastRequestAt ?? imp.lastActiveAt };
 }
 
 async function readImpActivity(client: ImpClient, name: string): Promise<ImpActivity | null> {
@@ -159,8 +167,14 @@ async function readImpActivity(client: ImpClient, name: string): Promise<ImpActi
   }
 }
 
+function toImpActivity(imp: Imp): ImpActivity {
+  // an impd before 6.4.0 returns no lastRequestAt, so a preview there keeps its old idle signal
+  // rather than reading idle while in use; a boot's health probe sets it on a newer impd
+  return { name: imp.name, state: imp.state, lastUsedAt: imp.lastRequestAt ?? imp.lastActiveAt };
+}
+
 async function installImpGrant(client: ImpClient, name: string, secret: string): Promise<void> {
-  const granted = await client.grants.list({ name });
+  const granted = await client.grants.listNames({ name });
 
   if (granted.includes(secret)) {
     return;
@@ -174,10 +188,10 @@ async function removeImpGrantsExcept(
   name: string,
   kept: readonly string[],
 ): Promise<void> {
-  const granted = await client.grants.list({ name });
+  const granted = await client.grants.listNames({ name });
 
   for (const secret of granted.filter((held) => !kept.includes(held))) {
-    await client.grants.delete({ name, secret });
+    await client.grants.remove({ name, secret });
   }
 }
 

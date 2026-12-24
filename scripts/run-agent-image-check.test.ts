@@ -36,7 +36,7 @@ test('it runs the source’s check on a fresh imp, with a long timeout, and remo
   expect(stub.calls.map((call) => call.argv)).toStrictEqual([
     [
       'impz',
-      'new',
+      'create',
       'agent-check-abc1234',
       '--image',
       'agent-abc1234',
@@ -46,7 +46,7 @@ test('it runs the source’s check on a fresh imp, with a long timeout, and remo
       '2048',
     ],
     ['bun', join(ctx.source, 'scripts/check-agent-image.ts'), '--imp', 'agent-check-abc1234'],
-    ['impz', 'rm', 'agent-check-abc1234'],
+    ['impz', 'remove', 'agent-check-abc1234'],
   ]);
 
   expect(stub.calls[1]?.options).toStrictEqual({
@@ -55,7 +55,11 @@ test('it runs the source’s check on a fresh imp, with a long timeout, and remo
     env: { ...process.env, PATH: `${join(ctx.work, 'imp-shim')}:${process.env['PATH'] ?? ''}` },
   });
 
-  expect(printErr.mock.calls).toStrictEqual([['agent-check-abc1234\n'], ['== 0 failed\n']]);
+  expect(printErr.mock.calls).toStrictEqual([
+    ['{"name":"agent-check-abc1234","image":"agent-abc1234"}\n'],
+    ['== 0 failed\n'],
+    ['{}\n'],
+  ]);
 });
 
 test('it hands a pre-rename check’s imp calls to impz through the shim on its PATH', async () => {
@@ -101,7 +105,7 @@ test('it reports a failed check after it removes the imp', async () => {
   expect(imp.imps).toStrictEqual([]);
 });
 
-test('it leaves the imp’s removal to an interrupt from impz new on, and drops that step after', async () => {
+test('it leaves the imp’s removal to an interrupt from impz create on, and drops that step after', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.source, 'scripts/check-agent-image.ts'), '');
@@ -113,7 +117,7 @@ test('it leaves the imp’s removal to an interrupt from impz new on, and drops 
 
   const stub = buildStubRunner(
     async (call) => {
-      if (call.argv[1] === 'new') {
+      if (call.argv[1] === 'create') {
         await Promise.all([...steps].map((step) => step()));
       }
     },
@@ -142,7 +146,7 @@ test('it leaves the imp’s removal to an interrupt from impz new on, and drops 
   expect(passed).toBe(true);
 
   expect(interrupt.calls.map((call) => call.argv)).toStrictEqual([
-    ['impz', 'rm', 'agent-check-abc1234'],
+    ['impz', 'remove', 'agent-check-abc1234'],
   ]);
 
   expect(steps.size).toBe(0);

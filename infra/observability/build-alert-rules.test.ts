@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { buildMockATCDaemonEndpoint } from '../src/test-utils/build-mock-atc-daemon-endpoint.ts';
 import { buildAlertRules } from './build-alert-rules.ts';
 import { buildATCSignInRules } from './build-atc-sign-in-rules.ts';
+import { buildDriveRules } from './build-drive-rules.ts';
 
 test.each([
   ['no inputs', undefined],
@@ -9,7 +10,7 @@ test.each([
   ['an empty atcDaemons', { atcDaemons: [] }],
   ['nixieReadinessURL undefined', { nixieReadinessURL: undefined }],
 ])(
-  'it builds the geoff-cloud group without its optional rules, then the atc sign-in group, given %s',
+  'it builds the geoff-cloud group without its optional rules, then the atc sign-in and drive groups, given %s',
   (_kind, inputs) => {
     expect(buildAlertRules(inputs)).toStrictEqual([
       {
@@ -53,9 +54,9 @@ test.each([
             labels: { severity: 'warning' },
             annotations: {
               summary:
-                'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
+                'The agent image build of commit {{ $labels.commit }} failed or could not start, so the agent alias can still be on an older image.',
               description:
-                'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+                'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again. If the journal says that impd listed no images, fix impd or its token; the next run then tries again by itself.',
             },
           },
           {
@@ -128,6 +129,7 @@ test.each([
         ],
       },
       buildATCSignInRules(),
+      buildDriveRules(),
     ]);
   },
 );
@@ -185,9 +187,9 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
+              'The agent image build of commit {{ $labels.commit }} failed or could not start, so the agent alias can still be on an older image.',
             description:
-              'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+              'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again. If the journal says that impd listed no images, fix impd or its token; the next run then tries again by itself.',
           },
         },
         {
@@ -269,6 +271,7 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
       ],
     },
     buildATCSignInRules(),
+    buildDriveRules(),
   ]);
 });
 
@@ -330,9 +333,9 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
+              'The agent image build of commit {{ $labels.commit }} failed or could not start, so the agent alias can still be on an older image.',
             description:
-              'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+              'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again. If the journal says that impd listed no images, fix impd or its token; the next run then tries again by itself.',
           },
         },
         {
@@ -423,6 +426,7 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
       ],
     },
     buildATCSignInRules(),
+    buildDriveRules(),
   ]);
 });
 
@@ -473,9 +477,9 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
+              'The agent image build of commit {{ $labels.commit }} failed or could not start, so the agent alias can still be on an older image.',
             description:
-              'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+              'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again. If the journal says that impd listed no images, fix impd or its token; the next run then tries again by itself.',
           },
         },
         {
@@ -578,5 +582,6 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
       ],
     },
     buildATCSignInRules(),
+    buildDriveRules(),
   ]);
 });

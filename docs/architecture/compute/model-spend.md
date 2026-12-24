@@ -52,7 +52,7 @@ routes that sandbox can call. The gateway returns HTTP `403` with `limit_reached
 that stopped the request. Nixie uses the sandbox's recorded refusal to tell whether the call hit a
 sandbox limit or a shared limit.
 
-Nixie uses the configured default dollar budget when the caller omits one and refuses budgets above
+A task run has no dollar budget when the caller omits one, and nixie refuses budgets above
 `taskRun.max`. Before a step in a run that the gateway meters, nixie reads the sandbox total. If the
 run has budget left, nixie sets the limit to that total plus the remaining budget. The gateway
 enforces the limit. Nixie holds the step if it cannot read the count or set the limit. Keep the

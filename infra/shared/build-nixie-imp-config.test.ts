@@ -6,6 +6,8 @@ test('it builds the imp section that nixie ran with from packages/topology', () 
   expect(buildNixieImpConfig(topology)).toStrictEqual({
     url: 'https://dash.impz.geoff.cloud',
     host_addresses: [
+      '51.161.199.147/24',
+      '2402:1f00:8201:293::1/64',
       '104.250.100.18/24',
       '2401:a4a0:4:17f::1/64',
       '10.88.0.1/16',
@@ -20,6 +22,12 @@ test('it builds the imp section that nixie ran with from packages/topology', () 
 test('it moves each address with the constant it comes from', () => {
   const moved = {
     ...topology,
+    host: {
+      publicIPv4: '192.0.2.9',
+      publicIPv4PrefixLength: 26,
+      publicIPv6: '2001:db8:1::9',
+      publicIPv6PrefixLength: 60,
+    },
     vm: {
       ...topology.vm,
       publicIPv4: '203.0.113.7',
@@ -48,6 +56,8 @@ test('it moves each address with the constant it comes from', () => {
   expect(buildNixieImpConfig(moved)).toStrictEqual({
     url: 'https://dash.example.test',
     host_addresses: [
+      '192.0.2.9/26',
+      '2001:db8:1::9/60',
       '203.0.113.7/25',
       '2001:db8::7/56',
       '172.18.0.1/16',
