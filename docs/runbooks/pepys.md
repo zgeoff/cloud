@@ -271,20 +271,30 @@ sits under `deleted/`, and nothing brings a deleted object back.
 
    ```sh
    folders=r2:<r2_bucket>/deleted/<bucket>
-   {
-     rclone lsf --dirs-only "$folders" | awk -v lost=<lost_folder> '$0 >= lost' | sort
-     rclone lsf --dirs-only "$folders" |
-       awk -v since=<since> -v lost=<lost_folder> '$0 >= since && $0 < lost' | sort -r
-   } | while read -r run; do
-     rclone copy "$folders/$run" garage:<bucket> --ignore-existing || exit 1
-   done
+   rclone lsf --dirs-only "$folders" >folders.txt && wc -l folders.txt
    ```
+
+   Expect a count of the folders. If the listing fails, run it again, and copy nothing until it
+   succeeds. Then copy the folders in order:
+
+   ```sh
+   {
+     awk -v lost=<lost_folder> '$0 >= lost' folders.txt | sort
+     awk -v since=<since> -v lost=<lost_folder> '$0 >= since && $0 < lost' folders.txt | sort -r
+   } >order.txt
+   while read -r run; do
+     rclone copy "$folders/$run" garage:<bucket> --ignore-existing </dev/null &&
+       echo "copied $run" || { echo "failed on $run" >&2; break; }
+   done <order.txt
+   ```
+
+   Expect one `copied` line per folder in `order.txt`, and no `failed on` line.
 
    `--ignore-existing` keeps every file that Garage already holds, so the order decides which copy
    of a file wins. The folders from after the loss go first, oldest first, because they hold the old
    files that those backups moved. The earlier folders follow, newest first. s2-lite opens the
-   newest manifest, so the extra old files that this adds go unread. If a copy fails, run the
-   commands again.
+   newest manifest, so the extra old files that this adds go unread. If a copy fails, run the second
+   block again.
 
 5. Start s2-lite and keep the host, ingest and backups stopped. An older backup can restore deleted
    streams. On the host, run
