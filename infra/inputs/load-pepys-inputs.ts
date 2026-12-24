@@ -221,7 +221,6 @@ const backupVariables = {
   garageAccessKeyID: 'PEPYS_BACKUP_GARAGE_ACCESS_KEY_ID',
   garageSecretAccessKey: 'PEPYS_BACKUP_GARAGE_SECRET_ACCESS_KEY',
   r2Endpoint: 'PEPYS_R2_ENDPOINT',
-  r2Bucket: 'PEPYS_R2_BUCKET',
   r2AccessKeyID: 'PEPYS_R2_ACCESS_KEY_ID',
   r2SecretAccessKey: 'PEPYS_R2_SECRET_ACCESS_KEY',
 } as const;
@@ -253,7 +252,6 @@ function findBackup(env: Environment): PepysBackupInputs | undefined {
       garageAccessKeyID: requireSecret(env, backupVariables.garageAccessKeyID),
       garageSecretAccessKey: requireSecret(env, backupVariables.garageSecretAccessKey),
       r2Endpoint: endpoint,
-      r2Bucket: requireSecret(env, backupVariables.r2Bucket),
       r2AccessKeyID: requireSecret(env, backupVariables.r2AccessKeyID),
       r2SecretAccessKey: requireSecret(env, backupVariables.r2SecretAccessKey),
     },

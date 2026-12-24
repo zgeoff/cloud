@@ -271,7 +271,6 @@ export interface PepysBackupInputs {
     readonly garageAccessKeyID: Output<string>;
     readonly garageSecretAccessKey: Output<string>;
     readonly r2Endpoint: Output<string>;
-    readonly r2Bucket: Output<string>;
     readonly r2AccessKeyID: Output<string>;
     readonly r2SecretAccessKey: Output<string>;
   };

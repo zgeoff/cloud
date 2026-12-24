@@ -1,4 +1,5 @@
 import type { R2BucketLifecycleArgs } from '@pulumi/cloudflare';
+import { pepysWorkloads } from '../shared/pepys-workloads.ts';
 
 const secondsPerDay = 86_400;
 
@@ -7,7 +8,7 @@ const secondsPerDay = 86_400;
 export function buildPepysBackupLifecycle(accountID: string): R2BucketLifecycleArgs {
   return {
     accountId: accountID,
-    bucketName: 'geoff-cloud-pepys',
+    bucketName: pepysWorkloads.backup.r2Bucket,
 
     // in the order of their ids: the API can return them sorted, which a preview shows as a change
     // (cloudflare/terraform-provider-cloudflare issue 7506)

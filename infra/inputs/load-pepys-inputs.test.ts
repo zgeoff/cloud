@@ -33,7 +33,6 @@ function setupTest() {
     PEPYS_BACKUP_GARAGE_ACCESS_KEY_ID: 'GK-backup-key-for-tests',
     PEPYS_BACKUP_GARAGE_SECRET_ACCESS_KEY: 'backup-garage-secret-for-tests',
     PEPYS_R2_ENDPOINT: 'https://r2.example.test',
-    PEPYS_R2_BUCKET: 'pepys-backup-for-tests',
     PEPYS_R2_ACCESS_KEY_ID: 'r2-key-for-tests',
     PEPYS_R2_SECRET_ACCESS_KEY: 'r2-secret-for-tests',
   };
@@ -152,18 +151,18 @@ test('it adds the backup when every backup variable is set', async () => {
 
   invariant(inputs.pepys?.backup);
 
-  const bucket = await resolveOutput(inputs.pepys.backup.secrets.r2Bucket);
+  const accessKeyID = await resolveOutput(inputs.pepys.backup.secrets.r2AccessKeyID);
 
-  expect(bucket).toBe('pepys-backup-for-tests');
+  expect(accessKeyID).toBe('r2-key-for-tests');
 });
 
 test('it refuses a backup with one variable unset, and names it', () => {
   const fixture = setupTest();
-  const { PEPYS_R2_BUCKET: _, ...partial } = fixture.backupEnv;
+  const { PEPYS_R2_ENDPOINT: _, ...partial } = fixture.backupEnv;
 
   expect(() =>
     loadPepysInputs(fixture.pepysConfig, { ...fixture.coreEnv, ...partial }, []),
-  ).toThrowWithMessage(Error, /unset: PEPYS_R2_BUCKET$/u);
+  ).toThrowWithMessage(Error, /unset: PEPYS_R2_ENDPOINT$/u);
 });
 
 test('it refuses an R2 endpoint with a path', () => {
