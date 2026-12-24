@@ -7,6 +7,10 @@ export interface MockSwitchCallsOptions {
 
   // The pinned image docker runs nix in.
   readonly nixImage: string;
+
+  // The address the runner's getent gives the host's name, which the copy puts in its container's
+  // hosts file.
+  readonly hostAddress?: string;
 }
 
 // The calls a host switch makes, each as its program and arguments. The snapshot folder that the
@@ -15,6 +19,9 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   const built = '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test';
   const ssh = (command: string) => ['ssh', '-o', 'BatchMode=yes', options.host, command];
   const run = ['docker', 'run', '--rm', '--network', 'host', '-v', 'geoffcloud-nix-store:/nix'];
+  const hostAddress = options.hostAddress ?? '100.64.0.2';
+  const destination = options.host.replace(/^ssh:\/\//u, '');
+  const hostName = destination.replace(/^.*@/u, '').replace(/:.*$/u, '');
   const nixie = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health');
 
   const images = ssh(
@@ -42,6 +49,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
 
   return {
     built,
+    hostAddress,
     build: [
       ...run,
       '-v',
@@ -57,10 +65,20 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
       '--print-out-paths',
       'path:.?dir=nixos#nixosConfigurations.geoffcloud.config.system.build.toplevel',
     ],
+
+    resolve: ['getent', 'ahostsv4', hostName],
     copy: [
-      ...run,
+      'docker',
+      'run',
+      '--rm',
+      '--network',
+      'host',
+      '--add-host',
+      `${hostName}:${hostAddress}`,
       '-v',
-      `${options.home}/.ssh/known_hosts:/root/.ssh/known_hosts:ro`,
+      'geoffcloud-nix-store:/nix',
+      '-v',
+      `${options.home}/.ssh/known_hosts:/etc/ssh/ssh_known_hosts:ro`,
       '-e',
       'NIX_SSHOPTS=-o BatchMode=yes',
       options.nixImage,
@@ -69,7 +87,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
       'nix-command',
       'copy',
       '--to',
-      `ssh://${options.host}`,
+      `ssh://${destination}`,
       built,
     ],
     nixie,
