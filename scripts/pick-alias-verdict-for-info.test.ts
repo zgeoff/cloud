@@ -20,12 +20,25 @@ test.each<readonly [string, ImpAnswer, AliasVerdict]>([
   ],
   [
     'fails on an unknown command, whatever its exit code',
-    { exitCode: 2, timedOut: false, stdout: '', stderr: 'impz: unknown command inspect\n' },
-    { kind: 'fail', reason: 'impz info exited 2: impz: unknown command inspect' },
+    {
+      exitCode: 2,
+      timedOut: false,
+      stdout: '',
+      stderr: '{"error":{"kind":"usage","message":"unknown command inspect"}}\n',
+    },
+    {
+      kind: 'fail',
+      reason: 'impz info exited 2: {"error":{"kind":"usage","message":"unknown command inspect"}}',
+    },
   ],
   [
     'fails on an exit 0 with an error message and no JSON',
-    { exitCode: 0, timedOut: false, stdout: '', stderr: 'impz: unknown command inspect\n' },
+    {
+      exitCode: 0,
+      timedOut: false,
+      stdout: '',
+      stderr: '{"error":{"kind":"usage","message":"unknown command inspect"}}\n',
+    },
     { kind: 'fail', reason: 'impz info printed no feature list' },
   ],
   [

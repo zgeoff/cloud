@@ -30,7 +30,7 @@ export async function installATCImpToken(
   if (token !== undefined || hasFile) {
     throw new ExitError(
       1,
-      `only one exists (token: ${token !== undefined}, host file: ${hasFile}). impd shows a token once,\nso run '${formatImpCommand(['token', 'rm', 'atc-cloud'])}' in imp-host and remove ${file}, then rerun`,
+      `only one exists (token: ${token !== undefined}, host file: ${hasFile}). impd shows a token once,\nso run '${formatImpCommand(['tokens', 'remove', 'atc-cloud'])}' in imp-host and remove ${file}, then rerun`,
     );
   }
 
@@ -65,7 +65,7 @@ function requireTokenLimits(token: unknown) {
   if (!hasGrantable || !Bun.deepEquals(limits, ['manage', ['harness-*']])) {
     throw new ExitError(
       1,
-      `atc-cloud exists with another scope, imps or grantable list; fix it by hand, such as with\n'${formatImpCommand(['token', 'set', 'atc-cloud', '--grantable', grantable.join(',')])}' in imp-host, then rerun`,
+      `atc-cloud exists with another scope, imps or grantable list; fix it by hand, such as with\n'${formatImpCommand(['tokens', 'update', 'atc-cloud', '--grantable', grantable.join(',')])}' in imp-host, then rerun`,
     );
   }
 }
@@ -93,7 +93,7 @@ async function checkTokenFile(context: Readonly<ATCCredentialsContext>, file: st
   if (verdict === 'bad') {
     throw new ExitError(
       1,
-      `${file} does not authenticate to impd as the token atc-cloud (empty, more\nthan one line, stale or another token). impd shows a token once, so remove\n${file} and run '${formatImpCommand(['token', 'rm', 'atc-cloud'])}' in imp-host, then rerun to mint\na new one`,
+      `${file} does not authenticate to impd as the token atc-cloud (empty, more\nthan one line, stale or another token). impd shows a token once, so remove\n${file} and run '${formatImpCommand(['tokens', 'remove', 'atc-cloud'])}' in imp-host, then rerun to mint\na new one`,
     );
   }
 

@@ -122,7 +122,7 @@ test('it adds glm with the z.ai key on imp’s stdin, never its argv', async () 
   expect(tools.calls.map((call) => [call.argv.join(' '), call.stdin])).toStrictEqual([
     ['atc-key zai', ''],
     [
-      "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' '-i' 'imp-host' 'impz' 'secret' 'add' 'glm' '--kind' 'custom' '--hosts' 'api.z.ai' '--header' 'authorization' '--scheme' 'bearer' '--json'",
+      "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' '-i' 'imp-host' 'impz' 'secrets' 'add' 'glm' '--kind' 'custom' '--hosts' 'api.z.ai' '--header' 'authorization' '--scheme' 'bearer'",
       'zai_fixture_key\n',
     ],
   ]);
@@ -171,7 +171,7 @@ test('it stops with imp’s exit code and message when impd rejects the secret',
     atcKey: { installed: true, zaiKey: 'zai_fixture_key' },
     host: buildMockCredentialsHostScenario({
       secrets: [],
-      secretAddError: 'imp: BAD_REQUEST: rule host api.z.ai is not allowed',
+      secretAddError: '{"error":{"kind":"usage","message":"rule host api.z.ai is not allowed"}}',
     }),
   });
 
@@ -181,5 +181,7 @@ test('it stops with imp’s exit code and message when impd rejects the secret',
     installATCGLMSecret(ctx.context, { secrets: [], tokens: [], hasItem: false, hostFiles: [] }),
   ).rejects.toMatchObject({ exitCode: 2 });
 
-  expect(ctx.err.join('')).toBe('imp: BAD_REQUEST: rule host api.z.ai is not allowed\n');
+  expect(ctx.err.join('')).toBe(
+    '{"error":{"kind":"usage","message":"rule host api.z.ai is not allowed"}}\n',
+  );
 });

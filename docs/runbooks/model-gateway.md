@@ -78,12 +78,12 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
 
 1. Get the owner's approval to rebind the secret because rebinding drops existing grants. In an idle
    window, load the [Nixie helpers](./nixie.md#set-up-the-commands) and run
-   `host_imp token ls < /dev/null`. Record every name the `nixie` token can grant before changing
+   `host_imp tokens list < /dev/null`. Record every name the `nixie` token can grant before changing
    the binding.
 2. When you rebind the secret, existing sandboxes lose access to it. Repeat the
    [secret setup](./nixie.md#add-nixies-model-secrets-to-impd) with `--replace --rebind`. Expect the
    gateway upstream in the secret listing.
-3. Run `host_imp token set nixie --grantable '<recorded_names>' < /dev/null` with the full
+3. Run `host_imp tokens update nixie --grantable '<recorded_names>' < /dev/null` with the full
    comma-separated list. The command replaces the token's list of secrets it can grant. If the
    update fails, keep work paused and retry with the recorded list. Verify that the token can grant
    the rebound secret again. Nixie replaces the sandboxes whose grants impd revoked.

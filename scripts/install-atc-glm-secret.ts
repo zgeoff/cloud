@@ -7,7 +7,7 @@ import type { ATCCredentialsContext } from './load-atc-credentials-context.ts';
 import { runOrExit } from './run-or-exit.ts';
 
 const glmAddArgs = [
-  'secret',
+  'secrets',
   'add',
   'glm',
 

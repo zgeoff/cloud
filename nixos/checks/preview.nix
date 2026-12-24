@@ -572,9 +572,9 @@ let
         diff -u /dev/null err
         diff -u - impd/calls <<'EOF'
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base","--json"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","pin","pv-base"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","pin","pv-base"]
         EOF
         # impd's images
         assert_equal "$(jq -c 'map([.name, .ref, .pinned == true])' impd/images.json)" '[["base","ghcr.io/example/imp-base:1.0.0",false],["pv-base","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}",true]]'
@@ -603,8 +603,8 @@ let
         diff -u /dev/null err
         diff -u - impd/calls <<'EOF'
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base","--json"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base"]
         EOF
         # impd's images
         assert_equal "$(jq -c 'map([.name, .ref, .pinned])' impd/images.json)" '[["pv-base","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}",true]]'
@@ -629,7 +629,7 @@ let
         diff -u /dev/null err
         diff -u - impd/calls <<'EOF'
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
         EOF
         diff -u before.json impd/images.json
       '';
@@ -654,8 +654,8 @@ let
         diff -u /dev/null err
         diff -u - impd/calls <<'EOF'
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","pin","pv-base"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","pin","pv-base"]
         EOF
         # impd's images
         assert_equal "$(jq -c 'map([.name, .ref, .pinned])' impd/images.json)" '[["pv-base","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}",true]]'
@@ -685,9 +685,9 @@ let
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base","--json"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","pin","pv-base"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","pin","pv-base"]
         EOF
       '';
     }
@@ -716,7 +716,7 @@ let
         assert_equal "$status" 0
         diff -u - err <<EOF
         preview-image: try 1: Error: no container with name or ID "imp-host" found: no such container
-        preview-image: try 3: impz: unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>; impz's token file: inode $inode, modified 2026-10-29T18:54:30Z; impd 4242 started 2026-10-29T18:54:20Z
+        preview-image: try 3: {"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>"}}; impz's token file: inode $inode, modified 2026-10-29T18:54:30Z; impd 4242 started 2026-10-29T18:54:20Z
         EOF
         # the pauses
         assert_equal "$(wc -l < sleep.log)" 4
@@ -742,14 +742,14 @@ let
 
         assert_equal "$status" 0
         # the error
-        assert_equal "$(cat err)" "preview-image: try 1: impz: unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>; impz's token file: missing"
+        assert_equal "$(cat err)" "preview-image: try 1: {\"error\":{\"kind\":\"refused\",\"code\":\"UNAUTHORIZED\",\"message\":\"unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>\"}}; impz's token file: missing"
         diff -u - impd/calls <<'EOF'
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
         ["exec","-i","imp-host","sh","-s","--","/root/.config/impz/token","/proc"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base","--json"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","pin","pv-base"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","pin","pv-base"]
         EOF
       '';
     }
@@ -769,7 +769,7 @@ let
 
         assert_equal "$status" 0
         # the error
-        assert_equal "$(cat err)" 'preview-image: try 1: impz: unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>; the token-file check failed: Error: no container with name or ID "imp-host" found: no such container'
+        assert_equal "$(cat err)" 'preview-image: try 1: {"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>"}}; the token-file check failed: Error: no container with name or ID "imp-host" found: no such container'
         # impd's images
         assert_equal "$(jq -c 'map([.name, .pinned])' impd/images.json)" '[["pv-base",true]]'
       '';
@@ -798,7 +798,7 @@ let
 
         assert_equal "$status" 0
         # the error
-        assert_equal "$(cat err)" "preview-image: try 1: impz: unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>; impz's token file: inode $inode, modified 2026-10-29T18:54:30Z"
+        assert_equal "$(cat err)" "preview-image: try 1: {\"error\":{\"kind\":\"refused\",\"code\":\"UNAUTHORIZED\",\"message\":\"unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>\"}}; impz's token file: inode $inode, modified 2026-10-29T18:54:30Z"
         # impd's images
         assert_equal "$(jq -c 'map([.name, .pinned])' impd/images.json)" '[["pv-base",true]]'
       '';
@@ -827,9 +827,9 @@ let
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
         ["exec","imp-host","curl","-sS","--max-time","5","http://127.0.0.1:7070/health"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base","--json"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","pin","pv-base"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","add","ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"}","--name","pv-base"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","pin","pv-base"]
         EOF
       '';
     }
@@ -897,11 +897,11 @@ let
           PREVIEW_IMAGE_NAME=pv-base PREVIEW_IMAGE_REF=ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"} \
           ${imageScript} > out 2> err || status=$?
 
-        assert_equal "$status" 1
+        assert_equal "$status" 2
         # the output
         assert_equal "$(cat out)" "preview-image: adding ghcr.io/example/imp-base:1.2.3@sha256:${lib.strings.replicate 64 "c"} to impd as pv-base"
         # the error
-        assert_equal "$(cat err)" "impz: image ghcr.io/example/imp-base:1.2.3: pull failed"
+        assert_equal "$(cat err)" '{"error":{"kind":"usage","message":"image ghcr.io/example/imp-base:1.2.3: pull failed"}}'
         # impd's images
         assert_equal "$(cat impd/images.json)" '[]'
       '';

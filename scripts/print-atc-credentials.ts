@@ -7,8 +7,8 @@ import { runOnHost } from './run-host-check.ts';
 export async function printATCCredentials(context: Readonly<ATCCredentialsContext>): Promise<void> {
   context.printOut('\n== check\n');
 
-  const secrets = await loadHostImpJSON(context, ['secret', 'ls']);
-  const tokens = await loadHostImpJSON(context, ['token', 'ls']);
+  const secrets = await loadHostImpJSON(context, ['secrets', 'list']);
+  const tokens = await loadHostImpJSON(context, ['tokens', 'list']);
 
   const glm = findRecord(secrets, 'name', 'glm');
   const token = findRecord(tokens, 'name', 'atc-cloud');

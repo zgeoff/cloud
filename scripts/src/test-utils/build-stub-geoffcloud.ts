@@ -74,7 +74,9 @@ function buildAnswer(state: StubState, command: string): RemoteResult {
     return { exitCode: 0, stdout: stdoutOf(state.scenario), stderr: '' };
   }
 
-  const imp = /^podman exec imp-host impz (?<verb>new|exec|rm) (?<name>\S+)/u.exec(command)?.groups;
+  const imp = /^podman exec imp-host impz (?<verb>create|exec|remove) (?<name>\S+)/u.exec(
+    command,
+  )?.groups;
 
   if (imp === undefined) {
     return buildProbeAnswer(state.scenario.hostReaches, hostProbe.exec(command)?.groups, command);
@@ -111,18 +113,23 @@ const pageFetch =
   /^podman exec imp-host impz exec \S+ -- bash -c '\/usr\/local\/bin\/bun -e '\\''const page = await fetch\("https:\/\/example\.com\/"\); .*'\\'''$/u;
 
 function buildImpAnswer(state: StubState, call: ImpCall): RemoteResult {
-  if (call.verb === 'new') {
+  if (call.verb === 'create') {
     return buildCreateAnswer(state, call);
   }
 
   if (!state.sandboxes.has(call.name)) {
-    return { exitCode: 1, stdout: '', stderr: `impz: no imp named ${call.name}\n` };
+    // impz 9.0.0 keeps its old text and exit 255 for a failed exec, and prints one JSON line with
+    // exit 1 for any other refusal (apps/cli/src/exec/advance-exec.ts and cli/print-failure.ts in
+    // zgeoff/impz)
+    return call.verb === 'exec'
+      ? { exitCode: 255, stdout: '', stderr: `impz: NOT_FOUND: imp ${call.name} not found\n` }
+      : { exitCode: 1, stdout: '', stderr: buildNotFoundLine('imp', call.name) };
   }
 
-  if (call.verb === 'rm') {
+  if (call.verb === 'remove') {
     state.sandboxes.delete(call.name);
 
-    return { exitCode: 0, stdout: '', stderr: '' };
+    return { exitCode: 0, stdout: '{}\n', stderr: '' };
   }
 
   return pageFetch.test(call.command)
@@ -135,7 +142,11 @@ function buildImpAnswer(state: StubState, call: ImpCall): RemoteResult {
 }
 
 function buildCreateAnswer(state: StubState, call: ImpCall): RemoteResult {
-  if (!/ --image nixie-fetch-[\da-f]{12} --policy public --memory 192$/u.test(call.command)) {
+  const image = / --image (?<image>nixie-fetch-[\da-f]{12}) --policy public --memory 192$/u.exec(
+    call.command,
+  )?.groups?.['image'];
+
+  if (image === undefined) {
     return { exitCode: 97, stdout: '', stderr: `unexpected: ${call.command}` };
   }
 
@@ -143,11 +154,24 @@ function buildCreateAnswer(state: StubState, call: ImpCall): RemoteResult {
     return {
       exitCode: state.scenario.createExitCode,
       stdout: '',
-      stderr: 'impz: no image by that name\n',
+      stderr: buildNotFoundLine('image', image),
     };
   }
 
   state.sandboxes.add(call.name);
 
-  return { exitCode: 0, stdout: `${call.name} running\n`, stderr: '' };
+  return {
+    exitCode: 0,
+    stdout: `${JSON.stringify({ name: call.name, state: 'running' })}\n`,
+    stderr: '',
+  };
+}
+
+// impd's NOT_FOUND names what is missing in its data too
+// (services/daemon/src/platform/errors/build-not-found-error.ts in zgeoff/impz)
+function buildNotFoundLine(kind: 'image' | 'imp', name: string): string {
+  const message = `${kind} ${name} not found`;
+  const error = { kind: 'refused', code: 'NOT_FOUND', message, data: { kind, name } };
+
+  return `${JSON.stringify({ error })}\n`;
 }

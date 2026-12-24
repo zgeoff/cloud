@@ -5,6 +5,7 @@
 # switch pinned. writeShellApplication runs shellcheck on each at build time. A fix to either
 # reaches the host only with a host switch.
 {
+  jq,
   lib,
   pkgsStatic,
   sqlite,
@@ -14,7 +15,10 @@
 let
   copy = writeShellApplication {
     name = "copy-impd-db-host";
-    runtimeInputs = [ sqlite ];
+    runtimeInputs = [
+      jq
+      sqlite
+    ];
     # the sqlite3 it copies into imp-host; static, so it runs there without the host's store
     runtimeEnv.STATIC_SQLITE3 = lib.getExe' pkgsStatic.sqlite.bin "sqlite3";
     text = builtins.readFile ./copy-impd-db-host.sh;

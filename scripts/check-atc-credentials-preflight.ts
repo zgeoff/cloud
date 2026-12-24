@@ -23,11 +23,11 @@ export async function checkATCCredentialsPreflight(
   await requireTools(context);
   await requireGrantableTokens(context);
 
-  const secrets = await loadHostImpJSON(context, ['secret', 'ls']);
+  const secrets = await loadHostImpJSON(context, ['secrets', 'list']);
 
   requireGrantableSecrets(secrets);
 
-  const tokens = await loadHostImpJSON(context, ['token', 'ls']);
+  const tokens = await loadHostImpJSON(context, ['tokens', 'list']);
   const hasItem = await probeDaemonTokenItem(context);
   const hostFiles = await readHostFiles(context);
 
@@ -72,7 +72,7 @@ function requireGrantableSecrets(secrets: unknown) {
   if (missing.length > 0) {
     throw new ExitError(
       1,
-      `impd lacks ${missing.join(', ')}, which atc-cloud may grant; add each with\n'${formatImpCommand(['secret', 'add'])}' in imp-host, then rerun. Nothing changed`,
+      `impd lacks ${missing.join(', ')}, which atc-cloud may grant; add each with\n'${formatImpCommand(['secrets', 'add'])}' in imp-host, then rerun. Nothing changed`,
     );
   }
 }

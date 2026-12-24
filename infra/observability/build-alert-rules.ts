@@ -88,9 +88,9 @@ const boxxySkillsRules: readonly AlertRule[] = [
   },
 ];
 
-// written by the host's agent image build (nixos/modules/agent-image-build.sh): 1 for the newest
-// commit that changes images/agent while its build has a failed record, 0 once a build passes. A
-// newer commit takes the series over, so the alert resolves by itself when a build passes.
+// written by nixos/modules/agent-image-build.sh: 1 for the newest commit that changes images/agent
+// while its build has a failed record or impd lists no images, 0 once a build passes. A
+// newer commit takes the series over, so the alert resolves by itself.
 const agentImageRules: readonly AlertRule[] = [
   {
     alert: 'AgentImageBuildFailed',
@@ -102,9 +102,9 @@ const agentImageRules: readonly AlertRule[] = [
     labels: { severity: 'warning' },
     annotations: {
       summary:
-        'The agent image build of commit {{ $labels.commit }} failed, so the agent alias is still on the previous image.',
+        'The agent image build of commit {{ $labels.commit }} failed or could not start, so the agent alias can still be on an older image.',
       description:
-        'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again.',
+        'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again. If the journal says that impd listed no images, fix impd or its token; the next run then tries again by itself.',
     },
   },
 ];

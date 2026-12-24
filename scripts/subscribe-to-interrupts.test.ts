@@ -103,7 +103,7 @@ test('it starts no command of the script after an interrupt', async () => {
 
   ctx.signals.emit('SIGTERM');
 
-  const running = ctx.trap.run(['impz', 'image', 'rm', 'agent-abc1234']);
+  const running = ctx.trap.run(['impz', 'images', 'remove', 'agent-abc1234']);
 
   await ctx.exited;
 
@@ -131,7 +131,13 @@ test('it never hands the script the result of a command that ends after an inter
     await drained.promise;
   });
 
-  const running = ctx.trap.run(['impz', 'new', 'agent-check-abc1234', '--image', 'agent-abc1234']);
+  const running = ctx.trap.run([
+    'impz',
+    'create',
+    'agent-check-abc1234',
+    '--image',
+    'agent-abc1234',
+  ]);
 
   ctx.signals.emit('SIGTERM');
   answered.resolve(undefined);
@@ -289,13 +295,13 @@ test('it gives each step a runner that still runs commands after the interrupt',
   const stub = buildStubRunner(() => ({}));
   const ctx = setupTest({ run: stub.run });
 
-  ctx.trap.registerCleanup((io) => io.run(['impz', 'rm', 'agent-check-abc1234']));
+  ctx.trap.registerCleanup((io) => io.run(['impz', 'remove', 'agent-check-abc1234']));
   ctx.signals.emit('SIGINT');
 
   await ctx.exited;
 
   expect(stub.calls.map((call) => call.argv)).toStrictEqual([
-    ['impz', 'rm', 'agent-check-abc1234'],
+    ['impz', 'remove', 'agent-check-abc1234'],
   ]);
 });
 
@@ -392,7 +398,7 @@ test('it hands the script a command’s result when no signal comes', async () =
   const stub = buildStubRunner(() => ({ stdout: '[]\n' }));
   const ctx = setupTest({ run: stub.run });
 
-  const result = await ctx.trap.run(['impz', 'ls', '--json']);
+  const result = await ctx.trap.run(['impz', 'list']);
 
   expect(result).toStrictEqual({
     exitCode: 0,
