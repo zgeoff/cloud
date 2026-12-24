@@ -97,6 +97,14 @@ these commands in a root shell on the host.
    cp /run/host-state-restore/run/restic-backups-host-state/state/<folder>/<file> <live_file>
    ```
 
+   A file that `cp` creates belongs to root, and the model gateway can't read it. A replacement host
+   has no login file and no `override.json`, so after you copy the gateway's files, give them to its
+   user:
+
+   ```bash
+   chown model-gateway:model-gateway /var/lib/model-gateway/*.json
+   ```
+
 5. Remove the live file's `-wal` and `-shm` files. SQLite would apply an old `-wal` file to the
    restored database.
 
