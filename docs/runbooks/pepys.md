@@ -246,11 +246,18 @@ sits under `deleted/`, and nothing brings a deleted object back.
    Never copy from the root of the R2 bucket, which also holds `deleted/`. Run
    `rclone check --download` on the same paths and expect no differences. If s2-lite ran on an
    emptied bucket and a backup followed, files of the new log can sit in the live copy under the
-   names of old ones. Then add `--use-server-modtime --min-age <lost>` to the copy and the check,
-   with the time Garage was emptied as `<lost>`, such as `2026-01-02T04:00:00Z`. That leaves out
-   what backups uploaded after that time, and keeps the old files that they had not moved. If this
-   step is interrupted, keep the workloads stopped and retry from the same source. If unexpected
-   objects remain, stop and get approval for a clean target before proceeding.
+   names of old ones. Then list what the live copy held before Garage was emptied, with that time as
+   `<lost>`, such as `2026-01-02T04:00:00Z`:
+
+   ```sh
+   rclone lsf -R --files-only --use-server-modtime --min-age <lost> r2:<r2_bucket>/<bucket> >kept.txt
+   ```
+
+   Add `--files-from kept.txt` to the copy and the check. That leaves out what backups uploaded
+   after that time, and keeps the old files that they had not moved. If this step is interrupted,
+   keep the workloads stopped and retry from the same source. If unexpected objects remain, stop and
+   get approval for a clean target before proceeding.
+
 4. Add back what backups moved to `deleted/`. s2-lite removes old files while a backup copies, so
    the live copy can name a file that the same backup moved away. Each backup that moved something
    has a folder under `deleted/<bucket>/`, named for its start time. Write both times below in the
