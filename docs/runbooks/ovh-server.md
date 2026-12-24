@@ -1,10 +1,14 @@
 # Install the OVH server
 
 Use this runbook to install the staging system on the OVH dedicated server from OVH rescue mode, or
-to reinstall it and keep the data pool `tank`. The live `geoff.cloud` host is still the Onidel VM,
-and nothing here touches it. The staging system runs SSH, Tailscale and ZFS with no workload, and
-never imports `tank` at boot. Each drive holds the system in the mirrored pool `rpool` and, in its
-third partition, half of `tank`.
+to reinstall it and keep the data pool `tank`. The server is the live `geoff.cloud` host, so
+everything in the cloud is down from the moment you start rescue mode until the server runs the
+`geoffcloud` system again. A reinstall erases `rpool`, which holds the ZFS key, the host's Tailscale
+state and SSH host keys, and the state of the services outside `tank`, so copy `/var/lib` and
+`/etc/ssh` off the server first when it still starts. This runbook ends at the staging system, so
+you still have to put those files back and switch to `geoffcloud`. The staging system runs SSH,
+Tailscale and ZFS with no workload, and never imports `tank` at boot. Each drive holds the system in
+the mirrored pool `rpool` and, in its third partition, half of `tank`.
 
 > [!CAUTION]
 > Once `tank` holds data, never use OVH's reinstall button or reinstall API call, because OVH wipes
@@ -61,17 +65,7 @@ You need:
    anywhere --store-paths "$format" "$system" --phases kexec
    ```
 
-5. When you reinstall, destroy the old system pool. Skip this step on a first install. The script
-   destroys `rpool` alone.
-
-   ```bash
-   ssh -i /key root@51.161.199.147 bash -s < nixos/hosts/geoffcloud-ovh/destroy-rpool.sh
-   ```
-
-   Rescue mode can have another SSH host key each time it starts. When `ssh` refuses a changed key,
-   run `ssh-keygen -R 51.161.199.147` and try again.
-
-6. Once `tank` holds data, check that both drives still show a partition table. **Stop if either
+5. Once `tank` holds data, check that both drives still show a partition table. **Stop if either
    drive shows nothing**: step 7 then treats that drive as empty and wipes its partition table, with
    `tank` on it. Skip this step on a first install.
 
@@ -83,6 +77,24 @@ You need:
    ```
 
    Expect one line per drive, with `PTTYPE="gpt"`.
+
+   Rescue mode can have another SSH host key each time it starts. When `ssh` refuses a changed key,
+   run `ssh-keygen -R 51.161.199.147` and try again.
+
+6. When you reinstall, destroy the old system pool. Skip this step on a first install. First check
+   that you hold a copy of `/var/lib` and `/etc/ssh` off the server, because this step erases them.
+   When the old system no longer started, mount it read-only in the installer and copy both from
+   `/mnt`:
+
+   ```bash
+   ssh -i /key root@51.161.199.147 'zpool import -f -N -o readonly=on rpool && mount -t zfs -o ro rpool/root /mnt'
+   ```
+
+   Then run `umount /mnt && zpool export rpool` there. The script destroys `rpool` alone.
+
+   ```bash
+   ssh -i /key root@51.161.199.147 bash -s < nixos/hosts/geoffcloud-ovh/destroy-rpool.sh
+   ```
 
 7. Create whatever the layout is missing. This keeps every partition that exists. For each of those,
    `sgdisk` prints `Error encountered; not saving changes`, which is harmless.

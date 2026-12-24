@@ -10,8 +10,8 @@ Aim every design, build and review decision at these goals:
 
 - geoff.cloud runs your projects and the agents that build them, and running something new takes one
   PR.
-- Every machine you own joins the same cloud: the VM today, the home host next, and whatever comes
-  after.
+- Every machine you own joins the same cloud: the OVH server today, the home host next, and whatever
+  comes after.
 - The cloud keeps itself current: it picks up each release of your projects and applies it without a
   step from you.
 - The whole estate is code in this repo, so an agent can change anything you can, through the same
@@ -77,9 +77,11 @@ your agent's own install, because this repo keeps no copy of them.
 
 ## Host safety
 
-- Never write to `/dev/vdb` on the host directly, because it holds the ZFS pool `tank` and imp's
-  data. ZFS commands on `tank`, such as `zpool trim tank`, are fine. The one exception is
-  [Recover the data disk](docs/runbooks/restore-geoff-cloud.md#recover-the-data-disk).
+- Never write to either NVMe drive of the host directly, because each holds the system and half of
+  the ZFS pool `tank`, with imp's data. ZFS commands on `tank`, such as `zpool trim tank`, are fine.
+- Never reinstall the host with OVH's reinstall, from the control panel or the API, because it wipes
+  both drives, `tank` included. Follow [Install the OVH server](docs/runbooks/ovh-server.md), which
+  keeps `tank`.
 - Never run `flush ruleset`, and keep `networking.nftables.flushRuleset` off. A flush drops
   [the tables of imp, k3s and Podman](docs/architecture/network/traffic.md#host-firewall-and-pod-policies).
 - Never declare in Pulumi the DNS records that impd owns, which are listed in

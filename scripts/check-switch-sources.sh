@@ -5,8 +5,8 @@
 #
 #   bash scripts/check-switch-sources.sh <running commit> <revision>
 #
-# It holds when the change touches the disk layout or the ZFS datasets, which need an Onidel disk
-# snapshot first: nixos/hosts/geoffcloud/disko.nix, nixos/modules/tank-cloud.nix and
+# It holds when the change touches the disk layout or the ZFS datasets, which the owner approves
+# first: nixos/hosts/geoffcloud-ovh/disko.nix, nixos/modules/tank-cloud.nix and
 # nixos/modules/imp-dataset-key.nix.
 #
 # The kernel, the mounts and the access files show only in the built system, so
@@ -26,11 +26,11 @@ revision="$2"
 
 # a failing git is a hold, never a no-change
 if ! storage="$(git diff --name-only "$running" "$revision" -- \
-  nixos/hosts/geoffcloud/disko.nix nixos/modules/tank-cloud.nix nixos/modules/imp-dataset-key.nix)"; then
+  nixos/hosts/geoffcloud-ovh/disko.nix nixos/modules/tank-cloud.nix nixos/modules/imp-dataset-key.nix)"; then
   echo "held: git could not diff $running and $revision, so the switch cannot tell whether the disk layout changes" >&2
   exit 3
 fi
 if [ -n "$storage" ]; then
-  echo "held: the change touches the disk layout or the ZFS datasets ($(paste -sd' ' <<< "$storage")); get the owner's approval for a disk snapshot first, then switch by hand" >&2
+  echo "held: the change touches the disk layout or the ZFS datasets ($(paste -sd' ' <<< "$storage")); get the owner's approval, then switch by hand" >&2
   exit 3
 fi

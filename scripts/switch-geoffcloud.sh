@@ -245,7 +245,7 @@ git -C "$repo" archive -o "$snapshot.tar" "$commit"
 tar -x -f "$snapshot.tar" -C "$snapshot"
 rm -f "$snapshot.tar"
 
-# what the owner prepares by hand before a switch, a snapshot for the disk layout, read from git
+# a change to the disk layout, which the owner approves before a switch, read from git
 if [ -n "$unattended" ]; then
   hold_on_failure bash "$(dirname "${BASH_SOURCE[0]}")/check-switch-sources.sh" "$recorded_commit" "$commit"
 fi

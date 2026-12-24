@@ -6,6 +6,14 @@ backups and callers away from the stores you are recovering until you verify the
 [Backup and recovery](../architecture/data/backup-and-recovery.md) to see what each recovery point
 covers.
 
+> [!CAUTION]
+> The host is the OVH server. [Recover a lost disk](#4-recover-a-lost-disk) and
+> [Rehearse on a scratch VM](#rehearse-on-a-scratch-vm) are for the Onidel VM that ran geoff.cloud
+> before it. Never run their `nixos-anywhere` or `zpool create` commands on the OVH server, because
+> its two drives hold the system and `tank` together. To reinstall its system and keep `tank`,
+> follow [Install the OVH server](./ovh-server.md). Where another section names Onidel's console,
+> open the server's remote console (IPMI) in the OVH control panel.
+
 | What failed                             | Where to start                                             |
 | --------------------------------------- | ---------------------------------------------------------- |
 | A guest or its disk                     | [Restore a guest](#1-restore-imps-from-restic)             |
@@ -109,6 +117,10 @@ covers.
 
 ### Recover the system disk
 
+> [!CAUTION]
+> These steps are for the Onidel VM. On the OVH server, follow
+> [Install the OVH server](./ovh-server.md).
+
 1. The system disk and pool have separate recovery points. If `vdb` survives, keep the original ZFS
    key and identify the k3s and impd versions that last wrote the pool. Use the deployed host
    revision or the running host. If you can reach the host, record the cluster's `kube-system`
@@ -147,7 +159,7 @@ covers.
 
    ```bash
    nix run github:nix-community/nixos-anywhere -- \
-     --flake '.?dir=nixos#geoffcloud' --phases disko,install \
+     --flake '.?dir=nixos#geoffcloud-onidel' --phases disko,install \
      --extra-files "<staging_directory>" root@<installer_address>
    ```
 
@@ -171,6 +183,12 @@ covers.
    [the final checks](#after-any-restore).
 
 ### Recover the data disk
+
+> [!CAUTION]
+> Step 1 is for the Onidel VM. Never run its `zpool create` on the OVH server. With two blank drives
+> there, [install the server](./ovh-server.md) and
+> [make the data pool](./ovh-server.md#make-the-data-pool) in its place. Then run only step 1's
+> `zfs create`, and go on with step 2.
 
 1. You will erase the disk you name when you create `tank`. After owner approval, have Onidel attach
    an empty replacement. Confirm `/dev/vdb` is that disk and `/dev/vda` is the boot disk. If the key

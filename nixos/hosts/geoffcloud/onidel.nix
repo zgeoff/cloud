@@ -1,4 +1,4 @@
-# The Onidel VM's hardware, Melbourne: 8 vCPU (EPYC 7513, nested KVM), 31 GiB RAM.
+# The hardware of geoffcloud-onidel, the Onidel VM in Melbourne: 8 vCPU (EPYC 7513, nested KVM), 31 GiB RAM.
 # vda: root (disko.nix). vdb: imp's ZFS pool.
 { lib, modulesPath, ... }:
 let

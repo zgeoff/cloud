@@ -9,6 +9,15 @@ checkout of `main`. Neither switch warns when the cluster runs an atc gateway or
 new host can't talk to, or when the activation stops or restarts k3s. Expect downtime until the
 cluster catches up. See [how host switches work](../architecture/deployment/host-switches.md).
 
+> [!IMPORTANT]
+> The host is the OVH server. If `geoffcloud` still answers as the Onidel VM, never switch it by
+> hand from `main`, because that installs the OVH server's boot setup on it. The server has no
+> provider snapshots, and `onidel:snapshot` copies the disk of the Onidel VM that ran geoff.cloud
+> before it, so skip each snapshot step below, but still get the owner's approval where a step asks
+> for it. Where a step names the Onidel console, open the server's remote console (IPMI) in the OVH
+> control panel, where the boot menu lists the earlier systems. While a drive is missing,
+> [switch another way](./ovh-server.md#change-the-system-while-a-drive-is-missing).
+
 ## Switch a held change
 
 1. Read the held switch's reason in the `switch-host` job of the `Main` push run, as
@@ -16,9 +25,10 @@ cluster catches up. See [how host switches work](../architecture/deployment/host
    says. A hold changes neither the host nor `deployed/host`.
 2. Do the step in [Prepare and switch](#prepare-and-switch) that fits the reason. Get the owner's
    approval for a snapshot before a change to the disk layout, boot or access.
-3. Run `bun run ops:switch-host` from a clean `main`. Expect the switch to move `deployed/host`, and
-   the next push run to switch nothing and apply the held change. To apply a revision that the held
-   run skipped, run `gh run rerun <run_id> --failed` on its push run.
+3. If `geoffcloud` still answers as the Onidel VM, stop here and revert the move to the OVH server.
+   Otherwise run `bun run ops:switch-host` from a clean `main`. Expect the switch to move
+   `deployed/host`, and the next push run to switch nothing and apply the held change. To apply a
+   revision that the held run skipped, run `gh run rerun <run_id> --failed` on its push run.
 
 ## Prepare and switch
 

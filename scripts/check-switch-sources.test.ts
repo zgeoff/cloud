@@ -29,7 +29,7 @@ test('it passes with no output a change that moves the imp pin', async () => {
 
   const running = await ctx.commit({
     'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/091d533e";\n',
-    'nixos/hosts/geoffcloud/disko.nix': 'disk = 1;\n',
+    'nixos/hosts/geoffcloud-ovh/disko.nix': 'disk = 1;\n',
   });
 
   const head = await ctx.commit({
@@ -45,13 +45,13 @@ test('it holds a change to the disk layout and the datasets, naming each file', 
   const ctx = await setupTest();
 
   const running = await ctx.commit({
-    'nixos/hosts/geoffcloud/disko.nix': 'disk = 1;\n',
+    'nixos/hosts/geoffcloud-ovh/disko.nix': 'disk = 1;\n',
     'nixos/modules/imp-dataset-key.nix': 'key = 1;\n',
     'nixos/modules/tank-cloud.nix': 'tank = 1;\n',
   });
 
   const head = await ctx.commit({
-    'nixos/hosts/geoffcloud/disko.nix': 'disk = 2;\n',
+    'nixos/hosts/geoffcloud-ovh/disko.nix': 'disk = 2;\n',
     'nixos/modules/imp-dataset-key.nix': 'key = 2;\n',
     'nixos/modules/tank-cloud.nix': 'tank = 2;\n',
   });
@@ -62,13 +62,13 @@ test('it holds a change to the disk layout and the datasets, naming each file', 
     exitCode: 3,
     stdout: '',
     stderr:
-      "held: the change touches the disk layout or the ZFS datasets (nixos/hosts/geoffcloud/disko.nix nixos/modules/imp-dataset-key.nix nixos/modules/tank-cloud.nix); get the owner's approval for a disk snapshot first, then switch by hand\n",
+      "held: the change touches the disk layout or the ZFS datasets (nixos/hosts/geoffcloud-ovh/disko.nix nixos/modules/imp-dataset-key.nix nixos/modules/tank-cloud.nix); get the owner's approval, then switch by hand\n",
   });
 });
 
 test('it holds when git cannot read a commit it compares', async () => {
   const ctx = await setupTest();
-  const running = await ctx.commit({ 'nixos/hosts/geoffcloud/disko.nix': 'disk = 1;\n' });
+  const running = await ctx.commit({ 'nixos/hosts/geoffcloud-ovh/disko.nix': 'disk = 1;\n' });
 
   const result = await runBashScript({
     ...ctx,

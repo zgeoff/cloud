@@ -1,16 +1,17 @@
-# Evaluates geoffcloud-ovh, the OVH server's system with every workload, as geoffcloud-eval does
-# for the live host, and checks its name, host ID and memory limits. It checks what the hardware
+# Evaluates geoffcloud, the OVH server's system with every workload, so a change that breaks the host
+# config, or fails one of its module assertions, fails this check instead of the switch. It checks
+# the system's name, host ID and memory limits. It checks what the hardware
 # part sets, the addresses, the boot and the drives, on that system and on the staging system, so an
 # override in either fails here. It builds nothing of either host.
 # Run: bun run test:nixos geoffcloud-ovh-eval
 {
   pkgs,
-  geoffcloudOVH,
+  geoffcloud,
   staging,
 }:
 let
   inherit (pkgs) lib;
-  config = geoffcloudOVH.config;
+  config = geoffcloud.config;
   layout = builtins.readFile ../hosts/geoffcloud-ovh/disko.nix;
 
   buildHardwareCases =
@@ -206,7 +207,7 @@ let
       expr = config.networking.hostId;
       expected = "5ca71846";
     };
-    testKeepsTheLiveHostsMemoryLimits = {
+    testKeepsTheMemoryLimits = {
       expr = {
         hugePages = config.boot.kernel.sysctl."vm.nr_hugepages";
         inherit (config.services.imp) ramBudgetMiB;
@@ -223,7 +224,7 @@ let
   };
   failures = lib.runTests (
     cases
-    // withSuffix "OnTheFullSystem" (buildHardwareCases geoffcloudOVH)
+    // withSuffix "OnTheFullSystem" (buildHardwareCases geoffcloud)
     // withSuffix "OnStaging" (buildHardwareCases staging)
   );
 in
