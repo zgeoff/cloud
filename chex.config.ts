@@ -55,6 +55,9 @@ export default defineChex({
       'scripts/host/read-impd-health.sh': overSSH,
       'scripts/host/read-system-manifest.sh': overSSH,
       'scripts/host/write-atc-gateway-token.sh': overSSH,
+      'nixos/hosts/geoffcloud-ovh/destroy-rpool.sh': overSSH,
+      'nixos/hosts/geoffcloud-ovh/create-tank.sh':
+        "an operator runs it on the OVH server, which keeps it in the system's store path",
 
       'scripts/alert-prod-apply.sh': hostSwitch,
       'scripts/check-hugetlb-pool.sh': hostSwitch,

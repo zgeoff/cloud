@@ -205,17 +205,6 @@ models:
       effort: medium
       provider_pin: azure
       context_window: 200000
-    # OpenAI's own endpoint, the model's one standard endpoint on the ZDR list (read 15 Dec 2026),
-    # since Azure doesn't serve it and Bedrock isn't on the list. The base slug never matches the
-    # `openai/fast` priority endpoint, which a request opts into only with a service tier.
-    gpt-6-3-astra:
-      base_url: https://openrouter.ai
-      credential: deployment:openrouter
-      api: anthropic-messages
-      model: openai/gpt-6.3-astra
-      effort: medium
-      provider_pin: openai
-      context_window: 200000
     gemini-4-hydrogen:
       base_url: https://openrouter.ai
       credential: deployment:openrouter
@@ -240,12 +229,20 @@ models:
       effort: medium
       provider_pin: google-vertex/global
       context_window: 200000
-    # Select GPT-6 Luna for a task to use the owner's ChatGPT plan. Requests go through
-    # the model gateway's plan route of the same ID (services.model-gateway in
+    # Select GPT-6.3 Astra or GPT-6 Luna for a task to use the owner's ChatGPT plan. Requests go
+    # through the model gateway's plan route of the same ID (services.model-gateway in
     # nixos/hosts/geoffcloud/configuration.nix), which holds the login and sets its token on each
-    # request. Its model secret in impd holds the route key, not a model credential
-    # (docs/runbooks/model-gateway.md#add-the-chatgpt-plan-route). The route's prices are OpenAI's
-    # API prices for the model, which the spending stop counts.
+    # request. Each model secret in impd holds the route key, not a model credential
+    # (docs/runbooks/model-gateway.md#add-the-chatgpt-plan-route). The routes' prices are OpenAI's
+    # API prices for the models, which the spending stop counts.
+    gpt-6-3-astra:
+      api: openai-responses
+      base_url: https://chatgpt.com
+      credential: deployment:gpt-6-3-astra
+      plan_login: true
+      model: gpt-6.3-astra
+      effort: medium
+      context_window: 272000
     gpt-6-luna:
       api: openai-responses
       base_url: https://chatgpt.com
@@ -345,8 +342,8 @@ models:
     gpt-6-3-astra:
       profile: gpt-6-3-astra
       description:
-        OpenAI's GPT-6.3 Astra, released December 2026, through OpenRouter. OpenAI's flagship for
-        agentic coding and the hardest professional work.
+        OpenAI's GPT-6.3 Astra, released December 2026, on the owner's ChatGPT plan. OpenAI's
+        flagship for agentic coding and the hardest professional work.
     gemini-4-hydrogen:
       profile: gemini-4-hydrogen
       description:
