@@ -75,7 +75,9 @@ these commands in a root shell on the host.
 
    Expect a folder per source under `/run/host-state-restore/run/restic-backups-host-state/state`.
 
-2. Stop the service that owns the database.
+2. Stop the service that owns the database. Before you stop the model gateway, scale nixie to zero
+   with `k3s kubectl -n nixie scale statefulset/nixie --replicas=0`, so no model call runs against
+   the restored spend totals.
 
    | Folder          | Live file                                                                  | Stop                                                                                   |
    | --------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -126,6 +128,12 @@ these commands in a root shell on the host.
 7. Start the service again, with `systemctl start` or `--replicas=1`. Expect it to start and to show
    a record you know. The model gateway's ChatGPT logins can be stale. If nixie's model calls fail,
    [sign in again](./model-gateway.md#add-the-chatgpt-plan-route).
+
+   The model gateway's restored totals miss what was spent after the snapshot. With nixie still at
+   zero, reconcile them as step 2 of [Clear the `lost` flag](./model-gateway.md#clear-the-lost-flag)
+   says. Check the active limits, and get the owner's approval to reapply any override they need.
+   Then scale nixie back with `--replicas=1`.
+
 8. Remove the restored copies with `rm -rf /run/host-state-restore`.
 
 ## Restore after you lose the host
