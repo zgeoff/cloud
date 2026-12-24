@@ -159,7 +159,12 @@ let
         inherit (config.services.tailscale) enable authKeyFile extraUpFlags;
       };
       expected = {
-        inherit (geoffcloudOVH.config.services.tailscale) enable authKeyFile extraUpFlags;
+        enable = true;
+        authKeyFile = "/var/lib/tailscale/authkey";
+        extraUpFlags = [
+          "--advertise-tags=tag:cloud"
+          "--ssh"
+        ];
       };
     };
   };
