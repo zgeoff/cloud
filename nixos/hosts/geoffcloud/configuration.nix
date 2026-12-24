@@ -882,6 +882,58 @@ in
         openrouter route.model route.providerPin route.prices
         // (if route ? limits then { inherit (route) limits; } else { })
       ) (builtins.fromJSON (builtins.readFile ./model-routes.json));
+      # a model on the owner's ChatGPT plan (docs/runbooks/model-gateway.md#add-the-chatgpt-plan-route):
+      # the gateway holds the plan login and sets its access token on each request, so neither nixie
+      # nor a sandbox holds a plan token. Each route has a login of its own, because the gateway
+      # refreshes each route's login alone, and two routes on one file could each spend the same
+      # refresh token. The prices and the largest output are OpenAI's API ones for the model, from
+      # https://developers.openai.com/api/docs/models/<model>, so the count and the stop cap the
+      # credits that use past the plan spends
+      chatgptPlan = id: model: prices: {
+        inherit model prices;
+        api = "openai-responses";
+        upstream = "https://chatgpt.com/backend-api/codex";
+        maxOutputTokens = 128000;
+        provider = "chatgpt-plan";
+        login = {
+          file = "/var/lib/model-gateway/chatgpt-login-${id}.json";
+          routeKeyFile = "/var/lib/tank-cloud/host-secrets/model-gateway/${id}-route-key";
+        };
+      };
+      # OpenAI has no 1-hour cache write, so cache_write_1h is the cache write price in both tables
+      # below. Past 272K input tokens, a whole request costs 2x the input and cache rates, and 1.5x
+      # the output rate. GPT-6.3 Astra's prices were read on 24 Dec 2026, and GPT-6 Luna's on 19 Nov
+      # 2026
+      astra63 = {
+        input = 8;
+        cache_write = 10;
+        cache_write_1h = 10;
+        cached_input = 0.4;
+        output = 40;
+        long_prompt = {
+          over_tokens = 272000;
+          input = 16;
+          cache_write = 20;
+          cache_write_1h = 20;
+          cached_input = 0.8;
+          output = 60;
+        };
+      };
+      luna6 = {
+        input = 0.1;
+        cache_write = 0.125;
+        cache_write_1h = 0.125;
+        cached_input = 0.01;
+        output = 0.5;
+        long_prompt = {
+          over_tokens = 272000;
+          input = 0.2;
+          cache_write = 0.25;
+          cache_write_1h = 0.25;
+          cached_input = 0.02;
+          output = 0.75;
+        };
+      };
       fable52 = {
         input = 8;
         cache_write = 10;
@@ -962,7 +1014,7 @@ in
           day = 200;
           month = 3000;
         };
-        # the owner's ChatGPT plan, which the route gpt-6-luna spends
+        # the owner's ChatGPT plan, which the chatgptPlan routes below spend
         chatgpt-plan.limits = {
           day = 200;
           month = 3000;
@@ -989,39 +1041,9 @@ in
         haiku-5-5 = anthropic "claude-haiku-5-5" haiku55;
         # no role uses it, but nixie's config still lists it, and with no prices there
         haiku-5-5-low = anthropic "claude-haiku-5-5" haiku55;
-        # the Codex tasks' plan route (docs/runbooks/model-gateway.md#add-the-chatgpt-plan-route):
-        # the gateway holds the owner's ChatGPT plan login and sets its access token on each request,
-        # so neither nixie nor a sandbox holds a plan token. The prices and the largest output are
-        # OpenAI's API ones for the model, from https://developers.openai.com/api/docs/models/gpt-6-luna
-        # (read 19 Nov 2026), so the count and the stop cap the credits that use past the plan spends;
-        # OpenAI has no 1-hour cache write, so cache_write_1h is the cache write price
-        gpt-6-luna = {
-          api = "openai-responses";
-          upstream = "https://chatgpt.com/backend-api/codex";
-          model = "gpt-6-luna";
-          maxOutputTokens = 128000;
-          provider = "chatgpt-plan";
-          prices = {
-            input = 0.1;
-            cache_write = 0.125;
-            cache_write_1h = 0.125;
-            cached_input = 0.01;
-            output = 0.5;
-            # past 272K input tokens, a whole request costs 2x the input and cache rates, 1.5x output
-            long_prompt = {
-              over_tokens = 272000;
-              input = 0.2;
-              cache_write = 0.25;
-              cache_write_1h = 0.25;
-              cached_input = 0.02;
-              output = 0.75;
-            };
-          };
-          login = {
-            file = "/var/lib/model-gateway/chatgpt-login-gpt-6-luna.json";
-            routeKeyFile = "/var/lib/tank-cloud/host-secrets/model-gateway/gpt-6-luna-route-key";
-          };
-        };
+        # the routes on the owner's ChatGPT plan, which chatgptPlan above explains
+        gpt-6-3-astra = chatgptPlan "gpt-6-3-astra" "gpt-6.3-astra" astra63;
+        gpt-6-luna = chatgptPlan "gpt-6-luna" "gpt-6-luna" luna6;
       };
     };
 
