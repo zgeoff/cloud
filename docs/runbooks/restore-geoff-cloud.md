@@ -16,12 +16,12 @@ covers.
 
 ## 1. Restore imps from restic
 
-1. Run `podman exec imp-host impz backup ls` on the host. Check the manifest for the selected UTC
+1. Run `podman exec imp-host impz backups list` on the host. Check the manifest for the selected UTC
    time because a backup can omit guests or checkpoints. Expect to find the guest and the
    checkpoints you need.
 2. Use an unused name because the restore fails if the name is taken. Run
-   `podman exec imp-host impz backup restore <name> --at <backup_time_utc>`. If the name is taken,
-   add `--as <spare_name>`. Expect the guest to appear stopped in `impz ls`.
+   `podman exec imp-host impz backups restore <name> --at <backup_time_utc>`. If the name is taken,
+   add `--as <spare_name>`. Expect the guest to appear stopped in `impz list`.
 3. Isolate the copy or stop the original guest and its writers because the copy can resume the
    original guest's jobs against live services. Then run
    `podman exec imp-host impz start <restored_name>`. Use the spare name if you supplied one. Check
@@ -42,7 +42,7 @@ covers.
    matching imp-host to start and the command to report a saved `pre-restore-*` directory. If the
    command fails, follow
    [Continue an interrupted database restore](#continue-an-interrupted-database-restore).
-4. Compare `impz ls` with the recovery point. Keep unreferenced files until you reconcile the
+4. Compare `impz list` with the recovery point. Keep unreferenced files until you reconcile the
    inventory because disks and checkpoints can remain after their database rows are gone. With impd
    up, run `bash scripts/check-impd-artifacts.sh root@geoffcloud` on generations that report
    artifact health. If `pv-base` has missing files, re-add the reference from the `preview-image`
@@ -199,15 +199,15 @@ covers.
    `bash scripts/install-imp-dns-token.sh` once the secrets bind and environment file exist. Start
    imp-host with callers blocked.
    [Restore the imp node's tailnet address](./leak-response.md#keep-the-tailnet-addresses) and
-   restart imp-host. Expect the selected snapshot in `podman exec imp-host impz backup ls`.
+   restart imp-host. Expect the selected snapshot in `podman exec imp-host impz backups list`.
    [Install impd's tunnel token](./host-switches.md#install-impds-tunnel-token) before returning
    public MCP traffic.
 4. When you import the database, revoked tokens can work again. Read the selected snapshot's
    manifest and check its `database` field. If the snapshot has no database copy, add the guest
    secrets by name before restoring. On the empty destination run
-   `podman exec imp-host impz backup restore --all --at <backup_time_utc>`. Expect the included
+   `podman exec imp-host impz backups restore --all --at <backup_time_utc>`. Expect the included
    guests stopped. If the restore imported a database copy, reapply revocations before refilling
-   secrets. Use `impz secret add <name> ... --replace` with the original secret bindings. Record
+   secrets. Use `impz secrets add <name> ... --replace` with the original secret bindings. Record
    exclusions and reapply skipped grants with their original filters. If the restore fails partway
    through, list the imported credentials and guests before retrying. If the restore imported the
    access records successfully, restore missing guests by name from the same recovery point. If you
@@ -228,7 +228,7 @@ covers.
    [control token](./model-gateway.md#set-up-the-control-token) and
    [plan route key](./model-gateway.md#add-the-chatgpt-plan-route) from the existing vault items.
    [Restore drift credentials](./prod-apply.md#set-up-host-drift-credentials). Expect
-   `impz token whoami` to confirm each recovered impd login. Then rebuild the cluster.
+   `impz tokens whoami` to confirm each recovered impd login. Then rebuild the cluster.
 
 ## 5. Rebuild the cluster
 

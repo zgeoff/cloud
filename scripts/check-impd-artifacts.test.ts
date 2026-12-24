@@ -12,6 +12,10 @@ function setupTest() {
     stubDirectory: join(temp.path, 'bin'),
     script: join(import.meta.dir, 'check-impd-artifacts.sh'),
     commands: ['jq'],
+
+    // the one remote command, which reads the answer of an old or a new impz
+    remoteInfo:
+      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
   };
 }
 
@@ -32,15 +36,7 @@ test('it passes when impd reports no bad artifact', async () => {
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    [
-      'ssh',
-      '-o',
-      'BatchMode=yes',
-      'root@geoffcloud',
-      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
-    ],
-  ]);
+  ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', ctx.remoteInfo]]);
 });
 
 test('it fails when impd predates the artifact check', async () => {
@@ -60,15 +56,7 @@ test('it fails when impd predates the artifact check', async () => {
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    [
-      'ssh',
-      '-o',
-      'BatchMode=yes',
-      'root@geoffcloud',
-      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
-    ],
-  ]);
+  ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', ctx.remoteInfo]]);
 });
 
 test('it fails naming the one bad artifact', async () => {
@@ -90,20 +78,12 @@ test('it fails naming the one bad artifact', async () => {
     exitCode: 1,
     stdout: '',
     stderr:
-      "impd's image pv-base has its disk missing\nre-add each image from its reference with `impz image add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)\n",
+      "impd's image pv-base has its disk missing\nre-add each image from its reference with `impz images add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)\n",
   });
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    [
-      'ssh',
-      '-o',
-      'BatchMode=yes',
-      'root@geoffcloud',
-      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
-    ],
-  ]);
+  ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', ctx.remoteInfo]]);
 });
 
 test('it names each artifact without a name by its id and gives the checkpoint hint', async () => {
@@ -125,20 +105,12 @@ test('it names each artifact without a name by its id and gives the checkpoint h
     exitCode: 1,
     stdout: '',
     stderr:
-      "impd's checkpoint ckp-07f3 has its disk unreadable\nimpd's sleep slp-0a1b has its disk missing\ndelete each checkpoint whose disk is gone with `impz checkpoint rm <imp> <checkpoint>`, after `impz checkpoint unpin <imp> <checkpoint>` when it is pinned\n",
+      "impd's checkpoint ckp-07f3 has its disk unreadable\nimpd's sleep slp-0a1b has its disk missing\ndelete each checkpoint whose disk is gone with `impz checkpoints remove <imp> <checkpoint>`, after `impz checkpoints unpin <imp> <checkpoint>` when it is pinned\n",
   });
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    [
-      'ssh',
-      '-o',
-      'BatchMode=yes',
-      'root@geoffcloud',
-      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
-    ],
-  ]);
+  ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', ctx.remoteInfo]]);
 });
 
 test('it says how many more bad artifacts impd counts than it lists', async () => {
@@ -171,21 +143,13 @@ test('it says how many more bad artifacts impd counts than it lists', async () =
     stderr: [
       ...numbers.map((number) => `impd's image img${number} has its disk missing`),
       'and 3 more bad artifacts that impd does not list',
-      "re-add each image from its reference with `impz image add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)\n",
+      "re-add each image from its reference with `impz images add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)\n",
     ].join('\n'),
   });
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    [
-      'ssh',
-      '-o',
-      'BatchMode=yes',
-      'root@geoffcloud',
-      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
-    ],
-  ]);
+  ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', ctx.remoteInfo]]);
 });
 
 test('it stops with podman exit code when imp host is gone', async () => {
@@ -211,15 +175,7 @@ test('it stops with podman exit code when imp host is gone', async () => {
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    [
-      'ssh',
-      '-o',
-      'BatchMode=yes',
-      'root@geoffcloud',
-      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
-    ],
-  ]);
+  ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', ctx.remoteInfo]]);
 });
 
 test('it prints its usage without a host', async () => {
@@ -273,20 +229,12 @@ test('it quotes a checkpoint name that holds a newline so its part stays on one 
     exitCode: 1,
     stdout: '',
     stderr:
-      'impd\'s checkpoint "before\\nafter" has its disk missing\ndelete each checkpoint whose disk is gone with `impz checkpoint rm <imp> <checkpoint>`, after `impz checkpoint unpin <imp> <checkpoint>` when it is pinned\n',
+      'impd\'s checkpoint "before\\nafter" has its disk missing\ndelete each checkpoint whose disk is gone with `impz checkpoints remove <imp> <checkpoint>`, after `impz checkpoints unpin <imp> <checkpoint>` when it is pinned\n',
   });
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    [
-      'ssh',
-      '-o',
-      'BatchMode=yes',
-      'root@geoffcloud',
-      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
-    ],
-  ]);
+  ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', ctx.remoteInfo]]);
 });
 
 test('it tells the operator to make a bad template again from an imp', async () => {
@@ -308,20 +256,30 @@ test('it tells the operator to make a bad template again from an imp', async () 
     exitCode: 1,
     stdout: '',
     stderr:
-      "impd's template node-base has its disk missing\nremove each template with `impz image rm <name>` and make it again with `impz template create <imp> <name>`\n",
+      "impd's template node-base has its disk missing\nremove each template with `impz images remove <name>` and make it again with `impz templates create <imp> <name>`\n",
   });
 
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => [call.name, call.argv].flat()),
-  ).toStrictEqual([
-    [
-      'ssh',
-      '-o',
-      'BatchMode=yes',
-      'root@geoffcloud',
-      "podman exec imp-host sh -c 'if impz create --help > /dev/null 2>&1; then impz info; else impz info --json; fi'",
+  ).toStrictEqual([['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', ctx.remoteInfo]]);
+});
+
+test('it stops with ssh’s exit code when ssh fails', async () => {
+  const ctx = setupTest();
+
+  createStubBin(ctx.stubDirectory, 'ssh', {
+    answers: [
+      { args: [], exitCode: 255, stderr: 'ssh: connect to host geoffcloud port 22: timed out\n' },
     ],
-  ]);
+  });
+
+  const result = await runBashScript({ ...ctx, args: ['root@geoffcloud'], env: {} });
+
+  expect(result).toStrictEqual({
+    exitCode: 255,
+    stdout: '',
+    stderr: 'ssh: connect to host geoffcloud port 22: timed out\n',
+  });
 });
 
 test('it passes with an impz that refuses --json and prints JSON without it', async () => {

@@ -16,6 +16,11 @@ test.each([
     "the check on the host exited 1 (imp's CLI's exit code, or 255 from ssh)",
   ],
   [
+    'the CLI’s exit 3 for an unreachable impd',
+    { exitCode: 3, stdout: '' },
+    "the check on the host exited 3 (imp's CLI's exit code, or 255 from ssh)",
+  ],
+  [
     'ssh’s exit 255',
     { exitCode: 255, stdout: '' },
     "the check on the host exited 255 (imp's CLI's exit code, or 255 from ssh)",

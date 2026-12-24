@@ -114,7 +114,7 @@ in
       description = ''
         The impd image each preview imp boots, which the preview-image unit adds from
         impRegistryImage. It is a name of the service's own, apart from impd's default image
-        (base), which `impz new` boots and an operator may point elsewhere.
+        (base), which `impz create` boots and an operator may point elsewhere.
       '';
     };
 

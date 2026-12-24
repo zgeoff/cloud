@@ -15,8 +15,8 @@
       "workers/*"
     ],
     "catalog": {
-      "@impz/client": "9.0.0-rc.8",
-      "@impz/testing": "9.0.0-rc.8",
+      "@impz/client": "9.0.0-rc.9",
+      "@impz/testing": "9.0.0-rc.9",
       "graphql": "17.1.0"
     }
   },
@@ -132,7 +132,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@faker-js/faker": "10.6.0",
-    "@heynixie/contract": "0.182.4",
+    "@heynixie/contract": "0.183.0",
     "@impz/client": "catalog:",
     "@impz/testing": "catalog:",
     "@mswjs/interceptors": "0.45.15",

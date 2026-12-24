@@ -130,8 +130,8 @@ last token in use until it expires.
    even if the guest runs hooks through the wrong binary.
 
    ```sh
-   bun run ops:host -- 'podman exec imp-host impz image ls'
-   bun run ops:host -- 'podman exec imp-host impz ls'
+   bun run ops:host -- 'podman exec imp-host impz images list'
+   bun run ops:host -- 'podman exec imp-host impz list'
    bun run ops:host -- 'journalctl -u atc-daemon --since -10min | grep -F "runs hooks through"'
    ```
 
@@ -146,7 +146,7 @@ last token in use until it expires.
    recorded test session ID. Call `atc_session_forget` with `stop: true`. Repeat with its
    `confirmToken`. Expect `forgotten: true` and `destroyed: true`. If the destroy fails, check what
    remains and get a fresh token before retrying.
-6. Check `atc_sessions_list` and run `bun run ops:host -- 'podman exec imp-host impz ls'`. Verify
+6. Check `atc_sessions_list` and run `bun run ops:host -- 'podman exec imp-host impz list'`. Verify
    that the daemon is up because a disconnected daemon can make the session look gone. Expect to
    find neither the session ID nor the imp name. If either remains, continue cleanup. Report the
    remaining ID to the owner if you cannot remove it.

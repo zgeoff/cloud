@@ -31,7 +31,7 @@ export async function loadImpJSON(
   io: Readonly<ScriptIO>,
   args: readonly string[],
 ): Promise<unknown> {
-  const result = await runOrExit(io, buildImpArgv([...args, '--json']));
+  const result = await runOrExit(io, buildImpArgv(args));
 
   return parseJSONOutput(result.stdout.toString(), formatImpCommand(args));
 }
@@ -41,7 +41,7 @@ export async function loadHostImpJSON(
   args: readonly string[],
   stdin?: Buffer,
 ): Promise<unknown> {
-  const argv = buildHostImpArgv([...args, '--json'], { stdin: stdin !== undefined });
+  const argv = buildHostImpArgv(args, { stdin: stdin !== undefined });
 
   const text = await runOnHost(io, argv, stdin);
 

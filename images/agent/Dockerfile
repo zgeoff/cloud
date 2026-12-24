@@ -2,7 +2,7 @@
 # It holds binaries only: no configuration, no login state and no secret. atc
 # sets those up per session at launch. Build it on the imp host, from a clean
 # checkout of the zgeoff/cloud commit on main that the image records:
-#   impz image build images/agent --name "agent-$(git rev-parse --short HEAD)"
+#   impz images build images/agent --name "agent-$(git rev-parse --short HEAD)"
 # docs/runbooks/agent-image.md covers the build, an update and a rollback.
 #
 # Every pin below is a reviewed change. The image name carries the commit, so
@@ -11,7 +11,7 @@
 
 # imp-base, pinned to the multi-arch index digest. Check a bump with:
 #   gh attestation verify oci://ghcr.io/zgeoff/imp-base:X.Y.Z --repo zgeoff/impz
-FROM ghcr.io/zgeoff/imp-base:9.0.0-rc.8@sha256:51f86c3b90f4495b770d014789a6b06f82a3ac536647eea6dbbcb7143d3229d6
+FROM ghcr.io/zgeoff/imp-base:9.0.0-rc.9@sha256:b8b3aae6666e6df42b1bccc9d641c93974bf751018d4f239b91737cdbb4b3990
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -89,8 +89,8 @@ ENV DISABLE_UPDATES=1
 # own binary in. The sum is atc-linux-x64's line in the release's SHA256SUMS:
 #   gh release download "@zgeoff/atc@$VERSION" -R zgeoff/atc -p SHA256SUMS -p atc-linux-x64
 #   sha256sum -c --ignore-missing SHA256SUMS
-ARG ATC_VERSION=10.0.0-rc.6
-ARG ATC_SHA256=3403611da41744e2fb53cdcaa23cdd1c7e9dd82b19d9d9b6ae155d831356dbdc
+ARG ATC_VERSION=10.0.0-rc.7
+ARG ATC_SHA256=ddc075db0692ea985bb160cf4e3e5d3065642a61dcdf35a38ed89b0dc6971ea3
 RUN curl -fsSL ${CURL_RETRY} -o /usr/local/bin/atc \
       "https://github.com/zgeoff/atc/releases/download/%40zgeoff/atc%40${ATC_VERSION}/atc-linux-x64" \
  && echo "${ATC_SHA256}  /usr/local/bin/atc" | sha256sum -c - \

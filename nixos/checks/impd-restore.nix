@@ -366,6 +366,27 @@ import ./test-utils/build-restore-rehearsal.nix { inherit nixpkgs imp; } {
           assert work == "", f"imp-host's /tmp holds {work}"
 
 
+      with subtest("it records the imp version of an impz that prints JSON without --json and refuses the flag"):
+          ctx = setup_test()
+          machine.succeed("install -d -m 0700 /tmp/impd-db-seed")
+          machine.succeed(
+              "sqlite3 /tmp/impd-db-seed/imp.sqlite 'CREATE TABLE kysely_migration (name TEXT PRIMARY KEY, timestamp TEXT);' \"INSERT INTO kysely_migration VALUES ('0001_init','t');\""
+          )
+          machine.succeed("podman exec imp-host mkdir -p /var/lib/imp/db")
+          machine.succeed("podman cp /tmp/impd-db-seed/. imp-host:/var/lib/imp/db")
+          machine.succeed("podman exec imp-host touch /json-only")
+          flag_status = machine.execute("podman exec imp-host impz info --json")[0]
+          assert flag_status == 2, f"impz info --json exits {flag_status}"
+
+          status, out = machine.execute("COPY_IMPD_DB_ALLOW_UNMOUNTED=1 copy-impd-db-host pre-0.30 2>/tmp/copy.err")
+          err = machine.succeed("cat /tmp/copy.err")
+
+          assert status == 0, f"exit {status}: {out}{err}"
+          assert err == "", err
+          version = next((line for line in out.splitlines() if line.startswith("impVersion")), None)
+          assert version == "impVersion 0.29.0", out
+
+
       with subtest("it restores a copy that copy-impd-db-host took, from the COPY-INFO it wrote"):
           ctx = setup_test()
           machine.succeed("mkdir -p /mnt/imp && mount -t zfs tank/imp /mnt/imp")

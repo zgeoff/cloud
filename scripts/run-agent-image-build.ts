@@ -33,7 +33,7 @@ export async function runAgentImageBuild(
 
   await runImpBuild(io, build, source);
 
-  const images = await loadImpJSON(io, ['image', 'ls']);
+  const images = await loadImpJSON(io, ['images', 'list']);
 
   const digest = findJSONField(findRecord(images, 'name', build.image), 'digest');
 
@@ -72,14 +72,14 @@ async function runImpBuild(
   build: Readonly<AgentImageBuild>,
   source: string,
 ) {
-  const command = formatImpCommand(['image', 'build']);
+  const command = formatImpCommand(['images', 'build']);
 
   io.printErr(
     `building ${build.image} from ${build.sha}; ${command} shows no progress off a terminal\n`,
   );
 
   const argv = buildImpArgv([
-    'image',
+    'images',
     'build',
     join(source, 'images/agent'),
     '--name',
@@ -97,7 +97,7 @@ async function runImpBuild(
   if (result.timedOut) {
     throw new ExitError(
       TIMED_OUT_EXIT_CODE,
-      `${command} did not finish within ${build.timeout}; impd may still finish ${build.image}, so read ${formatImpCommand(['image', 'ls'])} before a retry`,
+      `${command} did not finish within ${build.timeout}; impd may still finish ${build.image}, so read ${formatImpCommand(['images', 'list'])} before a retry`,
     );
   }
 

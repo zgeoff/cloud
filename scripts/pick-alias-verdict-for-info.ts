@@ -1,7 +1,7 @@
 import { findJSONField } from './find-json-field.ts';
 import type { AliasVerdict, ImpAnswer } from './types.ts';
 
-// Reads the answer of `impz info --json`. An impd that does not report the imageAliases feature
+// Reads the answer of `impz info`. An impd that does not report the imageAliases feature
 // skips the move. Any other answer that is not the feature list fails it.
 export function pickAliasVerdictForInfo(info: Readonly<ImpAnswer>): AliasVerdict {
   if (info.timedOut) {

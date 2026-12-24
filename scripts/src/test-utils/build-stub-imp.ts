@@ -29,10 +29,10 @@ export interface StubImpScenario {
   // whether impd reports the imageAliases feature; true when omitted
   readonly hasImageAliases?: boolean;
 
-  // the answer of `info --json` in place of the feature list
+  // the answer of `info` in place of the feature list
   readonly infoAnswer?: StubAnswer;
 
-  // the answer of `image alias` in place of a move; impz exits 2 for a command it does not know
+  // the answer of `images alias` in place of a move; impz exits 2 for a command it does not know
   readonly aliasAnswer?: StubAnswer;
 }
 
@@ -74,25 +74,25 @@ type ImpCommand = (
 ) => StubAnswer | Promise<StubAnswer>;
 
 const impCommands: readonly (readonly [string, ImpCommand])[] = [
-  ['image ls --json', buildImageList],
-  ['image build * --name *', (state, args) => runBuild(state, args[2] ?? '', args[4] ?? '')],
-  ['image rm *', (state, args) => removeImage(state, args[2] ?? '')],
-  ['image pin *', (state, args) => pinImage(state, args[2] ?? '', true)],
-  ['image alias * *', (state, args) => aliasImage(state, args[2] ?? '', args[3] ?? '')],
-  ['image unpin *', (state, args) => pinImage(state, args[2] ?? '', false)],
+  ['images list', buildImageList],
+  ['images build * --name *', (state, args) => runBuild(state, args[2] ?? '', args[4] ?? '')],
+  ['images remove *', (state, args) => removeImage(state, args[2] ?? '')],
+  ['images pin *', (state, args) => pinImage(state, args[2] ?? '', true)],
+  ['images alias * *', (state, args) => aliasImage(state, args[2] ?? '', args[3] ?? '')],
+  ['images unpin *', (state, args) => pinImage(state, args[2] ?? '', false)],
   [
-    'new * --image * --memory * --max-memory *',
+    'create * --image * --memory * --max-memory *',
     (state, args) => createImp(state, args[1] ?? '', args[3] ?? ''),
   ],
   [
-    'info --json',
+    'info',
     (state) =>
       state.scenario.infoAnswer ?? {
         stdout: `${JSON.stringify({ features: { imageAliases: state.scenario.hasImageAliases ?? true } })}\n`,
       },
   ],
-  ['ls --json', (state) => ({ stdout: `${JSON.stringify(state.imps)}\n` })],
-  ['rm *', (state, args) => removeImp(state, args[1] ?? '')],
+  ['list', (state) => ({ stdout: `${JSON.stringify(state.imps)}\n` })],
+  ['remove *', (state, args) => removeImp(state, args[1] ?? '')],
 ];
 
 function buildImpAnswer(state: StubImpState, call: StubCall): StubAnswer | Promise<StubAnswer> {
@@ -107,7 +107,7 @@ function buildImpAnswer(state: StubImpState, call: StubCall): StubAnswer | Promi
 }
 
 function buildImageList(state: StubImpState): StubAnswer {
-  // only the fields of the real `image ls --json` output that the scripts read
+  // only the fields of the real `images list` output that the scripts read
   const images = state.images.map((image, index) => ({
     name: image.name,
     ref: `imp/${image.name}:latest`,
@@ -137,25 +137,74 @@ async function runBuild(state: StubImpState, directory: string, name: string): P
 
   state.images.push({ name, digest: `imp-build-stub-${name}` });
 
-  return {};
+  return { stdout: `${JSON.stringify({ name })}\n` };
 }
 
 function removeImage(state: StubImpState, name: string): StubAnswer {
   const index = state.images.findIndex((image) => image.name === name);
 
   if (index === -1) {
-    // imp 0.38.1's NOT_FOUND answer, checked against the geoffcloud host; the CONFLICT messages
-    // were not reproduced, and the scripts read only exit codes
-    return { exitCode: 1, stderr: `impz: NOT_FOUND: image ${name} not found\n` };
+    return buildNotFound('image', name);
   }
 
-  if (state.imps.some((imp) => imp.image === name)) {
-    return { exitCode: 1, stderr: `impz: CONFLICT: image ${name} is in use\n` };
+  const reasons = listImageUses(state, name);
+
+  if (reasons.length > 0) {
+    const message = `image ${name} is ${reasons.join(' and ')}`;
+
+    return buildRefusal('CONFLICT', message, { kind: 'image', name });
   }
 
   state.images.splice(index, 1);
 
-  return {};
+  return buildSilentAnswer();
+}
+
+interface StubResource {
+  readonly kind: 'image' | 'imp';
+  readonly name: string;
+}
+
+function buildNotFound(kind: StubResource['kind'], name: string): StubAnswer {
+  return buildRefusal('NOT_FOUND', `${kind} ${name} not found`, { kind, name });
+}
+
+// impz 9.0.0 prints `{}` for a call with nothing to say, and a refused call as one JSON line on
+// stderr with exit 1, with the data of impd's error
+// (apps/cli/src/cli/build-impz-plugin.ts, build-failure.ts and print-failure.ts in zgeoff/impz)
+function buildRefusal(
+  code: 'CONFLICT' | 'NOT_FOUND',
+  message: string,
+  data: Readonly<StubResource>,
+): StubAnswer {
+  return {
+    exitCode: 1,
+    stderr: `${JSON.stringify({ error: { kind: 'refused', code, message, data } })}\n`,
+  };
+}
+
+// why impd refuses to remove an image, in its words
+// (services/daemon/src/imps/images/image-service.ts in zgeoff/impz)
+function listImageUses(state: StubImpState, name: string): readonly string[] {
+  const users = state.imps.filter((imp) => imp.image === name).length;
+  const aliases = state.images.find((image) => image.name === name)?.aliases ?? [];
+  const reasons: string[] = [];
+
+  if (users > 0) {
+    reasons.push(`used by ${users} imp(s)`);
+  }
+
+  if (aliases.length > 0) {
+    reasons.push(
+      `pointed at by alias ${aliases.join(', ')}; remove ${aliases.length === 1 ? 'it' : 'them'} with image unalias first`,
+    );
+  }
+
+  return reasons;
+}
+
+function buildSilentAnswer(): StubAnswer {
+  return { stdout: '{}\n' };
 }
 
 function pinImage(state: StubImpState, name: string, isPinned: boolean): StubAnswer {
@@ -163,14 +212,14 @@ function pinImage(state: StubImpState, name: string, isPinned: boolean): StubAns
   const image = state.images[index];
 
   if (image === undefined) {
-    // imp 2.10.1's pin answers a missing name with the NOT_FOUND an rm gives
-    // (packages/daemon/src/imps/images/image-service.ts in zgeoff/impz); a pin prints nothing
-    return { exitCode: 1, stderr: `impz: NOT_FOUND: image ${name} not found\n` };
+    // impd answers a missing name to a pin with the NOT_FOUND a remove gives
+    // (packages/daemon/src/imps/images/image-service.ts in zgeoff/impz)
+    return buildNotFound('image', name);
   }
 
   state.images[index] = { ...image, isPinned };
 
-  return {};
+  return buildSilentAnswer();
 }
 
 function aliasImage(state: StubImpState, alias: string, name: string): StubAnswer {
@@ -179,7 +228,7 @@ function aliasImage(state: StubImpState, alias: string, name: string): StubAnswe
   }
 
   if (!state.images.some((image) => image.name === name)) {
-    return { exitCode: 1, stderr: `impz: NOT_FOUND: image ${name} not found\n` };
+    return buildNotFound('image', name);
   }
 
   // an alias names one image, so it leaves the image that held it
@@ -192,33 +241,33 @@ function aliasImage(state: StubImpState, alias: string, name: string): StubAnswe
     };
   });
 
-  return {};
+  return { stdout: `${JSON.stringify({ name })}\n` };
 }
 
 function createImp(state: StubImpState, name: string, image: string): StubAnswer {
   if (!state.images.some((record) => record.name === image)) {
-    return { exitCode: 1, stderr: `impz: NOT_FOUND: image ${image} not found\n` };
+    return buildNotFound('image', image);
   }
 
   if (state.imps.some((imp) => imp.name === name)) {
-    return { exitCode: 1, stderr: `impz: CONFLICT: imp ${name} already exists\n` };
+    return buildRefusal('CONFLICT', `imp ${name} already exists`, { kind: 'imp', name });
   }
 
   state.imps.push({ name, image });
 
-  return { stdout: `${name}\n` };
+  return { stdout: `${JSON.stringify({ name, image })}\n` };
 }
 
 function removeImp(state: StubImpState, name: string): StubAnswer {
   const index = state.imps.findIndex((imp) => imp.name === name);
 
   if (index === -1) {
-    return { exitCode: 1, stderr: `impz: NOT_FOUND: imp ${name} not found\n` };
+    return buildNotFound('imp', name);
   }
 
   state.imps.splice(index, 1);
 
-  return {};
+  return buildSilentAnswer();
 }
 
 function isShapeOf(shape: string, args: readonly string[]) {

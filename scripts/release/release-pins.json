@@ -1,16 +1,16 @@
 {
   "atc-agent": {
-    "version": "10.0.0-rc.6",
-    "sum": "3403611da41744e2fb53cdcaa23cdd1c7e9dd82b19d9d9b6ae155d831356dbdc"
+    "version": "10.0.0-rc.7",
+    "sum": "ddc075db0692ea985bb160cf4e3e5d3065642a61dcdf35a38ed89b0dc6971ea3"
   },
   "atc-daemon": {
-    "version": "10.0.0-rc.6",
-    "sum": "3403611da41744e2fb53cdcaa23cdd1c7e9dd82b19d9d9b6ae155d831356dbdc"
+    "version": "10.0.0-rc.7",
+    "sum": "ddc075db0692ea985bb160cf4e3e5d3065642a61dcdf35a38ed89b0dc6971ea3"
   },
   "atc-gateway": {
-    "version": "10.0.0-rc.6",
-    "sum": "0ea116b46de47b202d7ea6e4ead475b2f1ee988481157600ae166535553068c2",
-    "tag": "10.0.0-rc.6"
+    "version": "10.0.0-rc.7",
+    "sum": "2e0c08ea7452c781b7587ac3203efb951a519e890afbf8ee3850eece7f7b3408",
+    "tag": "10.0.0-rc.7"
   },
   "atc-gateway-image": {
     "version": "10.0.0-rc.6",
@@ -21,32 +21,32 @@
     "digest": "sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377"
   },
   "imp-host": {
-    "version": "9.0.0-rc.8",
-    "digest": "sha256:db317f21190c2d07b869d6cd9b06372ff072a36415d681103061c6c93319273a",
-    "commit": "af2dc8b5"
+    "version": "9.0.0-rc.9",
+    "digest": "sha256:a29e3fd024ae9248977b1ca52beb267553fb030b5facdd6fa7b636db2f701bb3",
+    "commit": "d1100dbd"
   },
   "imp-base": {
-    "version": "9.0.0-rc.8",
-    "digest": "sha256:51f86c3b90f4495b770d014789a6b06f82a3ac536647eea6dbbcb7143d3229d6"
+    "version": "9.0.0-rc.9",
+    "digest": "sha256:b8b3aae6666e6df42b1bccc9d641c93974bf751018d4f239b91737cdbb4b3990"
   },
   "imp-pulumi-plugin": {
-    "version": "9.0.0-rc.8",
-    "sum": "d548d9b53a3adb7392caf01e7eb4e40b360b0b7a471f9cea56352385082cb45a"
+    "version": "9.0.0-rc.9",
+    "sum": "4a30f37ee4012552bbd4011cfa42a26c3b2400790313c15140ed7d3dae4d790c"
   },
   "nixie": {
-    "version": "0.182.4",
-    "digest": "sha256:2761d50298609c84c5a948348a9817c941825e6dc855a83b49374faabdbf647d"
+    "version": "0.183.0",
+    "digest": "sha256:51a27205c5a76eeffdc05bdc9b6227dd38729697664c4264161754318ce8f373"
   },
   "nixie-web": {
-    "version": "0.182.4",
-    "digest": "sha256:194d09765b7c84195faf4f87fbfe5bd8c5c00bcdc962aae9d83925ea1b368baf"
+    "version": "0.183.0",
+    "digest": "sha256:52f1b311ef8af0be1ad5333ab3b6c01ec345b2ca1d535ca8da18e5678d31627f"
   },
   "nixie-backup": {
-    "version": "0.182.4",
+    "version": "0.183.0",
     "digest": "sha256:301a9df29f95c6ca427765bd3b23a13d30145458172796d68f6d9e98a21cfcbd"
   },
   "nixie-contract": {
-    "version": "0.182.4"
+    "version": "0.183.0"
   },
   "pepys-host": {
     "version": "0.6.3",

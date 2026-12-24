@@ -157,7 +157,11 @@ test('it removes its work directory and stops when the copy into the imp fails',
 
   const guest = buildStubAgentImageGuest({
     guest: {},
-    copy: { exitCode: 3, stderr: 'imp: no such imp\n' },
+    copy: {
+      exitCode: 3,
+      stderr:
+        '{"error":{"kind":"unavailable","message":"Unable to connect. Is the computer able to access the url?"}}\n',
+    },
   });
 
   const stub = buildStubRunner(buildRealProgramHandler(['tar']), guest.handler);
@@ -177,7 +181,10 @@ test('it removes its work directory and stops when the copy into the imp fails',
   expect(stub.calls).toHaveLength(2);
   expect(work).toStartWith(join(tmpdir(), 'agent-image-check-'));
   expect(existsSync(work)).toBe(false);
-  expect(ctx.err).toStrictEqual(['imp: no such imp\n']);
+
+  expect(ctx.err).toStrictEqual([
+    '{"error":{"kind":"unavailable","message":"Unable to connect. Is the computer able to access the url?"}}\n',
+  ]);
 });
 
 test('it leaves its work directory to an interrupt while the checks run, and drops that step after', async () => {

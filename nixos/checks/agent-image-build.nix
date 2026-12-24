@@ -194,7 +194,7 @@ let
         EOF
         diff -u /dev/null stderr
         jq -c . > expected <<EOF
-        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
         ["container","inspect","--format","{{.Id}}","imp-host"]
         ["exec","imp-host","stat","-c","%a","/usr/local/bin/impz"]
         ["exec","imp-host","cat","/usr/local/bin/impz"]
@@ -281,7 +281,7 @@ let
         assert_equal "$(cat stdout)" "agent-image-build: impd holds $image, built from $pin; nothing to build"
         diff -u /dev/null stderr
         # the podman calls
-        assert_equal "$(cat impd/calls)" '["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]'
+        assert_equal "$(cat impd/calls)" '["exec","-e","HOME=/root","imp-host","impz","images","list"]'
         # the build calls
         assert [ ! -e build/calls ]
         assert [ ! -L build/calls ]
@@ -485,12 +485,12 @@ let
         # the script's stderr
         assert_equal "$(cat stderr)" "agent-image-build: the build of $image from $pin timed out, timeout 1 of 3: ; the next run builds $image again"
         jq -c . > expected <<EOF
-        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
         ["container","inspect","--format","{{.Id}}","imp-host"]
         ["exec","imp-host","stat","-c","%a","/usr/local/bin/impz"]
         ["exec","imp-host","cat","/usr/local/bin/impz"]
         ["container","inspect","--format","{{.Id}}","imp-host"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
         EOF
         diff -u expected impd/calls
         jq -S . > expected <<EOF
@@ -539,12 +539,12 @@ let
         # the script's stderr
         assert_equal "$(cat stderr)" "agent-image-build: the build of $image from $pin timed out, timeout 2 of 3: ; the next run builds $image again"
         jq -c . > expected <<EOF
-        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
         ["container","inspect","--format","{{.Id}}","imp-host"]
         ["exec","imp-host","stat","-c","%a","/usr/local/bin/impz"]
         ["exec","imp-host","cat","/usr/local/bin/impz"]
         ["container","inspect","--format","{{.Id}}","imp-host"]
-        ["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]
+        ["exec","-e","HOME=/root","imp-host","impz","images","list"]
         EOF
         diff -u expected impd/calls
         jq -S . > expected <<EOF
@@ -691,7 +691,7 @@ let
         assert_equal "$status" 1
         diff -u /dev/null stdout
         # the script's stderr
-        assert_equal "$(cat stderr)" "agent-image-build: impd holds $image from $pin unchecked after its build timed out; remove the image with impz image rm, then remove $PWD/state/failed/$pin to build it again"
+        assert_equal "$(cat stderr)" "agent-image-build: impd holds $image from $pin unchecked after its build timed out; remove the image with impz images remove, then remove $PWD/state/failed/$pin to build it again"
         # the build calls
         assert [ ! -e build/calls ]
         # the failed build's time
@@ -884,7 +884,7 @@ let
         assert_equal "$(cat stdout)" "agent-image-build: the build of $image from $pin failed at 2026-01-02T03:04:05Z; remove $PWD/state/failed/$pin to build it again"
         diff -u /dev/null stderr
         # the podman calls
-        assert_equal "$(cat impd/calls)" '["exec","-e","HOME=/root","imp-host","impz","image","ls","--json"]'
+        assert_equal "$(cat impd/calls)" '["exec","-e","HOME=/root","imp-host","impz","images","list"]'
         # the build calls
         assert [ ! -e build/calls ]
         assert [ ! -L build/calls ]
@@ -939,7 +939,7 @@ let
         assert_equal "$status" 0
         diff -u - stdout <<EOF
         agent-image-build: waiting for impd, try 1: Error: no container with name or ID "imp-host" found: no such container
-        agent-image-build: waiting for impd, try 2: impz: unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>
+        agent-image-build: waiting for impd, try 2: {"error":{"kind":"refused","code":"UNAUTHORIZED","message":"unauthorized: set IMP_TOKEN to the token from <IMP_DATA_DIR>/token, or run impz login <url>"}}
         agent-image-build: impd holds $image, built from $pin; nothing to build
         EOF
         diff -u /dev/null stderr
@@ -953,7 +953,7 @@ let
       '';
     }
     {
-      title = "it skips the run without a record or a build when imp-host does not answer in its tries";
+      title = "it skips the run without a record or a build, and reports a failure, when imp-host does not answer in its tries";
       script = ''
         ${setupTest}
         mkdir -p origin/images/agent
@@ -982,8 +982,7 @@ let
         assert [ ! -e state/failed ]
         assert [ ! -L state/failed ]
         # the textfile metric
-        assert [ ! -e textfile/agent_image_build.prom ]
-        assert [ ! -L textfile/agent_image_build.prom ]
+        assert_metric "$(git -C origin rev-parse HEAD)" 1
       '';
     }
     {

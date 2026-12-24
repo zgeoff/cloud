@@ -19,11 +19,11 @@ test.each<readonly [string, AliasVerdict, AliasMoveReport]>([
   ],
   [
     'names the failed move and the pinned image on a failure',
-    { kind: 'fail', reason: 'impz image alias timed out' },
+    { kind: 'fail', reason: 'impz images alias timed out' },
     {
       outcome: 'failed',
       message:
-        'could not move the agent alias to agent-abc1234; the image stays pinned: impz image alias timed out',
+        'could not move the agent alias to agent-abc1234; the image stays pinned: impz images alias timed out',
     },
   ],
 ])('it %s', (_title, verdict, expected) => {
