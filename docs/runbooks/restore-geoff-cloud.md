@@ -122,9 +122,10 @@ steps has been rehearsed on the server.
    can use a replacement ZFS key for the new pool.
 2. Follow [Install the OVH server](./ovh-server.md) for a reinstall, up to step 12 of its install.
    It erases `rpool` and keeps `tank`. Never use OVH's own reinstall, which erases both.
-3. If `tank` is lost too, [make the data pool](./ovh-server.md#make-the-data-pool). The staging
-   system isn't on the tailnet yet, so in the install's shell run `installed create-tank`, then
-   `installed zpool export tank`.
+3. If `tank` is lost too, make it again as step 1 of [Recover the data pool](#recover-the-data-pool)
+   says, up to `create-tank`, which refuses while the old third partitions exist. The staging system
+   isn't on the tailnet yet, so run each command through `installed` in the install's shell. Then
+   run `installed zpool export tank`.
 4. [Run geoffcloud again](./ovh-server.md#run-geoffcloud-again). It says what to do for each file
    you couldn't save. Keep the `imp-geoffcloud` device in Tailscale if `tank` survives. Restart the
    services that failed to bind to the tailnet address. If `tank` is new, skip step 5: continue with
@@ -141,10 +142,19 @@ steps has been rehearsed on the server.
 ### Recover the data pool
 
 1. A pool that is only damaged can still give up data, so get the owner's approval before you give
-   up on `tank`. The host needs `rpool` working first. If the drives are new or blank, make `tank`
-   as [Make the data pool](./ovh-server.md#make-the-data-pool) says. That script refuses while the
-   old third partitions exist, and only the owner can approve deleting them. If the key leaked, put
-   a fresh approved key in the vault. Then
+   up on `tank`. The host needs `rpool` working first. When the drives still have their third
+   partitions, get the owner's approval to delete them, because that destroys what is left of
+   `tank`. If the damaged pool is imported, run `zpool export tank` first. For each drive, clear the
+   old pool's labels, because `create-tank` refuses a partition that holds data, and then delete the
+   partition. `<drive>` is the drive that holds `tank-<a_or_b>`.
+
+   ```bash
+   zpool labelclear -f /dev/disk/by-partlabel/tank-<a_or_b> &&
+     nix --extra-experimental-features 'nix-command flakes' shell nixpkgs#gptfdisk --command sgdisk --delete=3 <drive>
+   ```
+
+   Make `tank` as [Make the data pool](./ovh-server.md#make-the-data-pool) says. Leave it imported
+   on `geoffcloud`. If the key leaked, put a fresh approved key in the vault. Then
    [stage and verify the approved key](./tank-cloud.md#stage-the-key) before creating either
    encryption root. As root, create the encrypted `tank/imp`. Expect `tank` online and the guest key
    available.

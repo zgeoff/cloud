@@ -4,8 +4,11 @@ The Onidel VM that ran geoff.cloud before the OVH server stays on as the way bac
 cancels its plan. The flake builds its system as `geoffcloud-onidel`, and `ssh root@geoffcloud-old`
 reaches it. It runs no service. Its `tank` is exported, and holds the data as it was at 20:39
 Melbourne time on 24 December 2026. The names of its ZFS key file and its Tailscale state end in
-`.moved`, so a reboot starts no service. A reboot does end `geoffcloud-old`, and then only Onidel's
-console reaches the VM.
+`.moved`. A reboot imports `tank`, but without the key the encrypted data stays locked, so k3s,
+impd, atc and the other services that need it stay stopped. The git mirror does start, because its
+dataset isn't encrypted, and fetches public repositories into that dataset alone. The host's own
+timers run too, and none of them writes to the encrypted data. A reboot ends `geoffcloud-old`, and
+then only Onidel's console reaches the VM.
 
 Go back only on the owner's word, and only for a loss that nothing on the server or in the backups
 covers, because you lose every write since that time. Two hosts must never run the services or hold
@@ -43,20 +46,26 @@ the `geoffcloud` identity at once. These steps are untested.
    ```bash
    systemctl stop tailscaled-old
    systemctl stop tailscaled && ! pgrep tailscaled &&
-     { [ ! -e /var/lib/tailscale ] || mv -T /var/lib/tailscale /var/lib/tailscale.unused; } &&
-     mv -T /var/lib/tailscale.moved /var/lib/tailscale && systemctl start tailscaled && tailscale ip -4
+     if [ -e /var/lib/tailscale.moved ]; then
+       { [ ! -e /var/lib/tailscale ] || mv -T /var/lib/tailscale /var/lib/tailscale.unused; } &&
+         mv -T /var/lib/tailscale.moved /var/lib/tailscale
+     fi && systemctl start tailscaled && tailscale ip -4
    ```
 
    After a reboot, the first command finds no such unit, which is harmless. Expect `100.69.47.33`
    and no process ID. **Don't start a service while it prints anything else.**
 
-5. Import the pool and start the services. nixie's sign-in to a ChatGPT plan changes at each
-   refresh, so the owner may have to sign in again.
+5. Import the pool and start the services. You can run both this step and step 4 again after a
+   failure. nixie's sign-in to a ChatGPT plan changes at each refresh, so the owner may have to sign
+   in again.
 
    ```bash
-   mv -T /var/lib/zfs-keys/tank.key.moved /var/lib/zfs-keys/tank.key && zpool import -N tank &&
-     systemctl restart tank-cloud-key imp-dataset-key &&
-     systemctl start tank-cloud.target imp-host k3s multi-user.target timers.target
+   key=/var/lib/zfs-keys/tank.key
+   { [ -e "$key" ] || mv -T "$key.moved" "$key"; } &&
+     { zpool list tank > /dev/null 2>&1 || zpool import -N tank; } &&
+     systemctl reset-failed && systemctl restart tank-cloud-key imp-dataset-key &&
+     systemctl start tank-cloud.target imp-host k3s multi-user.target timers.target &&
+     systemctl start model-gateway preview atc-daemon cloudflared-impz
    k3s kubectl -n nixie scale statefulset nixie --replicas=1
    ```
 

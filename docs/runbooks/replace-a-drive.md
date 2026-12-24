@@ -21,8 +21,9 @@ tested on this server.
    other drive isn't `ONLINE` in both pools**, because taking this one out can then lose `tank`.
 
 2. Check that the last backups succeeded. Then get the owner's approval for the swap and its outage.
-   When the drive is gone from `lsblk`, go on to step 4. Otherwise take it out of use. `<boot_path>`
-   is `/boot` for drive `a` and `/boot-fallback` for drive `b`.
+   When the drive is gone from `lsblk`, you can't erase it, so treat it as
+   [a copied drive](./leak-response.md#decide-what-leaked), then go on to step 4. Otherwise take it
+   out of use. `<boot_path>` is `/boot` for drive `a` and `/boot-fallback` for drive `b`.
 
    ```bash
    zpool offline rpool <old_system_partition_id> && zpool offline tank <old_tank_partition_id> &&
@@ -33,12 +34,21 @@ tested on this server.
    **Stop here if a command failed or the other drive shows an error.**
 
 3. The drive holds the data and the ZFS key together. When it still answers, get the owner's
-   approval to erase it, and check the serial number against step 2 once more, because this destroys
-   everything on the drive you name.
+   approval to erase it. The erase destroys everything on the drive you name, so first check that
+   `<old_drive_id>` ends in the serial number from step 1, and that its second and third partitions
+   have the IDs that `zpool status` now shows as `OFFLINE`. **Stop if either differs.**
+
+   ```bash
+   ls /dev/disk/by-id
+   lsblk -o NAME,SERIAL,PARTLABEL,PARTUUID /dev/disk/by-id/<old_drive_id>
+   zpool status
+   ```
+
+   Then erase it.
 
    ```bash
    nix --extra-experimental-features 'nix-command flakes' shell nixpkgs#nvme-cli --command \
-     nvme format /dev/disk/by-id/nvme-WDC_CL_SN720_SDAQNTW-512G-2000_<old_serial> --ses=1
+     nvme format /dev/disk/by-id/<old_drive_id> --ses=1
    ```
 
    Expect `Success` and no partitions on that drive in `lsblk`. When the drive doesn't answer, or
@@ -85,8 +95,17 @@ The server boots with either drive missing, but a switch then fails, because Nix
 loader on both EFI partitions in turn and stops at the missing one. Replace the drive first when you
 can. When you can't wait, use this way, which is untested and rolls nothing back by itself.
 
-1. Build the system with `bun run ops:switch-host -- --build-only` from a clean `main`, and copy it
-   to the server with `nix copy`.
+1. From a clean `main`, build the system and copy it to the server. The build prints the system's
+   store path, and leaves the system in the `geoffcloud-nix-store` Docker volume.
+
+   ```bash
+   bun run ops:switch-host -- --build-only
+   . scripts/nix-image.sh
+   docker run --rm --network host -v geoffcloud-nix-store:/nix \
+     -v ~/.ssh/known_hosts:/root/.ssh/known_hosts:ro -e NIX_SSHOPTS="-o BatchMode=yes" \
+     "$NIX_IMAGE" nix --extra-experimental-features nix-command copy --to ssh://root@geoffcloud <system_store_path>
+   ```
+
 2. Run this as root. It takes the same lock as a switch, and stops before it activates anything when
    the first entry in the boot menu of the remaining drive isn't the new system. `<boot_path>` is
    the EFI partition of the drive that is still there.
@@ -109,10 +128,10 @@ can. When you can't wait, use this way, which is untested and rolls nothing back
    EOF
    ```
 
-   Expect one failed install, for the missing partition, one that ends with
-   `Installation finished. No error reported.`, and exit status 0. If it stops before the
-   activation, point the profile back with `nix-env -p /nix/var/nix/profiles/system --rollback`, and
-   don't restart the server.
+   Expect exit status 0, which means that the remaining drive boots the new system first and that
+   the activation succeeded. The install on the missing partition prints an error, which is
+   harmless. If it stops before the activation, point the profile back with
+   `nix-env -p /nix/var/nix/profiles/system --rollback`, and don't restart the server.
 
 3. Run the four checks of [Grow the huge page pool](./host-switches.md#grow-the-huge-page-pool),
    step 4. Then move `deployed/host` to the commit, as step 5 of

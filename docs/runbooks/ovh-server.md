@@ -94,13 +94,13 @@ When the server no longer starts, step 6 below says how to read the old system f
    `tank` on it. Skip this step on a first install.
 
    ```bash
-   ssh -i /key root@51.161.199.147 '
-     for serial in 1851BC803563 192733445810; do
-       blkid "/dev/disk/by-id/nvme-WDC_CL_SN720_SDAQNTW-512G-2000_$serial" || echo "STOP: $serial shows nothing"
-     done'
+   drives=$(nix eval --raw 'path:/src?dir=nixos#nixosConfigurations.geoffcloud-ovh-staging.config.disko.devices.disk' \
+     --apply 'disk: "${disk.a.device} ${disk.b.device}"')
+   ssh -i /key root@51.161.199.147 "for drive in $drives; do
+     blkid \"\$drive\" || echo \"STOP: \$drive shows nothing\"; done"
    ```
 
-   Expect one line per drive, with `PTTYPE="gpt"`.
+   Expect two lines, one per drive, each with `PTTYPE="gpt"`.
 
    Rescue mode can have another SSH host key each time it starts. When `ssh` refuses a changed key,
    run `ssh-keygen -R 51.161.199.147` and try again.
@@ -275,10 +275,12 @@ state, because the two would share one identity.
 
 ## Make the data pool
 
-Run this once in the server's life.
+Run this once in the server's life, or after you lose `tank` on both drives. Both systems have the
+command. Name the one that runs: `geoffcloud-ovh` for the staging system, or `geoffcloud` when only
+`tank` is lost.
 
 ```bash
-ssh root@geoffcloud-ovh create-tank
+ssh root@<geoffcloud_ovh_or_geoffcloud> create-tank
 ```
 
 Expect `create-tank: created tank`. The script creates the third partition on both drives and the
@@ -286,11 +288,12 @@ mirrored pool. It refuses when the partition or the pool exists, and it creates 
 that it finds.
 
 If the script stops halfway, it refuses to run again until you delete the new partition with
-`sgdisk --delete=3 <drive>` on each drive that has it. Do that only while `tank` has never held
-data.
+`nix --extra-experimental-features 'nix-command flakes' shell nixpkgs#gptfdisk --command sgdisk --delete=3 <drive>`
+on each drive that has it. Do that only while the new `tank` has never held data.
 
 After a reboot or a reinstall, the staging system leaves the pool alone. Import it by hand with
 `zpool import tank`.
 
-Run `zpool export tank` before another system takes over the server. The staging system has its own
-ZFS host ID, so the system that runs the workloads cannot import a pool that staging still holds.
+On `geoffcloud`, leave the new pool imported. On the staging system, run `zpool export tank` before
+`geoffcloud` takes over the server. The staging system has its own ZFS host ID, so the system that
+runs the workloads cannot import a pool that staging still holds.
