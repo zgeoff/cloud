@@ -1,7 +1,9 @@
 import { chmod, rename, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { findJSONField } from '../find-json-field.ts';
+import { formatError } from '../format-error.ts';
 import type { Runner } from '../run-process.ts';
 import { collectLockFiles } from './collect-lock-files.ts';
 import { collectPinFiles } from './collect-pin-files.ts';
@@ -104,7 +106,12 @@ async function writeLockedPins(
 ) {
   await writePinFiles(options.root, plan.files, Object.keys(plan.files));
 
-  const locked = await runLocks(options, plan.written);
+  const settled = await toSettledResult(runLocks(options, plan.written));
+
+  const locked =
+    settled.status === 'rejected'
+      ? new Error(`the lock step failed: ${formatError(settled.reason)}`)
+      : settled.value;
 
   const lockFiles = plan.written.flatMap((pin) => collectLockFiles(pin.lock));
 

@@ -1276,9 +1276,12 @@ test('it pins the pepys host and every @pepys package at the release, and locks 
   });
 
   const tree = await Promise.all(
-    ['images/pepys/versions.env', 'deploy/pepys/package.json', 'deploy/pepys/bun.lock'].map(
-      (path) => readFile(join(ctx.root, path), 'utf8'),
-    ),
+    [
+      'images/pepys/versions.env',
+      'deploy/pepys/package.json',
+      'deploy/pepys/bun.lock',
+      'scripts/release/release-pins.json',
+    ].map((path) => readFile(join(ctx.root, path), 'utf8')),
   );
 
   expect(applied).toBeUndefined();
@@ -1287,6 +1290,7 @@ test('it pins the pepys host and every @pepys package at the release, and locks 
     `PEPYS_RELEASE=v0.6.4\nPEPYS_HOST_ASSET=pepys-host-linux-x64\nPEPYS_HOST_ASSET_SHA256=${'2'.repeat(64)}\n`,
     '{\n  "dependencies": {\n    "@pepys/api": "0.6.4",\n    "@pepys/cli": "0.6.4",\n    "@pepys/ingest": "0.6.4",\n    "@pepys/kit": "0.6.4",\n    "@pepys/source-github": "0.6.4",\n    "@pepys/source-telemetry": "0.6.4",\n    "zod": "4.6.7"\n  },\n  "overrides": {\n    "@pepys/kit": "$@pepys/kit"\n  }\n}\n',
     lock,
+    `{\n  "pepys-host": {\n    "version": "0.6.4",\n    "sum": "${'2'.repeat(64)}"\n  },\n  "pepys-packages": {\n    "version": "0.6.4"\n  }\n}\n`,
   ]);
 
   expect(stub.calls).toStrictEqual([
@@ -1296,6 +1300,45 @@ test('it pins the pepys host and every @pepys package at the release, and locks 
       options: { cwd: join(ctx.root, 'deploy/pepys'), env: {} },
     },
   ]);
+});
+
+test('it puts every file back when the install leaves a lock that does not parse', async () => {
+  const ctx = await setupTest();
+
+  const files = {
+    'images/agent/Dockerfile': 'ARG BUN_VERSION=1.4.4\nARG NOSLOP_VERSION=0.4.0\n',
+    'images/agent/noslop/package.json':
+      '{\n  "private": true,\n  "dependencies": {\n    "@noslop/cli": "0.4.0"\n  }\n}\n',
+    'images/agent/noslop/bun.lock':
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@noslop/cli": ["@noslop/cli@0.4.0", "", {}, "sha512-old"],\n  },\n}\n',
+    'scripts/release/release-pins.json': '{}\n',
+  };
+
+  await Promise.all(
+    Object.entries(files).map((entry: readonly [string, string]) =>
+      writeFile(join(ctx.root, entry[0]), entry[1]),
+    ),
+  );
+
+  const stub = buildStubRunner(buildStubBunInstall({ lock: '{' }));
+
+  const applied = await applyReleasePins({
+    record: getReleaseRecord('noslop'),
+    version: '0.5.0',
+    values: {},
+    root: ctx.root,
+    run: stub.run,
+    readText: ctx.readText,
+    env: {},
+    printOut: ctx.printOut,
+  });
+
+  const tree = await Promise.all(
+    Object.keys(files).map((path) => readFile(join(ctx.root, path), 'utf8')),
+  );
+
+  expect(applied).toBeInstanceOf(Error);
+  expect(tree).toStrictEqual(Object.values(files));
 });
 
 test('it pins the boxxy CLI in the image and its package, and locks the package in the folder of its lock', async () => {

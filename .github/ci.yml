@@ -34,6 +34,9 @@ scripts:
   - test:git-mirror
   # the boxxy server install, which installs on its own from its own lockfile
   - check:boxxy-install
+  # the pepys deployment, which installs on its own too: a pepys bump merges by itself, so its
+  # packages must compile together on the pull request
+  - check:pepys-deployment
 timeout-minutes: 15
 
 # One entry per slow-test job in main.yml. Each path is one the test reads, from the groups of the

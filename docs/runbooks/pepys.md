@@ -111,10 +111,10 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 ## Roll out a release
 
 1. Let the release check open the bump. It moves the host release, its checksum, the `@pepys/*`
-   packages and `deploy/pepys/bun.lock` together. A patch bump merges on green checks. A minor bump
-   before 1.0 and a major bump wait for your review: read the release notes, then merge.
+   packages and `deploy/pepys/bun.lock` together. Merge it yourself when it is one of the
+   [bumps that wait for a review](../architecture/deployment/release-pins.md#pull-requests-and-merge-checks).
 2. If the release check fails because the release-age gate refuses a third-party package, exclude
-   that package in `deploy/pepys/bunfig.toml` on a contributor branch. Run
+   that package in `deploy/pepys/bunfig.toml` on a branch of your own. Run
    `bun scripts/release/run-release-pin.ts pepys <version>`, then `bun run check:pepys-deployment`.
    Expect a passing check.
 3. When the two image pins arrive separately, roll out Pepys first. On a Pepys image older than
