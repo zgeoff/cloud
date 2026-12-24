@@ -21,7 +21,7 @@
     "@zgeoff/boxxy-paths": "2.0.0",
     "@zgeoff/boxxy-pepys": "1.1.0",
     "@zgeoff/boxxy-pepys-feed": "0.1.0",
-    "@zgeoff/std": "0.8.4"
+    "@zgeoff/std": "0.8.5"
   },
   "devDependencies": {
     "@impz/testing": "8.25.0",
