@@ -8,12 +8,12 @@ const boxxyReady = 'kube_statefulset_status_replicas_ready{namespace="boxxy", st
 // The rules whose fault stops an alert reaching boxxy, and the heartbeat. Only the stu watcher reads
 // them, so a fault in boxxy never needs boxxy to deliver it.
 export const alertPathRules: readonly AlertPathRule[] = [
-  // The stu watcher checks that this alert fires, and that its scrapedAt advances: Grafana renders
-  // the annotation again at each evaluation, so a stalled evaluation or a stale scrape stops it.
+  // Grafana renders scrapedAt again at each evaluation, for the stu watcher to check. A failed
+  // scrape still writes up = 0, so the query keeps the last successful scrape's time, for an hour.
   defineRule({
     name: 'Heartbeat',
     folder: 'alert-path',
-    query: 'max(timestamp(up{job="node-exporter"}))',
+    query: 'max(max_over_time(timestamp(up{job="node-exporter"} == 1)[1h:1m]))',
     threshold: { op: '>', value: 0 },
     for: '1m',
     noData: 'alerting',
@@ -46,7 +46,7 @@ export const alertPathRules: readonly AlertPathRule[] = [
       'The metrics every rule reads stop landing or go wrong, so alerts stop reaching agents.',
     firstStep:
       "Read Prometheus's logs for the failing rule, the stopped ingest or the compaction error.",
-    dashboard: 'General / Prometheus / Overview / Samples Appended',
+    dashboard: 'General / Prometheus / Overview / Appended Samples',
     logQuery: '{namespace="observability", pod=~"prometheus-.*"}',
     clears: 'Prometheus reports none of the three for 10 minutes.',
   }),

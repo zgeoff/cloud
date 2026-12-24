@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
+import { pick } from '@zgeoff/std';
 import { buildGrafanaRules } from './build-grafana-rules.ts';
+import type { WatchedRule } from './types.ts';
 
 test('it refuses two daemons whose names make the same rule name', () => {
   expect(() =>
@@ -22,12 +24,8 @@ test('it gives each daemon a rule, which reaches an agent only for a critical da
 
   expect(
     rules
-      .filter((rule) => rule.name.startsWith('ATCDaemonUnreachable'))
-      .map((rule) => ({
-        name: rule.name,
-        folder: rule.folder,
-        acts: rule.folder === 'alert-path' ? undefined : rule.acts,
-      })),
+      .filter((rule): rule is WatchedRule => rule.name.startsWith('ATCDaemonUnreachable'))
+      .map((rule) => pick(rule, ['name', 'folder', 'acts'])),
   ).toStrictEqual([
     { name: 'ATCDaemonUnreachableGeoffcloud', folder: 'services', acts: 'agent' },
     { name: 'ATCDaemonUnreachableHomePc', folder: 'services', acts: 'none' },

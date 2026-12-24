@@ -3,6 +3,32 @@ import type { GrafanaRuleCase } from './types.ts';
 const cloud = { acts: 'agent', repo: 'zgeoff/cloud' };
 const prometheusSeries = 'job="kube-prometheus-stack-prometheus", instance="10.42.0.9:9090"';
 
+// TargetDown fires for a required job or cloudflared with no target, so each of its cases that
+// tests something else holds them up
+const nodeExporterUp = {
+  series: 'up{job="node-exporter", instance="10.0.0.1:9100"}',
+  values: '1x20',
+};
+
+const kubeStateMetricsUp = {
+  series: 'up{job="kube-state-metrics", instance="10.42.0.7:8080"}',
+  values: '1x20',
+};
+
+const cloudflaredAUp = {
+  series:
+    'up{job="observability/cloudflared", namespace="ingress", pod="cloudflared-a", instance="10.42.0.5:2000"}',
+  values: '1x20',
+};
+
+const cloudflaredBUp = {
+  series:
+    'up{job="observability/cloudflared", namespace="ingress", pod="cloudflared-b", instance="10.42.0.6:2000"}',
+  values: '1x20',
+};
+
+const requiredUp = [nodeExporterUp, kubeStateMetricsUp, cloudflaredAUp, cloudflaredBUp];
+
 // The promtool cases of the cluster rules that watch OOM kills, cloudflared and the scrape targets.
 export const clusterTargetRuleCases: readonly GrafanaRuleCase[] = [
   // pepys-0's app container is OOM-killed once, at 30 to 35 minutes
@@ -130,7 +156,10 @@ export const clusterTargetRuleCases: readonly GrafanaRuleCase[] = [
     rule: 'TargetDown',
     outcome: 'fires',
     behaviour: 'fires for a target that fails its scrape',
-    series: [{ series: 'up{job="coredns", instance="10.42.0.4:9153"}', values: '0x20' }],
+    series: [
+      ...requiredUp,
+      { series: 'up{job="coredns", instance="10.42.0.4:9153"}', values: '0x20' },
+    ],
     evalTime: '10m',
     alerts: [
       {
@@ -144,6 +173,7 @@ export const clusterTargetRuleCases: readonly GrafanaRuleCase[] = [
     outcome: 'fires',
     behaviour: 'fires for a scrape job whose targets have all disappeared',
     series: [
+      ...requiredUp,
       {
         series: `prometheus_target_scrape_pool_targets{${prometheusSeries}, scrape_job="serviceMonitor/observability/kube-prometheus-stack-coredns/0"}`,
         values: '0x20',
@@ -169,13 +199,7 @@ export const clusterTargetRuleCases: readonly GrafanaRuleCase[] = [
     rule: 'TargetDown',
     outcome: 'fires',
     behaviour: 'fires when one cloudflared pod disappears while its peer stays up',
-    series: [
-      {
-        series:
-          'up{job="observability/cloudflared", namespace="ingress", pod="cloudflared-a", instance="10.42.0.5:2000"}',
-        values: '1x20',
-      },
-    ],
+    series: [nodeExporterUp, kubeStateMetricsUp, cloudflaredAUp],
     evalTime: '10m',
     alerts: [
       {
@@ -189,25 +213,43 @@ export const clusterTargetRuleCases: readonly GrafanaRuleCase[] = [
   {
     rule: 'TargetDown',
     outcome: 'clears',
-    behaviour: 'stays quiet while both cloudflared pods are up and every pool has targets',
+    behaviour: 'clears once a failed target is up again and every pool has targets',
     series: [
-      {
-        series:
-          'up{job="observability/cloudflared", namespace="ingress", pod="cloudflared-a", instance="10.42.0.5:2000"}',
-        values: '1x20',
-      },
-      {
-        series:
-          'up{job="observability/cloudflared", namespace="ingress", pod="cloudflared-b", instance="10.42.0.6:2000"}',
-        values: '1x20',
-      },
+      ...requiredUp,
+      { series: 'up{job="coredns", instance="10.42.0.4:9153"}', values: '0x10 1x10' },
       {
         series: `prometheus_target_scrape_pool_targets{${prometheusSeries}, scrape_job="podMonitor/observability/cloudflared/0"}`,
         values: '2x20',
       },
     ],
-    evalTime: '10m',
+    evalTime: '20m',
     alerts: [],
+  },
+  {
+    rule: 'TargetDown',
+    outcome: 'fires',
+    behaviour: 'fires for a required job whose scrape pool is gone',
+    series: [kubeStateMetricsUp, cloudflaredAUp, cloudflaredBUp],
+    evalTime: '10m',
+    alerts: [
+      {
+        labels: { job: 'node-exporter', ...cloud },
+        annotations: { summary: 'scrape job node-exporter has 1 target(s) down or missing' },
+      },
+    ],
+  },
+  {
+    rule: 'TargetDown',
+    outcome: 'fires',
+    behaviour: 'fires once for cloudflared when both its pods and its pool are gone',
+    series: [nodeExporterUp, kubeStateMetricsUp],
+    evalTime: '10m',
+    alerts: [
+      {
+        labels: { job: 'cloudflared', namespace: 'ingress', ...cloud },
+        annotations: { summary: 'scrape job cloudflared has 2 target(s) down or missing' },
+      },
+    ],
   },
 
   {

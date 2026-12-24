@@ -5,6 +5,9 @@ import type { WatchedRule } from './types.ts';
 
 const cloudflaredTargets = `up{namespace="${cloudflaredNames.namespace}", pod=~"${cloudflaredNames.name}-.*"}`;
 
+// the chart's jobs whose series most rules read, so each one's loss blinds the rules
+const requiredJobs = ['node-exporter', 'kube-state-metrics'];
+
 // a CronJob's interval, from its last scheduled run to its next
 const cronJobInterval =
   '(kube_cronjob_next_schedule_time - kube_cronjob_status_last_schedule_time)';
@@ -127,7 +130,7 @@ export const clusterRules: readonly WatchedRule[] = [
       'Once it expires, the kubelet or the API server refuses its clients, and the cluster stops.',
     firstStep:
       "Read k3s's journal for its certificate rotation, and rotate the certificate as k3s documents.",
-    dashboard: 'General / Kubernetes / Kubelet / Up',
+    dashboard: 'General / Kubernetes / Kubelet / Running Kubelets',
     logQuery: '{job="journal", unit="k3s.service"}',
     clears: 'The certificate has 14 days left.',
     ownerIf: 'The rotation needs a restart of k3s that takes the cluster down.',
@@ -173,7 +176,8 @@ export const clusterRules: readonly WatchedRule[] = [
     repo: 'zgeoff/cloud',
     target: 'cloudflared holds a tunnel connection to Cloudflare at all times',
     summary: 'cloudflared holds {{ $value }} tunnel connections to Cloudflare',
-    impact: 'Nothing public reaches the cluster: the atc gateway and every tunnel route are down.',
+    impact:
+      "Every public route on the shared tunnel is down; the atc gateway's own tunnel is not affected.",
     firstStep:
       "Read cloudflared's logs for why it can't connect, such as a revoked token or a DNS fault.",
     dashboard: 'General / cloudflared / Tunnel HA connections',
@@ -181,9 +185,9 @@ export const clusterRules: readonly WatchedRule[] = [
     clears: 'A cloudflared pod holds a connection for 5 minutes.',
   }),
 
-  // One alert per down target, per scrape pool that finds no target, and per missing cloudflared
-  // replica. A pool with no target covers a job whose pods are gone, where up has no series to be
-  // 0.
+  // A pool with no target covers a job whose pods are gone, where up has no series to be 0. The
+  // absent() branches cover a job whose pool is gone too, such as a ServiceMonitor a chart upgrade
+  // drops.
   defineRule({
     name: 'TargetDown',
     folder: 'cluster',
@@ -192,6 +196,9 @@ export const clusterRules: readonly WatchedRule[] = [
       `or label_replace(prometheus_target_scrape_pool_targets{job="${prometheusJob}"} == bool 0,`,
       '"job", "$1", "scrape_job", "(.+)")',
       `or (${cloudflaredNames.replicas} - count by (job) (${cloudflaredTargets}))`,
+      `or label_replace(${cloudflaredNames.replicas} * absent(${cloudflaredTargets}),`,
+      `"job", "${cloudflaredNames.name}", "", "")`,
+      ...requiredJobs.map((job) => `or absent(up{job="${job}"})`),
     ].join(' '),
     threshold: { op: '>', value: 0 },
     for: '5m',

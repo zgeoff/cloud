@@ -19,6 +19,13 @@ export function buildServicesRules(inputs: ServicesRuleInputs): readonly Watched
   ];
 }
 
+// until the daemon input names its acts value, a critical daemon reaches an agent, and a warning
+// one, such as a PC that sleeps, reaches nobody
+const actsBySeverity = {
+  critical: 'agent',
+  warning: 'none',
+} as const satisfies Record<ATCDaemonEndpoint['alertSeverity'], WatchedRule['acts']>;
+
 function buildATCDaemonRule(daemon: ATCDaemonEndpoint): WatchedRule {
   const series = `probe_success{target="${toATCDaemonProbeTarget(daemon.name)}"}`;
 
@@ -30,9 +37,7 @@ function buildATCDaemonRule(daemon: ATCDaemonEndpoint): WatchedRule {
     for: '5m',
     noData: 'alerting',
 
-    // until the daemon input names its acts value, a critical daemon reaches an agent, and a
-    // warning one, such as a PC that sleeps, reaches nobody
-    acts: daemon.alertSeverity === 'critical' ? 'agent' : 'none',
+    acts: actsBySeverity[daemon.alertSeverity],
     repo: 'zgeoff/cloud',
     target: `atc's daemon at ${daemon.address} answers the cluster's probe`,
     summary: `atc's daemon at ${daemon.address} is unreachable from the cluster`,

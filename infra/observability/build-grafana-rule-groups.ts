@@ -32,6 +32,12 @@ export function buildGrafanaRuleGroups(
 // the chart's provisioned Prometheus datasource
 const prometheusDatasourceUID = 'prometheus';
 const queryWindowSeconds = 600;
+
+const noDataStates = {
+  alerting: 'Alerting',
+  ok: 'OK',
+} as const satisfies Record<GrafanaRule['noData'], string>;
+
 const evaluatorTypes = { '>': 'gt', '<': 'lt', '==': 'eq', '!=': 'ne' } as const;
 
 function buildGrafanaRule(rule: GrafanaRule): types.input.alerting.RuleGroupRule {
@@ -42,7 +48,7 @@ function buildGrafanaRule(rule: GrafanaRule): types.input.alerting.RuleGroupRule
     uid: rule.name,
     for: rule.for,
     condition: 'B',
-    noDataState: rule.noData === 'alerting' ? 'Alerting' : 'OK',
+    noDataState: noDataStates[rule.noData],
 
     // one dead datasource raises one alert, from the rule that watches it
     execErrState:

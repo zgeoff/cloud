@@ -1,5 +1,6 @@
 import { atcSecurityEvents } from './atc-security-events.ts';
 import { defineRule } from './define-rule.ts';
+import { toEventCount } from './to-event-count.ts';
 import type { WatchedRule } from './types.ts';
 
 // how far back each rule counts events, and so how long an alert fires after its last event
@@ -82,16 +83,9 @@ function buildAuditEvent(selector: string, by: readonly string[]) {
 }
 
 function buildEventRule(selector: string, by: readonly string[], metric: string) {
-  const series = `${metric}{${selector}}`;
-  const restarted = `changes(process_start_time_seconds[${window}]) > 0`;
-
   return {
     folder: 'security',
-
-    // increase() sees no rise in a series Alloy makes at its first event, or restores at the same
-    // value after a restart, so a series new in the window, or from an Alloy started in it, counts
-    // whole.
-    query: `sum by (${by.join(', ')}) ((${series} unless ${series} offset ${window}) or (${series} and on (instance) ${restarted}) or increase(${series}[${window}]))`,
+    query: `sum by (${by.join(', ')}) ${toEventCount(`${metric}{${selector}}`, window)}`,
     threshold: { op: '>', value: 0 },
     for: '0m',
     eventCount: true,

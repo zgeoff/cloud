@@ -1,8 +1,9 @@
 import type { CustomResourceOptions, Resource } from '@pulumi/pulumi';
 import type { Provider } from '@pulumiverse/grafana';
 import { alerting, oss } from '@pulumiverse/grafana';
+import { buildDashboard } from './build-dashboard.ts';
 import { buildGrafanaRuleGroups } from './build-grafana-rule-groups.ts';
-import { buildSecurityDashboard } from './build-security-dashboard.ts';
+import { buildSecurityPanels } from './build-security-panels.ts';
 import { buildSilentNotificationArgs } from './build-silent-notification-args.ts';
 import type { GrafanaFolder, GrafanaRule } from './types.ts';
 
@@ -15,13 +16,13 @@ interface GrafanaAlertingInputs {
 }
 
 interface GrafanaAlerting {
+  readonly policy: alerting.NotificationPolicy;
   readonly ruleGroups: readonly alerting.RuleGroup[];
   readonly securityDashboard: oss.Dashboard;
-  readonly policy: alerting.NotificationPolicy;
 }
 
-// Grafana's alert folders, the rule groups in them, the security dashboard, and a notification
-// policy that delivers nothing.
+// The rule groups wait for the silent policy, so no rule evaluates while an older policy could
+// still deliver its alert.
 export function createGrafanaAlerting(inputs: GrafanaAlertingInputs): GrafanaAlerting {
   const opts = { provider: inputs.provider, dependsOn: [inputs.grafana] };
 
@@ -38,19 +39,27 @@ export function createGrafanaAlerting(inputs: GrafanaAlertingInputs): GrafanaAle
   const contactPoint = new alerting.ContactPoint('alert-nowhere', notification.contactPoint, opts);
   const muteTiming = new alerting.MuteTiming('alert-always-muted', notification.muteTiming, opts);
 
+  const policy = new alerting.NotificationPolicy('alert-policy', notification.policy, {
+    provider: inputs.provider,
+    dependsOn: [inputs.grafana, contactPoint, muteTiming],
+  });
+
+  const securityDashboard = buildDashboard('security', 'prometheus', buildSecurityPanels());
+
   return {
+    policy,
     ruleGroups: buildGrafanaRuleGroups(inputs.rules, folderUIDs).map(
-      (group) => new alerting.RuleGroup(`alert-rules-${group.folder}`, group.args, opts),
+      (group) =>
+        new alerting.RuleGroup(`alert-rules-${group.folder}`, group.args, {
+          provider: inputs.provider,
+          dependsOn: [inputs.grafana, policy],
+        }),
     ),
     securityDashboard: new oss.Dashboard(
       'dashboard-security',
-      { folder: folderUIDs.security, configJson: JSON.stringify(buildSecurityDashboard()) },
+      { folder: folderUIDs.security, configJson: JSON.stringify(securityDashboard) },
       opts,
     ),
-    policy: new alerting.NotificationPolicy('alert-policy', notification.policy, {
-      provider: inputs.provider,
-      dependsOn: [inputs.grafana, contactPoint, muteTiming],
-    }),
   };
 }
 

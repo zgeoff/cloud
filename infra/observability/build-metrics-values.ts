@@ -107,8 +107,12 @@ export function buildMetricsValues(grafana: GrafanaInputs): Record<string, unkno
       deploymentStrategy: { type: 'Recreate' },
       additionalDataSources: [{ name: 'Loki', type: 'loki', url: lokiURL, access: 'proxy' }],
 
-      // no Alertmanager datasource: Grafana does no alerting here; Grafana keeps a datasource it
-      // once provisioned, so deleteDatasources removes that copy
+      // each alert's generatorURL and Grafana's own links open from an imp or the PC by the host's
+      // MagicDNS name
+      'grafana.ini': { server: { root_url: `http://geoffcloud:${grafana.nodePort}/` } },
+
+      // no Alertmanager datasource: Grafana's own alerting needs none; Grafana keeps a datasource
+      // it once provisioned, so deleteDatasources removes that copy
       sidecar: { datasources: { alertmanager: { enabled: false } } },
       deleteDatasources: [{ name: 'Alertmanager', orgId: 1 }],
     },

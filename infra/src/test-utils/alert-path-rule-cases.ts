@@ -23,6 +23,24 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
   },
 
   {
+    rule: 'Heartbeat',
+    outcome: 'fires',
+    behaviour:
+      "keeps the last successful node-exporter scrape's time in scrapedAt while scrapes fail",
+    series: [{ series: 'up{job="node-exporter", instance="geoffcloud"}', values: '1x2 0x8' }],
+    evalTime: '5m',
+    alerts: [
+      {
+        labels: {},
+        annotations: {
+          summary: 'the alert path is alive; the newest node-exporter sample is in scrapedAt',
+          scrapedAt: '120',
+        },
+      },
+    ],
+  },
+
+  {
     rule: 'PrometheusUnhealthy',
     outcome: 'fires',
     behaviour: 'fires when Prometheus fails rule evaluations for 10 minutes',
