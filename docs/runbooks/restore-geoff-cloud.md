@@ -6,20 +6,13 @@ backups and callers away from the stores you are recovering until you verify the
 [Backup and recovery](../architecture/data/backup-and-recovery.md) to see what each recovery point
 covers.
 
-> [!CAUTION]
-> The host is the OVH server. [Recover a lost disk](#4-recover-a-lost-disk) and
-> [Rehearse on a scratch VM](#rehearse-on-a-scratch-vm) are for the Onidel VM that ran geoff.cloud
-> before it. Never run their `nixos-anywhere` or `zpool create` commands on the OVH server, because
-> its two drives hold the system and `tank` together. To reinstall its system and keep `tank`,
-> follow [Install the OVH server](./ovh-server.md). Where another section names Onidel's console,
-> open the server's remote console (IPMI) in the OVH control panel.
-
 | What failed                             | Where to start                                             |
 | --------------------------------------- | ---------------------------------------------------------- |
 | A guest or its disk                     | [Restore a guest](#1-restore-imps-from-restic)             |
 | The impd database or a schema upgrade   | [Roll back the database](#2-roll-impds-database-back)      |
 | A host configuration change             | [Roll back the host](#3-roll-the-host-back-one-generation) |
-| The system disk, data disk or both      | [Recover a lost disk](#4-recover-a-lost-disk)              |
+| One of the host's two drives            | [Replace a drive](./ovh-server.md#replace-a-drive)         |
+| The system pool, the data pool or both  | [Recover a lost pool](#4-recover-a-lost-pool)              |
 | The k3s datastore, with the pool intact | [Rebuild the cluster](#5-rebuild-the-cluster)              |
 
 ## 1. Restore imps from restic
@@ -98,10 +91,10 @@ covers.
    copies. Find the newest copy from the generation's atc version, and run
    `atc-daemon-database roll-back <time>` with the time in its name. atc stays down until the switch
    in the next step. Expect `put back`, or `so it stays` when no migration ran since.
-3. Keep the Onidel console open because activation can restart services or cut off SSH. As root on
-   the host, select the checked generation and run the switch. Expect `/run/current-system` to
-   resolve to the selected generation. If activation fails, check the running and boot generations
-   at the console before retrying.
+3. Keep the server's remote console (IPMI) open in the OVH control panel because activation can
+   restart services or cut off SSH. As root on the host, select the checked generation and run the
+   switch. Expect `/run/current-system` to resolve to the selected generation. If activation fails,
+   check the running and boot generations at the console before retrying.
 
    ```bash
    nix-env -p /nix/var/nix/profiles/system --switch-generation <generation> &&
@@ -113,94 +106,57 @@ covers.
    [the final checks](#after-any-restore). A service can start even when it cannot read its data.
    Confirm you can use the service and read its data.
 
-## 4. Recover a lost disk
+## 4. Recover a lost pool
 
-### Recover the system disk
+Each of the host's two drives holds half of the system pool `rpool` and half of the data pool
+`tank`, so a dead drive loses neither. Come here when a pool is lost on both drives. None of these
+steps has been rehearsed on the server.
 
-> [!CAUTION]
-> These steps are for the Onidel VM. On the OVH server, follow
-> [Install the OVH server](./ovh-server.md).
+### Recover the system pool
 
-1. The system disk and pool have separate recovery points. If `vdb` survives, keep the original ZFS
-   key and identify the k3s and impd versions that last wrote the pool. Use the deployed host
-   revision or the running host. If you can reach the host, record the cluster's `kube-system`
-   namespace UID and guest inventory. Expect a compatible boot generation or checkout before
-   proceeding. If both disks are gone, confirm access to the backup repositories, passwords and
-   Pulumi state first. You can use a replacement ZFS key for the new pool.
-2. Onidel replaces the system disk and boots the VM after restoring a snapshot. Use a snapshot whose
-   default generation can read both surviving stores. If you need another generation, require a way
-   to hold the first boot in rescue until you can select it. Reinstall if you cannot establish
-   compatibility or control the first boot. Open noVNC before
-   [restoring the snapshot](https://kb.onidel.com/hc/kb/articles/1770981200-vm-snapshots#restoring-from-a-snapshot-full-vm-restore).
-   Expect the checked generation to boot. If you selected a different generation, verify the stores
-   before setting it as the default with
-   `nix-env -p /nix/var/nix/profiles/system --switch-generation <generation>` and
-   `/nix/var/nix/profiles/system/bin/switch-to-configuration boot`. Continue at step 6.
-3. You will erase `/dev/vda` when you reinstall. If the old host still runs, take the approved
-   [system disk snapshot](./host-switches.md#prepare-and-switch) and wait until it is available.
-   Stop k3s, imp-host and the pool's import unit before exporting a surviving `tank`. If the pool is
-   busy, stop the remaining users and unmount their filesystems before retrying without force. Ask
-   the owner for Onidel console access if needed. Disable Secure Boot and boot the NixOS minimal
-   installer ISO in noVNC. Set the static network settings from `nixos/hosts/geoffcloud/`, add your
-   public key and start SSH. If `edge` blocks installer SSH, get approval to detach it for the
-   install. Verify the installer's SSH host key against the console. Expect root SSH to the
-   installer.
-4. With the old host offline, remove only its `geoffcloud` device in the Tailscale admin console.
-   You can drop a surviving identity if you remove the wrong device. Ask the owner for help if you
-   lack console access. Mint a single-use, pre-approved, non-ephemeral `tag:cloud` key. Keep
-   `imp-geoffcloud` if its pool survives. Stage the host key as `var/lib/tailscale/authkey` and the
-   64-character hex ZFS key as `var/lib/zfs-keys/tank.key` in a private directory outside the
-   checkout. Expect both files to be readable only by their owner and the ZFS key to have mode
-   `0400`.
-5. Disko formats the disk that the selected checkout specifies. Use `lsblk` and the checkout's Disko
-   layout to confirm you will format only the system disk. From the repo root, run the install with
-   the staged files. Expect the VM to stay in the installer after success. If the install fails
-   after formatting, keep the ISO attached and inspect the target before rerunning any phase.
-
-   ```bash
-   nix run github:nix-community/nixos-anywhere -- \
-     --flake '.?dir=nixos#geoffcloud-onidel' --phases disko,install \
-     --extra-files "<staging_directory>" root@<installer_address>
-   ```
-
-6. After reinstalling, shut down the installer, detach the ISO and boot from disk. If Tailscale
-   enrollment fails, use noVNC or rescue boot to check the installed network and staged key. Verify
-   the host's SSH key because a changed key can mean you are connecting to the wrong host. If the
-   address changed,
-   [restore the host's tailnet address](./leak-response.md#keep-the-tailnet-addresses). Restart
-   services that failed to bind. Expect tailnet SSH. Remove local staging files after enrollment. If
-   the pool was lost, continue with [Recover the data disk](#recover-the-data-disk).
-7. Check that both encryption roots unlock and that `/var/lib/rancher` and the host secret
+1. The system and `tank` have separate recovery points. If `tank` survives, keep the original ZFS
+   key and identify the k3s and impd versions that last wrote it, from the revision that
+   `deployed/host` names. If you can reach the host, record the cluster's `kube-system` namespace
+   UID and guest inventory. Expect a checkout that can read both stores before proceeding. If both
+   pools are gone, confirm access to the backup repositories, passwords and Pulumi state first. You
+   can use a replacement ZFS key for the new pool.
+2. Follow [Install the OVH server](./ovh-server.md) from
+   [Save the host's own files](./ovh-server.md#save-the-hosts-own-files) through
+   [Run geoffcloud again](./ovh-server.md#run-geoffcloud-again). It erases `rpool` and keeps `tank`.
+   Never use OVH's own reinstall, which erases both. If `tank` is lost too,
+   [make the data pool](./ovh-server.md#make-the-data-pool) from the staging system before you run
+   `geoffcloud` again.
+3. If you couldn't save the host's Tailscale state, remove only its `geoffcloud` device in the
+   Tailscale admin console, with the old host offline. You can drop a surviving identity if you
+   remove the wrong device. Mint a single-use, pre-approved, non-ephemeral `tag:cloud` key. Keep
+   `imp-geoffcloud` if `tank` survives. On the staging system, write the key to
+   `/var/lib/tailscale/authkey` with mode `0600`, over SSH's stdin. After the host joins,
+   [restore its tailnet address](./leak-response.md#keep-the-tailnet-addresses), and restart
+   services that failed to bind.
+4. If you couldn't save the ZFS key, [stage it from the vault](./tank-cloud.md#stage-the-key).
+   Expect a 64-character key file with mode `0400`.
+5. Check that both encryption roots unlock and that `/var/lib/rancher` and the host secret
    directories are mounted from the pool. You can reach the host even if it uses the wrong store. If
    either encryption root fails to unlock,
    [recover the key](./tank-cloud.md#if-the-key-fails-to-load-at-boot). Check the cluster UID
    through the host and the existing vault kubeconfig. Expect the original UID, a Ready node and the
    expected impd guests. If the CA or datastore is missing, diagnose the loss before
-   [rebuilding the cluster](#5-rebuild-the-cluster).
-8. If you detached `edge`, restore the public firewall. Follow
-   [Apply by hand](./prod-apply.md#apply-by-hand) with refresh. Check that the plan reattaches the
-   firewall. Expect tailnet SSH and no unexplained drift. Run
-   [the final checks](#after-any-restore).
+   [rebuilding the cluster](#5-rebuild-the-cluster). Run [the final checks](#after-any-restore).
 
-### Recover the data disk
+### Recover the data pool
 
-> [!CAUTION]
-> Step 1 is for the Onidel VM. Never run its `zpool create` on the OVH server. With two blank drives
-> there, [install the server](./ovh-server.md) and
-> [make the data pool](./ovh-server.md#make-the-data-pool) in its place. Then run only step 1's
-> `zfs create`, and go on with step 2.
-
-1. You will erase the disk you name when you create `tank`. After owner approval, have Onidel attach
-   an empty replacement. Confirm `/dev/vdb` is that disk and `/dev/vda` is the boot disk. If the key
-   leaked, put a fresh approved key in the vault. Then
+1. A pool that is only damaged can still give up data, so get the owner's approval before you give
+   up on `tank`. The host needs `rpool` working first. If the drives are new or blank, make `tank`
+   as [Make the data pool](./ovh-server.md#make-the-data-pool) says. That script refuses while the
+   old third partitions exist, and only the owner can approve deleting them. If the key leaked, put
+   a fresh approved key in the vault. Then
    [stage and verify the approved key](./tank-cloud.md#stage-the-key) before creating either
-   encryption root. As root, create `tank` and the encrypted `tank/imp`. If a command fails, inspect
-   what it created before continuing. Expect `tank` online and the guest key available.
+   encryption root. As root, create the encrypted `tank/imp`. Expect `tank` online and the guest key
+   available.
 
    ```bash
-   zpool create -O mountpoint=none -O compression=lz4 -O atime=off -O xattr=sa tank /dev/vdb &&
-     zfs create -o encryption=aes-256-gcm -o keyformat=hex \
-       -o keylocation=file:///var/lib/zfs-keys/tank.key -o mountpoint=legacy tank/imp
+   zfs create -o encryption=aes-256-gcm -o keyformat=hex \
+     -o keylocation=file:///var/lib/zfs-keys/tank.key -o mountpoint=legacy tank/imp
    ```
 
 2. Use the replacement pool because formatting an existing zvol destroys its cluster data. Follow
@@ -300,19 +256,59 @@ covers.
    [Account for drift](./prod-apply.md#resolve-production-drift) before resuming applies. Record the
    recovery points, evidence and any data you could not recover.
 
-## Rehearse on a scratch VM
+## Rehearse a restore
 
-1. Get the owner's approval to create and delete the scratch VM. Block inbound and outbound network
-   access at the VM boundary before restoring the snapshot because the clone can take over the live
-   host's address or identity on its first boot. If Onidel cannot block network access before the
-   first boot, use an offline VM. Use a disk large enough for the snapshot and leave the live pool
-   detached. Disable Tailscale, cloudflared, k3s and imp-host from rescue before booting the
-   restored system. Expect to verify the generation and service states from the console while the VM
-   stays isolated.
-2. Use read-only source credentials and `restic --no-lock` for any repository access from a scratch
-   VM so you leave backup locks and production data intact. For an impd copy, compare its checksum
-   with the source and its newest migration with `COPY-INFO`. Expect both to match and SQLite
-   integrity to report `ok` in read-only mode.
-3. Record the recovery points and results before deleting the scratch VM because deletion discards
-   the restored data and rehearsal evidence. Delete the approved scratch VM even if the rehearsal
-   failed. Expect the VM to be gone in the provider console.
+1. Restore into a scratch folder, a scratch namespace or a throwaway imp that no live service reads.
+   Never rehearse on a machine that holds a copy of the host's Tailscale state, tunnel tokens or
+   secrets while it can reach a network, because it can take over the live host's identity.
+2. Use read-only source credentials and `restic --no-lock` for any repository access, so you leave
+   backup locks and production data intact. For an impd copy, compare its checksum with the source
+   and its newest migration with `COPY-INFO`. Expect both to match and SQLite integrity to report
+   `ok` in read-only mode.
+3. Record the recovery points and results before you delete the restored data, because deletion
+   discards the evidence. Delete it even if the rehearsal failed.
+
+## Go back to the Onidel VM
+
+The Onidel VM that ran geoff.cloud before the OVH server stays on as the way back until the owner
+cancels its plan. It is `geoffcloud-old` on the tailnet, and the flake builds its system as
+`geoffcloud-onidel`. It runs no service. Its `tank` is exported, and holds the data as it was at
+20:42 Melbourne time on 24 December 2026. Its ZFS key file and Tailscale state have names that end
+in `.moved`, so a reboot starts no service. A reboot does end `geoffcloud-old`, and then only
+Onidel's console reaches the VM.
+
+Go back only on the owner's word, and only for a loss that nothing on the server or in the backups
+covers, because you lose every write since that time. Two hosts must never run the services or hold
+the `geoffcloud` identity at once. These steps are untested.
+
+1. Disable the `Main` workflow with `gh workflow disable main.yml`. Never run
+   `bun run ops:switch-host` from `main` while `geoffcloud` answers as the VM, because that installs
+   the OVH server's boot setup on it.
+2. Stop the OVH server. When it still answers, take its key and identity away first. Expect
+   `tailscale ping 100.69.47.33` to get no reply afterwards. When it doesn't answer, have the owner
+   power it off in the OVH control panel.
+
+   ```bash
+   ssh root@geoffcloud 'systemctl stop imp-host k3s kubepods.slice; k3s-killall.sh > /dev/null 2>&1
+     systemctl stop atc-daemon preview model-gateway cloudflared-impz git-mirror-daemon git-mirror
+     mv /var/lib/zfs-keys/tank.key /var/lib/zfs-keys/tank.key.back
+     systemd-run --setenv=PATH="$PATH" --on-active=3 sh -c "systemctl stop tailscaled; mv /var/lib/tailscale /var/lib/tailscale.back; systemctl poweroff"'
+   ```
+
+3. Start the VM's services. nixie's sign-in to a ChatGPT plan changes at each refresh, so the owner
+   may have to sign in again.
+
+   ```bash
+   ssh root@geoffcloud-old 'set -e
+     mv /var/lib/zfs-keys/tank.key.moved /var/lib/zfs-keys/tank.key
+     mv /var/lib/tailscale.moved /var/lib/tailscale; systemctl start tailscaled
+     zpool import -N tank; systemctl restart tank-cloud-key imp-dataset-key
+     systemctl start tank-cloud.target imp-host k3s multi-user.target timers.target
+     k3s kubectl -n nixie scale statefulset nixie --replicas=1'
+   ```
+
+   Expect `tailscale ip -4` on the VM to print `100.69.47.33`, a Ready node and active services.
+
+4. In a pull request, make `geoffcloud` in `nixos/flake.nix` the Onidel hardware again, and `host`
+   in `packages/topology/constants.json` the VM's addresses. Move `deployed/host` to the commit that
+   the VM records, merge, and enable the workflow. Then run [the final checks](#after-any-restore).

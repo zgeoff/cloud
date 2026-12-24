@@ -46,13 +46,14 @@ running nixie's doctor, so the doctor can fail after the tag advances.
 other than a read, a refresh or no change on Tailscale's `Acl`. Have the owner review the `Acl`
 diff, because the `Acl` writes the whole policy file and can cut off access to every machine on the
 tailnet. The guard passes every other step, including deletes, replacements and unknown operations.
-It passes steps on the VM, the cloud firewall, DNS records, tunnel configurations and Cloudflare
-Access too.
+It passes steps on the Onidel VM, its cloud firewall, DNS records, tunnel configurations and
+Cloudflare Access too.
 
-Expect the apply to fail on a change to any VM input but its name, its IPv6 setting and its firewall
-group, such as its CPU count. A change to any of those inputs replaces the VM, and the VM sets
-`protect`, so Pulumi refuses the replacement. The VM also sets `retainOnDelete`, so a replacement
-without `protect` would leave the old VM running in Onidel.
+Pulumi still declares the Onidel VM, which geoff.cloud no longer runs on, until the owner cancels
+its plan. Expect the apply to fail on a change to any VM input but its name, its IPv6 setting and
+its firewall group, such as its CPU count. A change to any of those inputs replaces the VM, and the
+VM sets `protect`, so Pulumi refuses the replacement. The VM also sets `retainOnDelete`, so a
+replacement without `protect` would leave the old VM running in Onidel.
 
 pulumi-kubernetes replaces a Secret or a ConfigMap on any change to its data. An object with a
 generated name gets a new name, so a workload can switch to the new object while the old one still

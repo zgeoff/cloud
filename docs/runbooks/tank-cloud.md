@@ -1,6 +1,6 @@
 # Manage the encrypted cloud datasets
 
-After you replace the data disk, create `tank/cloud`. Leave room for guest disks when you grow the
+After you make a new data pool, create `tank/cloud`. Leave room for guest disks when you grow the
 k3s volume. If storage stays locked after boot, restore the key and mounts before starting services.
 Run the host commands as root on `geoffcloud`. See
 [host storage](../architecture/data/host-storage.md) for the mount and service dependencies.
@@ -42,7 +42,7 @@ Run the host commands as root on `geoffcloud`. See
    Expect `blkid` to report `TYPE="ext4"` and `LABEL="rancher"`. After an interrupted format,
    inspect any filesystem you find. Get approval before formatting again.
 
-4. Resume [Recover the data disk](./restore-geoff-cloud.md#recover-the-data-disk) at the mount step.
+4. Resume [Recover the data pool](./restore-geoff-cloud.md#recover-the-data-pool) at the mount step.
    Expect the datasets and bind mounts in place before you restore state. Services can create new
    state if you start them on empty storage.
 

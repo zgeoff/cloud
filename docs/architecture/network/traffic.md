@@ -35,14 +35,13 @@ For what the broker grants and what each service checks after a connection arriv
 ## Public HTTPS
 
 Pulumi points proxied CNAME records at Cloudflare tunnels. On the production public interface, admit
-only Tailscale's direct UDP traffic and ICMP in the Onidel and NixOS firewalls because tunneled
-HTTPS uses the connectors' outbound connections. Update the exposure registry when you change
-listener bindings or firewall rules. The tunnel builder refuses hostnames without a public tunnel
-entry, and the host checks compare declared exposures with firewall rules and selected listener
-settings.
+only Tailscale's direct UDP traffic and ICMP in the NixOS firewall because tunneled HTTPS uses the
+connectors' outbound connections. Update the exposure registry when you change listener bindings or
+firewall rules. The tunnel builder refuses hostnames without a public tunnel entry, and the host
+checks compare declared exposures with firewall rules and selected listener settings.
 
 The shared connector runs in k3s. It reaches files and Pepys through cluster Services, and connects
-to the preview webhook on the VM's tailnet address through a firewall rule that admits only pods.
+to the preview webhook on the host's tailnet address through a firewall rule that admits only pods.
 The files service receives requests for its whole hostname and checks which requests to serve. The
 preview tunnel routes only `/webhook`, and the listener requires a signed POST. Pepys exposes only
 the ingest paths marked public and the API's MCP and OAuth endpoints. Keep the API's `/rpc` off that
@@ -54,7 +53,7 @@ answers only its own routes.
 
 The atc gateway has a separate connector beside it and receives tunnel requests over pod loopback.
 The gateway also serves in-cluster callers, so keep its trust of forwarded client addresses
-restricted to loopback. impd has a separate connector on the VM, which reaches the public MCP
+restricted to loopback. impd has a separate connector on the host, which reaches the public MCP
 listener published on host loopback. The host skips that connector until its tunnel token exists.
 Keep the public MCP listener separate from impd's private API.
 
@@ -67,10 +66,10 @@ tunnel for a dedicated route.
 
 ## Tailnet ingress and host ports
 
-DNS-only A records for configured nixie and Pepys routes point at the VM's tailnet address. Traefik
-serves them through an HTTPS host port on that address. The listener can stay private because Pulumi
-gets its certificates through DNS validation. Traefik sends nixie's `/rpc` prefix to its API and the
-rest to its web client.
+DNS-only A records for configured nixie and Pepys routes point at the host's tailnet address.
+Traefik serves them through an HTTPS host port on that address. The listener can stay private
+because Pulumi gets its certificates through DNS validation. Traefik sends nixie's `/rpc` prefix to
+its API and the rest to its web client.
 
 The private Pepys API serves its whole hostname, including `/rpc` and the workflow status feed under
 `/rpc/feeds/`, whose live read stays open for minutes. `/rpc` checks no credential, so the public
@@ -97,10 +96,10 @@ service. Keep the bare `impz.geoff.cloud` on Pulumi's public tunnel. When a prev
 requests, the tailnet listener redirects to the preview guest's hostname. See the
 [preview lifecycle](../compute/preview-lifecycle.md) for when the service can redirect.
 
-Tailscale grants add access. The production apply runner and `home-pc` can reach the VM's Kubernetes
-API port over TCP through explicit grants. The broad member grant excludes TCP on that port. The
-runner also has grants for Grafana and impd HTTPS. Kube-proxy restricts Grafana's NodePort to
-tailnet destination addresses because destination translation sends those packets through
+Tailscale grants add access. The production apply runner and `home-pc` can reach the host's
+Kubernetes API port over TCP through explicit grants. The broad member grant excludes TCP on that
+port. The runner also has grants for Grafana and impd HTTPS. Kube-proxy restricts Grafana's NodePort
+to tailnet destination addresses because destination translation sends those packets through
 forwarding, outside the host's input rules. hq's deploy runner joins as `tag:boxxy-deploy`, through
 a federated identity of its own, so no key for the tag is stored anywhere. Its one grant is the
 boxxy NodePort. It never gets the host's 443, because a grant can't tell apart the names that
@@ -136,8 +135,8 @@ namespace and pod selectors in the same peer when both must match.
 
 The imp forwarding rules block connections initiated from the Podman bridge to the k3s pod and
 Service ranges. For a granted request to 1Password Connect, Pepys ingest or the boxxy server's
-`/rpc`, the broker connects to a relay on the VM's Podman bridge address. The relay opens a new TCP
-connection from the host to a fixed ClusterIP. Keep those Service addresses stable. k3s admits
+`/rpc`, the broker connects to a relay on the host's Podman bridge address. The relay opens a new
+TCP connection from the host to a fixed ClusterIP. Keep those Service addresses stable. k3s admits
 traffic from its own node ahead of pod ingress policies, so the relay still works where a direct pod
 connection would be refused. The Git mirror serves guests inside imp-host's network, through a port
 that impd admits with `IMP_HOST_TCP_PORTS`. See [Git clone sources](../compute/git-clone-sources.md)
@@ -145,7 +144,7 @@ for when a session uses that path.
 
 The bridge firewall rules can match imp-host's source subnet. Guest traffic that imp-host
 masquerades can appear to come from the broker. For preview guests, impd's `public` egress policy
-blocks forwarding to the VM's bridge address. The preview service reapplies the policy before it
+blocks forwarding to the host's bridge address. The preview service reapplies the policy before it
 wakes or redirects to an existing guest, and keeps its bridge model listener closed at startup until
 it updates every guest it lists. Preserve the guest policy when changing that listener. The broker
 runs outside the guest's egress boundary and can still reach the bridge model listener.

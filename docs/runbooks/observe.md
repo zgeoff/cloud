@@ -29,6 +29,13 @@ posting a test alert, or revoking the Grafana MCP token. See
    [Switch the host](./host-switches.md#prepare-and-switch). Expect the lag to return to zero on the
    next successful check.
 
+6. For an alert on an NVMe drive or a ZFS pool, run `bun run ops:host -- 'zpool status'` and match
+   the drive's serial number with `bun run ops:host -- 'lsblk -o NAME,SERIAL,PARTLABEL,PARTUUID'`,
+   because `zpool status` names each half of a pool by its partition's ID. The services keep running
+   on the other drive. For `NVMeHealthStale`, read `journalctl -u nvme-health` on the host: it names
+   a drive that it can't read. To swap a drive, follow
+   [Replace a drive](./ovh-server.md#replace-a-drive).
+
 ## Check the Cloudflare tunnel
 
 1. For `CloudflaredNoConnections`, open **Networking > Tunnels** in Cloudflare and select

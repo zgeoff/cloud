@@ -6,7 +6,7 @@
 # written into the empty mount points on the root disk.
 #
 # The VM differs from the host in four ways that are not about the pool. It has no drive that reports
-# its health, so smartd, which then exits with an error, is off. It reaches no network, so
+# its health, so smartd and nvme-health, which then exit with an error, are off. It reaches no network, so
 # imp-host-image fails its pull and host-build-lag fails its query of GitHub; the check allows
 # those two failures by name. tailscaled-autoconnect is off: the VM's tailscaled has no node state,
 # so tailscale up would wait out its start timeout, where the host's node state on its root disk logs it in.
@@ -66,6 +66,7 @@ pkgs.testers.runNixOSTest {
     virtualisation.cores = 2;
     systemd.services.tailscaled-autoconnect.enable = false;
     services.smartd.enable = lib.mkForce false;
+    services.nvme-health.enable = lib.mkForce false;
     boot.kernel.sysctl."vm.nr_hugepages" = lib.mkForce vmPoolPages;
   };
 
