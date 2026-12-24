@@ -210,7 +210,7 @@ test('it keeps each version of a key that three runs replaced', async () => {
   ]);
 });
 
-test('it moves nothing when the listing of the source fails', async () => {
+test('it moves nothing when the source refuses the listing', async () => {
   const ctx = await setupTest();
 
   await ctx.runShell('echo one | rclone rcat garage:facts/wal/1');
@@ -223,6 +223,30 @@ test('it moves nothing when the listing of the source fails', async () => {
     failed: true,
     stdout: '',
     backup: ['facts/wal/1=one'],
+  });
+});
+
+// a folder that the pod's user can't read fails the listing part way, after rclone has seen the
+// changed key; a folder on disk stands in for Garage, which can't be made to fail on one prefix
+test('it moves no removed object when part of the source listing fails', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.runShell(
+    [
+      'mkdir -p /tmp/source/facts/wal && cd /tmp/source',
+      'echo old > facts/manifest && echo one > facts/wal/1',
+      'export RCLONE_CONFIG_GARAGE_TYPE=local',
+      'sh /opt/pepys-backup/backup.sh facts > /dev/null',
+      'echo new > facts/manifest && rm facts/wal/1 && mkdir -m 000 facts/zz',
+      'sh /opt/pepys-backup/backup.sh facts 2> /dev/null || echo failed',
+    ].join('\n'),
+  );
+
+  const backup = await ctx.readBackup();
+
+  expect({ stdout: result.stdout, backup }).toStrictEqual({
+    stdout: 'failed\n',
+    backup: ['deleted/facts/run-1/manifest=old', 'facts/manifest=new', 'facts/wal/1=one'],
   });
 });
 
