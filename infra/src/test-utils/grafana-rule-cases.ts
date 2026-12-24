@@ -2,6 +2,7 @@ import type { AlertRuleInputs } from '../../observability/build-alert-rules.ts';
 import { alertPathRuleCases } from './alert-path-rule-cases.ts';
 import { clusterTargetRuleCases } from './cluster-target-rule-cases.ts';
 import { clusterWorkloadRuleCases } from './cluster-workload-rule-cases.ts';
+import { driveRuleCases } from './drive-rule-cases.ts';
 import { hostRuleCases } from './host-rule-cases.ts';
 import { securityRuleCases } from './security-rule-cases.ts';
 import { servicesRuleCases } from './services-rule-cases.ts';
@@ -25,6 +26,7 @@ export const grafanaRuleCases: GrafanaRuleCases = {
     ...clusterWorkloadRuleCases,
     ...clusterTargetRuleCases,
     ...hostRuleCases,
+    ...driveRuleCases,
     ...servicesRuleCases,
     ...securityRuleCases,
     ...alertPathRuleCases,
