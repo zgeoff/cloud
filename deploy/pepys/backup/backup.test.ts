@@ -23,6 +23,11 @@ async function setupTest() {
     rclone: createStubBin(stubDirectory, 'rclone', {
       answers: [{ args: ['sync', 'garage:broken'], exitCode: 7 }, { args: [] }],
     }),
+
+    // the run's start time, which names the folder that the run moves objects to
+    date: createStubBin(stubDirectory, 'date', {
+      answers: [{ args: ['-u', '+%Y%m%dT%H%M%SZ'], stdout: '20260101T040000Z\n' }],
+    }),
   };
 }
 
@@ -44,7 +49,7 @@ test('it syncs each named bucket to its own folder by checksum and keeps what go
       'r2:pepys-backup/facts',
       '--checksum',
       '--backup-dir',
-      'r2:pepys-backup/deleted/facts',
+      'r2:pepys-backup/deleted/facts/20260101T040000Z',
     ],
     [
       'sync',
@@ -52,7 +57,7 @@ test('it syncs each named bucket to its own folder by checksum and keeps what go
       'r2:pepys-backup/blobs',
       '--checksum',
       '--backup-dir',
-      'r2:pepys-backup/deleted/blobs',
+      'r2:pepys-backup/deleted/blobs/20260101T040000Z',
     ],
   ]);
 });
@@ -75,7 +80,7 @@ test('it stops at the first bucket that fails and copies no later one', async ()
       'r2:pepys-backup/broken',
       '--checksum',
       '--backup-dir',
-      'r2:pepys-backup/deleted/broken',
+      'r2:pepys-backup/deleted/broken/20260101T040000Z',
     ],
   ]);
 });

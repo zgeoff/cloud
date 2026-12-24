@@ -127,13 +127,21 @@ async function setupTest() {
     runBackup: (...env: readonly string[]) =>
       run(buildContainerArgs(['/opt/pepys-backup/backup.sh', 'facts'], env)),
 
-    // every object of the backup bucket, as key=contents
+    // every object of the backup bucket, as key=contents, with each run's folder under deleted/
+    // numbered oldest first
     readBackup: async () => {
       const listing = await runShell(
         'rclone lsf -R --files-only r2:target | sort | while read -r key; do echo "$key=$(rclone cat "r2:target/$key")"; done',
       );
 
-      return listing.stdout.split('\n').filter(Boolean);
+      const stamps = [...new Set(listing.stdout.match(/\d{8}T\d{6}Z/gu))].toSorted();
+
+      return listing.stdout
+        .split('\n')
+        .filter(Boolean)
+        .map((line) =>
+          line.replace(/\d{8}T\d{6}Z/u, (stamp) => `run-${stamps.indexOf(stamp) + 1}`),
+        );
     },
 
     // every object of the backup bucket with the time R2 would count its age from
@@ -167,12 +175,39 @@ test('it moves what the bucket removed or replaced under deleted/', async () => 
     exitCode: 0,
     stdout: 'copied facts\n',
     backup: [
-      'deleted/facts/manifest=old',
-      'deleted/facts/wal/1=one',
+      'deleted/facts/run-1/manifest=old',
+      'deleted/facts/run-1/wal/1=one',
       'facts/manifest=new',
       'facts/wal/2=two',
     ],
   });
+});
+
+test('it keeps each version of a key that three runs replaced', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runShell('echo one | rclone rcat garage:facts/manifest');
+  await ctx.runBackup();
+  await ctx.runShell('echo two | rclone rcat garage:facts/manifest');
+  await ctx.runBackup();
+  await ctx.runShell('echo three | rclone rcat garage:facts/manifest');
+
+  // a run's folder is named to the second, and the pod's retries are further apart than that
+  const second = Math.floor(Date.now() / 1000);
+
+  await waitFor(() => {
+    expect(Math.floor(Date.now() / 1000)).toBeGreaterThan(second);
+  });
+
+  await ctx.runBackup();
+
+  const backup = await ctx.readBackup();
+
+  expect(backup).toStrictEqual([
+    'deleted/facts/run-1/manifest=one',
+    'deleted/facts/run-2/manifest=two',
+    'facts/manifest=three',
+  ]);
 });
 
 test('it moves nothing when the listing of the source fails', async () => {
@@ -219,6 +254,6 @@ test('it moves every copy under deleted/ when the bucket is empty', async () => 
 
   expect({ exitCode: result.exitCode, backup }).toStrictEqual({
     exitCode: 0,
-    backup: ['deleted/facts/wal/1=one', 'deleted/facts/wal/2=two'],
+    backup: ['deleted/facts/run-1/wal/1=one', 'deleted/facts/run-1/wal/2=two'],
   });
 });

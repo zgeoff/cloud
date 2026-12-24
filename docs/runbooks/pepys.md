@@ -236,20 +236,24 @@ builds, follow
    interrupted, keep the workloads stopped and retry from the same source. If unexpected objects
    remain, stop and get approval for a clean target before proceeding.
 4. Add back what recent backups moved to `deleted/`. s2-lite removes old files while a backup
-   copies, so the live copy can name a file that the same backup moved away. For `<since>`, take a
-   time a day before the start of the last backup that ran while Garage still held the whole log,
-   such as `2026-01-01T04:00:00Z`. If s2-lite ran on an emptied bucket and a backup followed, leave
-   out the copy in step 3, because files of the new log can take the names of old ones. With `r2`
-   and `garage` as your two remotes:
+   copies, so the live copy can name a file that the same backup moved away. Each backup that moved
+   something has a folder under `deleted/<bucket>/`, named for its start time. For `<since>`, take a
+   time a day before the start of the last backup that ran while Garage still held the whole log, in
+   the form of a folder name, such as `20260101T040000Z`. If s2-lite ran on an emptied bucket and a
+   backup followed, leave out the copy in step 3, because files of the new log can take the names of
+   old ones. With `r2` and `garage` as your two remotes:
 
    ```sh
-   rclone copy r2:<r2_bucket>/deleted/<bucket> garage:<bucket> \
-     --ignore-existing --use-server-modtime --max-age <since>
+   rclone lsf --dirs-only r2:<r2_bucket>/deleted/<bucket> |
+     awk -v since=<since> '$0 >= since' | sort -r |
+     while read -r run; do
+       rclone copy "r2:<r2_bucket>/deleted/<bucket>/$run" garage:<bucket> --ignore-existing || exit 1
+     done
    ```
 
-   `--use-server-modtime` makes `--max-age` count from the time an object moved, and
-   `--ignore-existing` keeps every file of the live copy. s2-lite opens the newest manifest, so the
-   extra old files that this adds go unread.
+   The newest folder goes first, and `--ignore-existing` keeps every file that Garage already holds,
+   so the newest copy of each file wins. s2-lite opens the newest manifest, so the extra old files
+   that this adds go unread. If a copy fails, run the command again.
 
 5. Start s2-lite and keep the host, ingest and backups stopped. An older backup can restore deleted
    streams. On the host, run
