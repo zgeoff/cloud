@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
+import { TEST_TOKEN, startTestImpd } from '@impz/testing';
 import { buildImpdClient } from './build-impd-client.ts';
 import { startPreviewImpd } from './src/test-utils/start-preview-impd.ts';
 import { startStubImpd } from './src/test-utils/start-stub-impd.ts';
@@ -56,6 +57,32 @@ test('#createImp creates the imp under the public egress policy, which keeps its
   const modes = await ctx.impd.readEgressModes();
 
   expect(modes).toStrictEqual(new Map([['pv-0a1b2c3d-7', 'public']]));
+});
+
+test('#createImp rejects with impd error code when the create fails after impd took it', async () => {
+  const impd = await startTestImpd({ env: { IMP_RAM_BUDGET_MIB: '256' } });
+
+  onTestFinished(impd.stop);
+
+  await impd.seedImage('base');
+
+  const client = buildImpdClient(impd.url, TEST_TOKEN);
+
+  const creating = client.createImp({
+    name: 'pv-0a1b2c3d-7',
+    image: 'base',
+    memoryMib: 512,
+    maxMemoryMib: 512,
+    httpPort: 3000,
+  });
+
+  await expect(creating).rejects.toMatchObject({
+    name: 'ImpdError',
+    code: 'RAM_BUDGET_EXCEEDED',
+    message: expect.stringMatching(/^impd RAM_BUDGET_EXCEEDED: .*RAM budget/v),
+  });
+
+  expect(impd.calls.map((call) => call.procedure)).toContain('operations/wait');
 });
 
 test('#updatePublicEgress puts an existing imp under the public egress policy', async () => {
@@ -148,7 +175,7 @@ test('#installGrant adds the secret to an imp that lacks it', async () => {
   await ctx.impd.seedSecret('gh');
   await ctx.client.installGrant('pv-0a1b2c3d-7', 'gh');
 
-  const grants = await ctx.impd.client.grants.list({ name: 'pv-0a1b2c3d-7' });
+  const grants = await ctx.impd.client.grants.listNames({ name: 'pv-0a1b2c3d-7' });
 
   expect(grants).toStrictEqual(['gh']);
 });
@@ -159,7 +186,7 @@ test('#installGrant leaves an imp that holds the secret without a second grant',
   await ctx.impd.seedImp({ name: 'pv-0a1b2c3d-7', grants: ['gh'] });
   await ctx.client.installGrant('pv-0a1b2c3d-7', 'gh');
 
-  expect(ctx.impd.calls).toStrictEqual(['grants/list pv-0a1b2c3d-7']);
+  expect(ctx.impd.calls).toStrictEqual(['grants/listNames pv-0a1b2c3d-7']);
 });
 
 test('#removeGrantsExcept removes every grant of the imp outside the kept secrets', async () => {
@@ -172,7 +199,7 @@ test('#removeGrantsExcept removes every grant of the imp outside the kept secret
 
   await ctx.client.removeGrantsExcept('pv-0a1b2c3d-7', ['gh', 'model-sonnet-counted']);
 
-  const grants = await ctx.impd.client.grants.list({ name: 'pv-0a1b2c3d-7' });
+  const grants = await ctx.impd.client.grants.listNames({ name: 'pv-0a1b2c3d-7' });
 
   expect(grants).toStrictEqual(['gh', 'model-sonnet-counted']);
 });
@@ -183,7 +210,7 @@ test('#removeGrantsExcept leaves an imp that holds only kept secrets without a r
   await ctx.impd.seedImp({ name: 'pv-0a1b2c3d-7', grants: ['gh'] });
   await ctx.client.removeGrantsExcept('pv-0a1b2c3d-7', ['gh', 'model-sonnet-counted']);
 
-  expect(ctx.impd.calls).toStrictEqual(['grants/list pv-0a1b2c3d-7']);
+  expect(ctx.impd.calls).toStrictEqual(['grants/listNames pv-0a1b2c3d-7']);
 });
 
 test('#installPathGrant narrows a grant the imp already holds to the paths it names', async () => {
@@ -195,7 +222,7 @@ test('#installPathGrant narrows a grant the imp already holds to the paths it na
     '/pv-0a1b2c3d-7/**',
   ]);
 
-  const grants = await ctx.impd.client.grants.list({ name: 'pv-0a1b2c3d-7' });
+  const grants = await ctx.impd.client.grants.listNames({ name: 'pv-0a1b2c3d-7' });
 
   expect(grants).toStrictEqual(['preview-model-counted']);
 

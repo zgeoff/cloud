@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createImpClient, waitForOperation } from '@impz/client';
 import { z } from 'zod';
 import { startStubImpd } from './start-stub-impd.ts';
 
@@ -49,13 +50,59 @@ test('it answers a procedure in the oRPC envelope, with each date named in meta'
   });
 });
 
+test('it answers a create with an operation that runs, and a wait with the ended one, also once the imp is gone', async () => {
+  const now = new Date('2026-10-15T08:00:00.000Z');
+
+  const impd = startStubImpd({ now: () => now });
+  const client = createImpClient({ url: impd.url, token: impd.token });
+
+  const operation = await client.imps.create({ name: 'pv-0a1b2c3d-17', image: 'base' });
+
+  await client.imps.remove({ name: 'pv-0a1b2c3d-17' });
+
+  const ended = await waitForOperation(client, operation.id);
+
+  expect(operation).toStrictEqual({
+    id: expect.any(String),
+    kind: 'imp.create',
+    impId: 'imp-pv-0a1b2c3d-17',
+    parentId: null,
+    principal: null,
+    retryKey: null,
+    state: 'running',
+    currentStep: null,
+    steps: [],
+    result: null,
+    error: null,
+    cancelRequested: false,
+    revision: 1,
+    createdAt: now,
+    startedAt: now,
+    endedAt: null,
+  });
+
+  expect(ended).toStrictEqual({ ...operation, state: 'succeeded', revision: 2, endedAt: now });
+});
+
+test('it answers a wait for an operation it does not hold with NOT_FOUND', async () => {
+  const impd = startStubImpd();
+  const client = createImpClient({ url: impd.url, token: impd.token });
+
+  await expect(client.operations.wait({ id: 'create-pv-0a1b2c3d-17' })).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+  });
+});
+
 test('it creates an imp active from its creation and with no request, as impd does', async () => {
   const impd = startStubImpd({ now: () => new Date('2026-10-15T08:00:00.000Z') });
+  const client = createImpClient({ url: impd.url, token: impd.token });
 
-  const response = await fetch(`${impd.url}/rpc/imps/create`, {
+  await client.imps.create({ name: 'pv-0a1b2c3d-17', image: 'base', memoryMib: 2048 });
+
+  const response = await fetch(`${impd.url}/rpc/imps/get`, {
     method: 'POST',
     headers: { authorization: `Bearer ${impd.token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ json: { name: 'pv-0a1b2c3d-17', image: 'base', memoryMib: 2048 } }),
+    body: JSON.stringify({ json: { name: 'pv-0a1b2c3d-17' } }),
   });
 
   const body = await response.json();
@@ -158,7 +205,7 @@ test('it reports a version and the exec requirement check from system.info, whic
   expect(result).toStrictEqual({ json: { version: '2.3.0', features: { execRequire: true } } });
 });
 
-test('it lists the secrets granted to an imp, as impd grants.list does', async () => {
+test('it lists the secrets granted to an imp, as impd grants.listNames does', async () => {
   const impd = startStubImpd();
 
   impd.imps.set('pv-0a1b2c3d-17', {
@@ -174,7 +221,7 @@ test('it lists the secrets granted to an imp, as impd grants.list does', async (
     grants: ['gh'],
   });
 
-  const response = await fetch(`${impd.url}/rpc/grants/list`, {
+  const response = await fetch(`${impd.url}/rpc/grants/listNames`, {
     method: 'POST',
     headers: { authorization: `Bearer ${impd.token}`, 'content-type': 'application/json' },
     body: JSON.stringify({ json: { name: 'pv-0a1b2c3d-17' } }),
@@ -261,7 +308,7 @@ test('it refuses a grant whose host another grant of the imp covers, as impd gra
   expect(impd.imps.get('pv-0a1b2c3d-17')?.grants).toStrictEqual(['model-sonnet']);
 });
 
-test('it removes a grant and its path filter, as impd grants.delete does', async () => {
+test('it removes a grant and its path filter, as impd grants.remove does', async () => {
   const impd = startStubImpd();
 
   impd.imps.set('pv-0a1b2c3d-17', {
@@ -279,7 +326,7 @@ test('it removes a grant and its path filter, as impd grants.delete does', async
 
   impd.grantPaths.set('pv-0a1b2c3d-17 model-sonnet', ['/pv-0a1b2c3d-17/**']);
 
-  const response = await fetch(`${impd.url}/rpc/grants/delete`, {
+  const response = await fetch(`${impd.url}/rpc/grants/remove`, {
     method: 'POST',
     headers: { authorization: `Bearer ${impd.token}`, 'content-type': 'application/json' },
     body: JSON.stringify({ json: { name: 'pv-0a1b2c3d-17', secret: 'model-sonnet' } }),
@@ -306,7 +353,7 @@ test('it answers the removal of a grant the imp lacks with oRPC NOT_FOUND error 
     grants: ['gh'],
   });
 
-  const response = await fetch(`${impd.url}/rpc/grants/delete`, {
+  const response = await fetch(`${impd.url}/rpc/grants/remove`, {
     method: 'POST',
     headers: { authorization: `Bearer ${impd.token}`, 'content-type': 'application/json' },
     body: JSON.stringify({ json: { name: 'pv-0a1b2c3d-17', secret: 'model-sonnet' } }),

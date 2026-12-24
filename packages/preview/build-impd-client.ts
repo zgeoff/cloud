@@ -1,5 +1,11 @@
 import type { ExecHandle, Imp, ImpClient } from '@impz/client';
-import { ExecError, ORPCError, createImpClient } from '@impz/client';
+import {
+  ExecError,
+  ORPCError,
+  OperationError,
+  createImpClient,
+  waitForOperation,
+} from '@impz/client';
 import type { ImpActivity } from './plan-slot-evictions.ts';
 
 interface ImpCreateOptions {
@@ -62,7 +68,15 @@ export function buildImpdClient(baseURL: string, token: string): ImpdClient {
   return {
     createImp: (options) =>
       withImpdErrors(async () => {
-        const imp = await client.imps.create({ ...options, backup: false, policy: publicEgress });
+        const operation = await client.imps.create({
+          ...options,
+          backup: false,
+          policy: publicEgress,
+        });
+
+        await waitForOperation(client, operation.id);
+
+        const imp = await client.imps.get({ name: options.name });
 
         return toImpActivity(imp);
       }),
@@ -91,7 +105,7 @@ export function buildImpdClient(baseURL: string, token: string): ImpdClient {
       }),
     removeImp: (name) =>
       withImpdErrors(async () => {
-        await client.imps.destroy({ name });
+        await client.imps.remove({ name });
       }),
     installGrant: (name, secret) => withImpdErrors(() => installImpGrant(client, name, secret)),
 
@@ -129,7 +143,11 @@ async function withImpdErrors<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call();
   } catch (error) {
-    if (error instanceof ORPCError || error instanceof ExecError) {
+    if (
+      error instanceof ORPCError ||
+      error instanceof ExecError ||
+      error instanceof OperationError
+    ) {
       throw new ImpdError(String(error.code), error.message, error);
     }
 
@@ -160,7 +178,7 @@ async function readImpActivity(client: ImpClient, name: string): Promise<ImpActi
 }
 
 async function installImpGrant(client: ImpClient, name: string, secret: string): Promise<void> {
-  const granted = await client.grants.list({ name });
+  const granted = await client.grants.listNames({ name });
 
   if (granted.includes(secret)) {
     return;
@@ -174,10 +192,10 @@ async function removeImpGrantsExcept(
   name: string,
   kept: readonly string[],
 ): Promise<void> {
-  const granted = await client.grants.list({ name });
+  const granted = await client.grants.listNames({ name });
 
   for (const secret of granted.filter((held) => !kept.includes(held))) {
-    await client.grants.delete({ name, secret });
+    await client.grants.remove({ name, secret });
   }
 }
 
