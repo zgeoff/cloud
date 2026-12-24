@@ -64,10 +64,20 @@ async function setupTest() {
   createStubNixDocker(stubDirectory, { buildSaw });
   createStubNixosSsh(stubDirectory, { answers: {} });
 
-  // glibc's getent prints each address with its socket type and name, the address first
+  // glibc 2.44's getent prints an address once for each socket type, the name on the first (checked
+  // 2026-12-25)
   await writeFile(
     join(stubDirectory, 'getent'),
-    '#!/bin/sh\nprintf "%-15s STREAM %s\\n" 100.64.0.10 "$2"\n',
+    [
+      '#!/bin/sh',
+      'case "$*" in',
+      '"ahostsv4 127.0.0.1") address=127.0.0.1 ;;',
+      '"ahostsv4 geoffcloud" | "ahostsv4 other.test") address=100.64.0.10 ;;',
+      '*) echo "unexpected: getent $*" >&2; exit 97 ;;',
+      'esac',
+      String.raw`printf '%-15s %-6s %s\n' "$address" STREAM "$2" "$address" DGRAM '' "$address" RAW ''`,
+      '',
+    ].join('\n'),
     { mode: 0o755 },
   );
 
@@ -1934,7 +1944,7 @@ test('it switches the host that the environment names', async () => {
 
   const calls = buildMockSwitchCalls({
     host: 'root@other.test',
-    hostName: 'other.test',
+    hostEntry: 'other.test:100.64.0.10',
     home: ctx.home,
     nixImage: ctx.nixImage,
   });
@@ -2464,7 +2474,7 @@ test('it fails, rolling nothing back, when the host is unreachable', async () =>
 
   const calls = buildMockSwitchCalls({
     host: 'ssh://root@127.0.0.1:1',
-    hostName: '127.0.0.1',
+    hostEntry: '127.0.0.1:127.0.0.1',
     home: ctx.home,
     nixImage: ctx.nixImage,
   });

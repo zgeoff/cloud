@@ -2,8 +2,8 @@ export interface MockSwitchCallsOptions {
   // The destination the switch reaches.
   readonly host: string;
 
-  // The destination's host name, which the copy gets an address for; unset: geoffcloud.
-  readonly hostName?: string;
+  // The name and address the copy's container gets for the destination; unset: geoffcloud's.
+  readonly hostEntry?: string;
 
   // The HOME whose known_hosts file the copy mounts.
   readonly home: string;
@@ -65,7 +65,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     copy: [
       ...run,
       '--add-host',
-      `${options.hostName ?? 'geoffcloud'}:100.64.0.10`,
+      options.hostEntry ?? 'geoffcloud:100.64.0.10',
       ...store,
       '-v',
       `${options.home}/.ssh/known_hosts:/root/.ssh/known_hosts:ro`,
@@ -77,7 +77,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
       'nix-command',
       'copy',
       '--to',
-      `ssh://${options.host}`,
+      `ssh://${options.host.replace(/^ssh:\/\//u, '')}`,
       built,
     ],
     nixie,

@@ -281,7 +281,7 @@ fi
 # 2026-12-16 with `ssh -V` in the container).
 docker run --rm --network host --add-host "$host_name:${addresses%% *}" -v geoffcloud-nix-store:/nix \
   -v ~/.ssh/known_hosts:/root/.ssh/known_hosts:ro -e NIX_SSHOPTS="-o BatchMode=yes" \
-  "$NIX_IMAGE" nix --extra-experimental-features nix-command copy --to "ssh://$host" "$built"
+  "$NIX_IMAGE" nix --extra-experimental-features nix-command copy --to "ssh://${host#ssh://}" "$built"
 
 if [ -n "$unattended" ]; then
   hold_on_failure check_system_manifests

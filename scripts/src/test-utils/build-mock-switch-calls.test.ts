@@ -4,7 +4,7 @@ import { buildMockSwitchCalls } from './build-mock-switch-calls.ts';
 test('it builds the ssh and docker calls for the host, the home and the image it is given', () => {
   const calls = buildMockSwitchCalls({
     host: 'root@other.test',
-    hostName: 'other.test',
+    hostEntry: 'other.test:100.64.0.10',
     home: '/h',
     nixImage: 'nix:1',
   });
