@@ -10,10 +10,14 @@ const boxxyReady = 'kube_statefulset_status_replicas_ready{namespace="boxxy", st
 export const alertPathRules: readonly AlertPathRule[] = [
   // Grafana renders scrapedAt again at each evaluation, for the stu watcher to check. A failed
   // scrape still writes up = 0, so the query keeps the last successful scrape's time, for an hour.
+  // timestamp() of a comparison returns the evaluation time, so it reads the raw selector.
   defineRule({
     name: 'Heartbeat',
     folder: 'alert-path',
-    query: 'max(max_over_time(timestamp(up{job="node-exporter"} == 1)[1h:1m]))',
+    query: [
+      'max(max_over_time((timestamp(up{job="node-exporter"})',
+      'and on (instance) up{job="node-exporter"} == 1)[1h:1m]))',
+    ].join(' '),
     threshold: { op: '>', value: 0 },
     for: '1m',
     noData: 'alerting',

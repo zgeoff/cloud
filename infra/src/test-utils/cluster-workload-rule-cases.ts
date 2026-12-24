@@ -81,24 +81,26 @@ export const clusterWorkloadRuleCases: readonly GrafanaRuleCase[] = [
   {
     rule: 'CronJobStale',
     outcome: 'clears',
-    behaviour: 'stays quiet while the last run succeeded and the next is not due',
+
+    // the run due at 120m is missed, so the job is late from 130m, until a run succeeds at 150m
+    behaviour: 'clears once a late run succeeds',
     series: [
       { series: 'kube_cronjob_created{namespace="pepys", cronjob="backup"}', values: '0x200' },
       {
         series: 'kube_cronjob_status_last_schedule_time{namespace="pepys", cronjob="backup"}',
-        values: '3600x200',
+        values: '3600x149 9000x50',
       },
       {
         series: 'kube_cronjob_status_last_successful_time{namespace="pepys", cronjob="backup"}',
-        values: '3600x200',
+        values: '3600x149 9000x50',
       },
       {
         series: 'kube_cronjob_next_schedule_time{namespace="pepys", cronjob="backup"}',
-        values: '7200x200',
+        values: '7200x149 10800x50',
       },
       { series: 'kube_cronjob_spec_suspend{namespace="pepys", cronjob="backup"}', values: '0x200' },
     ],
-    evalTime: '110m',
+    evalTime: '155m',
     alerts: [],
   },
 

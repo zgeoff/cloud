@@ -27,6 +27,9 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
     outcome: 'fires',
     behaviour:
       "keeps the last successful node-exporter scrape's time in scrapedAt while scrapes fail",
+
+    // scrapes every 50 seconds, off the minute grid, so the last success is at 100 seconds
+    interval: '50s',
     series: [{ series: 'up{job="node-exporter", instance="geoffcloud"}', values: '1x2 0x8' }],
     evalTime: '5m',
     alerts: [
@@ -34,7 +37,7 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
         labels: {},
         annotations: {
           summary: 'the alert path is alive; the newest node-exporter sample is in scrapedAt',
-          scrapedAt: '120',
+          scrapedAt: '100',
         },
       },
     ],
