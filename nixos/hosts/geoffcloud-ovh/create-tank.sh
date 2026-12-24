@@ -26,7 +26,7 @@ if zpool import 2> /dev/null | grep -E '^ *pool: tank$' > /dev/null; then
 fi
 for disk in "${disks[@]}"; do
   [ -b "$disk" ] || refuse "$disk is not there"
-  if sgdisk --info=3 "$disk" | grep -q '^Partition GUID code:'; then
+  if sgdisk --info=3 "$disk" | grep '^Partition GUID code:' > /dev/null; then
     refuse "partition 3 already exists on $disk"
   fi
 done

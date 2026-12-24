@@ -141,3 +141,31 @@ After a reboot or a reinstall, the staging system leaves the pool alone. Import 
 
 Run `zpool export tank` before another system takes over the server. The staging system has its own
 ZFS host ID, so `geoffcloud-ovh` cannot import a pool that staging still holds.
+
+## Change the system while a drive is missing
+
+The server boots with either drive missing, but a switch to another configuration fails. NixOS
+installs the boot loader on both EFI partitions in turn, and stops at the one that is gone.
+
+1. Copy the system you want to the server, as in
+   [Close the installer's address](#close-the-installers-address), and make it the boot default.
+
+   ```bash
+   ssh root@geoffcloud-ovh nix-env -p /nix/var/nix/profiles/system --set <system_store_path>
+   ```
+
+2. From a clone of the repo, install its boot loader on the drive that is left.
+
+   ```bash
+   ssh root@geoffcloud-ovh bash -s <system_store_path> < nixos/hosts/geoffcloud-ovh/install-boot-loader.sh
+   ```
+
+   Expect one `installed` line and one `skipped` line.
+
+3. Activate the system without a restart.
+
+   ```bash
+   ssh root@geoffcloud-ovh <system_store_path>/bin/switch-to-configuration test
+   ```
+
+After both EFI partitions are mounted again, switch as usual, which writes both.

@@ -81,6 +81,7 @@ pkgs.testers.runNixOSTest {
   };
 
   testScript = ''
+    import base64
     import shlex
 
     proof = "a file that a reinstall keeps"
@@ -258,6 +259,27 @@ pkgs.testers.runNixOSTest {
             alone.succeed("zpool import tank")
             assert read_pool_state(alone, "tank") == "DEGRADED"
             assert alone.succeed("cat /proof/file") == f"{proof}\n"
+
+        with subtest(f"it updates the boot loader of drive {present} as the runbook does, with drive {missing} removed"):
+            esp = {"a": "/boot", "b": "/boot-fallback"}[present]
+            alone.succeed(f"rm {esp}/grub/grub.cfg {esp}/EFI/BOOT/BOOTX64.EFI {esp}/grub/state")
+
+            # the installer stops at the missing EFI partition, so a switch fails
+            status, output = alone.execute(
+                "NIXOS_INSTALL_BOOTLOADER=1 /run/current-system/bin/switch-to-configuration boot 2>&1"
+            )
+            assert status != 0, output
+            assert "installation of GRUB EFI into" in output, output
+
+            # over stdin, as the runbook sends it
+            with open("${../hosts/geoffcloud-ovh/install-boot-loader.sh}", "rb") as file:
+                script = base64.b64encode(file.read()).decode()
+            status, output = alone.execute(
+                f"echo {script} | base64 -d | bash -s /run/current-system 2>&1"
+            )
+            assert status == 0, output
+            assert f"installed {esp}\n" in output, output
+            alone.succeed(f"test -s {esp}/grub/grub.cfg && test -s {esp}/EFI/BOOT/BOOTX64.EFI")
             alone.shutdown()
   '';
 }
