@@ -34,26 +34,26 @@
     "sum": "4a30f37ee4012552bbd4011cfa42a26c3b2400790313c15140ed7d3dae4d790c"
   },
   "nixie": {
-    "version": "0.183.0",
-    "digest": "sha256:51a27205c5a76eeffdc05bdc9b6227dd38729697664c4264161754318ce8f373"
+    "version": "0.183.1",
+    "digest": "sha256:dedaff5077d10fefca33a3790c26bd36bdb7baccc55851e069f0d33d67ef2093"
   },
   "nixie-web": {
-    "version": "0.183.0",
-    "digest": "sha256:52f1b311ef8af0be1ad5333ab3b6c01ec345b2ca1d535ca8da18e5678d31627f"
+    "version": "0.183.1",
+    "digest": "sha256:bbf6e926a75ab7f0a9e45665d0dc83bd61613e788d8824e354e83a7e4fa2cc61"
   },
   "nixie-backup": {
-    "version": "0.183.0",
+    "version": "0.183.1",
     "digest": "sha256:301a9df29f95c6ca427765bd3b23a13d30145458172796d68f6d9e98a21cfcbd"
   },
   "nixie-contract": {
-    "version": "0.183.0"
+    "version": "0.183.1"
   },
   "pepys-host": {
     "version": "0.6.3",
     "sum": "026522966a761e8e23ece523d0c5ed10ab262236b7a2a8d00f82508319b8b857"
   },
   "boxxy-cli": {
-    "version": "0.14.8"
+    "version": "0.14.9"
   },
   "auto-mode": {
     "version": "4.0.10",
@@ -75,7 +75,7 @@
     "digest": "sha256:0c240c5d93a654a24bb6f8f1db3cfa80a334e5619a57de3fbdb595158b5d0595"
   },
   "boxxy-image": {
-    "tag": "b1531b10197d859a65b8c36ede06001f896c839a",
-    "digest": "sha256:4ec6ff4d0662ced9886da0df8b8a9606c16cc067805299958eabcd5e068abccc"
+    "tag": "1be0a0e6f21176bcded8af0edb73b81332c593b8",
+    "digest": "sha256:36e45a66fb09c53c258fcd75f1b309707ec634c30de3b26d68300f524608696f"
   }
 }
