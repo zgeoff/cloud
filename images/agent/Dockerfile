@@ -11,7 +11,7 @@
 
 # imp-base, pinned to the multi-arch index digest. Check a bump with:
 #   gh attestation verify oci://ghcr.io/zgeoff/imp-base:X.Y.Z --repo zgeoff/impz
-FROM ghcr.io/zgeoff/imp-base:9.0.0-rc.9@sha256:b8b3aae6666e6df42b1bccc9d641c93974bf751018d4f239b91737cdbb4b3990
+FROM ghcr.io/zgeoff/imp-base:9.0.0-rc.10@sha256:7a715eee2235499183e9f43a84cc8070647f9c8137b65bd0cca79d26e92aa57c
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -298,7 +298,7 @@ COPY bin/noslop /usr/local/bin/noslop
 # regenerates the lock:
 #   cd images/agent/boxxy && bun install --lockfile-only --no-cache
 # bin/boxxy runs the CLI on /opt/bun/default, whatever Bun a checkout pins.
-ARG BOXXY_CLI_VERSION=0.14.9
+ARG BOXXY_CLI_VERSION=0.15.0
 COPY boxxy/package.json boxxy/bun.lock boxxy/bunfig.toml /opt/boxxy/
 RUN jq -e --arg version "$BOXXY_CLI_VERSION" '.dependencies["@boxxy/cli"] == $version'       /opt/boxxy/package.json > /dev/null  && cd /opt/boxxy  && BUN_INSTALL_CACHE_DIR=/tmp/boxxy-cache /opt/bun/default/bun install       --frozen-lockfile --production --ignore-scripts  && rm -rf /tmp/boxxy-cache
 COPY bin/boxxy /usr/local/bin/boxxy

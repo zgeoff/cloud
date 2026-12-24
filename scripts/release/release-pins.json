@@ -21,17 +21,17 @@
     "digest": "sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377"
   },
   "imp-host": {
-    "version": "9.0.0-rc.9",
-    "digest": "sha256:a29e3fd024ae9248977b1ca52beb267553fb030b5facdd6fa7b636db2f701bb3",
-    "commit": "d1100dbd"
+    "version": "9.0.0-rc.10",
+    "digest": "sha256:1ceff12b5364d827f280363575f93e61f52e6a6b86130d81db0492fa295aa153",
+    "commit": "03e98034"
   },
   "imp-base": {
-    "version": "9.0.0-rc.9",
-    "digest": "sha256:b8b3aae6666e6df42b1bccc9d641c93974bf751018d4f239b91737cdbb4b3990"
+    "version": "9.0.0-rc.10",
+    "digest": "sha256:7a715eee2235499183e9f43a84cc8070647f9c8137b65bd0cca79d26e92aa57c"
   },
   "imp-pulumi-plugin": {
-    "version": "9.0.0-rc.9",
-    "sum": "4a30f37ee4012552bbd4011cfa42a26c3b2400790313c15140ed7d3dae4d790c"
+    "version": "9.0.0-rc.10",
+    "sum": "3fe9ad2d49ef31dd906ae8c6a52831871e134f49d03cbd269440895344b62262"
   },
   "nixie": {
     "version": "0.183.1",
@@ -53,7 +53,7 @@
     "sum": "89a61aafb07efdc240ae25fc3c5a49e22cb71254caa99b3cce43b8f816d3197f"
   },
   "boxxy-cli": {
-    "version": "0.14.9"
+    "version": "0.15.0"
   },
   "auto-mode": {
     "version": "4.0.10",
@@ -67,15 +67,15 @@
     "sum": "2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2"
   },
   "files-image": {
-    "tag": "192b1264e23da94978ad5e8bc9584f1a19cae5d4",
-    "digest": "sha256:2c0a1e49caf3de38cb6796c81555692a5d45d00d734b8e00494d9d4dbd387008"
+    "tag": "490d0c855706776fc788d89831bca840c10a2dc6",
+    "digest": "sha256:79eaa78a56db0490d6b29e2d8cea14fc7e94e11c18ef04c57d8dd20b88d78f09"
   },
   "pepys-image": {
     "tag": "0.6.3-366ded87b7de",
     "digest": "sha256:0c240c5d93a654a24bb6f8f1db3cfa80a334e5619a57de3fbdb595158b5d0595"
   },
   "boxxy-image": {
-    "tag": "192b1264e23da94978ad5e8bc9584f1a19cae5d4",
-    "digest": "sha256:134fdc7b506cc78db64fa482c169d9d1178ee08394adfcba168dc2ab2352c2f3"
+    "tag": "2b14d10e5c47f9a1eae0b5ce2d3c85ca75be8616",
+    "digest": "sha256:fe1d18991c8da3434a17439b758abce97a8249d3d52cc6505cdfc7a0e49d2c36"
   }
 }
