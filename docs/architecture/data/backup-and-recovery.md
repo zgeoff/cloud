@@ -36,8 +36,8 @@ digest together. Use a NixOS generation that runs the recorded image, because a 
 can still have the wrong schema for the daemon. The backup tool uses SQLite's `VACUUM INTO` while
 impd runs, so the copy includes committed writes from the write-ahead log. By default it refuses to
 write to an unmounted backup destination, where the copy would land on the system disk in the clear.
-The local database copy is stored on the same pool as the original. geoffcloud's impd also puts a
-copy of its database into its own backup, which is the copy that survives the host.
+geoffcloud's impd also puts a copy of its database into its own backup, which is the copy that
+survives the host. The local database copy is stored on the same pool as the original.
 
 A switch that moves the imp pin takes this copy itself, and its
 [rollback](../deployment/host-switches.md#the-checks-and-the-rollback) puts it back when the newer
@@ -62,8 +62,8 @@ The atc daemon migrates its database when a newer version first starts, and an o
 to start on the result. So the daemon's unit saves the database before a version that differs from
 the last one starts, while nothing writes to it. The host keeps the newest three copies in
 `/var/lib/atc-daemon/database-copies` for undoing an upgrade. They are on the same disk as the
-original, so a lost disk takes them too. The [host state backup](#host-state) takes the database off
-the host.
+original, so a lost disk takes them too. The [host state backup](#host-state) keeps a copy off the
+host.
 
 When a switch [rolls back](../deployment/host-switches.md#the-checks-and-the-rollback), it puts back
 the copy that the failed system saved, unless the newer version ran no migration. After a restore,
@@ -75,14 +75,14 @@ database stays beside the copies with those sessions in it.
 Some small state belongs to no cluster backup job and to nothing impd backs up: the databases of the
 atc daemon, the preview service, Pepys's sign-in server and Grafana, and the model gateway's JSON
 files. The host copies them to R2 each night, so a lost host costs what they gained since the last
-run. The repository sits in the same bucket as impd's and the R2 key writes to both, but it has its
-own password.
+run. The repository sits in the same bucket as impd's and the R2 key writes to both, but the
+repository has its own password.
 
 The run copies while the services write. Each database has its own read point, so two can differ by
 a moment. The copies exist only in memory until restic encrypts them. One missing source fails the
-whole run, so every snapshot holds every source and a silent gap can't build up. A warning fires
-when a night passes with no successful run. See [the runbook](../../runbooks/host-state-backup.md)
-to run or restore one.
+whole run, so a snapshot never leaves one out in silence. A warning fires when a night passes with
+no successful run. See [the runbook](../../runbooks/host-state-backup.md) to run a backup or restore
+from one.
 
 ## Nixie records and keys
 

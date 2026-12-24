@@ -75,10 +75,6 @@ A host timer reads each drive's own health log, because node exporter reports wh
 online but not how worn a drive is. A dead drive leaves every service up on the other half of the
 mirror, so the drive rules ask for a replacement and none of them is critical.
 
-A backup that never runs reports no failure, so the host records when the nightly
-[host state backup](../data/backup-and-recovery.md#host-state) last succeeded and Prometheus fires
-on an old or missing time.
-
 Keep rules for failures that readiness can hide. Nixie can keep serving its last good Git checkout
 while its sync sidecar retries, so freshness rules look for recent successful fetches, including
 fetches with no changes. Prometheus alerts separately on host build lag and a stale lag check. It

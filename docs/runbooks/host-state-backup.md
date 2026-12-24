@@ -20,7 +20,7 @@ skips its run until all three exist.
 | `env`        | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_DEFAULT_REGION`                 |
 
 Find the password in the `cloud-deploy` vault, as `host-state-restic`, and the R2 key in the `cloud`
-vault, as `r2-backups`. The host's copies go with the host, and nothing can open the repository
+vault, as `r2-backups`. If you lose the host, you lose its copies, and you can't open the repository
 without the password.
 
 ## Run a backup now
@@ -47,17 +47,17 @@ without the password.
    bun run ops:host -- 'journalctl -u restic-backups-host-state -n 100 --no-pager' < /dev/null
    ```
 
-   A line that starts `host-state-backup:` gives the source that failed. The whole run fails on one
-   missing source, so no other source was backed up either. With no such line, look for an error
-   from restic, such as a refused key.
+   Look for a line that starts `host-state-backup:` to find the source that failed. The whole run
+   fails on one missing source, so no other source was backed up either. With no such line, look for
+   an error from restic, such as a refused key.
 
 2. If two folders match one volume pattern, an old claim left its folder behind. Check which folder
    the live claim uses with `k3s kubectl get pv`, then move the other folder aside with the owner's
    approval.
 3. If the journal shows no run, check the three secret files, the timer and the `tank/cloud` mounts.
-4. If the last run succeeded less than 36 hours ago, the alert has lost the metric. Check that
+4. If the last run succeeded less than 36 hours ago, Prometheus has lost the metric. Check that
    `host_state_backup.prom` is in `/var/lib/node-exporter/textfile` on the host, and that Prometheus
-   scrapes node-exporter, under its Targets page. A new run doesn't mend a broken scrape.
+   scrapes node-exporter, on its Targets page. A new run doesn't mend a broken scrape.
 5. [Run a backup now](#run-a-backup-now). The alert clears once a run succeeds.
 
 ## List snapshots
@@ -71,8 +71,8 @@ The host keeps 7 daily and 4 weekly snapshots.
 ## Restore a database
 
 A restore drops what the service wrote after the snapshot, so get the owner's approval first. For
-`pepys-auth`, the approval must also cover step 6, which takes the shared tunnel's public routes
-down. Run these commands in a root shell on the host, from `ssh root@geoffcloud`.
+`pepys-auth`, get approval for step 6 too, because it takes the shared tunnel's public routes down.
+Run these commands in a root shell on the host, from `ssh root@geoffcloud`.
 
 Merge nothing until the restore is done, and wait for any `Main` run to finish, because a deploy can
 start a service that you stopped.
@@ -164,10 +164,10 @@ start a service that you stopped.
      `pepys-api passkeys remove <id>`. Then open the route with
      `k3s kubectl -n ingress scale deploy/cloudflared --replicas=2`.
 9. The model gateway's restored totals miss what was spent after the snapshot. With the gateway
-   running and nixie still at zero, reconcile them against provider usage, as step 2 of
-   [Clear the `lost` flag](./model-gateway.md#clear-the-lost-flag) says. If a total is unreliable,
-   keep nixie at zero and take the spending decision to the owner. Check the active limits, and get
-   the owner's approval to reapply any override they need. Then scale nixie back to the replicas you
+   running and nixie still at zero, reconcile them against provider usage by following step 2 of
+   [Clear the `lost` flag](./model-gateway.md#clear-the-lost-flag). If a total is unreliable, keep
+   nixie at zero and take the spending decision to the owner. Check the active limits, and get the
+   owner's approval to reapply any override they need. Then scale nixie back to the replicas you
    noted. If it was at zero before the restore, leave it there.
 
    The gateway's ChatGPT logins can be stale. If nixie's model calls fail once it runs,
