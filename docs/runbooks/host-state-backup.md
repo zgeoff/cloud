@@ -112,10 +112,21 @@ these commands in a root shell on the host.
    rm -f <live_file>-wal <live_file>-shm
    ```
 
-6. Start the service again, with `systemctl start` or `--replicas=1`. Expect it to start and to show
+6. A restore brings back every access that was removed since the snapshot. Remove it again:
+   - For `grafana`, after the next step, delete each service account token that was revoked since
+     the snapshot.
+   - For `pepys-auth`, close the public route before the next step, so no revoked client can call:
+     `k3s kubectl -n ingress scale deploy/cloudflared --replicas=0`. This takes every public route
+     of the cluster down, so include it in the owner's approval. Start Pepys. In the `api` container
+     of `pepys-host-0`, list with `pepys-api grants`, `pepys-api clients` and `pepys-api passkeys`.
+     Review each list with the owner. Remove what was revoked, and everything the owner can't
+     account for, with `pepys-api grants --revoke=<grant_id>`, `pepys-api clients remove <name>` or
+     `pepys-api passkeys remove <id>`. Then open the route with
+     `k3s kubectl -n ingress scale deploy/cloudflared --replicas=2`.
+7. Start the service again, with `systemctl start` or `--replicas=1`. Expect it to start and to show
    a record you know. The model gateway's ChatGPT logins can be stale. If nixie's model calls fail,
    [sign in again](./model-gateway.md#add-the-chatgpt-plan-route).
-7. Remove the restored copies with `rm -rf /run/host-state-restore`.
+8. Remove the restored copies with `rm -rf /run/host-state-restore`.
 
 ## Restore after you lose the host
 
