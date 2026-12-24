@@ -215,6 +215,18 @@ builds, follow
    bucket. If Garage denies access, verify that the deployed job uses the imported key and that each
    bucket grants read access. Retry the job once the key and grants agree.
 
+## Stop the expiry of replaced backups
+
+R2 keeps the lifecycle rules of the backup bucket after Pulumi stops declaring them, because the
+provider's delete calls nothing. A revert that only removes the resource leaves R2 deleting what
+sits under `deleted/`, and nothing brings a deleted object back.
+
+1. In `infra/edge/build-pepys-backup-lifecycle.ts`, remove the `expire-deleted` rule and keep the
+   multipart abort rule. Merge that change while the resource is still declared. Expect the
+   `release` job of the `Main` run to update the rules, and R2 to keep every object under
+   `deleted/`.
+2. If you are removing the backup lifecycle resource or the whole feature, do it in a later change.
+
 ## Restore the event log
 
 1. Restoring an older log can lose later events, and the R2 copy can contain objects from different

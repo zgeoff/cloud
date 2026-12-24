@@ -111,13 +111,14 @@ and expires uploads.
 ## Pepys event objects
 
 The Pepys backup makes a live copy in R2 of the Garage bucket that holds the event log. An object
-that Garage removes or replaces moves to the `deleted/` prefix of the same R2 bucket. A lifecycle
-rule deletes it 30 days after it arrives there, so you have 30 days to notice an accidental deletion
-in Garage. Each backup moves objects into a folder of its own under `deleted/`, so a later backup
-never overwrites what an earlier one moved. A backup of an empty bucket moves the whole live copy to
-`deleted/`, and a backup that can't list the bucket fails and moves nothing. When only part of the
-listing fails, the backup fails and moves nothing that Garage removed, but an object that Garage
-holds with other contents still moves to `deleted/`.
+that Garage removes or replaces moves to the `deleted/` prefix of the same R2 bucket. A
+[lifecycle rule](../../../infra/edge/build-pepys-backup-lifecycle.ts) deletes it a set time after it
+arrives there, so you can recover an accidental deletion in Garage until then. Each backup moves
+objects into a folder of its own under `deleted/`, so a later backup never overwrites what an
+earlier one moved. A backup of an empty bucket moves the whole live copy to `deleted/`, and a backup
+that can't list the bucket fails and moves nothing. When only part of the listing fails, the backup
+fails and moves nothing that Garage removed, but an object that Garage holds with other contents
+still moves to `deleted/`.
 
 The job copies objects independently, so a recovery can get objects from different points in time,
 and the live copy can lack a file that it names.
