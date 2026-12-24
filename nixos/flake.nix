@@ -23,8 +23,8 @@
       ...
     }:
     let
-      # geoffcloud's modules, which geoffcloud-no-pool boots in a VM as they are
-      geoffcloudModules = [
+      # the workloads, on whatever hardware runs them
+      workloadModules = [
         disko.nixosModules.disko
         imp.nixosModules.imp
         ./modules/impd-local-health.nix
@@ -46,13 +46,37 @@
         ./modules/tank-cloud.nix
         ./modules/imp-dataset-key.nix
         ./hosts/geoffcloud/configuration.nix
+      ];
+      # geoffcloud's modules, the Onidel VM's hardware among them, which geoffcloud-no-pool boots in
+      # a VM as they are
+      geoffcloudModules = workloadModules ++ [
+        ./hosts/geoffcloud/onidel.nix
         ./hosts/geoffcloud/disko.nix
+      ];
+      ovhHardwareModules = [
+        ./hosts/geoffcloud-ovh/hardware.nix
+        ./hosts/geoffcloud-ovh/disko.nix
       ];
     in
     {
       nixosConfigurations.geoffcloud = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = geoffcloudModules;
+      };
+
+      # the OVH server's two systems: every workload, and the staging system with none
+      # (docs/runbooks/ovh-server.md)
+      nixosConfigurations.geoffcloud-ovh = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = workloadModules ++ ovhHardwareModules ++ [ ./hosts/geoffcloud-ovh/arc-limit.nix ];
+      };
+      nixosConfigurations.geoffcloud-ovh-staging = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = ovhHardwareModules ++ [
+          disko.nixosModules.disko
+          ./hosts/geoffcloud/base.nix
+          ./hosts/geoffcloud-ovh/staging.nix
+        ];
       };
 
       # bun run test:nixos builds them all. geoffcloud-eval evaluates the host config, and exposure
@@ -82,6 +106,16 @@
       checks.x86_64-linux.geoffcloud-eval = import ./checks/geoffcloud-eval.nix {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
         geoffcloud = self.nixosConfigurations.geoffcloud;
+      };
+      checks.x86_64-linux.geoffcloud-ovh-eval = import ./checks/geoffcloud-ovh-eval.nix {
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        geoffcloudOVH = self.nixosConfigurations.geoffcloud-ovh;
+        staging = self.nixosConfigurations.geoffcloud-ovh-staging;
+      };
+      checks.x86_64-linux.geoffcloud-ovh-staging-eval = import ./checks/geoffcloud-ovh-staging-eval.nix {
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        staging = self.nixosConfigurations.geoffcloud-ovh-staging;
+        geoffcloudOVH = self.nixosConfigurations.geoffcloud-ovh;
       };
       checks.x86_64-linux.exposure = import ./checks/exposure.nix {
         inherit nixpkgs imp;
