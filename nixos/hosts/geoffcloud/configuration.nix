@@ -429,7 +429,27 @@ in
       atc-daemon = [ "atc-daemon-secrets" ];
       preview = [ "host-secrets" ];
       drift-check = [ "host-secrets" ];
+      # its secrets, and the two cluster volumes it copies
+      restic-backups-host-state = [
+        "host-secrets"
+        "rancher"
+      ];
     };
+  };
+
+  # the nightly off-site backup of the state that neither impz's backup nor a cluster backup Job
+  # covers (docs/runbooks/host-state-backup.md). Its secrets sit on host-secrets; until they exist,
+  # the unit is skipped.
+  services.host-state-backup = {
+    enable = true;
+    secretsDirectory = "/var/lib/tank-cloud/host-secrets/host-state-backup";
+    databases = {
+      atc = "/var/lib/atc-daemon/.local/state/atc/atc.db";
+      preview = "/var/lib/private/preview/previews.sqlite";
+      pepys-auth = "/var/lib/rancher/k3s/storage/*_pepys_pepys-auth/mcp-auth.db";
+      grafana = "/var/lib/rancher/k3s/storage/*_observability_kube-prometheus-stack-grafana/grafana.db";
+    };
+    jsonDirectories.model-gateway = "/var/lib/model-gateway";
   };
 
   # a path unit that survives the switch keeps its inotify watch on the directory the bind
