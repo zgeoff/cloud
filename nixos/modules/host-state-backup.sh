@@ -25,9 +25,8 @@ copy_database() {
   local name="$1" source="$2" pattern folders copy check
   if [[ "$source" == *'*'* ]]; then
     pattern=$(dirname "$source")
-    # no word splitting, so the expansion only globs
     local IFS=
-    # shellcheck disable=SC2206
+    # shellcheck disable=SC2206 # no word splitting with an empty IFS, so the expansion only globs
     folders=($pattern)
     if [ "${#folders[@]}" != 1 ] || [ ! -d "${folders[0]}" ]; then
       fail "$name: $pattern matches ${#folders[@]} folders, not one"
