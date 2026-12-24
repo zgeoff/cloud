@@ -70,9 +70,9 @@ async function setupTest() {
     join(stubDirectory, 'getent'),
     [
       '#!/bin/sh',
-      'case "$*" in',
-      '"ahostsv4 127.0.0.1") address=127.0.0.1 ;;',
-      '"ahostsv4 geoffcloud" | "ahostsv4 other.test") address=100.64.0.10 ;;',
+      'case "$# $*" in',
+      '"2 ahostsv4 127.0.0.1") address=127.0.0.1 ;;',
+      '"2 ahostsv4 geoffcloud" | "2 ahostsv4 other.test") address=100.64.0.10 ;;',
       '*) echo "unexpected: getent $*" >&2; exit 97 ;;',
       'esac',
       String.raw`printf '%-15s %-6s %s\n' "$address" STREAM "$2" "$address" DGRAM '' "$address" RAW ''`,
