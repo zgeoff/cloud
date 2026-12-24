@@ -1,12 +1,11 @@
 // The backup script as its CronJob runs it, in the pinned rclone image, with one pinned Garage as
 // both remotes; not R2, its lifecycle rules or k3s.
 import { expect, test } from 'bun:test';
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
 import { run } from '@zgeoff/testing/process';
-import invariant from 'tiny-invariant';
 import { createRunID } from '../../../scripts/src/test-utils/create-run-id.ts';
+import { readRequiredEnv } from '../../../scripts/src/test-utils/read-required-env.ts';
 import { registerDockerCleanup } from '../../../scripts/src/test-utils/register-docker-cleanup.ts';
 import { runChecked } from '../../../scripts/src/test-utils/run-checked.ts';
 
@@ -18,15 +17,9 @@ async function setupTest() {
 
   registerDockerCleanup({ containers: [garage, `${name}-rclone`] });
 
-  const pins = await readFile(
-    join(import.meta.dir, '../../../infra/shared/pepys-images.ts'),
-    'utf8',
-  );
-
-  const garageImage = /garageImage: '(?<image>[^']+)'/u.exec(pins)?.groups?.['image'];
-  const rcloneImage = /rcloneImage: '(?<image>[^']+)'/u.exec(pins)?.groups?.['image'];
-
-  invariant(garageImage !== undefined && rcloneImage !== undefined);
+  const packageScript = 'bun run test:pepys-backup-fixture';
+  const garageImage = readRequiredEnv('PEPYS_GARAGE_IMAGE', packageScript);
+  const rcloneImage = readRequiredEnv('PEPYS_RCLONE_IMAGE', packageScript);
 
   await runChecked([
     'docker',
