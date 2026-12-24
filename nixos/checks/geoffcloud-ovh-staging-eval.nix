@@ -39,14 +39,12 @@ let
     ".*backup.*"
   ];
 
+  # the units NixOS installs, however a module declares them, without their .service or .timer
   collectUnits =
     system:
-    lib.concatMap (kind: builtins.attrNames system.config.systemd.${kind}) [
-      "services"
-      "timers"
-      "sockets"
-      "paths"
-    ];
+    map (name: builtins.head (builtins.match "(.*)\\.[a-z]+" name)) (
+      builtins.attrNames system.config.systemd.units
+    );
   matchesAny = patterns: name: lib.any (pattern: builtins.match pattern name != null) patterns;
   collectWorkloadUnits =
     system:
@@ -55,6 +53,9 @@ let
     );
 
   withK3s = staging.extendModules { modules = [ { services.k3s.enable = true; } ]; };
+  withRawK3s = staging.extendModules {
+    modules = [ { systemd.units."k3s.service".text = "[Service]\nExecStart=/bin/true\n"; } ];
+  };
   withInstaller = staging.extendModules {
     modules = [
       {
@@ -73,6 +74,10 @@ let
     };
     testFindsK3sWhenItIsAdded = {
       expr = collectWorkloadUnits withK3s;
+      expected = [ "k3s" ];
+    };
+    testFindsAWorkloadUnitDeclaredByItsText = {
+      expr = collectWorkloadUnits withRawK3s;
       expected = [ "k3s" ];
     };
     testEveryWorkloadPatternNamesAUnitOfTheFullSystem = {
