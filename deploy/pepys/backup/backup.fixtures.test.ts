@@ -15,6 +15,19 @@ async function setupTest() {
   const keyID = `GK${'0'.repeat(24)}`;
   const secretKey = '1'.repeat(64);
 
+  // the user and security settings of every pepys container
+  const security = [
+    '--user',
+    '65532:65532',
+    '--read-only',
+    '--security-opt',
+    'no-new-privileges',
+    '--cap-drop',
+    'ALL',
+    '--tmpfs',
+    '/tmp',
+  ];
+
   registerDockerCleanup({ containers: [garage, `${name}-rclone`] });
 
   const packageScript = 'bun run test:pepys-backup-fixture';
@@ -27,6 +40,7 @@ async function setupTest() {
     '-d',
     '--name',
     garage,
+    ...security,
     '--tmpfs',
     '/var/lib/garage',
     '-v',
@@ -92,11 +106,7 @@ async function setupTest() {
     `${name}-rclone`,
     '--network',
     `container:${garage}`,
-    '--user',
-    '65532:65532',
-    '--read-only',
-    '--tmpfs',
-    '/tmp',
+    ...security,
     '--memory',
     '512m',
     '-v',
