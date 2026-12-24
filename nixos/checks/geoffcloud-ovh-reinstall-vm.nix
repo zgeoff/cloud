@@ -126,7 +126,7 @@ pkgs.testers.runNixOSTest {
 
 
     installer.start()
-    installer.wait_for_unit("multi-user.target")
+    installer.wait_for_unit("multi-user.target", timeout=600)
 
 
     with subtest("it installs the layout on two empty drives"):
@@ -216,7 +216,7 @@ pkgs.testers.runNixOSTest {
 
     with subtest("it keeps tank and its file through a reinstall that recreates rpool"):
         installer.start()
-        installer.wait_for_unit("multi-user.target")
+        installer.wait_for_unit("multi-user.target", timeout=600)
         installer.succeed("bash ${../hosts/geoffcloud-ovh/destroy-rpool.sh}")
         install()
         export_pools()
@@ -232,7 +232,7 @@ pkgs.testers.runNixOSTest {
 
     with subtest("it boots after a system with another host ID imported rpool last"):
         installer.start()
-        installer.wait_for_unit("multi-user.target")
+        installer.wait_for_unit("multi-user.target", timeout=600)
         installer.succeed("zpool import -f -N rpool && sync")
         # no export, so the pool stays marked as this host's
         installer.crash()
