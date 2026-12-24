@@ -55,9 +55,10 @@ dataset if it is missing.
 
 The imp module requires `mountpoint=legacy`, which leaves mounting to the container. imp-host uses
 the host's `/dev/zfs` to ensure `tank/imp` is mounted at `/var/lib/imp`. If that mount fails, the
-container exits before impd can open its database in the underlying directory. impd gets its data
-from the unlocked `tank/imp`. Keep imp-host dependent on the bind mount from
-`tank/cloud/host-secrets` because the container reads its startup credentials there.
+container exits before impd can open its database in the underlying directory. The host's own
+`/var/lib/imp` is empty. impd gets its data from the unlocked `tank/imp`. Keep imp-host dependent on
+the bind mount from `tank/cloud/host-secrets` because the container reads its startup credentials
+there.
 
 ## Failed unlocks and mounts
 

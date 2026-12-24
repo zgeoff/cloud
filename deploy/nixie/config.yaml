@@ -365,11 +365,11 @@ models:
     gpt-6-luna:
       profile: gpt-6-luna
       description: Use OpenAI's GPT-6 Luna on the owner's ChatGPT plan for work in code and files.
-  # a started task's dollar limits, which Fable 5.1 spends in a few turns at nixie's old defaults of
-  # $2 and $10. No turn limit is set, because nixie sets none unless the config does
+  # the most dollars a task's start may set as its limit. A start that sets none runs with no dollar
+  # limit, because nixie counts plan usage at API prices, and a default would stop a Claude task over
+  # money nobody pays. The gateway's day and month limits still hold. No turn limit is set either
   limits:
     taskRun:
-      default: { dollars: 5 }
       max: { dollars: 25 }
     # the spending stop's turn limits, nixie's defaults; turnCap is the most today's turns can reach
     # with a raise from the client. The dollar limits are each route's own, in the model gateway's
