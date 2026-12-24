@@ -42,7 +42,7 @@ export function createClusterObservability(
 
   const metrics = createMetrics(
     ns,
-    { grafanaPassword: adminPassword.result, grafanaNodePort, alertWebhook },
+    { grafanaPassword: adminPassword.result, alertWebhook },
     cluster,
   );
 

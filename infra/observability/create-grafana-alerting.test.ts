@@ -2,15 +2,18 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { runtime } from '@pulumi/pulumi';
 import { Provider, oss } from '@pulumiverse/grafana';
 import { buildStubResourceMocks } from '../src/test-utils/build-stub-resource-mocks.ts';
+import { grafanaRuleCases } from '../src/test-utils/grafana-rule-cases.ts';
 import { yieldEventLoopTurns } from '../src/test-utils/yield-event-loop-turns.ts';
-import { alertPathRules } from './alert-path-rules.ts';
+import { buildGrafanaRules } from './build-grafana-rules.ts';
 import { createGrafanaAlerting } from './create-grafana-alerting.ts';
 
 async function setupTest() {
   const keys = {
     policy: 'grafana:alerting/notificationPolicy:NotificationPolicy::alert-policy',
     dashboard: 'grafana:oss/dashboard:Dashboard::dashboard-security',
-    ruleGroup: 'grafana:alerting/ruleGroup:RuleGroup::alert-rules-alert-path',
+    ruleGroups: ['cluster', 'host', 'services', 'security', 'alert-path'].map(
+      (folder) => `grafana:alerting/ruleGroup:RuleGroup::alert-rules-${folder}`,
+    ),
   };
 
   // a held registration stands in for a silent policy that Grafana has not applied yet
@@ -27,7 +30,7 @@ async function setupTest() {
 
   createGrafanaAlerting({
     provider,
-    rules: alertPathRules,
+    rules: buildGrafanaRules(grafanaRuleCases.inputs),
     grafana: new oss.Folder('grafana-chart', { title: 'chart' }, { provider }),
   });
 
@@ -35,20 +38,20 @@ async function setupTest() {
 }
 
 // An older policy could still deliver an alert, so no rule evaluates before the silent one lands.
-test('it registers the rule groups only once the silent policy is registered', async () => {
+test('it registers every rule group only once the silent policy is registered', async () => {
   const ctx = await setupTest();
 
   await ctx.stub.whenRegistered(ctx.keys.policy);
   await ctx.stub.whenRegistered(ctx.keys.dashboard);
 
-  // without the dependency, the rule group registers within a turn of the policy
+  // without the dependency, the rule groups register within a turn of the policy
   await yieldEventLoopTurns(20);
 
-  const beforePolicy = ctx.stub.registered.includes(ctx.keys.ruleGroup);
+  const beforePolicy = ctx.keys.ruleGroups.filter((key) => ctx.stub.registered.includes(key));
 
   ctx.stub.releaseKey(ctx.keys.policy);
 
-  await ctx.stub.whenRegistered(ctx.keys.ruleGroup);
+  await Promise.all(ctx.keys.ruleGroups.map((key) => ctx.stub.whenRegistered(key)));
 
-  expect(beforePolicy).toBe(false);
+  expect(beforePolicy).toBeEmpty();
 });

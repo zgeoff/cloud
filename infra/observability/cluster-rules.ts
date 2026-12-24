@@ -136,19 +136,19 @@ export const clusterRules: readonly WatchedRule[] = [
     ownerIf: 'The rotation needs a restart of k3s that takes the cluster down.',
   }),
 
-  // Each 10m window overlaps the next 5m step, and max_over_time keeps an OOMKilled reason that a
-  // later termination replaced, so no kill falls between the steps.
+  // A restart and the reason it sets arrive in one kube-state-metrics scrape, every 30s. A step every
+  // 30s reads each scrape's reason before the next scrape can replace it, and never an older one.
   defineRule({
     name: 'ContainerOOMKilled',
     folder: 'cluster',
     query: [
       'count by (namespace, workload) (max_over_time((',
-      '(increase(kube_pod_container_status_restarts_total[10m]) > 0',
+      '(increase(kube_pod_container_status_restarts_total[2m]) > 0',
       'and on (namespace, pod, container)',
-      'max_over_time(kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}[10m]) == 1)',
+      'kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1)',
       '* on (namespace, pod) group_left (workload)',
       'max by (namespace, pod, workload) (namespace_workload_pod:kube_pod_owner:relabel)',
-      ')[24h:5m]))',
+      ')[24h:30s]))',
     ].join(' '),
     threshold: { op: '>', value: 0 },
     for: '0m',

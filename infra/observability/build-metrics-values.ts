@@ -39,9 +39,10 @@ const kubeletMetricRelabelings = [
   },
 ];
 
+// Grafana's NodePort comes from topology, as grafanaTailnetURL's does, so root_url names the port
+// the Service opens
 interface GrafanaInputs {
   readonly password: Output<string>;
-  readonly nodePort: number;
 }
 
 export function buildMetricsValues(grafana: GrafanaInputs): Record<string, unknown> {
@@ -89,7 +90,7 @@ export function buildMetricsValues(grafana: GrafanaInputs): Record<string, unkno
     'prometheus-node-exporter': { extraArgs: nodeExporterArgs },
     grafana: {
       adminPassword: grafana.password,
-      service: { type: 'NodePort', nodePort: grafana.nodePort },
+      service: { type: 'NodePort', nodePort: topology.k3s.grafanaNodePort },
       resources: grafanaResources,
 
       // Grafana's SQLite database holds its service accounts, which the chart's emptyDir loses

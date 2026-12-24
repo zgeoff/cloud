@@ -26,10 +26,7 @@ async function setupTest() {
 
   invariant(existsSync(chart), `${chart} is missing; run bun scripts/install-alert-tools.ts`);
 
-  const built = buildMetricsValues({
-    password: output('grafana-test-password'),
-    nodePort: 30_300,
-  });
+  const built = buildMetricsValues({ password: output('grafana-test-password') });
 
   // Helm reads the password as text, and the builder takes it as an Output
   const grafana = z.looseObject({}).parse(built['grafana']);

@@ -5,7 +5,7 @@ import { buildMetricsValues } from './build-metrics-values.ts';
 test("it disables the chart's TargetDown, NodeMemoryMajorPagesFaults and NodeMemoryHighUtilization, drops the kubelet's copy of the control plane's series, picks up every monitor and rule, and serves Grafana on its node port from a database on a retained volume that one pod at a time holds, with a claim that never takes its volume's name", () => {
   const password = output('grafana-admin-password');
 
-  expect(buildMetricsValues({ password, nodePort: 30_300 })).toStrictEqual({
+  expect(buildMetricsValues({ password })).toStrictEqual({
     defaultRules: {
       disabled: {
         TargetDown: true,

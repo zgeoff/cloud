@@ -11,7 +11,6 @@ import { metricsChart } from './metrics-chart.ts';
 
 interface MetricsInputs {
   readonly grafanaPassword: Output<string>;
-  readonly grafanaNodePort: number;
   readonly alertWebhook: AlertWebhook | undefined;
 }
 
@@ -27,10 +26,7 @@ export function createMetrics(ns: Namespace, inputs: MetricsInputs, cluster: Pro
       namespace: ns.metadata.name,
       ...metricsChart,
       values: {
-        ...buildMetricsValues({
-          password: inputs.grafanaPassword,
-          nodePort: inputs.grafanaNodePort,
-        }),
+        ...buildMetricsValues({ password: inputs.grafanaPassword }),
         alertmanager: buildAlertmanagerValues(webhook),
       },
     },

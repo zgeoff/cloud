@@ -4,7 +4,7 @@ import { buildRuleMetadata } from './build-rule-metadata.ts';
 import { ruleEvaluationSeconds } from './rule-evaluation-seconds.ts';
 import type { GrafanaFolder, GrafanaRule } from './types.ts';
 
-interface GrafanaRuleGroup {
+export interface GrafanaRuleGroup {
   readonly folder: GrafanaFolder;
   readonly args: alerting.RuleGroupArgs;
 }

@@ -1,8 +1,9 @@
+import { boxxyNames } from '../../shared/boxxy-names.ts';
 import type { GrafanaRuleCase } from './types.ts';
 
 const prometheusSeries = 'job="kube-prometheus-stack-prometheus", instance="10.42.0.9:9090"';
 const kubeStateMetricsUp = 'up{job="kube-state-metrics", instance="10.42.0.7:8080"}';
-const boxxyReady = 'kube_statefulset_status_replicas_ready{namespace="boxxy", statefulset="boxxy"}';
+const boxxyReady = `kube_statefulset_status_replicas_ready{namespace="${boxxyNames.namespace}", statefulset="${boxxyNames.statefulSet}"}`;
 
 // The promtool cases of the alert-path rules. Heartbeat never clears, and PrometheusUnreachable
 // fires on a failed query, which promtool can't make, so it has none.

@@ -34,6 +34,7 @@ test('it puts each folder in one group of 60-second evaluations, with each rule 
           for: '10m',
           noData: 'ok',
           acts: 'agent',
+          repo: 'zgeoff/cloud',
           target: 'pods restart under 3 times',
           summary: 'a pod restarted {{ $value }} times',
           impact: 'Its work restarts.',
@@ -116,7 +117,7 @@ test('it puts each folder in one group of 60-second evaluations, with each rule 
             condition: 'B',
             noDataState: 'OK',
             execErrState: 'KeepLast',
-            labels: { acts: 'agent' },
+            labels: { acts: 'agent', repo: 'zgeoff/cloud' },
             annotations: {
               summary: 'a pod restarted {{ $values.A.Value }} times',
               impact: 'Its work restarts.',

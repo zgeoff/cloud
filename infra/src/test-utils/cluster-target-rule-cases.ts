@@ -31,27 +31,27 @@ const requiredUp = [nodeExporterUp, kubeStateMetricsUp, cloudflaredAUp, cloudfla
 
 // The promtool cases of the cluster rules that watch OOM kills, cloudflared and the scrape targets.
 export const clusterTargetRuleCases: readonly GrafanaRuleCase[] = [
-  // pepys-0's app container is OOM-killed once, at 30 to 35 minutes
+  // pepys-0's app container is OOM-killed once, at 30 minutes, in kube-state-metrics' 30s scrapes
   {
     rule: 'ContainerOOMKilled',
     outcome: 'fires',
     behaviour: 'fires for the workload within the day after a container is OOM-killed',
-    interval: '5m',
+    interval: '30s',
     series: [
       {
         series:
           'kube_pod_container_status_restarts_total{namespace="pepys", pod="pepys-0", container="app"}',
-        values: '0x6 1x400',
+        values: '0x59 1x200',
       },
       {
         series:
           'kube_pod_container_status_last_terminated_reason{namespace="pepys", pod="pepys-0", container="app", reason="OOMKilled"}',
-        values: '1x406',
+        values: '1x260',
       },
       {
         series:
           'namespace_workload_pod:kube_pod_owner:relabel{namespace="pepys", pod="pepys-0", workload="pepys", workload_type="statefulset"}',
-        values: '1x406',
+        values: '1x260',
       },
     ],
     evalTime: '2h',
@@ -65,33 +65,33 @@ export const clusterTargetRuleCases: readonly GrafanaRuleCase[] = [
     ],
   },
 
-  // pepys-0's app container is OOM-killed at 31 minutes, then fails again at 32 minutes, whose
-  // reason replaces OOMKilled before the next 5m step
+  // pepys-0's app container is OOM-killed at 31 minutes, then fails again in the next scrape, whose
+  // reason replaces OOMKilled 30s later
   {
     rule: 'ContainerOOMKilled',
     outcome: 'fires',
-    behaviour: 'fires when a later termination replaces the OOMKilled reason within a step',
-    interval: '1m',
+    behaviour: 'fires when the next scrape replaces the OOMKilled reason with a later termination',
+    interval: '30s',
     series: [
       {
         series:
           'kube_pod_container_status_restarts_total{namespace="pepys", pod="pepys-0", container="app"}',
-        values: '0x30 1 2x200',
+        values: '0x61 1 2x200',
       },
       {
         series:
           'kube_pod_container_status_last_terminated_reason{namespace="pepys", pod="pepys-0", container="app", reason="OOMKilled"}',
-        values: '_x30 1 stale',
+        values: '_x62 1 stale',
       },
       {
         series:
           'kube_pod_container_status_last_terminated_reason{namespace="pepys", pod="pepys-0", container="app", reason="Error"}',
-        values: '_x31 1x200',
+        values: '_x63 1x200',
       },
       {
         series:
           'namespace_workload_pod:kube_pod_owner:relabel{namespace="pepys", pod="pepys-0", workload="pepys", workload_type="statefulset"}',
-        values: '1x232',
+        values: '1x265',
       },
     ],
     evalTime: '2h',
@@ -108,25 +108,58 @@ export const clusterTargetRuleCases: readonly GrafanaRuleCase[] = [
     rule: 'ContainerOOMKilled',
     outcome: 'clears',
     behaviour: 'clears a day after the last OOM kill',
-    interval: '5m',
+    interval: '30s',
     series: [
       {
         series:
           'kube_pod_container_status_restarts_total{namespace="pepys", pod="pepys-0", container="app"}',
-        values: '0x6 1x400',
+        values: '0x59 1x3100',
       },
       {
         series:
           'kube_pod_container_status_last_terminated_reason{namespace="pepys", pod="pepys-0", container="app", reason="OOMKilled"}',
-        values: '1x406',
+        values: '1x3160',
       },
       {
         series:
           'namespace_workload_pod:kube_pod_owner:relabel{namespace="pepys", pod="pepys-0", workload="pepys", workload_type="statefulset"}',
-        values: '1x406',
+        values: '1x3160',
       },
     ],
     evalTime: '26h',
+    alerts: [],
+  },
+
+  // pepys-0's app container was OOM-killed before 60 minutes, then restarts at 60 minutes with an
+  // Error reason, which replaces the older OOMKilled in the same scrape
+  {
+    rule: 'ContainerOOMKilled',
+    outcome: 'clears',
+    behaviour: 'stays quiet when an earlier OOM reason precedes a fresh non-OOM restart',
+    interval: '30s',
+    series: [
+      {
+        series:
+          'kube_pod_container_status_restarts_total{namespace="pepys", pod="pepys-0", container="app"}',
+        values: '0x119 1x40',
+      },
+      {
+        series:
+          'kube_pod_container_status_last_terminated_reason{namespace="pepys", pod="pepys-0", container="app", reason="OOMKilled"}',
+        values: '1x119 stale',
+      },
+      {
+        series:
+          'kube_pod_container_status_last_terminated_reason{namespace="pepys", pod="pepys-0", container="app", reason="Error"}',
+        values: '_x120 1x40',
+      },
+      {
+        series:
+          'namespace_workload_pod:kube_pod_owner:relabel{namespace="pepys", pod="pepys-0", workload="pepys", workload_type="statefulset"}',
+        values: '1x160',
+      },
+    ],
+    evalTime: '70m',
     alerts: [],
   },
 
