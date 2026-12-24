@@ -79,7 +79,7 @@ test('it grants each seeded secret to its imp, and reads the paths of a filtered
     filter: { paths: ['/pv-0a1b2c3d-7/**'] },
   });
 
-  const grants = await ctx.impd.client.grants.list({ name: 'pv-0a1b2c3d-7' });
+  const grants = await ctx.impd.client.grants.listNames({ name: 'pv-0a1b2c3d-7' });
 
   expect(grants).toStrictEqual(['gh', 'model']);
 

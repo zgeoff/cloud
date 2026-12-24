@@ -633,7 +633,7 @@ let
       '';
     }
     {
-      title = "it lists the geoffcloud plan route as needing a login, refuses a plan request with another key with a 403 and one with the key with a 401, and sends nothing upstream";
+      title = "it lists each geoffcloud plan route as needing a login, refuses a plan request with another key with a 403 and one with the key with a 401, and sends nothing upstream";
       script = ''
         mkdir home tmp
         start_stub_server ${./test-utils/run-stub-model-api.py} /responses '{}' "$PWD/requests"
@@ -653,9 +653,9 @@ let
         # the logins' code
         assert_equal "$(cat logins-status)" 200
         # the plan routes
-        assert_equal "$(jq -c keys logins)" '["gpt-6-luna"]'
-        # the plan route's login
-        assert_equal "$(jq -c '.["gpt-6-luna"] | {status, reason}' logins)" '{"status":"needs_login","reason":null}'
+        assert_equal "$(jq -c keys logins)" '["gpt-6-3-astra","gpt-6-luna"]'
+        # each plan route's login
+        assert_equal "$(jq -c '[.[] | {status, reason}] | unique' logins)" '[{"status":"needs_login","reason":null}]'
         # the code for another key
         assert_equal "$(cat wrong-key-status)" 403
         # the code with no login

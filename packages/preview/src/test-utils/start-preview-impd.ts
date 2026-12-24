@@ -1,7 +1,7 @@
 import { onTestFinished } from 'bun:test';
 import { createImpClient } from '@impz/client';
 import type { TestImpd } from '@impz/testing';
-import { startTestImpd } from '@impz/testing';
+import { createReadyImp, startTestImpd } from '@impz/testing';
 import { z } from 'zod';
 
 interface PreviewImpSeed {
@@ -75,11 +75,11 @@ export function startPreviewImpd(): PreviewImpd {
     impd.thaw();
 
     for (const imp of await impd.client.imps.list({})) {
-      await impd.client.imps.destroy({ name: imp.name });
+      await impd.client.imps.remove({ name: imp.name });
     }
 
     for (const secret of await impd.client.secrets.list({})) {
-      await impd.client.secrets.delete({ name: secret.name });
+      await impd.client.secrets.remove({ name: secret.name });
     }
   });
 
@@ -102,7 +102,7 @@ export function startPreviewImpd(): PreviewImpd {
         .map((call) => formatCall(call.procedure, call.input));
     },
     seedImp: async (options) => {
-      await impd.client.imps.create({
+      await createReadyImp(impd.client, {
         name: options.name,
         image: options.image ?? 'base',
         memoryMib: 2048,
@@ -140,7 +140,7 @@ export function startPreviewImpd(): PreviewImpd {
       const imps = await impd.client.imps.list({});
 
       for (const imp of imps) {
-        const grants = await impd.client.grants.details({ name: imp.name });
+        const grants = await impd.client.grants.list({ name: imp.name });
 
         for (const grant of grants) {
           if (grant.filter?.paths !== undefined) {

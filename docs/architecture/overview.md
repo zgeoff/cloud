@@ -1,7 +1,7 @@
 # geoff.cloud
 
-One Onidel VM runs a single-node k3s cluster and the imp microVMs. Cluster services coordinate work.
-Host processes start the guests and handle their access to services. The owner reaches private
+One OVH server runs a single-node k3s cluster and the imp microVMs. Cluster services coordinate
+work. Host processes start the guests and handle their access to services. The owner reaches private
 services over the tailnet. Cloudflare tunnels carry selected public requests to their origins. A
 host network change can cut the cluster off from the daemon that starts guests.
 
@@ -50,7 +50,7 @@ API checks role tokens. GitHub can show uploads using public file URLs. See
 
 ```mermaid
 flowchart TB
-    subgraph VM[Onidel VM]
+    subgraph Server[OVH server]
         subgraph Cluster[k3s]
             Gateway[atc gateway]
             Nixie
@@ -134,8 +134,9 @@ Use [the deployed stack revision](deployment/pulumi-applies.md) and
 Nixie's rollout waits for impd to have its [sandbox images](deployment/guest-images.md), so the
 existing pod can keep serving if the image import fails.
 
-The Cloudflare Worker probes from outside the VM and stores its last result per target in R2. The
-cluster probes daemon reachability and workload readiness. The owner can use the cluster's metrics
-in Prometheus and logs in Loki to investigate a failed service even while the public route still
-responds. When you change a probe, keep [both views of health](operations/health-and-alerts.md)
-because the cluster cannot report an outage when the host goes down.
+The Cloudflare Worker probes from outside the server and stores its last result per target in R2.
+The cluster probes daemon reachability and workload readiness. The owner can use the cluster's
+metrics in Prometheus and logs in Loki to investigate a failed service even while the public route
+still responds. When you change a probe, keep
+[both views of health](operations/health-and-alerts.md) because the cluster cannot report an outage
+when the host goes down.

@@ -11,17 +11,18 @@ covers.
 | A guest or its disk                     | [Restore a guest](#1-restore-imps-from-restic)             |
 | The impd database or a schema upgrade   | [Roll back the database](#2-roll-impds-database-back)      |
 | A host configuration change             | [Roll back the host](#3-roll-the-host-back-one-generation) |
-| The system disk, data disk or both      | [Recover a lost disk](#4-recover-a-lost-disk)              |
+| One of the host's two drives            | [Replace a drive](./replace-a-drive.md)                    |
+| The system pool, the data pool or both  | [Recover a lost pool](#4-recover-a-lost-pool)              |
 | The k3s datastore, with the pool intact | [Rebuild the cluster](#5-rebuild-the-cluster)              |
 
 ## 1. Restore imps from restic
 
-1. Run `podman exec imp-host impz backup ls` on the host. Check the manifest for the selected UTC
+1. Run `podman exec imp-host impz backups list` on the host. Check the manifest for the selected UTC
    time because a backup can omit guests or checkpoints. Expect to find the guest and the
    checkpoints you need.
 2. Use an unused name because the restore fails if the name is taken. Run
-   `podman exec imp-host impz backup restore <name> --at <backup_time_utc>`. If the name is taken,
-   add `--as <spare_name>`. Expect the guest to appear stopped in `impz ls`.
+   `podman exec imp-host impz backups restore <name> --at <backup_time_utc>`. If the name is taken,
+   add `--as <spare_name>`. Expect the guest to appear stopped in `impz list`.
 3. Isolate the copy or stop the original guest and its writers because the copy can resume the
    original guest's jobs against live services. Then run
    `podman exec imp-host impz start <restored_name>`. Use the spare name if you supplied one. Check
@@ -42,7 +43,7 @@ covers.
    matching imp-host to start and the command to report a saved `pre-restore-*` directory. If the
    command fails, follow
    [Continue an interrupted database restore](#continue-an-interrupted-database-restore).
-4. Compare `impz ls` with the recovery point. Keep unreferenced files until you reconcile the
+4. Compare `impz list` with the recovery point. Keep unreferenced files until you reconcile the
    inventory because disks and checkpoints can remain after their database rows are gone. With impd
    up, run `bash scripts/check-impd-artifacts.sh root@geoffcloud` on generations that report
    artifact health. If `pv-base` has missing files, re-add the reference from the `preview-image`
@@ -90,10 +91,10 @@ covers.
    copies. Find the newest copy from the generation's atc version, and run
    `atc-daemon-database roll-back <time>` with the time in its name. atc stays down until the switch
    in the next step. Expect `put back`, or `so it stays` when no migration ran since.
-3. Keep the Onidel console open because activation can restart services or cut off SSH. As root on
-   the host, select the checked generation and run the switch. Expect `/run/current-system` to
-   resolve to the selected generation. If activation fails, check the running and boot generations
-   at the console before retrying.
+3. Keep the server's remote console (IPMI) open in the OVH control panel because activation can
+   restart services or cut off SSH. As root on the host, select the checked generation and run the
+   switch. Expect `/run/current-system` to resolve to the selected generation. If activation fails,
+   check the running and boot generations at the console before retrying.
 
    ```bash
    nix-env -p /nix/var/nix/profiles/system --switch-generation <generation> &&
@@ -105,84 +106,62 @@ covers.
    [the final checks](#after-any-restore). A service can start even when it cannot read its data.
    Confirm you can use the service and read its data.
 
-## 4. Recover a lost disk
+## 4. Recover a lost pool
 
-### Recover the system disk
+Each of the host's two drives holds half of the system pool `rpool` and half of the data pool
+`tank`, so a dead drive loses neither. Come here when a pool is lost on both drives. None of these
+steps has been rehearsed on the server.
 
-1. The system disk and pool have separate recovery points. If `vdb` survives, keep the original ZFS
-   key and identify the k3s and impd versions that last wrote the pool. Use the deployed host
-   revision or the running host. If you can reach the host, record the cluster's `kube-system`
-   namespace UID and guest inventory. Expect a compatible boot generation or checkout before
-   proceeding. If both disks are gone, confirm access to the backup repositories, passwords and
-   Pulumi state first. You can use a replacement ZFS key for the new pool.
-2. Onidel replaces the system disk and boots the VM after restoring a snapshot. Use a snapshot whose
-   default generation can read both surviving stores. If you need another generation, require a way
-   to hold the first boot in rescue until you can select it. Reinstall if you cannot establish
-   compatibility or control the first boot. Open noVNC before
-   [restoring the snapshot](https://kb.onidel.com/hc/kb/articles/1770981200-vm-snapshots#restoring-from-a-snapshot-full-vm-restore).
-   Expect the checked generation to boot. If you selected a different generation, verify the stores
-   before setting it as the default with
-   `nix-env -p /nix/var/nix/profiles/system --switch-generation <generation>` and
-   `/nix/var/nix/profiles/system/bin/switch-to-configuration boot`. Continue at step 6.
-3. You will erase `/dev/vda` when you reinstall. If the old host still runs, take the approved
-   [system disk snapshot](./host-switches.md#prepare-and-switch) and wait until it is available.
-   Stop k3s, imp-host and the pool's import unit before exporting a surviving `tank`. If the pool is
-   busy, stop the remaining users and unmount their filesystems before retrying without force. Ask
-   the owner for Onidel console access if needed. Disable Secure Boot and boot the NixOS minimal
-   installer ISO in noVNC. Set the static network settings from `nixos/hosts/geoffcloud/`, add your
-   public key and start SSH. If `edge` blocks installer SSH, get approval to detach it for the
-   install. Verify the installer's SSH host key against the console. Expect root SSH to the
-   installer.
-4. With the old host offline, remove only its `geoffcloud` device in the Tailscale admin console.
-   You can drop a surviving identity if you remove the wrong device. Ask the owner for help if you
-   lack console access. Mint a single-use, pre-approved, non-ephemeral `tag:cloud` key. Keep
-   `imp-geoffcloud` if its pool survives. Stage the host key as `var/lib/tailscale/authkey` and the
-   64-character hex ZFS key as `var/lib/zfs-keys/tank.key` in a private directory outside the
-   checkout. Expect both files to be readable only by their owner and the ZFS key to have mode
-   `0400`.
-5. Disko formats the disk that the selected checkout specifies. Use `lsblk` and the checkout's Disko
-   layout to confirm you will format only the system disk. From the repo root, run the install with
-   the staged files. Expect the VM to stay in the installer after success. If the install fails
-   after formatting, keep the ISO attached and inspect the target before rerunning any phase.
+### Recover the system pool
 
-   ```bash
-   nix run github:nix-community/nixos-anywhere -- \
-     --flake '.?dir=nixos#geoffcloud' --phases disko,install \
-     --extra-files "<staging_directory>" root@<installer_address>
-   ```
-
-6. After reinstalling, shut down the installer, detach the ISO and boot from disk. If Tailscale
-   enrollment fails, use noVNC or rescue boot to check the installed network and staged key. Verify
-   the host's SSH key because a changed key can mean you are connecting to the wrong host. If the
-   address changed,
-   [restore the host's tailnet address](./leak-response.md#keep-the-tailnet-addresses). Restart
-   services that failed to bind. Expect tailnet SSH. Remove local staging files after enrollment. If
-   the pool was lost, continue with [Recover the data disk](#recover-the-data-disk).
-7. Check that both encryption roots unlock and that `/var/lib/rancher` and the host secret
+1. The system and `tank` have separate recovery points. If `tank` survives, keep the original ZFS
+   key and identify the k3s and impd versions that last wrote it, from the revision that
+   `deployed/host` names. If you can reach the host, record the cluster's `kube-system` namespace
+   UID and guest inventory. Expect a checkout that can read both stores before proceeding. If both
+   pools are gone, confirm access to the backup repositories, passwords and Pulumi state first. You
+   can use a replacement ZFS key for the new pool.
+2. Follow [Install the OVH server](./ovh-server.md) for a reinstall, up to step 12 of its install.
+   It erases `rpool` and keeps `tank`. Never use OVH's own reinstall, which erases both.
+3. If `tank` is lost too, make it again as step 1 of [Recover the data pool](#recover-the-data-pool)
+   says, up to `create-tank`, which refuses while the old third partitions exist. The staging system
+   isn't on the tailnet yet, so run each command through `installed` in the install's shell. Then
+   run `installed zpool export tank`.
+4. [Run geoffcloud again](./ovh-server.md#run-geoffcloud-again). It says what to do for each file
+   you couldn't save. Keep the `imp-geoffcloud` device in Tailscale if `tank` survives. Restart the
+   services that failed to bind to the tailnet address. If `tank` is new, skip step 5: continue with
+   [Recover the data pool](#recover-the-data-pool), then
+   [rebuild the cluster](#5-rebuild-the-cluster).
+5. Check that both encryption roots unlock and that `/var/lib/rancher` and the host secret
    directories are mounted from the pool. You can reach the host even if it uses the wrong store. If
    either encryption root fails to unlock,
    [recover the key](./tank-cloud.md#if-the-key-fails-to-load-at-boot). Check the cluster UID
    through the host and the existing vault kubeconfig. Expect the original UID, a Ready node and the
    expected impd guests. If the CA or datastore is missing, diagnose the loss before
-   [rebuilding the cluster](#5-rebuild-the-cluster).
-8. If you detached `edge`, restore the public firewall. Follow
-   [Apply by hand](./prod-apply.md#apply-by-hand) with refresh. Check that the plan reattaches the
-   firewall. Expect tailnet SSH and no unexplained drift. Run
-   [the final checks](#after-any-restore).
+   [rebuilding the cluster](#5-rebuild-the-cluster). Run [the final checks](#after-any-restore).
 
-### Recover the data disk
+### Recover the data pool
 
-1. You will erase the disk you name when you create `tank`. After owner approval, have Onidel attach
-   an empty replacement. Confirm `/dev/vdb` is that disk and `/dev/vda` is the boot disk. If the key
-   leaked, put a fresh approved key in the vault. Then
-   [stage and verify the approved key](./tank-cloud.md#stage-the-key) before creating either
-   encryption root. As root, create `tank` and the encrypted `tank/imp`. If a command fails, inspect
-   what it created before continuing. Expect `tank` online and the guest key available.
+1. A pool that is only damaged can still give up data, so get the owner's approval before you give
+   up on `tank`. The host needs `rpool` working first. When the drives still have their third
+   partitions, get the owner's approval to delete them, because that destroys what is left of
+   `tank`. If the damaged pool is imported, run `zpool export tank` first. For each drive, clear the
+   old pool's labels, because `create-tank` refuses a partition that holds data, and then delete the
+   partition. `<drive>` is the drive that holds `tank-<a_or_b>`.
 
    ```bash
-   zpool create -O mountpoint=none -O compression=lz4 -O atime=off -O xattr=sa tank /dev/vdb &&
-     zfs create -o encryption=aes-256-gcm -o keyformat=hex \
-       -o keylocation=file:///var/lib/zfs-keys/tank.key -o mountpoint=legacy tank/imp
+   zpool labelclear -f /dev/disk/by-partlabel/tank-<a_or_b> &&
+     nix --extra-experimental-features 'nix-command flakes' shell nixpkgs#gptfdisk --command sgdisk --delete=3 <drive>
+   ```
+
+   Make `tank` as [Make the data pool](./ovh-server.md#make-the-data-pool) says. Leave it imported
+   on `geoffcloud`. If the key leaked, put a fresh approved key in the vault. Then
+   [stage and verify the approved key](./tank-cloud.md#stage-the-key) before creating either
+   encryption root. As root, create the encrypted `tank/imp`. Expect `tank` online and the guest key
+   available.
+
+   ```bash
+   zfs create -o encryption=aes-256-gcm -o keyformat=hex \
+     -o keylocation=file:///var/lib/zfs-keys/tank.key -o mountpoint=legacy tank/imp
    ```
 
 2. Use the replacement pool because formatting an existing zvol destroys its cluster data. Follow
@@ -199,15 +178,15 @@ covers.
    `bash scripts/install-imp-dns-token.sh` once the secrets bind and environment file exist. Start
    imp-host with callers blocked.
    [Restore the imp node's tailnet address](./leak-response.md#keep-the-tailnet-addresses) and
-   restart imp-host. Expect the selected snapshot in `podman exec imp-host impz backup ls`.
+   restart imp-host. Expect the selected snapshot in `podman exec imp-host impz backups list`.
    [Install impd's tunnel token](./host-switches.md#install-impds-tunnel-token) before returning
    public MCP traffic.
 4. When you import the database, revoked tokens can work again. Read the selected snapshot's
    manifest and check its `database` field. If the snapshot has no database copy, add the guest
    secrets by name before restoring. On the empty destination run
-   `podman exec imp-host impz backup restore --all --at <backup_time_utc>`. Expect the included
+   `podman exec imp-host impz backups restore --all --at <backup_time_utc>`. Expect the included
    guests stopped. If the restore imported a database copy, reapply revocations before refilling
-   secrets. Use `impz secret add <name> ... --replace` with the original secret bindings. Record
+   secrets. Use `impz secrets add <name> ... --replace` with the original secret bindings. Record
    exclusions and reapply skipped grants with their original filters. If the restore fails partway
    through, list the imported credentials and guests before retrying. If the restore imported the
    access records successfully, restore missing guests by name from the same recovery point. If you
@@ -228,7 +207,7 @@ covers.
    [control token](./model-gateway.md#set-up-the-control-token) and
    [plan route key](./model-gateway.md#add-the-chatgpt-plan-route) from the existing vault items.
    [Restore drift credentials](./prod-apply.md#set-up-host-drift-credentials). Expect
-   `impz token whoami` to confirm each recovered impd login. Then rebuild the cluster.
+   `impz tokens whoami` to confirm each recovered impd login. Then rebuild the cluster.
 
 ## 5. Rebuild the cluster
 
@@ -282,19 +261,14 @@ covers.
    [Account for drift](./prod-apply.md#resolve-production-drift) before resuming applies. Record the
    recovery points, evidence and any data you could not recover.
 
-## Rehearse on a scratch VM
+## Rehearse a restore
 
-1. Get the owner's approval to create and delete the scratch VM. Block inbound and outbound network
-   access at the VM boundary before restoring the snapshot because the clone can take over the live
-   host's address or identity on its first boot. If Onidel cannot block network access before the
-   first boot, use an offline VM. Use a disk large enough for the snapshot and leave the live pool
-   detached. Disable Tailscale, cloudflared, k3s and imp-host from rescue before booting the
-   restored system. Expect to verify the generation and service states from the console while the VM
-   stays isolated.
-2. Use read-only source credentials and `restic --no-lock` for any repository access from a scratch
-   VM so you leave backup locks and production data intact. For an impd copy, compare its checksum
-   with the source and its newest migration with `COPY-INFO`. Expect both to match and SQLite
-   integrity to report `ok` in read-only mode.
-3. Record the recovery points and results before deleting the scratch VM because deletion discards
-   the restored data and rehearsal evidence. Delete the approved scratch VM even if the rehearsal
-   failed. Expect the VM to be gone in the provider console.
+1. Restore into a scratch folder, a scratch namespace or a throwaway imp that no live service reads.
+   Never rehearse on a machine that holds a copy of the host's Tailscale state, tunnel tokens or
+   secrets while it can reach a network, because it can take over the live host's identity.
+2. Use read-only source credentials and `restic --no-lock` for any repository access, so you leave
+   backup locks and production data intact. For an impd copy, compare its checksum with the source
+   and its newest migration with `COPY-INFO`. Expect both to match and SQLite integrity to report
+   `ok` in read-only mode.
+3. Record the recovery points and results before you delete the restored data, because deletion
+   discards the evidence. Delete it even if the rehearsal failed.

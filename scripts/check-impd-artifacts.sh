@@ -45,14 +45,14 @@ if [ "$bad_count" -gt "$listed" ]; then
   echo "and $((bad_count - listed)) more bad artifacts that impd does not list" >&2
 fi
 if jq -e '.artifacts.bad | any(.kind == "image")' <<< "$info" > /dev/null; then
-  echo "re-add each image from its reference with \`impz image add <ref> --name <name>\`" \
+  echo "re-add each image from its reference with \`impz images add <ref> --name <name>\`" \
     "(docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)" >&2
 fi
 if jq -e '.artifacts.bad | any(.kind == "template")' <<< "$info" > /dev/null; then
-  echo "remove each template with \`impz image rm <name>\` and make it again with \`impz template create <imp> <name>\`" >&2
+  echo "remove each template with \`impz images remove <name>\` and make it again with \`impz templates create <imp> <name>\`" >&2
 fi
 if jq -e '.artifacts.bad | any(.kind == "checkpoint")' <<< "$info" > /dev/null; then
-  echo "delete each checkpoint whose disk is gone with \`impz checkpoint rm <imp> <checkpoint>\`," \
-    "after \`impz checkpoint unpin <imp> <checkpoint>\` when it is pinned" >&2
+  echo "delete each checkpoint whose disk is gone with \`impz checkpoints remove <imp> <checkpoint>\`," \
+    "after \`impz checkpoints unpin <imp> <checkpoint>\` when it is pinned" >&2
 fi
 exit 1

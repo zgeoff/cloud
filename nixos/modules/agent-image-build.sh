@@ -28,8 +28,10 @@
 # script fails after the alias moved to the
 # image leaves no record and writes 0, because the alias is on the newest commit's image. A newer
 # commit has no record, so the metric follows the newest commit and the
-# AgentImageBuildFailed alert resolves on its own once a build passes. A run that exits before it
-# knows the outcome leaves the file as it was.
+# AgentImageBuildFailed alert resolves on its own once a build passes. A run that got no list of
+# images from impd writes 1, since no image can be built until impd answers, and the next run that
+# gets the list writes the outcome. Any other run that exits before it knows the outcome leaves the
+# file as it was.
 #
 # An image that impd holds pinned, which only a passed check does, but without the agent alias, as
 # when its build ran on an impd without image aliases, gets no build: the script runs
@@ -97,9 +99,10 @@ try=1
 last=
 # root's home in imp-host, where impz finds impd's token: Podman reads a default HOME through this
 # unit's mounts, which a mount namespace from before imp-host's container started leaves empty
-until images=$("$PODMAN" exec -e HOME=/root imp-host impz image ls --json 2> "$err"); do
+until images=$("$PODMAN" exec -e HOME=/root imp-host impz images list 2> "$err"); do
   if [ "$try" -ge "$tries" ]; then
     echo "agent-image-build: impd listed no images after $tries tries: $(cat "$err"); the next run tries again"
+    write_metric 1
     exit 0
   fi
   if [ "$(cat "$err")" != "$last" ]; then
@@ -149,7 +152,7 @@ if [ "$state" = unchecked ] && [ -f "$timed_out" ]; then
   date -u +%Y-%m-%dT%H:%M:%SZ > "$failed"
   rm -f "$timed_out"
   write_metric 1
-  echo "agent-image-build: impd holds $image from $sha unchecked after its build timed out; remove the image with impz image rm, then remove $failed to build it again" >&2
+  echo "agent-image-build: impd holds $image from $sha unchecked after its build timed out; remove the image with impz images remove, then remove $failed to build it again" >&2
   exit 1
 fi
 if [ "$state" = unchecked ]; then
@@ -212,7 +215,7 @@ if [ "$status" -ne 0 ]; then
   leave_if_imp_host_changed "$what failed with status $status"
   # A failure after the alias moved, such as the unpinning of old images, leaves the agent alias on
   # this image: no build is left to retry, so the run keeps no record and reports no failed build.
-  if after=$("$PODMAN" exec -e HOME=/root imp-host impz image ls --json 2> /dev/null) &&
+  if after=$("$PODMAN" exec -e HOME=/root imp-host impz images list 2> /dev/null) &&
     [ "$(jq -r --arg name "$image" '[.[] | select(.name == $name and ((.aliases // []) | index("agent")) != null)] | length' <<< "$after" 2> /dev/null)" = 1 ]; then
     write_metric 0
     echo "agent-image-build: $what failed with status $status after the agent alias moved to $image: $result" >&2

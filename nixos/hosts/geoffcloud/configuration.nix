@@ -1,9 +1,9 @@
-# geoffcloud: Onidel VM, Melbourne. 8 vCPU (EPYC 7513, nested KVM), 31 GiB RAM.
-# vda: root (disko.nix). vdb: imp's ZFS pool, imported, never formatted here.
+# geoffcloud's workloads, on whatever hardware runs them: onidel.nix holds the Onidel VM's part,
+# and ../geoffcloud-ovh/hardware.nix the OVH server's. imp's ZFS pool, tank, is imported, never
+# formatted here.
 {
   config,
   lib,
-  modulesPath,
   pkgs,
   ...
 }:
@@ -44,9 +44,9 @@ let
   atc = pkgs.callPackage ../../packages/atc.nix { };
 in
 {
-  imports = [ (modulesPath + "/profiles/qemu-guest.nix") ];
+  imports = [ ./base.nix ];
 
-  system.stateVersion = "26.05";
+  boot.supportedFilesystems = [ "zfs" ];
 
   # impd local health as a node-exporter textfile metric (#29): loopback only, not HTTPS
   services.impd-local-health = {
@@ -84,59 +84,9 @@ in
   # ZFS host ID: the one imp's pool was created under on Ubuntu (/etc/hostid),
   # so NixOS imports tank without -f
   networking.hostId = "5ca71846";
-  time.timeZone = "Australia/Melbourne";
 
-  boot = {
-    loader.systemd-boot.enable = true;
-    loader.efi.canTouchEfiVariables = true;
-    kernelModules = [ "kvm-amd" ];
-    supportedFilesystems = [ "zfs" ];
-    # root is ext4; never force-import a pool another host may own
-    zfs.forceImportRoot = false;
-    # virtio disks have no serial, so /dev/disk/by-id (the default) has no vdb link
-    zfs.devNodes = "/dev/disk/by-partuuid";
-  };
-
-  # Onidel gives a static address; no DHCP on this network
-  networking = {
-    useDHCP = false;
-    interfaces.eth0 = {
-      ipv4.addresses = [
-        {
-          address = topology.vm.publicIPv4;
-          prefixLength = topology.vm.publicIPv4PrefixLength;
-        }
-      ];
-      ipv6.addresses = [
-        {
-          address = topology.vm.publicIPv6;
-          prefixLength = topology.vm.publicIPv6PrefixLength;
-        }
-      ];
-    };
-    defaultGateway = {
-      address = "104.250.100.1";
-      interface = "eth0";
-    };
-    defaultGateway6 = {
-      address = "fe80::1";
-      interface = "eth0";
-    };
-    nameservers = [
-      "1.1.1.1"
-      "2606:4700:4700::1111"
-    ];
-  };
-  # the NIC is eth0 on Onidel; keep the kernel name rather than a predictable one
-  networking.usePredictableInterfaceNames = false;
-
-  # Firewall: NixOS's own table (inet nixos-fw). flushRuleset must stay off:
-  # imp's module adds inet imp-forward, and k3s and netavark, Podman's network backend, add their
-  # own.
-  networking.nftables = {
-    enable = true;
-    flushRuleset = false;
-  };
+  # Firewall: NixOS's own table (inet nixos-fw), in nftables (base.nix). imp's module adds inet
+  # imp-forward, and k3s and netavark, Podman's network backend, add their own.
   networking.firewall = {
     enable = true;
     # public: the registry's public host ports, Tailscale's direct-connection port alone.
@@ -250,32 +200,6 @@ in
       boxxy-imp-relay = relay "boxxy-imp-relay" "${topology.boxxy.impClusterIP}:${toString topology.boxxy.serverPort}";
     };
 
-  services.openssh = {
-    enable = true;
-    # tailnet only (the registry's ssh entry): the module's default opens 22 on every interface,
-    # the public one included. tailscale0 is trusted, so OpenSSH still answers on the tailnet, and
-    # Tailscale SSH stays the access path.
-    openFirewall = false;
-    settings = {
-      PasswordAuthentication = false;
-      KbdInteractiveAuthentication = false;
-      PermitRootLogin = "prohibit-password";
-    };
-  };
-  users.users.root.openssh.authorizedKeys.keyFiles = [ ../../keys/owner.pub ];
-
-  # Host's own tailnet node: tag:cloud. The auth key is placed at install time
-  # by nixos-anywhere --extra-files, minted by Pulumi as a TailnetKey (#5).
-  services.tailscale = {
-    enable = true;
-    authKeyFile = "/var/lib/tailscale/authkey";
-    extraUpFlags = [
-      "--advertise-tags=${topology.tailnet.tags.cloud}"
-      "--ssh"
-    ];
-    useRoutingFeatures = "client";
-  };
-
   # imp: impd and Firecracker in the imp-host container, outside k3s. The module
   # runs imp-host under rootful Podman and imports tank (vdb); the secrets are staged at install
   # (runbook) and live on tank/cloud (services.tank-cloud.binds).
@@ -294,7 +218,7 @@ in
     backupPasswordFile = "/var/lib/imp-host/secrets/backup-password";
     # pinned by digest: the module's default names only its release's tag, which a later push
     # could move
-    image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.7@sha256:733b77ab33487d7a9e69c8cf9e610936eacd309acec48e22a878bafe8bbfabcc";
+    image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.9@sha256:a29e3fd024ae9248977b1ca52beb267553fb030b5facdd6fa7b636db2f701bb3";
     # the module's default ("imp") is taken in the tailnet
     settings.IMP_TAILSCALE_HOSTNAME = topology.tailnet.nodes.imp.hostname;
     # the git mirror's git daemon port, which imps reach in imp-host's network
@@ -386,16 +310,13 @@ in
   # a page the kernel cannot make kills the guest
   boot.kernel.sysctl."vm.nr_hugepages" = 7168;
 
-  # the kernel's default read-ahead on the root disk and on k3s's zvol, in place of the 8 MiB the
-  # kernel derives for vda and the 64 MiB it derives for the zvol, at which Alloy's journal reads
-  # and Prometheus's TSDB reads thrash their memory cgroups. vdb keeps its own read-ahead
-  # because ZFS prefetches.
+  # the kernel's default read-ahead on k3s's zvol, in place of the 64 MiB the kernel derives for it,
+  # at which Alloy's journal reads and Prometheus's TSDB reads thrash their memory cgroups. The
+  # pool's disks keep their own read-ahead because ZFS prefetches. A host whose root disk needs the
+  # same, such as the Onidel VM, adds it in its hardware file.
   services.disk-read-ahead = {
     enable = true;
-    devices = [
-      "vda"
-      "zvol/tank/cloud/rancher"
-    ];
+    devices = [ "zvol/tank/cloud/rancher" ];
   };
 
   # the connector of impd's public MCP route (the registry's impd-mcp entry). The route's name is a
@@ -463,7 +384,7 @@ in
 
   # tank/cloud, the encrypted datasets on tank (modules/tank-cloud.nix, docs/runbooks/tank-cloud.md):
   # unlocked at boot from /var/lib/zfs-keys/tank.key. Each service here refuses to start while
-  # its datasets are not mounted, instead of starting on the empty mount points on vda. The
+  # its datasets are not mounted, instead of starting on the empty mount points on the root disk. The
   # secret files of imp-host and the atc daemon and impd's database copies keep their paths, but
   # live on tank/cloud: each path is a bind mount of a directory of a dataset. k3s's data
   # directory is the rancher zvol itself, and /etc/rancher, with the admin kubeconfig and the node
@@ -832,7 +753,7 @@ in
       };
     };
     # the imp-base release that images/agent/Dockerfile builds on; the imp release pin moves both
-    impRegistryImage = "ghcr.io/zgeoff/imp-base:9.0.0-rc.7@sha256:8f0f51b8f7fa02214d59c44d6da8b1de0f1d386058d67199f6745974b6c0139d";
+    impRegistryImage = "ghcr.io/zgeoff/imp-base:9.0.0-rc.9@sha256:b8b3aae6666e6df42b1bccc9d641c93974bf751018d4f239b91737cdbb4b3990";
     webhookSecretFile = "/var/lib/tank-cloud/host-secrets/preview/webhook-secret";
     githubAppClientIDFile = "/var/lib/tank-cloud/host-secrets/preview/github-app-client-id";
     githubAppKeyFile = "/var/lib/tank-cloud/host-secrets/preview/github-app-key";
@@ -882,6 +803,58 @@ in
         openrouter route.model route.providerPin route.prices
         // (if route ? limits then { inherit (route) limits; } else { })
       ) (builtins.fromJSON (builtins.readFile ./model-routes.json));
+      # a model on the owner's ChatGPT plan (docs/runbooks/model-gateway.md#add-the-chatgpt-plan-route):
+      # the gateway holds the plan login and sets its access token on each request, so neither nixie
+      # nor a sandbox holds a plan token. Each route has a login of its own, because the gateway
+      # refreshes each route's login alone, and two routes on one file could each spend the same
+      # refresh token. The prices and the largest output are OpenAI's API ones for the model, from
+      # https://developers.openai.com/api/docs/models/<model>, so the count and the stop cap the
+      # credits that use past the plan spends
+      chatgptPlan = id: model: prices: {
+        inherit model prices;
+        api = "openai-responses";
+        upstream = "https://chatgpt.com/backend-api/codex";
+        maxOutputTokens = 128000;
+        provider = "chatgpt-plan";
+        login = {
+          file = "/var/lib/model-gateway/chatgpt-login-${id}.json";
+          routeKeyFile = "/var/lib/tank-cloud/host-secrets/model-gateway/${id}-route-key";
+        };
+      };
+      # OpenAI has no 1-hour cache write, so cache_write_1h is the cache write price in both tables
+      # below. Past 272K input tokens, a whole request costs 2x the input and cache rates, and 1.5x
+      # the output rate. GPT-6.3 Astra's prices were read on 24 Dec 2026, and GPT-6 Luna's on 19 Nov
+      # 2026
+      astra63 = {
+        input = 8;
+        cache_write = 10;
+        cache_write_1h = 10;
+        cached_input = 0.4;
+        output = 40;
+        long_prompt = {
+          over_tokens = 272000;
+          input = 16;
+          cache_write = 20;
+          cache_write_1h = 20;
+          cached_input = 0.8;
+          output = 60;
+        };
+      };
+      luna6 = {
+        input = 0.1;
+        cache_write = 0.125;
+        cache_write_1h = 0.125;
+        cached_input = 0.01;
+        output = 0.5;
+        long_prompt = {
+          over_tokens = 272000;
+          input = 0.2;
+          cache_write = 0.25;
+          cache_write_1h = 0.25;
+          cached_input = 0.02;
+          output = 0.75;
+        };
+      };
       fable52 = {
         input = 8;
         cache_write = 10;
@@ -962,7 +935,7 @@ in
           day = 200;
           month = 3000;
         };
-        # the owner's ChatGPT plan, which the route gpt-6-luna spends
+        # the owner's ChatGPT plan, which the chatgptPlan routes below spend
         chatgpt-plan.limits = {
           day = 200;
           month = 3000;
@@ -989,39 +962,9 @@ in
         haiku-5-5 = anthropic "claude-haiku-5-5" haiku55;
         # no role uses it, but nixie's config still lists it, and with no prices there
         haiku-5-5-low = anthropic "claude-haiku-5-5" haiku55;
-        # the Codex tasks' plan route (docs/runbooks/model-gateway.md#add-the-chatgpt-plan-route):
-        # the gateway holds the owner's ChatGPT plan login and sets its access token on each request,
-        # so neither nixie nor a sandbox holds a plan token. The prices and the largest output are
-        # OpenAI's API ones for the model, from https://developers.openai.com/api/docs/models/gpt-6-luna
-        # (read 19 Nov 2026), so the count and the stop cap the credits that use past the plan spends;
-        # OpenAI has no 1-hour cache write, so cache_write_1h is the cache write price
-        gpt-6-luna = {
-          api = "openai-responses";
-          upstream = "https://chatgpt.com/backend-api/codex";
-          model = "gpt-6-luna";
-          maxOutputTokens = 128000;
-          provider = "chatgpt-plan";
-          prices = {
-            input = 0.1;
-            cache_write = 0.125;
-            cache_write_1h = 0.125;
-            cached_input = 0.01;
-            output = 0.5;
-            # past 272K input tokens, a whole request costs 2x the input and cache rates, 1.5x output
-            long_prompt = {
-              over_tokens = 272000;
-              input = 0.2;
-              cache_write = 0.25;
-              cache_write_1h = 0.25;
-              cached_input = 0.02;
-              output = 0.75;
-            };
-          };
-          login = {
-            file = "/var/lib/model-gateway/chatgpt-login-gpt-6-luna.json";
-            routeKeyFile = "/var/lib/tank-cloud/host-secrets/model-gateway/gpt-6-luna-route-key";
-          };
-        };
+        # the routes on the owner's ChatGPT plan, which chatgptPlan above explains
+        gpt-6-3-astra = chatgptPlan "gpt-6-3-astra" "gpt-6.3-astra" astra63;
+        gpt-6-luna = chatgptPlan "gpt-6-luna" "gpt-6-luna" luna6;
       };
     };
 
@@ -1071,17 +1014,4 @@ in
     kubectl
     zfs
   ];
-
-  nix.settings = {
-    experimental-features = [
-      "nix-command"
-      "flakes"
-    ];
-    trusted-users = [ "root" ];
-  };
-  nix.gc = {
-    automatic = true;
-    dates = "weekly";
-    options = "--delete-older-than 14d";
-  };
 }

@@ -73,6 +73,8 @@
   adjust a spending cap.
 - [Deploy nixie](./runbooks/nixie.md), change secrets, or back up and restore its state.
 - [Check logs, metrics and alerts](./runbooks/observe.md) or troubleshoot common failures.
+- [Install the OVH server](./runbooks/ovh-server.md) from rescue mode, or reinstall it and keep its
+  data pool.
 - [Set up and check 1Password Connect for imps](./runbooks/onepassword-connect.md) or rotate its
   credentials.
 - [Deploy Pepys](./runbooks/pepys.md), manage API access, trace session telemetry, or check and
@@ -81,6 +83,9 @@
   preview.
 - [Preview and apply changes to production](./runbooks/prod-apply.md), resolve drift, or rotate
   stack credentials and the GHCR pull token.
-- [Restore imps, recover a lost disk or rebuild the cluster](./runbooks/restore-geoff-cloud.md).
+- [Replace a drive](./runbooks/replace-a-drive.md) of the host, or change the system while one is
+  missing.
+- [Go back to the Onidel VM](./runbooks/onidel-vm.md) after a loss that nothing else covers.
+- [Restore imps, recover a lost pool or rebuild the cluster](./runbooks/restore-geoff-cloud.md).
 - [Create the encrypted cloud datasets](./runbooks/tank-cloud.md) or grow the cluster volume. If the
   key fails to load, restore it.

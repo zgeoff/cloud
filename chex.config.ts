@@ -39,6 +39,7 @@ export default defineChex({
       'nixos/modules/host-build-lag.sh': hostUnit,
       'nixos/modules/host-cgroup-cpu.sh': hostUnit,
       'nixos/modules/impd-local-health.sh': hostUnit,
+      'nixos/modules/nvme-health.sh': hostUnit,
       'nixos/modules/preview-image-token-facts.sh': hostUnit,
       'nixos/modules/preview-image.sh': hostUnit,
       'nixos/modules/switch-alert.sh': hostUnit,
@@ -55,6 +56,9 @@ export default defineChex({
       'scripts/host/read-impd-health.sh': overSSH,
       'scripts/host/read-system-manifest.sh': overSSH,
       'scripts/host/write-atc-gateway-token.sh': overSSH,
+      'nixos/hosts/geoffcloud-ovh/destroy-rpool.sh': overSSH,
+      'nixos/hosts/geoffcloud-ovh/create-tank.sh':
+        "an operator runs it on the OVH server, which keeps it in the system's store path",
 
       'scripts/alert-prod-apply.sh': hostSwitch,
       'scripts/check-hugetlb-pool.sh': hostSwitch,

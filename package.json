@@ -15,8 +15,8 @@
       "workers/*"
     ],
     "catalog": {
-      "@impz/client": "9.0.0-rc.7",
-      "@impz/testing": "9.0.0-rc.7",
+      "@impz/client": "9.0.0-rc.9",
+      "@impz/testing": "9.0.0-rc.9",
       "graphql": "17.1.0"
     }
   },
@@ -51,7 +51,7 @@
     "test:boxxy-image": "bun scripts/run-image-tests.ts boxxy",
     "check:boxxy-install": "cd deploy/boxxy && bun install --frozen-lockfile && bun run typecheck && bun test",
     "test:agent-image": "docker build -t cloud/agent-image images/agent && bun scripts/check-agent-image.ts --docker cloud/agent-image && AGENT_IMAGE=cloud/agent-image rig images scripts/e2e/build-install-ubuntu-packages.images.test.ts scripts/agent-image-gitleaks.images.test.ts",
-    "typecheck": "bun run sdk:build && tsrs --fast -p tsconfig.json --noEmit && tsrs --fast -p workers/health-check/tsconfig.json --noEmit",
+    "typecheck": "bun run sdk:build && tsrs --fast -p tsconfig.json --noEmit",
     "format": "oxfmt . && format-codemod --quiet .",
     "format:check": "oxfmt --check . && format-codemod --check --quiet .",
     "provider:build": "cd provider && go build -o bin/pulumi-resource-onidel ./cmd/pulumi-resource-onidel",
@@ -132,7 +132,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@faker-js/faker": "10.6.0",
-    "@heynixie/contract": "0.182.2",
+    "@heynixie/contract": "0.183.1",
     "@impz/client": "catalog:",
     "@impz/testing": "catalog:",
     "@mswjs/interceptors": "0.45.15",
@@ -144,11 +144,11 @@
     "@zgeoff/bun-test-extended": "0.2.5",
     "@zgeoff/chex": "0.10.19",
     "@zgeoff/cloud-topology": "workspace:*",
-    "@zgeoff/diet": "0.3.19",
+    "@zgeoff/diet": "0.3.21",
     "@zgeoff/format-codemod": "0.4.2",
-    "@zgeoff/oxlint-config": "0.16.21",
+    "@zgeoff/oxlint-config": "0.16.24",
     "@zgeoff/rig": "0.3.21",
-    "@zgeoff/std": "0.8.4",
+    "@zgeoff/std": "0.8.5",
     "@zgeoff/testing": "0.5.15",
     "graphql": "catalog:",
     "knip": "6.53.0",

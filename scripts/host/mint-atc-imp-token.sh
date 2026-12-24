@@ -8,8 +8,9 @@
 # It mints impd's token atc-cloud (scope manage, imps harness-*, may grant glm and the secrets of
 # the daemon's auth profiles in nixos/hosts/geoffcloud/configuration.nix) straight into
 # <dir>/imp-token, mode 0400, in one rename, so the token never leaves the host. A mint that
-# prints anything but one line, or fails, leaves no file behind. The CLI prints the token alone
-# without --json, which is the form the file holds.
+# prints anything but one line, or fails, leaves no file behind. With --human the CLI prints
+# the token alone on stdout, after a notice on stderr, which is the form the file holds; without
+# it, it prints JSON.
 set -euo pipefail
 
 mint_atc_imp_token() {
@@ -24,8 +25,8 @@ mint_atc_imp_token() {
   temp="$(mktemp "$dir/.imp-token.XXXXXX")"
   trap 'rm -f "$temp"' EXIT
   # podman exec without -i leaves stdin alone, which holds the rest of this script
-  "$@" token new atc-cloud --scope manage --imps 'harness-*' \
-    --grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt > "$temp"
+  "$@" tokens create atc-cloud --scope manage --imps 'harness-*' \
+    --grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt --human > "$temp"
   test "$(wc -l < "$temp")" -eq 1
   chmod 0400 "$temp"
   mv -T "$temp" "$dir/imp-token"

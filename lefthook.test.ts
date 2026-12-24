@@ -150,7 +150,7 @@ test('it leaves out each baseline job that one of its own pre-push jobs replaces
   const output = Bun.stripANSI(result.text());
 
   const excluded = [...output.matchAll(/^[ \t]*○ (?<job>chex-\S+)[ \t]+· name[ \t]*$/gmu)].map(
-    (match) => match.groups?.job,
+    (match) => match.groups?.['job'],
   );
 
   expect({ exitCode: result.exitCode, excluded }).toStrictEqual({
@@ -188,7 +188,7 @@ test('it runs no typecheck before a commit', async () => {
   await $`git add -A`.env(ctx.env).cwd(ctx.repo).quiet();
 
   const result = await $`${ctx.lefthook} run pre-commit 2>&1`
-    .env({ ...ctx.env, PATH: `${bin}:${process.env.PATH ?? ''}` })
+    .env({ ...ctx.env, PATH: `${bin}:${process.env['PATH'] ?? ''}` })
     .cwd(ctx.repo)
     .nothrow()
     .quiet();

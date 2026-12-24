@@ -1,14 +1,16 @@
 # Host storage
 
-The owner provisions the ZFS pool `tank` on the VM's data disk, which the NixOS installer leaves
-intact. At boot, NixOS tries to import the pool and attempts each unlock only after a successful
-import. NixOS mounts k3s storage on the host. imp-host, the container that runs impd and the
-microVMs, mounts its own storage. If encrypted storage stays locked, the owner can still reach the
-host over SSH. Systemd blocks startup for services that require the locked storage.
+The host's two NVMe drives each hold the same three partitions: an EFI partition, half of the
+mirrored system pool `rpool`, and half of the mirrored data pool `tank`. Either drive can fail
+without losing data or stopping the host. The owner provisions `tank` once, and a reinstall of the
+operating system leaves it intact. At boot, NixOS tries to import the pool and attempts each unlock
+only after a successful import. NixOS mounts k3s storage on the host. imp-host, the container that
+runs impd and the microVMs, mounts its own storage. If encrypted storage stays locked, the owner can
+still reach the host over SSH. Systemd blocks startup for services that require the locked storage.
 
 ```mermaid
 flowchart TD
-    Tank["Data disk · tank"] --> Cloud["Encryption root · tank/cloud"]
+    Tank["Third partition of each drive · tank"] --> Cloud["Encryption root · tank/cloud"]
     Tank --> Imp["Encryption root · tank/imp"]
     Tank --> Mirror["Public Git mirrors · tank/git-mirror"]
     Cloud --> Rancher["Cluster volume · tank/cloud/rancher"]
@@ -20,17 +22,18 @@ flowchart TD
 ```
 
 An encryption root has a key that ZFS loads separately from the pool import. NixOS can unlock both
-encryption roots at boot without the owner present because both use the same key file on the root
-disk. See [backup and recovery](backup-and-recovery.md) for what the owner can recover and which
+encryption roots at boot without the owner present because both use the same key file on `rpool`,
+which isn't encrypted. A drive that leaves the server therefore carries the data and its key
+together. See [backup and recovery](backup-and-recovery.md) for what the owner can recover and which
 keys to keep with the data.
 
 ## Dataset ownership
 
-Create the encrypted datasets and format the cluster volume before NixOS mounts them. Keep
-`/dev/vdb` out of the installer disk layout so reinstalling the operating system preserves `tank`.
-If the Git mirror dataset is missing, the Git mirror setup creates an unencrypted dataset for public
-repositories it can fetch again and sets a quota on the dataset. The setup refuses to mount an
-existing dataset that is encrypted or lacks `mountpoint=legacy`.
+Create the encrypted datasets and format the cluster volume before NixOS mounts them. Keep the third
+partition of each drive out of the installer disk layout so reinstalling the operating system
+preserves `tank`. If the Git mirror dataset is missing, the Git mirror setup creates an unencrypted
+dataset for public repositories it can fetch again and sets a quota on the dataset. The setup
+refuses to mount an existing dataset that is encrypted or lacks `mountpoint=legacy`.
 
 ## k3s storage
 
@@ -55,9 +58,10 @@ dataset if it is missing.
 
 The imp module requires `mountpoint=legacy`, which leaves mounting to the container. imp-host uses
 the host's `/dev/zfs` to ensure `tank/imp` is mounted at `/var/lib/imp`. If that mount fails, the
-container exits before impd can open its database in the underlying directory. impd gets its data
-from the unlocked `tank/imp`. Keep imp-host dependent on the bind mount from
-`tank/cloud/host-secrets` because the container reads its startup credentials there.
+container exits before impd can open its database in the underlying directory. The host's own
+`/var/lib/imp` is empty. impd gets its data from the unlocked `tank/imp`. Keep imp-host dependent on
+the bind mount from `tank/cloud/host-secrets` because the container reads its startup credentials
+there.
 
 ## Failed unlocks and mounts
 
@@ -65,14 +69,14 @@ NixOS imports `tank` without loading either key. If an unlock fails, the pool st
 missing key file can block both unlocks. NixOS marks the `tank/cloud` mounts `nofail` for boot, so
 the owner can still reach the host over SSH when the encrypted mounts fail. Services listed in
 `services.tank-cloud.requiredBy` still require their own mounts. Keep each `tank/cloud` bind mount
-dependent on its source mount so services cannot use the underlying root disk when the encrypted
+dependent on its source mount so services cannot use the underlying system pool when the encrypted
 filesystem is absent.
 
 Keep mount checks on commands that write outside those service dependencies. By default, the impd
 database copy command checks its destination mount point. So do the installers for the imp DNS
 token, atc gateway credential and drift-check credential. The copy command writes through a bind
 mount to `tank/cloud/imp-db-backups`, separate from the live database on `tank/imp`. Writing to an
-underlying directory would leave plaintext on the root disk, where a restored mount would hide it.
+underlying directory would leave plaintext on the system pool, where a restored mount would hide it.
 
 After you restore the key, start `tank-cloud.target` to bring up the cloud mounts without a reboot.
 Start any services still stopped. Preserve imp-host's separate dataset check and unlock.
