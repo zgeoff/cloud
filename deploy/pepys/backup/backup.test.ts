@@ -19,14 +19,14 @@ async function setupTest() {
     backup: join(import.meta.dir, 'backup.sh'),
     commands: ['sh'],
 
-    // fails only the copy of a bucket named broken
+    // fails only the sync of a bucket named broken
     rclone: createStubBin(stubDirectory, 'rclone', {
-      answers: [{ args: ['copy', 'garage:broken'], exitCode: 7 }, { args: [] }],
+      answers: [{ args: ['sync', 'garage:broken'], exitCode: 7 }, { args: [] }],
     }),
   };
 }
 
-test('it copies each named bucket to its own folder of the target by checksum', async () => {
+test('it syncs each named bucket to its own folder by checksum and keeps what goes under deleted/', async () => {
   const ctx = await setupTest();
 
   const result = await runBashScript({
@@ -38,8 +38,22 @@ test('it copies each named bucket to its own folder of the target by checksum', 
   expect(result).toStrictEqual({ exitCode: 0, stdout: 'copied facts\ncopied blobs\n', stderr: '' });
 
   expect(ctx.rclone.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['copy', 'garage:facts', 'r2:pepys-backup/facts', '--checksum'],
-    ['copy', 'garage:blobs', 'r2:pepys-backup/blobs', '--checksum'],
+    [
+      'sync',
+      'garage:facts',
+      'r2:pepys-backup/facts',
+      '--checksum',
+      '--backup-dir',
+      'r2:pepys-backup/deleted/facts',
+    ],
+    [
+      'sync',
+      'garage:blobs',
+      'r2:pepys-backup/blobs',
+      '--checksum',
+      '--backup-dir',
+      'r2:pepys-backup/deleted/blobs',
+    ],
   ]);
 });
 
@@ -55,7 +69,14 @@ test('it stops at the first bucket that fails and copies no later one', async ()
   expect(result).toStrictEqual({ exitCode: 7, stdout: '', stderr: '' });
 
   expect(ctx.rclone.readCalls().map((call) => call.argv)).toStrictEqual([
-    ['copy', 'garage:broken', 'r2:pepys-backup/broken', '--checksum'],
+    [
+      'sync',
+      'garage:broken',
+      'r2:pepys-backup/broken',
+      '--checksum',
+      '--backup-dir',
+      'r2:pepys-backup/deleted/broken',
+    ],
   ]);
 });
 
