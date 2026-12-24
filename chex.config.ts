@@ -39,6 +39,7 @@ export default defineChex({
       'nixos/modules/host-build-lag.sh': hostUnit,
       'nixos/modules/host-cgroup-cpu.sh': hostUnit,
       'nixos/modules/impd-local-health.sh': hostUnit,
+      'nixos/modules/nvme-health.sh': hostUnit,
       'nixos/modules/preview-image-token-facts.sh': hostUnit,
       'nixos/modules/preview-image.sh': hostUnit,
       'nixos/modules/switch-alert.sh': hostUnit,
