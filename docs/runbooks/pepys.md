@@ -185,17 +185,20 @@ builds, follow
 
 ## Import the Garage backup key
 
-1. Before the first backup or after Garage loses its metadata, make sure `pepys-garage-backup`
+1. If Garage lost the log, suspend `cronjob/pepys-backup` and
+   [restore the log](#restore-the-event-log) before you import the key. A backup of an empty bucket
+   moves the whole live copy in R2 to `deleted/`.
+2. Before the first backup or after Garage loses its metadata, make sure `pepys-garage-backup`
    exists in `cloud-deploy`. If the vault lacks the item on first setup, create one Garage-format
    key pair there. If the item differs from the key the deployed job uses, identify that key before
    importing.
-2. The host logs SSH command arguments. Send the secret to Garage over stdin with tracing off.
+3. The host logs SSH command arguments. Send the secret to Garage over stdin with tracing off.
    Import the key as `pepys-backup` using `/garage json-api ImportKey -` through `kubectl exec -i`
    in `pepys-garage-0`. Pass `accessKeyId`, `secretAccessKey` and `name` in the JSON body. Filter
    the response to the key name before it reaches the terminal. Expect Garage to confirm the import.
    If Garage reports `KeyAlreadyExists`, confirm the active key has the expected ID and name before
    continuing.
-3. Grant the key read access to each bucket in the backup configuration. Expect only `R` for that
+4. Grant the key read access to each bucket in the backup configuration. Expect only `R` for that
    key in each bucket's grants. On first setup or after a key change,
    [apply the backup configuration](./prod-apply.md) with the backup inputs available. Manual
    applies and the release workflow both read `cloud-deploy`. Expect the deployed CronJob to use the
@@ -203,9 +206,11 @@ builds, follow
 
 ## Check a backup
 
-1. A backup can replace objects at the destination. Check that Garage holds the intended log and
-   that no other backup job is running. Start a Job from `cronjob/pepys-backup` in the `pepys`
-   namespace. Expect Kubernetes to create the Job.
+1. A backup makes the live copy in R2 match Garage. What Garage no longer holds, or holds with other
+   contents, moves to `deleted/`, where R2 deletes it after 30 days. An empty bucket moves the whole
+   live copy there. Check that Garage holds the intended log and that no other backup job is
+   running. Start a Job from `cronjob/pepys-backup` in the `pepys` namespace. Expect Kubernetes to
+   create the Job.
 2. Check the job status and logs. Expect `Complete` and one `copied <bucket>` line per configured
    bucket. If Garage denies access, verify that the deployed job uses the imported key and that each
    bucket grants read access. Retry the job once the key and grants agree.
@@ -215,7 +220,9 @@ builds, follow
 1. Restoring an older log can lose later events, and the R2 copy can contain objects from different
    times. Get the owner's approval for the source, outage and data you will replace. Pick a known
    event to verify after replay. Include permanent deletion of any restored `facts.boxxy.work` and
-   `facts.boxxy.runner` streams in that approval. Leave the R2 copy intact.
+   `facts.boxxy.runner` streams in that approval. Leave the R2 copy intact. R2 deletes each object
+   under `deleted/` 30 days after it moved there. A backup that ran after Garage lost data moved
+   what Garage lost to `deleted/`.
 2. Pause deploys because a deploy can restart a writer during restore. If `cronjob/pepys-backup`
    exists, suspend it. Wait for any active backup to finish. Scale `deployment/pepys-ingest` to zero
    and wait for its pods to exit. Scale `statefulset/pepys-host` and `deployment/pepys-s2` to zero.
@@ -223,11 +230,28 @@ builds, follow
 3. Start with empty destination buckets because copying into a populated bucket can leave objects
    from two histories. From a workstation, forward `svc/pepys-garage` over SSH to localhost. Give
    the recovery client read access to R2 and read and write access to the target buckets. For each
-   R2 backup prefix, run `rclone copy` into its matching Garage bucket. Run
+   bucket, run `rclone copy` from `<r2_bucket>/<bucket>` into the Garage bucket of the same name.
+   Never copy from the root of the R2 bucket, which also holds `deleted/`. Run
    `rclone check --download` on the same paths and expect no differences. If this step is
    interrupted, keep the workloads stopped and retry from the same source. If unexpected objects
    remain, stop and get approval for a clean target before proceeding.
-4. Start s2-lite and keep the host, ingest and backups stopped. An older backup can restore deleted
+4. Add back what recent backups moved to `deleted/`. s2-lite removes old files while a backup
+   copies, so the live copy can name a file that the same backup moved away. For `<since>`, take a
+   time a day before the start of the last backup that ran while Garage still held the whole log,
+   such as `2026-01-01T04:00:00Z`. If s2-lite ran on an emptied bucket and a backup followed, leave
+   out the copy in step 3, because files of the new log can take the names of old ones. With `r2`
+   and `garage` as your two remotes:
+
+   ```sh
+   rclone copy r2:<r2_bucket>/deleted/<bucket> garage:<bucket> \
+     --ignore-existing --use-server-modtime --max-age <since>
+   ```
+
+   `--use-server-modtime` makes `--max-age` count from the time an object moved, and
+   `--ignore-existing` keeps every file of the live copy. s2-lite opens the newest manifest, so the
+   extra old files that this adds go unread.
+
+5. Start s2-lite and keep the host, ingest and backups stopped. An older backup can restore deleted
    streams. On the host, run
    `k3s kubectl -n pepys port-forward --address 127.0.0.1 svc/pepys-s2 18080:8080`.
 
@@ -256,11 +280,11 @@ builds, follow
    Repeat the tail checks. Proceed only when both retired names return `stream_not_found` and all
    three active tails match your record. Stop the port forward with Ctrl+C.
 
-5. Start the Pepys host with an empty derived store. If you reuse the old query store, you can get
+6. Start the Pepys host with an empty derived store. If you reuse the old query store, you can get
    old rows without replaying the restored log. Keep the old store until you verify recovery. Expect
    the consumers to finish replay and the known event to appear through a typed query. If replay or
    the query fails, keep ingest and backups paused while you check s2-lite and the host logs.
-6. After replay passes, restart ingest and trace a fresh turn. Expect its model request to appear.
+7. After replay passes, restart ingest and trace a fresh turn. Expect its model request to appear.
    If the OAuth volume was lost,
    [sign clients in again](#sign-the-owner-in-to-pepys-from-claude-code).
    [Import the backup key](#import-the-garage-backup-key) if Garage lost it.
