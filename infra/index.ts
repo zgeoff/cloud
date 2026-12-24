@@ -16,6 +16,7 @@ const edge = createEdge({ accountID, hostOnTailnet: inputs.hostOnTailnet });
 export const domain = edge.domain;
 export const zoneID = edge.zoneID;
 export const backupsBucket = edge.backupsBucket;
+export const pepysBackupBucket = edge.pepysBackupBucket;
 export const edgeFirewallID = edge.edgeFirewallID;
 export const geoffcloudIPv4 = edge.geoffcloudIPv4;
 export const alwaysHTTPSValue = edge.alwaysHTTPSValue;
