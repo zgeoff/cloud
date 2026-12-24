@@ -132,6 +132,11 @@ let
           EOF
           jq -S . actual.raw > actual
           diff -u expected actual
+          # the hooks run the bodies compared above, after the shebang and set -e lines that NixOS adds
+          tail -n +3 ${lib.head service.serviceConfig.ExecStartPre} > pre-start
+          diff -uB ${pkgs.writeText "pre-start" service.preStart} pre-start
+          tail -n +3 ${service.serviceConfig.ExecStopPost} > post-stop
+          diff -uB ${pkgs.writeText "post-stop" service.postStop} post-stop
         '';
     }
     {

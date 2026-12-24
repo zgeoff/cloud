@@ -82,9 +82,10 @@ these commands in a root shell on the host.
 
    Expect a folder per source under `/run/host-state-restore/run/restic-backups-host-state/state`.
 
-2. Stop the service that owns the database. Before you stop the model gateway, wait until nixie is
-   idle, then scale it to zero with `k3s kubectl -n nixie scale statefulset/nixie --replicas=0`, so
-   no model call runs against the restored spend totals.
+2. Stop the service that owns the database. Before you stop the model gateway, note how many
+   replicas nixie has, with `k3s kubectl -n nixie get statefulset/nixie`. Wait until nixie is idle,
+   then scale it to zero with `k3s kubectl -n nixie scale statefulset/nixie --replicas=0`, so no
+   model call runs against the restored spend totals.
 
    | Folder          | Live file                                                                  | Stop                                                                                   |
    | --------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -121,7 +122,9 @@ these commands in a root shell on the host.
    rm -f <live_file>-wal <live_file>-shm
    ```
 
-6. A restore brings back every access that was removed since the snapshot. Remove it again:
+6. A restore brings back every access that was removed since the snapshot, and the tailnet reaches
+   Grafana and Pepys as soon as they start. Remove that access right after the next step, before you
+   do anything else:
    - For `grafana`, after the next step, delete each service account token that was revoked since
      the snapshot.
    - For `pepys-auth`, close the public route before the next step, so no revoked client can call:
@@ -140,7 +143,8 @@ these commands in a root shell on the host.
    The model gateway's restored totals miss what was spent after the snapshot. With nixie still at
    zero, reconcile them as step 2 of [Clear the `lost` flag](./model-gateway.md#clear-the-lost-flag)
    says. Check the active limits, and get the owner's approval to reapply any override they need.
-   Then scale nixie back with `--replicas=1`.
+   Then scale nixie back to the replicas you noted. If it was at zero before the restore, leave it
+   there.
 
 8. Remove the restored copies with `rm -rf /run/host-state-restore`.
 
