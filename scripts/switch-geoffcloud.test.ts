@@ -64,6 +64,13 @@ async function setupTest() {
   createStubNixDocker(stubDirectory, { buildSaw });
   createStubNixosSsh(stubDirectory, { answers: {} });
 
+  // glibc's getent prints each address with its socket type and name, the address first
+  await writeFile(
+    join(stubDirectory, 'getent'),
+    '#!/bin/sh\nprintf "%-15s STREAM %s\\n" 100.64.0.10 "$2"\n',
+    { mode: 0o755 },
+  );
+
   // check-nixie-ready.sh counts its tries with seq, and starts at the last one here: its own suite
   // runs all 30, which takes a case past its limit on a busy machine
   await writeFile(join(stubDirectory, 'seq'), '#!/bin/sh\necho "$2"\n', { mode: 0o755 });
@@ -1927,6 +1934,7 @@ test('it switches the host that the environment names', async () => {
 
   const calls = buildMockSwitchCalls({
     host: 'root@other.test',
+    hostName: 'other.test',
     home: ctx.home,
     nixImage: ctx.nixImage,
   });
@@ -2403,6 +2411,39 @@ test('it never activates when the copy fails', async () => {
   ]);
 });
 
+test("it never copies when the resolver lacks the host's name", async () => {
+  const ctx = await setupTest();
+
+  const commit = await ctx.commit({
+    'nixos/hosts/geoffcloud/configuration.nix': 'image = "ghcr.io/zgeoff/imp-host:3.4.0";\n',
+  });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.calls.built}\n` },
+  });
+
+  // glibc's getent prints nothing and exits 2 for a name it can't find
+  await writeFile(join(ctx.stubDirectory, 'getent'), '#!/bin/sh\nexit 2\n', { mode: 0o755 });
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: [
+      `== build ${commit.slice(0, 7)}`,
+      `built ${ctx.calls.built}`,
+      '== copy to root@geoffcloud',
+      '',
+    ].join('\n'),
+    stderr: 'the resolver has no IPv4 address for geoffcloud; nothing reached the host\n',
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([ctx.calls.build]);
+});
+
 test('it fails, rolling nothing back, when the host is unreachable', async () => {
   const ctx = await setupTest();
 
@@ -2423,6 +2464,7 @@ test('it fails, rolling nothing back, when the host is unreachable', async () =>
 
   const calls = buildMockSwitchCalls({
     host: 'ssh://root@127.0.0.1:1',
+    hostName: '127.0.0.1',
     home: ctx.home,
     nixImage: ctx.nixImage,
   });

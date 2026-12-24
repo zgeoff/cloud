@@ -267,10 +267,19 @@ if [[ "$mode" == --build-only ]]; then
 fi
 
 echo "== copy to $host"
+# the runner's own resolver gives the address, because a container's DNS lookup can reach the cloud's
+# resolver, which knows no tailnet name
+host_name="${host#ssh://}"
+host_name="${host_name##*@}"
+host_name="${host_name%%:*}"
+if ! addresses="$(getent ahostsv4 "$host_name")"; then
+  echo "the resolver has no IPv4 address for $host_name; nothing reached the host" >&2
+  exit 1
+fi
 # the image's own ssh, which nix copy runs: nothing is fetched at run time, so the copy runs only
 # what the pinned image holds. The image holds OpenSSH (10.3p1 in the pinned Nix 2.35.2, checked
 # 2026-12-16 with `ssh -V` in the container).
-docker run --rm --network host -v geoffcloud-nix-store:/nix \
+docker run --rm --network host --add-host "$host_name:${addresses%% *}" -v geoffcloud-nix-store:/nix \
   -v ~/.ssh/known_hosts:/root/.ssh/known_hosts:ro -e NIX_SSHOPTS="-o BatchMode=yes" \
   "$NIX_IMAGE" nix --extra-experimental-features nix-command copy --to "ssh://$host" "$built"
 

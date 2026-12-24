@@ -2,10 +2,22 @@ import { expect, test } from 'bun:test';
 import { buildMockSwitchCalls } from './build-mock-switch-calls.ts';
 
 test('it builds the ssh and docker calls for the host, the home and the image it is given', () => {
-  const calls = buildMockSwitchCalls({ host: 'root@other.test', home: '/h', nixImage: 'nix:1' });
+  const calls = buildMockSwitchCalls({
+    host: 'root@other.test',
+    hostName: 'other.test',
+    home: '/h',
+    nixImage: 'nix:1',
+  });
 
-  expect([calls.build[11], calls.copy[8], calls.copy.at(-2), calls.access]).toStrictEqual([
+  expect([
+    calls.build[11],
+    calls.copy[6],
+    calls.copy[10],
+    calls.copy.at(-2),
+    calls.access,
+  ]).toStrictEqual([
     'nix:1',
+    'other.test:100.64.0.10',
     '/h/.ssh/known_hosts:/root/.ssh/known_hosts:ro',
     'ssh://root@other.test',
     ['ssh', '-o', 'BatchMode=yes', 'root@other.test', 'true'],

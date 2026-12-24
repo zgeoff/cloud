@@ -2,6 +2,9 @@ export interface MockSwitchCallsOptions {
   // The destination the switch reaches.
   readonly host: string;
 
+  // The destination's host name, which the copy gets an address for; unset: geoffcloud.
+  readonly hostName?: string;
+
   // The HOME whose known_hosts file the copy mounts.
   readonly home: string;
 
@@ -14,7 +17,8 @@ export interface MockSwitchCallsOptions {
 export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   const built = '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test';
   const ssh = (command: string) => ['ssh', '-o', 'BatchMode=yes', options.host, command];
-  const run = ['docker', 'run', '--rm', '--network', 'host', '-v', 'geoffcloud-nix-store:/nix'];
+  const run = ['docker', 'run', '--rm', '--network', 'host'];
+  const store = ['-v', 'geoffcloud-nix-store:/nix'];
   const nixie = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health');
 
   const images = ssh(
@@ -44,6 +48,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     built,
     build: [
       ...run,
+      ...store,
       '-v',
       'SNAPSHOT:/src:ro',
       '-w',
@@ -59,6 +64,9 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     ],
     copy: [
       ...run,
+      '--add-host',
+      `${options.hostName ?? 'geoffcloud'}:100.64.0.10`,
+      ...store,
       '-v',
       `${options.home}/.ssh/known_hosts:/root/.ssh/known_hosts:ro`,
       '-e',
