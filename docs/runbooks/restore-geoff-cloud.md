@@ -185,9 +185,10 @@ covers.
 ### Recover the data disk
 
 > [!CAUTION]
-> These steps are for the Onidel VM. Never run step 1's `zpool create` on the OVH server, whose data
-> partitions [Install the OVH server](./ovh-server.md#make-the-data-pool) makes. Steps 2 to 5
-> restore the data on either host.
+> Step 1 is for the Onidel VM. Never run its `zpool create` on the OVH server. With two blank drives
+> there, [install the server](./ovh-server.md) and
+> [make the data pool](./ovh-server.md#make-the-data-pool) in its place. Then run only step 1's
+> `zfs create`, and go on with step 2.
 
 1. You will erase the disk you name when you create `tank`. After owner approval, have Onidel attach
    an empty replacement. Confirm `/dev/vdb` is that disk and `/dev/vda` is the boot disk. If the key

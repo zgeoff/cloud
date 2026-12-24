@@ -82,8 +82,8 @@ You need:
 
 6. When you reinstall, destroy the old system pool. Skip this step on a first install. First check
    that you hold a copy of `/var/lib` and `/etc/ssh` off the server. If the old system no longer
-   started, import `rpool` read-only here and copy them now, because this step erases them. The
-   script destroys `rpool` alone.
+   started, import `rpool` read-only here, copy them and run `zpool export rpool`, because this step
+   erases them. The script destroys `rpool` alone.
 
    ```bash
    ssh -i /key root@51.161.199.147 bash -s < nixos/hosts/geoffcloud-ovh/destroy-rpool.sh
