@@ -90,8 +90,8 @@ loses them.
 1. On the server, run `podman exec imp-host impz secrets list`. Expect `claude-setup-token`,
    `github-imp-agents` and `linear-imp-agents`, which a session signs in with. A reinstall keeps
    them on `fast`. When `fast` is new, add each missing one first, because impd refuses a token that
-   names a secret it doesn't hold. Take the hosts and headers from
-   [the shared auth profiles](../../nixos/atc-agents.nix).
+   names a secret it doesn't hold. Take each one's kind and host from
+   [geoffcloud's secret specs](../../infra/impd/build-impd-secret-specs.ts).
 2. Make the daemon's bearer token and its impd token. The `atc-home` record outlives a reinstall in
    impd's database, so remove an old one first.
 
@@ -193,10 +193,11 @@ A reinstall formats `rpool` and keeps `fast` and `bulk`.
    console. Make two single-use, pre-approved, non-ephemeral auth keys for `tag:imp` there. Put one
    in `/mnt/var/lib/tailscale/authkey` and the other in
    `/mnt/var/lib/imp-host/secrets/tailscale-authkey`, each with mode `0600`.
-8. Run `umount -R /mnt && zpool export rpool`, then restart the server. Then
-   [give both devices their old tailnet addresses](./leak-response.md#keep-the-tailnet-addresses),
-   because the atc daemon binds to the one in `packages/topology/constants.json`. Each machine that
-   saved the old SSH host key refuses the new one until you check it and replace it.
+8. Run `umount -R /mnt && zpool export rpool`, then restart the server. On Tailscale's Machines
+   page, set the `geoffcloud-home` device's IPv4 address to the one in
+   `packages/topology/constants.json`, because the atc daemon binds to it. On each machine that
+   saved the old SSH host key, check the new key's fingerprint against the server's own, then run
+   `ssh-keygen -R geoffcloud-home`.
 9. When the drives hold no `fast` and no `bulk`, make both, then start imp-host, which can't start
    without `fast`. Check first that the hard drive is the one you mean, because `create-pools`
    erases it. The command refuses a drive with a partition table, a filesystem or data in its first
