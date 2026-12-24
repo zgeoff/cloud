@@ -69,9 +69,13 @@ these commands in a root shell on the host.
 1. Restore the snapshot into memory. `<snapshot>` is an ID from the list, or `latest`.
 
    ```bash
-   install -d -m 0700 /run/host-state-restore &&
+   mkdir -m 0700 /run/host-state-restore &&
      restic-host-state restore <snapshot> --target /run/host-state-restore
    ```
+
+   If `mkdir` says the folder exists, an earlier restore left its files there, and they would mix
+   with this snapshot's. Remove the folder with `rm -rf /run/host-state-restore`, and run the
+   command again.
 
    Expect a folder per source under `/run/host-state-restore/run/restic-backups-host-state/state`.
 
