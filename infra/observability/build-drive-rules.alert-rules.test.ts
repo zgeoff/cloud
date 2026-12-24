@@ -30,7 +30,7 @@ test.each([
           summary:
             'NVMe drive DRIVE-A on geoffcloud has used 81% of its rated life; plan its replacement.',
           description:
-            "Follow 'Replace a drive' in docs/runbooks/ovh-server.md. Swapping the drive needs the owner's approval.",
+            "Follow 'Swap the drive' in docs/runbooks/replace-a-drive.md. Swapping the drive needs the owner's approval.",
         },
       },
     ],
@@ -57,7 +57,7 @@ test.each([
           summary:
             'NVMe drive DRIVE-A on geoffcloud reports a critical warning or has lost over half of its spare blocks.',
           description:
-            "Read journalctl -u smartd on geoffcloud for the warning's kind. A temperature warning needs no new drive. For any other: Follow 'Replace a drive' in docs/runbooks/ovh-server.md. Swapping the drive needs the owner's approval.",
+            "Read journalctl -u smartd on geoffcloud for the warning's kind. A temperature warning needs no new drive. For any other: Follow 'Swap the drive' in docs/runbooks/replace-a-drive.md. Swapping the drive needs the owner's approval.",
         },
       },
     ],
@@ -77,7 +77,7 @@ test.each([
           summary:
             'NVMe drive DRIVE-A on geoffcloud reports a critical warning or has lost over half of its spare blocks.',
           description:
-            "Read journalctl -u smartd on geoffcloud for the warning's kind. A temperature warning needs no new drive. For any other: Follow 'Replace a drive' in docs/runbooks/ovh-server.md. Swapping the drive needs the owner's approval.",
+            "Read journalctl -u smartd on geoffcloud for the warning's kind. A temperature warning needs no new drive. For any other: Follow 'Swap the drive' in docs/runbooks/replace-a-drive.md. Swapping the drive needs the owner's approval.",
         },
       },
     ],
@@ -104,7 +104,24 @@ test.each([
           summary:
             'NVMe drive DRIVE-A on geoffcloud found data in the last day that it could not correct.',
           description:
-            "Run zpool status on geoffcloud, then zpool scrub on both pools, which repairs the data from the other drive. If the errors come back: Follow 'Replace a drive' in docs/runbooks/ovh-server.md. Swapping the drive needs the owner's approval.",
+            "Run zpool status on geoffcloud, then zpool scrub on both pools, which repairs the data from the other drive. If the errors come back: Follow 'Swap the drive' in docs/runbooks/replace-a-drive.md. Swapping the drive needs the owner's approval.",
+        },
+      },
+    ],
+  },
+  {
+    behaviour: 'reports the media errors that a new drive brings along',
+    series: [{ series: 'nvme_health_media_errors_total{serial="DRIVE-A"}', values: '4x40' }],
+    evalTime: '30m',
+    alert: 'NVMeDriveMediaErrors',
+    alerts: [
+      {
+        exp_labels: { severity: 'warning', serial: 'DRIVE-A' },
+        exp_annotations: {
+          summary:
+            'NVMe drive DRIVE-A on geoffcloud found data in the last day that it could not correct.',
+          description:
+            "Run zpool status on geoffcloud, then zpool scrub on both pools, which repairs the data from the other drive. If the errors come back: Follow 'Swap the drive' in docs/runbooks/replace-a-drive.md. Swapping the drive needs the owner's approval.",
         },
       },
     ],
@@ -125,9 +142,9 @@ test.each([
       {
         exp_labels: { severity: 'warning' },
         exp_annotations: {
-          summary: 'The NVMe drive health check has not read every drive for over 3 hours.',
+          summary: 'The NVMe drive health check has not read both drives for over 3 hours.',
           description:
-            'Read journalctl -u nvme-health on geoffcloud. It names a drive that it cannot read, which can have failed.',
+            'Read journalctl -u nvme-health on geoffcloud. It names a drive that it cannot read, or says that one is gone, which can have failed.',
         },
       },
     ],
@@ -141,9 +158,9 @@ test.each([
       {
         exp_labels: { severity: 'warning' },
         exp_annotations: {
-          summary: 'The NVMe drive health check has not read every drive for over 3 hours.',
+          summary: 'The NVMe drive health check has not read both drives for over 3 hours.',
           description:
-            'Read journalctl -u nvme-health on geoffcloud. It names a drive that it cannot read, which can have failed.',
+            'Read journalctl -u nvme-health on geoffcloud. It names a drive that it cannot read, or says that one is gone, which can have failed.',
         },
       },
     ],
@@ -172,7 +189,7 @@ test.each([
           summary:
             'ZFS pool tank on geoffcloud is degraded, so one more drive failure can lose its data.',
           description:
-            "Run zpool status on geoffcloud to find the drive. Follow 'Replace a drive' in docs/runbooks/ovh-server.md. Swapping the drive needs the owner's approval.",
+            "Run zpool status on geoffcloud to find the drive. If both pools are online there, check node-exporter. For a failed drive: Follow 'Swap the drive' in docs/runbooks/replace-a-drive.md. Swapping the drive needs the owner's approval.",
         },
       },
     ],
@@ -182,14 +199,15 @@ test.each([
     series: [
       { series: 'node_zfs_zpool_state{state="online",zpool="tank"}', values: '0x20 1x20' },
       { series: 'node_zfs_zpool_state{state="degraded",zpool="tank"}', values: '1x20 0x20' },
+      { series: 'node_zfs_zpool_state{state="online",zpool="rpool"}', values: '1x40' },
     ],
     evalTime: '30m',
     alert: 'ZFSPoolNotOnline',
     alerts: [],
   },
   {
-    behaviour: 'reports a pool state that node-exporter does not export',
-    series: [{ series: 'up{job="node-exporter"}', values: '1x40' }],
+    behaviour: 'reports a missing data pool',
+    series: [{ series: 'node_zfs_zpool_state{state="online",zpool="rpool"}', values: '1x40' }],
     evalTime: '10m',
     alert: 'ZFSPoolNotOnline',
     alerts: [
@@ -197,9 +215,26 @@ test.each([
         exp_labels: { severity: 'warning', zpool: 'tank' },
         exp_annotations: {
           summary:
-            'ZFS pool tank on geoffcloud is missing, so one more drive failure can lose its data.',
+            'ZFS pool tank on geoffcloud is missing from the metrics, so one more drive failure can lose its data.',
           description:
-            "Run zpool status on geoffcloud to find the drive. Follow 'Replace a drive' in docs/runbooks/ovh-server.md. Swapping the drive needs the owner's approval.",
+            "Run zpool status on geoffcloud to find the drive. If both pools are online there, check node-exporter. For a failed drive: Follow 'Swap the drive' in docs/runbooks/replace-a-drive.md. Swapping the drive needs the owner's approval.",
+        },
+      },
+    ],
+  },
+  {
+    behaviour: 'reports a missing system pool',
+    series: [{ series: 'node_zfs_zpool_state{state="online",zpool="tank"}', values: '1x40' }],
+    evalTime: '10m',
+    alert: 'ZFSPoolNotOnline',
+    alerts: [
+      {
+        exp_labels: { severity: 'warning', zpool: 'rpool' },
+        exp_annotations: {
+          summary:
+            'ZFS pool rpool on geoffcloud is missing from the metrics, so one more drive failure can lose its data.',
+          description:
+            "Run zpool status on geoffcloud to find the drive. If both pools are online there, check node-exporter. For a failed drive: Follow 'Swap the drive' in docs/runbooks/replace-a-drive.md. Swapping the drive needs the owner's approval.",
         },
       },
     ],

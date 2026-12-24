@@ -26,12 +26,11 @@ a tailnet identity, test another way to get back in.
    needed to decrypt them also leaked. Expect an inventory of repositories, their exposed contents
    and any recovery points you still trust. See
    [Backup and recovery](../architecture/data/backup-and-recovery.md).
-5. Until the owner cancels its plan, the
-   [Onidel VM](./restore-geoff-cloud.md#go-back-to-the-onidel-vm) and its snapshots still hold old
-   copies of the data, the key and the credentials. If someone accessed the Onidel account, check
-   which API keys, snapshots and VMs they could reach, and treat both of the VM's disks as exposed.
-   An old snapshot can still contain credentials you moved off the system disk. Expect the affected
-   snapshot IDs.
+5. Until the owner cancels its plan, the [Onidel VM](./onidel-vm.md) and its snapshots still hold
+   old copies of the data, the key and the credentials. If someone accessed the Onidel account,
+   check which API keys, snapshots and VMs they could reach, and treat both of the VM's disks as
+   exposed. An old snapshot can still contain credentials you moved off the system disk. Expect the
+   affected snapshot IDs.
 
 ## Contain the leak
 

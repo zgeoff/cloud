@@ -2,11 +2,11 @@
 
 Use this runbook to install the staging system on the OVH dedicated server from OVH rescue mode, or
 to reinstall it and keep the data pool `tank`. To swap one drive, go to
-[Replace a drive](#replace-a-drive), which needs no reinstall. The server is the live `geoff.cloud`
-host, so everything in the cloud is down from the moment you start rescue mode until the server runs
-the `geoffcloud` system again. The staging system runs SSH, Tailscale and ZFS with no workload, and
-never imports `tank` at boot. Each drive holds the system in the mirrored pool `rpool` and, in its
-third partition, half of `tank`.
+[Replace a drive](./replace-a-drive.md), which needs no reinstall. The server is the live
+`geoff.cloud` host, so everything in the cloud is down from the moment you start rescue mode until
+the server runs the `geoffcloud` system again. The staging system runs SSH, Tailscale and ZFS with
+no workload, and never imports `tank` at boot. See
+[Host storage](../architecture/data/host-storage.md) for what each drive holds.
 
 For a reinstall, first [save the host's own files](#save-the-hosts-own-files). Then do steps 1 to 12
 of [Install or reinstall](#install-or-reinstall), and [run geoffcloud again](#run-geoffcloud-again).
@@ -38,19 +38,18 @@ host runs again.
 
 ```bash
 umask 077 && mkdir <private_directory> && cd <private_directory>
-ssh root@geoffcloud 'systemctl stop atc-daemon preview model-gateway;
+ssh root@geoffcloud 'systemctl stop atc-daemon preview model-gateway &&
   tar -C /var/lib --numeric-owner -cf - nixos atc-daemon private/preview model-gateway host-build-lag alloy tailscale zfs-keys' > state.tar
 ssh root@geoffcloud 'cd /etc/ssh && tar -cf - ssh_host_*' > ssh-host-keys.tar
-tar -tf state.tar | grep -c . && tar -tf ssh-host-keys.tar
+tar -tf state.tar > state.list && tar -tf ssh-host-keys.tar > keys.list && echo readable
+grep -xE 'zfs-keys/tank.key|tailscale/tailscaled.state|(nixos|atc-daemon|private/preview|model-gateway|host-build-lag|alloy)/' state.list
+cat keys.list
 ```
 
-Expect `zfs-keys/tank.key` in `state.tar` and two host keys, each with its `.pub` file, in
-`ssh-host-keys.tar`.
+Expect no error from `tar`, then `readable`, 8 lines from `state.list`, and two host keys, each with
+its `.pub` file. **Don't go on while a line is missing**, because the reinstall erases the original.
 
 When the server no longer starts, step 6 below says how to read the old system from the installer.
-Without the files, take the ZFS key from the vault as [Stage the key](./tank-cloud.md#stage-the-key)
-says, and give the host a new tailnet identity as
-[Replace exposed tailnet identities](./leak-response.md#replace-exposed-tailnet-identities) says.
 
 ## Install or reinstall
 
@@ -196,49 +195,76 @@ alone.
 
 ## Run geoffcloud again
 
-After a reinstall that kept `tank`, put the saved files back and boot the `geoffcloud` system from
-the staging system. This procedure is untested as written. It follows the steps that moved
-geoff.cloud to this server, which delivered the ZFS key after the first boot. Never do this while
-another machine runs with the same Tailscale state, because the two would share one identity.
+After a reinstall, put the saved files back and boot the `geoffcloud` system from the staging
+system. This procedure is untested. Never do this while another machine runs with the same Tailscale
+state, because the two would share one identity.
 
-1. In the shell from step 2 of the install, build the system and copy it to the server.
+1. In the clone, check out the commit that the host last ran, because an older or newer k3s or impd
+   can fail to read the data on `tank`. When `tank` is new, stay on `main`.
+
+   ```bash
+   git fetch origin tag deployed/host --force && git switch --detach deployed/host
+   ```
+
+2. In the shell from the install, build the system and copy it to the server. The copy accepts only
+   the host key that you checked in step 12.
 
    ```bash
    full=$(nix build --no-link --print-out-paths 'path:/src?dir=nixos#nixosConfigurations.geoffcloud.config.system.build.toplevel')
-   NIX_SSHOPTS='-i /key' nix copy --substitute-on-destination --to ssh://root@51.161.199.147 "$full"
+   NIX_SSHOPTS='-i /key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/tmp/installed_hosts' \
+     nix copy --substitute-on-destination --to ssh://root@51.161.199.147 "$full"
    echo "$full"
+   cat /tmp/installed_hosts
    ```
 
-2. On your machine, define `server` as SSH to the staging system's public address with
-   `~/.ssh/zgeoff-agent`, and put the files back. `/var/lib/nixos` holds the user and group IDs, so
-   it has to be there before the first boot.
+3. On your machine, save the lines that the last command printed as `installed_hosts` in the private
+   folder. In that folder, define `server`, which reaches the staging system at its public address.
 
    ```bash
-   server() { ssh -o IdentitiesOnly=yes -i ~/.ssh/zgeoff-agent root@51.161.199.147 "$@"; }
-   server 'systemctl stop tailscaled; rm -rf /var/lib/tailscale; tar -C /var/lib --numeric-owner -xpf -' < state.tar
-   server 'mkdir -m 700 /root/host-keys && tar -C /root/host-keys -xpf -' < ssh-host-keys.tar
-   server 'stat -c "%a %s %n" /var/lib/zfs-keys/tank.key; zpool import'
+   server() { ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=installed_hosts -o IdentitiesOnly=yes -i ~/.ssh/zgeoff-agent root@51.161.199.147 "$@"; }
+   server zpool list -H -o name
    ```
 
-   Expect `400 64 /var/lib/zfs-keys/tank.key`, and `tank` in the list of pools to import. If `tank`
-   is already imported, run `zpool export tank` there, because the `geoffcloud` system can't import
-   a pool that staging holds.
+   Expect `rpool` alone. If `tank` is imported, run `zpool export tank` there, because the
+   `geoffcloud` system can't import a pool that staging holds.
 
-3. Make `geoffcloud` the system to boot, put the host keys in place and restart.
+4. Put the saved files back. `/var/lib/nixos` holds the user and group IDs, so it has to be there
+   before the first boot.
 
    ```bash
-   server "set -e; nix-env -p /nix/var/nix/profiles/system --set <system_store_path>
-     <system_store_path>/bin/switch-to-configuration boot
-     mv /root/host-keys/ssh_host_* /etc/ssh/; systemctl reboot"
+   server 'systemctl stop tailscaled && rm -rf /var/lib/tailscale && tar -C /var/lib --numeric-owner -xpf -' < state.tar
+   server 'mkdir -m 700 /root/host-keys && tar -C /root/host-keys -xpf - && mv /root/host-keys/ssh_host_* /etc/ssh/' < ssh-host-keys.tar
    ```
 
-   Expect `ssh root@geoffcloud` to answer within 5 minutes. The public address no longer accepts
-   SSH.
+   When you have no saved files, do these two things in place of those commands. The new system then
+   makes its own SSH host keys and user IDs, so check the owner of each file on `tank` that a
+   service can't read.
 
-4. Check the storage as [Switch and check](./tank-cloud.md#switch-and-check) says. Then run the four
-   checks of [Grow the huge page pool](./host-switches.md#grow-the-huge-page-pool), step 4, and
+   - Send the ZFS key as [Stage the key](./tank-cloud.md#stage-the-key) says, with `server` in place
+     of `bun run ops:host --`.
+   - Have the owner remove the old `geoffcloud` device in the Tailscale admin console and create a
+     single-use, pre-approved, non-ephemeral `tag:cloud` key. Run
+     `server 'systemctl stop tailscaled && rm -rf /var/lib/tailscale && install -d -m 700 /var/lib/tailscale && umask 077 && cat > /var/lib/tailscale/authkey'`,
+     paste the key, press Enter and press Ctrl-D.
+
+5. Check the key, make `geoffcloud` the system to boot, and restart.
+
+   ```bash
+   server 'stat -c "%a %s %n" /var/lib/zfs-keys/tank.key'
+   server "nix-env -p /nix/var/nix/profiles/system --set <system_store_path> &&
+     <system_store_path>/bin/switch-to-configuration boot && systemctl reboot"
+   ```
+
+   Expect `400 64 /var/lib/zfs-keys/tank.key`, then `ssh root@geoffcloud` to answer within 5
+   minutes. The public address no longer accepts SSH. After a new Tailscale key,
+   [restore the tailnet address](./leak-response.md#keep-the-tailnet-addresses) first.
+
+6. When `tank` is new, continue with
+   [Recover the data pool](./restore-geoff-cloud.md#recover-the-data-pool). Otherwise check the
+   storage as [Switch and check](./tank-cloud.md#switch-and-check) says. Then run the four checks of
+   [Grow the huge page pool](./host-switches.md#grow-the-huge-page-pool), step 4, and
    [the final checks](./restore-geoff-cloud.md#after-any-restore).
-5. Record the system that runs, with the commit you built, as step 5 of
+7. Record the system that runs, with the commit you built, as step 5 of
    [Recover a failed switch](./host-switches.md#recover-a-failed-switch) says. Until `deployed/host`
    names the same commit, each switch refuses.
 
@@ -263,89 +289,3 @@ After a reboot or a reinstall, the staging system leaves the pool alone. Import 
 
 Run `zpool export tank` before another system takes over the server. The staging system has its own
 ZFS host ID, so the system that runs the workloads cannot import a pool that staging still holds.
-
-## Replace a drive
-
-Both pools are mirrors, so the server runs on one drive while you replace the other. It is off while
-OVH swaps the drive. Only the commands in step 1 are tested on this server.
-
-1. On the host, find the drive.
-
-   ```bash
-   zpool status
-   lsblk -o NAME,SIZE,SERIAL,PARTLABEL,PARTUUID
-   ```
-
-   `zpool status` names each half of a pool by its partition's ID. Note the bad drive's serial
-   number, the IDs of its second and third partitions, and its letter, `a` or `b`, from its
-   partition labels. When the drive is gone from `lsblk`, take its serial from
-   `nixos/hosts/geoffcloud-ovh/disko.nix`, and its partition IDs from `zpool status`. **Stop if the
-   other drive isn't `ONLINE` in both pools**, because taking this one out can then lose `tank`.
-
-2. Check that the last backups succeeded. Then get the owner's approval for the swap and its outage.
-   The drive carries the data and the ZFS key together, so when it still answers, get approval to
-   erase it too. This destroys everything on the drive you name:
-
-   ```bash
-   zpool offline rpool <old_system_partition_id>
-   zpool offline tank <old_tank_partition_id>
-   umount <boot_path>
-   blkdiscard -f /dev/disk/by-id/nvme-WDC_CL_SN720_SDAQNTW-512G-2000_<old_serial>
-   ```
-
-   `<boot_path>` is `/boot` for drive `a` and `/boot-fallback` for drive `b`. When the drive doesn't
-   answer, treat it as [a copied drive](./leak-response.md#decide-what-leaked) once it leaves.
-
-3. Ask the owner to open a ticket with OVH for a drive swap, and to give the serial number of the
-   drive to take out and of the one to keep. Never accept a reinstall as part of the swap. Expect
-   the server to start from the drive that stayed.
-
-4. Find the new drive with the `lsblk` command above. Then partition it like the old one, which
-   erases it. Set `letter` to the old drive's letter.
-
-   ```bash
-   disk=/dev/disk/by-id/<new_drive_id>
-   letter=<a_or_b>
-   nix --extra-experimental-features 'nix-command flakes' shell nixpkgs#gptfdisk --command sgdisk \
-     --new=1:0:+1G --typecode=1:EF00 --change-name="1:disk-$letter-ESP" \
-     --new=2:0:+100G --typecode=2:BF00 --change-name="2:disk-$letter-system" \
-     --new=3:0:+370G --typecode=3:BF00 --change-name="3:tank-$letter" "$disk"
-   udevadm settle
-   mkfs.vfat "/dev/disk/by-partlabel/disk-$letter-ESP" && mount <boot_path>
-   ```
-
-   Expect three partitions on the new drive in `lsblk`, and the EFI partition mounted.
-
-5. Put the new halves into the pools.
-
-   ```bash
-   zpool replace rpool <old_system_partition_id> "/dev/disk/by-partlabel/disk-$letter-system"
-   zpool replace tank <old_tank_partition_id> "/dev/disk/by-partlabel/tank-$letter"
-   ```
-
-   Expect `zpool status` to end with both pools `ONLINE` and a resilver with 0 errors. Keep the
-   server running until then.
-
-6. In a pull request, change the drive's serial, and its model if it differs, in
-   `nixos/hosts/geoffcloud-ovh/disko.nix` and `nixos/checks/geoffcloud-ovh-eval.nix`. The switch
-   holds, because the file sets the disk layout, so
-   [switch by hand](./host-switches.md#switch-a-held-change). That installs the boot loader on the
-   new drive. Expect `grub/grub.cfg` under both `/boot` and `/boot-fallback`.
-
-## Change the system while a drive is missing
-
-The server boots with either drive missing, but a switch then fails, because NixOS installs the boot
-loader on both EFI partitions in turn and stops at the missing one. Replace the drive first when you
-can. When you can't wait, copy the new system to the server and run this there as root:
-
-```bash
-system=<system_store_path>
-nix-env -p /nix/var/nix/profiles/system --set "$system"
-. <(grep '^export INSTALL_BOOTLOADER=' "$system/bin/switch-to-configuration")
-sed '/^set -e$/d' "$INSTALL_BOOTLOADER" > /tmp/install-boot-loader
-bash /tmp/install-boot-loader "$system"
-"$system/bin/switch-to-configuration" test
-```
-
-Expect one failed install, for the missing partition, and one that ends with
-`Installation finished. No error reported.`

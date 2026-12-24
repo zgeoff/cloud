@@ -1,19 +1,19 @@
 # shellcheck shell=bash
 # Reads the health log of every NVMe drive with smartctl and writes it as node-exporter textfile
-# metrics atomically to $TEXTFILE_DIR/nvme_health.prom. When a drive can't be read, or there is no
-# drive, it fails and leaves the last file, so the old timestamp shows the gap. NVME_CLASS_DIR lists
-# the drives, and SMARTCTL names the smartctl it runs, so nixos/checks/nvme-health.nix can swap both.
+# metrics atomically to $TEXTFILE_DIR/nvme_health.prom. When a drive can't be read, or fewer than
+# $DRIVE_COUNT drives are there, it fails and leaves the last file, so the old timestamp shows the
+# gap. NVME_CLASS_DIR lists the drives, and SMARTCTL names the smartctl it runs, so
+# nixos/checks/nvme-health.nix can swap both.
 smartctl="${SMARTCTL:-smartctl}"
 class_dir="${NVME_CLASS_DIR:-/sys/class/nvme}"
 
 reports=$(mktemp)
 trap 'rm -f "$reports"' EXIT
 
+found=0
 for entry in "$class_dir"/nvme*; do
-  if [ ! -e "$entry" ]; then
-    echo "nvme-health: no NVMe drive in $class_dir" >&2
-    exit 1
-  fi
+  [ -e "$entry" ] || continue
+  found=$((found + 1))
   drive="/dev/$(basename "$entry")"
   status=0
   # smartctl's exit status is a bit mask: bits 0 to 2 mean that it could not read the drive, and the
@@ -25,6 +25,10 @@ for entry in "$class_dir"/nvme*; do
   fi
   printf '%s\n' "$report" >> "$reports"
 done
+if [ "$found" -lt "$DRIVE_COUNT" ]; then
+  echo "nvme-health: found $found of $DRIVE_COUNT NVMe drives" >&2
+  exit 1
+fi
 
 tmp=$(mktemp -p "$TEXTFILE_DIR" .nvme_health.XXXXXX)
 trap 'rm -f "$reports" "$tmp"' EXIT

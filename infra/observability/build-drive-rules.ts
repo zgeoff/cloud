@@ -1,7 +1,7 @@
 import type { AlertRuleGroup } from './build-alert-rules.ts';
 
 const replaceDriveStep =
-  "Follow 'Replace a drive' in docs/runbooks/ovh-server.md. Swapping the drive needs the owner's approval.";
+  "Follow 'Swap the drive' in docs/runbooks/replace-a-drive.md. Swapping the drive needs the owner's approval.";
 
 // The host's two NVMe drives mirror each other, so one can fail with no data lost and no rule here is
 // critical. An hourly host timer (nixos/modules/nvme-health.nix) writes the drives' health, and
@@ -36,8 +36,10 @@ export function buildDriveRules(): AlertRuleGroup {
         },
       },
       {
+        // The second half counts the errors that a new drive brings along, whose counter has no
+        // increase yet. Both halves clear within a day.
         alert: 'NVMeDriveMediaErrors',
-        expr: 'increase(nvme_health_media_errors_total[1d]) > 0',
+        expr: 'increase(nvme_health_media_errors_total[1d]) > 0 or (nvme_health_media_errors_total > 0 unless nvme_health_media_errors_total offset 1d)',
         for: '0m',
         labels: { severity: 'warning' },
         annotations: {
@@ -52,20 +54,20 @@ export function buildDriveRules(): AlertRuleGroup {
         for: '10m',
         labels: { severity: 'warning' },
         annotations: {
-          summary: 'The NVMe drive health check has not read every drive for over 3 hours.',
+          summary: 'The NVMe drive health check has not read both drives for over 3 hours.',
           description:
-            'Read journalctl -u nvme-health on geoffcloud. It names a drive that it cannot read, which can have failed.',
+            'Read journalctl -u nvme-health on geoffcloud. It names a drive that it cannot read, or says that one is gone, which can have failed.',
         },
       },
       {
         alert: 'ZFSPoolNotOnline',
-        expr: 'node_zfs_zpool_state{state!="online"} == 1 or absent(node_zfs_zpool_state{zpool="tank"})',
+        expr: 'node_zfs_zpool_state{state!="online"} == 1 or absent(node_zfs_zpool_state{zpool="tank"}) or absent(node_zfs_zpool_state{zpool="rpool"})',
         for: '5m',
         labels: { severity: 'warning' },
         annotations: {
           summary:
-            'ZFS pool {{ with $labels.zpool }}{{ . }}{{ else }}tank{{ end }} on geoffcloud is {{ with $labels.state }}{{ . }}{{ else }}missing{{ end }}, so one more drive failure can lose its data.',
-          description: `Run zpool status on geoffcloud to find the drive. ${replaceDriveStep}`,
+            'ZFS pool {{ $labels.zpool }} on geoffcloud is {{ with $labels.state }}{{ . }}{{ else }}missing from the metrics{{ end }}, so one more drive failure can lose its data.',
+          description: `Run zpool status on geoffcloud to find the drive. If both pools are online there, check node-exporter. For a failed drive: ${replaceDriveStep}`,
         },
       },
     ],

@@ -1,10 +1,9 @@
 # Backup and recovery
 
 The owner recovers geoff.cloud a store at a time. The ZFS pool `tank` holds k3s state, imp state and
-host secrets, and the pool `rpool` holds the system. Both are mirrored across the host's two drives,
-so losing one drive loses no data. Service backups cover selected data on `tank`, and some need keys
-or related data held elsewhere. You can take a consistent copy of one database during a live backup.
-When you replace live state, keep exclusive access to the destination.
+host secrets, and the pool `rpool` holds the system. Service backups cover selected data on `tank`,
+and some need keys or related data held elsewhere. You can take a consistent copy of one database
+during a live backup. When you replace live state, keep exclusive access to the destination.
 
 Restic stores encrypted snapshots in a repository. To read a repository in Cloudflare R2, keep its
 password and access to the bucket available even if the cluster is lost. Use the repository password

@@ -53,7 +53,7 @@ To test NixOS on a pushed branch before merging, run
    change, the way back is the boot menu, which lists the last 8 systems. Ask the owner to open the
    server's remote console (IPMI) in the OVH control panel, and check that it shows the login prompt
    before you switch. While a drive is missing,
-   [switch another way](./ovh-server.md#change-the-system-while-a-drive-is-missing).
+   [switch another way](./replace-a-drive.md#change-the-system-while-a-drive-is-missing).
 
 5. Activation can restart services. The switch gives no warning before it stops or restarts k3s, and
    nixie can stay down for minutes after a k3s restart. Stopping guests discards their running state

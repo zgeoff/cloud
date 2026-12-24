@@ -83,6 +83,9 @@
   preview.
 - [Preview and apply changes to production](./runbooks/prod-apply.md), resolve drift, or rotate
   stack credentials and the GHCR pull token.
+- [Replace a drive](./runbooks/replace-a-drive.md) of the host, or change the system while one is
+  missing.
+- [Go back to the Onidel VM](./runbooks/onidel-vm.md) after a loss that nothing else covers.
 - [Restore imps, recover a lost pool or rebuild the cluster](./runbooks/restore-geoff-cloud.md).
 - [Create the encrypted cloud datasets](./runbooks/tank-cloud.md) or grow the cluster volume. If the
   key fails to load, restore it.

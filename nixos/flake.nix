@@ -59,7 +59,12 @@
         ++ [
           ./hosts/geoffcloud-ovh/arc-limit.nix
           ./modules/nvme-health.nix
-          { services.nvme-health.enable = true; }
+          {
+            services.nvme-health = {
+              enable = true;
+              driveCount = 2;
+            };
+          }
         ];
     in
     {

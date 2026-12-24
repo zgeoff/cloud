@@ -9,7 +9,7 @@
 }:
 let
   cfg = config.services.nvme-health;
-  topology = import ../topology.nix;
+  inherit ((import ../topology.nix).nodeExporter) textfileDir;
 
   writer = pkgs.writeShellApplication {
     name = "nvme-health";
@@ -25,10 +25,9 @@ in
   options.services.nvme-health = {
     enable = lib.mkEnableOption "the NVMe drive health textfile metric";
 
-    textfileDir = lib.mkOption {
-      type = lib.types.str;
-      default = topology.nodeExporter.textfileDir;
-      description = "The directory node-exporter's textfile collector reads.";
+    driveCount = lib.mkOption {
+      type = lib.types.ints.positive;
+      description = "How many NVMe drives the host has. The check fails while it finds fewer.";
     };
 
     package = lib.mkOption {
@@ -42,9 +41,13 @@ in
   config = lib.mkIf cfg.enable {
     systemd.services.nvme-health = {
       description = "NVMe drive health textfile metric";
-      environment.TEXTFILE_DIR = cfg.textfileDir;
+      environment = {
+        TEXTFILE_DIR = textfileDir;
+        DRIVE_COUNT = toString cfg.driveCount;
+      };
       # root, with one capability for the drives' admin commands and one that writes into the textfile
-      # directory, which services.impd-local-health owns
+      # directory, which services.impd-local-health owns. That one passes every file mode, so the
+      # service sees nothing else of /var/lib, where the ZFS key is.
       serviceConfig = {
         Type = "oneshot";
         ExecStart = lib.getExe writer;
@@ -57,7 +60,8 @@ in
         ProtectHome = true;
         PrivateTmp = true;
         PrivateNetwork = true;
-        ReadWritePaths = [ cfg.textfileDir ];
+        TemporaryFileSystem = "/var/lib:ro";
+        BindPaths = [ textfileDir ];
       };
     };
 

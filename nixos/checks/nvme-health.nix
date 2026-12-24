@@ -15,7 +15,12 @@ let
 
   buildConfig =
     enable:
-    (buildModuleSystem ../modules/nvme-health.nix { services.nvme-health.enable = enable; }).config;
+    (buildModuleSystem ../modules/nvme-health.nix {
+      services.nvme-health = {
+        inherit enable;
+        driveCount = 2;
+      };
+    }).config;
   writer = "${(buildConfig true).services.nvme-health.package}/bin/nvme-health";
 
   # any call but the writer's own fails, so a changed argument shows
@@ -42,7 +47,7 @@ let
   runWriter = ''
     status=0
     env -i PATH="$PATH" HOME="$PWD/home" TMPDIR="$PWD/tmp" SMARTCTL=${stubSmartctl} \
-      NVME_CLASS_DIR="$PWD/class" TEXTFILE_DIR=out ${writer} > stdout 2> stderr || status=$?
+      NVME_CLASS_DIR="$PWD/class" TEXTFILE_DIR=out DRIVE_COUNT=2 ${writer} > stdout 2> stderr || status=$?
   '';
 
   cases = [
@@ -69,9 +74,11 @@ let
               ProtectHome = true;
               PrivateTmp = true;
               PrivateNetwork = true;
-              ReadWritePaths = [ "/var/lib/node-exporter/textfile" ];
+              TemporaryFileSystem = "/var/lib:ro";
+              BindPaths = [ "/var/lib/node-exporter/textfile" ];
             };
             textfileDir = "/var/lib/node-exporter/textfile";
+            driveCount = "2";
             timer = {
               wantedBy = [ "timers.target" ];
               timerConfig = {
@@ -85,6 +92,7 @@ let
           ${builtins.toJSON {
             service = service.serviceConfig;
             textfileDir = service.environment.TEXTFILE_DIR;
+            driveCount = service.environment.DRIVE_COUNT;
             timer = { inherit (timer) wantedBy timerConfig; };
           }}
           EOF
@@ -184,7 +192,7 @@ let
     {
       title = "it fails and leaves the last file when a report lacks a health field";
       script = ''
-        mkdir -p home tmp out reports class/nvme0
+        mkdir -p home tmp out reports class/nvme0 class/nvme1
         printf %s ${
           lib.escapeShellArg (
             buildReport "DRIVE-A" {
@@ -193,8 +201,8 @@ let
               percentage_used = 48;
             }
           )
-        } > reports/nvme0.json
-        echo 0 > reports/nvme0.status
+        } | tee reports/nvme0.json > reports/nvme1.json
+        echo 0 | tee reports/nvme0.status > reports/nvme1.status
         echo previous > out/nvme_health.prom
 
         ${runWriter}
@@ -206,15 +214,26 @@ let
       '';
     }
     {
-      title = "it fails and leaves the last file when the host has no NVMe drive";
+      title = "it fails and leaves the last file when one of the drives is gone, though the other answers";
       script = ''
-        mkdir -p home tmp out reports class
+        mkdir -p home tmp out reports class/nvme1
+        printf %s ${
+          lib.escapeShellArg (
+            buildReport "DRIVE-B" {
+              critical_warning = 0;
+              available_spare = 100;
+              percentage_used = 48;
+              media_errors = 0;
+            }
+          )
+        } > reports/nvme1.json
+        echo 0 > reports/nvme1.status
         echo previous > out/nvme_health.prom
 
         ${runWriter}
 
         assert_equal "$status" 1
-        assert_equal "$(cat stderr)" "nvme-health: no NVMe drive in $PWD/class"
+        assert_equal "$(cat stderr)" "nvme-health: found 1 of 2 NVMe drives"
         assert_equal "$(cat out/nvme_health.prom)" previous
       '';
     }

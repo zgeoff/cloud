@@ -33,8 +33,7 @@ posting a test alert, or revoking the Grafana MCP token. See
    the drive's serial number with `bun run ops:host -- 'lsblk -o NAME,SERIAL,PARTLABEL,PARTUUID'`,
    because `zpool status` names each half of a pool by its partition's ID. The services keep running
    on the other drive. For `NVMeHealthStale`, read `journalctl -u nvme-health` on the host: it names
-   a drive that it can't read. To swap a drive, follow
-   [Replace a drive](./ovh-server.md#replace-a-drive).
+   a drive that it can't read. To swap a drive, follow [Replace a drive](./replace-a-drive.md).
 
 ## Check the Cloudflare tunnel
 

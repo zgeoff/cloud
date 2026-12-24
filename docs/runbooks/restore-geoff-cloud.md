@@ -11,7 +11,7 @@ covers.
 | A guest or its disk                     | [Restore a guest](#1-restore-imps-from-restic)             |
 | The impd database or a schema upgrade   | [Roll back the database](#2-roll-impds-database-back)      |
 | A host configuration change             | [Roll back the host](#3-roll-the-host-back-one-generation) |
-| One of the host's two drives            | [Replace a drive](./ovh-server.md#replace-a-drive)         |
+| One of the host's two drives            | [Replace a drive](./replace-a-drive.md)                    |
 | The system pool, the data pool or both  | [Recover a lost pool](#4-recover-a-lost-pool)              |
 | The k3s datastore, with the pool intact | [Rebuild the cluster](#5-rebuild-the-cluster)              |
 
@@ -120,21 +120,15 @@ steps has been rehearsed on the server.
    UID and guest inventory. Expect a checkout that can read both stores before proceeding. If both
    pools are gone, confirm access to the backup repositories, passwords and Pulumi state first. You
    can use a replacement ZFS key for the new pool.
-2. Follow [Install the OVH server](./ovh-server.md) from
-   [Save the host's own files](./ovh-server.md#save-the-hosts-own-files) through
-   [Run geoffcloud again](./ovh-server.md#run-geoffcloud-again). It erases `rpool` and keeps `tank`.
-   Never use OVH's own reinstall, which erases both. If `tank` is lost too,
-   [make the data pool](./ovh-server.md#make-the-data-pool) from the staging system before you run
-   `geoffcloud` again.
-3. If you couldn't save the host's Tailscale state, remove only its `geoffcloud` device in the
-   Tailscale admin console, with the old host offline. You can drop a surviving identity if you
-   remove the wrong device. Mint a single-use, pre-approved, non-ephemeral `tag:cloud` key. Keep
-   `imp-geoffcloud` if `tank` survives. On the staging system, write the key to
-   `/var/lib/tailscale/authkey` with mode `0600`, over SSH's stdin. After the host joins,
-   [restore its tailnet address](./leak-response.md#keep-the-tailnet-addresses), and restart
-   services that failed to bind.
-4. If you couldn't save the ZFS key, [stage it from the vault](./tank-cloud.md#stage-the-key).
-   Expect a 64-character key file with mode `0400`.
+2. Follow [Install the OVH server](./ovh-server.md) for a reinstall, up to step 12 of its install.
+   It erases `rpool` and keeps `tank`. Never use OVH's own reinstall, which erases both.
+3. If `tank` is lost too, [make the data pool](./ovh-server.md#make-the-data-pool) from the staging
+   system, and export it.
+4. [Run geoffcloud again](./ovh-server.md#run-geoffcloud-again). It says what to do for each file
+   you couldn't save. Keep the `imp-geoffcloud` device in Tailscale if `tank` survives. Restart the
+   services that failed to bind to the tailnet address. If `tank` is new, skip step 5: continue with
+   [Recover the data pool](#recover-the-data-pool), then
+   [rebuild the cluster](#5-rebuild-the-cluster).
 5. Check that both encryption roots unlock and that `/var/lib/rancher` and the host secret
    directories are mounted from the pool. You can reach the host even if it uses the wrong store. If
    either encryption root fails to unlock,
@@ -267,48 +261,3 @@ steps has been rehearsed on the server.
    `ok` in read-only mode.
 3. Record the recovery points and results before you delete the restored data, because deletion
    discards the evidence. Delete it even if the rehearsal failed.
-
-## Go back to the Onidel VM
-
-The Onidel VM that ran geoff.cloud before the OVH server stays on as the way back until the owner
-cancels its plan. It is `geoffcloud-old` on the tailnet, and the flake builds its system as
-`geoffcloud-onidel`. It runs no service. Its `tank` is exported, and holds the data as it was at
-20:42 Melbourne time on 24 December 2026. Its ZFS key file and Tailscale state have names that end
-in `.moved`, so a reboot starts no service. A reboot does end `geoffcloud-old`, and then only
-Onidel's console reaches the VM.
-
-Go back only on the owner's word, and only for a loss that nothing on the server or in the backups
-covers, because you lose every write since that time. Two hosts must never run the services or hold
-the `geoffcloud` identity at once. These steps are untested.
-
-1. Disable the `Main` workflow with `gh workflow disable main.yml`. Never run
-   `bun run ops:switch-host` from `main` while `geoffcloud` answers as the VM, because that installs
-   the OVH server's boot setup on it.
-2. Stop the OVH server. When it still answers, take its key and identity away first. Expect
-   `tailscale ping 100.69.47.33` to get no reply afterwards. When it doesn't answer, have the owner
-   power it off in the OVH control panel.
-
-   ```bash
-   ssh root@geoffcloud 'systemctl stop imp-host k3s kubepods.slice; k3s-killall.sh > /dev/null 2>&1
-     systemctl stop atc-daemon preview model-gateway cloudflared-impz git-mirror-daemon git-mirror
-     mv /var/lib/zfs-keys/tank.key /var/lib/zfs-keys/tank.key.back
-     systemd-run --setenv=PATH="$PATH" --on-active=3 sh -c "systemctl stop tailscaled; mv /var/lib/tailscale /var/lib/tailscale.back; systemctl poweroff"'
-   ```
-
-3. Start the VM's services. nixie's sign-in to a ChatGPT plan changes at each refresh, so the owner
-   may have to sign in again.
-
-   ```bash
-   ssh root@geoffcloud-old 'set -e
-     mv /var/lib/zfs-keys/tank.key.moved /var/lib/zfs-keys/tank.key
-     mv /var/lib/tailscale.moved /var/lib/tailscale; systemctl start tailscaled
-     zpool import -N tank; systemctl restart tank-cloud-key imp-dataset-key
-     systemctl start tank-cloud.target imp-host k3s multi-user.target timers.target
-     k3s kubectl -n nixie scale statefulset nixie --replicas=1'
-   ```
-
-   Expect `tailscale ip -4` on the VM to print `100.69.47.33`, a Ready node and active services.
-
-4. In a pull request, make `geoffcloud` in `nixos/flake.nix` the Onidel hardware again, and `host`
-   in `packages/topology/constants.json` the VM's addresses. Move `deployed/host` to the commit that
-   the VM records, merge, and enable the workflow. Then run [the final checks](#after-any-restore).
