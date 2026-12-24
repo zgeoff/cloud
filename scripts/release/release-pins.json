@@ -49,33 +49,33 @@
     "version": "0.183.1"
   },
   "pepys-host": {
-    "version": "0.6.3",
-    "sum": "026522966a761e8e23ece523d0c5ed10ab262236b7a2a8d00f82508319b8b857"
+    "version": "0.6.4",
+    "sum": "89a61aafb07efdc240ae25fc3c5a49e22cb71254caa99b3cce43b8f816d3197f"
   },
   "boxxy-cli": {
-    "version": "0.14.9"
+    "version": "0.15.0"
   },
   "auto-mode": {
     "version": "4.0.10",
     "sum": "29e784bf09af392b5ddc9ac3f580b7519e511941559be3e421505b01d50d9450"
   },
   "noslop": {
-    "version": "0.5.0"
+    "version": "0.5.1"
   },
   "codex": {
     "version": "0.180.0",
     "sum": "2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2"
   },
   "files-image": {
-    "tag": "192b1264e23da94978ad5e8bc9584f1a19cae5d4",
-    "digest": "sha256:2c0a1e49caf3de38cb6796c81555692a5d45d00d734b8e00494d9d4dbd387008"
+    "tag": "490d0c855706776fc788d89831bca840c10a2dc6",
+    "digest": "sha256:79eaa78a56db0490d6b29e2d8cea14fc7e94e11c18ef04c57d8dd20b88d78f09"
   },
   "pepys-image": {
-    "tag": "0.6.3-366ded87b7de",
-    "digest": "sha256:0c240c5d93a654a24bb6f8f1db3cfa80a334e5619a57de3fbdb595158b5d0595"
+    "tag": "0.6.4-c170f7401a41",
+    "digest": "sha256:ac1456d5cc0c9950e49caa0819de20ca0d70d08e0ddc039b637ed08f56f364b4"
   },
   "boxxy-image": {
-    "tag": "192b1264e23da94978ad5e8bc9584f1a19cae5d4",
-    "digest": "sha256:134fdc7b506cc78db64fa482c169d9d1178ee08394adfcba168dc2ab2352c2f3"
+    "tag": "c170f7401a418063168a7efbe950592c546cd66d",
+    "digest": "sha256:b4346bdc9f8a33a4d7d2b6c4430902119ffb88749825fd249bfafbf598173cbe"
   }
 }

@@ -489,36 +489,15 @@ in
       # up the export of each session that selects it, and atc refuses an entry that sets one of
       # those variables beside it. atc appends atc.session.id to OTEL_RESOURCE_ATTRIBUTES in every
       # session it starts, so the entries set no resource attributes.
-      claudeAuth = {
-        mcpServers.linear = {
-          url = "https://mcp.linear.app/mcp";
-          profile = "linear";
-        };
-      };
-      # Every Claude entry turns the built-in Artifact tool off, which saves about 14k tokens of
-      # context per session. They go on the entry because the daemon host has no ~/.claude to
-      # copy, and atc's copy of one drops these keys. An entry's settings and env reach the
-      # session's generated --settings file whatever the host holds.
-      #
-      # The empty attribution keeps Claude Code's "Generated with" line, co-author trailer and
-      # session link out of each commit and pull request, which the default adds.
-      claudeSettings = {
-        enableArtifact = false;
-        # no one answers a question in an agent session, so the tool would only stall it
-        permissions.deny = [
-          "Artifact"
-          "AskUserQuestion"
-        ];
-        attribution = {
-          commit = "";
-          pr = "";
-          sessionUrl = false;
-        };
-      };
+      inherit (import ../../atc-agents.nix)
+        authProfiles
+        claudeAuth
+        claudeSettings
+        noArtifactEnv
+        ;
       # A session that boxxy didn't start loads every shared skill, at the newest commit. The boxxy
       # entries set none, because boxxy names its own skills at a pinned commit in each spawn.
       everySkill = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
-      noArtifactEnv.CLAUDE_CODE_DISABLE_ARTIFACT = "1";
       claudeEnv = noArtifactEnv // {
         CLOUD_FILES_URL = "https://${filesExposure.hostname}/api/files";
         CLOUD_FILES_TOKEN_REF = "op://imp/files-upload-token/credential";
@@ -570,16 +549,7 @@ in
       };
       defaultTarget = "geoffcloud";
       authProfiles = {
-        claude = {
-          secret = "claude-setup-token";
-          host = "api.anthropic.com";
-          header = "authorization";
-          scheme = "bearer";
-        };
-        github = {
-          secret = "github-imp-agents";
-          kind = "github";
-        };
+        inherit (authProfiles) claude github linear;
         # impd's gh-read GitHub App role, which reads every repo of the session repo's owner that
         # the app's installation covers: the boxxy-read agent selects it
         github-read = {
@@ -592,12 +562,6 @@ in
         github-build = {
           secret = "gh-build";
           kind = "github-app";
-        };
-        linear = {
-          secret = "linear-imp-agents";
-          host = "mcp.linear.app";
-          header = "authorization";
-          scheme = "bearer";
         };
         op-connect = {
           secret = "op-connect";

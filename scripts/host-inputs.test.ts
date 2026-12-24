@@ -78,10 +78,10 @@ test('it counts a change to the encryption salt line that the drift check embeds
   ]);
 });
 
-test('it leaves the files that only test the host out of the host inputs', () => {
+test('it leaves the checks and the home server out of the host inputs', () => {
   const ctx = setupTest();
 
-  expect(ctx.hostInputs.excludes).toStrictEqual(['nixos/checks']);
+  expect(ctx.hostInputs.excludes).toStrictEqual(['nixos/checks', 'nixos/hosts/geoffcloud-home']);
 });
 
 test('it lists only host inputs that the nixos-checks job reruns on', () => {

@@ -132,9 +132,9 @@ const transient =
   /acme: error: 5\d\d :: |GET \\?"https:\/\/api\.cloudflare\.com\/[^"\n]*\\?": 5\d\d |Could not automatically download and install resource plugin/u;
 
 // `op run` masks the secrets in two streams at once, and a race in it can kill the run however the
-// command was going. The crash needs both lines: the masking frame alone also shows in the stack of
-// any other crash.
-const opCrash = /^fatal error: concurrent map read and map write$/mu;
+// command was going, as any of Go's concurrent map errors, even after a partial line. The crash
+// needs both matches: the masking frame alone also shows in the stack of any other crash.
+const opCrash = /fatal error: concurrent map (?:writes|(?:read|iteration|clone) and map write)$/mu;
 const opMasking = /go\.1password\.io\/op\/op-cli\/command\/subprocess\/masking/u;
 
 function isTransient(log: string): boolean {

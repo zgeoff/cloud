@@ -573,7 +573,7 @@ test('it keeps serving and reports the failure when the kept put is refused', as
   });
 });
 
-test('it starts the public door and answers auth.listClients to the owner token', async () => {
+test('it starts the public door and answers auth.client.list to the owner token', async () => {
   const ctx = await setupTest();
 
   seedReadApp(ctx.github);
@@ -595,7 +595,7 @@ test('it starts the public door and answers auth.listClients to the owner token'
   });
 
   const unsigned = await fetch(`${started.doorURL}/mcp`, { method: 'POST', headers });
-  const answer = await callBoxxyRPC(started.url, 'owner-token-1111', 'auth/listClients', {});
+  const answer = await callBoxxyRPC(started.url, 'owner-token-1111', 'auth/client/list', {});
 
   expect({ metadata: metadata.status, unsigned: unsigned.status, answer }).toStrictEqual({
     metadata: 200,
@@ -679,7 +679,7 @@ test('it files an item as the owner through a tool call with a token from a pass
   });
 });
 
-test('it refuses auth.listClients to a token the door never issued', async () => {
+test('it refuses auth.client.list to a token the door never issued', async () => {
   const ctx = await setupTest();
 
   seedReadApp(ctx.github);
@@ -691,7 +691,7 @@ test('it refuses auth.listClients to a token the door never issued', async () =>
     }),
   );
 
-  const answer = await callBoxxyRPC(started.url, 'lead-agent-token-2222', 'auth/listClients', {});
+  const answer = await callBoxxyRPC(started.url, 'lead-agent-token-2222', 'auth/client/list', {});
 
   expect(answer).toStrictEqual({
     status: 400,
@@ -733,7 +733,7 @@ test('it starts with no door when neither door variable is set', async () => {
   seedReadApp(ctx.github);
 
   const started = await ctx.start(buildMockInstallEnv(ctx.dataFolder));
-  const answer = await callBoxxyRPC(started.url, 'owner-token-1111', 'auth/listClients', {});
+  const answer = await callBoxxyRPC(started.url, 'owner-token-1111', 'auth/client/list', {});
 
   expect({
     doorURL: started.doorURL,

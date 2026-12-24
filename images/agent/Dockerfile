@@ -286,7 +286,7 @@ RUN curl -fsSL ${CURL_RETRY} -o /tmp/auto-mode.tgz \
 # bump (scripts/release/) writes both and regenerates the lock:
 #   cd images/agent/noslop && bun install --lockfile-only --no-cache
 # bin/noslop runs the CLI on /opt/bun/default, whatever Bun a checkout pins.
-ARG NOSLOP_VERSION=0.5.0
+ARG NOSLOP_VERSION=0.5.1
 COPY noslop/package.json noslop/bun.lock noslop/bunfig.toml /opt/noslop/
 RUN jq -e --arg version "$NOSLOP_VERSION" '.dependencies["@noslop/cli"] == $version'       /opt/noslop/package.json > /dev/null  && cd /opt/noslop  && BUN_INSTALL_CACHE_DIR=/tmp/noslop-cache /opt/bun/default/bun install       --frozen-lockfile --production --ignore-scripts  && rm -rf /tmp/noslop-cache
 COPY bin/noslop /usr/local/bin/noslop
@@ -298,7 +298,7 @@ COPY bin/noslop /usr/local/bin/noslop
 # regenerates the lock:
 #   cd images/agent/boxxy && bun install --lockfile-only --no-cache
 # bin/boxxy runs the CLI on /opt/bun/default, whatever Bun a checkout pins.
-ARG BOXXY_CLI_VERSION=0.14.9
+ARG BOXXY_CLI_VERSION=0.15.0
 COPY boxxy/package.json boxxy/bun.lock boxxy/bunfig.toml /opt/boxxy/
 RUN jq -e --arg version "$BOXXY_CLI_VERSION" '.dependencies["@boxxy/cli"] == $version'       /opt/boxxy/package.json > /dev/null  && cd /opt/boxxy  && BUN_INSTALL_CACHE_DIR=/tmp/boxxy-cache /opt/bun/default/bun install       --frozen-lockfile --production --ignore-scripts  && rm -rf /tmp/boxxy-cache
 COPY bin/boxxy /usr/local/bin/boxxy

@@ -1,0 +1,179 @@
+# Evaluates geoffcloud-home, the server at the owner's home, and checks its name, who can reach it,
+# that imps can't reach the home network, how it splits memory, its drives, and that its impd shares
+# no name, domain or backup with geoffcloud's. It builds nothing of the host.
+# Run: bun run test:nixos geoffcloud-home-eval
+{
+  pkgs,
+  geoffcloudHome,
+  geoffcloud,
+}:
+let
+  inherit (pkgs) lib;
+  config = geoffcloudHome.config;
+  imp = config.services.imp;
+
+  failures = lib.runTests {
+    testHasItsOwnNameAndHostID = {
+      expr = { inherit (config.networking) hostName hostId; };
+      expected = {
+        hostName = "geoffcloud-home";
+        hostId = "c7d4190e";
+      };
+    };
+    testOpensOnlySSHAndTailscaleToTheHomeNetwork = {
+      expr = {
+        inherit (config.networking.firewall)
+          enable
+          allowedTCPPorts
+          allowedUDPPorts
+          trustedInterfaces
+          ;
+        lan = {
+          inherit (config.networking.firewall.interfaces.lan0) allowedTCPPorts allowedUDPPorts;
+        };
+        inherit (config.networking.nftables) flushRuleset;
+      };
+      expected = {
+        enable = true;
+        allowedTCPPorts = [ ];
+        allowedUDPPorts = [ ];
+        trustedInterfaces = [
+          "tailscale0"
+          "lo"
+        ];
+        lan = {
+          allowedTCPPorts = [ 22 ];
+          allowedUDPPorts = [ 41641 ];
+        };
+        flushRuleset = false;
+      };
+    };
+    testTakesNoRootLoginFromTheHostSwitchJob = {
+      expr = config.services.tailscale.extraUpFlags;
+      expected = [ "--advertise-tags=tag:imp" ];
+    };
+    testAllowsSSHByKeyOnly = {
+      expr = {
+        inherit (config.services.openssh.settings)
+          PasswordAuthentication
+          KbdInteractiveAuthentication
+          PermitRootLogin
+          ;
+        keys = map baseNameOf config.users.users.root.openssh.authorizedKeys.keyFiles;
+      };
+      expected = {
+        PasswordAuthentication = false;
+        KbdInteractiveAuthentication = false;
+        PermitRootLogin = "prohibit-password";
+        keys = [
+          "zgeoff-agent.pub"
+          "owner.pub"
+        ];
+      };
+    };
+    testKeepsImpsOffTheHomeNetwork = {
+      expr = config.networking.nftables.tables.home-network.content;
+      expected = ''
+        chain forward {
+          type filter hook forward priority filter - 10; policy accept;
+          iifname "podman*" oifname "lan0" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } drop
+        }
+      '';
+    };
+    testSplitsMemoryBetweenImpsAndTheZFSCache = {
+      expr = {
+        hugePages = config.boot.kernel.sysctl."vm.nr_hugepages";
+        inherit (imp) ramBudgetMiB;
+        inherit (imp.zfs) arcMaxMiB;
+        arcAtBoot = builtins.filter (lib.hasPrefix "zfs.zfs_arc_max=") config.boot.kernelParams;
+      };
+      expected = {
+        hugePages = 12288;
+        ramBudgetMiB = 28672;
+        arcMaxMiB = 8192;
+        arcAtBoot = [ "zfs.zfs_arc_max=8589934592" ];
+      };
+    };
+    testRunsAnImpdOfItsOwn = {
+      expr = {
+        inherit (imp.settings) IMP_TAILSCALE_HOSTNAME IMP_IDENTITY_ISSUER;
+        sharesTheImage = imp.image == geoffcloud.config.services.imp.image;
+        sharesAName =
+          imp.settings.IMP_TAILSCALE_HOSTNAME
+          == geoffcloud.config.services.imp.settings.IMP_TAILSCALE_HOSTNAME;
+        hasADomain = imp.settings ? IMP_DOMAIN;
+        backup = {
+          inherit (imp) backupPasswordFile environmentFile;
+          repository = imp.settings.IMP_BACKUP_REPOSITORY or null;
+        };
+      };
+      expected = {
+        IMP_TAILSCALE_HOSTNAME = "imp-geoffcloud-home";
+        IMP_IDENTITY_ISSUER = "geoffcloud-home";
+        sharesTheImage = true;
+        sharesAName = false;
+        hasADomain = false;
+        backup = {
+          backupPasswordFile = null;
+          environmentFile = null;
+          repository = null;
+        };
+      };
+    };
+    testRunsAnAtcDaemonOfItsOwnOnTheTailnetAlone = {
+      expr = {
+        inherit (config.services.atc-daemon) listen defaultTarget;
+        targets = lib.mapAttrs (_: target: target.url) config.services.atc-daemon.targets;
+        sharesTheRelease =
+          config.services.atc-daemon.package == geoffcloud.config.services.atc-daemon.package;
+        # an agent that runs on the host itself would hold the host's reach
+        principals = lib.mapAttrs (_: principal: principal.targets) config.services.atc-daemon.principals;
+      };
+      expected = {
+        listen = "100.77.108.100:8415";
+        defaultTarget = "geoffcloud-home";
+        targets.geoffcloud-home = "http://127.0.0.1:7070";
+        sharesTheRelease = true;
+        principals."0hpE6styFKfCcbWrvigzCp9HbZU5nVgY" = [ "geoffcloud-home" ];
+      };
+    };
+    testRunsNoClusterAndNoPublicTunnel = {
+      expr = {
+        k3s = config.services.k3s.enable;
+        tunnels = builtins.filter (lib.hasPrefix "cloudflared") (
+          builtins.attrNames config.systemd.services
+        );
+      };
+      expected = {
+        k3s = false;
+        tunnels = [ ];
+      };
+    };
+    testMountsTheSystemFromTheMirrorAndImportsBothDataPools = {
+      expr = {
+        inherit (config.boot.zfs) extraPools;
+        impPool = imp.zfs.pool;
+        systemMirror = config.disko.devices.zpool.rpool.mode;
+        fileSystems = lib.mapAttrs (_: fileSystem: fileSystem.device) config.fileSystems;
+      };
+      expected = {
+        extraPools = [
+          "fast"
+          "bulk"
+        ];
+        impPool = "fast";
+        systemMirror = "mirror";
+        fileSystems = {
+          "/" = "rpool/root";
+          "/nix" = "rpool/nix";
+          "/boot" = "/dev/disk/by-partlabel/disk-a-ESP";
+          "/boot-fallback" = "/dev/disk/by-partlabel/disk-b-ESP";
+        };
+      };
+    };
+  };
+in
+assert lib.assertMsg (failures == [ ]) "geoffcloud-home-eval: ${builtins.toJSON failures}";
+pkgs.writeText "geoffcloud-home-eval" (
+  builtins.unsafeDiscardStringContext config.system.build.toplevel.drvPath
+)

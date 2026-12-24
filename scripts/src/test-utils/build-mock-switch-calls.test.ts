@@ -4,11 +4,69 @@ import { buildMockSwitchCalls } from './build-mock-switch-calls.ts';
 test('it builds the ssh and docker calls for the host, the home and the image it is given', () => {
   const calls = buildMockSwitchCalls({ host: 'root@other.test', home: '/h', nixImage: 'nix:1' });
 
-  expect([calls.build[11], calls.copy[8], calls.copy.at(-2), calls.access]).toStrictEqual([
+  expect([calls.build[11], calls.resolve, calls.copy, calls.access]).toStrictEqual([
     'nix:1',
-    '/h/.ssh/known_hosts:/root/.ssh/known_hosts:ro',
-    'ssh://root@other.test',
+    ['getent', 'ahostsv4', 'other.test'],
+    [
+      'docker',
+      'run',
+      '--rm',
+      '--network',
+      'host',
+      '--add-host',
+      'other.test:100.64.0.2',
+      '-v',
+      'geoffcloud-nix-store:/nix',
+      '-v',
+      '/h/.ssh/known_hosts:/etc/ssh/ssh_known_hosts:ro',
+      '-e',
+      'NIX_SSHOPTS=-o BatchMode=yes',
+      'nix:1',
+      'nix',
+      '--extra-experimental-features',
+      'nix-command',
+      'copy',
+      '--to',
+      'ssh://root@other.test',
+      calls.built,
+    ],
     ['ssh', '-o', 'BatchMode=yes', 'root@other.test', 'true'],
+  ]);
+});
+
+test('it builds the lookup and the copy for an ssh url with one scheme', () => {
+  const calls = buildMockSwitchCalls({
+    host: 'ssh://root@127.0.0.1:1',
+    home: '/h',
+    nixImage: 'nix:1',
+    hostAddress: '127.0.0.1',
+  });
+
+  expect([calls.resolve, calls.copy]).toStrictEqual([
+    ['getent', 'ahostsv4', '127.0.0.1'],
+    [
+      'docker',
+      'run',
+      '--rm',
+      '--network',
+      'host',
+      '--add-host',
+      '127.0.0.1:127.0.0.1',
+      '-v',
+      'geoffcloud-nix-store:/nix',
+      '-v',
+      '/h/.ssh/known_hosts:/etc/ssh/ssh_known_hosts:ro',
+      '-e',
+      'NIX_SSHOPTS=-o BatchMode=yes',
+      'nix:1',
+      'nix',
+      '--extra-experimental-features',
+      'nix-command',
+      'copy',
+      '--to',
+      'ssh://root@127.0.0.1:1',
+      calls.built,
+    ],
   ]);
 });
 
