@@ -74,12 +74,13 @@ async function setupTest() {
   const calls = buildMockSwitchCalls({ host: 'root@geoffcloud', home, nixImage });
   const address = calls.hostAddress.padEnd(15);
 
-  // the runner's resolver, which knows the hosts the tests switch; glibc 2.39's getent prints each
-  // ahostsv4 result as printf("%-15s %-6s %s"), the name on the first line only
+  // the runner's resolver, which knows the hosts the tests switch; glibc 2.39's getent
+  // (nss/getent.c, ahosts_keys_int) prints a row per socket type as printf("%-15s %-6s %s"), the
+  // name on the first row only, as `getent ahostsv4 127.0.0.1` printed on 2026-12-24
   createStubBin(stubDirectory, 'getent', {
     answers: ['geoffcloud', 'other.test'].map((name) => ({
       args: ['ahostsv4', name],
-      stdout: `${address} STREAM ${name}\n${address} DGRAM  \n`,
+      stdout: `${address} STREAM ${name}\n${address} DGRAM  \n${address} RAW    \n`,
     })),
   });
 
@@ -181,7 +182,7 @@ test('it activates the store path its build printed', async () => {
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit),
@@ -272,7 +273,7 @@ test('it moves deployed host from an earlier commit to the switched one', async 
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
@@ -331,7 +332,7 @@ test("it copies impd's database before it changes the host when the commits move
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.copyDatabase(commit),
@@ -384,7 +385,7 @@ test("it stops with nothing switched, saying how to go on, when impd's database 
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.copyDatabase(commit),
@@ -433,7 +434,7 @@ test('it stops with nothing switched when the copy names no folder that a rollba
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.copyDatabase(commit),
@@ -481,7 +482,7 @@ test('it switches with no database copy when IMP_SKIP_DB_COPY is 1', async () =>
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
@@ -532,7 +533,7 @@ test("it copies impd's database when it cannot read an imp pin", async () => {
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.copyDatabase(commit),
@@ -614,7 +615,7 @@ test('it fails naming the command that moves deployed host when origin refuses t
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
@@ -762,7 +763,7 @@ test("it hands the host's lock the commit deployed host named before the build",
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
@@ -837,7 +838,7 @@ test("it fails with the host's refusal and how to get past it when the host reco
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
@@ -926,7 +927,7 @@ test('it leaves a tag that a newer switch moved during the activation, and fails
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
@@ -997,7 +998,7 @@ test('it prints the failed units the host reports after the switch', async () =>
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit),
@@ -1065,7 +1066,7 @@ test('it builds the checked commit when the checkout is edited during the build'
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit),
@@ -1142,7 +1143,7 @@ test('it never builds an untracked file', async () => {
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit),
@@ -1225,7 +1226,7 @@ test('it builds the checked commit when a commit lands after the check', async (
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ['git-moved-head'],
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(checked),
@@ -1339,7 +1340,7 @@ test('it fails the switch naming the missing artifact, with no rollback when imp
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
@@ -1414,7 +1415,7 @@ test('it fails the switch naming both counts, with no rollback, when the hugetlb
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
@@ -1498,7 +1499,7 @@ test('it stops each imp on 4 kib pages in its stop order before the activation i
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.listImps,
@@ -1575,7 +1576,7 @@ test('it never activates and stops no imp while an image builder runs on 4 kib p
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.listImps,
@@ -1658,7 +1659,7 @@ test('it stops each imp on 4 kib pages before the activation and fails with a re
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.listImps,
@@ -1752,7 +1753,7 @@ test('it rolls back to the previous system and fails when nixie is not ready aft
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
@@ -1837,7 +1838,7 @@ test('it rolls back to the previous system and fails when impd starts no imp aft
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
@@ -1914,7 +1915,7 @@ test("it records the copy it took of impd's database with the activation, for th
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.copyDatabase(commit),
@@ -1993,7 +1994,7 @@ test('it switches the host that the environment names', async () => {
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     calls.build,
-    ...calls.resolve,
+    calls.resolve,
     calls.copy,
     ...calls.checks,
     calls.activation(commit),
@@ -2434,7 +2435,7 @@ test('it never activates when the copy fails', async () => {
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
   ]);
 });
@@ -2477,7 +2478,7 @@ test("it never copies or activates when the runner's resolver has no address for
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
   ]);
 });
 
@@ -2499,10 +2500,23 @@ test('it fails, rolling nothing back, when the host is unreachable', async () =>
   // the real ssh, refused by a loopback port where nothing listens
   createStubLoopbackSsh(ctx.stubDirectory);
 
+  // getent answers an IPv4 address with itself, as `getent ahostsv4 127.0.0.1` printed on
+  // 2026-12-24 with glibc 2.39
+  createStubBin(ctx.stubDirectory, 'getent', {
+    answers: [
+      {
+        args: ['ahostsv4', '127.0.0.1'],
+        stdout:
+          '127.0.0.1       STREAM 127.0.0.1\n127.0.0.1       DGRAM  \n127.0.0.1       RAW    \n',
+      },
+    ],
+  });
+
   const calls = buildMockSwitchCalls({
     host: 'ssh://root@127.0.0.1:1',
     home: ctx.home,
     nixImage: ctx.nixImage,
+    hostAddress: '127.0.0.1',
   });
 
   const result = await runBashScript({
@@ -2534,6 +2548,7 @@ test('it fails, rolling nothing back, when the host is unreachable', async () =>
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     calls.build,
+    calls.resolve,
     calls.copy,
     calls.nixie,
     calls.images,
@@ -2616,7 +2631,7 @@ test('it rolls back to the previous system and fails when switch to configuratio
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
@@ -2686,7 +2701,7 @@ test("it exits 75 with no hint and no rollback while another switch holds the ho
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
@@ -2779,7 +2794,7 @@ test('it rolls back, and fails naming a rollback that still fails the checks in 
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
@@ -2860,7 +2875,7 @@ test('it fails naming the exit of a rollback whose own activation fails', async 
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
@@ -2936,7 +2951,7 @@ test('it rolls back and fails when the connection drops as it reads the system t
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit),
@@ -3013,7 +3028,7 @@ test('it rolls back to the previous system and fails when the host runs another 
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
@@ -3084,7 +3099,7 @@ test('it switches and moves the tag when listing the failed units fails', async 
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ...ctx.calls.checks,
     ctx.calls.activation(commit),
@@ -3171,7 +3186,7 @@ test('it activates the revision under the lock with the held commit and leaves t
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ctx.calls.readRunningManifest,
     ctx.calls.readNewManifest,
@@ -3234,7 +3249,7 @@ test('it holds a new system with another kernel, naming the kernel', async () =>
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ctx.calls.readRunningManifest,
     ctx.calls.readNewManifest,
@@ -3296,7 +3311,7 @@ test('it holds a new system whose nftables unit and fstab change, naming each on
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ctx.calls.readRunningManifest,
     ctx.calls.readNewManifest,
@@ -3356,7 +3371,7 @@ test('it holds a new system that no longer starts tailscaled at boot, naming the
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ctx.calls.readRunningManifest,
     ctx.calls.readNewManifest,
@@ -3426,7 +3441,7 @@ test('it holds when diff cannot compare the manifests', async () => {
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ctx.calls.readRunningManifest,
     ctx.calls.readNewManifest,
@@ -3483,7 +3498,7 @@ test("it holds when the system's manifest cannot be read", async () => {
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ctx.calls.readRunningManifest,
   ]);
@@ -3557,7 +3572,7 @@ test("it copies impd's database after the holds when an unattended revision move
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ctx.calls.readRunningManifest,
     ctx.calls.readNewManifest,
@@ -3617,7 +3632,7 @@ test('it holds an unattended revision that moves the imp pin, copying nothing, w
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ctx.calls.readRunningManifest,
     ctx.calls.readNewManifest,
@@ -3688,7 +3703,7 @@ test("it fails with the host's status, and rolls nothing back, when the host ref
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ctx.calls.readRunningManifest,
     ctx.calls.readNewManifest,
@@ -3797,7 +3812,7 @@ test('it rolls back to the running system and fails, leaving the tag, when nixie
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ctx.calls.readRunningManifest,
     ctx.calls.readNewManifest,
@@ -3955,7 +3970,7 @@ test('it builds the revision it is given while the checkout stays on another bra
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
     ctx.calls.build,
-    ...ctx.calls.resolve,
+    ctx.calls.resolve,
     ctx.calls.copy,
     ctx.calls.readRunningManifest,
     ctx.calls.readNewManifest,

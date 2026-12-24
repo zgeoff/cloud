@@ -4,33 +4,75 @@ import { buildMockSwitchCalls } from './build-mock-switch-calls.ts';
 test('it builds the ssh and docker calls for the host, the home and the image it is given', () => {
   const calls = buildMockSwitchCalls({ host: 'root@other.test', home: '/h', nixImage: 'nix:1' });
 
-  expect([
-    calls.build[11],
-    calls.resolve,
-    calls.copy.slice(5, 7),
-    calls.copy[10],
-    calls.copy.at(-2),
-    calls.access,
-  ]).toStrictEqual([
+  // the home of the image's root user, where its ssh reads known_hosts
+  const imageHome = '/root';
+
+  expect([calls.build[11], calls.resolve, calls.copy, calls.access]).toStrictEqual([
     'nix:1',
-    [['getent', 'ahostsv4', 'other.test']],
-    ['--add-host', 'other.test:100.64.0.2'],
-    '/h/.ssh/known_hosts:/root/.ssh/known_hosts:ro',
-    'ssh://root@other.test',
+    ['getent', 'ahostsv4', 'other.test'],
+    [
+      'docker',
+      'run',
+      '--rm',
+      '--network',
+      'host',
+      '--add-host',
+      'other.test:100.64.0.2',
+      '-v',
+      'geoffcloud-nix-store:/nix',
+      '-v',
+      `/h/.ssh/known_hosts:${imageHome}/.ssh/known_hosts:ro`,
+      '-e',
+      'NIX_SSHOPTS=-o BatchMode=yes',
+      'nix:1',
+      'nix',
+      '--extra-experimental-features',
+      'nix-command',
+      'copy',
+      '--to',
+      'ssh://root@other.test',
+      calls.built,
+    ],
     ['ssh', '-o', 'BatchMode=yes', 'root@other.test', 'true'],
   ]);
 });
 
-test('it looks up no name and adds no host for an IPv4 address with a port', () => {
+test('it looks up the address of an ssh url and copies to it with one scheme', () => {
   const calls = buildMockSwitchCalls({
     host: 'ssh://root@127.0.0.1:1',
     home: '/h',
     nixImage: 'nix:1',
+    hostAddress: '127.0.0.1',
   });
 
-  expect([calls.resolve, calls.copy.slice(0, 7)]).toStrictEqual([
-    [],
-    ['docker', 'run', '--rm', '--network', 'host', '-v', 'geoffcloud-nix-store:/nix'],
+  // the home of the image's root user, where its ssh reads known_hosts
+  const imageHome = '/root';
+
+  expect([calls.resolve, calls.copy]).toStrictEqual([
+    ['getent', 'ahostsv4', '127.0.0.1'],
+    [
+      'docker',
+      'run',
+      '--rm',
+      '--network',
+      'host',
+      '--add-host',
+      '127.0.0.1:127.0.0.1',
+      '-v',
+      'geoffcloud-nix-store:/nix',
+      '-v',
+      `/h/.ssh/known_hosts:${imageHome}/.ssh/known_hosts:ro`,
+      '-e',
+      'NIX_SSHOPTS=-o BatchMode=yes',
+      'nix:1',
+      'nix',
+      '--extra-experimental-features',
+      'nix-command',
+      'copy',
+      '--to',
+      'ssh://root@127.0.0.1:1',
+      calls.built,
+    ],
   ]);
 });
 

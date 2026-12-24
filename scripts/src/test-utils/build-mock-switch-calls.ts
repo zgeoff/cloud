@@ -7,6 +7,10 @@ export interface MockSwitchCallsOptions {
 
   // The pinned image docker runs nix in.
   readonly nixImage: string;
+
+  // The address the runner's getent gives the host's name, which the copy puts in its container's
+  // hosts file; 100.64.0.2 when it is unset.
+  readonly hostAddress?: string;
 }
 
 // The calls a host switch makes, each as its program and arguments. The snapshot folder that the
@@ -15,20 +19,12 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   const built = '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-geoffcloud-26.05.test';
   const ssh = (command: string) => ['ssh', '-o', 'BatchMode=yes', options.host, command];
   const run = ['docker', 'run', '--rm', '--network', 'host', '-v', 'geoffcloud-nix-store:/nix'];
+  const hostAddress = options.hostAddress ?? '100.64.0.2';
 
-  // the address a test's getent gives the host's name, which the copy puts in its container's hosts
-  // file
-  const hostAddress = '100.64.0.2';
-
-  // the host's name, as the switch takes it from user@host or ssh://user@host:port; an IPv4
-  // address has no lookup
-  const hostName = options.host
-    .replace(/^ssh:\/\//u, '')
-    .replace(/^.*@/u, '')
-    .replace(/:.*$/u, '');
-
-  const isAddress = /^[0-9.]+$/u.test(hostName);
-  const addHost = isAddress ? [] : ['--add-host', `${hostName}:${hostAddress}`];
+  // the destination and the host's name, as the switch takes them from user@host or
+  // ssh://user@host:port
+  const destination = options.host.replace(/^ssh:\/\//u, '');
+  const hostName = destination.replace(/^.*@/u, '').replace(/:.*$/u, '');
   const nixie = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health');
 
   const images = ssh(
@@ -73,15 +69,16 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
       'path:.?dir=nixos#nixosConfigurations.geoffcloud.config.system.build.toplevel',
     ],
 
-    // the runner's lookup of the host's name before the copy, none for an IPv4 address
-    resolve: isAddress ? [] : [['getent', 'ahostsv4', hostName]],
+    // the runner's lookup of the host's name before the copy
+    resolve: ['getent', 'ahostsv4', hostName],
     copy: [
       'docker',
       'run',
       '--rm',
       '--network',
       'host',
-      ...addHost,
+      '--add-host',
+      `${hostName}:${hostAddress}`,
       '-v',
       'geoffcloud-nix-store:/nix',
       '-v',
@@ -94,7 +91,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
       'nix-command',
       'copy',
       '--to',
-      `ssh://${options.host}`,
+      `ssh://${destination}`,
       built,
     ],
     nixie,

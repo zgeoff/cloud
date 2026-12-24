@@ -272,28 +272,24 @@ echo "== copy to $host"
 # not resolve hostname geoffcloud" minutes after the access check reached the host. The runner's own
 # resolver, glibc through systemd-resolved, sends a tailnet name to the tailnet's DNS, as for the
 # access check and every other ssh call of this script. So the runner resolves the host, and the
-# container gets the address in its hosts file, which the image's ssh reads. An IPv4 address in
-# $host needs no lookup.
-host_name="${host#ssh://}"
-host_name="${host_name##*@}"
+# container gets the address in its hosts file, which the image's ssh reads. getent answers an
+# IPv4 address in $host with that address, and asks no resolver for it.
+destination="${host#ssh://}"
+host_name="${destination##*@}"
 host_name="${host_name%%:*}"
-add_host=()
-if [[ ! "$host_name" =~ ^[0-9.]+$ ]]; then
-  looked=0
-  host_address="$(timeout 30 getent ahostsv4 "$host_name")" || looked=$?
-  host_address="$(awk 'NR == 1 { print $1 }' <<< "$host_address")"
-  if [ "$looked" != 0 ] || [ -z "$host_address" ]; then
-    echo "the runner's resolver has no IPv4 address for $host_name (getent exit $looked), so nothing was copied or switched" >&2
-    exit 1
-  fi
-  add_host=(--add-host "$host_name:$host_address")
+looked=0
+host_address="$(timeout 30 getent ahostsv4 "$host_name")" || looked=$?
+host_address="$(awk 'NR == 1 { print $1 }' <<< "$host_address")"
+if [ "$looked" != 0 ] || [ -z "$host_address" ]; then
+  echo "the runner's resolver has no IPv4 address for $host_name (getent exit $looked), so nothing was copied or switched" >&2
+  exit 1
 fi
 # the image's own ssh, which nix copy runs: nothing is fetched at run time, so the copy runs only
 # what the pinned image holds. The image holds OpenSSH (10.3p1 in the pinned Nix 2.35.2, checked
-# 2026-12-16 with `ssh -V` in the container).
-docker run --rm --network host "${add_host[@]}" -v geoffcloud-nix-store:/nix \
+# 2026-12-16 with `ssh -V` in the container). Nix takes one ssh:// before the destination.
+docker run --rm --network host --add-host "$host_name:$host_address" -v geoffcloud-nix-store:/nix \
   -v ~/.ssh/known_hosts:/root/.ssh/known_hosts:ro -e NIX_SSHOPTS="-o BatchMode=yes" \
-  "$NIX_IMAGE" nix --extra-experimental-features nix-command copy --to "ssh://$host" "$built"
+  "$NIX_IMAGE" nix --extra-experimental-features nix-command copy --to "ssh://$destination" "$built"
 
 if [ -n "$unattended" ]; then
   hold_on_failure check_system_manifests
