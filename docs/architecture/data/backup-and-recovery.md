@@ -18,6 +18,15 @@ reinstall leaves `tank` at its own point in time. Use the ZFS key to open the en
 the reinstalled host, and run software that can read the state on them. See
 [Host storage](host-storage.md) for the dataset boundaries and mount requirements.
 
+## Copies on the home server
+
+The [copy to the home server](../../runbooks/home-copy.md), once you turn it on, sends the
+`tank/cloud` datasets to the home server each night. The originals of `host-secrets`,
+`imp-db-backups` and `rancher` stay on `geoffcloud`, and the home server holds copies only, so no
+service there reads or writes them. The copies stay encrypted, so you need the ZFS key to open one.
+They cover the loss of `geoffcloud` but not the loss of the home server's one bulk disk. `tank/imp`
+is not among them.
+
 ## Imp disks and the impd database
 
 Recover a guest and its listed checkpoints from a backup with its disk and boot image. Impd can copy
