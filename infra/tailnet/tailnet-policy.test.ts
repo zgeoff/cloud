@@ -10,6 +10,7 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
       'home-pc': '100.67.122.120',
       'imp-geoffcloud': '100.75.9.119',
       geoffcloud: '100.69.47.33',
+      'geoffcloud-home': '100.77.108.100',
     },
     tagOwners: {
       'tag:cloud': ['autogroup:admin', 'tag:cloud'],
@@ -40,6 +41,7 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
       { src: ['tag:cloud-deploy'], dst: ['imp-geoffcloud'], ip: ['tcp:443'] },
       { src: ['tag:boxxy-deploy'], dst: ['geoffcloud'], ip: ['tcp:30090'] },
       { src: ['tag:cloud-host-switch'], dst: ['tag:cloud'], ip: ['tcp:22'] },
+      { src: ['tag:cloud'], dst: ['geoffcloud-home'], ip: ['tcp:22'] },
     ],
     ssh: [
       {
@@ -319,4 +321,53 @@ test.each([
       port: 6443,
     }),
   ).toBe(true);
+});
+
+// the nightly copy of the host's encrypted datasets: the home server's sshd and nothing else there
+test('it lets tag:cloud reach the home server over ssh', () => {
+  const filter = buildStubTailnetFilter(tailnetPolicy);
+
+  expect(
+    filter.canConnect(
+      { ip: '100.69.47.33', roles: [], tags: ['tag:cloud'] },
+      { ip: '100.77.108.100', roles: [], tags: ['tag:imp'] },
+      { proto: 'tcp', port: 22 },
+    ),
+  ).toBe(true);
+});
+
+test.each([
+  ['the port below ssh', 'tcp', 21],
+  ['the port above ssh', 'tcp', 23],
+  ['its HTTPS port', 'tcp', 443],
+  ["impd's API", 'tcp', 7070],
+  ["impd's tailnet port", 'tcp', 7071],
+  ['ssh over UDP', 'udp', 22],
+] as const)('it refuses tag:cloud %s of the home server', (_name, proto, port) => {
+  const filter = buildStubTailnetFilter(tailnetPolicy);
+
+  expect(
+    filter.canConnect(
+      { ip: '100.69.47.33', roles: [], tags: ['tag:cloud'] },
+      { ip: '100.77.108.100', roles: [], tags: ['tag:imp'] },
+      { proto, port },
+    ),
+  ).toBe(false);
+});
+
+test.each([
+  ["imp's node", { ip: '100.75.9.119', roles: [], tags: ['tag:imp'] }],
+  ['another tag:imp node', { ip: '100.64.0.20', roles: [], tags: ['tag:imp'] }],
+  ['home-pc', { ip: '100.67.122.120', roles: ['admin', 'member'], tags: [] }],
+  ['a member device', { ip: '100.64.0.11', roles: ['member'], tags: [] }],
+] as const)('it refuses tag:cloud ssh to %s', (_name, destination) => {
+  const filter = buildStubTailnetFilter(tailnetPolicy);
+
+  expect(
+    filter.canConnect(
+      { ip: '100.69.47.33', roles: [], tags: ['tag:cloud'] },
+      { ip: destination.ip, roles: [...destination.roles], tags: [...destination.tags] },
+      { proto: 'tcp', port: 22 },
+    ),
+  ).toBe(false);
 });
