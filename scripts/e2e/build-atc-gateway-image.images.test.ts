@@ -100,7 +100,7 @@ async function setupTest() {
     parseResourceMetadata: (text: string) =>
       z.record(z.string(), z.unknown()).parse(JSON.parse(text)),
 
-    // the client ID in the output of `clients add`, which is random
+    // the client ID in the output of `auth client add`, which is random
     findClientID: (output: string) =>
       /^Added fixture-client\. Its client ID is (?<id>[A-Za-z0-9]*)$/mu.exec(output)?.groups?.[
         'id'
@@ -179,7 +179,8 @@ test('it prints the new clients ID when it adds a client', async () => {
   await ctx.start();
 
   const added = await ctx.runGateway(
-    'clients',
+    'auth',
+    'client',
     'add',
     'fixture-client',
     '--redirect-uri',
@@ -203,7 +204,8 @@ test('it keeps a stored client across a restart', async () => {
   await ctx.start();
 
   const added = await ctx.runGateway(
-    'clients',
+    'auth',
+    'client',
     'add',
     'fixture-client',
     '--redirect-uri',
@@ -218,9 +220,11 @@ test('it keeps a stored client across a restart', async () => {
 
   await ctx.waitUntilReady();
 
-  const clients = await ctx.runGateway('clients', 'list');
+  const clients = await ctx.runGateway('auth', 'client', 'list');
 
-  expect(clients.stdout).toBe(
-    `${clientID}  fixture-client  https://client.fixture.invalid/callback\n`,
-  );
+  expect(clients).toStrictEqual({
+    exitCode: 0,
+    stdout: `${clientID}  fixture-client  https://client.fixture.invalid/callback\n`,
+    stderr: '',
+  });
 });
