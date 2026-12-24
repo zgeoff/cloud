@@ -1,8 +1,9 @@
 # Run the home server
 
-Update `geoffcloud-home`, the server at the owner's home, give a machine access to its imps, or
-reinstall it. Switch this server by hand, because merging to `main` changes nothing on it. You need
-the agent key at `~/.ssh/zgeoff-agent`, and Docker on your machine, which runs Nix.
+Update `geoffcloud-home`, the server at the owner's home, give a machine access to its imps or its
+agent sessions, or reinstall it. Switch this server by hand, because merging to `main` changes
+nothing on it. You need the agent key at `~/.ssh/zgeoff-agent`, and Docker on your machine, which
+runs Nix.
 
 The two NVMe drives mirror each other. Each holds an EFI partition, half of `rpool` for the system
 and half of `fast` for imps. The hard drive holds `bulk` alone, with no mirror. Nothing backs this
@@ -80,6 +81,67 @@ op read op://fleet/claude-setup-token-<slot>/credential |
     --kind static --hosts api.anthropic.com --replace
 ```
 
+## Set up its atc daemon
+
+The server runs an atc daemon of its own, so its agent sessions keep running when every other
+machine is off. The daemon needs three files, and doesn't start without the first two. A reinstall
+loses them.
+
+1. On the server, make the daemon's bearer token and its impd token. The `atc-home` record outlives
+   a reinstall in impd's database, so remove an old one first.
+
+   ```bash
+   umask 077
+   mkdir -p /var/lib/atc-daemon-secrets && cd /var/lib/atc-daemon-secrets
+   head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > gateway-token
+   podman exec imp-host impz tokens remove atc-home || true
+   podman exec imp-host impz tokens create atc-home --scope manage --imps 'harness-*' \
+     --grantable claude-setup-token,github-imp-agents,linear-imp-agents --human > imp-token
+   ```
+
+2. From the repository root on your machine, copy the key of the `zgeoff-agents` GitHub App, which
+   the daemon reads private repos with.
+
+   ```bash
+   set -o pipefail
+   op item get zgeoff-agents-github-app --vault cloud-deploy --format json |
+     jq -e '[.fields[] | {(.label): .value}] | add | {client_id, installation_id, private_key}
+       | select(all(.[]; . != null and . != ""))' |
+     ssh root@geoffcloud-home 'umask 077; cat > /var/lib/atc-daemon-secrets/github-app.json'
+   ```
+
+3. On the server, run `systemctl restart atc-daemon && systemctl start atc-github-token`. Expect
+   `systemctl is-active atc-daemon` to print `active`.
+
+## Give a machine access to its agent sessions
+
+1. On the machine, copy the bearer token.
+
+   ```bash
+   (umask 077; ssh root@geoffcloud-home cat /var/lib/atc-daemon-secrets/gateway-token \
+     > ~/.config/atc/geoffcloud-home-token)
+   ```
+
+2. Add the daemon to `daemons` in `~/.config/atc/config.json`. Take `<client_id>` from
+   `services.atc-daemon.principals` in
+   [the server's configuration](../../nixos/hosts/geoffcloud-home/configuration.nix).
+
+   ```json
+   "geoffcloud-home": {
+     "address": "geoffcloud-home:8415",
+     "principal": "<client_id>",
+     "tokenFile": "~/.config/atc/geoffcloud-home-token"
+   }
+   ```
+
+3. Give the machine's agents the daemon's tools.
+
+   ```bash
+   claude mcp add --scope user atc-geoffcloud-home -- atc --daemon geoffcloud-home mcp
+   ```
+
+   Expect `atc --daemon geoffcloud-home` to open an empty session list.
+
 ## Reinstall the system
 
 A reinstall formats `rpool` and keeps `fast` and `bulk`.
@@ -144,3 +206,6 @@ A reinstall formats `rpool` and keeps `fast` and `bulk`.
     ```
 
     Expect the `agent` alias in `podman exec imp-host impz images list` after the build passes.
+
+11. [Set up its atc daemon](#set-up-its-atc-daemon) again, and copy the new bearer token to each
+    machine that uses it.

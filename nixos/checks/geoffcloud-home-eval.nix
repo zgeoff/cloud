@@ -120,6 +120,23 @@ let
         };
       };
     };
+    testRunsAnAtcDaemonOfItsOwnOnTheTailnetAlone = {
+      expr = {
+        inherit (config.services.atc-daemon) listen defaultTarget;
+        targets = lib.mapAttrs (_: target: target.url) config.services.atc-daemon.targets;
+        sharesTheRelease =
+          config.services.atc-daemon.package == geoffcloud.config.services.atc-daemon.package;
+        # an agent that runs on the host itself would hold the host's reach
+        principals = lib.mapAttrs (_: principal: principal.targets) config.services.atc-daemon.principals;
+      };
+      expected = {
+        listen = "100.77.108.100:8415";
+        defaultTarget = "geoffcloud-home";
+        targets.geoffcloud-home = "http://127.0.0.1:7070";
+        sharesTheRelease = true;
+        principals."0hpE6styFKfCcbWrvigzCp9HbZU5nVgY" = [ "geoffcloud-home" ];
+      };
+    };
     testRunsNoClusterAndNoPublicTunnel = {
       expr = {
         k3s = config.services.k3s.enable;

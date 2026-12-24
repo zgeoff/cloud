@@ -5,6 +5,7 @@
 { lib, pkgs, ... }:
 let
   topology = import ../../topology.nix;
+  atcAgents = import ../../atc-agents.nix;
   impdPort = toString topology.imp.apiPort;
   # impd's API through the host's own tailnet address
   impdTailnetPort = 7071;
@@ -13,6 +14,8 @@ in
   imports = [
     ../geoffcloud/base.nix
     ../../modules/agent-image-build.nix
+    ../../modules/atc-daemon.nix
+    ../../modules/boxxy-skills.nix
   ];
 
   networking.hostName = "geoffcloud-home";
@@ -113,6 +116,56 @@ in
     impTokenFile = "/var/lib/agent-image-build-secrets/imp-token";
     # no collector runs here, so the outcome stays beside the build's own state
     textfileDir = "/var/lib/agent-image-build";
+  };
+
+  # An atc daemon of this server's own, so its sessions run with every other machine off. It listens on
+  # the tailnet alone, and a client needs its bearer token. The three files in
+  # /var/lib/atc-daemon-secrets are staged by hand (docs/runbooks/home-server.md).
+  services.atc-daemon = {
+    enable = true;
+    package = pkgs.callPackage ../../packages/atc.nix { };
+    listen = "${topology.tailnet.nodes.geoffcloudHome.address}:${toString topology.atc.daemonPort}";
+    tokenFile = "/var/lib/atc-daemon-secrets/gateway-token";
+    impTokenFile = "/var/lib/atc-daemon-secrets/imp-token";
+    # reads the private repos that a session is started on
+    githubAppToken = {
+      enable = true;
+      appFile = "/var/lib/atc-daemon-secrets/github-app.json";
+    };
+    targets.geoffcloud-home = {
+      provider = "imp";
+      url = "http://127.0.0.1:${impdPort}";
+      tokenFile = "/run/credentials/atc-daemon.service/imp-token";
+      impPrefix = "harness-";
+      image = "agent";
+      guestATC = "/usr/local/bin/atc";
+      memoryMib = 1024;
+      maxMemoryMib = 3072;
+      rebindChangedAuth = true;
+    };
+    defaultTarget = "geoffcloud-home";
+    inherit (atcAgents) authProfiles;
+    agents.claude = {
+      auth = atcAgents.claudeAuth // {
+        profiles = [
+          "claude"
+          "github"
+          "linear"
+        ];
+      };
+      settings = atcAgents.claudeSettings;
+      env = atcAgents.noArtifactEnv;
+      skills = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
+    };
+    # the client ID that the owner's machines present, as at geoffcloud's daemon
+    principals."0hpE6styFKfCcbWrvigzCp9HbZU5nVgY".targets = [ "geoffcloud-home" ];
+  };
+
+  # the shared skills that each session above loads
+  services.boxxy-skills = {
+    enable = true;
+    # no collector runs here, so nothing reads the time of the last update
+    textfileDir = "/run";
   };
 
   # 24 GiB of 2 MiB pages for imps: 12 imps of 2 GiB
