@@ -200,8 +200,8 @@ says, so `boxxy item watch --awaiting`, `item send` and `item edit` all work wit
 Sign in once the image that serves the door runs, and again after the volume is lost. Expect a
 server older than the CLI version in these steps to refuse the commands. Between the merge that sets
 `boxxy.publicDoor` and the apply of the pull request that pins the new image,
-`https://boxxy.geoff.cloud/mcp` answers 502. Only the install's owner token can run `boxxy auth`: a
-token the door issued gets `door_token_refused`.
+`https://boxxy.geoff.cloud/mcp` answers 502. Run `boxxy auth` with the install's owner token only:
+the server refuses a token the door issued with `door_token_refused`.
 
 1. On a tailnet device, set the owner token and the server's tailnet address, then enroll a passkey:
 
