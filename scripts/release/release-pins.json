@@ -34,19 +34,19 @@
     "sum": "d548d9b53a3adb7392caf01e7eb4e40b360b0b7a471f9cea56352385082cb45a"
   },
   "nixie": {
-    "version": "0.182.2",
-    "digest": "sha256:0c7975ac3ae6898e0302cc1e9f8ca983fd8a10a1a5ef9e5da42b5e6b13abd024"
+    "version": "0.182.4",
+    "digest": "sha256:2761d50298609c84c5a948348a9817c941825e6dc855a83b49374faabdbf647d"
   },
   "nixie-web": {
-    "version": "0.182.2",
-    "digest": "sha256:a0370568f2e97d178fa1fdee7581447e387dc5e2f1c0b42d715a9315109be37d"
+    "version": "0.182.4",
+    "digest": "sha256:194d09765b7c84195faf4f87fbfe5bd8c5c00bcdc962aae9d83925ea1b368baf"
   },
   "nixie-backup": {
-    "version": "0.182.2",
+    "version": "0.182.4",
     "digest": "sha256:301a9df29f95c6ca427765bd3b23a13d30145458172796d68f6d9e98a21cfcbd"
   },
   "nixie-contract": {
-    "version": "0.182.2"
+    "version": "0.182.4"
   },
   "pepys-host": {
     "version": "0.6.3",
