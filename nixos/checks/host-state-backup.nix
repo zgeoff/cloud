@@ -36,7 +36,7 @@ let
 
   cases = [
     {
-      title = "it runs restic as root at 02:30 Melbourne time, once the three secret files exist";
+      title = "it runs restic as root at 03:30 Melbourne time, once the three secret files exist";
       script =
         let
           config = buildConfig true;
@@ -77,7 +77,7 @@ let
             timer = {
               wantedBy = [ "timers.target" ];
               timerConfig = {
-                OnCalendar = "*-*-* 02:30:00 Australia/Melbourne";
+                OnCalendar = "*-*-* 03:30:00 Australia/Melbourne";
                 Persistent = true;
               };
             };

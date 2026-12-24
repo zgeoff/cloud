@@ -1,6 +1,6 @@
 # Back up and restore the host state
 
-A nightly backup at 02:30 Melbourne time copies the host state that no other backup covers to
+A nightly backup at 03:30 Melbourne time copies the host state that no other backup covers to
 Cloudflare R2: the databases of the atc daemon, the preview service, Pepys's sign-in server and
 Grafana, and the model gateway's JSON files. Use this runbook to run a backup now, find why one is
 missing, or restore from one. See

@@ -124,6 +124,21 @@ pkgs.testers.runNixOSTest {
         assert virt == "kvm", f"the VM runs under {virt!r}: QEMU fell back from KVM"
 
 
+    with subtest("it fires every night, the one on which daylight saving starts included"):
+        calendar = machine.succeed("systemctl cat restic-backups-host-state.timer | sed -n 's/^OnCalendar=//p'").strip()
+
+        nights = machine.succeed(
+            "TZ=Australia/Melbourne systemd-analyze calendar --base-time='2027-10-01 14:00:00 UTC'"
+            f" --iterations=3 '{calendar}' | sed -nE 's/^ *(Next elapse|Iteration #[0-9]+): //p'"
+        ).splitlines()
+
+        assert nights == [
+            "Sat 2027-10-02 03:30:00 AEST",
+            "Sun 2027-10-03 03:30:00 AEDT",
+            "Mon 2027-10-04 03:30:00 AEDT",
+        ], f"the timer fires at {nights}"
+
+
     with subtest("it skips the run while the secret files are not there"):
         machine.succeed(f"systemctl start {unit}")
 

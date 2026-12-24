@@ -96,7 +96,8 @@ in
         "--keep-weekly 4"
       ];
       timerConfig = {
-        OnCalendar = "*-*-* 02:30:00 Australia/Melbourne";
+        # Melbourne's clocks jump from 02:00 to 03:00 once a year, so a time in that hour skips a night
+        OnCalendar = "*-*-* 03:30:00 Australia/Melbourne";
         Persistent = true;
       };
     };
