@@ -5,4 +5,5 @@ export const cloudflaredNames = {
   name: 'cloudflared',
   labels: podLabels.cloudflared,
   metricsPort: 'metrics',
+  replicas: 2,
 };

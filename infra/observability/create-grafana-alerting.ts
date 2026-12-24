@@ -1,0 +1,63 @@
+import type { CustomResourceOptions, Resource } from '@pulumi/pulumi';
+import type { Provider } from '@pulumiverse/grafana';
+import { alerting, oss } from '@pulumiverse/grafana';
+import { buildGrafanaRuleGroups } from './build-grafana-rule-groups.ts';
+import { buildSecurityDashboard } from './build-security-dashboard.ts';
+import { buildSilentNotificationArgs } from './build-silent-notification-args.ts';
+import type { GrafanaFolder, GrafanaRule } from './types.ts';
+
+interface GrafanaAlertingInputs {
+  readonly provider: Provider;
+  readonly rules: readonly GrafanaRule[];
+
+  // the chart that runs Grafana and its Prometheus datasource
+  readonly grafana: Resource;
+}
+
+interface GrafanaAlerting {
+  readonly ruleGroups: readonly alerting.RuleGroup[];
+  readonly securityDashboard: oss.Dashboard;
+  readonly policy: alerting.NotificationPolicy;
+}
+
+// Grafana's alert folders, the rule groups in them, the security dashboard, and a notification
+// policy that delivers nothing.
+export function createGrafanaAlerting(inputs: GrafanaAlertingInputs): GrafanaAlerting {
+  const opts = { provider: inputs.provider, dependsOn: [inputs.grafana] };
+
+  const folderUIDs = {
+    cluster: createFolder('cluster', opts).uid,
+    host: createFolder('host', opts).uid,
+    services: createFolder('services', opts).uid,
+    security: createFolder('security', opts).uid,
+    'alert-path': createFolder('alert-path', opts).uid,
+  };
+
+  const notification = buildSilentNotificationArgs();
+
+  const contactPoint = new alerting.ContactPoint('alert-nowhere', notification.contactPoint, opts);
+  const muteTiming = new alerting.MuteTiming('alert-always-muted', notification.muteTiming, opts);
+
+  return {
+    ruleGroups: buildGrafanaRuleGroups(inputs.rules, folderUIDs).map(
+      (group) => new alerting.RuleGroup(`alert-rules-${group.folder}`, group.args, opts),
+    ),
+    securityDashboard: new oss.Dashboard(
+      'dashboard-security',
+      { folder: folderUIDs.security, configJson: JSON.stringify(buildSecurityDashboard()) },
+      opts,
+    ),
+    policy: new alerting.NotificationPolicy('alert-policy', notification.policy, {
+      provider: inputs.provider,
+      dependsOn: [inputs.grafana, contactPoint, muteTiming],
+    }),
+  };
+}
+
+function createFolder(folder: GrafanaFolder, opts: CustomResourceOptions): oss.Folder {
+  return new oss.Folder(
+    `alert-folder-${folder}`,
+    { title: folder, uid: `geoff-cloud-${folder}` },
+    opts,
+  );
+}

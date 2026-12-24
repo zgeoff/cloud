@@ -5,7 +5,7 @@ import { cloudflaredNames } from './cloudflared-names.ts';
 
 export function buildCloudflaredSpec(tokenSecret: Output<string>): input.apps.v1.DeploymentSpec {
   return {
-    replicas: 2,
+    replicas: cloudflaredNames.replicas,
     selector: { matchLabels: cloudflaredNames.labels },
     template: {
       metadata: { labels: cloudflaredNames.labels },
