@@ -9,8 +9,9 @@
   ...
 }:
 let
+  topology = import ../../topology.nix;
   # the Onidel host, which sends the live pool here over public SSH
-  onidelHost = "104.250.100.18";
+  onidelHost = topology.vm.publicIPv4;
   sshSources = [ onidelHost ] ++ config.geoffcloud.ovhStaging.installerSSHSources;
   ipv6Sources = builtins.filter (lib.hasInfix ":") sshSources;
   ipv4Sources = lib.subtractLists ipv6Sources sshSources;
