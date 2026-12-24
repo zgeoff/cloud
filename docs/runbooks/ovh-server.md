@@ -15,13 +15,13 @@ third partition, half of `tank`.
 
 You need:
 
-- the OVH control panel, with its remote console (IPMI) open for the first boot;
+- the OVH control panel, and its remote console (IPMI) in case the server doesn't start;
 - the server in rescue mode, with the public key of `~/.ssh/zgeoff-agent`;
 - Docker on your machine, which runs Nix, so you need no local Nix;
 - the public address your machine reaches the server from;
-- a new Tailscale auth key from the admin console: single-use, pre-approved, non-ephemeral,
-  `tag:cloud`. Remove any old `geoffcloud-ovh` device there first. Keep the key out of files on your
-  machine: you paste it into step 9.
+- to join the tailnet, a new Tailscale auth key from the admin console: single-use, pre-approved,
+  non-ephemeral, `tag:cloud`. Remove any old `geoffcloud-ovh` device there first. Keep the key out
+  of files on your machine: you paste it into step 13.
 
 ## Install or reinstall
 
@@ -68,47 +68,80 @@ You need:
    ssh -i /key root@51.161.199.147 bash -s < nixos/hosts/geoffcloud-ovh/destroy-rpool.sh
    ```
 
-6. Create whatever the layout is missing. This keeps every partition that exists.
+   Rescue mode can have another SSH host key each time it starts. When `ssh` refuses a changed key,
+   run `ssh-keygen -R 51.161.199.147` and try again.
+
+6. Once `tank` holds data, check that both drives still show a partition table. **Stop if either
+   drive shows nothing**: step 7 then treats that drive as empty and wipes its partition table, with
+   `tank` on it. Skip this step on a first install.
+
+   ```bash
+   ssh -i /key root@51.161.199.147 '
+     for serial in 1851BC803563 192733445810; do
+       blkid "/dev/disk/by-id/nvme-WDC_CL_SN720_SDAQNTW-512G-2000_$serial" || echo "STOP: $serial shows nothing"
+     done'
+   ```
+
+   Expect one line per drive, with `PTTYPE="gpt"`.
+
+7. Create whatever the layout is missing. This keeps every partition that exists. For each of those,
+   `sgdisk` prints `Error encountered; not saving changes`, which is harmless.
 
    ```bash
    anywhere --store-paths "$format" "$system" --phases disko
    ```
 
-7. In the OVH control panel, change the server's boot from rescue to the hard disk. The installer
+8. In the OVH control panel, change the server's boot from rescue to the hard disk. The installer
    keeps running.
 
-8. Mount the layout, install and reboot.
+9. Mount the layout and install.
 
    ```bash
-   anywhere --store-paths "$mount" "$system" --phases disko,install,reboot
+   anywhere --store-paths "$mount" "$system" --phases disko,install
    ```
 
-   Expect the server to start from a drive, and the remote console to show a login prompt with the
-   SSH host key's fingerprint above it, a line that ends in `(ED25519)`. NixOS never changes the
-   firmware's boot entries. If OVH's loader does not start the drive, set the server's
-   `efiBootloaderPath` to `\EFI\BOOT\BOOTX64.EFI` through the OVH API, and check the remote console.
-
-9. Send the auth key to the installed server. `nixos-anywhere` accepts any SSH host key, so whoever
-   answers in the server's place receives what it sends. Never send the key through it.
-
-   ```bash
-   ssh -i /key -o StrictHostKeyChecking=ask -o UserKnownHostsFile=/tmp/installed_hosts root@51.161.199.147 \
-     'umask 077 && cat > /var/lib/tailscale/authkey && systemctl restart tailscaled-autoconnect'
-   ```
-
-   `ssh` shows the server's fingerprint and asks whether to continue. Answer `yes` only when it
-   matches the fingerprint on the remote console. Otherwise answer `no`, which sends nothing. Then
-   paste the key, press Enter and press Ctrl-D. Expect the command to return after the server joins
-   the tailnet as `geoffcloud-ovh`.
-
-10. From your own shell, outside the Nix image, check the server over the tailnet.
+10. Create the installed system's SSH host keys, and note the ED25519 fingerprint that this prints.
 
     ```bash
-    ssh root@geoffcloud-ovh 'zpool status && findmnt /boot && findmnt /boot-fallback && zpool list -H -o name'
+    ssh -i /key root@51.161.199.147 \
+      'mkdir -p /mnt/etc/ssh && ssh-keygen -A -f /mnt && ssh-keygen -l -f /mnt/etc/ssh/ssh_host_ed25519_key.pub'
     ```
 
-    Expect `rpool` as an `ONLINE` mirror, both EFI partitions mounted, and no `tank` in the list of
-    names.
+11. Restart into the installed system.
+
+    ```bash
+    ssh -i /key root@51.161.199.147 'umount -R /mnt && zpool export rpool && reboot'
+    ```
+
+    Expect the server to start from a drive by itself. Only if it doesn't, set the server's
+    `efiBootloaderPath` to `\EFI\BOOT\BOOTX64.EFI` through the OVH API, and check the remote
+    console.
+
+12. Check the server over its public address, in the same shell.
+
+    ```bash
+    installed() { ssh -i /key -o StrictHostKeyChecking=ask -o UserKnownHostsFile=/tmp/installed_hosts root@51.161.199.147 "$@"; }
+    installed 'zpool status && findmnt /boot && findmnt /boot-fallback && zpool list -H -o name'
+    ```
+
+    `ssh` shows the server's fingerprint and asks whether to continue. Answer `yes` only when it
+    matches the one from step 10. The remote console shows it too, above the login prompt, which is
+    the one check that doesn't rely on the installer's unverified connection. Expect `rpool` as an
+    `ONLINE` mirror, both EFI partitions mounted, and no `tank` in the list of names.
+
+13. To join the tailnet, which is optional for the staging system, send the auth key. Never send it
+    through `nixos-anywhere`, which accepts any SSH host key.
+
+    ```bash
+    installed 'umask 077 && cat > /var/lib/tailscale/authkey && systemctl restart tailscaled-autoconnect'
+    ```
+
+    Paste the key, press Enter and press Ctrl-D. Expect the command to return after the server joins
+    the tailnet as `geoffcloud-ovh`.
+
+    Without a key, `tailscaled-autoconnect` fails after 90 seconds and `systemctl status` reports
+    `degraded`. Expect both. Run the later commands in this runbook through `installed`, and leave
+    your address open, because it's your way in.
 
 ## Close the installer's address
 
@@ -135,6 +168,10 @@ ssh root@geoffcloud-ovh create-tank
 Expect `create-tank: created tank`. The script creates the third partition on both drives and the
 mirrored pool. It refuses when the partition or the pool exists, and it creates no pool over data
 that it finds.
+
+If the script stops halfway, it refuses to run again until you delete the new partition with
+`sgdisk --delete=3 <drive>` on each drive that has it. Do that only while `tank` has never held
+data.
 
 After a reboot or a reinstall, the staging system leaves the pool alone. Import it by hand with
 `zpool import tank`.
