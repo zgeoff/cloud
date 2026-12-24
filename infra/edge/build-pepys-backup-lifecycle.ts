@@ -8,6 +8,9 @@ export function buildPepysBackupLifecycle(accountID: string): R2BucketLifecycleA
   return {
     accountId: accountID,
     bucketName: 'geoff-cloud-pepys',
+
+    // in the order of their ids: the API can return them sorted, which a preview shows as a change
+    // (cloudflare/terraform-provider-cloudflare issue 7506)
     rules: [
       {
         id: 'Default Multipart Abort Rule',
