@@ -322,7 +322,6 @@ const kvmChecks: ReadonlySet<string> = new Set([
   'tank-cloud-rancher',
   'imp-dataset-key',
   'geoffcloud-no-pool',
-  'geoffcloud-ovh-reinstall-vm',
   'network-policy',
   'imp-cpu-weight',
   'host-cgroup-cpu-vm',

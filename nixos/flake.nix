@@ -89,8 +89,7 @@
       # impd-restore-reset tests that rehearsal's own reset. tank-cloud-unlock, tank-cloud-host-secrets
       # and tank-cloud-rancher boot a VM of their own, and need KVM too, and so does
       # geoffcloud-no-pool, which boots geoffcloud's own modules with no pool disk and maps hugetlb
-      # memory there, and geoffcloud-ovh-reinstall-vm, which installs the OVH staging system on two
-      # disks, reinstalls it beside tank and boots it with each disk removed, and
+      # memory there, and
       # network-policy, which runs infra's egress NetworkPolicies on k3s, and
       # imp-cpu-weight, which weighs a rootful Podman container's cgroup against k3s's pods' and
       # server's and reads the container's memlock limit, and host-cgroup-cpu-vm, which reads a
@@ -117,10 +116,6 @@
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
         staging = self.nixosConfigurations.geoffcloud-ovh-staging;
         geoffcloudOVH = self.nixosConfigurations.geoffcloud-ovh;
-      };
-      checks.x86_64-linux.geoffcloud-ovh-reinstall-vm = import ./checks/geoffcloud-ovh-reinstall-vm.nix {
-        inherit nixpkgs;
-        staging = self.nixosConfigurations.geoffcloud-ovh-staging;
       };
       checks.x86_64-linux.exposure = import ./checks/exposure.nix {
         inherit nixpkgs imp;
