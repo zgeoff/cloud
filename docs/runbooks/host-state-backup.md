@@ -82,9 +82,9 @@ these commands in a root shell on the host.
 
    Expect a folder per source under `/run/host-state-restore/run/restic-backups-host-state/state`.
 
-2. Stop the service that owns the database. Before you stop the model gateway, scale nixie to zero
-   with `k3s kubectl -n nixie scale statefulset/nixie --replicas=0`, so no model call runs against
-   the restored spend totals.
+2. Stop the service that owns the database. Before you stop the model gateway, wait until nixie is
+   idle, then scale it to zero with `k3s kubectl -n nixie scale statefulset/nixie --replicas=0`, so
+   no model call runs against the restored spend totals.
 
    | Folder          | Live file                                                                  | Stop                                                                                   |
    | --------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -126,8 +126,9 @@ these commands in a root shell on the host.
      the snapshot.
    - For `pepys-auth`, close the public route before the next step, so no revoked client can call:
      `k3s kubectl -n ingress scale deploy/cloudflared --replicas=0`. This takes every public route
-     of the cluster down, so include it in the owner's approval. After the next step, in the `api`
-     container of `pepys-host-0`, list with `pepys-api grants`, `pepys-api clients` and
+     of the cluster down, so include it in the owner's approval. Expect a request to
+     `pepys.geoff.cloud` from outside the tailnet to get a Cloudflare error. After the next step, in
+     the `api` container of `pepys-host-0`, list with `pepys-api grants`, `pepys-api clients` and
      `pepys-api passkeys`. Review each list with the owner. Remove what was revoked, and everything
      the owner can't account for, with `pepys-api grants --revoke=<grant_id>`,
      `pepys-api clients remove <name>` or `pepys-api passkeys remove <id>`. Then open the route with
