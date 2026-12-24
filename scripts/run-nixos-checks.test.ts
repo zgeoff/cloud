@@ -481,6 +481,7 @@ test.each([
   ['disk read ahead vm', 'disk-read-ahead-vm'],
   ['public front vm', 'public-front-vm'],
   ['atc daemon vm', 'atc-daemon-vm'],
+  ['home copy vm', 'home-copy-vm'],
   ['impd local health vm', 'impd-local-health-vm'],
   ['drift check vm', 'drift-check-vm'],
   ['bridge relays vm', 'bridge-relays-vm'],

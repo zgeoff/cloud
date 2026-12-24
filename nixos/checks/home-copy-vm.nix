@@ -168,18 +168,22 @@ pkgs.testers.runNixOSTest {
         """start a run over a slow link, and kill the receiver's SSH session in mid-receive"""
         source.succeed("sleep 1")
         source.succeed("tc qdisc add dev eth1 root tbf rate 20mbit burst 32kbit latency 400ms")
+        home.succeed("zpool sync bulk && echo $(($(zpool get -H -p -o value allocated bulk) + 8000000)) > /run/allocated-before-cut")
         source.succeed("systemctl start --no-block home-copy-sender.service")
         home.wait_until_succeeds("pgrep -f '^zfs receive -u bulk/geoffcloud/host-secrets@'", timeout=120)
-        home.succeed("sleep 5")
+        # the copy's dataset takes up pool space only once the stream's data is arriving
+        home.wait_until_succeeds(
+            "test $(zpool get -H -p -o value allocated bulk) -gt $(cat /run/allocated-before-cut)", timeout=120
+        )
         home.succeed("pkill -KILL -f sshd-session")
         source.wait_until_succeeds('test "$(systemctl show -p ActiveState --value home-copy-sender.service)" != activating', timeout=600)
         source.succeed("tc qdisc del dev eth1 root")
 
 
     start_all()
-    source.wait_for_unit("multi-user.target")
-    home.wait_for_unit("multi-user.target")
-    home.wait_for_unit("sshd.service")
+    source.wait_for_unit("multi-user.target", timeout=300)
+    home.wait_for_unit("multi-user.target", timeout=300)
+    home.wait_for_unit("sshd.service", timeout=300)
 
 
     with subtest("it boots both VMs under KVM, not QEMU's emulation"):
@@ -370,6 +374,20 @@ pkgs.testers.runNixOSTest {
         assert missed not in after["rancher"]
 
 
+    with subtest("it sends nothing to a receiver whose host key is not the pinned one"):
+        before = all_copies()
+        source.succeed("echo \"home-copy $(cat /root/operator.pub)\" > /root/other-host")
+        source.succeed("mkdir -p /run/systemd/system/home-copy-sender.service.d")
+        source.succeed("printf '[Service]\\nEnvironment=KNOWN_HOSTS=/root/other-host\\n' > /run/systemd/system/home-copy-sender.service.d/pin.conf")
+        source.succeed("systemctl daemon-reload")
+
+        run_badly()
+
+        assert "Host key verification failed." in journal(), journal()
+        assert all_copies() == before
+        source.succeed("rm -r /run/systemd/system/home-copy-sender.service.d && systemctl daemon-reload")
+
+
     with subtest("it keeps the earlier copies whole when the connection is cut in mid-send"):
         before = all_copies()
         copied = copied_at("host-secrets")
@@ -408,7 +426,8 @@ pkgs.testers.runNixOSTest {
         cut_the_first_transfer()
 
         # nothing of the cut receive stays, or every later run would find a copy with no snapshot
-        home.fail("zfs list bulk/geoffcloud/host-secrets")
+        status, output = home.execute("zfs list bulk/geoffcloud/host-secrets 2>&1")
+        assert (status, output) == (1, "cannot open 'bulk/geoffcloud/host-secrets': dataset does not exist\n"), output
         run_well()
         assert len(copies("host-secrets")) == 1
         assert copies("host-secrets-aside") == old
@@ -424,7 +443,8 @@ pkgs.testers.runNixOSTest {
 
         for dataset in datasets:
             home.succeed(f"zfs load-key -n -L file:///run/new.key bulk/geoffcloud/{dataset}")
-            home.fail(f"zfs load-key -n -L file:///run/old.key bulk/geoffcloud/{dataset}")
+            status, output = home.execute(f"zfs load-key -n -L file:///run/old.key bulk/geoffcloud/{dataset} 2>&1")
+            assert status != 0 and "Incorrect key provided" in output, f"{status}: {output}"
         # the copy set aside before the change still takes the old key
         home.succeed("zfs load-key -n -L file:///run/old.key bulk/geoffcloud/host-secrets-aside")
         assert lines(home, "zfs get -H -o value keystatus bulk/geoffcloud/rancher") == ["unavailable"]
@@ -439,7 +459,8 @@ pkgs.testers.runNixOSTest {
         # checksum errors on an online drive, injected on one file's reads
         home.succeed("dd if=/dev/urandom of=/fast/data bs=1M count=4 status=none && zpool sync fast")
         home.succeed("zinject -t data -e checksum -f 100 /fast/data")
-        home.fail("cat /fast/data > /dev/null")
+        status, output = home.execute("cat /fast/data 2>&1 > /dev/null")
+        assert (status, output) == (1, "cat: /fast/data: Input/output error\n"), f"{status}: {output}"
         assert home.succeed("zpool list -H -o health fast") == "ONLINE\n"
         run_well()
         assert pool_health() == {"bulk": 1, "fast": 0}
