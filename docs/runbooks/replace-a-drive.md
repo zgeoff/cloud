@@ -21,8 +21,8 @@ tested on this server.
    other drive isn't `ONLINE` in both pools**, because taking this one out can then lose `tank`.
 
 2. Check that the last backups succeeded. Then get the owner's approval for the swap and its outage.
-   Take the drive out of use. `<boot_path>` is `/boot` for drive `a` and `/boot-fallback` for drive
-   `b`.
+   When the drive is gone from `lsblk`, go on to step 4. Otherwise take it out of use. `<boot_path>`
+   is `/boot` for drive `a` and `/boot-fallback` for drive `b`.
 
    ```bash
    zpool offline rpool <old_system_partition_id> && zpool offline tank <old_tank_partition_id> &&
@@ -88,8 +88,8 @@ can. When you can't wait, use this way, which is untested and rolls nothing back
 1. Build the system with `bun run ops:switch-host -- --build-only` from a clean `main`, and copy it
    to the server with `nix copy`.
 2. Run this as root. It takes the same lock as a switch, and stops before it activates anything when
-   the boot loader of the remaining drive doesn't start the new system. `<boot_path>` is the EFI
-   partition of the drive that is still there.
+   the first entry in the boot menu of the remaining drive isn't the new system. `<boot_path>` is
+   the EFI partition of the drive that is still there.
 
    ```bash
    systemd-run --unit=switch-by-hand --pipe --wait --setenv=PATH="$PATH" \
@@ -101,7 +101,7 @@ can. When you can't wait, use this way, which is untested and rolls nothing back
    sed '/^set -e$/d' "$INSTALL_BOOTLOADER" > /tmp/install-boot-loader
    nix-env -p /nix/var/nix/profiles/system --set "$1"
    bash /tmp/install-boot-loader "$1" 9>&- || true
-   grep -q "init=$1/init" "$3/grub/grub.cfg"
+   [ "$(grep -m 1 -o 'init=[^ ]*' "$3/grub/grub.cfg")" = "init=$1/init" ]
    tail -n 1 "$state/switches" > "$state/previous"
    rm -f "$state/impd-copy"
    echo "$2 $1" >> "$state/switches"
@@ -110,9 +110,9 @@ can. When you can't wait, use this way, which is untested and rolls nothing back
    ```
 
    Expect one failed install, for the missing partition, one that ends with
-   `Installation finished. No error reported.`, and exit status 0. If it stops at the `grep`, point
-   the profile back with `nix-env -p /nix/var/nix/profiles/system --rollback`, and don't restart the
-   server.
+   `Installation finished. No error reported.`, and exit status 0. If it stops before the
+   activation, point the profile back with `nix-env -p /nix/var/nix/profiles/system --rollback`, and
+   don't restart the server.
 
 3. Run the four checks of [Grow the huge page pool](./host-switches.md#grow-the-huge-page-pool),
    step 4. Then move `deployed/host` to the commit, as step 5 of

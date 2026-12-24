@@ -17,11 +17,11 @@ the `geoffcloud` identity at once. These steps are untested.
 
    ```bash
    gh workflow disable main.yml -R zgeoff/cloud
-   gh run list -R zgeoff/cloud --workflow main.yml --limit 5 --json status,displayTitle
-   bun run ops:host -- 'systemctl is-active switch-geoffcloud'
+   gh run list -R zgeoff/cloud --workflow main.yml --limit 200 --json status,displayTitle --jq '.[] | select(.status != "completed")'
+   bun run ops:host -- 'systemctl is-active switch-geoffcloud switch-by-hand'
    ```
 
-   Expect every run `completed`, and `inactive`.
+   Expect no run in the list, and `inactive` twice.
 
 2. When the OVH server still answers, take its key and identity away and power it off. Go on to step
    3 when it doesn't answer.
@@ -41,13 +41,14 @@ the `geoffcloud` identity at once. These steps are untested.
    `geoffcloud-old`.
 
    ```bash
-   systemctl stop tailscaled tailscaled-old
-   [ ! -e /var/lib/tailscale ] || mv -T /var/lib/tailscale /var/lib/tailscale.unused
-   mv -T /var/lib/tailscale.moved /var/lib/tailscale && systemctl start tailscaled
-   tailscale ip -4
+   systemctl stop tailscaled-old
+   systemctl stop tailscaled && ! pgrep tailscaled &&
+     { [ ! -e /var/lib/tailscale ] || mv -T /var/lib/tailscale /var/lib/tailscale.unused; } &&
+     mv -T /var/lib/tailscale.moved /var/lib/tailscale && systemctl start tailscaled && tailscale ip -4
    ```
 
-   Expect `100.69.47.33`. **Don't start a service while it prints anything else.**
+   After a reboot, the first command finds no such unit, which is harmless. Expect `100.69.47.33`
+   and no process ID. **Don't start a service while it prints anything else.**
 
 5. Import the pool and start the services. nixie's sign-in to a ChatGPT plan changes at each
    refresh, so the owner may have to sign in again.

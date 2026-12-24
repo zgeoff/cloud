@@ -76,6 +76,8 @@ let
               PrivateNetwork = true;
               TemporaryFileSystem = "/var/lib:ro";
               BindPaths = [ "/var/lib/node-exporter/textfile" ];
+              SystemCallFilter = "~@mount";
+              RestrictNamespaces = true;
             };
             textfileDir = "/var/lib/node-exporter/textfile";
             driveCount = "2";

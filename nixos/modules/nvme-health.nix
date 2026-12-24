@@ -62,6 +62,9 @@ in
         PrivateNetwork = true;
         TemporaryFileSystem = "/var/lib:ro";
         BindPaths = [ textfileDir ];
+        # CAP_SYS_ADMIN could undo the mounts above
+        SystemCallFilter = "~@mount";
+        RestrictNamespaces = true;
       };
     };
 

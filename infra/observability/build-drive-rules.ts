@@ -39,7 +39,7 @@ export function buildDriveRules(): AlertRuleGroup {
         // The second half counts the errors that a new drive brings along, whose counter has no
         // increase yet. Both halves clear within a day.
         alert: 'NVMeDriveMediaErrors',
-        expr: 'increase(nvme_health_media_errors_total[1d]) > 0 or (nvme_health_media_errors_total > 0 unless nvme_health_media_errors_total offset 1d)',
+        expr: 'increase(nvme_health_media_errors_total[1d]) > 0 or (nvme_health_media_errors_total > 0 unless last_over_time(nvme_health_media_errors_total[1d] offset 1d))',
         for: '0m',
         labels: { severity: 'warning' },
         annotations: {
@@ -66,7 +66,7 @@ export function buildDriveRules(): AlertRuleGroup {
         labels: { severity: 'warning' },
         annotations: {
           summary:
-            'ZFS pool {{ $labels.zpool }} on geoffcloud is {{ with $labels.state }}{{ . }}{{ else }}missing from the metrics{{ end }}, so one more drive failure can lose its data.',
+            'ZFS pool {{ $labels.zpool }} on geoffcloud {{ with $labels.state }}is {{ . }}, so one more drive failure can lose its data{{ else }}has no state in the metrics{{ end }}.',
           description: `Run zpool status on geoffcloud to find the drive. If both pools are online there, check node-exporter. For a failed drive: ${replaceDriveStep}`,
         },
       },

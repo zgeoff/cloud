@@ -39,9 +39,9 @@ host runs again.
 ```bash
 umask 077 && mkdir <private_directory> && cd <private_directory>
 ssh root@geoffcloud 'systemctl stop atc-daemon preview model-gateway &&
-  tar -C /var/lib --numeric-owner -cf - nixos atc-daemon private/preview model-gateway host-build-lag alloy tailscale zfs-keys' > state.tar
-ssh root@geoffcloud 'cd /etc/ssh && tar -cf - ssh_host_*' > ssh-host-keys.tar
-tar -tf state.tar > state.list && tar -tf ssh-host-keys.tar > keys.list && echo readable
+  tar -C /var/lib --numeric-owner -cf - nixos atc-daemon private/preview model-gateway host-build-lag alloy tailscale zfs-keys' > state.tar &&
+  ssh root@geoffcloud 'cd /etc/ssh && tar -cf - ssh_host_*' > ssh-host-keys.tar &&
+  tar -tf state.tar > state.list && tar -tf ssh-host-keys.tar > keys.list && echo readable
 grep -xE 'zfs-keys/tank.key|tailscale/tailscaled.state|(nixos|atc-daemon|private/preview|model-gateway|host-build-lag|alloy)/' state.list
 cat keys.list
 ```
@@ -200,18 +200,23 @@ system. This procedure is untested. Never do this while another machine runs wit
 state, because the two would share one identity.
 
 1. In the clone, check out the commit that the host last ran, because an older or newer k3s or impd
-   can fail to read the data on `tank`. When `tank` is new, stay on `main`.
+   can fail to read the data on `tank`. The host's own record names it. When `tank` is new, stay on
+   `main`.
 
    ```bash
-   git fetch origin tag deployed/host --force && git switch --detach deployed/host
+   tar -xOf <private_directory>/state.tar host-build-lag/switches | tail -n 1
+   git switch --detach <commit>
    ```
+
+   Without that record, use the commit of the `deployed/host` tag. First check in the last `Main`
+   runs that no switch activated a newer commit and then failed, because the tag stays behind then.
 
 2. In the shell from the install, build the system and copy it to the server. The copy accepts only
    the host key that you checked in step 12.
 
    ```bash
    full=$(nix build --no-link --print-out-paths 'path:/src?dir=nixos#nixosConfigurations.geoffcloud.config.system.build.toplevel')
-   NIX_SSHOPTS='-i /key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/tmp/installed_hosts' \
+   NIX_SSHOPTS='-i /key -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile=/tmp/installed_hosts' \
      nix copy --substitute-on-destination --to ssh://root@51.161.199.147 "$full"
    echo "$full"
    cat /tmp/installed_hosts
@@ -221,7 +226,7 @@ state, because the two would share one identity.
    folder. In that folder, define `server`, which reaches the staging system at its public address.
 
    ```bash
-   server() { ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=installed_hosts -o IdentitiesOnly=yes -i ~/.ssh/zgeoff-agent root@51.161.199.147 "$@"; }
+   server() { ssh -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile=installed_hosts -o IdentitiesOnly=yes -i ~/.ssh/zgeoff-agent root@51.161.199.147 "$@"; }
    server zpool list -H -o name
    ```
 

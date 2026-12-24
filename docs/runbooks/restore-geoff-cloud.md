@@ -122,8 +122,9 @@ steps has been rehearsed on the server.
    can use a replacement ZFS key for the new pool.
 2. Follow [Install the OVH server](./ovh-server.md) for a reinstall, up to step 12 of its install.
    It erases `rpool` and keeps `tank`. Never use OVH's own reinstall, which erases both.
-3. If `tank` is lost too, [make the data pool](./ovh-server.md#make-the-data-pool) from the staging
-   system, and export it.
+3. If `tank` is lost too, [make the data pool](./ovh-server.md#make-the-data-pool). The staging
+   system isn't on the tailnet yet, so in the install's shell run `installed create-tank`, then
+   `installed zpool export tank`.
 4. [Run geoffcloud again](./ovh-server.md#run-geoffcloud-again). It says what to do for each file
    you couldn't save. Keep the `imp-geoffcloud` device in Tailscale if `tank` survives. Restart the
    services that failed to bind to the tailnet address. If `tank` is new, skip step 5: continue with

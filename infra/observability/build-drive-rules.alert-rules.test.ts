@@ -127,6 +127,15 @@ test.each([
     ],
   },
   {
+    behaviour: 'stays quiet on old media errors a day after a gap in the metrics',
+    series: [
+      { series: 'nvme_health_media_errors_total{serial="DRIVE-A"}', values: '4x600 _x60 4x1500' },
+    ],
+    evalTime: '34h30m',
+    alert: 'NVMeDriveMediaErrors',
+    alerts: [],
+  },
+  {
     behaviour: 'stays quiet a day after the last media error',
     series: [{ series: 'nvme_health_media_errors_total{serial="DRIVE-A"}', values: '3x20 4x1600' }],
     evalTime: '26h',
@@ -214,8 +223,7 @@ test.each([
       {
         exp_labels: { severity: 'warning', zpool: 'tank' },
         exp_annotations: {
-          summary:
-            'ZFS pool tank on geoffcloud is missing from the metrics, so one more drive failure can lose its data.',
+          summary: 'ZFS pool tank on geoffcloud has no state in the metrics.',
           description:
             "Run zpool status on geoffcloud to find the drive. If both pools are online there, check node-exporter. For a failed drive: Follow 'Swap the drive' in docs/runbooks/replace-a-drive.md. Swapping the drive needs the owner's approval.",
         },
@@ -231,8 +239,7 @@ test.each([
       {
         exp_labels: { severity: 'warning', zpool: 'rpool' },
         exp_annotations: {
-          summary:
-            'ZFS pool rpool on geoffcloud is missing from the metrics, so one more drive failure can lose its data.',
+          summary: 'ZFS pool rpool on geoffcloud has no state in the metrics.',
           description:
             "Run zpool status on geoffcloud to find the drive. If both pools are online there, check node-exporter. For a failed drive: Follow 'Swap the drive' in docs/runbooks/replace-a-drive.md. Swapping the drive needs the owner's approval.",
         },
