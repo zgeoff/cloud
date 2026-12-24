@@ -79,6 +79,9 @@ your agent's own install, because this repo keeps no copy of them.
 
 - Never write to either NVMe drive of the host directly, because each holds the system and half of
   the ZFS pool `tank`, with imp's data. ZFS commands on `tank`, such as `zpool trim tank`, are fine.
+  The two exceptions, each with the owner's approval, are a drive that you take out or put in, as
+  [Replace a drive](docs/runbooks/replace-a-drive.md) says, and a `tank` that is lost, as
+  [Recover the data pool](docs/runbooks/restore-geoff-cloud.md#recover-the-data-pool) says.
 - Never reinstall the host with OVH's reinstall, from the control panel or the API, because it wipes
   both drives, `tank` included. Follow [Install the OVH server](docs/runbooks/ovh-server.md), which
   keeps `tank`.

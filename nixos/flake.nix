@@ -54,7 +54,18 @@
       # geoffcloud's modules, the OVH server's hardware among them, which geoffcloud-no-pool boots in
       # a VM as they are
       geoffcloudModules =
-        workloadModules ++ ovhHardwareModules ++ [ ./hosts/geoffcloud-ovh/arc-limit.nix ];
+        workloadModules
+        ++ ovhHardwareModules
+        ++ [
+          ./hosts/geoffcloud-ovh/arc-limit.nix
+          ./modules/nvme-health.nix
+          {
+            services.nvme-health = {
+              enable = true;
+              driveCount = 2;
+            };
+          }
+        ];
     in
     {
       nixosConfigurations.geoffcloud = nixpkgs.lib.nixosSystem {
@@ -200,6 +211,9 @@
         inherit nixpkgs;
       };
       checks.x86_64-linux.host-cgroup-cpu = import ./checks/host-cgroup-cpu.nix {
+        inherit nixpkgs imp;
+      };
+      checks.x86_64-linux.nvme-health = import ./checks/nvme-health.nix {
         inherit nixpkgs imp;
       };
       checks.x86_64-linux.host-cgroup-cpu-vm = import ./checks/host-cgroup-cpu-vm.nix {

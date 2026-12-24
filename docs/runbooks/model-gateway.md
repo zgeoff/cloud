@@ -35,7 +35,7 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
    first. If the intended unit is installed and stopped, run
    `bun run ops:host -- 'systemctl start model-gateway' < /dev/null`. For a host change, merge it
    while compatible pods run, and the `Main` run switches the host. If the data disk is lost,
-   [recover it](./restore-geoff-cloud.md#recover-the-data-disk). Before deploying the pod,
+   [recover it](./restore-geoff-cloud.md#recover-the-data-pool). Before deploying the pod,
    [check gateway status](#check-gateway-status) on the host. Then check that Nixie can read status.
 
 ## Rotate the control token

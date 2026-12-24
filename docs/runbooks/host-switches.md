@@ -9,26 +9,16 @@ checkout of `main`. Neither switch warns when the cluster runs an atc gateway or
 new host can't talk to, or when the activation stops or restarts k3s. Expect downtime until the
 cluster catches up. See [how host switches work](../architecture/deployment/host-switches.md).
 
-> [!IMPORTANT]
-> The host is the OVH server. If `geoffcloud` still answers as the Onidel VM, never switch it by
-> hand from `main`, because that installs the OVH server's boot setup on it. The server has no
-> provider snapshots, and `onidel:snapshot` copies the disk of the Onidel VM that ran geoff.cloud
-> before it, so skip each snapshot step below, but still get the owner's approval where a step asks
-> for it. Where a step names the Onidel console, open the server's remote console (IPMI) in the OVH
-> control panel, where the boot menu lists the earlier systems. While a drive is missing,
-> [switch another way](./ovh-server.md#change-the-system-while-a-drive-is-missing).
-
 ## Switch a held change
 
 1. Read the held switch's reason in the `switch-host` job of the `Main` push run, as
    [Read a held, failed or skipped switch](./prod-apply.md#read-a-held-failed-or-skipped-switch)
    says. A hold changes neither the host nor `deployed/host`.
 2. Do the step in [Prepare and switch](#prepare-and-switch) that fits the reason. Get the owner's
-   approval for a snapshot before a change to the disk layout, boot or access.
-3. If `geoffcloud` still answers as the Onidel VM, stop here and revert the move to the OVH server.
-   Otherwise run `bun run ops:switch-host` from a clean `main`. Expect the switch to move
-   `deployed/host`, and the next push run to switch nothing and apply the held change. To apply a
-   revision that the held run skipped, run `gh run rerun <run_id> --failed` on its push run.
+   approval before a change to the disk layout, boot or access.
+3. Run `bun run ops:switch-host` from a clean `main`. Expect the switch to move `deployed/host`, and
+   the next push run to switch nothing and apply the held change. To apply a revision that the held
+   run skipped, run `gh run rerun <run_id> --failed` on its push run.
 
 ## Prepare and switch
 
@@ -58,11 +48,12 @@ To test NixOS on a pushed branch before merging, run
    Keep the matching host generation for a
    [database restore](./restore-geoff-cloud.md#2-roll-impds-database-back).
 
-4. Before a change that could leave the host unbootable or unreachable, get the owner's approval to
-   create an Onidel system disk snapshot. The snapshot covers only `/dev/vda`. Run
-   `op run --env-file=.env -- bun run onidel:snapshot pre-<change>`. Expect to see the snapshot
-   under that name in Onidel. If the command fails after submitting the request, look up the
-   snapshot before retrying.
+4. Before a change that could leave the host unbootable or unreachable, get the owner's approval.
+   The provider takes no disk snapshot, so nothing undoes a wrong disk layout. For a boot or access
+   change, the way back is the boot menu, which lists the last 8 systems. Ask the owner to open the
+   server's remote console (IPMI) in the OVH control panel, and check that it shows the login prompt
+   before you switch. While a drive is missing,
+   [switch another way](./replace-a-drive.md#change-the-system-while-a-drive-is-missing).
 
 5. Activation can restart services. The switch gives no warning before it stops or restarts k3s, and
    nixie can stay down for minutes after a k3s restart. Stopping guests discards their running state
@@ -96,8 +87,9 @@ the system the host already runs, so `deployed/host` and the host's record stay 
 2. From a clean `main`, run `bun run ops:switch-host -- --build-only`, so the switch after the
    reboot finds the build in its cache. Expect `built /nix/store/…`.
 3. The reboot ends every process on the host. Check that `/nix/var/nix/profiles/system` and
-   `/run/current-system` name the same path, then run `bun run ops:host -- 'systemctl reboot'`. Open
-   the Onidel console if SSH doesn't return.
+   `/run/current-system` name the same path, then run `bun run ops:host -- 'systemctl reboot'`.
+   Expect SSH back within 5 minutes. If it doesn't return, open the server's remote console in the
+   OVH control panel.
 4. Run the switch's four checks until each passes. The switch rolls back from a short pool only when
    all four passed before it, so stop here if one keeps failing.
 
@@ -138,8 +130,8 @@ the system the host already runs, so `deployed/host` and the host's record stay 
    system does. Wait for any activation in progress to finish. Check the journal with
    `bun run ops:host -- 'journalctl -u switch-geoffcloud -b --no-pager'`. Compare
    `/run/current-system` and `/nix/var/nix/profiles/system` with the store path printed by the
-   switch. If SSH stays down, use the Onidel console. Identify what is running and what will boot
-   before retrying.
+   switch. If SSH stays down, use the server's remote console in the OVH control panel. Identify
+   what is running and what will boot before retrying.
 
 3. If the new system is running after a failed live check, such as after `no rollback`, the host
    records the switch's commit and `deployed/host` stays behind, so a rerun refuses with exit 70.
