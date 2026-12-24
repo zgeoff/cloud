@@ -117,6 +117,10 @@ covers.
 
 ### Recover the system disk
 
+> [!CAUTION]
+> These steps are for the Onidel VM. On the OVH server, follow
+> [Install the OVH server](./ovh-server.md).
+
 1. The system disk and pool have separate recovery points. If `vdb` survives, keep the original ZFS
    key and identify the k3s and impd versions that last wrote the pool. Use the deployed host
    revision or the running host. If you can reach the host, record the cluster's `kube-system`
@@ -179,6 +183,11 @@ covers.
    [the final checks](#after-any-restore).
 
 ### Recover the data disk
+
+> [!CAUTION]
+> These steps are for the Onidel VM. Never run step 1's `zpool create` on the OVH server, whose data
+> partitions [Install the OVH server](./ovh-server.md#make-the-data-pool) makes. Steps 2 to 5
+> restore the data on either host.
 
 1. You will erase the disk you name when you create `tank`. After owner approval, have Onidel attach
    an empty replacement. Confirm `/dev/vdb` is that disk and `/dev/vda` is the boot disk. If the key

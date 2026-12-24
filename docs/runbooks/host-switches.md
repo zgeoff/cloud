@@ -10,10 +10,12 @@ new host can't talk to, or when the activation stops or restarts k3s. Expect dow
 cluster catches up. See [how host switches work](../architecture/deployment/host-switches.md).
 
 > [!IMPORTANT]
-> The host is the OVH server. It has no provider snapshots, and `onidel:snapshot` copies the disk of
-> the Onidel VM that ran geoff.cloud before it, so skip each snapshot step below. Where a step names
-> the Onidel console, open the server's remote console (IPMI) in the OVH control panel, where the
-> boot menu lists the earlier systems. While a drive is missing,
+> The host is the OVH server. If `geoffcloud` still answers as the Onidel VM, never switch it by
+> hand from `main`, because that installs the OVH server's boot setup on it. The server has no
+> provider snapshots, and `onidel:snapshot` copies the disk of the Onidel VM that ran geoff.cloud
+> before it, so skip each snapshot step below. Where a step names the Onidel console, open the
+> server's remote console (IPMI) in the OVH control panel, where the boot menu lists the earlier
+> systems. While a drive is missing,
 > [switch another way](./ovh-server.md#change-the-system-while-a-drive-is-missing).
 
 ## Switch a held change

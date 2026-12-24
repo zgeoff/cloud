@@ -64,17 +64,7 @@ You need:
    anywhere --store-paths "$format" "$system" --phases kexec
    ```
 
-5. When you reinstall, destroy the old system pool. Skip this step on a first install. The script
-   destroys `rpool` alone.
-
-   ```bash
-   ssh -i /key root@51.161.199.147 bash -s < nixos/hosts/geoffcloud-ovh/destroy-rpool.sh
-   ```
-
-   Rescue mode can have another SSH host key each time it starts. When `ssh` refuses a changed key,
-   run `ssh-keygen -R 51.161.199.147` and try again.
-
-6. Once `tank` holds data, check that both drives still show a partition table. **Stop if either
+5. Once `tank` holds data, check that both drives still show a partition table. **Stop if either
    drive shows nothing**: step 7 then treats that drive as empty and wipes its partition table, with
    `tank` on it. Skip this step on a first install.
 
@@ -86,6 +76,18 @@ You need:
    ```
 
    Expect one line per drive, with `PTTYPE="gpt"`.
+
+   Rescue mode can have another SSH host key each time it starts. When `ssh` refuses a changed key,
+   run `ssh-keygen -R 51.161.199.147` and try again.
+
+6. When you reinstall, destroy the old system pool. Skip this step on a first install. First check
+   that you hold a copy of `/var/lib` and `/etc/ssh` off the server. If the old system no longer
+   started, import `rpool` read-only here and copy them now, because this step erases them. The
+   script destroys `rpool` alone.
+
+   ```bash
+   ssh -i /key root@51.161.199.147 bash -s < nixos/hosts/geoffcloud-ovh/destroy-rpool.sh
+   ```
 
 7. Create whatever the layout is missing. This keeps every partition that exists. For each of those,
    `sgdisk` prints `Error encountered; not saving changes`, which is harmless.
