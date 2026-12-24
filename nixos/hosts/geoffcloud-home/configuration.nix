@@ -101,6 +101,7 @@ in
   boot.kernelParams = [ "zfs.zfs_arc_max=${toString (8192 * 1024 * 1024)}" ];
 
   environment.systemPackages = with pkgs; [
+    efibootmgr
     git
     gptfdisk
     htop
