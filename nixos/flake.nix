@@ -107,7 +107,8 @@
       };
 
       # bun run test:nixos builds them all. geoffcloud-onidel-eval evaluates the Onidel system, and
-      # geoffcloud-ovh-eval the host config and its hardware, and exposure
+      # geoffcloud-ovh-eval the host config and its hardware, and geoffcloud-home-eval the home server's
+      # config, and exposure
       # compares its firewall with the exposure registry (packages/topology/exposure.json), and
       # imp-pin compares the imp input's release with its imp-host image tag, and podman-network
       # compares its Podman default network with the topology. Every other
