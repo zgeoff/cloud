@@ -23,8 +23,8 @@
       ...
     }:
     let
-      # geoffcloud's modules, which geoffcloud-no-pool boots in a VM as they are
-      geoffcloudModules = [
+      # the workloads, on whatever hardware runs them
+      workloadModules = [
         disko.nixosModules.disko
         imp.nixosModules.imp
         ./modules/impd-local-health.nix
@@ -46,6 +46,11 @@
         ./modules/tank-cloud.nix
         ./modules/imp-dataset-key.nix
         ./hosts/geoffcloud/configuration.nix
+      ];
+      # geoffcloud's modules, the Onidel VM's hardware among them, which geoffcloud-no-pool boots in
+      # a VM as they are
+      geoffcloudModules = workloadModules ++ [
+        ./hosts/geoffcloud/onidel.nix
         ./hosts/geoffcloud/disko.nix
       ];
     in

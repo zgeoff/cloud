@@ -1,9 +1,9 @@
-# geoffcloud: Onidel VM, Melbourne. 8 vCPU (EPYC 7513, nested KVM), 31 GiB RAM.
-# vda: root (disko.nix). vdb: imp's ZFS pool, imported, never formatted here.
+# geoffcloud's workloads, on whatever hardware runs them: onidel.nix holds the Onidel VM's part,
+# and ../geoffcloud-ovh/hardware.nix the OVH server's. imp's ZFS pool, tank, is imported, never
+# formatted here.
 {
   config,
   lib,
-  modulesPath,
   pkgs,
   ...
 }:
@@ -44,9 +44,9 @@ let
   atc = pkgs.callPackage ../../packages/atc.nix { };
 in
 {
-  imports = [ (modulesPath + "/profiles/qemu-guest.nix") ];
+  imports = [ ./base.nix ];
 
-  system.stateVersion = "26.05";
+  boot.supportedFilesystems = [ "zfs" ];
 
   # impd local health as a node-exporter textfile metric (#29): loopback only, not HTTPS
   services.impd-local-health = {
@@ -84,59 +84,9 @@ in
   # ZFS host ID: the one imp's pool was created under on Ubuntu (/etc/hostid),
   # so NixOS imports tank without -f
   networking.hostId = "5ca71846";
-  time.timeZone = "Australia/Melbourne";
 
-  boot = {
-    loader.systemd-boot.enable = true;
-    loader.efi.canTouchEfiVariables = true;
-    kernelModules = [ "kvm-amd" ];
-    supportedFilesystems = [ "zfs" ];
-    # root is ext4; never force-import a pool another host may own
-    zfs.forceImportRoot = false;
-    # virtio disks have no serial, so /dev/disk/by-id (the default) has no vdb link
-    zfs.devNodes = "/dev/disk/by-partuuid";
-  };
-
-  # Onidel gives a static address; no DHCP on this network
-  networking = {
-    useDHCP = false;
-    interfaces.eth0 = {
-      ipv4.addresses = [
-        {
-          address = topology.vm.publicIPv4;
-          prefixLength = topology.vm.publicIPv4PrefixLength;
-        }
-      ];
-      ipv6.addresses = [
-        {
-          address = topology.vm.publicIPv6;
-          prefixLength = topology.vm.publicIPv6PrefixLength;
-        }
-      ];
-    };
-    defaultGateway = {
-      address = "104.250.100.1";
-      interface = "eth0";
-    };
-    defaultGateway6 = {
-      address = "fe80::1";
-      interface = "eth0";
-    };
-    nameservers = [
-      "1.1.1.1"
-      "2606:4700:4700::1111"
-    ];
-  };
-  # the NIC is eth0 on Onidel; keep the kernel name rather than a predictable one
-  networking.usePredictableInterfaceNames = false;
-
-  # Firewall: NixOS's own table (inet nixos-fw). flushRuleset must stay off:
-  # imp's module adds inet imp-forward, and k3s and netavark, Podman's network backend, add their
-  # own.
-  networking.nftables = {
-    enable = true;
-    flushRuleset = false;
-  };
+  # Firewall: NixOS's own table (inet nixos-fw), in nftables (base.nix). imp's module adds inet
+  # imp-forward, and k3s and netavark, Podman's network backend, add their own.
   networking.firewall = {
     enable = true;
     # public: the registry's public host ports, Tailscale's direct-connection port alone.
@@ -250,32 +200,6 @@ in
       boxxy-imp-relay = relay "boxxy-imp-relay" "${topology.boxxy.impClusterIP}:${toString topology.boxxy.serverPort}";
     };
 
-  services.openssh = {
-    enable = true;
-    # tailnet only (the registry's ssh entry): the module's default opens 22 on every interface,
-    # the public one included. tailscale0 is trusted, so OpenSSH still answers on the tailnet, and
-    # Tailscale SSH stays the access path.
-    openFirewall = false;
-    settings = {
-      PasswordAuthentication = false;
-      KbdInteractiveAuthentication = false;
-      PermitRootLogin = "prohibit-password";
-    };
-  };
-  users.users.root.openssh.authorizedKeys.keyFiles = [ ../../keys/owner.pub ];
-
-  # Host's own tailnet node: tag:cloud. The auth key is placed at install time
-  # by nixos-anywhere --extra-files, minted by Pulumi as a TailnetKey (#5).
-  services.tailscale = {
-    enable = true;
-    authKeyFile = "/var/lib/tailscale/authkey";
-    extraUpFlags = [
-      "--advertise-tags=${topology.tailnet.tags.cloud}"
-      "--ssh"
-    ];
-    useRoutingFeatures = "client";
-  };
-
   # imp: impd and Firecracker in the imp-host container, outside k3s. The module
   # runs imp-host under rootful Podman and imports tank (vdb); the secrets are staged at install
   # (runbook) and live on tank/cloud (services.tank-cloud.binds).
@@ -386,16 +310,13 @@ in
   # a page the kernel cannot make kills the guest
   boot.kernel.sysctl."vm.nr_hugepages" = 7168;
 
-  # the kernel's default read-ahead on the root disk and on k3s's zvol, in place of the 8 MiB the
-  # kernel derives for vda and the 64 MiB it derives for the zvol, at which Alloy's journal reads
-  # and Prometheus's TSDB reads thrash their memory cgroups. vdb keeps its own read-ahead
-  # because ZFS prefetches.
+  # the kernel's default read-ahead on k3s's zvol, in place of the 64 MiB the kernel derives for it,
+  # at which Alloy's journal reads and Prometheus's TSDB reads thrash their memory cgroups. The
+  # pool's disks keep their own read-ahead because ZFS prefetches. A host whose root disk needs the
+  # same, such as the Onidel VM, adds it in its hardware file.
   services.disk-read-ahead = {
     enable = true;
-    devices = [
-      "vda"
-      "zvol/tank/cloud/rancher"
-    ];
+    devices = [ "zvol/tank/cloud/rancher" ];
   };
 
   # the connector of impd's public MCP route (the registry's impd-mcp entry). The route's name is a
@@ -463,7 +384,7 @@ in
 
   # tank/cloud, the encrypted datasets on tank (modules/tank-cloud.nix, docs/runbooks/tank-cloud.md):
   # unlocked at boot from /var/lib/zfs-keys/tank.key. Each service here refuses to start while
-  # its datasets are not mounted, instead of starting on the empty mount points on vda. The
+  # its datasets are not mounted, instead of starting on the empty mount points on the root disk. The
   # secret files of imp-host and the atc daemon and impd's database copies keep their paths, but
   # live on tank/cloud: each path is a bind mount of a directory of a dataset. k3s's data
   # directory is the rancher zvol itself, and /etc/rancher, with the admin kubeconfig and the node
@@ -1071,17 +992,4 @@ in
     kubectl
     zfs
   ];
-
-  nix.settings = {
-    experimental-features = [
-      "nix-command"
-      "flakes"
-    ];
-    trusted-users = [ "root" ];
-  };
-  nix.gc = {
-    automatic = true;
-    dates = "weekly";
-    options = "--delete-older-than 14d";
-  };
 }
