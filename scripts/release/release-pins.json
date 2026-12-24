@@ -56,8 +56,8 @@
     "version": "0.13.3"
   },
   "auto-mode": {
-    "version": "4.0.9",
-    "sum": "6544adf6d1453e4f6cae7b9584071576507a01535f170e6dcd1f3c8e3ee3e50b"
+    "version": "4.0.10",
+    "sum": "29e784bf09af392b5ddc9ac3f580b7519e511941559be3e421505b01d50d9450"
   },
   "noslop": {
     "version": "0.5.0"

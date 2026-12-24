@@ -266,8 +266,8 @@ RUN curl -fsSL ${CURL_RETRY} -o /tmp/op.zip \
 # for --plugin-dir. The sum is the tarball's. The release bump (scripts/release/) checks the
 # tarball against npm's dist.integrity, its sha512, and writes this pin:
 #   npm view auto-mode@$VERSION dist.tarball dist.integrity
-ARG AUTO_MODE_VERSION=4.0.9
-ARG AUTO_MODE_SHA256=6544adf6d1453e4f6cae7b9584071576507a01535f170e6dcd1f3c8e3ee3e50b
+ARG AUTO_MODE_VERSION=4.0.10
+ARG AUTO_MODE_SHA256=29e784bf09af392b5ddc9ac3f580b7519e511941559be3e421505b01d50d9450
 RUN curl -fsSL ${CURL_RETRY} -o /tmp/auto-mode.tgz \
       "https://registry.npmjs.org/auto-mode/-/auto-mode-${AUTO_MODE_VERSION}.tgz" \
  && echo "${AUTO_MODE_SHA256}  /tmp/auto-mode.tgz" | sha256sum -c - \
