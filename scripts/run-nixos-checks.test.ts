@@ -475,6 +475,7 @@ test.each([
   ['tank cloud rancher', 'tank-cloud-rancher'],
   ['imp dataset key', 'imp-dataset-key'],
   ['geoffcloud no pool', 'geoffcloud-no-pool'],
+  ['geoffcloud ovh reinstall vm', 'geoffcloud-ovh-reinstall-vm'],
   ['network policy', 'network-policy'],
   ['imp cpu weight', 'imp-cpu-weight'],
   ['host cgroup cpu vm', 'host-cgroup-cpu-vm'],

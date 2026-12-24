@@ -73,6 +73,8 @@
   adjust a spending cap.
 - [Deploy nixie](./runbooks/nixie.md), change secrets, or back up and restore its state.
 - [Check logs, metrics and alerts](./runbooks/observe.md) or troubleshoot common failures.
+- [Install the OVH server](./runbooks/ovh-server.md) from rescue mode, or reinstall it and keep its
+  data pool.
 - [Set up and check 1Password Connect for imps](./runbooks/onepassword-connect.md) or rotate its
   credentials.
 - [Deploy Pepys](./runbooks/pepys.md), manage API access, trace session telemetry, or check and

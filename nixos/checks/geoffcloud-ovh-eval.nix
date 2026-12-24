@@ -30,8 +30,12 @@ let
     testSetsTheStaticAddresses = {
       expr = {
         useDHCP = config.networking.useDHCP;
-        ipv4 = map (a: "${a.address}/${toString a.prefixLength}") config.networking.interfaces.wan0.ipv4.addresses;
-        ipv6 = map (a: "${a.address}/${toString a.prefixLength}") config.networking.interfaces.wan0.ipv6.addresses;
+        ipv4 = map (
+          a: "${a.address}/${toString a.prefixLength}"
+        ) config.networking.interfaces.wan0.ipv4.addresses;
+        ipv6 = map (
+          a: "${a.address}/${toString a.prefixLength}"
+        ) config.networking.interfaces.wan0.ipv6.addresses;
         gateway = { inherit (config.networking.defaultGateway) address interface; };
         gateway6 = { inherit (config.networking.defaultGateway6) address interface; };
         nameservers = config.networking.nameservers;
@@ -58,7 +62,13 @@ let
       expr = {
         canTouchEfiVariables = config.boot.loader.efi.canTouchEfiVariables;
         systemdBoot = config.boot.loader.systemd-boot.enable;
-        inherit (grub) enable efiSupport efiInstallAsRemovable;
+        inherit (grub)
+          enable
+          efiSupport
+          efiInstallAsRemovable
+          copyKernels
+          configurationLimit
+          ;
         mirrors = map (mirror: { inherit (mirror) path devices; }) grub.mirroredBoots;
         esps = map (path: config.fileSystems.${path}.device) [
           "/boot"
@@ -78,6 +88,8 @@ let
         enable = true;
         efiSupport = true;
         efiInstallAsRemovable = true;
+        copyKernels = true;
+        configurationLimit = 8;
         mirrors = [
           {
             path = "/boot";

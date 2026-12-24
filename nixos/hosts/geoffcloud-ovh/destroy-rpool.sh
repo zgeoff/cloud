@@ -4,8 +4,8 @@
 # disko.nix. It names no other pool, so tank stays as it is. With no rpool it does nothing.
 set -euo pipefail
 
-if ! zpool list rpool >/dev/null 2>&1; then
-  if ! zpool import 2>/dev/null | grep -qE '^ *pool: rpool$'; then
+if ! zpool list rpool > /dev/null 2>&1; then
+  if ! zpool import 2> /dev/null | grep -qE '^ *pool: rpool$'; then
     echo "destroy-rpool: no rpool here"
     exit 0
   fi

@@ -3,6 +3,8 @@
   lib,
   writeShellApplication,
   gptfdisk,
+  gnugrep,
+  parted,
   util-linux,
   systemd,
   zfs,
@@ -12,6 +14,9 @@ writeShellApplication {
   name = "create-tank";
   runtimeInputs = [
     gptfdisk
+    gnugrep
+    # partprobe
+    parted
     util-linux
     systemd
     zfs

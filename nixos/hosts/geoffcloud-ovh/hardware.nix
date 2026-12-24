@@ -1,12 +1,7 @@
 # The OVH dedicated server's hardware: Ryzen 5 5600X (6 cores, 12 threads), 32 GB of ECC memory,
 # two 512 GB NVMe drives (disko.nix), an Intel X550 NIC, UEFI with Secure Boot off, no usable TPM.
 # geoffcloud-ovh and geoffcloud-ovh-staging both import it. docs/runbooks/ovh-server.md installs it.
-{
-  config,
-  modulesPath,
-  pkgs,
-  ...
-}:
+{ config, pkgs, ... }:
 let
   # the NIC's port with a cable, matched by its MAC: kernel and predictable names both follow the
   # hardware's enumeration
@@ -17,8 +12,6 @@ let
   disks = config.disko.devices.disk;
 in
 {
-  imports = [ (modulesPath + "/installer/scan/not-detected.nix") ];
-
   hardware.cpu.amd.updateMicrocode = true;
 
   boot = {
@@ -39,7 +32,10 @@ in
       enable = true;
       efiSupport = true;
       efiInstallAsRemovable = true;
-      zfsSupport = true;
+      # GRUB reads the kernels from the EFI partition it starts from, so it needs no ZFS support.
+      # The limit keeps old generations from filling that 1 GiB partition
+      copyKernels = true;
+      configurationLimit = 8;
       mirroredBoots = [
         {
           path = "/boot";
