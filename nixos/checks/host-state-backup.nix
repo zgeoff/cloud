@@ -43,19 +43,32 @@ let
           service = config.systemd.services.restic-backups-host-state;
           timer = config.systemd.timers.restic-backups-host-state;
           restic = "${pkgs.restic}/bin/restic";
+          # the PATH NixOS gives each service, behind the openssh that the restic module adds
+          path = [
+            pkgs.openssh
+            pkgs.coreutils
+            pkgs.findutils
+            pkgs.gnugrep
+            pkgs.gnused
+            config.systemd.package
+          ];
         in
         ''
           jq -S . > expected <<'EOF'
           ${builtins.toJSON {
-            service = {
+            description = "";
+            restartTriggers = [ ];
+            serviceConfig = {
               Type = "oneshot";
               User = "root";
+              ExecStartPre = [ "restic-backups-host-state-pre-start" ];
               ExecStart = [
                 "${restic} backup --files-from=/run/restic-backups-host-state/includes"
                 "${restic} unlock"
                 "${restic} forget --prune --keep-daily 7 --keep-weekly 4"
               ];
               ExecStartPost = "${script} record";
+              ExecStopPost = "restic-backups-host-state-post-stop";
               EnvironmentFile = "/run/fixture/secrets/env";
               RuntimeDirectory = "restic-backups-host-state";
               RuntimeDirectoryMode = "0700";
@@ -63,18 +76,34 @@ let
               CacheDirectoryMode = "0700";
               PrivateTmp = true;
             };
-            conditions = [
-              "/run/fixture/secrets/repository"
-              "/run/fixture/secrets/password"
-              "/run/fixture/secrets/env"
-            ];
+            preStart = ''
+              /nix/store/HASH-backupPrepareCommand
+
+              ${restic} cat config > /dev/null || ${restic} init
+
+              cat /nix/store/HASH-staticPaths >> /run/restic-backups-host-state/includes
+
+            '' + "\n";
+            postStop = "\nrm -f /run/restic-backups-host-state/includes\n\n";
+            unitConfig = {
+              After = "network-online.target";
+              Wants = "network-online.target";
+              ConditionPathExists = [
+                "/run/fixture/secrets/repository"
+                "/run/fixture/secrets/password"
+                "/run/fixture/secrets/env"
+              ];
+            };
             environment = {
+              PATH = "${lib.makeBinPath path}:${lib.makeSearchPathOutput "bin" "sbin" path}";
               RESTIC_CACHE_DIR = "/var/cache/restic-backups-host-state";
               RESTIC_PASSWORD_FILE = "/run/fixture/secrets/password";
+              RESTIC_REPOSITORY = null;
               RESTIC_REPOSITORY_FILE = "/run/fixture/secrets/repository";
               TEXTFILE_DIR = "/var/lib/node-exporter/textfile";
             };
             timer = {
+              description = "";
               wantedBy = [ "timers.target" ];
               timerConfig = {
                 OnCalendar = "*-*-* 03:30:00 Australia/Melbourne";
@@ -83,28 +112,25 @@ let
             };
           }}
           EOF
-          jq -S . > actual <<'EOF'
+          # the hooks' own files are named after their text, which preStart and postStop give
+          sed -E 's#/nix/store/[a-z0-9]{32}-(backupPrepareCommand|staticPaths)#/nix/store/HASH-\1#g' > actual.raw <<'EOF'
           ${builtins.toJSON {
-            # the module's two scripts of restic's own; the next case reads the one before the run
-            service = removeAttrs service.serviceConfig [
-              "ExecStartPre"
-              "ExecStopPost"
-            ];
-            conditions = service.unitConfig.ConditionPathExists;
-            environment = lib.filterAttrs (
-              name: value:
-              value != null
-              && lib.hasAttr name {
-                RESTIC_CACHE_DIR = null;
-                RESTIC_PASSWORD_FILE = null;
-                RESTIC_REPOSITORY = null;
-                RESTIC_REPOSITORY_FILE = null;
-                TEXTFILE_DIR = null;
-              }
-            ) service.environment;
-            timer = { inherit (timer) wantedBy timerConfig; };
+            inherit (service)
+              description
+              restartTriggers
+              preStart
+              postStop
+              unitConfig
+              environment
+              ;
+            serviceConfig = service.serviceConfig // {
+              ExecStartPre = map baseNameOf service.serviceConfig.ExecStartPre;
+              ExecStopPost = baseNameOf service.serviceConfig.ExecStopPost;
+            };
+            timer = { inherit (timer) description wantedBy timerConfig; };
           }}
           EOF
+          jq -S . actual.raw > actual
           diff -u expected actual
         '';
     }

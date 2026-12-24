@@ -108,8 +108,7 @@ in
         passwordFile
         environmentFile
       ];
-      environment.TEXTFILE_DIR = cfg.textfileDir;
-      serviceConfig = {
+      environment.TEXTFILE_DIR = cfg.textfileDir;      serviceConfig = {
         RuntimeDirectoryMode = "0700";
         # systemd runs it only after every ExecStart succeeded, the prune among them
         ExecStartPost = "${lib.getExe script} record";
