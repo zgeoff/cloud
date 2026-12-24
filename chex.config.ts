@@ -60,6 +60,9 @@ export default defineChex({
       'nixos/hosts/geoffcloud-ovh/create-tank.sh':
         "an operator runs it on the OVH server, which keeps it in the system's store path",
 
+      'nixos/hosts/geoffcloud-home/create-pools.sh':
+        "an operator runs it on the home server, which keeps it in the system's store path",
+
       'scripts/alert-prod-apply.sh': hostSwitch,
       'scripts/check-hugetlb-pool.sh': hostSwitch,
       'scripts/check-imp-pin.sh': hostSwitch,

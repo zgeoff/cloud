@@ -92,6 +92,20 @@
         ];
       };
 
+      # the server at the owner's home, which runs agents' imps
+      nixosConfigurations.geoffcloud-home = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [
+          disko.nixosModules.disko
+          imp.nixosModules.imp
+          ./hosts/geoffcloud-home/configuration.nix
+          ./hosts/geoffcloud-home/hardware.nix
+          ./hosts/geoffcloud-home/disko.nix
+          # geoffcloud's pin, so one bump moves every host
+          { services.imp.image = self.nixosConfigurations.geoffcloud.config.services.imp.image; }
+        ];
+      };
+
       # bun run test:nixos builds them all. geoffcloud-onidel-eval evaluates the Onidel system, and
       # geoffcloud-ovh-eval the host config and its hardware, and exposure
       # compares its firewall with the exposure registry (packages/topology/exposure.json), and
@@ -129,6 +143,11 @@
       checks.x86_64-linux.geoffcloud-ovh-staging-eval = import ./checks/geoffcloud-ovh-staging-eval.nix {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
         staging = self.nixosConfigurations.geoffcloud-ovh-staging;
+        geoffcloud = self.nixosConfigurations.geoffcloud;
+      };
+      checks.x86_64-linux.geoffcloud-home-eval = import ./checks/geoffcloud-home-eval.nix {
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        geoffcloudHome = self.nixosConfigurations.geoffcloud-home;
         geoffcloud = self.nixosConfigurations.geoffcloud;
       };
       checks.x86_64-linux.exposure = import ./checks/exposure.nix {
