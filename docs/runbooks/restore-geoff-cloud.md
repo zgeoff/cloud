@@ -6,6 +6,14 @@ backups and callers away from the stores you are recovering until you verify the
 [Backup and recovery](../architecture/data/backup-and-recovery.md) to see what each recovery point
 covers.
 
+> [!CAUTION]
+> The host is the OVH server. [Recover a lost disk](#4-recover-a-lost-disk) and
+> [Rehearse on a scratch VM](#rehearse-on-a-scratch-vm) are for the Onidel VM that ran geoff.cloud
+> before it. Never run their `nixos-anywhere` or `zpool create` commands on the OVH server, because
+> its two drives hold the system and `tank` together. To reinstall its system and keep `tank`,
+> follow [Install the OVH server](./ovh-server.md). Where another section names Onidel's console,
+> open the server's remote console (IPMI) in the OVH control panel.
+
 | What failed                             | Where to start                                             |
 | --------------------------------------- | ---------------------------------------------------------- |
 | A guest or its disk                     | [Restore a guest](#1-restore-imps-from-restic)             |
@@ -147,7 +155,7 @@ covers.
 
    ```bash
    nix run github:nix-community/nixos-anywhere -- \
-     --flake '.?dir=nixos#geoffcloud' --phases disko,install \
+     --flake '.?dir=nixos#geoffcloud-onidel' --phases disko,install \
      --extra-files "<staging_directory>" root@<installer_address>
    ```
 

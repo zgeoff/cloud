@@ -1,10 +1,13 @@
 # Install the OVH server
 
 Use this runbook to install the staging system on the OVH dedicated server from OVH rescue mode, or
-to reinstall it and keep the data pool `tank`. The live `geoff.cloud` host is still the Onidel VM,
-and nothing here touches it. The staging system runs SSH, Tailscale and ZFS with no workload, and
-never imports `tank` at boot. Each drive holds the system in the mirrored pool `rpool` and, in its
-third partition, half of `tank`.
+to reinstall it and keep the data pool `tank`. The server is the live `geoff.cloud` host, so
+everything in the cloud is down from the moment you start rescue mode until the server runs the
+`geoffcloud` system again. A reinstall erases `rpool`, which holds the ZFS key, the host's Tailscale
+state and SSH host keys, and the state of the services outside `tank`, so copy `/var/lib` and
+`/etc/ssh` off the server first when it still starts. The staging system runs SSH, Tailscale and ZFS
+with no workload, and never imports `tank` at boot. Each drive holds the system in the mirrored pool
+`rpool` and, in its third partition, half of `tank`.
 
 > [!CAUTION]
 > Once `tank` holds data, never use OVH's reinstall button or reinstall API call, because OVH wipes

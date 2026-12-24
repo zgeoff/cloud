@@ -47,16 +47,14 @@
         ./modules/imp-dataset-key.nix
         ./hosts/geoffcloud/configuration.nix
       ];
-      # geoffcloud's modules, the Onidel VM's hardware among them, which geoffcloud-no-pool boots in
-      # a VM as they are
-      geoffcloudModules = workloadModules ++ [
-        ./hosts/geoffcloud/onidel.nix
-        ./hosts/geoffcloud/disko.nix
-      ];
       ovhHardwareModules = [
         ./hosts/geoffcloud-ovh/hardware.nix
         ./hosts/geoffcloud-ovh/disko.nix
       ];
+      # geoffcloud's modules, the OVH server's hardware among them, which geoffcloud-no-pool boots in
+      # a VM as they are
+      geoffcloudModules =
+        workloadModules ++ ovhHardwareModules ++ [ ./hosts/geoffcloud-ovh/arc-limit.nix ];
     in
     {
       nixosConfigurations.geoffcloud = nixpkgs.lib.nixosSystem {
@@ -64,12 +62,16 @@
         modules = geoffcloudModules;
       };
 
-      # the OVH server's two systems: every workload, and the staging system with none
-      # (docs/runbooks/ovh-server.md)
-      nixosConfigurations.geoffcloud-ovh = nixpkgs.lib.nixosSystem {
+      # the same workloads on the Onidel VM, the way back until its plan is cancelled
+      nixosConfigurations.geoffcloud-onidel = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = workloadModules ++ ovhHardwareModules ++ [ ./hosts/geoffcloud-ovh/arc-limit.nix ];
+        modules = workloadModules ++ [
+          ./hosts/geoffcloud/onidel.nix
+          ./hosts/geoffcloud/disko.nix
+        ];
       };
+
+      # the OVH server's staging system, with no workload (docs/runbooks/ovh-server.md)
       nixosConfigurations.geoffcloud-ovh-staging = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = ovhHardwareModules ++ [
@@ -79,7 +81,8 @@
         ];
       };
 
-      # bun run test:nixos builds them all. geoffcloud-eval evaluates the host config, and exposure
+      # bun run test:nixos builds them all. geoffcloud-onidel-eval evaluates the Onidel system, and
+      # geoffcloud-ovh-eval the host config and its hardware, and exposure
       # compares its firewall with the exposure registry (packages/topology/exposure.json), and
       # imp-pin compares the imp input's release with its imp-host image tag, and podman-network
       # compares its Podman default network with the topology. Every other
@@ -103,19 +106,19 @@
       # build while a switch recreates imp-host, and disk-read-ahead-vm, which sets a disk's read-ahead
       # through sysfs, and git-mirror-vm, which runs the git mirror service and its git daemon in a stand-in imp-host network. onidel-provider-vendor builds the provider's vendored Go modules, which CI's
       # checks job also runs on a Go change
-      checks.x86_64-linux.geoffcloud-eval = import ./checks/geoffcloud-eval.nix {
+      checks.x86_64-linux.geoffcloud-onidel-eval = import ./checks/geoffcloud-onidel-eval.nix {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
-        geoffcloud = self.nixosConfigurations.geoffcloud;
+        geoffcloudOnidel = self.nixosConfigurations.geoffcloud-onidel;
       };
       checks.x86_64-linux.geoffcloud-ovh-eval = import ./checks/geoffcloud-ovh-eval.nix {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
-        geoffcloudOVH = self.nixosConfigurations.geoffcloud-ovh;
+        geoffcloud = self.nixosConfigurations.geoffcloud;
         staging = self.nixosConfigurations.geoffcloud-ovh-staging;
       };
       checks.x86_64-linux.geoffcloud-ovh-staging-eval = import ./checks/geoffcloud-ovh-staging-eval.nix {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
         staging = self.nixosConfigurations.geoffcloud-ovh-staging;
-        geoffcloudOVH = self.nixosConfigurations.geoffcloud-ovh;
+        geoffcloud = self.nixosConfigurations.geoffcloud;
       };
       checks.x86_64-linux.exposure = import ./checks/exposure.nix {
         inherit nixpkgs imp;

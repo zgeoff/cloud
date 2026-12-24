@@ -3,6 +3,12 @@ import { topologySchema } from './topology-schema.ts';
 
 test('it accepts a complete topology as given', () => {
   const payload = {
+    host: {
+      publicIPv4: '51.161.199.147',
+      publicIPv6: '2402:1f00:8201:293::1',
+      publicIPv4PrefixLength: 24,
+      publicIPv6PrefixLength: 64,
+    },
     vm: {
       id: '0f289413-258f-4115-ac81-252000998fe0',
       publicIPv4: '104.250.100.18',
@@ -61,6 +67,12 @@ test('it accepts a complete topology as given', () => {
 
 test('it rejects a key that the schema does not name', () => {
   const result = topologySchema.safeParse({
+    host: {
+      publicIPv4: '51.161.199.147',
+      publicIPv6: '2402:1f00:8201:293::1',
+      publicIPv4PrefixLength: 24,
+      publicIPv6PrefixLength: 64,
+    },
     vm: {
       id: '0f289413-258f-4115-ac81-252000998fe0',
       publicIPv4: '104.250.100.18',
@@ -119,6 +131,12 @@ test('it rejects a key that the schema does not name', () => {
 
 test('it rejects a port outside 1 to 65535', () => {
   const result = topologySchema.safeParse({
+    host: {
+      publicIPv4: '51.161.199.147',
+      publicIPv6: '2402:1f00:8201:293::1',
+      publicIPv4PrefixLength: 24,
+      publicIPv6PrefixLength: 64,
+    },
     vm: {
       id: '0f289413-258f-4115-ac81-252000998fe0',
       publicIPv4: '104.250.100.18',
@@ -177,6 +195,12 @@ test('it rejects a port outside 1 to 65535', () => {
 
 test('it rejects a tag without the tag: prefix', () => {
   const result = topologySchema.safeParse({
+    host: {
+      publicIPv4: '51.161.199.147',
+      publicIPv6: '2402:1f00:8201:293::1',
+      publicIPv4PrefixLength: 24,
+      publicIPv6PrefixLength: 64,
+    },
     vm: {
       id: '0f289413-258f-4115-ac81-252000998fe0',
       publicIPv4: '104.250.100.18',
@@ -235,6 +259,12 @@ test('it rejects a tag without the tag: prefix', () => {
 
 test('it rejects a CIDR without its prefix length', () => {
   const result = topologySchema.safeParse({
+    host: {
+      publicIPv4: '51.161.199.147',
+      publicIPv6: '2402:1f00:8201:293::1',
+      publicIPv4PrefixLength: 24,
+      publicIPv6PrefixLength: 64,
+    },
     vm: {
       id: '0f289413-258f-4115-ac81-252000998fe0',
       publicIPv4: '104.250.100.18',
@@ -293,6 +323,12 @@ test('it rejects a CIDR without its prefix length', () => {
 
 test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
   const result = topologySchema.safeParse({
+    host: {
+      publicIPv4: '51.161.199.147',
+      publicIPv6: '2402:1f00:8201:293::1',
+      publicIPv4PrefixLength: 24,
+      publicIPv6PrefixLength: 64,
+    },
     vm: {
       id: '0f289413-258f-4115-ac81-252000998fe0',
       publicIPv4: '104.250.100.18',

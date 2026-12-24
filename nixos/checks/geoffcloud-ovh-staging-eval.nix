@@ -6,13 +6,13 @@
   pkgs,
   staging,
   # the system with every workload, whose units show that each pattern below names a real one
-  geoffcloudOVH,
+  geoffcloud,
 }:
 let
   inherit (pkgs) lib;
   config = staging.config;
 
-  # each matches units of the workloads on geoffcloud-ovh
+  # each matches units of the workloads on geoffcloud
   workloadPatterns = [
     "k3s.*"
     "imp-.*"
@@ -119,7 +119,7 @@ let
     };
     testEveryWorkloadPatternNamesAUnitOfTheFullSystem = {
       expr = builtins.filter (
-        pattern: !(lib.any (matchesAny [ pattern ]) (collectUnits geoffcloudOVH))
+        pattern: !(lib.any (matchesAny [ pattern ]) (collectUnits geoffcloud))
       ) workloadPatterns;
       expected = [ ];
     };

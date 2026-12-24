@@ -1,8 +1,9 @@
 # The OVH dedicated server's hardware: Ryzen 5 5600X (6 cores, 12 threads), 32 GB of ECC memory,
 # two 512 GB NVMe drives (disko.nix), an Intel X550 NIC, UEFI with Secure Boot off, no usable TPM.
-# geoffcloud-ovh and geoffcloud-ovh-staging both import it. docs/runbooks/ovh-server.md installs it.
+# geoffcloud and geoffcloud-ovh-staging both import it. docs/runbooks/ovh-server.md installs it.
 { config, pkgs, ... }:
 let
+  topology = import ../../topology.nix;
   # the NIC's port with a cable, matched by its MAC: kernel and predictable names both follow the
   # hardware's enumeration
   wan = {
@@ -49,7 +50,7 @@ in
     };
 
     # rpool is this server's alone, and it is last imported under another host ID after the
-    # installer, and again after the staging system switches to geoffcloud-ovh. Without the force,
+    # installer, and again after the staging system switches to geoffcloud. Without the force,
     # the boot then stops with no root. It does not force tank (forceImportAll stays off).
     zfs.forceImportRoot = true;
   };
@@ -59,14 +60,14 @@ in
     interfaces.${wan.name} = {
       ipv4.addresses = [
         {
-          address = "51.161.199.147";
-          prefixLength = 24;
+          address = topology.host.publicIPv4;
+          prefixLength = topology.host.publicIPv4PrefixLength;
         }
       ];
       ipv6.addresses = [
         {
-          address = "2402:1f00:8201:293::1";
-          prefixLength = 64;
+          address = topology.host.publicIPv6;
+          prefixLength = topology.host.publicIPv6PrefixLength;
         }
       ];
     };

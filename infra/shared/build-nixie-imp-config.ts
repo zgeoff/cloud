@@ -14,8 +14,11 @@ export function buildNixieImpConfig(topology: Readonly<Topology>): NixieImpConfi
     url: `https://${topology.imp.apiHost}`,
 
     // impd's own IMP_HOST_ADDRESSES, which imp's module reads from the host's interfaces: public
-    // egress needs them, and nixie's web fetch tool refuses them
+    // egress needs them, and nixie's web fetch tool refuses them. The Onidel VM's stay listed until
+    // its plan is cancelled.
     host_addresses: [
+      `${topology.host.publicIPv4}/${topology.host.publicIPv4PrefixLength}`,
+      `${topology.host.publicIPv6}/${topology.host.publicIPv6PrefixLength}`,
       `${topology.vm.publicIPv4}/${topology.vm.publicIPv4PrefixLength}`,
       `${topology.vm.publicIPv6}/${topology.vm.publicIPv6PrefixLength}`,
       `${topology.podman.bridgeAddress}/${splitCIDR(topology.podman.subnet).prefixLength}`,

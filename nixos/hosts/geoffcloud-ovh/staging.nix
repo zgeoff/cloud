@@ -33,7 +33,7 @@ in
 
   config = {
     networking.hostName = "geoffcloud-ovh";
-    # not geoffcloud-ovh's, which is the live pool's
+    # not geoffcloud's, which is the live pool's
     networking.hostId = "8e3a1f6c";
 
     users.users.root.openssh.authorizedKeys.keyFiles = [ ../../keys/zgeoff-agent.pub ];

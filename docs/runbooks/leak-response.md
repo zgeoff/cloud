@@ -5,6 +5,13 @@ could read or change before choosing what to replace. Get the owner's approval t
 coordinating agent before deleting data, revoking access or interrupting service. Before you replace
 a tailnet identity, test another way to get back in.
 
+> [!IMPORTANT]
+> The host is the OVH server. For a leak from it, read "Onidel account" below as the OVH account,
+> and open the server's remote console (IPMI) in the OVH control panel in place of Onidel's. Each of
+> its drives holds the ZFS key beside the data, so treat a drive that left the server as a copy of
+> both. The Onidel VM that ran geoff.cloud before it, and that VM's snapshots, still hold old copies
+> of the data and the key until its plan is cancelled.
+
 ## Decide what leaked
 
 1. For each snapshot, check the disk layout in use when Onidel took it. An old snapshot can still
