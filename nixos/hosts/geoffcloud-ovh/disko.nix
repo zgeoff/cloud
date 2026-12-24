@@ -1,8 +1,7 @@
 # The layout of both NVMe drives of the OVH server: an EFI partition and the system's half of
 # rpool. It declares nothing past the second partition. The rest of each drive holds the data pool,
 # which a separate script makes once, so a reinstall that formats and mounts this file leaves that
-# pool alone. Never run
-# disko's destroy mode against it: that mode wipes whole drives.
+# pool alone. Never run disko's destroy mode against it: that mode wipes whole drives.
 # Drives by /dev/disk/by-id, read from the server.
 let
   # one drive's partitions; `esp` is where its EFI partition mounts

@@ -46,12 +46,14 @@ let
   collectUnits =
     system:
     let
-      units = system.config.systemd.units // system.config.systemd.user.units;
       collectNames =
         name: unit: [ name ] ++ unit.aliases ++ unit.wantedBy ++ unit.requiredBy ++ unit.upheldBy;
     in
     map (name: builtins.head (builtins.match "(.*)\\.[a-z]+" name)) (
-      lib.concatLists (lib.mapAttrsToList collectNames units)
+      lib.concatLists (
+        lib.mapAttrsToList collectNames system.config.systemd.units
+        ++ lib.mapAttrsToList collectNames system.config.systemd.user.units
+      )
     );
   matchesAny = patterns: name: lib.any (pattern: builtins.match pattern name != null) patterns;
   collectWorkloadUnits =

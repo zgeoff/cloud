@@ -62,7 +62,7 @@ You need:
    ```
 
 5. When you reinstall, destroy the old system pool. Skip this step on a first install. The script
-   names `rpool` alone.
+   destroys `rpool` alone.
 
    ```bash
    ssh -i /key root@51.161.199.147 bash -s < nixos/hosts/geoffcloud-ovh/destroy-rpool.sh
@@ -101,7 +101,7 @@ You need:
    paste the key, press Enter and press Ctrl-D. Expect the command to return after the server joins
    the tailnet as `geoffcloud-ovh`.
 
-10. Check the server over the tailnet.
+10. From your own shell, outside the Nix image, check the server over the tailnet.
 
     ```bash
     ssh root@geoffcloud-ovh 'zpool status && findmnt /boot && findmnt /boot-fallback && zpool list -H -o name'
@@ -140,32 +140,22 @@ After a reboot or a reinstall, the staging system leaves the pool alone. Import 
 `zpool import tank`.
 
 Run `zpool export tank` before another system takes over the server. The staging system has its own
-ZFS host ID, so `geoffcloud-ovh` cannot import a pool that staging still holds.
+ZFS host ID, so the system that runs the workloads cannot import a pool that staging still holds.
 
 ## Change the system while a drive is missing
 
-The server boots with either drive missing, but a switch to another configuration fails. NixOS
-installs the boot loader on both EFI partitions in turn, and stops at the one that is gone.
+The server boots with either drive missing, but a switch then fails, because NixOS installs the boot
+loader on both EFI partitions in turn and stops at the missing one. Replace the drive first when you
+can. When you can't wait, copy the new system to the server and run this there as root:
 
-1. Copy the system you want to the server, as in
-   [Close the installer's address](#close-the-installers-address), and make it the boot default.
+```bash
+system=<system_store_path>
+nix-env -p /nix/var/nix/profiles/system --set "$system"
+. <(grep '^export INSTALL_BOOTLOADER=' "$system/bin/switch-to-configuration")
+sed '/^set -e$/d' "$INSTALL_BOOTLOADER" > /tmp/install-boot-loader
+bash /tmp/install-boot-loader "$system"
+"$system/bin/switch-to-configuration" test
+```
 
-   ```bash
-   ssh root@geoffcloud-ovh nix-env -p /nix/var/nix/profiles/system --set <system_store_path>
-   ```
-
-2. From a clone of the repo, install its boot loader on the drive that is left.
-
-   ```bash
-   ssh root@geoffcloud-ovh bash -s <system_store_path> < nixos/hosts/geoffcloud-ovh/install-boot-loader.sh
-   ```
-
-   Expect one `installed` line and one `skipped` line.
-
-3. Activate the system without a restart.
-
-   ```bash
-   ssh root@geoffcloud-ovh <system_store_path>/bin/switch-to-configuration test
-   ```
-
-After both EFI partitions are mounted again, switch as usual, which writes both.
+Expect one failed install, for the missing partition, and one that ends with
+`Installation finished. No error reported.`
