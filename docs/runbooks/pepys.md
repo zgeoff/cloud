@@ -246,17 +246,18 @@ sits under `deleted/`, and nothing brings a deleted object back.
    Never copy from the root of the R2 bucket, which also holds `deleted/`. Run
    `rclone check --download` on the same paths and expect no differences. If s2-lite ran on an
    emptied bucket and a backup followed, files of the new log can sit in the live copy under the
-   names of old ones. Then list what the live copy held before Garage was emptied, with that time as
-   `<lost>`, such as `2026-01-02T04:00:00Z`:
+   names of old ones. In that case, list what the live copy held before Garage was emptied, with
+   that time as `<lost>`, such as `2026-01-02T04:00:00Z`:
 
    ```sh
    rclone lsf -R --files-only --use-server-modtime --min-age <lost> r2:<r2_bucket>/<bucket> >kept.txt
    ```
 
-   Add `--files-from kept.txt` to the copy and the check. That leaves out what backups uploaded
-   after that time, and keeps the old files that they had not moved. If this step is interrupted,
-   keep the workloads stopped and retry from the same source. If unexpected objects remain, stop and
-   get approval for a clean target before proceeding.
+   If the listing fails, run it again before you copy. An empty `kept.txt` passes the check. Add
+   `--files-from kept.txt` to the copy and the check. That leaves out what backups uploaded after
+   that time, and keeps the old files that they had not moved. If this step is interrupted, keep the
+   workloads stopped and retry from the same source. If unexpected objects remain, stop and get
+   approval for a clean target before proceeding.
 
 4. Add back what backups moved to `deleted/`. s2-lite removes old files while a backup copies, so
    the live copy can name a file that the same backup moved away. Each backup that moved something
@@ -293,7 +294,7 @@ sits under `deleted/`, and nothing brings a deleted object back.
    `--ignore-existing` keeps every file that Garage already holds, so the order decides which copy
    of a file wins. The folders from after the loss go first, oldest first, because they hold the old
    files that those backups moved. The earlier folders follow, newest first. s2-lite opens the
-   newest manifest, so the extra old files that this adds go unread. If a copy fails, run the second
+   newest manifest, so the extra files that this adds go unread. If a copy fails, run the second
    block again.
 
 5. Start s2-lite and keep the host, ingest and backups stopped. An older backup can restore deleted
