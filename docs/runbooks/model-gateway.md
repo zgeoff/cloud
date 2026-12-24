@@ -94,15 +94,19 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
    [Set up the control token](#set-up-the-control-token). The gateway cannot start if a plan key is
    missing. Use that same key in impd for the profile. For a disk restore, stage the existing keys
    before switching. Expect the host files and impd secrets to be ready before the route switch.
-2. Have the owner sign in before you deploy the client because the gateway rejects plan requests on
-   a route without a login. After the host switch, take the config path from
-   `systemctl show -P ExecStart model-gateway` on the host and run
-   `runuser -u model-gateway -- model-gateway chatgpt-login --config <config_file> --route <route_id>`.
+2. Have the owner sign in before you merge the route, because the `Main` run deploys the client
+   right after it switches the host, and the gateway rejects plan requests on a route without a
+   login. On the host, copy the config named in `systemctl show -P ExecStart model-gateway` to a
+   temporary file that the `model-gateway` user can read, and set the new route in the copy with its
+   `login` paths. The login command reads only the route's login file path from it. Run
+   `runuser -u model-gateway -- model-gateway chatgpt-login --config <temporary_config_file> --route <route_id>`.
    Have the owner
    [approve the device code](https://github.com/zgeoff/nixie/blob/v0.121.0/docs/runbooks/chatgpt-plan-login.md#sign-the-route-in).
-   If the code expires, run the command again. Expect `"status": "active"` for the route at
-   `/chatgpt-logins` using the same request as [status](#check-gateway-status). Then deploy the
-   client.
+   If the code expires, run the command again. Expect `Signed in`, then delete the temporary file.
+3. Pause the tasks that use the profile before you merge, because the gateway refuses the running
+   client's requests from the host switch until the new client starts. After the switch, expect
+   `"status": "active"` for the route at `/chatgpt-logins` using the same request as
+   [status](#check-gateway-status). Resume the tasks once the client is deployed.
 
 ## Raise a daily spending limit
 
