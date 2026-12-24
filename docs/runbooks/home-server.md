@@ -1,8 +1,8 @@
 # Run the home server
 
 Update `geoffcloud-home`, the server at the owner's home, give a machine access to its imps, or
-reinstall it. Merging to `main` changes nothing on this server: you switch it by hand. You need the
-agent key at `~/.ssh/zgeoff-agent`, and Docker on your machine, which runs Nix.
+reinstall it. Switch this server by hand, because merging to `main` changes nothing on it. You need
+the agent key at `~/.ssh/zgeoff-agent`, and Docker on your machine, which runs Nix.
 
 The two NVMe drives mirror each other. Each holds an EFI partition, half of `rpool` for the system
 and half of `fast` for imps. The hard drive holds `bulk` alone, with no mirror. Nothing backs this
@@ -122,7 +122,9 @@ A reinstall formats `rpool` and keeps `fast` and `bulk`.
    `/mnt/var/lib/imp-host/secrets/tailscale-authkey`, each with mode `0600`.
 8. Run `umount -R /mnt && zpool export rpool`, then restart the server.
 9. When the drives hold no `fast` and no `bulk`, make both, then start imp-host, which can't start
-   without `fast`. `create-pools` refuses a drive that holds data.
+   without `fast`. Check first that the hard drive is the one you mean, because `create-pools`
+   erases it. The command refuses a drive with a partition table, a filesystem or data in its first
+   1 MiB, but can't see data further in.
 
    ```bash
    create-pools

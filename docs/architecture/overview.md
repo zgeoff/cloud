@@ -6,8 +6,8 @@ services over the tailnet. Cloudflare tunnels carry selected public requests to 
 host network change can cut the cluster off from the daemon that starts guests.
 
 A second machine, `geoffcloud-home`, runs imps at the owner's home with an impd of its own. It runs
-no cluster, takes no public request and depends on nothing on the OVH server, so either machine
-keeps working when the other is down.
+no cluster and takes no public request. Neither machine depends on the other, so each keeps working
+when the other is down.
 
 The tailnet is the private Tailscale network. An imp is a Firecracker guest, and impd is the daemon
 that manages its lifecycle. The broker adds credentials to outbound guest requests when a grant
