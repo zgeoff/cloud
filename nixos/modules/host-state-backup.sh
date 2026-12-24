@@ -43,7 +43,7 @@ copy_database() {
   # doesn't make it start again. As root, SQLite gives a -wal or -shm file that it creates to the
   # database's own owner and mode, so the service can still open them.
   sqlite3 -bail "$source" '.timeout 60000' 'BEGIN' 'SELECT count(*) FROM sqlite_schema' \
-    ".backup '$copy'" >/dev/null || fail "$name: cannot copy $source"
+    ".backup '$copy'" > /dev/null || fail "$name: cannot copy $source"
   # integrity_check exits 0 on a damaged database, so its answer decides
   check=$(sqlite3 -bail "$copy" 'PRAGMA integrity_check') || fail "$name: cannot check the copy"
   [ "$check" = ok ] || fail "$name: the copy of $source fails its integrity check: $check"
@@ -83,7 +83,7 @@ record() {
   printf '%s\n' \
     '# HELP host_state_backup_last_success_timestamp_seconds When the host state was last backed up.' \
     '# TYPE host_state_backup_last_success_timestamp_seconds gauge' \
-    "host_state_backup_last_success_timestamp_seconds $(date +%s)" >"$tmp"
+    "host_state_backup_last_success_timestamp_seconds $(date +%s)" > "$tmp"
   chmod 0644 "$tmp"
   mv "$tmp" "$TEXTFILE_DIR/host_state_backup.prom"
 }
