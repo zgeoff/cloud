@@ -70,7 +70,10 @@ let
             copyKernels
             configurationLimit
             ;
-          mirrors = map (mirror: { inherit (mirror) path devices; }) grub.mirroredBoots;
+          # a null mount point is the mirror's own path
+          mirrors = map (mirror: {
+            inherit (mirror) path devices efiSysMountPoint;
+          }) grub.mirroredBoots;
           esps = map (path: system.config.fileSystems.${path}.device) [
             "/boot"
             "/boot-fallback"
@@ -95,10 +98,12 @@ let
             {
               path = "/boot";
               devices = [ "nodev" ];
+              efiSysMountPoint = null;
             }
             {
               path = "/boot-fallback";
               devices = [ "nodev" ];
+              efiSysMountPoint = null;
             }
           ];
           esps = [
@@ -119,7 +124,17 @@ let
           disks = lib.mapAttrs (_: disk: {
             inherit (disk) device;
             partitions = lib.mapAttrs (_: partition: {
-              inherit (partition) priority size;
+              inherit (partition) priority size type;
+              # where the partition mounts, or the pool it joins
+              content = lib.getAttrs (
+                if partition.content.type == "zfs" then
+                  [ "pool" ]
+                else
+                  [
+                    "format"
+                    "mountpoint"
+                  ]
+              ) partition.content;
             }) disk.content.partitions;
           }) system.config.disko.devices.disk;
           pools = builtins.attrNames system.config.disko.devices.zpool;
@@ -127,14 +142,21 @@ let
         };
         expected =
           let
-            partitions = {
+            buildPartitions = mountpoint: {
               ESP = {
                 priority = 1;
                 size = "1G";
+                type = "EF00";
+                content = {
+                  format = "vfat";
+                  inherit mountpoint;
+                };
               };
               system = {
                 priority = 2;
                 size = "100G";
+                type = "BF00";
+                content.pool = "rpool";
               };
             };
           in
@@ -142,11 +164,11 @@ let
             disks = {
               a = {
                 device = "/dev/disk/by-id/nvme-WDC_CL_SN720_SDAQNTW-512G-2000_1851BC803563";
-                inherit partitions;
+                partitions = buildPartitions "/boot";
               };
               b = {
                 device = "/dev/disk/by-id/nvme-WDC_CL_SN720_SDAQNTW-512G-2000_192733445810";
-                inherit partitions;
+                partitions = buildPartitions "/boot-fallback";
               };
             };
             pools = [ "rpool" ];

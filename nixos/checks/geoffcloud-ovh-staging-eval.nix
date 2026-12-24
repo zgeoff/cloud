@@ -39,11 +39,19 @@ let
     ".*backup.*"
   ];
 
-  # the units NixOS installs, however a module declares them, without their .service or .timer
+  # every name that NixOS gives a unit under /etc/systemd, however a module declares it, without its
+  # .service or .timer: the unit's own, its aliases, which NixOS links to it, and the units it is
+  # linked under as wanted, required or upheld. testInstallsUnitsFromKnownPackagesAlone covers the
+  # units that a package brings.
   collectUnits =
     system:
+    let
+      units = system.config.systemd.units // system.config.systemd.user.units;
+      collectNames =
+        name: unit: [ name ] ++ unit.aliases ++ unit.wantedBy ++ unit.requiredBy ++ unit.upheldBy;
+    in
     map (name: builtins.head (builtins.match "(.*)\\.[a-z]+" name)) (
-      builtins.attrNames system.config.systemd.units
+      lib.concatLists (lib.mapAttrsToList collectNames units)
     );
   matchesAny = patterns: name: lib.any (pattern: builtins.match pattern name != null) patterns;
   collectWorkloadUnits =
@@ -55,6 +63,16 @@ let
   withK3s = staging.extendModules { modules = [ { services.k3s.enable = true; } ]; };
   withRawK3s = staging.extendModules {
     modules = [ { systemd.units."k3s.service".text = "[Service]\nExecStart=/bin/true\n"; } ];
+  };
+  withAliasedK3s = staging.extendModules {
+    modules = [
+      {
+        systemd.services.cluster = {
+          aliases = [ "k3s.service" ];
+          script = "true";
+        };
+      }
+    ];
   };
   withInstaller = staging.extendModules {
     modules = [
@@ -79,6 +97,23 @@ let
     testFindsAWorkloadUnitDeclaredByItsText = {
       expr = collectWorkloadUnits withRawK3s;
       expected = [ "k3s" ];
+    };
+    testFindsAWorkloadUnitUnderAnAlias = {
+      expr = collectWorkloadUnits withAliasedK3s;
+      expected = [ "k3s" ];
+    };
+    # systemd.packages links a package's unit files with no entry in systemd.units
+    testInstallsUnitsFromKnownPackagesAlone = {
+      expr = lib.unique (lib.naturalSort (map lib.getName config.systemd.packages));
+      expected = [
+        "dbus"
+        "dbus-broker"
+        "lvm2"
+        "nix"
+        "tailscale"
+        "util-linux"
+        "zfs"
+      ];
     };
     testEveryWorkloadPatternNamesAUnitOfTheFullSystem = {
       expr = builtins.filter (
