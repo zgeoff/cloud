@@ -34,19 +34,24 @@ const homePCDaemon = {
   port: topology.atc.daemonPort,
 };
 
+const homeServerDaemon = {
+  address: topology.tailnet.nodes.geoffcloudHome.address,
+  port: topology.atc.daemonPort,
+};
+
 // every other pod in a namespace with egress deny is refused the tailnet range and Podman's subnet
 export const egressAllows = {
   atcGateway: {
     name: 'atc-gateway-egress',
     namespace: 'atc',
     podLabels: podLabels.atcGateway,
-    destinations: [hostDaemon, homePCDaemon],
+    destinations: [hostDaemon, homePCDaemon, homeServerDaemon],
   },
   atcDaemonProbe: {
     name: 'atc-daemon-probe-egress',
     namespace: 'observability',
     podLabels: podLabels.atcDaemonProbe,
-    destinations: [hostDaemon, homePCDaemon],
+    destinations: [hostDaemon, homePCDaemon, homeServerDaemon],
   },
   impHealthProbe: {
     name: 'imp-health-probe-egress',

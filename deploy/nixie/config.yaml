@@ -451,7 +451,7 @@ google: {}
 
 # coding sessions through the atc gateway as service:nixie, with connector_credentials.atc_token in the sops file; each
 # daemon grants these targets itself (docs/architecture/network/identity-and-credentials.md#owner-and-service-access), and a
-# start that names no target runs in an imp sandbox from the PC, the safer default
+# start that names no target runs in an imp on the home server, which holds most agent sessions
 coding:
   atc:
     url: https://atc.geoff.cloud/mcp
@@ -461,7 +461,8 @@ coding:
       - { daemon: home-pc, target: local }
       - { daemon: home-pc, target: cloud }
       - { daemon: geoffcloud, target: geoffcloud }
-    defaultTarget: home-pc/cloud
+      - { daemon: geoffcloud-home, target: geoffcloud-home }
+    defaultTarget: geoffcloud-home/geoffcloud-home
     agent: claude
 
 # outside MCP servers, each through its public door (docs/reference/exposure.md: boxxy-door,

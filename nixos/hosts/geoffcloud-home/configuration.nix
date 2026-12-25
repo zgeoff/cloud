@@ -163,22 +163,41 @@ in
     };
     defaultTarget = "geoffcloud-home";
     inherit (atcAgents) authProfiles;
-    agents.claude = {
-      auth = atcAgents.claudeAuth // {
-        profiles = [
+    # No session here gets geoffcloud's op-connect or pepys-telemetry profile: their relays listen on
+    # that server alone, and the tailnet policy gives this one no route to it.
+    agents =
+      let
+        claudeProfiles = [
           "claude"
           "github"
           "linear"
           "codex"
           "files-upload"
         ];
+        claudeEnv = atcAgents.noArtifactEnv // atcAgents.uploadEnv;
+      in
+      atcAgents.buildBoxxyAgents {
+        inherit (atcAgents) claudeAuth claudeSettings;
+        inherit claudeProfiles claudeEnv;
+      }
+      // {
+        claude = {
+          auth = atcAgents.claudeAuth // {
+            profiles = claudeProfiles;
+          };
+          settings = atcAgents.claudeSettings;
+          env = claudeEnv;
+          skills = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
+        };
       };
-      settings = atcAgents.claudeSettings;
-      env = atcAgents.noArtifactEnv // atcAgents.uploadEnv;
-      skills = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
+    # the clients that geoffcloud's daemon lets in, through the atc gateway or straight from the
+    # owner's machines
+    principals = {
+      "0hpE6styFKfCcbWrvigzCp9HbZU5nVgY".targets = [ "geoffcloud-home" ];
+      "service:boxxy".targets = [ "geoffcloud-home" ];
+      "service:nixie".targets = [ "geoffcloud-home" ];
+      "service:wringer-ro".targets = [ "geoffcloud-home" ];
     };
-    # the client ID that the owner's machines present, as at geoffcloud's daemon
-    principals."0hpE6styFKfCcbWrvigzCp9HbZU5nVgY".targets = [ "geoffcloud-home" ];
   };
 
   # the shared skills that each session above loads
@@ -215,6 +234,10 @@ in
   boot.kernelParams = [ "zfs.zfs_arc_max=${toString (8192 * 1024 * 1024)}" ];
 
   environment.systemPackages = with pkgs; [
+    # a patched copy for `atc daemon id`; the service runs the unpatched release
+    (callPackage ../../packages/atc-interactive.nix {
+      atc = callPackage ../../packages/atc.nix { };
+    })
     # copy-impd-db-host and restore-impd-db, which a switch that moves imp runs
     # (scripts/switch-geoffcloud.sh)
     (callPackage ../../packages/impd-db-tools { })

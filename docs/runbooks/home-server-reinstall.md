@@ -72,8 +72,9 @@ Reinstall the system of `geoffcloud-home`, the server at the owner's home. A rei
 
     Expect the `agent` alias in `podman exec imp-host impz images list` after the build passes.
 
-11. [Set up its atc daemon](./home-server.md#set-up-its-atc-daemon) again, and copy the new bearer
-    token to each machine that uses it.
+11. [Set up its atc daemon](./home-server.md#set-up-its-atc-daemon) again, its last step included,
+    because the atc gateway refuses the new daemon until it has its ID. Copy the new bearer token to
+    each machine that uses it.
 12. [Hand the mirrors on `bulk` to the GitHub mirror's user and stage its key](./github-mirror.md#stage-the-apps-key).
 13. [Hand the PC's backups on `bulk` to their user](./pc-backup.md#after-a-reinstall).
 14. Record the commit you installed, because the reinstall lost the record, and a switch refuses a
