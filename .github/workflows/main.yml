@@ -886,6 +886,7 @@ jobs:
   # skipped for its files, and applies infra/Pulumi.prod.yaml as committed, with the images it pins;
   # it builds nothing.
   # docs/runbooks/prod-apply.md covers a held run.
+  # chex-allow release-shape: switch-home applies nothing Pulumi holds, so a fault on the home server holds no apply
   release:
     needs:
       [
