@@ -5,26 +5,26 @@
     "": {
       "name": "agent-image-boxxy",
       "dependencies": {
-        "@boxxy/cli": "0.15.0",
+        "@boxxy/cli": "0.15.1",
       },
     },
   },
   "packages": {
-    "@boxxy/bundler-bun": ["@boxxy/bundler-bun@0.15.0", "", { "dependencies": { "@boxxy/model": "0.15.0" } }, "sha512-nmyRVRUwAEa3rQKCXoEXToIAkWj7vozBJ0xQsYoJTaDli89JqTfMi2YAzhfrfj9AE5iQtcasNFSuUtop2frQ1A=="],
+    "@boxxy/bundler-bun": ["@boxxy/bundler-bun@0.15.1", "", { "dependencies": { "@boxxy/model": "0.15.1" } }, "sha512-r/FJ+IybvlgEuxV7nwsi9zexh6+L78Ia22IkEI9usUMHGrkYftxS9zL5S4tgJrHbS+BaS8L3AtPN/dVpNr8abw=="],
 
-    "@boxxy/cli": ["@boxxy/cli@0.15.0", "", { "dependencies": { "@boxxy/bundler-bun": "0.15.0", "@boxxy/contract": "0.15.0", "@boxxy/engine": "0.15.0", "@boxxy/model": "0.15.0", "@boxxy/versions": "0.15.0", "@orpc/client": "2.0.0-beta.55", "@orpc/contract": "2.0.0-beta.55", "@orpc/mcp": "2.0.0-beta.55", "@zgeoff/orpc-cli": "0.5.9", "@zgeoff/std": "0.8.5", "gunshi": "1.0.0-rc.13", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "bin": { "boxxy": "src/main.ts" } }, "sha512-+IykRi/c/LyMH5B1UjqHplBRc/oFpn9880uZSPI8kgv2gBuzNkBCG7wMivXTAwfN9PN+yEKf9AaMHKGex10WvQ=="],
+    "@boxxy/cli": ["@boxxy/cli@0.15.1", "", { "dependencies": { "@boxxy/bundler-bun": "0.15.1", "@boxxy/contract": "0.15.1", "@boxxy/engine": "0.15.1", "@boxxy/model": "0.15.1", "@boxxy/versions": "0.15.1", "@orpc/client": "2.0.0-beta.55", "@orpc/contract": "2.0.0-beta.55", "@orpc/mcp": "2.0.0-beta.55", "@zgeoff/orpc-cli": "0.5.11", "@zgeoff/std": "0.8.5", "gunshi": "1.0.0-rc.13", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "bin": { "boxxy": "src/main.ts" } }, "sha512-b1Hrk8tv9Ewwrk1T0l6lbOxf5SfaMAqdi4H8OaxZIAxxW9DzploS2EhASTbRQG7Gv0orgCsZ61lHp4GEsJ9ZRQ=="],
 
-    "@boxxy/content-hash": ["@boxxy/content-hash@0.15.0", "", { "dependencies": { "zod": "4.6.7" } }, "sha512-+YpoIQbooShIsrLMTL2mLWOtFSr4wrtDZrKqNZHVCyu72uv2c53DbJz7E9EN0u9lkcYroeLt50N4thfXmathlQ=="],
+    "@boxxy/content-hash": ["@boxxy/content-hash@0.15.1", "", { "dependencies": { "zod": "4.6.7" } }, "sha512-4IaZJ482e2zerMlb2ExWmBjura8lppAGXQv3H6zuvZpEgSrm72htHFWd0kthsP6FZrH6MyfxJPyP3yBwHXTGUA=="],
 
-    "@boxxy/contract": ["@boxxy/contract@0.15.0", "", { "dependencies": { "@boxxy/model": "0.15.0", "@orpc/contract": "2.0.0-beta.55", "zod": "4.6.7" } }, "sha512-8fKC9S0gRrZAd1cZE5G9GUHnZPzy57qLsUEqZWPwfG+UCfNry5A9J0KzHfokPtG0ZkJneGgZge99ke+DW/P+FQ=="],
+    "@boxxy/contract": ["@boxxy/contract@0.15.1", "", { "dependencies": { "@boxxy/model": "0.15.1", "@orpc/contract": "2.0.0-beta.55", "zod": "4.6.7" } }, "sha512-h8mKkyApkLY84e/bm21kluQ1oRxtYfJ9n7DyVEvkQDHj0Ze1PL56OH0dlCLXi0dNcKmFlKmddklBYxuApcFDnA=="],
 
-    "@boxxy/engine": ["@boxxy/engine@0.15.0", "", { "dependencies": { "@boxxy/content-hash": "0.15.0", "@boxxy/kit": "0.15.0", "@boxxy/model": "0.15.0", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-J9L5DToe0oPk27Td4W4QfQ5Wch14vUbydvrxgazduRfdD2EyIhnaeI2adDezjcJXaWYhcE50DqfZNIWFKNES3A=="],
+    "@boxxy/engine": ["@boxxy/engine@0.15.1", "", { "dependencies": { "@boxxy/content-hash": "0.15.1", "@boxxy/kit": "0.15.1", "@boxxy/model": "0.15.1", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-r8InkdYCo1CCwqNy9WBsbk0G7fnVmxSw1dVXJtLRnY1tY/r5/nHOZkUnnAC+jxlRXe4Zh7SS4OQWbh+u4OYL3w=="],
 
-    "@boxxy/kit": ["@boxxy/kit@0.15.0", "", { "dependencies": { "@boxxy/model": "0.15.0", "zod": "4.6.7" } }, "sha512-KCINYBb2Eu2VrW0/sGWl3Ntt52aSlAl7NuMbSkp/uq54nCR+6Ol1ADiBk04Z0Ky0hbxxsEODLnD654E9CKPweg=="],
+    "@boxxy/kit": ["@boxxy/kit@0.15.1", "", { "dependencies": { "@boxxy/model": "0.15.1", "zod": "4.6.7" } }, "sha512-opazmBpYQrci32n7YqyQ95nrppePzqLvmon8FDirH0d7uPG9dr+AUW3/aF4BJ3MLWzT1S5+HOvOsva7zIbhLPg=="],
 
-    "@boxxy/model": ["@boxxy/model@0.15.0", "", { "dependencies": { "zod": "4.6.7" } }, "sha512-aFIId7LEfitFTObkEyd7pWIBoHBNXYGURC+276VymBo4tZpMEIUoN1y7cRK89m31cdFLtTQlZBNvpXDtLfYoQw=="],
+    "@boxxy/model": ["@boxxy/model@0.15.1", "", { "dependencies": { "zod": "4.6.7" } }, "sha512-yAidvdt6DaRhBf0KGyUtpfQwN7CtVZ9ECFuqO/R5tbrx7PzHevUiTNX+fZQvhZWHk2NwcMICbskoUdP7Ovz9uQ=="],
 
-    "@boxxy/versions": ["@boxxy/versions@0.15.0", "", { "dependencies": { "@boxxy/content-hash": "0.15.0", "@boxxy/engine": "0.15.0", "@boxxy/kit": "0.15.0", "@boxxy/model": "0.15.0", "@zgeoff/std": "0.8.5", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-PQ9oddkmWTbGxQw1RZQUJXk4uRwRM63aOaJD+BfL+WQUwo/npv8k8O3TNN9RE1X+5KnTIX3vaBHnFjwDyiVmVw=="],
+    "@boxxy/versions": ["@boxxy/versions@0.15.1", "", { "dependencies": { "@boxxy/content-hash": "0.15.1", "@boxxy/engine": "0.15.1", "@boxxy/kit": "0.15.1", "@boxxy/model": "0.15.1", "@zgeoff/std": "0.8.5", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-IS683M5bSPZIMcBhM6nUSWu91nwUYQ/KIVs15NpDIIHAjFXdwscuGyqUsjFsExwqbMW9d0YBowlMT/SWifIfqw=="],
 
     "@modelcontextprotocol/core": ["@modelcontextprotocol/core@2.5.0", "", { "dependencies": { "zod": "^4.2.0" } }, "sha512-rnEcZtyZm/TLb0jmeeHpq4vRGFqUWjwx/6Jrlp3Bd41xAIDD6V27h8E+551bI6NjRIBybN74dUA5rWdKlKeD4A=="],
 
@@ -68,9 +68,9 @@
 
     "@standard-server/shared": ["@standard-server/shared@0.16.0", "", {}, "sha512-biBTEcL1dbAOW8ou5DorzWNPmMZyXmu9CpxHd724RbrKvqo91fpzrJrS8QoyGUIr7hbgR8xHqejL6GYM6za6Dw=="],
 
-    "@zgeoff/gunshi-schema": ["@zgeoff/gunshi-schema@0.2.8", "", { "dependencies": { "@zgeoff/std": "0.8.5", "ts-pattern": "5.9.2" }, "peerDependencies": { "gunshi": "1.0.0-rc.13" } }, "sha512-HiTvkZThmdUH0Ae5h05d8w8w6cthUqLG6KpB0U3Vg/N0duNQWO2N2xvl7FbKlqB5C4Gx5xED+4FmlCZG5MOpKA=="],
+    "@zgeoff/gunshi-schema": ["@zgeoff/gunshi-schema@0.2.10", "", { "dependencies": { "@zgeoff/std": "0.8.5", "ts-pattern": "5.9.2" }, "peerDependencies": { "gunshi": "1.0.0-rc.13" } }, "sha512-8c+o3HbfexK9Xyjdyr6VWSr2f0v/HCq30WsHn/OTSBNA6WC3bgZcx00M1vLV+KG7UXWMq844UR3m9bAuFK7jRQ=="],
 
-    "@zgeoff/orpc-cli": ["@zgeoff/orpc-cli@0.5.9", "", { "dependencies": { "@zgeoff/gunshi-schema": "0.2.8", "@zgeoff/std": "0.8.5", "ts-pattern": "5.9.2" }, "peerDependencies": { "@orpc/client": "2.0.0-beta.55", "@orpc/contract": "2.0.0-beta.55", "@orpc/mcp": "2.0.0-beta.55", "gunshi": "1.0.0-rc.13" } }, "sha512-f7onmDKMZ5RcbRpyA+IR7uNBpNxGz81AacMPHnwdMF84BjU8UrFwJMpX0y4rx1o8s4nDClTIc25s2q70C7Ekhw=="],
+    "@zgeoff/orpc-cli": ["@zgeoff/orpc-cli@0.5.11", "", { "dependencies": { "@zgeoff/gunshi-schema": "0.2.10", "@zgeoff/std": "0.8.5", "ts-pattern": "5.9.2" }, "peerDependencies": { "@orpc/client": "2.0.0-beta.55", "@orpc/contract": "2.0.0-beta.55", "@orpc/mcp": "2.0.0-beta.55", "gunshi": "1.0.0-rc.13" } }, "sha512-fRqjMQXHljIxDUQYbl1mG9V72L6oqdiXsrKmpPpE/77iH2f5cTA0zW3QND/aipW0pqzgyPGZoqdoX/+fp+bkuw=="],
 
     "@zgeoff/std": ["@zgeoff/std@0.8.5", "", {}, "sha512-neBJvzBWDlvOgajtOhZAkYQDJlYT3UmNdvHQ7sOkR95uuXFgCsxcgKg3xkJPuyM9Asksmm9rSfCSbS2U2meEYA=="],
 
