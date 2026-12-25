@@ -82,7 +82,8 @@ stale and removes each preview's grant of it.
    bun run ops:host -- 'podman exec imp-host impz tokens update stickybeak --grantable nixie-preview-model'
    ```
 
-   Expect `impz tokens list` to show `nixie-preview-model` as grantable by `stickybeak`.
+   Expect `impz tokens list` to show `nixie-preview-model` as grantable by `stickybeak`. Then open a
+   preview of the repo, because `/health` passes without the secret. Expect the preview to deploy.
 
 3. After a change to the binding, redeploy each live preview of the repo, because opening one that
    is awake doesn't grant the secret again. Set up the CLI as in [Call the API](#call-the-api), then
