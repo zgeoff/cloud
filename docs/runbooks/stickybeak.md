@@ -152,10 +152,9 @@ a preview's link, because an imp can't reach the tailnet.
 
 Each server's atc daemon checks the profile's secret before it starts a session, so impd must hold
 `stickybeak` and the daemon's token must list it as grantable. For the home server, follow
-[Set up its atc daemon](./home-server.md#set-up-its-atc-daemon). On geoffcloud-ovh, the apply
-creates the secret, and [`scripts/atc-cloud-grantable.ts`](../../scripts/atc-cloud-grantable.ts)
-lists what the `atc-cloud` token may grant. After the apply and before the host switch that adds the
-profile, run `impz tokens update atc-cloud --grantable` in `imp-host` with that whole list.
+[Set up its atc daemon](./home-server.md#set-up-its-atc-daemon). On geoffcloud-ovh, the
+[apply](./prod-apply.md) creates the secret and lists it on the `atc-cloud` token, so apply before
+you switch the host to a build that adds the profile.
 
 To let another imp on geoffcloud-ovh call the API:
 
