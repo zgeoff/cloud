@@ -18,6 +18,7 @@ export const pepysRecord: ReleaseRecord = {
   repo: 'zgeoff/pepys',
   tagPrefix: 'v',
   source: { kind: 'sha256sums' },
+  mergeZeroMinors: true,
   pins: [
     {
       id: 'pepys-host',
