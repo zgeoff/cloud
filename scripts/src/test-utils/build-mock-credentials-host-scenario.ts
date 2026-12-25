@@ -7,7 +7,7 @@ export function buildMockCredentialsHostScenario(
   overrides: Partial<StubCredentialsHostScenario> = {},
 ): StubCredentialsHostScenario {
   return {
-    host: 'geoffcloud',
+    host: '100.69.47.33',
     directory: '/var/lib/atc-daemon-secrets',
     impdPort: '7070',
     info: { version: '0.27.0', features: { grantableTokens: true } },

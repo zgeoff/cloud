@@ -6,8 +6,9 @@ services over the tailnet. Cloudflare tunnels carry selected public requests to 
 host network change can cut the cluster off from the daemon that starts guests.
 
 A second machine, `geoffcloud-home`, runs imps and agent sessions at the owner's home, with an impd
-and an atc daemon of its own. It runs no cluster and takes no public request. Neither machine
-depends on the other, so each keeps working when the other is down.
+and an atc daemon of its own. It also keeps a
+[mirror of the owner's GitHub repos](../runbooks/github-mirror.md). It runs no cluster and takes no
+public request. Neither machine depends on the other, so each keeps working when the other is down.
 
 The tailnet is the private Tailscale network. An imp is a Firecracker guest, and impd is the daemon
 that manages its lifecycle. The broker adds credentials to outbound guest requests when a grant
@@ -131,9 +132,10 @@ preserves key deletions captured in that snapshot. See
 
 Choose versions for later deployment with [release pins](deployment/release-pins.md). Pulumi changes
 edge, tailnet, cluster and impd resources and keeps stack state in R2. The release job takes the
-production lock and applies every merged change except a tailnet policy change, which it holds for
-the owner. A host switch activates the new build without checking that the cluster can talk to it.
-Use [the deployed stack revision](deployment/pulumi-applies.md) and
+production lock and applies every merged change except one that changes the tailnet policy, or
+deletes or replaces the Kubernetes provider or a namespace, which it holds for the owner. A host
+switch activates the new build without checking that the cluster can talk to it. Use
+[the deployed stack revision](deployment/pulumi-applies.md) and
 [the deployed host revision](deployment/host-switches.md) to identify the last recorded deployments.
 Nixie's rollout waits for impd to have its [sandbox images](deployment/guest-images.md), so the
 existing pod can keep serving if the image import fails.

@@ -37,7 +37,7 @@ test('it saves the bearer as the real write script does', async () => {
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       `'bash' '-s' '--' ${toShellArg(ctx.directory)}`,
     ],
     { stdin },
@@ -84,7 +84,7 @@ test('it saves the App file and prints the same lines as the real install script
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       `'bash' '-s' '--' ${toShellArg(ctx.directory)} '/run/atc-github-token'`,
     ],
     { stdin },
@@ -118,7 +118,7 @@ test('it exits 120 for a missing saved token, as the real check script does', as
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       `'bash' '-s' '--' ${toShellArg(ctx.directory)} '7070' 'podman' 'exec' '-e' 'IMP_TOKEN' '-e' 'IMP_URL' 'imp-host' 'impz'`,
     ],
     { stdin: script },
@@ -146,7 +146,7 @@ test('it adds glm from the line on stdin and prints it with droppedGrants, as im
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       "'podman' 'exec' '-i' 'imp-host' 'impz' 'secrets' 'add' 'glm' '--kind' 'custom' '--hosts' 'api.z.ai' '--header' 'authorization' '--scheme' 'bearer'",
     ],
     { stdin: Buffer.from('zai_fixture_key\n') },
@@ -182,7 +182,7 @@ test('it mints atc-cloud into imp-token and impd’s tokens, with imp’s notice
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       "'bash' '-s' '--' '/var/lib/atc-daemon-secrets' 'podman' 'exec' 'imp-host' 'impz'",
     ],
     { stdin: script },
@@ -231,7 +231,7 @@ test('it fails the mint as impd does, writing no file, when a secret atc-cloud m
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       "'bash' '-s' '--' '/var/lib/atc-daemon-secrets' 'podman' 'exec' 'imp-host' 'impz'",
     ],
     { stdin: script },
@@ -264,7 +264,7 @@ test('it answers whoami for the saved token with the whole identity on one line'
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       "'bash' '-s' '--' '/var/lib/atc-daemon-secrets' '7070' 'podman' 'exec' '-e' 'IMP_TOKEN' '-e' 'IMP_URL' 'imp-host' 'impz'",
     ],
     { stdin: script },
@@ -291,7 +291,7 @@ test('it fails podman exec as podman does when imp-host is stopped', async () =>
     'BatchMode=yes',
     '-o',
     'ConnectTimeout=15',
-    'root@geoffcloud',
+    'root@100.69.47.33',
     "'podman' 'exec' 'imp-host' 'impz' 'info'",
   ]);
 
@@ -320,7 +320,7 @@ test('it stats the secrets directory and its files as stat -c prints them, and f
     'BatchMode=yes',
     '-o',
     'ConnectTimeout=15',
-    'root@geoffcloud',
+    'root@100.69.47.33',
     "'stat' '-c' '%n %U %a %s bytes' '/var/lib/atc-daemon-secrets' '/var/lib/atc-daemon-secrets/gateway-token' '/var/lib/atc-daemon-secrets/imp-token'",
   ]);
 
@@ -353,7 +353,7 @@ test('it refuses a call to another host, or without BatchMode', async () => {
     'ssh',
     '-o',
     'ConnectTimeout=15',
-    'root@geoffcloud',
+    'root@100.69.47.33',
     "'true'",
   ]);
 
@@ -372,13 +372,13 @@ test('it fails every call with ssh’s 255 when the host is unreachable', async 
     'BatchMode=yes',
     '-o',
     'ConnectTimeout=15',
-    'root@geoffcloud',
+    'root@100.69.47.33',
     "'true'",
   ]);
 
   expect(result.exitCode).toBe(255);
 
   expect(result.stderr.toString()).toBe(
-    'ssh: connect to host geoffcloud port 22: Connection refused\r\n',
+    'ssh: connect to host 100.69.47.33 port 22: Connection refused\r\n',
   );
 });

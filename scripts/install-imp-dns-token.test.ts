@@ -39,7 +39,20 @@ async function setupTest() {
     tokenFile,
 
     // what the script runs, and its host side too when it runs here
-    commands: ['bash', 'chmod', 'chown', 'grep', 'mktemp', 'mountpoint', 'mv', 'rm', 'stat'],
+    commands: [
+      'bash',
+      'dirname',
+      'jq',
+      'bash',
+      'chmod',
+      'chown',
+      'grep',
+      'mktemp',
+      'mountpoint',
+      'mv',
+      'rm',
+      'stat',
+    ],
     env,
     local: { ...env, IMP_HOST: 'local' },
   };
@@ -49,7 +62,7 @@ test('it installs the token over ssh stdin and keeps the other env lines', async
   const ctx = await setupTest();
 
   createStubBashSsh(ctx.stubDirectory, {
-    host: 'root@geoffcloud',
+    host: 'root@100.69.47.33',
     hostDirectory: ctx.hostDirectory,
     hostStubDirectory: ctx.hostStubDirectory,
   });
@@ -90,7 +103,7 @@ test('it installs the token over ssh stdin and keeps the other env lines', async
       argv: [
         '-o',
         'BatchMode=yes',
-        'root@geoffcloud',
+        'root@100.69.47.33',
         String.raw`bash -c $'set -euo pipefail\nenv_file=$1\ntoken_file=$2\nif [ -n "$3" ] && ! mountpoint -q "$3"; then\n  echo "$3 is not a mount point; nothing changed" >&2\n  exit 1\nfi\nIFS= read -r token\nIFS= read -r email\numask 077\ntmp_token=$(mktemp "$token_file.XXXXXX")\ntmp_env=$(mktemp "$env_file.XXXXXX")\ntrap "rm -f \\"$tmp_token\\" \\"$tmp_env\\"" EXIT\nprintf "%s" "$token" > "$tmp_token"\n{ grep -vE "^(IMP_DNS_API_TOKEN|IMP_ACME_EMAIL)=" "$env_file" || true; printf "IMP_ACME_EMAIL=%s\\n" "$email"; } > "$tmp_env"\nunset token email\nchmod 0400 "$tmp_token" "$tmp_env"\nchown 0:0 "$tmp_token" "$tmp_env" 2>/dev/null || true\nmv -f "$tmp_token" "$token_file"\nmv -f "$tmp_env" "$env_file"\ntrap - EXIT\necho "installed: token file $token_file ($(stat -c %s "$token_file") bytes, mode $(stat -c %a "$token_file")); $env_file has $(grep -c "^IMP_ACME_EMAIL=" "$env_file") email line, $(grep -c "^IMP_DNS_API_TOKEN=" "$env_file") token lines, mode $(stat -c %a "$env_file")"' _ ${ctx.envFile} ${ctx.tokenFile} ''`,
       ],
     },
@@ -273,7 +286,7 @@ test('it stops with exit 1 and changes nothing when the token does not look like
   const ctx = await setupTest();
 
   createStubBashSsh(ctx.stubDirectory, {
-    host: 'root@geoffcloud',
+    host: 'root@100.69.47.33',
     hostDirectory: ctx.hostDirectory,
     hostStubDirectory: ctx.hostStubDirectory,
   });
@@ -318,7 +331,7 @@ test('it stops with exit 1 and changes nothing when the email does not look like
   const ctx = await setupTest();
 
   createStubBashSsh(ctx.stubDirectory, {
-    host: 'root@geoffcloud',
+    host: 'root@100.69.47.33',
     hostDirectory: ctx.hostDirectory,
     hostStubDirectory: ctx.hostStubDirectory,
   });
@@ -364,7 +377,7 @@ test('it stops with op exit 1 and changes nothing when the token item is missing
   const ctx = await setupTest();
 
   createStubBashSsh(ctx.stubDirectory, {
-    host: 'root@geoffcloud',
+    host: 'root@100.69.47.33',
     hostDirectory: ctx.hostDirectory,
     hostStubDirectory: ctx.hostStubDirectory,
   });
@@ -437,7 +450,7 @@ test.skipIf(
       args: [],
       env: ctx.local,
       script: ctx.modeBound,
-      commands: [...ctx.commands, ...ctx.modeBoundCommands],
+      commands: ['bash', 'dirname', 'jq', ...ctx.commands, ...ctx.modeBoundCommands],
     });
 
     // uutils mktemp names the file it tried, whose suffix is random

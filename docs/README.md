@@ -70,6 +70,8 @@
 - [Check and switch the host or upgrade imp](./runbooks/host-switches.md).
 - [Update or reinstall the home server](./runbooks/home-server.md), or give a machine access to its
   imps.
+- [Get a repo back from the GitHub mirror](./runbooks/github-mirror.md), or check that the mirror is
+  current.
 - [Back up or restore the host state](./runbooks/host-state-backup.md) that no other backup covers,
   or find why its backup is missing.
 - [Assess a leak and revoke exposed access](./runbooks/leak-response.md).

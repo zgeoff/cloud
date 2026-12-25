@@ -487,6 +487,7 @@ test.each([
   ['preview image vm', 'preview-image-vm'],
   ['agent image build switch vm', 'agent-image-build-switch-vm'],
   ['git mirror vm', 'git-mirror-vm'],
+  ['github mirror vm', 'github-mirror-vm'],
   ['host state backup vm', 'host-state-backup-vm'],
 ])('it fails naming %s and builds nothing when kvm is missing', async (_spoken, check) => {
   const ctx = await setupTest();

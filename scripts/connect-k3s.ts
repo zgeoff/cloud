@@ -4,6 +4,7 @@
 
 import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { topology } from '@zgeoff/cloud-topology';
 import { findJSONField } from './find-json-field.ts';
 import type { AttachedRunner } from './run-attached-process.ts';
 import { runAttachedProcess } from './run-attached-process.ts';
@@ -33,7 +34,7 @@ const ref = `op://cloud-deploy/${item}/kubeconfig.yaml`;
 
 export async function connectK3s(options: Readonly<ConnectK3sOptions>): Promise<number> {
   const [given = ''] = options.args;
-  const host = given === '' ? 'geoffcloud' : given;
+  const host = given === '' ? topology.tailnet.nodes.geoffcloud.address : given;
 
   const port = await readAPIPort(options.constantsPath);
 
@@ -54,6 +55,12 @@ export async function connectK3s(options: Readonly<ConnectK3sOptions>): Promise<
     return read.exitCode;
   }
 
+  const reached = await checkAPI(options, read.stdout, `https://${host}:${port}/livez`);
+
+  if (reached !== 0) {
+    return reached;
+  }
+
   const stored = await writeKubeconfig(options, toTailnetKubeconfig(read.stdout, host, port));
 
   if (stored !== 0) {
@@ -66,7 +73,11 @@ export async function connectK3s(options: Readonly<ConnectK3sOptions>): Promise<
     return referenced;
   }
 
-  options.printOut(`stored ${ref}; run: bun run up -- --yes\n`);
+  // a new server address replaces the Kubernetes provider, and every volume claim under it, when the
+  // stack has recorded no cluster identifier, so the person reads the plan before an apply
+  options.printOut(
+    `stored ${ref}; before you apply, run: bun run ops:preview -- --refresh --diff\n`,
+  );
 
   return 0;
 }
@@ -78,6 +89,26 @@ async function readAPIPort(path: string): Promise<number | undefined> {
   const port = findJSONField(findJSONField(constants, 'k3s'), 'apiPort');
 
   return typeof port === 'number' ? port : undefined;
+}
+
+// Asks the API at the new address before the shared kubeconfig changes. Any HTTP answer passes, a 401
+// included; an address that the API's certificate lacks fails.
+async function checkAPI(options: Readonly<ConnectK3sOptions>, kubeconfig: Buffer, url: string) {
+  const authority =
+    /certificate-authority-data: (?<data>\S+)/u.exec(kubeconfig.toString())?.groups?.['data'] ?? '';
+
+  const answered = await options.runAttached(
+    ['curl', '-sS', '-o', '/dev/null', '--max-time', '10', '--cacert', '/dev/stdin', url],
+    { stdin: Buffer.from(authority, 'base64'), captureStdout: true },
+  );
+
+  options.printErr(answered.stderr.toString());
+
+  if (answered.exitCode !== 0) {
+    options.printErr(`stored nothing: ${url} did not answer with a certificate valid for it\n`);
+  }
+
+  return answered.exitCode;
 }
 
 async function writeKubeconfig(options: Readonly<ConnectK3sOptions>, kubeconfig: Buffer) {
@@ -98,7 +129,7 @@ async function writeKubeconfig(options: Readonly<ConnectK3sOptions>, kubeconfig:
   return written.exitCode;
 }
 
-// the kubeconfig with each line's server set to the host's tailnet name, ending in one newline
+// the kubeconfig with each line's server set to the host, ending in one newline
 function toTailnetKubeconfig(kubeconfig: Buffer, host: string, port: number): Buffer {
   const lines = kubeconfig
     .toString()

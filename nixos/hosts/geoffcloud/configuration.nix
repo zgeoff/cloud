@@ -696,7 +696,7 @@ in
     enable = true;
     linkListen = "${topology.tailnet.nodes.geoffcloud.address}:${toString previewLinkExposure.port}";
     webhookListen = "${topology.tailnet.nodes.geoffcloud.address}:${toString previewWebhookExposure.port}";
-    baseURL = "http://geoffcloud:${toString previewLinkExposure.port}";
+    baseURL = "http://${topology.tailnet.nodes.geoffcloud.address}:${toString previewLinkExposure.port}";
     repos = [ "zgeoff/*" ];
     impdURL = impdLoopbackURL;
     impDomain = topology.imp.domain;
@@ -957,7 +957,14 @@ in
       "--disable=traefik"
       "--disable=servicelb"
       "--write-kubeconfig-mode=0600"
+      # k3s takes the node's name from the hostname when this is unset. A volume of the local-path
+      # storage class is bound to the node of its name, so a new name strands every volume and leaves
+      # the old node behind. Keep it when the hostname changes.
+      "--node-name=geoffcloud"
+      # every name and address that a client reaches the API by
       "--tls-san=geoffcloud"
+      "--tls-san=geoffcloud-ovh"
+      "--tls-san=${topology.tailnet.nodes.geoffcloud.address}"
       # NodePorts (Grafana's, topology.k3s.grafanaNodePort) bind to the tailnet range only.
       # kube-proxy DNATs them through FORWARD, which the input firewall does not cover.
       "--kube-proxy-arg=nodeport-addresses=${topology.tailnet.cidr}"

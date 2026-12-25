@@ -29,7 +29,7 @@ test('it reports every check ok and exits 0 once the gateway is deployed', async
   const stub = buildStubRunner(
     buildStubGHAuthToken('gh-token-1'),
     buildStubReadinessHost({
-      destination: 'root@geoffcloud',
+      destination: 'root@100.69.47.33',
       nodeLine: 'geoffcloud   Ready    control-plane,master   40d   v1.33.4+k3s1',
       availableMiB: 2048,
       namespaces: ['atc'],
@@ -69,7 +69,7 @@ test('it reports every check ok and exits 0 once the gateway is deployed', async
   expect(bearers).toStrictEqual(['Bearer ghcr-t1']);
 
   expect(ctx.out.join('')).toBe(
-    'ok       k3s node on geoffcloud is Ready\n' +
+    'ok       k3s node on 100.69.47.33 is Ready\n' +
       'ok       host has 2048 MiB available (gateway needs 256 MiB)\n' +
       'ok       cloudflared has ready replicas\n' +
       'ok       exists: namespace atc\n' +
@@ -77,8 +77,8 @@ test('it reports every check ok and exits 0 once the gateway is deployed', async
       'ok       exists: -n atc deploy atc-gateway\n' +
       'ok       image ghcr.io/zgeoff/atc-gateway exists\n' +
       'ok       atc.geoff.cloud protected-resource metadata: 200\n' +
-      "ok       impd is ready on geoffcloud's loopback\n" +
-      'ok       atc-daemon is active on geoffcloud\n' +
+      "ok       impd is ready on 100.69.47.33's loopback\n" +
+      'ok       atc-daemon is active on 100.69.47.33\n' +
       'ok       gateway in-cluster metadata: 200\n',
   );
 
@@ -89,17 +89,17 @@ test('it reports every check ok and exits 0 once the gateway is deployed', async
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       "'k3s' 'kubectl' 'get' 'nodes' '--no-headers'",
     ],
-    ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', 'root@geoffcloud', "'free' '-m'"],
+    ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', 'root@100.69.47.33', "'free' '-m'"],
     [
       'ssh',
       '-o',
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       "'k3s' 'kubectl' '-n' 'ingress' 'get' 'deploy' 'cloudflared' '-o' 'jsonpath={.status.readyReplicas}'",
     ],
     [
@@ -108,7 +108,7 @@ test('it reports every check ok and exits 0 once the gateway is deployed', async
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       "'k3s' 'kubectl' 'get' 'namespace' 'atc'",
     ],
     [
@@ -117,7 +117,7 @@ test('it reports every check ok and exits 0 once the gateway is deployed', async
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       "'k3s' 'kubectl' 'get' 'storageclass' 'local-path-retain'",
     ],
     [
@@ -126,7 +126,7 @@ test('it reports every check ok and exits 0 once the gateway is deployed', async
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       "'k3s' 'kubectl' 'get' '-n' 'atc' 'deploy' 'atc-gateway'",
     ],
     ['gh', 'auth', 'token', '--hostname', 'github.com'],
@@ -137,7 +137,7 @@ test('it reports every check ok and exits 0 once the gateway is deployed', async
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       "'bash' '-s' '--' '7070'",
     ],
     [
@@ -146,7 +146,7 @@ test('it reports every check ok and exits 0 once the gateway is deployed', async
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       "'systemctl' 'is-active' '--quiet' 'atc-daemon'",
     ],
     [
@@ -155,7 +155,7 @@ test('it reports every check ok and exits 0 once the gateway is deployed', async
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       "'k3s' 'kubectl' '-n' 'atc' 'get' 'deploy' 'atc-gateway'",
     ],
     [
@@ -164,7 +164,7 @@ test('it reports every check ok and exits 0 once the gateway is deployed', async
       'BatchMode=yes',
       '-o',
       'ConnectTimeout=15',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       "'k3s' 'kubectl' '-n' 'atc' 'run' 'readiness-probe' '--rm' '-i' '--restart=Never' '--quiet' '--image=curlimages/curl:8.16.0' '--' 'curl' '-s' '-o' '/dev/null' '-w' '%{http_code}' '-H' 'Host: atc.geoff.cloud' 'http://atc-gateway.atc.svc.cluster.local:8414/.well-known/oauth-protected-resource/mcp'",
     ],
   ]);
@@ -176,7 +176,7 @@ test('it reports what the deploy creates as missing, and exits 0, before the dep
   const stub = buildStubRunner(
     buildStubGHAuthToken('gh-token-1'),
     buildStubReadinessHost({
-      destination: 'root@geoffcloud',
+      destination: 'root@100.69.47.33',
       nodeLine: 'geoffcloud   Ready    control-plane,master   40d   v1.33.4+k3s1',
       availableMiB: 2048,
       namespaces: [],
@@ -207,7 +207,7 @@ test('it reports what the deploy creates as missing, and exits 0, before the dep
   expect(exitCode).toBe(0);
 
   expect(ctx.out.join('')).toBe(
-    'ok       k3s node on geoffcloud is Ready\n' +
+    'ok       k3s node on 100.69.47.33 is Ready\n' +
       'ok       host has 2048 MiB available (gateway needs 256 MiB)\n' +
       'ok       cloudflared has ready replicas\n' +
       'missing  namespace atc\n' +
@@ -215,8 +215,8 @@ test('it reports what the deploy creates as missing, and exits 0, before the dep
       'missing  -n atc deploy atc-gateway\n' +
       'missing  image ghcr.io/zgeoff/atc-gateway\n' +
       'missing  DNS record atc.geoff.cloud\n' +
-      "ok       impd is ready on geoffcloud's loopback\n" +
-      'missing  atc-daemon service on geoffcloud\n',
+      "ok       impd is ready on 100.69.47.33's loopback\n" +
+      'missing  atc-daemon service on 100.69.47.33\n',
   );
 
   expect(stub.calls.filter((call) => (call.argv.at(-1) ?? '').includes("'run'"))).toStrictEqual([]);
@@ -228,7 +228,7 @@ test('it fails the four host checks and exits 4 when the host does not answer', 
   const stub = buildStubRunner(
     buildStubGHAuthToken('gh-token-1'),
     buildStubReadinessHost({
-      destination: 'root@geoffcloud',
+      destination: 'root@100.69.47.33',
       isUnreachable: true,
       nodeLine: '',
       availableMiB: 0,
@@ -255,7 +255,7 @@ test('it fails the four host checks and exits 4 when the host does not answer', 
   expect(ctx.err).toStrictEqual([]);
 
   expect(ctx.out.join('')).toBe(
-    'FAIL     k3s node on geoffcloud is not Ready, or geoffcloud is unreachable over the tailnet\n' +
+    'FAIL     k3s node on 100.69.47.33 is not Ready, or 100.69.47.33 is unreachable over the tailnet\n' +
       'FAIL     host has ? MiB available\n' +
       'FAIL     cloudflared has no ready replica\n' +
       'missing  namespace atc\n' +
@@ -263,8 +263,8 @@ test('it fails the four host checks and exits 4 when the host does not answer', 
       'missing  -n atc deploy atc-gateway\n' +
       'missing  image ghcr.io/zgeoff/atc-gateway\n' +
       'missing  DNS record atc.geoff.cloud\n' +
-      "FAIL     impd is not ready on geoffcloud's loopback: no answer (000)\n" +
-      'missing  atc-daemon service on geoffcloud\n',
+      "FAIL     impd is not ready on 100.69.47.33's loopback: no answer (000)\n" +
+      'missing  atc-daemon service on 100.69.47.33\n',
   );
 });
 
@@ -274,7 +274,7 @@ test('it fails the node check when the node is not Ready, and the memory check b
   const stub = buildStubRunner(
     buildStubGHAuthToken('gh-token-1'),
     buildStubReadinessHost({
-      destination: 'root@geoffcloud',
+      destination: 'root@100.69.47.33',
       nodeLine: 'geoffcloud   NotReady   control-plane,master   40d   v1.33.4+k3s1',
       availableMiB: 1023,
       namespaces: [],
@@ -299,7 +299,7 @@ test('it fails the node check when the node is not Ready, and the memory check b
   expect(exitCode).toBe(3);
 
   expect(ctx.out.slice(0, 3).join('')).toBe(
-    'FAIL     k3s node on geoffcloud is not Ready, or geoffcloud is unreachable over the tailnet\n' +
+    'FAIL     k3s node on 100.69.47.33 is not Ready, or 100.69.47.33 is unreachable over the tailnet\n' +
       'FAIL     host has 1023 MiB available\n' +
       'FAIL     cloudflared has no ready replica\n',
   );
@@ -311,7 +311,7 @@ test('it passes the memory check at exactly 1024 MiB available', async () => {
   const stub = buildStubRunner(
     buildStubGHAuthToken('gh-token-1'),
     buildStubReadinessHost({
-      destination: 'root@geoffcloud',
+      destination: 'root@100.69.47.33',
       nodeLine: 'geoffcloud   Ready    control-plane,master   40d   v1.33.4+k3s1',
       availableMiB: 1024,
       namespaces: [],
@@ -334,7 +334,7 @@ test('it passes the memory check at exactly 1024 MiB available', async () => {
   });
 
   expect(exitCode).toBe(0);
-  expect(ctx.out[0]).toBe('ok       k3s node on geoffcloud is Ready\n');
+  expect(ctx.out[0]).toBe('ok       k3s node on 100.69.47.33 is Ready\n');
   expect(ctx.out[1]).toBe('ok       host has 1024 MiB available (gateway needs 256 MiB)\n');
 });
 
@@ -344,7 +344,7 @@ test('it fails the impd check with impd’s status when impd is not ready', asyn
   const stub = buildStubRunner(
     buildStubGHAuthToken('gh-token-1'),
     buildStubReadinessHost({
-      destination: 'root@geoffcloud',
+      destination: 'root@100.69.47.33',
       nodeLine: 'geoffcloud   Ready    control-plane,master   40d   v1.33.4+k3s1',
       availableMiB: 2048,
       namespaces: [],
@@ -367,7 +367,7 @@ test('it fails the impd check with impd’s status when impd is not ready', asyn
   });
 
   expect(exitCode).toBe(1);
-  expect(ctx.out).toContain("FAIL     impd is not ready on geoffcloud's loopback: status 503\n");
+  expect(ctx.out).toContain("FAIL     impd is not ready on 100.69.47.33's loopback: status 503\n");
 });
 
 test('it fails the public route when its metadata answers another status', async () => {
@@ -376,7 +376,7 @@ test('it fails the public route when its metadata answers another status', async
   const stub = buildStubRunner(
     buildStubGHAuthToken('gh-token-1'),
     buildStubReadinessHost({
-      destination: 'root@geoffcloud',
+      destination: 'root@100.69.47.33',
       nodeLine: 'geoffcloud   Ready    control-plane,master   40d   v1.33.4+k3s1',
       availableMiB: 2048,
       namespaces: [],
@@ -414,7 +414,7 @@ test('it fails the public route with 000 when its metadata gets no answer', asyn
   const stub = buildStubRunner(
     buildStubGHAuthToken('gh-token-1'),
     buildStubReadinessHost({
-      destination: 'root@geoffcloud',
+      destination: 'root@100.69.47.33',
       nodeLine: 'geoffcloud   Ready    control-plane,master   40d   v1.33.4+k3s1',
       availableMiB: 2048,
       namespaces: [],
@@ -451,7 +451,7 @@ test('it fails the in-cluster check when the gateway answers another status', as
   const stub = buildStubRunner(
     buildStubGHAuthToken('gh-token-1'),
     buildStubReadinessHost({
-      destination: 'root@geoffcloud',
+      destination: 'root@100.69.47.33',
       nodeLine: 'geoffcloud   Ready    control-plane,master   40d   v1.33.4+k3s1',
       availableMiB: 2048,
       namespaces: ['atc'],

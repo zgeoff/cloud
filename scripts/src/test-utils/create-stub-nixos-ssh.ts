@@ -37,7 +37,7 @@ interface NixosSshAnswers {
 }
 
 export interface StubNixosSshOptions {
-  // The destination it answers; unset: root@geoffcloud.
+  // The destination it answers; unset: root@100.64.0.7.
   readonly host?: string;
 
   readonly answers: NixosSshAnswers;
@@ -51,7 +51,7 @@ export interface StubNixosSshOptions {
 // remote commands the test names, records each call with its stdin, and exits 97 on any other.
 export function createStubNixosSsh(directory: string, options: StubNixosSshOptions): StubBin {
   const calls = buildMockSwitchCalls({
-    host: options.host ?? 'root@geoffcloud',
+    host: options.host ?? 'root@100.64.0.7',
     home: '',
     nixImage: '',
   });

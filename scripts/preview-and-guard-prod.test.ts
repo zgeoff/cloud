@@ -78,7 +78,8 @@ test('it passes the plan with verdict apply and shows the guard s text', async (
     },
     { stdout: '{"steps":[{"op":"same"}]}\n' },
     {
-      stdout: 'apply: the plan changes no tailnet policy\n',
+      stdout:
+        'apply: the plan changes no tailnet policy, and deletes or replaces no namespace or Kubernetes provider\n',
     },
   );
 
@@ -86,7 +87,8 @@ test('it passes the plan with verdict apply and shows the guard s text', async (
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: 'apply: the plan changes no tailnet policy\n',
+    stdout:
+      'apply: the plan changes no tailnet policy, and deletes or replaces no namespace or Kubernetes provider\n',
     stderr:
       '$ tsrs -p sdk/onidel/tsconfig.json && cp sdk/onidel/package.json sdk/onidel/bin/package.json\n',
   });
@@ -97,7 +99,8 @@ test('it passes the plan with verdict apply and shows the guard s text', async (
 
   expect({ output, summary, plan }).toStrictEqual({
     output: 'verdict=apply\n',
-    summary: 'apply: the plan changes no tailnet policy\n',
+    summary:
+      'apply: the plan changes no tailnet policy, and deletes or replaces no namespace or Kubernetes provider\n',
     plan: '{"steps":[{"op":"same"}]}\n',
   });
 

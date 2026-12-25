@@ -15,7 +15,7 @@
 set -euo pipefail
 
 label="${1:?usage: copy-impd-db.sh <label>, such as imp-0.29.0-pre-0.30.0}"
-host="${IMPD_DB_HOST:-root@geoffcloud}"
+host="${IMPD_DB_HOST:-root@$(bash "$(dirname "${BASH_SOURCE[0]}")/print-geoffcloud-address.sh")}"
 
 if [[ ! "$label" =~ ^[A-Za-z0-9._-]+$ ]]; then
   echo "the label may hold only letters, digits, '.', '_' and '-'" >&2

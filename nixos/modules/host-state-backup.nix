@@ -94,6 +94,9 @@ in
       pruneOpts = [
         "--keep-daily 7"
         "--keep-weekly 4"
+        # restic groups by host too when this is unset, so a new hostname would start a second group,
+        # and the last snapshots under the old name would stay for good
+        "--group-by paths"
       ];
       timerConfig = {
         # Melbourne's clocks jump from 02:00 to 03:00 once a year, so a time in that hour skips a night

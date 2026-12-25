@@ -70,7 +70,7 @@ test("it disables the chart's TargetDown, NodeMemoryMajorPagesFaults and NodeMem
       additionalDataSources: [
         { name: 'Loki', type: 'loki', url: 'http://loki.observability.svc:3100', access: 'proxy' },
       ],
-      'grafana.ini': { server: { root_url: 'http://geoffcloud:30300/' } },
+      'grafana.ini': { server: { root_url: 'http://100.69.47.33:30300/' } },
       sidecar: { datasources: { alertmanager: { enabled: false } } },
       deleteDatasources: [{ name: 'Alertmanager', orgId: 1 }],
     },

@@ -98,7 +98,7 @@ test('#loadHostImpJSON reads impd’s tokens through the CLI in imp-host over ss
   const stub = buildStubRunner(buildStubCredentialsHost(host).answer);
 
   const tokens = await loadHostImpJSON(
-    { run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' },
+    { run: stub.run, printOut: () => {}, printErr: () => {}, host: '100.69.47.33' },
     ['tokens', 'list'],
   );
 
@@ -112,7 +112,7 @@ test('#loadHostImpJSON reads impd’s tokens through the CLI in imp-host over ss
         'BatchMode=yes',
         '-o',
         'ConnectTimeout=15',
-        'root@geoffcloud',
+        'root@100.69.47.33',
         "'podman' 'exec' 'imp-host' 'impz' 'tokens' 'list'",
       ],
       stdin: '',
@@ -127,10 +127,10 @@ test('#loadHostImpJSON stops with podman’s exit code when imp-host is stopped'
   );
 
   await expect(
-    loadHostImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' }, [
-      'secrets',
-      'list',
-    ]),
+    loadHostImpJSON(
+      { run: stub.run, printOut: () => {}, printErr: () => {}, host: '100.69.47.33' },
+      ['secrets', 'list'],
+    ),
   ).rejects.toMatchObject({ exitCode: 125 });
 });
 
@@ -138,10 +138,10 @@ test('#loadHostImpJSON stops when imp prints something other than JSON, naming t
   const stub = buildStubRunner(() => ({ stdout: 'imp: unknown command\n' }));
 
   await expect(
-    loadHostImpJSON({ run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' }, [
-      'secrets',
-      'list',
-    ]),
+    loadHostImpJSON(
+      { run: stub.run, printOut: () => {}, printErr: () => {}, host: '100.69.47.33' },
+      ['secrets', 'list'],
+    ),
   ).rejects.toMatchObject({ exitCode: 1, message: 'no JSON from impz secrets list' });
 });
 
@@ -150,7 +150,7 @@ test('#loadHostImpJSON sends its stdin to the CLI through podman exec -i', async
   const stub = buildStubRunner(host.answer);
 
   await loadHostImpJSON(
-    { run: stub.run, printOut: () => {}, printErr: () => {}, host: 'geoffcloud' },
+    { run: stub.run, printOut: () => {}, printErr: () => {}, host: '100.69.47.33' },
     [
       'secrets',
       'add',
@@ -177,7 +177,7 @@ test('#loadHostImpJSON sends its stdin to the CLI through podman exec -i', async
         'BatchMode=yes',
         '-o',
         'ConnectTimeout=15',
-        'root@geoffcloud',
+        'root@100.69.47.33',
         "'podman' 'exec' '-i' 'imp-host' 'impz' 'secrets' 'add' 'glm' '--kind' 'custom' '--hosts' 'api.z.ai' '--header' 'authorization' '--scheme' 'bearer'",
       ],
       stdin: 'zai_fixture_key\n',

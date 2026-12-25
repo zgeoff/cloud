@@ -81,7 +81,26 @@ test('it counts a change to the encryption salt line that the drift check embeds
 test('it leaves the checks and the home server out of the host inputs', () => {
   const ctx = setupTest();
 
-  expect(ctx.hostInputs.excludes).toStrictEqual(['nixos/checks', 'nixos/hosts/geoffcloud-home']);
+  expect(ctx.hostInputs.excludes).toStrictEqual([
+    'nixos/checks',
+    'nixos/hosts/geoffcloud-home',
+    'nixos/modules/github-mirror.nix',
+    'nixos/modules/github-mirror.sh',
+  ]);
+});
+
+test('it names an excluded module in no file but the home server’s and the module itself', () => {
+  const ctx = setupTest();
+
+  const naming = ctx.nixFiles
+    .filter((file) => /github-mirror\.(?:nix|sh)\b/u.test(file.text))
+    .map((file) => file.path)
+    .toSorted();
+
+  expect(naming).toStrictEqual([
+    'nixos/hosts/geoffcloud-home/configuration.nix',
+    'nixos/modules/github-mirror.nix',
+  ]);
 });
 
 test('it lists only host inputs that the nixos-checks job reruns on', () => {

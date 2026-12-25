@@ -115,7 +115,8 @@ The `Main` run switches the host when merged commits change a host input. See
 ## Pulumi applies
 
 The `release` job of the `Main` run applies merged changes to Pulumi inputs, deletes and
-replacements included. It holds a change to the tailnet policy for the owner. See
+replacements included. It holds a change to the tailnet policy, and a delete or replacement of the
+Kubernetes provider or a namespace, for the owner. See
 [how applies work](docs/architecture/deployment/pulumi-applies.md).
 
 - Preview every live change first, as

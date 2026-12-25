@@ -64,7 +64,9 @@ function printVerdict(digest: unknown, options: Readonly<CheckProdPlanOptions>):
     })
     .with({ kind: 'holds' }, (plan) => {
       if (plan.holds.length === 0) {
-        options.printOut('apply: the plan changes no tailnet policy\n');
+        options.printOut(
+          'apply: the plan changes no tailnet policy, and deletes or replaces no namespace or Kubernetes provider\n',
+        );
 
         return 0;
       }

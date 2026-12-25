@@ -151,6 +151,7 @@ test("it declares each secret with impd's name, its value, the binding impd hold
             clientId: 'Iv23liOrchardApp',
             permissions: {
               contents: 'write',
+              workflows: 'write',
               pull_requests: 'write',
               issues: 'write',
               actions: 'read',

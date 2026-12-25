@@ -43,7 +43,13 @@ test('it allows the apply of a plan that only updates a workload', async () => {
   });
 
   expect(exitCode).toBe(0);
-  expect(ctx.printOut.mock.calls).toStrictEqual([['apply: the plan changes no tailnet policy\n']]);
+
+  expect(ctx.printOut.mock.calls).toStrictEqual([
+    [
+      'apply: the plan changes no tailnet policy, and deletes or replaces no namespace or Kubernetes provider\n',
+    ],
+  ]);
+
   expect(ctx.printErr).not.toHaveBeenCalled();
 });
 
@@ -90,7 +96,13 @@ test('it allows the apply of a plan whose one change is new data in nixie-secret
   });
 
   expect(exitCode).toBe(0);
-  expect(ctx.printOut.mock.calls).toStrictEqual([['apply: the plan changes no tailnet policy\n']]);
+
+  expect(ctx.printOut.mock.calls).toStrictEqual([
+    [
+      'apply: the plan changes no tailnet policy, and deletes or replaces no namespace or Kubernetes provider\n',
+    ],
+  ]);
+
   expect(ctx.printErr).not.toHaveBeenCalled();
 });
 
@@ -126,7 +138,13 @@ test('it allows the apply of a plan that deletes and replaces resources other th
   });
 
   expect(exitCode).toBe(0);
-  expect(ctx.printOut.mock.calls).toStrictEqual([['apply: the plan changes no tailnet policy\n']]);
+
+  expect(ctx.printOut.mock.calls).toStrictEqual([
+    [
+      'apply: the plan changes no tailnet policy, and deletes or replaces no namespace or Kubernetes provider\n',
+    ],
+  ]);
+
   expect(ctx.printErr).not.toHaveBeenCalled();
 });
 
@@ -167,6 +185,45 @@ test('it holds a plan that changes the tailnet policy and names the step', async
   expect(ctx.printOut.mock.calls).toStrictEqual([
     [
       'hold: update of the tailnet policy urn:pulumi:prod::geoff-cloud::tailscale:index/acl:Acl::tailnet\n',
+    ],
+  ]);
+
+  expect(ctx.printErr).not.toHaveBeenCalled();
+});
+
+test('it holds a plan that replaces the Kubernetes provider and a namespace, and names both steps', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    join(ctx.directory, 'plan.json'),
+    JSON.stringify({
+      steps: [
+        {
+          op: 'replace',
+          urn: 'urn:pulumi:prod::geoff-cloud::pulumi:providers:kubernetes::geoffcloud',
+          replaceReasons: ['kubeconfig'],
+        },
+        {
+          op: 'replace',
+          urn: 'urn:pulumi:prod::geoff-cloud::kubernetes:core/v1:Namespace::nixie',
+          replaceReasons: ['provider'],
+        },
+      ],
+      changeSummary: { replace: 2 },
+    }),
+  );
+
+  const exitCode = await checkProdPlan({
+    args: [join(ctx.directory, 'plan.json')],
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  expect(exitCode).toBe(3);
+
+  expect(ctx.printOut.mock.calls).toStrictEqual([
+    [
+      'hold: replace of the Kubernetes provider urn:pulumi:prod::geoff-cloud::pulumi:providers:kubernetes::geoffcloud\nhold: replace of the namespace urn:pulumi:prod::geoff-cloud::kubernetes:core/v1:Namespace::nixie\n',
     ],
   ]);
 

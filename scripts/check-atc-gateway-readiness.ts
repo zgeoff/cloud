@@ -1,3 +1,4 @@
+import { topology } from '@zgeoff/cloud-topology';
 import { checkATCDaemon } from './check-atc-daemon.ts';
 import { checkGatewayHost } from './check-gateway-host.ts';
 import { checkGatewayImage } from './check-gateway-image.ts';
@@ -49,7 +50,7 @@ export async function checkATCGatewayReadiness(
 function pickHost(args: readonly string[]) {
   const [host = ''] = args;
 
-  return host === '' ? 'geoffcloud' : host;
+  return host === '' ? topology.tailnet.nodes.geoffcloud.address : host;
 }
 
 function printLines(io: Readonly<ScriptIO>, lines: readonly ReadinessLine[]) {

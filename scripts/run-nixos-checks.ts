@@ -334,6 +334,7 @@ const kvmChecks: ReadonlySet<string> = new Set([
   'agent-image-build-switch-vm',
   'disk-read-ahead-vm',
   'git-mirror-vm',
+  'github-mirror-vm',
   'host-state-backup-vm',
 ]);
 
