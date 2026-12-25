@@ -145,11 +145,21 @@ bunx @stickybeak/cli create zgeoff/stickybeak --ref main
 
 ## Let an agent in an imp call the API
 
-An agent in an imp on geoffcloud-ovh calls `https://stickybeak.imp.internal` and holds no token.
-impd's broker adds the agents' token. The agent can't open a preview's link, because an imp can't
-reach the tailnet.
+An agent session on geoffcloud-ovh or the home server gets the `stickybeak` auth profile, which sets
+`STICKYBEAK_URL=https://stickybeak.imp.internal` and a placeholder `STICKYBEAK_TOKEN`, and holds no
+token. impd's broker adds the agents' token. Run `stickybeak list` to check it. The agent can't open
+a preview's link, because an imp can't reach the tailnet.
 
-1. Grant the secret to the imp. No atc auth profile selects it, so grant it to each imp by name:
+Each server's atc daemon checks the profile's secret before it starts a session, so impd must hold
+`stickybeak` and the daemon's token must list it as grantable. For the home server, follow
+[Set up its atc daemon](./home-server.md#set-up-its-atc-daemon). On geoffcloud-ovh, the apply
+creates the secret, and [`scripts/atc-cloud-grantable.ts`](../../scripts/atc-cloud-grantable.ts)
+lists what the `atc-cloud` token may grant. After the apply and before the host switch that adds the
+profile, run `impz tokens update atc-cloud --grantable` in `imp-host` with that whole list.
+
+To let another imp on geoffcloud-ovh call the API:
+
+1. Grant the secret to the imp by name:
 
    ```bash
    bun run ops:host -- 'podman exec imp-host impz grants add <imp> stickybeak'
@@ -167,7 +177,9 @@ An apply replaces the config Secret and restarts the pod, so the API is down for
 - For an API token, put a fresh value in its item, then
   [apply by hand](./prod-apply.md#apply-by-hand). The apply changes the hash in the server's config,
   and for the agents' token impd's secret too. Imps keep their grants. Expect the old token to get
-  HTTP `401`.
+  HTTP `401`. For the agents' token, also replace the home server's copy, because Pulumi manages
+  only geoffcloud-ovh's impd. Run the `stickybeak` command in
+  [Set up its atc daemon](./home-server.md#set-up-its-atc-daemon) with `--replace`.
 - For the impd token, stickybeak can't reach its imps from the removal until the apply ends. Remove
   the old token with `impz tokens remove stickybeak` inside imp-host, mint a new one as in
   [Before the first deploy](#before-the-first-deploy) but into the existing item, and apply by hand.

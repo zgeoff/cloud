@@ -73,11 +73,12 @@ to `owner`, which only the owner token and a passkey sign-in act as. See
 [Map an imp to a boxxy caller](../../runbooks/boxxy-imp-door.md) to add one.
 
 stickybeak takes API calls with the owner's or the agents' bearer token, and its config holds only
-the SHA-256 of each. Each token can call every procedure. An agent in an imp on geoffcloud-ovh calls
-the API at `stickybeak.imp.internal` with no token of its own, and impd's broker adds the agents'
-token. Any device on the tailnet can open a preview link. stickybeak reaches impd with a token that
-manages only the `previews` project. The owner mints that token by hand, because Pulumi can't
-declare a token for one project. See [Operate stickybeak](../../runbooks/stickybeak.md).
+the SHA-256 of each. Each token can call every procedure. An agent session on geoffcloud-ovh or the
+home server calls the API at `stickybeak.imp.internal` with no token of its own, and impd's broker
+adds the agents' token. Any device on the tailnet can open a preview link, and an imp can't reach
+the tailnet, so an agent can't open one. stickybeak reaches impd with a token that manages only the
+`previews` project. The owner mints that token by hand, because Pulumi can't declare a token for one
+project. See [Operate stickybeak](../../runbooks/stickybeak.md).
 
 A preview's imp gets only the impd secrets that its repo's entry in `stickybeak.repos` names. With
 `nixie-preview-model`, the broker adds nixie's model credential to the preview's requests to
@@ -174,11 +175,11 @@ each daemon's impd token, so that atc's check before a session passes.
 geoffcloud-ovh's token, `atc-cloud`. For the home server's token, follow
 [Set up its atc daemon](../../runbooks/home-server.md#set-up-its-atc-daemon).
 
-A session on the home server reads 1Password Connect and sends its logs to pepys ingest, and both of
-those run on geoffcloud-ovh. The requests to each pass through two relays, one on each server. The
-home server's relay takes them from its broker, and geoffcloud-ovh's takes them only from the home
-server's tailnet address, on a port that serves only Connect or only ingest. While geoffcloud-ovh is
-down, a session there can't use either.
+A session on the home server reads 1Password Connect, sends its logs to pepys ingest and calls the
+stickybeak API, and all three run on geoffcloud-ovh. The requests to each pass through two relays,
+one on each server. The home server's relay takes them from its broker, and geoffcloud-ovh's takes
+them only from the home server's tailnet address, on a port that serves only that service. While
+geoffcloud-ovh is down, a session there can't use any of them.
 
 Changing a role's permissions rebinds the role's secret, which revokes the secret from every imp.
 Pulumi declares only geoffcloud-ovh's impd, so change the home server's copies of both secrets by

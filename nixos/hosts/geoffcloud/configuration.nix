@@ -211,9 +211,10 @@ in
           label = "the Connect relay";
         };
       pepys-ingest-relay = relay "pepys-ingest-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
-      # the home server's relays dial these two, for the sessions there
+      # the home server's relays dial these three, for the sessions there
       onepassword-connect-home-relay = homeRelay "onepassword-connect-home-relay" "${topology.onePasswordConnect.clusterIP}:${toString topology.onePasswordConnect.port}";
       pepys-ingest-home-relay = homeRelay "pepys-ingest-home-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
+      stickybeak-home-relay = homeRelay "stickybeak-home-relay" "${topology.stickybeak.clusterIP}:${toString topology.stickybeak.apiPort}";
       boxxy-imp-relay = relay "boxxy-imp-relay" "${topology.boxxy.impClusterIP}:${toString topology.boxxy.serverPort}";
       stickybeak-relay = relay "stickybeak-relay" "${topology.stickybeak.clusterIP}:${toString topology.stickybeak.apiPort}";
     };
@@ -508,6 +509,7 @@ in
         "linear"
         "op-connect"
         "pepys-telemetry"
+        "stickybeak"
         "codex"
         "files-upload"
       ];
@@ -596,6 +598,7 @@ in
           linear
           op-connect
           pepys-telemetry
+          stickybeak
           ;
       };
       agents = {
@@ -626,6 +629,7 @@ in
             "codex"
             "github"
             "pepys-telemetry"
+            "stickybeak"
           ];
           skills = everySkill;
         };

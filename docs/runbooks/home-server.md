@@ -191,16 +191,16 @@ loses them.
 1. On the server, run `podman exec imp-host impz secrets list`. Expect `claude-setup-token`,
    `codex-chatgpt`, `github-imp-agents` and `linear-imp-agents`, which a session signs in with,
    `gh-read` and `gh-build`, which boxxy's agents use GitHub with, `files-upload`, which a session
-   uploads files with, `op-connect`, which a session reads the `imp` vault with, and
-   `pepys-telemetry`, which a session sends its logs to pepys with. A reinstall keeps them on
-   `fast`. Add each missing one first, such as all of them when `fast` is new, because impd refuses
-   a token that names a secret it doesn't hold. For `codex-chatgpt`,
-   [sign Codex in](#sign-codex-in). For `files-upload`,
+   uploads files with, `op-connect`, which a session reads the `imp` vault with, `pepys-telemetry`,
+   which a session sends its logs to pepys with, and `stickybeak`, which a session calls the
+   stickybeak API with. A reinstall keeps them on `fast`. Add each missing one first, such as all of
+   them when `fast` is new, because impd refuses a token that names a secret it doesn't hold. For
+   `codex-chatgpt`, [sign Codex in](#sign-codex-in). For `files-upload`,
    [send the token to impd](./files.md#replace-the-copies-in-impd). Take the kind and host of the
    GitHub and Linear secrets, and the permissions of `gh-read` and `gh-build`, from
    [geoffcloud-ovh's secret specs](../../infra/impd/build-impd-secret-specs.ts). Use the private key
-   of the `zgeoff-agents-github-app` item as the value of `gh-read` and `gh-build`. For `op-connect`
-   and `pepys-telemetry`, run this on your machine:
+   of the `zgeoff-agents-github-app` item as the value of `gh-read` and `gh-build`. For
+   `op-connect`, `pepys-telemetry` and `stickybeak`, run this on your machine:
 
    ```bash
    op read --no-newline op://cloud-deploy/onepassword-connect-token/credential |
@@ -211,6 +211,10 @@ loses them.
      ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home podman exec -i imp-host \
        impz secrets add pepys-telemetry --kind static --hosts pepys.imp.internal \
        --upstream http://10.88.0.1:18083 --identity
+   op read --no-newline op://cloud-deploy/stickybeak-agent-token/credential |
+     ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home podman exec -i imp-host \
+       impz secrets add stickybeak --kind static --hosts stickybeak.imp.internal \
+       --header authorization --scheme bearer --upstream http://10.88.0.1:18087
    ```
 
    A new `fast` also has new identity keys, which pepys must trust. Follow
@@ -227,7 +231,7 @@ loses them.
    head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > gateway-token
    podman exec imp-host impz tokens remove atc-home || true
    podman exec imp-host impz tokens create atc-home --scope manage --imps 'harness-*' \
-     --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt,files-upload,gh-read,gh-build,op-connect,pepys-telemetry \
+     --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt,files-upload,gh-read,gh-build,op-connect,pepys-telemetry,stickybeak \
      --human > imp-token
    ```
 

@@ -143,10 +143,12 @@ The imp forwarding rules block connections initiated from the Podman bridge to t
 Service ranges. For a granted request to 1Password Connect, Pepys ingest, the boxxy server's `/rpc`
 or the stickybeak API, the broker connects to a relay on the host's Podman bridge address. The relay
 opens a new TCP connection from the host to a fixed ClusterIP. Keep those Service addresses stable.
-k3s admits traffic from its own node ahead of pod ingress policies, so the relay still works where a
-direct pod connection would be refused. The Git mirror serves guests inside imp-host's network,
-through a port that impd admits with `IMP_HOST_TCP_PORTS`. See
-[Git clone sources](../compute/git-clone-sources.md) for when a session uses that path.
+On the home server, the relays for 1Password Connect, Pepys ingest and the stickybeak API dial a
+relay on geoffcloud-ovh's tailnet address, which connects to the ClusterIP. k3s admits traffic from
+its own node ahead of pod ingress policies, so the relay still works where a direct pod connection
+would be refused. The Git mirror serves guests inside imp-host's network, through a port that impd
+admits with `IMP_HOST_TCP_PORTS`. See [Git clone sources](../compute/git-clone-sources.md) for when
+a session uses that path.
 
 The bridge firewall rules can match imp-host's source subnet. Guest traffic that imp-host
 masquerades can appear to come from the broker. impd's `public` egress policy blocks a guest's
