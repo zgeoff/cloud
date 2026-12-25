@@ -78,6 +78,7 @@ async function readBump(read: ReleaseRead): Promise<Bump | Error> {
 
   const labels = planBumpLabels(read.version, read.pinned, result.flags, {
     mergeZeroMinors: read.record.mergeZeroMinors,
+    mergeMajors: read.record.mergeMajors,
     mergeEveryRelease: read.record.mergeEveryRelease,
   });
 

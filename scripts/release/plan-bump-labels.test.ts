@@ -95,6 +95,28 @@ test('it holds a major update for review even when the record lets 0.x minors me
   ]);
 });
 
+test('it lets a major update merge on its own when the record merges majors', () => {
+  expect(planBumpLabels('1.0.0', ['0.9.4'], [], { mergeMajors: true })).toStrictEqual([
+    'update:major',
+    'auto-merge',
+  ]);
+});
+
+test('it holds a 0.x minor update for review when the record merges only majors', () => {
+  expect(planBumpLabels('0.32.0', ['0.31.0'], [], { mergeMajors: true })).toStrictEqual([
+    'update:minor',
+    'needs-review',
+  ]);
+});
+
+test('it holds a flagged major update for review even when the record merges majors', () => {
+  expect(planBumpLabels('1.0.0', ['0.9.4'], ['migrations'], { mergeMajors: true })).toStrictEqual([
+    'update:major',
+    'migrations',
+    'needs-review',
+  ]);
+});
+
 test('it holds a flagged 0.x minor update for review even when the record lets 0.x minors merge', () => {
   expect(
     planBumpLabels('0.172.0', ['0.160.1'], ['migrations'], { mergeZeroMinors: true }),

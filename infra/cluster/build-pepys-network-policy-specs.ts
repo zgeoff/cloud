@@ -19,9 +19,8 @@ export const cloudflaredPeer: NetworkPolicyPeer = {
   podSelector: { matchLabels: podLabels.cloudflared },
 };
 
-// nixie's Traefik, which carries the API's and the forwarders' tailnet routes; its chart sets the
-// label
-const nixieTraefikPeer: NetworkPolicyPeer = {
+// nixie's Traefik, which carries every tailnet route that shares its port; its chart sets the label
+export const nixieTraefikPeer: NetworkPolicyPeer = {
   namespaceSelector: { matchLabels: { 'kubernetes.io/metadata.name': 'nixie-ingress' } },
   podSelector: { matchLabels: { 'app.kubernetes.io/name': 'traefik' } },
 };

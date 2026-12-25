@@ -78,6 +78,10 @@
     "brokerHost": "boxxy.imp.internal",
     "skillsRoot": "/var/lib/boxxy-skills"
   },
+  "stickybeak": {
+    "clusterIP": "10.43.0.81",
+    "apiPort": 8417
+  },
   "gitMirror": {
     "socket": "/run/git-mirror/rpc.sock",
     "address": "169.254.77.1",

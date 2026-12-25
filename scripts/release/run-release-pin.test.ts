@@ -110,7 +110,7 @@ test('it prints its usage for a dependency the registry lacks', async () => {
 
   expect(ctx.printErr.mock.calls).toStrictEqual([
     [
-      'usage: run-release-pin.ts <atc|imp|nixie|pepys|boxxy-cli|auto-mode|noslop|codex> <version>\n',
+      'usage: run-release-pin.ts <atc|imp|nixie|pepys|stickybeak|boxxy-cli|auto-mode|noslop|codex> <version>\n',
     ],
   ]);
 

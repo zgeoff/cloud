@@ -291,6 +291,30 @@
     "apiVersion": "networking.k8s.io/v1",
     "kind": "NetworkPolicy",
     "metadata": {
+      "name": "egress-deny",
+      "namespace": "stickybeak"
+    },
+    "spec": {
+      "podSelector": {},
+      "policyTypes": ["Egress"],
+      "egress": [
+        {
+          "to": [
+            {
+              "ipBlock": {
+                "cidr": "0.0.0.0/0",
+                "except": ["100.64.0.0/10", "10.88.0.0/16"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "networking.k8s.io/v1",
+    "kind": "NetworkPolicy",
+    "metadata": {
       "name": "atc-gateway-egress",
       "namespace": "atc"
     },
@@ -554,6 +578,39 @@
             {
               "protocol": "TCP",
               "port": 8418
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "networking.k8s.io/v1",
+    "kind": "NetworkPolicy",
+    "metadata": {
+      "name": "stickybeak-egress",
+      "namespace": "stickybeak"
+    },
+    "spec": {
+      "podSelector": {
+        "matchLabels": {
+          "app": "stickybeak"
+        }
+      },
+      "policyTypes": ["Egress"],
+      "egress": [
+        {
+          "to": [
+            {
+              "ipBlock": {
+                "cidr": "100.75.9.119/32"
+              }
+            }
+          ],
+          "ports": [
+            {
+              "protocol": "TCP",
+              "port": 443
             }
           ]
         }

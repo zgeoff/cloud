@@ -12,6 +12,7 @@ export const clusterNamespaceNames = [
   'observability',
   'onepassword',
   'pepys',
+  'stickybeak',
 ] as const;
 
 export type ClusterNamespace = (typeof clusterNamespaceNames)[number];
@@ -42,6 +43,7 @@ export const clusterNamespaces = {
   observability: { owner: 'pulumi', podSecurity: 'exempt', egress: 'deny' },
   onepassword: { owner: 'pulumi', podSecurity: 'baseline', egress: 'deny' },
   pepys: { owner: 'pulumi', podSecurity: 'baseline', egress: 'deny-all' },
+  stickybeak: { owner: 'pulumi', podSecurity: 'baseline', egress: 'deny' },
 } as const satisfies Record<ClusterNamespace, ClusterNamespaceEntry>;
 
 export type PulumiNamespace = {

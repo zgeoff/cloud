@@ -55,6 +55,11 @@
   "pepys-packages": {
     "version": "0.6.4"
   },
+  "stickybeak": {
+    "version": "0.1.0",
+    "digest": "sha256:f70ecdc2a1d3976c2a88f405d4ae322e3b523388957265433fd2f0b500608dfa",
+    "machineDigest": "sha256:d70a7c33ba86024a32617e044aef9f328a36567a43e162bee6538ec0d3d580d9"
+  },
   "boxxy-cli": {
     "version": "0.15.1"
   },

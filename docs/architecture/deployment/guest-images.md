@@ -2,7 +2,8 @@
 
 A guest boots from an image that impd holds on the cloud host. The host can move the `agent` alias
 after a fresh guest passes its check. NixOS imports the preview base image under the name that the
-preview service uses. Pulumi stages sandbox images before deploying a new nixie server image.
+preview service uses. Pulumi stages sandbox images before deploying a new nixie server image, and
+imports stickybeak's machine image before deploying a new stickybeak server.
 
 ```mermaid
 flowchart LR
@@ -10,6 +11,7 @@ flowchart LR
     NixOS["NixOS registry pin"] --> Import["Preview image service"] --> Preview["impd · pv-base"]
     Release["Incoming nixie server image"] --> Job["Sandbox image Job"] --> Sandbox["impd · sandbox image names"]
     Job -->|success| Roll["nixie rollout"]
+    Stack["Stack config pin"] --> Machine["impd · stickybeak-machine"] --> Server["stickybeak rollout"]
 ```
 
 An alias is a boot name that impd can move between images. A pin protects an image from eviction. A
@@ -97,3 +99,10 @@ matching images on retry. Pulumi stops the nixie update if the Job fails. Nixie 
 needed images at startup and reports image readiness as a dependency. Nixie uses a token that
 permits imports of digest-pinned references and names within their respective prefixes. The owner
 can use the same token to pin sandbox images after rollout.
+
+## stickybeak machine image
+
+Each stickybeak preview boots from `stickybeak-machine`. Pulumi declares the image as an impd
+resource, by the tag and digest in stack config `stickybeak.machineImage`, and pins it. A new
+reference moves the name in place, so a release needs no host switch. Pulumi rolls the server out
+after the import, and refuses to deploy stickybeak while stack config `impd` is off.

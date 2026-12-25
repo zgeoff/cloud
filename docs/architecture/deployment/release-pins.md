@@ -62,6 +62,9 @@ lets named packages update on release day. The writer regenerates the restore Jo
 image pin changes so they use the image selected by the stack. When a lock step returns an error,
 the writer restores the edited pins, the pin table and the registered lock files.
 
+Update the stickybeak server and the machine image its previews boot from together, because they
+ship from one release.
+
 Update the Pepys host binary, the deployment's `@pepys/*` packages and its Bun lock together so the
 cloud image builds from one Pepys release.
 
@@ -100,8 +103,10 @@ head even if the base changes the diff.
 
 The app sets the version label from the largest version increase across the pins that advance. Patch
 and minor bumps can merge on green checks. Major bumps require review, as do pre-1.0 minor bumps by
-default. A dependency can opt in to automatic merges for pre-1.0 minor bumps, as Codex does. imp
-opts in to automatic merges for every release, majors and prereleases included, because the
+default. A dependency can opt in to automatic merges for pre-1.0 minor bumps, as Codex, Pepys and
+stickybeak do, and for major bumps, as stickybeak does because a bad release breaks only previews.
+
+imp opts in to automatic merges for every release, majors and prereleases included, because the
 [host switch](./host-switches.md#the-checks-and-the-rollback) can roll back a release that fails the
 checks after the switch. For Nixie, the bot expects an explicit statement of no migrations in the
 target and listed intervening releases. The bot holds the PR if migration information is missing.

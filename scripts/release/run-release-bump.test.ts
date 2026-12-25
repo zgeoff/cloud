@@ -198,6 +198,50 @@ test('it opens an imp patch bump that merges on its own', async () => {
   ]);
 });
 
+test('it opens a stickybeak major bump that merges on its own', async () => {
+  const ctx = await setupTest();
+
+  const checkout = await createCloudCheckout({
+    'scripts/release/release-pins.json': '{}\n',
+    'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'1'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'2'.repeat(64)}\n`,
+  });
+
+  const docker = buildStubReleaseDocker({
+    manifests: {
+      'ghcr.io/zgeoff/stickybeak:1.0.0': `sha256:${'3'.repeat(64)}`,
+      'ghcr.io/zgeoff/stickybeak-machine:1.0.0': `sha256:${'4'.repeat(64)}`,
+    },
+    lock: '',
+  });
+
+  const stub = buildStubRunner(
+    buildStubReleaseGH({
+      releases: {
+        'zgeoff/stickybeak': [
+          { tag: 'v1.0.0', commit: 'c5bea94080fdde9e21e9720295c1ca727302662e' },
+        ],
+      },
+    }),
+    docker.answer,
+    buildRealProgramHandler(['git'], checkout.env),
+  );
+
+  const status = await runReleaseBump(
+    { cwd: checkout.clone, env: checkout.env, run: stub.run, ...ctx },
+    ['stickybeak', '1.0.0', '0.1.0'],
+  );
+
+  expect(status).toBe(0);
+
+  expect(
+    stub.calls.filter((call) => call.argv.includes('create')).map((call) => call.argv.join(' ')),
+  ).toStrictEqual([
+    'gh label create update:major --repo zgeoff/cloud --force --color d73a4a --description a major release',
+    'gh label create auto-merge --repo zgeoff/cloud --force --color 0e8a16 --description merges on its own once its checks pass',
+    'gh pr create --repo zgeoff/cloud --base main --head release-check/stickybeak --title chore(stickybeak): bump stickybeak to 1.0.0 --body-file - --label update:major,auto-merge',
+  ]);
+});
+
 test('it locks the imp commit with the github token by name, never in an argv', async () => {
   const ctx = await setupTest();
 

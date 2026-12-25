@@ -82,4 +82,13 @@ export const egressAllows = {
       },
     ],
   },
+
+  // impd serves its API and every preview's own name on the one address and port, so this covers
+  // stickybeak's health checks of a preview too
+  stickybeak: {
+    name: 'stickybeak-egress',
+    namespace: 'stickybeak',
+    podLabels: podLabels.stickybeak,
+    destinations: [impd],
+  },
 } as const satisfies Record<string, EgressAllow>;

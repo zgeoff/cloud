@@ -1,7 +1,7 @@
-import { createPrivateKey } from 'node:crypto';
 import { secret } from '@pulumi/pulumi';
 import { z } from 'zod';
 import { findResticBackup } from './find-restic-backup.ts';
+import { isRSAPrivateKey } from './is-rsa-private-key.ts';
 import { parseStackObject } from './parse-stack-object.ts';
 import { requireGeoffCloudHostname } from './require-geoff-cloud-hostname.ts';
 import { requireGHCRPullCredential } from './require-ghcr-pull-credential.ts';
@@ -202,13 +202,4 @@ function requireGithubApp(env: Environment): BoxxyInputs['secrets']['githubApp']
   }
 
   return { appID: secret(appID), privateKey: secret(privateKey) };
-}
-
-// GitHub takes only an RS256 JWT, so a key of any other type can't sign it
-function isRSAPrivateKey(pem: string): boolean {
-  try {
-    return createPrivateKey(pem).asymmetricKeyType === 'rsa';
-  } catch {
-    return false;
-  }
 }

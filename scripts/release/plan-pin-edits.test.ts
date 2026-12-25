@@ -575,3 +575,27 @@ test('it refuses an asset that only the object prototype names', () => {
 
   expect(edits).toStrictEqual(new Error('the release lists no sha256 digest for constructor'));
 });
+
+test('it moves the stickybeak server and its machine image together, each to its own digest', () => {
+  const plan = planPinEdits({
+    record: getRecord('stickybeak'),
+    version: '0.2.0',
+    values: {
+      digests: {
+        stickybeak: `sha256:${'3'.repeat(64)}`,
+        'stickybeak-machine': `sha256:${'4'.repeat(64)}`,
+      },
+    },
+    files: {
+      'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'1'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'2'.repeat(64)}\n`,
+    },
+  });
+
+  expect(plan).toStrictEqual({
+    files: {
+      'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/stickybeak:0.2.0@sha256:${'3'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.2.0@sha256:${'4'.repeat(64)}\n`,
+    },
+    notes: [expect.toStartWith('pinned stickybeak 0.2.0')],
+    written: getRecord('stickybeak').pins,
+  });
+});

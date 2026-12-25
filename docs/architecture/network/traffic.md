@@ -43,13 +43,16 @@ checks compare declared exposures with firewall rules and selected listener sett
 The shared connector runs in k3s. It reaches files and Pepys through cluster Services, and connects
 to the preview webhook on the host's tailnet address through a firewall rule that admits only pods.
 The files service receives requests for its whole hostname and checks which requests to serve. The
-preview tunnel routes only `/webhook`, and the listener requires a signed POST. Pepys exposes only
-the ingest paths marked public and the API's MCP and OAuth endpoints. Keep the API's `/rpc` off that
-tunnel because the API does not check a credential there. The boxxy server's public door, which
-stack config `boxxy.publicDoor` turns on, takes the same route: the connector reaches the door's
-ClusterIP Service on its own port, and the tunnel carries only `/mcp`, the OAuth paths and the
-`.well-known` metadata at `boxxy.geoff.cloud`. Keep the server's `/rpc` off that tunnel: the door
-answers only its own routes.
+preview tunnel routes only `/webhook`, and the listener requires a signed POST. stickybeak takes
+GitHub's deliveries the same way at `stickybeak-webhook.geoff.cloud`, through a cluster Service of
+their own. Its webhook listener has a port apart from the API's, so the public route can't reach the
+API or a preview link. Pepys exposes only the ingest paths marked public and the API's MCP and OAuth
+endpoints. Keep the API's `/rpc` off that tunnel because the API does not check a credential there.
+
+The boxxy server's public door, which stack config `boxxy.publicDoor` turns on, takes the same
+route: the connector reaches the door's ClusterIP Service on its own port, and the tunnel carries
+only `/mcp`, the OAuth paths and the `.well-known` metadata at `boxxy.geoff.cloud`. Keep the
+server's `/rpc` off that tunnel: the door answers only its own routes.
 
 The atc gateway has a separate connector beside it and receives tunnel requests over pod loopback.
 The gateway also serves in-cluster callers, so keep its trust of forwarded client addresses
@@ -66,10 +69,10 @@ tunnel for a dedicated route.
 
 ## Tailnet ingress and host ports
 
-DNS-only A records for configured nixie and Pepys routes point at the host's tailnet address.
-Traefik serves them through an HTTPS host port on that address. The listener can stay private
-because Pulumi gets its certificates through DNS validation. Traefik sends nixie's `/rpc` prefix to
-its API and the rest to its web client.
+DNS-only A records for the configured nixie, Pepys, boxxy and stickybeak routes point at the host's
+tailnet address. Traefik serves them through an HTTPS host port on that address. The listener can
+stay private because Pulumi gets its certificates through DNS validation. Traefik sends nixie's
+`/rpc` prefix to its API and the rest to its web client.
 
 The private Pepys API serves its whole hostname, including `/rpc` and the workflow status feed under
 `/rpc/feeds/`, whose live read stays open for minutes. `/rpc` checks no credential, so the public
@@ -88,6 +91,11 @@ never through Traefik. The server's ingress policy admits Traefik's pods and the
 range to its port, because kube-router filters a NodePort's traffic before kube-proxy masquerades
 it. The public door has a ClusterIP Service of its own, because a NodePort Service opens a node port
 for each of its ports. The policy admits only the shared tunnel's cloudflared to the door's port.
+
+stickybeak serves its API and its preview links at `stickybeak.geoff.cloud`. The API checks a bearer
+token, and a preview link checks no credential, so keep the hostname off the tunnels. Its ingress
+policy admits Traefik's pods to the API's port, and the shared tunnel's cloudflared to the webhook's
+port alone.
 
 impd publishes DNS-only A records for `dash.impz.geoff.cloud` and `*.impz.geoff.cloud` at imp-host's
 separate tailnet address. impd also owns `_acme-challenge.impz.geoff.cloud`, which it writes to get
@@ -121,7 +129,8 @@ traffic, CoreDNS and the Kubernetes API available. k3s uses separate upstream DN
 pods cannot use the host's MagicDNS resolver. When you add an exception, match the workload label,
 destination address and port together. The shared connector can reach the preview webhook, and the
 gateway can reach the daemons on the host, home-pc and the home server. nixie can reach impd's HTTPS
-listener and the model gateway's control relay. The relay receives pod traffic on the host's tailnet
+listener and the model gateway's control relay. stickybeak can reach impd's HTTPS listener, which
+also serves each of its previews. The control relay receives pod traffic on the host's tailnet
 address and dials the control listener on host loopback. The host independently drops pod forwarding
 to the Podman subnet, even if a Kubernetes rule would allow the flow.
 

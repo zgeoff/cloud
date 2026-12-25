@@ -267,3 +267,27 @@ test("it points impd's CNAME at its own tunnel and leaves the shared tunnel the 
     },
   });
 });
+
+test("it routes only stickybeak's webhook path to its listener on the shared tunnel, before the catch-all", () => {
+  const sharedTunnelID = output('11111111-1111-4111-8111-111111111111');
+  const service = output('http://stickybeak-webhook.stickybeak.svc.cluster.local:8418');
+
+  expect(
+    buildTunnelRouteSpecs(sharedTunnelID, { stickybeakWebhookServiceURL: service }),
+  ).toStrictEqual({
+    sharedIngresses: [
+      {
+        hostname: 'preview-webhook.geoff.cloud',
+        path: '^/webhook$',
+        service: 'http://100.69.47.33:8418',
+      },
+      { hostname: 'stickybeak-webhook.geoff.cloud', path: '^/webhook$', service },
+      { service: 'http_status:404' },
+    ],
+    previewWebhookRecord: { hostname: 'preview-webhook.geoff.cloud', tunnelID: sharedTunnelID },
+    stickybeakWebhookRecord: {
+      hostname: 'stickybeak-webhook.geoff.cloud',
+      tunnelID: sharedTunnelID,
+    },
+  });
+});

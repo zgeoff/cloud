@@ -6,6 +6,7 @@ import { loadBoxxyInputs } from './load-boxxy-inputs.ts';
 import { loadFilesInputs } from './load-files-inputs.ts';
 import { loadNixieInputs } from './load-nixie-inputs.ts';
 import { loadPepysInputs } from './load-pepys-inputs.ts';
+import { loadStickybeakInputs } from './load-stickybeak-inputs.ts';
 import { requireKubeconfig } from './require-kubeconfig.ts';
 import { requireOnePasswordConnectCredentials } from './require-onepassword-connect-credentials.ts';
 import type {
@@ -16,6 +17,7 @@ import type {
   NixieInputs,
   PepysInputs,
   StackConfig,
+  StickybeakInputs,
 } from './types.ts';
 
 interface ClusterConfigInputs {
@@ -25,6 +27,7 @@ interface ClusterConfigInputs {
   readonly files?: FilesInputs;
   readonly pepys?: PepysInputs;
   readonly boxxy?: BoxxyInputs;
+  readonly stickybeak?: StickybeakInputs;
 
   // the 1Password Connect server's credentials file
   readonly onePasswordConnectCredentials: Output<string>;
@@ -67,5 +70,6 @@ export function loadClusterInputs(
       'PEPYS_BOXXY_SIGNING_SECRET',
     ]),
     ...loadBoxxyInputs(stackConfig, env, backupImage),
+    ...loadStickybeakInputs(stackConfig, env),
   };
 }

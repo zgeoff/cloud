@@ -222,6 +222,39 @@ export interface BoxxyInputs {
   readonly backup?: BoxxyBackupInputs;
 }
 
+// what stickybeak takes from the stack config
+interface StickybeakConfig {
+  // the stickybeak and stickybeak-machine images of one release, each by tag and digest; impd pulls
+  // the machine image, which each preview boots from
+  readonly image: string;
+  readonly machineImage: string;
+
+  // the name of the API and the preview links on the tailnet, served by nixie's Traefik on the
+  // host's tailnet address
+  readonly hostname: string;
+
+  // the repos that get previews, as owner/name
+  readonly repos: readonly string[];
+}
+
+export interface StickybeakInputs {
+  readonly config: StickybeakConfig;
+  readonly secrets: {
+    // the SHA-256 of each API token, as hex; the server's config holds no token
+    readonly tokenHashes: { readonly owner: Output<string>; readonly agents: Output<string> };
+
+    // the zgeoff-stickybeak App, which reads the repos and writes the preview comments
+    readonly githubApp: {
+      readonly clientID: Output<string>;
+      readonly privateKey: Output<string>;
+      readonly webhookSecret: Output<string>;
+    };
+
+    // impd's token for the previews project, made by hand: Pulumi's Token can't name a project
+    readonly impdToken: Output<string>;
+  };
+}
+
 export interface AlertWebhook {
   readonly url: string;
 
