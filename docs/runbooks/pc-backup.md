@@ -2,8 +2,9 @@
 
 Check the PC's backups on `geoffcloud-home`, get files back from them, or prune them. The server
 holds one restic repository at `/var/lib/pc-backup/repo`, with a snapshot of the listed folders for
-each backup that the PC made. The PC encrypts each snapshot before it sends it, so the server never
-has the password. The password is in 1Password, in the item `pc-backup-restic` of the `cloud` vault.
+each backup that the PC made. The PC encrypts each snapshot before it sends it, so a backup never
+puts the password on the server. Only a [prune](#prune-the-repository) needs it there. The password
+is in 1Password, in the item `pc-backup-restic` of the `cloud` vault.
 
 The PC's key can add snapshots and read them, but can't remove one. Someone who steals the key can
 also add snapshots that look new, and the older ones stay. The repository sits on `bulk`, one hard
@@ -17,8 +18,11 @@ with `restic` need these two variables. restic asks for the password.
 
 ```bash
 export RESTIC_REPOSITORY=rclone:repo
-restic_ssh="ssh -i <backup_key_file> pc-backup@geoffcloud-home"
+restic_ssh="ssh -i '<backup_key_file>' pc-backup@geoffcloud-home"
 ```
+
+The server takes one SSH session at a time on the repository. While one backup or restore runs, a
+second command waits for 30 seconds, then fails with `another session has the repository`.
 
 The server runs rclone on the repository whatever the SSH connection asks for, so the name after
 `rclone:` has no effect. When the repository holds nothing yet, make it once with
@@ -41,7 +45,7 @@ The server runs rclone on the repository whatever the SSH connection asks for, s
 
    ```bash
    restic -o rclone.program="$restic_ssh" restore <snapshot_id> \
-     --include <file_path> --target <empty_folder>
+     --include '<file_path>' --target '<empty_folder>'
    ```
 
    Expect the file under `<empty_folder>`, at its full path.
@@ -56,14 +60,23 @@ get every file back.
 Without the backup key, read the repository as root with the agent key at `~/.ssh/zgeoff-agent`,
 loaded in your SSH agent.
 
-1. Restore the snapshot over SFTP.
+1. List the snapshots over SFTP, and pick one.
+
+   ```bash
+   restic -r sftp:root@geoffcloud-home:/var/lib/pc-backup/repo --no-lock snapshots
+   ```
+
+   Expect the ID and the time of each snapshot.
+
+2. Restore that snapshot.
 
    ```bash
    restic -r sftp:root@geoffcloud-home:/var/lib/pc-backup/repo --no-lock \
-     restore <snapshot_id> --target <empty_folder>
+     restore <snapshot_id> --target '<empty_folder>'
    ```
 
-   Keep `--no-lock`. Without it, restic leaves a lock file of root's that can stop the next backup.
+Keep `--no-lock` on both commands. Without it, a command that is cut off can leave a lock file of
+root's that stops the next backup.
 
 ## Prune the repository
 
