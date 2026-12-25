@@ -54,7 +54,7 @@ chown -R github-mirror:github-mirror /var/lib/github-mirror
    date -d "@$(cat /var/lib/github-mirror/last-success)"
    ```
 
-   Expect a time in the last two hours. No alert watches this time, so look here.
+   Expect a time in the last two hours. You get no alert when it is older, so check it yourself.
 
 2. When the time is older, read the last run.
 
@@ -63,9 +63,9 @@ chown -R github-mirror:github-mirror /var/lib/github-mirror
    journalctl -u github-mirror -n 100
    ```
 
-   The log names each repo that failed. A run that was skipped for `ConditionPathExists` found no
-   key, so [stage it](#stage-the-apps-key). A failed dependency means `bulk` or its dataset is
-   missing, so check `zpool status bulk`.
+   In the log, find each repo that failed. When the run was skipped for `ConditionPathExists`, the
+   server has no key, so [stage it](#stage-the-apps-key). When a dependency failed, `bulk` or its
+   dataset is missing, so check `zpool status bulk`.
 
 When one mirror keeps failing `git fsck`, rename it from `<repo>.git` to `<repo>.git.bad`, so the
 runs leave it alone. When its repo is still on GitHub, the next run clones it again. When the repo
