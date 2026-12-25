@@ -182,6 +182,7 @@ let
             "claude"
             "github-build"
             "linear"
+            "pepys-telemetry"
             "codex"
             "files-upload"
           ];
@@ -189,6 +190,7 @@ let
             "claude"
             "github-read"
             "linear"
+            "pepys-telemetry"
             "files-upload"
           ];
         };
@@ -201,6 +203,31 @@ let
           github-build = "gh-build";
           github-read = "gh-read";
           linear = "linear-imp-agents";
+          pepys-telemetry = "pepys-telemetry";
+        };
+      };
+    };
+    testRelaysTelemetryToGeoffcloudsRelay = {
+      expr = {
+        inherit (config.services.bridge-relays) pepys-ingest-relay;
+        inherit (geoffcloud.config.services.bridge-relays) pepys-ingest-home-relay;
+      };
+      expected = {
+        pepys-ingest-relay = {
+          label = "the relay pepys-ingest-relay";
+          interface = "podman0";
+          address = "10.88.0.1";
+          port = 18083;
+          allowedSubnet = "10.88.0.0/16";
+          target = "100.69.47.33:18085";
+        };
+        pepys-ingest-home-relay = {
+          label = "the relay pepys-ingest-home-relay";
+          interface = "tailscale0";
+          address = "100.69.47.33";
+          port = 18085;
+          allowedSubnet = "100.77.108.100/32";
+          target = "10.43.82.200:8080";
         };
       };
     };
@@ -214,6 +241,7 @@ let
           "claude"
           "github"
           "linear"
+          "pepys-telemetry"
           "codex"
           "files-upload"
         ];

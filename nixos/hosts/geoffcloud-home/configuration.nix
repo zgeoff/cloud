@@ -7,6 +7,8 @@
 let
   topology = import ../../topology.nix;
   atcAgents = import ../../atc-agents.nix;
+  getHostPort =
+    name: lib.findFirst (entry: entry.name == name) null (import ../../exposure.nix).entries;
   impdPort = toString topology.imp.apiPort;
   # impd's API through the host's own tailnet address
   impdTailnetPort = 7071;
@@ -18,6 +20,7 @@ in
     ../../modules/agent-image-build.nix
     ../../modules/atc-daemon.nix
     ../../modules/boxxy-skills.nix
+    ../../modules/bridge-relays.nix
     ../../modules/github-mirror.nix
     ../../modules/home-copy-receiver.nix
     ../../modules/pc-backup.nix
@@ -100,6 +103,16 @@ in
     };
   };
 
+  # the sessions' telemetry, to pepys ingest on geoffcloud. The broker inside imp-host can't use the
+  # host's tailnet address, so it dials this relay on Podman's bridge, on the port that geoffcloud's
+  # own has, and this one dials geoffcloud's relay for this server.
+  services.bridge-relays.pepys-ingest-relay = {
+    inherit (getHostPort "pepys-ingest-relay") port interface;
+    address = topology.podman.bridgeAddress;
+    allowedSubnet = topology.podman.subnet;
+    target = "${topology.tailnet.nodes.geoffcloud.address}:${toString (getHostPort "pepys-ingest-home-relay").port}";
+  };
+
   boot.zfs.extraPools = [ "bulk" ];
 
   services.imp = {
@@ -163,14 +176,15 @@ in
     };
     defaultTarget = "geoffcloud-home";
     inherit (atcAgents) authProfiles;
-    # No session here gets geoffcloud's op-connect or pepys-telemetry profile: their relays listen on
-    # that server alone, and the tailnet policy gives this one no route to it.
+    # No session here gets geoffcloud's op-connect profile: 1Password Connect runs on that server, and
+    # the tailnet policy gives this one no route to it.
     agents =
       let
         claudeProfiles = [
           "claude"
           "github"
           "linear"
+          "pepys-telemetry"
           "codex"
           "files-upload"
         ];

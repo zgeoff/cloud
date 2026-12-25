@@ -18,8 +18,6 @@ nixos
 # the files that only geoffcloud's systems read. A new one counts for the home server until it is
 # listed here, and host-inputs.test.ts fails until it is
 :(exclude)nixos/lib
-:(exclude)nixos/modules/bridge-relays.nix
-:(exclude)nixos/modules/cloud-host-firewall.nix
 :(exclude)nixos/modules/disk-read-ahead.nix
 :(exclude)nixos/modules/drift-check.nix
 :(exclude)nixos/modules/git-mirror.nix
