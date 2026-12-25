@@ -474,6 +474,7 @@ test('it fails for geoffcloud when there is no deployed/host tag', async () => {
 });
 
 test.each([
+  ['the exposure registry', 'packages/topology/exposure.json'],
   ["the home server's own config", 'nixos/hosts/geoffcloud-home/configuration.nix'],
   ['its pool script', 'nixos/hosts/geoffcloud-home/create-pools.sh'],
   ['a module only it imports', 'nixos/modules/github-mirror.nix'],
@@ -523,7 +524,6 @@ test.each([
   ['the drift check', 'scripts/hold-prod-lock.ts'],
   ['a module only geoffcloud imports', 'nixos/modules/preview.nix'],
   ['a package only geoffcloud builds', 'nixos/packages/model-gateway.nix'],
-  ['the exposure registry', 'packages/topology/exposure.json'],
 ])('it decides no switch of the home server for a change to %s', async (_name, path) => {
   const ctx = await setupTest();
 
