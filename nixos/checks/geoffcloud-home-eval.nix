@@ -1,5 +1,5 @@
 # Evaluates geoffcloud-home, the server at the owner's home, and checks its name, who can reach it,
-# that imps can't reach the home network, how it splits memory, its drives, and that its impd shares
+# that imps can't reach the home network, how it splits memory, its drives, what it mirrors, and that its impd shares
 # no name, domain or backup with geoffcloud's. It builds nothing of the host.
 # Run: bun run test:nixos geoffcloud-home-eval
 {
@@ -137,6 +137,26 @@ let
         principals."0hpE6styFKfCcbWrvigzCp9HbZU5nVgY" = [ "geoffcloud-home" ];
       };
     };
+    testMirrorsTheOwnersReposFromAStagedKey = {
+      expr = {
+        inherit (config.services.github-mirror)
+          enable
+          owner
+          appFile
+          apiURL
+          gitURL
+          ;
+        onGeoffcloud = geoffcloud.config.systemd.services ? github-mirror;
+      };
+      expected = {
+        enable = true;
+        owner = "zgeoff";
+        appFile = "/var/lib/github-mirror-secrets/github-app.json";
+        apiURL = "https://api.github.com";
+        gitURL = "https://github.com";
+        onGeoffcloud = false;
+      };
+    };
     testRunsNoClusterAndNoPublicTunnel = {
       expr = {
         k3s = config.services.k3s.enable;
@@ -166,6 +186,7 @@ let
         fileSystems = {
           "/" = "rpool/root";
           "/nix" = "rpool/nix";
+          "/var/lib/github-mirror" = "bulk/github-mirror";
           "/boot" = "/dev/disk/by-partlabel/disk-a-ESP";
           "/boot-fallback" = "/dev/disk/by-partlabel/disk-b-ESP";
         };
