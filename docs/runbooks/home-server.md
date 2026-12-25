@@ -85,12 +85,14 @@ op read op://fleet/claude-setup-token-<slot>/credential |
 ```
 
 When you replace the [files service's agent token](./files.md#change-agent-tokens), replace the copy
-here too. Leave out `--replace` when this impd holds no `files-upload` yet.
+here too, with the new token's reference. Leave out `--replace` when this impd holds no
+`files-upload` yet.
 
 ```bash
-op read op://imp/files-upload-token/credential |
-  impz --host geoffcloud-home secrets add files-upload \
-    --kind static --hosts files.geoff.cloud --replace
+set -o pipefail
+op read --no-newline '<token_reference>' |
+  ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home podman exec -i imp-host \
+    impz secrets add files-upload --kind static --hosts files.geoff.cloud --replace
 ```
 
 ## Set up its atc daemon
@@ -119,10 +121,6 @@ loses them.
      --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt,files-upload \
      --human > imp-token
    ```
-
-   To let a daemon that already runs grant another secret, keep its token and run
-   `impz tokens update atc-home --grantable <whole_new_list>`. A secret you leave out of the list
-   loses its grants on every session's imp.
 
 3. On your machine, copy the key of the read-only `geoffcloud-home-git-mirror` GitHub App, which the
    daemon reads private repos with.
