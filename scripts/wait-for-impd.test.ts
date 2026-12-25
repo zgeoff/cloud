@@ -44,11 +44,13 @@ test('it gives up by its limit when every try runs to its timeout', async () => 
 
   const clock = join(ctx.tempDirectory, 'clock.sh');
 
-  // bash reads this first: a try takes its whole timeout, and a pause its whole time, on the clock
-  // that the script reads
+  // bash reads this first. An unset SECONDS stops following the wall clock, so only these move the
+  // script's time: a try takes its whole timeout, and a pause its whole time.
   await writeFile(
     clock,
     [
+      'unset SECONDS',
+      'SECONDS=0',
       'timeout() { SECONDS=$((SECONDS + $3)); echo "try of $3 s ends at $SECONDS" >&2; return 124; }',
       'sleep() { SECONDS=$((SECONDS + $1)); }',
       '',
