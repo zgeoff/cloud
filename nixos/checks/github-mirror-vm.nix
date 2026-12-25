@@ -571,17 +571,20 @@ pkgs.testers.runNixOSTest {
 
 
     with subtest("it keeps 30 daily snapshots, and every snapshot made by hand"):
-        machine.succeed("zfs snapshot bulk/github-mirror@by-hand")
+        machine.succeed(
+            "zfs snapshot bulk/github-mirror@by-hand",
+            "zfs snapshot bulk/github-mirror@github-mirror-operator-pin",
+        )
         old = [f"github-mirror-2000-01-{day:02d}" for day in range(1, 32)]
         for snapshot in old:
-            machine.succeed(f"zfs snapshot bulk/github-mirror@{snapshot}")
+            machine.succeed(f"zfs snapshot -o github-mirror:daily=yes bulk/github-mirror@{snapshot}")
         today = "github-mirror-" + machine.succeed("date -u +%F").strip()
 
         machine.succeed("systemctl start github-mirror-snapshot.service")
         machine.succeed("systemctl start github-mirror-snapshot.service")
 
         names = machine.succeed("zfs list -H -t snapshot -o name -s creation -d 1 bulk/github-mirror").split()
-        expected = ["by-hand", *old[2:], today]
+        expected = ["by-hand", "github-mirror-operator-pin", *old[2:], today]
         assert names == [f"bulk/github-mirror@{name}" for name in expected], names
 
 

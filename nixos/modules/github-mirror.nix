@@ -24,6 +24,8 @@ let
   pool = builtins.head (lib.splitString "/" dataset);
   runtimeDirectory = "/run/github-mirror";
   keptSnapshots = 30;
+  # the property that marks a snapshot as this module's own, and so one to rotate
+  snapshotMark = "github-mirror:daily";
 
   # the minter of atc's daemon (atc-daemon.nix), which publishes a read-only installation token
   tokenMinter = pkgs.writeShellApplication {
@@ -99,15 +101,14 @@ let
     runtimeInputs = [
       config.boot.zfs.package
       pkgs.coreutils
-      pkgs.gnugrep
+      pkgs.gnused
     ];
     text = ''
-      prefix=${dataset}@github-mirror-
-      today=$prefix$(date -u +%F)
-      zfs list -H -t snapshot "$today" >/dev/null 2>&1 || zfs snapshot "$today"
-      all=$(zfs list -H -t snapshot -o name -s creation -d 1 ${dataset})
-      # this unit's own snapshots alone: one made by hand stays
-      grep -F "$prefix" <<< "$all" | head -n -${toString keptSnapshots} |
+      today=${dataset}@github-mirror-$(date -u +%F)
+      zfs list -H -t snapshot "$today" >/dev/null 2>&1 || zfs snapshot -o ${snapshotMark}=yes "$today"
+      all=$(zfs list -H -t snapshot -o name,${snapshotMark} -s creation -d 1 ${dataset})
+      # this unit's own snapshots alone: one made by hand stays, whatever its name
+      sed -n 's/\tyes$//p' <<< "$all" | head -n -${toString keptSnapshots} |
         while read -r snapshot; do
           zfs destroy "$snapshot"
         done
