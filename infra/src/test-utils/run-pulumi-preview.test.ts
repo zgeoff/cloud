@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { waitFor } from '@zgeoff/testing';
 import { runPulumiPreview } from './run-pulumi-preview.ts';
 
 async function setupTest() {
@@ -71,11 +72,18 @@ test('it stops each process that the preview started when the cleanup runs', asy
 
   await cleanup.disposeAsync();
 
-  // a killed process that nothing reaps stays in the table as a zombie, in state Z
-  const stat = await readFile(`/proc/${plugin}/stat`, 'utf8').catch(() => '');
+  // A SIGKILL lands a moment after the call returns, and a killed process that nothing reaps stays
+  // in the table as a zombie, in state Z. The sleep runs for 300 s, so it ends sooner only killed.
+  const state = await waitFor(async () => {
+    const stat = await readFile(`/proc/${plugin}/stat`, 'utf8').catch(() => '');
 
-  const state =
-    stat === '' ? 'gone' : stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3);
+    const read =
+      stat === '' ? 'gone' : stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3);
+
+    expect(read).toBeOneOf(['Z', 'gone']);
+
+    return read;
+  });
 
   expect(state).toBeOneOf(['Z', 'gone']);
 });
