@@ -182,6 +182,7 @@ let
             "claude"
             "github-build"
             "linear"
+            "op-connect"
             "pepys-telemetry"
             "codex"
             "files-upload"
@@ -190,6 +191,7 @@ let
             "claude"
             "github-read"
             "linear"
+            "op-connect"
             "pepys-telemetry"
             "files-upload"
           ];
@@ -203,16 +205,36 @@ let
           github-build = "gh-build";
           github-read = "gh-read";
           linear = "linear-imp-agents";
+          op-connect = "op-connect";
           pepys-telemetry = "pepys-telemetry";
         };
       };
     };
-    testRelaysTelemetryToGeoffcloudsRelay = {
+    testRelaysConnectAndTelemetryToGeoffcloudsRelays = {
       expr = {
-        inherit (config.services.bridge-relays) pepys-ingest-relay;
-        inherit (geoffcloud.config.services.bridge-relays) pepys-ingest-home-relay;
+        inherit (config.services.bridge-relays) onepassword-connect-relay pepys-ingest-relay;
+        inherit (geoffcloud.config.services.bridge-relays)
+          onepassword-connect-home-relay
+          pepys-ingest-home-relay
+          ;
       };
       expected = {
+        onepassword-connect-relay = {
+          label = "the relay onepassword-connect-relay";
+          interface = "podman0";
+          address = "10.88.0.1";
+          port = 18081;
+          allowedSubnet = "10.88.0.0/16";
+          target = "100.69.47.33:18086";
+        };
+        onepassword-connect-home-relay = {
+          label = "the relay onepassword-connect-home-relay";
+          interface = "tailscale0";
+          address = "100.69.47.33";
+          port = 18086;
+          allowedSubnet = "100.77.108.100/32";
+          target = "10.43.82.198:8000";
+        };
         pepys-ingest-relay = {
           label = "the relay pepys-ingest-relay";
           interface = "podman0";
@@ -241,6 +263,7 @@ let
           "claude"
           "github"
           "linear"
+          "op-connect"
           "pepys-telemetry"
           "codex"
           "files-upload"

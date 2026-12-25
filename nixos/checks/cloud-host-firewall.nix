@@ -398,6 +398,8 @@ let
             tcp dport 18084 drop
             tcp dport 18085 iifname "tailscale0" ip saddr 100.77.108.100/32 ip daddr 100.69.47.33 accept
             tcp dport 18085 drop
+            tcp dport 18086 iifname "tailscale0" ip saddr 100.77.108.100/32 ip daddr 100.69.47.33 accept
+            tcp dport 18086 drop
           }
           chain forward {
             type filter hook forward priority filter - 10; policy accept;

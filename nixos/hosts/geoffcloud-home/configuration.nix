@@ -103,15 +103,23 @@ in
     };
   };
 
-  # the sessions' telemetry, to pepys ingest on geoffcloud. The broker inside imp-host can't use the
-  # host's tailnet address, so it dials this relay on Podman's bridge, on the port that geoffcloud's
-  # own has, and this one dials geoffcloud's relay for this server.
-  services.bridge-relays.pepys-ingest-relay = {
-    inherit (getHostPort "pepys-ingest-relay") port interface;
-    address = topology.podman.bridgeAddress;
-    allowedSubnet = topology.podman.subnet;
-    target = "${topology.tailnet.nodes.geoffcloud.address}:${toString (getHostPort "pepys-ingest-home-relay").port}";
-  };
+  # The sessions' reads from 1Password Connect and their telemetry to pepys ingest, both on
+  # geoffcloud. The broker inside imp-host can't use the host's tailnet address, so it dials these
+  # relays on Podman's bridge, on the ports that geoffcloud's own have, and each one dials
+  # geoffcloud's relay for this server.
+  services.bridge-relays =
+    let
+      relay = name: remoteName: {
+        inherit (getHostPort name) port interface;
+        address = topology.podman.bridgeAddress;
+        allowedSubnet = topology.podman.subnet;
+        target = "${topology.tailnet.nodes.geoffcloud.address}:${toString (getHostPort remoteName).port}";
+      };
+    in
+    {
+      onepassword-connect-relay = relay "onepassword-connect-relay" "onepassword-connect-home-relay";
+      pepys-ingest-relay = relay "pepys-ingest-relay" "pepys-ingest-home-relay";
+    };
 
   boot.zfs.extraPools = [ "bulk" ];
 
@@ -176,14 +184,13 @@ in
     };
     defaultTarget = "geoffcloud-home";
     inherit (atcAgents) authProfiles;
-    # No session here gets geoffcloud's op-connect profile: 1Password Connect runs on that server, and
-    # the tailnet policy gives this one no route to it.
     agents =
       let
         claudeProfiles = [
           "claude"
           "github"
           "linear"
+          "op-connect"
           "pepys-telemetry"
           "codex"
           "files-upload"

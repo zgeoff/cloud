@@ -79,6 +79,17 @@ in
       scheme = "bearer";
       env.CLOUD_FILES_TOKEN = "broker-placeholder";
     };
+    # Reads of the imp vault through 1Password Connect. The broker adds the Connect token.
+    op-connect = {
+      secret = "op-connect";
+      host = "op-connect.imp.internal";
+      header = "authorization";
+      scheme = "bearer";
+      env = {
+        OP_CONNECT_HOST = "https://op-connect.imp.internal";
+        OP_CONNECT_TOKEN = "broker-placeholder";
+      };
+    };
     # The log records of a session's agents to pepys ingest. For the telemetry item, atc sets Claude
     # Code's four OpenTelemetry variables and writes the log exporter into each Codex config.toml of
     # the session, both with the profile's host: a made-up host that the broker serves pepys ingest
