@@ -54,7 +54,7 @@ unattended=
 revision=
 recorded_commit=
 tag_value=
-host="${GEOFFCLOUD_HOST:-root@geoffcloud}"
+host="${GEOFFCLOUD_HOST:-root@$(bash "$(dirname "${BASH_SOURCE[0]}")/print-geoffcloud-address.sh")}"
 usage="usage: switch-geoffcloud.sh [--build-only | --stop-ordinary-page-imps | --unattended <revision> <deployed/host commit>]"
 
 case "${1:-switch}" in

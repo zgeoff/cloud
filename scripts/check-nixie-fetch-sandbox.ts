@@ -4,6 +4,7 @@ import { buildTCPProbe } from './build-tcp-probe.ts';
 import { findFetchImage } from './find-fetch-image.ts';
 import type { ProbeAnswer } from './format-probe-answer.ts';
 import { formatProbeAnswer } from './format-probe-answer.ts';
+import { geoffcloudSSHDestination } from './geoffcloud-ssh-destination.ts';
 import { buildHostImpArgv, formatImpCommand } from './imp-cli.ts';
 import type { RemoteResult, SandboxTarget } from './load-sandbox-targets.ts';
 import { loadSandboxTargets } from './load-sandbox-targets.ts';
@@ -269,7 +270,7 @@ async function removeSandbox(options: Readonly<CheckFetchSandboxOptions>): Promi
 }
 
 async function runSSH(command: string): Promise<RemoteResult> {
-  const subprocess = Bun.spawn(['ssh', 'root@geoffcloud', command], {
+  const subprocess = Bun.spawn(['ssh', geoffcloudSSHDestination, command], {
     stdin: 'ignore',
     stdout: 'pipe',
     stderr: 'pipe',

@@ -18,7 +18,7 @@ test('it answers op, atc-key and ssh to the host from one runner, and records ev
     'BatchMode=yes',
     '-o',
     'ConnectTimeout=15',
-    'root@geoffcloud',
+    'root@100.69.47.33',
     "'true'",
   ]);
 

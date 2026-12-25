@@ -2,6 +2,7 @@
 // (nixos/modules/drift-check.nix): one KEY=VALUE line per variable of run-host-drift-check.ts.
 // Values reach the host on ssh's stdin only. Run `bun scripts/install-drift-check-credentials.ts`.
 
+import { geoffcloudSSHDestination } from './geoffcloud-ssh-destination.ts';
 import type { AttachedRunner } from './run-attached-process.ts';
 import { runAttachedProcess } from './run-attached-process.ts';
 import { toBashQuotedArg } from './to-bash-quoted-arg.ts';
@@ -59,7 +60,7 @@ export async function installDriftCheckCredentials(
   }
 
   // `local` runs the host side here, for the tests
-  const host = readSetting(options, 'DRIFT_CHECK_HOST', 'root@geoffcloud');
+  const host = readSetting(options, 'DRIFT_CHECK_HOST', geoffcloudSSHDestination);
 
   const file = readSetting(
     options,

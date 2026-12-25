@@ -13,7 +13,7 @@ function setupTest() {
     stubDirectory: join(temp.path, 'bin'),
     script: join(import.meta.dir, 'check-switch-access.sh'),
     args: [],
-    commands: ['mkdir', 'timeout', 'tr'],
+    commands: ['bash', 'dirname', 'jq', 'mkdir', 'timeout', 'tr'],
     env: {},
   };
 }
@@ -21,21 +21,21 @@ function setupTest() {
 test('it passes with no output when ssh reaches the host', async () => {
   const ctx = setupTest();
 
-  createStubNixosSsh(ctx.stubDirectory, { answers: { access: {} } });
+  createStubNixosSsh(ctx.stubDirectory, { host: 'root@100.69.47.33', answers: { access: {} } });
 
   const result = await runBashScript(ctx);
 
   expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
-    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'true'],
+    ['ssh', '-o', 'BatchMode=yes', 'root@100.69.47.33', 'true'],
   ]);
 });
 
 test("it tells ssh to learn the host's key on first use", async () => {
   const ctx = setupTest();
 
-  createStubNixosSsh(ctx.stubDirectory, { answers: { access: {} } });
+  createStubNixosSsh(ctx.stubDirectory, { host: 'root@100.69.47.33', answers: { access: {} } });
 
   const result = await runBashScript(ctx);
 
@@ -46,7 +46,7 @@ test("it tells ssh to learn the host's key on first use", async () => {
   expect(config).toBe('StrictHostKeyChecking accept-new\n');
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
-    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'true'],
+    ['ssh', '-o', 'BatchMode=yes', 'root@100.69.47.33', 'true'],
   ]);
 });
 
@@ -69,8 +69,9 @@ test("it holds and names the owner's set-up when ssh is refused", async () => {
 
   // the line OpenSSH's sshconnect2.c prints for a refused key, not run against a real sshd
   createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.69.47.33',
     answers: {
-      access: { exitCode: 255, stderr: 'root@geoffcloud: Permission denied (publickey).\n' },
+      access: { exitCode: 255, stderr: 'root@100.69.47.33: Permission denied (publickey).\n' },
     },
   });
 
@@ -80,18 +81,18 @@ test("it holds and names the owner's set-up when ssh is refused", async () => {
     exitCode: 3,
     stdout: '',
     stderr:
-      'held: the job cannot ssh to root@geoffcloud (exit 255; ssh said: root@geoffcloud: Permission denied (publickey).). Finish the host-switch identity set-up in docs/runbooks/prod-apply.md#set-up-the-host-switch-identity, then rerun the job.\n',
+      'held: the job cannot ssh to root@100.69.47.33 (exit 255; ssh said: root@100.69.47.33: Permission denied (publickey).). Finish the host-switch identity set-up in docs/runbooks/prod-apply.md#set-up-the-host-switch-identity, then rerun the job.\n',
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
-    ['ssh', '-o', 'BatchMode=yes', 'root@geoffcloud', 'true'],
+    ['ssh', '-o', 'BatchMode=yes', 'root@100.69.47.33', 'true'],
   ]);
 });
 
 test('it fails with a usage error when it gets an argument', async () => {
   const ctx = setupTest();
 
-  createStubNixosSsh(ctx.stubDirectory, { answers: {} });
+  createStubNixosSsh(ctx.stubDirectory, { host: 'root@100.69.47.33', answers: {} });
 
   const result = await runBashScript({ ...ctx, args: ['extra'] });
 

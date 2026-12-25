@@ -143,7 +143,7 @@ test('it stores a new kubeconfig with the tailnet server and adds its reference 
   });
 
   expect(ctx.calls()).toStrictEqual([
-    { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
+    { name: 'ssh', argv: ['root@100.69.47.33', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
     {
       name: 'op',
@@ -169,7 +169,7 @@ test('it stores a new kubeconfig with the tailnet server and adds its reference 
   const document = await Bun.file(ctx.document).text();
 
   expect(document).toBe(
-    'apiVersion: v1\nclusters:\n- cluster:\n    server: https://geoffcloud:6443\n  name: default\n',
+    'apiVersion: v1\nclusters:\n- cluster:\n    server: https://100.69.47.33:6443\n  name: default\n',
   );
 
   const dotenv = await Bun.file(ctx.dotenv).text();
@@ -201,7 +201,7 @@ test('it replaces the stored kubeconfig and leaves an env that has its reference
   });
 
   expect(ctx.calls()).toStrictEqual([
-    { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
+    { name: 'ssh', argv: ['root@100.69.47.33', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
     {
       name: 'op',
@@ -220,7 +220,7 @@ test('it replaces the stored kubeconfig and leaves an env that has its reference
 
   const document = await Bun.file(ctx.document).text();
 
-  expect(document).toBe('apiVersion: v1\n    server: https://geoffcloud:6443\n');
+  expect(document).toBe('apiVersion: v1\n    server: https://100.69.47.33:6443\n');
 
   const dotenv = await Bun.file(ctx.dotenv).text();
 
@@ -288,7 +288,7 @@ test('it writes env with its reference when none is there', async () => {
   });
 
   expect(ctx.calls()).toStrictEqual([
-    { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
+    { name: 'ssh', argv: ['root@100.69.47.33', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
     {
       name: 'op',
@@ -322,7 +322,7 @@ test('it fails with ssh exit 255 and stores nothing when the host does not answe
       {
         args: [],
         exitCode: 255,
-        stderr: 'ssh: connect to host geoffcloud port 22: Connection timed out\r\n',
+        stderr: 'ssh: connect to host 100.69.47.33 port 22: Connection timed out\r\n',
       },
     ],
   });
@@ -336,11 +336,11 @@ test('it fails with ssh exit 255 and stores nothing when the host does not answe
   expect(result).toStrictEqual({
     exitCode: 255,
     stdout: '',
-    stderr: 'ssh: connect to host geoffcloud port 22: Connection timed out\r\n',
+    stderr: 'ssh: connect to host 100.69.47.33 port 22: Connection timed out\r\n',
   });
 
   expect(ctx.calls()).toStrictEqual([
-    { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
+    { name: 'ssh', argv: ['root@100.69.47.33', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
   ]);
 
   expect(readdirSync(join(ctx.vaultDirectory, 'cloud-deploy'))).toStrictEqual([]);
@@ -376,7 +376,7 @@ test('it fails with exit 1 and stores nothing when the host has no k3s kubeconfi
   });
 
   expect(ctx.calls()).toStrictEqual([
-    { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
+    { name: 'ssh', argv: ['root@100.69.47.33', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
   ]);
 
   expect(readdirSync(join(ctx.vaultDirectory, 'cloud-deploy'))).toStrictEqual([]);
@@ -407,7 +407,7 @@ test('it fails with op exit 1 and leaves env when the new document is refused', 
   });
 
   expect(ctx.calls()).toStrictEqual([
-    { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
+    { name: 'ssh', argv: ['root@100.69.47.33', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
     {
       name: 'op',
@@ -455,7 +455,7 @@ test('it fails with op exit 1 and keeps the stored kubeconfig when the edit is r
   });
 
   expect(ctx.calls()).toStrictEqual([
-    { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
+    { name: 'ssh', argv: ['root@100.69.47.33', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
     {
       name: 'op',
@@ -506,7 +506,7 @@ test.skipIf(
   expect(
     readStubCalls(ctx.stubDirectory).map((call) => ({ name: call.name, argv: call.argv })),
   ).toStrictEqual([
-    { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
+    { name: 'ssh', argv: ['root@100.69.47.33', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
     {
       name: 'op',
@@ -526,7 +526,7 @@ test.skipIf(
 
   const document = await Bun.file(ctx.document).text();
 
-  expect(document).toBe('    server: https://geoffcloud:6443\n');
+  expect(document).toBe('    server: https://100.69.47.33:6443\n');
 
   const dotenv = await Bun.file(ctx.dotenv).text();
 
@@ -564,7 +564,7 @@ test.skipIf(
   });
 
   expect(ctx.calls()).toStrictEqual([
-    { name: 'ssh', argv: ['root@geoffcloud', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
+    { name: 'ssh', argv: ['root@100.69.47.33', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
     {
       name: 'op',
@@ -583,7 +583,7 @@ test.skipIf(
 
   const document = await Bun.file(ctx.document).text();
 
-  expect(document).toBe('    server: https://geoffcloud:6443\n');
+  expect(document).toBe('    server: https://100.69.47.33:6443\n');
 
   const dotenv = await Bun.file(ctx.dotenv).text();
 

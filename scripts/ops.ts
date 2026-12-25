@@ -5,6 +5,7 @@
 import { join } from 'node:path';
 import { match } from 'ts-pattern';
 import { findJSONField } from './find-json-field.ts';
+import { geoffcloudSSHDestination } from './geoffcloud-ssh-destination.ts';
 import type { AttachedRunner } from './run-attached-process.ts';
 import { runAttachedProcess } from './run-attached-process.ts';
 import type { Runner } from './run-process.ts';
@@ -111,7 +112,7 @@ function pickCommand(
 
       return args.length !== 1 || remote === ''
         ? { usage: "ops.ts host '<remote command>'" }
-        : inRepo(['ssh', '-o', 'BatchMode=yes', options.host || 'root@geoffcloud', remote]);
+        : inRepo(['ssh', '-o', 'BatchMode=yes', options.host || geoffcloudSSHDestination, remote]);
     })
     .with('cancel-prod-lock', () => ({
       argv: [

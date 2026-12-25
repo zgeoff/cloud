@@ -44,13 +44,13 @@ test('it reads what exists, in this order, and checks the secrets mount and crea
   expect(tools.calls.map((call) => call.argv.join(' '))).toStrictEqual([
     'op vault get cloud-deploy --format json',
     'sh -c command -v atc-key > /dev/null',
-    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'true'",
-    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'info'",
-    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'secrets' 'list'",
-    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'podman' 'exec' 'imp-host' 'impz' 'tokens' 'list'",
+    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@100.69.47.33 'true'",
+    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@100.69.47.33 'podman' 'exec' 'imp-host' 'impz' 'info'",
+    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@100.69.47.33 'podman' 'exec' 'imp-host' 'impz' 'secrets' 'list'",
+    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@100.69.47.33 'podman' 'exec' 'imp-host' 'impz' 'tokens' 'list'",
     'op item list --vault cloud-deploy --format json',
-    `ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'bash' '-c' 'mountpoint -q "$1" || { echo "$1 is not a mount point; nothing written" >&2; exit 1; }; install -d -m 0700 -o root -g root "$1"' 'bash' '/var/lib/atc-daemon-secrets'`,
-    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'ls' '/var/lib/atc-daemon-secrets'",
+    `ssh -o BatchMode=yes -o ConnectTimeout=15 root@100.69.47.33 'bash' '-c' 'mountpoint -q "$1" || { echo "$1 is not a mount point; nothing written" >&2; exit 1; }; install -d -m 0700 -o root -g root "$1"' 'bash' '/var/lib/atc-daemon-secrets'`,
+    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@100.69.47.33 'ls' '/var/lib/atc-daemon-secrets'",
   ]);
 });
 
@@ -76,7 +76,7 @@ test('it returns impd’s secrets and tokens, the item’s presence and the host
   });
 
   expect(ctx.out.join('')).toBe(
-    '\n== preflight\nok: 1Password vault cloud-deploy, atc-key, ssh root@geoffcloud, impd grantableTokens, /var/lib/atc-daemon-secrets\n',
+    '\n== preflight\nok: 1Password vault cloud-deploy, atc-key, ssh root@100.69.47.33, impd grantableTokens, /var/lib/atc-daemon-secrets\n',
   );
 });
 
@@ -129,7 +129,9 @@ test('it stops with ssh’s exit 255 when the host is unreachable', async () => 
 
   await expect(checkATCCredentialsPreflight(ctx.context)).rejects.toMatchObject({ exitCode: 255 });
 
-  expect(ctx.err.join('')).toBe('ssh: connect to host geoffcloud port 22: Connection refused\r\n');
+  expect(ctx.err.join('')).toBe(
+    'ssh: connect to host 100.69.47.33 port 22: Connection refused\r\n',
+  );
 });
 
 test.each([
@@ -154,7 +156,7 @@ test.each([
 
   expect(tools.calls.at(-1)?.argv.slice(4)).toStrictEqual([
     'ConnectTimeout=15',
-    'root@geoffcloud',
+    'root@100.69.47.33',
     "'podman' 'exec' 'imp-host' 'impz' 'info'",
   ]);
 });
@@ -191,7 +193,7 @@ test('it stops before any change when impd lacks a secret that atc-cloud may gra
 
   expect(tools.calls.at(-1)?.argv.slice(4)).toStrictEqual([
     'ConnectTimeout=15',
-    'root@geoffcloud',
+    'root@100.69.47.33',
     "'podman' 'exec' 'imp-host' 'impz' 'secrets' 'list'",
   ]);
 });

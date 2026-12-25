@@ -28,7 +28,7 @@ test('it gives each answer of a command in order, then the last one again', asyn
     answers: { pool: [{ stdout: 'first\n' }, { stdout: 'second\n', exitCode: 1 }] },
   });
 
-  const pool = String.raw`ssh -o BatchMode=yes root@geoffcloud "sysctl -n vm.nr_hugepages; sed -n 's/^vm\\.nr_hugepages=//p' /etc/sysctl.d/60-nixos.conf"`;
+  const pool = String.raw`ssh -o BatchMode=yes root@100.64.0.7 "sysctl -n vm.nr_hugepages; sed -n 's/^vm\\.nr_hugepages=//p' /etc/sysctl.d/60-nixos.conf"`;
 
   await writeFile(ctx.script, `${pool}\n${pool}\n${pool}\n`);
 
@@ -65,7 +65,7 @@ test("it answers the copy of impd's database for the commit it was given alone",
 
   await writeFile(
     ctx.script,
-    'ssh -o BatchMode=yes root@geoffcloud "copy-impd-db-host pre-0123456"\nssh -o BatchMode=yes root@geoffcloud "copy-impd-db-host pre-fedcba9" 2> /dev/null\n',
+    'ssh -o BatchMode=yes root@100.64.0.7 "copy-impd-db-host pre-0123456"\nssh -o BatchMode=yes root@100.64.0.7 "copy-impd-db-host pre-fedcba9" 2> /dev/null\n',
   );
 
   const result = await runBashScript(ctx);
@@ -78,14 +78,14 @@ test('it refuses a command the test named no answer for', async () => {
 
   createStubNixosSsh(ctx.stubDirectory, { answers: {} });
 
-  await writeFile(ctx.script, 'ssh -o BatchMode=yes root@geoffcloud true\n');
+  await writeFile(ctx.script, 'ssh -o BatchMode=yes root@100.64.0.7 true\n');
 
   const result = await runBashScript(ctx);
 
   expect(result).toStrictEqual({
     exitCode: 97,
     stdout: '',
-    stderr: 'unexpected: ssh -o BatchMode=yes root@geoffcloud true\n',
+    stderr: 'unexpected: ssh -o BatchMode=yes root@100.64.0.7 true\n',
   });
 });
 
@@ -104,7 +104,7 @@ test('it leaves the tag alone on a call that is no activation', async () => {
     tagMovedAtActivation: { repository: join(repository, '.git'), commit },
   });
 
-  await writeFile(ctx.script, 'ssh -o BatchMode=yes root@geoffcloud true\n');
+  await writeFile(ctx.script, 'ssh -o BatchMode=yes root@100.64.0.7 true\n');
 
   const result = await runBashScript(ctx);
 
@@ -132,7 +132,7 @@ test('it leaves the tag alone on an activation it has no answer for', async () =
 
   await writeFile(
     ctx.script,
-    'ssh -o BatchMode=yes root@geoffcloud true\nssh -o BatchMode=yes root@geoffcloud "x activate-system y"\n',
+    'ssh -o BatchMode=yes root@100.64.0.7 true\nssh -o BatchMode=yes root@100.64.0.7 "x activate-system y"\n',
   );
 
   const result = await runBashScript(ctx);
@@ -140,7 +140,7 @@ test('it leaves the tag alone on an activation it has no answer for', async () =
   expect(result).toStrictEqual({
     exitCode: 97,
     stdout: '',
-    stderr: 'unexpected: ssh -o BatchMode=yes root@geoffcloud x activate-system y\n',
+    stderr: 'unexpected: ssh -o BatchMode=yes root@100.64.0.7 x activate-system y\n',
   });
 
   const tags = await runGit(repository, gitEnv, ['tag', '--list']);
@@ -163,7 +163,7 @@ test('it moves the tag as an answered activation arrives, and gives its answer',
     tagMovedAtActivation: { repository: join(repository, '.git'), commit },
   });
 
-  const calls = buildMockSwitchCalls({ host: 'root@geoffcloud', home: '', nixImage: '' });
+  const calls = buildMockSwitchCalls({ host: 'root@100.64.0.7', home: '', nixImage: '' });
   const activation = calls.activation(commit).map((arg) => toShellArg(arg));
 
   await writeFile(ctx.script, `${activation.join(' ')}\n`);

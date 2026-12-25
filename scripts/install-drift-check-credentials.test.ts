@@ -104,7 +104,7 @@ test('it installs the credentials over ssh stdin in a directory it creates', asy
   const ctx = await setupTest();
 
   createStubBashSsh(ctx.stubDirectory, {
-    host: 'root@geoffcloud',
+    host: 'root@100.69.47.33',
     hostDirectory: ctx.hostDirectory,
     hostStubDirectory: ctx.hostStubDirectory,
   });
@@ -179,7 +179,7 @@ test('it installs the credentials over ssh stdin in a directory it creates', asy
       argv: [
         '-o',
         'BatchMode=yes',
-        'root@geoffcloud',
+        'root@100.69.47.33',
         String.raw`bash -c $'set -euo pipefail\nfile=$1\nif [ -n "$2" ] && ! mountpoint -q "$2"; then\n  echo "$2 is not a mount point; nothing changed" >&2\n  exit 1\nfi\numask 077\nmkdir -p "$(dirname "$file")"\ntmp=$(mktemp "$file.XXXXXX")\ntrap "rm -f \\"$tmp\\"" EXIT\ncat > "$tmp"\nchmod 0400 "$tmp"\nchown 0:0 "$tmp" 2>/dev/null || true\nmv -f "$tmp" "$file"\ntrap - EXIT\necho "installed: $file ($(wc -l < "$file") lines, mode $(stat -c %a "$file"))"' _ ${ctx.file} ''`,
       ],
     },
@@ -550,7 +550,7 @@ test('it asks for the default host, file and mount when the environment names no
   expect(ctx.calls().at(-1)?.argv).toStrictEqual([
     '-o',
     'BatchMode=yes',
-    'root@geoffcloud',
+    'root@100.69.47.33',
     expect.toEndWith(
       ' _ /var/lib/tank-cloud/host-secrets/drift-check/credentials /var/lib/tank-cloud/host-secrets',
     ),

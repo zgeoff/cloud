@@ -51,12 +51,12 @@ test('it skips a 1Password item and a host file that match', async () => {
   });
 
   expect(ctx.out.join('')).toBe(
-    '\n== 2/4 daemon bearer: 1Password cloud-deploy/atc-daemon-token and root@geoffcloud:/var/lib/atc-daemon-secrets/gateway-token\nskip: both exist and match\n',
+    '\n== 2/4 daemon bearer: 1Password cloud-deploy/atc-daemon-token and root@100.69.47.33:/var/lib/atc-daemon-secrets/gateway-token\nskip: both exist and match\n',
   );
 
   expect(tools.calls.map((call) => call.argv.join(' '))).toStrictEqual([
     'op read op://cloud-deploy/atc-daemon-token/credential',
-    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'sha256sum' '/var/lib/atc-daemon-secrets/gateway-token'",
+    "ssh -o BatchMode=yes -o ConnectTimeout=15 root@100.69.47.33 'sha256sum' '/var/lib/atc-daemon-secrets/gateway-token'",
   ]);
 });
 
@@ -166,12 +166,12 @@ test('it sends the bearer on stdin only: in op’s item template and after the h
       }),
     ],
     [
-      "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'bash' '-s' '--' '/var/lib/atc-daemon-secrets'",
+      "ssh -o BatchMode=yes -o ConnectTimeout=15 root@100.69.47.33 'bash' '-s' '--' '/var/lib/atc-daemon-secrets'",
       `${ctx.writeScript}${bearer}\n`,
     ],
     ['op read op://cloud-deploy/atc-daemon-token/credential', ''],
     [
-      "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'sha256sum' '/var/lib/atc-daemon-secrets/gateway-token'",
+      "ssh -o BatchMode=yes -o ConnectTimeout=15 root@100.69.47.33 'sha256sum' '/var/lib/atc-daemon-secrets/gateway-token'",
       '',
     ],
   ]);

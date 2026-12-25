@@ -2,6 +2,7 @@ import type { NixieSession, RecordCount } from './count-nixie-records.ts';
 import { countNixieRecords } from './count-nixie-records.ts';
 import { findJSONField } from './find-json-field.ts';
 import { formatWaitSeconds } from './format-wait-seconds.ts';
+import { geoffcloudSSHDestination } from './geoffcloud-ssh-destination.ts';
 import type { NixieOutput } from './nixie-api/encode-nixie-request.ts';
 import type { StreamReport } from './read-nixie-stream.ts';
 import { readNixieStream } from './read-nixie-stream.ts';
@@ -308,7 +309,7 @@ async function removeCheckSession(
 }
 
 async function runSSH(command: string): Promise<RemoteResult> {
-  const subprocess = Bun.spawn(['ssh', 'root@geoffcloud', command], {
+  const subprocess = Bun.spawn(['ssh', geoffcloudSSHDestination, command], {
     stdin: 'ignore',
     stdout: 'pipe',
     stderr: 'pipe',

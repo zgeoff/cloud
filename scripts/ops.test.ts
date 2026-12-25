@@ -413,7 +413,7 @@ test('it host runs the command on geoffcloud with the caller s stdin', async () 
   const ctx = setupTest();
 
   createStubBashSsh(ctx.stubDirectory, {
-    host: 'root@geoffcloud',
+    host: 'root@100.69.47.33',
     hostDirectory: ctx.hostDirectory,
     hostStubDirectory: ctx.hostStubDirectory,
   });
@@ -436,7 +436,7 @@ test('it host runs the command on geoffcloud with the caller s stdin', async () 
       'ssh',
       '-o',
       'BatchMode=yes',
-      'root@geoffcloud',
+      'root@100.69.47.33',
       'bash -c "install -m 600 /dev/stdin drop && cat drop"',
     ],
   ]);
@@ -645,7 +645,7 @@ test('it dry run quotes each word as bash printf does', async () => {
     stderr: ctx.printErr.mock.calls.flat().join(''),
   }).toStrictEqual({
     exitCode: 0,
-    stdout: `${String.raw`run in /srv/cloud: ssh -o BatchMode=yes root@geoffcloud systemctl\ status\ \"k3s\"\ \&\&\ echo\ \$HOME`}\n`,
+    stdout: `${String.raw`run in /srv/cloud: ssh -o BatchMode=yes root@100.69.47.33 systemctl\ status\ \"k3s\"\ \&\&\ echo\ \$HOME`}\n`,
     stderr: '',
   });
 

@@ -21,7 +21,7 @@ function setupTest() {
 test('it passes when impd starts an imp, runs a command in it and removes it', async () => {
   const ctx = setupTest();
 
-  createStubNixosSsh(ctx.stubDirectory, { answers: { startImp: [{}] } });
+  createStubNixosSsh(ctx.stubDirectory, { host: 'root@geoffcloud', answers: { startImp: [{}] } });
 
   const result = await runBashScript(ctx);
 
@@ -32,6 +32,7 @@ test('it fails with the reason when impd cannot start the imp', async () => {
   const ctx = setupTest();
 
   createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@geoffcloud',
     answers: { startImp: [{ stderr: 'impz: the VM did not start\n', exitCode: 1 }] },
   });
 

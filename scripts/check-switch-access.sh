@@ -11,14 +11,15 @@
 #
 #   GEOFFCLOUD_HOST=<user@host> bash scripts/check-switch-access.sh
 #
-# The host is root@geoffcloud when GEOFFCLOUD_HOST is unset, as for switch-geoffcloud.sh.
+# The host is root at geoffcloud's tailnet address when GEOFFCLOUD_HOST is unset, as for
+# switch-geoffcloud.sh, so both reach it under the one name that known_hosts holds.
 set -euo pipefail
 
 if [ "$#" != 0 ]; then
   echo "usage: check-switch-access.sh" >&2
   exit 2
 fi
-host="${GEOFFCLOUD_HOST:-root@geoffcloud}"
+host="${GEOFFCLOUD_HOST:-root@$(bash "$(dirname "${BASH_SOURCE[0]}")/print-geoffcloud-address.sh")}"
 
 # A fresh runner has no known_hosts, and the switch's copy step mounts it, so the job's ssh calls
 # learn the host's key on first use (accept-new), starting with the one below. Trusting it on first

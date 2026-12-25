@@ -8,7 +8,8 @@ export interface WaitForK3sAPIOptions {
   readonly run: Runner;
   readonly clock: Pick<Clock, 'sleep'>;
 
-  // k3s's API port on geoffcloud
+  // geoffcloud's tailnet address, and k3s's API port there
+  readonly address: string;
   readonly port: number;
   readonly printErr: (text: string) => void;
 }
@@ -20,7 +21,10 @@ const pauseMs = 2000;
 // node reaches its peers only once the tailnet has spread its key. Any HTTP answer, a 401
 // included, shows the route is open, so curl runs without -f.
 export async function waitForK3sAPI(options: Readonly<WaitForK3sAPIOptions>): Promise<number> {
-  const url = `https://geoffcloud:${options.port}/livez`;
+  const url = `https://${options.address}:${options.port}/livez`;
+
+  // -k, because the check sends no credential and must pass before a host switch has put the
+  // address in the certificate
 
   for (let attempt = 0; attempt < tries; attempt += 1) {
     const answered = await options.run(['curl', '-sk', '-o', '/dev/null', '--max-time', '5', url]);
@@ -34,7 +38,9 @@ export async function waitForK3sAPI(options: Readonly<WaitForK3sAPIOptions>): Pr
     await options.clock.sleep(pauseMs);
   }
 
-  options.printErr(`k3s's API on geoffcloud:${options.port} did not answer\n`);
+  options.printErr(
+    `k3s's API on geoffcloud, at ${options.address}:${options.port}, did not answer\n`,
+  );
 
   return 1;
 }
@@ -43,6 +49,7 @@ if (import.meta.main) {
   process.exitCode = await waitForK3sAPI({
     run: runProcess,
     clock: systemClock,
+    address: topology.tailnet.nodes.geoffcloud.address,
     port: topology.k3s.apiPort,
     printErr: (text) => {
       process.stderr.write(text);

@@ -77,6 +77,7 @@ export default defineChex({
       'scripts/find-host-input-change.sh': hostSwitch,
       'scripts/move-deployed-host.sh': hostSwitch,
       'scripts/nix-image.sh': hostSwitch,
+      'scripts/print-geoffcloud-address.sh': hostSwitch,
       'scripts/run-switch-step.sh': hostSwitch,
       'scripts/stop-ordinary-page-imps.sh': hostSwitch,
       'scripts/switch-geoffcloud.sh': hostSwitch,

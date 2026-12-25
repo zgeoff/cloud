@@ -4,6 +4,7 @@
 
 import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { topology } from '@zgeoff/cloud-topology';
 import { findJSONField } from './find-json-field.ts';
 import type { AttachedRunner } from './run-attached-process.ts';
 import { runAttachedProcess } from './run-attached-process.ts';
@@ -33,7 +34,7 @@ const ref = `op://cloud-deploy/${item}/kubeconfig.yaml`;
 
 export async function connectK3s(options: Readonly<ConnectK3sOptions>): Promise<number> {
   const [given = ''] = options.args;
-  const host = given === '' ? 'geoffcloud' : given;
+  const host = given === '' ? topology.tailnet.nodes.geoffcloud.address : given;
 
   const port = await readAPIPort(options.constantsPath);
 
@@ -98,7 +99,7 @@ async function writeKubeconfig(options: Readonly<ConnectK3sOptions>, kubeconfig:
   return written.exitCode;
 }
 
-// the kubeconfig with each line's server set to the host's tailnet name, ending in one newline
+// the kubeconfig with each line's server set to the host, ending in one newline
 function toTailnetKubeconfig(kubeconfig: Buffer, host: string, port: number): Buffer {
   const lines = kubeconfig
     .toString()
