@@ -98,6 +98,16 @@
       "reason": "imp-host's containers call the boxxy server's /rpc through the host's relay, which inet cloud_host admits from podman0's subnet only. impd's broker adds the imp's identity token, and the server names only the imps its config lists"
     },
     {
+      "name": "stickybeak-relay",
+      "kind": "host-port",
+      "protocol": "tcp",
+      "port": 18087,
+      "scope": "host",
+      "interface": "podman0",
+      "admission": true,
+      "reason": "imp-host's containers call the stickybeak API through the host's relay, which inet cloud_host admits from podman0's subnet only. impd's broker adds the agents' API token, and stickybeak checks it on every API call"
+    },
+    {
       "name": "preview-link",
       "kind": "host-port",
       "protocol": "tcp",
@@ -167,7 +177,7 @@
       "protocol": "tcp",
       "port": 443,
       "scope": "tailnet",
-      "reason": "nixie's Traefik ingress, which holds the host port on the host's tailnet address only and serves the Ingress objects of the nixie, pepys and boxxy namespaces. nixie.geoff.cloud, pepys-api.geoff.cloud, pepys-forwarder.geoff.cloud and boxxy-api.geoff.cloud point at that address"
+      "reason": "nixie's Traefik ingress, which holds the host port on the host's tailnet address only and serves the Ingress objects of the nixie, pepys, boxxy and stickybeak namespaces. nixie.geoff.cloud, pepys-api.geoff.cloud, pepys-forwarder.geoff.cloud, boxxy-api.geoff.cloud and stickybeak.geoff.cloud point at that address"
     },
     {
       "name": "impd-mcp-listener",
@@ -210,6 +220,14 @@
       "scope": "public",
       "reason": "GitHub's pull_request webhooks for the preview service, POST /webhook only",
       "auth": "GitHub's webhook signature: the preview service refuses every delivery without a valid one"
+    },
+    {
+      "name": "stickybeak-webhook",
+      "kind": "tunnel-hostname",
+      "hostname": "stickybeak-webhook.geoff.cloud",
+      "scope": "public",
+      "reason": "GitHub's pull_request webhooks for stickybeak. GitHub can't reach the tailnet, so its deliveries need a public name. The shared tunnel carries only /webhook, to a listener apart from the API, and answers 404 on every other path",
+      "auth": "GitHub's webhook signature: stickybeak refuses every delivery without a valid one, and its listener refuses everything but POST /webhook"
     },
     {
       "name": "files",
@@ -271,6 +289,13 @@
       "hostname": "pepys-forwarder.geoff.cloud",
       "scope": "tailnet",
       "reason": "pepys ingest's sender route /forwarded/v1/logs alone, for the telemetry forwarder on the owner's PC. nixie's Traefik serves it on the host's tailnet address and answers 404 on every other path. The route checks only the forwarder's identity token, and ingest reads a whole body before it, so the name stays off the tunnels"
+    },
+    {
+      "name": "stickybeak-tailnet",
+      "kind": "tailnet-hostname",
+      "hostname": "stickybeak.geoff.cloud",
+      "scope": "tailnet",
+      "reason": "stickybeak's API and preview links, for the owner's tailnet devices. nixie's Traefik serves it on the host's tailnet address. The API checks each caller's bearer token, and a preview link checks no credential, so the name stays off the tunnels"
     },
     {
       "name": "health-check-workers-dev",
