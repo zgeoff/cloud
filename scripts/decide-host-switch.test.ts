@@ -477,7 +477,7 @@ test.each([
   ["the home server's own config", 'nixos/hosts/geoffcloud-home/configuration.nix'],
   ['its pool script', 'nixos/hosts/geoffcloud-home/create-pools.sh'],
   ['a module only it imports', 'nixos/modules/github-mirror.nix'],
-])('it switches the home server and not geoffcloud for a change to %s', async (_name, path) => {
+])('it decides a switch of the home server for a change to %s', async (_name, path) => {
   const ctx = await setupTest();
 
   await ctx.git(['tag', 'deployed/home']);
@@ -487,25 +487,34 @@ test.each([
 
   await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
 
-  const home = await runBashScript({
+  const result = await runBashScript({
     ...ctx,
     env: { ...ctx.env, REVISION: head, SWITCH_TARGET: 'geoffcloud-home' },
   });
 
-  const geoffcloud = await runBashScript({ ...ctx, env: { ...ctx.env, REVISION: head } });
-
-  const skipped = `No commit after deployed/host at ${recorded} up to ${head} changes a host input, so nothing switched.\n`;
-
-  expect({ home, geoffcloud }).toStrictEqual({
-    home: { exitCode: 0, stdout: '', stderr: '' },
-    geoffcloud: { exitCode: 0, stdout: skipped, stderr: '' },
-  });
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 
   const outputText = await Bun.file(ctx.output).text();
 
-  expect(outputText).toBe(
-    `switch=true\nrevision=${head}\nrecorded=${recorded}\ntag=${recorded}\nswitch=false\nrevision=${head}\nrecorded=${recorded}\ntag=${recorded}\n`,
-  );
+  expect(outputText).toBe(`switch=true\nrevision=${head}\nrecorded=${recorded}\ntag=${recorded}\n`);
+});
+
+test.each([
+  ["the home server's own config", 'nixos/hosts/geoffcloud-home/configuration.nix'],
+  ['its pool script', 'nixos/hosts/geoffcloud-home/create-pools.sh'],
+  ['a module only it imports', 'nixos/modules/github-mirror.nix'],
+])('it decides no switch of geoffcloud for a change to %s', async (_name, path) => {
+  const ctx = await setupTest();
+  const recorded = await ctx.git(['rev-parse', 'HEAD']);
+  const head = await createGitCommit(ctx.repo, ctx.gitEnv, { [path]: 'content\n' });
+
+  await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+  const result = await runBashScript({ ...ctx, env: { ...ctx.env, REVISION: head } });
+
+  const line = `No commit after deployed/host at ${recorded} up to ${head} changes a host input, so nothing switched.\n`;
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: line, stderr: '' });
 });
 
 test.each([

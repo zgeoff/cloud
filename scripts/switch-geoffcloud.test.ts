@@ -4271,7 +4271,10 @@ test("it reserves the rest of the home server's short pool after the activation"
     env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
   });
 
-  expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory).slice(-7)).toStrictEqual([
     ctx.homeCalls.impdAnswers,
@@ -4321,7 +4324,10 @@ test("it copies the home server's database before a switch that moves the imp pi
     env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
   });
 
-  expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory).slice(3, 9)).toStrictEqual([
     ...ctx.homeCalls.checks,
@@ -4370,7 +4376,7 @@ test('it rolls the home server back when its atc daemon is down after the switch
     env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
   });
 
-  expect(result).toMatchObject({
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
     exitCode: 1,
     stderr: [
       "atc-daemon.service on root@100.64.0.8 is 'failed', not active",
@@ -4462,7 +4468,10 @@ test("it gives the home server's rollback restore impd's dataset on the pool fas
     stdin: activate,
   });
 
-  expect(result).toMatchObject({ exitCode: 0 });
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
 
   const saw = await Bun.file(restoreSaw).text();
 
@@ -4487,4 +4496,52 @@ test('it refuses an unknown target before anything runs', async () => {
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([]);
+});
+
+test('it switches the home server unattended, and leaves its tag to the job', async () => {
+  const ctx = await setupTest();
+  const recorded = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${recorded}:refs/tags/deployed/home`]);
+
+  const commit = await ctx.commit({ 'nixos/marker': 'home\n' });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.homeCalls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.64.0.8',
+    target: 'geoffcloud-home',
+    answers: {
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [{ stdout: '18432\n18432\n' }],
+      atcDaemon: [{ stdout: 'active\n' }],
+      impdAnswers: [{}],
+      readRunningManifest: { stdout: buildMockSystemManifest() },
+      readNewManifest: { stdout: buildMockSystemManifest() },
+      activate: { commit, expected: recorded },
+      readCurrent: { stdout: `${ctx.homeCalls.built}\n` },
+      listFailedUnits: {},
+    },
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    args: ['--unattended', commit, recorded],
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
+  const deployedHome = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/home']);
+
+  expect(deployedHome).toBe(recorded);
 });
