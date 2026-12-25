@@ -313,6 +313,50 @@ test('it fails on a preview that reported an error, and prints the error', async
   expect(ctx.printOut).not.toHaveBeenCalled();
 });
 
+test("it prints the reason for an unreachable cluster once before the preview's errors", async () => {
+  const ctx = await setupTest();
+
+  const atc = 'urn:pulumi:prod::geoff-cloud::kubernetes:core/v1:Namespace::atc';
+  const nixie = 'urn:pulumi:prod::geoff-cloud::kubernetes:core/v1:Namespace::nixie';
+
+  const reason =
+    'warning: configured Kubernetes cluster is unreachable: unable to load schema information from the API server: Get "https://geoffcloud:6443/openapi/v2?timeout=32s": dial tcp: lookup geoffcloud: no such host\n';
+
+  const failure =
+    'error: Preview failed: failed to read resource state due to unreachable cluster. If the cluster was deleted, you can remove this resource from Pulumi state by rerunning the operation with the PULUMI_K8S_DELETE_UNREACHABLE environment variable set to "true"\n';
+
+  // the diagnostics as a preview of pulumi-kubernetes 4.35.2 gives them, one pair per resource
+  await writeFile(
+    join(ctx.directory, 'plan.json'),
+    JSON.stringify({
+      steps: [],
+      diagnostics: [
+        { urn: atc, message: reason, severity: 'warning' },
+        { urn: atc, message: failure, severity: 'error' },
+        { urn: nixie, message: reason, severity: 'warning' },
+        { urn: nixie, message: failure, severity: 'error' },
+        { urn: nixie, message: 'warning: some other warning\n', severity: 'warning' },
+        { message: 'error: preview failed\n', severity: 'error' },
+      ],
+    }),
+  );
+
+  const exitCode = await checkProdPlan({
+    args: [join(ctx.directory, 'plan.json')],
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  expect({ exitCode, printErr: ctx.printErr.mock.calls }).toStrictEqual({
+    exitCode: 1,
+    printErr: [
+      [
+        `preview warning: ${reason.trim()}\npreview error: ${failure.trim()}\npreview error: ${failure.trim()}\npreview error: error: preview failed\n`,
+      ],
+    ],
+  });
+});
+
 test('it fails on a digest that is not JSON', async () => {
   const ctx = await setupTest();
 

@@ -48,10 +48,19 @@ async function loadDigest(path: string): Promise<unknown> {
 }
 
 function printVerdict(digest: unknown, options: Readonly<CheckProdPlanOptions>): number {
-  const errors = collectErrorMessages(digest);
+  const errors = collectMessages(digest, 'error');
 
   if (errors.length > 0) {
-    options.printErr(errors.map((message) => `preview error: ${message}\n`).join(''));
+    const reasons = collectMessages(digest, 'warning').filter((message) =>
+      message.startsWith(unreachableCluster),
+    );
+
+    options.printErr(
+      [
+        ...[...new Set(reasons)].map((message) => `preview warning: ${message}\n`),
+        ...errors.map((message) => `preview error: ${message}\n`),
+      ].join(''),
+    );
 
     return 1;
   }
@@ -79,7 +88,11 @@ function printVerdict(digest: unknown, options: Readonly<CheckProdPlanOptions>):
     .exhaustive();
 }
 
-function collectErrorMessages(digest: unknown): string[] {
+// pulumi-kubernetes's warning beside each resource it can't read, which gives the reason that its
+// error leaves out: a failed dial, a kubeconfig it can't parse or a refused credential
+const unreachableCluster = 'warning: configured Kubernetes cluster is unreachable: ';
+
+function collectMessages(digest: unknown, severity: 'error' | 'warning'): string[] {
   const diagnostics = findJSONField(digest, 'diagnostics');
 
   if (!Array.isArray(diagnostics)) {
@@ -87,7 +100,7 @@ function collectErrorMessages(digest: unknown): string[] {
   }
 
   return diagnostics
-    .filter((diagnostic: unknown) => findJSONField(diagnostic, 'severity') === 'error')
+    .filter((diagnostic: unknown) => findJSONField(diagnostic, 'severity') === severity)
     .map((diagnostic: unknown) => String(findJSONField(diagnostic, 'message')).trim());
 }
 

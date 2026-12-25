@@ -72,7 +72,7 @@
     "check:onidel-vendor": "bun scripts/run-nixos-checks.ts onidel-provider-vendor",
     "prepare": "command -v git > /dev/null 2>&1 && lefthook install --force || true",
     "preview": "bun run provider:build && cd infra && op run --env-file=../.env -- pulumi preview --stack prod",
-    "drift": "bun run sdk:build && bun run preview --refresh --expect-no-changes",
+    "drift": "bun run sdk:build && bun run preview --refresh --run-program --expect-no-changes",
     "up": "bun run provider:build && cd infra && op run --env-file=../.env -- pulumi up --stack prod",
     "ops:switch-host": "bun scripts/ops.ts switch-host",
     "ops:main-run": "bun scripts/ops.ts main-run",
