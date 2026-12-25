@@ -1,9 +1,9 @@
 # Model spend
 
-A host proxy checks brokered model calls on counted routes. Production nixie shares a model gateway
-that enforces provider limits and any route or sandbox limits. The gateway checks spend before
-forwarding a call and records the charge afterward, so calls it has already admitted can push a
-total past its limit.
+The model gateway, a proxy on the host, checks brokered model calls on counted routes. Production
+nixie's calls go through it, and it enforces provider limits and any route or sandbox limits. The
+gateway checks spend before forwarding a call and records the charge afterward, so calls it has
+already admitted can push a total past its limit.
 
 A stickybeak preview that gets `nixie-preview-model` doesn't go through that gateway. The secret's
 binding names no upstream, so the broker sends the preview's calls straight to the Anthropic API,
@@ -79,4 +79,5 @@ after a raise.
 
 The gateway refuses to forward a call upstream if it cannot read the count or if the count is marked
 lost. If a reply may have incurred a charge and the gateway lacks complete usage data, the gateway
-estimates the charge. If the gateway cannot bound the charge, it marks the count lost.
+estimates the charge. If the gateway cannot bound the charge, it marks the count lost, so no later
+call spends against a total known to be short.

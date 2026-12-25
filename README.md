@@ -13,8 +13,8 @@
   </p>
 </div>
 
-**cloud** is the whole of `geoff.cloud`, a private cloud on a tailnet. One VM runs NixOS, k3s and
-[impz](https://github.com/zgeoff/impz), and everything on it is code in this repo.
+**cloud** is the whole of `geoff.cloud`, a private cloud on a tailnet. One OVH server runs NixOS,
+k3s and [impz](https://github.com/zgeoff/impz), and everything on it is code in this repo.
 
 ## What runs here
 

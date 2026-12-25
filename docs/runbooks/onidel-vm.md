@@ -2,11 +2,11 @@
 
 The Onidel VM that ran geoff.cloud before the OVH server stays on as the way back until the owner
 cancels its plan. The flake builds its system as `geoffcloud-onidel`, and `ssh root@geoffcloud-old`
-reaches it. It runs no service. Its `tank` is exported, and holds the data as it was at 20:39
-Melbourne time on 24 December 2026. The names of its ZFS key file and its Tailscale state end in
-`.moved`. A reboot imports `tank`, but without the key the encrypted data stays locked, so k3s,
-impd, atc and the other services that need it stay stopped. The git mirror does start, because its
-dataset isn't encrypted, and fetches public repositories into that dataset alone. The host's own
+reaches it. It runs no service until a reboot. Its `tank` is exported, and holds the data as it was
+at 20:39 Melbourne time on 24 December 2026. The names of its ZFS key file and its Tailscale state
+end in `.moved`. A reboot imports `tank`, but without the key the encrypted data stays locked, so
+k3s, impd, atc and the other services that need it stay stopped. The git mirror does start, because
+its dataset isn't encrypted, and fetches public repositories into that dataset alone. The host's own
 timers run too, and none of them writes to the encrypted data. A reboot ends `geoffcloud-old`, and
 then only Onidel's console reaches the VM.
 

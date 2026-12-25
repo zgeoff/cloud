@@ -163,11 +163,12 @@ steps has been rehearsed on the server.
      -o keylocation=file:///var/lib/zfs-keys/tank.key -o mountpoint=legacy tank/imp
    ```
 
-2. Use the replacement pool because formatting an existing zvol destroys its cluster data. Follow
-   steps 1 through 3 of [Create the datasets](./tank-cloud.md#create-the-datasets). Mount the host
-   secrets and database backup datasets first. Create the bind sources for imp-host and atc on the
-   mounted secrets dataset with mode `0700`. Start `tank-cloud.target`. Expect the secrets binds on
-   ZFS and `/var/lib/rancher` on the replacement zvol before writing files or starting services.
+2. Use only the replacement pool, because these steps format a zvol, and formatting an existing zvol
+   destroys its cluster data. Follow steps 1 through 3 of
+   [Create the datasets](./tank-cloud.md#create-the-datasets). Mount the host secrets and database
+   backup datasets first. Create the bind sources for imp-host and atc on the mounted secrets
+   dataset with mode `0700`. Start `tank-cloud.target`. Expect the secrets binds on ZFS and
+   `/var/lib/rancher` on the replacement zvol before writing files or starting services.
 3. Keep the old impd offline because two imp-host containers can clear each other's restic locks.
    Remove the lost `imp-geoffcloud` device and mint a single-use, pre-approved, non-ephemeral
    `tag:imp` key in the console. Stage `tailscale-authkey`, `imp-host.env` and `backup-password` on

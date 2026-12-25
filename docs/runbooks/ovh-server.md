@@ -49,7 +49,7 @@ cat keys.list
 Expect no error from `tar`, then `readable`, 7 lines from `state.list`, and two host keys, each with
 its `.pub` file. **Don't go on while a line is missing**, because the reinstall erases the original.
 
-When the server no longer starts, step 6 below says how to read the old system from the installer.
+When the server no longer starts, follow step 6 below to read the old system from the installer.
 
 ## Install or reinstall
 

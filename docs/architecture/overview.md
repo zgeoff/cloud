@@ -8,8 +8,10 @@ to their origins. A host network change can cut the cluster off from the daemon 
 A second machine, `geoffcloud-home`, runs imps and agent sessions at the owner's home, with an impd
 and an atc daemon of its own. It also keeps a
 [mirror of the owner's GitHub repos](../runbooks/github-mirror.md). It runs no cluster and takes no
-public request. Neither machine depends on the other, so each keeps working when the other is down.
-The `Main` run [switches both](./deployment/host-switches.md#the-home-server).
+public request. `geoffcloud-ovh` keeps working when the home server is down. When `geoffcloud-ovh`
+is down, the home server still runs sessions, but they can't reach 1Password Connect or pepys
+ingest, which run on `geoffcloud-ovh`. The `Main` run
+[switches both](./deployment/host-switches.md#the-home-server).
 
 The tailnet is the private Tailscale network. An imp is a Firecracker guest, and impd is the daemon
 that manages its lifecycle. The broker adds credentials to outbound guest requests when a grant
