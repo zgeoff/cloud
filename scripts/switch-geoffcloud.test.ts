@@ -1293,6 +1293,28 @@ test('it builds and never copies with build only', async () => {
   expect(readdirSync(join(ctx.tempDirectory, 'tmp'))).toStrictEqual([]);
 });
 
+test('it builds with build only when jq is not installed', async () => {
+  const ctx = await setupTest();
+  const commit = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.calls.built}\n` },
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    args: ['--build-only'],
+    commands: ctx.commands.filter((command) => command !== 'jq'),
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: [`== build ${commit.slice(0, 7)}`, `built ${ctx.calls.built}`, ''].join('\n'),
+    stderr: '',
+  });
+});
+
 test('it fails the switch naming the missing artifact, with no rollback when impd reported it before the switch too', async () => {
   const ctx = await setupTest();
   const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
