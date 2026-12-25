@@ -1,8 +1,9 @@
 # Run the home server
 
-Update `geoffcloud-home`, the server at the owner's home, give a machine access to its imps or its
-agent sessions, or reinstall it. The `Main` run switches this server when a merged commit changes
-one of its inputs. To switch it by hand, you need Docker on your machine, which runs Nix, and
+Update `geoffcloud-home`, the server at the owner's home, or give a machine access to its imps or
+its agent sessions. To reinstall it, follow [Reinstall the home server](./home-server-reinstall.md).
+The `Main` run switches this server when a merged commit changes one of its inputs. To switch it by
+hand, you need Docker on your machine, which runs Nix, and
 [tailnet SSH as an admin](#let-the-main-run-switch-it). The agent key at `~/.ssh/zgeoff-agent` signs
 in over the home network, which is the way in when the tailnet is down.
 
@@ -99,6 +100,15 @@ switches nothing until step 5 makes the `deployed/home` tag.
    findmnt /boot && findmnt /boot-fallback
    ```
 
+   Copy impd's database with the new system's tool, because the switch can start a newer impd that
+   migrates it, and the older impd then refuses it. **Stop if the copy fails.** Keep the folder that
+   its last line names, and the path that `readlink` prints.
+
+   ```bash
+   readlink -f /run/current-system
+   COPY_IMPD_DB_ALLOW_UNMOUNTED=1 <system_path>/sw/bin/copy-impd-db-host pre-home-set-up
+   ```
+
    Then switch to the path that the build printed.
 
    ```bash
@@ -107,7 +117,14 @@ switches nothing until step 5 makes the `deployed/home` tag.
    systemctl --failed
    ```
 
-   Expect no failed unit. To go back, run `nix-env -p /nix/var/nix/profiles/system --rollback`, then
+   Expect no failed unit. To go back, put the database back first. The command stops imp-host, and
+   replaces the database only when the new impd migrated it.
+
+   ```bash
+   IMPD_DATASET=fast/imp <system_path>/sw/bin/restore-impd-db --roll-back <copy_folder> <old_system_path>
+   ```
+
+   Then run `nix-env -p /nix/var/nix/profiles/system --rollback`, and
    `/nix/var/nix/profiles/system/bin/switch-to-configuration switch`.
 
 4. Check SSH over the tailnet, at the address that the scripts use. Accept the host key only when
@@ -117,11 +134,11 @@ switches nothing until step 5 makes the `deployed/home` tag.
    ssh root@$(bash scripts/print-geoffcloud-address.sh geoffcloudHome) true
    ```
 
-5. Record the commit and make the tag, which turns the job on. From a clean checkout of `main`, run
-   `bun run ops:switch-home`. It activates the same system, writes the commit to
-   `/var/lib/host-build-lag/switches` on the server and pushes `deployed/home`. This switch takes no
-   copy of impd's database. Expect `git ls-remote origin refs/tags/deployed/home` to show the
-   commit.
+5. Record the commit and make the tag, which turns the job on. If `main` has moved since step 3, do
+   step 3 again first, because this switch takes no copy of impd's database. From a clean checkout
+   of `main`, run `bun run ops:switch-home`. It activates the same system, writes the commit to
+   `/var/lib/host-build-lag/switches` on the server and pushes `deployed/home`. Expect
+   `git ls-remote origin refs/tags/deployed/home` to show the commit.
 
 ## Give a machine access to its imps
 
@@ -249,86 +266,3 @@ tagged device, such as another server, no route to the daemon.
    ```
 
    Expect `atc --daemon geoffcloud-home` to open an empty session list.
-
-## Reinstall the system
-
-A reinstall formats `rpool` and keeps `fast` and `bulk`.
-
-1. Start the server from a NixOS installer that has ZFS and your SSH key. Check the drives' serial
-   numbers against [the disk layout](../../nixos/hosts/geoffcloud-home/disko.nix).
-2. In the shell of step 3 of [Let the Main run switch it](#let-the-main-run-switch-it), build the
-   `toplevel`, `formatScript` and `mountScript` attributes of `config.system.build`, and copy all
-   three to the installer.
-3. Check that both NVMe drives still show a partition table, with partition 3 on each. **Stop if
-   either shows none**: the format script then treats that drive as empty and wipes the table, with
-   `fast` on it. Skip this step on new drives.
-
-   ```bash
-   for id in Samsung_SSD_980_PRO_1TB_S5GXNF0R407326D KINGSTON_SNV3S1000G_50026B7384732D6D; do
-     blkid -p "/dev/disk/by-id/nvme-$id"
-     sgdisk --info=3 "/dev/disk/by-id/nvme-$id"
-   done
-   ```
-
-   Expect `PTTYPE="gpt"` and a partition name, `fast-a` or `fast-b`, for each drive.
-
-4. Destroy `rpool` alone. **Never run disko's `destroy` mode**, because it wipes both drives, `fast`
-   included.
-
-   ```bash
-   zpool import -N -f rpool && zpool destroy rpool
-   ```
-
-5. Run the format script, then the mount script. The format script keeps each partition that exists.
-6. Install the system, and make a host key.
-
-   ```bash
-   nixos-install --system <system_path> --root /mnt --no-root-passwd --no-channel-copy
-   ssh-keygen -A -f /mnt
-   ```
-
-7. Remove the old `geoffcloud-home` and `imp-geoffcloud-home` devices in the Tailscale admin
-   console. Make two single-use, pre-approved, non-ephemeral auth keys there, one for
-   `tag:cloud-home` and one for `tag:imp`. Put the `tag:cloud-home` key in
-   `/mnt/var/lib/tailscale/authkey` and the `tag:imp` key in
-   `/mnt/var/lib/imp-host/secrets/tailscale-authkey`, each with mode `0600`.
-8. Run `umount -R /mnt && zpool export rpool`, then restart the server. On Tailscale's Machines
-   page, set the `geoffcloud-home` device's IPv4 address to the one in
-   `packages/topology/constants.json`, because the atc daemon binds to it. On each machine that
-   saved the old SSH host key, check the new key's fingerprint against the server's own, then run
-   `ssh-keygen -R geoffcloud-home`, and the same for its tailnet address.
-9. When the drives hold no `fast` and no `bulk`, make both, then start imp-host, which can't start
-   without `fast`. Check first that the hard drive is the one you mean, because `create-pools`
-   erases it. The command refuses a drive with a partition table, a filesystem or data in its first
-   1 MiB, but can't see data further in.
-
-   ```bash
-   create-pools
-   systemctl start imp-zfs-dataset imp-host
-   ```
-
-10. Make the token that builds the agent image, then start the build. A token of that name outlives
-    the reinstall in impd's database on `fast`, so remove it first.
-
-    ```bash
-    umask 077
-    mkdir -p /var/lib/agent-image-build-secrets
-    podman exec imp-host impz tokens remove agent-image-build || true
-    podman exec imp-host impz tokens create agent-image-build --scope manage --human \
-      > /var/lib/agent-image-build-secrets/imp-token
-    systemctl start agent-image-build
-    ```
-
-    Expect the `agent` alias in `podman exec imp-host impz images list` after the build passes.
-
-11. [Set up its atc daemon](#set-up-its-atc-daemon) again, and copy the new bearer token to each
-    machine that uses it.
-12. [Hand the mirrors on `bulk` to the GitHub mirror's user and stage its key](./github-mirror.md#stage-the-apps-key).
-13. Record the commit you installed, because the reinstall lost the record, and every switch refuses
-    a server that records none. From your machine, put the commit in both places.
-
-    ```bash
-    git push --force origin <commit>:refs/tags/deployed/home
-    ssh root@geoffcloud-home 'mkdir -p /var/lib/host-build-lag &&
-      echo "<commit> $(readlink -f /run/current-system)" >> /var/lib/host-build-lag/switches'
-    ```
