@@ -37,6 +37,8 @@ jobs:
       startsWith(github.event.pull_request.head.ref, 'release-check/') &&
       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-slim
+    # the app's key lives in this environment, which admits main alone
+    environment: release-check
     timeout-minutes: 5
     # one decision per branch at a time, so two finishing checks never merge twice
     concurrency:

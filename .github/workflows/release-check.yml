@@ -11,7 +11,9 @@ name: release check
 # a job of its own, so its failure never holds back a bump.
 #
 # The app needs the repository permissions Contents (write) and Pull requests (write), and the
-# secrets RELEASE_CHECK_APP_CLIENT_ID and RELEASE_CHECK_APP_PRIVATE_KEY.
+# secrets RELEASE_CHECK_APP_CLIENT_ID and RELEASE_CHECK_APP_PRIVATE_KEY in the release-check
+# environment, and in release for the main run's pin job. Both admit main alone. A pull request that
+# the app opens can merge on its own, so a branch's workflow must never read the key.
 on:
   schedule:
     # every 6 hours, off the hour: GitHub's docs say scheduled runs queue at the start of each hour
@@ -74,6 +76,8 @@ jobs:
     needs: check
     if: needs.check.outputs.bumps != ''
     runs-on: ubuntu-latest
+    # the app's key lives in this environment, which admits main alone
+    environment: release-check
     timeout-minutes: 20
     steps:
       - name: Mint the release check app token
