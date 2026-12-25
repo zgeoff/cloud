@@ -14,19 +14,22 @@ publishing the route or stopping the service for a live restore. See
    the old token. Keep both credentials until you verify the switch. Confirm the caller can read the
    staged credential.
 2. Publish only the new token's SHA-256 digest in `geoff-cloud:files.agentTokenDigests` in
-   `infra/Pulumi.prod.yaml`. After the [prod apply](./prod-apply.md#read-a-run) and rollout, use the
-   new credential from the caller's environment for `GET /api/files`. Expect HTTP `200`. If the
+   `infra/Pulumi.prod.yaml`. After the [prod apply](./prod-apply.md#read-a-run) and rollout, send
+   `GET /api/files/` with the new credential from your own machine. Expect HTTP `200`. An agent
+   session on either server can't check a token, because impd replaces the one it sends. If the
    check fails, keep callers on the old token while you check the rollout and digest.
-3. Before revoking a token, move every caller that still needs access to a verified token. impd on
-   each server keeps a copy, so [replace the copies in impd](#replace-the-copies-in-impd) too. Then
-   upload a file from an agent session on each server, and expect HTTP `201`. Remove the old digest
-   in a PR and keep at least one agent digest. After the apply and rollout, expect HTTP `401` with
-   the old token and `200` with a retained token. Keep the vault item until both checks pass. Get
-   the owner's approval before deleting it.
+3. Before revoking a token, move every caller that still needs access to a verified token.
+   [Replace the copies in impd](#replace-the-copies-in-impd) too, because impd on each server keeps
+   one. Then upload a file from an agent session on each server, and expect HTTP `201`. Set the item
+   that `CLOUD_FILES_TOKEN_REF` names to the new token, because boxxy's sessions can load an older
+   upload skill that reads it. Remove the old digest in a PR and keep at least one agent digest.
+   After the apply and rollout, expect HTTP `401` with the old token and `200` with a retained
+   token, again from your own machine. Keep each vault item until both checks pass. Get the owner's
+   approval before deleting the staged one.
 
 ## Replace the copies in impd
 
-Send the agent token to impd on `geoffcloud` and on `geoffcloud-home`. Each impd adds it to the
+Send the agent token to impd on `geoffcloud-ovh` and on `geoffcloud-home`. Each impd adds it to the
 uploads of the agent sessions on its server. Set `<token_reference>` to the token's 1Password
 reference, and `<server>` to `geoffcloud-ovh` or `geoffcloud-home`. For `geoffcloud-home`, add
 `-i ~/.ssh/zgeoff-agent` after `ssh`. Leave out `--replace` when that impd holds no `files-upload`
@@ -51,7 +54,7 @@ op read --no-newline '<token_reference>' |
    token Secret, a StatefulSet rollout and zero final drift. If the apply fails, check live state
    and preview again before retrying. To back out, restore the old credential in `cloud-deploy` and
    use the manual apply procedure to reconcile production.
-4. After the rollout and before resuming deploys, check `GET /api/files` with both tokens. Expect
+4. After the rollout and before resuming deploys, check `GET /api/files/` with both tokens. Expect
    HTTP `200` with the new one and `401` with the old one.
 
 ## Enable the public route
@@ -62,7 +65,7 @@ op read --no-newline '<token_reference>' |
 2. Before making downloads reachable from the internet, get the owner's approval for the route and
    DNS changes in the [preview](./prod-apply.md#preview-a-change-before-merging) before you merge,
    because the release applies them with no hold. Expect `https://files.geoff.cloud/healthz` to
-   return `ok` and an unauthenticated `GET /api/files` to return HTTP `401`.
+   return `ok` and an unauthenticated `GET /api/files/` to return HTTP `401`.
 
 ## Rehearse a restore on a scratch claim
 

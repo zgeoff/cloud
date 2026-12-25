@@ -520,9 +520,12 @@ in
       # A session that boxxy didn't start loads every shared skill, at the newest commit. The boxxy
       # entries set none, because boxxy names its own skills at a pinned commit in each spawn.
       everySkill = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
-      claudeEnv = noArtifactEnv // uploadEnv // {
-        CLOUD_FILES_TOKEN_REF = "op://imp/files-upload-token/credential";
-      };
+      claudeEnv =
+        noArtifactEnv
+        // uploadEnv
+        // {
+          CLOUD_FILES_TOKEN_REF = "op://imp/files-upload-token/credential";
+        };
     in
     {
       enable = true;
