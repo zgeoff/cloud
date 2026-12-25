@@ -258,7 +258,7 @@ revision before moving `deployed/prod`. See
    `RELEASE_CHECK_APP_CLIENT_ID` and `RELEASE_CHECK_APP_PRIVATE_KEY` secrets in both `release` and
    `release-check`. Never set them as repository secrets, because a workflow on any branch can read
    those, and a pull request that this app opens can merge and deploy without a review. Expect the
-   next `release check` run to open its pull requests.
+   next `release check` run that finds a newer release to open its pull request.
 6. On the next push that changes Pulumi inputs, [read the release](#read-a-run). Expect the job to
    authenticate and report its apply decision.
 
