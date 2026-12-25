@@ -146,9 +146,9 @@ bunx @stickybeak/cli create zgeoff/stickybeak --ref main
 ## Let an agent in an imp call the API
 
 An agent session on geoffcloud-ovh or the home server gets the `stickybeak` auth profile, which sets
-`STICKYBEAK_URL=https://stickybeak.imp.internal` and a placeholder `STICKYBEAK_TOKEN`, and holds no
-token. impd's broker adds the agents' token. Run `stickybeak list` to check it. The agent can't open
-a preview's link, because an imp can't reach the tailnet.
+`STICKYBEAK_URL=https://stickybeak.imp.internal` and a placeholder `STICKYBEAK_TOKEN`. The session
+holds no real token, because impd's broker adds the agents' token. Run `stickybeak list` to check
+it. The agent can't open a preview's link, because an imp can't reach the tailnet.
 
 Each server's atc daemon checks the profile's secret before it starts a session, so impd must hold
 `stickybeak` and the daemon's token must list it as grantable. For the home server, follow
@@ -168,7 +168,8 @@ To let another imp on geoffcloud-ovh call the API:
    Expect `impz grants list <imp>` to list `stickybeak`.
 
 2. In a session that starts after the grant, set `STICKYBEAK_URL=https://stickybeak.imp.internal`
-   and leave `STICKYBEAK_TOKEN` unset.
+   and leave `STICKYBEAK_TOKEN` unset. The CLI then sends no token, and impd's broker adds the
+   agents' token.
 
 ## Rotate a token
 
@@ -210,8 +211,9 @@ preview again.
 ## Take a release
 
 The release check opens one pull request that moves the server, the machine image and the CLI in the
-agent image to the same release. Every release merges on green checks, a major one included. The
-apply imports the machine image into impd, then restarts the server. A running preview keeps the
-image it booted from. Each server rebuilds its agent image after the merge, apart from the apply, so
-a session runs the new CLI only when it starts on the rebuilt image. To check the build on
-geoffcloud-ovh, follow [The host's build](./agent-image.md#the-hosts-build).
+agent image to the same release. You don't merge it: every release merges on green checks, a major
+one included. The apply imports the machine image into impd, then restarts the server. A running
+preview keeps the image it booted from. Each server rebuilds its agent image after the merge, apart
+from the apply, so a session runs the new CLI only when it starts on the rebuilt image. To check the
+build on geoffcloud-ovh, follow [The host's build](./agent-image.md#the-hosts-build). Once the
+`Main` run has applied the release, [check the deploy](#check-a-deploy).

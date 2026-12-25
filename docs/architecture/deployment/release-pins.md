@@ -35,12 +35,12 @@ dependency's tags. The release check stops if a version line it reads is missing
 no listed version tag matches. After the release check finds a version, the writer starts each bump
 from a clean tree so a failed update cannot leave edits in another dependency's PR.
 
-Look up the inputs to update for each dependency and the sources of their values in the release
-registry. Use the checksum for the exact asset the build downloads and the digest for the exact
-image it pulls. The writer rejects missing values and keeps a pin if its reported version is newer.
-For a versioned pin at the target, the writer rejects a different checksum or digest. If a GitHub
-release appears before npm serves that version, the npm reader fails the current bump. A later poll
-can retry the bump.
+Look up the inputs to update for each dependency and the sources of their values in the
+[release registry](../../../scripts/release/release-registry.ts). Use the checksum for the exact
+asset the build downloads and the digest for the exact image it pulls. The writer rejects missing
+values and keeps a pin if its reported version is newer. For a versioned pin at the target, the
+writer rejects a different checksum or digest. If a GitHub release appears before npm serves that
+version, the npm reader fails the current bump. A later poll can retry the bump.
 
 ## Pins and locks
 

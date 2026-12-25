@@ -185,8 +185,9 @@ op read op://fleet/claude-setup-token-<slot>/credential |
 ## Set up its atc daemon
 
 The server runs an atc daemon of its own, so its agent sessions keep running when every other
-machine is off. The daemon needs three files, and doesn't start without the first two. A reinstall
-loses them.
+machine is off. While `geoffcloud-ovh` is down, those sessions can't use 1Password Connect, pepys
+ingest or the stickybeak API. The daemon needs three files, and doesn't start without the first two.
+A reinstall loses them.
 
 1. On the server, run `podman exec imp-host impz secrets list`. Expect `claude-setup-token`,
    `codex-chatgpt`, `github-imp-agents` and `linear-imp-agents`, which a session signs in with,
@@ -223,7 +224,9 @@ loses them.
 2. Make the daemon's bearer token and its impd token. The `atc-home` record outlives a reinstall in
    impd's database, so remove an old one first. When the daemon already runs and only needs another
    secret, skip steps 2 to 5 and run `podman exec imp-host impz tokens update atc-home` with the
-   whole `--grantable` list below, because new tokens lock boxxy and nixie out until step 5.
+   whole `--grantable` list below, because new tokens lock boxxy and nixie out until step 5. Leave
+   no secret out of the list, because the update replaces it, and a secret that you leave off loses
+   its grants.
 
    ```bash
    umask 077
@@ -301,8 +304,8 @@ refresh token at each renewal, and the other copy stops working.
 
 ## Give a machine access to its agent sessions
 
-The machine must be on the tailnet as one of the owner's own devices. The tailnet policy gives a
-tagged device, such as another server, no route to the daemon.
+The machine must be on the tailnet as one of the owner's own devices. Of the tagged devices, only
+`geoffcloud-ovh` can reach the daemon under the tailnet policy, for the atc gateway.
 
 1. On the machine, copy the bearer token.
 

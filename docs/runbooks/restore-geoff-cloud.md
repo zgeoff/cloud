@@ -245,7 +245,7 @@ steps has been rehearsed on the server.
    procedures. Use the original nixie deployment key. Reapply any access revocations made after the
    selected backups. Expect gateway sign-in, a known Boxxy item, a known file download and verified
    nixie records while nixie is paused. Get the owner's approval before resuming nixie, and resume
-   it only after you reconcile the model gateway's spend in step 2.
+   it only after step 2, where you restore the model gateway's files and reconcile its spend.
 2. [Restore the host state](./host-state-backup.md#restore-after-you-lose-the-host), such as the atc
    daemon's and Grafana's databases. Expect a session or a dashboard you know.
 3. Pause ingest and backups before you [restore the event log](./pepys.md#restore-the-event-log)
