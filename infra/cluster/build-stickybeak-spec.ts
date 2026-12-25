@@ -63,12 +63,7 @@ export function buildStickybeakSpec(inputs: StickybeakSpecInputs): input.apps.v1
   };
 }
 
-// /health lists the machines through impd, so an answer can take seconds
-const healthCheck = {
-  httpGet: { path: '/health', port: stickybeakNames.apiPort },
-  periodSeconds: 10,
-  timeoutSeconds: 10,
-};
+const portCheck = { tcpSocket: { port: stickybeakNames.apiPort } };
 
 function buildStickybeakContainer(inputs: StickybeakSpecInputs): input.core.v1.Container {
   return {
@@ -79,15 +74,20 @@ function buildStickybeakContainer(inputs: StickybeakSpecInputs): input.core.v1.C
       { name: 'api', containerPort: stickybeakNames.apiPort },
       { name: 'webhook', containerPort: stickybeakNames.webhookPort },
     ],
-    startupProbe: { ...healthCheck, failureThreshold: 30 },
-    readinessProbe: { ...healthCheck, failureThreshold: 3 },
 
-    // /health needs impd, so a liveness check on it would restart the pod in an impd outage
-    livenessProbe: {
-      tcpSocket: { port: stickybeakNames.apiPort },
-      periodSeconds: 30,
-      failureThreshold: 3,
+    // /health lists the machines through impd, so it proves impd's name, certificate and token once,
+    // before the pod gets any traffic. An answer can take seconds.
+    startupProbe: {
+      httpGet: { path: '/health', port: stickybeakNames.apiPort },
+      periodSeconds: 10,
+      timeoutSeconds: 10,
+      failureThreshold: 30,
     },
+
+    // the later checks leave /health out: a slow impd would take the only pod off its Services, and
+    // GitHub's deliveries with it, or restart it
+    readinessProbe: { ...portCheck, periodSeconds: 10, failureThreshold: 3 },
+    livenessProbe: { ...portCheck, periodSeconds: 30, failureThreshold: 3 },
     volumeMounts: [
       { name: 'data', mountPath: '/data' },
       { name: 'tmp', mountPath: '/tmp' },

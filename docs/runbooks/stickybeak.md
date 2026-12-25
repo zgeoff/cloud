@@ -69,8 +69,9 @@ procedure.
    bun run ops:host -- 'k3s kubectl -n stickybeak get pods'
    ```
 
-   Expect `stickybeak-0` to be ready. The readiness check lists the imps through impd, so a ready
-   pod can reach impd with a token that impd accepts. When the pod isn't ready, read its log with
+   Expect `stickybeak-0` to be ready. The pod becomes ready once `/health` has listed the imps
+   through impd, so impd accepted its token at that start. Kubernetes doesn't check `/health` again,
+   so step 3 shows whether the pod reaches impd now. When the pod isn't ready, read its log with
    `k3s kubectl -n stickybeak logs stickybeak-0`.
 
 2. Check the machine image:
@@ -89,8 +90,10 @@ procedure.
    curl -sS -o /dev/null -w '%{http_code}\n' https://stickybeak-webhook.geoff.cloud/health
    ```
 
-5. Open **Advanced** in the GitHub App's settings and read the latest delivery. Expect a `202`
-   response. A `400` means that the webhook sends `form`, so set its `content_type` to `json`.
+5. Push a commit to a pull request in a listed repo. Open **Advanced** in the GitHub App's settings
+   and read the delivery of that push. Expect a `202` response. A `400` that says
+   `The body is not a delivery.` means that the webhook sends `form`, so set its `content_type` to
+   `json`.
 
 ## Call the API
 

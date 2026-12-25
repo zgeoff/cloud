@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { output } from '@pulumi/pulumi';
 import { buildStickybeakSpec } from './build-stickybeak-spec.ts';
 
-test("it runs one hardened server as the image's user, on a retained volume, with its config mounted read-only and no liveness check on /health", () => {
+test("it runs one hardened server as the image's user, on a retained volume, with its config mounted read-only and /health checked only at start", () => {
   const serviceName = output('stickybeak');
   const configSecret = output('stickybeak-config-0a1b2c3d');
 
@@ -44,12 +44,7 @@ test("it runs one hardened server as the image's user, on a retained volume, wit
               timeoutSeconds: 10,
               failureThreshold: 30,
             },
-            readinessProbe: {
-              httpGet: { path: '/health', port: 8417 },
-              periodSeconds: 10,
-              timeoutSeconds: 10,
-              failureThreshold: 3,
-            },
+            readinessProbe: { tcpSocket: { port: 8417 }, periodSeconds: 10, failureThreshold: 3 },
             livenessProbe: { tcpSocket: { port: 8417 }, periodSeconds: 30, failureThreshold: 3 },
             volumeMounts: [
               { name: 'data', mountPath: '/data' },
