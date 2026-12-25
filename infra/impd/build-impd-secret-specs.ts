@@ -77,6 +77,7 @@ export function buildImpdSecretSpecs(
       'gh-build',
       buildGithubAppBinding(githubApp, {
         contents: 'write',
+        workflows: 'write',
         pull_requests: 'write',
         issues: 'write',
         actions: 'read',
