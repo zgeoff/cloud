@@ -46,6 +46,7 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
       { src: ['tag:cloud'], dst: ['geoffcloud-home'], ip: ['tcp:2222'] },
       { src: ['tag:cloud'], dst: ['geoffcloud-home'], ip: ['tcp:8415'] },
       { src: ['tag:cloud-home'], dst: ['geoffcloud'], ip: ['tcp:18085'] },
+      { src: ['tag:cloud-home'], dst: ['geoffcloud'], ip: ['tcp:18086'] },
     ],
     ssh: [
       {
@@ -205,11 +206,12 @@ test('it lets no SSH rule name a tag:imp node', () => {
   expect(rules).toStrictEqual([]);
 });
 
-test("it lets a tag:cloud-home node reach only geoffcloud's telemetry relay", () => {
+test("it lets a tag:cloud-home node reach only geoffcloud's relays for telemetry and 1Password", () => {
   const fromHome = tailnetPolicy.grants.filter((grant) => grant.src.includes('tag:cloud-home'));
 
   expect(fromHome).toStrictEqual([
     { src: ['tag:cloud-home'], dst: ['geoffcloud'], ip: ['tcp:18085'] },
+    { src: ['tag:cloud-home'], dst: ['geoffcloud'], ip: ['tcp:18086'] },
   ]);
 });
 

@@ -188,6 +188,12 @@ in
         allowedSubnet = topology.podman.subnet;
         inherit target;
       };
+      homeRelay = name: target: {
+        inherit (getHostPort name) port interface;
+        inherit (topology.tailnet.nodes.geoffcloud) address;
+        allowedSubnet = "${topology.tailnet.nodes.geoffcloudHome.address}/32";
+        inherit target;
+      };
     in
     {
       onepassword-connect-relay =
@@ -196,13 +202,9 @@ in
           label = "the Connect relay";
         };
       pepys-ingest-relay = relay "pepys-ingest-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
-      # the home server's relay dials this one, for the telemetry of the sessions there
-      pepys-ingest-home-relay = {
-        inherit (getHostPort "pepys-ingest-home-relay") port interface;
-        inherit (topology.tailnet.nodes.geoffcloud) address;
-        allowedSubnet = "${topology.tailnet.nodes.geoffcloudHome.address}/32";
-        target = "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
-      };
+      # the home server's relays dial these two, for the sessions there
+      onepassword-connect-home-relay = homeRelay "onepassword-connect-home-relay" "${topology.onePasswordConnect.clusterIP}:${toString topology.onePasswordConnect.port}";
+      pepys-ingest-home-relay = homeRelay "pepys-ingest-home-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
       boxxy-imp-relay = relay "boxxy-imp-relay" "${topology.boxxy.impClusterIP}:${toString topology.boxxy.serverPort}";
     };
 
@@ -584,18 +586,9 @@ in
           github-build
           github-read
           linear
+          op-connect
           pepys-telemetry
           ;
-        op-connect = {
-          secret = "op-connect";
-          host = "op-connect.imp.internal";
-          header = "authorization";
-          scheme = "bearer";
-          env = {
-            OP_CONNECT_HOST = "https://op-connect.imp.internal";
-            OP_CONNECT_TOKEN = "broker-placeholder";
-          };
-        };
       };
       agents = {
         inherit

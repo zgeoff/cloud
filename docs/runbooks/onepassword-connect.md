@@ -50,7 +50,12 @@ pod and host probes before investigating the guest. See
    before running `impz grants add <imp_name> op-connect` in `imp-host` because the grant gives the
    imp read access to the vault. Expect [the guest read](#check-access) to exit with status `0`.
 
-7. Revoking a token cannot be undone. After you verify a guest read during rotation, get the owner's
+7. When you rotate the token, replace the home server's copy too, because Pulumi manages only
+   geoffcloud-ovh's impd. Run the `op-connect` command in
+   [Set up its atc daemon](./home-server.md#set-up-its-atc-daemon) with `--replace`. Expect
+   [the guest read](#check-access) to exit with status `0` in a session on the home server.
+
+8. Revoking a token cannot be undone. After you verify a guest read during rotation, get the owner's
    approval to
    [revoke the old token](https://www.1password.dev/connect/manage-connect#revoke-a-token) and
    retire the old server if you replaced it. Expect the old credential to be unusable and the guest
