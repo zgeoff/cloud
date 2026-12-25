@@ -20,12 +20,13 @@ publishing the route or stopping the service for a live restore. See
    check fails, keep callers on the old token while you check the rollout and digest.
 3. Before revoking a token, move every caller that still needs access to a verified token.
    [Replace the copies in impd](#replace-the-copies-in-impd) too, because impd on each server keeps
-   one. Then upload a file from an agent session on each server, and expect HTTP `201`. Set the item
-   that `CLOUD_FILES_TOKEN_REF` names to the new token, because boxxy's sessions can load an older
-   upload skill that reads it. Remove the old digest in a PR and keep at least one agent digest.
-   After the apply and rollout, expect HTTP `401` with the old token and `200` with a retained
-   token, again from your own machine. Keep each vault item until both checks pass. Get the owner's
-   approval before deleting the staged one.
+   one. Then upload a file from an agent session on each server, and expect HTTP `201`. Copy the old
+   token to a vault item of its own, for the check after the apply. Then set the item that
+   `CLOUD_FILES_TOKEN_REF` names to the new token, because boxxy's sessions can load an older upload
+   skill that reads it. Remove the old digest in a PR and keep at least one agent digest. After the
+   apply and rollout, expect HTTP `401` with the old token and `200` with a retained token, again
+   from your own machine. Keep each vault item until both checks pass. Get the owner's approval
+   before deleting the staged item and the copy of the old token.
 
 ## Replace the copies in impd
 
