@@ -10,10 +10,13 @@ interface ViewerServiceAccountInputs {
   readonly grafana: Resource;
 }
 
-// each account's token is minted by hand in Grafana and kept in 1Password, so no token reaches the
-// Pulumi state, as docs/runbooks/observe.md says
-export function createViewerServiceAccounts(inputs: ViewerServiceAccountInputs): void {
-  buildViewerAccountsArgs().forEach(
+// the tokens are minted by hand into 1Password, so none reaches the Pulumi state. The lint rules
+// refuse a `new` for its side effect alone and a callback's value where void is expected, so this
+// returns the accounts.
+export function createViewerServiceAccounts(
+  inputs: ViewerServiceAccountInputs,
+): oss.ServiceAccount[] {
+  return buildViewerAccountsArgs().map(
     (args) =>
       new oss.ServiceAccount(args.name, args, {
         provider: inputs.provider,
