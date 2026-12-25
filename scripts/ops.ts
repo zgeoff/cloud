@@ -99,16 +99,8 @@ function pickCommand(
   const script = (name: string) => join(options.repo, 'scripts', name);
 
   return match<string, Command | Usage>(verb)
-    .with('switch-host', () => inRepo(['bash', script('switch-geoffcloud.sh'), ...args]))
-    .with('switch-home', () =>
-      inRepo([
-        'env',
-        'SWITCH_TARGET=geoffcloud-home',
-        'bash',
-        script('switch-geoffcloud.sh'),
-        ...args,
-      ]),
-    )
+    .with('switch-host', () => inRepo(buildSwitchArgv('geoffcloud', options.repo, args)))
+    .with('switch-home', () => inRepo(buildSwitchArgv('geoffcloud-home', options.repo, args)))
     .with('main-run', () => {
       const argv = pickMainRunArgv(args);
 
@@ -147,6 +139,17 @@ function pickCommand(
     .otherwise(() => ({
       usage: `ops.ts <verb> [--dry-run] [<argument>…], where <verb> is one of: ${verbs.join(' ')}`,
     }));
+}
+
+// Each switch verb names its server, so a SWITCH_TARGET left in the caller's shell picks nothing.
+function buildSwitchArgv(target: string, repo: string, args: readonly string[]): readonly string[] {
+  return [
+    'env',
+    `SWITCH_TARGET=${target}`,
+    'bash',
+    join(repo, 'scripts/switch-geoffcloud.sh'),
+    ...args,
+  ];
 }
 
 function pickMainRunArgv(args: readonly string[]): readonly string[] | Usage {

@@ -97,7 +97,13 @@ test('it switch host runs switch geoffcloud with its flag and passes its failure
 
   expect(result.calls).toStrictEqual([
     {
-      argv: ['bash', '/srv/cloud/scripts/switch-geoffcloud.sh', '--stop-ordinary-page-imps'],
+      argv: [
+        'env',
+        'SWITCH_TARGET=geoffcloud',
+        'bash',
+        '/srv/cloud/scripts/switch-geoffcloud.sh',
+        '--stop-ordinary-page-imps',
+      ],
       options: { cwd: ctx.repo },
     },
   ]);
