@@ -147,10 +147,14 @@ secrets pin no installation, and one secret serves every account the App is inst
 table below in step with the bindings in
 [`infra/impd/build-impd-secret-specs.ts`](../../../infra/impd/build-impd-secret-specs.ts).
 
-| Secret     | Permissions                                                                             |
-| ---------- | --------------------------------------------------------------------------------------- |
-| `gh-read`  | contents, pull requests, issues, checks, statuses and metadata: read                    |
-| `gh-build` | contents, pull requests and issues: write; actions, checks, statuses and metadata: read |
+| Secret     | Permissions                                                                                        |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| `gh-read`  | contents, pull requests, issues, checks, statuses and metadata: read                               |
+| `gh-build` | contents, workflows, pull requests and issues: write; actions, checks, statuses and metadata: read |
+
+A guest with `gh-build` can push a workflow to a branch, and it runs there before anyone reviews it,
+with the repository's own secrets. Keep each deploy and release secret in an environment that only
+`main` can use.
 
 On geoffcloud's atc daemon, the `boxxy-read` agent selects the `github-read` profile, which grants
 `gh-read` on every repository of the session repo's owner that the App's installation covers. The
