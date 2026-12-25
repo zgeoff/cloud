@@ -44,7 +44,8 @@ pod and host probes before investigating the guest. See
    that can revoke grants. If the apply or guest read fails, keep the old pair valid. Preview
    against live state before retrying because a partial apply can leave the server and token
    mismatched. To roll back a rotation, restore the old values in `cloud-deploy`. Reconcile partial
-   changes through the manual apply procedure and repeat the guest read.
+   changes through the manual apply procedure. If you already replaced the home server's copy of the
+   token, repeat step 7 with the old value. Then repeat the guest read on both servers.
 
 6. Use an imp that has the `op-connect` grant. If you need a test imp, get the owner's approval
    before running `impz grants add <imp_name> op-connect` in `imp-host` because the grant gives the
@@ -96,7 +97,10 @@ and host probes as root on `geoffcloud-ovh`.
    ```
 
    Expect exit status `0`. If the host gets `200` and the broker returns `502`, check
-   `systemctl status onepassword-connect-relay.socket` on the host. If access is denied, use
+   `systemctl status onepassword-connect-relay.socket` on the server that runs the imp. For an imp
+   on the home server, also check `onepassword-connect-home-relay.socket` on `geoffcloud-ovh`, and
+   the home server's grant to port 18086 in
+   [the tailnet policy](../../infra/tailnet/tailnet-policy.ts). If access is denied, use
    `impz grants list <imp_name>` in `imp-host` to check the grant and its scope. If the grant covers
    the read, have the owner check that the token is valid for the running server and that the token
    and server both have access to `imp`.

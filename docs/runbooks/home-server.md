@@ -217,7 +217,9 @@ loses them.
    [Trust an imp host](./pepys.md#trust-an-imp-host).
 
 2. Make the daemon's bearer token and its impd token. The `atc-home` record outlives a reinstall in
-   impd's database, so remove an old one first.
+   impd's database, so remove an old one first. When the daemon already runs and only needs another
+   secret, skip steps 2 to 5 and run `podman exec imp-host impz tokens update atc-home` with the
+   whole `--grantable` list below, because new tokens lock boxxy and nixie out until step 5.
 
    ```bash
    umask 077
