@@ -15,7 +15,7 @@ let
   # a store path's hash changes with each build, and its name still says which program it is
   withoutStoreHashes =
     text:
-    lib.concatStrings (
+    lib.concatStringsSep "<store>/" (
       builtins.filter builtins.isString (
         builtins.split "/nix/store/[a-z0-9]{32}-" (builtins.unsafeDiscardStringContext text)
       )
@@ -206,7 +206,7 @@ let
         enable = true;
         quota = "1T";
         keys = [
-          ''restrict,command="pc-backup-serve/bin/pc-backup-serve" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHBa/wayQ2m7Z2T2XbLOjs1mB+LCvoSvqx4KlSmXJIfD pc-backup''
+          ''restrict,command="<store>/pc-backup-serve/bin/pc-backup-serve" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHBa/wayQ2m7Z2T2XbLOjs1mB+LCvoSvqx4KlSmXJIfD pc-backup''
         ];
         keyFiles = [ ];
         sshdMatch = true;

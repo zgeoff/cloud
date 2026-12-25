@@ -93,7 +93,8 @@ read.
 
    Type the password at restic's prompt. Never put it on a command line.
 
-2. Forget the snapshots that you name, and free their space.
+2. Wait for any restore over SFTP to end, because it takes no lock and a prune can remove files that
+   it still needs. Then forget the snapshots that you name, and free their space.
 
    ```bash
    runuser -u pc-backup -- restic --no-cache -r /var/lib/pc-backup/repo forget <snapshot_id> --prune

@@ -195,13 +195,15 @@ pkgs.testers.runNixOSTest {
             "systemd-run --unit=first --remain-after-exit --setenv=PATH=/run/current-system/sw/bin "
             f'/bin/sh -c "(echo fixture; exec sleep infinity) | {restic_command} backup --stdin"'
         )
-        server.wait_until_fails(f"flock --nonblock {repository} true", timeout=60)
-
-        status, out = run_refused("snapshots")
+        try:
+            server.wait_until_fails(f"flock --nonblock {repository} true", timeout=60)
+            status, out = run_refused("snapshots")
+        finally:
+            # ends the first backup when the refusal fails too, so the next case starts clean
+            client.execute("pkill -x sleep")
 
         assert status == 1, (status, out)
         assert "pc-backup: another session has the repository" in out, out
-        client.succeed("pkill -x sleep")
         server.wait_until_succeeds(f"flock --nonblock {repository} true", timeout=60)
         client.wait_until_succeeds("test $(systemctl show -P SubState first.service) = exited", timeout=60)
         status, out = client.execute(f"timeout 90 {ssh} pc-backup@server true </dev/null 2>&1")
