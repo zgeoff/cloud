@@ -33,9 +33,9 @@ the sender's option `excludedVolumes`. When a pattern matches no folder, the run
 
 Follow these steps when the sender's key leaks or is lost, or after you reinstall either server.
 
-1. On `geoffcloud-ovh`, run `findmnt --mountpoint /var/lib/tank-cloud/host-secrets`. Expect one line for
-   `tank/cloud/host-secrets`. Stop if it prints nothing, because the key would land in the clear on
-   the root disk.
+1. On `geoffcloud-ovh`, run `findmnt --mountpoint /var/lib/tank-cloud/host-secrets`. Expect one line
+   for `tank/cloud/host-secrets`. Stop if it prints nothing, because the key would land in the clear
+   on the root disk.
 2. Make a new key on the encrypted dataset, and print its public half.
 
    ```bash
@@ -91,9 +91,9 @@ A run fails for a dataset whose send `zfs` estimates to be over 10 GiB, the opti
 that a surprise doesn't fill the home connection for days. Read the size in the log, and find out
 what grew before you raise the limit.
 
-To let one run send it, on `geoffcloud-ovh` set a higher limit in GiB, run the copy and take the limit
-away. The copy command returns when the run ends. The file is under `/run`, so a reboot removes it
-too.
+To let one run send it, on `geoffcloud-ovh` set a higher limit in GiB, run the copy and take the
+limit away. The copy command returns when the run ends. The file is under `/run`, so a reboot
+removes it too.
 
 ```bash
 mkdir -p /run/systemd/system/home-copy-sender.service.d &&
@@ -127,13 +127,13 @@ Rename the old copy. Never delete it, because it holds history that the new copy
 
 3. Run `zfs list -o name,used,quota -r bulk/geoffcloud`. The old copy counts toward the quota of
    `bulk/geoffcloud`, so check that the quota has room for a second full copy.
-4. On `geoffcloud-ovh`, run `systemctl start --no-block home-copy-sender.service`. Expect a full send,
-   and a new `bulk/geoffcloud/<dataset>` once it ends.
+4. On `geoffcloud-ovh`, run `systemctl start --no-block home-copy-sender.service`. Expect a full
+   send, and a new `bulk/geoffcloud/<dataset>` once it ends.
 
 ## Restore a dataset
 
-You can follow these steps even when `geoffcloud-ovh` is lost. You restore into a scratch dataset on the
-home server, and the copy stays as it is. Log in to the home server with your own SSH key.
+You can follow these steps even when `geoffcloud-ovh` is lost. You restore into a scratch dataset on
+the home server, and the copy stays as it is. Log in to the home server with your own SSH key.
 
 1. From a workstation with vault access, stage the ZFS key in memory on the home server. It is the
    key that [Stage the key](./tank-cloud.md#stage-the-key) sends to `geoffcloud-ovh`.
@@ -199,8 +199,8 @@ volume holds now.
    are the folders of `/mnt/home-copy-restore/storage`, each named `pvc-<id>_<namespace>_<claim>`.
    pepys' derived store and Prometheus' history are not there: pepys rebuilds its store from the
    event log, and Prometheus starts a new history.
-2. On `geoffcloud-ovh`, find the folder that the claim uses now under `/var/lib/rancher/k3s/storage`. A
-   claim made again has a new `<id>`.
+2. On `geoffcloud-ovh`, find the folder that the claim uses now under
+   `/var/lib/rancher/k3s/storage`. A claim made again has a new `<id>`.
 3. Stop the workload that mounts the claim, and wait until its pod is gone.
 
    ```bash

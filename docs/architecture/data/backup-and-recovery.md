@@ -23,10 +23,10 @@ the reinstalled host, and run software that can read the state on them. See
 The [copy to the home server](../../runbooks/home-copy.md) sends the `tank/cloud` datasets
 `host-secrets`, `imp-db-backups` and `cluster-volumes` to the home server each night.
 `cluster-volumes` is a file copy of k3s's state and volumes, which the sender fills from a snapshot
-of the `rancher` volume; the volume itself is not sent. The originals stay on `geoffcloud-ovh`, and no
-service on the home server reads or writes the copies. The copies stay encrypted, so you need the
-ZFS key to open one. They cover the loss of `geoffcloud-ovh` but not the loss of the home server's one
-bulk disk. `tank/imp` is not among them.
+of the `rancher` volume; the volume itself is not sent. The originals stay on `geoffcloud-ovh`, and
+no service on the home server reads or writes the copies. The copies stay encrypted, so you need the
+ZFS key to open one. They cover the loss of `geoffcloud-ovh` but not the loss of the home server's
+one bulk disk. `tank/imp` is not among them.
 
 ## Imp disks and the impd database
 
