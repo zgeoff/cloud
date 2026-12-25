@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { toSettledResult } from '@zgeoff/std';
+import { isRecord, toSettledResult } from '@zgeoff/std';
 import { createPreviewStore } from './create-preview-store.ts';
 import { startPreviewImpd } from './src/test-utils/start-preview-impd.ts';
 import { stubApp } from './src/test-utils/stub-app.ts';
@@ -132,7 +132,11 @@ test('it waits for the idle sweep under way before its stop resolves', async () 
   await waitForCondition(async () => {
     const probed = await toSettledResult(fetch(`http://127.0.0.1:${String(service.linkPort)}/`));
 
-    return probed.status === 'rejected';
+    return (
+      probed.status === 'rejected' &&
+      isRecord(probed.reason) &&
+      probed.reason['code'] === 'ECONNREFUSED'
+    );
   });
 
   const whileSweeping = Bun.peek.status(stopping);

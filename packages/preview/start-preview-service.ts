@@ -58,7 +58,14 @@ export function startPreviewService(config: PreviewConfig): PreviewService {
 
   const egressStop = new AbortController();
 
-  const spendServer = startSpendServer(config.spend, spendProxies, deps, egressStop.signal);
+  const spendListener: { port: number | null } = { port: null };
+
+  const spendServer = startSpendServer(config.spend, spendProxies, deps, {
+    signal: egressStop.signal,
+    onOpen: (port) => {
+      spendListener.port = port;
+    },
+  });
 
   // two listeners, so the public route reaches the webhook alone: the link listener on the tailnet,
   // and the webhook listener that the cluster's tunnel dials
@@ -82,15 +89,7 @@ export function startPreviewService(config: PreviewConfig): PreviewService {
 
   return {
     linkPort: linkServer.port ?? null,
-    findSpendPort: () => {
-      if (Bun.peek.status(spendServer) !== 'fulfilled') {
-        return null;
-      }
-
-      const opened = Bun.peek(spendServer);
-
-      return opened instanceof Promise || opened === null ? null : (opened.port ?? null);
-    },
+    findSpendPort: () => spendListener.port,
     stop: async () => {
       clearInterval(sweep);
 
@@ -119,6 +118,11 @@ function writeLog(line: string): void {
   console.log(line);
 }
 
+interface SpendServerEvents {
+  readonly signal: AbortSignal;
+  readonly onOpen: (port: number | null) => void;
+}
+
 // The third listener, on the docker bridge, which imp-host's broker dials with each preview's model
 // calls. A guest outside the public policy reaches it as the broker does, so it opens only once
 // every imp has that policy. A streamed reply can sit quiet for longer than Bun's idle timeout.
@@ -126,9 +130,9 @@ async function startSpendServer(
   spend: PreviewConfig['spend'],
   proxies: SpendProxies | null,
   deps: PreviewDeps,
-  signal: AbortSignal,
+  events: SpendServerEvents,
 ): Promise<Bun.Server<undefined> | null> {
-  const isUpdated = await runEgressUpdate(deps, signal);
+  const isUpdated = await runEgressUpdate(deps, events.signal);
 
   if (!isUpdated || spend === null || proxies === null) {
     return null;
@@ -139,6 +143,8 @@ async function startSpendServer(
     idleTimeout: 0,
     fetch: makeSpendHandler({ store: deps.store, proxies, sendRequest: fetch, log: writeLog }),
   });
+
+  events.onOpen(server.port ?? null);
 
   writeLog(
     `previews: model routes on ${spend.listener.hostname}:${server.port}, $${spend.settings.limitDollars} each`,
