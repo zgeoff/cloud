@@ -21,7 +21,6 @@ let
     );
   atcDaemonExposure = getHostPort "atc-daemon";
   atcDaemonHomePCExposure = getHostPort "atc-daemon-home-pc";
-  previewLinkExposure = getHostPort "preview-link";
   previewWebhookExposure = getHostPort "preview-webhook";
   previewModelRouteExposure = getHostPort "preview-model-route";
   modelGatewayModelExposure = getHostPort "model-gateway-model";
@@ -113,6 +112,8 @@ in
     extraForwardRules = ''
       iifname { "cni0", "flannel.1" } accept
     '';
+    # nothing listens on this port: the next firewall change removes it with its admission
+    interfaces.${topology.podman.bridge}.allowedTCPPorts = [ previewModelRouteExposure.port ];
   };
 
   # atc's daemon port, k3s pods and home-pc only, in inet cloud_host
@@ -137,11 +138,18 @@ in
       sourceCIDR = "${topology.tailnet.nodes.homePC.address}/32";
       destinationAddress = atcDaemonAddress;
     }
-    # the preview service's webhook listener, on the same path for cloudflared's pod
+    # nothing listens on this port: the next firewall change removes this admission
     {
       inherit (previewWebhookExposure) port interface;
       sourceCIDR = k3sPodCIDR;
       destinationAddress = topology.tailnet.nodes.geoffcloud.address;
+    }
+    # nothing listens on this port: the next firewall change removes this admission and its port
+    {
+      inherit (previewModelRouteExposure) port;
+      interface = topology.podman.bridge;
+      sourceCIDR = topology.podman.subnet;
+      destinationAddress = topology.podman.bridgeAddress;
     }
   ];
 
@@ -435,7 +443,6 @@ in
       imp-host-dns-token = [ "imp-host-secrets" ];
       cloudflared-impz = [ "imp-host-secrets" ];
       atc-daemon = [ "atc-daemon-secrets" ];
-      preview = [ "host-secrets" ];
       drift-check = [ "host-secrets" ];
       # its secrets, and the two cluster volumes it copies
       restic-backups-host-state = [
@@ -453,7 +460,6 @@ in
     secretsDirectory = "/var/lib/tank-cloud/host-secrets/host-state-backup";
     databases = {
       atc = "/var/lib/atc-daemon/.local/state/atc/atc.db";
-      preview = "/var/lib/private/preview/previews.sqlite";
       pepys-auth = "/var/lib/rancher/k3s/storage/*_pepys_pepys-auth/mcp-auth.db";
       grafana = "/var/lib/rancher/k3s/storage/*_observability_kube-prometheus-stack-grafana/grafana.db";
     };
@@ -643,59 +649,6 @@ in
   services.git-mirror = {
     enable = true;
     socketGroup = "atc";
-  };
-
-  # The preview service (docs/architecture/compute/preview-lifecycle.md, docs/runbooks/preview.md). Its
-  # secrets sit on host-secrets, staged by the runbook; until they exist, the unit is skipped.
-  # A repository opts in with preview/compose.yaml and the preview GitHub App's installation,
-  # which only the owner's account can install, so every repository of the owner is listed.
-  services.preview = {
-    enable = true;
-    linkListen = "${topology.tailnet.nodes.geoffcloud.address}:${toString previewLinkExposure.port}";
-    webhookListen = "${topology.tailnet.nodes.geoffcloud.address}:${toString previewWebhookExposure.port}";
-    baseURL = "http://${topology.tailnet.nodes.geoffcloud.address}:${toString previewLinkExposure.port}";
-    repos = [ "zgeoff/*" ];
-    impdURL = impdLoopbackURL;
-    impDomain = topology.imp.domain;
-    impGitHubSecret = "gh";
-    # nixie's preview stack sends its model calls through the broker with this grant, whose
-    # upstream is the spend cap's model route listener (docs/runbooks/preview.md)
-    impModelSecret = "preview-model-counted";
-    # each preview's model calls pass a counting proxy of their own, which refuses them past the
-    # module's default limit
-    spendCap = {
-      enable = true;
-      package = pkgs.callPackage ../../packages/counting-proxy.nix { };
-      interface = topology.podman.bridge;
-      address = topology.podman.bridgeAddress;
-      inherit (previewModelRouteExposure) port;
-      allowedSubnet = topology.podman.subnet;
-      # nixie's preview/config.yaml model profile
-      model = "claude-haiku-5-5";
-      # Haiku 5.5's list prices on Anthropic's pricing page: the base prices for a prompt up to
-      # 100,000 tokens, cache reads and writes included, and the long-prompt prices for a longer one
-      prices = {
-        input = 0.1;
-        cache_write = 0.125;
-        cache_write_1h = 0.2;
-        cached_input = 0.01;
-        output = 0.5;
-        long_prompt = {
-          over_tokens = 100000;
-          input = 0.5;
-          cache_write = 0.625;
-          cache_write_1h = 1;
-          cached_input = 0.05;
-          output = 2.5;
-        };
-      };
-    };
-    # the imp-base release that images/agent/Dockerfile builds on; the imp release pin moves both
-    impRegistryImage = "ghcr.io/zgeoff/imp-base:9.0.0-rc.12@sha256:712de6f997b264ce8977ffd45c8fb5fc49bfbb3fbbb8c8979861372dd6998732";
-    webhookSecretFile = "/var/lib/tank-cloud/host-secrets/preview/webhook-secret";
-    githubAppClientIDFile = "/var/lib/tank-cloud/host-secrets/preview/github-app-client-id";
-    githubAppKeyFile = "/var/lib/tank-cloud/host-secrets/preview/github-app-key";
-    impTokenFile = "/var/lib/tank-cloud/host-secrets/preview/imp-token";
   };
 
   # nixie's model gateway (docs/runbooks/model-gateway.md): every model request of

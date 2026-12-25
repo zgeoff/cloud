@@ -65,7 +65,7 @@ test('it pins the input, the lock and both images', async () => {
     'nixos/flake.nix':
       '    imp = {\n      url = "github:zgeoff/impz/4211437b";\n      inputs.nixpkgs.follows = "nixpkgs";\n    };\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `  services.imp = {\n    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n  };\n  services.preview = {\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}";\n  };\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `  services.imp = {\n    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n  };\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}\nARG ATC_VERSION=4.2.0\n`,
   };
 
@@ -104,7 +104,7 @@ test('it pins the input, the lock and both images', async () => {
   expect(tree).toStrictEqual([
     '    imp = {\n      url = "github:zgeoff/impz/c5bea940";\n      inputs.nixpkgs.follows = "nixpkgs";\n    };\n',
     lock,
-    `  services.imp = {\n    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n  };\n  services.preview = {\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'4'.repeat(64)}";\n  };\n`,
+    `  services.imp = {\n    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n  };\n`,
     `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'4'.repeat(64)}\nARG ATC_VERSION=4.2.0\n`,
   ]);
 
@@ -119,7 +119,7 @@ test('it locks the flake in the pinned Nix image and hands the lock back to the 
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -172,7 +172,7 @@ test('it hands the github token to the lock by its environment, never in an argv
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -220,7 +220,7 @@ test('it adds the github token after the caller nix config', async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -264,7 +264,7 @@ test('it hands the lock no nix config without a github token', async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -306,7 +306,7 @@ test('it keeps a newer imp-base and pins the host', async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.2@sha256:${'5'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.2@sha256:${'5'.repeat(64)}\n`,
   };
 
@@ -343,7 +343,7 @@ test('it keeps a newer imp-base and pins the host', async () => {
   expect(tree).toStrictEqual([
     '      url = "github:zgeoff/impz/c5bea940";\n',
     lock,
-    `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.2@sha256:${'5'.repeat(64)}";\n`,
+    `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n`,
     `FROM ghcr.io/zgeoff/imp-base:1.0.2@sha256:${'5'.repeat(64)}\n`,
   ]);
 
@@ -358,7 +358,7 @@ test('it runs no lock when imp-host already holds the release', async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/c5bea940";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"c5bea940${'c'.repeat(32)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -394,7 +394,7 @@ test('it runs no lock when imp-host already holds the release', async () => {
   expect(tree).toStrictEqual([
     '      url = "github:zgeoff/impz/c5bea940";\n',
     `{"nodes":{"imp":{"locked":{"rev":"c5bea940${'c'.repeat(32)}"}}}}\n`,
-    `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'4'.repeat(64)}";\n`,
+    `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n`,
     `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'4'.repeat(64)}\n`,
   ]);
 
@@ -411,7 +411,7 @@ test('it refuses a lock that names another commit', async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -454,7 +454,7 @@ test('it fails with the lock error when the lock fails', async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -499,7 +499,7 @@ test("it writes the record's pin table entries with its pins", async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -545,7 +545,7 @@ test('it puts the pin table back when the lock fails', async () => {
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
     'scripts/release/release-pins.json': `{\n  "imp-base": {\n    "version": "1.0.0",\n    "digest": "sha256:${'2'.repeat(64)}"\n  }\n}\n`,
   };
@@ -590,7 +590,7 @@ test('it refuses the release pinned with another digest without writing', async 
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/c5bea940";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"c5bea940${'c'.repeat(32)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'1'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
   };
 
@@ -633,14 +633,11 @@ test('it refuses the release pinned with another digest without writing', async 
   expect(stub.calls).toStrictEqual([]);
 });
 
-test('it refuses imp-base pins that disagree without writing', async () => {
+test('it refuses stickybeak pin lines that disagree without writing', async () => {
   const ctx = await setupTest();
 
   const files = {
-    'nixos/flake.nix': '      url = "github:zgeoff/impz/4211437b";\n',
-    'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"${'4'.repeat(40)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:0.33.0@sha256:${'2'.repeat(64)}";\n`,
-    'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}\n`,
+    'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'1'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.0.9@sha256:${'2'.repeat(64)}\n`,
   };
 
   await Promise.all(
@@ -654,12 +651,13 @@ test('it refuses imp-base pins that disagree without writing', async () => {
   const stub = buildStubRunner(buildStubReleaseDocker({}).answer);
 
   const applied = await applyReleasePins({
-    record: getReleaseRecord('imp'),
-    version: '1.0.1',
+    record: getReleaseRecord('stickybeak'),
+    version: '0.2.0',
     values: {
-      commit: `c5bea940${'c'.repeat(32)}`,
-      digests: { 'imp-host': `sha256:${'3'.repeat(64)}`, 'imp-base': `sha256:${'4'.repeat(64)}` },
-      assetSums: ctx.pluginAssetSums,
+      digests: {
+        stickybeak: `sha256:${'3'.repeat(64)}`,
+        'stickybeak-machine': `sha256:${'4'.repeat(64)}`,
+      },
     },
     root: ctx.root,
     run: stub.run,
@@ -673,7 +671,7 @@ test('it refuses imp-base pins that disagree without writing', async () => {
   );
 
   expect(applied).toStrictEqual(
-    new Error('imp-base pins 1.0.0 in one line and 0.33.0 in another: pin both at one release'),
+    new Error('stickybeak pins 0.1.0 in one line and 0.0.9 in another: pin both at one release'),
   );
 
   expect(tree).toStrictEqual(Object.values(files));
@@ -1429,7 +1427,7 @@ test('it moves the imp plugin pin with the Pulumi package and locks the package'
   const files = {
     'nixos/flake.nix': '      url = "github:zgeoff/impz/c5bea940";\n',
     'nixos/flake.lock': `{"nodes":{"imp":{"locked":{"rev":"c5bea940${'c'.repeat(32)}"}}}}\n`,
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'4'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n`,
     'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'4'.repeat(64)}\n`,
     'infra/package.json':
       '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.0",\n    "zod": "4.6.7"\n  }\n}\n',

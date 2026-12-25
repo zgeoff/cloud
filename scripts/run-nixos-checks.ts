@@ -330,7 +330,6 @@ const kvmChecks: ReadonlySet<string> = new Set([
   'public-front-vm',
   'atc-daemon-vm',
   'bridge-relays-vm',
-  'preview-image-vm',
   'agent-image-build-switch-vm',
   'disk-read-ahead-vm',
   'git-mirror-vm',

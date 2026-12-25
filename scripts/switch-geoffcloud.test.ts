@@ -1361,7 +1361,7 @@ test('it fails the switch naming the missing artifact, with no rollback when imp
       images: [
         {
           stdout:
-            '{"version":"8.21.0","artifacts":{"bad":[{"id":"img-01a2","kind":"image","name":"pv-base","parts":[{"part":"disk","problem":"missing"}]}],"badCount":1}}\n',
+            '{"version":"8.21.0","artifacts":{"bad":[{"id":"img-01a2","kind":"image","name":"base","parts":[{"part":"disk","problem":"missing"}]}],"badCount":1}}\n',
         },
       ],
       pool: [{ stdout: '0\n' }],
@@ -1389,9 +1389,9 @@ test('it fails the switch naming the missing artifact, with no rollback when imp
       '',
     ].join('\n'),
     stderr: [
-      "impd's image pv-base has its disk missing",
+      "impd's image base has its disk missing",
       "re-add each image from its reference with `impz images add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)",
-      "impd's image pv-base has its disk missing",
+      "impd's image base has its disk missing",
       "re-add each image from its reference with `impz images add <ref> --name <name>` (docs/runbooks/restore-geoff-cloud.md, Roll impd's database back)",
       `the checks after the switch to ${commit.slice(0, 7)} failed; no rollback, the checks failed before the switch too`,
       '',

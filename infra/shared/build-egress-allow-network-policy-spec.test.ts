@@ -67,13 +67,3 @@ test("it lets stickybeak's pod reach impd's tailnet address on 443 only", () => 
     ],
   });
 });
-
-test("it lets cloudflared's pod reach the preview webhook on the host's tailnet address only", () => {
-  expect(buildEgressAllowNetworkPolicySpec(egressAllows.cloudflared)).toStrictEqual({
-    podSelector: { matchLabels: { app: 'cloudflared' } },
-    policyTypes: ['Egress'],
-    egress: [
-      { to: [{ ipBlock: { cidr: '100.69.47.33/32' } }], ports: [{ protocol: 'TCP', port: 8418 }] },
-    ],
-  });
-});

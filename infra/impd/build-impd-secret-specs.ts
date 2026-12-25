@@ -53,10 +53,6 @@ export function buildImpdSecretSpecs(
         upstream: relayURL('onepassword-connect-relay'),
       }),
     ],
-    [
-      'preview-model-counted',
-      buildBearerBinding('api.anthropic.com', { upstream: relayURL('preview-model-route') }),
-    ],
 
     // no upstream, so the broker sends a stickybeak preview's model calls straight to the provider
     ['nixie-preview-model', buildBearerBinding('api.anthropic.com', {})],

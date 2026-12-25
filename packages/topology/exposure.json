@@ -98,14 +98,6 @@
       "reason": "imp-host's containers call the boxxy server's /rpc through the host's relay, which inet cloud_host admits from podman0's subnet only. impd's broker adds the imp's identity token, and the server names only the imps its config lists"
     },
     {
-      "name": "preview-link",
-      "kind": "host-port",
-      "protocol": "tcp",
-      "port": 8417,
-      "scope": "tailnet",
-      "reason": "The preview service's links, which it serves on the host's tailnet address only: each redirects to a pull request's imp, itself on the tailnet only"
-    },
-    {
       "name": "preview-webhook",
       "kind": "host-port",
       "protocol": "tcp",
@@ -113,7 +105,7 @@
       "scope": "host",
       "interface": "cni0",
       "admission": true,
-      "reason": "cloudflared's pod dials the preview service's webhook listener on the host's tailnet address, and inet cloud_host admits only pod addresses on cni0; the service refuses every unsigned call"
+      "reason": "Nothing listens on this port. inet cloud_host still admits pod addresses on cni0 to it on the host's tailnet address, until the next firewall change removes the admission"
     },
     {
       "name": "preview-model-route",
@@ -123,7 +115,7 @@
       "scope": "host",
       "interface": "podman0",
       "admission": true,
-      "reason": "imp-host's broker sends each preview's model calls to the preview service's model route listener, which inet cloud_host admits from podman0's subnet only, so each call passes its preview's counting proxy"
+      "reason": "Nothing listens on this port. inet cloud_host still admits podman0's subnet to it on the host's bridge address, until the next firewall change removes the admission"
     },
     {
       "name": "model-gateway-model",
@@ -202,14 +194,6 @@
       "scope": "public",
       "reason": "The atc gateway's MCP and OAuth endpoints for remote MCP clients",
       "auth": "The gateway's own OAuth 2.1 server authenticates every MCP call, and an owner-only Cloudflare Access login fronts its sign-in pages"
-    },
-    {
-      "name": "preview-webhook-route",
-      "kind": "tunnel-hostname",
-      "hostname": "preview-webhook.geoff.cloud",
-      "scope": "public",
-      "reason": "GitHub's pull_request webhooks for the preview service, POST /webhook only",
-      "auth": "GitHub's webhook signature: the preview service refuses every delivery without a valid one"
     },
     {
       "name": "stickybeak-webhook",

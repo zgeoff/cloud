@@ -9,7 +9,6 @@ test("it declares each secret with impd's name, its value, the binding impd hold
     'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
     'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
     'op-connect': output('connect-token-for-tests'),
-    'preview-model-counted': output('sk-ant-model-credential-for-tests'),
     'nixie-preview-model': output('sk-ant-model-credential-for-tests'),
     'github-imp-agents': output('ghp_agents0token0for0tests'),
     'linear-imp-agents': output('lin_api_agents_token_for_tests'),
@@ -73,25 +72,6 @@ test("it declares each secret with impd's name, its value, the binding impd hold
               header: 'authorization',
               scheme: 'bearer',
               upstream: 'http://10.88.0.1:18081',
-            },
-          ],
-        },
-      },
-      origin: 'adopted',
-    },
-    {
-      name: 'preview-model-counted',
-      args: {
-        name: 'preview-model-counted',
-        value: values['preview-model-counted'],
-        binding: {
-          kind: 'static',
-          rules: [
-            {
-              host: 'api.anthropic.com',
-              header: 'authorization',
-              scheme: 'bearer',
-              upstream: 'http://10.88.0.1:18082',
             },
           ],
         },

@@ -26,10 +26,6 @@ scripts:
   # job see and the scripts of one step do not
   - test:ci
   - test:health-check
-  # the Docker CLI's first run reads the Compose plugin's binary from the runner's cold disk, which
-  # has outlasted the preview suite's bound on its compose call; this run reads it first
-  - ci:load-docker-compose
-  - test:preview
   - test:files
   - test:git-mirror
   # the boxxy server install, which installs on its own from its own lockfile
@@ -43,8 +39,8 @@ timeout-minutes: 15
 # path gates that this file replaces.
 slow-tests:
   # The flake's checks, several of which boot a VM. The inputs are the flake, which holds the impd
-  # database tools the restore rehearsals run; the shared constants it reads; the preview and git
-  # mirror services' sources, which the host's packages copy, and bun.lock, from which that package
+  # database tools the restore rehearsals run; the shared constants it reads; the git mirror
+  # service's sources, which the host's package copies, and bun.lock, from which that package
   # fetches the service's dependencies; the drift check's Onidel provider, project and stack files
   # and scripts, which the host's drift check copies; infra's package.json, whose @impz/pulumi pin
   # the drift check's plugin must match; the shell test helpers that
@@ -57,7 +53,6 @@ slow-tests:
     run-when-changed:
       - nixos/**
       - packages/topology/**
-      - packages/preview/**
       - packages/git-mirror/**
       - bun.lock
       - package.json

@@ -2,7 +2,7 @@
 # loses tank (docs/runbooks/restore-geoff-cloud.md). The VM imports the host's modules as they are, and mounts
 # every entry of the host's fileSystems but the system disks', so a mount or a unit that needs the
 # pool at boot fails the check. The runbook's starting state is the contract: the host boots and
-# answers SSH, with k3s, imp-host, the atc daemon and the preview service stopped, and nothing
+# answers SSH, with k3s, imp-host and the atc daemon stopped, and nothing
 # written into the empty mount points on the root disk.
 #
 # The VM differs from the host in four ways that are not about the pool. It has no drive that reports
@@ -36,7 +36,6 @@ let
     "k3s"
     "imp-host"
     "atc-daemon"
-    "preview"
   ];
   # maps PAGES 2 MiB pages as Firecracker maps hugetlb guest memory (MAP_PRIVATE, MAP_ANONYMOUS,
   # MAP_NORESERVE, MAP_HUGETLB and MAP_HUGE_2MB), writes one byte to each, and prints the kernel's
@@ -106,7 +105,7 @@ pkgs.testers.runNixOSTest {
         assert "cannot import 'tank': no such pool available" in import_log, import_log
 
 
-    with subtest("it never starts k3s, imp-host, the atc daemon or the preview service"):
+    with subtest("it never starts k3s, imp-host or the atc daemon"):
         states = machine.succeed(f"systemctl show -p ActiveState --value {' '.join(services)}").split()
         left_inactive = machine.succeed(f"systemctl show -p InactiveExitTimestampMonotonic --value {' '.join(services)}").split()
 

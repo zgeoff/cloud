@@ -15,7 +15,7 @@ minimumReleaseAge = 604800
 # first-party packages skip the gate; their own dependencies stay behind it.
 # Renovate bumps @zgeoff packages as soon as they publish, so each one cloud
 # uses needs an entry here, or bun install refuses the bump.
-# @impz/client releases with impd's API, so the preview service's typed client
+# @impz/client releases with impd's API, so the scripts' typed client
 # would otherwise trail the impd it talks to by a week.
 # @impz/pulumi, the provider of impd's secrets and tokens, releases with impd and pins its API; the
 # release check bumps it with the imp pins.
@@ -71,9 +71,8 @@ minimumReleaseAgeExcludes = [
 # The root run covers infra and scripts: it registers jest-extended matchers, seeds faker once
 # for the run, restores env overrides, runs the shared test network, and starts a shared impd per
 # file. The health-check worker is its own package with
-# its own preload, so `bun run test:health-check` runs it from its directory, and the preview
-# service and the files service likewise run their own, with `bun run test:preview` and
-# `bun run test:files`. The boxxy server install runs its own with `bun run check:boxxy-install`. The TypeScript journeys in scripts/e2e/ are a lane, not part of the unit run, so
+# its own preload, so `bun run test:health-check` runs it from its directory, and the files service
+# likewise runs its own, with `bun run test:files`. The boxxy server install runs its own with `bun run check:boxxy-install`. The TypeScript journeys in scripts/e2e/ are a lane, not part of the unit run, so
 # `bun run test:e2e` runs them from their directory with their own preload. The Docker tests in
 # scripts/e2e/ carry their lane's suffix and run with this preload.
 preload = [
@@ -87,7 +86,6 @@ preload = [
 # these folders again
 pathIgnorePatterns = [
   "workers/**",
-  "packages/preview/**",
   "packages/files/**",
   "packages/git-mirror/**",
   # the journey named alone: a lane run of one file reads this list, so a folder here would hide

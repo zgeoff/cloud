@@ -60,15 +60,6 @@ test("it declares each token with impd's scope, imps and image ref prefix, and a
       ],
       imageRefPrefix: 'ghcr.io/zgeoff/nixie-',
     },
-    {
-      name: 'preview',
-      scope: 'manage',
-      imps: ['pv-*'],
-      grantable: [
-        'gh',
-        { name: 'preview-model-counted', generation: 'generation-of-preview-model-counted' },
-      ],
-    },
     { name: 'agent-image-build', scope: 'manage' },
   ]);
 });

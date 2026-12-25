@@ -37,20 +37,15 @@ nixos
 :(exclude)nixos/modules/model-gateway.nix
 :(exclude)nixos/modules/nvme-health.nix
 :(exclude)nixos/modules/nvme-health.sh
-:(exclude)nixos/modules/preview-image-token-facts.sh
-:(exclude)nixos/modules/preview-image.sh
-:(exclude)nixos/modules/preview.nix
 :(exclude)nixos/modules/public-front.nix
 :(exclude)nixos/modules/switch-alert.nix
 :(exclude)nixos/modules/switch-alert.sh
 :(exclude)nixos/modules/switch-alert.test.ts
 :(exclude)nixos/modules/tank-cloud.nix
-:(exclude)nixos/packages/counting-proxy.nix
 :(exclude)nixos/packages/git-mirror.nix
 :(exclude)nixos/packages/impz-pulumi-plugin.nix
 :(exclude)nixos/packages/model-gateway.nix
 :(exclude)nixos/packages/onidel-provider.nix
-:(exclude)nixos/packages/preview.nix
 :(exclude)nixos/packages/pulumi.nix
 # the home server takes geoffcloud's imp-host image pin (nixos/flake.nix)
 nixos/hosts/geoffcloud/configuration.nix =~ ghcr\.io/zgeoff/imp-host:

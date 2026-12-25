@@ -93,7 +93,7 @@ test.each([
   ['the any-character dot of a pattern', '/Xwell-known/oauth-authorization-server'],
   ['the liveness probe', '/healthz'],
   ['the readiness probe', '/readyz'],
-  ['the preview webhook path', '/webhook'],
+  ['a webhook path', '/webhook'],
   ['a path atc does not serve', '/api/auth/sign-in'],
 ])(
   'it answers %s on the gateway hostname with the 404 catch-all',
@@ -116,7 +116,7 @@ test.each([
 );
 
 test.each(['/login', '/enroll', '/consent', '/oauth2/authorize'])(
-  'it answers the browser path %s on the preview webhook hostname with the 404 catch-all',
+  'it answers the browser path %s on a webhook hostname with the 404 catch-all',
   (path: string) => {
     const rules = buildTunnelIngresses(
       buildSignInRoutes(buildMockTunnelRoute({ hostname: 'atc.geoff.cloud' }), atcGatewayPaths, {
@@ -128,7 +128,7 @@ test.each(['/login', '/enroll', '/consent', '/oauth2/authorize'])(
     expect(
       rules.findIndex(
         (rule) =>
-          (rule.hostname === undefined || rule.hostname === 'preview-webhook.geoff.cloud') &&
+          (rule.hostname === undefined || rule.hostname === 'stickybeak-webhook.geoff.cloud') &&
           (rule.path === undefined || new RegExp(rule.path, 'u').test(path)),
       ),
     ).toBe(2);

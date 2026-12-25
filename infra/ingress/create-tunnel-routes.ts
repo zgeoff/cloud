@@ -48,9 +48,6 @@ interface TunnelRoutesOutputs {
 
   // the payload URL that stickybeak's GitHub App posts to
   readonly stickybeakWebhookURL?: Output<string>;
-
-  // the payload URL each opted-in repository's webhook posts to
-  readonly previewWebhookURL: Output<string>;
 }
 
 export function createTunnelRoutes(inputs: TunnelRoutesInputs): TunnelRoutesOutputs {
@@ -92,8 +89,6 @@ export function createTunnelRoutes(inputs: TunnelRoutesInputs): TunnelRoutesOutp
     { dependsOn: atc === undefined ? [] : [atc.record] },
   );
 
-  const previewWebhook = createRecord('preview-webhook', inputs.zoneID, specs.previewWebhookRecord);
-
   const files =
     specs.filesRecord === undefined
       ? undefined
@@ -134,7 +129,6 @@ export function createTunnelRoutes(inputs: TunnelRoutesInputs): TunnelRoutesOutp
     ...(stickybeakWebhook === undefined
       ? {}
       : { stickybeakWebhookURL: toURL(stickybeakWebhook).apply((url) => `${url}/webhook`) }),
-    previewWebhookURL: toURL(previewWebhook).apply((url) => `${url}/webhook`),
   };
 }
 

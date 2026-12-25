@@ -227,7 +227,7 @@ test.each([
         'glm',
         'linear-imp-agents',
         'op-connect',
-        'preview-model',
+        'extra-model',
       ],
     }),
   ],

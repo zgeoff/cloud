@@ -127,13 +127,13 @@ test('it resolves whenRegistered for a registration that started before the wait
 
   await stub.mocks.newResource({
     type: 'cloudflare:index/dnsRecord:DnsRecord',
-    name: 'preview-webhook',
+    name: 'stickybeak-webhook',
     inputs: {},
     custom: true,
   });
 
   await expect(
-    stub.whenRegistered('cloudflare:index/dnsRecord:DnsRecord::preview-webhook'),
+    stub.whenRegistered('cloudflare:index/dnsRecord:DnsRecord::stickybeak-webhook'),
   ).resolves.toBeUndefined();
 });
 

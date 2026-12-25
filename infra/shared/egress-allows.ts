@@ -71,17 +71,6 @@ export const egressAllows = {
     podLabels: podLabels.nixieSandboxImages,
     destinations: [impd],
   },
-  cloudflared: {
-    name: 'cloudflared-egress',
-    namespace: 'ingress',
-    podLabels: podLabels.cloudflared,
-    destinations: [
-      {
-        address: topology.tailnet.nodes.geoffcloud.address,
-        port: getExposurePort(exposure, 'preview-webhook'),
-      },
-    ],
-  },
 
   // impd serves its API and every preview's own name on the one address and port, so this covers
   // stickybeak's health checks of a preview too

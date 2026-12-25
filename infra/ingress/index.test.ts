@@ -46,11 +46,6 @@ test("it puts the files service's route on the shared tunnel and points a proxie
     tunnelId: 'edge-id',
     config: {
       ingresses: [
-        {
-          hostname: 'preview-webhook.geoff.cloud',
-          path: '^/webhook$',
-          service: 'http://100.69.47.33:8418',
-        },
         { hostname: 'files.geoff.cloud', service: 'http://files.files.svc.cluster.local:8080' },
         { service: 'http_status:404' },
       ],
@@ -103,14 +98,7 @@ test('it adds no files rule, record or URL without the files route', async () =>
     accountId: 'account',
     tunnelId: 'edge-id',
     config: {
-      ingresses: [
-        {
-          hostname: 'preview-webhook.geoff.cloud',
-          path: '^/webhook$',
-          service: 'http://100.69.47.33:8418',
-        },
-        { service: 'http_status:404' },
-      ],
+      ingresses: [{ service: 'http_status:404' }],
     },
   });
 
@@ -161,11 +149,6 @@ test("it puts pepys's public paths on the shared tunnel and points a proxied CNA
     tunnelId: 'edge-id',
     config: {
       ingresses: [
-        {
-          hostname: 'preview-webhook.geoff.cloud',
-          path: '^/webhook$',
-          service: 'http://100.69.47.33:8418',
-        },
         {
           hostname: 'pepys-webhook.geoff.cloud',
           path: '^(?:/webhook/github)$',
@@ -238,11 +221,6 @@ test("it puts the pepys API's paths on the shared tunnel, fronts its browser pat
     tunnelId: 'edge-id',
     config: {
       ingresses: [
-        {
-          hostname: 'preview-webhook.geoff.cloud',
-          path: '^/webhook$',
-          service: 'http://100.69.47.33:8418',
-        },
         {
           hostname: 'pepys.geoff.cloud',
           path: '^(?:/oauth2/authorize|/login|/enroll|/consent|/error)$',
@@ -365,11 +343,6 @@ test("it puts the boxxy door's paths on the shared tunnel, fronts its browser pa
     tunnelId: 'edge-id',
     config: {
       ingresses: [
-        {
-          hostname: 'preview-webhook.geoff.cloud',
-          path: '^/webhook$',
-          service: 'http://100.69.47.33:8418',
-        },
         {
           hostname: 'boxxy.geoff.cloud',
           path: '^(?:/oauth2/authorize|/login|/enroll|/consent|/error)$',
@@ -571,11 +544,6 @@ test("it puts stickybeak's webhook path on the shared tunnel, points a proxied C
       tunnelId: 'edge-id',
       config: {
         ingresses: [
-          {
-            hostname: 'preview-webhook.geoff.cloud',
-            path: '^/webhook$',
-            service: 'http://100.69.47.33:8418',
-          },
           {
             hostname: 'stickybeak-webhook.geoff.cloud',
             path: '^/webhook$',

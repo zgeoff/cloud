@@ -3,7 +3,6 @@ import { buildATCTunnelIngresses } from './build-atc-tunnel-ingresses.ts';
 import { buildBoxxyDoorRoutes } from './build-boxxy-door-routes.ts';
 import { buildImpdMCPIngresses } from './build-impd-mcp-ingresses.ts';
 import { buildPepysAPIRoutes } from './build-pepys-api-routes.ts';
-import { buildPreviewWebhookRoute } from './build-preview-webhook-route.ts';
 import { buildStickybeakWebhookRoute } from './build-stickybeak-webhook-route.ts';
 import { buildTunnelIngresses } from './build-tunnel-ingresses.ts';
 import type { OriginAccess, TunnelIngress, TunnelRoute } from './build-tunnel-ingresses.ts';
@@ -39,7 +38,6 @@ interface SidecarTunnelSpec {
 
 export interface TunnelRouteSpecs {
   readonly sharedIngresses: TunnelIngress[];
-  readonly previewWebhookRecord: TunnelRecordSpec;
   readonly filesRecord?: TunnelRecordSpec;
   readonly pepysRecord?: TunnelRecordSpec;
   readonly pepysAPIRecord?: TunnelRecordSpec;
@@ -72,7 +70,6 @@ export function buildTunnelRouteSpecs(
   const pepysAPI = routes.pepysAPI;
   const boxxyDoor = routes.boxxyDoor;
   const impdMCP = routes.impdMCP;
-  const previewWebhookRoute = buildPreviewWebhookRoute();
 
   const stickybeakWebhook =
     routes.stickybeakWebhookServiceURL === undefined
@@ -81,14 +78,12 @@ export function buildTunnelRouteSpecs(
 
   return {
     sharedIngresses: buildTunnelIngresses([
-      previewWebhookRoute,
       ...(files === undefined ? [] : [files]),
       ...(pepys === undefined ? [] : [pepys]),
       ...(pepysAPI === undefined ? [] : buildPepysAPIRoutes(pepysAPI.route, pepysAPI.access)),
       ...(boxxyDoor === undefined ? [] : buildBoxxyDoorRoutes(boxxyDoor.route, boxxyDoor.access)),
       ...(stickybeakWebhook === undefined ? [] : [stickybeakWebhook]),
     ]),
-    previewWebhookRecord: { hostname: previewWebhookRoute.hostname, tunnelID: sharedTunnelID },
     ...(files === undefined
       ? {}
       : { filesRecord: { hostname: files.hostname, tunnelID: sharedTunnelID } }),

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { output } from '@pulumi/pulumi';
 import { buildTunnelRouteSpecs } from './build-tunnel-route-specs.ts';
 
-test("it points the gateway's CNAME at the atc tunnel and leaves the shared tunnel the preview webhook alone", () => {
+test("it points the gateway's CNAME at the atc tunnel and leaves only the catch-all on the shared tunnel", () => {
   const sharedTunnelID = output('11111111-1111-4111-8111-111111111111');
   const atcTunnelID = output('22222222-2222-4222-8222-222222222222');
   const teamName = output('example-team');
@@ -20,15 +20,7 @@ test("it points the gateway's CNAME at the atc tunnel and leaves the shared tunn
       pepysAPI: undefined,
     }),
   ).toStrictEqual({
-    sharedIngresses: [
-      {
-        hostname: 'preview-webhook.geoff.cloud',
-        path: '^/webhook$',
-        service: 'http://100.69.47.33:8418',
-      },
-      { service: 'http_status:404' },
-    ],
-    previewWebhookRecord: { hostname: 'preview-webhook.geoff.cloud', tunnelID: sharedTunnelID },
+    sharedIngresses: [{ service: 'http_status:404' }],
     atc: {
       ingresses: [
         {
@@ -54,7 +46,7 @@ test("it points the gateway's CNAME at the atc tunnel and leaves the shared tunn
   });
 });
 
-test('it routes only the preview webhook, on the shared tunnel, without the gateway', () => {
+test('it leaves only the 404 catch-all on the shared tunnel while no service has a route', () => {
   const sharedTunnelID = output('11111111-1111-4111-8111-111111111111');
 
   expect(
@@ -65,15 +57,7 @@ test('it routes only the preview webhook, on the shared tunnel, without the gate
       pepysAPI: undefined,
     }),
   ).toStrictEqual({
-    sharedIngresses: [
-      {
-        hostname: 'preview-webhook.geoff.cloud',
-        path: '^/webhook$',
-        service: 'http://100.69.47.33:8418',
-      },
-      { service: 'http_status:404' },
-    ],
-    previewWebhookRecord: { hostname: 'preview-webhook.geoff.cloud', tunnelID: sharedTunnelID },
+    sharedIngresses: [{ service: 'http_status:404' }],
   });
 });
 
@@ -89,16 +73,7 @@ test('it routes every path of the files host to the files service on the shared 
       pepysAPI: undefined,
     }),
   ).toStrictEqual({
-    sharedIngresses: [
-      {
-        hostname: 'preview-webhook.geoff.cloud',
-        path: '^/webhook$',
-        service: 'http://100.69.47.33:8418',
-      },
-      { hostname: 'files.geoff.cloud', service },
-      { service: 'http_status:404' },
-    ],
-    previewWebhookRecord: { hostname: 'preview-webhook.geoff.cloud', tunnelID: sharedTunnelID },
+    sharedIngresses: [{ hostname: 'files.geoff.cloud', service }, { service: 'http_status:404' }],
     filesRecord: { hostname: 'files.geoff.cloud', tunnelID: sharedTunnelID },
   });
 });
@@ -137,18 +112,12 @@ test("it routes only pepys's public paths of its host to ingest on the shared tu
   ).toStrictEqual({
     sharedIngresses: [
       {
-        hostname: 'preview-webhook.geoff.cloud',
-        path: '^/webhook$',
-        service: 'http://100.69.47.33:8418',
-      },
-      {
         hostname: 'pepys-webhook.geoff.cloud',
         path: '^(?:/webhook/github)$',
         service: 'http://pepys-ingest.pepys.svc.cluster.local:8080',
       },
       { service: 'http_status:404' },
     ],
-    previewWebhookRecord: { hostname: 'preview-webhook.geoff.cloud', tunnelID: sharedTunnelID },
     pepysRecord: { hostname: 'pepys-webhook.geoff.cloud', tunnelID: sharedTunnelID },
   });
 });
@@ -174,11 +143,6 @@ test("it routes the pepys API's paths to the API on the shared tunnel, browser p
   ).toStrictEqual({
     sharedIngresses: [
       {
-        hostname: 'preview-webhook.geoff.cloud',
-        path: '^/webhook$',
-        service: 'http://100.69.47.33:8418',
-      },
-      {
         hostname: 'pepys.geoff.cloud',
         path: '^(?:/oauth2/authorize|/login|/enroll|/consent|/error)$',
         service: 'http://pepys-host.pepys.svc.cluster.local:8081',
@@ -191,7 +155,6 @@ test("it routes the pepys API's paths to the API on the shared tunnel, browser p
       },
       { service: 'http_status:404' },
     ],
-    previewWebhookRecord: { hostname: 'preview-webhook.geoff.cloud', tunnelID: sharedTunnelID },
     pepysAPIRecord: { hostname: 'pepys.geoff.cloud', tunnelID: sharedTunnelID },
   });
 });
@@ -214,11 +177,6 @@ test("it routes the boxxy door's paths to the door on the shared tunnel, browser
   ).toStrictEqual({
     sharedIngresses: [
       {
-        hostname: 'preview-webhook.geoff.cloud',
-        path: '^/webhook$',
-        service: 'http://100.69.47.33:8418',
-      },
-      {
         hostname: 'boxxy.geoff.cloud',
         path: '^(?:/oauth2/authorize|/login|/enroll|/consent|/error)$',
         service: 'http://boxxy-door.boxxy.svc.cluster.local:8092',
@@ -231,12 +189,11 @@ test("it routes the boxxy door's paths to the door on the shared tunnel, browser
       },
       { service: 'http_status:404' },
     ],
-    previewWebhookRecord: { hostname: 'preview-webhook.geoff.cloud', tunnelID: sharedTunnelID },
     boxxyDoorRecord: { hostname: 'boxxy.geoff.cloud', tunnelID: sharedTunnelID },
   });
 });
 
-test("it points impd's CNAME at its own tunnel and leaves the shared tunnel the preview webhook alone", () => {
+test("it points impd's CNAME at its own tunnel and leaves only the catch-all on the shared tunnel", () => {
   const sharedTunnelID = output('11111111-1111-4111-8111-111111111111');
   const impdTunnelID = output('33333333-3333-4333-8333-333333333333');
 
@@ -245,15 +202,7 @@ test("it points impd's CNAME at its own tunnel and leaves the shared tunnel the 
       impdMCP: { hostname: 'impz.geoff.cloud', tunnelID: impdTunnelID },
     }),
   ).toStrictEqual({
-    sharedIngresses: [
-      {
-        hostname: 'preview-webhook.geoff.cloud',
-        path: '^/webhook$',
-        service: 'http://100.69.47.33:8418',
-      },
-      { service: 'http_status:404' },
-    ],
-    previewWebhookRecord: { hostname: 'preview-webhook.geoff.cloud', tunnelID: sharedTunnelID },
+    sharedIngresses: [{ service: 'http_status:404' }],
     impdMCP: {
       ingresses: [
         {
@@ -276,15 +225,9 @@ test("it routes only stickybeak's webhook path to its listener on the shared tun
     buildTunnelRouteSpecs(sharedTunnelID, { stickybeakWebhookServiceURL: service }),
   ).toStrictEqual({
     sharedIngresses: [
-      {
-        hostname: 'preview-webhook.geoff.cloud',
-        path: '^/webhook$',
-        service: 'http://100.69.47.33:8418',
-      },
       { hostname: 'stickybeak-webhook.geoff.cloud', path: '^/webhook$', service },
       { service: 'http_status:404' },
     ],
-    previewWebhookRecord: { hostname: 'preview-webhook.geoff.cloud', tunnelID: sharedTunnelID },
     stickybeakWebhookRecord: {
       hostname: 'stickybeak-webhook.geoff.cloud',
       tunnelID: sharedTunnelID,

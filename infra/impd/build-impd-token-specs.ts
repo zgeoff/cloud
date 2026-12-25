@@ -72,12 +72,6 @@ export function buildImpdTokenSpecs(getRef: (name: ImpdSecretName) => SecretRef)
       grantable: [...nixieModelSecretNames],
       imageRefPrefix: 'ghcr.io/zgeoff/nixie-',
     },
-    {
-      name: 'preview',
-      scope: 'manage',
-      imps: ['pv-*'],
-      grantable: ['gh', getRef('preview-model-counted')],
-    },
     { name: 'agent-image-build', scope: 'manage' },
   ];
 }

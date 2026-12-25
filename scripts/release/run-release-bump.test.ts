@@ -109,7 +109,7 @@ test('it opens an imp patch bump that merges on its own', async () => {
     'nixos/flake.nix': '    imp = {\n      url = "github:zgeoff/impz/4211437b";\n    };\n',
     'nixos/flake.lock':
       '{"nodes":{"imp":{"locked":{"rev":"4211437b337cc691e4e7a24785ec7cc21db6dfc3"}}}}\n',
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'7'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'6'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'7'.repeat(64)}";\n`,
     'infra/package.json': '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.0"\n  }\n}\n',
     'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.0";\n  sha256 = "${'a'.repeat(64)}";\n`,
     'bun.lock':
@@ -251,7 +251,7 @@ test('it locks the imp commit with the github token by name, never in an argv', 
     'nixos/flake.nix': '    imp = {\n      url = "github:zgeoff/impz/4211437b";\n    };\n',
     'nixos/flake.lock':
       '{"nodes":{"imp":{"locked":{"rev":"4211437b337cc691e4e7a24785ec7cc21db6dfc3"}}}}\n',
-    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'7'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'6'.repeat(64)}";\n`,
+    'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'7'.repeat(64)}";\n`,
     'infra/package.json': '{\n  "dependencies": {\n    "@impz/pulumi": "1.0.1"\n  }\n}\n',
     'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.1";\n  sha256 = "${'5'.repeat(64)}";\n`,
   });

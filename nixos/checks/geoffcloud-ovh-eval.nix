@@ -221,11 +221,6 @@ let
         "--tls-san=${topology.tailnet.nodes.geoffcloud.address}"
       ];
     };
-    # the links stay open to the owner when the host's name changes
-    testLinksPreviewsAtTheHostsTailnetAddress = {
-      expr = config.services.preview.baseURL;
-      expected = "http://${topology.tailnet.nodes.geoffcloud.address}:8417";
-    };
     testKeepsTheMemoryLimits = {
       expr = {
         hugePages = config.boot.kernel.sysctl."vm.nr_hugepages";
