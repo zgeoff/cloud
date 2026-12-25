@@ -93,7 +93,7 @@ in
     };
     # the pool of huge pages below, plus 4096 MiB on ordinary pages for an elastic imp that finds the
     # pool full
-    ramBudgetMiB = 28672;
+    ramBudgetMiB = 40960;
     hostFirewall = "none";
     tailscaleAuthKeyFile = "/var/lib/imp-host/secrets/tailscale-authkey";
     settings = {
@@ -177,8 +177,8 @@ in
     owner = "zgeoff";
   };
 
-  # 24 GiB of 2 MiB pages for imps: 12 imps of 2 GiB
-  boot.kernel.sysctl."vm.nr_hugepages" = 12288;
+  # 36 GiB of 2 MiB pages for imps: 12 agent imps at their 3 GiB maximum
+  boot.kernel.sysctl."vm.nr_hugepages" = 18432;
 
   # The ZFS cache limit on the kernel command line. imp's module sets it in modprobe.d, which the
   # initrd does not read, and the initrd loads zfs for rpool.

@@ -88,8 +88,8 @@ let
         arcAtBoot = builtins.filter (lib.hasPrefix "zfs.zfs_arc_max=") config.boot.kernelParams;
       };
       expected = {
-        hugePages = 12288;
-        ramBudgetMiB = 28672;
+        hugePages = 18432;
+        ramBudgetMiB = 40960;
         arcMaxMiB = 8192;
         arcAtBoot = [ "zfs.zfs_arc_max=8589934592" ];
       };
