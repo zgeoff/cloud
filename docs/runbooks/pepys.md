@@ -73,7 +73,8 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
    `atc-cloud`, or `atc-home` on the home server, in `impz tokens list --human` for
    `pepys-telemetry` under `GRANTABLE`. If the socket is missing,
    [switch the host](./host-switches.md#prepare-and-switch) to the reviewed configuration that
-   defines the socket.
+   defines the socket. For a session on the home server, [switch that server](./home-server.md)
+   instead.
 4. Rebinding the secret drops its existing grants. If the grantable list or binding differs from the
    declared configuration, restore what differs with the
    [manual apply procedure](./prod-apply.md#apply-by-hand). The apply covers only geoffcloud-ovh, so
