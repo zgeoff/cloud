@@ -75,7 +75,7 @@ the deployed revision before changing production. Check again at the applied rev
 ## Answer a held run
 
 1. The release holds a run for a change to the tailnet policy, or for a delete or replacement of the
-   Kubernetes provider or a namespace. The log names each step it held. Fetch `main` and the remote
+   Kubernetes provider or a namespace. Find each held step in the log. Fetch `main` and the remote
    tag. Compare the tag with the held revision from the release summary. If the tag points to the
    held revision or a descendant, go to step 3. If the tag does not cover the held revision,
    continue to step 2.
