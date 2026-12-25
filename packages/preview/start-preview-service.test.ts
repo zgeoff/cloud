@@ -71,12 +71,6 @@ test('it waits for the idle sweep under way before its stop resolves', async () 
 
   await ctx.impd.seedImp({ name: 'pv-0a1b2c3d-7', image: 'pv-base' });
 
-  // the link listener needs a known port, so the test takes a free one from the kernel first
-  const probe = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => {} } });
-  const port = probe.port;
-
-  probe.stop(true);
-
   const service = startPreviewService({
     settings: {
       baseURL: 'http://cloudhost.test:8417',
@@ -93,7 +87,7 @@ test('it waits for the idle sweep under way before its stop resolves', async () 
       healthTimeoutMs: 120_000,
       healthPollMs: 1000,
     },
-    linkListener: { hostname: '127.0.0.1', port },
+    linkListener: { hostname: '127.0.0.1', port: 0 },
     webhookListener: { hostname: '127.0.0.1', port: 0 },
     impdURL: ctx.impd.url,
     databasePath: join(ctx.directory, 'previews.sqlite'),
@@ -136,7 +130,7 @@ test('it waits for the idle sweep under way before its stop resolves', async () 
   const stopping = service.stop();
 
   await waitForCondition(async () => {
-    const probed = await toSettledResult(fetch(`http://127.0.0.1:${String(port)}/`));
+    const probed = await toSettledResult(fetch(`http://127.0.0.1:${String(service.linkPort)}/`));
 
     return probed.status === 'rejected';
   });
@@ -172,12 +166,6 @@ test('it keeps the model route listener closed until every imp has the public eg
     },
   );
 
-  // the route listener needs a known port, so the test takes a free one from the kernel first
-  const probe = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => {} } });
-  const port = probe.port;
-
-  probe.stop(true);
-
   const service = startPreviewService({
     settings: {
       baseURL: 'http://cloudhost.test:8417',
@@ -203,7 +191,7 @@ test('it keeps the model route listener closed until every imp has the public eg
     impdToken: ctx.impd.token,
     sweepIntervalMs: 3_600_000,
     spend: {
-      listener: { hostname: '127.0.0.1', port },
+      listener: { hostname: '127.0.0.1', port: 0 },
       settings: {
         proxyPath: ctx.stubPath,
         directory: join(ctx.directory, 'spend'),
@@ -220,17 +208,11 @@ test('it keeps the model route listener closed until every imp has the public eg
 
   await waitForCondition(() => held.policy);
 
-  await expect(fetch(`http://127.0.0.1:${String(port)}/`)).rejects.toMatchObject({
-    code: 'ECONNREFUSED',
-  });
+  expect(service.findSpendPort()).toBeNull();
 
   ctx.impd.thaw();
 
-  await waitForCondition(async () => {
-    const probed = await toSettledResult(fetch(`http://127.0.0.1:${String(port)}/`));
-
-    return probed.status === 'fulfilled';
-  });
+  await waitForCondition(() => service.findSpendPort() !== null);
 
   const modes = await ctx.impd.readEgressModes();
 
@@ -251,12 +233,6 @@ test("it sends a preview's model call from its route listener to that preview's 
 
   seed.close();
 
-  // the route listener needs a known port, so the test takes a free one from the kernel first
-  const probe = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => {} } });
-  const port = probe.port;
-
-  probe.stop(true);
-
   const service = startPreviewService({
     settings: {
       baseURL: 'http://cloudhost.test:8417',
@@ -282,7 +258,7 @@ test("it sends a preview's model call from its route listener to that preview's 
     impdToken: ctx.impd.token,
     sweepIntervalMs: 3_600_000,
     spend: {
-      listener: { hostname: '127.0.0.1', port },
+      listener: { hostname: '127.0.0.1', port: 0 },
       settings: {
         proxyPath: ctx.stubPath,
         directory: join(ctx.directory, 'spend'),
@@ -297,16 +273,15 @@ test("it sends a preview's model call from its route listener to that preview's 
 
   onTestFinished(() => service.stop());
 
-  await waitForCondition(async () => {
-    const probed = await toSettledResult(fetch(`http://127.0.0.1:${String(port)}/`));
+  await waitForCondition(() => service.findSpendPort() !== null);
 
-    return probed.status === 'fulfilled';
-  });
-
-  const response = await fetch(`http://127.0.0.1:${String(port)}/pv-0a1b2c3d-7/v1/messages`, {
-    method: 'POST',
-    body: '{"model":"model-small"}',
-  });
+  const response = await fetch(
+    `http://127.0.0.1:${String(service.findSpendPort())}/pv-0a1b2c3d-7/v1/messages`,
+    {
+      method: 'POST',
+      body: '{"model":"model-small"}',
+    },
+  );
 
   const body: unknown = await response.json();
 

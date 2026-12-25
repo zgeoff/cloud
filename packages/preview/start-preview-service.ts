@@ -14,7 +14,13 @@ import { runEgressUpdate } from './run-egress-update.ts';
 import { runIdleSweep } from './run-idle-sweep.ts';
 import type { PreviewDeps } from './types.ts';
 
-export function startPreviewService(config: PreviewConfig): { readonly stop: () => Promise<void> } {
+interface PreviewService {
+  readonly linkPort: number | null;
+  readonly findSpendPort: () => number | null;
+  readonly stop: () => Promise<void>;
+}
+
+export function startPreviewService(config: PreviewConfig): PreviewService {
   const store = createPreviewStore(config.databasePath);
 
   const background = createBackgroundWork({
@@ -71,10 +77,20 @@ export function startPreviewService(config: PreviewConfig): { readonly stop: () 
   deps.log(`previews: the last stop failed ${interrupted} boots`);
 
   deps.log(
-    `previews: links on ${config.linkListener.hostname}:${config.linkListener.port}, webhook on ${config.webhookListener.hostname}:${config.webhookListener.port}`,
+    `previews: links on ${config.linkListener.hostname}:${linkServer.port}, webhook on ${config.webhookListener.hostname}:${webhookServer.port}`,
   );
 
   return {
+    linkPort: linkServer.port ?? null,
+    findSpendPort: () => {
+      if (Bun.peek.status(spendServer) !== 'fulfilled') {
+        return null;
+      }
+
+      const opened = Bun.peek(spendServer);
+
+      return opened instanceof Promise || opened === null ? null : (opened.port ?? null);
+    },
     stop: async () => {
       clearInterval(sweep);
 
@@ -125,7 +141,7 @@ async function startSpendServer(
   });
 
   writeLog(
-    `previews: model routes on ${spend.listener.hostname}:${spend.listener.port}, $${spend.settings.limitDollars} each`,
+    `previews: model routes on ${spend.listener.hostname}:${server.port}, $${spend.settings.limitDollars} each`,
   );
 
   return server;
