@@ -2,7 +2,7 @@
 
 Use this runbook when an alert names a worn or failed NVMe drive, or a ZFS pool that isn't online.
 Both pools are mirrors, so the server runs on one drive while you replace the other. It is off while
-OVH swaps the drive. Run the commands as root on `geoffcloud`. Only the commands in step 1 are
+OVH swaps the drive. Run the commands as root on `geoffcloud-ovh`. Only the commands in step 1 are
 tested on this server.
 
 ## Swap the drive
@@ -103,7 +103,7 @@ can. When you can't wait, use this way, which is untested and rolls nothing back
    . scripts/nix-image.sh
    docker run --rm --network host -v geoffcloud-nix-store:/nix \
      -v ~/.ssh/known_hosts:/root/.ssh/known_hosts:ro -e NIX_SSHOPTS="-o BatchMode=yes" \
-     "$NIX_IMAGE" nix --extra-experimental-features nix-command copy --to ssh://root@geoffcloud <system_store_path>
+     "$NIX_IMAGE" nix --extra-experimental-features nix-command copy --to ssh://root@<geoffcloud_tailnet_address> <system_store_path>
    ```
 
 2. Run this as root. It takes the same lock as a switch, and stops before it activates anything when

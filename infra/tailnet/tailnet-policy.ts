@@ -17,6 +17,11 @@ const impNode = {
   httpsPort: 443,
 };
 
+const homeServerNode = {
+  ip: topology.tailnet.nodes.geoffcloudHome.address,
+  sshPort: topology.tailnet.nodes.geoffcloudHome.sshPort,
+};
+
 const k3sAPIPort = topology.k3s.apiPort;
 
 // What ip '*' covers (TCP and UDP on every port, ICMP and ICMPv6), less TCP on k3s's API port: a
@@ -40,6 +45,7 @@ export const tailnetPolicy = {
     'home-pc': homePC.ip,
     [impHostname]: impNode.ip,
     geoffcloud: geoffcloudNode.ip,
+    'geoffcloud-home': homeServerNode.ip,
   },
 
   // Each tag also owns itself: Pulumi's OAuth client carries tag:cloud and tag:imp,
@@ -128,6 +134,11 @@ export const tailnetPolicy = {
     // the switch-home job → the home server's sshd, likewise. Last, so adding it shifts no other
     // grant
     { src: [tags.cloudHostSwitch], dst: [tags.cloudHome], ip: [sshPort] },
+
+    // the nightly copy → the home server's OpenSSH, on a port of its own because Tailscale SSH has
+    // 22 there. One node by address, so no later home node is reached. Last, so adding it shifts no
+    // other grant
+    { src: [tags.cloud], dst: ['geoffcloud-home'], ip: [`tcp:${homeServerNode.sshPort}`] },
   ],
   ssh: [
     {

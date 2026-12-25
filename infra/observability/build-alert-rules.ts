@@ -39,7 +39,7 @@ const impdRules: readonly AlertRule[] = [
     expr: 'impd_local_health_up == 0',
     for: '2m',
     labels: { severity: 'critical' },
-    annotations: { summary: 'impd fails its loopback health check on geoffcloud.' },
+    annotations: { summary: 'impd fails its loopback health check on geoffcloud-ovh.' },
   },
   {
     // five missed probes, or no probe metric at all (the timer, the textfile or
@@ -62,7 +62,7 @@ const hostBuildLagRules: readonly AlertRule[] = [
     labels: { severity: 'warning' },
     annotations: {
       summary:
-        'geoffcloud has run an older {{ $labels.part }} than the latest green main build for over 24 hours; switch the host.',
+        'geoffcloud-ovh has run an older {{ $labels.part }} than the latest green main build for over 24 hours; switch the host.',
     },
   },
   {
@@ -84,8 +84,8 @@ const boxxySkillsRules: readonly AlertRule[] = [
     labels: { severity: 'warning' },
     annotations: {
       summary:
-        'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
-      description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+        'The skills folders on geoffcloud-ovh have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+      description: 'Read journalctl -u boxxy-skills on geoffcloud-ovh.',
     },
   },
 ];
@@ -106,7 +106,7 @@ const agentImageRules: readonly AlertRule[] = [
       summary:
         'The agent image build of commit {{ $labels.commit }} failed or could not start, so the agent alias can still be on an older image.',
       description:
-        'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again. If the journal says that impd listed no images, fix impd or its token; the next run then tries again by itself.',
+        'Read journalctl -u agent-image-build on geoffcloud-ovh, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again. If the journal says that impd listed no images, fix impd or its token; the next run then tries again by itself.',
     },
   },
 ];
@@ -178,7 +178,7 @@ const majorPageFaultsRule: AlertRule = {
   labels: { severity: 'warning' },
   annotations: {
     summary:
-      'geoffcloud takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
+      'geoffcloud-ovh takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
   },
 };
 
@@ -195,7 +195,8 @@ const memoryHighUtilizationRule: AlertRule = {
   for: '15m',
   labels: { severity: 'warning' },
   annotations: {
-    summary: 'geoffcloud uses {{ $value | humanize }}% of its memory outside the huge page pool.',
+    summary:
+      'geoffcloud-ovh uses {{ $value | humanize }}% of its memory outside the huge page pool.',
   },
 };
 

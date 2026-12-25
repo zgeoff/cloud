@@ -1,9 +1,9 @@
 # geoff.cloud
 
-One OVH server runs a single-node k3s cluster and the imp microVMs. Cluster services coordinate
-work. Host processes start the guests and handle their access to services. The owner reaches private
-services over the tailnet. Cloudflare tunnels carry selected public requests to their origins. A
-host network change can cut the cluster off from the daemon that starts guests.
+One OVH server, `geoffcloud-ovh`, runs a single-node k3s cluster and the imp microVMs. Cluster
+services coordinate work. Host processes start the guests and handle their access to services. The
+owner reaches private services over the tailnet. Cloudflare tunnels carry selected public requests
+to their origins. A host network change can cut the cluster off from the daemon that starts guests.
 
 A second machine, `geoffcloud-home`, runs imps and agent sessions at the owner's home, with an impd
 and an atc daemon of its own. It also keeps a

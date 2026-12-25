@@ -59,12 +59,13 @@ a tailnet identity, test another way to get back in.
    stdin or stage it through rescue. Expect a nonempty, root-owned `/var/lib/tailscale/authkey` with
    mode `0600`. If only imp-host needs a new identity, go to step 4.
 3. When you reset the host, you disconnect SSH, put imps to sleep and restart the cluster. Get
-   approval for the reset and those effects. Ask the owner to remove the old `geoffcloud` device in
-   Tailscale. From the console, stop `tailscaled` and remove `/var/lib/tailscale/tailscaled.state`,
-   `/var/lib/tailscale/ssh` and `/etc/ssh/ssh_host_*`. If using rescue, remove those paths on the
-   mounted system pool. Keep `/var/lib/tailscale/authkey` and boot the installed system. Expect a
-   new device with `tag:cloud`. If the device fails to join, check Tailscale enrollment from the
-   console. If the single-use key was consumed, stage a fresh one before retrying.
+   approval for the reset and those effects. Ask the owner to remove the old `geoffcloud-ovh` device
+   in Tailscale. From the console, stop `tailscaled` and remove
+   `/var/lib/tailscale/tailscaled.state`, `/var/lib/tailscale/ssh` and `/etc/ssh/ssh_host_*`. If
+   using rescue, remove those paths on the mounted system pool. Keep `/var/lib/tailscale/authkey`
+   and boot the installed system. Expect a new device with `tag:cloud`. If the device fails to join,
+   check Tailscale enrollment from the console. If the single-use key was consumed, stage a fresh
+   one before retrying.
 4. If the imp-host identity leaked, get approval to stop imp-host and remove its device. Tell the
    owner that stopping imp-host puts awake imps to sleep. For a lost or untrusted pool, follow
    [data pool recovery](./restore-geoff-cloud.md#recover-the-data-pool). On a trusted pool, use that
@@ -79,7 +80,7 @@ a tailnet identity, test another way to get back in.
    `packages/topology/constants.json` because services can fail to bind to a temporary address.
    Expect the configured address in `tailscale ip -4` on that node.
 2. If OpenSSH reports a changed host key, verify the fingerprint from the console before running
-   `ssh-keygen -R` for `geoffcloud` and for its tailnet address. You may have reached the wrong
+   `ssh-keygen -R` for `geoffcloud-ovh` and for its tailnet address. You may have reached the wrong
    host. Check `systemctl --failed` and restart services that failed to bind. After moving imp-host,
    restart it so impd publishes DNS at its restored address. Expect SSH and affected services to
    work at their configured addresses.
@@ -141,3 +142,10 @@ OpenZFS keeps the master keys during a wrapping key change. See
    `zfs load-key -n` using their configured location. If interrupted, return to step 2 and keep
    every key file until both checks pass. If a reboot leaves a root locked, finish the rotation
    before [starting the mounts and services](./tank-cloud.md#if-the-key-fails-to-load-at-boot).
+5. If the [copy to the home server](./home-copy.md) is on, keep the saved old key until every copy
+   opens with the new one. On `geoffcloud`, run `systemctl start home-copy-sender.service`. Then
+   stage the new key in `/run` on the home server, as step 1 of
+   [Restore a dataset](./home-copy.md#restore-a-dataset) says, and run
+   `zfs load-key -n -L file:///run/home-copy-restore.key bulk/geoffcloud/<dataset>` for each
+   dataset. Expect each to verify, then remove the key file. A copy that was set aside still opens
+   only with the old key, so keep the old key for as long as you keep that copy.

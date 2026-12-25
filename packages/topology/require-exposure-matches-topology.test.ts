@@ -87,7 +87,7 @@ test('it accepts registry ports that equal their constants', () => {
           },
           nodes: {
             geoffcloud: { address: '100.69.47.33' },
-            geoffcloudHome: { address: '100.77.108.100' },
+            geoffcloudHome: { address: '100.77.108.100', sshPort: 22 },
             homePC: { address: '100.67.122.120' },
             imp: { hostname: 'imp-geoffcloud', address: '100.75.9.119' },
           },
@@ -118,6 +118,7 @@ test('it accepts registry ports that equal their constants', () => {
           port: 9418,
           directory: '/var/lib/git-mirror',
         },
+        homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
         nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
       },
     );
@@ -210,7 +211,7 @@ test('it names a git-mirror entry whose address differs from its constant', () =
           },
           nodes: {
             geoffcloud: { address: '100.69.47.33' },
-            geoffcloudHome: { address: '100.77.108.100' },
+            geoffcloudHome: { address: '100.77.108.100', sshPort: 22 },
             homePC: { address: '100.67.122.120' },
             imp: { hostname: 'imp-geoffcloud', address: '100.75.9.119' },
           },
@@ -241,6 +242,7 @@ test('it names a git-mirror entry whose address differs from its constant', () =
           port: 9418,
           directory: '/var/lib/git-mirror',
         },
+        homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
         nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
       },
     );
@@ -312,7 +314,7 @@ test('it names every registry port that differs from its constant, and a missing
           },
           nodes: {
             geoffcloud: { address: '100.69.47.33' },
-            geoffcloudHome: { address: '100.77.108.100' },
+            geoffcloudHome: { address: '100.77.108.100', sshPort: 22 },
             homePC: { address: '100.67.122.120' },
             imp: { hostname: 'imp-geoffcloud', address: '100.75.9.119' },
           },
@@ -343,6 +345,7 @@ test('it names every registry port that differs from its constant, and a missing
           port: 9418,
           directory: '/var/lib/git-mirror',
         },
+        homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
         nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
       },
     );

@@ -30,7 +30,7 @@ pod and host probes before investigating the guest. See
    (
      set -o pipefail
      op read --no-newline op://cloud-deploy/onepassword-connect-token/credential |
-       ssh root@geoffcloud podman exec -i imp-host impz secrets add op-connect \
+       ssh root@geoffcloud-ovh podman exec -i imp-host impz secrets add op-connect \
          --kind static --hosts op-connect.imp.internal --header authorization \
          --scheme bearer --upstream http://10.88.0.1:18081
    )
@@ -59,7 +59,7 @@ pod and host probes before investigating the guest. See
 ## Check access
 
 After an apply, start with the guest read to verify access. When you diagnose a failure, run the pod
-and host probes as root on `geoffcloud`.
+and host probes as root on `geoffcloud-ovh`.
 
 1. Confirm that the `onepassword-connect` NetworkPolicy exists in the `onepassword` namespace. Probe
    the Service from a pod. If the image pull fails, you still need to test the policy.

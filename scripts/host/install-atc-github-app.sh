@@ -3,7 +3,7 @@
 # followed by one line: the zgeoff-agents App's JSON file, or an empty line when <dir> already
 # holds github-app.json:
 #
-#   ssh root@geoffcloud bash -s -- <dir> <token-dir>
+#   ssh root@geoffcloud-ovh bash -s -- <dir> <token-dir>
 #
 # bash reads its script from a pipe a byte at a time, so the `read` below takes the line after the
 # script. The App's key never reaches the host's command line, which Tailscale SSH logs. The file

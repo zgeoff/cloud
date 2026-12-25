@@ -139,7 +139,7 @@ function buildRestoreJobFiles(backupImages: BackupImages): readonly RestoreJobFi
       path: join('images', 'atc-gateway', 'restore-job.yaml'),
       header: `${renderGeneratedNote('backup pod', 'infra/cluster/build-atc-gateway-backup-pod-spec.ts', 'atcGateway.backupImage')}# One-off restore of the atc gateway's state. Stop the gateway first
 # (docs/runbooks/atc-gateway.md), then:
-#   ssh root@geoffcloud k3s kubectl create -f - < images/atc-gateway/restore-job.yaml
+#   ssh root@geoffcloud-ovh k3s kubectl create -f - < images/atc-gateway/restore-job.yaml
 # To list the snapshots instead, set args to ['ls']; to restore another snapshot, set SNAPSHOT.
 `,
       job: buildRestoreJob({
@@ -185,7 +185,7 @@ function buildRestoreJobFiles(backupImages: BackupImages): readonly RestoreJobFi
       path: join('deploy', 'files', 'restore-job.yaml'),
       header: `${renderGeneratedNote('backup pod', 'infra/cluster/build-files-backup-pod-spec.ts', 'atcGateway.backupImage')}# One-off restore of the files service's volume, from the files-backup CronJob's repository. Stop
 # the service first (docs/runbooks/files.md), then:
-#   ssh root@geoffcloud k3s kubectl create -f - < deploy/files/restore-job.yaml
+#   ssh root@geoffcloud-ovh k3s kubectl create -f - < deploy/files/restore-job.yaml
 # To list the snapshots instead, set args to ['ls']; to restore another snapshot, set SNAPSHOT. The
 # claim is data-files-0, the service's own. The script and the Secret come from the CronJob's
 # fixed-name ConfigMap and Secret.
@@ -209,7 +209,7 @@ function buildRestoreJobFiles(backupImages: BackupImages): readonly RestoreJobFi
       header: `${renderGeneratedNote('backup pod', 'infra/cluster/build-atc-gateway-backup-pod-spec.ts', 'atcGateway.backupImage')}# One-off restore of the boxxy server's store, from the boxxy-backup CronJob's repository, with
 # the atc gateway's backup image and its own entrypoint. Stop the server first
 # (docs/runbooks/boxxy.md), then:
-#   ssh root@geoffcloud k3s kubectl create -f - < deploy/boxxy/restore-job.yaml
+#   ssh root@geoffcloud-ovh k3s kubectl create -f - < deploy/boxxy/restore-job.yaml
 # To list the snapshots instead, set args to ['ls']; to restore another snapshot, set SNAPSHOT. The
 # claim is data-boxxy-0, the server's own. The Secret is the CronJob's fixed-name Secret.
 `,

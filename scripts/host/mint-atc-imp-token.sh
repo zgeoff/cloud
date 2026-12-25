@@ -3,7 +3,7 @@
 # with the argv that runs imp's CLI in imp-host after the directory (scripts/imp-cli.ts names the
 # CLI, so this script never does):
 #
-#   ssh root@geoffcloud bash -s -- <dir> podman exec imp-host <imp's CLI>
+#   ssh root@geoffcloud-ovh bash -s -- <dir> podman exec imp-host <imp's CLI>
 #
 # It mints impd's token atc-cloud (scope manage, imps harness-*, may grant glm and the secrets of
 # the daemon's auth profiles in nixos/hosts/geoffcloud/configuration.nix) straight into

@@ -163,8 +163,8 @@ switches nothing until step 5 makes the `deployed/home` tag.
 
 3. Run `impz list --all`. Expect the imps of each host you saved.
 
-This impd holds its own copy of each secret. When you replace a Claude setup token on geoffcloud,
-replace it here too:
+This impd holds its own copy of each secret. When you replace a Claude setup token on
+geoffcloud-ovh, replace it here too:
 
 ```bash
 op read op://fleet/claude-setup-token-<slot>/credential |
@@ -183,7 +183,7 @@ loses them.
    reinstall keeps them on `fast`. When `fast` is new, add each missing one first, because impd
    refuses a token that names a secret it doesn't hold. For `codex-chatgpt`,
    [sign Codex in](#sign-codex-in). Take the kind and host of the GitHub and Linear secrets from
-   [geoffcloud's secret specs](../../infra/impd/build-impd-secret-specs.ts).
+   [geoffcloud-ovh's secret specs](../../infra/impd/build-impd-secret-specs.ts).
 2. Make the daemon's bearer token and its impd token. The `atc-home` record outlives a reinstall in
    impd's database, so remove an old one first.
 

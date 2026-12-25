@@ -3,10 +3,10 @@ import type { GrafanaRuleCase } from './types.ts';
 const cloud = { acts: 'agent', repo: 'zgeoff/cloud' };
 
 const failingSummary =
-  'NVMe drive DRIVE-A on geoffcloud reports a critical warning or has lost over half of its spare blocks';
+  'NVMe drive DRIVE-A on geoffcloud-ovh reports a critical warning or has lost over half of its spare blocks';
 
 const mediaErrorsSummary =
-  'NVMe drive DRIVE-A on geoffcloud found data in the last day that it could not correct';
+  'NVMe drive DRIVE-A on geoffcloud-ovh found data in the last day that it could not correct';
 
 // The promtool cases of the drive rules, over series shaped like the ones that
 // nixos/modules/nvme-health.sh writes and that node-exporter's zfs collector exports.
@@ -21,7 +21,7 @@ export const driveRuleCases: readonly GrafanaRuleCase[] = [
       {
         labels: { serial: 'DRIVE-A', ...cloud },
         annotations: {
-          summary: 'NVMe drive DRIVE-A on geoffcloud has used 81% of its rated life',
+          summary: 'NVMe drive DRIVE-A on geoffcloud-ovh has used 81% of its rated life',
         },
       },
     ],
@@ -172,7 +172,7 @@ export const driveRuleCases: readonly GrafanaRuleCase[] = [
     alerts: [
       {
         labels: { state: 'degraded', zpool: 'tank', ...cloud },
-        annotations: { summary: 'ZFS pool tank on geoffcloud is degraded' },
+        annotations: { summary: 'ZFS pool tank on geoffcloud-ovh is degraded' },
       },
     ],
   },
@@ -185,7 +185,7 @@ export const driveRuleCases: readonly GrafanaRuleCase[] = [
     alerts: [
       {
         labels: { zpool: 'tank', ...cloud },
-        annotations: { summary: 'ZFS pool tank on geoffcloud has no state in the metrics' },
+        annotations: { summary: 'ZFS pool tank on geoffcloud-ovh has no state in the metrics' },
       },
     ],
   },
@@ -198,7 +198,7 @@ export const driveRuleCases: readonly GrafanaRuleCase[] = [
     alerts: [
       {
         labels: { zpool: 'rpool', ...cloud },
-        annotations: { summary: 'ZFS pool rpool on geoffcloud has no state in the metrics' },
+        annotations: { summary: 'ZFS pool rpool on geoffcloud-ovh has no state in the metrics' },
       },
     ],
   },

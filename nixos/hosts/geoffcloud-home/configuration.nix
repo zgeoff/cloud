@@ -9,6 +9,7 @@ let
   impdPort = toString topology.imp.apiPort;
   # impd's API through the host's own tailnet address
   impdTailnetPort = 7071;
+  inherit (topology.tailnet.nodes.geoffcloudHome) sshPort;
 in
 {
   imports = [
@@ -33,6 +34,12 @@ in
   ];
   services.tailscale.extraSetFlags = [ "--ssh" ];
 
+  # Tailscale SSH takes port 22 of the tailnet address, so the nightly copy, which signs in with a
+  # key of its own, reaches OpenSSH on a second port (docs/runbooks/home-copy.md)
+  services.openssh.ports = [
+    22
+    sshPort
+  ];
   users.users.root.openssh.authorizedKeys.keyFiles = [ ../../keys/zgeoff-agent.pub ];
 
   networking.firewall = {

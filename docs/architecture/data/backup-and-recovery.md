@@ -18,6 +18,16 @@ reinstall leaves `tank` at its own point in time. Use the ZFS key to open the en
 the reinstalled host, and run software that can read the state on them. See
 [Host storage](host-storage.md) for the dataset boundaries and mount requirements.
 
+## Copies on the home server
+
+The [copy to the home server](../../runbooks/home-copy.md), once you turn it on, sends the
+`tank/cloud` datasets `host-secrets`, `imp-db-backups` and `cluster-volumes` to the home server each
+night. `cluster-volumes` is a file copy of k3s's state and volumes, which the sender fills from a
+snapshot of the `rancher` volume; the volume itself is not sent. The originals stay on `geoffcloud`,
+and no service on the home server reads or writes the copies. The copies stay encrypted, so you need
+the ZFS key to open one. They cover the loss of `geoffcloud` but not the loss of the home server's
+one bulk disk. `tank/imp` is not among them.
+
 ## Imp disks and the impd database
 
 Recover a guest and its listed checkpoints from a backup with its disk and boot image. Impd can copy
@@ -36,7 +46,7 @@ digest together. Use a NixOS generation that runs the recorded image, because a 
 can still have the wrong schema for the daemon. The backup tool uses SQLite's `VACUUM INTO` while
 impd runs, so the copy includes committed writes from the write-ahead log. By default it refuses to
 write to an unmounted backup destination, where the copy would land on the system disk in the clear.
-geoffcloud's impd also puts a copy of its database into its own backup, which is the copy that
+geoffcloud-ovh's impd also puts a copy of its database into its own backup, which is the copy that
 survives the host. The local database copy is stored on the same pool as the original.
 
 A switch that moves the imp pin takes this copy itself, and its

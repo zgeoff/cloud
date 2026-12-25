@@ -80,7 +80,7 @@ in
     enable = true;
     inherit (config.services.drift-check) credentialsFile;
   };
-  networking.hostName = "geoffcloud";
+  networking.hostName = "geoffcloud-ovh";
   # ZFS host ID: the one imp's pool was created under on Ubuntu (/etc/hostid),
   # so NixOS imports tank without -f
   networking.hostId = "5ca71846";
@@ -218,7 +218,7 @@ in
     backupPasswordFile = "/var/lib/imp-host/secrets/backup-password";
     # pinned by digest: the module's default names only its release's tag, which a later push
     # could move
-    image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.11@sha256:875fc3248ba70cd0eb6ca2ba183039f5dd6eff6e04de401a3c9df6eb6de2a9c7";
+    image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.12@sha256:94a1af86c0955d92115e06cca5ee63732e2b9164b3a1797498d3865b0fdae156";
     # impd's database goes into impd's own backup, so a restore of the whole host brings back named
     # tokens, their SSH keys and the connector secret definitions
     settings.IMP_BACKUP_DATABASE = "true";
@@ -734,7 +734,7 @@ in
       };
     };
     # the imp-base release that images/agent/Dockerfile builds on; the imp release pin moves both
-    impRegistryImage = "ghcr.io/zgeoff/imp-base:9.0.0-rc.11@sha256:99aac61784ba7f94bf79a779f8895edbaf18205e9a2ce4cd5d538ddf27c3d38a";
+    impRegistryImage = "ghcr.io/zgeoff/imp-base:9.0.0-rc.12@sha256:712de6f997b264ce8977ffd45c8fb5fc49bfbb3fbbb8c8979861372dd6998732";
     webhookSecretFile = "/var/lib/tank-cloud/host-secrets/preview/webhook-secret";
     githubAppClientIDFile = "/var/lib/tank-cloud/host-secrets/preview/github-app-client-id";
     githubAppKeyFile = "/var/lib/tank-cloud/host-secrets/preview/github-app-key";

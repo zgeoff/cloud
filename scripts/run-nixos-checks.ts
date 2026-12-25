@@ -336,6 +336,7 @@ const kvmChecks: ReadonlySet<string> = new Set([
   'git-mirror-vm',
   'github-mirror-vm',
   'host-state-backup-vm',
+  'home-copy-vm',
 ]);
 
 function isKVMCheck(check: string): boolean {

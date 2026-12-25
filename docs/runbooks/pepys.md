@@ -56,11 +56,12 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 
 ## Trace a model turn
 
-1. Pick a completed turn from a session with telemetry enabled on `geoffcloud`. Keep the imp running
-   for the broker check. From `atc_sessions_list`, record the final component of the gateway session
-   ID, the imp name, `host.id` and `host.issuer`. The final component is the daemon session ID. Use
-   `host.id` and `host.issuer` for the sender identity. If the imp ID is missing, look it up by name
-   with `impz list` in `imp-host`. Use `geoffcloud` when the cloud imp host omits the issuer.
+1. Pick a completed turn from a session with telemetry enabled on `geoffcloud-ovh`. Keep the imp
+   running for the broker check. From `atc_sessions_list`, record the final component of the gateway
+   session ID, the imp name, `host.id` and `host.issuer`. The final component is the daemon session
+   ID. Use `host.id` and `host.issuer` for the sender identity. If the imp ID is missing, look it up
+   by name with `impz list` in `imp-host`. Use `geoffcloud` when the cloud imp host omits the
+   issuer.
 2. Repeat the [typed query](#change-and-check-api-access) with
    `telemetry:session:<daemon_session_id>`, the issuer, and the imp ID as `subject`. If the tailnet
    API route is off, forward `svc/pepys-host` port `8081` over SSH to localhost and query the

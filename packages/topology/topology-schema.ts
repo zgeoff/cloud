@@ -29,7 +29,7 @@ const nodeSchema = z.strictObject({ address: z.ipv4() });
 
 const nodesSchema = z.strictObject({
   geoffcloud: nodeSchema,
-  geoffcloudHome: nodeSchema,
+  geoffcloudHome: nodeSchema.extend({ sshPort: portSchema }),
   homePC: nodeSchema,
   imp: z.strictObject({ hostname: z.hostname(), address: z.ipv4() }),
 });
@@ -52,6 +52,8 @@ const k3sSchema = z.strictObject({
   apiPort: portSchema,
   grafanaNodePort: portSchema,
 });
+
+const nameListSchema = z.array(z.string().min(1)).min(1);
 
 // Each object is strict, so a misspelt or stale key fails the parse instead of reading as unset.
 export const topologySchema = z.strictObject({
@@ -98,6 +100,10 @@ export const topologySchema = z.strictObject({
     port: portSchema,
     directory: z.string().startsWith('/'),
   }),
+
+  // the children of geoffcloud's tank/cloud that the nightly copy sends to the home server, and the
+  // home server's pools whose health it reports
+  homeCopy: z.strictObject({ datasets: nameListSchema, pools: nameListSchema }),
   nodeExporter: z.strictObject({ textfileDir: z.string().startsWith('/') }),
 });
 

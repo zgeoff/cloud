@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { createNixieVerifyKubeconfig } from './nixie-verify/create-nixie-verify-kubeconfig.ts';
 import type { Runner } from './run-process.ts';
 import { runProcess } from './run-process.ts';
+import { toPipedStdinArgv } from './to-piped-stdin-argv.ts';
 
 export interface WriteNixieVerifyKubeconfigOptions {
   readonly run: Runner;
@@ -97,7 +98,10 @@ async function writeKubeconfigItem(run: Runner, text: string): Promise<string | 
           '-',
         ];
 
-  const written = await run(argv, { stdin: Buffer.from(text), timeoutMs: 60_000 });
+  const written = await run(toPipedStdinArgv(argv), {
+    stdin: Buffer.from(text),
+    timeoutMs: 60_000,
+  });
 
   return written.exitCode === 0
     ? null

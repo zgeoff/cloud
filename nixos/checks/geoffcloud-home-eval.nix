@@ -57,6 +57,13 @@ let
         extraSetFlags = [ "--ssh" ];
       };
     };
+    testListensForTheNightlyCopyBesideTailscaleSSH = {
+      expr = config.services.openssh.ports;
+      expected = [
+        22
+        2222
+      ];
+    };
     testHoldsImpdsDatabaseTools = {
       expr = builtins.filter (lib.hasPrefix "impd-db-tools") (
         map lib.getName config.environment.systemPackages

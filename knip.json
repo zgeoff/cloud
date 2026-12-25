@@ -33,7 +33,9 @@
       "entry": [
         "scripts/build-agent-image.ts",
         "scripts/promote-agent-image.ts",
-        "scripts/src/test-utils/serve-stub-github-token-api.ts"
+        "scripts/src/test-utils/serve-stub-github-token-api.ts",
+        "scripts/**/*.test.ts",
+        "images/**/*.test.ts"
       ],
       "project": ["scripts/**/*.ts", "scripts/e2e/**/*.ts", "images/**/*.ts"]
     },

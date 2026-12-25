@@ -14,7 +14,7 @@ export const hostRuleCases: readonly GrafanaRuleCase[] = [
     alerts: [
       {
         labels: cloud,
-        annotations: { summary: 'impd fails its loopback health check on geoffcloud' },
+        annotations: { summary: 'impd fails its loopback health check on geoffcloud-ovh' },
       },
     ],
   },
@@ -73,7 +73,7 @@ export const hostRuleCases: readonly GrafanaRuleCase[] = [
         labels: { part: 'system', ...cloud },
         annotations: {
           summary:
-            'geoffcloud has run an older system than the latest green main build for 1d 1h 0m 0s',
+            'geoffcloud-ovh has run an older system than the latest green main build for 1d 1h 0m 0s',
         },
       },
     ],
@@ -120,7 +120,7 @@ export const hostRuleCases: readonly GrafanaRuleCase[] = [
     alerts: [
       {
         labels: cloud,
-        annotations: { summary: 'the skills folders on geoffcloud last updated 1h 10m 0s ago' },
+        annotations: { summary: 'the skills folders on geoffcloud-ovh last updated 1h 10m 0s ago' },
       },
     ],
   },
@@ -178,7 +178,7 @@ export const hostRuleCases: readonly GrafanaRuleCase[] = [
         labels: { job: 'node-exporter', instance: 'geoffcloud', acts: 'none' },
         annotations: {
           summary:
-            'geoffcloud takes 1k major page faults a second while memory or IO stalls its tasks',
+            'geoffcloud-ovh takes 1k major page faults a second while memory or IO stalls its tasks',
         },
       },
     ],
@@ -209,7 +209,7 @@ export const hostRuleCases: readonly GrafanaRuleCase[] = [
         labels: { job: 'node-exporter', instance: 'geoffcloud', acts: 'none' },
         annotations: {
           summary:
-            'geoffcloud takes 1k major page faults a second while memory or IO stalls its tasks',
+            'geoffcloud-ovh takes 1k major page faults a second while memory or IO stalls its tasks',
         },
       },
     ],
@@ -251,7 +251,7 @@ export const hostRuleCases: readonly GrafanaRuleCase[] = [
     alerts: [
       {
         labels: { job: 'node-exporter', instance: 'geoffcloud', ...cloud },
-        annotations: { summary: "geoffcloud's clock has not synchronised for 5 minutes" },
+        annotations: { summary: "geoffcloud-ovh's clock has not synchronised for 5 minutes" },
       },
     ],
   },

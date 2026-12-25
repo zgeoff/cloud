@@ -24,6 +24,11 @@ nixos
 :(exclude)nixos/modules/disk-read-ahead.nix
 :(exclude)nixos/modules/drift-check.nix
 :(exclude)nixos/modules/git-mirror.nix
+:(exclude)nixos/modules/home-copy-fill.sh
+:(exclude)nixos/modules/home-copy-receiver.nix
+:(exclude)nixos/modules/home-copy-receiver.sh
+:(exclude)nixos/modules/home-copy-sender.nix
+:(exclude)nixos/modules/home-copy-sender.sh
 :(exclude)nixos/modules/host-build-lag.nix
 :(exclude)nixos/modules/host-build-lag.sh
 :(exclude)nixos/modules/host-cgroup-cpu.nix
