@@ -46,8 +46,7 @@ covers.
 4. Compare `impz list` with the recovery point. Keep unreferenced files until you reconcile the
    inventory because disks and checkpoints can remain after their database rows are gone. With impd
    up, run `bash scripts/check-impd-artifacts.sh root@<geoffcloud_tailnet_address>` on generations
-   that report artifact health. If `pv-base` has missing files, re-add the reference from the
-   `preview-image` unit and recheck. Expect the intended guests and readable artifacts.
+   that report artifact health. Expect the intended guests and readable artifacts.
 5. Reapply revocations while callers are blocked because clients can regain access after the
    restore. Replace credentials issued after the copy and recover missing secret values from their
    original sources or the saved `secrets/` directory. Expect each consumer to authenticate with its
@@ -196,9 +195,9 @@ steps has been rehearsed on the server.
    operator login and verify the `cloud-prod-apply` token from `cloud-deploy`. If the operator login
    is lost, mint a manage token inside imp-host. Keep a saved token only if it authenticates with
    the intended scope. Revoke stale records before replacing lost values. Restore
-   [build](./agent-image.md#stage-the-build-token) and [preview](./preview.md#set-the-service-up)
-   credentials. Restore the atc daemon bearer from `cloud-deploy` to the encrypted bind before
-   running `bun scripts/install-atc-gateway-credentials.ts`, which also restores the daemon's
+   [build](./agent-image.md#stage-the-build-token) credentials. Restore the atc daemon bearer from
+   `cloud-deploy` to the encrypted bind before running
+   `bun scripts/install-atc-gateway-credentials.ts`, which also restores the daemon's
    [GitHub token](./atc-gateway.md#check-the-daemons-github-token). On home-pc, update the existing
    cloud target credential source if its token changed. If the source uses a systemd credential,
    update the unit's source file and restart the daemon. Check

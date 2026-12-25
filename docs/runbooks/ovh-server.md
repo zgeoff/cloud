@@ -38,15 +38,15 @@ host runs again.
 
 ```bash
 umask 077 && mkdir <private_directory> && cd <private_directory>
-ssh root@geoffcloud-ovh 'systemctl stop atc-daemon preview model-gateway &&
-  tar -C /var/lib --numeric-owner -cf - nixos atc-daemon private/preview model-gateway host-build-lag alloy tailscale zfs-keys' > state.tar &&
+ssh root@geoffcloud-ovh 'systemctl stop atc-daemon model-gateway &&
+  tar -C /var/lib --numeric-owner -cf - nixos atc-daemon model-gateway host-build-lag alloy tailscale zfs-keys' > state.tar &&
   ssh root@geoffcloud-ovh 'cd /etc/ssh && tar -cf - ssh_host_*' > ssh-host-keys.tar &&
   tar -tf state.tar > state.list && tar -tf ssh-host-keys.tar > keys.list && echo readable
-grep -xE 'zfs-keys/tank.key|tailscale/tailscaled.state|(nixos|atc-daemon|private/preview|model-gateway|host-build-lag|alloy)/' state.list
+grep -xE 'zfs-keys/tank.key|tailscale/tailscaled.state|(nixos|atc-daemon|model-gateway|host-build-lag|alloy)/' state.list
 cat keys.list
 ```
 
-Expect no error from `tar`, then `readable`, 8 lines from `state.list`, and two host keys, each with
+Expect no error from `tar`, then `readable`, 7 lines from `state.list`, and two host keys, each with
 its `.pub` file. **Don't go on while a line is missing**, because the reinstall erases the original.
 
 When the server no longer starts, step 6 below says how to read the old system from the installer.

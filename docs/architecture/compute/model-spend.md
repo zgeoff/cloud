@@ -1,11 +1,11 @@
 # Model spend
 
 A host proxy checks brokered model calls on counted routes. Production nixie shares a model gateway
-that enforces provider limits and any route or sandbox limits. With preview counting enabled, each
-preview has its own proxy and dollar limit. Both proxies check spend before forwarding a call and
-record the charge afterward, so calls they've already admitted can push a total past its limit.
+that enforces provider limits and any route or sandbox limits. The gateway checks spend before
+forwarding a call and records the charge afterward, so calls it has already admitted can push a
+total past its limit.
 
-A stickybeak preview that gets `nixie-preview-model` goes through neither proxy. The secret's
+A stickybeak preview that gets `nixie-preview-model` doesn't go through that gateway. The secret's
 binding names no upstream, so the broker sends the preview's calls straight to the Anthropic API,
 and the host neither counts nor limits that spend.
 
@@ -18,15 +18,11 @@ preview can also call the API without the gateway.
 ```mermaid
 flowchart LR
     Prod[Production sandbox] --> Broker[imp credential broker]
-    Preview[Preview stack] --> Broker
     Stickybeak[Stickybeak preview of nixie] --> OwnGateway[Gateway inside the preview]
     OwnGateway --> Broker
-    Broker -->|nixie-preview-model| PreviewAPI
+    Broker -->|nixie-preview-model| AnthropicAPI[Anthropic API]
     Broker -->|Sandbox and profile| Gateway[Production model gateway]
-    Broker -->|Preview imp name| Listener[Preview model listener]
-    Listener --> Proxy[Preview counting proxy]
     Gateway --> ProdAPI[API provider or ChatGPT plan]
-    Proxy --> PreviewAPI[Anthropic API]
     Server[Production nixie server] -->|Control relay| Gateway
 ```
 
@@ -34,8 +30,8 @@ A route binds a model and its prices to an upstream API. In production, nixie us
 profile's ID to select the route. Routes in the same provider share that provider's limits.
 
 See [identity and credentials](../network/identity-and-credentials.md) for how imp grants and
-injects credentials, and [preview lifecycle](./preview-lifecycle.md) for what starts, sleeps and
-closes a preview.
+injects credentials, and [Operate stickybeak](../../runbooks/stickybeak.md) for how a preview gets
+its secrets.
 
 ## Production routes
 
@@ -79,30 +75,8 @@ You can raise today's dollar limit up to `dayCap` for a provider or a route with
 cap defaults to twice the configured daily limit. The gateway enforces monthly and sandbox limits
 after a raise.
 
-## Preview routes and counts
-
-Use the same preview imp name in `PREVIEW_MODEL_ROUTE`, the broker grant and the counting proxy's
-route. With preview counting enabled, the broker restricts the shared model credential to
-`/<imp>/**` for that guest, so a preview cannot spend another preview's budget through the grant.
-The preview model listener uses the imp name in the path to find the proxy. The listener returns
-HTTP `404` for missing or ended previews and refuses the call if the proxy cannot start or answer.
-It passes the proxy's budget refusal through.
-
-The counting proxy uses its stored total to enforce the preview's dollar limit. It refuses calls to
-unsupported endpoints and calls that name a different model in the request body. With long-prompt
-pricing, the proxy counts cache reads and writes toward the prompt length threshold. Above that
-threshold, the proxy applies the long-prompt rates to the whole call.
-
-Open the existing count only after the old proxy exits so only one process writes to it at a time.
-During an idle sweep, leave the proxy running while it handles a request or streams a reply. Keep
-the count through idle stops and guest sleep. When closing a preview, stop taking calls before
-removing the proxy and its count. This prevents a late call from starting a replacement during close
-and gives a reopened pull request a fresh budget after cleanup.
-
 ## Missing usage
 
-Both proxies refuse to forward a call upstream if they cannot read the count or if it is marked
+The gateway refuses to forward a call upstream if it cannot read the count or if the count is marked
 lost. If a reply may have incurred a charge and the gateway lacks complete usage data, the gateway
-estimates the charge. If the gateway cannot bound the charge, it marks the count lost. The preview
-proxy marks its count lost when it needs usage data and has none. When the proxy can save the mark,
-preserve it across restarts so later calls cannot spend against a total known to be short.
+estimates the charge. If the gateway cannot bound the charge, it marks the count lost.

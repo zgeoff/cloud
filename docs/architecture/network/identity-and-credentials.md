@@ -126,9 +126,9 @@ flowchart LR
 
 Use an atc auth profile to select a named impd secret and configure the guest client to use the
 broker. Before starting a session that uses the broker, atc checks that its impd credential can make
-the requested grants. atc, Nixie and the preview service can grant access within their assigned
-guests. For each restricted launcher, impd enforces its management scope, imp name patterns and list
-of permitted secrets.
+the requested grants. atc and Nixie can grant access within their assigned guests. For each
+restricted launcher, impd enforces its management scope, imp name patterns and list of permitted
+secrets.
 
 geoffcloud-ovh's atc daemon resolves a private workspace's branch on the host, and clones it there
 when the imp's own clone fails. It does both with a read-only token of the `zgeoff-agents` GitHub
@@ -140,13 +140,10 @@ write included, so root on the host can reach GitHub write access. The owner acc
 
 The broker identifies the guest from its connection and checks the grant against the destination and
 any method or path filter before attaching the upstream credential. A guest can open an ordinary
-tunnel to a public host without a grant if the egress policy allows it. Keep the preview model route
-filter tied to the preview's imp name because the counting proxy uses the route to decide whose
-spend to count. See [Model spend](../compute/model-spend.md) for the proxy and its limits.
-
-When you add a vault item, check which guests can read it through a 1Password Connect grant. The
-broker attaches the Connect bearer, and the guest gets the item's value if the read is authorized.
-For example, a session can read its upload bearer this way and send it to the files API.
+tunnel to a public host without a grant if the egress policy allows it. When you add a vault item,
+check which guests can read it through a 1Password Connect grant. The broker attaches the Connect
+bearer, and the guest gets the item's value if the read is authorized. For example, a session can
+read its upload bearer this way and send it to the files API.
 
 To give a guest GitHub access through the `zgeoff-agents` GitHub App, grant it one of the App's two
 role secrets in impd. Each role is a `github-app` secret with its own copy of the App's private key
@@ -203,9 +200,8 @@ key, and checks the audience and time bounds. Pepys requires the telemetry beare
 identity for guest logs. The Pepys forwarder route uses signed proof with a separate audience and
 trust set, so forwarders can't claim a guest identity.
 
-Preview, stickybeak and Pepys verify GitHub's signature against the request body before trusting a
-delivery. Preview ignores forks and repositories outside its allowlist to protect any GitHub grant
-it installs. The files API compares bearer digests to assign the owner or agent role. Anyone with a
-file's unguessable link can download it. Agents can look up and remove agent uploads. An agent gets
-the same missing response for an owner's upload as for an unknown ID. See
+stickybeak and Pepys verify GitHub's signature against the request body before trusting a delivery.
+The files API compares bearer digests to assign the owner or agent role. Anyone with a file's
+unguessable link can download it. Agents can look up and remove agent uploads. An agent gets the
+same missing response for an owner's upload as for an unknown ID. See
 [Uploaded files](../data/uploaded-files.md) for the lifetime of a download link.

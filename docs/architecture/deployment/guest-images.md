@@ -1,14 +1,12 @@
 # Guest images
 
 A guest boots from an image that impd holds on the cloud host. The host can move the `agent` alias
-after a fresh guest passes its check. NixOS imports the preview base image under the name that the
-preview service uses. Pulumi stages sandbox images before deploying a new nixie server image, and
-imports stickybeak's machine image before deploying a new stickybeak server.
+after a fresh guest passes its check. Pulumi stages sandbox images before deploying a new nixie
+server image, and imports stickybeak's machine image before deploying a new stickybeak server.
 
 ```mermaid
 flowchart LR
     Main["Commit on main"] --> Build["Host build and guest check"] -->|if aliases supported| Agent["impd · agent alias"]
-    NixOS["NixOS registry pin"] --> Import["Preview image service"] --> Preview["impd · pv-base"]
     Release["Incoming nixie server image"] --> Job["Sandbox image Job"] --> Sandbox["impd · sandbox image names"]
     Job -->|success| Roll["nixie rollout"]
     Stack["Stack config pin"] --> Machine["impd · stickybeak-machine"] --> Server["stickybeak rollout"]
@@ -18,8 +16,7 @@ An alias is a boot name that impd can move between images. A pin protects an ima
 registry digest fixes the contents a registry reference pulls.
 
 See [Release pins](release-pins.md) for how source versions change. For guest creation, see
-[Coding sessions](../compute/coding-sessions.md) and
-[Preview lifecycle](../compute/preview-lifecycle.md).
+[Coding sessions](../compute/coding-sessions.md).
 
 ## Agent build and promotion
 
@@ -69,19 +66,6 @@ target already points to the image. After an unpin, retention tries to restore t
 now points to the image or the reread fails. The build result stays the same if impd refuses the
 unpin. If retention runs out of retries to restore the pin, the build command fails because impd can
 evict an image a target may boot.
-
-## Preview base image
-
-When imp-host starts, the preview image service waits for impd to be ready and for an authenticated
-image list. The service also runs when the NixOS reference changes. It imports the digest-pinned imp
-base image as `pv-base`, which the preview service uses for new guests. The owner can change impd's
-default `base` independently because previews use a dedicated image name. The preview image service
-skips the import when the reference matches and pins the name unless the image list shows the name
-is pinned. A pin stays with the old artifact when an update moves the name.
-
-The preview service waits for the import to finish and can start even if the import fails. After a
-restore, you can find the image record even if the disk is missing. The
-[host switch](host-switches.md) fails verification when impd reports a missing artifact disk.
 
 ## Nixie sandbox images
 

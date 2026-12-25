@@ -31,7 +31,7 @@ the server's tailnet identity at once. These steps are untested.
 
    ```bash
    ssh root@geoffcloud-ovh 'systemctl stop imp-host k3s kubepods.slice; k3s-killall.sh > /dev/null 2>&1
-     systemctl stop atc-daemon preview model-gateway cloudflared-impz git-mirror-daemon git-mirror
+     systemctl stop atc-daemon model-gateway cloudflared-impz git-mirror-daemon git-mirror
      mv /var/lib/zfs-keys/tank.key /var/lib/zfs-keys/tank.key.back
      systemd-run --setenv=PATH="$PATH" --on-active=3 sh -c "systemctl stop tailscaled; mv /var/lib/tailscale /var/lib/tailscale.back; systemctl poweroff"'
    ```
@@ -65,7 +65,7 @@ the server's tailnet identity at once. These steps are untested.
      { zpool list tank > /dev/null 2>&1 || zpool import -N tank; } &&
      systemctl reset-failed && systemctl restart tank-cloud-key imp-dataset-key &&
      systemctl start tank-cloud.target imp-host k3s multi-user.target timers.target &&
-     systemctl start model-gateway preview atc-daemon cloudflared-impz
+     systemctl start model-gateway atc-daemon cloudflared-impz
    k3s kubectl -n nixie scale statefulset nixie --replicas=1
    ```
 

@@ -19,7 +19,7 @@ with `bun run test:nixos <check>`.
   [`render-cases.nix`](../../../../nixos/checks/test-utils/render-cases.nix), and run them with the
   command from
   [`build-run-cases-command.nix`](../../../../nixos/checks/test-utils/build-run-cases-command.nix),
-  as [`preview.nix`](../../../../nixos/checks/preview.nix) does. The command runs each case as a
+  as [`drift-check.nix`](../../../../nixos/checks/drift-check.nix) does. The command runs each case as a
   `bun test` test. Give each case a `title` and a `script`. Each script runs in a bash of its own,
   so you may set an EXIT trap in it. It starts in a fresh directory, with errexit, nounset and
   pipefail.

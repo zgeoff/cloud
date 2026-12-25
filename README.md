@@ -22,8 +22,7 @@
 - [nixie](https://github.com/zgeoff/nixie), the assistant
 - [pepys](https://github.com/zgeoff/pepys) and the [boxxy](https://github.com/zgeoff/boxxy) server
 - [stickybeak](https://github.com/zgeoff/stickybeak), which deploys previews of commits
-- [files.geoff.cloud](./docs/architecture/data/uploaded-files.md), and a
-  [preview](./docs/architecture/compute/preview-lifecycle.md) for eligible pull requests
+- [files.geoff.cloud](./docs/architecture/data/uploaded-files.md)
 
 ## Work on it
 
