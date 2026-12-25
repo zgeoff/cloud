@@ -39,7 +39,6 @@
         ./modules/atc-daemon.nix
         ./modules/cloud-host-firewall.nix
         ./modules/bridge-relays.nix
-        ./modules/preview.nix
         ./modules/git-mirror.nix
         ./modules/model-gateway.nix
         ./modules/host-state-backup.nix
@@ -129,8 +128,7 @@
       # unit in its own sandbox, and public-front-vm, which sends requests through the TLS front to
       # a stand-in upstream, and atc-daemon-vm, which starts the atc daemon on its gateway token as
       # the host does, and bridge-relays-vm, which switches the relays to another
-      # bridge, and preview-image-vm, which starts the preview-image unit under real Podman before
-      # a stand-in imp-host container exists, and agent-image-build-switch-vm, which starts the agent image
+      # bridge, and agent-image-build-switch-vm, which starts the agent image
       # build while a switch recreates imp-host, and disk-read-ahead-vm, which sets a disk's read-ahead
       # through sysfs, and git-mirror-vm, which runs the git mirror service and its git daemon in a stand-in imp-host network, and
       # host-state-backup-vm, which backs up databases while a writer inserts and restores them,
@@ -204,12 +202,6 @@
         inherit nixpkgs;
       };
       checks.x86_64-linux.home-copy-vm = import ./checks/home-copy-vm.nix { inherit nixpkgs; };
-      checks.x86_64-linux.preview = import ./checks/preview.nix { inherit nixpkgs imp; };
-      checks.x86_64-linux.geoffcloud-spend-cap = import ./checks/geoffcloud-spend-cap.nix {
-        pkgs = nixpkgs.legacyPackages.x86_64-linux;
-        inherit imp;
-        geoffcloud = self.nixosConfigurations.geoffcloud;
-      };
       checks.x86_64-linux.model-gateway = import ./checks/model-gateway.nix {
         inherit nixpkgs imp;
         geoffcloud = self.nixosConfigurations.geoffcloud;
@@ -220,9 +212,6 @@
         inherit nixpkgs imp;
       };
       checks.x86_64-linux.bridge-relays-vm = import ./checks/bridge-relays-vm.nix {
-        inherit nixpkgs;
-      };
-      checks.x86_64-linux.preview-image-vm = import ./checks/preview-image-vm.nix {
         inherit nixpkgs;
       };
       checks.x86_64-linux.impd-db-tools = import ./checks/impd-db-tools.nix { inherit nixpkgs imp; };

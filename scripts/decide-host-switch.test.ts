@@ -281,7 +281,7 @@ test('it decides no switch when deployed host is ahead of the revision', async (
   });
 
   const head = await createGitCommit(ctx.repo, ctx.gitEnv, {
-    'nixos/modules/preview.nix': 'content\n',
+    'nixos/modules/git-mirror.nix': 'content\n',
   });
 
   await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
@@ -522,7 +522,7 @@ test.each([
   ["geoffcloud's own config", 'nixos/hosts/geoffcloud/configuration.nix'],
   ["geoffcloud's disk layout", 'nixos/hosts/geoffcloud-ovh/disko.nix'],
   ['the drift check', 'scripts/hold-prod-lock.ts'],
-  ['a module only geoffcloud imports', 'nixos/modules/preview.nix'],
+  ['a module only geoffcloud imports', 'nixos/modules/git-mirror.nix'],
   ['a package only geoffcloud builds', 'nixos/packages/model-gateway.nix'],
 ])('it decides no switch of the home server for a change to %s', async (_name, path) => {
   const ctx = await setupTest();

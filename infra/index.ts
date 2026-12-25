@@ -101,7 +101,6 @@ export const atcURL = ingress.atcURL;
 export const impdMCPTunnelToken = impdMCPTunnel.tunnelToken;
 export const impdMCPConfigVersion = ingress.impdMCPConfigVersion;
 export const impdMCPURL = ingress.impdMCPURL;
-export const previewWebhookURL = ingress.previewWebhookURL;
 export const filesURL = ingress.filesURL;
 export const pepysWebhookURL = ingress.pepysWebhookURL;
 export const pepysAPIURL = ingress.pepysAPIURL;

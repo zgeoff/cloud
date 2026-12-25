@@ -8,9 +8,8 @@
 # templates that its imps boot and restore from, and lists the ones with a missing or unreadable
 # file in the `artifacts` field of `impz info`: `bad` holds at most 50 of them, oldest
 # first, and `badCount` counts them all. The check reads that field over one `podman exec` through
-# ssh, so it needs no knowledge of where impd keeps its files. A database restored across a
-# preview-image change can name an image whose file a later impd removed, and the preview-image
-# unit sees the name at its reference and adds nothing, so every imp boot from it fails.
+# ssh, so it needs no knowledge of where impd keeps its files. A restored database can name
+# an image whose file a later impd removed, and every imp boot from that image fails.
 # It prints one line and exits 0 when badCount is 0. It exits 1 and names each listed artifact
 # when badCount is above 0, or when the field is absent because impd predates the check (impd
 # 8.21.0 added it); an ssh failure stops it with ssh's exit code.

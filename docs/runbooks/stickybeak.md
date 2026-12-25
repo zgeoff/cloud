@@ -4,8 +4,7 @@ stickybeak deploys a preview of a commit, a branch or a pull request, each in an
 runs as the `stickybeak` StatefulSet in k3s. The owner opens the API and the preview links at
 `https://stickybeak.geoff.cloud` on the tailnet. Set the stack config `stickybeak` to deploy it. See
 [traffic](../architecture/network/traffic.md) for its routes and
-[identity and credentials](../architecture/network/identity-and-credentials.md) for its callers. The
-[preview service](./preview.md) on the host is a separate service with its own previews.
+[identity and credentials](../architecture/network/identity-and-credentials.md) for its callers.
 
 ## Before the first deploy
 

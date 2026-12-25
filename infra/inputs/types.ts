@@ -344,7 +344,6 @@ export type ImpdSecretName =
   | 'boxxy-imp-door'
   | 'pepys-telemetry'
   | 'op-connect'
-  | 'preview-model-counted'
   | 'nixie-preview-model'
   | 'github-imp-agents'
   | 'linear-imp-agents'

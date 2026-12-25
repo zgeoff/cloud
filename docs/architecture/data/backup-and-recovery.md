@@ -82,10 +82,9 @@ database stays beside the copies with those sessions in it.
 ## Host state
 
 Some small state belongs to no cluster backup job and to nothing impd backs up: the databases of the
-atc daemon, the preview service, Pepys's sign-in server and Grafana, and the model gateway's JSON
-files. The host copies them to R2 each night, so a lost host costs what they gained since the last
-run. The repository sits in the same bucket as impd's and the R2 key writes to both, but the
-repository has its own password.
+atc daemon, Pepys's sign-in server and Grafana, and the model gateway's JSON files. The host copies
+them to R2 each night, so a lost host costs what they gained since the last run. The repository sits
+in the same bucket as impd's and the R2 key writes to both, but the repository has its own password.
 
 The run copies while the services write. Each database has its own read point, so two can differ by
 a moment. The copies exist only in memory until restic encrypts them. One missing source fails the

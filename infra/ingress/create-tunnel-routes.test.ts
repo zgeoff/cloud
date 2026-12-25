@@ -155,11 +155,15 @@ test("it holds the shared tunnel's rules while the gateway's CNAME is still regi
       access: { teamName: output('example-team'), audience: output('0123456789abcdef') },
       tunnelID: output('atc-tunnel'),
     },
+    files: {
+      hostname: 'files.geoff.cloud',
+      service: output('http://files.files.svc.cluster.local:8080'),
+    },
   });
 
-  // the preview webhook's CNAME follows the shared tunnel's rules in the program and waits on
+  // the files CNAME follows the shared tunnel's rules in the program and waits on
   // nothing, so once it registers, those rules would have registered too without the dependency
-  await stub.whenRegistered('cloudflare:index/dnsRecord:DnsRecord::preview-webhook');
+  await stub.whenRegistered('cloudflare:index/dnsRecord:DnsRecord::files');
 
   expect(stub.registered).toContain('cloudflare:index/dnsRecord:DnsRecord::atc');
 

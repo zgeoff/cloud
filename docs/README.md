@@ -13,8 +13,6 @@
 - See how the host [shares and reserves memory for guests](./architecture/compute/guest-memory.md).
 - Trace [model requests and spending limits](./architecture/compute/model-spend.md) in production
   and previews.
-- Follow a [pull request preview](./architecture/compute/preview-lifecycle.md) from the webhook
-  through boot and sleep to the close of the pull request.
 
 ### Data
 
@@ -88,8 +86,6 @@
   credentials.
 - [Deploy Pepys](./runbooks/pepys.md), manage API access, trace session telemetry, or check and
   restore backups.
-- [Set up pull request previews](./runbooks/preview.md), enable them for a repo or check a failed
-  preview.
 - [Preview and apply changes to production](./runbooks/prod-apply.md), resolve drift, or rotate
   stack credentials and the GHCR pull token.
 - [Replace a drive](./runbooks/replace-a-drive.md) of the host, or change the system while one is

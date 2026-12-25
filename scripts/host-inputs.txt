@@ -18,7 +18,6 @@ nixos
 # the shared constants that nixos/topology.nix and nixos/exposure.nix read
 packages/topology
 # the services whose packages the host builds from source
-packages/preview
 packages/git-mirror
 # the Onidel provider that the drift check runs, and the lock file that the services' dependencies
 # come from

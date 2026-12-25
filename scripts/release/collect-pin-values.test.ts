@@ -19,12 +19,10 @@ test('it collects each pin line part by pin id and group', () => {
 
 test('it refuses two lines of one pin that hold different values for one group', () => {
   expect(
-    collectPinValues(getReleaseRecord('imp'), {
-      'nixos/flake.nix': '      url = "github:zgeoff/impz/c5bea940";\n',
-      'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'3'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:1.0.0@sha256:${'2'.repeat(64)}";\n`,
-      'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:1.0.1@sha256:${'2'.repeat(64)}\n`,
+    collectPinValues(getReleaseRecord('stickybeak'), {
+      'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'1'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.0.9@sha256:${'2'.repeat(64)}\n`,
     }),
-  ).toStrictEqual(new Error('imp-base holds 1.0.1 and 1.0.0 for version'));
+  ).toStrictEqual(new Error('stickybeak holds 0.1.0 and 0.0.9 for version'));
 });
 
 test('it refuses a pin line that the files lack', () => {

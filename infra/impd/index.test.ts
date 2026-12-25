@@ -75,7 +75,6 @@ test('it adopts each secret and token by its name in impd, and creates the imp d
         'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
         'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
         'op-connect': output('connect-token-for-tests'),
-        'preview-model-counted': output('sk-ant-model-credential-for-tests'),
         'nixie-preview-model': output('sk-ant-model-credential-for-tests'),
         'github-imp-agents': output('ghp_agents0token0for0tests'),
         'linear-imp-agents': output('lin_api_agents_token_for_tests'),
@@ -99,7 +98,6 @@ test('it adopts each secret and token by its name in impd, and creates the imp d
     'boxxy-imp-door': { type: 'impz:index:Secret', id: '', provider },
     'pepys-telemetry': { type: 'impz:index:Secret', id: 'pepys-telemetry', provider },
     'op-connect': { type: 'impz:index:Secret', id: 'op-connect', provider },
-    'preview-model-counted': { type: 'impz:index:Secret', id: 'preview-model-counted', provider },
     'nixie-preview-model': { type: 'impz:index:Secret', id: '', provider },
     'github-imp-agents': { type: 'impz:index:Secret', id: 'github-imp-agents', provider },
     'linear-imp-agents': { type: 'impz:index:Secret', id: 'linear-imp-agents', provider },
@@ -107,7 +105,6 @@ test('it adopts each secret and token by its name in impd, and creates the imp d
     'gh-build': { type: 'impz:index:Secret', id: '', provider },
     'atc-cloud': { type: 'impz:index:Token', id: 'atc-cloud', provider },
     nixie: { type: 'impz:index:Token', id: 'nixie', provider },
-    preview: { type: 'impz:index:Token', id: 'preview', provider },
     'agent-image-build': { type: 'impz:index:Token', id: 'agent-image-build', provider },
   });
 });
@@ -122,7 +119,6 @@ test("it points each token's grantable entry at the ref of the secret it names",
         'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
         'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
         'op-connect': output('connect-token-for-tests'),
-        'preview-model-counted': output('sk-ant-model-credential-for-tests'),
         'nixie-preview-model': output('sk-ant-model-credential-for-tests'),
         'github-imp-agents': output('ghp_agents0token0for0tests'),
         'linear-imp-agents': output('lin_api_agents_token_for_tests'),
@@ -153,16 +149,6 @@ test("it points each token's grantable entry at the ref of the secret it names",
       'files-upload',
     ],
   });
-
-  expect(ctx.inputs.get('preview')).toStrictEqual({
-    name: 'preview',
-    scope: 'manage',
-    imps: ['pv-*'],
-    grantable: [
-      'gh',
-      { name: 'preview-model-counted', generation: 'generation-of-preview-model-counted' },
-    ],
-  });
 });
 
 test("it returns impd's trust document as JSON in the shape that impz identity jwks prints", async () => {
@@ -175,7 +161,6 @@ test("it returns impd's trust document as JSON in the shape that impz identity j
         'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
         'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
         'op-connect': output('connect-token-for-tests'),
-        'preview-model-counted': output('sk-ant-model-credential-for-tests'),
         'nixie-preview-model': output('sk-ant-model-credential-for-tests'),
         'github-imp-agents': output('ghp_agents0token0for0tests'),
         'linear-imp-agents': output('lin_api_agents_token_for_tests'),
@@ -205,7 +190,6 @@ test("it imports stickybeak's machine image into impd by its ref, pinned, and re
         'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
         'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
         'op-connect': output('connect-token-for-tests'),
-        'preview-model-counted': output('sk-ant-model-credential-for-tests'),
         'nixie-preview-model': output('sk-ant-model-credential-for-tests'),
         'github-imp-agents': output('ghp_agents0token0for0tests'),
         'linear-imp-agents': output('lin_api_agents_token_for_tests'),

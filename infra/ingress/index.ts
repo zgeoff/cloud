@@ -68,7 +68,6 @@ interface IngressOutputs {
   readonly pepysAPIURL?: Output<string>;
   readonly boxxyDoorURL?: Output<string>;
   readonly stickybeakWebhookURL?: Output<string>;
-  readonly previewWebhookURL: Output<string>;
 }
 
 export function createIngress(inputs: IngressInputs): IngressOutputs {
@@ -126,7 +125,6 @@ export function createIngress(inputs: IngressInputs): IngressOutputs {
     ...(routes.stickybeakWebhookURL === undefined
       ? {}
       : { stickybeakWebhookURL: routes.stickybeakWebhookURL }),
-    previewWebhookURL: routes.previewWebhookURL,
   };
 }
 

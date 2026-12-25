@@ -485,7 +485,6 @@ test.each([
   ['impd local health vm', 'impd-local-health-vm'],
   ['drift check vm', 'drift-check-vm'],
   ['bridge relays vm', 'bridge-relays-vm'],
-  ['preview image vm', 'preview-image-vm'],
   ['agent image build switch vm', 'agent-image-build-switch-vm'],
   ['git mirror vm', 'git-mirror-vm'],
   ['github mirror vm', 'github-mirror-vm'],

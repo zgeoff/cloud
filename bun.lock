@@ -97,26 +97,6 @@
         "msw": "3.0.11",
       },
     },
-    "packages/preview": {
-      "name": "@zgeoff/cloud-preview",
-      "dependencies": {
-        "@impz/client": "catalog:",
-        "@zgeoff/std": "0.8.5",
-        "ts-pattern": "5.9.2",
-        "xstate": "5.33.5",
-        "zod": "4.6.7",
-      },
-      "devDependencies": {
-        "@faker-js/faker": "10.6.0",
-        "@impz/testing": "catalog:",
-        "@mswjs/interceptors": "0.45.15",
-        "@types/bun": "1.5.0",
-        "@zgeoff/bun-test-extended": "0.2.5",
-        "@zgeoff/testing": "0.5.15",
-        "graphql": "catalog:",
-        "msw": "3.0.11",
-      },
-    },
     "packages/topology": {
       "name": "@zgeoff/cloud-topology",
       "dependencies": {
@@ -751,8 +731,6 @@
     "@zgeoff/cloud-health-check": ["@zgeoff/cloud-health-check@workspace:workers/health-check"],
 
     "@zgeoff/cloud-infra": ["@zgeoff/cloud-infra@workspace:infra"],
-
-    "@zgeoff/cloud-preview": ["@zgeoff/cloud-preview@workspace:packages/preview"],
 
     "@zgeoff/cloud-topology": ["@zgeoff/cloud-topology@workspace:packages/topology"],
 

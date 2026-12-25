@@ -21,10 +21,6 @@
       "entry": ["main.ts"],
       "project": ["**/*.ts"]
     },
-    "packages/preview": {
-      "entry": ["main.ts", "src/test-utils/run-stub-counting-proxy.ts"],
-      "project": ["**/*.ts"]
-    },
     "workers/health-check": {
       "entry": ["index.ts"],
       "project": ["**/*.ts"]

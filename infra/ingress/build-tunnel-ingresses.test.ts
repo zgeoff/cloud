@@ -18,17 +18,17 @@ test('it keeps each route in order and limits a route with a path to that path',
     buildTunnelIngresses([
       buildMockTunnelRoute({ hostname: 'atc.geoff.cloud', service }),
       buildMockTunnelRoute({
-        hostname: 'preview-webhook.geoff.cloud',
-        service: 'http://100.69.47.33:8418',
-        path: '^/webhook$',
+        hostname: 'pepys-webhook.geoff.cloud',
+        service: 'http://pepys-ingest.pepys.svc.cluster.local:8080',
+        path: '^(?:/webhook/github)$',
       }),
     ]),
   ).toStrictEqual([
     { hostname: 'atc.geoff.cloud', service },
     {
-      hostname: 'preview-webhook.geoff.cloud',
-      path: '^/webhook$',
-      service: 'http://100.69.47.33:8418',
+      hostname: 'pepys-webhook.geoff.cloud',
+      path: '^(?:/webhook/github)$',
+      service: 'http://pepys-ingest.pepys.svc.cluster.local:8080',
     },
     { service: 'http_status:404' },
   ]);

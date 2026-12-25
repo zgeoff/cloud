@@ -46,8 +46,7 @@ covers.
 4. Compare `impz list` with the recovery point. Keep unreferenced files until you reconcile the
    inventory because disks and checkpoints can remain after their database rows are gone. With impd
    up, run `bash scripts/check-impd-artifacts.sh root@<geoffcloud_tailnet_address>` on generations
-   that report artifact health. If `pv-base` has missing files, re-add the reference from the
-   `preview-image` unit and recheck. Expect the intended guests and readable artifacts.
+   that report artifact health. Expect the intended guests and readable artifacts.
 5. Reapply revocations while callers are blocked because clients can regain access after the
    restore. Replace credentials issued after the copy and recover missing secret values from their
    original sources or the saved `secrets/` directory. Expect each consumer to authenticate with its
@@ -164,11 +163,12 @@ steps has been rehearsed on the server.
      -o keylocation=file:///var/lib/zfs-keys/tank.key -o mountpoint=legacy tank/imp
    ```
 
-2. Use the replacement pool because formatting an existing zvol destroys its cluster data. Follow
-   steps 1 through 3 of [Create the datasets](./tank-cloud.md#create-the-datasets). Mount the host
-   secrets and database backup datasets first. Create the bind sources for imp-host and atc on the
-   mounted secrets dataset with mode `0700`. Start `tank-cloud.target`. Expect the secrets binds on
-   ZFS and `/var/lib/rancher` on the replacement zvol before writing files or starting services.
+2. Use only the replacement pool, because these steps format a zvol, and formatting an existing zvol
+   destroys its cluster data. Follow steps 1 through 3 of
+   [Create the datasets](./tank-cloud.md#create-the-datasets). Mount the host secrets and database
+   backup datasets first. Create the bind sources for imp-host and atc on the mounted secrets
+   dataset with mode `0700`. Start `tank-cloud.target`. Expect the secrets binds on ZFS and
+   `/var/lib/rancher` on the replacement zvol before writing files or starting services.
 3. Keep the old impd offline because two imp-host containers can clear each other's restic locks.
    Remove the lost `imp-geoffcloud` device and mint a single-use, pre-approved, non-ephemeral
    `tag:imp` key in the console. Stage `tailscale-authkey`, `imp-host.env` and `backup-password` on
@@ -196,9 +196,9 @@ steps has been rehearsed on the server.
    operator login and verify the `cloud-prod-apply` token from `cloud-deploy`. If the operator login
    is lost, mint a manage token inside imp-host. Keep a saved token only if it authenticates with
    the intended scope. Revoke stale records before replacing lost values. Restore
-   [build](./agent-image.md#stage-the-build-token) and [preview](./preview.md#set-the-service-up)
-   credentials. Restore the atc daemon bearer from `cloud-deploy` to the encrypted bind before
-   running `bun scripts/install-atc-gateway-credentials.ts`, which also restores the daemon's
+   [build](./agent-image.md#stage-the-build-token) credentials. Restore the atc daemon bearer from
+   `cloud-deploy` to the encrypted bind before running
+   `bun scripts/install-atc-gateway-credentials.ts`, which also restores the daemon's
    [GitHub token](./atc-gateway.md#check-the-daemons-github-token). On home-pc, update the existing
    cloud target credential source if its token changed. If the source uses a systemd credential,
    update the unit's source file and restart the daemon. Check

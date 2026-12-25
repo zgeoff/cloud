@@ -2,8 +2,8 @@
 # k3s package, flags and firewall, as one journey whose subtests run in order. The policies come
 # from network-policies.json, which infra's builders write (bun run write:network-policies) and a
 # test in infra/shared compares with them. Stand-ins answer on every path a pod could take to
-# geoffcloud's grants: the atc daemon, the preview links and the preview webhook on the host's
-# tailnet address, local delivery as on the host; home-pc's daemon and impd on tailnet peers in a
+# geoffcloud's grants: the atc daemon on the host's tailnet
+# address, local delivery as on the host; home-pc's daemon and impd on tailnet peers in a
 # network namespace behind tailscale0; and impd's plain API on Podman's subnet in another, both
 # forwarded as on the host. A public address on a dummy link stands in for the internet, which of
 # pepys's pods only ingest and the backup reach, on 443 only; a private and a link-local address on
@@ -19,8 +19,6 @@ let
   hostK3s = geoffcloud.config.services.k3s;
   hostFirewall = geoffcloud.config.networking.firewall;
   nodes = topology.tailnet.nodes;
-  getHostPort =
-    name: (lib.findFirst (entry: entry.name == name) null (import ../exposure.nix).entries).port;
 
   policies = builtins.fromJSON (builtins.readFile ./network-policies.json);
 
@@ -59,18 +57,6 @@ let
       netns = null;
       address = nodes.geoffcloud.address;
       port = topology.atc.daemonPort;
-    }
-    {
-      name = "preview-link";
-      netns = null;
-      address = nodes.geoffcloud.address;
-      port = getHostPort "preview-link";
-    }
-    {
-      name = "preview-webhook";
-      netns = null;
-      address = nodes.geoffcloud.address;
-      port = getHostPort "preview-webhook";
     }
     {
       name = "home-pc-daemon";
@@ -523,7 +509,6 @@ pkgs.testers.runNixOSTest {
             "home-pc-daemon": {"atc/gateway", "observability/daemon-probe"},
             "home-server-daemon": {"atc/gateway", "observability/daemon-probe"},
             "impd": {"observability/imp-probe", "nixie/nixie", "nixie/sandbox-images", "stickybeak/server"},
-            "preview-webhook": {"ingress/cloudflared"},
             "internet-https": outside_pepys | {"pepys/ingest", "pepys/backup"},
             "internet-http": outside_pepys,
             "private-https": outside_pepys,

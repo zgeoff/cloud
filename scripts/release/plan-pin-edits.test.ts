@@ -277,7 +277,7 @@ test('it pins the boxxy CLI in the image argument and in its package, with no as
   });
 });
 
-test('it pins an imp release in the flake input, the host image, both imp-base lines, the Pulumi package and the plugin', () => {
+test('it pins an imp release in the flake input, the host image, the imp-base line, the Pulumi package and the plugin', () => {
   const plan = planPinEdits({
     record: getRecord('imp'),
     version: '2.4.0',
@@ -287,7 +287,7 @@ test('it pins an imp release in the flake input, the host image, both imp-base l
       assetSums: { 'pulumi-resource-impz-v2.4.0-linux-amd64.tar.gz': 'e'.repeat(64) },
     },
     files: {
-      'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:2.3.0@sha256:${'a'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:2.3.0@sha256:${'b'.repeat(64)}";\n`,
+      'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:2.3.0@sha256:${'a'.repeat(64)}";\n`,
       'nixos/flake.nix': '    imp = {\n      url = "github:zgeoff/impz/94932a6b";\n    };\n',
       'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:2.3.0@sha256:${'b'.repeat(64)}\n`,
       'infra/package.json':
@@ -302,7 +302,7 @@ test('it pins an imp release in the flake input, the host image, both imp-base l
 
   expect([plan.files, plan.written.map((pin) => pin.id)]).toStrictEqual([
     {
-      'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:2.4.0@sha256:${'c'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:2.4.0@sha256:${'d'.repeat(64)}";\n`,
+      'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:2.4.0@sha256:${'c'.repeat(64)}";\n`,
       'nixos/flake.nix': '    imp = {\n      url = "github:zgeoff/impz/abcdef01";\n    };\n',
       'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:2.4.0@sha256:${'d'.repeat(64)}\n`,
       'infra/package.json':
@@ -323,7 +323,7 @@ test('it rewrites every line of a plugin pin whose lines disagree', () => {
       assetSums: { 'pulumi-resource-impz-v2.4.0-linux-amd64.tar.gz': 'e'.repeat(64) },
     },
     files: {
-      'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:2.4.0@sha256:${'c'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:2.4.0@sha256:${'d'.repeat(64)}";\n`,
+      'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:2.4.0@sha256:${'c'.repeat(64)}";\n`,
       'nixos/flake.nix': '      url = "github:zgeoff/impz/abcdef01";\n',
       'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:2.4.0@sha256:${'d'.repeat(64)}\n`,
       'infra/package.json':
@@ -357,7 +357,7 @@ test('it refuses an imp release whose plugin asset lists no sha256', () => {
         assetSums: {},
       },
       files: {
-        'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:2.3.0@sha256:${'a'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:2.3.0@sha256:${'b'.repeat(64)}";\n`,
+        'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:2.3.0@sha256:${'a'.repeat(64)}";\n`,
         'nixos/flake.nix': '      url = "github:zgeoff/impz/94932a6b";\n',
         'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:2.3.0@sha256:${'b'.repeat(64)}\n`,
         'infra/package.json':
@@ -382,7 +382,7 @@ test('it keeps a newer imp-base and pins the host', () => {
       assetSums: { 'pulumi-resource-impz-v2.4.0-linux-amd64.tar.gz': 'e'.repeat(64) },
     },
     files: {
-      'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:2.3.0@sha256:${'a'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:2.5.0@sha256:${'b'.repeat(64)}";\n`,
+      'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:2.3.0@sha256:${'a'.repeat(64)}";\n`,
       'nixos/flake.nix': '      url = "github:zgeoff/impz/94932a6b";\n',
       'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:2.5.0@sha256:${'b'.repeat(64)}\n`,
       'infra/package.json':
@@ -411,7 +411,7 @@ test('it writes no imp-host line when the host already holds the release', () =>
       assetSums: { 'pulumi-resource-impz-v2.4.0-linux-amd64.tar.gz': 'e'.repeat(64) },
     },
     files: {
-      'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:2.4.0@sha256:${'c'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:2.3.0@sha256:${'b'.repeat(64)}";\n`,
+      'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:2.4.0@sha256:${'c'.repeat(64)}";\n`,
       'nixos/flake.nix': '      url = "github:zgeoff/impz/abcdef01";\n',
       'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:2.3.0@sha256:${'b'.repeat(64)}\n`,
       'infra/package.json':
@@ -427,27 +427,23 @@ test('it writes no imp-host line when the host already holds the release', () =>
   expect(plan.written.map((pin) => pin.id)).toStrictEqual(['imp-base']);
 });
 
-test('it refuses imp-base pins that disagree', () => {
+test('it refuses stickybeak pin lines that disagree', () => {
   expect(
     planPinEdits({
-      record: getRecord('imp'),
-      version: '2.4.0',
+      record: getRecord('stickybeak'),
+      version: '0.2.0',
       values: {
-        commit: 'abcdef0123456789abcdef0123456789abcdef01',
-        digests: { 'imp-host': `sha256:${'c'.repeat(64)}`, 'imp-base': `sha256:${'d'.repeat(64)}` },
-        assetSums: { 'pulumi-resource-impz-v2.4.0-linux-amd64.tar.gz': 'e'.repeat(64) },
+        digests: {
+          stickybeak: `sha256:${'3'.repeat(64)}`,
+          'stickybeak-machine': `sha256:${'4'.repeat(64)}`,
+        },
       },
       files: {
-        'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:2.3.0@sha256:${'a'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:2.2.0@sha256:${'b'.repeat(64)}";\n`,
-        'nixos/flake.nix': '      url = "github:zgeoff/impz/94932a6b";\n',
-        'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:2.3.0@sha256:${'b'.repeat(64)}\n`,
-        'infra/package.json':
-          '{\n  "dependencies": {\n    "@impz/pulumi": "2.4.0",\n    "zod": "4.6.7"\n  }\n}\n',
-        'nixos/packages/impz-pulumi-plugin.nix': `let\n  version = "2.4.0";\n  # the digest GitHub shows\n  sha256 = "${'e'.repeat(64)}";\nin\n`,
+        'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'1'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.0.9@sha256:${'2'.repeat(64)}\n`,
       },
     }),
   ).toStrictEqual(
-    new Error('imp-base pins 2.3.0 in one line and 2.2.0 in another: pin both at one release'),
+    new Error('stickybeak pins 0.1.0 in one line and 0.0.9 in another: pin both at one release'),
   );
 });
 
@@ -462,7 +458,7 @@ test('it refuses an imp release pinned with another digest', () => {
         assetSums: { 'pulumi-resource-impz-v2.3.0-linux-amd64.tar.gz': 'e'.repeat(64) },
       },
       files: {
-        'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:2.3.0@sha256:${'a'.repeat(64)}";\n    impRegistryImage = "ghcr.io/zgeoff/imp-base:2.3.0@sha256:${'b'.repeat(64)}";\n`,
+        'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:2.3.0@sha256:${'a'.repeat(64)}";\n`,
         'nixos/flake.nix': '      url = "github:zgeoff/impz/94932a6b";\n',
         'images/agent/Dockerfile': `FROM ghcr.io/zgeoff/imp-base:2.3.0@sha256:${'b'.repeat(64)}\n`,
         'infra/package.json':
