@@ -283,10 +283,10 @@ after you lose the environment or the Tailscale credential.
 
 1. Get the owner's review of the tailnet policy change that adds `tag:cloud-host-switch`, and
    [apply it by hand](#apply-by-hand), because the release holds a change to the policy. Expect that
-   tag to be the only one that may SSH to `tag:cloud`, as root, and the `tag:cloud-deploy` tag to
-   have no SSH.
-2. Create the GitHub environment `host-switch`, and restrict it to the branch `main`. No other job
-   uses it. Check the rule with
+   tag to be the only tag that may SSH to `tag:cloud` and `tag:cloud-home`, as root, and the
+   `tag:cloud-deploy` tag to have no SSH.
+2. Create the GitHub environment `host-switch`, and restrict it to the branch `main`. Only the
+   `switch-host` and `switch-home` jobs use it. Check the rule with
    `gh api repos/zgeoff/cloud/environments/host-switch/deployment-branch-policies --jq '[.branch_policies[] | {name,type}]'`.
    Expect one rule, `{"name":"main","type":"branch"}`.
 3. Create the Tailscale GitHub OpenID Connect credential with Auth Keys write access and only

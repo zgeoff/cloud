@@ -16,11 +16,12 @@ reaches the repository.
 ## Connect to the repository
 
 On the PC, set `restic` to reach the repository with the backup key. Set both variables before you
-run a command below that uses `$restic_ssh`. restic asks for the password.
+run a command below that uses `$restic_ssh`. Use port 2222, because Tailscale SSH answers on port 22
+and ignores the backup key. restic asks for the password.
 
 ```bash
 export RESTIC_REPOSITORY=rclone:repo
-restic_ssh="ssh -i '<backup_key_file>' pc-backup@geoffcloud-home"
+restic_ssh="ssh -p 2222 -i '<backup_key_file>' pc-backup@geoffcloud-home"
 ```
 
 The server gives the backup key one SSH session at a time. While one backup or restore runs over

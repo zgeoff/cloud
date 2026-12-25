@@ -32,7 +32,8 @@ the sender's option `excludedVolumes`. When a pattern matches no folder, the run
 ## Replace the sender's key or a server
 
 Follow these steps when the sender's key leaks or is lost, or after you reinstall either server.
-While the old key is still good, skip steps 1, 2, 3 and 6.
+While the old key is still good, skip steps 1, 2, 3 and 6. The sender signs in on port 2222 of the
+home server, because Tailscale SSH answers on port 22 and ignores the key.
 
 1. On `geoffcloud-ovh`, run `findmnt --mountpoint /var/lib/tank-cloud/host-secrets`. Expect one line
    for `tank/cloud/host-secrets`. Stop if it prints nothing, because the key would land in the clear
@@ -52,8 +53,9 @@ While the old key is still good, skip steps 1, 2, 3 and 6.
    itself. Never take the key from `ssh-keyscan`, because it prints the key of whatever server
    answers. Set `receiver.hostPublicKey` in
    [the sender's configuration](../../nixos/hosts/geoffcloud-ovh/home-copy.nix) to that key.
-5. Merge the change, and [switch the home server](./home-server.md). When you changed
-   `receiver.hostPublicKey`, wait for the `Main` run to switch `geoffcloud-ovh` too.
+5. Merge the change, and [switch the home server by hand](./home-server.md#switch-by-hand), because
+   the `Main` run holds a change to root's SSH keys. When you changed `receiver.hostPublicKey`, wait
+   for the `Main` run to switch `geoffcloud-ovh` too.
 6. On `geoffcloud-ovh`, put the new key in place of the old one.
 
    ```bash

@@ -12,7 +12,7 @@ function setupTest() {
     tempDirectory: temp.path,
     stubDirectory: join(temp.path, 'bin'),
     script: join(import.meta.dir, 'alert-prod-apply.sh'),
-    commands: ['sed', 'jq'],
+    commands: ['dirname', 'sed', 'jq'],
     envFile: join(temp.path, '.env'),
 
     // the calls the script makes
@@ -542,7 +542,7 @@ test('it fails before op runs without the run url', async () => {
   expect(result).toStrictEqual({
     exitCode: 1,
     stdout: '',
-    stderr: `${ctx.script}: line 29: RUN_URL: parameter null or not set\n`,
+    stderr: `${ctx.script}: line 33: RUN_URL: parameter null or not set\n`,
   });
 
   expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
@@ -572,4 +572,31 @@ test('it rejects an extra argument with its usage', async () => {
   });
 
   expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+});
+
+test.each([
+  ['held', "The home server's switch is held for a manual switch"],
+  ['failed', "The home server's switch failed"],
+])("it names the home server when its switch job's outcome is %s", async (outcome, what) => {
+  const ctx = setupTest();
+
+  createStubWebhookCurl(ctx.stubDirectory);
+
+  const result = await runBashScript({
+    ...ctx,
+    args: [],
+    env: {
+      SWITCH_TARGET: 'geoffcloud-home',
+      ALERT_KIND: 'host-switch',
+      OUTCOME: outcome,
+      DISCORD_WEBHOOK_URL: 'https://discord.example/api/webhooks/1/secret',
+      RUN_URL: 'https://github.com/zgeoff/cloud/actions/runs/7',
+    },
+  });
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+
+  expect(readStubCalls(ctx.stubDirectory).map((call) => call.stdin)).toStrictEqual([
+    `{\n  "content": "${what}: https://github.com/zgeoff/cloud/actions/runs/7"\n}\n`,
+  ]);
 });

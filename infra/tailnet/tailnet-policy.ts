@@ -58,9 +58,13 @@ export const tailnetPolicy = {
     // federated identity (tag:cloud-deploy); owns itself, so that identity may mint keys for it
     [tags.cloudDeploy]: ['autogroup:admin', tags.cloudDeploy],
 
-    // the switch-host job's runner, an ephemeral node that joins through a federated identity of its
-    // own (environment host-switch); owns itself for the same reason. Only this tag may ssh to the
-    // host, so the prod apply job's runner, which holds the cluster's credentials, cannot
+    // the server at the owner's home, a tag of its own because imps' impd nodes carry tag:imp too,
+    // and none of them may get an SSH rule. No grant has it as a source
+    [tags.cloudHome]: ['autogroup:admin', tags.cloudHome],
+
+    // the switch-host and switch-home jobs' runners join with a federated identity of their own
+    // (environment host-switch); owns itself likewise. Only this tag may ssh to a host, so the prod
+    // apply job's runner, which holds the cluster's credentials, cannot
     [tags.cloudHostSwitch]: ['autogroup:admin', tags.cloudHostSwitch],
 
     // the tag that a federated identity of its own gives the boxxy deploy job's runner; owns itself
@@ -101,7 +105,7 @@ export const tailnetPolicy = {
     // shifts no other grant
     {
       src: ['autogroup:member'],
-      dst: ['autogroup:member', tags.imp, tags.cloudDeploy],
+      dst: ['autogroup:member', tags.imp, tags.cloudDeploy, tags.cloudHome],
       ip: [`tcp:${k3sAPIPort}`],
     },
 
@@ -127,9 +131,13 @@ export const tailnetPolicy = {
     // adding it shifts no other grant
     { src: [tags.cloudHostSwitch], dst: [tags.cloud], ip: [sshPort] },
 
-    // the nightly copy of the host's encrypted datasets → the home server's OpenSSH, which lets the
-    // copy's key run the receiver alone (docs/runbooks/home-copy.md). One node by address, so no
-    // other tag:imp node is reached. Last, so adding it shifts no other grant
+    // the switch-home job → the home server's sshd, likewise. Last, so adding it shifts no other
+    // grant
+    { src: [tags.cloudHostSwitch], dst: [tags.cloudHome], ip: [sshPort] },
+
+    // the nightly copy → the home server's OpenSSH, on a port of its own because Tailscale SSH has
+    // 22 there. One node by address, so no later home node is reached. Last, so adding it shifts no
+    // other grant
     { src: [tags.cloud], dst: ['geoffcloud-home'], ip: [`tcp:${homeServerNode.sshPort}`] },
   ],
   ssh: [
@@ -140,22 +148,22 @@ export const tailnetPolicy = {
       users: ['autogroup:nonroot', 'root'],
     },
 
-    // tailnet SSH to cloud hosts, admins only. accept, not check: scripts and agents
+    // tailnet SSH to cloud hosts and the home server, admins only. accept, not check: scripts and agents
     // SSH unattended, and check mode asks for a browser login every 12 hours.
     {
       action: 'accept',
       src: ['autogroup:admin'],
-      dst: [tags.cloud],
+      dst: [tags.cloud, tags.cloudHome],
       users: ['autogroup:nonroot', 'root'],
     },
 
-    // the switch-host job → root on cloud hosts, to copy the build and activate it
-    // (scripts/switch-geoffcloud.sh --unattended). The only rule for a tagged source: the prod apply
+    // the switch-host and switch-home jobs → root on cloud hosts and the home server, to copy the
+    // build and activate it (scripts/switch-geoffcloud.sh --unattended). The only rule for a tagged source: the prod apply
     // job's tag gets no SSH. accept, since the job is unattended
     {
       action: 'accept',
       src: [tags.cloudHostSwitch],
-      dst: [tags.cloud],
+      dst: [tags.cloud, tags.cloudHome],
       users: ['root'],
     },
   ],

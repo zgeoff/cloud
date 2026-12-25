@@ -20,6 +20,7 @@
       "boxxyDeploy": "tag:boxxy-deploy",
       "cloud": "tag:cloud",
       "cloudDeploy": "tag:cloud-deploy",
+      "cloudHome": "tag:cloud-home",
       "cloudHostSwitch": "tag:cloud-host-switch",
       "imp": "tag:imp"
     },
@@ -29,7 +30,7 @@
       },
       "geoffcloudHome": {
         "address": "100.77.108.100",
-        "sshPort": 22
+        "sshPort": 2222
       },
       "homePC": {
         "address": "100.67.122.120"

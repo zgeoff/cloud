@@ -1,0 +1,62 @@
+# The git pathspecs of the files that decide the system of the home server, geoffcloud-home, which
+# scripts/switch-geoffcloud.sh builds with SWITCH_TARGET=geoffcloud-home. A commit that touches one
+# of them needs a switch of that server (scripts/find-host-input-change.sh). The lines have the same
+# form as in host-inputs.txt. host-inputs.test.ts fails when a file of that system reads a path that
+# no line here covers. A needless switch builds the same system, but it fails the run while the
+# server is off. So a file that only another host reads is excluded below, and host-inputs.test.ts
+# fails on one that is not.
+#
+# The flake and its modules. The checks only test the hosts, and no system holds them.
+nixos
+:(exclude)nixos/checks
+# the other hosts' own files
+:(exclude)nixos/hosts/geoffcloud-ovh
+:(exclude)nixos/hosts/geoffcloud/configuration.nix
+:(exclude)nixos/hosts/geoffcloud/disko.nix
+:(exclude)nixos/hosts/geoffcloud/model-routes.json
+:(exclude)nixos/hosts/geoffcloud/onidel.nix
+# the files that only geoffcloud's systems read. A new one counts for the home server until it is
+# listed here, and host-inputs.test.ts fails until it is
+:(exclude)nixos/lib
+:(exclude)nixos/modules/bridge-relays.nix
+:(exclude)nixos/modules/cloud-host-firewall.nix
+:(exclude)nixos/modules/disk-read-ahead.nix
+:(exclude)nixos/modules/drift-check.nix
+:(exclude)nixos/modules/git-mirror.nix
+:(exclude)nixos/modules/home-copy-fill.sh
+:(exclude)nixos/modules/home-copy-sender.nix
+:(exclude)nixos/modules/home-copy-sender.sh
+:(exclude)nixos/modules/host-build-lag.nix
+:(exclude)nixos/modules/host-build-lag.sh
+:(exclude)nixos/modules/host-cgroup-cpu.nix
+:(exclude)nixos/modules/host-cgroup-cpu.sh
+:(exclude)nixos/modules/host-state-backup.nix
+:(exclude)nixos/modules/host-state-backup.sh
+:(exclude)nixos/modules/imp-dataset-key.nix
+:(exclude)nixos/modules/impd-local-health.nix
+:(exclude)nixos/modules/impd-local-health.sh
+:(exclude)nixos/modules/impd-service-clients.nix
+:(exclude)nixos/modules/model-gateway.nix
+:(exclude)nixos/modules/nvme-health.nix
+:(exclude)nixos/modules/nvme-health.sh
+:(exclude)nixos/modules/preview-image-token-facts.sh
+:(exclude)nixos/modules/preview-image.sh
+:(exclude)nixos/modules/preview.nix
+:(exclude)nixos/modules/public-front.nix
+:(exclude)nixos/modules/switch-alert.nix
+:(exclude)nixos/modules/switch-alert.sh
+:(exclude)nixos/modules/switch-alert.test.ts
+:(exclude)nixos/modules/tank-cloud.nix
+:(exclude)nixos/packages/atc-interactive.nix
+:(exclude)nixos/packages/counting-proxy.nix
+:(exclude)nixos/packages/git-mirror.nix
+:(exclude)nixos/packages/impz-pulumi-plugin.nix
+:(exclude)nixos/packages/model-gateway.nix
+:(exclude)nixos/packages/onidel-provider.nix
+:(exclude)nixos/packages/preview.nix
+:(exclude)nixos/packages/pulumi.nix
+# the home server takes geoffcloud's imp-host image pin (nixos/flake.nix)
+nixos/hosts/geoffcloud/configuration.nix =~ ghcr\.io/zgeoff/imp-host:
+# the shared constants that nixos/topology.nix reads, and the registry that nixos/exposure.nix reads
+packages/topology/constants.json
+packages/topology/exposure.json

@@ -72,8 +72,8 @@ const sources: readonly Source[] = [
   },
 
   // the Main workflow, whose tailnet tag an action input takes as a literal: the release job joins
-  // as the deploy identity, and the switch-host job as the switch identity, the only tag that may
-  // ssh to the host
+  // as the deploy identity, and the switch-host and switch-home jobs as the switch identity, the
+  // only tag that may ssh to a host
   {
     file: '.github/workflows/main.yml',
     collectCopies: (workflow) =>
@@ -81,7 +81,7 @@ const sources: readonly Source[] = [
         field: `jobs.${step.job}: tailscale/github-action's tags`,
         actual: step.tags,
         expected:
-          step.job === 'switch-host'
+          step.job === 'switch-host' || step.job === 'switch-home'
             ? topology.tailnet.tags.cloudHostSwitch
             : topology.tailnet.tags.cloudDeploy,
       })),

@@ -217,3 +217,7 @@ slow-tests:
   # Switches the host before the release on a push. It runs in its own environment, host-switch, so
   # the lint counts it as a slow test; its own step decides whether the commits touch a host input.
   switch-host: always
+
+  # Switches the home server after geoffcloud, in the same environment. Its own step decides whether
+  # the commits touch one of that server's inputs.
+  switch-home: always

@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
-import { createTempDir } from '@zgeoff/testing/fs';
+import { createTempDir, writeTreeFiles } from '@zgeoff/testing/fs';
 import { readGitEnv, runGit } from '@zgeoff/testing/git';
 import { buildMockSwitchCalls } from './src/test-utils/build-mock-switch-calls.ts';
 import { buildMockSystemManifest } from './src/test-utils/build-mock-system-manifest.ts';
@@ -45,6 +45,7 @@ async function setupTest() {
   // the script and what it runs, untracked, as the check and the build ignore untracked files
   await Promise.all(
     [
+      'check-atc-daemon-unit.sh',
       'check-hugetlb-pool.sh',
       'check-imp-pin.sh',
       'check-imp-start.sh',
@@ -58,6 +59,9 @@ async function setupTest() {
       'print-geoffcloud-address.sh',
       'stop-ordinary-page-imps.sh',
       'switch-geoffcloud.sh',
+      'switch-target.sh',
+      'top-up-hugetlb-pool.sh',
+      'wait-for-impd.sh',
     ].map((name) => copyFile(join(import.meta.dir, name), join(clone, 'scripts', name))),
   );
 
@@ -65,7 +69,7 @@ async function setupTest() {
 
   await writeFile(
     join(clone, 'packages', 'topology', 'constants.json'),
-    '{"tailnet":{"nodes":{"geoffcloud":{"address":"100.64.0.7"}}}}\n',
+    '{"tailnet":{"nodes":{"geoffcloud":{"address":"100.64.0.7"},"geoffcloudHome":{"address":"100.64.0.8"}}},"atc":{"daemonPort":8415}}\n',
   );
 
   // a docker and an ssh that answer nothing, until a test names its answers
@@ -98,6 +102,11 @@ async function setupTest() {
           '100.64.0.7      STREAM 100.64.0.7\n100.64.0.7      DGRAM  \n100.64.0.7      RAW    \n',
       },
       {
+        args: ['ahostsv4', '100.64.0.8'],
+        stdout:
+          '100.64.0.8      STREAM 100.64.0.8\n100.64.0.8      DGRAM  \n100.64.0.8      RAW    \n',
+      },
+      {
         args: ['ahostsv4', 'other.test'],
         stdout:
           '100.64.0.2      STREAM other.test\n100.64.0.2      DGRAM  \n100.64.0.2      RAW    \n',
@@ -124,6 +133,7 @@ async function setupTest() {
       'paste',
       'rm',
       'sed',
+      'sleep',
       'sort',
       'tail',
       'tar',
@@ -137,6 +147,13 @@ async function setupTest() {
     buildSaw,
     nixImage,
     calls,
+    homeCalls: buildMockSwitchCalls({
+      host: 'root@100.64.0.8',
+      home,
+      nixImage,
+      hostAddress: '100.64.0.8',
+      target: 'geoffcloud-home',
+    }),
     git: async (cwd: string, args: readonly string[]) => {
       const stdout = await runGit(cwd, gitEnv, args);
 
@@ -2324,7 +2341,7 @@ test('it never builds outside a git checkout', async () => {
   await mkdir(loose);
 
   await Promise.all(
-    ['switch-geoffcloud.sh', 'nix-image.sh'].map((name) =>
+    ['switch-geoffcloud.sh', 'nix-image.sh', 'switch-target.sh'].map((name) =>
       copyFile(join(ctx.clone, 'scripts', name), join(loose, name)),
     ),
   );
@@ -4140,4 +4157,423 @@ test('it fails with a usage error when it gets no revision or no held commit', a
   });
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([]);
+});
+
+test('it switches the home server with its own build, checks and tag', async () => {
+  const ctx = await setupTest();
+  const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${earlier}:refs/tags/deployed/home`]);
+
+  const commit = await ctx.commit({ 'nixos/marker': 'home\n' });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.homeCalls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.64.0.8',
+    target: 'geoffcloud-home',
+    answers: {
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [{ stdout: '18432\n18432\n' }],
+      atcDaemon: [{ stdout: 'active\n1\n' }],
+      impdAnswers: [{}],
+      activate: { commit, expected: earlier },
+      readCurrent: { stdout: `${ctx.homeCalls.built}\n` },
+      listFailedUnits: {},
+    },
+  });
+
+  // a GEOFFCLOUD_HOST in the operator's shell must not send the home server's system to geoffcloud
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home', GEOFFCLOUD_HOST: 'root@100.64.0.7' },
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      `== build ${commit.slice(0, 7)}`,
+      `built ${ctx.homeCalls.built}`,
+      '== copy to root@100.64.0.8',
+      '== check root@100.64.0.8 before the switch',
+      '== impd reports no bad artifact',
+      '== root@100.64.0.8 reserved its whole hugetlb pool: 18432 pages',
+      '== atc-daemon is active and listens',
+      '== switch root@100.64.0.8',
+      `== root@100.64.0.8 runs ${ctx.homeCalls.built}`,
+      '== impd reports no bad artifact',
+      '== root@100.64.0.8 reserved its whole hugetlb pool: 18432 pages',
+      '== atc-daemon is active and listens',
+      `== deployed/home moved to ${commit}`,
+      '',
+    ].join('\n'),
+    stderr: '',
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([
+    ctx.homeCalls.build,
+    ctx.homeCalls.resolve,
+    ctx.homeCalls.copy,
+    ...ctx.homeCalls.mounts,
+    ...ctx.homeCalls.checks,
+    ctx.homeCalls.activation(commit, earlier),
+    ctx.homeCalls.readCurrent,
+    ctx.homeCalls.listFailedUnits,
+    ctx.homeCalls.impdAnswers,
+    ctx.homeCalls.pool,
+    ...ctx.homeCalls.checks,
+  ]);
+
+  const tags = await ctx.git(ctx.origin, ['tag', '--list', 'deployed/*']);
+  const deployedHome = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/home']);
+
+  expect({ tags, deployedHome }).toStrictEqual({ tags: 'deployed/home', deployedHome: commit });
+});
+
+test("it reserves the rest of the home server's short pool after the activation", async () => {
+  const ctx = await setupTest();
+  const commit = await ctx.commit({ 'nixos/marker': 'home\n' });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.homeCalls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.64.0.8',
+    target: 'geoffcloud-home',
+    answers: {
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [
+        { stdout: '18432\n18432\n' },
+        { stdout: '18222\n18432\n' },
+        { stdout: '18432\n18432\n' },
+      ],
+      topUpPool: { pages: 18_432 },
+      atcDaemon: [{ stdout: 'active\n1\n' }],
+      impdAnswers: [{}],
+      activate: { commit },
+      readCurrent: { stdout: `${ctx.homeCalls.built}\n` },
+      listFailedUnits: {},
+    },
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory).slice(-7)).toStrictEqual([
+    ctx.homeCalls.impdAnswers,
+    ctx.homeCalls.pool,
+    ctx.homeCalls.topUpPool(18_432),
+    ...ctx.homeCalls.checks,
+  ]);
+});
+
+test("it copies the home server's database before a switch that moves the imp pin", async () => {
+  const ctx = await setupTest();
+  const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${earlier}:refs/tags/deployed/home`]);
+
+  const commit = await ctx.commit({
+    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/1234abcd";\n',
+  });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.homeCalls.built}\n` },
+    copy: {},
+  });
+
+  const copy = `/root/imp-db-backups/pre-${commit.slice(0, 7)}-20261008T120000`;
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.64.0.8',
+    target: 'geoffcloud-home',
+    answers: {
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [{ stdout: '18432\n18432\n' }],
+      atcDaemon: [{ stdout: 'active\n1\n' }],
+      impdAnswers: [{}],
+      copyDatabase: { commit, stdout: `copy: ${copy} (73728 bytes, mode 600)\n` },
+      activate: { commit, expected: earlier, copy },
+      readCurrent: { stdout: `${ctx.homeCalls.built}\n` },
+      listFailedUnits: {},
+    },
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory).slice(5, 11)).toStrictEqual([
+    ...ctx.homeCalls.checks,
+    ctx.homeCalls.copyDatabase(commit),
+    ctx.homeCalls.activation(commit, earlier, copy),
+  ]);
+});
+
+test('it rolls the home server back when its atc daemon is down after the switch', async () => {
+  const ctx = await setupTest();
+  const earlier = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${earlier}:refs/tags/deployed/home`]);
+
+  const commit = await ctx.commit({ 'nixos/marker': 'home\n' });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.homeCalls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.64.0.8',
+    target: 'geoffcloud-home',
+    answers: {
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [{ stdout: '18432\n18432\n' }],
+      atcDaemon: [{ stdout: 'active\n1\n' }, { stdout: 'failed\n0\n' }, { stdout: 'active\n1\n' }],
+      impdAnswers: [{}],
+      activate: { commit, expected: earlier },
+      rollBack: { commit },
+      readCurrent: { stdout: `${ctx.homeCalls.built}\n` },
+      listFailedUnits: {},
+    },
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 1,
+    stderr: [
+      "atc-daemon.service on root@100.64.0.8 is 'failed', not active",
+      `== roll back root@100.64.0.8 from ${commit.slice(0, 7)}`,
+      `the checks after the switch to ${commit.slice(0, 7)} failed; rolled back to ${earlier.slice(0, 7)}, which passes the checks`,
+      '',
+    ].join('\n'),
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory).slice(-7)).toStrictEqual([
+    ctx.homeCalls.rollback(commit),
+    ctx.homeCalls.impdAnswers,
+    ctx.homeCalls.pool,
+    ...ctx.homeCalls.checks,
+  ]);
+
+  const deployedHome = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/home']);
+
+  expect(deployedHome).toBe(earlier);
+});
+
+// The command the switch sends for a rollback, run against the real activate-system.sh, under a
+// systemd-run that gives the unit only the variables it is named, as systemd does
+test("it gives the home server's rollback restore impd's dataset on the pool fast", async () => {
+  const ctx = await setupTest();
+
+  const host = join(ctx.tempDirectory, 'host');
+  const failed = join(host, 'failed-system');
+  const previous = join(host, 'previous-system');
+  const restoreSaw = join(host, 'restore-saw');
+  const hostBin = join(host, 'bin');
+
+  await writeTreeFiles(host, {
+    'state/switches': `abc1234 ${failed}\n`,
+    'state/previous': `def5678 ${previous}\n`,
+    'state/impd-copy': '/root/imp-db-backups/pre-abc1234-20261008T120000\n',
+  });
+
+  await mkdir(join(failed, 'sw', 'bin'), { recursive: true });
+  await mkdir(join(previous, 'bin'), { recursive: true });
+  await mkdir(hostBin, { recursive: true });
+
+  await writeFile(
+    join(failed, 'sw', 'bin', 'restore-impd-db'),
+    `#!/bin/sh\necho "$IMPD_DATASET $*" > '${restoreSaw}'\n`,
+    { mode: 0o755 },
+  );
+
+  await writeFile(join(previous, 'bin', 'switch-to-configuration'), '#!/bin/sh\n', { mode: 0o755 });
+
+  await writeFile(
+    join(hostBin, 'systemd-run'),
+    [
+      '#!/bin/bash',
+      'passed=()',
+      'while [ "$1" != bash ]; do',
+      '  if [ "$1" = -E ]; then shift; if [ -v "$1" ]; then declare -n ref="$1"; passed+=("$1=$ref"); fi; fi',
+      '  shift',
+      'done',
+      `exec /usr/bin/env -i "\${passed[@]}" STATE_DIR='${host}/state' LOCK_FILE='${host}/lock' PROFILE='${host}/profile' "$@"`,
+      '',
+    ].join('\n'),
+    { mode: 0o755 },
+  );
+
+  await Promise.all(
+    ['nix-env', 'journalctl'].map((name) =>
+      writeFile(join(hostBin, name), '#!/bin/sh\n', { mode: 0o755 }),
+    ),
+  );
+
+  const sent = ctx.homeCalls.rollback('abc1234').at(-1) ?? '';
+  const command = join(host, 'command.sh');
+
+  await writeFile(
+    command,
+    `export PATH='${hostBin}':"$PATH"\n${sent.replace(ctx.homeCalls.built, failed)}\n`,
+  );
+
+  const activate = await Bun.file(join(import.meta.dir, 'host', 'activate-system.sh')).text();
+
+  const result = await runBashScript({
+    tempDirectory: ctx.tempDirectory,
+    stubDirectory: ctx.stubDirectory,
+    script: command,
+    args: [],
+    commands: ['bash', 'cat', 'date', 'dirname', 'flock', 'mkdir', 'rm', 'tail'],
+    env: {},
+    stdin: activate,
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
+  const saw = await Bun.file(restoreSaw).text();
+
+  expect(saw).toBe(
+    `fast/imp --roll-back /root/imp-db-backups/pre-abc1234-20261008T120000 ${previous}\n`,
+  );
+});
+
+test('it refuses an unknown target before anything runs', async () => {
+  const ctx = await setupTest();
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-laptop' },
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr:
+      "switch-target: SWITCH_TARGET must be geoffcloud or geoffcloud-home, not 'geoffcloud-laptop'\n",
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([]);
+});
+
+test('it switches the home server unattended, and leaves its tag to the job', async () => {
+  const ctx = await setupTest();
+  const recorded = await ctx.git(ctx.clone, ['rev-parse', 'HEAD']);
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', `${recorded}:refs/tags/deployed/home`]);
+
+  const commit = await ctx.commit({ 'nixos/marker': 'home\n' });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.homeCalls.built}\n` },
+    copy: {},
+  });
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.64.0.8',
+    target: 'geoffcloud-home',
+    answers: {
+      images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
+      pool: [{ stdout: '18432\n18432\n' }],
+      atcDaemon: [{ stdout: 'active\n1\n' }],
+      impdAnswers: [{}],
+      readRunningManifest: { stdout: buildMockSystemManifest() },
+      readNewManifest: { stdout: buildMockSystemManifest() },
+      activate: { commit, expected: recorded },
+      readCurrent: { stdout: `${ctx.homeCalls.built}\n` },
+      listFailedUnits: {},
+    },
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    args: ['--unattended', commit, recorded],
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
+  const deployedHome = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/home']);
+
+  expect(deployedHome).toBe(recorded);
+});
+
+test('it switches nothing on the home server when a boot partition is not mounted', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commit({ 'nixos/marker': 'home\n' });
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.homeCalls.built}\n` },
+    copy: {},
+  });
+
+  // mountpoint exits non-zero for a folder that is no mount
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.64.0.8',
+    target: 'geoffcloud-home',
+    answers: { mounts: [{}, { exitCode: 32 }] },
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 1,
+    stderr:
+      '/boot-fallback is not mounted on root@100.64.0.8, or could not be checked, so nothing switched; mount it, then switch again (docs/runbooks/home-server.md)\n',
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory).slice(-2)).toStrictEqual(
+    ctx.homeCalls.mounts,
+  );
 });

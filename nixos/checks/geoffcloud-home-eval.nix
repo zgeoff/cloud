@@ -57,9 +57,27 @@ let
         flushRuleset = false;
       };
     };
-    testTakesNoRootLoginFromTheHostSwitchJob = {
-      expr = config.services.tailscale.extraUpFlags;
-      expected = [ "--advertise-tags=tag:imp" ];
+    testAdvertisesATagOfItsOwnAndTurnsTailscaleSSHOn = {
+      expr = {
+        inherit (config.services.tailscale) extraUpFlags extraSetFlags;
+      };
+      expected = {
+        extraUpFlags = [ "--advertise-tags=tag:cloud-home" ];
+        extraSetFlags = [ "--ssh" ];
+      };
+    };
+    testListensForTheKeysThatRunOneCommandBesideTailscaleSSH = {
+      expr = config.services.openssh.ports;
+      expected = [
+        22
+        2222
+      ];
+    };
+    testHoldsImpdsDatabaseTools = {
+      expr = builtins.filter (lib.hasPrefix "impd-db-tools") (
+        map lib.getName config.environment.systemPackages
+      );
+      expected = [ "impd-db-tools" ];
     };
     testAllowsSSHByKeyOnly = {
       expr = {

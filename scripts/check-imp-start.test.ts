@@ -2,8 +2,10 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { createStubBin, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { buildMockSwitchCalls } from './src/test-utils/build-mock-switch-calls.ts';
 import { createStubImpHost } from './src/test-utils/create-stub-imp-host.ts';
 import { createStubNixosSsh } from './src/test-utils/create-stub-nixos-ssh.ts';
+import { readSwitchCalls } from './src/test-utils/read-switch-calls.ts';
 
 function setupTest() {
   const temp = createTempDir('check-imp-start-');
@@ -13,7 +15,7 @@ function setupTest() {
     stubDirectory: join(temp.path, 'bin'),
     script: join(import.meta.dir, 'check-imp-start.sh'),
     args: ['root@geoffcloud'],
-    commands: ['bash', 'jq', 'sh', 'timeout'],
+    commands: ['bash', 'dirname', 'jq', 'sh', 'timeout'],
     env: {},
   };
 }
@@ -97,6 +99,11 @@ test('it fails and removes the imp when its command never ends', async () => {
 
   await Bun.write(quick, script.replaceAll('timeout -k 5 30 ', 'timeout -k 5 0.1 '));
 
+  await Bun.write(
+    join(ctx.tempDirectory, 'switch-target.sh'),
+    Bun.file(join(import.meta.dir, 'switch-target.sh')),
+  );
+
   const result = await runBashScript({
     ...ctx,
     script: quick,
@@ -116,4 +123,31 @@ test('it fails and removes the imp when its command never ends', async () => {
     'exec switch-check-1700000000 -- true',
     'rm switch-check-1700000000',
   ]);
+});
+
+test("it starts the home server's imp on the agent image with 512 MiB and reads no nixie manifest", async () => {
+  const ctx = setupTest();
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@home.test',
+    target: 'geoffcloud-home',
+    answers: {},
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    args: ['root@home.test'],
+    env: { SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+
+  const calls = buildMockSwitchCalls({
+    host: 'root@home.test',
+    home: '',
+    nixImage: '',
+    target: 'geoffcloud-home',
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([calls.startImp]);
 });

@@ -646,11 +646,12 @@ jobs:
         run: bun run --silent ci:pin-cloud-images
 
   # Switches the host to the tested commit before the release job applies it, when a commit after
-  # deployed/host touches a host input (scripts/host-inputs.txt). It is the only job that can reach
-  # the host as root: its own environment, host-switch, gives its OIDC token a subject no other job
-  # matches, and its tailnet tag alone may ssh to the host. It runs only bash, git, ssh and the
-  # pinned Nix image, with no Bun and no package install, so no code fetched at run time shares its
-  # reach. docs/runbooks/prod-apply.md covers a held, failed or skipped switch.
+  # deployed/host touches a host input (scripts/host-inputs.txt). This job and switch-home are the
+  # only jobs that can reach either server as root: their environment, host-switch, gives their OIDC
+  # tokens a subject no other job matches, and their tailnet tag alone may ssh to a server. It runs
+  # only bash, git, ssh and the pinned Nix image, with no Bun and no package install, so no code
+  # fetched at run time shares its reach. docs/runbooks/prod-apply.md covers a held, failed or
+  # skipped switch.
   switch-host:
     needs:
       [
@@ -762,12 +763,131 @@ jobs:
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: bash scripts/alert-prod-apply.sh
 
+  # Switches the home server to the tested commit, after geoffcloud took it, with the same scripts.
+  # The release job doesn't wait for it, so a fault on this server holds no apply. It switches nothing
+  # until the deployed/home tag exists, which the owner makes once the server lets the job in
+  # (docs/runbooks/home-server.md).
+  switch-home:
+    needs:
+      [
+        pick-tests,
+        checks,
+        nix-lint,
+        nixos-checks,
+        test-agent-image,
+        test-atc-gateway-fixture,
+        test-backup-fixtures,
+        test-nixie-config,
+        provider,
+        images,
+        store-images,
+        switch-host,
+      ]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
+      fromJSON(needs.pick-tests.outputs.runs)['switch-home'] }}
+    runs-on: ubuntu-latest
+    environment: host-switch
+    # an uncached build of the host's system, the copy and the activation's live checks
+    timeout-minutes: 90
+    # a group of its own, since no apply touches this server; never cancelled, because a switch cut
+    # off halfway leaves the host half activated
+    concurrency:
+      group: switch-home
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REVISION: ${{ github.sha }}
+      # the host that each switch script acts on
+      SWITCH_TARGET: geoffcloud-home
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: ''
+          persist-credentials: false
+
+      - name: Decide whether the commit needs a host switch
+        id: decide
+        run: bash scripts/decide-host-switch.sh
+
+      - name: Join the tailnet
+        if: steps.decide.outputs.switch == 'true'
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ vars.TS_SWITCH_CLIENT_ID }}
+          audience: ${{ vars.TS_SWITCH_AUDIENCE }}
+          tags: tag:cloud-host-switch
+          # This job's tailnet identity reaches the host as root, so it runs only the reviewed
+          # tarball: no cached binaries, and a checksum pinned here, not fetched beside the tarball.
+          # The sum is of tailscale_1.104.4_amd64.tgz from pkgs.tailscale.com/stable, the action's
+          # default version on ubuntu-latest's x64, and matched the published .sha256 on 2026-12-16.
+          use-cache: false
+          version: 1.104.4
+          sha256sum: 624ea093d47d62cf56f17b8332d74b8decda4a1faa610ebc60a1de334b2b3dc9
+
+      - name: Check ssh access
+        id: access
+        if: steps.decide.outputs.switch == 'true'
+        run: bash scripts/run-switch-step.sh bash scripts/check-switch-access.sh
+
+      - name: Switch the home server
+        id: switch
+        if: steps.decide.outputs.switch == 'true'
+        timeout-minutes: 75
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ steps.decide.outputs.revision }}
+          RECORDED: ${{ steps.decide.outputs.recorded }}
+        run:
+          bash scripts/run-switch-step.sh bash scripts/switch-geoffcloud.sh --unattended "$REVISION"
+          "$RECORDED"
+
+      - name: Mint the deploy tag app token
+        id: deploy-tag-token
+        if: steps.decide.outputs.switch == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.DEPLOY_TAG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DEPLOY_TAG_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+
+      - name: Move deployed/home
+        id: move
+        if: steps.decide.outputs.switch == 'true'
+        env:
+          GH_TOKEN: ${{ steps.deploy-tag-token.outputs.token }}
+          REVISION: ${{ steps.decide.outputs.revision }}
+          TAG: ${{ steps.decide.outputs.tag }}
+        run: bash scripts/run-switch-step.sh bash scripts/move-deployed-host.sh "$REVISION" "$TAG"
+
+      # A held or failed switch posts to Discord. The job holds only the webhook, never the deploy
+      # vault's token, because the alert is all it reads from there.
+      - name: Alert on Discord
+        if: failure()
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ALERT_KIND: host-switch
+          OUTCOME:
+            ${{ (steps.access.outputs.outcome == 'held' || steps.switch.outputs.outcome == 'held')
+            && 'held' || 'failed' }}
+          RUN_URL:
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash scripts/alert-prod-apply.sh
+
   # Applies the tested commit to the prod stack with no person involved, over whatever the live
   # state holds. The guard holds a plan that changes the tailnet policy, or that deletes or replaces
   # the Kubernetes provider or a namespace. It runs only on a push, after every test job passed or
   # skipped for its files, and applies infra/Pulumi.prod.yaml as committed, with the images it pins;
   # it builds nothing.
   # docs/runbooks/prod-apply.md covers a held run.
+  # chex-allow release-shape: switch-home applies nothing Pulumi holds, so a fault on the home server holds no apply
   release:
     needs:
       [

@@ -20,6 +20,7 @@ const tagsSchema = z.strictObject({
   boxxyDeploy: tagSchema,
   cloud: tagSchema,
   cloudDeploy: tagSchema,
+  cloudHome: tagSchema,
   cloudHostSwitch: tagSchema,
   imp: tagSchema,
 });

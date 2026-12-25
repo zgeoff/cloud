@@ -44,9 +44,17 @@
 # host config can read packages/topology, and the switch activates that build's exact store path,
 # with no second evaluation of the flake. A failed build stops the script before anything reaches
 # the host.
+#
+# With SWITCH_TARGET=geoffcloud-home every mode switches the home server instead, with what
+# switch-target.sh gives for it: its system, its deployed/home tag and its host inputs, and
+# GEOFFCLOUD_HOME_HOST for another destination. Its health checks have no nixie check and add the
+# atc daemon's unit. After each activation, before the checks, it waits for impd (wait-for-impd.sh)
+# and reserves the rest of a short hugetlb pool (top-up-hugetlb-pool.sh).
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR
 source "$(dirname "${BASH_SOURCE[0]}")/nix-image.sh"
+# shellcheck source-path=SCRIPTDIR
+source "$(dirname "${BASH_SOURCE[0]}")/switch-target.sh"
 
 mode=switch
 stop_ordinary_page_imps=
@@ -77,7 +85,7 @@ esac
 
 # --build-only reaches no host, so it must not need the jq that reads the address
 if [ "$mode" != --build-only ]; then
-  host="${GEOFFCLOUD_HOST:-root@$(bash "$(dirname "${BASH_SOURCE[0]}")/print-geoffcloud-address.sh")}"
+  host="${switch_host_override:-root@$(bash "$(dirname "${BASH_SOURCE[0]}")/print-geoffcloud-address.sh" "$switch_node")}"
 fi
 
 # the status of a held unattended switch, which the job tells from a failed one
@@ -120,21 +128,21 @@ require_clean_main() {
   # A switch-host run can move the tag to a newer commit between the fetch and the tag read; the
   # lease would then let this switch move the tag back. A commit this clone lacks is no ancestor.
   if [[ "$mode" == switch ]] && [ -n "$recorded_commit" ] && ! git -C "$repo" merge-base --is-ancestor "$recorded_commit" "$head" 2> /dev/null; then
-    echo "deployed/host names ${recorded_commit:0:7}, which main at ${head:0:7} does not hold, so a newer switch may have moved it; pull main and switch again" >&2
+    echo "$switch_tag names ${recorded_commit:0:7}, which main at ${head:0:7} does not hold, so a newer switch may have moved it; pull main and switch again" >&2
     exit 1
   fi
 }
 
-# Sets tag_value, the value of origin's deployed/host tag ref, and recorded_commit, the commit it
+# Sets tag_value, the value of origin's deployed tag ref (deployed/host or deployed/home), and recorded_commit, the commit it
 # names, both empty when origin has no such tag. The operator's switch reads them before its build:
 # the host's lock then refuses the activation when the host records another commit than the tag,
 # so a slow build never replaces the system of a newer switch, and the tag push is a lease on
 # tag_value. ls-remote prints a "^{}" line with the commit after an annotated tag's own line.
 read_deployed_host() {
   local refs
-  refs="$(git -C "$repo" ls-remote origin refs/tags/deployed/host 'refs/tags/deployed/host^{}')"
-  tag_value="$(awk '$2 == "refs/tags/deployed/host" { print $1 }' <<< "$refs")"
-  recorded_commit="$(awk '$2 == "refs/tags/deployed/host^{}" { print $1 }' <<< "$refs")"
+  refs="$(git -C "$repo" ls-remote origin "refs/tags/$switch_tag" "refs/tags/$switch_tag^{}")"
+  tag_value="$(awk -v ref="refs/tags/$switch_tag" '$2 == ref { print $1 }' <<< "$refs")"
+  recorded_commit="$(awk -v ref="refs/tags/$switch_tag^{}" '$2 == ref { print $1 }' <<< "$refs")"
   recorded_commit="${recorded_commit:-$tag_value}"
 }
 
@@ -149,7 +157,7 @@ require_unattended_revision() {
     exit 1
   fi
   if ! git -C "$repo" merge-base --is-ancestor "$recorded_commit" "$revision"; then
-    hold "deployed/host at $recorded_commit is not an ancestor of $revision, so the switch cannot say what the host runs"
+    hold "$switch_tag at $recorded_commit is not an ancestor of $revision, so the switch cannot say what the host runs"
   fi
   verified_commit="$revision"
 }
@@ -209,8 +217,9 @@ check_system_manifests() {
 # a rollback to put back
 impd_copy=
 
-# copy_impd_db: a copy of impd's database when this switch moves imp. With no deployed/host tag, no
-# switch has run on this host, so there is no database to lose.
+# copy_impd_db: a copy of impd's database when this switch moves imp. With no deployed tag, there is
+# no commit to compare pins with, so it takes no copy: no switch has run on geoffcloud then, and on
+# the home server it is the operator's set-up switch (docs/runbooks/home-server.md).
 copy_impd_db() {
   local pin said
   [ -n "$recorded_commit" ] || return 0
@@ -256,11 +265,11 @@ fi
 echo "== build ${commit:0:7}"
 
 # a failed build exits non-zero here, and set -e stops the script before the switch
-built="$(docker run --rm --network host -v geoffcloud-nix-store:/nix -v "$snapshot":/src:ro -w /src \
+built="$(docker run --rm --network host -v "$switch_nix_store":/nix -v "$snapshot":/src:ro -w /src \
   "$NIX_IMAGE" nix --extra-experimental-features "nix-command flakes" build --no-link \
-  --print-out-paths path:.?dir=nixos#nixosConfigurations.geoffcloud.config.system.build.toplevel)"
+  --print-out-paths "path:.?dir=nixos#nixosConfigurations.$switch_target.config.system.build.toplevel")"
 
-if [[ ! "$built" =~ ^/nix/store/[a-z0-9]{32}-nixos-system-geoffcloud-[A-Za-z0-9._-]+$ ]]; then
+if [[ ! "$built" =~ ^/nix/store/[a-z0-9]{32}-nixos-system-$switch_target-[A-Za-z0-9._-]+$ ]]; then
   echo "the build printed no system path: $built" >&2
   exit 1
 fi
@@ -296,7 +305,7 @@ fi
 # what the pinned image holds. The image holds OpenSSH (10.3p1 in the pinned Nix 2.35.2, checked
 # 2026-12-16 with `ssh -V` in the container). That ssh reads the runner's known_hosts as its global
 # known-hosts file. Nix takes one ssh:// before the destination.
-docker run --rm --network host --add-host "$host_name:$host_address" -v geoffcloud-nix-store:/nix \
+docker run --rm --network host --add-host "$host_name:$host_address" -v "$switch_nix_store":/nix \
   -v ~/.ssh/known_hosts:/etc/ssh/ssh_known_hosts:ro -e NIX_SSHOPTS="-o BatchMode=yes" \
   "$NIX_IMAGE" nix --extra-experimental-features nix-command copy --to "ssh://$destination" "$built"
 
@@ -311,27 +320,44 @@ fi
 # travels on ssh's stdin and runs as the transient unit switch-geoffcloud, whose output goes to the
 # host's journal, never to the ssh session, so a lost connection leaves it to finish. systemd-run
 # --wait returns the unit's status, and the session prints the unit's journal lines on stderr.
-# OnFailure runs the host's alert, which reaches the owner when the runner is gone.
+# OnFailure runs the host's alert, which reaches the owner when the runner is gone. The home server
+# has none. systemd-run passes the unit only the variables it names, so the home server's impd
+# dataset, which the rollback's restore reads, is set and named there.
 activate() {
-  local args
+  local args environment="" passed="" on_failure=""
+  if [ -n "$switch_impd_dataset" ]; then
+    environment="IMPD_DATASET=$switch_impd_dataset "
+    passed="-E IMPD_DATASET "
+  fi
+  if [ -n "$switch_alert_unit" ]; then
+    on_failure="-p OnFailure=$switch_alert_unit "
+  fi
   # store paths, commits and the one flag, none of which holds a quote; printf quotes them anyway
   args="$(printf '%q ' "$@")"
-  ssh -o BatchMode=yes "$host" "script=\"\$(cat)\"; since=\"\$(date +%s)\"; NIXOS_INSTALL_BOOTLOADER=0 \
-systemd-run -E PATH -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK --collect \
+  ssh -o BatchMode=yes "$host" "script=\"\$(cat)\"; since=\"\$(date +%s)\"; ${environment}NIXOS_INSTALL_BOOTLOADER=0 \
+systemd-run -E PATH -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER -E NIXOS_NO_CHECK ${passed}--collect \
 --no-ask-password --wait --quiet --service-type=exec --unit=switch-geoffcloud \
--p OnFailure=switch-geoffcloud-alert.service bash -c \"\$script\" activate-system $args; status=\$?; journalctl --sync; journalctl -q -o cat --since \"@\$since\" \
+${on_failure}bash -c \"\$script\" activate-system $args; status=\$?; journalctl --sync; journalctl -q -o cat --since \"@\$since\" \
 _SYSTEMD_UNIT=switch-geoffcloud.service >&2; exit \"\$status\"" \
     < "$(dirname "${BASH_SOURCE[0]}")/host/activate-system.sh"
 }
 
 # run_health_checks: what a working host passes; each check says on stderr what failed
 run_health_checks() {
-  local status=0
-  bash "$(dirname "${BASH_SOURCE[0]}")/check-nixie-ready.sh" "$host" || status=1
-  bash "$(dirname "${BASH_SOURCE[0]}")/check-impd-artifacts.sh" "$host" || status=1
-  bash "$(dirname "${BASH_SOURCE[0]}")/check-hugetlb-pool.sh" "$host" || status=1
-  bash "$(dirname "${BASH_SOURCE[0]}")/check-imp-start.sh" "$host" || status=1
+  local check status=0
+  for check in "${switch_checks[@]}"; do
+    bash "$(dirname "${BASH_SOURCE[0]}")/$check.sh" "$host" || status=1
+  done
   return "$status"
+}
+
+# settle_host: what a host needs between an activation and its checks. A step that fails only says
+# so, because the checks decide whether the switch passed.
+settle_host() {
+  local step
+  for step in "${switch_settle[@]}"; do
+    bash "$(dirname "${BASH_SOURCE[0]}")/$step.sh" "$host" || true
+  done
 }
 
 # report_outcome <line>: the switch's last word on a failure, on stderr and in the job's summary
@@ -356,6 +382,7 @@ fail_switch() {
     report_outcome "$1; the rollback to ${back:-the previous system} failed with exit $status"
     exit 1
   fi
+  settle_host
   if run_health_checks; then
     report_outcome "$1; rolled back to ${back:-the previous system}, which passes the checks"
   else
@@ -363,6 +390,15 @@ fail_switch() {
   fi
   exit 1
 }
+
+# the activation writes the boot files even where it installs no bootloader, and into the folder
+# under a partition that is not mounted, so the host would boot its old system with nothing said
+for mount in "${switch_mounts[@]}"; do
+  if ! ssh -o BatchMode=yes "$host" mountpoint -q "$mount"; then
+    report_outcome "$mount is not mounted on $host, or could not be checked, so nothing switched; mount it, then switch again ($switch_runbook)"
+    exit 1
+  fi
+done
 
 echo "== check $host before the switch"
 checks_before=passed
@@ -379,7 +415,7 @@ activate "$built" "$commit" "$recorded_commit" ${impd_copy:+"$impd_copy"} || act
 # the host's lock refused, or another switch held it (host/activate-system.sh): nothing changed
 if [ "$activate_status" = 70 ] || [ "$activate_status" = 75 ]; then
   if [ "$activate_status" = 70 ] && [ -z "$unattended" ]; then
-    echo "the host records another commit for its running system than deployed/host; when the host runs the tag's commit, record it, or move the tag to the commit the host records, then switch again (docs/runbooks/host-switches.md)" >&2
+    echo "the host records another commit for its running system than $switch_tag; when the host runs the tag's commit, record it, or move the tag to the commit the host records, then switch again ($switch_runbook)" >&2
   fi
   exit "$activate_status"
 fi
@@ -396,6 +432,7 @@ fi
 echo "== $host runs $current"
 # the failed units only inform; a lost connection here shows in the checks below
 ssh -o BatchMode=yes "$host" systemctl --failed --no-legend --plain || true
+settle_host
 if ! run_health_checks; then
   fail_switch "the checks after the switch to ${commit:0:7} failed"
 fi
@@ -412,11 +449,11 @@ fi
 # since, the push fails rather than undo it. A failed push fails the switch with git's exit code and
 # the command that moves the tag by hand, because the host runs the commit.
 push_status=0
-git -C "$repo" push -q --force-with-lease="refs/tags/deployed/host:$tag_value" origin \
-  "$commit:refs/tags/deployed/host" || push_status=$?
+git -C "$repo" push -q --force-with-lease="refs/tags/$switch_tag:$tag_value" origin \
+  "$commit:refs/tags/$switch_tag" || push_status=$?
 if [[ "$push_status" != 0 ]]; then
-  echo "$host runs ${commit:0:7}, but deployed/host did not move from ${tag_value:-no tag}; check that no" \
-    "newer switch moved it, then move it with \`git push --force origin $commit:refs/tags/deployed/host\`" >&2
+  echo "$host runs ${commit:0:7}, but $switch_tag did not move from ${tag_value:-no tag}; check that no" \
+    "newer switch moved it, then move it with \`git push --force origin $commit:refs/tags/$switch_tag\`" >&2
   exit "$push_status"
 fi
-echo "== deployed/host moved to $commit"
+echo "== $switch_tag moved to $commit"

@@ -13,6 +13,15 @@ interface NixosSshAnswers {
 
   // The start of a throwaway imp; unset: it works.
   readonly startImp?: readonly RemoteAnswer[];
+
+  // The home server's own: the atc daemon's unit state, the wait for impd, and the top-up of a short
+  // pool to the given pages.
+  readonly atcDaemon?: readonly RemoteAnswer[];
+
+  // The check of each boot partition, in order; unset: both are mounted.
+  readonly mounts?: readonly RemoteAnswer[];
+  readonly impdAnswers?: readonly RemoteAnswer[];
+  readonly topUpPool?: RemoteAnswer & { readonly pages: number };
   readonly access?: RemoteAnswer;
   readonly readCurrent?: RemoteAnswer;
   readonly listFailedUnits?: RemoteAnswer;
@@ -40,6 +49,9 @@ export interface StubNixosSshOptions {
   // The destination it answers; unset: root@100.64.0.7.
   readonly host?: string;
 
+  // The SWITCH_TARGET of the switch; unset: geoffcloud.
+  readonly target?: 'geoffcloud' | 'geoffcloud-home';
+
   readonly answers: NixosSshAnswers;
 
   // Points the repository's deployed/host tag at the commit as the activation arrives, as a switch
@@ -54,6 +66,7 @@ export function createStubNixosSsh(directory: string, options: StubNixosSshOptio
     host: options.host ?? 'root@100.64.0.7',
     home: '',
     nixImage: '',
+    ...(options.target === undefined ? {} : { target: options.target }),
   });
 
   const answers = buildAnswers(options.answers, calls);
@@ -99,6 +112,16 @@ function buildAnswers(
       { stdout: '{"fetch":{"name":"nixie-fetch-0123456789ab"}}\n' },
     ]),
     ...buildCommandAnswers(calls.startImp, given.startImp ?? [{}]),
+    ...buildCommandAnswers(calls.atcDaemon, given.atcDaemon ?? []),
+    ...calls.mounts.flatMap((call, index) =>
+      buildCommandAnswers(call, [given.mounts?.[index] ?? {}]),
+    ),
+    ...buildCommandAnswers(calls.impdAnswers, given.impdAnswers ?? []),
+    ...[given.topUpPool].flatMap((answer) =>
+      answer === undefined
+        ? []
+        : buildCommandAnswers(calls.topUpPool(answer.pages), [toRemoteAnswer(answer)]),
+    ),
     ...buildCommandAnswers(calls.access, [given.access]),
     ...buildCommandAnswers(calls.readCurrent, [given.readCurrent]),
     ...buildCommandAnswers(calls.listFailedUnits, [given.listFailedUnits]),

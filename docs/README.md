@@ -70,8 +70,8 @@
 - [Map an imp to a boxxy caller](./runbooks/boxxy-imp-door.md), so the agent in it calls boxxy.
 - [Enable the files service route](./runbooks/files.md), rotate tokens, or restore files.
 - [Check and switch the host or upgrade imp](./runbooks/host-switches.md).
-- [Update or reinstall the home server](./runbooks/home-server.md), or give a machine access to its
-  imps.
+- [Update the home server](./runbooks/home-server.md), or give a machine access to its imps.
+- [Reinstall the home server](./runbooks/home-server-reinstall.md) and keep its data pools.
 - [Get a repo back from the GitHub mirror](./runbooks/github-mirror.md), or check that the mirror is
   current.
 - [Check, restore or prune the PC's backups](./runbooks/pc-backup.md) on the home server.

@@ -18,7 +18,7 @@ async function setupTest() {
     stubDirectory: join(temp.path, 'bin'),
     script: join(import.meta.dir, 'check-imp-pin.sh'),
     cwd: repo,
-    commands: ['git', 'grep', 'jq'],
+    commands: ['dirname', 'git', 'grep', 'jq'],
     env: { GIT_ALLOW_PROTOCOL: 'file', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
     commit: (files: Readonly<Record<string, string>>) => createSwitchCommit(repo, gitEnv, files),
   };
@@ -122,4 +122,26 @@ test('it fails with a usage error when it gets one argument', async () => {
     stdout: '',
     stderr: 'usage: check-imp-pin.sh <running commit> <revision>\n',
   });
+});
+
+test("it prints moved for the home server when geoffcloud's imp-host image moves", async () => {
+  const ctx = await setupTest();
+
+  const running = await ctx.commit({
+    'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/091d533e";\n',
+    'nixos/flake.lock': '{"nodes":{"imp":{"locked":{"rev":"091d533e"}}}}\n',
+    'nixos/hosts/geoffcloud/configuration.nix': 'image = "ghcr.io/zgeoff/imp-host:9.0.0";\n',
+  });
+
+  const revision = await ctx.commit({
+    'nixos/hosts/geoffcloud/configuration.nix': 'image = "ghcr.io/zgeoff/imp-host:9.1.0";\n',
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    args: [running, revision],
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: 'moved\n', stderr: '' });
 });
