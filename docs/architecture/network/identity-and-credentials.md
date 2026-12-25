@@ -72,6 +72,14 @@ imp on unnamed, and the server refuses that call. The apply and the server both 
 to `owner`, which only the owner token and a passkey sign-in act as. See
 [Map an imp to a boxxy caller](../../runbooks/boxxy-imp-door.md) to add one.
 
+stickybeak takes API calls with one of two bearer tokens, the owner's and the agents', and its
+config holds only the SHA-256 of each. Each token can call every procedure. An agent in an imp on
+geoffcloud-ovh calls the API at `stickybeak.imp.internal` with no token of its own, and impd's
+broker adds the agents' token. Any device on the tailnet can open a preview link. stickybeak reaches
+impd with a token that manages only the `previews` project. The owner mints that token by hand,
+because Pulumi can't declare a token for one project. See
+[Operate stickybeak](../../runbooks/stickybeak.md).
+
 The boxxy server reaches the atc gateway as the `boxxy` service client, with a token of its own,
 `boxxy-atc-token`. The gateway gives the client the read, spawn, message and kill scopes, and the
 principal `service:boxxy` limits it to the one imp target of each cloud server's atc daemon. The
@@ -191,9 +199,9 @@ key, and checks the audience and time bounds. Pepys requires the telemetry beare
 identity for guest logs. The Pepys forwarder route uses signed proof with a separate audience and
 trust set, so forwarders can't claim a guest identity.
 
-Preview and Pepys verify GitHub's signature against the request body before trusting a delivery.
-Preview ignores forks and repositories outside its allowlist to protect any GitHub grant it
-installs. The files API compares bearer digests to assign the owner or agent role. Anyone with a
+Preview, stickybeak and Pepys verify GitHub's signature against the request body before trusting a
+delivery. Preview ignores forks and repositories outside its allowlist to protect any GitHub grant
+it installs. The files API compares bearer digests to assign the owner or agent role. Anyone with a
 file's unguessable link can download it. Agents can look up and remove agent uploads. An agent gets
 the same missing response for an owner's upload as for an unknown ID. See
 [Uploaded files](../data/uploaded-files.md) for the lifetime of a download link.

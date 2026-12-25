@@ -62,6 +62,9 @@ lets named packages update on release day. The writer regenerates the restore Jo
 image pin changes so they use the image selected by the stack. When a lock step returns an error,
 the writer restores the edited pins, the pin table and the registered lock files.
 
+Update the stickybeak server and the machine image its previews boot from together, because they
+ship from one release.
+
 Update the Pepys host binary, the deployment's `@pepys/*` packages and its Bun lock together so the
 cloud image builds from one Pepys release.
 
@@ -100,14 +103,15 @@ head even if the base changes the diff.
 
 The app sets the version label from the largest version increase across the pins that advance. Patch
 and minor bumps can merge on green checks. Major bumps require review, as do pre-1.0 minor bumps by
-default. A dependency can opt in to automatic merges for pre-1.0 minor bumps, as Codex does. imp
-opts in to automatic merges for every release, majors and prereleases included, because the
-[host switch](./host-switches.md#the-checks-and-the-rollback) can roll back a release that fails the
-checks after the switch. For Nixie, the bot expects an explicit statement of no migrations in the
-target and listed intervening releases. The bot holds the PR if migration information is missing.
-The reader refuses the bump if it cannot find the oldest pinned release in its search window. The
-app keeps the version-based decision when only sandbox images change. The app adds `auto-merge` by
-default for the files, Pepys and boxxy image group because the group pins a tested build by commit.
+default. A dependency can opt in to automatic merges for pre-1.0 minor bumps, as Codex, Pepys and
+stickybeak do. imp opts in to automatic merges for every release, majors and prereleases included,
+because the [host switch](./host-switches.md#the-checks-and-the-rollback) can roll back a release
+that fails the checks after the switch. For Nixie, the bot expects an explicit statement of no
+migrations in the target and listed intervening releases. The bot holds the PR if migration
+information is missing. The reader refuses the bump if it cannot find the oldest pinned release in
+its search window. The app keeps the version-based decision when only sandbox images change. The app
+adds `auto-merge` by default for the files, Pepys and boxxy image group because the group pins a
+tested build by commit.
 
 The merge job requires a same-repository PR opened by the app and checks commit authors against its
 bot identity. It requires `auto-merge`, holds for `needs-review`, and accepts changes only to the

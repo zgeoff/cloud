@@ -96,5 +96,7 @@
   missing.
 - [Go back to the Onidel VM](./runbooks/onidel-vm.md) after a loss that nothing else covers.
 - [Restore imps, recover a lost pool or rebuild the cluster](./runbooks/restore-geoff-cloud.md).
+- [Deploy stickybeak](./runbooks/stickybeak.md), give a repo previews, or let an agent in an imp
+  call its API.
 - [Create the encrypted cloud datasets](./runbooks/tank-cloud.md) or grow the cluster volume. If the
   key fails to load, restore it.
