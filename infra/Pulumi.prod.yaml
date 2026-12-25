@@ -80,8 +80,8 @@ config:
       hostname: boxxy.geoff.cloud
   geoff-cloud:stickybeak:
     hostname: stickybeak.geoff.cloud
-    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:f70ecdc2a1d3976c2a88f405d4ae322e3b523388957265433fd2f0b500608dfa
-    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:d70a7c33ba86024a32617e044aef9f328a36567a43e162bee6538ec0d3d580d9
+    image: ghcr.io/zgeoff/stickybeak:0.1.1@sha256:2c5e0722ffd7ccb665ca737920b80565cfdfc40b14115c72e5bc6996c8c191d4
+    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.1@sha256:593f895824f7dc847b6071b3b8f40b1a5bf437b5ca9e4b92b6abbe1c126d8fd8
     repos:
       - name: zgeoff/stickybeak
       - name: zgeoff/nixie
