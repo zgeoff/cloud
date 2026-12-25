@@ -216,8 +216,9 @@ The server differs from geoffcloud in these ways:
   upgrade cases in [What holds a switch](#what-holds-a-switch).
 - It runs no k3s and no nixie. Its checks are impd's artifacts, the huge page pool, a throwaway imp
   on the `agent` image and an active `atc-daemon.service`.
-- After an activation, the switch waits up to 3 minutes for impd to answer. It then compacts memory
-  and reserves the rest of a short huge page pool.
+- After an activation, the switch waits for impd to answer, as
+  [`scripts/wait-for-impd.sh`](../../../scripts/wait-for-impd.sh) says. It then compacts memory and
+  reserves the rest of a short huge page pool.
 - It has no host alert unit, so the job's own alert is the only one.
 - A server that is off fails the job, on each push that changes one of its inputs.
 
