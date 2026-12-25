@@ -17,7 +17,11 @@ export interface AlertRule {
 
   // notice, not info: the chart's InfoInhibitor silences an info alert while no warning fires
   // beside it
-  readonly labels: { readonly severity: 'critical' | 'warning' | 'notice' };
+  readonly labels: {
+    readonly severity: 'critical' | 'warning' | 'notice';
+    readonly dataset?: string;
+    readonly pool?: string;
+  };
   readonly annotations: { readonly summary: string; readonly description?: string };
 }
 

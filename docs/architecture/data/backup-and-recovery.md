@@ -46,8 +46,9 @@ digest together. Use a NixOS generation that runs the recorded image, because a 
 can still have the wrong schema for the daemon. The backup tool uses SQLite's `VACUUM INTO` while
 impd runs, so the copy includes committed writes from the write-ahead log. By default it refuses to
 write to an unmounted backup destination, where the copy would land on the system disk in the clear.
-geoffcloud-ovh's impd also puts a copy of its database into its own backup, which is the copy that
-survives the host. The local database copy is stored on the same pool as the original.
+geoffcloud-ovh's impd also puts a copy of its database into its own backup. That copy and the ones
+[on the home server](#copies-on-the-home-server) survive the host. The local database copy is stored
+on the same pool as the original.
 
 A switch that moves the imp pin takes this copy itself, and its
 [rollback](../deployment/host-switches.md#the-checks-and-the-rollback) puts it back when the newer

@@ -32,31 +32,42 @@ the sender's option `excludedVolumes`. When a pattern matches no folder, the run
 ## Replace the sender's key or a server
 
 Follow these steps when the sender's key leaks or is lost, or after you reinstall either server.
+While the old key is still good, skip steps 1, 2, 3 and 6.
 
 1. On `geoffcloud-ovh`, run `findmnt --mountpoint /var/lib/tank-cloud/host-secrets`. Expect one line
    for `tank/cloud/host-secrets`. Stop if it prints nothing, because the key would land in the clear
    on the root disk.
-2. Make a new key on the encrypted dataset, and print its public half.
+2. Make a new key beside the old one, and print its public half.
 
    ```bash
-   install -d -m 0700 /var/lib/tank-cloud/host-secrets/home-copy &&
-   rm -f /var/lib/tank-cloud/host-secrets/home-copy/ssh-key* &&
-   ssh-keygen -t ed25519 -N '' -C home-copy -f /var/lib/tank-cloud/host-secrets/home-copy/ssh-key &&
-   cat /var/lib/tank-cloud/host-secrets/home-copy/ssh-key.pub
+   cd /var/lib/tank-cloud/host-secrets &&
+   install -d -m 0700 home-copy &&
+   ssh-keygen -t ed25519 -N '' -C home-copy -f home-copy/ssh-key.new &&
+   cat home-copy/ssh-key.new.pub
    ```
 
 3. In [the home server's configuration](../../nixos/hosts/geoffcloud-home/configuration.nix), set
    `senderPublicKey` to the public half. Put only that half in the repo.
-4. On the home server itself, read `/etc/ssh/ssh_host_ed25519_key.pub`. Never take the key from
-   `ssh-keyscan`, because it prints the key of whatever server answers. Set `receiver.hostPublicKey`
-   in [the OVH server's configuration](../../nixos/hosts/geoffcloud/configuration.nix) to that key.
-5. Merge the change, and [switch the home server](./home-server.md). The `Main` run switches
-   `geoffcloud-ovh`.
-6. On `geoffcloud-ovh`, start a run as [Check it](#check-it) says. Expect the unit to end without an
-   error, and a new snapshot of each dataset on the home server.
+4. After a reinstall of the home server, read `/etc/ssh/ssh_host_ed25519_key.pub` on that server
+   itself. Never take the key from `ssh-keyscan`, because it prints the key of whatever server
+   answers. Set `receiver.hostPublicKey` in
+   [the sender's configuration](../../nixos/hosts/geoffcloud-ovh/home-copy.nix) to that key.
+5. Merge the change, and [switch the home server](./home-server.md). When you changed
+   `receiver.hostPublicKey`, wait for the `Main` run to switch `geoffcloud-ovh` too.
+6. On `geoffcloud-ovh`, put the new key in place of the old one.
 
-The first send of each dataset is a full one. A send that the connection or its 3 hour limit cuts
-off leaves nothing on the home server, and the next run starts it again from the beginning. A run
+   ```bash
+   cd /var/lib/tank-cloud/host-secrets/home-copy &&
+   mv ssh-key.new ssh-key &&
+   mv ssh-key.new.pub ssh-key.pub
+   ```
+
+7. On `geoffcloud-ovh`, run `systemctl start home-copy-sender.service`. The command returns when the
+   copy ends. Expect no error, and a new snapshot of each dataset on the home server, as
+   [Check it](#check-it) shows.
+
+A dataset with no copy on the home server gets a full send. A send that the connection or its 3 hour
+limit cuts off leaves nothing there, and the next run starts it again from the beginning. A run
 doesn't start a send over 10 GiB. To allow one, follow
 [Send more than the limit](#send-more-than-the-limit).
 

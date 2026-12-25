@@ -42,8 +42,6 @@ let
   # impd's API on the host's loopback, for the atc daemon's imp target and the health probe
   impdLoopbackURL = "http://127.0.0.1:${toString topology.imp.apiPort}";
   atc = pkgs.callPackage ../../packages/atc.nix { };
-  # copy-impd-db-host and restore-impd-db, for scripts/copy-impd-db.sh and the restore runbook
-  impdDBTools = pkgs.callPackage ../../packages/impd-db-tools { };
 in
 {
   imports = [ ./base.nix ];
@@ -437,16 +435,6 @@ in
         "rancher"
       ];
     };
-  };
-
-  # the nightly copy of the encrypted datasets to the home server (docs/runbooks/home-copy.md)
-  services.home-copy-sender = {
-    enable = true;
-    receiver.hostPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICsnFtupzzLoZeyk+mo5DuYgrGG5n65mhahwMoIG+XYB";
-    databaseCopyCommand = [
-      (lib.getExe' impdDBTools "copy-impd-db-host")
-      "nightly"
-    ];
   };
 
   # the nightly off-site backup of the state that neither impz's backup nor a cluster backup Job
@@ -1006,7 +994,8 @@ in
   environment.systemPackages = with pkgs; [
     # a patched copy for `atc daemon id`; the service runs the unpatched release
     (callPackage ../../packages/atc-interactive.nix { inherit atc; })
-    impdDBTools
+    # copy-impd-db-host and restore-impd-db, for scripts/copy-impd-db.sh and the restore runbook
+    (callPackage ../../packages/impd-db-tools { })
     git
     htop
     k9s

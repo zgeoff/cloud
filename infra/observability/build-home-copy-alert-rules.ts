@@ -30,7 +30,7 @@ function buildStaleDatasetRule(dataset: string): AlertRule {
     alert: 'HomeCopyStale',
     expr: buildStaleExpression(series),
     for: '5m',
-    labels: { severity: 'warning' },
+    labels: { severity: 'warning', dataset },
     annotations: {
       summary: `The home server has had no new copy of ${dataset} for over 36 hours.`,
       description,
@@ -52,7 +52,7 @@ function buildUnhealthyPoolRule(pool: string): AlertRule {
     alert: 'HomePoolUnhealthy',
     expr: `${series} == 0 or absent(${series})`,
     for: '5m',
-    labels: { severity: 'warning' },
+    labels: { severity: 'warning', pool },
     annotations: {
       summary: `The home server's pool ${pool} is unhealthy, missing or not reported.`,
       description: `Read zpool status ${pool} on the home server and docs/runbooks/home-copy.md.`,
