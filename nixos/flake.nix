@@ -43,6 +43,7 @@
         ./modules/git-mirror.nix
         ./modules/model-gateway.nix
         ./modules/host-state-backup.nix
+        ./modules/home-copy-sender.nix
         ./modules/public-front.nix
         ./modules/tank-cloud.nix
         ./modules/imp-dataset-key.nix

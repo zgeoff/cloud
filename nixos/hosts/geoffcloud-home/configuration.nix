@@ -22,6 +22,7 @@ in
     ../../modules/atc-daemon.nix
     ../../modules/boxxy-skills.nix
     ../../modules/github-mirror.nix
+    ../../modules/home-copy-receiver.nix
     ../../modules/pc-backup.nix
   ];
 
@@ -204,6 +205,12 @@ in
   services.pc-backup = {
     enable = true;
     clientPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHBa/wayQ2m7Z2T2XbLOjs1mB+LCvoSvqx4KlSmXJIfD pc-backup";
+  };
+
+  # keeps geoffcloud-ovh's nightly copy, still encrypted, on bulk (docs/runbooks/home-copy.md)
+  services.home-copy-receiver = {
+    enable = true;
+    senderPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDbt+Rvlm04XcwDY4APCxb2XiKU7hjJK+vb7K9cVh+kY home-copy";
   };
 
   # 36 GiB of 2 MiB pages for imps: 12 agent imps at their 3 GiB maximum

@@ -1,12 +1,12 @@
 # Copy the encrypted cloud datasets to the home server
 
-Once [turned on](#turn-it-on), `geoffcloud` sends three datasets of `tank/cloud` to the pool `bulk`
-on the home server, `geoffcloud-home`, each night. The sends are raw, so the copies stay encrypted
-and the home server holds no key. Use this runbook to turn the copy on, check it, start a new copy
-when an old one stops taking increments, or restore from it. Run the commands as root on the server
-that each step names, or on a workstation where a step says so.
+`geoffcloud-ovh` sends three datasets of `tank/cloud` to the pool `bulk` on the home server,
+`geoffcloud-home`, each night. The sends are raw, so the copies stay encrypted and the home server
+holds no key. Use this runbook to check the copy, start a new one when an old one stops taking
+increments, replace the sender's key, or restore from the copy. Run the commands as root on the
+server that each step names, or on a workstation where a step says so.
 
-The originals are on `geoffcloud`. `bulk` is one disk with no mirror.
+The originals are on `geoffcloud-ovh`. `bulk` is one disk with no mirror.
 
 ## What is copied
 
@@ -29,52 +29,31 @@ the sender's option `excludedVolumes`. When a pattern matches no folder, the run
 `cluster-volumes`, sends the other datasets and leaves the old copy. Then fix the pattern.
 `cluster-volumes` takes up to 30 GiB on `tank`, the option `clusterVolumesQuota`.
 
-## Turn it on
+## Replace the sender's key or a server
 
-The repo already holds the rule that lets `geoffcloud` reach the home server. To turn the copy on,
-make two more changes to the repo, first one for the home server's receiver and then one for the
-sender and the alerts.
+Follow these steps when the sender's key leaks or is lost, or after you reinstall either server.
 
-1. On `geoffcloud`, run `findmnt --mountpoint /var/lib/tank-cloud/host-secrets`. Expect one line for
+1. On `geoffcloud-ovh`, run `findmnt --mountpoint /var/lib/tank-cloud/host-secrets`. Expect one line for
    `tank/cloud/host-secrets`. Stop if it prints nothing, because the key would land in the clear on
    the root disk.
-2. Make the sender's key on the encrypted dataset, and print its public half.
+2. Make a new key on the encrypted dataset, and print its public half.
 
    ```bash
    install -d -m 0700 /var/lib/tank-cloud/host-secrets/home-copy &&
-   ssh-keygen -t ed25519 -N '' -f /var/lib/tank-cloud/host-secrets/home-copy/ssh-key &&
+   rm -f /var/lib/tank-cloud/host-secrets/home-copy/ssh-key* &&
+   ssh-keygen -t ed25519 -N '' -C home-copy -f /var/lib/tank-cloud/host-secrets/home-copy/ssh-key &&
    cat /var/lib/tank-cloud/host-secrets/home-copy/ssh-key.pub
    ```
 
-   Put only the public half in the repo. The private key stays in this file.
-
-3. Get the owner's review of the tailnet policy diff, then [apply it](./prod-apply.md). The new rule
-   lets `tag:cloud` reach port 22 of the home server.
-4. In the home server's configuration, import `nixos/modules/home-copy-receiver.nix`, enable
-   `services.home-copy-receiver` and set `senderPublicKey` to the public half. Merge that change and
-   switch the home server.
-5. From `geoffcloud`, ask the receiver about its pools. When SSH asks you to accept the host key,
-   compare the fingerprint with what `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` prints on
-   the home server.
-
-   ```bash
-   ssh -i /var/lib/tank-cloud/host-secrets/home-copy/ssh-key root@geoffcloud-home pools
-   ```
-
-   Expect `rpool healthy`, `fast healthy` and `bulk healthy`.
-
-6. Read `/etc/ssh/ssh_host_ed25519_key.pub` on the home server itself. Never take the key from
-   `ssh-keyscan`, because it prints the key of whatever server answers.
-7. Open the second change, and merge it:
-   - import `nixos/modules/home-copy-sender.nix` on `geoffcloud` and enable
-     `services.home-copy-sender`;
-   - set `receiver.hostPublicKey` to the key you read;
-   - set `databaseCopyCommand` to the packaged `copy-impd-db-host` with the label `nightly`;
-   - add alert rules in `infra/observability/` for a copy over 36 hours old, a run that never came
-     and a home server pool that is unhealthy, from the metrics that [Check it](#check-it) reads.
-8. After the first run that the timer starts, at 03:30 Melbourne time, list the copies as
-   [Check it](#check-it) says. Expect each dataset to have a snapshot with that run's time, in UTC,
-   in the snapshot's name.
+3. In [the home server's configuration](../../nixos/hosts/geoffcloud-home/configuration.nix), set
+   `senderPublicKey` to the public half. Put only that half in the repo.
+4. On the home server itself, read `/etc/ssh/ssh_host_ed25519_key.pub`. Never take the key from
+   `ssh-keyscan`, because it prints the key of whatever server answers. Set `receiver.hostPublicKey`
+   in [the OVH server's configuration](../../nixos/hosts/geoffcloud/configuration.nix) to that key.
+5. Merge the change, and [switch the home server](./home-server.md). The `Main` run switches
+   `geoffcloud-ovh`.
+6. On `geoffcloud-ovh`, start a run as [Check it](#check-it) says. Expect the unit to end without an
+   error, and a new snapshot of each dataset on the home server.
 
 The first send of each dataset is a full one. A send that the connection or its 3 hour limit cuts
 off leaves nothing on the home server, and the next run starts it again from the beginning. A run
@@ -83,7 +62,7 @@ doesn't start a send over 10 GiB. To allow one, follow
 
 ## Check it
 
-On `geoffcloud`, check the timer, the log since yesterday and the metrics.
+On `geoffcloud-ovh`, check the timer, the log since yesterday and the metrics.
 
 ```bash
 systemctl list-timers home-copy-sender.timer
@@ -112,7 +91,7 @@ A run fails for a dataset whose send `zfs` estimates to be over 10 GiB, the opti
 that a surprise doesn't fill the home connection for days. Read the size in the log, and find out
 what grew before you raise the limit.
 
-To let one run send it, on `geoffcloud` set a higher limit in GiB, run the copy and take the limit
+To let one run send it, on `geoffcloud-ovh` set a higher limit in GiB, run the copy and take the limit
 away. The copy command returns when the run ends. The file is under `/run`, so a reboot removes it
 too.
 
@@ -131,7 +110,7 @@ Each dataset's send still stops after 3 hours.
 
 Do this when a run fails for one dataset because:
 
-- `geoffcloud` has no bookmark for the receiver's newest copy. It keeps the newest 60, so this
+- `geoffcloud-ovh` has no bookmark for the receiver's newest copy. It keeps the newest 60, so this
   happens after about 60 runs with no good copy, or when the dataset was made again.
 - the receive says that the destination has been modified since its most recent snapshot.
 - the receiver says that the dataset exists with no `home-copy-*` snapshot.
@@ -148,16 +127,16 @@ Rename the old copy. Never delete it, because it holds history that the new copy
 
 3. Run `zfs list -o name,used,quota -r bulk/geoffcloud`. The old copy counts toward the quota of
    `bulk/geoffcloud`, so check that the quota has room for a second full copy.
-4. On `geoffcloud`, run `systemctl start --no-block home-copy-sender.service`. Expect a full send,
+4. On `geoffcloud-ovh`, run `systemctl start --no-block home-copy-sender.service`. Expect a full send,
    and a new `bulk/geoffcloud/<dataset>` once it ends.
 
 ## Restore a dataset
 
-You can follow these steps even when `geoffcloud` is lost. You restore into a scratch dataset on the
+You can follow these steps even when `geoffcloud-ovh` is lost. You restore into a scratch dataset on the
 home server, and the copy stays as it is. Log in to the home server with your own SSH key.
 
 1. From a workstation with vault access, stage the ZFS key in memory on the home server. It is the
-   key that [Stage the key](./tank-cloud.md#stage-the-key) sends to `geoffcloud`.
+   key that [Stage the key](./tank-cloud.md#stage-the-key) sends to `geoffcloud-ovh`.
 
    ```bash
    set -o pipefail
@@ -186,7 +165,7 @@ home server, and the copy stays as it is. Log in to the home server with your ow
    zfs get -H -o value guid bulk/geoffcloud/<dataset>@<snapshot> bulk/restore/<dataset>@<snapshot>
    ```
 
-   While `geoffcloud` still has its bookmark,
+   While `geoffcloud-ovh` still has its bookmark,
    `zfs get -H -o value guid 'tank/cloud/<dataset>#<snapshot>'` there prints the same value.
 
 5. Mount the scratch dataset read-only, and read your files under `/mnt/home-copy-restore`. A send
@@ -213,14 +192,14 @@ home server, and the copy stays as it is. Log in to the home server with your ow
 
 ## Restore one cluster volume
 
-Put one volume of `cluster-volumes` back on a running `geoffcloud`. These steps replace what the
+Put one volume of `cluster-volumes` back on a running `geoffcloud-ovh`. These steps replace what the
 volume holds now.
 
 1. Follow steps 1 to 5 of [Restore a dataset](#restore-a-dataset) for `cluster-volumes`. The volumes
    are the folders of `/mnt/home-copy-restore/storage`, each named `pvc-<id>_<namespace>_<claim>`.
    pepys' derived store and Prometheus' history are not there: pepys rebuilds its store from the
    event log, and Prometheus starts a new history.
-2. On `geoffcloud`, find the folder that the claim uses now under `/var/lib/rancher/k3s/storage`. A
+2. On `geoffcloud-ovh`, find the folder that the claim uses now under `/var/lib/rancher/k3s/storage`. A
    claim made again has a new `<id>`.
 3. Stop the workload that mounts the claim, and wait until its pod is gone.
 
@@ -243,7 +222,7 @@ volume holds now.
    set -o pipefail
    ssh root@geoffcloud-home \
      'tar -C /mnt/home-copy-restore/storage/<copied folder> --acls --xattrs --numeric-owner -cf - .' |
-     ssh root@geoffcloud \
+     ssh root@geoffcloud-ovh \
        'tar -C /var/lib/rancher/k3s/storage/<folder> --acls --xattrs --xattrs-include="*" --numeric-owner -xpf -'
    ```
 
