@@ -243,7 +243,7 @@ test.each([
             exp_labels: { severity: 'warning', job: 'node-exporter', instance: 'stu-test:9100' },
             exp_annotations: {
               summary:
-                'geoffcloud takes 1.383k major page faults a second while memory or IO stalls its tasks.',
+                'geoffcloud-ovh takes 1.383k major page faults a second while memory or IO stalls its tasks.',
             },
           },
         ],
@@ -267,7 +267,7 @@ test.each([
             exp_labels: { severity: 'warning', job: 'node-exporter', instance: 'stu-test:9100' },
             exp_annotations: {
               summary:
-                'geoffcloud takes 1.383k major page faults a second while memory or IO stalls its tasks.',
+                'geoffcloud-ovh takes 1.383k major page faults a second while memory or IO stalls its tasks.',
             },
           },
         ],
@@ -338,7 +338,7 @@ test.each([
       {
         exp_labels: { severity: 'warning', job: 'node-exporter', instance: 'stu-test:9100' },
         exp_annotations: {
-          summary: 'geoffcloud uses 94.44% of its memory outside the huge page pool.',
+          summary: 'geoffcloud-ovh uses 94.44% of its memory outside the huge page pool.',
         },
       },
     ],

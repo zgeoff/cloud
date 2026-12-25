@@ -45,9 +45,9 @@ covers.
    [Continue an interrupted database restore](#continue-an-interrupted-database-restore).
 4. Compare `impz list` with the recovery point. Keep unreferenced files until you reconcile the
    inventory because disks and checkpoints can remain after their database rows are gone. With impd
-   up, run `bash scripts/check-impd-artifacts.sh root@geoffcloud-ovh` on generations that report
-   artifact health. If `pv-base` has missing files, re-add the reference from the `preview-image`
-   unit and recheck. Expect the intended guests and readable artifacts.
+   up, run `bash scripts/check-impd-artifacts.sh root@<geoffcloud_tailnet_address>` on generations
+   that report artifact health. If `pv-base` has missing files, re-add the reference from the
+   `preview-image` unit and recheck. Expect the intended guests and readable artifacts.
 5. Reapply revocations while callers are blocked because clients can regain access after the
    restore. Replace credentials issued after the copy and recover missing secret values from their
    original sources or the saved `secrets/` directory. Expect each consumer to authenticate with its

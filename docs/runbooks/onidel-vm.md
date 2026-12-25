@@ -12,11 +12,11 @@ then only Onidel's console reaches the VM.
 
 Go back only on the owner's word, and only for a loss that nothing on the server or in the backups
 covers, because you lose every write since that time. Two hosts must never run the services or hold
-the `geoffcloud` identity at once. These steps are untested.
+the server's tailnet identity at once. These steps are untested.
 
 1. Stop every switch. Disable the `Main` workflow, wait until it has no unfinished run, and check
-   that no switch runs on the server. Never run `bun run ops:switch-host` from `main` while
-   `geoffcloud` answers as the VM, because that installs the OVH server's boot setup on it.
+   that no switch runs on the server. Never run `bun run ops:switch-host` from `main` while the VM
+   holds that identity, because that installs the OVH server's boot setup on it.
 
    ```bash
    gh workflow disable main.yml -R zgeoff/cloud
@@ -30,7 +30,7 @@ the `geoffcloud` identity at once. These steps are untested.
    3 when it doesn't answer.
 
    ```bash
-   ssh root@geoffcloud 'systemctl stop imp-host k3s kubepods.slice; k3s-killall.sh > /dev/null 2>&1
+   ssh root@geoffcloud-ovh 'systemctl stop imp-host k3s kubepods.slice; k3s-killall.sh > /dev/null 2>&1
      systemctl stop atc-daemon preview model-gateway cloudflared-impz git-mirror-daemon git-mirror
      mv /var/lib/zfs-keys/tank.key /var/lib/zfs-keys/tank.key.back
      systemd-run --setenv=PATH="$PATH" --on-active=3 sh -c "systemctl stop tailscaled; mv /var/lib/tailscale /var/lib/tailscale.back; systemctl poweroff"'

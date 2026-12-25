@@ -70,7 +70,7 @@ in
 
     baseURL = lib.mkOption {
       type = lib.types.str;
-      example = "http://geoffcloud:8417";
+      example = "http://100.64.0.10:8417";
       description = "The link's origin, as a tailnet device opens it; each PR comment carries it.";
     };
 

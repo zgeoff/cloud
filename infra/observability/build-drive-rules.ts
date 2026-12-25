@@ -18,7 +18,7 @@ export function buildDriveRules(): AlertRuleGroup {
         labels: { severity: 'warning' },
         annotations: {
           summary:
-            'NVMe drive {{ $labels.serial }} on geoffcloud has used {{ $value | humanizePercentage }} of its rated life; plan its replacement.',
+            'NVMe drive {{ $labels.serial }} on geoffcloud-ovh has used {{ $value | humanizePercentage }} of its rated life; plan its replacement.',
           description: replaceDriveStep,
         },
       },
@@ -31,8 +31,8 @@ export function buildDriveRules(): AlertRuleGroup {
         labels: { severity: 'warning' },
         annotations: {
           summary:
-            'NVMe drive {{ $labels.serial }} on geoffcloud reports a critical warning or has lost over half of its spare blocks.',
-          description: `Read journalctl -u smartd on geoffcloud for the warning's kind. A temperature warning needs no new drive. For any other: ${replaceDriveStep}`,
+            'NVMe drive {{ $labels.serial }} on geoffcloud-ovh reports a critical warning or has lost over half of its spare blocks.',
+          description: `Read journalctl -u smartd on geoffcloud-ovh for the warning's kind. A temperature warning needs no new drive. For any other: ${replaceDriveStep}`,
         },
       },
       {
@@ -44,8 +44,8 @@ export function buildDriveRules(): AlertRuleGroup {
         labels: { severity: 'warning' },
         annotations: {
           summary:
-            'NVMe drive {{ $labels.serial }} on geoffcloud found data in the last day that it could not correct.',
-          description: `Run zpool status on geoffcloud, then zpool scrub on both pools, which repairs the data from the other drive. If the errors come back: ${replaceDriveStep}`,
+            'NVMe drive {{ $labels.serial }} on geoffcloud-ovh found data in the last day that it could not correct.',
+          description: `Run zpool status on geoffcloud-ovh, then zpool scrub on both pools, which repairs the data from the other drive. If the errors come back: ${replaceDriveStep}`,
         },
       },
       {
@@ -56,7 +56,7 @@ export function buildDriveRules(): AlertRuleGroup {
         annotations: {
           summary: 'The NVMe drive health check has not read both drives for over 3 hours.',
           description:
-            'Read journalctl -u nvme-health on geoffcloud. It names a drive that it cannot read, or says that one is gone, which can have failed.',
+            'Read journalctl -u nvme-health on geoffcloud-ovh. It names a drive that it cannot read, or says that one is gone, which can have failed.',
         },
       },
       {
@@ -66,8 +66,8 @@ export function buildDriveRules(): AlertRuleGroup {
         labels: { severity: 'warning' },
         annotations: {
           summary:
-            'ZFS pool {{ $labels.zpool }} on geoffcloud {{ with $labels.state }}is {{ . }}, so one more drive failure can lose its data{{ else }}has no state in the metrics{{ end }}.',
-          description: `Run zpool status on geoffcloud to find the drive. If both pools are online there, check node-exporter. For a failed drive: ${replaceDriveStep}`,
+            'ZFS pool {{ $labels.zpool }} on geoffcloud-ovh {{ with $labels.state }}is {{ . }}, so one more drive failure can lose its data{{ else }}has no state in the metrics{{ end }}.',
+          description: `Run zpool status on geoffcloud-ovh to find the drive. If both pools are online there, check node-exporter. For a failed drive: ${replaceDriveStep}`,
         },
       },
     ],
