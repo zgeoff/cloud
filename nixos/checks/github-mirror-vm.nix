@@ -616,7 +616,7 @@ pkgs.testers.runNixOSTest {
         assert refs("/root/restored.git") == before
 
 
-    with subtest("it runs the mirror hourly and the snapshot daily, and catches up a missed run"):
+    with subtest("it runs the mirror hourly and the snapshot daily, on persistent timers"):
         for timer, calendar in [("github-mirror", "*-*-* *:00:00"), ("github-mirror-snapshot", "*-*-* 00:00:00")]:
             shown = machine.succeed(f"systemctl cat {timer}.timer")
             assert "Persistent=true" in shown, shown
