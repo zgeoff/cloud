@@ -10,6 +10,7 @@ import type { AttachedRunner } from './run-attached-process.ts';
 import { runAttachedProcess } from './run-attached-process.ts';
 import type { Runner } from './run-process.ts';
 import { runProcess } from './run-process.ts';
+import { toPipedStdinArgv } from './to-piped-stdin-argv.ts';
 
 export interface ConnectK3sOptions {
   readonly args: readonly string[];
@@ -120,7 +121,7 @@ async function writeKubeconfig(options: Readonly<ConnectK3sOptions>, kubeconfig:
       : ['create', '--vault', 'cloud-deploy', '--title', item];
 
   const written = await options.runAttached(
-    ['op', 'document', ...action, '--file-name', 'kubeconfig.yaml', '-'],
+    toPipedStdinArgv(['op', 'document', ...action, '--file-name', 'kubeconfig.yaml', '-']),
     { stdin: kubeconfig, captureStdout: true },
   );
 
