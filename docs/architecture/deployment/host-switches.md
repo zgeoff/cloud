@@ -2,10 +2,12 @@
 
 The `Main` workflow switches the NixOS host before it applies a change that touches a host input,
 and the owner switches it by hand with `bun run ops:switch-host` when the workflow's switch holds.
-Both build the commit and activate that exact build. The host and the cluster can ship changes
-separately, and a switch doesn't compare their releases. Either one moves `deployed/host` to the
-commit after it verifies the running build and its dependencies. See
-[the unattended switch](#the-unattended-switch).
+The workflow then switches [the home server](#the-home-server) the same way. Both build the commit
+and activate that exact build. The host and the cluster can ship changes separately, and a switch
+doesn't compare their releases. Either one moves `deployed/host` to the commit after it verifies the
+running build and its dependencies. See [the unattended switch](#the-unattended-switch). The
+sections up to [the home server](#the-home-server) describe the switch of geoffcloud, the OVH host,
+and that section gives what differs on the other.
 
 ```mermaid
 flowchart LR
@@ -129,10 +131,10 @@ flowchart TD
 ```
 
 The job runs in its own GitHub environment, `host-switch`, so its OpenID Connect token has a subject
-that no other job's token matches. It joins the tailnet as `tag:cloud-host-switch`, the only tag the
-tailnet policy lets SSH to the host, and only as root. The job runs only the switch, from the pinned
-Nix image and the flake lock, and no code it fetches at run time. The nixie doctor and every other
-check stay in `release`, whose runner has no SSH access.
+that only the two switch jobs' tokens match. Each joins the tailnet as `tag:cloud-host-switch`, the
+only tag the tailnet policy lets SSH to the host, and only as root. The job runs only the switch,
+from the pinned Nix image and the flake lock, and no code it fetches at run time. The nixie doctor
+and every other check stay in `release`, whose runner has no SSH access.
 
 ### What decides a switch
 
@@ -197,3 +199,28 @@ the tag names a commit that `main` does not hold, the owner's switch refuses bef
 because a newer `switch-host` run may have moved the tag. Pull `main` and switch again. A runner
 lost between the activation and the push leaves the tag behind the running system. The next run's
 lock check refuses and alerts, and the owner moves the tag by hand.
+
+## The home server
+
+The `switch-home` job switches `geoffcloud-home` after `switch-host`, with the same scripts, the
+same `host-switch` environment and the same tailnet tag. Each script reads `SWITCH_TARGET`, and
+[`scripts/switch-target.sh`](../../../scripts/switch-target.sh) holds what differs between the two
+servers. An operator switches it by hand with `bun run ops:switch-home`, as
+[Run the home server](../../runbooks/home-server.md#switch-by-hand) says.
+
+The server differs from geoffcloud in these ways:
+
+- Its tag is `deployed/home`, and its inputs are `scripts/home-inputs.txt`. With no `deployed/home`
+  tag the job switches nothing and passes.
+- A change to its disk layout or pool script holds the switch. So do the boot, access and imp
+  upgrade cases in [What holds a switch](#what-holds-a-switch).
+- It runs no k3s and no nixie. Its checks are impd's artifacts, the huge page pool, a throwaway imp
+  on the `agent` image and an active `atc-daemon.service`.
+- After an activation, the switch waits up to 3 minutes for impd to answer. It then compacts memory
+  and reserves the rest of a short huge page pool.
+- It has no host alert unit, so the job's own alert is the only one.
+- A server that is off fails the job, on each push that changes one of its inputs.
+
+The `release` job doesn't wait for `switch-home`, because Pulumi applies nothing to the server, so a
+fault there holds no apply. The switch doesn't wait for running agent turns either. A change that
+restarts imp-host cuts them off, and the owner accepts that. Releases don't wait for agents.

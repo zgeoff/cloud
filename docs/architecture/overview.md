@@ -9,6 +9,7 @@ A second machine, `geoffcloud-home`, runs imps and agent sessions at the owner's
 and an atc daemon of its own. It also keeps a
 [mirror of the owner's GitHub repos](../runbooks/github-mirror.md). It runs no cluster and takes no
 public request. Neither machine depends on the other, so each keeps working when the other is down.
+The `Main` run [switches both](./deployment/host-switches.md#the-home-server).
 
 The tailnet is the private Tailscale network. An imp is a Firecracker guest, and impd is the daemon
 that manages its lifecycle. The broker adds credentials to outbound guest requests when a grant

@@ -1,9 +1,10 @@
 # Run the home server
 
 Update `geoffcloud-home`, the server at the owner's home, give a machine access to its imps or its
-agent sessions, or reinstall it. Switch this server by hand, because merging to `main` changes
-nothing on it. You need the agent key at `~/.ssh/zgeoff-agent`, and Docker on your machine, which
-runs Nix.
+agent sessions, or reinstall it. The `Main` run switches this server when a merged commit changes
+one of its inputs. To switch it by hand, you need Docker on your machine, which runs Nix, and
+[tailnet SSH as an admin](#let-the-main-run-switch-it). The agent key at `~/.ssh/zgeoff-agent` signs
+in over the home network, which is the way in when the tailnet is down.
 
 The two NVMe drives mirror each other. Each holds an EFI partition, half of `rpool` for the system
 and half of `fast` for imps. The hard drive holds `bulk` alone, with no mirror. Nothing backs this
@@ -12,11 +13,65 @@ is the one exception: its copy of a repo that is gone from GitHub may be the las
 
 ## Update the server
 
-A switch that changes imp-host's unit restarts it, which stops every running imp. The commands reach
-the server at `geoffcloud-home` on the tailnet. When the tailnet is down, use the server's address
-on the home network in its place, in `nix copy` too. OpenSSH answers on both, with the same keys.
+Merge to `main`. When a commit after `deployed/home` changes a path in
+[`scripts/home-inputs.txt`](../../scripts/home-inputs.txt), the `switch-home` job of the `Main` run
+builds the system, activates it, checks the server and moves `deployed/home`. Expect the job's
+summary to say that nothing switched for any other commit. A switch that changes imp-host's unit
+restarts it, which stops every running imp, and the job doesn't wait for agents. While the server is
+off, the job fails on each such merge. See
+[host switches](../architecture/deployment/host-switches.md).
 
-1. From the repository root, open a shell in the Nix image that the repo pins.
+## Read a held or failed switch
+
+1. Open the `switch-home` job of the `Main` push run, and read the log of the failed step. Discord
+   gets "The home server's switch is held for a manual switch" or "The home server's switch failed".
+2. When the job could not SSH to the server, check that the server is on and in the tailnet. Then
+   rerun the job.
+3. A held switch logs `held:` and its reason, and leaves the server on its last commit. Each later
+   push checks every commit since `deployed/home` again, so a change to the boot, access or disk
+   layout holds every push until you [switch by hand](#switch-by-hand). A change to the disk layout
+   needs the owner's approval first, and a switch doesn't apply it to the drives.
+4. A failed switch ends with its reason, then what the rollback did. After
+   `rolled back to <commit>, which passes the checks`, fix the change in a new pull request. After
+   any other outcome, check the server:
+
+   ```bash
+   ssh root@geoffcloud-home 'journalctl -u switch-geoffcloud -b --no-pager; systemctl --failed'
+   ssh root@geoffcloud-home 'readlink /run/current-system; tail -n 1 /var/lib/host-build-lag/switches'
+   ```
+
+5. When a switch refuses with exit 70, or says that the tag did not move, the server records another
+   commit than `deployed/home`. When the server runs the commit it records last, move the tag to it
+   with `git push --force origin <commit>:refs/tags/deployed/home`, then rerun the job.
+
+## Switch by hand
+
+From a clean checkout of `main`, run:
+
+```bash
+bun run ops:switch-home
+```
+
+The command builds `main`, copies the system, activates it over Tailscale SSH, checks the server and
+moves `deployed/home`. It rolls a failed switch back when the checks passed before it. Pass
+`-- --build-only` to build without reaching the server. Set `GEOFFCLOUD_HOME_HOST` to reach the
+server under another destination than its tailnet address. See
+[host switches](../architecture/deployment/host-switches.md#the-checks-and-the-rollback) for the
+checks.
+
+## Let the Main run switch it
+
+Do this once, in this order. Any other order can lock you out of SSH on the tailnet. The job
+switches nothing until step 5 makes the `deployed/home` tag.
+
+1. Apply the tailnet policy that names `tag:cloud-home`. The `release` job
+   [holds a change to the policy](./prod-apply.md#read-a-held-failed-or-skipped-switch) for the
+   owner, who reviews it and [applies it by hand](./prod-apply.md#apply-by-hand).
+2. In the Tailscale admin console, give the `geoffcloud-home` device `tag:cloud-home` in place of
+   `tag:imp`. Leave `imp-geoffcloud-home` on `tag:imp`.
+3. Switch by hand from `main` over the home network, which turns Tailscale SSH on. Keep a second SSH
+   session on the home network open until step 4 passes. From the repository root, open a shell in
+   the Nix image that the repo pins.
 
    ```bash
    . scripts/nix-image.sh
@@ -24,7 +79,7 @@ on the home network in its place, in `nix copy` too. OpenSSH answers on both, wi
      -v "$PWD":/src:ro -v "$HOME/.ssh/zgeoff-agent":/key:ro -w /src "$NIX_IMAGE" sh
    ```
 
-2. In that shell, build the system and copy it to the server.
+   In that shell, build the system and copy it to the server's address on the home network.
 
    ```bash
    export NIX_CONFIG='experimental-features = nix-command flakes'
@@ -33,18 +88,18 @@ on the home network in its place, in `nix copy` too. OpenSSH answers on both, wi
    git config --global --add safe.directory '*'
    system=$(nix build --no-link --print-out-paths \
      'path:/src?dir=nixos#nixosConfigurations.geoffcloud-home.config.system.build.toplevel')
-   nix copy --substitute-on-destination --to ssh://root@geoffcloud-home "$system"
+   nix copy --substitute-on-destination --to ssh://root@<lan_address> "$system"
    echo "$system"
    ```
 
-3. On the server, check that both EFI partitions are mounted. **Stop if either is missing**: the
+   On the server, check that both EFI partitions are mounted. **Stop if either is missing**: the
    switch then writes the boot files to the system pool, where the server can't start from them.
 
    ```bash
    findmnt /boot && findmnt /boot-fallback
    ```
 
-4. Switch to the path that step 2 printed.
+   Then switch to the path that the build printed.
 
    ```bash
    nix-env -p /nix/var/nix/profiles/system --set <system_path>
@@ -54,6 +109,19 @@ on the home network in its place, in `nix copy` too. OpenSSH answers on both, wi
 
    Expect no failed unit. To go back, run `nix-env -p /nix/var/nix/profiles/system --rollback`, then
    `/nix/var/nix/profiles/system/bin/switch-to-configuration switch`.
+
+4. Check SSH over the tailnet, at the address that the scripts use. Accept the host key only when
+   its fingerprint matches the server's own.
+
+   ```bash
+   ssh root@$(bash scripts/print-geoffcloud-address.sh geoffcloudHome) true
+   ```
+
+5. Record the commit and make the tag, which turns the job on. From a clean checkout of `main`, run
+   `bun run ops:switch-home`. It activates the same system, writes the commit to
+   `/var/lib/host-build-lag/switches` on the server and pushes `deployed/home`. This switch takes no
+   copy of impd's database. Expect `git ls-remote origin refs/tags/deployed/home` to show the
+   commit.
 
 ## Give a machine access to its imps
 
@@ -219,8 +287,9 @@ A reinstall formats `rpool` and keeps `fast` and `bulk`.
    ```
 
 7. Remove the old `geoffcloud-home` and `imp-geoffcloud-home` devices in the Tailscale admin
-   console. Make two single-use, pre-approved, non-ephemeral auth keys for `tag:imp` there. Put one
-   in `/mnt/var/lib/tailscale/authkey` and the other in
+   console. Make two single-use, pre-approved, non-ephemeral auth keys there, one for
+   `tag:cloud-home` and one for `tag:imp`. Put the `tag:cloud-home` key in
+   `/mnt/var/lib/tailscale/authkey` and the `tag:imp` key in
    `/mnt/var/lib/imp-host/secrets/tailscale-authkey`, each with mode `0600`.
 8. Run `umount -R /mnt && zpool export rpool`, then restart the server. On Tailscale's Machines
    page, set the `geoffcloud-home` device's IPv4 address to the one in
