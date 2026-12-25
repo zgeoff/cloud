@@ -21,8 +21,9 @@ export RESTIC_REPOSITORY=rclone:repo
 restic_ssh="ssh -i '<backup_key_file>' pc-backup@geoffcloud-home"
 ```
 
-The server takes one SSH session at a time on the repository. While one backup or restore runs, a
-second command waits for 30 seconds, then fails with `another session has the repository`.
+The server gives the backup key one SSH session at a time. While one backup or restore runs over
+that key, a second command with it waits for 30 seconds, then fails with
+`another session has the repository`.
 
 The server runs rclone on the repository whatever the SSH connection asks for, so the name after
 `rclone:` has no effect. When the repository holds nothing yet, make it once with
