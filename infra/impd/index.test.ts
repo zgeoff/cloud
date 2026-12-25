@@ -140,6 +140,7 @@ test("it points each token's grantable entry at the ref of the secret it names",
       { name: 'gh-read', generation: 'generation-of-gh-read' },
       { name: 'gh-build', generation: 'generation-of-gh-build' },
       'codex-chatgpt',
+      'files-upload',
     ],
   });
 

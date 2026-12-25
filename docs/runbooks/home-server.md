@@ -84,17 +84,6 @@ op read op://fleet/claude-setup-token-<slot>/credential |
     --kind static --hosts api.anthropic.com --replace
 ```
 
-When you replace the [files service's agent token](./files.md#change-agent-tokens), replace the copy
-here too. Set `<token_reference>` to the new token's 1Password reference. Leave out `--replace` when
-this impd holds no `files-upload` yet.
-
-```bash
-set -o pipefail
-op read --no-newline '<token_reference>' |
-  ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home podman exec -i imp-host \
-    impz secrets add files-upload --kind static --hosts files.geoff.cloud --replace
-```
-
 ## Set up its atc daemon
 
 The server runs an atc daemon of its own, so its agent sessions keep running when every other
@@ -105,9 +94,9 @@ loses them.
    `codex-chatgpt`, `github-imp-agents` and `linear-imp-agents`, which a session signs in with, and
    `files-upload`, which it uploads files with. A reinstall keeps them on `fast`. When `fast` is
    new, add each missing one first, because impd refuses a token that names a secret it doesn't
-   hold. For `codex-chatgpt`, [sign Codex in](#sign-codex-in). For `files-upload`, use the command
-   in [Give a machine access to its imps](#give-a-machine-access-to-its-imps). Take the kind and
-   host of the GitHub and Linear secrets from
+   hold. For `codex-chatgpt`, [sign Codex in](#sign-codex-in). For `files-upload`,
+   [send the token to impd](./files.md#replace-the-copies-in-impd). Take the kind and host of the
+   GitHub and Linear secrets from
    [geoffcloud-ovh's secret specs](../../infra/impd/build-impd-secret-specs.ts).
 2. Make the daemon's bearer token and its impd token. The `atc-home` record outlives a reinstall in
    impd's database, so remove an old one first.
