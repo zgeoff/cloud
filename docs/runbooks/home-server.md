@@ -7,8 +7,9 @@ runs Nix.
 
 The two NVMe drives mirror each other. Each holds an EFI partition, half of `rpool` for the system
 and half of `fast` for imps. The hard drive holds `bulk` alone, with no mirror. Nothing backs this
-server up, so keep nothing on it that exists nowhere else. The [GitHub mirror](./github-mirror.md)
-is the one exception: its copy of a repo that is gone from GitHub may be the last.
+server up, so keep nothing on it that exists nowhere else. There are two exceptions. The copy in the
+[GitHub mirror](./github-mirror.md) of a repo that is gone from GitHub may be the last. The
+[PC's backups](./pc-backup.md) hold older versions of files that the PC no longer has.
 
 ## Update the server
 
@@ -254,3 +255,4 @@ A reinstall formats `rpool` and keeps `fast` and `bulk`.
 11. [Set up its atc daemon](#set-up-its-atc-daemon) again, and copy the new bearer token to each
     machine that uses it.
 12. [Hand the mirrors on `bulk` to the GitHub mirror's user and stage its key](./github-mirror.md#stage-the-apps-key).
+13. [Hand the PC's backups on `bulk` to their user](./pc-backup.md#after-a-reinstall).
