@@ -4,6 +4,7 @@ import type { Namespace } from '@pulumi/kubernetes/core/v1';
 import { Chart } from '@pulumi/kubernetes/helm/v4';
 import type { Output } from '@pulumi/pulumi';
 import { RandomPassword } from '@pulumi/random';
+import { Provider as GrafanaProvider } from '@pulumiverse/grafana';
 import { topology } from '@zgeoff/cloud-topology';
 import type { AlertWebhook } from '../inputs/index.ts';
 import { createNamespace } from '../shared/create-namespace.ts';
@@ -11,15 +12,17 @@ import { alloyChart } from './alloy-chart.ts';
 import type { AlertRuleInputs } from './build-alert-rules.ts';
 import { buildAlloyConfigMapArgs } from './build-alloy-config-map-args.ts';
 import { buildAlloyValues } from './build-alloy-values.ts';
+import { buildGrafanaProviderArgs } from './build-grafana-provider-args.ts';
+import { buildGrafanaRules } from './build-grafana-rules.ts';
 import { createDashboards } from './create-dashboards.ts';
+import { createGrafanaAlerting } from './create-grafana-alerting.ts';
 import { createMCPServiceAccount } from './create-mcp-service-account.ts';
 import { createMetrics } from './create-metrics.ts';
 import { createMonitors } from './create-monitors.ts';
+import { grafanaTailnetURL } from './grafana-tailnet-url.ts';
 import { lokiValues } from './loki-values.ts';
 import { observabilityNamespace } from './observability-namespace.ts';
 
-// Grafana on the host's tailnet address only: the NixOS firewall trusts tailscale0
-// and opens no public port, so http://geoffcloud:<grafanaNodePort> works from the tailnet alone.
 const grafanaNodePort = topology.k3s.grafanaNodePort;
 
 interface ClusterObservabilityOutputs {
@@ -39,7 +42,7 @@ export function createClusterObservability(
 
   const metrics = createMetrics(
     ns,
-    { grafanaPassword: adminPassword.result, grafanaNodePort, alertWebhook },
+    { grafanaPassword: adminPassword.result, alertWebhook },
     cluster,
   );
 
@@ -58,15 +61,25 @@ export function createClusterObservability(
   createMonitors(ns, monitors, { provider: cluster, dependsOn: [metrics] });
   createDashboards(ns, cluster);
 
-  createMCPServiceAccount({
-    // the prod deploy's runner reaches the host by its tailnet address, with no MagicDNS name
-    grafanaURL: `http://${topology.tailnet.nodes.geoffcloud.address}:${grafanaNodePort}`,
-    adminPassword: adminPassword.result,
+  // the prod deploy's runner reaches the host by its tailnet address, with no MagicDNS name
+  const grafanaProvider = new GrafanaProvider(
+    'grafana',
+    buildGrafanaProviderArgs(
+      `http://${topology.tailnet.nodes.geoffcloud.address}:${grafanaNodePort}`,
+      adminPassword.result,
+    ),
+  );
+
+  createMCPServiceAccount({ provider: grafanaProvider, grafana: metrics });
+
+  createGrafanaAlerting({
+    provider: grafanaProvider,
+    rules: buildGrafanaRules(monitors),
     grafana: metrics,
   });
 
   return {
-    grafanaURL: `http://geoffcloud:${grafanaNodePort}`,
+    grafanaURL: grafanaTailnetURL,
     grafanaAdminPassword: adminPassword.result,
   };
 }

@@ -1,5 +1,6 @@
 import type { Output } from '@pulumi/pulumi';
 import { topology } from '@zgeoff/cloud-topology';
+import { grafanaTailnetURL } from './grafana-tailnet-url.ts';
 import { lokiURL } from './loki-url.ts';
 
 // the textfile collector reads metrics that host timers write; node-exporter sees the host root
@@ -38,9 +39,10 @@ const kubeletMetricRelabelings = [
   },
 ];
 
+// Grafana's NodePort comes from topology, as grafanaTailnetURL's does, so root_url names the port
+// the Service opens
 interface GrafanaInputs {
   readonly password: Output<string>;
-  readonly nodePort: number;
 }
 
 export function buildMetricsValues(grafana: GrafanaInputs): Record<string, unknown> {
@@ -88,7 +90,7 @@ export function buildMetricsValues(grafana: GrafanaInputs): Record<string, unkno
     'prometheus-node-exporter': { extraArgs: nodeExporterArgs },
     grafana: {
       adminPassword: grafana.password,
-      service: { type: 'NodePort', nodePort: grafana.nodePort },
+      service: { type: 'NodePort', nodePort: topology.k3s.grafanaNodePort },
       resources: grafanaResources,
 
       // Grafana's SQLite database holds its service accounts, which the chart's emptyDir loses
@@ -107,8 +109,12 @@ export function buildMetricsValues(grafana: GrafanaInputs): Record<string, unkno
       deploymentStrategy: { type: 'Recreate' },
       additionalDataSources: [{ name: 'Loki', type: 'loki', url: lokiURL, access: 'proxy' }],
 
-      // no Alertmanager datasource: Grafana does no alerting here; Grafana keeps a datasource it
-      // once provisioned, so deleteDatasources removes that copy
+      // each alert's generatorURL and Grafana's own links open from an imp or the PC by the host's
+      // MagicDNS name
+      'grafana.ini': { server: { root_url: `${grafanaTailnetURL}/` } },
+
+      // no Alertmanager datasource: Grafana's own alerting needs none; Grafana keeps a datasource
+      // it once provisioned, so deleteDatasources removes that copy
       sidecar: { datasources: { alertmanager: { enabled: false } } },
       deleteDatasources: [{ name: 'Alertmanager', orgId: 1 }],
     },
