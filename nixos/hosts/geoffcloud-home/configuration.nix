@@ -234,6 +234,10 @@ in
   boot.kernelParams = [ "zfs.zfs_arc_max=${toString (8192 * 1024 * 1024)}" ];
 
   environment.systemPackages = with pkgs; [
+    # a patched copy for `atc daemon id`; the service runs the unpatched release
+    (callPackage ../../packages/atc-interactive.nix {
+      atc = callPackage ../../packages/atc.nix { };
+    })
     # copy-impd-db-host and restore-impd-db, which a switch that moves imp runs
     # (scripts/switch-geoffcloud.sh)
     (callPackage ../../packages/impd-db-tools { })

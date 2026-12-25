@@ -74,8 +74,8 @@ to `owner`, which only the owner token and a passkey sign-in act as. See
 
 The boxxy server reaches the atc gateway as the `boxxy` service client, with a token of its own,
 `boxxy-atc-token`. The gateway gives the client the read, spawn, message and kill scopes, and the
-atc daemon's principal `service:boxxy` limits it to the `geoffcloud` target. The owner sees every
-session it starts in atc.
+principal `service:boxxy` limits it to the one imp target of each cloud server's atc daemon. The
+owner sees every session it starts in atc.
 
 Each process step, which runs a script and no agent, and each noslop review run as the server's own
 user in its pod, so any code there can read the server's variables through `/proc/1/environ`. A

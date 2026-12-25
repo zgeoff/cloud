@@ -451,7 +451,7 @@ google: {}
 
 # coding sessions through the atc gateway as service:nixie, with connector_credentials.atc_token in the sops file; each
 # daemon grants these targets itself (docs/architecture/network/identity-and-credentials.md#owner-and-service-access), and a
-# start that names no target runs in an imp on the home server, so it needs no other machine on
+# start that names no target runs in an imp on the home server, which holds most agent sessions
 coding:
   atc:
     url: https://atc.geoff.cloud/mcp
