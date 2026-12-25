@@ -286,8 +286,11 @@
       "rules": { "no-restricted-properties": "off" }
     },
     {
-      // the guard's preview test hands this fixture program its case directory through the env
-      "files": ["infra/src/test-utils/port-forward-guard-program/index.ts"],
+      // the cluster provider's preview tests hand these fixture programs their case through the env
+      "files": [
+        "infra/src/test-utils/cluster-provider-program/index.ts",
+        "infra/src/test-utils/port-forward-guard-program/index.ts"
+      ],
       "rules": { "no-restricted-properties": "off" }
     }
   ]
