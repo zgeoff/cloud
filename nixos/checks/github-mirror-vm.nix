@@ -578,7 +578,7 @@ pkgs.testers.runNixOSTest {
         assert branch == "trunk", branch
 
 
-    with subtest("it keeps 30 daily snapshots, and every snapshot made by hand"):
+    with subtest("it keeps 31 daily snapshots, and every snapshot made by hand"):
         machine.succeed(
             "zfs snapshot bulk/github-mirror@by-hand",
             "zfs snapshot bulk/github-mirror@github-mirror-operator-pin",
@@ -592,7 +592,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed("systemctl start github-mirror-snapshot.service")
 
         names = machine.succeed("zfs list -H -t snapshot -o name -s creation -d 1 bulk/github-mirror").split()
-        expected = ["by-hand", "github-mirror-operator-pin", *old[2:], today]
+        expected = ["by-hand", "github-mirror-operator-pin", *old[1:], today]
         assert names == [f"bulk/github-mirror@{name}" for name in expected], names
 
 

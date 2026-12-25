@@ -148,6 +148,9 @@ names="$TOKEN_DIR/names"
 write_repo_names "$names"
 [ -s "$names" ] || fail "the listing holds no repo of $OWNER to mirror"
 
+# another order each run, so slow repos never keep the same ones from their turn
+shuf -o "$names" "$names"
+
 # a clone that an earlier run left half made
 rm -rf "$MIRROR_DIR/.incoming"
 mkdir -p "$MIRROR_DIR/.incoming" "$MIRROR_DIR/$OWNER"

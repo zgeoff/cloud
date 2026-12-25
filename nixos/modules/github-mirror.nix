@@ -5,7 +5,7 @@
 #   only the mirrors' directory and its runtime directory. It reads the GitHub App's key through
 #   LoadCredential from a root-only file that the operator stages;
 # - github-mirror-dataset: makes the dataset when it is missing, and sets its quota;
-# - github-mirror-snapshot: takes a snapshot each day as root and keeps the newest 30, so the refs
+# - github-mirror-snapshot: takes a snapshot each day as root and keeps the newest 31, so the refs
 #   of a force-push or a deleted branch stay readable.
 #
 # Nothing that boot waits for requires the pool: the mount is nofail, and with the pool missing the
@@ -23,7 +23,8 @@ let
   dataset = "bulk/github-mirror";
   pool = builtins.head (lib.splitString "/" dataset);
   runtimeDirectory = "/run/github-mirror";
-  keptSnapshots = 30;
+  # one more than 30, so a ref deleted late in a day is still readable 30 days later
+  keptSnapshots = 31;
   # the property that marks a snapshot as this module's own, and so one to rotate
   snapshotMark = "github-mirror:daily";
 

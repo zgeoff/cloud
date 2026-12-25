@@ -1,7 +1,7 @@
 # The home server: a host for agents' imps, on the owner's home network and the tailnet. It has no
 # public route, no cluster and none of geoffcloud's services, and it never holds the only copy of
-# anything but the last mirror of a repo that is gone from GitHub. Its impd has its own name, so it shares no tailnet node, domain or backup repository with
-# geoffcloud's.
+# anything but the last mirror of a repo that is gone from GitHub. Its impd has its own name, so it
+# shares no tailnet node, domain or backup repository with geoffcloud's.
 { lib, pkgs, ... }:
 let
   topology = import ../../topology.nix;

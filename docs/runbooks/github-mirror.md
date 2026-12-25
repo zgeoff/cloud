@@ -8,7 +8,7 @@ the agent key at `~/.ssh/zgeoff-agent`, loaded in your SSH agent.
 The mirror never deletes a repo. A repo that you archive, rename or delete on GitHub keeps its last
 copy, which may then be the only one. When a new repo takes the name of a mirrored one, the earlier
 copy moves to `/var/lib/github-mirror/.replaced` on the server. The server also takes a snapshot of
-the mirrors each day and keeps 30, so for 29 days or more you can get back what a force-push or a
+the mirrors each day and keeps 31, so for 30 days or more you can get back what a force-push or a
 deleted branch removed. A commit that came and went between two snapshots is in neither.
 
 The mirrors sit on `bulk`, one hard drive with no mirror and no encryption. Whoever takes the drive
