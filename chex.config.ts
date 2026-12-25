@@ -38,6 +38,7 @@ export default defineChex({
       'nixos/modules/boxxy-skills.sh': hostUnit,
       'nixos/modules/github-mirror.sh': hostUnit,
       'nixos/modules/host-build-lag.sh': hostUnit,
+      'nixos/modules/home-copy-fill.sh': hostUnit,
       'nixos/modules/home-copy-receiver.sh': hostUnit,
       'nixos/modules/home-copy-sender.sh': hostUnit,
       'nixos/modules/host-cgroup-cpu.sh': hostUnit,

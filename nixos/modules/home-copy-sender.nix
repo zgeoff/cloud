@@ -1,6 +1,7 @@
 # The sending half of the nightly copy of an encryption root's datasets to the home server
-# (docs/runbooks/home-copy.md): a timer runs home-copy-sender.sh, which snapshots the datasets and
-# sends each one raw over SSH to home-copy-receiver.nix.
+# (docs/runbooks/home-copy.md): a timer runs home-copy-sender.sh, which fills cluster-volumes with
+# home-copy-fill.sh, snapshots the datasets and sends each one raw over SSH to
+# home-copy-receiver.nix.
 {
   config,
   lib,
@@ -17,9 +18,22 @@ let
       pkgs.coreutils
       pkgs.gnugrep
       pkgs.openssh
+      pkgs.util-linux
+      config.systemd.package
       config.boot.zfs.package
     ];
     text = builtins.readFile ./home-copy-sender.sh;
+  };
+
+  fill = pkgs.writeShellApplication {
+    name = "home-copy-fill";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.rsync
+      pkgs.util-linux
+      config.boot.zfs.package
+    ];
+    text = builtins.readFile ./home-copy-fill.sh;
   };
 
   databaseCopy = pkgs.writeShellScript "home-copy-database" ''
@@ -39,7 +53,35 @@ in
     datasets = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = topology.homeCopy.datasets;
-      description = "The children of the encryption root to copy, in the order a run sends them.";
+      description = ''
+        The children of the encryption root to copy, in the order a run sends them. A run fills the
+        one named cluster-volumes from the volume rancher before it sends it.
+      '';
+    };
+
+    clusterVolumesQuota = lib.mkOption {
+      type = lib.types.str;
+      default = "30G";
+      description = "The space the dataset cluster-volumes may take.";
+    };
+
+    excludedVolumes = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      # pepys' derived store, which it rebuilds from its event log, and Prometheus' history
+      default = [
+        "*_pepys_store-pepys-host-*"
+        "*_observability_prometheus-*"
+      ];
+      description = ''
+        Shell patterns on the names of the folders of k3s/storage that cluster-volumes leaves out. A
+        pattern that matches no folder fails the fill of cluster-volumes.
+      '';
+    };
+
+    maxSendGiB = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 10;
+      description = "A dataset whose send zfs estimates to be larger than this is not sent.";
     };
 
     receiver = {
@@ -125,13 +167,21 @@ in
         QUERY_TIMEOUT = "2m";
         TRANSFER_TIMEOUT = "3h";
         DATABASE_TIMEOUT = "30m";
+        FILL_TIMEOUT = "30m";
+        FILL_COMMAND = lib.getExe fill;
+        VOLUMES_MOUNTPOINT = "/var/lib/home-copy/cluster-volumes";
+        VOLUMES_QUOTA = cfg.clusterVolumesQuota;
+        EXCLUDED_VOLUMES = toString cfg.excludedVolumes;
+        MAX_SEND_GIB = toString cfg.maxSendGiB;
       };
       # root, to snapshot and send
       serviceConfig = {
         Type = "oneshot";
         ExecStart = lib.getExe send;
-        # three transfers of 3 hours each, and the database copy
+        # three transfers of 3 hours each, the database copy and the fill of cluster-volumes
         TimeoutStartSec = "10h";
+        StateDirectory = "home-copy";
+        StateDirectoryMode = "0700";
       };
     };
 

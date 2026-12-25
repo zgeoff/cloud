@@ -5,7 +5,8 @@
 #
 # tank/cloud is the encryption root, with keylocation=file:///var/lib/zfs-keys/tank.key. Its
 # children are host-secrets and imp-db-backups, legacy-mounted filesystems, and rancher, a
-# fully reserved zvol that holds ext4. Each one is declared in fileSystems: the two filesystems
+# fully reserved zvol that holds ext4. home-copy-sender.nix makes one more child for itself,
+# cluster-volumes. Each of the other three is declared in fileSystems: the two filesystems
 # under /var/lib/tank-cloud, and the zvol at /var/lib/rancher, k3s's own data directory.
 #
 # The pool's import unit loads no key here: tank-cloud-key loads tank/cloud's, after the import

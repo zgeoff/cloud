@@ -1,14 +1,16 @@
 # shellcheck shell=bash
 # The sending half of the nightly copy of the encrypted datasets to the home server
 # (docs/runbooks/home-copy.md), run as root by home-copy-sender.service (home-copy-sender.nix).
-# It takes one snapshot of the encryption root and its children, sends each dataset raw, so the
-# receiver never holds a key, and keeps a bookmark of each copied snapshot as the base of the next
-# incremental send. It touches no snapshot or bookmark outside its own home-copy- prefix.
+# It fills the dataset cluster-volumes from a frozen view of k3s's volume, takes one snapshot of the
+# encryption root and its children, sends each dataset raw, so the receiver never holds a key, and
+# keeps a bookmark of each copied snapshot as the base of the next incremental send. The volume
+# itself is never sent. It touches no snapshot or bookmark outside its own home-copy- prefix.
 #
 # Inputs: ENCRYPTION_ROOT, DATASETS and POOLS (space-separated), RECEIVER_ADDRESS, RECEIVER_PORT,
 # KNOWN_HOSTS (the pinned host key under the name home-copy), SSH_KEY, TEXTFILE_DIR,
-# DATABASE_COPY_COMMAND (empty for none), DATABASE_COPY_DIRECTORY, QUERY_TIMEOUT, TRANSFER_TIMEOUT
-# and DATABASE_TIMEOUT (durations of timeout(1)).
+# DATABASE_COPY_COMMAND (empty for none), DATABASE_COPY_DIRECTORY, FILL_COMMAND
+# (home-copy-fill.sh), VOLUMES_MOUNTPOINT, VOLUMES_QUOTA, MAX_SEND_GIB, QUERY_TIMEOUT,
+# TRANSFER_TIMEOUT, DATABASE_TIMEOUT and FILL_TIMEOUT (durations of timeout(1)).
 export LC_ALL=C
 
 read -ra datasets <<< "${DATASETS:?}"
@@ -19,6 +21,11 @@ snapshot_pattern='^home-copy-[0-9]{8}T[0-9]{6}Z$'
 kept_bookmarks=60
 kept_database_copies=3
 metrics=$TEXTFILE_DIR/home_copy.prom
+# the dataset this script fills, and the zvol it fills it from
+cluster_volumes=cluster-volumes
+source_volume=rancher
+frozen=$ENCRYPTION_ROOT/$source_volume@${prefix}frozen
+clone=$ENCRYPTION_ROOT/${prefix}clone
 
 # -F /dev/null: no host or user setting widens what the connection trusts or offers
 ssh_command=(
@@ -94,6 +101,7 @@ write_metrics() {
 # shellcheck disable=SC2329 # the EXIT trap calls it
 finish() {
   local status=$?
+  clear_frozen_volume || status=1
   # the bookmarks stay; a snapshot would hold on to every block it names until the next run
   if [ -n "$made_snapshot" ]; then
     zfs destroy -r "$ENCRYPTION_ROOT@$made_snapshot" || {
@@ -103,6 +111,61 @@ finish() {
   fi
   write_metrics
   exit "$status"
+}
+
+# zfs destroy, tried again while udev or a closing mount still holds the device
+destroy_when_free() {
+  local attempt
+  for ((attempt = 1; attempt < 10; attempt++)); do
+    ! zfs destroy "$@" 2> /dev/null || return 0
+    sleep 1
+  done
+  zfs destroy "$@"
+}
+
+# the clone first: a snapshot with a clone cannot be destroyed
+clear_frozen_volume() {
+  local status=0
+  if zfs list -H -o name "$clone" > /dev/null 2>&1; then
+    destroy_when_free -r "$clone" || status=1
+  fi
+  if zfs list -H -o name -t snapshot "$frozen" > /dev/null 2>&1; then
+    destroy_when_free "$frozen" || status=1
+  fi
+  return "$status"
+}
+
+# Makes the cluster-volumes dataset when it is missing, and brings it up to date from a clone of a
+# snapshot of the live volume. The live volume is never mounted a second time.
+fill_cluster_volumes() {
+  local volumes=$ENCRYPTION_ROOT/$cluster_volumes encryption
+
+  # before anything is written: the cluster's secrets must never land in the clear
+  encryption=$(zfs get -H -o value encryption "$ENCRYPTION_ROOT") || return 1
+  if [ "$encryption" = off ]; then
+    echo "home-copy: $ENCRYPTION_ROOT is not encrypted, so nothing is copied into $volumes" >&2
+    return 1
+  fi
+  if ! zfs list -H -o name "$volumes" > /dev/null 2>&1; then
+    # compression stores each run of zeros as a hole, so rsync needs no --sparse
+    zfs create -o canmount=noauto -o mountpoint="$VOLUMES_MOUNTPOINT" -o compression=lz4 \
+      -o acltype=posix -o xattr=sa "$volumes" || return 1
+  fi
+  zfs set quota="$VOLUMES_QUOTA" "$volumes" || return 1
+
+  zfs snapshot "$frozen" || return 1
+  zfs clone -o refreservation=none "$frozen" "$clone" || return 1
+  # udev links the clone's device a moment after the clone is made
+  local waited
+  for ((waited = 0; waited < 30; waited++)); do
+    udevadm settle
+    [ ! -e "/dev/zvol/$clone" ] || break
+    sleep 1
+  done
+
+  # a mount namespace of its own: no mount the fill makes outlives it, however it ends
+  timeout -s KILL "$FILL_TIMEOUT" unshare --mount --propagation private -- \
+    "$FILL_COMMAND" "/dev/zvol/$clone" "$volumes" "$VOLUMES_MOUNTPOINT"
 }
 
 destroy_leftover_snapshots() {
@@ -140,9 +203,9 @@ remove_old_database_copies() {
 
 # Every command checks its own status: errexit is off inside a function called before ||.
 copy_dataset() {
-  local name=$1 encryption newest
+  local name=$1 encryption newest estimate key value size=""
   local dataset=$ENCRYPTION_ROOT/$1
-  local send=(zfs send -w)
+  local send_options=(-w)
 
   encryption=$(zfs get -H -o value encryption "$dataset") || return 1
   if [ "$encryption" = off ]; then
@@ -164,11 +227,25 @@ copy_dataset() {
       echo "home-copy: $dataset has no bookmark for the receiver's newest copy, $newest; set the old copy aside as docs/runbooks/home-copy.md#set-an-incompatible-copy-aside says" >&2
       return 1
     fi
-    send+=(-i "#$newest")
+    send_options+=(-i "#$newest")
+  fi
+
+  # a surprise, such as a volume that grew, must not fill the home connection for days
+  estimate=$(zfs send -nP "${send_options[@]}" "$dataset@$made_snapshot") || return 1
+  while read -r key value _; do
+    [ "$key" != size ] || size=$value
+  done <<< "$estimate"
+  if [[ ! $size =~ ^[0-9]+$ ]]; then
+    echo "home-copy: zfs gave no size for the send of $dataset, so nothing is sent" >&2
+    return 1
+  fi
+  if ((size > MAX_SEND_GIB * 1024 * 1024 * 1024)); then
+    echo "home-copy: the send of $dataset is about $(numfmt --to=iec-i --suffix=B "$size"), over the limit of ${MAX_SEND_GIB}GiB, so nothing is sent; see docs/runbooks/home-copy.md#send-more-than-the-limit" >&2
+    return 1
   fi
 
   # KILL at the deadline: a TERM with a grace period lets a command run past its limit
-  timeout -s KILL "$TRANSFER_TIMEOUT" "${send[@]}" "$dataset@$made_snapshot" |
+  timeout -s KILL "$TRANSFER_TIMEOUT" zfs send "${send_options[@]}" "$dataset@$made_snapshot" |
     timeout -s KILL "$TRANSFER_TIMEOUT" "${ssh_command[@]}" "receive $name $made_snapshot" || {
     echo "home-copy: the copy of $dataset failed" >&2
     return 1
@@ -205,6 +282,7 @@ trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+clear_frozen_volume || failed=1
 destroy_leftover_snapshots || failed=1
 
 if [ -n "$DATABASE_COPY_COMMAND" ]; then
@@ -217,6 +295,22 @@ if [ -n "$DATABASE_COPY_COMMAND" ]; then
   fi
 fi
 
+# a half-filled cluster-volumes is never sent
+wanted=()
+for name in "${datasets[@]}"; do
+  if [ "$name" = "$cluster_volumes" ]; then
+    filled=0
+    fill_cluster_volumes || filled=1
+    clear_frozen_volume || failed=1
+    if ((filled != 0)); then
+      echo "home-copy: could not fill $ENCRYPTION_ROOT/$name, so it is not sent" >&2
+      failed=1
+      continue
+    fi
+  fi
+  wanted+=("$name")
+done
+
 snapshot=$prefix$(date -u +%Y%m%dT%H%M%SZ)
 zfs snapshot -r "$ENCRYPTION_ROOT@$snapshot"
 made_snapshot=$snapshot
@@ -224,7 +318,7 @@ made_snapshot=$snapshot
 # bookmarks first, so every copy the receiver gets has its base here, however the run ends. A
 # dataset with no bookmark is not sent: its copy could never be followed by another.
 bookmarked=()
-for name in "${datasets[@]}"; do
+for name in "${wanted[@]}"; do
   if zfs bookmark "$ENCRYPTION_ROOT/$name@$snapshot" "$ENCRYPTION_ROOT/$name#$snapshot"; then
     bookmarked+=("$name")
   else

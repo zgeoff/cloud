@@ -27,11 +27,11 @@ test('it builds a rule for each dataset and pool, the run and the database copy'
     },
     {
       alert: 'HomeCopyStale',
-      expr: 'time() - home_copy_last_success_timestamp_seconds{dataset="rancher"} > 129600 or absent(home_copy_last_success_timestamp_seconds{dataset="rancher"})',
+      expr: 'time() - home_copy_last_success_timestamp_seconds{dataset="cluster-volumes"} > 129600 or absent(home_copy_last_success_timestamp_seconds{dataset="cluster-volumes"})',
       for: '5m',
       labels: { severity: 'warning' },
       annotations: {
-        summary: 'The home server has had no new copy of rancher for over 36 hours.',
+        summary: 'The home server has had no new copy of cluster-volumes for over 36 hours.',
         description:
           'Read journalctl -u home-copy-sender on geoffcloud and docs/runbooks/home-copy.md.',
       },

@@ -84,7 +84,7 @@
     "directory": "/var/lib/git-mirror"
   },
   "homeCopy": {
-    "datasets": ["host-secrets", "imp-db-backups", "rancher"],
+    "datasets": ["host-secrets", "imp-db-backups", "cluster-volumes"],
     "pools": ["rpool", "fast", "bulk"]
   },
   "nodeExporter": {

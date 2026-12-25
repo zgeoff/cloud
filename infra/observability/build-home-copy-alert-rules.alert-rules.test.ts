@@ -30,7 +30,7 @@ test('it fires for the one dataset whose copy is over 36 hours old and the one n
     String.raw`{"rule_files":["rules.json"],"evaluation_interval":"1m","tests":[{"interval":"1h",
 "input_series":[
 {"series":"home_copy_last_success_timestamp_seconds{dataset=\"host-secrets\"}","values":"0x40"},
-{"series":"home_copy_last_success_timestamp_seconds{dataset=\"rancher\"}","values":"0+3600x40"}],
+{"series":"home_copy_last_success_timestamp_seconds{dataset=\"cluster-volumes\"}","values":"0+3600x40"}],
 "alert_rule_test":[
 {"eval_time":"30h","alertname":"HomeCopyStale","exp_alerts":[
 {"exp_labels":{"severity":"warning","dataset":"imp-db-backups"},

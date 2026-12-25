@@ -66,7 +66,7 @@
 - [Roll out, smoke-test, back up or restore the atc gateway](./runbooks/atc-gateway.md).
 - [Deploy boxxy](./runbooks/boxxy.md), manage access, or restore its state.
 - [Copy the encrypted cloud datasets to the home server](./runbooks/home-copy.md), check the copy,
-  or restore a dataset from it.
+  or restore from it.
 - [Map an imp to a boxxy caller](./runbooks/boxxy-imp-door.md), so the agent in it calls boxxy.
 - [Enable the files service route](./runbooks/files.md), rotate tokens, or restore files.
 - [Check and switch the host or upgrade imp](./runbooks/host-switches.md).
