@@ -85,8 +85,8 @@ op read op://fleet/claude-setup-token-<slot>/credential |
 ```
 
 When you replace the [files service's agent token](./files.md#change-agent-tokens), replace the copy
-here too, with the new token's reference. Leave out `--replace` when this impd holds no
-`files-upload` yet.
+here too. Set `<token_reference>` to the new token's 1Password reference. Leave out `--replace` when
+this impd holds no `files-upload` yet.
 
 ```bash
 set -o pipefail

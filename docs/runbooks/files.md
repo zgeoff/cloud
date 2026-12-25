@@ -17,13 +17,13 @@ publishing the route or stopping the service for a live restore. See
    `infra/Pulumi.prod.yaml`. After the [prod apply](./prod-apply.md#read-a-run) and rollout, use the
    new credential from the caller's environment for `GET /api/files`. Expect HTTP `200`. If the
    check fails, keep callers on the old token while you check the rollout and digest.
-3. Before revoking a token, move every caller that still needs access to a verified token.
-   `geoffcloud-home` keeps a copy in its impd:
-   [replace that copy](./home-server.md#give-a-machine-access-to-its-imps) with the new token, then
-   upload a file from a session there and expect HTTP `201`. Remove the old digest in a PR and keep
-   at least one agent digest. After the apply and rollout, expect HTTP `401` with the old token and
-   `200` with a retained token. Keep the vault item until both checks pass. Get the owner's approval
-   before deleting it.
+3. Before revoking a token, move every caller that still needs access to a verified token. For
+   `geoffcloud-home`,
+   [replace the copy in its impd](./home-server.md#give-a-machine-access-to-its-imps) with the new
+   token, then upload a file from a session there and expect HTTP `201`. Remove the old digest in a
+   PR and keep at least one agent digest. After the apply and rollout, expect HTTP `401` with the
+   old token and `200` with a retained token. Keep the vault item until both checks pass. Get the
+   owner's approval before deleting it.
 
 ## Rotate the owner token
 
