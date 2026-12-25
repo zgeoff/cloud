@@ -191,9 +191,9 @@ loses them.
 1. On the server, run `podman exec imp-host impz secrets list`. Expect `claude-setup-token`,
    `codex-chatgpt`, `github-imp-agents` and `linear-imp-agents`, which a session signs in with,
    `gh-read` and `gh-build`, which boxxy's agents use GitHub with, `files-upload`, which a session
-   uploads files with, and `pepys-telemetry`, which it sends its logs to pepys with. A reinstall
-   keeps them on `fast`. Add each missing one first, such as all of them when `fast` is new, because
-   impd refuses a token that names a secret it doesn't hold. For `codex-chatgpt`,
+   uploads files with, and `pepys-telemetry`, which a session sends its logs to pepys with. A
+   reinstall keeps them on `fast`. Add each missing one first, such as all of them when `fast` is
+   new, because impd refuses a token that names a secret it doesn't hold. For `codex-chatgpt`,
    [sign Codex in](#sign-codex-in). For `files-upload`,
    [send the token to impd](./files.md#replace-the-copies-in-impd). Take the kind and host of the
    GitHub and Linear secrets, and the permissions of `gh-read` and `gh-build`, from

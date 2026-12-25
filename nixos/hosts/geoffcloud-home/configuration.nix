@@ -7,7 +7,8 @@
 let
   topology = import ../../topology.nix;
   atcAgents = import ../../atc-agents.nix;
-  getHostPort = name: lib.findFirst (entry: entry.name == name) null (import ../../exposure.nix).entries;
+  getHostPort =
+    name: lib.findFirst (entry: entry.name == name) null (import ../../exposure.nix).entries;
   impdPort = toString topology.imp.apiPort;
   # impd's API through the host's own tailnet address
   impdTailnetPort = 7071;

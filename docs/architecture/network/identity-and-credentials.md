@@ -166,9 +166,9 @@ geoffcloud-ovh's token, `atc-cloud`. For the home server's token, follow
 [Set up its atc daemon](../../runbooks/home-server.md#set-up-its-atc-daemon).
 
 A session on the home server gets no 1Password Connect grant, because the tailnet policy gives that
-server no route to Connect. Its logs reach pepys through a relay on each server. The home server's
-relay takes them from its broker, and geoffcloud-ovh's takes them from the home server's tailnet
-address alone, on a port that serves only ingest.
+server no route to Connect. The session's logs reach pepys through two relays, one on each server.
+The home server's relay takes them from its broker, and geoffcloud-ovh's takes them only from the
+home server's tailnet address, on a port that serves only ingest.
 
 Changing a role's permissions rebinds the role's secret, which revokes the secret from every imp.
 Pulumi declares only geoffcloud-ovh's impd, so change the home server's copies of both secrets by
