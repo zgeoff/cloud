@@ -168,6 +168,8 @@ pkgs.testers.runNixOSTest {
 
       # the module's mount, which the VM would otherwise drop
       virtualisation.fileSystems.${directory} = config.services.github-mirror.fileSystem;
+      # the script starts the unit faster than systemd's start limit allows, which an hourly run never does
+      systemd.services.github-mirror.startLimitIntervalSec = 0;
       virtualisation.emptyDiskImages = [ 1024 ];
       boot.supportedFilesystems = [ "zfs" ];
       boot.zfs.extraPools = [ "bulk" ];
