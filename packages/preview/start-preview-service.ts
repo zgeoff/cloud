@@ -14,7 +14,13 @@ import { runEgressUpdate } from './run-egress-update.ts';
 import { runIdleSweep } from './run-idle-sweep.ts';
 import type { PreviewDeps } from './types.ts';
 
-export function startPreviewService(config: PreviewConfig): { readonly stop: () => Promise<void> } {
+interface PreviewService {
+  readonly linkPort: number | null;
+  readonly findSpendPort: () => number | null;
+  readonly stop: () => Promise<void>;
+}
+
+export function startPreviewService(config: PreviewConfig): PreviewService {
   const store = createPreviewStore(config.databasePath);
 
   const background = createBackgroundWork({
@@ -52,7 +58,14 @@ export function startPreviewService(config: PreviewConfig): { readonly stop: () 
 
   const egressStop = new AbortController();
 
-  const spendServer = startSpendServer(config.spend, spendProxies, deps, egressStop.signal);
+  const spendListener: { port: number | null } = { port: null };
+
+  const spendServer = startSpendServer(config.spend, spendProxies, deps, {
+    signal: egressStop.signal,
+    onOpen: (port) => {
+      spendListener.port = port;
+    },
+  });
 
   // two listeners, so the public route reaches the webhook alone: the link listener on the tailnet,
   // and the webhook listener that the cluster's tunnel dials
@@ -71,10 +84,12 @@ export function startPreviewService(config: PreviewConfig): { readonly stop: () 
   deps.log(`previews: the last stop failed ${interrupted} boots`);
 
   deps.log(
-    `previews: links on ${config.linkListener.hostname}:${config.linkListener.port}, webhook on ${config.webhookListener.hostname}:${config.webhookListener.port}`,
+    `previews: links on ${config.linkListener.hostname}:${linkServer.port}, webhook on ${config.webhookListener.hostname}:${webhookServer.port}`,
   );
 
   return {
+    linkPort: linkServer.port ?? null,
+    findSpendPort: () => spendListener.port,
     stop: async () => {
       clearInterval(sweep);
 
@@ -103,6 +118,11 @@ function writeLog(line: string): void {
   console.log(line);
 }
 
+interface SpendServerEvents {
+  readonly signal: AbortSignal;
+  readonly onOpen: (port: number | null) => void;
+}
+
 // The third listener, on the docker bridge, which imp-host's broker dials with each preview's model
 // calls. A guest outside the public policy reaches it as the broker does, so it opens only once
 // every imp has that policy. A streamed reply can sit quiet for longer than Bun's idle timeout.
@@ -110,9 +130,9 @@ async function startSpendServer(
   spend: PreviewConfig['spend'],
   proxies: SpendProxies | null,
   deps: PreviewDeps,
-  signal: AbortSignal,
+  events: SpendServerEvents,
 ): Promise<Bun.Server<undefined> | null> {
-  const isUpdated = await runEgressUpdate(deps, signal);
+  const isUpdated = await runEgressUpdate(deps, events.signal);
 
   if (!isUpdated || spend === null || proxies === null) {
     return null;
@@ -124,8 +144,10 @@ async function startSpendServer(
     fetch: makeSpendHandler({ store: deps.store, proxies, sendRequest: fetch, log: writeLog }),
   });
 
+  events.onOpen(server.port ?? null);
+
   writeLog(
-    `previews: model routes on ${spend.listener.hostname}:${spend.listener.port}, $${spend.settings.limitDollars} each`,
+    `previews: model routes on ${spend.listener.hostname}:${server.port}, $${spend.settings.limitDollars} each`,
   );
 
   return server;

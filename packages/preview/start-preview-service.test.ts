@@ -2,11 +2,11 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { toSettledResult } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import { createPreviewStore } from './create-preview-store.ts';
+import { readListeningPorts } from './src/test-utils/read-listening-ports.ts';
 import { startPreviewImpd } from './src/test-utils/start-preview-impd.ts';
 import { stubApp } from './src/test-utils/stub-app.ts';
-import { waitForCondition } from './src/test-utils/wait-for-condition.ts';
 import { startPreviewService } from './start-preview-service.ts';
 
 async function setupTest() {
@@ -55,27 +55,17 @@ test('it puts every imp impd lists under the public egress policy when it starts
 
   onTestFinished(() => service.stop());
 
-  await waitForCondition(async () => {
+  await waitFor(async () => {
     const modes = await ctx.impd.readEgressModes();
 
-    return modes.get('pv-0a1b2c3d-7') === 'public';
+    expect(modes).toStrictEqual(new Map([['pv-0a1b2c3d-7', 'public']]));
   });
-
-  const modes = await ctx.impd.readEgressModes();
-
-  expect(modes).toStrictEqual(new Map([['pv-0a1b2c3d-7', 'public']]));
 });
 
 test('it waits for the idle sweep under way before its stop resolves', async () => {
   const ctx = await setupTest();
 
   await ctx.impd.seedImp({ name: 'pv-0a1b2c3d-7', image: 'pv-base' });
-
-  // the link listener needs a known port, so the test takes a free one from the kernel first
-  const probe = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => {} } });
-  const port = probe.port;
-
-  probe.stop(true);
 
   const service = startPreviewService({
     settings: {
@@ -93,7 +83,7 @@ test('it waits for the idle sweep under way before its stop resolves', async () 
       healthTimeoutMs: 120_000,
       healthPollMs: 1000,
     },
-    linkListener: { hostname: '127.0.0.1', port },
+    linkListener: { hostname: '127.0.0.1', port: 0 },
     webhookListener: { hostname: '127.0.0.1', port: 0 },
     impdURL: ctx.impd.url,
     databasePath: join(ctx.directory, 'previews.sqlite'),
@@ -108,10 +98,10 @@ test('it waits for the idle sweep under way before its stop resolves', async () 
 
   const held = { sweep: false };
 
-  await waitForCondition(async () => {
+  await waitFor(async () => {
     const modes = await ctx.impd.readEgressModes();
 
-    return modes.get('pv-0a1b2c3d-7') === 'public';
+    expect(modes.get('pv-0a1b2c3d-7')).toBe('public');
   });
 
   // a sweep's first sleep call freezes impd's connections, and the rule answers none of them
@@ -131,14 +121,19 @@ test('it waits for the idle sweep under way before its stop resolves', async () 
     },
   );
 
-  await waitForCondition(() => held.sweep);
+  await waitFor(() => {
+    expect(held.sweep).toBeTrue();
+  });
+
+  const linkURL = `http://127.0.0.1:${String(service.linkPort)}/acme/greenhouse/7`;
+
+  const linkResponse = await fetch(linkURL);
+  const linkPage = await linkResponse.text();
 
   const stopping = service.stop();
 
-  await waitForCondition(async () => {
-    const probed = await toSettledResult(fetch(`http://127.0.0.1:${String(port)}/`));
-
-    return probed.status === 'rejected';
+  await waitFor(async () => {
+    await expect(fetch(linkURL)).rejects.toMatchObject({ code: 'ECONNREFUSED' });
   });
 
   const whileSweeping = Bun.peek.status(stopping);
@@ -147,7 +142,10 @@ test('it waits for the idle sweep under way before its stop resolves', async () 
 
   await stopping;
 
-  expect(whileSweeping).toBe('pending');
+  expect({ linkPage, whileSweeping }).toStrictEqual({
+    linkPage: expect.stringContaining('acme/greenhouse#7 has no preview'),
+    whileSweeping: 'pending',
+  });
 });
 
 test('it keeps the model route listener closed until every imp has the public egress policy', async () => {
@@ -172,12 +170,6 @@ test('it keeps the model route listener closed until every imp has the public eg
     },
   );
 
-  // the route listener needs a known port, so the test takes a free one from the kernel first
-  const probe = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => {} } });
-  const port = probe.port;
-
-  probe.stop(true);
-
   const service = startPreviewService({
     settings: {
       baseURL: 'http://cloudhost.test:8417',
@@ -203,7 +195,7 @@ test('it keeps the model route listener closed until every imp has the public eg
     impdToken: ctx.impd.token,
     sweepIntervalMs: 3_600_000,
     spend: {
-      listener: { hostname: '127.0.0.1', port },
+      listener: { hostname: '127.0.0.1', port: 0 },
       settings: {
         proxyPath: ctx.stubPath,
         directory: join(ctx.directory, 'spend'),
@@ -218,23 +210,35 @@ test('it keeps the model route listener closed until every imp has the public eg
 
   onTestFinished(() => service.stop());
 
-  await waitForCondition(() => held.policy);
-
-  await expect(fetch(`http://127.0.0.1:${String(port)}/`)).rejects.toMatchObject({
-    code: 'ECONNREFUSED',
+  await waitFor(() => {
+    expect(held.policy).toBeTrue();
   });
+
+  // the kernel's table shows a bound socket even when the service has not reported its port
+  const whileHeld = await readListeningPorts();
 
   ctx.impd.thaw();
 
-  await waitForCondition(async () => {
-    const probed = await toSettledResult(fetch(`http://127.0.0.1:${String(port)}/`));
+  const spendPort = await waitFor(() => {
+    const port = service.findSpendPort();
 
-    return probed.status === 'fulfilled';
+    if (port === null) {
+      throw new Error('the model route listener has not opened');
+    }
+
+    return port;
   });
 
+  const afterUpdate = await readListeningPorts();
   const modes = await ctx.impd.readEgressModes();
 
-  expect(modes).toStrictEqual(new Map([['pv-0a1b2c3d-7', 'public']]));
+  expect({
+    openedAfterUpdate: [...afterUpdate].filter((port) => !whileHeld.has(port)),
+    modes,
+  }).toStrictEqual({
+    openedAfterUpdate: [spendPort],
+    modes: new Map([['pv-0a1b2c3d-7', 'public']]),
+  });
 });
 
 test("it sends a preview's model call from its route listener to that preview's proxy", async () => {
@@ -251,12 +255,6 @@ test("it sends a preview's model call from its route listener to that preview's 
 
   seed.close();
 
-  // the route listener needs a known port, so the test takes a free one from the kernel first
-  const probe = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => {} } });
-  const port = probe.port;
-
-  probe.stop(true);
-
   const service = startPreviewService({
     settings: {
       baseURL: 'http://cloudhost.test:8417',
@@ -282,7 +280,7 @@ test("it sends a preview's model call from its route listener to that preview's 
     impdToken: ctx.impd.token,
     sweepIntervalMs: 3_600_000,
     spend: {
-      listener: { hostname: '127.0.0.1', port },
+      listener: { hostname: '127.0.0.1', port: 0 },
       settings: {
         proxyPath: ctx.stubPath,
         directory: join(ctx.directory, 'spend'),
@@ -297,13 +295,17 @@ test("it sends a preview's model call from its route listener to that preview's 
 
   onTestFinished(() => service.stop());
 
-  await waitForCondition(async () => {
-    const probed = await toSettledResult(fetch(`http://127.0.0.1:${String(port)}/`));
+  const spendPort = await waitFor(() => {
+    const port = service.findSpendPort();
 
-    return probed.status === 'fulfilled';
+    if (port === null) {
+      throw new Error('the model route listener has not opened');
+    }
+
+    return port;
   });
 
-  const response = await fetch(`http://127.0.0.1:${String(port)}/pv-0a1b2c3d-7/v1/messages`, {
+  const response = await fetch(`http://127.0.0.1:${String(spendPort)}/pv-0a1b2c3d-7/v1/messages`, {
     method: 'POST',
     body: '{"model":"model-small"}',
   });
