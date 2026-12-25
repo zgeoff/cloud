@@ -39,6 +39,17 @@ export function buildPepysS2Spec(inputs: PepysS2SpecInputs) {
               // tower_http logs every request. NO_COLOR keeps ANSI codes out of the log lines.
               { name: 'RUST_LOG', value: 'warn,s2_lite=info' },
               { name: 'NO_COLOR', value: '1' },
+
+              // s2-lite hands SL8_ variables to SlateDB, its storage engine, whose caches alone hold
+              // up to 640MiB. With SlateDB's defaults, unflushed writes and compactions add enough
+              // to pass the memory limit. SlateDB ignores a misspelt name without a warning.
+              { name: 'SL8_L0_SST_SIZE_BYTES', value: String(16 * 1024 * 1024) },
+              { name: 'SL8_L0_MAX_SSTS', value: '16' },
+              { name: 'SL8_L0_MAX_SSTS_PER_KEY', value: '16' },
+              { name: 'SL8_MAX_UNFLUSHED_BYTES', value: String(256 * 1024 * 1024) },
+              { name: 'SL8_COMPACTOR_OPTIONS.MAX_CONCURRENT_COMPACTIONS', value: '2' },
+              { name: 'SL8_COMPACTOR_OPTIONS.WORKER.MAX_CONCURRENT_COMPACTIONS', value: '2' },
+              { name: 'SL8_COMPACTOR_OPTIONS.WORKER.MAX_SUBCOMPACTIONS', value: '1' },
             ],
             envFrom: [{ secretRef: { name: inputs.envSecret } }],
             readinessProbe: {
@@ -49,10 +60,9 @@ export function buildPepysS2Spec(inputs: PepysS2SpecInputs) {
             volumeMounts: [{ name: 'tmp', mountPath: '/tmp' }],
             securityContext: buildPepysContainerSecurity(),
 
-            // s2-lite 0.43.2 has no cache setting, and it keeps appended data in memory up to a
-            // bound it sets itself: under a local load of 16KB records its heap settled between
-            // 1.0GB and 1.15GB. The kernel OOM-killed it at a 512Mi limit after 29 hours.
-            resources: { requests: { cpu: '50m', memory: '256Mi' }, limits: { memory: '1536Mi' } },
+            // On a local 45GiB store, s2-lite 0.43.2 with the SL8_ settings above levelled off at a
+            // peak of 1727MiB during 9 minutes of 12MiB/s appends and a read of the whole log.
+            resources: { requests: { cpu: '50m', memory: '256Mi' }, limits: { memory: '2Gi' } },
           },
         ],
       },
