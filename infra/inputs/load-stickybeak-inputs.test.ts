@@ -13,7 +13,7 @@ function setupTest() {
     machineImage:
       'ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:5555555555555555555555555555555555555555555555555555555555555555',
     hostname: 'stickybeak.geoff.cloud',
-    repos: ['acme/widgets'],
+    repos: [{ name: 'acme/widgets' }, { name: 'acme/gears', secrets: ['nixie-model'] }],
   };
 
   // the App's key is made here, so the repo holds no private key
@@ -140,10 +140,20 @@ test.each([
     { hostname: 'stickybeak-webhook.geoff.cloud' },
     'stack config "stickybeak.hostname" needs a tailnet-hostname entry for stickybeak-webhook.geoff.cloud',
   ],
-  ['a repo that is not owner/name', { repos: ['widgets'] }, 'a repo as owner/name'],
+  ['a repo that is not owner/name', { repos: [{ name: 'widgets' }] }, 'a repo as owner/name'],
+  [
+    "a secret that the server's config doesn't define",
+    { repos: [{ name: 'acme/widgets', secrets: ['orchard-key'] }] },
+    `stack config "stickybeak.repos.0.secrets.0" names a secret that the server's config doesn't define; it defines nixie-model`,
+  ],
+  [
+    'a repo entry with a key it does not know',
+    { repos: [{ name: 'acme/widgets', secret: ['nixie-model'] }] },
+    'stack config "stickybeak.repos.0"',
+  ],
   [
     'a repo listed twice, whatever its letter case',
-    { repos: ['acme/widgets', 'acme/gears', 'Acme/Widgets'] },
+    { repos: [{ name: 'acme/widgets' }, { name: 'acme/gears' }, { name: 'Acme/Widgets' }] },
     'stack config "stickybeak.repos" lists acme/widgets and Acme/Widgets, which GitHub reads as one repo; keep one entry',
   ],
   ['no repo', { repos: [] }, 'stack config "stickybeak.repos"'],

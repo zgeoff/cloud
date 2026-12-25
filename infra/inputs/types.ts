@@ -233,8 +233,16 @@ interface StickybeakConfig {
   // host's tailnet address
   readonly hostname: string;
 
-  // the repos that get previews, as owner/name
-  readonly repos: readonly string[];
+  // the repos that get previews
+  readonly repos: readonly StickybeakRepo[];
+}
+
+export interface StickybeakRepo {
+  // as owner/name
+  readonly name: string;
+
+  // the secrets its previews get, by their names in the server's config
+  readonly secrets?: readonly string[] | undefined;
 }
 
 export interface StickybeakInputs {
@@ -337,6 +345,7 @@ export type ImpdSecretName =
   | 'pepys-telemetry'
   | 'op-connect'
   | 'preview-model-counted'
+  | 'nixie-preview-model'
   | 'github-imp-agents'
   | 'linear-imp-agents'
   | 'gh-read'

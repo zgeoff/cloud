@@ -5,10 +5,23 @@ that enforces provider limits and any route or sandbox limits. With preview coun
 preview has its own proxy and dollar limit. Both proxies check spend before forwarding a call and
 record the charge afterward, so calls they've already admitted can push a total past its limit.
 
+A stickybeak preview that gets `nixie-preview-model` goes through neither proxy. The secret's
+binding names no upstream, so the broker sends the preview's calls straight to the Anthropic API,
+and the host neither counts nor limits that spend.
+
+Apart from Anthropic's own limits, any limit on that spend comes from the preview's own Compose
+recipe. Nixie's recipe sends its calls through a model gateway inside the preview, which refuses new
+calls once the spend it has recorded for the current UTC day or month reaches its limit. That limit
+doesn't cap a preview's whole life, because each new day and month starts a new count. Code in the
+preview can also call the API without the gateway.
+
 ```mermaid
 flowchart LR
     Prod[Production sandbox] --> Broker[imp credential broker]
     Preview[Preview stack] --> Broker
+    Stickybeak[Stickybeak preview of nixie] --> OwnGateway[Gateway inside the preview]
+    OwnGateway --> Broker
+    Broker -->|nixie-preview-model| PreviewAPI
     Broker -->|Sandbox and profile| Gateway[Production model gateway]
     Broker -->|Preview imp name| Listener[Preview model listener]
     Listener --> Proxy[Preview counting proxy]

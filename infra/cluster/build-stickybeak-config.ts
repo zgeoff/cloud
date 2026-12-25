@@ -1,4 +1,6 @@
 import { topology } from '@zgeoff/cloud-topology';
+import type { StickybeakRepo } from '../inputs/index.ts';
+import { stickybeakMachineSecrets } from '../shared/stickybeak-machine-secrets.ts';
 import { stickybeakNames } from '../shared/stickybeak-names.ts';
 
 // the pod's paths: the folder the config's Secret mounts at, and the files in it, by the Secret's keys
@@ -13,7 +15,7 @@ export const stickybeakFiles = {
 
 export interface StickybeakServerConfigInputs {
   readonly hostname: string;
-  readonly repos: readonly string[];
+  readonly repos: readonly StickybeakRepo[];
   readonly appClientID: string;
 
   // the SHA-256 of each API token, as hex
@@ -32,7 +34,7 @@ export function buildStickybeakConfig(inputs: StickybeakServerConfigInputs): str
       { name: 'owner', sha256: inputs.ownerTokenHash },
       { name: 'agents', sha256: inputs.agentsTokenHash },
     ],
-    repos: inputs.repos.map((name) => ({ name })),
+    repos: inputs.repos.map((repo) => ({ name: repo.name, secrets: repo.secrets })),
     expiry: { default: '24h', cap: '7d' },
     idleAfter: '10m',
     github: {
@@ -53,6 +55,7 @@ export function buildStickybeakConfig(inputs: StickybeakServerConfigInputs): str
       image: stickybeakNames.machineImage,
       memoryMiB: 1024,
       maxMemoryMiB: 2048,
+      secrets: stickybeakMachineSecrets,
     },
   };
 

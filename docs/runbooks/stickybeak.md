@@ -55,10 +55,51 @@ with either API token.
 ## Give a repo previews
 
 1. Install the GitHub App on the repo.
-2. Add the repo to `stickybeak.repos` in `infra/Pulumi.prod.yaml` through a pull request. This repo
-   is public, so never list a private repo.
+2. Add an entry with the repo's `name` to `stickybeak.repos` in `infra/Pulumi.prod.yaml` through a
+   pull request. This repo is public, so never list a private repo.
 3. Commit `preview/compose.yaml` to the repo. Follow stickybeak's
    [guide](https://github.com/zgeoff/stickybeak/blob/main/docs/guides/run-with-impz.md#deploy-one-preview).
+
+## Give a repo's previews a secret
+
+List the secret under `secrets` in the repo's `stickybeak.repos` entry, by a name from
+[`stickybeak-machine-secrets.ts`](../../infra/shared/stickybeak-machine-secrets.ts). The impd secret
+behind each name is in the same file. stickybeak can grant the secret only once its impd token lists
+it, and Pulumi can't set that list on a token for one project. Run these steps after the apply has
+made the secret. Run them again after a change to the secret's binding, which makes the token's
+entry for it stale and removes each preview's grant of it.
+
+1. Read what the token can grant now:
+
+   ```bash
+   bun run ops:host -- 'podman exec imp-host impz tokens list'
+   ```
+
+2. Set the list. The command replaces the whole list, so keep every name that step 1 showed for
+   `stickybeak`, separated by commas:
+
+   ```bash
+   bun run ops:host -- 'podman exec imp-host impz tokens update stickybeak --grantable nixie-preview-model'
+   ```
+
+   Expect `impz tokens list` to show `nixie-preview-model` as grantable by `stickybeak`. Then open a
+   preview of the repo to check the grant, because `/health` passes without the secret. Expect the
+   preview to deploy.
+
+3. After a change to the binding, redeploy each live preview of the repo, because opening one that
+   is awake doesn't grant the secret again. Set up the CLI as in [Call the API](#call-the-api), then
+   list the previews and redeploy each one:
+
+   ```bash
+   bunx @stickybeak/cli list --repo <owner>/<repo>
+   bunx @stickybeak/cli redeploy <preview_id>
+   bunx @stickybeak/cli wait <preview_id>
+   ```
+
+   Expect `"status":"ready"`.
+
+Until the token lists the secret, a deploy that needs it fails with `FORBIDDEN: … may not grant`.
+Open the preview link again after step 2.
 
 ## Check a deploy
 
@@ -113,6 +154,8 @@ An apply replaces the config Secret and restarts the pod, so the API is down for
 - For the impd token, stickybeak can't reach its imps from the removal until the apply ends. Remove
   the old token with `impz tokens remove stickybeak` inside imp-host, mint a new one as in
   [Before the first deploy](#before-the-first-deploy) but into the existing item, and apply by hand.
+  The new token can grant no secret, so
+  [give it each secret again](#give-a-repos-previews-a-secret).
 
 ## After a lost volume
 

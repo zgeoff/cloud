@@ -83,6 +83,9 @@ config:
     image: ghcr.io/zgeoff/stickybeak:0.1.1@sha256:2c5e0722ffd7ccb665ca737920b80565cfdfc40b14115c72e5bc6996c8c191d4
     machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.1@sha256:593f895824f7dc847b6071b3b8f40b1a5bf437b5ca9e4b92b6abbe1c126d8fd8
     repos:
-      - zgeoff/stickybeak
+      - name: zgeoff/stickybeak
+      - name: zgeoff/nixie
+        secrets:
+          - nixie-model
   geoff-cloud:atcGatewayOwnerEmail:
     secure: v1:qtn2w/XR0+liFzQ/:W1+yrhJlqaefFrlRSnptVnSirINfeT8elzOilqkmF0VmHbE=
