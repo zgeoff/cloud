@@ -11,10 +11,12 @@ async function setupTest() {
   const script = join(temp.path, 'run.sh');
   const vaultDirectory = join(temp.path, 'vault');
 
-  await writeFile(script, 'op "$@"\n');
+  // the pipe op needs for `-`
+  await writeFile(script, 'cat | op "$@"\n');
   await mkdir(join(vaultDirectory, 'deploy'), { recursive: true });
 
   return {
+    fileStdinScript: join(temp.path, 'run-with-file-stdin.sh'),
     tempDirectory: temp.path,
     stubDirectory: join(temp.path, 'bin'),
     script,
@@ -33,7 +35,7 @@ test('it prints an item it holds', async () => {
   const result = await runBashScript({
     ...ctx,
     args: ['item', 'get', 'kettle', '--vault', 'deploy'],
-    commands: [],
+    commands: ['cat'],
     env: {},
   });
 
@@ -63,7 +65,7 @@ test('it creates a document from stdin and prints its JSON', async () => {
       'kettle.yaml',
       '-',
     ],
-    commands: [],
+    commands: ['cat'],
     env: {},
     stdin: 'water: boiled\n\n',
   });
@@ -91,7 +93,7 @@ test("it replaces a document's file from stdin", async () => {
   const result = await runBashScript({
     ...ctx,
     args: ['document', 'edit', 'kettle', '--vault', 'deploy', '--file-name', 'kettle.yaml', '-'],
-    commands: [],
+    commands: ['cat'],
     env: {},
     stdin: 'water: boiled\n',
   });
@@ -101,6 +103,31 @@ test("it replaces a document's file from stdin", async () => {
   const document = await Bun.file(ctx.document).text();
 
   expect(document).toBe('water: boiled\n');
+});
+
+test('it refuses a document whose stdin is not a pipe, and writes nothing', async () => {
+  const ctx = await setupTest();
+
+  createStubKubeconfigOp(ctx.stubDirectory, ctx);
+
+  await mkdir(join(ctx.vaultDirectory, 'deploy', 'kettle'));
+  await writeFile(ctx.fileStdinScript, 'op "$@" < "$0"\n');
+
+  const result = await runBashScript({
+    ...ctx,
+    script: ctx.fileStdinScript,
+    args: ['document', 'edit', 'kettle', '--vault', 'deploy', '--file-name', 'kettle.yaml', '-'],
+    commands: ['cat'],
+    env: {},
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: '[ERROR] 2026/10/07 12:00:00 expected data on stdin but none found\n',
+  });
+
+  expect(existsSync(ctx.document)).toBeFalse();
 });
 
 test.each([
@@ -114,7 +141,7 @@ test.each([
 
   createStubKubeconfigOp(ctx.stubDirectory, ctx);
 
-  const result = await runBashScript({ ...ctx, args: row.args, commands: [], env: {} });
+  const result = await runBashScript({ ...ctx, args: row.args, commands: ['cat'], env: {} });
 
   expect(result).toStrictEqual({
     exitCode: 1,
@@ -149,7 +176,7 @@ test.each([
 
   createStubKubeconfigOp(ctx.stubDirectory, ctx);
 
-  const result = await runBashScript({ ...ctx, args: row.args, commands: [], env: {} });
+  const result = await runBashScript({ ...ctx, args: row.args, commands: ['cat'], env: {} });
 
   expect(result).toStrictEqual({
     exitCode: 1,
@@ -188,7 +215,7 @@ test.each([
   const result = await runBashScript({
     ...ctx,
     args: row.args,
-    commands: [],
+    commands: ['cat'],
     env: {},
     stdin: 'water: boiled\n',
   });
@@ -222,7 +249,7 @@ test('it fails closed with exit 97 on creating a title the vault holds', async (
     '-',
   ];
 
-  const result = await runBashScript({ ...ctx, args, commands: [], env: {} });
+  const result = await runBashScript({ ...ctx, args, commands: ['cat'], env: {} });
 
   expect(result).toStrictEqual({
     exitCode: 97,
@@ -236,7 +263,12 @@ test('it fails closed with exit 97 on any other call', async () => {
 
   createStubKubeconfigOp(ctx.stubDirectory, ctx);
 
-  const result = await runBashScript({ ...ctx, args: ['vault', 'list'], commands: [], env: {} });
+  const result = await runBashScript({
+    ...ctx,
+    args: ['vault', 'list'],
+    commands: ['cat'],
+    env: {},
+  });
 
   expect(result).toStrictEqual({ exitCode: 97, stdout: '', stderr: 'unexpected: vault list\n' });
 });

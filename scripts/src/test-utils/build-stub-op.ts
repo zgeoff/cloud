@@ -1,5 +1,6 @@
 import { findJSONField } from '../../find-json-field.ts';
 import type { StubAnswer, StubCall, StubHandler } from './build-stub-runner.ts';
+import { readPipedArgv } from './read-piped-argv.ts';
 
 // Stands in for the 1Password CLI, op 2.40.0, after www.1password.dev/cli/reference checked on
 // 2026-10-08. op's exit codes and error frames come from community reports; the docs leave them
@@ -19,18 +20,26 @@ export interface StubOp {
   readonly tokensSeen: readonly (string | undefined)[];
 }
 
+const noStdinError = '[ERROR] 2026/10/07 12:00:00 expected data on stdin but none found\n';
+
 export function buildStubOp(scenario: StubOpScenario): StubOp {
   const tokensSeen: (string | undefined)[] = [];
 
   return {
     answer: (call) => {
-      const isOp = call.argv[0] === 'op';
+      const command = readPipedArgv(call.argv);
+      const isOp = command.argv[0] === 'op';
 
       if (isOp) {
         tokensSeen.push(call.options.env?.['OP_SERVICE_ACCOUNT_TOKEN']);
       }
 
-      return isOp ? buildOpAnswer(scenario, call) : undefined;
+      // op 2.34.1 reads `-` from a pipe only, as a live run of connect-k3s.ts showed
+      if (isOp && !command.piped && command.argv.includes('-')) {
+        return { exitCode: 1, stderr: noStdinError };
+      }
+
+      return isOp ? buildOpAnswer(scenario, { ...call, argv: command.argv }) : undefined;
     },
     vaults: scenario.vaults,
     tokensSeen,

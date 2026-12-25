@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { toPipedStdinArgv } from '../../to-piped-stdin-argv.ts';
 import { buildStubOp } from './build-stub-op.ts';
 import { buildStubRunner } from './build-stub-runner.ts';
 
@@ -23,11 +24,14 @@ test('it saves the credential of an item created from stdin, and reads it back w
   const op = buildStubOp({ vaults: { cloud: {} } });
   const stub = buildStubRunner(op.answer);
 
-  await stub.run(['op', 'item', 'create', '--vault', 'cloud', '-', '--format', 'json'], {
-    stdin: Buffer.from(
-      '{"title":"atc-daemon-token","category":"API_CREDENTIAL","fields":[{"id":"credential","type":"CONCEALED","label":"credential","value":"fixture-bearer"}]}',
-    ),
-  });
+  await stub.run(
+    toPipedStdinArgv(['op', 'item', 'create', '--vault', 'cloud', '-', '--format', 'json']),
+    {
+      stdin: Buffer.from(
+        '{"title":"atc-daemon-token","category":"API_CREDENTIAL","fields":[{"id":"credential","type":"CONCEALED","label":"credential","value":"fixture-bearer"}]}',
+      ),
+    },
+  );
 
   const read = await stub.run(['op', 'read', 'op://cloud/atc-daemon-token/credential']);
 
@@ -64,7 +68,7 @@ test('it fails the call the scenario names as a rate-limited op does, and saves 
   const stub = buildStubRunner(op.answer);
 
   const result = await stub.run(
-    ['op', 'item', 'create', '--vault', 'cloud', '-', '--format', 'json'],
+    toPipedStdinArgv(['op', 'item', 'create', '--vault', 'cloud', '-', '--format', 'json']),
     {
       stdin: Buffer.from('{"title":"atc-daemon-token","fields":[]}'),
     },
@@ -97,7 +101,7 @@ test('it stores a document created from stdin, and reads its file back with no n
   const stub = buildStubRunner(op.answer);
 
   await stub.run(
-    [
+    toPipedStdinArgv([
       'op',
       'document',
       'create',
@@ -108,7 +112,7 @@ test('it stores a document created from stdin, and reads its file back with no n
       '--file-name',
       'kubeconfig.yaml',
       '-',
-    ],
+    ]),
     { stdin: Buffer.from('apiVersion: v1\n') },
   );
 
@@ -127,7 +131,7 @@ test('it replaces the file of a document that an edit names', async () => {
   const stub = buildStubRunner(op.answer);
 
   const result = await stub.run(
-    [
+    toPipedStdinArgv([
       'op',
       'document',
       'edit',
@@ -137,7 +141,7 @@ test('it replaces the file of a document that an edit names', async () => {
       '--file-name',
       'kubeconfig.yaml',
       '-',
-    ],
+    ]),
     { stdin: Buffer.from('new\n') },
   );
 
@@ -164,6 +168,33 @@ test('it fails an item get of a missing item op’s way', async () => {
     stderr:
       '[ERROR] 2026/10/07 12:00:00 "fixture-kubeconfig" isn\'t an item in the "nixie" vault. Specify the item with its UUID, name, or domain.\n',
   });
+});
+
+test('it refuses a document from a stdin that is not a pipe, and saves nothing', async () => {
+  const op = buildStubOp({ vaults: { nixie: { 'fixture-kubeconfig': 'old\n' } } });
+  const stub = buildStubRunner(op.answer);
+
+  const result = await stub.run(
+    [
+      'op',
+      'document',
+      'edit',
+      'fixture-kubeconfig',
+      '--vault',
+      'nixie',
+      '--file-name',
+      'kubeconfig.yaml',
+      '-',
+    ],
+    { stdin: Buffer.from('new\n') },
+  );
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr.toString() }).toStrictEqual({
+    exitCode: 1,
+    stderr: '[ERROR] 2026/10/07 12:00:00 expected data on stdin but none found\n',
+  });
+
+  expect(op.vaults).toStrictEqual({ nixie: { 'fixture-kubeconfig': 'old\n' } });
 });
 
 test('it leaves a call to op it does not model to the next handler', async () => {

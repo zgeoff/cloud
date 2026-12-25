@@ -18,6 +18,6 @@
     "@zgeoff/bun-test-extended": "0.2.5",
     "@zgeoff/testing": "0.5.15",
     "graphql": "catalog:",
-    "msw": "3.0.10"
+    "msw": "3.0.11"
   }
 }
