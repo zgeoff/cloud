@@ -1,6 +1,6 @@
 # The home server: a host for agents' imps, on the owner's home network and the tailnet. It has no
 # public route, no cluster and none of geoffcloud's services, and it never holds the only copy of
-# anything. Its impd has its own name, so it shares no tailnet node, domain or backup repository with
+# anything but the last mirror of a repo that is gone from GitHub. Its impd has its own name, so it shares no tailnet node, domain or backup repository with
 # geoffcloud's.
 { lib, pkgs, ... }:
 let
@@ -16,6 +16,7 @@ in
     ../../modules/agent-image-build.nix
     ../../modules/atc-daemon.nix
     ../../modules/boxxy-skills.nix
+    ../../modules/github-mirror.nix
   ];
 
   networking.hostName = "geoffcloud-home";
@@ -166,6 +167,13 @@ in
     enable = true;
     # no collector runs here, so nothing reads the time of the last update
     textfileDir = "/run";
+  };
+
+  # a copy of the owner's GitHub repos on the hard drive (docs/runbooks/github-mirror.md). The App's
+  # key is staged by hand.
+  services.github-mirror = {
+    enable = true;
+    owner = "zgeoff";
   };
 
   # 24 GiB of 2 MiB pages for imps: 12 imps of 2 GiB
