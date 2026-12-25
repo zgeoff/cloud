@@ -1,6 +1,6 @@
 # Evaluates geoffcloud-home, the server at the owner's home, and checks its name, who can reach it,
-# that imps can't reach the home network, how it splits memory, its drives, what it mirrors, and that its impd shares
-# no name, domain or backup with geoffcloud's. It builds nothing of the host.
+# that imps can't reach the home network, how it splits memory, its drives, what it mirrors, what the
+# PC's key may run, and that its impd shares no name, domain or backup with geoffcloud's. It builds nothing of the host.
 # Run: bun run test:nixos geoffcloud-home-eval
 {
   pkgs,
@@ -11,6 +11,9 @@ let
   inherit (pkgs) lib;
   config = geoffcloudHome.config;
   imp = config.services.imp;
+
+  # the program in an authorized key's command="..."
+  commandOf = key: builtins.head (builtins.match ''.*command="([^"]*)".*'' key);
 
   failures = lib.runTests {
     testHasItsOwnNameAndHostID = {
@@ -178,6 +181,36 @@ let
         onGeoffcloud = false;
       };
     };
+    testReceivesThePCsBackupsThroughAForcedCommand = {
+      expr = {
+        inherit (config.services.pc-backup) enable quota;
+        # the forced command's store path changes with each build
+        keys = map (
+          key:
+          builtins.replaceStrings [ (builtins.unsafeDiscardStringContext (commandOf key)) ] [ "<serve>" ] (
+            builtins.unsafeDiscardStringContext key
+          )
+        ) config.users.users.pc-backup.openssh.authorizedKeys.keys;
+        keyFiles = config.users.users.pc-backup.openssh.authorizedKeys.keyFiles;
+        sshdMatch = lib.hasInfix ''
+          Match User pc-backup
+            DisableForwarding yes
+            PermitTTY no
+          Match all
+        '' config.services.openssh.extraConfig;
+        onGeoffcloud = geoffcloud.config.users.users ? pc-backup;
+      };
+      expected = {
+        enable = true;
+        quota = "1T";
+        keys = [
+          ''restrict,command="<serve>" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHBa/wayQ2m7Z2T2XbLOjs1mB+LCvoSvqx4KlSmXJIfD pc-backup''
+        ];
+        keyFiles = [ ];
+        sshdMatch = true;
+        onGeoffcloud = false;
+      };
+    };
     testRunsNoClusterAndNoPublicTunnel = {
       expr = {
         k3s = config.services.k3s.enable;
@@ -208,6 +241,7 @@ let
           "/" = "rpool/root";
           "/nix" = "rpool/nix";
           "/var/lib/github-mirror" = "bulk/github-mirror";
+          "/var/lib/pc-backup" = "bulk/pc-backup";
           "/boot" = "/dev/disk/by-partlabel/disk-a-ESP";
           "/boot-fallback" = "/dev/disk/by-partlabel/disk-b-ESP";
         };
