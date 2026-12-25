@@ -111,8 +111,9 @@ let
             if read("mode", "").strip() == "fail":
                 return self.answer(500, b'{"message":"stand-in failure"}')
             repos = json.loads(read("listing.json", "[]"))
+            removed = 1 if read("mode", "").strip() == "shrink" and page > 1 else 0
             self.answer(200, json.dumps({
-                "total_count": len(repos),
+                "total_count": len(repos) - removed,
                 "repositories": repos[(page - 1) * 2 : page * 2],
             }).encode())
 
@@ -392,6 +393,13 @@ pkgs.testers.runNixOSTest {
         status, log = run_mirror()
         assert status != 0, log
         assert "GitHub answered the listing request with HTTP 500" in log, log
+        machine.succeed("rm /srv/stub/mode")
+
+        set_listing([listed("alpha"), listed("beta"), listed("gamma")])
+        machine.succeed("echo shrink > /srv/stub/mode")
+        status, log = run_mirror()
+        assert status != 0, log
+        assert "the listing changed between pages, from 3 to 2 repos" in log, log
         machine.succeed("rm /srv/stub/mode")
 
         for repos in [[], [listed("forked", fork=True)]]:

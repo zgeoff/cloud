@@ -22,7 +22,7 @@ fail() {
 # adds the id and name of each repo to mirror to the file $1, from every page of the installation's
 # repos
 write_repo_names() {
-  local names="$1" page=1 seen=0 total count curl_status http_status
+  local names="$1" page=1 seen=0 first_total="" total count curl_status http_status
   local answer="$TOKEN_DIR/listing"
 
   while :; do
@@ -50,6 +50,9 @@ write_repo_names() {
 
     count=$(jq '.repositories | length' "$answer")
     total=$(jq '.total_count' "$answer")
+    # a repo removed between two pages moves one that no page then holds; the next run lists again
+    first_total=${first_total:-$total}
+    [ "$total" = "$first_total" ] || fail "the listing changed between pages, from $first_total to $total repos"
     seen=$((seen + count))
     [ "$seen" -lt "$total" ] || break
     [ "$count" -gt 0 ] || fail "the listing ended after $seen of $total repos"
