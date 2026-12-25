@@ -16,9 +16,9 @@ import { buildGrafanaProviderArgs } from './build-grafana-provider-args.ts';
 import { buildGrafanaRules } from './build-grafana-rules.ts';
 import { createDashboards } from './create-dashboards.ts';
 import { createGrafanaAlerting } from './create-grafana-alerting.ts';
-import { createMCPServiceAccount } from './create-mcp-service-account.ts';
 import { createMetrics } from './create-metrics.ts';
 import { createMonitors } from './create-monitors.ts';
+import { createViewerServiceAccount } from './create-viewer-service-account.ts';
 import { grafanaTailnetURL } from './grafana-tailnet-url.ts';
 import { lokiValues } from './loki-values.ts';
 import { observabilityNamespace } from './observability-namespace.ts';
@@ -70,7 +70,8 @@ export function createClusterObservability(
     ),
   );
 
-  createMCPServiceAccount({ provider: grafanaProvider, grafana: metrics });
+  createViewerServiceAccount({ name: 'mcp-viewer', provider: grafanaProvider, grafana: metrics });
+  createViewerServiceAccount({ name: 'stu-watch', provider: grafanaProvider, grafana: metrics });
 
   createGrafanaAlerting({
     provider: grafanaProvider,

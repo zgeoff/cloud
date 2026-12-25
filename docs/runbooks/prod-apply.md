@@ -131,9 +131,9 @@ revision before moving `deployed/prod`. See
    Expect only the reviewed changes that still need to apply.
 4. A policy change can cut off access, and destructive changes can be irreversible. Get the owner's
    review of any full Tailscale policy diff. Get approval for the exact effect of changes that cost
-   money, delete data or cannot be undone. If it replaces Grafana's MCP token, arrange a new token
-   through
-   [Rotate or recover Grafana's MCP token](./observe.md#rotate-or-recover-grafanas-mcp-token).
+   money, delete data or cannot be undone. Replacing or deleting a Grafana Viewer service account
+   deletes its tokens, so mint the matching token again through
+   [Mint or rotate a Grafana Viewer token](./observe.md#mint-or-rotate-a-grafana-viewer-token).
    Confirm that you have approval and the credentials for the reviewed plan.
 5. The apply can change live resources before it fails. From the checkout you previewed, run
    `bun run ops:up -- --yes --refresh` with the same resource selection or replacement flags as the

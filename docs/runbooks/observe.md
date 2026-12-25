@@ -2,7 +2,7 @@
 
 Start with when the alert fired and the path the check tested. Confirm the failure from another
 location before restarting a service. Get the owner's approval before changing Discord delivery,
-posting a test alert, or revoking the Grafana MCP token. See
+posting a test alert, or revoking a Grafana Viewer token. See
 [Health and alerts](../architecture/operations/health-and-alerts.md).
 
 ## Check alerts, metrics and logs in Grafana
@@ -101,14 +101,55 @@ posting a test alert, or revoking the Grafana MCP token. See
    on its own. Close the SSH session after the test. See the
    [Alertmanager alerts API](https://prometheus.io/docs/alerting/latest/alerts_api/).
 
-## Rotate or recover Grafana's MCP token
+## Mint or rotate a Grafana Viewer token
 
-1. Pulumi keeps the `mcp-viewer` service account, and the token in `op://agents/grafana-mcp` is
-   minted by hand. Sign in to Grafana over the tailnet as an admin. Expect the `mcp-viewer` service
-   account in the service accounts list.
-2. Add a token to the `mcp-viewer` service account, with no expiry or the expiry the owner approves.
-   Copy the key when Grafana shows it, because Grafana shows it once.
-3. Store the key in the `credential` field of the `grafana-mcp` item in the `agents` vault, and keep
-   the item's other fields. Pipe the key on standard input so it never reaches a command line.
-4. Reconnect the Grafana MCP client using the `grafana-mcp` item in `agents`. Expect a Grafana query
-   to succeed with that credential. Delete the old token from the service account afterward.
+Pulumi declares each Viewer service account, and you mint its token by hand. The token lives only in
+its 1Password item, so a rotation or a lost token always runs through these steps.
+
+| Account      | 1Password item                                      | Read by                                                              |
+| ------------ | --------------------------------------------------- | -------------------------------------------------------------------- |
+| `mcp-viewer` | `grafana-mcp` in `agents`, field `credential`       | the Grafana MCP client                                               |
+| `stu-watch`  | `grafana-stu-watch` in `agents`, field `credential` | the six `alerts-grafana` checks of the stu watcher on the owner's PC |
+
+Keep the key off every command line, log and message. Each command below reads it with `read -rs`
+and passes it to `op`, `jq` and `curl` on standard input or in the environment.
+
+1. Sign in to Grafana over the tailnet as an admin, at `http://geoffcloud:<port>`, where `<port>` is
+   `k3s.grafanaNodePort` in `packages/topology/constants.json`. Expect the account in the service
+   accounts list.
+2. Add a token to the account, with no expiry or the expiry the owner approves. Copy the key when
+   Grafana shows it, because Grafana shows it once.
+3. In a shell signed in to 1Password with write access to the item's vault, set `vault` and `title`
+   from the table. Store the key with the command that fits, then paste the key and press Enter.
+   - For an item that doesn't exist yet, create it. Expect the command to print only the item's
+     `op://<vault_id>/<item_id>/credential` reference, which holds no secret. Hand that reference to
+     the reader.
+
+     ```bash
+     item() { jq -Rs --arg title "$1" '{title: $title, category: "API_CREDENTIAL", fields: [{id: "credential", label: "credential", type: "CONCEALED", value: rtrimstr("\n")}]}'; }
+     set +x; read -rs key && printf '%s' "$key" | item "$title" | op item create --vault "$vault" --format=json - | jq -r '"op://\(.vault.id)/\(.id)/credential"'
+     ```
+
+   - For a rotation, write the key into the `credential` field of the existing item. The item keeps
+     its id and its other fields, so the reference its reader holds stays the same. Expect no
+     output.
+
+     ```bash
+     set +x; read -rs key && op item get "$title" --vault "$vault" --format=json | KEY="$key" jq '(.fields[] | select(.id == "credential") | .value) = env.KEY' | op item edit "$title" --vault "$vault" > /dev/null
+     ```
+
+4. Check the stored token against both endpoints the stu watcher reads, with `ref` set to the item's
+   reference and `grafana` set to the URL of step 1. Expect `200` twice.
+
+   ```bash
+   for path in /api/alertmanager/grafana/api/v2/alerts '/api/annotations?type=alert'; do
+     op read "$ref" | sed 's/^/Authorization: Bearer /' | curl -fsS -o /dev/null -w '%{http_code}\n' -H @- "$grafana$path"
+   done
+   ```
+
+5. Confirm that the reader works with the token. For `mcp-viewer`, reconnect the Grafana MCP client
+   from the `grafana-mcp` item, and expect a Grafana query to succeed. For `stu-watch`, ask Stu to
+   run its checks, and expect Stu to report that each of the six `alerts-grafana` checks reads the
+   token and none holds a cannot-run fault.
+6. After a rotation, delete the old token from the account. Do this only after step 5 passes,
+   because a reader that still holds the old token stops at once.
