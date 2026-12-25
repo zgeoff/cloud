@@ -3,20 +3,20 @@
 Check the PC's backups on `geoffcloud-home`, get files back from them, or prune them. The server
 holds one restic repository at `/var/lib/pc-backup/repo`, with a snapshot of the listed folders for
 each backup that the PC made. The PC encrypts each snapshot before it sends it, so a backup never
-puts the password on the server. Only a [prune](#prune-the-repository) needs it there. The password
-is in 1Password, in the item `pc-backup-restic` of the `cloud` vault.
+puts the password on the server. You need it there only to [prune](#prune-the-repository). The
+password is in 1Password, in the item `pc-backup-restic` of the `cloud` vault.
 
-The PC's key can add snapshots and read them, but can't remove one. Someone who steals the key can
-also add snapshots that look new, and the older ones stay. The repository sits on `bulk`, one hard
-drive with no mirror, so a lost drive loses the history, and the PC still has its files. The server
-raises no alert when the backups stop. See
+With the PC's key, you can add snapshots and read them, but you can't remove one. Someone who steals
+the key can also add snapshots that look new, and the older ones stay. The repository sits on
+`bulk`, one hard drive with no mirror. If that drive fails, you lose the history, and the PC still
+has its files. The server raises no alert when the backups stop. See
 [the PC's backups](../architecture/data/backup-and-recovery.md#the-pcs-backups) for how the PC
 reaches the repository.
 
 ## Connect to the repository
 
-On the PC, set `restic` to reach the repository with the backup key. Every command below that uses
-`$restic_ssh` needs both variables. restic asks for the password.
+On the PC, set `restic` to reach the repository with the backup key. Set both variables before you
+run a command below that uses `$restic_ssh`. restic asks for the password.
 
 ```bash
 export RESTIC_REPOSITORY=rclone:repo
@@ -102,8 +102,8 @@ read.
    runuser -u pc-backup -- restic --no-cache -r /var/lib/pc-backup/repo forget <snapshot_id> --prune
    ```
 
-   Name each snapshot by its ID. A stolen key can add snapshots with any date, so a policy that
-   keeps by age or count can drop your own.
+   Name each snapshot by its ID. Someone with a stolen key can add snapshots with any date, so you
+   can lose your own if you forget snapshots by age or count.
 
 When the dataset is full, the PC's backups fail, and a prune can fail too, because it writes before
 it frees space. Raise the quota first with `zfs set quota=<size> bulk/pc-backup`. The server sets
@@ -111,8 +111,9 @@ the quota back at its next start.
 
 ## After a reinstall
 
-A reinstall can give the `pc-backup` user a new ID, and the backups then fail on the repository that
-it no longer owns. After a reinstall, run this on the server:
+After you reinstall the server, make the `pc-backup` user the owner of the repository again. A
+reinstall can give that user a new ID, and the backups fail while it doesn't own the repository. Run
+this on the server:
 
 ```bash
 chown -R pc-backup:pc-backup /var/lib/pc-backup/repo

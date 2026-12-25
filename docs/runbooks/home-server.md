@@ -7,9 +7,10 @@ runs Nix.
 
 The two NVMe drives mirror each other. Each holds an EFI partition, half of `rpool` for the system
 and half of `fast` for imps. The hard drive holds `bulk` alone, with no mirror. Nothing backs this
-server up, so keep nothing on it that exists nowhere else. There are two exceptions. The copy in the
-[GitHub mirror](./github-mirror.md) of a repo that is gone from GitHub may be the last. The
-[PC's backups](./pc-backup.md) hold older versions of files that the PC no longer has.
+server up, so keep nothing on it that exists nowhere else. The exceptions are the
+[GitHub mirror](./github-mirror.md), which may hold the last copy of a repo that is gone from
+GitHub, and the [PC's backups](./pc-backup.md), which hold older versions of files that the PC no
+longer has.
 
 ## Update the server
 
