@@ -763,8 +763,10 @@ jobs:
         run: bash scripts/alert-prod-apply.sh
 
   # Applies the tested commit to the prod stack with no person involved, over whatever the live
-  # state holds, unless the plan changes the tailnet policy, which the guard holds. It runs only on a push, after every test job passed or skipped for its files, and applies
-  # infra/Pulumi.prod.yaml as committed, with the images it pins; it builds nothing.
+  # state holds. The guard holds a plan that changes the tailnet policy, or that deletes or replaces
+  # the Kubernetes provider or a namespace. It runs only on a push, after every test job passed or
+  # skipped for its files, and applies infra/Pulumi.prod.yaml as committed, with the images it pins;
+  # it builds nothing.
   # docs/runbooks/prod-apply.md covers a held run.
   release:
     needs:
@@ -897,10 +899,10 @@ jobs:
           KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig
         run: bun run ci:hold-deploy-prod-lock take
 
-      # the guard holds only a change to the tailnet policy, and prints its op and URN, never a
-      # resource's state. Each Pulumi step reads GITHUB_TOKEN, which Pulumi sends when it downloads a
-      # plugin from GitHub, because GitHub limits the runners' shared address to 60 calls an hour
-      # without it. The preview and the refresh before the apply run again after an error that
+      # the guard holds only the steps that collect-plan-holds.ts lists, and prints each one's op and
+      # URN, never a resource's state. Each Pulumi step reads GITHUB_TOKEN, which Pulumi
+      # sends when it downloads a plugin from GitHub, because GitHub limits the runners' shared
+      # address to 60 calls an hour without it. The preview and the refresh before the apply run again after an error that
       # a later try can pass, which retry-transient-pulumi.ts lists; the apply never does.
       - name: Preview and guard
         id: guard

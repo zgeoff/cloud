@@ -134,6 +134,47 @@ test.each([['same'], ['read'], ['refresh']])(
   },
 );
 
+test.each([
+  ['delete'],
+  ['replace'],
+  ['create-replacement'],
+  ['delete-replaced'],
+  ['discard'],
+  ['adopt'],
+])('it holds a %s of the Kubernetes provider and of a namespace', (op: string) => {
+  expect(
+    collectPlanHolds({
+      steps: [
+        { op, urn: 'urn:pulumi:prod::geoff-cloud::pulumi:providers:kubernetes::geoffcloud' },
+        {
+          op,
+          urn: 'urn:pulumi:prod::geoff-cloud::cloud:index:Files$kubernetes:core/v1:Namespace::files',
+        },
+      ],
+    }),
+  ).toStrictEqual({
+    kind: 'holds',
+    holds: [
+      `${op} of the Kubernetes provider urn:pulumi:prod::geoff-cloud::pulumi:providers:kubernetes::geoffcloud`,
+      `${op} of the namespace urn:pulumi:prod::geoff-cloud::cloud:index:Files$kubernetes:core/v1:Namespace::files`,
+    ],
+  });
+});
+
+test.each([['same'], ['read'], ['refresh'], ['create'], ['update'], ['import']])(
+  'it finds nothing to hold in a %s of the Kubernetes provider and of a namespace',
+  (op: string) => {
+    expect(
+      collectPlanHolds({
+        steps: [
+          { op, urn: 'urn:pulumi:prod::geoff-cloud::pulumi:providers:kubernetes::geoffcloud' },
+          { op, urn: 'urn:pulumi:prod::geoff-cloud::kubernetes:core/v1:Namespace::files' },
+        ],
+      }),
+    ).toStrictEqual({ kind: 'holds', holds: [] });
+  },
+);
+
 test('it holds the tailnet policy under a parent component with :: in the resource name', () => {
   expect(
     collectPlanHolds({
