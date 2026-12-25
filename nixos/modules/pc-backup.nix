@@ -1,7 +1,8 @@
 # The server's half of the PC's backups (docs/runbooks/pc-backup.md): a restic repository on the ZFS
 # dataset bulk/pc-backup, which the PC writes over SSH. restic on the PC speaks to rclone through
 # SSH's stdin and stdout, so nothing here listens, and rclone runs append-only, so the PC adds
-# snapshots and removes none. The repository's password never reaches this host. Two units:
+# snapshots and removes none. No backup puts the repository's password on this host: the owner types
+# it into restic here only to prune. Two units:
 #
 # - pc-backup-dataset: makes the dataset when it is missing, and sets its quota;
 # - pc-backup-repo: makes the repository's directory once the dataset is mounted.
@@ -35,6 +36,12 @@ let
       # with no mount it fails, and never writes to the root disk
       mountpoint -q ${directory} \
         || { echo "pc-backup: ${directory} is not mounted" >&2; exit 1; }
+      # one session at a time: rclone's append-only check guards no write of another process, so two
+      # sessions could write one object, the second over the first. The lock is on the directory
+      # itself, so it adds no file, and rclone holds it until it exits
+      exec 9< ${repository}
+      flock --wait 30 9 \
+        || { echo "pc-backup: another session has the repository: run it again when that one ends" >&2; exit 1; }
       # /dev/null: the repository is a local path, so rclone needs no remote
       exec rclone --config /dev/null serve restic --stdio --append-only ${repository}
     '';
@@ -104,11 +111,14 @@ in
     };
     users.groups.pc-backup = { };
 
-    # after every other line of sshd's config, because a Match block takes all that follows it
+    # after every other line of sshd's config, because a Match block takes all that follows it. The
+    # client-alive lines end a dead connection's session, which would hold the repository's lock
     services.openssh.extraConfig = lib.mkAfter ''
       Match User pc-backup
         DisableForwarding yes
         PermitTTY no
+        ClientAliveInterval 30
+        ClientAliveCountMax 4
       Match all
     '';
 

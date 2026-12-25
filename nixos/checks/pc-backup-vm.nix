@@ -71,6 +71,19 @@ pkgs.testers.runNixOSTest {
         client.succeed(f"{restic} backup /root/documents")
 
 
+    # an empty repository directory on the mounted dataset, and a PC with nothing to back up
+    def setup_test():
+        server.wait_until_fails("pgrep -u pc-backup rclone", timeout=60)
+        server.succeed(f"find {repository} -mindepth 1 -delete")
+        client.succeed("rm -rf /root/documents /root/restored /root/as-root")
+
+
+    def setup_repository(contents):
+        setup_test()
+        client.succeed(f"{restic} init")
+        back_up(contents)
+
+
     start_all()
     server.wait_for_unit("multi-user.target", timeout=600)
     client.wait_for_unit("multi-user.target", timeout=600)
@@ -121,7 +134,20 @@ pkgs.testers.runNixOSTest {
         assert owners == ["755 root root", "700 pc-backup pc-backup"], owners
 
 
+    with subtest("it empties the repository and the PC's files for the next case"):
+        client.succeed(f"{restic} init")
+        back_up("leftover")
+        client.succeed(f"{restic} restore latest --target /root/restored")
+
+        setup_test()
+
+        assert server.succeed(f"ls -A {repository}") == "", "the repository kept files"
+        client.fail("test -e /root/documents")
+        client.fail("test -e /root/restored")
+
+
     with subtest("it takes a backup through the forced command and gives the file back"):
+        setup_test()
         client.succeed(f"{restic} init")
 
         back_up("first draft")
@@ -132,6 +158,7 @@ pkgs.testers.runNixOSTest {
 
 
     with subtest("it refuses to forget a snapshot, and keeps it"):
+        setup_repository("first draft")
         [first] = snapshot_ids()
 
         status, out = run_refused(f"forget {first} --prune")
@@ -142,6 +169,7 @@ pkgs.testers.runNixOSTest {
 
 
     with subtest("it runs rclone for a command that asks for something else"):
+        setup_test()
         status, out = client.execute(
             f"timeout 60 {ssh} pc-backup@server 'cat /etc/passwd; touch /tmp/ran' </dev/null"
         )
@@ -156,9 +184,33 @@ pkgs.testers.runNixOSTest {
         running = server.wait_until_succeeds("pgrep -u pc-backup -a rclone", timeout=60)
         assert f"serve restic --stdio --append-only {repository}" in running, running
         client.succeed("systemctl stop held.service")
+        server.wait_until_fails("pgrep -u pc-backup rclone", timeout=60)
+
+
+    with subtest("it refuses a second session while a backup runs, and serves it after"):
+        setup_test()
+        client.succeed(f"{restic} init")
+        # restic holds its session while it waits for the rest of its input
+        client.succeed(
+            "systemd-run --unit=first --remain-after-exit --setenv=PATH=/run/current-system/sw/bin "
+            f'/bin/sh -c "(echo fixture; exec sleep infinity) | {restic_command} backup --stdin"'
+        )
+        server.wait_until_fails(f"flock --nonblock {repository} true", timeout=60)
+
+        status, out = client.execute(f"timeout 90 {ssh} pc-backup@server true </dev/null 2>&1")
+
+        assert status == 1, (status, out)
+        assert "pc-backup: another session has the repository" in out, out
+        client.succeed("pkill -x sleep")
+        server.wait_until_succeeds(f"flock --nonblock {repository} true", timeout=60)
+        client.wait_until_succeeds("test $(systemctl show -P SubState first.service) = exited", timeout=60)
+        status, out = client.execute(f"timeout 90 {ssh} pc-backup@server true </dev/null 2>&1")
+        assert status == 0, (status, out)
+        assert len(snapshot_ids()) == 1, snapshot_ids()
 
 
     with subtest("it refuses a port forward in either direction, and a terminal"):
+        setup_test()
         status, out = client.execute(f"timeout 60 {ssh} -W localhost:22 pc-backup@server </dev/null 2>&1")
         assert status != 0, out
         assert "administratively prohibited" in out, out
@@ -175,9 +227,12 @@ pkgs.testers.runNixOSTest {
         settings = server.succeed("sshd -T -C user=pc-backup,host=client,addr=192.168.1.1").lower().splitlines()
         assert "disableforwarding yes" in settings, settings
         assert "permittty no" in settings, settings
+        assert "clientaliveinterval 30" in settings, settings
+        assert "clientalivecountmax 4" in settings, settings
 
 
     with subtest("it lets root prune as the backups' user, and takes backups after"):
+        setup_repository("first draft")
         back_up("second draft")
         [_, second] = snapshot_ids()
 
@@ -191,19 +246,24 @@ pkgs.testers.runNixOSTest {
         assert len(snapshot_ids()) == 2, snapshot_ids()
 
 
-    with subtest("it lets root restore over SFTP with no lock, and leaves no file of its own"):
-        client.succeed(
+    with subtest("it lets root list and restore over SFTP with no lock, and leaves no file of its own"):
+        setup_repository("first draft")
+        sftp = (
             "setsid -w env RESTIC_PASSWORD=fixture-password restic --no-cache "
-            f"-r sftp:root@server:{repository} --no-lock restore latest --target /root/as-root"
+            f"-r sftp:root@server:{repository} --no-lock"
         )
 
+        [listed] = json.loads(client.succeed(f"{sftp} snapshots --json"))
+        client.succeed(f"{sftp} restore {listed['id']} --target /root/as-root")
+
         restored = client.succeed("cat /root/as-root/root/documents/note")
-        assert restored == "third draft\n", restored
+        assert restored == "first draft\n", restored
         foreign = server.succeed(f"find {repository} ! -user pc-backup")
         assert foreign == "", foreign
 
 
     with subtest("it fails once the dataset is unmounted, and writes nothing under the mount point"):
+        setup_repository("first draft")
         # masked, because an SSH login would otherwise start the mount again
         server.succeed(
             "systemctl stop pc-backup-dataset.service",

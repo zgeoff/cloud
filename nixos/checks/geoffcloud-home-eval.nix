@@ -12,8 +12,14 @@ let
   config = geoffcloudHome.config;
   imp = config.services.imp;
 
-  # the program in an authorized key's command="..."
-  commandOf = key: builtins.head (builtins.match ''.*command="([^"]*)".*'' key);
+  # a store path's hash changes with each build, and its name still says which program it is
+  withoutStoreHashes =
+    text:
+    lib.concatStrings (
+      builtins.filter builtins.isString (
+        builtins.split "/nix/store/[a-z0-9]{32}-" (builtins.unsafeDiscardStringContext text)
+      )
+    );
 
   failures = lib.runTests {
     testHasItsOwnNameAndHostID = {
@@ -184,18 +190,14 @@ let
     testReceivesThePCsBackupsThroughAForcedCommand = {
       expr = {
         inherit (config.services.pc-backup) enable quota;
-        # the forced command's store path changes with each build
-        keys = map (
-          key:
-          builtins.replaceStrings [ (builtins.unsafeDiscardStringContext (commandOf key)) ] [ "<serve>" ] (
-            builtins.unsafeDiscardStringContext key
-          )
-        ) config.users.users.pc-backup.openssh.authorizedKeys.keys;
+        keys = map withoutStoreHashes config.users.users.pc-backup.openssh.authorizedKeys.keys;
         keyFiles = config.users.users.pc-backup.openssh.authorizedKeys.keyFiles;
         sshdMatch = lib.hasInfix ''
           Match User pc-backup
             DisableForwarding yes
             PermitTTY no
+            ClientAliveInterval 30
+            ClientAliveCountMax 4
           Match all
         '' config.services.openssh.extraConfig;
         onGeoffcloud = geoffcloud.config.users.users ? pc-backup;
@@ -204,7 +206,7 @@ let
         enable = true;
         quota = "1T";
         keys = [
-          ''restrict,command="<serve>" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHBa/wayQ2m7Z2T2XbLOjs1mB+LCvoSvqx4KlSmXJIfD pc-backup''
+          ''restrict,command="pc-backup-serve/bin/pc-backup-serve" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHBa/wayQ2m7Z2T2XbLOjs1mB+LCvoSvqx4KlSmXJIfD pc-backup''
         ];
         keyFiles = [ ];
         sshdMatch = true;
