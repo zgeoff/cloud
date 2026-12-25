@@ -196,8 +196,8 @@ loses them.
    `codex-chatgpt`, [sign Codex in](#sign-codex-in). For `files-upload`,
    [send the token to impd](./files.md#replace-the-copies-in-impd). Take the kind and host of the
    GitHub and Linear secrets, and the permissions of `gh-read` and `gh-build`, from
-   [geoffcloud-ovh's secret specs](../../infra/impd/build-impd-secret-specs.ts). The value of
-   `gh-read` and `gh-build` is the private key of the `zgeoff-agents-github-app` item.
+   [geoffcloud-ovh's secret specs](../../infra/impd/build-impd-secret-specs.ts). Use the private key
+   of the `zgeoff-agents-github-app` item as the value of `gh-read` and `gh-build`.
 2. Make the daemon's bearer token and its impd token. The `atc-home` record outlives a reinstall in
    impd's database, so remove an old one first.
 
