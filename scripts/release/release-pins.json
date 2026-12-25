@@ -21,17 +21,17 @@
     "digest": "sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377"
   },
   "imp-host": {
-    "version": "9.0.0-rc.10",
-    "digest": "sha256:1ceff12b5364d827f280363575f93e61f52e6a6b86130d81db0492fa295aa153",
-    "commit": "03e98034"
+    "version": "9.0.0-rc.11",
+    "digest": "sha256:875fc3248ba70cd0eb6ca2ba183039f5dd6eff6e04de401a3c9df6eb6de2a9c7",
+    "commit": "5c850870"
   },
   "imp-base": {
-    "version": "9.0.0-rc.10",
-    "digest": "sha256:7a715eee2235499183e9f43a84cc8070647f9c8137b65bd0cca79d26e92aa57c"
+    "version": "9.0.0-rc.11",
+    "digest": "sha256:99aac61784ba7f94bf79a779f8895edbaf18205e9a2ce4cd5d538ddf27c3d38a"
   },
   "imp-pulumi-plugin": {
-    "version": "9.0.0-rc.10",
-    "sum": "3fe9ad2d49ef31dd906ae8c6a52831871e134f49d03cbd269440895344b62262"
+    "version": "9.0.0-rc.11",
+    "sum": "cc7b95381b16a759ecc3e22b783eb3f2d83c28c5552e7bb0abfa92ec9d8853c9"
   },
   "nixie": {
     "version": "0.183.1",
