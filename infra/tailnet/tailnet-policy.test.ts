@@ -15,6 +15,7 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
       'tag:cloud': ['autogroup:admin', 'tag:cloud'],
       'tag:imp': ['autogroup:admin', 'tag:imp'],
       'tag:cloud-deploy': ['autogroup:admin', 'tag:cloud-deploy'],
+      'tag:cloud-home': ['autogroup:admin', 'tag:cloud-home'],
       'tag:cloud-host-switch': ['autogroup:admin', 'tag:cloud-host-switch'],
       'tag:boxxy-deploy': ['autogroup:admin', 'tag:boxxy-deploy'],
     },
@@ -32,7 +33,7 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
       { src: ['tag:cloud-deploy'], dst: ['geoffcloud'], ip: ['tcp:6443'] },
       {
         src: ['autogroup:member'],
-        dst: ['autogroup:member', 'tag:imp', 'tag:cloud-deploy'],
+        dst: ['autogroup:member', 'tag:imp', 'tag:cloud-deploy', 'tag:cloud-home'],
         ip: ['tcp:6443'],
       },
       { src: ['home-pc'], dst: ['geoffcloud'], ip: ['tcp:6443'] },
@@ -40,6 +41,7 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
       { src: ['tag:cloud-deploy'], dst: ['imp-geoffcloud'], ip: ['tcp:443'] },
       { src: ['tag:boxxy-deploy'], dst: ['geoffcloud'], ip: ['tcp:30090'] },
       { src: ['tag:cloud-host-switch'], dst: ['tag:cloud'], ip: ['tcp:22'] },
+      { src: ['tag:cloud-host-switch'], dst: ['tag:cloud-home'], ip: ['tcp:22'] },
     ],
     ssh: [
       {
@@ -51,13 +53,13 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
       {
         action: 'accept',
         src: ['autogroup:admin'],
-        dst: ['tag:cloud'],
+        dst: ['tag:cloud', 'tag:cloud-home'],
         users: ['autogroup:nonroot', 'root'],
       },
       {
         action: 'accept',
         src: ['tag:cloud-host-switch'],
-        dst: ['tag:cloud'],
+        dst: ['tag:cloud', 'tag:cloud-home'],
         users: ['root'],
       },
     ],
@@ -97,12 +99,15 @@ test('it lets only tag:cloud-host-switch ssh to the host, as root, and grants it
   );
 
   expect({ fromSwitch, sshFromTags }).toStrictEqual({
-    fromSwitch: [{ src: ['tag:cloud-host-switch'], dst: ['tag:cloud'], ip: ['tcp:22'] }],
+    fromSwitch: [
+      { src: ['tag:cloud-host-switch'], dst: ['tag:cloud'], ip: ['tcp:22'] },
+      { src: ['tag:cloud-host-switch'], dst: ['tag:cloud-home'], ip: ['tcp:22'] },
+    ],
     sshFromTags: [
       {
         action: 'accept',
         src: ['tag:cloud-host-switch'],
-        dst: ['tag:cloud'],
+        dst: ['tag:cloud', 'tag:cloud-home'],
         users: ['root'],
       },
     ],
@@ -135,6 +140,71 @@ test.each([
       { proto: 'tcp', port },
     ),
   ).toBe(false);
+});
+
+test('it lets a tag:cloud-host-switch runner reach sshd on the home server', () => {
+  const filter = buildStubTailnetFilter(tailnetPolicy);
+
+  expect(
+    filter.canConnect(
+      { ip: '100.64.0.15', roles: [], tags: ['tag:cloud-host-switch'] },
+      { ip: '100.77.108.100', roles: [], tags: ['tag:cloud-home'] },
+      { proto: 'tcp', port: 22 },
+    ),
+  ).toBe(true);
+});
+
+test.each([
+  ['tcp', 21],
+  ['tcp', 23],
+  ['tcp', 443],
+  ['tcp', 6443],
+  ['tcp', 7070],
+  ['tcp', 7071],
+  ['tcp', 8415],
+  ['udp', 22],
+] as const)(
+  'it refuses a tag:cloud-host-switch runner %s port %d of the home server',
+  (proto, port) => {
+    const filter = buildStubTailnetFilter(tailnetPolicy);
+
+    expect(
+      filter.canConnect(
+        { ip: '100.64.0.15', roles: [], tags: ['tag:cloud-host-switch'] },
+        { ip: '100.77.108.100', roles: [], tags: ['tag:cloud-home'] },
+        { proto, port },
+      ),
+    ).toBe(false);
+  },
+);
+
+test.each(['tag:cloud', 'tag:cloud-deploy', 'tag:boxxy-deploy', 'tag:imp', 'tag:cloud-home'])(
+  'it refuses a %s node the home server over ssh',
+  (tag) => {
+    const filter = buildStubTailnetFilter(tailnetPolicy);
+
+    expect(
+      filter.canConnect(
+        { ip: '100.64.0.12', roles: [], tags: [tag] },
+        { ip: '100.77.108.100', roles: [], tags: ['tag:cloud-home'] },
+        { proto: 'tcp', port: 22 },
+      ),
+    ).toBe(false);
+  },
+);
+
+test('it lets no SSH rule name a tag:imp node', () => {
+  const rules = tailnetPolicy.ssh.filter(
+    (rule) => rule.dst.includes('tag:imp') || rule.src.includes('tag:imp'),
+  );
+
+  expect(rules).toStrictEqual([]);
+});
+
+test('it grants a tag:cloud-home node nothing as a source', () => {
+  const fromHome = tailnetPolicy.grants.filter((grant) => grant.src.includes('tag:cloud-home'));
+
+  expect(fromHome).toStrictEqual([]);
 });
 
 test('it refuses a tag:cloud-deploy runner the host over ssh', () => {
@@ -269,6 +339,21 @@ test('it lets a tag:cloud-deploy runner reach Grafana on geoffcloud', () => {
     ),
   ).toBe(true);
 });
+
+test.each([22, 6443, 7071, 8415])(
+  'it keeps a member device on port %d of the home server',
+  (port) => {
+    const filter = buildStubTailnetFilter(tailnetPolicy);
+
+    expect(
+      filter.canConnect(
+        { ip: '100.64.0.11', roles: ['member'], tags: [] },
+        { ip: '100.77.108.100', roles: [], tags: ['tag:cloud-home'] },
+        { proto: 'tcp', port },
+      ),
+    ).toBe(true);
+  },
+);
 
 test('it keeps a member device on every other TCP port of geoffcloud', () => {
   const filter = buildStubTailnetFilter(tailnetPolicy);

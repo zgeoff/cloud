@@ -20,6 +20,7 @@
       "boxxyDeploy": "tag:boxxy-deploy",
       "cloud": "tag:cloud",
       "cloudDeploy": "tag:cloud-deploy",
+      "cloudHome": "tag:cloud-home",
       "cloudHostSwitch": "tag:cloud-host-switch",
       "imp": "tag:imp"
     },

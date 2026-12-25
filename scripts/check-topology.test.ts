@@ -255,3 +255,36 @@ test('it prints its usage for more than one argument', async () => {
   expect(exitCode).toBe(2);
   expect(ctx.printErr).toHaveBeenCalledExactlyOnceWith('usage: check-topology.ts [repo root]\n');
 });
+
+test('it fails the home switch job when it joins with the deploy tag', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    join(ctx.root, 'infra', 'Pulumi.prod.yaml'),
+    `config:
+  geoff-cloud:atcGateway:
+    daemons:
+      geoffcloud: { address: 100.69.47.33:8415 }
+      home-pc: { address: 100.67.122.120:8415 }
+`,
+  );
+
+  await writeFile(
+    join(ctx.root, '.github', 'workflows', 'main.yml'),
+    `jobs:
+  switch-home: { steps: [{ uses: tailscale/github-action@d1b6cd2, with: { tags: tag:cloud-deploy } }] }
+`,
+  );
+
+  const exitCode = await checkTopology({
+    args: [ctx.root],
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  expect(exitCode).toBe(1);
+
+  expect(ctx.printErr).toHaveBeenCalledExactlyOnceWith(
+    'check-topology: .github/workflows/main.yml: jobs.switch-home: tailscale/github-action\'s tags is "tag:cloud-deploy", but packages/topology gives "tag:cloud-host-switch"\n',
+  );
+});
