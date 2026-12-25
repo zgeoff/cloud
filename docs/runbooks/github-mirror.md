@@ -1,0 +1,95 @@
+# Run the GitHub mirror
+
+Get a repo back from `geoffcloud-home`, the server at the owner's home, or check that its mirror of
+your GitHub repos is current. Each hour the server copies every repo that `zgeoff` owns, apart from
+forks and archived repos. The copy is git data alone, with no issues, releases or website. You need
+the agent key at `~/.ssh/zgeoff-agent`, loaded in your SSH agent.
+
+The mirror never deletes a repo. A repo that you archive, rename or delete on GitHub keeps its last
+copy, which may then be the only one. The server also takes a snapshot of the mirrors each day and
+keeps 30, so you can get back what a force-push or a deleted branch removed.
+
+The mirrors sit on `bulk`, one hard drive with no mirror and no encryption. Whoever takes the drive
+can read the private repos.
+
+## Stage the App's key
+
+The server reads GitHub with a read-only GitHub App that is installed on all your repos. Stage its
+key after you first switch to a system with the mirror, and after each reinstall.
+
+1. On your machine, copy the key to the server.
+
+   ```bash
+   set -o pipefail
+   op item get home-git-mirror-github-app --vault cloud --format json |
+     jq -e '[.fields[] | {(.label): .value}] | add | {client_id, installation_id, private_key}
+       | select(all(.[]; . != null and . != ""))' |
+     ssh root@geoffcloud-home '
+       umask 077; cd /var/lib/github-mirror-secrets &&
+       cat > github-app.new && test -s github-app.new && mv github-app.new github-app.json'
+   ```
+
+2. On the server, start a run. The first one clones every repo, so it takes the longest.
+
+   ```bash
+   systemctl start github-mirror
+   ```
+
+   Expect the command to return with no error.
+
+## Check a run
+
+1. On the server, read when the last run with no failure finished.
+
+   ```bash
+   date -d "@$(cat /var/lib/github-mirror/last-success)"
+   ```
+
+   Expect a time in the last two hours. No alert watches this time, so look here.
+
+2. When the time is older, read the last run.
+
+   ```bash
+   systemctl status github-mirror
+   journalctl -u github-mirror -n 100
+   ```
+
+   The log names each repo that failed. A run that was skipped for `ConditionPathExists` found no
+   key, so [stage it](#stage-the-apps-key). A failed dependency means `bulk` or its dataset is
+   missing, so check `zpool status bulk`.
+
+When one mirror keeps failing `git fsck` and its repo is still on GitHub, move the mirror aside. The
+next run clones it again.
+
+## Get a repo back
+
+1. On your machine, clone the mirror.
+
+   ```bash
+   git clone --mirror root@geoffcloud-home:/var/lib/github-mirror/zgeoff/<repo>.git
+   ```
+
+2. Push its branches and tags to a new, empty remote. `git push --mirror` fails on GitHub, which
+   refuses the pull request refs that the mirror holds.
+
+   ```bash
+   git -C <repo>.git push <new_remote_url> 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
+   ```
+
+## Undo a force-push or a deleted branch
+
+1. On the server, list the snapshots.
+
+   ```bash
+   zfs list -t snapshot bulk/github-mirror
+   ```
+
+2. On your machine, clone the mirror as it was in a snapshot from before the loss. Then push the
+   branch back from that clone.
+
+   ```bash
+   git clone --mirror \
+     root@geoffcloud-home:/var/lib/github-mirror/.zfs/snapshot/<snapshot_name>/zgeoff/<repo>.git
+   ```
+
+   `<snapshot_name>` is the part after the `@`, such as `github-mirror-2026-01-31`.
