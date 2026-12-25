@@ -67,7 +67,7 @@ List the secret under `secrets` in the repo's `stickybeak.repos` entry, by a nam
 the impd secret behind it. stickybeak can grant the secret only once its impd token lists it, and
 Pulumi can't set that list on a token for one project. Run these steps after the apply has made the
 secret. Run them again after a change to the secret's binding, which makes the token's entry for it
-stale.
+stale and removes each preview's grant of it.
 
 1. Read what the token can grant now:
 
@@ -83,6 +83,18 @@ stale.
    ```
 
    Expect `impz tokens list` to show `nixie-preview-model` as grantable by `stickybeak`.
+
+3. After a change to the binding, redeploy each live preview of the repo, because opening one that
+   is awake doesn't grant the secret again. Set up the CLI as in [Call the API](#call-the-api), then
+   list the previews and redeploy each one:
+
+   ```bash
+   bunx @stickybeak/cli list --repo <owner>/<repo>
+   bunx @stickybeak/cli redeploy <preview_id>
+   bunx @stickybeak/cli wait <preview_id>
+   ```
+
+   Expect `"status":"ready"`.
 
 Until the token lists the secret, a deploy that needs it fails with `FORBIDDEN: … may not grant`.
 Open the preview link again after step 2.

@@ -9,10 +9,19 @@ A stickybeak preview that gets `nixie-preview-model` goes through neither proxy.
 binding names no upstream, so the broker sends the preview's calls straight to the Anthropic API,
 and the host neither counts nor limits that spend.
 
+The only limit is one that the preview's own Compose recipe sets. Nixie's recipe sends its calls
+through a model gateway inside the preview, which refuses new calls once the spend it has recorded
+for the current UTC day or month reaches its limit. That limit doesn't cap a preview's whole life,
+because each new day and month starts a new count. Code in the preview can also call the API without
+the gateway.
+
 ```mermaid
 flowchart LR
     Prod[Production sandbox] --> Broker[imp credential broker]
     Preview[Preview stack] --> Broker
+    Stickybeak[Stickybeak preview of nixie] --> OwnGateway[Gateway inside the preview]
+    OwnGateway --> Broker
+    Broker -->|nixie-preview-model| PreviewAPI
     Broker -->|Sandbox and profile| Gateway[Production model gateway]
     Broker -->|Preview imp name| Listener[Preview model listener]
     Listener --> Proxy[Preview counting proxy]
