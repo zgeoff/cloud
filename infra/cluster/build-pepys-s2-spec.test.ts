@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { output } from '@pulumi/pulumi';
 import { buildPepysS2Spec } from './build-pepys-s2-spec.ts';
 
-test('it runs one s2-lite on the facts bucket in Garage, replaced before its successor starts', () => {
+test('it runs one s2-lite on the facts bucket in Garage, with bounded write and compaction memory, replaced before its successor starts', () => {
   const envSecret = output('pepys-s2-0a1b2c3d');
 
   const spec = buildPepysS2Spec({
@@ -21,6 +21,13 @@ test('it runs one s2-lite on the facts bucket in Garage, replaced before its suc
       { name: 'AWS_REGION', value: 'garage' },
       { name: 'RUST_LOG', value: 'warn,s2_lite=info' },
       { name: 'NO_COLOR', value: '1' },
+      { name: 'SL8_L0_SST_SIZE_BYTES', value: '16777216' },
+      { name: 'SL8_L0_MAX_SSTS', value: '32' },
+      { name: 'SL8_L0_MAX_SSTS_PER_KEY', value: '32' },
+      { name: 'SL8_MAX_UNFLUSHED_BYTES', value: '268435456' },
+      { name: 'SL8_COMPACTOR_OPTIONS.MAX_CONCURRENT_COMPACTIONS', value: '2' },
+      { name: 'SL8_COMPACTOR_OPTIONS.WORKER.MAX_CONCURRENT_COMPACTIONS', value: '2' },
+      { name: 'SL8_COMPACTOR_OPTIONS.WORKER.MAX_SUBCOMPACTIONS', value: '1' },
     ],
     envFrom: [{ secretRef: { name: envSecret } }],
   });
