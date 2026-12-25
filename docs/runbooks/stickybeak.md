@@ -63,11 +63,11 @@ with either API token.
 ## Give a repo's previews a secret
 
 List the secret under `secrets` in the repo's `stickybeak.repos` entry, by a name from
-[`stickybeak-machine-secrets.ts`](../../infra/shared/stickybeak-machine-secrets.ts). That file names
-the impd secret behind it. stickybeak can grant the secret only once its impd token lists it, and
-Pulumi can't set that list on a token for one project. Run these steps after the apply has made the
-secret. Run them again after a change to the secret's binding, which makes the token's entry for it
-stale and removes each preview's grant of it.
+[`stickybeak-machine-secrets.ts`](../../infra/shared/stickybeak-machine-secrets.ts). The impd secret
+behind each name is in the same file. stickybeak can grant the secret only once its impd token lists
+it, and Pulumi can't set that list on a token for one project. Run these steps after the apply has
+made the secret. Run them again after a change to the secret's binding, which makes the token's
+entry for it stale and removes each preview's grant of it.
 
 1. Read what the token can grant now:
 
@@ -83,7 +83,8 @@ stale and removes each preview's grant of it.
    ```
 
    Expect `impz tokens list` to show `nixie-preview-model` as grantable by `stickybeak`. Then open a
-   preview of the repo, because `/health` passes without the secret. Expect the preview to deploy.
+   preview of the repo to check the grant, because `/health` passes without the secret. Expect the
+   preview to deploy.
 
 3. After a change to the binding, redeploy each live preview of the repo, because opening one that
    is awake doesn't grant the secret again. Set up the CLI as in [Call the API](#call-the-api), then
