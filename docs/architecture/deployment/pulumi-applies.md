@@ -2,10 +2,10 @@
 
 The `release` job in `Main` applies eligible changes to the `prod` stack after the applicable checks
 for a push to `main` pass. It applies the code's state over whatever the live state holds, so the
-next apply overwrites drift. The guard holds a plan only when the plan changes the tailnet policy.
-The `switch-host` job switches the host first, as
-[Host switches](host-switches.md#the-unattended-switch) says, and GitHub skips `release` when that
-switch holds or fails. After the apply, the job advances `deployed/prod`.
+next apply overwrites drift. The guard holds a plan only when the plan changes the tailnet policy,
+or deletes or replaces the Kubernetes provider or a namespace. The `switch-host` job switches the
+host first, as [Host switches](host-switches.md#the-unattended-switch) says, and GitHub skips
+`release` when that switch holds or fails. After the apply, the job advances `deployed/prod`.
 
 ```mermaid
 flowchart TD
@@ -13,7 +13,7 @@ flowchart TD
   Inputs -->|No| Skip["Keep deployed/prod"]
   Inputs -->|Yes| Lease["Take the prod lease"]
   Lease --> Guard{"Candidate preview and plan guard"}
-  Guard -->|Tailnet policy change| Hold["Owner review"]
+  Guard -->|Tailnet policy, provider or namespace| Hold["Owner review"]
   Guard -->|Passed| Apply["Refresh state and apply candidate"]
   Apply --> Tag["Advance deployed/prod"]
 ```
@@ -42,12 +42,19 @@ running nixie's doctor, so the doctor can fail after the tag advances.
 
 ## The plan guard
 
-`bun run ci:check-prod-plan` holds a plan only when a step changes the tailnet policy: any operation
-other than a read, a refresh or no change on Tailscale's `Acl`. Have the owner review the `Acl`
-diff, because the `Acl` writes the whole policy file and can cut off access to every machine on the
-tailnet. The guard passes every other step, including deletes, replacements and unknown operations.
-It passes steps on the Onidel VM, its cloud firewall, DNS records, tunnel configurations and
-Cloudflare Access too.
+`bun run ci:check-prod-plan` holds a plan that has one of these steps:
+
+- any operation other than a read, a refresh or no change on Tailscale's `Acl`. Have the owner
+  review the `Acl` diff, because the `Acl` writes the whole policy file and can cut off access to
+  every machine on the tailnet.
+- a delete or a replacement of the Kubernetes provider or of a namespace, or an operation on either
+  that the guard doesn't know. Replacing the provider replaces every resource under it, and deleting
+  a namespace deletes its workloads and volume claims. pulumi-kubernetes replaces the provider when
+  its `clusterIdentifier` changes, so keep the value when you rename the host.
+
+The guard passes every other step, including other deletes, replacements and unknown operations. It
+passes steps on the Onidel VM, its cloud firewall, DNS records, tunnel configurations and Cloudflare
+Access too.
 
 Pulumi still declares the Onidel VM, which geoff.cloud no longer runs on, until the owner cancels
 its plan. Expect the apply to fail on a change to any VM input but its name, its IPv6 setting and

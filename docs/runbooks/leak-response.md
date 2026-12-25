@@ -79,9 +79,10 @@ a tailnet identity, test another way to get back in.
    `packages/topology/constants.json` because services can fail to bind to a temporary address.
    Expect the configured address in `tailscale ip -4` on that node.
 2. If OpenSSH reports a changed host key, verify the fingerprint from the console before running
-   `ssh-keygen -R geoffcloud`. You may have reached the wrong host. Check `systemctl --failed` and
-   restart services that failed to bind. After moving imp-host, restart it so impd publishes DNS at
-   its restored address. Expect SSH and affected services to work at their configured addresses.
+   `ssh-keygen -R` for `geoffcloud` and for its tailnet address. You may have reached the wrong
+   host. Check `systemctl --failed` and restart services that failed to bind. After moving imp-host,
+   restart it so impd publishes DNS at its restored address. Expect SSH and affected services to
+   work at their configured addresses.
 
 ## Move exposed restic backups
 
