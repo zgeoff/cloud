@@ -75,6 +75,7 @@
     "drift": "bun run sdk:build && bun run preview --refresh --expect-no-changes",
     "up": "bun run provider:build && cd infra && op run --env-file=../.env -- pulumi up --stack prod",
     "ops:switch-host": "bun scripts/ops.ts switch-host",
+    "ops:switch-home": "bun scripts/ops.ts switch-home",
     "ops:main-run": "bun scripts/ops.ts main-run",
     "ops:preview": "bun scripts/ops.ts preview",
     "ops:up": "bun scripts/ops.ts up",

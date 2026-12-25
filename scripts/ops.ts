@@ -34,6 +34,7 @@ const slug = 'zgeoff/cloud';
 
 const verbs = [
   'switch-host',
+  'switch-home',
   'main-run',
   'preview',
   'up',
@@ -99,6 +100,15 @@ function pickCommand(
 
   return match<string, Command | Usage>(verb)
     .with('switch-host', () => inRepo(['bash', script('switch-geoffcloud.sh'), ...args]))
+    .with('switch-home', () =>
+      inRepo([
+        'env',
+        'SWITCH_TARGET=geoffcloud-home',
+        'bash',
+        script('switch-geoffcloud.sh'),
+        ...args,
+      ]),
+    )
     .with('main-run', () => {
       const argv = pickMainRunArgv(args);
 

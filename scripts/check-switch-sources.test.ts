@@ -18,7 +18,7 @@ async function setupTest() {
     stubDirectory: join(temp.path, 'bin'),
     script: join(import.meta.dir, 'check-switch-sources.sh'),
     cwd: repo,
-    commands: ['git', 'paste'],
+    commands: ['dirname', 'git', 'paste'],
     env: { GIT_ALLOW_PROTOCOL: 'file', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
     commit: (files: Readonly<Record<string, string>>) => createSwitchCommit(repo, gitEnv, files),
   };
@@ -95,4 +95,39 @@ test('it fails with a usage error when it gets one argument', async () => {
     stdout: '',
     stderr: 'usage: check-switch-sources.sh <running commit> <revision>\n',
   });
+});
+
+test.each(['nixos/hosts/geoffcloud-home/disko.nix', 'nixos/hosts/geoffcloud-home/create-pools.sh'])(
+  "it holds the home server's switch for a change to %s",
+  async (path) => {
+    const ctx = await setupTest();
+    const running = await ctx.commit({ 'nixos/flake.nix': 'one\n' });
+    const head = await ctx.commit({ [path]: 'disk = 2;\n' });
+
+    const result = await runBashScript({
+      ...ctx,
+      args: [running, head],
+      env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+    });
+
+    expect(result).toStrictEqual({
+      exitCode: 3,
+      stdout: '',
+      stderr: `held: the change touches the disk layout or the ZFS datasets (${path}); get the owner's approval, then switch by hand\n`,
+    });
+  },
+);
+
+test("it passes the home server's switch for a change to geoffcloud's disk layout", async () => {
+  const ctx = await setupTest();
+  const running = await ctx.commit({ 'nixos/flake.nix': 'one\n' });
+  const head = await ctx.commit({ 'nixos/hosts/geoffcloud-ovh/disko.nix': 'disk = 2;\n' });
+
+  const result = await runBashScript({
+    ...ctx,
+    args: [running, head],
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 });

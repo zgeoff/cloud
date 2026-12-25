@@ -10,7 +10,7 @@ const nixCheck = 'runs in a NixOS check, whose sandbox or VM loads no TypeScript
 const overSSH = "travels to the host on ssh's stdin, where there is no checkout to import from";
 
 const hostSwitch =
-  'the switch-host job runs it, alone or with other jobs, and installs no Bun, so no code fetched at run time gets root on the host';
+  'the switch-host and switch-home jobs run it, and they install no Bun, so no code fetched at run time gets root on a host';
 
 export default defineChex({
   shellScripts: {
@@ -66,6 +66,7 @@ export default defineChex({
         "an operator runs it on the home server, which keeps it in the system's store path",
 
       'scripts/alert-prod-apply.sh': hostSwitch,
+      'scripts/check-atc-daemon-unit.sh': hostSwitch,
       'scripts/check-hugetlb-pool.sh': hostSwitch,
       'scripts/check-imp-pin.sh': hostSwitch,
       'scripts/check-imp-start.sh': hostSwitch,
@@ -82,6 +83,9 @@ export default defineChex({
       'scripts/run-switch-step.sh': hostSwitch,
       'scripts/stop-ordinary-page-imps.sh': hostSwitch,
       'scripts/switch-geoffcloud.sh': hostSwitch,
+      'scripts/switch-target.sh': hostSwitch,
+      'scripts/top-up-hugetlb-pool.sh': hostSwitch,
+      'scripts/wait-for-impd.sh': hostSwitch,
 
       'nixos/checks/test-utils/assert.sh': nixCheck,
       'nixos/checks/test-utils/start-stub-server.sh': nixCheck,

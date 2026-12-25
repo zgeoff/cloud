@@ -7,7 +7,8 @@
 #
 # It holds when the change touches the disk layout or the ZFS datasets, which the owner approves
 # first: nixos/hosts/geoffcloud-ovh/disko.nix, nixos/modules/tank-cloud.nix and
-# nixos/modules/imp-dataset-key.nix.
+# nixos/modules/imp-dataset-key.nix. With SWITCH_TARGET=geoffcloud-home they are
+# nixos/hosts/geoffcloud-home/disko.nix and create-pools.sh.
 #
 # The kernel, the mounts and the access files show only in the built system, so
 # switch-geoffcloud.sh holds those by comparing host/read-system-manifest.sh on both systems.
@@ -17,6 +18,9 @@
 # (exit 2).
 set -euo pipefail
 
+# shellcheck source-path=SCRIPTDIR
+source "$(dirname "${BASH_SOURCE[0]}")/switch-target.sh"
+
 if [ "$#" != 2 ]; then
   echo "usage: check-switch-sources.sh <running commit> <revision>" >&2
   exit 2
@@ -25,8 +29,7 @@ running="$1"
 revision="$2"
 
 # a failing git is a hold, never a no-change
-if ! storage="$(git diff --name-only "$running" "$revision" -- \
-  nixos/hosts/geoffcloud-ovh/disko.nix nixos/modules/tank-cloud.nix nixos/modules/imp-dataset-key.nix)"; then
+if ! storage="$(git diff --name-only "$running" "$revision" -- "${switch_storage[@]}")"; then
   echo "held: git could not diff $running and $revision, so the switch cannot tell whether the disk layout changes" >&2
   exit 3
 fi

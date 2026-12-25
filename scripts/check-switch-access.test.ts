@@ -104,3 +104,52 @@ test('it fails with a usage error when it gets an argument', async () => {
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([]);
 });
+
+test("it reaches the home server at its own address, whatever geoffcloud's override says", async () => {
+  const ctx = setupTest();
+
+  createStubNixosSsh(ctx.stubDirectory, { host: 'root@100.77.108.100', answers: { access: {} } });
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { SWITCH_TARGET: 'geoffcloud-home', GEOFFCLOUD_HOST: 'root@other.test' },
+  });
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+});
+
+test('it reaches the home server under GEOFFCLOUD_HOME_HOST', async () => {
+  const ctx = setupTest();
+
+  createStubNixosSsh(ctx.stubDirectory, { host: 'root@home.test', answers: { access: {} } });
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { SWITCH_TARGET: 'geoffcloud-home', GEOFFCLOUD_HOME_HOST: 'root@home.test' },
+  });
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+});
+
+test('it fails the switch, not holds it, when the home server is unreachable', async () => {
+  const ctx = setupTest();
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.77.108.100',
+    answers: {
+      access: {
+        exitCode: 255,
+        stderr: 'ssh: connect to host 100.77.108.100 port 22: Connection timed out\r\n',
+      },
+    },
+  });
+
+  const result = await runBashScript({ ...ctx, env: { SWITCH_TARGET: 'geoffcloud-home' } });
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr:
+      'the job cannot ssh to root@100.77.108.100 (exit 255; ssh said: ssh: connect to host 100.77.108.100 port 22: Connection timed out). Check that the server is on and in the tailnet, and its set-up in docs/runbooks/home-server.md#let-the-main-run-switch-it, then rerun the job.\n',
+  });
+});

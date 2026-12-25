@@ -1,0 +1,20 @@
+# The git pathspecs of the files that decide the system of the home server, geoffcloud-home, which
+# scripts/switch-geoffcloud.sh builds with SWITCH_TARGET=geoffcloud-home. A commit that touches one
+# of them needs a switch of that server (scripts/find-host-input-change.sh). The lines have the same
+# form as in host-inputs.txt. host-inputs.test.ts fails when a file of that system reads a path that
+# no line here covers. A needless switch builds the same system and restarts nothing, so a path in
+# doubt belongs here.
+#
+# The flake and its modules. The checks only test the hosts, and no system holds them.
+nixos
+:(exclude)nixos/checks
+# the other hosts' own files
+:(exclude)nixos/hosts/geoffcloud-ovh
+:(exclude)nixos/hosts/geoffcloud/configuration.nix
+:(exclude)nixos/hosts/geoffcloud/disko.nix
+:(exclude)nixos/hosts/geoffcloud/model-routes.json
+:(exclude)nixos/hosts/geoffcloud/onidel.nix
+# the home server takes geoffcloud's imp-host image pin (nixos/flake.nix)
+nixos/hosts/geoffcloud/configuration.nix =~ ghcr\.io/zgeoff/imp-host:
+# the shared constants that nixos/topology.nix reads
+packages/topology

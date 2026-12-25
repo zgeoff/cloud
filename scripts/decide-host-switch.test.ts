@@ -428,3 +428,129 @@ test('it fails with a usage error when the revision is missing', async () => {
     stderr: 'decide-host-switch: set REVISION\n',
   });
 });
+
+test('it switches nothing for the home server while there is no deployed/home tag', async () => {
+  const ctx = await setupTest();
+
+  const head = await createGitCommit(ctx.repo, ctx.gitEnv, {
+    'nixos/hosts/geoffcloud-home/configuration.nix': 'content\n',
+  });
+
+  await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, REVISION: head, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  const line =
+    "There is no deployed/home tag, so the home server's switch is off: nothing switched. docs/runbooks/home-server.md says how to turn it on.\n";
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: line, stderr: '' });
+
+  const outputText = await Bun.file(ctx.output).text();
+
+  expect(outputText).toBe(`switch=false\nrevision=${head}\n`);
+
+  const summaryText = await Bun.file(ctx.summary).text();
+
+  expect(summaryText).toBe(line);
+});
+
+test('it fails for geoffcloud when there is no deployed/host tag', async () => {
+  const ctx = await setupTest();
+  const head = await ctx.git(['rev-parse', 'HEAD']);
+
+  await ctx.git(['tag', '-d', 'deployed/host']);
+  await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+  const result = await runBashScript({ ...ctx, env: { ...ctx.env, REVISION: head } });
+
+  expect(result).toStrictEqual({
+    exitCode: 128,
+    stdout: '',
+    stderr: 'fatal: Needed a single revision\n',
+  });
+});
+
+test.each([
+  ["the home server's own config", 'nixos/hosts/geoffcloud-home/configuration.nix'],
+  ['its pool script', 'nixos/hosts/geoffcloud-home/create-pools.sh'],
+  ['a module only it imports', 'nixos/modules/github-mirror.nix'],
+])('it switches the home server and not geoffcloud for a change to %s', async (_name, path) => {
+  const ctx = await setupTest();
+
+  await ctx.git(['tag', 'deployed/home']);
+
+  const recorded = await ctx.git(['rev-parse', 'HEAD']);
+  const head = await createGitCommit(ctx.repo, ctx.gitEnv, { [path]: 'content\n' });
+
+  await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+  const home = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, REVISION: head, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  const geoffcloud = await runBashScript({ ...ctx, env: { ...ctx.env, REVISION: head } });
+
+  const skipped = `No commit after deployed/host at ${recorded} up to ${head} changes a host input, so nothing switched.\n`;
+
+  expect({ home, geoffcloud }).toStrictEqual({
+    home: { exitCode: 0, stdout: '', stderr: '' },
+    geoffcloud: { exitCode: 0, stdout: skipped, stderr: '' },
+  });
+
+  const outputText = await Bun.file(ctx.output).text();
+
+  expect(outputText).toBe(
+    `switch=true\nrevision=${head}\nrecorded=${recorded}\ntag=${recorded}\nswitch=false\nrevision=${head}\nrecorded=${recorded}\ntag=${recorded}\n`,
+  );
+});
+
+test.each([
+  ["geoffcloud's own config", 'nixos/hosts/geoffcloud/configuration.nix'],
+  ["geoffcloud's disk layout", 'nixos/hosts/geoffcloud-ovh/disko.nix'],
+  ['the drift check', 'scripts/hold-prod-lock.ts'],
+])('it decides no switch of the home server for a change to %s', async (_name, path) => {
+  const ctx = await setupTest();
+
+  await ctx.git(['tag', 'deployed/home']);
+
+  const recorded = await ctx.git(['rev-parse', 'HEAD']);
+  const head = await createGitCommit(ctx.repo, ctx.gitEnv, { [path]: 'content\n' });
+
+  await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, REVISION: head, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  const line = `No commit after deployed/home at ${recorded} up to ${head} changes a host input, so nothing switched.\n`;
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: line, stderr: '' });
+});
+
+test("it switches the home server for a change to geoffcloud's imp-host image pin", async () => {
+  const ctx = await setupTest();
+
+  await ctx.git(['tag', 'deployed/home']);
+
+  const head = await createGitCommit(ctx.repo, ctx.gitEnv, {
+    'nixos/hosts/geoffcloud/configuration.nix': 'image = "ghcr.io/zgeoff/imp-host:9.1.0";\n',
+  });
+
+  await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, REVISION: head, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+
+  const outputText = await Bun.file(ctx.output).text();
+
+  expect(outputText).toStartWith(`switch=true\nrevision=${head}\n`);
+});

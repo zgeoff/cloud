@@ -103,6 +103,28 @@ test('it switch host runs switch geoffcloud with its flag and passes its failure
   ]);
 });
 
+test('it switch home runs the same script for the home server, with its flag', async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.run(['switch-home', '--build-only'], () => ({}));
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    calls: [
+      {
+        argv: [
+          'env',
+          'SWITCH_TARGET=geoffcloud-home',
+          'bash',
+          '/srv/cloud/scripts/switch-geoffcloud.sh',
+          '--build-only',
+        ],
+        options: { cwd: ctx.repo },
+      },
+    ],
+  });
+});
+
 test('it main run dispatches on main by default', async () => {
   const ctx = setupTest();
 
@@ -665,7 +687,7 @@ test('it exits 2 with the verbs for an unknown verb', async () => {
     exitCode: 2,
     stdout: '',
     stderr:
-      'usage: ops.ts <verb> [--dry-run] [<argument>…], where <verb> is one of: switch-host main-run preview up switch-agent-image host cancel-prod-lock store-nixie-verify-kubeconfig\n',
+      'usage: ops.ts <verb> [--dry-run] [<argument>…], where <verb> is one of: switch-host switch-home main-run preview up switch-agent-image host cancel-prod-lock store-nixie-verify-kubeconfig\n',
   });
 
   expect(result.calls).toStrictEqual([]);
@@ -723,6 +745,7 @@ test('it has a package script for each verb and none other', async () => {
   ).toStrictEqual(
     [
       'switch-host',
+      'switch-home',
       'main-run',
       'preview',
       'up',

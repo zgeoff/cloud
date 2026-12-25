@@ -5,6 +5,7 @@ import { Glob } from 'bun';
 import { z } from 'zod';
 import { collectFlakeOutsidePaths } from './collect-flake-outside-paths.ts';
 import { parseHostInputs } from './parse-host-inputs.ts';
+import { readHomeNixReads } from './src/test-utils/read-home-nix-reads.ts';
 
 function setupTest() {
   const root = join(import.meta.dir, '..');
@@ -113,4 +114,38 @@ test('it lists only host inputs that the nixos-checks job reruns on', () => {
   );
 
   expect(unwatched).toStrictEqual([]);
+});
+
+test('it covers every path the home server reads with a home input', () => {
+  const root = join(import.meta.dir, '..');
+  const inputs = parseHostInputs(readFileSync(join(root, 'scripts/home-inputs.txt'), 'utf8'));
+  const reads = readHomeNixReads(root);
+
+  const missed = reads.filter((path) => {
+    const isUnder = (input: string) => path === input || path.startsWith(`${input}/`);
+
+    return !inputs.includes.some(isUnder) || inputs.excludes.some(isUnder);
+  });
+
+  // a sanity check that the walk reached past the files flake.nix lists
+  expect(reads).toIncludeAllMembers([
+    'nixos/hosts/geoffcloud/base.nix',
+    'nixos/modules/atc-daemon.nix',
+    'nixos/packages/impd-db-tools',
+    'packages/topology/constants.json',
+  ]);
+
+  expect(missed).toStrictEqual([]);
+});
+
+test("it counts only the imp-host pin of geoffcloud's config as a home input", () => {
+  const root = join(import.meta.dir, '..');
+  const inputs = parseHostInputs(readFileSync(join(root, 'scripts/home-inputs.txt'), 'utf8'));
+
+  expect(inputs.lines).toStrictEqual([
+    {
+      path: 'nixos/hosts/geoffcloud/configuration.nix',
+      pattern: String.raw`ghcr\.io/zgeoff/imp-host:`,
+    },
+  ]);
 });

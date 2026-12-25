@@ -9,8 +9,8 @@
 # The flake and its modules. The checks only test the host, and no system holds them.
 nixos
 :(exclude)nixos/checks
-# the home server's own files, which its operator switches by hand. host-inputs.test.ts fails when
-# another host's file names one of the modules here
+# the home server's own files, which decide only its system (home-inputs.txt).
+# host-inputs.test.ts fails when another host's file names one of the modules here
 :(exclude)nixos/hosts/geoffcloud-home
 :(exclude)nixos/modules/github-mirror.nix
 :(exclude)nixos/modules/github-mirror.sh
