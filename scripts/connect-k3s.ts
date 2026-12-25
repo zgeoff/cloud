@@ -55,6 +55,12 @@ export async function connectK3s(options: Readonly<ConnectK3sOptions>): Promise<
     return read.exitCode;
   }
 
+  const reached = await checkAPI(options, read.stdout, `https://${host}:${port}/livez`);
+
+  if (reached !== 0) {
+    return reached;
+  }
+
   const stored = await writeKubeconfig(options, toTailnetKubeconfig(read.stdout, host, port));
 
   if (stored !== 0) {
@@ -83,6 +89,26 @@ async function readAPIPort(path: string): Promise<number | undefined> {
   const port = findJSONField(findJSONField(constants, 'k3s'), 'apiPort');
 
   return typeof port === 'number' ? port : undefined;
+}
+
+// Asks the API at the new address before the shared kubeconfig changes. Any HTTP answer passes, a 401
+// included; an address that the API's certificate lacks fails.
+async function checkAPI(options: Readonly<ConnectK3sOptions>, kubeconfig: Buffer, url: string) {
+  const authority =
+    /certificate-authority-data: (?<data>\S+)/u.exec(kubeconfig.toString())?.groups?.['data'] ?? '';
+
+  const answered = await options.runAttached(
+    ['curl', '-sS', '-o', '/dev/null', '--max-time', '10', '--cacert', '/dev/stdin', url],
+    { stdin: Buffer.from(authority, 'base64'), captureStdout: true },
+  );
+
+  options.printErr(answered.stderr.toString());
+
+  if (answered.exitCode !== 0) {
+    options.printErr(`stored nothing: ${url} did not answer with a certificate valid for it\n`);
+  }
+
+  return answered.exitCode;
 }
 
 async function writeKubeconfig(options: Readonly<ConnectK3sOptions>, kubeconfig: Buffer) {
