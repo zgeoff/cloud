@@ -189,13 +189,15 @@ machine is off. The daemon needs three files, and doesn't start without the firs
 loses them.
 
 1. On the server, run `podman exec imp-host impz secrets list`. Expect `claude-setup-token`,
-   `codex-chatgpt`, `github-imp-agents` and `linear-imp-agents`, which a session signs in with, and
-   `files-upload`, which it uploads files with. A reinstall keeps them on `fast`. When `fast` is
-   new, add each missing one first, because impd refuses a token that names a secret it doesn't
-   hold. For `codex-chatgpt`, [sign Codex in](#sign-codex-in). For `files-upload`,
+   `codex-chatgpt`, `github-imp-agents` and `linear-imp-agents`, which a session signs in with,
+   `gh-read` and `gh-build`, which boxxy's agents use GitHub with, and `files-upload`, which a
+   session uploads files with. A reinstall keeps them on `fast`. When `fast` is new, add each
+   missing one first, because impd refuses a token that names a secret it doesn't hold. For
+   `codex-chatgpt`, [sign Codex in](#sign-codex-in). For `files-upload`,
    [send the token to impd](./files.md#replace-the-copies-in-impd). Take the kind and host of the
-   GitHub and Linear secrets from
-   [geoffcloud-ovh's secret specs](../../infra/impd/build-impd-secret-specs.ts).
+   GitHub and Linear secrets, and the permissions of `gh-read` and `gh-build`, from
+   [geoffcloud-ovh's secret specs](../../infra/impd/build-impd-secret-specs.ts). The value of
+   `gh-read` and `gh-build` is the private key of the `zgeoff-agents-github-app` item.
 2. Make the daemon's bearer token and its impd token. The `atc-home` record outlives a reinstall in
    impd's database, so remove an old one first.
 
@@ -205,9 +207,22 @@ loses them.
    head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > gateway-token
    podman exec imp-host impz tokens remove atc-home || true
    podman exec imp-host impz tokens create atc-home --scope manage --imps 'harness-*' \
-     --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt,files-upload \
+     --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt,files-upload,gh-read,gh-build \
      --human > imp-token
    ```
+
+   The atc gateway sends the same bearer token. On your machine, put the new one in 1Password, then
+   [apply by hand](./prod-apply.md#apply-by-hand) so the gateway picks it up. Until then, boxxy and
+   nixie can't start a session here.
+
+   ```bash
+   ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home cat /var/lib/atc-daemon-secrets/gateway-token |
+     jq -Rs '{title: "atc-daemon-token-geoffcloud-home", category: "API_CREDENTIAL",
+       fields: [{id: "credential", label: "credential", type: "CONCEALED", value: rtrimstr("\n")}]}' |
+     op item create --vault cloud-deploy -
+   ```
+
+   When the item exists already, replace its `credential` field instead.
 
 3. On your machine, copy the key of the read-only `geoffcloud-home-git-mirror` GitHub App, which the
    daemon reads private repos with.

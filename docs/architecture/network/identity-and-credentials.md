@@ -156,16 +156,23 @@ A guest with `gh-build` can push a workflow to a branch, and it runs there befor
 with the repository's own secrets. Keep each deploy and release secret in an environment that only
 `main` can use.
 
-On geoffcloud-ovh's atc daemon, the `boxxy-read` agent selects the `github-read` profile, which
-grants `gh-read` on every repository of the session repo's owner that the App's installation covers.
-The `boxxy-build` agent selects the `github-build` profile, which grants `gh-build` on the session's
-own repository alone. Keep both secrets on the grantable list of the daemon's impd token,
-`atc-cloud`, so that atc's check before a session passes.
-[`scripts/atc-cloud-grantable.ts`](../../../scripts/atc-cloud-grantable.ts) holds the list.
+On the atc daemons of geoffcloud-ovh and the home server, the `boxxy-read` agent selects the
+`github-read` profile, which grants `gh-read` on every repository of the session repo's owner that
+the App's installation covers. The `boxxy-build` agent selects the `github-build` profile, which
+grants `gh-build` on the session's own repository alone. Keep both secrets on the grantable list of
+each daemon's impd token, so that atc's check before a session passes.
+[`scripts/atc-cloud-grantable.ts`](../../../scripts/atc-cloud-grantable.ts) holds the list of
+geoffcloud-ovh's token, `atc-cloud`. For the home server's token, follow
+[Set up its atc daemon](../../runbooks/home-server.md#set-up-its-atc-daemon).
+
+A session on the home server gets no 1Password Connect grant and sends pepys no logs. The broker
+reaches both through relays on geoffcloud-ovh, and the tailnet policy gives the home server no route
+to them.
 
 Changing a role's permissions rebinds the role's secret, which revokes the secret from every imp.
-Both roles take their key from the `zgeoff-agents-github-app` 1Password item, and Pulumi passes the
-same item to the boxxy server. To replace the key, update that item in `cloud-deploy`, as
+Pulumi declares only geoffcloud-ovh's impd, so change the home server's copies of both secrets by
+hand. Both roles take their key from the `zgeoff-agents-github-app` 1Password item, and Pulumi
+passes the same item to the boxxy server. To replace the key, update that item in `cloud-deploy`, as
 [Rotate stack credentials](../../runbooks/prod-apply.md#rotate-stack-credentials) says.
 
 Rotate a secret's value under the same binding to preserve existing grants. If you change where or

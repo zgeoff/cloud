@@ -79,5 +79,59 @@ in
       scheme = "bearer";
       env.CLOUD_FILES_TOKEN = "broker-placeholder";
     };
+    # impd's gh-read GitHub App role, which reads every repo of the session repo's owner that the
+    # app's installation covers: the boxxy-read agent selects it
+    github-read = {
+      secret = "gh-read";
+      kind = "github-app";
+      repos = "all";
+    };
+    # impd's gh-build GitHub App role, which atc scopes to the session's own repo, its default: the
+    # boxxy-build agent selects it to push its branch and open the pull request
+    github-build = {
+      secret = "gh-build";
+      kind = "github-app";
+    };
   };
+
+  # The agents that hq's recipes run on the boxxy server's atc plug-in: triage runs as boxxy-read and
+  # every other agent recipe as boxxy-build. Each takes the host's Claude profiles with a GitHub App
+  # role in place of github: boxxy-build pushes its branch and opens the pull request through
+  # github-build, and boxxy-read reads through github-read. They set no skills, because boxxy names
+  # its own at a pinned commit in each spawn.
+  buildBoxxyAgents =
+    {
+      claudeAuth,
+      claudeProfiles,
+      claudeSettings,
+      claudeEnv,
+    }:
+    let
+      withGithubProfile = name: map (profile: if profile == "github" then name else profile);
+    in
+    {
+      boxxy-build = {
+        kind = "claude";
+        auth = claudeAuth // {
+          profiles = withGithubProfile "github-build" claudeProfiles;
+        };
+        settings = claudeSettings;
+        env = claudeEnv // {
+          GIT_AUTHOR_NAME = "zgeoff";
+          GIT_AUTHOR_EMAIL = "3013783+zgeoff@users.noreply.github.com";
+          GIT_COMMITTER_NAME = "zgeoff";
+          GIT_COMMITTER_EMAIL = "3013783+zgeoff@users.noreply.github.com";
+        };
+      };
+      boxxy-read = {
+        kind = "claude";
+        auth = claudeAuth // {
+          profiles = withGithubProfile "github-read" (
+            builtins.filter (profile: profile != "codex") claudeProfiles
+          );
+        };
+        settings = claudeSettings;
+        env = claudeEnv;
+      };
+    };
 }

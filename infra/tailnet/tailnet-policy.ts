@@ -19,6 +19,7 @@ const impNode = {
 
 const homeServerNode = {
   ip: topology.tailnet.nodes.geoffcloudHome.address,
+  daemonPort: topology.atc.daemonPort,
   sshPort: topology.tailnet.nodes.geoffcloudHome.sshPort,
 };
 
@@ -139,6 +140,10 @@ export const tailnetPolicy = {
     // 22 there. One node by address, so no later home node is reached. Last, so adding it shifts no
     // other grant
     { src: [tags.cloud], dst: ['geoffcloud-home'], ip: [`tcp:${homeServerNode.sshPort}`] },
+
+    // the atc gateway on the host → atc's daemon on the home server. Last, so adding it shifts no
+    // other grant
+    { src: [tags.cloud], dst: ['geoffcloud-home'], ip: [`tcp:${homeServerNode.daemonPort}`] },
   ],
   ssh: [
     {

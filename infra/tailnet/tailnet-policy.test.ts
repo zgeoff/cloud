@@ -44,6 +44,7 @@ test('it holds every host, tag owner, grant and SSH rule the tailnet relies on',
       { src: ['tag:cloud-host-switch'], dst: ['tag:cloud'], ip: ['tcp:22'] },
       { src: ['tag:cloud-host-switch'], dst: ['tag:cloud-home'], ip: ['tcp:22'] },
       { src: ['tag:cloud'], dst: ['geoffcloud-home'], ip: ['tcp:2222'] },
+      { src: ['tag:cloud'], dst: ['geoffcloud-home'], ip: ['tcp:8415'] },
     ],
     ssh: [
       {
@@ -421,6 +422,30 @@ test('it lets tag:cloud reach the port of the nightly copy on the home server', 
   ).toBe(true);
 });
 
+test("it lets tag:cloud reach the home server's atc daemon", () => {
+  const filter = buildStubTailnetFilter(tailnetPolicy);
+
+  expect(
+    filter.canConnect(
+      { ip: '100.69.47.33', roles: [], tags: ['tag:cloud'] },
+      { ip: '100.77.108.100', roles: [], tags: ['tag:cloud-home'] },
+      { proto: 'tcp', port: 8415 },
+    ),
+  ).toBe(true);
+});
+
+test("it refuses the home server geoffcloud's atc daemon", () => {
+  const filter = buildStubTailnetFilter(tailnetPolicy);
+
+  expect(
+    filter.canConnect(
+      { ip: '100.77.108.100', roles: [], tags: ['tag:cloud-home'] },
+      { ip: '100.69.47.33', roles: [], tags: ['tag:cloud'] },
+      { proto: 'tcp', port: 8415 },
+    ),
+  ).toBe(false);
+});
+
 test.each([
   ['the port below it', 'tcp', 2221],
   ['the port above it', 'tcp', 2223],
@@ -428,6 +453,8 @@ test.each([
   ['its HTTPS port', 'tcp', 443],
   ["impd's API", 'tcp', 7070],
   ["impd's tailnet port", 'tcp', 7071],
+  ["the port below the atc daemon's", 'tcp', 8414],
+  ["the port above the atc daemon's", 'tcp', 8416],
   ['its port over UDP', 'udp', 2222],
 ] as const)('it refuses tag:cloud %s of the home server', (_name, proto, port) => {
   const filter = buildStubTailnetFilter(tailnetPolicy);

@@ -120,10 +120,10 @@ The standard namespace egress policy excludes the tailnet and Podman ranges whil
 traffic, CoreDNS and the Kubernetes API available. k3s uses separate upstream DNS resolvers because
 pods cannot use the host's MagicDNS resolver. When you add an exception, match the workload label,
 destination address and port together. The shared connector can reach the preview webhook, and the
-gateway can reach the host and home-pc daemons. nixie can reach impd's HTTPS listener and the model
-gateway's control relay. The relay receives pod traffic on the host's tailnet address and dials the
-control listener on host loopback. The host independently drops pod forwarding to the Podman subnet,
-even if a Kubernetes rule would allow the flow.
+gateway can reach the daemons on the host, home-pc and the home server. nixie can reach impd's HTTPS
+listener and the model gateway's control relay. The relay receives pod traffic on the host's tailnet
+address and dials the control listener on host loopback. The host independently drops pod forwarding
+to the Podman subnet, even if a Kubernetes rule would allow the flow.
 
 Deny egress by default in Pepys and allow each workload to reach only the peers and ports it needs.
 Select CoreDNS pods in DNS rules because the policy matches the destination after Service address

@@ -79,6 +79,12 @@ let
       port = topology.atc.daemonPort;
     }
     {
+      name = "home-server-daemon";
+      netns = "tailnet";
+      address = nodes.geoffcloudHome.address;
+      port = topology.atc.daemonPort;
+    }
+    {
       name = "impd";
       netns = "tailnet";
       address = nodes.imp.address;
@@ -398,6 +404,7 @@ pkgs.testers.runNixOSTest {
             ip route add ${topology.tailnet.cidr} dev tailscale0
             ip -n tailnet link set lo up
             ip -n tailnet addr add ${nodes.homePC.address}/32 dev eth0
+            ip -n tailnet addr add ${nodes.geoffcloudHome.address}/32 dev eth0
             ip -n tailnet addr add ${nodes.imp.address}/32 dev eth0
             ip -n tailnet link set eth0 up
             ip -n tailnet route add ${nodes.geoffcloud.address}/32 dev eth0
@@ -508,6 +515,7 @@ pkgs.testers.runNixOSTest {
         expected = expect_reach({
             "host-daemon": {"atc/gateway", "observability/daemon-probe"},
             "home-pc-daemon": {"atc/gateway", "observability/daemon-probe"},
+            "home-server-daemon": {"atc/gateway", "observability/daemon-probe"},
             "impd": {"observability/imp-probe", "nixie/nixie", "nixie/sandbox-images"},
             "preview-webhook": {"ingress/cloudflared"},
             "internet-https": outside_pepys | {"pepys/ingest", "pepys/backup"},

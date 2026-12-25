@@ -68,6 +68,11 @@ const sources: readonly Source[] = [
         actual: findPath(stack, [...gatewayDaemons, 'home-pc', 'address']),
         expected: `${topology.tailnet.nodes.homePC.address}:${daemonPort}`,
       },
+      {
+        field: 'geoff-cloud:atcGateway.daemons.geoffcloud-home.address',
+        actual: findPath(stack, [...gatewayDaemons, 'geoffcloud-home', 'address']),
+        expected: `${topology.tailnet.nodes.geoffcloudHome.address}:${daemonPort}`,
+      },
     ],
   },
 

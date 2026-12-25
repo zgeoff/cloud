@@ -161,7 +161,47 @@ let
         defaultTarget = "geoffcloud-home";
         targets.geoffcloud-home = "http://127.0.0.1:7070";
         sharesTheRelease = true;
-        principals."0hpE6styFKfCcbWrvigzCp9HbZU5nVgY" = [ "geoffcloud-home" ];
+        principals = {
+          "0hpE6styFKfCcbWrvigzCp9HbZU5nVgY" = [ "geoffcloud-home" ];
+          "service:boxxy" = [ "geoffcloud-home" ];
+          "service:nixie" = [ "geoffcloud-home" ];
+          "service:wringer-ro" = [ "geoffcloud-home" ];
+        };
+      };
+    };
+    testSignsBoxxysAgentsInWithTheirGithubRoles = {
+      expr = {
+        profiles = lib.mapAttrs (_: agent: agent.auth.profiles) (
+          lib.filterAttrs (name: _: lib.hasPrefix "boxxy-" name) config.services.atc-daemon.agents
+        );
+        secrets = lib.mapAttrs (_: profile: profile.secret) config.services.atc-daemon.authProfiles;
+      };
+      expected = {
+        profiles = {
+          boxxy-build = [
+            "claude"
+            "github-build"
+            "linear"
+            "codex"
+            "files-upload"
+          ];
+          boxxy-read = [
+            "claude"
+            "github-read"
+            "linear"
+            "files-upload"
+          ];
+        };
+        # each secret that the daemon's impd token must be able to grant (docs/runbooks/home-server.md)
+        secrets = {
+          claude = "claude-setup-token";
+          codex = "codex-chatgpt";
+          files-upload = "files-upload";
+          github = "github-imp-agents";
+          github-build = "gh-build";
+          github-read = "gh-read";
+          linear = "linear-imp-agents";
+        };
       };
     };
     testSignsClaudeSessionsAndTheirCodexIn = {
