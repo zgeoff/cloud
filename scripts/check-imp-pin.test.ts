@@ -40,13 +40,7 @@ test.each([
   {
     title: 'the imp-host image',
     file: 'nixos/hosts/geoffcloud/configuration.nix',
-    text: 'image = "ghcr.io/zgeoff/imp-host:9.1.0";\nbase = "ghcr.io/zgeoff/imp-base:9.0.0";\n',
-    pin: 'moved',
-  },
-  {
-    title: 'the imp-base image',
-    file: 'nixos/hosts/geoffcloud/configuration.nix',
-    text: 'image = "ghcr.io/zgeoff/imp-host:9.0.0";\nbase = "ghcr.io/zgeoff/imp-base:9.1.0";\n',
+    text: 'image = "ghcr.io/zgeoff/imp-host:9.1.0";\n',
     pin: 'moved',
   },
   {
@@ -62,8 +56,7 @@ test.each([
     'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/091d533e";\n',
     'nixos/flake.lock':
       '{"nodes":{"imp":{"locked":{"rev":"091d533e"}},"other":{"locked":{"rev":"1"}}}}\n',
-    'nixos/hosts/geoffcloud/configuration.nix':
-      'image = "ghcr.io/zgeoff/imp-host:9.0.0";\nbase = "ghcr.io/zgeoff/imp-base:9.0.0";\n',
+    'nixos/hosts/geoffcloud/configuration.nix': 'image = "ghcr.io/zgeoff/imp-host:9.0.0";\n',
   });
 
   const revision = await ctx.commit({ [row.file]: row.text });
@@ -80,8 +73,7 @@ test('it fails, printing no answer, when a commit has no pins to read', async ()
     'nixos/flake.nix': '    imp.url = "github:zgeoff/impz/091d533e";\n',
     'nixos/flake.lock':
       '{"nodes":{"imp":{"locked":{"rev":"091d533e"}},"other":{"locked":{"rev":"1"}}}}\n',
-    'nixos/hosts/geoffcloud/configuration.nix':
-      'image = "ghcr.io/zgeoff/imp-host:9.0.0";\nbase = "ghcr.io/zgeoff/imp-base:9.0.0";\n',
+    'nixos/hosts/geoffcloud/configuration.nix': 'image = "ghcr.io/zgeoff/imp-host:9.0.0";\n',
   });
 
   const result = await runBashScript({ ...ctx, args: [running, revision] });
