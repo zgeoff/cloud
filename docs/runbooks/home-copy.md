@@ -120,7 +120,7 @@ printf '[Service]\nEnvironment=MAX_SEND_GIB=40\n' \
   > /run/systemd/system/home-copy-sender.service.d/send-limit.conf &&
 systemctl daemon-reload &&
 systemctl start home-copy-sender.service
-rm -r /run/systemd/system/home-copy-sender.service.d && systemctl daemon-reload
+rm /run/systemd/system/home-copy-sender.service.d/send-limit.conf && systemctl daemon-reload
 ```
 
 Each dataset's send still stops after 3 hours.
@@ -242,7 +242,7 @@ volume holds now.
    ssh root@geoffcloud-home \
      'tar -C /mnt/home-copy-restore/storage/<copied folder> --acls --xattrs --numeric-owner -cf - .' |
      ssh root@geoffcloud \
-       'tar -C /var/lib/rancher/k3s/storage/<folder> --acls --xattrs --numeric-owner -xpf -'
+       'tar -C /var/lib/rancher/k3s/storage/<folder> --acls --xattrs --xattrs-include="*" --numeric-owner -xpf -'
    ```
 
 6. Start the workload again with the number of replicas it had, and check that it serves its data.

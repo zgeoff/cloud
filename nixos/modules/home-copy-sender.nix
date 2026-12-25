@@ -29,6 +29,7 @@ let
     name = "home-copy-fill";
     runtimeInputs = [
       pkgs.coreutils
+      pkgs.findutils
       pkgs.rsync
       pkgs.util-linux
       config.boot.zfs.package
@@ -55,7 +56,8 @@ in
       default = topology.homeCopy.datasets;
       description = ''
         The children of the encryption root to copy, in the order a run sends them. A run fills the
-        one named cluster-volumes from the volume rancher before it sends it.
+        one named cluster-volumes from the volume rancher before it sends it. A volume is never
+        sent.
       '';
     };
 

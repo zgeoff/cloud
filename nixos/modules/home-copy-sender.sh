@@ -125,9 +125,17 @@ destroy_when_free() {
 
 # the clone first: a snapshot with a clone cannot be destroyed
 clear_frozen_volume() {
-  local status=0
+  local status=0 listed name
   if zfs list -H -o name "$clone" > /dev/null 2>&1; then
-    destroy_when_free -r "$clone" || status=1
+    # a run's snapshot can land on the clone; one that no run made stays, and so does the clone
+    listed=$(zfs list -H -o name -t snapshot -d 1 "$clone") || status=1
+    while IFS= read -r name; do
+      [[ ${name#*@} != "$prefix"* ]] || destroy_when_free "$name" || status=1
+    done <<< "$listed"
+    destroy_when_free "$clone" || {
+      echo "home-copy: could not destroy $clone; if it has a snapshot that no run made, destroy that snapshot, and the next run clears the clone" >&2
+      status=1
+    }
   fi
   if zfs list -H -o name -t snapshot "$frozen" > /dev/null 2>&1; then
     destroy_when_free "$frozen" || status=1
@@ -298,6 +306,12 @@ fi
 # a half-filled cluster-volumes is never sent
 wanted=()
 for name in "${datasets[@]}"; do
+  # a volume is never sent, k3s's least of all: the copies are of files
+  if [ "$(zfs get -H -o value type "$ENCRYPTION_ROOT/$name")" = volume ]; then
+    echo "home-copy: $ENCRYPTION_ROOT/$name is a volume, so it is not sent" >&2
+    failed=1
+    continue
+  fi
   if [ "$name" = "$cluster_volumes" ]; then
     filled=0
     fill_cluster_volumes || filled=1

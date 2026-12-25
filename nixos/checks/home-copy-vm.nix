@@ -298,6 +298,7 @@ pkgs.testers.runNixOSTest {
     source.succeed(f"ln {storage}/{state_volume}/state {storage}/{state_volume}/state-link")
     source.succeed(f"setfacl -m u:nobody:r {storage}/{state_volume}/state")
     source.succeed(f"setfattr -n user.note -v kept {storage}/{state_volume}/state")
+    source.succeed(f"setfattr -n security.note -v kept {storage}/{state_volume}/state")
     source.succeed("echo first-secret > /mnt/host-secrets/secret && sync")
 
 
@@ -404,11 +405,13 @@ pkgs.testers.runNixOSTest {
                 source.succeed(
                     f"set -o pipefail; {operator_ssh} root@home"
                     f" 'tar -C /mnt/restore/storage/{state_volume} --acls --xattrs --numeric-owner -cf - .'"
-                    " | tar -C /root/put-back --acls --xattrs --numeric-owner -xpf -"
+                    " | tar -C /root/put-back --acls --xattrs --xattrs-include='*' --numeric-owner -xpf -"
                 )
                 assert checksums(source, "/root/put-back") == checksums(source, f"{storage}/{state_volume}")
                 assert "user:nobody:r--" in lines(source, "getfacl -c /root/put-back/state")
                 assert source.succeed("getfattr --only-values -n user.note /root/put-back/state") == "kept"
+                # an attribute outside the user namespace, as a file capability is
+                assert source.succeed("getfattr --only-values -n security.note /root/put-back/state") == "kept"
             assert lines(home, f"zfs get -H -o value keystatus bulk/geoffcloud/{dataset}") == ["unavailable"]
             home.succeed(f"umount /mnt/restore && zfs unload-key bulk/restore/{dataset}")
         home.succeed("zfs destroy -r bulk/restore && rm /run/home-copy-restore.key")
@@ -437,6 +440,30 @@ pkgs.testers.runNixOSTest {
         written = int(home.succeed(f"zfs get -H -p -o value written bulk/geoffcloud/cluster-volumes@{newest}"))
         assert written < 4 * 1024 * 1024, written
         assert read_copy(f"sha256sum < storage/{state_volume}/big") == source.succeed(f"sha256sum < {storage}/{state_volume}/big")
+
+
+    with subtest("it keeps two files apart once one of a hard-linked pair is replaced"):
+        folder = f"{storage}/{state_volume}"
+        source.succeed(f"echo linked > {folder}/pair-a && ln {folder}/pair-a {folder}/pair-b && sync")
+        run_well()
+        source.succeed(f"rm {folder}/pair-a && echo replaced > {folder}/pair-a && sync")
+
+        run_well()
+
+        assert read_copy(f"cd storage/{state_volume} && cat pair-a pair-b && stat -c %h state") == "replaced\nlinked\n2\n"
+        source.succeed(f"rm {folder}/pair-a {folder}/pair-b")
+
+
+    with subtest("it copies a file rewritten at the same size with its old modification time"):
+        same = f"{storage}/{state_volume}/same"
+        source.succeed(f"printf old > {same} && sync")
+        run_well()
+        source.succeed(f"touch -r {same} /run/same-time && printf new > {same} && touch -r /run/same-time {same} && sync")
+
+        run_well()
+
+        assert read_copy(f"cat storage/{state_volume}/same") == "new"
+        source.succeed(f"rm {same}")
 
 
     with subtest("it takes a volume out of the copy once a pattern excludes it"):
@@ -498,6 +525,39 @@ pkgs.testers.runNixOSTest {
         source.succeed("zfs clone -o refreservation=none tank/cloud/rancher@home-copy-frozen tank/cloud/home-copy-clone")
         run_well()
         assert_nothing_left()
+
+
+    with subtest("it keeps a snapshot that no run made on the clone, and clears the clone once it is gone"):
+        manual = "tank/cloud/home-copy-clone@manual"
+        hold_the_fill()
+        source.succeed(f"zfs snapshot {manual}")
+        source.succeed("touch /run/fill-go")
+        source.wait_until_succeeds('test "$(systemctl show -p ActiveState --value home-copy-sender.service)" != activating', timeout=600)
+
+        try:
+            result = source.succeed("systemctl show -p Result --value home-copy-sender.service")
+            assert result == "exit-code\n", f"{result}{journal()}"
+            restore_unit()
+            assert "home-copy: could not destroy tank/cloud/home-copy-clone" in journal(), journal()
+            # the run's own snapshot, taken while the clone was there, is gone from it
+            assert lines(source, "zfs list -H -o name -t snapshot -d 1 tank/cloud/home-copy-clone") == [manual]
+        finally:
+            source.succeed(f"zfs destroy {manual}")
+
+        run_well()
+        assert_nothing_left()
+
+
+    with subtest("it never sends a volume, whatever the datasets name, and copies the others"):
+        before = all_copies()
+        override("DATASETS=rancher " + " ".join(datasets))
+
+        run_badly()
+
+        assert "home-copy: tank/cloud/rancher is a volume, so it is not sent\n" in journal(), journal()
+        assert bookmarks("rancher") == []
+        assert [len(copies(d)) - len(before[d]) for d in datasets] == [1, 1, 1]
+        restore_unit()
 
 
     with subtest("it gives the backup key no shell, no other dataset and no forwarded port"):

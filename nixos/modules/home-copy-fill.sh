@@ -50,8 +50,20 @@ for pattern in "${patterns[@]}"; do
   fi
 done
 
-# --delete-excluded: a volume excluded after it was copied leaves the copy too. --modify-window=-1:
-# a file rewritten in the same second at the same size still differs
+# --inplace writes through every hard link of a file, so names that the copy still holds as one file
+# and the volume no longer does are unlinked first, for rsync to make again
+linked=$(mktemp)
+(cd "$mountpoint" && find . -type f -links +1 -printf '%i\0%p\0') > "$linked"
+declare -A source_of=()
+while IFS= read -r -d '' inode && IFS= read -r -d '' path; do
+  # a name that is gone from the volume is written by nothing
+  source_inode=$(stat -c %i -- "$source_mount/k3s/$path" 2> /dev/null) || continue
+  [ "${source_of[$inode]:=$source_inode}" = "$source_inode" ] || rm -- "$mountpoint/$path"
+done < "$linked"
+rm -- "$linked"
+
+# --delete-excluded: a volume excluded after it was copied leaves the copy too. --checksum: a file
+# rewritten at the same size with its old modification time still differs
 rsync --archive --hard-links --acls --xattrs --numeric-ids --inplace --no-whole-file \
-  --delete --delete-excluded --modify-window=-1 "${excluded[@]}" \
+  --delete --delete-excluded --checksum "${excluded[@]}" \
   "$source_mount/k3s/server" "$source_mount/k3s/storage" "$mountpoint/"
