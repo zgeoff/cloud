@@ -82,7 +82,7 @@ Pulumi can't declare a token for one project. See
 A preview's imp gets only the impd secrets that its repo's entry in `stickybeak.repos` names. With
 `nixie-preview-model`, the broker adds nixie's model credential to the preview's requests to
 `api.anthropic.com`, so the preview never holds the key, but anything that runs in it can spend on
-that credential.
+that credential. [Model spend](../compute/model-spend.md) says what limits that spend.
 
 The boxxy server reaches the atc gateway as the `boxxy` service client, with a token of its own,
 `boxxy-atc-token`. The gateway gives the client the read, spawn, message and kill scopes, and the
