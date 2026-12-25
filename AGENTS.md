@@ -100,8 +100,8 @@ your agent's own install, because this repo keeps no copy of them.
 
 The `Main` run switches the host, and then the home server, when merged commits change that server's
 inputs. See [how host switches work](docs/architecture/deployment/host-switches.md). For the home
-server, follow [Run the home server](docs/runbooks/home-server.md). The rules below are
-geoffcloud's.
+server, follow [Run the home server](docs/runbooks/home-server.md). The rules below are for the
+host, geoffcloud.
 
 - Switch by hand only to clear a held switch, recover a failed one or roll the host back. Follow
   [the host switch runbook](docs/runbooks/host-switches.md), and run `bun run ops:switch-host` from

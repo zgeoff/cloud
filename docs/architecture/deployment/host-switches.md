@@ -2,12 +2,14 @@
 
 The `Main` workflow switches the NixOS host before it applies a change that touches a host input,
 and the owner switches it by hand with `bun run ops:switch-host` when the workflow's switch holds.
-The workflow then switches [the home server](#the-home-server) the same way. Both build the commit
-and activate that exact build. The host and the cluster can ship changes separately, and a switch
-doesn't compare their releases. Either one moves `deployed/host` to the commit after it verifies the
-running build and its dependencies. See [the unattended switch](#the-unattended-switch). The
-sections up to [the home server](#the-home-server) describe the switch of geoffcloud, the OVH host,
-and that section gives what differs on the other.
+The workflow and the owner's command both build the commit and activate that exact build. Either one
+moves `deployed/host` to the commit after it verifies the running build and its dependencies. The
+host and the cluster can ship changes separately, and a switch doesn't compare their releases. See
+[the unattended switch](#the-unattended-switch).
+
+After the host, the workflow switches [the home server](#the-home-server) the same way. That section
+covers what differs there, and the sections before it describe the switch of geoffcloud, the OVH
+host.
 
 ```mermaid
 flowchart LR
@@ -131,10 +133,10 @@ flowchart TD
 ```
 
 The job runs in its own GitHub environment, `host-switch`, so its OpenID Connect token has a subject
-that only the two switch jobs' tokens match. Each joins the tailnet as `tag:cloud-host-switch`, the
-only tag the tailnet policy lets SSH to the host, and only as root. The job runs only the switch,
-from the pinned Nix image and the flake lock, and no code it fetches at run time. The nixie doctor
-and every other check stay in `release`, whose runner has no SSH access.
+that only the two switch jobs' tokens match. Each job joins the tailnet as `tag:cloud-host-switch`,
+the only tag the tailnet policy lets SSH to the host, and only as root. The job runs only the
+switch, from the pinned Nix image and the flake lock, and no code it fetches at run time. The nixie
+doctor and every other check stay in `release`, whose runner has no SSH access.
 
 ### What decides a switch
 
@@ -227,4 +229,4 @@ The server differs from geoffcloud in these ways:
 
 The `release` job doesn't wait for `switch-home`, because Pulumi applies nothing to the server, so a
 fault there holds no apply. The switch doesn't wait for running agent turns either. A change that
-restarts imp-host cuts them off, and the owner accepts that. Releases don't wait for agents.
+restarts imp-host cuts them off, and the owner accepts that.

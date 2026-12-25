@@ -4,8 +4,8 @@ Update `geoffcloud-home`, the server at the owner's home, or give a machine acce
 its agent sessions. To reinstall it, follow [Reinstall the home server](./home-server-reinstall.md).
 The `Main` run switches this server when a merged commit changes one of its inputs. To switch it by
 hand, you need Docker on your machine, which runs Nix, and
-[tailnet SSH as an admin](#let-the-main-run-switch-it). The agent key at `~/.ssh/zgeoff-agent` signs
-in over the home network, which is the way in when the tailnet is down.
+[tailnet SSH as an admin](#let-the-main-run-switch-it). When the tailnet is down, sign in over the
+home network with the agent key at `~/.ssh/zgeoff-agent`.
 
 The two NVMe drives mirror each other. Each holds an EFI partition, half of `rpool` for the system
 and half of `fast` for imps. The hard drive holds `bulk` alone, with no mirror. Nothing backs this
@@ -16,23 +16,25 @@ is the one exception: its copy of a repo that is gone from GitHub may be the las
 
 Merge to `main`. When a commit after `deployed/home` changes a path in
 [`scripts/home-inputs.txt`](../../scripts/home-inputs.txt), the `switch-home` job of the `Main` run
-builds the system, activates it, checks the server and moves `deployed/home`. Expect the job's
-summary to say that nothing switched for any other commit. A switch that changes imp-host's unit
+builds the system, activates it, checks the server and moves `deployed/home`. For any other commit,
+expect the job's summary to say that nothing switched. A switch that changes imp-host's unit
 restarts it, which stops every running imp, and the job doesn't wait for agents. While the server is
 off, the job fails on each such merge. See
 [host switches](../architecture/deployment/host-switches.md).
 
 ## Read a held or failed switch
 
-1. Open the `switch-home` job of the `Main` push run, and read the log of the failed step. Discord
-   gets "The home server's switch is held for a manual switch" or "The home server's switch failed".
+1. Open the `switch-home` job of the `Main` push run, and read the log of the failed step. In
+   Discord, expect "The home server's switch is held for a manual switch" or "The home server's
+   switch failed".
 2. When the job could not SSH to the server, check that the server is on and in the tailnet. Then
    rerun the job.
-3. A held switch logs `held:` and its reason, and leaves the server on its last commit. Each later
-   push checks every commit since `deployed/home` again, so a change to the boot, access or disk
-   layout holds every push until you [switch by hand](#switch-by-hand). A change to the disk layout
-   needs the owner's approval first, and a switch doesn't apply it to the drives.
-4. A failed switch ends with its reason, then what the rollback did. After
+3. When the log shows `held:` and a reason, the server still runs its last commit. When the reason
+   is a change to the boot, access or disk layout, [switch by hand](#switch-by-hand), because each
+   later push checks every commit since `deployed/home` again and holds until you do. Get the
+   owner's approval before you switch a change to the disk layout. The switch doesn't apply it to
+   the drives.
+4. At the end of a failed switch's log, read the reason, then what the rollback did. After
    `rolled back to <commit>, which passes the checks`, fix the change in a new pull request. After
    any other outcome, check the server:
 
@@ -58,8 +60,8 @@ bun run ops:switch-home
 
 The command builds `main`, copies the system, activates it over Tailscale SSH, checks the server and
 moves `deployed/home`. It rolls a failed switch back when the checks passed before it. Pass
-`-- --build-only` to build without reaching the server. Set `GEOFFCLOUD_HOME_HOST` to reach the
-server under another destination than its tailnet address. See
+`-- --build-only` to build without reaching the server. To reach the server at a destination other
+than its tailnet address, set `GEOFFCLOUD_HOME_HOST`. See
 [host switches](../architecture/deployment/host-switches.md#the-checks-and-the-rollback) for the
 checks.
 
@@ -68,9 +70,9 @@ checks.
 Do this once, in this order. Any other order can lock you out of SSH on the tailnet. The job
 switches nothing until step 5 makes the `deployed/home` tag.
 
-1. Apply the tailnet policy that names `tag:cloud-home`. The `release` job
-   [holds a change to the policy](./prod-apply.md#answer-a-held-run) for the owner, who reviews it
-   and [applies it by hand](./prod-apply.md#apply-by-hand).
+1. Get the owner's review of the tailnet policy change that names `tag:cloud-home`, and
+   [apply it by hand](./prod-apply.md#apply-by-hand), because the `release` job
+   [holds a change to the policy](./prod-apply.md#answer-a-held-run).
 2. In the Tailscale admin console, give the `geoffcloud-home` device `tag:cloud-home` in place of
    `tag:imp`. Leave `imp-geoffcloud-home` on `tag:imp`.
 3. Switch by hand from `main` over the home network, which turns Tailscale SSH on. Keep a second SSH
@@ -104,8 +106,8 @@ switches nothing until step 5 makes the `deployed/home` tag.
    ```
 
    Copy impd's database with the new system's tool, because the switch can start a newer impd that
-   migrates it, and the older impd then refuses it. **Stop if the copy fails.** Keep the folder that
-   its last line names, and what `readlink` and `date` print.
+   migrates it, and the older impd then refuses it. **Stop if the copy fails.** Keep the folder in
+   the last line of the copy's output, and the output of `readlink` and `date`.
 
    ```bash
    readlink -f /run/current-system

@@ -1,8 +1,8 @@
 # Reinstall the home server
 
-Reinstall the system of `geoffcloud-home`, the server at the owner's home, which
-[Run the home server](./home-server.md) describes. A reinstall formats `rpool` and keeps `fast` and
-`bulk`.
+Reinstall the system of `geoffcloud-home`, the server at the owner's home. A reinstall formats
+`rpool` and keeps `fast` and `bulk`. To update the server instead, follow
+[Run the home server](./home-server.md).
 
 1. Start the server from a NixOS installer that has ZFS and your SSH key. Check the drives' serial
    numbers against [the disk layout](../../nixos/hosts/geoffcloud-home/disko.nix).
@@ -76,7 +76,8 @@ Reinstall the system of `geoffcloud-home`, the server at the owner's home, which
     token to each machine that uses it.
 12. [Hand the mirrors on `bulk` to the GitHub mirror's user and stage its key](./github-mirror.md#stage-the-apps-key).
 13. Record the commit you installed, because the reinstall lost the record, and every switch refuses
-    a server that records none. From your machine, put the commit in both places.
+    a server that records none. From your machine, put the commit in the `deployed/home` tag and in
+    the server's own record.
 
     ```bash
     git push --force origin <commit>:refs/tags/deployed/home
