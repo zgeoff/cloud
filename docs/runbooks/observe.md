@@ -2,7 +2,7 @@
 
 Start with when the alert fired and the path the check tested. Confirm the failure from another
 location before restarting a service. Get the owner's approval before changing Discord delivery,
-posting a test alert, or revoking the Grafana MCP token. See
+posting a test alert, or revoking a Grafana service account token. See
 [Health and alerts](../architecture/operations/health-and-alerts.md).
 
 ## Check alerts, metrics and logs in Grafana
@@ -112,3 +112,36 @@ posting a test alert, or revoking the Grafana MCP token. See
    the item's other fields. Pipe the key on standard input so it never reaches a command line.
 4. Reconnect the Grafana MCP client using the `grafana-mcp` item in `agents`. Expect a Grafana query
    to succeed with that credential. Delete the old token from the service account afterward.
+
+## Mint, rotate or recover the stu watcher's Grafana token
+
+The stu watcher's `alerts-grafana` checks read Grafana with the token in
+`op://agents/grafana-stu-watch/credential`. Pulumi keeps the `stu-watch` service account, with the
+Viewer role, and you mint its token by hand. Mint a token after the first apply that creates the
+account, to rotate the token, and when the item or the token is lost.
+
+1. Sign in to Grafana over the tailnet as an admin. Expect the `stu-watch` service account in the
+   service accounts list.
+2. Add a token to the `stu-watch` service account, with no expiry or the expiry the owner approves.
+   Copy the key when Grafana shows it, because Grafana shows it once.
+3. If the `grafana-stu-watch` item is in the `agents` vault, delete it with
+   `op item delete grafana-stu-watch --vault agents`. Two items with one title make the `op://`
+   reference ambiguous.
+4. Pipe the key from your clipboard into a new item, so the key never reaches a command line.
+   Replace `pbpaste` with your clipboard tool, such as `wl-paste`:
+
+   ```bash
+   item() { jq -Rs --arg title "$1" '{title: $title, category: "API_CREDENTIAL", fields: [{id: "credential", label: "credential", type: "CONCEALED", value: rtrimstr("\n")}]}'; }
+   pbpaste | item grafana-stu-watch | op item create --vault agents -
+   ```
+
+5. From the PC, read the alert list with the token. The header goes to curl on stdin:
+
+   ```bash
+   op read --no-newline op://agents/grafana-stu-watch/credential |
+     sed 's/^/Authorization: Bearer /' |
+     curl -fsS -H @- http://geoffcloud:30300/api/alertmanager/grafana/api/v2/alerts | jq length
+   ```
+
+   Expect a number, with no HTTP error. Check that the stu watcher's next pass reads Grafana. Then
+   delete the old token from the service account.
