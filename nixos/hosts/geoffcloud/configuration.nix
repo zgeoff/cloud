@@ -630,8 +630,7 @@ in
         boxxy-build = {
           kind = "claude";
           auth = claudeAuth // {
-            profiles =
-              map (profile: if profile == "github" then "github-build" else profile) claudeProfiles;
+            profiles = map (profile: if profile == "github" then "github-build" else profile) claudeProfiles;
           };
           settings = claudeSettings;
           env = claudeEnv // {
