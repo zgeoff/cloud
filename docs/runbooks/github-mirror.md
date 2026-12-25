@@ -8,8 +8,8 @@ the agent key at `~/.ssh/zgeoff-agent`, loaded in your SSH agent.
 The mirror never deletes a repo. A repo that you archive, rename or delete on GitHub keeps its last
 copy, which may then be the only one. When a new repo takes the name of a mirrored one, the earlier
 copy moves to `/var/lib/github-mirror/.replaced` on the server. The server also takes a snapshot of
-the mirrors each day and keeps 30, so you can get back what a force-push or a deleted branch
-removed.
+the mirrors each day and keeps 30, so for 29 days or more you can get back what a force-push or a
+deleted branch removed. A commit that came and went between two snapshots is in neither.
 
 The mirrors sit on `bulk`, one hard drive with no mirror and no encryption. Whoever takes the drive
 can read the private repos.
@@ -79,11 +79,11 @@ is gone from GitHub, get the mirror back [from a snapshot](#undo-a-force-push-or
    git clone --mirror root@geoffcloud-home:/var/lib/github-mirror/zgeoff/<repo>.git
    ```
 
-2. Push its branches and tags to a new, empty remote. `git push --mirror` fails on GitHub, which
-   refuses the pull request refs that the mirror holds.
+2. Push every ref but the pull request ones to a new, empty remote. GitHub refuses a push of pull
+   request refs, so `git push --mirror` fails there.
 
    ```bash
-   git -C <repo>.git push <new_remote_url> 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
+   git -C <repo>.git push <new_remote_url> 'refs/*:refs/*' '^refs/pull/*'
    ```
 
 ## Undo a force-push or a deleted branch
