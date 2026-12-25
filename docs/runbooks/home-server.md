@@ -65,8 +65,8 @@ Do this once, in this order. Any other order can lock you out of SSH on the tail
 switches nothing until step 5 makes the `deployed/home` tag.
 
 1. Apply the tailnet policy that names `tag:cloud-home`. The `release` job
-   [holds a change to the policy](./prod-apply.md#read-a-held-failed-or-skipped-switch) for the
-   owner, who reviews it and [applies it by hand](./prod-apply.md#apply-by-hand).
+   [holds a change to the policy](./prod-apply.md#answer-a-held-run) for the owner, who reviews it
+   and [applies it by hand](./prod-apply.md#apply-by-hand).
 2. In the Tailscale admin console, give the `geoffcloud-home` device `tag:cloud-home` in place of
    `tag:imp`. Leave `imp-geoffcloud-home` on `tag:imp`.
 3. Switch by hand from `main` over the home network, which turns Tailscale SSH on. Keep a second SSH
@@ -256,8 +256,9 @@ A reinstall formats `rpool` and keeps `fast` and `bulk`.
 
 1. Start the server from a NixOS installer that has ZFS and your SSH key. Check the drives' serial
    numbers against [the disk layout](../../nixos/hosts/geoffcloud-home/disko.nix).
-2. In the shell of [Update the server](#update-the-server), build the `toplevel`, `formatScript` and
-   `mountScript` attributes of `config.system.build`, and copy all three to the installer.
+2. In the shell of step 3 of [Let the Main run switch it](#let-the-main-run-switch-it), build the
+   `toplevel`, `formatScript` and `mountScript` attributes of `config.system.build`, and copy all
+   three to the installer.
 3. Check that both NVMe drives still show a partition table, with partition 3 on each. **Stop if
    either shows none**: the format script then treats that drive as empty and wipes the table, with
    `fast` on it. Skip this step on new drives.
@@ -295,7 +296,7 @@ A reinstall formats `rpool` and keeps `fast` and `bulk`.
    page, set the `geoffcloud-home` device's IPv4 address to the one in
    `packages/topology/constants.json`, because the atc daemon binds to it. On each machine that
    saved the old SSH host key, check the new key's fingerprint against the server's own, then run
-   `ssh-keygen -R geoffcloud-home`.
+   `ssh-keygen -R geoffcloud-home`, and the same for its tailnet address.
 9. When the drives hold no `fast` and no `bulk`, make both, then start imp-host, which can't start
    without `fast`. Check first that the hard drive is the one you mean, because `create-pools`
    erases it. The command refuses a drive with a partition table, a filesystem or data in its first
@@ -323,3 +324,11 @@ A reinstall formats `rpool` and keeps `fast` and `bulk`.
 11. [Set up its atc daemon](#set-up-its-atc-daemon) again, and copy the new bearer token to each
     machine that uses it.
 12. [Hand the mirrors on `bulk` to the GitHub mirror's user and stage its key](./github-mirror.md#stage-the-apps-key).
+13. Record the commit you installed, because the reinstall lost the record, and every switch refuses
+    a server that records none. From your machine, put the commit in both places.
+
+    ```bash
+    git push --force origin <commit>:refs/tags/deployed/home
+    ssh root@geoffcloud-home 'mkdir -p /var/lib/host-build-lag &&
+      echo "<commit> $(readlink -f /run/current-system)" >> /var/lib/host-build-lag/switches'
+    ```
