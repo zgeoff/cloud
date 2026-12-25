@@ -30,6 +30,9 @@ interface TunnelRoutesInputs {
 
   // set only while the boxxy server's public door serves /mcp on its public hostname
   readonly boxxyDoor?: SignInIngress | undefined;
+
+  // set only with stickybeak: the in-cluster URL of its webhook listener
+  readonly stickybeakWebhookServiceURL?: Output<string> | undefined;
 }
 
 interface TunnelRoutesOutputs {
@@ -42,6 +45,9 @@ interface TunnelRoutesOutputs {
   readonly pepysURL?: Output<string>;
   readonly pepysAPIURL?: Output<string>;
   readonly boxxyDoorURL?: Output<string>;
+
+  // the payload URL that stickybeak's GitHub App posts to
+  readonly stickybeakWebhookURL?: Output<string>;
 
   // the payload URL each opted-in repository's webhook posts to
   readonly previewWebhookURL: Output<string>;
@@ -108,6 +114,11 @@ export function createTunnelRoutes(inputs: TunnelRoutesInputs): TunnelRoutesOutp
       ? undefined
       : createRecord('boxxy-door', inputs.zoneID, specs.boxxyDoorRecord);
 
+  const stickybeakWebhook =
+    specs.stickybeakWebhookRecord === undefined
+      ? undefined
+      : createRecord('stickybeak-webhook', inputs.zoneID, specs.stickybeakWebhookRecord);
+
   return {
     configVersion: config.version,
     ...(atc === undefined
@@ -120,6 +131,9 @@ export function createTunnelRoutes(inputs: TunnelRoutesInputs): TunnelRoutesOutp
     ...(pepys === undefined ? {} : { pepysURL: toURL(pepys) }),
     ...(pepysAPI === undefined ? {} : { pepysAPIURL: toURL(pepysAPI) }),
     ...(boxxyDoor === undefined ? {} : { boxxyDoorURL: toURL(boxxyDoor) }),
+    ...(stickybeakWebhook === undefined
+      ? {}
+      : { stickybeakWebhookURL: toURL(stickybeakWebhook).apply((url) => `${url}/webhook`) }),
     previewWebhookURL: toURL(previewWebhook).apply((url) => `${url}/webhook`),
   };
 }

@@ -1,7 +1,8 @@
-import { Provider, Secret, Token, getIdentityJwksOutput } from '@impz/pulumi';
+import { Image, Provider, Secret, Token, getIdentityJwksOutput } from '@impz/pulumi';
 import type { Output } from '@pulumi/pulumi';
 import { exposure, topology } from '@zgeoff/cloud-topology';
 import type { ImpdInputs, ImpdSecretName } from '../inputs/index.ts';
+import { stickybeakNames } from '../shared/stickybeak-names.ts';
 import { buildImpdResourceOptions } from './build-impd-resource-options.ts';
 import { buildImpdSecretSpecs } from './build-impd-secret-specs.ts';
 import { buildImpdTokenSpecs } from './build-impd-token-specs.ts';
@@ -10,13 +11,19 @@ interface ImpdResources {
   readonly secrets: readonly Secret[];
   readonly tokens: readonly Token[];
 
+  // the image that stickybeak's previews boot from, set while stickybeak deploys
+  readonly stickybeakMachineImage?: Image;
+
   // impd's identity trust document as `impz identity jwks` prints it, read through impd's API: the
   // workloads that verify the tokens of impd's imps trust these keys
   readonly identityTrustDocument: Output<string>;
 }
 
-// impd's secrets and tokens that the program owns, and its identity trust document
-export function createImpd(inputs: ImpdInputs): ImpdResources {
+// impd's secrets, tokens and images that the program owns, and its identity trust document
+export function createImpd(
+  inputs: ImpdInputs,
+  stickybeakMachineImageRef: string | undefined,
+): ImpdResources {
   const provider = new Provider('impd', {
     url: `https://${topology.imp.apiHost}`,
     token: inputs.token,
@@ -43,6 +50,20 @@ export function createImpd(inputs: ImpdInputs): ImpdResources {
     (spec) => new Token(spec.name, spec, buildImpdResourceOptions(provider, spec.name, 'adopted')),
   );
 
+  // pinned, so impd never evicts it while no preview uses it; a new ref moves the name in place
+  const stickybeakMachineImage =
+    stickybeakMachineImageRef === undefined
+      ? undefined
+      : new Image(
+          stickybeakNames.machineImage,
+          {
+            name: stickybeakNames.machineImage,
+            pinned: true,
+            source: { ref: stickybeakMachineImageRef },
+          },
+          buildImpdResourceOptions(provider, stickybeakNames.machineImage, 'created'),
+        );
+
   const identityTrustDocument = getIdentityJwksOutput({ provider }).apply((result) =>
     JSON.stringify({
       issuer: result.document.issuer,
@@ -59,5 +80,10 @@ export function createImpd(inputs: ImpdInputs): ImpdResources {
     }),
   );
 
-  return { secrets: [...secrets.values()], tokens, identityTrustDocument };
+  return {
+    secrets: [...secrets.values()],
+    tokens,
+    ...(stickybeakMachineImage === undefined ? {} : { stickybeakMachineImage }),
+    identityTrustDocument,
+  };
 }

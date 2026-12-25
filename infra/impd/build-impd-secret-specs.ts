@@ -13,6 +13,7 @@ interface ImpdSecretSpec {
 // the secrets the program created in impd; it adopted every other one from impd
 const createdSecrets: ReadonlySet<ImpdSecretName> = new Set([
   'boxxy-imp-door',
+  'stickybeak',
   'gh-read',
   'gh-build',
 ]);
@@ -37,6 +38,14 @@ export function buildImpdSecretSpecs(
       buildBearerBinding(topology.boxxy.brokerHost, {
         upstream: relayURL('boxxy-imp-relay'),
         identity: true,
+      }),
+    ],
+
+    // the agents' API token, which the server checks against its hash, so an imp never holds it
+    [
+      'stickybeak',
+      buildBearerBinding(topology.stickybeak.brokerHost, {
+        upstream: relayURL('stickybeak-relay'),
       }),
     ],
     [

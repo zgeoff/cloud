@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { output, runtime } from '@pulumi/pulumi';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildMockGithubAppKey } from '../src/test-utils/build-mock-github-app-key.ts';
 import { resolveOutput } from '../src/test-utils/resolve-output.ts';
@@ -64,23 +65,27 @@ async function setupTest() {
   return { registrations, inputs, createImpd, identityDocument };
 }
 
-test('it adopts each secret and token by its name in impd, and creates the imp door secret and both GitHub App role secrets, through the impd provider', async () => {
+test('it adopts each secret and token by its name in impd, and creates the imp door, stickybeak and both GitHub App role secrets, through the impd provider', async () => {
   const ctx = await setupTest();
 
-  const impd = ctx.createImpd({
-    token: output('imp_apply-token-for-tests'),
-    secretValues: {
-      'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
-      'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
-      'op-connect': output('connect-token-for-tests'),
-      'preview-model-counted': output('sk-ant-model-credential-for-tests'),
-      'github-imp-agents': output('ghp_agents0token0for0tests'),
-      'linear-imp-agents': output('lin_api_agents_token_for_tests'),
-      'gh-read': output(buildMockGithubAppKey()),
-      'gh-build': output(buildMockGithubAppKey()),
+  const impd = ctx.createImpd(
+    {
+      token: output('imp_apply-token-for-tests'),
+      secretValues: {
+        'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
+        stickybeak: output('stickybeak-agent-token-for-tests'),
+        'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
+        'op-connect': output('connect-token-for-tests'),
+        'preview-model-counted': output('sk-ant-model-credential-for-tests'),
+        'github-imp-agents': output('ghp_agents0token0for0tests'),
+        'linear-imp-agents': output('lin_api_agents_token_for_tests'),
+        'gh-read': output(buildMockGithubAppKey()),
+        'gh-build': output(buildMockGithubAppKey()),
+      },
+      githubApp: { clientID: 'Iv23liOrchardApp' },
     },
-    githubApp: { clientID: 'Iv23liOrchardApp' },
-  });
+    undefined,
+  );
 
   await Promise.all(impd.tokens.map((token) => resolveOutput(token.id)));
 
@@ -92,6 +97,7 @@ test('it adopts each secret and token by its name in impd, and creates the imp d
   expect(Object.fromEntries(ctx.registrations)).toStrictEqual({
     impd: { type: 'pulumi:providers:impz', id: '', provider: '' },
     'boxxy-imp-door': { type: 'impz:index:Secret', id: '', provider },
+    stickybeak: { type: 'impz:index:Secret', id: '', provider },
     'pepys-telemetry': { type: 'impz:index:Secret', id: 'pepys-telemetry', provider },
     'op-connect': { type: 'impz:index:Secret', id: 'op-connect', provider },
     'preview-model-counted': { type: 'impz:index:Secret', id: 'preview-model-counted', provider },
@@ -109,20 +115,24 @@ test('it adopts each secret and token by its name in impd, and creates the imp d
 test("it points each token's grantable entry at the ref of the secret it names", async () => {
   const ctx = await setupTest();
 
-  const impd = ctx.createImpd({
-    token: output('imp_apply-token-for-tests'),
-    secretValues: {
-      'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
-      'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
-      'op-connect': output('connect-token-for-tests'),
-      'preview-model-counted': output('sk-ant-model-credential-for-tests'),
-      'github-imp-agents': output('ghp_agents0token0for0tests'),
-      'linear-imp-agents': output('lin_api_agents_token_for_tests'),
-      'gh-read': output(buildMockGithubAppKey()),
-      'gh-build': output(buildMockGithubAppKey()),
+  const impd = ctx.createImpd(
+    {
+      token: output('imp_apply-token-for-tests'),
+      secretValues: {
+        'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
+        stickybeak: output('stickybeak-agent-token-for-tests'),
+        'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
+        'op-connect': output('connect-token-for-tests'),
+        'preview-model-counted': output('sk-ant-model-credential-for-tests'),
+        'github-imp-agents': output('ghp_agents0token0for0tests'),
+        'linear-imp-agents': output('lin_api_agents_token_for_tests'),
+        'gh-read': output(buildMockGithubAppKey()),
+        'gh-build': output(buildMockGithubAppKey()),
+      },
+      githubApp: { clientID: 'Iv23liOrchardApp' },
     },
-    githubApp: { clientID: 'Iv23liOrchardApp' },
-  });
+    undefined,
+  );
 
   await Promise.all(impd.tokens.map((token) => resolveOutput(token.id)));
 
@@ -141,6 +151,7 @@ test("it points each token's grantable entry at the ref of the secret it names",
       { name: 'gh-build', generation: 'generation-of-gh-build' },
       'codex-chatgpt',
       'files-upload',
+      { name: 'stickybeak', generation: 'generation-of-stickybeak' },
     ],
   });
 
@@ -158,22 +169,69 @@ test("it points each token's grantable entry at the ref of the secret it names",
 test("it returns impd's trust document as JSON in the shape that impz identity jwks prints", async () => {
   const ctx = await setupTest();
 
-  const impd = ctx.createImpd({
-    token: output('imp_apply-token-for-tests'),
-    secretValues: {
-      'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
-      'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
-      'op-connect': output('connect-token-for-tests'),
-      'preview-model-counted': output('sk-ant-model-credential-for-tests'),
-      'github-imp-agents': output('ghp_agents0token0for0tests'),
-      'linear-imp-agents': output('lin_api_agents_token_for_tests'),
-      'gh-read': output(buildMockGithubAppKey()),
-      'gh-build': output(buildMockGithubAppKey()),
+  const impd = ctx.createImpd(
+    {
+      token: output('imp_apply-token-for-tests'),
+      secretValues: {
+        'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
+        stickybeak: output('stickybeak-agent-token-for-tests'),
+        'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
+        'op-connect': output('connect-token-for-tests'),
+        'preview-model-counted': output('sk-ant-model-credential-for-tests'),
+        'github-imp-agents': output('ghp_agents0token0for0tests'),
+        'linear-imp-agents': output('lin_api_agents_token_for_tests'),
+        'gh-read': output(buildMockGithubAppKey()),
+        'gh-build': output(buildMockGithubAppKey()),
+      },
+      githubApp: { clientID: 'Iv23liOrchardApp' },
     },
-    githubApp: { clientID: 'Iv23liOrchardApp' },
-  });
+    undefined,
+  );
 
   const text = await resolveOutput(impd.identityTrustDocument);
 
   expect(JSON.parse(text)).toStrictEqual(ctx.identityDocument);
+});
+
+test("it imports stickybeak's machine image into impd by its ref, pinned, and returns it", async () => {
+  const ctx = await setupTest();
+
+  const ref =
+    'ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:5555555555555555555555555555555555555555555555555555555555555555';
+
+  const impd = ctx.createImpd(
+    {
+      token: output('imp_apply-token-for-tests'),
+      secretValues: {
+        'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
+        stickybeak: output('stickybeak-agent-token-for-tests'),
+        'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
+        'op-connect': output('connect-token-for-tests'),
+        'preview-model-counted': output('sk-ant-model-credential-for-tests'),
+        'github-imp-agents': output('ghp_agents0token0for0tests'),
+        'linear-imp-agents': output('lin_api_agents_token_for_tests'),
+        'gh-read': output(buildMockGithubAppKey()),
+        'gh-build': output(buildMockGithubAppKey()),
+      },
+      githubApp: { clientID: 'Iv23liOrchardApp' },
+    },
+    ref,
+  );
+
+  invariant(impd.stickybeakMachineImage);
+
+  // the mocks give a resource the program creates no ID, so the test waits on the URN
+  await resolveOutput(impd.stickybeakMachineImage.urn);
+
+  expect({
+    registration: ctx.registrations.get('stickybeak-machine'),
+    inputs: ctx.inputs.get('stickybeak-machine'),
+  }).toStrictEqual({
+    registration: {
+      type: 'impz:index:Image',
+      id: '',
+      provider: expect.toStartWith('urn:pulumi:test::geoff-cloud::pulumi:providers:impz::impd::'),
+    },
+    inputs: { name: 'stickybeak-machine', pinned: true, source: { ref } },
+  });
 });

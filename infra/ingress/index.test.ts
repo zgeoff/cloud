@@ -525,3 +525,74 @@ test("it refuses the pepys API's route without an owner address for its Access p
     "the pepys API's route has no owner address for its Access policy; it takes the atc gateway's",
   );
 });
+
+test("it puts stickybeak's webhook path on the shared tunnel, points a proxied CNAME at it, and returns the payload URL", async () => {
+  const stub = buildStubResourceMocks();
+
+  await runtime.setMocks(stub.mocks, 'geoff-cloud', 'test');
+
+  onTestFinished(() => {
+    stub.release();
+    runtime.resetOptions('', '', -1, '', '', false, '');
+  });
+
+  const ingress = createIngress({
+    accountID: 'account',
+    zoneID: output('zone'),
+    cluster: undefined,
+    atcRoute: undefined,
+    ownerEmail: undefined,
+    pepysAPIRoute: undefined,
+    atcTunnel: undefined,
+    filesRoute: undefined,
+    pepysRoute: undefined,
+    stickybeakWebhookServiceURL: output(
+      'http://stickybeak-webhook.stickybeak.svc.cluster.local:8418',
+    ),
+  });
+
+  if (ingress.stickybeakWebhookURL === undefined) {
+    throw new Error('the ingress returned no stickybeak webhook URL');
+  }
+
+  const webhookURL = await resolveOutput(ingress.stickybeakWebhookURL);
+
+  await resolveOutput(ingress.tunnelConfigVersion);
+
+  expect({
+    config: stub.inputs.get(
+      'cloudflare:index/zeroTrustTunnelCloudflaredConfig:ZeroTrustTunnelCloudflaredConfig::edge',
+    ),
+    record: stub.inputs.get('cloudflare:index/dnsRecord:DnsRecord::stickybeak-webhook'),
+    webhookURL,
+  }).toStrictEqual({
+    config: {
+      accountId: 'account',
+      tunnelId: 'edge-id',
+      config: {
+        ingresses: [
+          {
+            hostname: 'preview-webhook.geoff.cloud',
+            path: '^/webhook$',
+            service: 'http://100.69.47.33:8418',
+          },
+          {
+            hostname: 'stickybeak-webhook.geoff.cloud',
+            path: '^/webhook$',
+            service: 'http://stickybeak-webhook.stickybeak.svc.cluster.local:8418',
+          },
+          { service: 'http_status:404' },
+        ],
+      },
+    },
+    record: {
+      zoneId: 'zone',
+      name: 'stickybeak-webhook.geoff.cloud',
+      type: 'CNAME',
+      content: 'edge-id.cfargotunnel.com',
+      proxied: true,
+      ttl: 1,
+    },
+    webhookURL: 'https://stickybeak-webhook.geoff.cloud/webhook',
+  });
+});

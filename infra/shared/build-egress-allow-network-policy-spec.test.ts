@@ -58,6 +58,16 @@ test("it lets the nixie sandbox image Job's pod reach impd's tailnet address on 
   });
 });
 
+test("it lets stickybeak's pod reach impd's tailnet address on 443 only", () => {
+  expect(buildEgressAllowNetworkPolicySpec(egressAllows.stickybeak)).toStrictEqual({
+    podSelector: { matchLabels: { app: 'stickybeak' } },
+    policyTypes: ['Egress'],
+    egress: [
+      { to: [{ ipBlock: { cidr: '100.75.9.119/32' } }], ports: [{ protocol: 'TCP', port: 443 }] },
+    ],
+  });
+});
+
 test("it lets cloudflared's pod reach the preview webhook on the host's tailnet address only", () => {
   expect(buildEgressAllowNetworkPolicySpec(egressAllows.cloudflared)).toStrictEqual({
     podSelector: { matchLabels: { app: 'cloudflared' } },
