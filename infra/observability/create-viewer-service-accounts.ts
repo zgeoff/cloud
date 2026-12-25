@@ -12,10 +12,8 @@ interface ViewerServiceAccountInputs {
 
 // each account's token is minted by hand in Grafana and kept in 1Password, so no token reaches the
 // Pulumi state, as docs/runbooks/observe.md says
-export function createViewerServiceAccounts(
-  inputs: ViewerServiceAccountInputs,
-): oss.ServiceAccount[] {
-  return buildViewerAccountsArgs().map(
+export function createViewerServiceAccounts(inputs: ViewerServiceAccountInputs): void {
+  buildViewerAccountsArgs().forEach(
     (args) =>
       new oss.ServiceAccount(args.name, args, {
         provider: inputs.provider,
