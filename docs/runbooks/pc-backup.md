@@ -9,12 +9,14 @@ is in 1Password, in the item `pc-backup-restic` of the `cloud` vault.
 The PC's key can add snapshots and read them, but can't remove one. Someone who steals the key can
 also add snapshots that look new, and the older ones stay. The repository sits on `bulk`, one hard
 drive with no mirror, so a lost drive loses the history, and the PC still has its files. The server
-raises no alert when the backups stop.
+raises no alert when the backups stop. See
+[the PC's backups](../architecture/data/backup-and-recovery.md#the-pcs-backups) for how the PC
+reaches the repository.
 
 ## Connect to the repository
 
-On the PC, set `restic` to reach the repository with the backup key. The commands below that start
-with `restic` need these two variables. restic asks for the password.
+On the PC, set `restic` to reach the repository with the backup key. Every command below that uses
+`$restic_ssh` needs both variables. restic asks for the password.
 
 ```bash
 export RESTIC_REPOSITORY=rclone:repo
