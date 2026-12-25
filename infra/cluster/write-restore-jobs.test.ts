@@ -62,7 +62,7 @@ test("it writes the gateway's restore Job from its backup pod and the stack's ba
       #
       # One-off restore of the atc gateway's state. Stop the gateway first
       # (docs/runbooks/atc-gateway.md), then:
-      #   ssh root@geoffcloud k3s kubectl create -f - < images/atc-gateway/restore-job.yaml
+      #   ssh root@geoffcloud-ovh k3s kubectl create -f - < images/atc-gateway/restore-job.yaml
       # To list the snapshots instead, set args to ['ls']; to restore another snapshot, set SNAPSHOT.
       apiVersion: batch/v1
       kind: Job
@@ -276,7 +276,7 @@ test("it writes the files service's restore Job from its backup pod and the stac
     #
     # One-off restore of the files service's volume, from the files-backup CronJob's repository. Stop
     # the service first (docs/runbooks/files.md), then:
-    #   ssh root@geoffcloud k3s kubectl create -f - < deploy/files/restore-job.yaml
+    #   ssh root@geoffcloud-ovh k3s kubectl create -f - < deploy/files/restore-job.yaml
     # To list the snapshots instead, set args to ['ls']; to restore another snapshot, set SNAPSHOT. The
     # claim is data-files-0, the service's own. The script and the Secret come from the CronJob's
     # fixed-name ConfigMap and Secret.

@@ -64,12 +64,12 @@ passkey middleware, which names a passkey sign-in `owner`, then the door's middl
 install's owner token can run `boxxy auth`, which manages the door's passkeys and clients: the
 server refuses a token the door issued, with `door_token_refused`.
 
-An agent in an imp on geoffcloud calls the server at `boxxy.imp.internal` with no token of its own.
-impd's broker adds the imp's identity token, and hq's imp door names the caller that stack config
-`boxxy.impCallers` gives the imp, by its issuer and id. The door checks the token against impd's
-trust document, which the apply reads from impd and pins in the pod. It passes an unlisted imp on
-unnamed, and the server refuses that call. The apply and the server both refuse an imp mapped to
-`owner`, which only the owner token and a passkey sign-in act as. See
+An agent in an imp on geoffcloud-ovh calls the server at `boxxy.imp.internal` with no token of its
+own. impd's broker adds the imp's identity token, and hq's imp door names the caller that stack
+config `boxxy.impCallers` gives the imp, by its issuer and id. The door checks the token against
+impd's trust document, which the apply reads from impd and pins in the pod. It passes an unlisted
+imp on unnamed, and the server refuses that call. The apply and the server both refuse an imp mapped
+to `owner`, which only the owner token and a passkey sign-in act as. See
 [Map an imp to a boxxy caller](../../runbooks/boxxy-imp-door.md) to add one.
 
 The boxxy server reaches the atc gateway as the `boxxy` service client, with a token of its own,
@@ -118,10 +118,10 @@ the requested grants. atc, Nixie and the preview service can grant access within
 guests. For each restricted launcher, impd enforces its management scope, imp name patterns and list
 of permitted secrets.
 
-geoffcloud's atc daemon resolves a private workspace's branch on the host, and clones it there when
-the imp's own clone fails. It does both with a read-only token of the `zgeoff-agents` GitHub App,
-which the guest never sees. A timer on the host mints the token from the App key, which the host
-keeps in a file only root reads. Only the daemon's git hands the token on, and only to
+geoffcloud-ovh's atc daemon resolves a private workspace's branch on the host, and clones it there
+when the imp's own clone fails. It does both with a read-only token of the `zgeoff-agents` GitHub
+App, which the guest never sees. A timer on the host mints the token from the App key, which the
+host keeps in a file only root reads. Only the daemon's git hands the token on, and only to
 `https://github.com`. The key can mint a token with every permission the App's installation holds,
 write included, so root on the host can reach GitHub write access. The owner accepts this. See
 [Check the daemon's GitHub token](../../runbooks/atc-gateway.md#check-the-daemons-github-token).
@@ -156,11 +156,11 @@ A guest with `gh-build` can push a workflow to a branch, and it runs there befor
 with the repository's own secrets. Keep each deploy and release secret in an environment that only
 `main` can use.
 
-On geoffcloud's atc daemon, the `boxxy-read` agent selects the `github-read` profile, which grants
-`gh-read` on every repository of the session repo's owner that the App's installation covers. The
-`boxxy-build` agent selects the `github-build` profile, which grants `gh-build` on the session's own
-repository alone. Keep both secrets on the grantable list of the daemon's impd token, `atc-cloud`,
-so that atc's check before a session passes.
+On geoffcloud-ovh's atc daemon, the `boxxy-read` agent selects the `github-read` profile, which
+grants `gh-read` on every repository of the session repo's owner that the App's installation covers.
+The `boxxy-build` agent selects the `github-build` profile, which grants `gh-build` on the session's
+own repository alone. Keep both secrets on the grantable list of the daemon's impd token,
+`atc-cloud`, so that atc's check before a session passes.
 [`scripts/atc-cloud-grantable.ts`](../../../scripts/atc-cloud-grantable.ts) holds the list.
 
 Changing a role's permissions rebinds the role's secret, which revokes the secret from every imp.

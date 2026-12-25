@@ -72,7 +72,7 @@ The host keeps 7 daily and 4 weekly snapshots.
 
 A restore drops what the service wrote after the snapshot, so get the owner's approval first. For
 `pepys-auth`, get approval for step 6 too, because it takes the shared tunnel's public routes down.
-Run these commands in a root shell on the host, from `ssh root@geoffcloud`.
+Run these commands in a root shell on the host, from `ssh root@geoffcloud-ovh`.
 
 Merge nothing until the restore is done, and wait for any `Main` run to finish, because a deploy can
 start a service that you stopped.

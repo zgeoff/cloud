@@ -14,8 +14,8 @@ backup and restore design.
    `host_imp tokens list < /dev/null` to list the broker tokens.
 
    ```bash
-   nixie_kube() { ssh root@geoffcloud k3s kubectl -n nixie "$@"; }
-   host_imp() { ssh root@geoffcloud podman exec -i imp-host impz "$@"; }
+   nixie_kube() { ssh root@geoffcloud-ovh k3s kubectl -n nixie "$@"; }
+   host_imp() { ssh root@geoffcloud-ovh podman exec -i imp-host impz "$@"; }
    ```
 
 ## Add nixie's model secrets to impd

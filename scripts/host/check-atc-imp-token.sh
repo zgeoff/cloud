@@ -3,7 +3,7 @@
 # with the argv that runs imp's CLI in imp-host, IMP_TOKEN and IMP_URL passed through, after the
 # directory and impd's port (scripts/imp-cli.ts names the CLI, so this script never does):
 #
-#   ssh root@geoffcloud bash -s -- <dir> <impd port> podman exec -e IMP_TOKEN -e IMP_URL imp-host <imp's CLI>
+#   ssh root@geoffcloud-ovh bash -s -- <dir> <impd port> podman exec -e IMP_TOKEN -e IMP_URL imp-host <imp's CLI>
 #
 # It asks impd who <dir>/imp-token is, through the CLI's `tokens whoami` on loopback. The
 # token goes from the file into podman's environment, which `podman exec -e IMP_TOKEN` copies into

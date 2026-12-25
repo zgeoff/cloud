@@ -14,7 +14,7 @@ export function buildHostStateBackupRules(): AlertRuleGroup {
         labels: { severity: 'warning' },
         annotations: {
           summary:
-            "geoffcloud's host state backup has reported no success in the last 36 hours, or reports nothing at all.",
+            "geoffcloud-ovh's host state backup has reported no success in the last 36 hours, or reports nothing at all.",
           description:
             "Follow 'Find why a backup is missing' in docs/runbooks/host-state-backup.md.",
         },

@@ -54,10 +54,10 @@ object or a tag pointing to a tree.
 Atc validates the returned URL and branch. When the request fixes a commit, atc requires the
 returned commit to match exactly. The imp verifies the checkout against the accepted commit and sets
 `origin` to the original repository. If the lookup fails, atc resolves named refs against the
-original repository with the host's git. On geoffcloud, that git reads the daemon's read-only GitHub
-token, so a private repo resolves there. If a mirror clone fails, atc can retry in the imp or upload
-a host clone at the accepted commit and branch without resolving the ref again. The checkout fails
-for a commit with submodules or Git LFS, because the same commit has them at either source.
+original repository with the host's git. On geoffcloud-ovh, that git reads the daemon's read-only
+GitHub token, so a private repo resolves there. If a mirror clone fails, atc can retry in the imp or
+upload a host clone at the accepted commit and branch without resolving the ref again. The checkout
+fails for a commit with submodules or Git LFS, because the same commit has them at either source.
 
 ## Serving and retention
 

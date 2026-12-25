@@ -59,9 +59,10 @@ To test NixOS on a pushed branch before merging, run
    nixie can stay down for minutes after a k3s restart. Stopping guests discards their running state
    and keeps their disks. When a change grows the huge page pool, follow
    [Grow the huge page pool](#grow-the-huge-page-pool), which says when to do this step. For any
-   huge page pool change, run `bash scripts/stop-ordinary-page-imps.sh --plan root@geoffcloud`.
-   Leave the sleeping guests in the plan alone, because they hold no memory and the switch doesn't
-   check them. When the plan lists a running guest, get the owner's approval to stop it. Then pass
+   huge page pool change, run
+   `bash scripts/stop-ordinary-page-imps.sh --plan root@<geoffcloud_tailnet_address>`. Leave the
+   sleeping guests in the plan alone, because they hold no memory and the switch doesn't check them.
+   When the plan lists a running guest, get the owner's approval to stop it. Then pass
    `--stop-ordinary-page-imps` in step 6, which stops every guest in the plan, the sleeping ones
    too. To spare the sleeping guests, leave out the flag and stop each running guest by name with
    `bun run ops:host -- 'podman exec imp-host impz stop <name>'`. If an image builder blocks the
@@ -94,10 +95,10 @@ the system the host already runs, so `deployed/host` and the host's record stay 
    all four passed before it, so stop here if one keeps failing.
 
    ```bash
-   bash scripts/check-nixie-ready.sh root@geoffcloud &&
-     bash scripts/check-impd-artifacts.sh root@geoffcloud &&
-     bash scripts/check-hugetlb-pool.sh root@geoffcloud &&
-     bash scripts/check-imp-start.sh root@geoffcloud
+   bash scripts/check-nixie-ready.sh root@<geoffcloud_tailnet_address> &&
+     bash scripts/check-impd-artifacts.sh root@<geoffcloud_tailnet_address> &&
+     bash scripts/check-hugetlb-pool.sh root@<geoffcloud_tailnet_address> &&
+     bash scripts/check-imp-start.sh root@<geoffcloud_tailnet_address>
    ```
 
 5. Count the free blocks of 2 MiB:

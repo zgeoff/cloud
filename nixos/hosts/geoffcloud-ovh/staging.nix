@@ -32,7 +32,7 @@ in
   };
 
   config = {
-    networking.hostName = "geoffcloud-ovh";
+    networking.hostName = "geoffcloud-ovh-staging";
     # not geoffcloud's, which is the live pool's
     networking.hostId = "8e3a1f6c";
 

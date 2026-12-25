@@ -159,7 +159,7 @@ error.
 1. Start the device login in the server's pod:
 
    ```bash
-   ssh -t root@geoffcloud k3s kubectl exec -it -n boxxy boxxy-0 -c boxxy -- env CODEX_HOME=/data/codex HOME=/data/home/noslop codex login --device-auth
+   ssh -t root@geoffcloud-ovh k3s kubectl exec -it -n boxxy boxxy-0 -c boxxy -- env CODEX_HOME=/data/codex HOME=/data/home/noslop codex login --device-auth
    ```
 
    Expect a URL and a one-time code.
@@ -275,13 +275,13 @@ down until the pin's run applies the new image.
 
 ## Session workspaces
 
-Set no `credentialRef` on a boxxy spawn: geoffcloud's atc daemon configures no workspace credential,
-and refuses a spawn that names one with `bad_args`. The daemon's host git carries a read-only token
-of the `zgeoff-agents` GitHub App, which a timer on the host mints. The daemon first asks the
-[git mirror](../architecture/compute/git-clone-sources.md) for a clone source. The mirror holds only
-public repos, so for a private repo the daemon resolves the branch with its host git. The imp then
-clones the repo. When that clone fails, the daemon clones the repo with its host git and uploads the
-checkout. The agent's later GitHub requests go through its
+Set no `credentialRef` on a boxxy spawn: geoffcloud-ovh's atc daemon configures no workspace
+credential, and refuses a spawn that names one with `bad_args`. The daemon's host git carries a
+read-only token of the `zgeoff-agents` GitHub App, which a timer on the host mints. The daemon first
+asks the [git mirror](../architecture/compute/git-clone-sources.md) for a clone source. The mirror
+holds only public repos, so for a private repo the daemon resolves the branch with its host git. The
+imp then clones the repo. When that clone fails, the daemon clones the repo with its host git and
+uploads the checkout. The agent's later GitHub requests go through its
 [broker grant](../architecture/network/identity-and-credentials.md#guest-grants).
 
 When an atc session on a private repo outside `boxxy.repos` fails with
@@ -291,8 +291,8 @@ When an atc session on a private repo outside `boxxy.repos` fails with
 ## Back up now
 
 ```bash
-ssh root@geoffcloud k3s kubectl -n boxxy create job --from=cronjob/boxxy-backup boxxy-backup-manual-$(date +%s)
-ssh root@geoffcloud k3s kubectl -n boxxy logs -f job/<job-name>
+ssh root@geoffcloud-ovh k3s kubectl -n boxxy create job --from=cronjob/boxxy-backup boxxy-backup-manual-$(date +%s)
+ssh root@geoffcloud-ovh k3s kubectl -n boxxy logs -f job/<job-name>
 ```
 
 Take `<job-name>` from the `job.batch/<job-name> created` line that the first command prints.
@@ -310,8 +310,8 @@ server recorded after the snapshot is lost. Back up first if that state still ma
 1. Stop the server, so nothing writes during the restore:
 
    ```bash
-   ssh root@geoffcloud k3s kubectl -n boxxy scale statefulset/boxxy --replicas=0
-   ssh root@geoffcloud k3s kubectl -n boxxy wait --for=delete pod/boxxy-0 --timeout=120s
+   ssh root@geoffcloud-ovh k3s kubectl -n boxxy scale statefulset/boxxy --replicas=0
+   ssh root@geoffcloud-ovh k3s kubectl -n boxxy wait --for=delete pod/boxxy-0 --timeout=120s
    ```
 
    Expect `pod/boxxy-0 condition met`.
@@ -322,8 +322,8 @@ server recorded after the snapshot is lost. Back up first if that state still ma
    `create` prints:
 
    ```bash
-   ssh root@geoffcloud k3s kubectl create -f - < deploy/boxxy/restore-job.yaml
-   ssh root@geoffcloud k3s kubectl -n boxxy logs -f job/<job-name>
+   ssh root@geoffcloud-ovh k3s kubectl create -f - < deploy/boxxy/restore-job.yaml
+   ssh root@geoffcloud-ovh k3s kubectl -n boxxy logs -f job/<job-name>
    ```
 
    Expect restic's `Summary: Restored` line and no error.
@@ -331,8 +331,8 @@ server recorded after the snapshot is lost. Back up first if that state still ma
 3. Start the server, and check that it is up:
 
    ```bash
-   ssh root@geoffcloud k3s kubectl -n boxxy scale statefulset/boxxy --replicas=1
-   ssh root@geoffcloud k3s kubectl -n boxxy rollout status statefulset/boxxy --timeout=300s
+   ssh root@geoffcloud-ovh k3s kubectl -n boxxy scale statefulset/boxxy --replicas=1
+   ssh root@geoffcloud-ovh k3s kubectl -n boxxy rollout status statefulset/boxxy --timeout=300s
    ```
 
    Expect the rollout to report complete, and a [call](#call-the-server) to `item list` to show the

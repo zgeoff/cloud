@@ -1,12 +1,12 @@
 # Map an imp to a boxxy caller
 
-An agent in an imp on geoffcloud calls the boxxy server at `https://boxxy.imp.internal` and holds no
-boxxy token. Set the agent's boxxy URL to that address, as `BOXXY_URL` for the boxxy CLI. impd's
-broker sends the call through the `boxxy-imp-relay` on the host to the `boxxy-imp` Service, and adds
-the imp's identity token as the `imp-identity` header. hq's imp door, `makeImpAuthMiddleware` from
-`@zgeoff/boxxy-imp-auth`, checks that token against impd's trust document and names the caller that
-stack config `boxxy.impCallers` gives the imp. See [traffic](../architecture/network/traffic.md) for
-the route, and
+An agent in an imp on geoffcloud-ovh calls the boxxy server at `https://boxxy.imp.internal` and
+holds no boxxy token. Set the agent's boxxy URL to that address, as `BOXXY_URL` for the boxxy CLI.
+impd's broker sends the call through the `boxxy-imp-relay` on the host to the `boxxy-imp` Service,
+and adds the imp's identity token as the `imp-identity` header. hq's imp door,
+`makeImpAuthMiddleware` from `@zgeoff/boxxy-imp-auth`, checks that token against impd's trust
+document and names the caller that stack config `boxxy.impCallers` gives the imp. See
+[traffic](../architecture/network/traffic.md) for the route, and
 [hq's plug-ins doc](https://github.com/zgeoff/hq/blob/main/docs/architecture/plugins.md#the-imp-door)
 for what the door names, refuses and passes on.
 

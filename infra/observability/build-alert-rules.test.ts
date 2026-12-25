@@ -22,7 +22,7 @@ test.each([
             expr: 'impd_local_health_up == 0',
             for: '2m',
             labels: { severity: 'critical' },
-            annotations: { summary: 'impd fails its loopback health check on geoffcloud.' },
+            annotations: { summary: 'impd fails its loopback health check on geoffcloud-ovh.' },
           },
           {
             alert: 'ImpdLocalHealthStale',
@@ -38,7 +38,7 @@ test.each([
             labels: { severity: 'warning' },
             annotations: {
               summary:
-                'geoffcloud has run an older {{ $labels.part }} than the latest green main build for over 24 hours; switch the host.',
+                'geoffcloud-ovh has run an older {{ $labels.part }} than the latest green main build for over 24 hours; switch the host.',
             },
           },
           {
@@ -57,7 +57,7 @@ test.each([
               summary:
                 'The agent image build of commit {{ $labels.commit }} failed or could not start, so the agent alias can still be on an older image.',
               description:
-                'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again. If the journal says that impd listed no images, fix impd or its token; the next run then tries again by itself.',
+                'Read journalctl -u agent-image-build on geoffcloud-ovh, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again. If the journal says that impd listed no images, fix impd or its token; the next run then tries again by itself.',
             },
           },
           {
@@ -67,8 +67,8 @@ test.each([
             labels: { severity: 'warning' },
             annotations: {
               summary:
-                'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
-              description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+                'The skills folders on geoffcloud-ovh have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+              description: 'Read journalctl -u boxxy-skills on geoffcloud-ovh.',
             },
           },
           {
@@ -114,7 +114,7 @@ test.each([
             labels: { severity: 'warning' },
             annotations: {
               summary:
-                'geoffcloud takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
+                'geoffcloud-ovh takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
             },
           },
           {
@@ -124,7 +124,7 @@ test.each([
             labels: { severity: 'warning' },
             annotations: {
               summary:
-                'geoffcloud uses {{ $value | humanize }}% of its memory outside the huge page pool.',
+                'geoffcloud-ovh uses {{ $value | humanize }}% of its memory outside the huge page pool.',
             },
           },
         ],
@@ -136,7 +136,7 @@ test.each([
   },
 );
 
-test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after the cloudflared rule", () => {
+test("it alerts on geoffcloud-ovh's daemon under the plain atc-daemon target, after the cloudflared rule", () => {
   expect(
     buildAlertRules({
       atcDaemons: [
@@ -156,7 +156,7 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
           expr: 'impd_local_health_up == 0',
           for: '2m',
           labels: { severity: 'critical' },
-          annotations: { summary: 'impd fails its loopback health check on geoffcloud.' },
+          annotations: { summary: 'impd fails its loopback health check on geoffcloud-ovh.' },
         },
         {
           alert: 'ImpdLocalHealthStale',
@@ -172,7 +172,7 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'geoffcloud has run an older {{ $labels.part }} than the latest green main build for over 24 hours; switch the host.',
+              'geoffcloud-ovh has run an older {{ $labels.part }} than the latest green main build for over 24 hours; switch the host.',
           },
         },
         {
@@ -191,7 +191,7 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
             summary:
               'The agent image build of commit {{ $labels.commit }} failed or could not start, so the agent alias can still be on an older image.',
             description:
-              'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again. If the journal says that impd listed no images, fix impd or its token; the next run then tries again by itself.',
+              'Read journalctl -u agent-image-build on geoffcloud-ovh, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again. If the journal says that impd listed no images, fix impd or its token; the next run then tries again by itself.',
           },
         },
         {
@@ -201,8 +201,8 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
-            description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+              'The skills folders on geoffcloud-ovh have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+            description: 'Read journalctl -u boxxy-skills on geoffcloud-ovh.',
           },
         },
         {
@@ -257,7 +257,7 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'geoffcloud takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
+              'geoffcloud-ovh takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
           },
         },
         {
@@ -267,7 +267,7 @@ test("it alerts on geoffcloud's daemon under the plain atc-daemon target, after 
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'geoffcloud uses {{ $value | humanize }}% of its memory outside the huge page pool.',
+              'geoffcloud-ovh uses {{ $value | humanize }}% of its memory outside the huge page pool.',
           },
         },
       ],
@@ -303,7 +303,7 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
           expr: 'impd_local_health_up == 0',
           for: '2m',
           labels: { severity: 'critical' },
-          annotations: { summary: 'impd fails its loopback health check on geoffcloud.' },
+          annotations: { summary: 'impd fails its loopback health check on geoffcloud-ovh.' },
         },
         {
           alert: 'ImpdLocalHealthStale',
@@ -319,7 +319,7 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'geoffcloud has run an older {{ $labels.part }} than the latest green main build for over 24 hours; switch the host.',
+              'geoffcloud-ovh has run an older {{ $labels.part }} than the latest green main build for over 24 hours; switch the host.',
           },
         },
         {
@@ -338,7 +338,7 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
             summary:
               'The agent image build of commit {{ $labels.commit }} failed or could not start, so the agent alias can still be on an older image.',
             description:
-              'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again. If the journal says that impd listed no images, fix impd or its token; the next run then tries again by itself.',
+              'Read journalctl -u agent-image-build on geoffcloud-ovh, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again. If the journal says that impd listed no images, fix impd or its token; the next run then tries again by itself.',
           },
         },
         {
@@ -348,8 +348,8 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
-            description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+              'The skills folders on geoffcloud-ovh have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+            description: 'Read journalctl -u boxxy-skills on geoffcloud-ovh.',
           },
         },
         {
@@ -413,7 +413,7 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'geoffcloud takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
+              'geoffcloud-ovh takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
           },
         },
         {
@@ -423,7 +423,7 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'geoffcloud uses {{ $value | humanize }}% of its memory outside the huge page pool.',
+              'geoffcloud-ovh uses {{ $value | humanize }}% of its memory outside the huge page pool.',
           },
         },
       ],
@@ -448,7 +448,7 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
           expr: 'impd_local_health_up == 0',
           for: '2m',
           labels: { severity: 'critical' },
-          annotations: { summary: 'impd fails its loopback health check on geoffcloud.' },
+          annotations: { summary: 'impd fails its loopback health check on geoffcloud-ovh.' },
         },
         {
           alert: 'ImpdLocalHealthStale',
@@ -464,7 +464,7 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'geoffcloud has run an older {{ $labels.part }} than the latest green main build for over 24 hours; switch the host.',
+              'geoffcloud-ovh has run an older {{ $labels.part }} than the latest green main build for over 24 hours; switch the host.',
           },
         },
         {
@@ -483,7 +483,7 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
             summary:
               'The agent image build of commit {{ $labels.commit }} failed or could not start, so the agent alias can still be on an older image.',
             description:
-              'Read journalctl -u agent-image-build on geoffcloud, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again. If the journal says that impd listed no images, fix impd or its token; the next run then tries again by itself.',
+              'Read journalctl -u agent-image-build on geoffcloud-ovh, fix the cause, then remove /var/lib/agent-image-build/failed/{{ $labels.commit }} so the next run builds the commit again. If the journal says that impd listed no images, fix impd or its token; the next run then tries again by itself.',
           },
         },
         {
@@ -493,8 +493,8 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'The skills folders on geoffcloud have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
-            description: 'Read journalctl -u boxxy-skills on geoffcloud.',
+              'The skills folders on geoffcloud-ovh have not updated for over an hour, so a new skills pin can fail to start its agent sessions.',
+            description: 'Read journalctl -u boxxy-skills on geoffcloud-ovh.',
           },
         },
         {
@@ -570,7 +570,7 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'geoffcloud takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
+              'geoffcloud-ovh takes {{ $value | humanize }} major page faults a second while memory or IO stalls its tasks.',
           },
         },
         {
@@ -580,7 +580,7 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'geoffcloud uses {{ $value | humanize }}% of its memory outside the huge page pool.',
+              'geoffcloud-ovh uses {{ $value | humanize }}% of its memory outside the huge page pool.',
           },
         },
       ],
