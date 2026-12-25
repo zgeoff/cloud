@@ -1,6 +1,6 @@
 # Evaluates geoffcloud-home, the server at the owner's home, and checks its name, who can reach it,
-# that imps can't reach the home network, how it splits memory, its drives, what it mirrors, and that its impd shares
-# no name, domain or backup with geoffcloud's. It builds nothing of the host.
+# that imps can't reach the home network, how it splits memory, its drives, what it mirrors, what the
+# PC's key may run, and that its impd shares no name, domain or backup with geoffcloud's. It builds nothing of the host.
 # Run: bun run test:nixos geoffcloud-home-eval
 {
   pkgs,
@@ -11,6 +11,15 @@ let
   inherit (pkgs) lib;
   config = geoffcloudHome.config;
   imp = config.services.imp;
+
+  # a store path's hash changes with each build, and its name still says which program it is
+  withoutStoreHashes =
+    text:
+    lib.concatStringsSep "<store>/" (
+      builtins.filter builtins.isString (
+        builtins.split "/nix/store/[a-z0-9]{32}-" (builtins.unsafeDiscardStringContext text)
+      )
+    );
 
   failures = lib.runTests {
     testHasItsOwnNameAndHostID = {
@@ -57,7 +66,7 @@ let
         extraSetFlags = [ "--ssh" ];
       };
     };
-    testListensForTheNightlyCopyBesideTailscaleSSH = {
+    testListensForTheKeysThatRunOneCommandBesideTailscaleSSH = {
       expr = config.services.openssh.ports;
       expected = [
         22
@@ -196,6 +205,32 @@ let
         onGeoffcloud = false;
       };
     };
+    testReceivesThePCsBackupsThroughAForcedCommand = {
+      expr = {
+        inherit (config.services.pc-backup) enable quota;
+        keys = map withoutStoreHashes config.users.users.pc-backup.openssh.authorizedKeys.keys;
+        keyFiles = config.users.users.pc-backup.openssh.authorizedKeys.keyFiles;
+        sshdMatch = lib.hasInfix ''
+          Match User pc-backup
+            DisableForwarding yes
+            PermitTTY no
+            ClientAliveInterval 30
+            ClientAliveCountMax 4
+          Match all
+        '' config.services.openssh.extraConfig;
+        onGeoffcloud = geoffcloud.config.users.users ? pc-backup;
+      };
+      expected = {
+        enable = true;
+        quota = "1T";
+        keys = [
+          ''restrict,command="<store>/pc-backup-serve/bin/pc-backup-serve" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHBa/wayQ2m7Z2T2XbLOjs1mB+LCvoSvqx4KlSmXJIfD pc-backup''
+        ];
+        keyFiles = [ ];
+        sshdMatch = true;
+        onGeoffcloud = false;
+      };
+    };
     testRunsNoClusterAndNoPublicTunnel = {
       expr = {
         k3s = config.services.k3s.enable;
@@ -226,6 +261,7 @@ let
           "/" = "rpool/root";
           "/nix" = "rpool/nix";
           "/var/lib/github-mirror" = "bulk/github-mirror";
+          "/var/lib/pc-backup" = "bulk/pc-backup";
           "/boot" = "/dev/disk/by-partlabel/disk-a-ESP";
           "/boot-fallback" = "/dev/disk/by-partlabel/disk-b-ESP";
         };

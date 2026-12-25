@@ -9,8 +9,10 @@ home network with the agent key at `~/.ssh/zgeoff-agent`.
 
 The two NVMe drives mirror each other. Each holds an EFI partition, half of `rpool` for the system
 and half of `fast` for imps. The hard drive holds `bulk` alone, with no mirror. Nothing backs this
-server up, so keep nothing on it that exists nowhere else. The [GitHub mirror](./github-mirror.md)
-is the one exception: its copy of a repo that is gone from GitHub may be the last.
+server up, so keep nothing on it that exists nowhere else. The exceptions are the
+[GitHub mirror](./github-mirror.md), which may hold the last copy of a repo that is gone from
+GitHub, and the [PC's backups](./pc-backup.md), which hold older versions of files that the PC no
+longer has.
 
 ## Update the server
 
@@ -69,7 +71,7 @@ checks.
 ## Let the Main run switch it
 
 Do this once, in this order. Any other order can lock you out of SSH on the tailnet. The job
-switches nothing until step 5 makes the `deployed/home` tag.
+switches nothing until step 6 makes the `deployed/home` tag.
 
 1. Get the owner's review of the tailnet policy change that names `tag:cloud-home`, and
    [apply it by hand](./prod-apply.md#apply-by-hand), because the `release` job
@@ -77,7 +79,7 @@ switches nothing until step 5 makes the `deployed/home` tag.
 2. In the Tailscale admin console, give the `geoffcloud-home` device `tag:cloud-home` in place of
    `tag:imp`. Leave `imp-geoffcloud-home` on `tag:imp`.
 3. Switch by hand from `main` over the home network, which turns Tailscale SSH on. Keep a second SSH
-   session on the home network open until step 4 passes. From the repository root, open a shell in
+   session on the home network open until step 5 passes. From the repository root, open a shell in
    the Nix image that the repo pins.
 
    ```bash
@@ -136,14 +138,17 @@ switches nothing until step 5 makes the `deployed/home` tag.
    Then run `nix-env -p /nix/var/nix/profiles/system --rollback`, and
    `/nix/var/nix/profiles/system/bin/switch-to-configuration switch`.
 
-4. Check SSH over the tailnet, at the address that the scripts use. Accept the host key only when
+4. Add `-p 2222` to the SSH command of the [PC's backups](./pc-backup.md#connect-to-the-repository)
+   on the PC, and run one backup. Port 22 no longer takes the backup key, and no alert tells you
+   when the backups stop.
+5. Check SSH over the tailnet, at the address that the scripts use. Accept the host key only when
    its fingerprint matches the server's own.
 
    ```bash
    ssh root@$(bash scripts/print-geoffcloud-address.sh geoffcloudHome) true
    ```
 
-5. Record the commit and make the tag, which turns the job on. If `main` has moved since step 3, do
+6. Record the commit and make the tag, which turns the job on. If `main` has moved since step 3, do
    step 3 again first, because this switch takes no copy of impd's database. From a clean checkout
    of `main`, run `bun run ops:switch-home`. It activates the same system, writes the commit to
    `/var/lib/host-build-lag/switches` on the server and pushes `deployed/home`. Expect
