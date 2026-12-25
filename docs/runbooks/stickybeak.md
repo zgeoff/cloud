@@ -42,12 +42,12 @@ in that project.
 
 ## What holds what
 
-| Item in the `cloud-deploy` vault | Holds                                                    | Read by                 |
-| -------------------------------- | -------------------------------------------------------- | ----------------------- |
-| `stickybeak-github-app`          | the App's client ID, private key and webhook secret      | Pulumi                  |
-| `stickybeak-impd-token`          | impd's token for the `previews` project                  | Pulumi                  |
-| `stickybeak-owner-token`         | the owner's API token                                    | Pulumi, the owner's CLI |
-| `stickybeak-agent-token`         | the agents' API token, which is also impd's secret value | Pulumi, impd            |
+| Item in the `cloud-deploy` vault | Holds                                               | Read by                 |
+| -------------------------------- | --------------------------------------------------- | ----------------------- |
+| `stickybeak-github-app`          | the App's client ID, private key and webhook secret | Pulumi                  |
+| `stickybeak-impd-token`          | impd's token for the `previews` project             | Pulumi                  |
+| `stickybeak-owner-token`         | the owner's API token                               | Pulumi, the owner's CLI |
+| `stickybeak-agent-token`         | the agents' API token                               | Pulumi                  |
 
 Pulumi puts only the SHA-256 of each API token in the server's config. You can call every procedure
 with either API token.
@@ -103,49 +103,16 @@ export STICKYBEAK_TOKEN="$(op read op://cloud-deploy/stickybeak-owner-token/cred
 bunx @stickybeak/cli create zgeoff/stickybeak --ref main
 ```
 
-## Let an agent in an imp call the API
-
-An agent in an imp on geoffcloud-ovh calls `https://stickybeak.imp.internal` and holds no token.
-impd's broker adds the agents' token. The agent can't open a preview's link, because an imp can't
-reach the tailnet.
-
-1. Grant the secret to the imp. No atc auth profile selects it, so grant it to each imp by name:
-
-   ```bash
-   bun run ops:host -- 'podman exec imp-host impz grants add <imp> stickybeak'
-   ```
-
-   Expect `impz grants list <imp>` to list `stickybeak`.
-
-2. In a session that starts after the grant, set `STICKYBEAK_URL=https://stickybeak.imp.internal`
-   and leave `STICKYBEAK_TOKEN` unset.
-
 ## Rotate a token
 
 An apply replaces the config Secret and restarts the pod, so the API is down for a moment.
 
 - For an API token, put a fresh value in its item, then
-  [apply by hand](./prod-apply.md#apply-by-hand). The apply changes the hash in the server's config,
-  and for the agents' token impd's secret too. Imps keep their grants. Expect the old token to get
-  HTTP `401`.
+  [apply by hand](./prod-apply.md#apply-by-hand). The apply changes the hash in the server's config.
+  Expect the old token to get HTTP `401`.
 - For the impd token, stickybeak can't reach its imps from the removal until the apply ends. Remove
   the old token with `impz tokens remove stickybeak` inside imp-host, mint a new one as in
   [Before the first deploy](#before-the-first-deploy) but into the existing item, and apply by hand.
-
-## Restore impd's secret
-
-When you restore an impd database from before stickybeak, impd lacks the `stickybeak` secret, and
-`bun scripts/install-atc-gateway-credentials.ts` refuses to run without it. Add the secret with the
-binding that Pulumi declares, so the next refreshed apply keeps its grants:
-
-```bash
-op read --no-newline op://cloud-deploy/stickybeak-agent-token/credential |
-  bun run ops:host -- 'podman exec -i imp-host impz secrets add stickybeak \
-    --kind static --hosts stickybeak.imp.internal --header authorization \
-    --scheme bearer --upstream http://10.88.0.1:18087'
-```
-
-Expect `impz secrets list` inside imp-host to show `stickybeak` with that binding.
 
 ## After a lost volume
 

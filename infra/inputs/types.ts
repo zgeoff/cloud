@@ -334,7 +334,6 @@ export interface PepysInputs {
 // the secrets in impd that the Pulumi program owns, by their name in impd
 export type ImpdSecretName =
   | 'boxxy-imp-door'
-  | 'stickybeak'
   | 'pepys-telemetry'
   | 'op-connect'
   | 'preview-model-counted'

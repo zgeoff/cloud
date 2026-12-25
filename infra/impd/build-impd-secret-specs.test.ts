@@ -7,7 +7,6 @@ import { buildImpdSecretSpecs } from './build-impd-secret-specs.ts';
 test("it declares each secret with impd's name, its value, the binding impd holds and whether the program created it", () => {
   const values = {
     'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
-    stickybeak: output('stickybeak-agent-token-for-tests'),
     'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
     'op-connect': output('connect-token-for-tests'),
     'preview-model-counted': output('sk-ant-model-credential-for-tests'),
@@ -34,25 +33,6 @@ test("it declares each secret with impd's name, its value, the binding impd hold
               scheme: 'bearer',
               upstream: 'http://10.88.0.1:18084',
               identity: true,
-            },
-          ],
-        },
-      },
-      origin: 'created',
-    },
-    {
-      name: 'stickybeak',
-      args: {
-        name: 'stickybeak',
-        value: values.stickybeak,
-        binding: {
-          kind: 'static',
-          rules: [
-            {
-              host: 'stickybeak.imp.internal',
-              header: 'authorization',
-              scheme: 'bearer',
-              upstream: 'http://10.88.0.1:18087',
             },
           ],
         },

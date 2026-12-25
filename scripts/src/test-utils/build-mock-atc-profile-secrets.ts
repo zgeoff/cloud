@@ -76,11 +76,5 @@ export function buildMockATCProfileSecrets(): Record<string, unknown>[] {
         rules: [{ host: 'files.geoff.cloud', header: 'authorization', scheme: 'bearer' }],
       }),
     },
-    {
-      ...buildMockImpSecret({
-        name: 'stickybeak',
-        rules: [{ host: 'stickybeak.imp.internal', header: 'authorization', scheme: 'bearer' }],
-      }),
-    },
   ];
 }

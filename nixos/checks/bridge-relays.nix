@@ -27,8 +27,8 @@ let
     address = "10.88.0.1";
     allowedSubnet = "10.88.0.0/16";
   };
-  # the host's four relays on podman0, the Connect relay with the label and the values it had as the
-  # module's only relay
+  # the host's three relays, the Connect relay with the label and the values it had as the module's
+  # only relay
   relays = {
     onepassword-connect-relay = relay // {
       label = "the Connect relay";
@@ -42,10 +42,6 @@ let
     boxxy-imp-relay = relay // {
       port = 18084;
       target = "10.43.0.80:8090";
-    };
-    stickybeak-relay = relay // {
-      port = 18087;
-      target = "10.43.0.81:8417";
     };
   };
 
@@ -148,16 +144,15 @@ let
                 (admission 18084)
                 (admission 18081)
                 (admission 18083)
-                (admission 18087)
               ]
             )
           }
           # the ports nixos-fw opens on podman0
-          assert_equal ${lib.escapeShellArg (builtins.toJSON system.config.networking.firewall.interfaces.podman0.allowedTCPPorts)} '[18081,18083,18084,18087]'
+          assert_equal ${lib.escapeShellArg (builtins.toJSON system.config.networking.firewall.interfaces.podman0.allowedTCPPorts)} '[18081,18083,18084]'
         '';
     }
     {
-      title = "it gives the pepys ingest, boxxy imp and stickybeak relays units of their own, each dialing its Service";
+      title = "it gives the pepys ingest and boxxy imp relays units of their own, each dialing its Service";
       script =
         let
           system = buildModuleSystem relayModule {
@@ -176,12 +171,10 @@ let
             sockets = {
               pepys-ingest-relay = [ "10.88.0.1:18083" ];
               boxxy-imp-relay = [ "10.88.0.1:18084" ];
-              stickybeak-relay = [ "10.88.0.1:18087" ];
             };
             proxies = {
               pepys-ingest-relay = "${proxy} 10.43.82.200:8080";
               boxxy-imp-relay = "${proxy} 10.43.0.80:8090";
-              stickybeak-relay = "${proxy} 10.43.0.81:8417";
             };
             listens = {
               pepys-ingest-relay = {
@@ -192,22 +185,18 @@ let
                 description = "the relay boxxy-imp-relay's socket on its listen address";
                 after = [ "boxxy-imp-relay.socket" ];
               };
-              stickybeak-relay = {
-                description = "the relay stickybeak-relay's socket on its listen address";
-                after = [ "stickybeak-relay.socket" ];
-              };
             };
           }}
           EOF
           jq -S . > actual <<'EOF'
           ${builtins.toJSON {
-            sockets = lib.genAttrs [ "pepys-ingest-relay" "boxxy-imp-relay" "stickybeak-relay" ] (
+            sockets = lib.genAttrs [ "pepys-ingest-relay" "boxxy-imp-relay" ] (
               name: units.sockets.${name}.listenStreams
             );
-            proxies = lib.genAttrs [ "pepys-ingest-relay" "boxxy-imp-relay" "stickybeak-relay" ] (
+            proxies = lib.genAttrs [ "pepys-ingest-relay" "boxxy-imp-relay" ] (
               name: units.services.${name}.serviceConfig.ExecStart
             );
-            listens = lib.genAttrs [ "pepys-ingest-relay" "boxxy-imp-relay" "stickybeak-relay" ] (name: {
+            listens = lib.genAttrs [ "pepys-ingest-relay" "boxxy-imp-relay" ] (name: {
               inherit (units.services."${name}-listen") description after;
             });
           }}
@@ -270,7 +259,6 @@ let
                 "the relay boxxy-imp-relay assumes imp-host on podman0; services.imp.ipv6.enable moves it to br-imphost"
                 "the Connect relay assumes imp-host on podman0; services.imp.ipv6.enable moves it to br-imphost"
                 "the relay pepys-ingest-relay assumes imp-host on podman0; services.imp.ipv6.enable moves it to br-imphost"
-                "the relay stickybeak-relay assumes imp-host on podman0; services.imp.ipv6.enable moves it to br-imphost"
               ]
             )
           }

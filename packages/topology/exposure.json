@@ -98,16 +98,6 @@
       "reason": "imp-host's containers call the boxxy server's /rpc through the host's relay, which inet cloud_host admits from podman0's subnet only. impd's broker adds the imp's identity token, and the server names only the imps its config lists"
     },
     {
-      "name": "stickybeak-relay",
-      "kind": "host-port",
-      "protocol": "tcp",
-      "port": 18087,
-      "scope": "host",
-      "interface": "podman0",
-      "admission": true,
-      "reason": "imp-host's containers call the stickybeak API through the host's relay, which inet cloud_host admits from podman0's subnet only. impd's broker adds the agents' API token, and stickybeak checks it on every API call"
-    },
-    {
       "name": "preview-link",
       "kind": "host-port",
       "protocol": "tcp",

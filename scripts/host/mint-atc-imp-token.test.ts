@@ -74,7 +74,7 @@ test('it runs impz tokens create once with atc-cloudâ€™s limits, and passes impâ
   );
 
   expect(calls).toBe(
-    '["podman","exec","imp-host","impz","tokens","create","atc-cloud","--scope","manage","--imps","harness-*","--grantable","glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt,files-upload,stickybeak","--human"]\n',
+    '["podman","exec","imp-host","impz","tokens","create","atc-cloud","--scope","manage","--imps","harness-*","--grantable","glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt,files-upload","--human"]\n',
   );
 });
 

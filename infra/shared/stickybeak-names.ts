@@ -6,7 +6,7 @@ export const stickybeakNames = {
   namespace: 'stickybeak',
   statefulSet: 'stickybeak',
 
-  // the API, the preview links and /health, on the pinned ClusterIP that the host's relay dials
+  // the API, the preview links and /health, on a pinned ClusterIP
   service: 'stickybeak',
   apiPort: topology.stickybeak.apiPort,
 

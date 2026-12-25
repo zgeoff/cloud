@@ -175,9 +175,8 @@ in
       ];
 
   # Services for imps, relayed from podman0 to each Service's pinned ClusterIP: 1Password Connect,
-  # pepys ingest for the sessions' telemetry, the boxxy server's /rpc for hq's imp door, and the
-  # stickybeak API. The module admits podman0's subnet to each relay in cloud_host and opens its
-  # port on podman0.
+  # pepys ingest for the sessions' telemetry, and the boxxy server's /rpc for hq's imp door. The
+  # module admits podman0's subnet to each relay in cloud_host and opens its port on podman0.
   # kube-router admits the node's own addresses before any network policy, so a relay needs no
   # policy of its own.
   services.bridge-relays =
@@ -207,7 +206,6 @@ in
       onepassword-connect-home-relay = homeRelay "onepassword-connect-home-relay" "${topology.onePasswordConnect.clusterIP}:${toString topology.onePasswordConnect.port}";
       pepys-ingest-home-relay = homeRelay "pepys-ingest-home-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
       boxxy-imp-relay = relay "boxxy-imp-relay" "${topology.boxxy.impClusterIP}:${toString topology.boxxy.serverPort}";
-      stickybeak-relay = relay "stickybeak-relay" "${topology.stickybeak.clusterIP}:${toString topology.stickybeak.apiPort}";
     };
 
   # imp: impd and Firecracker in the imp-host container, outside k3s. The module

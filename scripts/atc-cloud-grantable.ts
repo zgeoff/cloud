@@ -1,5 +1,4 @@
-// glm, each secret that an auth profile of the atc daemon in the host's NixOS config names, and
-// stickybeak's; infra/impd/build-impd-token-specs.ts holds the same list for the apply
+// glm, then each secret that an auth profile of the atc daemon in the host's NixOS config names
 export const atcCloudGrantable: readonly string[] = [
   'glm',
   'claude-setup-token',
@@ -11,5 +10,4 @@ export const atcCloudGrantable: readonly string[] = [
   'gh-build',
   'codex-chatgpt',
   'files-upload',
-  'stickybeak',
 ];

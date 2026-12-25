@@ -47,8 +47,8 @@ const nixieModelSecretNames = [
 export function buildImpdTokenSpecs(getRef: (name: ImpdSecretName) => SecretRef): ImpdTokenSpec[] {
   return [
     {
-      // the atc daemon's token: glm, each secret that an auth profile of the daemon names in
-      // nixos/hosts/geoffcloud/configuration.nix, and stickybeak's, for the agents' sessions
+      // the atc daemon's token: glm, then each secret that an auth profile of the daemon names in
+      // nixos/hosts/geoffcloud/configuration.nix
       name: 'atc-cloud',
       scope: 'manage',
       imps: ['harness-*'],
@@ -63,7 +63,6 @@ export function buildImpdTokenSpecs(getRef: (name: ImpdSecretName) => SecretRef)
         getRef('gh-build'),
         'codex-chatgpt',
         'files-upload',
-        getRef('stickybeak'),
       ],
     },
     {

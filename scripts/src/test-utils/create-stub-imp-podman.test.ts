@@ -35,7 +35,7 @@ test('it answers the atc-cloud mint as the scenario says, and logs the call', as
     '--imps',
     'harness-*',
     '--grantable',
-    'glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt,files-upload,stickybeak',
+    'glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt,files-upload',
     '--human',
   ]);
 
@@ -49,7 +49,7 @@ test('it answers the atc-cloud mint as the scenario says, and logs the call', as
   const calls = await readFile(join(ctx.directory, 'podman-calls'), 'utf8');
 
   expect(calls).toBe(
-    '["podman","exec","imp-host","impz","tokens","create","atc-cloud","--scope","manage","--imps","harness-*","--grantable","glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt,files-upload,stickybeak","--human"]\n',
+    '["podman","exec","imp-host","impz","tokens","create","atc-cloud","--scope","manage","--imps","harness-*","--grantable","glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt,files-upload","--human"]\n',
   );
 });
 

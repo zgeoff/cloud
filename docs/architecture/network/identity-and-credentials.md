@@ -73,11 +73,11 @@ to `owner`, which only the owner token and a passkey sign-in act as. See
 [Map an imp to a boxxy caller](../../runbooks/boxxy-imp-door.md) to add one.
 
 stickybeak takes API calls with the owner's or the agents' bearer token, and its config holds only
-the SHA-256 of each. Each token can call every procedure. An agent in an imp on geoffcloud-ovh calls
-the API at `stickybeak.imp.internal` with no token of its own, and impd's broker adds the agents'
-token. Any device on the tailnet can open a preview link. stickybeak reaches impd with a token that
-manages only the `previews` project. The owner mints that token by hand, because Pulumi can't
-declare a token for one project. See [Operate stickybeak](../../runbooks/stickybeak.md).
+the SHA-256 of each. Each token can call every procedure. An imp can't reach the API, because it
+can't reach the tailnet. Any device on the tailnet can open a preview link. stickybeak reaches impd
+with a token that manages only the `previews` project. The owner mints that token by hand, because
+Pulumi can't declare a token for one project. See
+[Operate stickybeak](../../runbooks/stickybeak.md).
 
 The boxxy server reaches the atc gateway as the `boxxy` service client, with a token of its own,
 `boxxy-atc-token`. The gateway gives the client the read, spawn, message and kill scopes, and the

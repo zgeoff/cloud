@@ -115,7 +115,6 @@ test('it accepts registry ports that equal their constants', () => {
         stickybeak: {
           clusterIP: '10.43.0.81',
           apiPort: 8417,
-          brokerHost: 'stickybeak.imp.internal',
         },
         gitMirror: {
           socket: '/run/git-mirror/rpc.sock',
@@ -244,7 +243,6 @@ test('it names a git-mirror entry whose address differs from its constant', () =
         stickybeak: {
           clusterIP: '10.43.0.81',
           apiPort: 8417,
-          brokerHost: 'stickybeak.imp.internal',
         },
         gitMirror: {
           socket: '/run/git-mirror/rpc.sock',
@@ -352,7 +350,6 @@ test('it names every registry port that differs from its constant, and a missing
         stickybeak: {
           clusterIP: '10.43.0.81',
           apiPort: 8417,
-          brokerHost: 'stickybeak.imp.internal',
         },
         gitMirror: {
           socket: '/run/git-mirror/rpc.sock',
