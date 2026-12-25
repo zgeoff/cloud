@@ -253,7 +253,13 @@ revision before moving `deployed/prod`. See
    `DEPLOY_TAG_APP_CLIENT_ID` and `DEPLOY_TAG_APP_PRIVATE_KEY` secrets in `release`. If the tag is
    missing, [set it](#set-the-first-deployedprod-tag). Expect the app to advance it on the next
    successful apply.
-5. On the next push that changes Pulumi inputs, [read the release](#read-a-run). Expect the job to
+5. Create the GitHub environment `release-check`, and restrict it to `main`. Install the release
+   check app on this repo with Contents and Pull requests write access. Set the
+   `RELEASE_CHECK_APP_CLIENT_ID` and `RELEASE_CHECK_APP_PRIVATE_KEY` secrets in both `release` and
+   `release-check`. Never set them as repository secrets, because a workflow on any branch can read
+   those, and a pull request that this app opens can merge and deploy without a review. Expect the
+   next `release check` run that finds a newer release to open its pull request.
+6. On the next push that changes Pulumi inputs, [read the release](#read-a-run). Expect the job to
    authenticate and report its apply decision.
 
 ### Rotate stack credentials
