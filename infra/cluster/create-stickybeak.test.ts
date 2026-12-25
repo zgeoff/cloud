@@ -61,7 +61,7 @@ async function setupTest() {
           machineImage:
             'ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:5555555555555555555555555555555555555555555555555555555555555555',
           hostname: 'stickybeak.geoff.cloud',
-          repos: ['acme/widgets'],
+          repos: [{ name: 'acme/widgets' }],
         },
         secrets: {
           tokenHashes: { owner: output('a'.repeat(64)), agents: output('b'.repeat(64)) },

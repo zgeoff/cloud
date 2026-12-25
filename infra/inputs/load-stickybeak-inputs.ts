@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { secret } from '@pulumi/pulumi';
 import { z } from 'zod';
+import { stickybeakMachineSecrets } from '../shared/stickybeak-machine-secrets.ts';
 import { isRSAPrivateKey } from './is-rsa-private-key.ts';
 import { parseStackObject } from './parse-stack-object.ts';
 import { requireGeoffCloudHostname } from './require-geoff-cloud-hostname.ts';
@@ -11,16 +12,27 @@ import type { Environment, StackConfig, StickybeakInputs } from './types.ts';
 
 const need = 'stickybeak needs it while stack config "stickybeak" is set';
 
+const secretNameSchema = z
+  .string()
+  .refine((name) => Object.hasOwn(stickybeakMachineSecrets, name), {
+    error: `names a secret that the server's config doesn't define; it defines ${Object.keys(stickybeakMachineSecrets).join(', ')}`,
+  });
+
+const repoSchema = z.strictObject({
+  name: z.string().regex(/^[\w.-]+\/[\w.-]+$/u, 'a repo as owner/name'),
+  secrets: z.array(secretNameSchema).optional(),
+});
+
 // the images and the host name reach their own checks below, which name what each must hold
 const stickybeakConfigSchema = z.strictObject({
   image: z.string().optional(),
   machineImage: z.string().optional(),
   hostname: z.string().optional(),
   repos: z
-    .array(z.string().regex(/^[\w.-]+\/[\w.-]+$/u, 'a repo as owner/name'))
+    .array(repoSchema)
     .min(1)
     .superRefine((repos, context) => {
-      for (const names of collectRepeatedRepos(repos)) {
+      for (const names of collectRepeatedRepos(repos.map((repo) => repo.name))) {
         context.addIssue({
           code: 'custom',
           message: `lists ${names.join(' and ')}, which GitHub reads as one repo; keep one entry`,
