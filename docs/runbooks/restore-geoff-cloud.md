@@ -196,13 +196,13 @@ steps has been rehearsed on the server.
    operator login and verify the `cloud-prod-apply` token from `cloud-deploy`. If the operator login
    is lost, mint a manage token inside imp-host. Keep a saved token only if it authenticates with
    the intended scope. Revoke stale records before replacing lost values. Restore
-    [build](./agent-image.md#stage-the-build-token) credentials. If `impz secrets list` lacks
-    `stickybeak`, [restore impd's secret](./stickybeak.md#restore-impds-secret), because the installer
-    below stops without it. Restore the atc daemon bearer from `cloud-deploy` to the encrypted bind
-    before running `bun scripts/install-atc-gateway-credentials.ts`, which also restores the daemon's
-   [GitHub token](./atc-gateway.md#check-the-daemons-github-token). On home-pc, update the existing
-   cloud target credential source if its token changed. If the source uses a systemd credential,
-   update the unit's source file and restart the daemon. Check
+   [build](./agent-image.md#stage-the-build-token) credentials. If `impz secrets list` lacks
+   `stickybeak`, [restore impd's secret](./stickybeak.md#restore-impds-secret), because the
+   installer below stops without it. Restore the atc daemon bearer from `cloud-deploy` to the
+   encrypted bind before running `bun scripts/install-atc-gateway-credentials.ts`, which also
+   restores the daemon's [GitHub token](./atc-gateway.md#check-the-daemons-github-token). On
+   home-pc, update the existing cloud target credential source if its token changed. If the source
+   uses a systemd credential, update the unit's source file and restart the daemon. Check
    [nixie's impd token](./nixie.md#mint-nixies-impd-token) before applying workloads and retain its
    original `deployment_key`. Restore the model gateway's
    [control token](./model-gateway.md#set-up-the-control-token) and

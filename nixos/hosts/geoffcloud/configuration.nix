@@ -21,8 +21,6 @@ let
     );
   atcDaemonExposure = getHostPort "atc-daemon";
   atcDaemonHomePCExposure = getHostPort "atc-daemon-home-pc";
-  previewWebhookExposure = getHostPort "preview-webhook";
-  previewModelRouteExposure = getHostPort "preview-model-route";
   modelGatewayModelExposure = getHostPort "model-gateway-model";
   modelGatewayControlRelayExposure = getHostPort "model-gateway-control-relay";
   impdMCPListenerExposure = getHostPort "impd-mcp-listener";
@@ -112,8 +110,6 @@ in
     extraForwardRules = ''
       iifname { "cni0", "flannel.1" } accept
     '';
-    # nothing listens on this port: the next firewall change removes it with its admission
-    interfaces.${topology.podman.bridge}.allowedTCPPorts = [ previewModelRouteExposure.port ];
   };
 
   # atc's daemon port, k3s pods and home-pc only, in inet cloud_host
@@ -137,19 +133,6 @@ in
       inherit (atcDaemonHomePCExposure) port interface;
       sourceCIDR = "${topology.tailnet.nodes.homePC.address}/32";
       destinationAddress = atcDaemonAddress;
-    }
-    # nothing listens on this port: the next firewall change removes this admission
-    {
-      inherit (previewWebhookExposure) port interface;
-      sourceCIDR = k3sPodCIDR;
-      destinationAddress = topology.tailnet.nodes.geoffcloud.address;
-    }
-    # nothing listens on this port: the next firewall change removes this admission and its port
-    {
-      inherit (previewModelRouteExposure) port;
-      interface = topology.podman.bridge;
-      sourceCIDR = topology.podman.subnet;
-      destinationAddress = topology.podman.bridgeAddress;
     }
   ];
 

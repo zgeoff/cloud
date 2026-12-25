@@ -118,26 +118,6 @@
       "reason": "the home server's relay sends its sessions' calls to the stickybeak API through this one, which inet cloud_host admits from the home server's tailnet address only. impd's broker adds the agents' API token, and stickybeak checks it on every API call"
     },
     {
-      "name": "preview-webhook",
-      "kind": "host-port",
-      "protocol": "tcp",
-      "port": 8418,
-      "scope": "host",
-      "interface": "cni0",
-      "admission": true,
-      "reason": "Nothing listens on this port. inet cloud_host still admits pod addresses on cni0 to it on the host's tailnet address, until the next firewall change removes the admission"
-    },
-    {
-      "name": "preview-model-route",
-      "kind": "host-port",
-      "protocol": "tcp",
-      "port": 18082,
-      "scope": "host",
-      "interface": "podman0",
-      "admission": true,
-      "reason": "Nothing listens on this port. inet cloud_host still admits podman0's subnet to it on the host's bridge address, until the next firewall change removes the admission"
-    },
-    {
       "name": "model-gateway-model",
       "kind": "host-port",
       "protocol": "tcp",

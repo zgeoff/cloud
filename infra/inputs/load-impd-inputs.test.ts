@@ -98,7 +98,7 @@ test('it marks the token and each value secret', async () => {
     [inputs.impd.token, ...Object.values(inputs.impd.secretValues)].map((value) => isSecret(value)),
   );
 
-  expect(secrecy).toStrictEqual([true, true, true, true, true, true, true, true, true]);
+  expect(secrecy).toStrictEqual([true, true, true, true, true, true, true, true, true, true]);
 });
 
 test('it throws a clear error when impd is on and IMPD_TOKEN is unset', () => {
