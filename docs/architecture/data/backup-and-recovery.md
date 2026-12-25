@@ -96,12 +96,12 @@ from one.
 
 ## The PC's backups
 
-The home server receives the owner's PC backups in one restic repository on its `bulk` pool. restic
-on the PC reaches rclone on the server through SSH, so the server runs no listener for backups. The
-key that the PC holds runs only that rclone, in append-only mode, so the PC adds snapshots and
-removes none. The password stays off the server, which holds ciphertext alone and can't prune by
-itself. A lost drive costs the history of the files, and the PC keeps the files themselves. See
-[the runbook](../../runbooks/pc-backup.md) to restore or prune.
+The home server, `geoffcloud-home`, receives the owner's PC backups in one restic repository on its
+`bulk` pool. restic on the PC reaches rclone on the server through SSH, so the server runs no
+listener for backups. The key that the PC holds runs only that rclone, in append-only mode, so the
+PC adds snapshots and removes none. The password stays off the server, which holds ciphertext alone
+and can't prune by itself. A lost drive costs the history of the files, and the PC keeps the files
+themselves. See [the runbook](../../runbooks/pc-backup.md) to restore or prune.
 
 ## Nixie records and keys
 
