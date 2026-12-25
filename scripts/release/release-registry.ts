@@ -340,6 +340,35 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
   },
   pepysRecord,
   {
+    name: 'stickybeak',
+    repo: 'zgeoff/stickybeak',
+    tagPrefix: 'v',
+    source: { kind: 'image-digests', images: ['stickybeak', 'stickybeak-machine'] },
+    mergeZeroMinors: true,
+    pins: [
+      // one pin, so the server and the image its previews boot from stay on one release; each
+      // digest has a group of its own, because a pin's lines must agree on a group they share
+      {
+        id: 'stickybeak',
+        title: 'stickybeak and its machine image (`infra/Pulumi.prod.yaml`)',
+        lines: [
+          {
+            file: 'infra/Pulumi.prod.yaml',
+            pattern: String.raw`^ +image: ghcr\.io\/zgeoff\/stickybeak:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$`,
+            parts: { version, digest: { kind: 'digest', image: 'stickybeak' } },
+          },
+          {
+            file: 'infra/Pulumi.prod.yaml',
+            pattern: String.raw`^ +machineImage: ghcr\.io\/zgeoff\/stickybeak-machine:(?<version>\d+\.\d+\.\d+)@(?<machineDigest>sha256:[0-9a-f]{64})$`,
+            parts: { version, machineDigest: { kind: 'digest', image: 'stickybeak-machine' } },
+          },
+        ],
+      },
+    ],
+    rollout:
+      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). impd imports the machine image, then the server restarts. Check the deploy (`docs/runbooks/stickybeak.md`).',
+  },
+  {
     name: 'boxxy-cli',
     repo: 'zgeoff/boxxy',
     tagPrefix: '@boxxy/cli@',

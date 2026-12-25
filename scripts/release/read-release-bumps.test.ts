@@ -72,7 +72,7 @@ test('it finds nothing when every pin holds its newest release', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   await writeFile(
@@ -87,6 +87,7 @@ test('it finds nothing when every pin holds its newest release', async () => {
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -104,6 +105,7 @@ test('it finds nothing when every pin holds its newest release', async () => {
     ['gh', 'release', 'list', '-R', 'zgeoff/impz'],
     ['gh', 'release', 'list', '-R', 'zgeoff/nixie'],
     ['gh', 'release', 'list', '-R', 'zgeoff/pepys'],
+    ['gh', 'release', 'list', '-R', 'zgeoff/stickybeak'],
     ['gh', 'release', 'list', '-R', 'zgeoff/boxxy'],
     ['gh', 'release', 'list', '-R', 'zgeoff/auto-mode'],
     ['gh', 'release', 'list', '-R', 'zgeoff/noslop'],
@@ -133,7 +135,7 @@ test('it finds the atc line with every pinned version when one pin is older', as
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   await writeFile(
@@ -148,6 +150,7 @@ test('it finds the atc line with every pinned version when one pin is older', as
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -193,7 +196,7 @@ test('it finds the imp and nixie lines when their pins are older', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.6.2@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.6.2@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.6.2@sha256:${'6'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/nixie:0.6.2@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.6.2@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.6.2@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   await writeFile(
@@ -208,6 +211,7 @@ test('it finds the imp and nixie lines when their pins are older', async () => {
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -246,7 +250,7 @@ test('it finds the auto-mode line when the agent image pin is older', async () =
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   await writeFile(
@@ -261,6 +265,7 @@ test('it finds the auto-mode line when the agent image pin is older', async () =
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -296,7 +301,7 @@ test('it finds the noslop line when its image and package pins are older', async
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   await writeFile(
@@ -316,6 +321,7 @@ test('it finds the noslop line when its image and package pins are older', async
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -351,7 +357,7 @@ test('it finds the boxxy CLI line behind more than 30 newer releases of other bo
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   await writeFile(
@@ -371,6 +377,7 @@ test('it finds the boxxy CLI line behind more than 30 newer releases of other bo
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [...servers, { tag: '@boxxy/cli@0.3.0' }, { tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -392,6 +399,7 @@ test('it finds the boxxy CLI line behind more than 30 newer releases of other bo
     ['zgeoff/impz', '30'],
     ['zgeoff/nixie', '30'],
     ['zgeoff/pepys', '30'],
+    ['zgeoff/stickybeak', '30'],
     ['zgeoff/boxxy', '300'],
     ['zgeoff/auto-mode', '30'],
     ['zgeoff/noslop', '30'],
@@ -421,7 +429,7 @@ test('it takes the highest version among the tags of the dependency own form', a
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   await writeFile(
@@ -441,6 +449,7 @@ test('it takes the highest version among the tags of the dependency own form', a
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -476,7 +485,7 @@ test('it takes a prerelease of imp and of no other dependency', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   await writeFile(
@@ -491,6 +500,7 @@ test('it takes a prerelease of imp and of no other dependency', async () => {
         'zgeoff/impz': [{ tag: 'v1.2.3-rc.1' }, { tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -526,7 +536,7 @@ test('it finds nothing for a pin newer than the newest release', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   await writeFile(
@@ -541,6 +551,7 @@ test('it finds nothing for a pin newer than the newest release', async () => {
         'zgeoff/impz': [{ tag: 'v1.0.1' }],
         'zgeoff/nixie': [{ tag: 'v0.7.0' }],
         'zgeoff/pepys': [{ tag: 'v0.4.0' }],
+        'zgeoff/stickybeak': [{ tag: 'v0.1.0' }],
         'zgeoff/boxxy': [{ tag: '@boxxy/cli@0.2.0' }],
         'zgeoff/auto-mode': [{ tag: 'auto-mode-v0.19.3' }],
         'zgeoff/noslop': [{ tag: '@noslop/cli@0.4.0' }],
@@ -576,7 +587,7 @@ test('it fails on a missing pin before it reads a release', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   await writeFile(
@@ -619,7 +630,7 @@ test('it fails on a doubled pin', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    image: ghcr.io/zgeoff/nixie:0.6.2@sha256:${'5'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    image: ghcr.io/zgeoff/nixie:0.6.2@sha256:${'5'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   const stub = buildStubRunner(
@@ -664,7 +675,7 @@ test('it fails when a repository has no release of its form', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   await writeFile(
@@ -708,7 +719,7 @@ test('it gives the gh error when a release list fails', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   await writeFile(
