@@ -151,6 +151,7 @@ in
           "claude"
           "github"
           "linear"
+          "codex"
         ];
       };
       settings = atcAgents.claudeSettings;

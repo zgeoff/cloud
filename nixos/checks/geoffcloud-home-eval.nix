@@ -137,6 +137,27 @@ let
         principals."0hpE6styFKfCcbWrvigzCp9HbZU5nVgY" = [ "geoffcloud-home" ];
       };
     };
+    testSignsClaudeSessionsAndTheirCodexIn = {
+      expr = {
+        inherit (config.services.atc-daemon.agents.claude.auth) profiles;
+        inherit (config.services.atc-daemon.authProfiles) codex;
+      };
+      expected = {
+        profiles = [
+          "claude"
+          "github"
+          "linear"
+          "codex"
+        ];
+        codex = {
+          secret = "codex-chatgpt";
+          kind = "oauth";
+          host = "chatgpt.com";
+          header = "authorization";
+          scheme = "bearer";
+        };
+      };
+    };
     testRunsNoClusterAndNoPublicTunnel = {
       expr = {
         k3s = config.services.k3s.enable;

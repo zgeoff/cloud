@@ -48,5 +48,16 @@
       header = "authorization";
       scheme = "bearer";
     };
+    # The ChatGPT subscription sign-in that impd renews. A Codex session signs in with it, and so does
+    # the Codex CLI in a Claude session, so a review by Codex needs no key in the imp
+    # (atc docs/guides/configuration/codex-subscription.md). Each host's impd holds a sign-in of its
+    # own, because ChatGPT replaces the refresh token at each renewal, which breaks any copy of it.
+    codex = {
+      secret = "codex-chatgpt";
+      kind = "oauth";
+      host = "chatgpt.com";
+      header = "authorization";
+      scheme = "bearer";
+    };
   };
 }

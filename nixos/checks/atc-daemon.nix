@@ -766,7 +766,7 @@ let
             "claude": {
               "auth": {
                 "mcpServers": { "linear": { "profile": "linear", "url": "https://mcp.linear.app/mcp" } },
-                "profiles": ["claude", "github", "linear", "op-connect", "pepys-telemetry"]
+                "profiles": ["claude", "github", "linear", "op-connect", "pepys-telemetry", "codex"]
               },
               "env": {
                 "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
