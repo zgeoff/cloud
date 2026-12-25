@@ -53,7 +53,8 @@ done
 # --inplace writes through every hard link of a file, so names that the copy still holds as one file
 # and the volume no longer does are unlinked first, for rsync to make again
 linked=$(mktemp)
-exec 3> "$linked" 4< "$linked"
+exec 3> "$linked"
+exec 4< "$linked"
 # the names leave no file behind, however this ends
 rm -- "$linked"
 (cd "$mountpoint" && find . -type f -links +1 -printf '%i\0%p\0') >&3
