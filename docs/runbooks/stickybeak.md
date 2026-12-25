@@ -154,7 +154,8 @@ Each server's atc daemon checks the profile's secret before it starts a session,
 `stickybeak` and the daemon's token must list it as grantable. For the home server, follow
 [Set up its atc daemon](./home-server.md#set-up-its-atc-daemon). On geoffcloud-ovh, the
 [apply](./prod-apply.md) creates the secret and lists it on the `atc-cloud` token, so apply before
-you switch the host to a build that adds the profile.
+you switch the host to a build that adds the profile. A held switch skips the `release` job, so then
+[apply by hand](./prod-apply.md#apply-by-hand) before you run the switch.
 
 To let another imp on geoffcloud-ovh call the API:
 
@@ -208,6 +209,9 @@ preview again.
 
 ## Take a release
 
-The release check opens one pull request that moves the server and the machine image to the same
-release. Every release merges on green checks, a major one included. The apply imports the machine
-image into impd, then restarts the server. A running preview keeps the image it booted from.
+The release check opens one pull request that moves the server, the machine image and the CLI in the
+agent image to the same release. Every release merges on green checks, a major one included. The
+apply imports the machine image into impd, then restarts the server. A running preview keeps the
+image it booted from. Each server rebuilds its agent image after the merge, apart from the apply, so
+a session runs the new CLI only when it starts on the rebuilt image. To check the build on
+geoffcloud-ovh, follow [The host's build](./agent-image.md#the-hosts-build).
