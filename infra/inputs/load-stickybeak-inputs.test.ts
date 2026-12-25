@@ -141,6 +141,11 @@ test.each([
     'stack config "stickybeak.hostname" needs a tailnet-hostname entry for stickybeak-webhook.geoff.cloud',
   ],
   ['a repo that is not owner/name', { repos: ['widgets'] }, 'a repo as owner/name'],
+  [
+    'a repo listed twice, whatever its letter case',
+    { repos: ['acme/widgets', 'acme/gears', 'Acme/Widgets'] },
+    'stack config "stickybeak.repos" lists acme/widgets and Acme/Widgets, which GitHub reads as one repo; keep one entry',
+  ],
   ['no repo', { repos: [] }, 'stack config "stickybeak.repos"'],
   ['a key it does not know', { backupImage: 'x' }, 'backupImage'],
 ])('it refuses %s', (_label, overrides, message) => {
