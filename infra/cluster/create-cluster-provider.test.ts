@@ -64,7 +64,6 @@ async function setupTest(program: 'cluster-provider-program' | 'port-forward-gua
   const diagnosticSchema = z.object({ message: z.string(), severity: z.string() });
   const digestSchema = z.object({ diagnostics: z.array(diagnosticSchema) });
 
-  // a JSON preview against the recorded provider, for the server's kubeconfig
   const runRecordedPreview = (
     recorded: Readonly<Record<string, string>>,
     server: string,
@@ -101,8 +100,6 @@ async function setupTest(program: 'cluster-provider-program' | 'port-forward-gua
       .toSorted();
   };
 
-  // the exit code and the distinct warnings of a refreshed preview against the recorded provider,
-  // for the server's kubeconfig, with more arguments to pulumi preview
   const readRefresh = async (
     recorded: Readonly<Record<string, string>>,
     server: string,

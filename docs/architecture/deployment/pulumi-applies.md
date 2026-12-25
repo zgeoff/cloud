@@ -80,7 +80,7 @@ running the refresh that writes state, so a held run leaves the stack's state as
 proceeds, it runs `pulumi up --skip-preview` against refreshed state without passing a saved plan.
 The preview and the refresh run the program, so they read each resource through the provider that
 the program configures. The provider recorded in state can name a server that no longer answers,
-such as a host name that was dropped. The job retries selected transient failures on previews and
+such as the old name of a renamed host. The job retries selected transient failures on previews and
 refreshes. Keep the apply outside that retry loop because it may have changed resources before
 failing.
 

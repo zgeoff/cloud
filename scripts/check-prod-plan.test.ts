@@ -320,7 +320,7 @@ test("it prints the reason for an unreachable cluster once before the preview's 
   const nixie = 'urn:pulumi:prod::geoff-cloud::kubernetes:core/v1:Namespace::nixie';
 
   const reason =
-    'warning: configured Kubernetes cluster is unreachable: unable to load schema information from the API server: Get "https://geoffcloud:6443/openapi/v2?timeout=32s": dial tcp: lookup geoffcloud: no such host\n';
+    'warning: configured Kubernetes cluster is unreachable: unable to load schema information from the API server: Get "https://geoffcloud:6443/openapi/v2?timeout=32s": dial tcp: lookup geoffcloud on 1.1.1.1:53: no such host\n';
 
   const failure =
     'error: Preview failed: failed to read resource state due to unreachable cluster. If the cluster was deleted, you can remove this resource from Pulumi state by rerunning the operation with the PULUMI_K8S_DELETE_UNREACHABLE environment variable set to "true"\n';
@@ -347,15 +347,74 @@ test("it prints the reason for an unreachable cluster once before the preview's 
     printErr: ctx.printErr,
   });
 
-  expect({ exitCode, printErr: ctx.printErr.mock.calls }).toStrictEqual({
+  expect({
+    exitCode,
+    printOut: ctx.printOut.mock.calls,
+    printErr: ctx.printErr.mock.calls,
+  }).toStrictEqual({
     exitCode: 1,
+    printOut: [],
     printErr: [
       [
-        `preview warning: ${reason.trim()}\npreview error: ${failure.trim()}\npreview error: ${failure.trim()}\npreview error: error: preview failed\n`,
+        `preview warning: the Kubernetes provider could not reach https://geoffcloud:6443: dial tcp: lookup geoffcloud on 1.1.1.1:53: no such host\npreview error: ${failure.trim()}\npreview error: ${failure.trim()}\npreview error: error: preview failed\n`,
       ],
     ],
   });
 });
+
+// each reason that pulumi-kubernetes 4.35.2 gives, in provider/pkg/provider/provider.go's Configure
+test.each([
+  [
+    'a refused dial',
+    'unable to load schema information from the API server: Get "https://127.0.0.1:1/openapi/v2?timeout=32s": dial tcp 127.0.0.1:1: connect: connection refused',
+    'the Kubernetes provider could not reach https://127.0.0.1:1: dial tcp 127.0.0.1:1: connect: connection refused',
+  ],
+  [
+    "the API server's answer, which can quote what it was sent",
+    'unable to load schema information from the API server: the server has asked for the client to provide credentials token=fixture-secret',
+    'the Kubernetes provider could not load the API server’s schema',
+  ],
+  [
+    'a kubeconfig it cannot parse',
+    'failed to parse kubeconfig data in `kubernetes:config:kubeconfig`- yaml: line 3: token=fixture-secret',
+    'the Kubernetes provider could not parse its kubeconfig',
+  ],
+  [
+    'a client configuration it cannot load',
+    'unable to load Kubernetes client configuration from kubeconfig file. token=fixture-secret',
+    'the Kubernetes provider could not load a client configuration from its kubeconfig',
+  ],
+])(
+  'it prints only a safe reason for an unreachable cluster from %s',
+  async (_label: string, given: string, printed: string) => {
+    const ctx = await setupTest();
+
+    await writeFile(
+      join(ctx.directory, 'plan.json'),
+      JSON.stringify({
+        steps: [],
+        diagnostics: [
+          {
+            message: `warning: configured Kubernetes cluster is unreachable: ${given}\n`,
+            severity: 'warning',
+          },
+          { message: 'error: preview failed\n', severity: 'error' },
+        ],
+      }),
+    );
+
+    const exitCode = await checkProdPlan({
+      args: [join(ctx.directory, 'plan.json')],
+      printOut: ctx.printOut,
+      printErr: ctx.printErr,
+    });
+
+    expect({ exitCode, printErr: ctx.printErr.mock.calls }).toStrictEqual({
+      exitCode: 1,
+      printErr: [[`preview warning: ${printed}\npreview error: error: preview failed\n`]],
+    });
+  },
+);
 
 test('it fails on a digest that is not JSON', async () => {
   const ctx = await setupTest();

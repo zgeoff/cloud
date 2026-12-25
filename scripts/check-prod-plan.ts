@@ -51,13 +51,13 @@ function printVerdict(digest: unknown, options: Readonly<CheckProdPlanOptions>):
   const errors = collectMessages(digest, 'error');
 
   if (errors.length > 0) {
-    const reasons = collectMessages(digest, 'warning').filter((message) =>
-      message.startsWith(unreachableCluster),
-    );
+    const reasons = collectMessages(digest, 'warning')
+      .filter((message) => message.startsWith(unreachableCluster))
+      .map((message) => toUnreachableReason(message.slice(unreachableCluster.length)));
 
     options.printErr(
       [
-        ...[...new Set(reasons)].map((message) => `preview warning: ${message}\n`),
+        ...[...new Set(reasons)].map((reason) => `preview warning: ${reason}\n`),
         ...errors.map((message) => `preview error: ${message}\n`),
       ].join(''),
     );
@@ -102,6 +102,29 @@ function collectMessages(digest: unknown, severity: 'error' | 'warning'): string
   return diagnostics
     .filter((diagnostic: unknown) => findJSONField(diagnostic, 'severity') === severity)
     .map((diagnostic: unknown) => String(findJSONField(diagnostic, 'message')).trim());
+}
+
+// A reason can quote what the API server answered, which the public log must not show, so only a
+// failed dial keeps its text: the server's origin and Go's network error hold no secret.
+const failedDial =
+  /^unable to load schema information from the API server: Get "(?<origin>https:\/\/[\w.:[\]-]+)\/[^"]*": (?<dial>dial tcp[\w .:[\]/-]*)$/u;
+
+function toUnreachableReason(reason: string): string {
+  const dial = failedDial.exec(reason)?.groups;
+
+  if (dial !== undefined) {
+    return `the Kubernetes provider could not reach ${dial['origin']}: ${dial['dial']}`;
+  }
+
+  if (reason.startsWith('failed to parse kubeconfig')) {
+    return 'the Kubernetes provider could not parse its kubeconfig';
+  }
+
+  if (reason.startsWith('unable to load Kubernetes client configuration')) {
+    return 'the Kubernetes provider could not load a client configuration from its kubeconfig';
+  }
+
+  return 'the Kubernetes provider could not load the API server’s schema';
 }
 
 if (import.meta.main) {
