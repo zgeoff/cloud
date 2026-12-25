@@ -69,7 +69,7 @@ async function setupTest() {
 
   await writeFile(
     join(clone, 'packages', 'topology', 'constants.json'),
-    '{"tailnet":{"nodes":{"geoffcloud":{"address":"100.64.0.7"},"geoffcloudHome":{"address":"100.64.0.8"}}}}\n',
+    '{"tailnet":{"nodes":{"geoffcloud":{"address":"100.64.0.7"},"geoffcloudHome":{"address":"100.64.0.8"}}},"atc":{"daemonPort":8415}}\n',
   );
 
   // a docker and an ssh that answer nothing, until a test names its answers
@@ -4181,7 +4181,7 @@ test('it switches the home server with its own build, checks and tag', async () 
     answers: {
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
       pool: [{ stdout: '18432\n18432\n' }],
-      atcDaemon: [{ stdout: 'active\n' }],
+      atcDaemon: [{ stdout: 'active\n1\n' }],
       impdAnswers: [{}],
       activate: { commit, expected: earlier },
       readCurrent: { stdout: `${ctx.homeCalls.built}\n` },
@@ -4204,12 +4204,12 @@ test('it switches the home server with its own build, checks and tag', async () 
       '== check root@100.64.0.8 before the switch',
       '== impd reports no bad artifact',
       '== root@100.64.0.8 reserved its whole hugetlb pool: 18432 pages',
-      '== atc-daemon is active',
+      '== atc-daemon is active and listens',
       '== switch root@100.64.0.8',
       `== root@100.64.0.8 runs ${ctx.homeCalls.built}`,
       '== impd reports no bad artifact',
       '== root@100.64.0.8 reserved its whole hugetlb pool: 18432 pages',
-      '== atc-daemon is active',
+      '== atc-daemon is active and listens',
       `== deployed/home moved to ${commit}`,
       '',
     ].join('\n'),
@@ -4220,6 +4220,7 @@ test('it switches the home server with its own build, checks and tag', async () 
     ctx.homeCalls.build,
     ctx.homeCalls.resolve,
     ctx.homeCalls.copy,
+    ...ctx.homeCalls.mounts,
     ...ctx.homeCalls.checks,
     ctx.homeCalls.activation(commit, earlier),
     ctx.homeCalls.readCurrent,
@@ -4258,7 +4259,7 @@ test("it reserves the rest of the home server's short pool after the activation"
         { stdout: '18432\n18432\n' },
       ],
       topUpPool: { pages: 18_432 },
-      atcDaemon: [{ stdout: 'active\n' }],
+      atcDaemon: [{ stdout: 'active\n1\n' }],
       impdAnswers: [{}],
       activate: { commit },
       readCurrent: { stdout: `${ctx.homeCalls.built}\n` },
@@ -4310,7 +4311,7 @@ test("it copies the home server's database before a switch that moves the imp pi
     answers: {
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
       pool: [{ stdout: '18432\n18432\n' }],
-      atcDaemon: [{ stdout: 'active\n' }],
+      atcDaemon: [{ stdout: 'active\n1\n' }],
       impdAnswers: [{}],
       copyDatabase: { commit, stdout: `copy: ${copy} (73728 bytes, mode 600)\n` },
       activate: { commit, expected: earlier, copy },
@@ -4329,7 +4330,7 @@ test("it copies the home server's database before a switch that moves the imp pi
     stderr: '',
   });
 
-  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory).slice(3, 9)).toStrictEqual([
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory).slice(5, 11)).toStrictEqual([
     ...ctx.homeCalls.checks,
     ctx.homeCalls.copyDatabase(commit),
     ctx.homeCalls.activation(commit, earlier, copy),
@@ -4358,11 +4359,7 @@ test('it rolls the home server back when its atc daemon is down after the switch
     answers: {
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
       pool: [{ stdout: '18432\n18432\n' }],
-      atcDaemon: [
-        { stdout: 'active\n' },
-        { stdout: 'failed\n', exitCode: 3 },
-        { stdout: 'active\n' },
-      ],
+      atcDaemon: [{ stdout: 'active\n1\n' }, { stdout: 'failed\n0\n' }, { stdout: 'active\n1\n' }],
       impdAnswers: [{}],
       activate: { commit, expected: earlier },
       rollBack: { commit },
@@ -4520,7 +4517,7 @@ test('it switches the home server unattended, and leaves its tag to the job', as
     answers: {
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
       pool: [{ stdout: '18432\n18432\n' }],
-      atcDaemon: [{ stdout: 'active\n' }],
+      atcDaemon: [{ stdout: 'active\n1\n' }],
       impdAnswers: [{}],
       readRunningManifest: { stdout: buildMockSystemManifest() },
       readNewManifest: { stdout: buildMockSystemManifest() },
@@ -4544,4 +4541,39 @@ test('it switches the home server unattended, and leaves its tag to the job', as
   const deployedHome = await ctx.git(ctx.origin, ['rev-parse', 'refs/tags/deployed/home']);
 
   expect(deployedHome).toBe(recorded);
+});
+
+test('it switches nothing on the home server when a boot partition is not mounted', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commit({ 'nixos/marker': 'home\n' });
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.homeCalls.built}\n` },
+    copy: {},
+  });
+
+  // mountpoint exits non-zero for a folder that is no mount
+  createStubNixosSsh(ctx.stubDirectory, {
+    host: 'root@100.64.0.8',
+    target: 'geoffcloud-home',
+    answers: { mounts: [{}, { exitCode: 32 }] },
+  });
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { ...ctx.env, SWITCH_TARGET: 'geoffcloud-home' },
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 1,
+    stderr:
+      '/boot-fallback is not mounted on root@100.64.0.8, or could not be checked, so nothing switched; mount it, then switch again (docs/runbooks/home-server.md)\n',
+  });
+
+  expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory).slice(-2)).toStrictEqual(
+    ctx.homeCalls.mounts,
+  );
 });

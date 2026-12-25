@@ -391,6 +391,15 @@ fail_switch() {
   exit 1
 }
 
+# the activation writes the boot files even where it installs no bootloader, and into the folder
+# under a partition that is not mounted, so the host would boot its old system with nothing said
+for mount in "${switch_mounts[@]}"; do
+  if ! ssh -o BatchMode=yes "$host" mountpoint -q "$mount"; then
+    report_outcome "$mount is not mounted on $host, or could not be checked, so nothing switched; mount it, then switch again ($switch_runbook)"
+    exit 1
+  fi
+done
+
 echo "== check $host before the switch"
 checks_before=passed
 run_health_checks || checks_before=failed

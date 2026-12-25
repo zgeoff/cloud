@@ -41,7 +41,10 @@ off, the job fails on each such merge. See
    ssh root@geoffcloud-home 'readlink /run/current-system; tail -n 1 /var/lib/host-build-lag/switches'
    ```
 
-5. When a switch refuses with exit 70, or says that the tag did not move, the server records another
+5. When the switch says that a boot partition is not mounted, nothing switched. Mount it with
+   `mount /boot` or `mount /boot-fallback` on the server, then rerun the job. If it doesn't mount,
+   check that drive.
+6. When a switch refuses with exit 70, or says that the tag did not move, the server records another
    commit than `deployed/home`. When the server runs the commit it records last, move the tag to it
    with `git push --force origin <commit>:refs/tags/deployed/home`, then rerun the job.
 

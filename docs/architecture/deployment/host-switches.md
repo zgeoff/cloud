@@ -215,7 +215,10 @@ The server differs from geoffcloud in these ways:
 - A change to its disk layout or pool script holds the switch. So do the boot, access and imp
   upgrade cases in [What holds a switch](#what-holds-a-switch).
 - It runs no k3s and no nixie. Its checks are impd's artifacts, the huge page pool, a throwaway imp
-  on the `agent` image and an active `atc-daemon.service`.
+  on the `agent` image, and an `atc-daemon.service` that is active and listens on its port.
+- The switch refuses to activate while `/boot` or `/boot-fallback` is not mounted, because the
+  activation would write the boot files to the system pool and the server would restart into its old
+  system.
 - After an activation, the switch waits for impd to answer, as
   [`scripts/wait-for-impd.sh`](../../../scripts/wait-for-impd.sh) says. It then compacts memory and
   reserves the rest of a short huge page pool.

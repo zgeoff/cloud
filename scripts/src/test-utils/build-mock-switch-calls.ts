@@ -41,7 +41,15 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     `podman exec imp-host sh -c 'n=switch-check-$(date +%s); new=new; rm=rm; if impz create --help > /dev/null 2>&1; then new=create; rm=remove; fi; timeout -k 5 30 impz $new $n --image ${image} --policy none --no-backup > /dev/null && timeout -k 5 30 impz exec $n -- true; s=$?; timeout -k 5 30 impz $rm $n > /dev/null || s=1; exit $s'`,
   );
 
-  const atcDaemon = ssh('systemctl is-active atc-daemon.service');
+  const atcDaemon = ssh(
+    "tries=0; until [ -n \"$(ss -Hltn 'sport = :8415')\" ] || [ $tries -ge 20 ]; do tries=$((tries + 1)); sleep 3; done; systemctl is-active atc-daemon.service; ss -Hltn 'sport = :8415' | wc -l",
+  );
+
+  const mounts = [
+    ['ssh', '-o', 'BatchMode=yes', options.host, 'mountpoint', '-q', '/boot'],
+    ['ssh', '-o', 'BatchMode=yes', options.host, 'mountpoint', '-q', '/boot-fallback'],
+  ];
+
   const impdAnswers = ssh('podman exec imp-host impz info > /dev/null');
 
   const pool = ssh(
@@ -109,6 +117,9 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     manifest,
     startImp,
     atcDaemon,
+
+    // the home server's boot partitions, checked before the activation
+    mounts,
     impdAnswers,
     topUpPool: (pages: number) =>
       ssh(`echo 1 > /proc/sys/vm/compact_memory && sysctl -q -w vm.nr_hugepages=${pages}`),

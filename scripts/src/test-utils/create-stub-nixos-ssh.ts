@@ -17,6 +17,9 @@ interface NixosSshAnswers {
   // The home server's own: the atc daemon's unit state, the wait for impd, and the top-up of a short
   // pool to the given pages.
   readonly atcDaemon?: readonly RemoteAnswer[];
+
+  // The check of each boot partition, in order; unset: both are mounted.
+  readonly mounts?: readonly RemoteAnswer[];
   readonly impdAnswers?: readonly RemoteAnswer[];
   readonly topUpPool?: RemoteAnswer & { readonly pages: number };
   readonly access?: RemoteAnswer;
@@ -110,6 +113,9 @@ function buildAnswers(
     ]),
     ...buildCommandAnswers(calls.startImp, given.startImp ?? [{}]),
     ...buildCommandAnswers(calls.atcDaemon, given.atcDaemon ?? []),
+    ...calls.mounts.flatMap((call, index) =>
+      buildCommandAnswers(call, [given.mounts?.[index] ?? {}]),
+    ),
     ...buildCommandAnswers(calls.impdAnswers, given.impdAnswers ?? []),
     ...[given.topUpPool].flatMap((answer) =>
       answer === undefined

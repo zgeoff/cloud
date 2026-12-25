@@ -646,11 +646,12 @@ jobs:
         run: bun run --silent ci:pin-cloud-images
 
   # Switches the host to the tested commit before the release job applies it, when a commit after
-  # deployed/host touches a host input (scripts/host-inputs.txt). It is the only job that can reach
-  # the host as root: its own environment, host-switch, gives its OIDC token a subject no other job
-  # matches, and its tailnet tag alone may ssh to the host. It runs only bash, git, ssh and the
-  # pinned Nix image, with no Bun and no package install, so no code fetched at run time shares its
-  # reach. docs/runbooks/prod-apply.md covers a held, failed or skipped switch.
+  # deployed/host touches a host input (scripts/host-inputs.txt). This job and switch-home are the
+  # only jobs that can reach either server as root: their environment, host-switch, gives their OIDC
+  # tokens a subject no other job matches, and their tailnet tag alone may ssh to a server. It runs
+  # only bash, git, ssh and the pinned Nix image, with no Bun and no package install, so no code
+  # fetched at run time shares its reach. docs/runbooks/prod-apply.md covers a held, failed or
+  # skipped switch.
   switch-host:
     needs:
       [

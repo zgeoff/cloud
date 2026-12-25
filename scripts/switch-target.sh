@@ -17,6 +17,8 @@ case "$switch_target" in
     # a change to one of these holds an unattended switch (check-switch-sources.sh)
     switch_storage=(nixos/hosts/geoffcloud-ovh/disko.nix nixos/modules/tank-cloud.nix nixos/modules/imp-dataset-key.nix)
     switch_nix_store=geoffcloud-nix-store
+    # what must be mounted before an activation writes the boot files; empty for no check
+    switch_mounts=()
     # the health checks, each a script beside this file that takes the host
     switch_checks=(check-nixie-ready check-impd-artifacts check-hugetlb-pool check-imp-start)
     # what runs between an activation and its checks (wait-for-impd.sh, top-up-hugetlb-pool.sh)
@@ -36,6 +38,8 @@ case "$switch_target" in
     switch_inputs=home-inputs.txt
     switch_storage=(nixos/hosts/geoffcloud-home/disko.nix nixos/hosts/geoffcloud-home/create-pools.sh)
     switch_nix_store=geoffcloud-home-nix-store
+    # both mount with nofail, and an activation writes to the system pool under one that is missing
+    switch_mounts=(/boot /boot-fallback)
     # no k3s and no nixie, and an atc daemon of its own
     switch_checks=(check-impd-artifacts check-hugetlb-pool check-imp-start check-atc-daemon-unit)
     switch_settle=(wait-for-impd top-up-hugetlb-pool)
