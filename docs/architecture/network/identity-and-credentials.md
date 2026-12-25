@@ -73,11 +73,11 @@ to `owner`, which only the owner token and a passkey sign-in act as. See
 [Map an imp to a boxxy caller](../../runbooks/boxxy-imp-door.md) to add one.
 
 stickybeak takes API calls with the owner's or the agents' bearer token, and its config holds only
-the SHA-256 of each. Each token can call every procedure. An imp can't reach the API, because it
-can't reach the tailnet. Any device on the tailnet can open a preview link. stickybeak reaches impd
-with a token that manages only the `previews` project. The owner mints that token by hand, because
-Pulumi can't declare a token for one project. See
-[Operate stickybeak](../../runbooks/stickybeak.md).
+the SHA-256 of each. Each token can call every procedure. An agent in an imp on geoffcloud-ovh calls
+the API at `stickybeak.imp.internal` with no token of its own, and impd's broker adds the agents'
+token. Any device on the tailnet can open a preview link. stickybeak reaches impd with a token that
+manages only the `previews` project. The owner mints that token by hand, because Pulumi can't
+declare a token for one project. See [Operate stickybeak](../../runbooks/stickybeak.md).
 
 A preview's imp gets only the impd secrets that its repo's entry in `stickybeak.repos` names. With
 `nixie-preview-model`, the broker adds nixie's model credential to the preview's requests to

@@ -18,6 +18,7 @@ test('it builds a default imp token', () => {
       'gh-build',
       'codex-chatgpt',
       'files-upload',
+      'stickybeak',
     ],
     createdAt: '2026-10-07T12:00:00.000Z',
   });

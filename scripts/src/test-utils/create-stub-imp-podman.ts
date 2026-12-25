@@ -20,7 +20,7 @@ const mintCall = [
   '--imps',
   'harness-*',
   '--grantable',
-  'glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt,files-upload',
+  'glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt,files-upload,stickybeak',
   '--human',
 ];
 

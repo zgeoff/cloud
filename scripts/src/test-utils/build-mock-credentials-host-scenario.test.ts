@@ -99,6 +99,14 @@ test('it builds a default credentials host scenario', () => {
         imps: [],
         createdAt: '2026-10-07T12:00:00.000Z',
       },
+      {
+        name: 'stickybeak',
+        kind: 'static',
+        rules: [{ host: 'stickybeak.imp.internal', header: 'authorization', scheme: 'bearer' }],
+        env: [],
+        imps: [],
+        createdAt: '2026-10-07T12:00:00.000Z',
+      },
     ],
     tokens: [
       {
@@ -117,6 +125,7 @@ test('it builds a default credentials host scenario', () => {
           'gh-build',
           'codex-chatgpt',
           'files-upload',
+          'stickybeak',
         ],
         createdAt: '2026-10-07T12:00:00.000Z',
       },
@@ -148,7 +157,7 @@ test('it builds fresh state on each call, so one test’s changes never reach an
 
   first.files['extra'] = { content: '', mode: '600' };
 
-  expect(second.secrets).toHaveLength(10);
+  expect(second.secrets).toHaveLength(11);
 
   expect(Object.keys(second.files)).toStrictEqual([
     'gateway-token',

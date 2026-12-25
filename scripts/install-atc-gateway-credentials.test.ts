@@ -58,7 +58,7 @@ skip: glm exists with the expected rules
 == 2/4 daemon bearer: 1Password cloud-deploy/atc-daemon-token and root@100.69.47.33:/var/lib/atc-daemon-secrets/gateway-token
 skip: both exist and match
 
-== 3/4 impd token atc-cloud (manage, harness-*, grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt,files-upload) to root@100.69.47.33:/var/lib/atc-daemon-secrets/imp-token
+== 3/4 impd token atc-cloud (manage, harness-*, grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt,files-upload,stickybeak) to root@100.69.47.33:/var/lib/atc-daemon-secrets/imp-token
 skip: both exist, atc-cloud has the expected limits, and the file authenticates as it
 
 == 4/4 zgeoff-agents App: 1Password cloud-deploy/zgeoff-agents-github-app to root@100.69.47.33:/var/lib/atc-daemon-secrets/github-app.json, then a first read-only token
@@ -67,7 +67,7 @@ ok: atc-github-token published a new token
 
 == check
 {"name":"glm","kind":"static","rules":[{"host":"api.z.ai","header":"authorization","scheme":"bearer"}],"imps":[]}
-{"name":"atc-cloud","scope":"manage","imps":["harness-*"],"grantable":["claude-setup-token","github-imp-agents","glm","linear-imp-agents","op-connect","pepys-telemetry","gh-read","gh-build","codex-chatgpt","files-upload"]}
+{"name":"atc-cloud","scope":"manage","imps":["harness-*"],"grantable":["claude-setup-token","github-imp-agents","glm","linear-imp-agents","op-connect","pepys-telemetry","gh-read","gh-build","codex-chatgpt","files-upload","stickybeak"]}
 /var/lib/atc-daemon-secrets root 700 4096 bytes
 /var/lib/atc-daemon-secrets/gateway-token root 400 15 bytes
 /var/lib/atc-daemon-secrets/imp-token root 400 18 bytes
