@@ -210,6 +210,7 @@ test('it mints atc-cloud into imp-token and impd’s tokens, with imp’s notice
       'gh-build',
       'codex-chatgpt',
       'files-upload',
+      'stickybeak',
     ],
   });
 });
@@ -274,7 +275,7 @@ test('it answers whoami for the saved token with the whole identity on one line'
   expect(result).toStrictEqual({
     exitCode: 0,
     stdout: Buffer.from(
-      '{"kind":"token","name":"atc-cloud","scope":"manage","imps":["harness-*"],"grantable":["glm","claude-setup-token","github-imp-agents","linear-imp-agents","op-connect","pepys-telemetry","gh-read","gh-build","codex-chatgpt","files-upload"],"imageRefPrefix":null,"grants":[{"scope":"manage","on":{"names":["harness-*"]}}]}\n',
+      '{"kind":"token","name":"atc-cloud","scope":"manage","imps":["harness-*"],"grantable":["glm","claude-setup-token","github-imp-agents","linear-imp-agents","op-connect","pepys-telemetry","gh-read","gh-build","codex-chatgpt","files-upload","stickybeak"],"imageRefPrefix":null,"grants":[{"scope":"manage","on":{"names":["harness-*"]}}]}\n',
     ),
     stderr: Buffer.from(''),
     timedOut: false,

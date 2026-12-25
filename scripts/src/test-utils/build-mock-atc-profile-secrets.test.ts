@@ -86,6 +86,14 @@ test('it builds the secrets that the daemon’s auth profiles name', () => {
       imps: [],
       createdAt: '2026-10-07T12:00:00.000Z',
     },
+    {
+      name: 'stickybeak',
+      kind: 'static',
+      rules: [{ host: 'stickybeak.imp.internal', header: 'authorization', scheme: 'bearer' }],
+      env: [],
+      imps: [],
+      createdAt: '2026-10-07T12:00:00.000Z',
+    },
   ]);
 });
 
@@ -94,5 +102,5 @@ test('it builds fresh secrets on each call, so one test’s changes never reach 
 
   first.pop();
 
-  expect(buildMockATCProfileSecrets()).toHaveLength(9);
+  expect(buildMockATCProfileSecrets()).toHaveLength(10);
 });
