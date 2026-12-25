@@ -11,9 +11,6 @@ let
   # impd's API through the host's own tailnet address
   impdTailnetPort = 7071;
   inherit (topology.tailnet.nodes.geoffcloudHome) sshPort;
-  filesHostname =
-    (builtins.head (builtins.filter (entry: entry.name == "files") (import ../../exposure.nix).entries))
-    .hostname;
 in
 {
   imports = [
@@ -165,18 +162,7 @@ in
       rebindChangedAuth = true;
     };
     defaultTarget = "geoffcloud-home";
-    authProfiles = atcAgents.authProfiles // {
-      # The upload token of the files service. impd's broker puts it on each request to the service, so
-      # a session holds a placeholder and never the token, and needs no access to the vault that the
-      # token is kept in.
-      files-upload = {
-        secret = "files-upload";
-        host = filesHostname;
-        header = "authorization";
-        scheme = "bearer";
-        env.CLOUD_FILES_TOKEN = "broker-placeholder";
-      };
-    };
+    inherit (atcAgents) authProfiles;
     agents.claude = {
       auth = atcAgents.claudeAuth // {
         profiles = [
@@ -188,11 +174,7 @@ in
         ];
       };
       settings = atcAgents.claudeSettings;
-      # The address that the pr-evidence skill and `bun verify publish` upload to. It sits here because
-      # atc takes only the profile's own host as a profile URL.
-      env = atcAgents.noArtifactEnv // {
-        CLOUD_FILES_URL = "https://${filesHostname}/api/files";
-      };
+      env = atcAgents.noArtifactEnv // atcAgents.uploadEnv;
       skills = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
     };
     # the client ID that the owner's machines present, as at geoffcloud's daemon

@@ -728,7 +728,7 @@ let
         '';
     }
     {
-      title = "it links geoffcloud a config.json whose target names the agent image and its atc, boots each imp elastic at 1024 MiB up to 3072 MiB, and rebinds a session whose profiles changed, whose claude, boxxy-build and boxxy-read sign in through the broker profiles, whose pepys-telemetry profile alone turns on telemetry and sets no variable, whose entries set no OpenTelemetry variable, whose codex signs in through the ChatGPT subscription and selects the pepys-telemetry profile, whose claude, boxxy-build and boxxy-read turn the Artifact tool off in settings and env, add no attribution to a commit or a pull request, and deny the question tool, whose boxxy-build and boxxy-read load no plug-in, the build entry with the github-build GitHub App profile on the repo of the session in place of github, the codex sign-in and the commit identity of the owner and the read entry with the github-read GitHub App profile on every repo as its one GitHub profile, which sets no clone credential, whose boxxy and nixie service clients may use the target, which clones its workspaces from the socket of the git mirror, which gets the verify upload address and the op:// reference of the upload token, and whose claude and codex alone load every skill under the current link";
+      title = "it links geoffcloud a config.json whose target names the agent image and its atc, boots each imp elastic at 1024 MiB up to 3072 MiB, and rebinds a session whose profiles changed, whose claude, boxxy-build and boxxy-read sign in through the broker profiles, whose pepys-telemetry profile alone turns on telemetry and sets no variable, whose entries set no OpenTelemetry variable, whose codex signs in through the ChatGPT subscription and selects the pepys-telemetry profile, whose claude, boxxy-build and boxxy-read turn the Artifact tool off in settings and env, add no attribution to a commit or a pull request, and deny the question tool, whose boxxy-build and boxxy-read load no plug-in, the build entry with the github-build GitHub App profile on the repo of the session in place of github, the codex sign-in and the commit identity of the owner and the read entry with the github-read GitHub App profile on every repo as its one GitHub profile, which sets no clone credential, whose boxxy and nixie service clients may use the target, which clones its workspaces from the socket of the git mirror, which gets the verify upload address, a placeholder for the upload token that impd adds and the op:// reference of that token, and whose claude and codex alone load every skill under the current link";
       script = ''
         jq -S . > expected <<'EOF'
         {
@@ -736,7 +736,7 @@ let
             "boxxy-build": {
               "auth": {
                 "mcpServers": { "linear": { "profile": "linear", "url": "https://mcp.linear.app/mcp" } },
-                "profiles": ["claude", "github-build", "linear", "op-connect", "pepys-telemetry", "codex"]
+                "profiles": ["claude", "github-build", "linear", "op-connect", "pepys-telemetry", "codex", "files-upload"]
               },
               "env": {
                 "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
@@ -753,7 +753,7 @@ let
             "boxxy-read": {
               "auth": {
                 "mcpServers": { "linear": { "profile": "linear", "url": "https://mcp.linear.app/mcp" } },
-                "profiles": ["claude", "github-read", "linear", "op-connect", "pepys-telemetry"]
+                "profiles": ["claude", "github-read", "linear", "op-connect", "pepys-telemetry", "files-upload"]
               },
               "env": {
                 "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
@@ -766,7 +766,7 @@ let
             "claude": {
               "auth": {
                 "mcpServers": { "linear": { "profile": "linear", "url": "https://mcp.linear.app/mcp" } },
-                "profiles": ["claude", "github", "linear", "op-connect", "pepys-telemetry", "codex"]
+                "profiles": ["claude", "github", "linear", "op-connect", "pepys-telemetry", "codex", "files-upload"]
               },
               "env": {
                 "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
@@ -794,6 +794,13 @@ let
               "kind": "oauth",
               "scheme": "bearer",
               "secret": "codex-chatgpt"
+            },
+            "files-upload": {
+              "env": { "CLOUD_FILES_TOKEN": "broker-placeholder" },
+              "header": "authorization",
+              "host": "files.geoff.cloud",
+              "scheme": "bearer",
+              "secret": "files-upload"
             },
             "github": { "kind": "github", "secret": "github-imp-agents" },
             "github-build": { "kind": "github-app", "secret": "gh-build" },

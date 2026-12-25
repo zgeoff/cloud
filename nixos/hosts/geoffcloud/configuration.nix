@@ -31,7 +31,6 @@ let
   impdMCPListenerPort = toString impdMCPListenerExposure.port;
   # the tunnel's token, on the imp-host-secrets bind below, which tank/cloud holds
   impdTunnelTokenFile = "/var/lib/imp-host/secrets/impd-mcp-tunnel-token";
-  filesExposure = builtins.head (builtins.filter (entry: entry.name == "files") exposure);
   # atc's daemon listens on the host's tailnet address; the gateway pod dials it there
   atcDaemonAddress = topology.tailnet.nodes.geoffcloud.address;
   atcDaemonPort = topology.atc.daemonPort;
@@ -497,17 +496,15 @@ in
         "op-connect"
         "pepys-telemetry"
         "codex"
+        "files-upload"
       ];
       # the Linear MCP server and the variables of a Claude session, shared by the claude and boxxy
       # entries so a boxxy session behaves like a Claude session.
       #
-      # The pr-evidence skill and `bun verify publish` upload to the files service with
-      # CLOUD_FILES_URL, its API address, and CLOUD_FILES_TOKEN_REF, the op:// reference of its
-      # agent token in the imp vault, which the skill reads with `op read` through the op-connect
-      # profile. Nothing runs `op run`
-      # over a session's environment, so the reference stays a plain string. They sit on the entry
-      # because atc takes only the profile's own host as a profile URL. Every target of this daemon
-      # is an imp, so the entry can carry the imp vault's reference.
+      # An upload to the files service takes its token from impd, through the files-upload profile.
+      # CLOUD_FILES_TOKEN_REF, the op:// reference of the same token in the imp vault, is for a boxxy
+      # session whose pinned pr-evidence skill reads the token with `op read`. Nothing runs `op run`
+      # over a session's environment, so the reference stays a plain string.
       #
       # No entry sets an OpenTelemetry variable: the pepys-telemetry profile's telemetry item sets
       # up the export of each session that selects it, and atc refuses an entry that sets one of
@@ -518,12 +515,12 @@ in
         claudeAuth
         claudeSettings
         noArtifactEnv
+        uploadEnv
         ;
       # A session that boxxy didn't start loads every shared skill, at the newest commit. The boxxy
       # entries set none, because boxxy names its own skills at a pinned commit in each spawn.
       everySkill = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
-      claudeEnv = noArtifactEnv // {
-        CLOUD_FILES_URL = "https://${filesExposure.hostname}/api/files";
+      claudeEnv = noArtifactEnv // uploadEnv // {
         CLOUD_FILES_TOKEN_REF = "op://imp/files-upload-token/credential";
       };
     in
@@ -576,6 +573,7 @@ in
         inherit (authProfiles)
           claude
           codex
+          files-upload
           github
           linear
           ;
@@ -649,6 +647,7 @@ in
               "linear"
               "op-connect"
               "pepys-telemetry"
+              "files-upload"
             ];
           };
           settings = claudeSettings;

@@ -17,13 +17,27 @@ publishing the route or stopping the service for a live restore. See
    `infra/Pulumi.prod.yaml`. After the [prod apply](./prod-apply.md#read-a-run) and rollout, use the
    new credential from the caller's environment for `GET /api/files`. Expect HTTP `200`. If the
    check fails, keep callers on the old token while you check the rollout and digest.
-3. Before revoking a token, move every caller that still needs access to a verified token. For
-   `geoffcloud-home`,
-   [replace the copy in its impd](./home-server.md#give-a-machine-access-to-its-imps) with the new
-   token, then upload a file from a session there and expect HTTP `201`. Remove the old digest in a
-   PR and keep at least one agent digest. After the apply and rollout, expect HTTP `401` with the
-   old token and `200` with a retained token. Keep the vault item until both checks pass. Get the
-   owner's approval before deleting it.
+3. Before revoking a token, move every caller that still needs access to a verified token. impd on
+   each server keeps a copy, so [replace the copies in impd](#replace-the-copies-in-impd) too. Then
+   upload a file from an agent session on each server, and expect HTTP `201`. Remove the old digest
+   in a PR and keep at least one agent digest. After the apply and rollout, expect HTTP `401` with
+   the old token and `200` with a retained token. Keep the vault item until both checks pass. Get
+   the owner's approval before deleting it.
+
+## Replace the copies in impd
+
+Send the agent token to impd on `geoffcloud` and on `geoffcloud-home`. Each impd adds it to the
+uploads of the agent sessions on its server. Set `<token_reference>` to the token's 1Password
+reference, and `<server>` to `geoffcloud-ovh` or `geoffcloud-home`. For `geoffcloud-home`, add
+`-i ~/.ssh/zgeoff-agent` after `ssh`. Leave out `--replace` when that impd holds no `files-upload`
+yet.
+
+```bash
+set -o pipefail
+op read --no-newline '<token_reference>' |
+  ssh root@<server> podman exec -i imp-host \
+    impz secrets add files-upload --kind static --hosts files.geoff.cloud --replace
+```
 
 ## Rotate the owner token
 
