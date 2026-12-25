@@ -18,12 +18,18 @@ async function setupTest() {
       'nixos/hosts/geoffcloud',
       'images/atc-gateway',
       'images/pepys',
+      'deploy/pepys',
       'infra',
     ].map((directory) => mkdir(join(root, directory), { recursive: true })),
   );
 
   // pepys and noslop at their newest releases in every case, so each case reads the pins it names
   await writeFile(join(root, 'images/pepys/versions.env'), 'PEPYS_RELEASE=v0.4.0\n');
+
+  await writeFile(
+    join(root, 'deploy/pepys/package.json'),
+    '{\n  "dependencies": {\n    "@pepys/api": "0.4.0"\n  }\n}\n',
+  );
 
   await writeFile(
     join(root, 'images/agent/noslop/package.json'),

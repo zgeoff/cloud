@@ -5,8 +5,8 @@ const manifestSchema = z.looseObject({
 });
 
 // The image's host comes from PEPYS_RELEASE in images/pepys/versions.env, and its other programs from
-// the @pepys/* packages in deploy/pepys/package.json. Nothing bumps both, so a release bump changes
-// them by hand in one pull request; this names each pin left behind, or the one it cannot read.
+// the @pepys/* packages in deploy/pepys/package.json. The release check bumps only the packages its
+// registry lists, so this names each pin left behind, or the one it cannot read.
 export function collectPepysVersionMismatches(
   versionsEnv: string,
   deploymentManifest: unknown,

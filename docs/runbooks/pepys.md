@@ -110,15 +110,13 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 
 ## Roll out a release
 
-1. Hold any bot bump with `needs-review` because updating only the host pin can leave the image
-   build with mismatched packages. Bring the pin commit into the release PR, or run
-   `bun scripts/release/run-release-pin.ts pepys <version>` from a clean contributor branch. Match
-   the host release and checksum to the intended asset. Match every `@pepys/*` pin in
-   `deploy/pepys/package.json` to that release. Check that the installed `@zgeoff/boxxy-pepys` uses
-   the same kit and that the Boxxy server installs the matching sink. Expect one release across the
-   host and Pepys packages.
-2. After the package versions are available, run `(cd deploy/pepys && bun install)` and
-   `bun run check:pepys-deployment`. Expect an updated lockfile and a passing check.
+1. Let the release check open the bump. It moves the host release, its checksum, the `@pepys/*`
+   packages and `deploy/pepys/bun.lock` together. Merge it yourself when it is one of the
+   [bumps that wait for a review](../architecture/deployment/release-pins.md#pull-requests-and-merge-checks).
+2. If the release check fails because the release-age gate refuses a third-party package, exclude
+   that package in `deploy/pepys/bunfig.toml` on a branch of your own. Run
+   `bun scripts/release/run-release-pin.ts pepys <version>`, then `bun run check:pepys-deployment`.
+   Expect a passing check.
 3. When the two image pins arrive separately, roll out Pepys first. On a Pepys image older than
    0.5.0 the new Boxxy server leaves the sink disabled. Boxxy stops forwarding after a refusal. When
    both pins land together, Pulumi waits for the Pepys ingest deployment before updating the Boxxy

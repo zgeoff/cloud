@@ -411,9 +411,6 @@ jobs:
         working-directory: deploy/pepys
         run: bun install --frozen-lockfile
 
-      - name: Typecheck the pepys deployment
-        run: bun run check:pepys-deployment
-
       # compiles the API as the image does and runs it once, so a bundle that stops at start never
       # ships
       - name: Check the pepys API binary

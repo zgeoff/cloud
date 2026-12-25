@@ -606,6 +606,64 @@ test('it opens a codex minor bump that merges on its own, pinned at the asset di
   ]);
 });
 
+test('it opens a pepys 0.x minor bump that merges on its own, with the packages beside the host', async () => {
+  const ctx = await setupTest();
+
+  const checkout = await createCloudCheckout({
+    'scripts/release/release-pins.json': '{}\n',
+    'images/pepys/versions.env': `PEPYS_RELEASE=v0.6.4\nPEPYS_HOST_ASSET=pepys-host-linux-x64\nPEPYS_HOST_ASSET_SHA256=${'1'.repeat(64)}\n`,
+    'deploy/pepys/package.json':
+      '{\n  "dependencies": {\n    "@pepys/api": "0.6.4",\n    "@pepys/cli": "0.6.4",\n    "@pepys/ingest": "0.6.4",\n    "@pepys/kit": "0.6.4",\n    "@pepys/source-github": "0.6.4",\n    "@pepys/source-telemetry": "0.6.4"\n  }\n}\n',
+    'deploy/pepys/bun.lock':
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@pepys/api": ["@pepys/api@0.6.4", "", {}, "sha512-old"],\n    "@pepys/cli": ["@pepys/cli@0.6.4", "", {}, "sha512-old"],\n    "@pepys/ingest": ["@pepys/ingest@0.6.4", "", {}, "sha512-old"],\n    "@pepys/kit": ["@pepys/kit@0.6.4", "", {}, "sha512-old"],\n    "@pepys/source-github": ["@pepys/source-github@0.6.4", "", {}, "sha512-old"],\n    "@pepys/source-telemetry": ["@pepys/source-telemetry@0.6.4", "", {}, "sha512-old"],\n  },\n}\n',
+  });
+
+  const stub = buildStubRunner(
+    buildStubReleaseGH({
+      releases: {
+        'zgeoff/pepys': [
+          {
+            tag: 'v0.7.0',
+            assets: { SHA256SUMS: `${'2'.repeat(64)}  pepys-host-linux-x64\n` },
+          },
+        ],
+      },
+    }),
+    buildStubBunInstall({
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@pepys/api": ["@pepys/api@0.7.0", "", {}, "sha512-new"],\n    "@pepys/cli": ["@pepys/cli@0.7.0", "", {}, "sha512-new"],\n    "@pepys/ingest": ["@pepys/ingest@0.7.0", "", {}, "sha512-new"],\n    "@pepys/kit": ["@pepys/kit@0.7.0", "", {}, "sha512-new"],\n    "@pepys/source-github": ["@pepys/source-github@0.7.0", "", {}, "sha512-new"],\n    "@pepys/source-telemetry": ["@pepys/source-telemetry@0.7.0", "", {}, "sha512-new"],\n  },\n}\n',
+    }),
+    buildRealProgramHandler(['git'], checkout.env),
+  );
+
+  const status = await runReleaseBump(
+    { cwd: checkout.clone, env: checkout.env, run: stub.run, ...ctx },
+    ['pepys', '0.7.0', '0.6.4', '0.6.4'],
+  );
+
+  const changed = await checkout.git([
+    `--git-dir=${checkout.origin}`,
+    'diff',
+    '--name-only',
+    'main',
+    'release-check/pepys',
+  ]);
+
+  expect(status).toBe(0);
+  expect(ctx.printErr.mock.calls).toStrictEqual([]);
+
+  expect(changed).toBe(
+    'deploy/pepys/bun.lock\ndeploy/pepys/package.json\nimages/pepys/versions.env\nscripts/release/release-pins.json',
+  );
+
+  expect(
+    stub.calls
+      .filter((call) => call.argv.join(' ').startsWith('gh pr create'))
+      .map((call) => call.argv.join(' ')),
+  ).toStrictEqual([
+    'gh pr create --repo zgeoff/cloud --base main --head release-check/pepys --title chore(pepys): bump pepys to 0.7.0 --body-file - --label update:minor,auto-merge',
+  ]);
+});
+
 test.each([
   ['no digest', null],
   ['a digest of another algorithm', `sha512:${'b'.repeat(64)}`],

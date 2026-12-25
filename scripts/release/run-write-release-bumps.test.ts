@@ -32,6 +32,7 @@ test('it writes each bump as the bumps output and lists them', async () => {
     'nixos/packages/atc.nix': '  version = "4.2.0";\n',
     'images/atc-gateway/versions.env': 'ATC_RELEASE=@zgeoff/atc@4.3.0\n',
     'images/pepys/versions.env': 'PEPYS_RELEASE=v0.4.0\n',
+    'deploy/pepys/package.json': '{\n  "dependencies": {\n    "@pepys/api": "0.4.0"\n  }\n}\n',
     'images/agent/noslop/package.json':
       '{\n  "dependencies": {\n    "@noslop/cli": "0.4.0"\n  }\n}\n',
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
@@ -97,6 +98,7 @@ test('it says every pin is current and writes no output', async () => {
     'nixos/packages/atc.nix': '  version = "4.3.0";\n',
     'images/atc-gateway/versions.env': 'ATC_RELEASE=@zgeoff/atc@4.3.0\n',
     'images/pepys/versions.env': 'PEPYS_RELEASE=v0.4.0\n',
+    'deploy/pepys/package.json': '{\n  "dependencies": {\n    "@pepys/api": "0.4.0"\n  }\n}\n',
     'images/agent/noslop/package.json':
       '{\n  "dependencies": {\n    "@noslop/cli": "0.4.0"\n  }\n}\n',
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'1'.repeat(64)}";\n`,
@@ -150,6 +152,7 @@ test('it fails with the search error and writes nothing', async () => {
     'nixos/packages/atc.nix': '  version = "4.3.0";\n',
     'images/atc-gateway/versions.env': 'ATC_RELEASE=@zgeoff/atc@4.3.0\n',
     'images/pepys/versions.env': 'PEPYS_RELEASE=v0.4.0\n',
+    'deploy/pepys/package.json': '{\n  "dependencies": {\n    "@pepys/api": "0.4.0"\n  }\n}\n',
     'images/agent/noslop/package.json':
       '{\n  "dependencies": {\n    "@noslop/cli": "0.4.0"\n  }\n}\n',
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'1'.repeat(64)}";\n`,
