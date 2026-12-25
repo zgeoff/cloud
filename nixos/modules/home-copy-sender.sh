@@ -307,7 +307,8 @@ fi
 wanted=()
 for name in "${datasets[@]}"; do
   # a volume is never sent, k3s's least of all: the copies are of files
-  if [ "$(zfs get -H -o value type "$ENCRYPTION_ROOT/$name")" = volume ]; then
+  # quiet: cluster-volumes does not exist before the first fill
+  if [ "$(zfs get -H -o value type "$ENCRYPTION_ROOT/$name" 2> /dev/null)" = volume ]; then
     echo "home-copy: $ENCRYPTION_ROOT/$name is a volume, so it is not sent" >&2
     failed=1
     continue
