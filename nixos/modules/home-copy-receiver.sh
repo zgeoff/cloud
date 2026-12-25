@@ -69,7 +69,8 @@ receive() {
   if ! zfs list -H -o name "$PARENT" > /dev/null 2>&1; then
     zfs create -p -o mountpoint=none -o canmount=off -o volmode=none -o quota="$QUOTA" "$PARENT"
   fi
-  # volmode=none: a copied volume gets no device
+  # the sender sends filesystems alone, but a compromised one could send a volume under an allowed
+  # name: volmode=none gives it no device on this host, whose kernel would read its partitions
   zfs set quota="$QUOTA" volmode=none "$PARENT"
   # no -F: a receive never rolls back or replaces what is there. A stream can carry properties, so
   # none that mounts the copy, makes a volume device or reserves space is taken from it

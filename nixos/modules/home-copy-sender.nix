@@ -167,7 +167,7 @@ in
         QUERY_TIMEOUT = "2m";
         TRANSFER_TIMEOUT = "3h";
         DATABASE_TIMEOUT = "30m";
-        FILL_TIMEOUT = "30m";
+        FILL_TIMEOUT = "20m";
         FILL_COMMAND = lib.getExe fill;
         VOLUMES_MOUNTPOINT = "/var/lib/home-copy/cluster-volumes";
         VOLUMES_QUOTA = cfg.clusterVolumesQuota;
