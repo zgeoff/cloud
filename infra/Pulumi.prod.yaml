@@ -18,7 +18,7 @@ config:
       geoffcloud-home:
         address: 100.77.108.100:8415
         daemonID: 82ce5b82-0f65-43bc-90db-51032624eeec
-    defaultDaemon: geoffcloud
+    defaultDaemon: geoffcloud-home
     trustForwardedFrom:
       - 127.0.0.1
     serviceClientDigests:
