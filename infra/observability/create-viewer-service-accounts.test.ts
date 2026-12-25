@@ -21,10 +21,8 @@ async function setupTest() {
   return { stub };
 }
 
-// the resource name of mcp-viewer is its Pulumi URN, so a rename would replace the account and
-// revoke the MCP client's token
 test.each([['mcp-viewer'], ['stu-watch']])(
-  'it declares the %s account with the Viewer role',
+  'it registers the %s account under its own name with the Viewer role',
   async (name) => {
     const ctx = await setupTest();
 
