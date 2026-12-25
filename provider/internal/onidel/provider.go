@@ -44,9 +44,9 @@ func NewWithOptions(opts Options) (p.Provider, error) {
 				// Exact versions: the repo bans ranges, and TypeScript matches the root.
 				"devDependencies": map[string]string{
 					"@types/node": "26.6.12",
-					"typescript":  "7.0.2",
+					"typescript":  "7.1.2",
 				},
-				"typescriptVersion": "7.0.2",
+				"typescriptVersion": "7.1.2",
 			},
 		}).
 		WithGoImportPath("github.com/zgeoff/cloud/sdk/go/onidel").
