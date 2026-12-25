@@ -552,7 +552,7 @@ let
       '';
     }
     {
-      title = "it run-stub-impd holds to the pinned imp: its /health handler and its empty warnings, the default 404 of Elysia, Elysia 2.0.0-rc.7 and a Bun at the hashes of this check";
+      title = "it run-stub-impd holds to the pinned imp: its /health handler and its empty warnings, the default 404 of Elysia, Elysia 2.0.0-rc.9 and a Bun at the hashes of this check";
       script = ''
         handlers=$(grep -cxF "    .get('/health', () => ({" ${imp}/services/daemon/src/surface/create-app.ts || true)
         grep -xF -A4 "    .get('/health', () => ({" ${imp}/services/daemon/src/surface/create-app.ts > handler || true
@@ -584,12 +584,12 @@ let
         }
         EOF
         assert_equal "$error_hooks" 0
-        assert_equal "$elysia" 2.0.0-rc.7
+        assert_equal "$elysia" 2.0.0-rc.9
         # host/Dockerfile's Bun release
         assert_equal ${lib.escapeShellArg (impBunRelease.error or "")} ""
         cat > expected <<'EOF'
         deuri@3.0.1 sha512-IUgdopWhjToYbgpYDe3ZCBdzILexypCTCEakqDGQyKSlayxWL7yonY/zeJL9ICIjwVmAm3cpiAyT64rBn34gGg==
-        elysia@2.0.0-rc.7 sha512-7/zHOdnNA811ymhApLBpnCWjxNx4rqp+GZqTPUCEUIKz/uZ+cMM2c+rdeBw59drFoUXPX8y22QRdO6iq0ge96Q==
+        elysia@2.0.0-rc.9 sha512-oPeYJzQY3chAcQUmlNAYkKqOl+SlrPTubyChQAvbocv2pDiQlhgtFGqkLKSzXsbGGwJ3OE2pOASedrBZ7g0jSQ==
         exact-mirror@1.2.8 sha512-4bEKVLTggcLb7nZHwVBUryDqsToSZvQsJ/mzxYtb4fl4agzMyLELyQgG8oFIyy+oYLQbSOIQtiS0GllAC3z11g==
         memoirist@1.2.4 sha512-4ZQz65pzZQl1fQEy0EPplIo+rzn0c1vzrqhrdnswr2IKYoPje58p2hZCCeiDD3iB0Bh6OVIaScirDIw8S5qHaQ==
         typebox@1.4.9 sha512-ZGAzjd4RT7qn4w1XmZ/J9tp8xM3rhBUcdJICsFcDhuGIaptSNJ8wbkvWDmi/1Q5Tt7ci41J2Zo4TWibq5F+tsw==
@@ -628,8 +628,8 @@ let
         }
         unpack elysia ${
           pkgs.fetchurl {
-            url = "https://registry.npmjs.org/elysia/-/elysia-2.0.0-rc.7.tgz";
-            hash = "sha512-7/zHOdnNA811ymhApLBpnCWjxNx4rqp+GZqTPUCEUIKz/uZ+cMM2c+rdeBw59drFoUXPX8y22QRdO6iq0ge96Q==";
+            url = "https://registry.npmjs.org/elysia/-/elysia-2.0.0-rc.9.tgz";
+            hash = "sha512-oPeYJzQY3chAcQUmlNAYkKqOl+SlrPTubyChQAvbocv2pDiQlhgtFGqkLKSzXsbGGwJ3OE2pOASedrBZ7g0jSQ==";
           }
         }
         unpack deuri ${
@@ -670,7 +670,7 @@ let
       '';
     in
     {
-      title = "it run-stub-impd answers /health and an unknown route as the Elysia 2.0.0-rc.7 of imp on Bun ${impBunRelease.version} does";
+      title = "it run-stub-impd answers /health and an unknown route as the Elysia 2.0.0-rc.9 of imp on Bun ${impBunRelease.version} does";
       script = ''
         mkdir home tmp
         mkfifo real.fifo stub-health.fifo stub-missing.fifo
