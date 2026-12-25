@@ -30,6 +30,15 @@ test('it passes a 200,000 byte input through whole', async () => {
   });
 });
 
+test('it runs the command when the shell options in the environment say to run nothing', async () => {
+  const result = await runProcess(toPipedStdinArgv(['cat']), {
+    stdin: Buffer.from('water: boiled\n'),
+    env: { PATH: process.env['PATH'], SHELLOPTS: 'noexec' },
+  });
+
+  expect(result.stdout.toString()).toBe('water: boiled\n');
+});
+
 test("it passes the command's exit code through", async () => {
   const result = await runProcess(toPipedStdinArgv(['bash', '-c', 'exit 7']), {
     stdin: Buffer.from('water: boiled\n'),
