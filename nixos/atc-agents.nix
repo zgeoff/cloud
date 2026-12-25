@@ -1,6 +1,11 @@
 # What a Claude session gets from the atc daemon of any cloud host: its Linear MCP server, its
 # settings and the auth profiles whose impd secrets every host's impd holds. A profile names a
 # secret, never its value.
+let
+  filesHostname =
+    (builtins.head (builtins.filter (entry: entry.name == "files") (import ./exposure.nix).entries))
+    .hostname;
+in
 {
   claudeAuth = {
     mcpServers.linear = {
@@ -31,6 +36,11 @@
   };
   noArtifactEnv.CLAUDE_CODE_DISABLE_ARTIFACT = "1";
 
+  # The address that the pr-evidence skill and `bun verify publish` upload to, for an entry that
+  # selects the files-upload profile. It sits here because atc takes only the profile's own host as a
+  # profile URL.
+  uploadEnv.CLOUD_FILES_URL = "https://${filesHostname}/api/files";
+
   authProfiles = {
     claude = {
       secret = "claude-setup-token";
@@ -58,6 +68,16 @@
       host = "chatgpt.com";
       header = "authorization";
       scheme = "bearer";
+    };
+    # The upload token of the files service. impd's broker puts it on each request to the service, so
+    # a session holds a placeholder and never the token, and needs no access to the vault that the
+    # token is kept in.
+    files-upload = {
+      secret = "files-upload";
+      host = filesHostname;
+      header = "authorization";
+      scheme = "bearer";
+      env.CLOUD_FILES_TOKEN = "broker-placeholder";
     };
   };
 }
