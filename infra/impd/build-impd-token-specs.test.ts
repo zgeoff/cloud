@@ -19,6 +19,7 @@ test("it declares each token with impd's scope, imps and image ref prefix, and a
         { name: 'gh-read', generation: 'generation-of-gh-read' },
         { name: 'gh-build', generation: 'generation-of-gh-build' },
         'codex-chatgpt',
+        'files-upload',
       ],
     },
     {

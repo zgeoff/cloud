@@ -4,6 +4,7 @@ import type { ATCDaemonEndpoint } from '../inputs/index.ts';
 import { nixieGitSyncNames } from '../shared/nixie-git-sync-names.ts';
 import { buildATCSignInRules } from './build-atc-sign-in-rules.ts';
 import { buildDriveRules } from './build-drive-rules.ts';
+import { buildHomeCopyAlertRules } from './build-home-copy-alert-rules.ts';
 import { buildHostStateBackupRules } from './build-host-state-backup-rules.ts';
 import { impHealthProbeTarget } from './imp-health-probe-target.ts';
 import { nixieProbeTargets } from './nixie-probe-targets.ts';
@@ -16,7 +17,11 @@ export interface AlertRule {
 
   // notice, not info: the chart's InfoInhibitor silences an info alert while no warning fires
   // beside it
-  readonly labels: { readonly severity: 'critical' | 'warning' | 'notice' };
+  readonly labels: {
+    readonly severity: 'critical' | 'warning' | 'notice';
+    readonly dataset?: string;
+    readonly pool?: string;
+  };
   readonly annotations: { readonly summary: string; readonly description?: string };
 }
 
@@ -233,6 +238,7 @@ export function buildAlertRules(inputs: AlertRuleInputs = {}): readonly AlertRul
     buildATCSignInRules(),
     buildDriveRules(),
     buildHostStateBackupRules(),
+    { name: 'geoff-cloud-home-copy', rules: buildHomeCopyAlertRules() },
   ];
 }
 

@@ -17,7 +17,6 @@ nixos
 :(exclude)nixos/hosts/geoffcloud/onidel.nix
 # the files that only geoffcloud's systems read. A new one counts for the home server until it is
 # listed here, and host-inputs.test.ts fails until it is
-:(exclude)nixos/exposure.nix
 :(exclude)nixos/lib
 :(exclude)nixos/modules/bridge-relays.nix
 :(exclude)nixos/modules/cloud-host-firewall.nix
@@ -25,8 +24,6 @@ nixos
 :(exclude)nixos/modules/drift-check.nix
 :(exclude)nixos/modules/git-mirror.nix
 :(exclude)nixos/modules/home-copy-fill.sh
-:(exclude)nixos/modules/home-copy-receiver.nix
-:(exclude)nixos/modules/home-copy-receiver.sh
 :(exclude)nixos/modules/home-copy-sender.nix
 :(exclude)nixos/modules/home-copy-sender.sh
 :(exclude)nixos/modules/host-build-lag.nix
@@ -60,5 +57,6 @@ nixos
 :(exclude)nixos/packages/pulumi.nix
 # the home server takes geoffcloud's imp-host image pin (nixos/flake.nix)
 nixos/hosts/geoffcloud/configuration.nix =~ ghcr\.io/zgeoff/imp-host:
-# the shared constants that nixos/topology.nix reads
+# the shared constants that nixos/topology.nix reads, and the registry that nixos/exposure.nix reads
 packages/topology/constants.json
+packages/topology/exposure.json

@@ -62,6 +62,7 @@ export function buildImpdTokenSpecs(getRef: (name: ImpdSecretName) => SecretRef)
         getRef('gh-read'),
         getRef('gh-build'),
         'codex-chatgpt',
+        'files-upload',
       ],
     },
     {

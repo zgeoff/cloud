@@ -78,9 +78,10 @@ switches nothing until step 6 makes the `deployed/home` tag.
    [holds a change to the policy](./prod-apply.md#answer-a-held-run).
 2. In the Tailscale admin console, give the `geoffcloud-home` device `tag:cloud-home` in place of
    `tag:imp`. Leave `imp-geoffcloud-home` on `tag:imp`.
-3. Switch by hand from `main` over the home network, which turns Tailscale SSH on. Keep a second SSH
-   session on the home network open until step 5 passes. From the repository root, open a shell in
-   the Nix image that the repo pins.
+3. Switch by hand from `main` over the home network, which turns Tailscale SSH on and opens port
+   2222 for the [nightly copy](./home-copy.md). The copy fails each night until you do. Keep a
+   second SSH session on the home network open until step 5 passes. From the repository root, open a
+   shell in the Nix image that the repo pins.
 
    ```bash
    . scripts/nix-image.sh
@@ -181,6 +182,17 @@ op read op://fleet/claude-setup-token-<slot>/credential |
     --kind static --hosts api.anthropic.com --replace
 ```
 
+When you replace the [files service's agent token](./files.md#change-agent-tokens), replace the copy
+here too. Set `<token_reference>` to the new token's 1Password reference. Leave out `--replace` when
+this impd holds no `files-upload` yet.
+
+```bash
+set -o pipefail
+op read --no-newline '<token_reference>' |
+  ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home podman exec -i imp-host \
+    impz secrets add files-upload --kind static --hosts files.geoff.cloud --replace
+```
+
 ## Set up its atc daemon
 
 The server runs an atc daemon of its own, so its agent sessions keep running when every other
@@ -188,10 +200,12 @@ machine is off. The daemon needs three files, and doesn't start without the firs
 loses them.
 
 1. On the server, run `podman exec imp-host impz secrets list`. Expect `claude-setup-token`,
-   `codex-chatgpt`, `github-imp-agents` and `linear-imp-agents`, which a session signs in with. A
-   reinstall keeps them on `fast`. When `fast` is new, add each missing one first, because impd
-   refuses a token that names a secret it doesn't hold. For `codex-chatgpt`,
-   [sign Codex in](#sign-codex-in). Take the kind and host of the GitHub and Linear secrets from
+   `codex-chatgpt`, `github-imp-agents` and `linear-imp-agents`, which a session signs in with, and
+   `files-upload`, which it uploads files with. A reinstall keeps them on `fast`. When `fast` is
+   new, add each missing one first, because impd refuses a token that names a secret it doesn't
+   hold. For `codex-chatgpt`, [sign Codex in](#sign-codex-in). For `files-upload`, use the command
+   in [Give a machine access to its imps](#give-a-machine-access-to-its-imps). Take the kind and
+   host of the GitHub and Linear secrets from
    [geoffcloud-ovh's secret specs](../../infra/impd/build-impd-secret-specs.ts).
 2. Make the daemon's bearer token and its impd token. The `atc-home` record outlives a reinstall in
    impd's database, so remove an old one first.
@@ -202,7 +216,7 @@ loses them.
    head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > gateway-token
    podman exec imp-host impz tokens remove atc-home || true
    podman exec imp-host impz tokens create atc-home --scope manage --imps 'harness-*' \
-     --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt \
+     --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt,files-upload \
      --human > imp-token
    ```
 

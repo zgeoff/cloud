@@ -11,6 +11,9 @@ let
   # impd's API through the host's own tailnet address
   impdTailnetPort = 7071;
   inherit (topology.tailnet.nodes.geoffcloudHome) sshPort;
+  filesHostname =
+    (builtins.head (builtins.filter (entry: entry.name == "files") (import ../../exposure.nix).entries))
+    .hostname;
 in
 {
   imports = [
@@ -19,6 +22,7 @@ in
     ../../modules/atc-daemon.nix
     ../../modules/boxxy-skills.nix
     ../../modules/github-mirror.nix
+    ../../modules/home-copy-receiver.nix
     ../../modules/pc-backup.nix
   ];
 
@@ -161,7 +165,18 @@ in
       rebindChangedAuth = true;
     };
     defaultTarget = "geoffcloud-home";
-    inherit (atcAgents) authProfiles;
+    authProfiles = atcAgents.authProfiles // {
+      # The upload token of the files service. impd's broker puts it on each request to the service, so
+      # a session holds a placeholder and never the token, and needs no access to the vault that the
+      # token is kept in.
+      files-upload = {
+        secret = "files-upload";
+        host = filesHostname;
+        header = "authorization";
+        scheme = "bearer";
+        env.CLOUD_FILES_TOKEN = "broker-placeholder";
+      };
+    };
     agents.claude = {
       auth = atcAgents.claudeAuth // {
         profiles = [
@@ -169,10 +184,15 @@ in
           "github"
           "linear"
           "codex"
+          "files-upload"
         ];
       };
       settings = atcAgents.claudeSettings;
-      env = atcAgents.noArtifactEnv;
+      # The address that the pr-evidence skill and `bun verify publish` upload to. It sits here because
+      # atc takes only the profile's own host as a profile URL.
+      env = atcAgents.noArtifactEnv // {
+        CLOUD_FILES_URL = "https://${filesHostname}/api/files";
+      };
       skills = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
     };
     # the client ID that the owner's machines present, as at geoffcloud's daemon
@@ -197,6 +217,12 @@ in
   services.pc-backup = {
     enable = true;
     clientPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHBa/wayQ2m7Z2T2XbLOjs1mB+LCvoSvqx4KlSmXJIfD pc-backup";
+  };
+
+  # keeps geoffcloud-ovh's nightly copy, still encrypted, on bulk (docs/runbooks/home-copy.md)
+  services.home-copy-receiver = {
+    enable = true;
+    senderPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDbt+Rvlm04XcwDY4APCxb2XiKU7hjJK+vb7K9cVh+kY home-copy";
   };
 
   # 36 GiB of 2 MiB pages for imps: 12 agent imps at their 3 GiB maximum

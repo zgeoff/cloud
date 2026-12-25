@@ -24,6 +24,7 @@ export function buildMockImpToken(overrides: Partial<MockImpToken> = {}): MockIm
       'gh-read',
       'gh-build',
       'codex-chatgpt',
+      'files-upload',
     ],
     createdAt: '2026-10-07T12:00:00.000Z',
     ...overrides,

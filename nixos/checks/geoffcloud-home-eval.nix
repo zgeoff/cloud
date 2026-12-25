@@ -175,6 +175,7 @@ let
           "github"
           "linear"
           "codex"
+          "files-upload"
         ];
         codex = {
           secret = "codex-chatgpt";
@@ -182,6 +183,25 @@ let
           host = "chatgpt.com";
           header = "authorization";
           scheme = "bearer";
+        };
+      };
+    };
+    testLetsClaudeSessionsUploadWithoutTheToken = {
+      expr = {
+        inherit (config.services.atc-daemon.agents.claude) env;
+        inherit (config.services.atc-daemon.authProfiles) files-upload;
+      };
+      expected = {
+        env = {
+          CLAUDE_CODE_DISABLE_ARTIFACT = "1";
+          CLOUD_FILES_URL = "https://files.geoff.cloud/api/files";
+        };
+        files-upload = {
+          secret = "files-upload";
+          host = "files.geoff.cloud";
+          header = "authorization";
+          scheme = "bearer";
+          env.CLOUD_FILES_TOKEN = "broker-placeholder";
         };
       };
     };
