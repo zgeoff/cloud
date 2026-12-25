@@ -4,7 +4,7 @@ config:
   geoff-cloud:hostOnTailnet: 'true'
   geoff-cloud:impd: 'true'
   geoff-cloud:atcGateway:
-    image: ghcr.io/zgeoff/atc-gateway:10.0.0-rc.8@sha256:07afc46f47ae8aa3a9bad44f9acad70a8a82564611c836c21fe3d8191e9c8cf4
+    image: ghcr.io/zgeoff/atc-gateway:10.0.0-rc.9@sha256:ef6e7e39fcb10e6f7795219f7dfac7ad8c216d247ec24fad933d989825de225c
     backupImage: ghcr.io/zgeoff/atc-gateway-backup:2.24.0-r2@sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377
     publicURL: https://atc.geoff.cloud
     daemons:
