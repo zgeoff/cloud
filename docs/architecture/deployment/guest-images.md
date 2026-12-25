@@ -89,4 +89,5 @@ can use the same token to pin sandbox images after rollout.
 Each stickybeak preview boots from `stickybeak-machine`. Pulumi declares the image as an impd
 resource, by the tag and digest in stack config `stickybeak.machineImage`, and pins it. A new
 reference moves the name in place, so a release needs no host switch. Pulumi rolls the server out
-after the import, and refuses to deploy stickybeak while stack config `impd` is off.
+after the import, and refuses to deploy stickybeak while stack config `impd` is off. See
+[Operate stickybeak](../../runbooks/stickybeak.md) to check a deploy.

@@ -43,9 +43,10 @@ The shared connector runs in k3s. It reaches files and Pepys through cluster Ser
 service receives requests for its whole hostname and checks which requests to serve. stickybeak
 takes GitHub's deliveries at `stickybeak-webhook.geoff.cloud`, through a cluster Service of their
 own, and the tunnel routes only `/webhook` there. Its webhook listener has a port apart from the
-API's, so the public route can't reach the API or a preview link. Pepys exposes only the ingest
-paths marked public and the API's MCP and OAuth endpoints. Keep the API's `/rpc` off that tunnel
-because the API does not check a credential there.
+API's, so the public route can't reach the API or a preview link. To set up or check that webhook,
+see [Operate stickybeak](../../runbooks/stickybeak.md). Pepys exposes only the ingest paths marked
+public and the API's MCP and OAuth endpoints. Keep the API's `/rpc` off that tunnel because the API
+does not check a credential there.
 
 The boxxy server's public door, which stack config `boxxy.publicDoor` turns on, takes the same
 route: the connector reaches the door's ClusterIP Service on its own port, and the tunnel carries
