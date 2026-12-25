@@ -102,10 +102,11 @@ switches nothing until step 5 makes the `deployed/home` tag.
 
    Copy impd's database with the new system's tool, because the switch can start a newer impd that
    migrates it, and the older impd then refuses it. **Stop if the copy fails.** Keep the folder that
-   its last line names, and the path that `readlink` prints.
+   its last line names, and what `readlink` and `date` print.
 
    ```bash
    readlink -f /run/current-system
+   date -u +%Y%m%dT%H%M%SZ
    COPY_IMPD_DB_ALLOW_UNMOUNTED=1 <system_path>/sw/bin/copy-impd-db-host pre-home-set-up
    ```
 
@@ -117,10 +118,11 @@ switches nothing until step 5 makes the `deployed/home` tag.
    systemctl --failed
    ```
 
-   Expect no failed unit. To go back, put the database back first. The command stops imp-host, and
-   replaces the database only when the new impd migrated it.
+   Expect no failed unit. To go back, put the databases back first. The commands stop the atc daemon
+   and imp-host, and each replaces its database only when the new release migrated it.
 
    ```bash
+   <system_path>/sw/bin/atc-daemon-database roll-back <switch_time>
    IMPD_DATASET=fast/imp <system_path>/sw/bin/restore-impd-db --roll-back <copy_folder> <old_system_path>
    ```
 
