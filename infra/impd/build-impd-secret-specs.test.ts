@@ -52,7 +52,7 @@ test("it declares each secret with impd's name, its value, the binding impd hold
               host: 'stickybeak.imp.internal',
               header: 'authorization',
               scheme: 'bearer',
-              upstream: 'http://10.88.0.1:18086',
+              upstream: 'http://10.88.0.1:18087',
             },
           ],
         },

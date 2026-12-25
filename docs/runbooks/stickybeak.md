@@ -144,7 +144,7 @@ binding that Pulumi declares, so the next refreshed apply keeps its grants:
 op read --no-newline op://cloud-deploy/stickybeak-agent-token/credential |
   bun run ops:host -- 'podman exec -i imp-host impz secrets add stickybeak \
     --kind static --hosts stickybeak.imp.internal --header authorization \
-    --scheme bearer --upstream http://10.88.0.1:18086'
+    --scheme bearer --upstream http://10.88.0.1:18087'
 ```
 
 Expect `impz secrets list` inside imp-host to show `stickybeak` with that binding.
