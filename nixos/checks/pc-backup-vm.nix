@@ -197,7 +197,7 @@ pkgs.testers.runNixOSTest {
         )
         server.wait_until_fails(f"flock --nonblock {repository} true", timeout=60)
 
-        status, out = client.execute(f"timeout 90 {ssh} pc-backup@server true </dev/null 2>&1")
+        status, out = run_refused("snapshots")
 
         assert status == 1, (status, out)
         assert "pc-backup: another session has the repository" in out, out
