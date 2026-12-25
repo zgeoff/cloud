@@ -130,20 +130,19 @@ refresh token at each renewal, and the other copy stops working.
 1. On your machine, sign in to a new folder. Open the URL that Codex prints, and enter the code.
 
    ```bash
-   export CODEX_HOME=$(mktemp -d)
-   codex -c 'cli_auth_credentials_store="file"' login --device-auth
+   CODEX_HOME=$(mktemp -d) && export CODEX_HOME &&
+     codex -c 'cli_auth_credentials_store="file"' login --device-auth
    ```
 
 2. Send the refresh token to impd, then delete the folder. To renew a sign-in that impd already
    holds, add `--replace` to the `impz` command.
 
    ```bash
-   set -o pipefail
-   jq -ej .tokens.refresh_token "$CODEX_HOME/auth.json" |
+   token=$(jq -er .tokens.refresh_token "$CODEX_HOME/auth.json") && printf %s "$token" |
      ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home podman exec -i imp-host \
        impz secrets add codex-chatgpt --kind oauth --hosts chatgpt.com --token-format json \
        --token-url https://auth.openai.com/oauth/token --client-id app_EMoamEEZ73f0CkXaXp7hrann &&
-     rm -r "$CODEX_HOME" && unset CODEX_HOME
+     rm -r "$CODEX_HOME" && unset CODEX_HOME token
    ```
 
    Expect `podman exec imp-host impz secrets list --human` on the server to show `codex-chatgpt` as
