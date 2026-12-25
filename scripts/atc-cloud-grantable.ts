@@ -9,4 +9,5 @@ export const atcCloudGrantable: readonly string[] = [
   'gh-read',
   'gh-build',
   'codex-chatgpt',
+  'files-upload',
 ];

@@ -91,6 +91,14 @@ test('it builds a default credentials host scenario', () => {
         imps: [],
         createdAt: '2026-10-07T12:00:00.000Z',
       },
+      {
+        name: 'files-upload',
+        kind: 'static',
+        rules: [{ host: 'files.geoff.cloud', header: 'authorization', scheme: 'bearer' }],
+        env: [],
+        imps: [],
+        createdAt: '2026-10-07T12:00:00.000Z',
+      },
     ],
     tokens: [
       {
@@ -108,6 +116,7 @@ test('it builds a default credentials host scenario', () => {
           'gh-read',
           'gh-build',
           'codex-chatgpt',
+          'files-upload',
         ],
         createdAt: '2026-10-07T12:00:00.000Z',
       },
@@ -139,7 +148,7 @@ test('it builds fresh state on each call, so one test’s changes never reach an
 
   first.files['extra'] = { content: '', mode: '600' };
 
-  expect(second.secrets).toHaveLength(9);
+  expect(second.secrets).toHaveLength(10);
 
   expect(Object.keys(second.files)).toStrictEqual([
     'gateway-token',

@@ -26,7 +26,7 @@ mint_atc_imp_token() {
   trap 'rm -f "$temp"' EXIT
   # podman exec without -i leaves stdin alone, which holds the rest of this script
   "$@" tokens create atc-cloud --scope manage --imps 'harness-*' \
-    --grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt --human > "$temp"
+    --grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt,files-upload --human > "$temp"
   test "$(wc -l < "$temp")" -eq 1
   chmod 0400 "$temp"
   mv -T "$temp" "$dir/imp-token"

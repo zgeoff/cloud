@@ -282,6 +282,7 @@ const mintGrantable = [
   'gh-read',
   'gh-build',
   'codex-chatgpt',
+  'files-upload',
 ];
 
 function createImpToken(state: HostState) {
