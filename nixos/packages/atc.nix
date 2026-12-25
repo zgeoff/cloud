@@ -15,9 +15,9 @@
   fetchurl,
 }:
 let
-  version = "10.0.0-rc.8";
+  version = "10.0.0-rc.9";
   # the release's SHA256SUMS line for atc-linux-x64
-  sha256 = "7b2cc35511962f156a3cb78736e524fbaf759f2ddad8780879a5295ffda2647c";
+  sha256 = "5672d6f55833676112dc4acc64a1249c2498b07a25e67d4b431029530c71c14f";
 in
 stdenvNoCC.mkDerivation {
   pname = "atc";

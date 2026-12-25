@@ -4,7 +4,7 @@ config:
   geoff-cloud:hostOnTailnet: 'true'
   geoff-cloud:impd: 'true'
   geoff-cloud:atcGateway:
-    image: ghcr.io/zgeoff/atc-gateway:10.0.0-rc.8@sha256:07afc46f47ae8aa3a9bad44f9acad70a8a82564611c836c21fe3d8191e9c8cf4
+    image: ghcr.io/zgeoff/atc-gateway:10.0.0-rc.9@sha256:ef6e7e39fcb10e6f7795219f7dfac7ad8c216d247ec24fad933d989825de225c
     backupImage: ghcr.io/zgeoff/atc-gateway-backup:2.24.0-r2@sha256:ac47d4a0409e81be7304c46372f2d855083cd45315fe30529dc3279ccae9f377
     publicURL: https://atc.geoff.cloud
     daemons:
@@ -27,7 +27,7 @@ config:
     backupImage: ghcr.io/zgeoff/nixie-backup:0.183.1@sha256:301a9df29f95c6ca427765bd3b23a13d30145458172796d68f6d9e98a21cfcbd
     hostname: nixie.geoff.cloud
   geoff-cloud:files:
-    image: ghcr.io/zgeoff/cloud-files:bccc41d30a5de684417c785f7e39d5f862f772a2@sha256:43cb991d12948e58f922ee21619e62a9a9fbf478ba131abfd8be7e1b26194598
+    image: ghcr.io/zgeoff/cloud-files:2cc701e68754d391ed6341805c4d0a5cdbd63c51@sha256:6d9fa4e943f32f5247909747980e7e11e6661b8dc35d7d5bbca16105dc8b1531
     hostname: files.geoff.cloud
     agentTokenDigests:
       atc: e7029a3548b85f37a6f74abc94f0c64d37daa573fc2e85f2b39f447a17489784
@@ -43,7 +43,7 @@ config:
       wow-forever: 9c7ec1cfaf6ac25bea1f2f4d7c38be8894b79cb4b34cca4430679f7dd21a8bce
       zgeoff: 8b0c70a3aa87a41fc5b4180a19391b26e7480f14fbe5df862281d734804687f7
   geoff-cloud:pepys:
-    image: ghcr.io/zgeoff/cloud-pepys:0.6.4-84895aa5c8b4@sha256:48d4d94d22b071eb217aa73377ed94fcac7a3fdc7e37830edce1b2cbbc8d6682
+    image: ghcr.io/zgeoff/cloud-pepys:0.6.4-2cc701e68754@sha256:9ce6496c5474c6846cb9d0c111eac2a349c52c1c29f143e8f68c66e2f70ca523
     apiHostname: pepys.geoff.cloud
     tailnetHostname: pepys-api.geoff.cloud
     webhookHostname: pepys-webhook.geoff.cloud
@@ -54,7 +54,7 @@ config:
     serviceClientDigests:
       wringer-ro: bd9b7496b91be8979ea3f37cb5cdf55b3a35bc22b154846f671bb4e31cea3689
   geoff-cloud:boxxy:
-    image: ghcr.io/zgeoff/cloud-boxxy:8d34c57249b6cef9ad69555a4d4ae2310e4762c8@sha256:a48f96ce9e2e769d315db87bd5226edb70e331cec8210c8989f14f7b3afac248
+    image: ghcr.io/zgeoff/cloud-boxxy:2cc701e68754d391ed6341805c4d0a5cdbd63c51@sha256:871cf0b64f9503019adadb15551c49ada9f9b3d6aed60bc19af2da044e157cdb
     tailnetHostname: boxxy-api.geoff.cloud
     repos:
       - zgeoff/atc
