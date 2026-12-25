@@ -22,10 +22,16 @@ in
   networking.hostName = "geoffcloud-home";
   networking.hostId = "c7d4190e";
 
-  # base.nix gives tag:cloud and Tailscale SSH, and the tailnet policy lets the job that switches
-  # geoffcloud log in to every tag:cloud host as root. tag:imp gets neither. OpenSSH answers on the
-  # tailnet and on the home network, by key only.
-  services.tailscale.extraUpFlags = lib.mkForce [ "--advertise-tags=${topology.tailnet.tags.imp}" ];
+  # A tag of its own, since imps' impd nodes carry tag:imp and none of those may get an SSH rule.
+  # Tailscale SSH answers on the tailnet, where the policy lets admins in, and the job of the Main
+  # run that switches this server, as root. OpenSSH answers on the home network, by key only, the
+  # way in when the tailnet is down. --ssh is a set flag, because up flags apply only at a login, and
+  # a node already in the tailnet keeps its tag until it is changed in the admin console
+  # (docs/runbooks/home-server.md).
+  services.tailscale.extraUpFlags = lib.mkForce [
+    "--advertise-tags=${topology.tailnet.tags.cloudHome}"
+  ];
+  services.tailscale.extraSetFlags = [ "--ssh" ];
 
   users.users.root.openssh.authorizedKeys.keyFiles = [ ../../keys/zgeoff-agent.pub ];
 
@@ -185,6 +191,9 @@ in
   boot.kernelParams = [ "zfs.zfs_arc_max=${toString (8192 * 1024 * 1024)}" ];
 
   environment.systemPackages = with pkgs; [
+    # copy-impd-db-host and restore-impd-db, which a switch that moves imp runs
+    # (scripts/switch-geoffcloud.sh)
+    (callPackage ../../packages/impd-db-tools { })
     efibootmgr
     git
     gptfdisk
