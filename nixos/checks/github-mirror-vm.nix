@@ -621,5 +621,18 @@ pkgs.testers.runNixOSTest {
             machine.succeed(f"systemctl start {timer}.timer")
             next_run = machine.succeed(f"systemctl show -P TimersCalendar {timer}.timer")
             assert calendar in next_run, next_run
+
+
+    with subtest("it runs both at once when a run was missed while they were off"):
+        today = "bulk/github-mirror@github-mirror-" + machine.succeed("date -u +%F").strip()
+        setup_timers()
+        machine.succeed(f"zfs destroy {today}", ": > /srv/stub/pages")
+        for timer in ["github-mirror", "github-mirror-snapshot"]:
+            machine.succeed(f"touch -d '2 days ago' /var/lib/systemd/timers/stamp-{timer}.timer")
+
+        machine.succeed("systemctl start github-mirror.timer github-mirror-snapshot.timer")
+
+        machine.wait_until_succeeds("test -s /srv/stub/pages", timeout=60)
+        machine.wait_until_succeeds(f"zfs list -H -t snapshot {today}", timeout=60)
   '';
 }
