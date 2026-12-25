@@ -47,7 +47,6 @@ nixos
 :(exclude)nixos/modules/switch-alert.sh
 :(exclude)nixos/modules/switch-alert.test.ts
 :(exclude)nixos/modules/tank-cloud.nix
-:(exclude)nixos/packages/atc-interactive.nix
 :(exclude)nixos/packages/counting-proxy.nix
 :(exclude)nixos/packages/git-mirror.nix
 :(exclude)nixos/packages/impz-pulumi-plugin.nix
