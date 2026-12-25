@@ -4,7 +4,9 @@
 # installation token with atc-github-token, which reads the App from the credential `app` and
 # publishes the token in TOKEN_DIR, the unit's runtime directory. git reads it from there through a
 # credential helper in GIT_CONFIG_GLOBAL, so it goes on no command line and into no remote URL.
-# It never deletes a mirror. A repo that fails leaves the others to run, and the script then exits 1.
+# It never deletes a mirror. When GitHub lists another repo under a mirrored name, it moves the
+# earlier mirror to MIRROR_DIR/.replaced. A repo that fails leaves the others to run, and the script
+# then exits 1.
 # Only a run with no failure writes the time to MIRROR_DIR/last-success.
 set -euo pipefail
 
@@ -17,7 +19,8 @@ fail() {
   exit 1
 }
 
-# adds the names to mirror to the file $1, from every page of the installation's repos
+# adds the id and name of each repo to mirror to the file $1, from every page of the installation's
+# repos
 write_repo_names() {
   local names="$1" page=1 seen=0 total count curl_status http_status
   local answer="$TOKEN_DIR/listing"
@@ -35,14 +38,15 @@ write_repo_names() {
     [ "$http_status" = 200 ] || fail "GitHub answered the listing request with HTTP $http_status"
     jq -se 'length == 1 and (.[0]
       | (.total_count | type == "number") and (.repositories | type == "array")
-        and all(.repositories[]; (.name | type == "string") and (.owner.login | type == "string")
+        and all(.repositories[]; (.id | type == "number") and (.name | type == "string")
+          and (.owner.login | type == "string")
           and (.fork | type == "boolean") and (.archived | type == "boolean")))' \
       "$answer" > /dev/null 2>&1 || fail "page $page of the listing is not a list of repos"
 
     jq -r --arg owner "$OWNER" '.repositories[]
       | select((.owner.login | ascii_downcase) == ($owner | ascii_downcase))
       | select((.fork or .archived) | not)
-      | .name' "$answer" >> "$names"
+      | "\(.id) \(.name)"' "$answer" >> "$names"
 
     count=$(jq '.repositories | length' "$answer")
     total=$(jq '.total_count' "$answer")
@@ -83,8 +87,23 @@ check_mirror() {
   echo "$now" > "$stamp" || return 1
 }
 
+# moves the mirror $1, of a repo whose name another repo now has, out of the way of the new one
+write_replaced() {
+  local mirror="$1" id="" destination
+
+  if [ -f "$mirror/github-mirror-id" ]; then
+    id=$(< "$mirror/github-mirror-id")
+  fi
+  [[ "$id" =~ ^[0-9]+$ ]] || id=unknown
+  mkdir -p "$MIRROR_DIR/.replaced" || return 1
+  # a folder of its own, so a move never lands on an earlier one
+  destination=$(mktemp -d "$MIRROR_DIR/.replaced/$id.XXXXXX") || return 1
+  mv -T "$mirror" "$destination/${mirror##*/}" || return 1
+  log "another repo now has the name of ${mirror##*/}: moved its mirror to $destination"
+}
+
 write_mirror() {
-  local name="$1"
+  local id="$1" name="$2"
   local mirror="$MIRROR_DIR/$OWNER/$name.git" url="$GIT_URL/$OWNER/$name.git" incoming="$MIRROR_DIR/.incoming/$name.git"
 
   # the name becomes a path
@@ -93,11 +112,15 @@ write_mirror() {
     return 1
   fi
 
-  if [ -e "$mirror" ]; then
+  # a repo's id outlives a rename, and a new repo under an old name has another one
+  if [ -e "$mirror" ] && [ -f "$mirror/github-mirror-id" ] && [ "$(< "$mirror/github-mirror-id")" = "$id" ]; then
     write_refs "$mirror" "$url" || return 1
   else
-    git clone --quiet --bare "$url" "$incoming" || return 1
-    write_refs "$incoming" "$url" || return 1
+    git clone --quiet --mirror "$url" "$incoming" || return 1
+    echo "$id" > "$incoming/github-mirror-id" || return 1
+    if [ -e "$mirror" ]; then
+      write_replaced "$mirror" || return 1
+    fi
     mv -T "$incoming" "$mirror" || return 1
   fi
 
@@ -116,8 +139,8 @@ rm -rf "$MIRROR_DIR/.incoming"
 mkdir -p "$MIRROR_DIR/.incoming" "$MIRROR_DIR/$OWNER"
 
 failed=0
-while IFS= read -r name <&3; do
-  if ! write_mirror "$name" < /dev/null; then
+while read -r id name <&3; do
+  if ! write_mirror "$id" "$name" < /dev/null; then
     log "$name failed"
     failed=$((failed + 1))
   fi

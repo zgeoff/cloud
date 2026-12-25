@@ -222,8 +222,11 @@ pkgs.testers.runNixOSTest {
         return made
 
 
+    ids = {}
+
+
     def listed(name, **fields):
-        entry = {"name": name, "owner": {"login": "octo-owner"}, "fork": False, "archived": False}
+        entry = {"id": ids.setdefault(name, len(ids) + 1), "name": name, "owner": {"login": "octo-owner"}, "fork": False, "archived": False}
         return {**entry, **fields}
 
 
@@ -411,6 +414,21 @@ pkgs.testers.runNixOSTest {
         machine.fail(f"test -e {mirrors}/missing.git")
         machine.fail(f"test -e {directory}/escape.git")
         assert last_success() == "1", last_success()
+
+
+    with subtest("it moves a mirror aside when another repo takes its name"):
+        earlier = refs(f"{mirrors}/beta.git")
+        machine.succeed(f"rm -rf {upstreams}/beta.git")
+        make_upstream("beta")
+        ids["beta"] = 99
+        set_listing([listed("alpha"), listed("beta")])
+
+        status, log = run_mirror()
+
+        assert status == 0, log
+        assert refs(f"{mirrors}/beta.git") == refs(f"{upstreams}/beta.git")
+        [aside] = machine.succeed(f"ls -d {directory}/.replaced/*/beta.git").split()
+        assert refs(aside) == earlier, refs(aside)
 
 
     with subtest("it keeps the mirror of a repo that vanished upstream"):
