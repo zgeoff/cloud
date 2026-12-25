@@ -128,7 +128,7 @@ the environment.
 
      ```bash
      item() { jq -Rs --arg title "$1" '{title: $title, category: "API_CREDENTIAL", fields: [{id: "credential", label: "credential", type: "CONCEALED", value: rtrimstr("\n")}]}'; }
-     set +x -o pipefail; read -rs key && printf '%s' "$key" | item "$title" | op item create --vault "$vault" --format=json - | jq -er '"op://\(.vault.id)/\(.id)/credential"'
+     set +x -o pipefail; read -rs key && printf '%s' "$key" | item "$title" | op item create --vault "$vault" --format=json - | jq -er 'if (.vault.id | type) == "string" and (.id | type) == "string" then "op://\(.vault.id)/\(.id)/credential" else error("op item create returned no ids") end'
      ```
 
    - For a rotation, write the key into the `credential` field of the existing item. The item keeps
@@ -145,7 +145,7 @@ the environment.
    reads. Expect `stored`, then `200` twice.
 
    ```bash
-   [ "$(op read "$ref")" = "$key" ] && echo stored; unset key
+   [ -n "$key" ] && [ "$(op read "$ref")" = "$key" ] && echo stored; unset key
    for path in /api/alertmanager/grafana/api/v2/alerts '/api/annotations?type=alert'; do
      op read "$ref" | sed 's/^/Authorization: Bearer /' | curl -q --noproxy '*' -fsS -o /dev/null -w '%{http_code}\n' -H @- "$grafana$path"
    done
