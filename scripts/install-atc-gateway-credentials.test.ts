@@ -145,7 +145,7 @@ test('it hands op the service account token in its environment alone', async () 
   );
 
   expect(
-    tools.calls.filter((call) => call.argv[0] !== 'op' && call.options.env !== undefined),
+    tools.calls.filter((call) => !call.argv.includes('op') && call.options.env !== undefined),
   ).toStrictEqual([]);
 });
 

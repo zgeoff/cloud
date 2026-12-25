@@ -23,7 +23,18 @@ test('it runs op with the service account token in its environment and the stdin
 
   expect(stub.calls).toStrictEqual([
     {
-      argv: ['op', 'item', 'create', '--vault', 'cloud', '-'],
+      argv: [
+        'bash',
+        '-c',
+        'exec "$@" < <(cat)',
+        'bash',
+        'op',
+        'item',
+        'create',
+        '--vault',
+        'cloud',
+        '-',
+      ],
       stdin: '{}',
       options: { env: { OP_SERVICE_ACCOUNT_TOKEN: 'ops_fixture_env' } },
     },

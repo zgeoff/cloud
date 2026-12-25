@@ -158,7 +158,7 @@ test('it sends the bearer on stdin only: in op’s item template and after the h
 
   expect(tools.calls.map((call) => [call.argv.join(' '), call.stdin])).toStrictEqual([
     [
-      'op item create --vault cloud-deploy - --format json',
+      'bash -c exec "$@" < <(cat) bash op item create --vault cloud-deploy - --format json',
       JSON.stringify({
         title: 'atc-daemon-token',
         category: 'API_CREDENTIAL',

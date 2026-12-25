@@ -9,7 +9,9 @@ import { buildRealProgramHandler } from './src/test-utils/build-real-program-han
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
 import type { StubAnswer, StubCall, StubHandler } from './src/test-utils/build-stub-runner.ts';
 import { createStubKubeconfigOp } from './src/test-utils/create-stub-kubeconfig-op.ts';
+import { readPipedArgv } from './src/test-utils/read-piped-argv.ts';
 import { writeFileModesScript } from './src/test-utils/write-file-modes-script.ts';
+import { toPipedStdinArgv } from './to-piped-stdin-argv.ts';
 import { toShellArg } from './to-shell-arg.ts';
 
 // the temp folder holds the vault and the .env, which the script writes
@@ -42,10 +44,22 @@ async function setupTest() {
     const path = join(stubDirectory, name);
     const answerStub = buildRealProgramHandler([path], { PATH: '/usr/bin:/bin' });
 
-    return (call) =>
-      call.argv[0] === name
-        ? answerStub({ ...call, argv: [path, ...call.argv.slice(1)] })
-        : undefined;
+    // a call that pipes its stdin runs under the real bash, so the stand-in gets that pipe
+    const answerPiped = buildRealProgramHandler(['bash'], { PATH: '/usr/bin:/bin' });
+
+    return (call) => {
+      const command = readPipedArgv(call.argv);
+
+      if (command.argv[0] !== name) {
+        return;
+      }
+
+      const stubArgv = [path, ...command.argv.slice(1)];
+
+      return command.piped
+        ? answerPiped({ ...call, argv: toPipedStdinArgv(stubArgv) })
+        : answerStub({ ...call, argv: stubArgv });
+    };
   };
 
   const runner = buildStubRunner(
@@ -100,6 +114,10 @@ async function setupTest() {
         `https://${host}:6443/livez`,
       ],
     }),
+    pipedCall: (args: readonly string[]) => ({
+      name: 'bash',
+      argv: ['-c', 'exec "$@" < <(cat)', 'bash', 'op', ...args],
+    }),
     connect: async (args: readonly string[]) => {
       const exitCode = await connectK3s({
         args,
@@ -125,7 +143,7 @@ async function setupTest() {
         stubDirectory,
         script: modeBound,
         args: [],
-        commands: ['grep', ...modeBoundCommands],
+        commands: ['bash', 'cat', 'grep', ...modeBoundCommands],
         env: {},
       }),
   };
@@ -161,20 +179,17 @@ test('it stores a new kubeconfig with the tailnet server and adds its reference 
     { name: 'ssh', argv: ['root@100.69.47.33', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     ctx.checkCall('100.69.47.33'),
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
-    {
-      name: 'op',
-      argv: [
-        'document',
-        'create',
-        '--vault',
-        'cloud-deploy',
-        '--title',
-        'k3s-kubeconfig',
-        '--file-name',
-        'kubeconfig.yaml',
-        '-',
-      ],
-    },
+    ctx.pipedCall([
+      'document',
+      'create',
+      '--vault',
+      'cloud-deploy',
+      '--title',
+      'k3s-kubeconfig',
+      '--file-name',
+      'kubeconfig.yaml',
+      '-',
+    ]),
   ]);
 
   // the kubeconfig is in no argv, and op gets it on stdin
@@ -227,19 +242,16 @@ test('it replaces the stored kubeconfig and leaves an env that has its reference
     { name: 'ssh', argv: ['root@100.69.47.33', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     ctx.checkCall('100.69.47.33'),
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
-    {
-      name: 'op',
-      argv: [
-        'document',
-        'edit',
-        'k3s-kubeconfig',
-        '--vault',
-        'cloud-deploy',
-        '--file-name',
-        'kubeconfig.yaml',
-        '-',
-      ],
-    },
+    ctx.pipedCall([
+      'document',
+      'edit',
+      'k3s-kubeconfig',
+      '--vault',
+      'cloud-deploy',
+      '--file-name',
+      'kubeconfig.yaml',
+      '-',
+    ]),
   ]);
 
   const document = await Bun.file(ctx.document).text();
@@ -282,20 +294,17 @@ test('it reads the named host and points the server at it', async () => {
     { name: 'ssh', argv: ['root@geoffcloud-2', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     ctx.checkCall('geoffcloud-2'),
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
-    {
-      name: 'op',
-      argv: [
-        'document',
-        'create',
-        '--vault',
-        'cloud-deploy',
-        '--title',
-        'k3s-kubeconfig',
-        '--file-name',
-        'kubeconfig.yaml',
-        '-',
-      ],
-    },
+    ctx.pipedCall([
+      'document',
+      'create',
+      '--vault',
+      'cloud-deploy',
+      '--title',
+      'k3s-kubeconfig',
+      '--file-name',
+      'kubeconfig.yaml',
+      '-',
+    ]),
   ]);
 
   const document = await Bun.file(ctx.document).text();
@@ -332,20 +341,17 @@ test('it writes env with its reference when none is there', async () => {
     { name: 'ssh', argv: ['root@100.69.47.33', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     ctx.checkCall('100.69.47.33'),
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
-    {
-      name: 'op',
-      argv: [
-        'document',
-        'create',
-        '--vault',
-        'cloud-deploy',
-        '--title',
-        'k3s-kubeconfig',
-        '--file-name',
-        'kubeconfig.yaml',
-        '-',
-      ],
-    },
+    ctx.pipedCall([
+      'document',
+      'create',
+      '--vault',
+      'cloud-deploy',
+      '--title',
+      'k3s-kubeconfig',
+      '--file-name',
+      'kubeconfig.yaml',
+      '-',
+    ]),
   ]);
 
   const dotenv = await Bun.file(ctx.dotenv).text();
@@ -489,20 +495,17 @@ test('it fails with op exit 1 and leaves env when the new document is refused', 
     { name: 'ssh', argv: ['root@100.69.47.33', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     ctx.checkCall('100.69.47.33'),
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
-    {
-      name: 'op',
-      argv: [
-        'document',
-        'create',
-        '--vault',
-        'cloud-deploy',
-        '--title',
-        'k3s-kubeconfig',
-        '--file-name',
-        'kubeconfig.yaml',
-        '-',
-      ],
-    },
+    ctx.pipedCall([
+      'document',
+      'create',
+      '--vault',
+      'cloud-deploy',
+      '--title',
+      'k3s-kubeconfig',
+      '--file-name',
+      'kubeconfig.yaml',
+      '-',
+    ]),
   ]);
 
   expect(readdirSync(join(ctx.vaultDirectory, 'cloud-deploy'))).toStrictEqual([]);
@@ -543,19 +546,16 @@ test('it fails with op exit 1 and keeps the stored kubeconfig when the edit is r
     { name: 'ssh', argv: ['root@100.69.47.33', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     ctx.checkCall('100.69.47.33'),
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
-    {
-      name: 'op',
-      argv: [
-        'document',
-        'edit',
-        'k3s-kubeconfig',
-        '--vault',
-        'cloud-deploy',
-        '--file-name',
-        'kubeconfig.yaml',
-        '-',
-      ],
-    },
+    ctx.pipedCall([
+      'document',
+      'edit',
+      'k3s-kubeconfig',
+      '--vault',
+      'cloud-deploy',
+      '--file-name',
+      'kubeconfig.yaml',
+      '-',
+    ]),
   ]);
 
   const document = await Bun.file(ctx.document).text();
@@ -674,19 +674,16 @@ test.skipIf(
     { name: 'ssh', argv: ['root@100.69.47.33', 'cat', '/etc/rancher/k3s/k3s.yaml'] },
     ctx.checkCall('100.69.47.33'),
     { name: 'op', argv: ['item', 'get', 'k3s-kubeconfig', '--vault', 'cloud-deploy'] },
-    {
-      name: 'op',
-      argv: [
-        'document',
-        'edit',
-        'k3s-kubeconfig',
-        '--vault',
-        'cloud-deploy',
-        '--file-name',
-        'kubeconfig.yaml',
-        '-',
-      ],
-    },
+    ctx.pipedCall([
+      'document',
+      'edit',
+      'k3s-kubeconfig',
+      '--vault',
+      'cloud-deploy',
+      '--file-name',
+      'kubeconfig.yaml',
+      '-',
+    ]),
   ]);
 
   const document = await Bun.file(ctx.document).text();
