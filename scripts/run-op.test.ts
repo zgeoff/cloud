@@ -25,6 +25,7 @@ test('it runs op with the service account token in its environment and the stdin
     {
       argv: [
         'bash',
+        '-p',
         '-c',
         'exec "$@" < <(cat)',
         'bash',

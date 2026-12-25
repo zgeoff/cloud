@@ -108,6 +108,7 @@ test('it replaces the file of the document when the item exists', async () => {
   ).toStrictEqual([
     [
       'bash',
+      '-p',
       '-c',
       'exec "$@" < <(cat)',
       'bash',
@@ -162,7 +163,7 @@ test('it sends the token only on stdin, and removes the admin kubeconfig it wrot
     argvs: runner.calls.filter((call) => call.argv.join(' ').includes('fake-token-for-tests')),
     stdins: runner.calls
       .filter((call) => call.stdin.includes('fake-token-for-tests'))
-      .map((call) => call.argv[6]),
+      .map((call) => call.argv[7]),
     admin: existsSync(ctx.adminKubeconfig),
   }).toStrictEqual({
     admins: [

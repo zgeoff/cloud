@@ -116,7 +116,7 @@ async function setupTest() {
     }),
     pipedCall: (args: readonly string[]) => ({
       name: 'bash',
-      argv: ['-c', 'exec "$@" < <(cat)', 'bash', 'op', ...args],
+      argv: ['-p', '-c', 'exec "$@" < <(cat)', 'bash', 'op', ...args],
     }),
     connect: async (args: readonly string[]) => {
       const exitCode = await connectK3s({
