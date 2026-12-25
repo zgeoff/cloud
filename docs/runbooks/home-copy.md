@@ -62,12 +62,12 @@ While the old key is still good, skip steps 1, 2, 3 and 6.
    mv ssh-key.new.pub ssh-key.pub
    ```
 
-7. On `geoffcloud-ovh`, run `systemctl start home-copy-sender.service`. The command returns when the
-   copy ends. Expect no error, and a new snapshot of each dataset on the home server, as
-   [Check it](#check-it) shows.
+7. On `geoffcloud-ovh`, run `systemctl restart home-copy-sender.service`, which stops a run that
+   still has the old key. The command returns when the copy ends. Expect no error, and a new
+   snapshot of each dataset on the home server, as [Check it](#check-it) shows.
 
-A dataset with no copy on the home server gets a full send. A send that the connection or its 3 hour
-limit cuts off leaves nothing there, and the next run starts it again from the beginning. A run
+The first send of each dataset is a full one. A send that the connection or its 3 hour limit cuts
+off leaves nothing on the home server, and the next run starts it again from the beginning. A run
 doesn't start a send over 10 GiB. To allow one, follow
 [Send more than the limit](#send-more-than-the-limit).
 

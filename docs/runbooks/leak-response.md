@@ -142,10 +142,9 @@ OpenZFS keeps the master keys during a wrapping key change. See
    `zfs load-key -n` using their configured location. If interrupted, return to step 2 and keep
    every key file until both checks pass. If a reboot leaves a root locked, finish the rotation
    before [starting the mounts and services](./tank-cloud.md#if-the-key-fails-to-load-at-boot).
-5. If the [copy to the home server](./home-copy.md) is on, keep the saved old key until every copy
-   opens with the new one. On `geoffcloud-ovh`, run `systemctl start home-copy-sender.service`. Then
-   stage the new key in `/run` on the home server, as step 1 of
-   [Restore a dataset](./home-copy.md#restore-a-dataset) says, and run
-   `zfs load-key -n -L file:///run/home-copy-restore.key bulk/geoffcloud/<dataset>` for each
-   dataset. Expect each to verify, then remove the key file. A copy that was set aside still opens
-   only with the old key, so keep the old key for as long as you keep that copy.
+5. Keep the saved old key until every [copy on the home server](./home-copy.md) opens with the new
+   one. On `geoffcloud-ovh`, run `systemctl start home-copy-sender.service`. Then stage the new key
+   in `/run` on the home server, as step 1 of [Restore a dataset](./home-copy.md#restore-a-dataset)
+   says, and run `zfs load-key -n -L file:///run/home-copy-restore.key bulk/geoffcloud/<dataset>`
+   for each dataset. Expect each to verify, then remove the key file. A copy that was set aside
+   still opens only with the old key, so keep the old key for as long as you keep that copy.
