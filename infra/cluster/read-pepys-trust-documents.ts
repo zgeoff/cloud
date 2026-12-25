@@ -1,16 +1,11 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 // imp-issuers holds one trust document per imp host, as `impz identity jwks` prints it, and
-// forwarder-issuers one per telemetry forwarder, as its `install` prints it. With none, ingest
-// refuses every request that the folder's senders make.
+// forwarder-issuers one per telemetry forwarder, as its `install` prints it.
 export type PepysTrustFolder = 'imp-issuers' | 'forwarder-issuers';
 
 export function readPepysTrustDocuments(name: PepysTrustFolder): Record<string, string> {
   const folder = new URL(`../../deploy/pepys/${name}/`, import.meta.url);
-
-  if (!existsSync(folder)) {
-    return {};
-  }
 
   return Object.fromEntries(
     readdirSync(folder)

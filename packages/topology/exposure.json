@@ -68,6 +68,16 @@
       "reason": "imp-host's containers send their sessions' telemetry to pepys ingest through the host's relay, which inet cloud_host admits from podman0's subnet only"
     },
     {
+      "name": "pepys-ingest-home-relay",
+      "kind": "host-port",
+      "protocol": "tcp",
+      "port": 18085,
+      "scope": "host",
+      "interface": "tailscale0",
+      "admission": true,
+      "reason": "the home server's relay sends its sessions' telemetry to pepys ingest through this one, which inet cloud_host admits from the home server's tailnet address only. Ingest takes only a request with the telemetry bearer token and an imp identity token"
+    },
+    {
       "name": "boxxy-imp-relay",
       "kind": "host-port",
       "protocol": "tcp",

@@ -79,6 +79,19 @@ in
       scheme = "bearer";
       env.CLOUD_FILES_TOKEN = "broker-placeholder";
     };
+    # The log records of a session's agents to pepys ingest. For the telemetry item, atc sets Claude
+    # Code's four OpenTelemetry variables and writes the log exporter into each Codex config.toml of
+    # the session, both with the profile's host: a made-up host that the broker serves pepys ingest
+    # as. The stack config's pepys.impIdentityAudience names it, and the imp identity tokens name it
+    # as their audience. The broker adds the bearer token and the imp identity token itself, so the
+    # session holds neither and sends no placeholder.
+    pepys-telemetry = {
+      secret = "pepys-telemetry";
+      host = "pepys.imp.internal";
+      header = "authorization";
+      scheme = "bearer";
+      telemetry.logs = true;
+    };
     # impd's gh-read GitHub App role, which reads every repo of the session repo's owner that the
     # app's installation covers: the boxxy-read agent selects it
     github-read = {

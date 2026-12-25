@@ -93,7 +93,7 @@ test("it holds the API route's service until the host's StatefulSet is ready", a
   ]);
 });
 
-test("it gives ingest impd's document as geoffcloud.json in the imp issuers ConfigMap", async () => {
+test("it gives ingest impd's document as geoffcloud.json beside the home server's in the imp issuers ConfigMap", async () => {
   const ctx = await setupTest();
 
   await ctx.stub.whenRegistered('kubernetes:core/v1:ConfigMap::pepys-imp-issuers');
@@ -102,5 +102,8 @@ test("it gives ingest impd's document as geoffcloud.json in the imp issuers Conf
 
   const data = ctx.stub.inputs.get('kubernetes:core/v1:ConfigMap::pepys-imp-issuers')?.['data'];
 
-  expect(data).toStrictEqual({ 'geoffcloud.json': ctx.impdDocument });
+  expect(data).toStrictEqual({
+    'geoffcloud.json': ctx.impdDocument,
+    'geoffcloud-home.json': expect.toStartWith('{\n  "issuer": "geoffcloud-home"'),
+  });
 });

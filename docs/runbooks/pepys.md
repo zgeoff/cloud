@@ -56,12 +56,12 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 
 ## Trace a model turn
 
-1. Pick a completed turn from a session with telemetry enabled on `geoffcloud-ovh`. Keep the imp
-   running for the broker check. From `atc_sessions_list`, record the final component of the gateway
-   session ID, the imp name, `host.id` and `host.issuer`. The final component is the daemon session
-   ID. Use `host.id` and `host.issuer` for the sender identity. If the imp ID is missing, look it up
-   by name with `impz list` in `imp-host`. Use `geoffcloud` when the cloud imp host omits the
-   issuer.
+1. Pick a completed turn from a session with telemetry enabled on `geoffcloud-ovh` or the home
+   server. Keep the imp running for the broker check. From `atc_sessions_list`, record the final
+   component of the gateway session ID, the imp name, `host.id` and `host.issuer`. The final
+   component is the daemon session ID. Use `host.id` and `host.issuer` for the sender identity. If
+   the imp ID is missing, look it up by name with `impz list` in `imp-host`. Use `geoffcloud` when
+   the cloud imp host omits the issuer.
 2. Repeat the [typed query](#change-and-check-api-access) with
    `telemetry:session:<daemon_session_id>`, the issuer, and the imp ID as `subject`. If the tailnet
    API route is off, forward `svc/pepys-host` port `8081` over SSH to localhost and query the
@@ -84,6 +84,17 @@ Garage loses its metadata. After restoring the log, verify replay before reopeni
 6. If the broker and ingest tokens differ, exports can fail. Put the replacement in
    `pepys-telemetry` in `cloud-deploy`. [Apply by hand](./prod-apply.md#apply-by-hand) after the
    item holds it. Expect ingest to roll out and a fresh session's model request to appear.
+
+## Trust an imp host
+
+Ingest refuses the logs of an imp host whose signing keys it doesn't trust. The apply reads
+`geoffcloud-ovh`'s keys from its impd. Any other host has a file, named after its issuer, in
+`deploy/pepys/imp-issuers/`.
+
+1. On the host, print its public keys with `podman exec imp-host impz identity jwks`. Put the output
+   in the host's file, and land it through a PR. Expect the apply to roll out ingest.
+2. [Trace a model turn](#trace-a-model-turn) of a session on that host, with its issuer. Expect the
+   request.
 
 ## Set up a telemetry forwarder
 

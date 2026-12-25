@@ -196,6 +196,13 @@ in
           label = "the Connect relay";
         };
       pepys-ingest-relay = relay "pepys-ingest-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
+      # the home server's relay dials this one, for the telemetry of the sessions there
+      pepys-ingest-home-relay = {
+        inherit (getHostPort "pepys-ingest-home-relay") port interface;
+        inherit (topology.tailnet.nodes.geoffcloud) address;
+        allowedSubnet = "${topology.tailnet.nodes.geoffcloudHome.address}/32";
+        target = "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
+      };
       boxxy-imp-relay = relay "boxxy-imp-relay" "${topology.boxxy.impClusterIP}:${toString topology.boxxy.serverPort}";
     };
 
@@ -484,9 +491,6 @@ in
   # grantable.
   services.atc-daemon =
     let
-      # the made-up host that the broker serves pepys ingest as: the stack config's
-      # pepys.impIdentityAudience names it, and the imp identity tokens name it as their audience
-      pepysTelemetryHost = "pepys.imp.internal";
       # the profiles a Claude session signs in through
       claudeProfiles = [
         "claude"
@@ -580,6 +584,7 @@ in
           github-build
           github-read
           linear
+          pepys-telemetry
           ;
         op-connect = {
           secret = "op-connect";
@@ -590,17 +595,6 @@ in
             OP_CONNECT_HOST = "https://op-connect.imp.internal";
             OP_CONNECT_TOKEN = "broker-placeholder";
           };
-        };
-        # The log records of a session's agents to pepys ingest. For the telemetry item, atc sets
-        # Claude Code's four OpenTelemetry variables and writes the log exporter into each Codex
-        # config.toml of the session, both with the profile's host. The broker adds the bearer token
-        # and the imp identity token itself, so the session holds neither and sends no placeholder.
-        pepys-telemetry = {
-          secret = "pepys-telemetry";
-          host = pepysTelemetryHost;
-          header = "authorization";
-          scheme = "bearer";
-          telemetry.logs = true;
         };
       };
       agents = {

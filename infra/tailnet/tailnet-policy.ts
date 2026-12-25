@@ -1,5 +1,6 @@
-import { topology } from '@zgeoff/cloud-topology';
+import { exposure, topology } from '@zgeoff/cloud-topology';
 import { geoffcloudNode } from '../shared/geoffcloud-node.ts';
+import { getExposurePort } from '../shared/get-exposure-port.ts';
 
 const tags = topology.tailnet.tags;
 const impHostname = topology.tailnet.nodes.imp.hostname;
@@ -39,6 +40,7 @@ const allButK3sAPI = [
 const impAPIPort = `tcp:${topology.imp.apiPort}`;
 const grafanaNodePort = `tcp:${topology.k3s.grafanaNodePort}`;
 const boxxyServerNodePort = `tcp:${topology.boxxy.serverNodePort}`;
+const telemetryRelayPort = `tcp:${getExposurePort(exposure, 'pepys-ingest-home-relay')}`;
 const sshPort = 'tcp:22';
 
 export const tailnetPolicy = {
@@ -60,7 +62,7 @@ export const tailnetPolicy = {
     [tags.cloudDeploy]: ['autogroup:admin', tags.cloudDeploy],
 
     // the server at the owner's home, a tag of its own because imps' impd nodes carry tag:imp too,
-    // and none of them may get an SSH rule. No grant has it as a source
+    // and none of them may get an SSH rule. One grant has it as a source, the telemetry relay's
     [tags.cloudHome]: ['autogroup:admin', tags.cloudHome],
 
     // the switch-host and switch-home jobs' runners join with a federated identity of their own
@@ -144,6 +146,10 @@ export const tailnetPolicy = {
     // the atc gateway on the host → atc's daemon on the home server. Last, so adding it shifts no
     // other grant
     { src: [tags.cloud], dst: ['geoffcloud-home'], ip: [`tcp:${homeServerNode.daemonPort}`] },
+
+    // the home server's agent sessions → pepys ingest, through the host's relay for that server.
+    // Last, so adding it shifts no other grant
+    { src: [tags.cloudHome], dst: ['geoffcloud'], ip: [telemetryRelayPort] },
   ],
   ssh: [
     {
