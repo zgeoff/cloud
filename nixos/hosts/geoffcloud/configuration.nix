@@ -219,6 +219,9 @@ in
     # pinned by digest: the module's default names only its release's tag, which a later push
     # could move
     image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.10@sha256:1ceff12b5364d827f280363575f93e61f52e6a6b86130d81db0492fa295aa153";
+    # impd's database goes into impd's own backup, so a restore of the whole host brings back named
+    # tokens, their SSH keys and the connector secret definitions
+    settings.IMP_BACKUP_DATABASE = "true";
     # the module's default ("imp") is taken in the tailnet
     settings.IMP_TAILSCALE_HOSTNAME = topology.tailnet.nodes.imp.hostname;
     # the git mirror's git daemon port, which imps reach in imp-host's network
@@ -426,7 +429,27 @@ in
       atc-daemon = [ "atc-daemon-secrets" ];
       preview = [ "host-secrets" ];
       drift-check = [ "host-secrets" ];
+      # its secrets, and the two cluster volumes it copies
+      restic-backups-host-state = [
+        "host-secrets"
+        "rancher"
+      ];
     };
+  };
+
+  # the nightly off-site backup of the state that neither impz's backup nor a cluster backup Job
+  # covers (docs/runbooks/host-state-backup.md). Its secrets sit on host-secrets; until they exist,
+  # the unit is skipped.
+  services.host-state-backup = {
+    enable = true;
+    secretsDirectory = "/var/lib/tank-cloud/host-secrets/host-state-backup";
+    databases = {
+      atc = "/var/lib/atc-daemon/.local/state/atc/atc.db";
+      preview = "/var/lib/private/preview/previews.sqlite";
+      pepys-auth = "/var/lib/rancher/k3s/storage/*_pepys_pepys-auth/mcp-auth.db";
+      grafana = "/var/lib/rancher/k3s/storage/*_observability_kube-prometheus-stack-grafana/grafana.db";
+    };
+    jsonDirectories.model-gateway = "/var/lib/model-gateway";
   };
 
   # a path unit that survives the switch keeps its inotify watch on the directory the bind

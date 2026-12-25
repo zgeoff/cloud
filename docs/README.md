@@ -70,6 +70,8 @@
 - [Check and switch the host or upgrade imp](./runbooks/host-switches.md).
 - [Update or reinstall the home server](./runbooks/home-server.md), or give a machine access to its
   imps.
+- [Back up or restore the host state](./runbooks/host-state-backup.md) that no other backup covers,
+  or find why its backup is missing.
 - [Assess a leak and revoke exposed access](./runbooks/leak-response.md).
 - [Operate the model gateway](./runbooks/model-gateway.md), manage model routes and tokens, or
   adjust a spending cap.
