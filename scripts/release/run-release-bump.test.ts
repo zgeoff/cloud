@@ -204,6 +204,11 @@ test('it opens a stickybeak major bump that merges on its own', async () => {
   const checkout = await createCloudCheckout({
     'scripts/release/release-pins.json': '{}\n',
     'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'1'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'2'.repeat(64)}\n`,
+    'images/agent/Dockerfile': 'ARG STICKYBEAK_CLI_VERSION=0.1.0\n',
+    'images/agent/stickybeak/package.json':
+      '{\n  "dependencies": {\n    "@stickybeak/cli": "0.1.0"\n  }\n}\n',
+    'images/agent/stickybeak/bun.lock':
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@stickybeak/cli": ["@stickybeak/cli@0.1.0", "", {}, "sha512-old"],\n  },\n}\n',
   });
 
   const docker = buildStubReleaseDocker({
@@ -215,6 +220,9 @@ test('it opens a stickybeak major bump that merges on its own', async () => {
   });
 
   const stub = buildStubRunner(
+    buildStubBunInstall({
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@stickybeak/cli": ["@stickybeak/cli@1.0.0", "", {}, "sha512-new"],\n  },\n}\n',
+    }),
     buildStubReleaseGH({
       releases: {
         'zgeoff/stickybeak': [
@@ -228,7 +236,7 @@ test('it opens a stickybeak major bump that merges on its own', async () => {
 
   const status = await runReleaseBump(
     { cwd: checkout.clone, env: checkout.env, run: stub.run, ...ctx },
-    ['stickybeak', '1.0.0', '0.1.0'],
+    ['stickybeak', '1.0.0', '0.1.0', '0.1.0'],
   );
 
   expect(status).toBe(0);

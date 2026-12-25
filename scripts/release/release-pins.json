@@ -60,6 +60,9 @@
     "digest": "sha256:2c5e0722ffd7ccb665ca737920b80565cfdfc40b14115c72e5bc6996c8c191d4",
     "machineDigest": "sha256:593f895824f7dc847b6071b3b8f40b1a5bf437b5ca9e4b92b6abbe1c126d8fd8"
   },
+  "stickybeak-cli": {
+    "version": "0.1.0"
+  },
   "boxxy-cli": {
     "version": "0.15.1"
   },

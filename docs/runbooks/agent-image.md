@@ -54,7 +54,8 @@ repository moves to a Bun that the image lacks, add that version yourself.
    `https://github.com/oven-sh/bun/releases/download/bun-v<version>/SHASUMS256.txt`.
 2. In `images/agent/Dockerfile`, add a `BUN_<NAME>_VERSION` and `BUN_<NAME>_SHA256` pair, and name
    it in the `RUN` loop below them. Leave `BUN_VERSION`, which `/opt/bun/default` links to, until
-   `@noslop/cli` names another Bun in its `engines`.
+   `@noslop/cli` names another Bun in its `engines`. The `stickybeak` CLI runs on
+   `BUN_NEXT_VERSION`, so keep that pin at a version its `engines` accept.
 
 ## `AgentImageBuildFailed`
 

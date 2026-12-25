@@ -303,6 +303,23 @@ COPY boxxy/package.json boxxy/bun.lock boxxy/bunfig.toml /opt/boxxy/
 RUN jq -e --arg version "$BOXXY_CLI_VERSION" '.dependencies["@boxxy/cli"] == $version'       /opt/boxxy/package.json > /dev/null  && cd /opt/boxxy  && BUN_INSTALL_CACHE_DIR=/tmp/boxxy-cache /opt/bun/default/bun install       --frozen-lockfile --production --ignore-scripts  && rm -rf /tmp/boxxy-cache
 COPY bin/boxxy /usr/local/bin/boxxy
 
+# stickybeak's CLI, from the npm package @stickybeak/cli, installed the way boxxy's is above, from
+# stickybeak/. STICKYBEAK_CLI_VERSION repeats the version stickybeak/package.json pins, and the
+# release bump writes both and regenerates the lock:
+#   cd images/agent/stickybeak && bun install --lockfile-only --no-cache
+# @stickybeak/cli needs Bun 1.5 in its engines, which is newer than the default, so bin/stickybeak
+# runs it on BUN_NEXT_VERSION, through the link that the build makes beside the install.
+ARG STICKYBEAK_CLI_VERSION=0.1.0
+COPY stickybeak/package.json stickybeak/bun.lock stickybeak/bunfig.toml /opt/stickybeak/
+RUN jq -e --arg version "$STICKYBEAK_CLI_VERSION" '.dependencies["@stickybeak/cli"] == $version' \
+      /opt/stickybeak/package.json > /dev/null \
+ && cd /opt/stickybeak \
+ && BUN_INSTALL_CACHE_DIR=/tmp/stickybeak-cache /opt/bun/default/bun install \
+      --frozen-lockfile --production --ignore-scripts \
+ && rm -rf /tmp/stickybeak-cache \
+ && ln -s "/opt/bun/$BUN_NEXT_VERSION/bun" /opt/stickybeak/bun
+COPY bin/stickybeak /usr/local/bin/stickybeak
+
 # gitleaks, which the zgeoff repos' pre-commit hooks run on every commit. The sum
 # is the linux_x64 tarball's line in the release's gitleaks_<version>_checksums.txt:
 #   gh release download v$VERSION -R gitleaks/gitleaks -p "gitleaks_${VERSION}_checksums.txt"
