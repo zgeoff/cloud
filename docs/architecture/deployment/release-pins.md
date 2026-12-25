@@ -105,6 +105,7 @@ The app sets the version label from the largest version increase across the pins
 and minor bumps can merge on green checks. Major bumps require review, as do pre-1.0 minor bumps by
 default. A dependency can opt in to automatic merges for pre-1.0 minor bumps, as Codex, Pepys and
 stickybeak do, and for major bumps, as stickybeak does because a bad release breaks only previews.
+
 imp opts in to automatic merges for every release, majors and prereleases included, because the
 [host switch](./host-switches.md#the-checks-and-the-rollback) can roll back a release that fails the
 checks after the switch. For Nixie, the bot expects an explicit statement of no migrations in the

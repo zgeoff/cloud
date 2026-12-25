@@ -48,6 +48,7 @@ GitHub's deliveries the same way at `stickybeak-webhook.geoff.cloud`, through a 
 their own. Its webhook listener has a port apart from the API's, so the public route can't reach the
 API or a preview link. Pepys exposes only the ingest paths marked public and the API's MCP and OAuth
 endpoints. Keep the API's `/rpc` off that tunnel because the API does not check a credential there.
+
 The boxxy server's public door, which stack config `boxxy.publicDoor` turns on, takes the same
 route: the connector reaches the door's ClusterIP Service on its own port, and the tunnel carries
 only `/mcp`, the OAuth paths and the `.well-known` metadata at `boxxy.geoff.cloud`. Keep the

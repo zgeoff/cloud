@@ -27,8 +27,8 @@ The apply fails while an item is missing, so do these steps before you merge the
    openssl rand -hex 32 | item stickybeak-agent-token | op item create --vault cloud-deploy -
    ```
 
-3. Make the impd token by hand. It manages the imps of the `previews` project and nothing else, and
-   the Pulumi `Token` resource can't name a project. Use the `item` function from step 2:
+3. Make the impd token by hand, because it manages only the imps of the `previews` project, and the
+   Pulumi `Token` resource can't name a project. Use the `item` function from step 2:
 
    ```bash
    bun run ops:host -- "podman exec imp-host impz tokens create stickybeak --grant 'manage:project=previews' --human" |
@@ -49,17 +49,16 @@ in that project.
 | `stickybeak-owner-token`         | the owner's API token                                    | Pulumi, the owner's CLI |
 | `stickybeak-agent-token`         | the agents' API token, which is also impd's secret value | Pulumi, impd            |
 
-Pulumi puts only the SHA-256 of each API token in the server's config. Each API token can call every
-procedure.
+Pulumi puts only the SHA-256 of each API token in the server's config. You can call every procedure
+with either API token.
 
 ## Give a repo previews
 
 1. Install the GitHub App on the repo.
 2. Add the repo to `stickybeak.repos` in `infra/Pulumi.prod.yaml` through a pull request. This repo
    is public, so never list a private repo.
-3. Commit `preview/compose.yaml` to the repo, as stickybeak's
-   [guide](https://github.com/zgeoff/stickybeak/blob/main/docs/guides/run-with-impz.md#deploy-one-preview)
-   shows.
+3. Commit `preview/compose.yaml` to the repo. Follow stickybeak's
+   [guide](https://github.com/zgeoff/stickybeak/blob/main/docs/guides/run-with-impz.md#deploy-one-preview).
 
 ## Check a deploy
 
@@ -71,7 +70,7 @@ procedure.
 
    Expect `stickybeak-0` to be ready. The pod becomes ready once `/health` has listed the imps
    through impd, so impd accepted its token at that start. Kubernetes doesn't check `/health` again,
-   so step 3 shows whether the pod reaches impd now. When the pod isn't ready, read its log with
+   so do step 3 to see whether the pod reaches impd now. When the pod isn't ready, read its log with
    `k3s kubectl -n stickybeak logs stickybeak-0`.
 
 2. Check the machine image:
@@ -91,9 +90,8 @@ procedure.
    ```
 
 5. Push a commit to a pull request in a listed repo. Open **Advanced** in the GitHub App's settings
-   and read the delivery of that push. Expect a `202` response. A `400` that says
-   `The body is not a delivery.` means that the webhook sends `form`, so set its `content_type` to
-   `json`.
+   and read the delivery of that push. Expect a `202` response. If you get a `400` that says
+   `The body is not a delivery.`, the webhook sends `form`, so set its `content_type` to `json`.
 
 ## Call the API
 
@@ -108,8 +106,8 @@ bunx @stickybeak/cli create zgeoff/stickybeak --ref main
 ## Let an agent in an imp call the API
 
 An agent in an imp on geoffcloud-ovh calls `https://stickybeak.imp.internal` and holds no token.
-impd's broker adds the agents' token. An imp can't reach the tailnet, so the agent can call the API
-but can't open a preview's link.
+impd's broker adds the agents' token. The agent can't open a preview's link, because an imp can't
+reach the tailnet.
 
 1. Grant the secret to the imp. No atc auth profile selects it, so grant it to each imp by name:
 
