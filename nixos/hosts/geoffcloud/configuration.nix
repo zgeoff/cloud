@@ -702,7 +702,7 @@ in
     enable = true;
     linkListen = "${topology.tailnet.nodes.geoffcloud.address}:${toString previewLinkExposure.port}";
     webhookListen = "${topology.tailnet.nodes.geoffcloud.address}:${toString previewWebhookExposure.port}";
-    baseURL = "http://geoffcloud:${toString previewLinkExposure.port}";
+    baseURL = "http://${topology.tailnet.nodes.geoffcloud.address}:${toString previewLinkExposure.port}";
     repos = [ "zgeoff/*" ];
     impdURL = impdLoopbackURL;
     impDomain = topology.imp.domain;
