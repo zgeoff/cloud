@@ -67,7 +67,11 @@ export async function connectK3s(options: Readonly<ConnectK3sOptions>): Promise<
     return referenced;
   }
 
-  options.printOut(`stored ${ref}; run: bun run up -- --yes\n`);
+  // a new server address replaces the Kubernetes provider, and every volume claim under it, when the
+  // stack has recorded no cluster identifier, so the person reads the plan before an apply
+  options.printOut(
+    `stored ${ref}; before you apply, run: bun run ops:preview -- --refresh --diff\n`,
+  );
 
   return 0;
 }

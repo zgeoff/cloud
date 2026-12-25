@@ -138,7 +138,8 @@ test('it stores a new kubeconfig with the tailnet server and adds its reference 
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: 'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes\n',
+    stdout:
+      'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; before you apply, run: bun run ops:preview -- --refresh --diff\n',
     stderr: '',
   });
 
@@ -196,7 +197,8 @@ test('it replaces the stored kubeconfig and leaves an env that has its reference
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: 'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes\n',
+    stdout:
+      'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; before you apply, run: bun run ops:preview -- --refresh --diff\n',
     stderr: '',
   });
 
@@ -242,7 +244,8 @@ test('it reads the named host and points the server at it', async () => {
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: 'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes\n',
+    stdout:
+      'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; before you apply, run: bun run ops:preview -- --refresh --diff\n',
     stderr: '',
   });
 
@@ -283,7 +286,8 @@ test('it writes env with its reference when none is there', async () => {
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: 'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes\n',
+    stdout:
+      'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; before you apply, run: bun run ops:preview -- --refresh --diff\n',
     stderr: `grep: ${ctx.dotenv}: No such file or directory\n`,
   });
 
@@ -559,7 +563,8 @@ test.skipIf(
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: 'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; run: bun run up -- --yes\n',
+    stdout:
+      'stored op://cloud-deploy/k3s-kubeconfig/kubeconfig.yaml; before you apply, run: bun run ops:preview -- --refresh --diff\n',
     stderr: '',
   });
 
