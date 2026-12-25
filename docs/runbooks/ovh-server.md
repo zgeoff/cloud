@@ -25,8 +25,8 @@ You need:
 - Docker on your machine, which runs Nix, so you need no local Nix;
 - the public address your machine reaches the server from;
 - to join the tailnet, a new Tailscale auth key from the admin console: single-use, pre-approved,
-  non-ephemeral, `tag:cloud`. Remove any old `geoffcloud-ovh` device there first. Keep the key out
-  of files on your machine: you paste it into step 13.
+  non-ephemeral, `tag:cloud`. Remove any old `geoffcloud-ovh-staging` device there first. Keep the
+  key out of files on your machine: you paste it into step 13.
 
 ## Save the host's own files
 
@@ -38,9 +38,9 @@ host runs again.
 
 ```bash
 umask 077 && mkdir <private_directory> && cd <private_directory>
-ssh root@geoffcloud 'systemctl stop atc-daemon preview model-gateway &&
+ssh root@geoffcloud-ovh 'systemctl stop atc-daemon preview model-gateway &&
   tar -C /var/lib --numeric-owner -cf - nixos atc-daemon private/preview model-gateway host-build-lag alloy tailscale zfs-keys' > state.tar &&
-  ssh root@geoffcloud 'cd /etc/ssh && tar -cf - ssh_host_*' > ssh-host-keys.tar &&
+  ssh root@geoffcloud-ovh 'cd /etc/ssh && tar -cf - ssh_host_*' > ssh-host-keys.tar &&
   tar -tf state.tar > state.list && tar -tf ssh-host-keys.tar > keys.list && echo readable
 grep -xE 'zfs-keys/tank.key|tailscale/tailscaled.state|(nixos|atc-daemon|private/preview|model-gateway|host-build-lag|alloy)/' state.list
 cat keys.list
@@ -173,7 +173,7 @@ When the server no longer starts, step 6 below says how to read the old system f
     ```
 
     Paste the key, press Enter and press Ctrl-D. Expect the command to return after the server joins
-    the tailnet as `geoffcloud-ovh`.
+    the tailnet as `geoffcloud-ovh-staging`.
 
     Without a key, `tailscaled-autoconnect` fails after 90 seconds and `systemctl status` reports
     `degraded`. Expect both. Run the later commands in this runbook through `installed`, and leave
@@ -247,8 +247,8 @@ state, because the two would share one identity.
 
    - Send the ZFS key as [Stage the key](./tank-cloud.md#stage-the-key) says, with `server` in place
      of `bun run ops:host --`.
-   - Have the owner remove the old `geoffcloud` device in the Tailscale admin console and create a
-     single-use, pre-approved, non-ephemeral `tag:cloud` key. Run
+   - Have the owner remove the old `geoffcloud-ovh` device in the Tailscale admin console and create
+     a single-use, pre-approved, non-ephemeral `tag:cloud` key. Run
      `server 'systemctl stop tailscaled && rm -rf /var/lib/tailscale && install -d -m 700 /var/lib/tailscale && umask 077 && cat > /var/lib/tailscale/authkey'`,
      paste the key, press Enter and press Ctrl-D.
 
@@ -260,7 +260,7 @@ state, because the two would share one identity.
      <system_store_path>/bin/switch-to-configuration boot && systemctl reboot"
    ```
 
-   Expect `400 64 /var/lib/zfs-keys/tank.key`, then `ssh root@geoffcloud` to answer within 5
+   Expect `400 64 /var/lib/zfs-keys/tank.key`, then `ssh root@geoffcloud-ovh` to answer within 5
    minutes. The public address no longer accepts SSH. After a new Tailscale key,
    [restore the tailnet address](./leak-response.md#keep-the-tailnet-addresses) first.
 
@@ -276,11 +276,11 @@ state, because the two would share one identity.
 ## Make the data pool
 
 Run this once in the server's life, or after you lose `tank` on both drives. Both systems have the
-command. Name the one that runs: `geoffcloud-ovh` for the staging system, or `geoffcloud` when only
-`tank` is lost.
+command. Name the one that runs: `geoffcloud-ovh-staging` for the staging system, or
+`geoffcloud-ovh` when only `tank` is lost.
 
 ```bash
-ssh root@<geoffcloud_ovh_or_geoffcloud> create-tank
+ssh root@<server_name> create-tank
 ```
 
 Expect `create-tank: created tank`. The script creates the third partition on both drives and the
@@ -294,6 +294,6 @@ on each drive that has it. Do that only while the new `tank` has never held data
 After a reboot or a reinstall, the staging system leaves the pool alone. Import it by hand with
 `zpool import tank`.
 
-On `geoffcloud`, leave the new pool imported. On the staging system, run `zpool export tank` before
-`geoffcloud` takes over the server. The staging system has its own ZFS host ID, so the system that
-runs the workloads cannot import a pool that staging still holds.
+On `geoffcloud-ovh`, leave the new pool imported. On the staging system, run `zpool export tank`
+before the `geoffcloud` system takes over the server. The staging system has its own ZFS host ID, so
+the system that runs the workloads cannot import a pool that staging still holds.

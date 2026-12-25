@@ -55,7 +55,7 @@ When a test needs a download, fetch it in a build step before the tests, and fet
 only.
 
 - Never run `ssh`, `scp`, `sftp`, `rsync` or `tailscale` against a destination that isn't loopback.
-  OpenSSH reads the config in the passwd home, not `$HOME`, so `ssh root@geoffcloud` in a test
+  OpenSSH reads the config in the passwd home, not `$HOME`, so `ssh root@geoffcloud-ovh` in a test
   reaches the real host.
 - In a bun test, run a shell script only through `runBashScript` from `@zgeoff/testing/bin`, unless the
   script needs the real Docker. `runBashScript` stands in for those five tools, and the script sees

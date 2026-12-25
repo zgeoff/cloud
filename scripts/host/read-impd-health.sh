@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs as root on geoffcloud. check-atc-gateway-readiness.ts sends this file on ssh's stdin:
 #
-#   ssh root@geoffcloud bash -s -- <impd port>
+#   ssh root@geoffcloud-ovh bash -s -- <impd port>
 #
 # It reads impd's /health on host loopback, as nixos/modules/impd-local-health.sh does, and
 # prints the HTTP status on its first line and impd's body after it, at most 64 KiB, for

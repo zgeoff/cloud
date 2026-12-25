@@ -141,7 +141,7 @@ let
     testHasItsOwnNameAndHostID = {
       expr = { inherit (config.networking) hostName hostId; };
       expected = {
-        hostName = "geoffcloud-ovh";
+        hostName = "geoffcloud-ovh-staging";
         hostId = "8e3a1f6c";
       };
     };

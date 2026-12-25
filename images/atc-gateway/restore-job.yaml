@@ -4,7 +4,7 @@
 #
 # One-off restore of the atc gateway's state. Stop the gateway first
 # (docs/runbooks/atc-gateway.md), then:
-#   ssh root@geoffcloud k3s kubectl create -f - < images/atc-gateway/restore-job.yaml
+#   ssh root@geoffcloud-ovh k3s kubectl create -f - < images/atc-gateway/restore-job.yaml
 # To list the snapshots instead, set args to ['ls']; to restore another snapshot, set SNAPSHOT.
 apiVersion: batch/v1
 kind: Job

@@ -45,7 +45,7 @@ covers.
    [Continue an interrupted database restore](#continue-an-interrupted-database-restore).
 4. Compare `impz list` with the recovery point. Keep unreferenced files until you reconcile the
    inventory because disks and checkpoints can remain after their database rows are gone. With impd
-   up, run `bash scripts/check-impd-artifacts.sh root@geoffcloud` on generations that report
+   up, run `bash scripts/check-impd-artifacts.sh root@geoffcloud-ovh` on generations that report
    artifact health. If `pv-base` has missing files, re-add the reference from the `preview-image`
    unit and recheck. Expect the intended guests and readable artifacts.
 5. Reapply revocations while callers are blocked because clients can regain access after the
@@ -154,7 +154,7 @@ steps has been rehearsed on the server.
    ```
 
    Make `tank` as [Make the data pool](./ovh-server.md#make-the-data-pool) says. Leave it imported
-   on `geoffcloud`. If the key leaked, put a fresh approved key in the vault. Then
+   on `geoffcloud-ovh`. If the key leaked, put a fresh approved key in the vault. Then
    [stage and verify the approved key](./tank-cloud.md#stage-the-key) before creating either
    encryption root. As root, create the encrypted `tank/imp`. Expect `tank` online and the guest key
    available.

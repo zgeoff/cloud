@@ -360,6 +360,6 @@ secrets on standard input because Tailscale SSH logs the remote command line.
 Trust the host's key under its tailnet address once per machine, because the scripts reach the host
 by the address in `packages/topology/constants.json` and most never prompt for an unknown key. Run
 `ssh root@<geoffcloud_tailnet_address> true`, and accept the key only when its fingerprint matches
-the one that `ssh-keygen -lF geoffcloud` prints. See the prerequisites for
+the one that `ssh-keygen -lF geoffcloud-ovh` prints. See the prerequisites for
 [host switches and branch checks](./host-switches.md#prepare-and-switch) and
 [nixie verification](./nixie.md#check-a-deploy).

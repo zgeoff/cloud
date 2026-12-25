@@ -80,7 +80,7 @@ in
     enable = true;
     inherit (config.services.drift-check) credentialsFile;
   };
-  networking.hostName = "geoffcloud";
+  networking.hostName = "geoffcloud-ovh";
   # ZFS host ID: the one imp's pool was created under on Ubuntu (/etc/hostid),
   # so NixOS imports tank without -f
   networking.hostId = "5ca71846";

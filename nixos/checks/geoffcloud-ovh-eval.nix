@@ -200,9 +200,9 @@ let
   withSuffix = suffix: lib.mapAttrs' (name: case: lib.nameValuePair "${name}${suffix}" case);
 
   cases = {
-    testNamesTheHostGeoffcloud = {
+    testNamesTheHostGeoffcloudOvh = {
       expr = config.networking.hostName;
-      expected = "geoffcloud";
+      expected = "geoffcloud-ovh";
     };
     testKeepsTheHostIDThatThePoolMovesWith = {
       expr = config.networking.hostId;

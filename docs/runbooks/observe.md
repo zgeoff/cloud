@@ -83,7 +83,7 @@ posting a test alert, or revoking the Grafana MCP token. See
    that it is forwarding.
 
    ```sh
-   ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:9093:127.0.0.1:9093 root@geoffcloud \
+   ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:9093:127.0.0.1:9093 root@geoffcloud-ovh \
      k3s kubectl -n observability port-forward svc/alertmanager-operated 9093
    ```
 

@@ -2,7 +2,7 @@
 
 After you make a new data pool, create `tank/cloud`. Leave room for guest disks when you grow the
 k3s volume. If storage stays locked after boot, restore the key and mounts before starting services.
-Run the host commands as root on `geoffcloud`. See
+Run the host commands as root on `geoffcloud-ovh`. See
 [host storage](../architecture/data/host-storage.md) for the mount and service dependencies.
 
 ## Create the datasets
