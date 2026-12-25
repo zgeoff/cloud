@@ -1,9 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildViewerAccountsArgs } from './build-viewer-accounts-args.ts';
 
-// mcp-viewer's name is its Pulumi resource name, so a rename would replace the account and revoke
-// the MCP client's token
-test('it gives the Grafana MCP client and the stu watcher a Viewer account each', () => {
+test('it keeps the name mcp-viewer, so the MCP client keeps its account and token, and adds a stu-watch Viewer account', () => {
   expect(buildViewerAccountsArgs()).toStrictEqual([
     { name: 'mcp-viewer', role: 'Viewer' },
     { name: 'stu-watch', role: 'Viewer' },

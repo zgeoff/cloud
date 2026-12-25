@@ -127,13 +127,14 @@ when you rotate the token, and when the item or the token is lost.
 3. Pipe the key from your clipboard into the `grafana-stu-watch` item in the `agents` vault, so the
    key never reaches a command line. Replace `pbpaste` with your clipboard tool, such as `wl-paste`.
    Edit the item when it exists, so the watcher keeps its old token until the new one lands. Create
-   it only when `op item get grafana-stu-watch --vault agents` finds no item. `item` refuses an
-   empty clipboard, so a failed paste leaves the item as it was:
+   it only when `op item get grafana-stu-watch --vault agents` finds no item. The commands write
+   nothing when the clipboard tool fails or the clipboard is empty, so a failed paste leaves the
+   item as it was:
 
    ```bash
    item() { jq -Rse --arg title "$1" 'rtrimstr("\n") | if . == "" then error("empty clipboard") else {title: $title, category: "API_CREDENTIAL", fields: [{id: "credential", label: "credential", type: "CONCEALED", value: .}]} end'; }
-   template="$(pbpaste | item grafana-stu-watch)" && op item edit grafana-stu-watch --vault agents <<<"$template"
-   template="$(pbpaste | item grafana-stu-watch)" && op item create --vault agents - <<<"$template"   # only when no item exists
+   template="$(set -o pipefail; pbpaste | item grafana-stu-watch)" && op item edit grafana-stu-watch --vault agents <<<"$template"
+   template="$(set -o pipefail; pbpaste | item grafana-stu-watch)" && op item create --vault agents - <<<"$template"   # only when no item exists
    unset template
    ```
 
@@ -146,7 +147,7 @@ when you rotate the token, and when the item or the token is lost.
      op read --no-newline op://agents/grafana-stu-watch/credential |
        sed 's/^/Authorization: Bearer /' |
        curl -fsS -H @- <grafana_url>/api/alertmanager/grafana/api/v2/alerts |
-       jq -se 'if length == 1 and (.[0] | type == "array" and all(.[]; type == "object")) then .[0] | length else error("not an alert list") end')
+       jq -se 'if length == 1 and (.[0] | type == "array" and all(.[]; type == "object" and (.labels | type) == "object" and (.fingerprint | type) == "string" and (.status.state | type) == "string")) then .[0] | length else error("not an alert list") end')
    ```
 
    Expect the number of alerts, and exit status 0. The command exits non-zero on a failed read, an
