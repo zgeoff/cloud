@@ -89,9 +89,10 @@ machine is off. The daemon needs three files, and doesn't start without the firs
 loses them.
 
 1. On the server, run `podman exec imp-host impz secrets list`. Expect `claude-setup-token`,
-   `github-imp-agents` and `linear-imp-agents`, which a session signs in with. A reinstall keeps
-   them on `fast`. When `fast` is new, add each missing one first, because impd refuses a token that
-   names a secret it doesn't hold. Take each one's kind and host from
+   `codex-chatgpt`, `github-imp-agents` and `linear-imp-agents`, which a session signs in with. A
+   reinstall keeps them on `fast`. When `fast` is new, add each missing one first, because impd
+   refuses a token that names a secret it doesn't hold. For `codex-chatgpt`,
+   [sign Codex in](#sign-codex-in). Take the kind and host of the GitHub and Linear secrets from
    [geoffcloud's secret specs](../../infra/impd/build-impd-secret-specs.ts).
 2. Make the daemon's bearer token and its impd token. The `atc-home` record outlives a reinstall in
    impd's database, so remove an old one first.
@@ -102,7 +103,8 @@ loses them.
    head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > gateway-token
    podman exec imp-host impz tokens remove atc-home || true
    podman exec imp-host impz tokens create atc-home --scope manage --imps 'harness-*' \
-     --grantable claude-setup-token,github-imp-agents,linear-imp-agents --human > imp-token
+     --grantable claude-setup-token,github-imp-agents,linear-imp-agents,codex-chatgpt \
+     --human > imp-token
    ```
 
 3. On your machine, copy the key of the read-only `geoffcloud-home-git-mirror` GitHub App, which the
@@ -120,6 +122,32 @@ loses them.
 
 4. On the server, run `systemctl restart atc-daemon && systemctl start atc-github-token`. Expect
    `systemctl is-active atc-daemon` to print `active`.
+
+## Sign Codex in
+
+Give this impd a ChatGPT sign-in of its own. Never copy geoffcloud's, because ChatGPT replaces the
+refresh token at each renewal, and the other copy stops working.
+
+1. On your machine, sign in to a new folder. Open the URL that Codex prints, and enter the code.
+
+   ```bash
+   CODEX_HOME=$(mktemp -d) && export CODEX_HOME &&
+     codex -c 'cli_auth_credentials_store="file"' login --device-auth
+   ```
+
+2. Send the refresh token to impd, then delete the folder. To renew a sign-in that impd already
+   holds, add `--replace` to the `impz` command.
+
+   ```bash
+   token=$(jq -er .tokens.refresh_token "$CODEX_HOME/auth.json") && printf %s "$token" |
+     ssh -i ~/.ssh/zgeoff-agent root@geoffcloud-home podman exec -i imp-host \
+       impz secrets add codex-chatgpt --kind oauth --hosts chatgpt.com --token-format json \
+       --token-url https://auth.openai.com/oauth/token --client-id app_EMoamEEZ73f0CkXaXp7hrann &&
+     rm -r "$CODEX_HOME" && unset CODEX_HOME token
+   ```
+
+   Expect `podman exec imp-host impz secrets list --human` on the server to show `codex-chatgpt` as
+   `ready`.
 
 ## Give a machine access to its agent sessions
 

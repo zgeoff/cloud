@@ -496,6 +496,7 @@ in
         "linear"
         "op-connect"
         "pepys-telemetry"
+        "codex"
       ];
       # the Linear MCP server and the variables of a Claude session, shared by the claude and boxxy
       # entries so a boxxy session behaves like a Claude session.
@@ -572,7 +573,12 @@ in
       };
       defaultTarget = "geoffcloud";
       authProfiles = {
-        inherit (authProfiles) claude github linear;
+        inherit (authProfiles)
+          claude
+          codex
+          github
+          linear
+          ;
         # impd's gh-read GitHub App role, which reads every repo of the session repo's owner that
         # the app's installation covers: the boxxy-read agent selects it
         github-read = {
@@ -607,16 +613,6 @@ in
           scheme = "bearer";
           telemetry.logs = true;
         };
-        # the ChatGPT subscription sign-in that impd renews: a Codex session signs in with it, and a
-        # boxxy session's `codex review` runs on it, so the build's second review needs no key in the
-        # imp (atc docs/guides/configuration/codex-subscription.md)
-        codex = {
-          secret = "codex-chatgpt";
-          kind = "oauth";
-          host = "chatgpt.com";
-          header = "authorization";
-          scheme = "bearer";
-        };
       };
       agents = {
         claude = {
@@ -634,9 +630,7 @@ in
         boxxy-build = {
           kind = "claude";
           auth = claudeAuth // {
-            profiles =
-              map (profile: if profile == "github" then "github-build" else profile) claudeProfiles
-              ++ [ "codex" ];
+            profiles = map (profile: if profile == "github" then "github-build" else profile) claudeProfiles;
           };
           settings = claudeSettings;
           env = claudeEnv // {
