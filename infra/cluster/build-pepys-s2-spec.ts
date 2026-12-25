@@ -44,8 +44,8 @@ export function buildPepysS2Spec(inputs: PepysS2SpecInputs) {
               // up to 640MiB. With SlateDB's defaults, unflushed writes and compactions add enough
               // to pass the memory limit. SlateDB ignores a misspelt name without a warning.
               { name: 'SL8_L0_SST_SIZE_BYTES', value: String(16 * 1024 * 1024) },
-              { name: 'SL8_L0_MAX_SSTS', value: '32' },
-              { name: 'SL8_L0_MAX_SSTS_PER_KEY', value: '32' },
+              { name: 'SL8_L0_MAX_SSTS', value: '16' },
+              { name: 'SL8_L0_MAX_SSTS_PER_KEY', value: '16' },
               { name: 'SL8_MAX_UNFLUSHED_BYTES', value: String(256 * 1024 * 1024) },
               { name: 'SL8_COMPACTOR_OPTIONS.MAX_CONCURRENT_COMPACTIONS', value: '2' },
               { name: 'SL8_COMPACTOR_OPTIONS.WORKER.MAX_CONCURRENT_COMPACTIONS', value: '2' },
@@ -60,10 +60,9 @@ export function buildPepysS2Spec(inputs: PepysS2SpecInputs) {
             volumeMounts: [{ name: 'tmp', mountPath: '/tmp' }],
             securityContext: buildPepysContainerSecurity(),
 
-            // Under a local load of 12MiB/s for 5 minutes and a full read back, s2-lite 0.43.2 peaked
-            // at 1375MiB with the SL8_ settings above. With the defaults, the kernel OOM-killed it at
-            // this limit after 96 seconds.
-            resources: { requests: { cpu: '50m', memory: '256Mi' }, limits: { memory: '1536Mi' } },
+            // On a local 45GiB store, s2-lite 0.43.2 with the SL8_ settings above levelled off at a
+            // peak of 1727MiB during 9 minutes of 12MiB/s appends and a read of the whole log.
+            resources: { requests: { cpu: '50m', memory: '256Mi' }, limits: { memory: '2Gi' } },
           },
         ],
       },

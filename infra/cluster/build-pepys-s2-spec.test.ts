@@ -22,8 +22,8 @@ test('it runs one s2-lite on the facts bucket in Garage, with bounded write and 
       { name: 'RUST_LOG', value: 'warn,s2_lite=info' },
       { name: 'NO_COLOR', value: '1' },
       { name: 'SL8_L0_SST_SIZE_BYTES', value: '16777216' },
-      { name: 'SL8_L0_MAX_SSTS', value: '32' },
-      { name: 'SL8_L0_MAX_SSTS_PER_KEY', value: '32' },
+      { name: 'SL8_L0_MAX_SSTS', value: '16' },
+      { name: 'SL8_L0_MAX_SSTS_PER_KEY', value: '16' },
       { name: 'SL8_MAX_UNFLUSHED_BYTES', value: '268435456' },
       { name: 'SL8_COMPACTOR_OPTIONS.MAX_CONCURRENT_COMPACTIONS', value: '2' },
       { name: 'SL8_COMPACTOR_OPTIONS.WORKER.MAX_CONCURRENT_COMPACTIONS', value: '2' },
@@ -33,7 +33,7 @@ test('it runs one s2-lite on the facts bucket in Garage, with bounded write and 
   });
 });
 
-test('it limits s2-lite to 1536Mi of memory', () => {
+test('it limits s2-lite to 2Gi of memory', () => {
   const spec = buildPepysS2Spec({
     image:
       'ghcr.io/s2-streamstore/s2:0.43.2@sha256:6666666666666666666666666666666666666666666666666666666666666666',
@@ -41,6 +41,6 @@ test('it limits s2-lite to 1536Mi of memory', () => {
   });
 
   expect(spec.template.spec?.containers[0]).toMatchObject({
-    resources: { requests: { cpu: '50m', memory: '256Mi' }, limits: { memory: '1536Mi' } },
+    resources: { requests: { cpu: '50m', memory: '256Mi' }, limits: { memory: '2Gi' } },
   });
 });
