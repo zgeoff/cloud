@@ -196,7 +196,7 @@ in
 
     systemd.services.github-mirror-dataset = {
       description = "the GitHub mirror's ZFS dataset";
-      wantedBy = [ "multi-user.target" ];
+      # no wantedBy: the mount pulls it in, and a target that wanted it would wait for it at boot
       # with no pool the unit stays inactive on a failed dependency
       requires = [ "zfs-import-${pool}.service" ];
       wants = [ "zfs-import.target" ];

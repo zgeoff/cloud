@@ -308,6 +308,8 @@ pkgs.testers.runNixOSTest {
 
         mounted = machine.wait_until_succeeds(f"findmnt -n -o SOURCE,FSTYPE {directory}", timeout=60)
         assert mounted.split() == ["bulk/github-mirror", "zfs"], mounted
+        waited = machine.succeed("systemctl show -P After multi-user.target").split()
+        assert "github-mirror-dataset.service" not in waited, waited
         quota = machine.succeed("zfs get -H -o value quota bulk/github-mirror").strip()
         assert quota == "200M", quota
 
