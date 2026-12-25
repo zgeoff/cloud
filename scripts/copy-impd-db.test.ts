@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { copyFile } from 'node:fs/promises';
+import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -7,15 +7,30 @@ import { createStubLoopbackSsh } from './src/test-utils/create-stub-loopback-ssh
 
 async function setupTest() {
   const temp = createTempDir('copy-impd-db-');
+  const scripts = join(temp.path, 'scripts');
 
-  // run by its bare name, which the usage error carries
-  await copyFile(join(import.meta.dir, 'copy-impd-db.sh'), join(temp.path, 'copy-impd-db.sh'));
+  await mkdir(scripts, { recursive: true });
+  await mkdir(join(temp.path, 'packages', 'topology'), { recursive: true });
+
+  await Promise.all(
+    ['copy-impd-db.sh', 'print-geoffcloud-address.sh'].map((name) =>
+      copyFile(join(import.meta.dir, name), join(scripts, name)),
+    ),
+  );
+
+  await writeFile(
+    join(temp.path, 'packages', 'topology', 'constants.json'),
+    '{"tailnet":{"nodes":{"geoffcloud":{"address":"100.64.0.7"}}}}\n',
+  );
 
   return {
     tempDirectory: temp.path,
     stubDirectory: join(temp.path, 'bin'),
+
+    // run by its bare name, which the usage error carries
+    cwd: scripts,
     script: 'copy-impd-db.sh',
-    commands: [],
+    commands: ['bash', 'dirname', 'jq'],
 
     // input the script must not send on to the host
     stdin: 'not for the host\n',
@@ -54,7 +69,7 @@ test('it sends the copy to geoffcloud with the label and prints the hosts report
   ).toStrictEqual([
     {
       name: 'ssh',
-      argv: ['-o', 'BatchMode=yes', 'root@geoffcloud', 'copy-impd-db-host imp-0.29.0-pre-0.30.0'],
+      argv: ['-o', 'BatchMode=yes', 'root@100.64.0.7', 'copy-impd-db-host imp-0.29.0-pre-0.30.0'],
       stdin: '',
     },
   ]);
@@ -136,7 +151,7 @@ test('it exits 1 with the hosts report when the copy fails its integrity check',
   ).toStrictEqual([
     {
       name: 'ssh',
-      argv: ['-o', 'BatchMode=yes', 'root@geoffcloud', 'copy-impd-db-host imp-0.29.0-pre-0.30.0'],
+      argv: ['-o', 'BatchMode=yes', 'root@100.64.0.7', 'copy-impd-db-host imp-0.29.0-pre-0.30.0'],
       stdin: '',
     },
   ]);
@@ -174,7 +189,7 @@ test('it exits 125 with podmans error when imp host is not running', async () =>
   ).toStrictEqual([
     {
       name: 'ssh',
-      argv: ['-o', 'BatchMode=yes', 'root@geoffcloud', 'copy-impd-db-host imp-0.29.0-pre-0.30.0'],
+      argv: ['-o', 'BatchMode=yes', 'root@100.64.0.7', 'copy-impd-db-host imp-0.29.0-pre-0.30.0'],
       stdin: '',
     },
   ]);

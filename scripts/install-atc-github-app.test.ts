@@ -54,7 +54,7 @@ test('it sends the App file built from the 1Password item on stdin after the hos
     ['op read --no-newline op://cloud-deploy/zgeoff-agents-github-app/installation_id', ''],
     ['op read --no-newline op://cloud-deploy/zgeoff-agents-github-app/private_key', ''],
     [
-      "ssh -o BatchMode=yes -o ConnectTimeout=15 root@geoffcloud 'bash' '-s' '--' '/var/lib/atc-daemon-secrets' '/run/atc-github-token'",
+      "ssh -o BatchMode=yes -o ConnectTimeout=15 root@100.69.47.33 'bash' '-s' '--' '/var/lib/atc-daemon-secrets' '/run/atc-github-token'",
       `${ctx.appScript}${appFile}\n`,
     ],
   ]);
@@ -64,7 +64,7 @@ test('it sends the App file built from the 1Password item on stdin after the hos
   });
 
   expect(ctx.out.join('')).toBe(
-    '\n== 4/4 zgeoff-agents App: 1Password cloud-deploy/zgeoff-agents-github-app to root@geoffcloud:/var/lib/atc-daemon-secrets/github-app.json, then a first read-only token\nwrote /var/lib/atc-daemon-secrets/github-app.json\nok: atc-github-token published a new token\n',
+    '\n== 4/4 zgeoff-agents App: 1Password cloud-deploy/zgeoff-agents-github-app to root@100.69.47.33:/var/lib/atc-daemon-secrets/github-app.json, then a first read-only token\nwrote /var/lib/atc-daemon-secrets/github-app.json\nok: atc-github-token published a new token\n',
   );
 });
 

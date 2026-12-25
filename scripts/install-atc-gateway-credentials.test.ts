@@ -49,18 +49,18 @@ test('it skips every step and exits 0 when all three credentials exist and match
 
   expect(ctx.out.join('')).toBe(`
 == preflight
-ok: 1Password vault cloud-deploy, atc-key, ssh root@geoffcloud, impd grantableTokens, /var/lib/atc-daemon-secrets
+ok: 1Password vault cloud-deploy, atc-key, ssh root@100.69.47.33, impd grantableTokens, /var/lib/atc-daemon-secrets
 
 == 1/4 impd secret glm (api.z.ai, authorization: Bearer)
 skip: glm exists with the expected rules
 
-== 2/4 daemon bearer: 1Password cloud-deploy/atc-daemon-token and root@geoffcloud:/var/lib/atc-daemon-secrets/gateway-token
+== 2/4 daemon bearer: 1Password cloud-deploy/atc-daemon-token and root@100.69.47.33:/var/lib/atc-daemon-secrets/gateway-token
 skip: both exist and match
 
-== 3/4 impd token atc-cloud (manage, harness-*, grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt) to root@geoffcloud:/var/lib/atc-daemon-secrets/imp-token
+== 3/4 impd token atc-cloud (manage, harness-*, grantable glm,claude-setup-token,github-imp-agents,linear-imp-agents,op-connect,pepys-telemetry,gh-read,gh-build,codex-chatgpt) to root@100.69.47.33:/var/lib/atc-daemon-secrets/imp-token
 skip: both exist, atc-cloud has the expected limits, and the file authenticates as it
 
-== 4/4 zgeoff-agents App: 1Password cloud-deploy/zgeoff-agents-github-app to root@geoffcloud:/var/lib/atc-daemon-secrets/github-app.json, then a first read-only token
+== 4/4 zgeoff-agents App: 1Password cloud-deploy/zgeoff-agents-github-app to root@100.69.47.33:/var/lib/atc-daemon-secrets/github-app.json, then a first read-only token
 skip: /var/lib/atc-daemon-secrets/github-app.json exists
 ok: atc-github-token published a new token
 

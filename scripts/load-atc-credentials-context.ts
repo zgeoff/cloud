@@ -30,7 +30,7 @@ export async function loadATCCredentialsContext(
     run: options.run,
     printOut: options.printOut,
     printErr: options.printErr,
-    host: options.env['ATC_CREDENTIALS_HOST'] ?? 'geoffcloud',
+    host: options.env['ATC_CREDENTIALS_HOST'] ?? topology.tailnet.nodes.geoffcloud.address,
     vault: options.env['ATC_CREDENTIALS_VAULT'] ?? 'cloud-deploy',
     item: options.env['ATC_DAEMON_TOKEN_ITEM'] ?? 'atc-daemon-token',
 

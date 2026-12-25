@@ -17,7 +17,7 @@
 #   effect at impd's next start.
 set -euo pipefail
 
-host="${IMP_HOST:-root@geoffcloud}"
+host="${IMP_HOST:-root@$(bash "$(dirname "${BASH_SOURCE[0]}")/print-geoffcloud-address.sh")}"
 ref="${IMP_DNS_TOKEN_REF:-op://cloud/imp-dns-cloudflare/credential}"
 email_ref="${IMP_ACME_EMAIL_REF:-op://cloud/imp-dns-cloudflare/acme-email}"
 env_file="${IMP_ENV_FILE:-/var/lib/imp-host/secrets/imp-host.env}"

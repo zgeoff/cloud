@@ -1,3 +1,5 @@
+import { geoffcloudSSHDestination } from './geoffcloud-ssh-destination.ts';
+
 interface RemoteResult {
   readonly exitCode: number;
   readonly stdout: string;
@@ -126,14 +128,14 @@ async function runReset(options: Readonly<ResetNixieOptions>): Promise<number> {
 
   // nixie answers once the reset finishes, then exits 0, and the kubelet starts it again
   options.printOut(
-    'reset done: nixie restarts now; bash scripts/check-nixie-ready.sh root@geoffcloud reports when it is ready\n',
+    `reset done: nixie restarts now; bash scripts/check-nixie-ready.sh ${geoffcloudSSHDestination} reports when it is ready\n`,
   );
 
   return 0;
 }
 
 async function runSSH(command: string): Promise<RemoteResult> {
-  const subprocess = Bun.spawn(['ssh', 'root@geoffcloud', command], {
+  const subprocess = Bun.spawn(['ssh', geoffcloudSSHDestination, command], {
     stdin: 'ignore',
     stdout: 'pipe',
     stderr: 'pipe',

@@ -16,7 +16,7 @@ async function setupTest() {
   return { directory, stack };
 }
 
-test("it returns the preview's exit code and its stdout followed by its stderr, run in the project directory with the given environment", async () => {
+test("it returns the preview's exit code, its stdout, and that followed by its stderr, run in the project directory with the given arguments and environment", async () => {
   const ctx = await setupTest();
 
   await writeFile(
@@ -37,11 +37,13 @@ test("it returns the preview's exit code and its stdout followed by its stderr, 
     pulumiPath: join(ctx.directory, 'pulumi'),
     cwd: ctx.directory,
     env: { CASE_DIR: '/case' },
+    args: ['--json'],
     cleanup: ctx.stack,
   });
 
   expect(result).toStrictEqual({
     exitCode: 3,
-    output: `argv: preview --non-interactive\ncwd: ${ctx.directory}\ncase: /case\nrefused\n`,
+    stdout: `argv: preview --non-interactive --json\ncwd: ${ctx.directory}\ncase: /case\n`,
+    output: `argv: preview --non-interactive --json\ncwd: ${ctx.directory}\ncase: /case\nrefused\n`,
   });
 });

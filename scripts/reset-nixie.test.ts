@@ -124,7 +124,7 @@ steps:
       'nixie removed the log up to sequence 412 at 2026-10-14T09:30:00.000Z and kept 2 device sessions signed in.\n',
     ],
     [
-      'reset done: nixie restarts now; bash scripts/check-nixie-ready.sh root@geoffcloud reports when it is ready\n',
+      'reset done: nixie restarts now; bash scripts/check-nixie-ready.sh root@100.69.47.33 reports when it is ready\n',
     ],
   ]);
 });

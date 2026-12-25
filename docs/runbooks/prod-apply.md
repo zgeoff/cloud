@@ -1,13 +1,13 @@
 # Apply changes to production
 
 Preview production changes before merging. The release applies every merged change to a Pulumi
-input, deletes and replacements included. It holds a change to the tailnet policy. The `switch-host`
-job switches the host first, and when that switch holds or fails, the run skips the release. The
-Onidel VM is protected, so a change that replaces it fails the apply. If the release holds the apply
-or the apply stops partway, recover from the exact revision you reviewed. When you apply by hand,
-check for drift at the deployed revision before changing production. Check again at the applied
-revision before moving `deployed/prod`. See
-[Production Pulumi applies](../architecture/deployment/pulumi-applies.md).
+input, deletes and replacements included. It holds a change to the tailnet policy, and a delete or
+replacement of the Kubernetes provider or a namespace. The `switch-host` job switches the host
+first, and when that switch holds or fails, the run skips the release. The Onidel VM is protected,
+so a change that replaces it fails the apply. If the release holds the apply or the apply stops
+partway, recover from the exact revision you reviewed. When you apply by hand, check for drift at
+the deployed revision before changing production. Check again at the applied revision before moving
+`deployed/prod`. See [Production Pulumi applies](../architecture/deployment/pulumi-applies.md).
 
 ## Preview a change before merging
 
@@ -22,11 +22,12 @@ revision before moving `deployed/prod`. See
 
    Expect a refreshed plan for the branch against production.
 
-2. A replacement or deletion can interrupt service or remove data, and the release does not hold one
-   for review. Replacing the protected VM fails the apply. Check each replacement and deletion, and
-   resolve every unexpected operation before merging. If the plan changes the Tailscale policy, the
-   release holds the apply, so have the owner review the full diff, because Pulumi replaces the
-   whole policy. Expect a plan that matches the intended change.
+2. A replacement or deletion can interrupt service or remove data. The release holds one for review
+   only when it hits the Kubernetes provider or a namespace. Replacing the protected VM fails the
+   apply. Check each replacement and deletion, and resolve every unexpected operation before
+   merging. If the plan changes the Tailscale policy, the release holds the apply, so have the owner
+   review the full diff, because Pulumi replaces the whole policy. Expect a plan that matches the
+   intended change.
 3. After the merge, [read the push run](#read-a-run). Expect a release outcome for a revision that
    includes your change.
 
@@ -73,10 +74,10 @@ revision before moving `deployed/prod`. See
 
 ## Answer a held run
 
-1. The release holds a run for a change to the tailnet policy. Fetch `main` and the remote tag.
-   Compare the tag with the held revision from the release summary. If the tag points to the held
-   revision or a descendant, go to step 3. If the tag does not cover the held revision, continue to
-   step 2.
+1. The release holds a run for a change to the tailnet policy, or for a delete or replacement of the
+   Kubernetes provider or a namespace. Fetch `main` and the remote tag. Compare the tag with the
+   held revision from the release summary. If the tag points to the held revision or a descendant,
+   go to step 3. If the tag does not cover the held revision, continue to step 2.
 2. A held revision can include earlier changes that never reached production. Review the full
    refreshed plan through [Apply by hand](#apply-by-hand). To withdraw the change, revert it through
    a PR and check that push run for any remaining hold. Expect a clean apply and tag move, or a push
@@ -104,9 +105,9 @@ revision before moving `deployed/prod`. See
    posted its own alert too. Follow
    [Recover a failed switch](./host-switches.md#recover-a-failed-switch) before you rerun the job
    with `gh run rerun <run_id> --failed`.
-4. When the job held with "cannot ssh to root@geoffcloud", it has no access to the host yet. Check
-   each step of the [identity set-up](#set-up-the-host-switch-identity), and that the tailnet policy
-   change is applied.
+4. When the job held with "cannot ssh to" the host's address, it has no access to the host yet.
+   Check each step of the [identity set-up](#set-up-the-host-switch-identity), and that the tailnet
+   policy change is applied.
 5. When a run switched the host but did not move `deployed/host`, the tag stays behind the host.
    Follow step 5 of [Recover a failed switch](./host-switches.md#recover-a-failed-switch).
 
@@ -354,6 +355,11 @@ after you lose the environment or the Tailscale credential.
 
 Use the `ops:` scripts in [package.json](../../package.json). Put `--dry-run` immediately after `--`
 to see the command and its preflight. See [the operator script](../../scripts/ops.ts). Pass host
-secrets on standard input because Tailscale SSH logs the remote command line. See the prerequisites
-for [host switches and branch checks](./host-switches.md#prepare-and-switch) and
+secrets on standard input because Tailscale SSH logs the remote command line.
+
+Trust the host's key under its tailnet address once per machine, because the scripts reach the host
+by the address in `packages/topology/constants.json` and most never prompt for an unknown key. Run
+`ssh root@<geoffcloud_tailnet_address> true`, and accept the key only when its fingerprint matches
+the one that `ssh-keygen -lF geoffcloud` prints. See the prerequisites for
+[host switches and branch checks](./host-switches.md#prepare-and-switch) and
 [nixie verification](./nixie.md#check-a-deploy).

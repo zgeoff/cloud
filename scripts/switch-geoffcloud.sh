@@ -54,7 +54,6 @@ unattended=
 revision=
 recorded_commit=
 tag_value=
-host="${GEOFFCLOUD_HOST:-root@geoffcloud}"
 usage="usage: switch-geoffcloud.sh [--build-only | --stop-ordinary-page-imps | --unattended <revision> <deployed/host commit>]"
 
 case "${1:-switch}" in
@@ -75,6 +74,11 @@ case "${1:-switch}" in
     exit 2
     ;;
 esac
+
+# --build-only reaches no host, so it must not need the jq that reads the address
+if [ "$mode" != --build-only ]; then
+  host="${GEOFFCLOUD_HOST:-root@$(bash "$(dirname "${BASH_SOURCE[0]}")/print-geoffcloud-address.sh")}"
+fi
 
 # the status of a held unattended switch, which the job tells from a failed one
 held_status=3

@@ -15,7 +15,7 @@ function setupTest() {
 
     const waiting = (async () => {
       try {
-        return await waitForK3sAPI({ run, clock, port: 6443, printErr });
+        return await waitForK3sAPI({ run, clock, address: '100.64.0.7', port: 6443, printErr });
       } finally {
         isSettled = true;
       }
@@ -30,7 +30,7 @@ function setupTest() {
     clock,
     printErr,
     wait,
-    curl: ['curl', '-sk', '-o', '/dev/null', '--max-time', '5', 'https://geoffcloud:6443/livez'],
+    curl: ['curl', '-sk', '-o', '/dev/null', '--max-time', '5', 'https://100.64.0.7:6443/livez'],
   };
 }
 
@@ -41,6 +41,7 @@ test('it returns at once when the first try answers', async () => {
   const exitCode = await waitForK3sAPI({
     run: runner.run,
     clock: ctx.clock,
+    address: '100.64.0.7',
     port: 6443,
     printErr: ctx.printErr,
   });
@@ -121,7 +122,7 @@ test('it fails naming the api after 30 tries that do not answer', async () => {
 
   expect({ exitCode, stderr: ctx.printErr.mock.calls.flat().join('') }).toStrictEqual({
     exitCode: 1,
-    stderr: "k3s's API on geoffcloud:6443 did not answer\n",
+    stderr: "k3s's API on geoffcloud, at 100.64.0.7:6443, did not answer\n",
   });
 
   expect(runner.calls.map((call) => call.argv)).toStrictEqual(

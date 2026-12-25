@@ -3,7 +3,7 @@ import { buildMockCredentialsHostScenario } from './build-mock-credentials-host-
 
 test('it builds a default credentials host scenario', () => {
   expect(buildMockCredentialsHostScenario()).toStrictEqual({
-    host: 'geoffcloud',
+    host: '100.69.47.33',
     directory: '/var/lib/atc-daemon-secrets',
     impdPort: '7070',
     info: { version: '0.27.0', features: { grantableTokens: true } },
@@ -124,7 +124,7 @@ test('it applies overrides on top of the defaults', () => {
   expect(
     buildMockCredentialsHostScenario({ secrets: [], files: {}, unreachable: true }),
   ).toMatchObject({
-    host: 'geoffcloud',
+    host: '100.69.47.33',
     secrets: [],
     files: {},
     unreachable: true,

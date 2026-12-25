@@ -1,7 +1,7 @@
 # Evaluates geoffcloud, the OVH server's system with every workload, so a change that breaks the host
 # config, or fails one of its module assertions, fails this check instead of the switch. It checks
-# the system's name, host ID and memory limits. It checks what the hardware
-# part sets, the addresses, the boot and the drives, on that system and on the staging system, so an
+# the system's name, host ID and memory limits, and the name of its k3s node and those its API's
+# certificate holds. It checks what the hardware part sets, the addresses, the boot and the drives, on that system and on the staging system, so an
 # override in either fails here. It builds nothing of either host.
 # Run: bun run test:nixos geoffcloud-ovh-eval
 {
@@ -12,6 +12,7 @@
 let
   inherit (pkgs) lib;
   config = geoffcloud.config;
+  topology = import ../topology.nix;
   layout = builtins.readFile ../hosts/geoffcloud-ovh/disko.nix;
 
   buildHardwareCases =
@@ -206,6 +207,24 @@ let
     testKeepsTheHostIDThatThePoolMovesWith = {
       expr = config.networking.hostId;
       expected = "5ca71846";
+    };
+    # the volumes of the cluster are bound to the node of this name, so a new one strands them
+    testPinsTheK3sNodeName = {
+      expr = builtins.filter (lib.hasPrefix "--node-name") config.services.k3s.extraFlags;
+      expected = [ "--node-name=geoffcloud" ];
+    };
+    testNamesTheHostAndItsTailnetAddressInTheK3sCertificate = {
+      expr = builtins.filter (lib.hasPrefix "--tls-san") config.services.k3s.extraFlags;
+      expected = [
+        "--tls-san=geoffcloud"
+        "--tls-san=geoffcloud-ovh"
+        "--tls-san=${topology.tailnet.nodes.geoffcloud.address}"
+      ];
+    };
+    # the links stay open to the owner when the host's name changes
+    testLinksPreviewsAtTheHostsTailnetAddress = {
+      expr = config.services.preview.baseURL;
+      expected = "http://${topology.tailnet.nodes.geoffcloud.address}:8417";
     };
     testKeepsTheMemoryLimits = {
       expr = {
