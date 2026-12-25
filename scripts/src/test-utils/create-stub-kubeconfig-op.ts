@@ -28,7 +28,7 @@ export function createStubKubeconfigOp(
     String.raw`require_item() { [ -d "$vaults/$1/$2" ] || fail "\"$2\" isn't an item in the \"$1\" vault. Specify the item with its UUID, name, or domain."; }`,
     'require_quota() { [ "$fail_at" != "$1" ] || fail "(429) Too Many Requests: You\'ve reached the maximum number of this type of requests this service account is allowed to make. Please retry in 59 minutes or try other requests."; }',
 
-    // op 2.34.1 reads `-` from a pipe only, seen on a live run on 2026-12-25
+    // op 2.34.1 reads `-` from a pipe only, as a live run of connect-k3s.ts showed
     'require_pipe() { [ -p /dev/stdin ] || fail "expected data on stdin but none found"; }',
     'case "$#:$1 $2" in',
     '  "5:item get")',

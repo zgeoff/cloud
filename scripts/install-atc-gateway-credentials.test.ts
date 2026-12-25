@@ -4,6 +4,7 @@ import { readHostScript } from './read-host-script.ts';
 import { buildMockATCProfileSecrets } from './src/test-utils/build-mock-atc-profile-secrets.ts';
 import { buildMockCredentialsHostScenario } from './src/test-utils/build-mock-credentials-host-scenario.ts';
 import { buildStubCredentialTools } from './src/test-utils/build-stub-credential-tools.ts';
+import { readPipedArgv } from './src/test-utils/read-piped-argv.ts';
 
 async function setupTest() {
   const out: string[] = [];
@@ -145,7 +146,9 @@ test('it hands op the service account token in its environment alone', async () 
   );
 
   expect(
-    tools.calls.filter((call) => !call.argv.includes('op') && call.options.env !== undefined),
+    tools.calls.filter(
+      (call) => readPipedArgv(call.argv).argv[0] !== 'op' && call.options.env !== undefined,
+    ),
   ).toStrictEqual([]);
 });
 

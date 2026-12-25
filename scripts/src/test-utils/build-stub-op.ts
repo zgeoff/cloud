@@ -34,7 +34,7 @@ export function buildStubOp(scenario: StubOpScenario): StubOp {
         tokensSeen.push(call.options.env?.['OP_SERVICE_ACCOUNT_TOKEN']);
       }
 
-      // op 2.34.1 reads `-` from a pipe only, seen on a live run on 2026-12-25
+      // op 2.34.1 reads `-` from a pipe only, as a live run of connect-k3s.ts showed
       if (isOp && !command.piped && command.argv.includes('-')) {
         return { exitCode: 1, stderr: noStdinError };
       }
