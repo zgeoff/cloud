@@ -51,10 +51,12 @@ sender and the alerts.
 3. Get the owner's review of the tailnet policy diff, then [apply it](./prod-apply.md). The new rule
    lets `tag:cloud` reach port 2222 of the home server, where its OpenSSH answers on the tailnet.
    Tailscale SSH has port 22 there.
-4. Take the two `home-copy-receiver` lines out of `scripts/home-inputs.txt`, so the `Main` run
-   switches the home server for a change to the receiver. In the home server's configuration, import
+4. Take the two `home-copy-receiver` lines out of `scripts/home-inputs.txt`, so a change to the
+   receiver counts as one of the home server's inputs. In the home server's configuration, import
    `nixos/modules/home-copy-receiver.nix`, enable `services.home-copy-receiver` and set
-   `senderPublicKey` to the public half. Merge that change and switch the home server.
+   `senderPublicKey` to the public half. Merge that change, then
+   [switch the home server by hand](./home-server.md#switch-by-hand), because the `Main` run holds a
+   change to root's SSH keys.
 5. From `geoffcloud`, ask the receiver about its pools. When SSH asks you to accept the host key,
    compare the fingerprint with what `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` prints on
    the home server.

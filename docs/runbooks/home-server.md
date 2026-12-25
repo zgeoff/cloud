@@ -19,7 +19,8 @@ Merge to `main`. When a commit after `deployed/home` changes a path in
 builds the system, activates it, checks the server and moves `deployed/home`. For any other commit,
 expect the job's summary to say that nothing switched. A switch that changes imp-host's unit
 restarts it, which stops every running imp, and the job doesn't wait for agents. While the server is
-off, the job fails on each such merge. See
+off, the job fails on that push and on each later one, until a switch passes. The job is skipped
+when `switch-host` is held or fails. See
 [host switches](../architecture/deployment/host-switches.md).
 
 ## Read a held or failed switch
@@ -123,8 +124,9 @@ switches nothing until step 5 makes the `deployed/home` tag.
    systemctl --failed
    ```
 
-   Expect no failed unit. To go back, put the databases back first. The commands stop the atc daemon
-   and imp-host, and each replaces its database only when the new release migrated it.
+   Expect no failed unit. To go back, get the owner's approval, because you lose what impd and atc
+   saved since the copy. Put the databases back first. The commands stop the atc daemon and
+   imp-host, and each replaces its database only when the new release migrated it.
 
    ```bash
    <system_path>/sw/bin/atc-daemon-database roll-back <switch_time>

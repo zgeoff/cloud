@@ -2,9 +2,9 @@
 
 The `Main` workflow switches the NixOS host before it applies a change that touches a host input,
 and the owner switches it by hand with `bun run ops:switch-host` when the workflow's switch holds.
-The workflow and the owner's command both build the commit and activate that exact build. Either one
-moves `deployed/host` to the commit after it verifies the running build and its dependencies. The
-host and the cluster can ship changes separately, and a switch doesn't compare their releases. See
+Both build the commit and activate that exact build. The host and the cluster can ship changes
+separately, and a switch doesn't compare their releases. Either one moves `deployed/host` to the
+commit after it verifies the running build and its dependencies. See
 [the unattended switch](#the-unattended-switch).
 
 After the host, the workflow switches [the home server](#the-home-server) the same way. That section
@@ -205,7 +205,7 @@ lock check refuses and alerts, and the owner moves the tag by hand.
 ## The home server
 
 The `switch-home` job switches `geoffcloud-home` after `switch-host`, with the same scripts, the
-same `host-switch` environment and the same tailnet tag. Each script reads `SWITCH_TARGET`, and
+same `host-switch` environment and the same tailnet tag. The job sets `SWITCH_TARGET`, and
 [`scripts/switch-target.sh`](../../../scripts/switch-target.sh) holds what differs between the two
 servers. An operator switches it by hand with `bun run ops:switch-home`, as
 [Run the home server](../../runbooks/home-server.md#switch-by-hand) says.
@@ -218,14 +218,7 @@ The server differs from geoffcloud in these ways:
   upgrade cases in [What holds a switch](#what-holds-a-switch).
 - It runs no k3s and no nixie. Its checks are impd's artifacts, the huge page pool, a throwaway imp
   on the `agent` image, and an `atc-daemon.service` that is active and listens on its port.
-- The switch refuses to activate while `/boot` or `/boot-fallback` is not mounted, because the
-  activation would write the boot files to the system pool and the server would restart into its old
-  system.
-- After an activation, the switch waits for impd to answer, as
-  [`scripts/wait-for-impd.sh`](../../../scripts/wait-for-impd.sh) says. It then compacts memory and
-  reserves the rest of a short huge page pool.
 - It has no host alert unit, so the job's own alert is the only one.
-- A server that is off fails the job, on each push that changes one of its inputs.
 
 The `release` job doesn't wait for `switch-home`, because Pulumi applies nothing to the server, so a
 fault there holds no apply. The switch doesn't wait for running agent turns either. A change that
