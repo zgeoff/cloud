@@ -17,8 +17,15 @@ host="$1"
 limit="${IMPD_WAIT_SECONDS:-180}"
 
 deadline=$((SECONDS + limit))
-until timeout -k 5 20 ssh -o BatchMode=yes "$host" "podman exec imp-host impz info > /dev/null"; do
-  if [ "$SECONDS" -ge "$deadline" ]; then
+while true; do
+  # a try takes no longer than the time left; only the first one can find none left
+  try=$((deadline - SECONDS))
+  if [ "$try" -le 0 ] || [ "$try" -gt 20 ]; then try=20; fi
+  if timeout -k 5 "$try" ssh -o BatchMode=yes "$host" "podman exec imp-host impz info > /dev/null"; then
+    exit 0
+  fi
+  # no pause that would leave no time for another try
+  if [ "$((SECONDS + 5))" -ge "$deadline" ]; then
     echo "impd did not answer within $limit s" >&2
     exit 1
   fi

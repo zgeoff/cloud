@@ -39,6 +39,40 @@ test('it asks again until impd answers', async () => {
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toHaveLength(3);
 });
 
+test('it gives up by its limit when every try runs to its timeout', async () => {
+  const ctx = await setupTest();
+
+  const clock = join(ctx.tempDirectory, 'clock.sh');
+
+  // bash reads this first: a try takes its whole timeout, and a pause its whole time, on the clock
+  // that the script reads
+  await writeFile(
+    clock,
+    [
+      'timeout() { SECONDS=$((SECONDS + $3)); echo "try of $3 s ends at $SECONDS" >&2; return 124; }',
+      'sleep() { SECONDS=$((SECONDS + $1)); }',
+      '',
+    ].join('\n'),
+  );
+
+  const result = await runBashScript({
+    ...ctx,
+    env: { BASH_ENV: clock, IMPD_WAIT_SECONDS: '60' },
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: [
+      'try of 20 s ends at 20',
+      'try of 20 s ends at 45',
+      'try of 10 s ends at 60',
+      'impd did not answer within 60 s',
+      '',
+    ].join('\n'),
+  });
+});
+
 test('it gives up once the time it has runs out', async () => {
   const ctx = await setupTest();
 
