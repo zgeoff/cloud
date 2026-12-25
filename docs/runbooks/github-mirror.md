@@ -17,6 +17,13 @@ can read the private repos.
 The server reads GitHub with a read-only GitHub App that is installed on all your repos. Stage its
 key after you first switch to a system with the mirror, and after each reinstall.
 
+A reinstall can give the mirror's user a new ID, and the runs then fail on the mirrors it no longer
+owns. After a reinstall, run this on the server first:
+
+```bash
+chown -R github-mirror:github-mirror /var/lib/github-mirror
+```
+
 1. On your machine, copy the key to the server.
 
    ```bash

@@ -225,5 +225,5 @@ A reinstall formats `rpool` and keeps `fast` and `bulk`.
 
 11. [Set up its atc daemon](#set-up-its-atc-daemon) again, and copy the new bearer token to each
     machine that uses it.
-12. [Stage the GitHub mirror's key](./github-mirror.md#stage-the-apps-key) again. The mirrors stay
-    on `bulk`.
+12. [Give the GitHub mirror its repos and key back](./github-mirror.md#stage-the-apps-key). The
+    mirrors stay on `bulk`.

@@ -237,9 +237,11 @@ pkgs.testers.runNixOSTest {
 
     def run_mirror():
         """the unit's run, and what it logged"""
-        machine.succeed("journalctl --rotate && journalctl --vacuum-time=1s")
+        machine.succeed("journalctl --sync")
+        cursor = machine.succeed("journalctl -n 0 --show-cursor").split("cursor: ")[1].strip()
         status, _ = machine.execute("systemctl start github-mirror.service")
-        log = machine.succeed("journalctl --sync && journalctl -u github-mirror.service -o cat")
+        machine.succeed("journalctl --sync")
+        log = machine.succeed(f"journalctl -u github-mirror.service -o cat --after-cursor='{cursor}'")
         return status, log
 
 
@@ -277,13 +279,14 @@ pkgs.testers.runNixOSTest {
         )
         machine.fail("zpool list bulk")
 
-        status, out = machine.execute("systemctl start github-mirror.service 2>&1")
-        assert status != 0, out
-        status, out = machine.execute("systemctl start github-mirror-snapshot.service 2>&1")
-        assert status != 0, out
+        for unit in ["github-mirror", "github-mirror-snapshot"]:
+            status, out = machine.execute(f"systemctl start {unit}.service 2>&1")
+            assert status != 0, out
+            assert f"A dependency job for {unit}.service failed" in out, out
         machine.succeed("systemctl is-active sshd.service")
-        machine.fail(f"test -e {mirrors}")
-        machine.fail(f"test -e {directory}/last-success")
+        machine.fail(f"findmnt {directory}")
+        status, out = machine.execute(f"ls -A {directory} 2>/dev/null")
+        assert out == "", out
 
 
     with subtest("it makes the dataset with its quota and mounts it at boot"):
@@ -480,7 +483,7 @@ pkgs.testers.runNixOSTest {
         url = machine.succeed(f"{git} -C {mirrors}/alpha.git config remote.origin.url").strip()
         assert url == "https://github.test/octo-owner/alpha.git", url
 
-        for place in [directory, "/run", "/var/log/journal", "/tmp", "/etc"]:
+        for place in [directory, "/run", "/tmp", "/etc"]:
             status, out = machine.execute(f"grep -rIl ghs_fixture {place} 2>/dev/null")
             assert out == "", f"a token is in {out}"
         status, out = machine.execute("journalctl -o cat | grep -F ghs_fixture")
