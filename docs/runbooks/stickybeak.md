@@ -13,9 +13,11 @@ The apply fails while an item is missing, so do these steps before you merge the
 
 1. Create a GitHub App with **Contents** read access and **Pull requests** read and write access.
    Subscribe it to **Pull request** events, and set its webhook URL to
-   `https://stickybeak-webhook.geoff.cloud/webhook`. Install it on each repo that gets previews.
-   Save its `client_id`, `private_key` and `webhook_secret` in the `stickybeak-github-app` item of
-   the `cloud-deploy` vault.
+   `https://stickybeak-webhook.geoff.cloud/webhook`. Set the webhook's `content_type` to `json` with
+   [GitHub's App webhook API](https://docs.github.com/en/rest/apps/webhooks#update-a-webhook-configuration-for-an-app),
+   whose default is `form`. stickybeak answers HTTP `400` to a form body. Install the App on each
+   repo that gets previews. Save its `client_id`, `private_key` and `webhook_secret` in the
+   `stickybeak-github-app` item of the `cloud-deploy` vault.
 2. Generate the two API tokens into their items:
 
    ```bash
@@ -29,7 +31,7 @@ The apply fails while an item is missing, so do these steps before you merge the
    the Pulumi `Token` resource can't name a project. Use the `item` function from step 2:
 
    ```bash
-   ssh root@geoffcloud-ovh "podman exec imp-host impz tokens create stickybeak --grant 'manage:project=previews' --human" |
+   bun run ops:host -- "podman exec imp-host impz tokens create stickybeak --grant 'manage:project=previews' --human" |
      item stickybeak-impd-token | op item create --vault cloud-deploy -
    ```
 
@@ -87,6 +89,9 @@ procedure.
    curl -sS -o /dev/null -w '%{http_code}\n' https://stickybeak-webhook.geoff.cloud/health
    ```
 
+5. Open **Advanced** in the GitHub App's settings and read the latest delivery. Expect a `202`
+   response. A `400` means that the webhook sends `form`, so set its `content_type` to `json`.
+
 ## Call the API
 
 From a tailnet device, name the server and the owner's token:
@@ -126,6 +131,21 @@ An apply replaces the config Secret and restarts the pod, so the API is down for
   the old token with `impz tokens remove stickybeak` inside imp-host, mint a new one as in
   [Before the first deploy](#before-the-first-deploy) but into the existing item, and apply by hand.
 
+## Restore impd's secret
+
+When you restore an impd database from before stickybeak, impd lacks the `stickybeak` secret, and
+`bun scripts/install-atc-gateway-credentials.ts` refuses to run without it. Add the secret with the
+binding that Pulumi declares, so the next refreshed apply keeps its grants:
+
+```bash
+op read --no-newline op://cloud-deploy/stickybeak-agent-token/credential |
+  bun run ops:host -- 'podman exec -i imp-host impz secrets add stickybeak \
+    --kind static --hosts stickybeak.imp.internal --header authorization \
+    --scheme bearer --upstream http://10.88.0.1:18086'
+```
+
+Expect `impz secrets list` inside imp-host to show `stickybeak` with that binding.
+
 ## After a lost volume
 
 stickybeak has no backup. With an empty database, it deletes the imps it no longer knows. It deploys
@@ -135,5 +155,5 @@ preview again.
 ## Take a release
 
 The release check opens one pull request that moves the server and the machine image to the same
-release. Patch and minor releases merge on green checks. The apply imports the machine image into
-impd, then restarts the server. A running preview keeps the image it booted from.
+release. Every release merges on green checks, a major one included. The apply imports the machine
+image into impd, then restarts the server. A running preview keeps the image it booted from.
