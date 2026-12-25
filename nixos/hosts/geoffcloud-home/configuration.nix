@@ -9,6 +9,7 @@ let
   impdPort = toString topology.imp.apiPort;
   # impd's API through the host's own tailnet address
   impdTailnetPort = 7071;
+  inherit (topology.tailnet.nodes.geoffcloudHome) sshPort;
 in
 {
   imports = [
@@ -27,6 +28,7 @@ in
   # tailnet and on the home network, by key only.
   services.tailscale.extraUpFlags = lib.mkForce [ "--advertise-tags=${topology.tailnet.tags.imp}" ];
 
+  services.openssh.ports = [ sshPort ];
   users.users.root.openssh.authorizedKeys.keyFiles = [ ../../keys/zgeoff-agent.pub ];
 
   networking.firewall = {
@@ -35,7 +37,7 @@ in
     # OpenSSH answers on the home network too, by key only, so the server can be reached when the
     # tailnet can't
     interfaces.lan0 = {
-      allowedTCPPorts = [ 22 ];
+      allowedTCPPorts = [ sshPort ];
       allowedUDPPorts = [ topology.tailnet.directPort ];
     };
   };

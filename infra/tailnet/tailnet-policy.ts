@@ -17,6 +17,11 @@ const impNode = {
   httpsPort: 443,
 };
 
+const homeServerNode = {
+  ip: topology.tailnet.nodes.geoffcloudHome.address,
+  sshPort: topology.tailnet.nodes.geoffcloudHome.sshPort,
+};
+
 const k3sAPIPort = topology.k3s.apiPort;
 
 // What ip '*' covers (TCP and UDP on every port, ICMP and ICMPv6), less TCP on k3s's API port: a
@@ -40,6 +45,7 @@ export const tailnetPolicy = {
     'home-pc': homePC.ip,
     [impHostname]: impNode.ip,
     geoffcloud: geoffcloudNode.ip,
+    'geoffcloud-home': homeServerNode.ip,
   },
 
   // Each tag also owns itself: Pulumi's OAuth client carries tag:cloud and tag:imp,
@@ -120,6 +126,11 @@ export const tailnetPolicy = {
     // the switch-host job → the host's sshd, which its SSH rule below lets in as root. Last, so
     // adding it shifts no other grant
     { src: [tags.cloudHostSwitch], dst: [tags.cloud], ip: [sshPort] },
+
+    // the nightly copy of the host's encrypted datasets → the home server's OpenSSH, which lets the
+    // copy's key run the receiver alone (docs/runbooks/home-copy.md). One node by address, so no
+    // other tag:imp node is reached. Last, so adding it shifts no other grant
+    { src: [tags.cloud], dst: ['geoffcloud-home'], ip: [`tcp:${homeServerNode.sshPort}`] },
   ],
   ssh: [
     {

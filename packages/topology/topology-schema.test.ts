@@ -29,7 +29,7 @@ test('it accepts a complete topology as given', () => {
       },
       nodes: {
         geoffcloud: { address: '100.69.47.33' },
-        geoffcloudHome: { address: '100.77.108.100' },
+        geoffcloudHome: { address: '100.77.108.100', sshPort: 22 },
         homePC: { address: '100.67.122.120' },
         imp: { hostname: 'imp-geoffcloud', address: '100.75.9.119' },
       },
@@ -60,6 +60,7 @@ test('it accepts a complete topology as given', () => {
       port: 9418,
       directory: '/var/lib/git-mirror',
     },
+    homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   };
 
@@ -94,7 +95,7 @@ test('it rejects a key that the schema does not name', () => {
       },
       nodes: {
         geoffcloud: { address: '100.69.47.33' },
-        geoffcloudHome: { address: '100.77.108.100' },
+        geoffcloudHome: { address: '100.77.108.100', sshPort: 22 },
         homePC: { address: '100.67.122.120' },
         imp: { hostname: 'imp-geoffcloud', address: '100.75.9.119' },
       },
@@ -125,6 +126,7 @@ test('it rejects a key that the schema does not name', () => {
       port: 9418,
       directory: '/var/lib/git-mirror',
     },
+    homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
@@ -159,7 +161,7 @@ test('it rejects a port outside 1 to 65535', () => {
       },
       nodes: {
         geoffcloud: { address: '100.69.47.33' },
-        geoffcloudHome: { address: '100.77.108.100' },
+        geoffcloudHome: { address: '100.77.108.100', sshPort: 22 },
         homePC: { address: '100.67.122.120' },
         imp: { hostname: 'imp-geoffcloud', address: '100.75.9.119' },
       },
@@ -190,6 +192,7 @@ test('it rejects a port outside 1 to 65535', () => {
       port: 9418,
       directory: '/var/lib/git-mirror',
     },
+    homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
@@ -224,7 +227,7 @@ test('it rejects a tag without the tag: prefix', () => {
       },
       nodes: {
         geoffcloud: { address: '100.69.47.33' },
-        geoffcloudHome: { address: '100.77.108.100' },
+        geoffcloudHome: { address: '100.77.108.100', sshPort: 22 },
         homePC: { address: '100.67.122.120' },
         imp: { hostname: 'imp-geoffcloud', address: '100.75.9.119' },
       },
@@ -255,6 +258,7 @@ test('it rejects a tag without the tag: prefix', () => {
       port: 9418,
       directory: '/var/lib/git-mirror',
     },
+    homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
@@ -289,7 +293,7 @@ test('it rejects a CIDR without its prefix length', () => {
       },
       nodes: {
         geoffcloud: { address: '100.69.47.33' },
-        geoffcloudHome: { address: '100.77.108.100' },
+        geoffcloudHome: { address: '100.77.108.100', sshPort: 22 },
         homePC: { address: '100.67.122.120' },
         imp: { hostname: 'imp-geoffcloud', address: '100.75.9.119' },
       },
@@ -320,6 +324,7 @@ test('it rejects a CIDR without its prefix length', () => {
       port: 9418,
       directory: '/var/lib/git-mirror',
     },
+    homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
 
@@ -354,7 +359,7 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
       },
       nodes: {
         geoffcloud: { address: '100.69.47.33' },
-        geoffcloudHome: { address: '100.77.108.100' },
+        geoffcloudHome: { address: '100.77.108.100', sshPort: 22 },
         homePC: { address: '100.67.122.120' },
         imp: { hostname: 'imp-geoffcloud', address: '100.75.9.119' },
       },
@@ -385,6 +390,7 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
       port: 9418,
       directory: '/var/lib/git-mirror',
     },
+    homeCopy: { datasets: ['host-secrets'], pools: ['bulk'] },
     nodeExporter: { textfileDir: '/var/lib/node-exporter/textfile' },
   });
 

@@ -132,8 +132,9 @@
       # a stand-in imp-host container exists, and agent-image-build-switch-vm, which starts the agent image
       # build while a switch recreates imp-host, and disk-read-ahead-vm, which sets a disk's read-ahead
       # through sysfs, and git-mirror-vm, which runs the git mirror service and its git daemon in a stand-in imp-host network, and
-      # host-state-backup-vm, which backs up databases while a writer inserts and restores them, and
-      # github-mirror-vm, which mirrors the repos of a stand-in GitHub onto a ZFS pool of its own. onidel-provider-vendor builds the provider's vendored Go modules, which CI's
+      # host-state-backup-vm, which backs up databases while a writer inserts and restores them,
+      # github-mirror-vm, which mirrors the repos of a stand-in GitHub onto a ZFS pool of its own, and
+      # home-copy-vm, which copies an encrypted pool's datasets from one VM to another. onidel-provider-vendor builds the provider's vendored Go modules, which CI's
       # checks job also runs on a Go change
       checks.x86_64-linux.geoffcloud-onidel-eval = import ./checks/geoffcloud-onidel-eval.nix {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
@@ -199,6 +200,7 @@
       checks.x86_64-linux.host-state-backup-vm = import ./checks/host-state-backup-vm.nix {
         inherit nixpkgs;
       };
+      checks.x86_64-linux.home-copy-vm = import ./checks/home-copy-vm.nix { inherit nixpkgs; };
       checks.x86_64-linux.preview = import ./checks/preview.nix { inherit nixpkgs imp; };
       checks.x86_64-linux.geoffcloud-spend-cap = import ./checks/geoffcloud-spend-cap.nix {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
