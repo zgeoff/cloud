@@ -135,13 +135,15 @@ when you rotate the token, and when the item or the token is lost.
    pbpaste | item grafana-stu-watch | op item create --vault agents -   # only when no item exists
    ```
 
-4. From the PC, read the alert list with the token. The header goes to curl on stdin:
+4. From the PC, read the alert list with the token. The header goes to curl on stdin. Replace
+   `<grafana_url>` with Grafana's tailnet URL, from
+   [`grafana-tailnet-url.ts`](../../infra/observability/grafana-tailnet-url.ts):
 
    ```bash
    (set -o pipefail
      op read --no-newline op://agents/grafana-stu-watch/credential |
        sed 's/^/Authorization: Bearer /' |
-       curl -fsS -H @- http://geoffcloud:30300/api/alertmanager/grafana/api/v2/alerts |
+       curl -fsS -H @- <grafana_url>/api/alertmanager/grafana/api/v2/alerts |
        jq -e 'arrays | length')
    ```
 
