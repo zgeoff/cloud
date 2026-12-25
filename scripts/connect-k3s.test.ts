@@ -49,16 +49,11 @@ async function setupTest() {
 
     return (call) => {
       const command = readPipedArgv(call.argv);
-
-      if (command.argv[0] !== name) {
-        return;
-      }
-
       const stubArgv = [path, ...command.argv.slice(1)];
+      const argv = command.piped ? toPipedStdinArgv(stubArgv) : stubArgv;
+      const answerCall = command.piped ? answerPiped : answerStub;
 
-      return command.piped
-        ? answerPiped({ ...call, argv: toPipedStdinArgv(stubArgv) })
-        : answerStub({ ...call, argv: stubArgv });
+      return command.argv[0] === name ? answerCall({ ...call, argv }) : undefined;
     };
   };
 
