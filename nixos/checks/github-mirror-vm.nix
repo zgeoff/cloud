@@ -211,7 +211,10 @@ pkgs.testers.runNixOSTest {
     def make_upstream(name):
         """a repo on the stand-in with one commit on main"""
         path = f"{upstreams}/{name}.git"
-        machine.succeed(f"git init -q --bare --initial-branch=main {path}")
+        machine.succeed(
+            f"git init -q --bare --initial-branch=main {path}",
+            f"git -C {path} config maintenance.auto false",
+        )
         commit(name, "main", "first")
 
 
@@ -329,7 +332,10 @@ pkgs.testers.runNixOSTest {
     with subtest("it clones every page of the owner's repos, and no fork, archived repo or other owner's"):
         for name in ["alpha", "beta", "gamma", ".github", "forked", "retired"]:
             make_upstream(name)
-        machine.succeed(f"git init -q --bare --initial-branch=main {upstreams}/empty.git")
+        machine.succeed(
+            f"git init -q --bare --initial-branch=main {upstreams}/empty.git",
+            f"git -C {upstreams}/empty.git config maintenance.auto false",
+        )
         commit("alpha", "feature", "feature")
         machine.succeed(
             f"git -C {upstreams}/alpha.git tag v1 main",
@@ -563,7 +569,7 @@ pkgs.testers.runNixOSTest {
 
         machine.succeed(
             "GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=accept-new' "
-            f"git clone -q root@localhost:{mirrors}/alpha.git /root/cloned"
+            f"git clone -q -c maintenance.auto=false root@localhost:{mirrors}/alpha.git /root/cloned"
         )
 
         branch = machine.succeed("git -C /root/cloned rev-parse --abbrev-ref HEAD").strip()
@@ -602,6 +608,7 @@ pkgs.testers.runNixOSTest {
 
         machine.succeed(
             "GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=accept-new' git clone -q --mirror "
+            "-c maintenance.auto=false "
             f"root@localhost:{directory}/.zfs/snapshot/{today}/octo-owner/alpha.git /root/restored.git"
         )
         assert refs("/root/restored.git") == before
