@@ -117,10 +117,10 @@ too.
 ```bash
 mkdir -p /run/systemd/system/home-copy-sender.service.d &&
 printf '[Service]\nEnvironment=MAX_SEND_GIB=40\n' \
-  > /run/systemd/system/home-copy-sender.service.d/send-limit.conf &&
+  > /run/systemd/system/home-copy-sender.service.d/one-run-send-limit.conf &&
 systemctl daemon-reload &&
 systemctl start home-copy-sender.service
-rm /run/systemd/system/home-copy-sender.service.d/send-limit.conf && systemctl daemon-reload
+rm /run/systemd/system/home-copy-sender.service.d/one-run-send-limit.conf && systemctl daemon-reload
 ```
 
 Each dataset's send still stops after 3 hours.

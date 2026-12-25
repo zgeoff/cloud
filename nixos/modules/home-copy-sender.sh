@@ -211,13 +211,20 @@ remove_old_database_copies() {
 
 # Every command checks its own status: errexit is off inside a function called before ||.
 copy_dataset() {
-  local name=$1 encryption newest estimate key value size=""
+  local name=$1 encryption type newest estimate key value size=""
   local dataset=$ENCRYPTION_ROOT/$1
   local send_options=(-w)
 
   encryption=$(zfs get -H -o value encryption "$dataset") || return 1
   if [ "$encryption" = off ]; then
     echo "home-copy: $dataset is not encrypted, so it is not sent" >&2
+    return 1
+  fi
+
+  # again here, because the first check passes a dataset whose type it can't read
+  type=$(zfs get -H -o value type "$dataset") || return 1
+  if [ "$type" != filesystem ]; then
+    echo "home-copy: $dataset is a $type, so it is not sent" >&2
     return 1
   fi
 
