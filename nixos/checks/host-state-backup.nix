@@ -65,7 +65,7 @@ let
               ExecStart = [
                 "${restic} backup --files-from=/run/restic-backups-host-state/includes"
                 "${restic} unlock"
-                "${restic} forget --prune --keep-daily 7 --keep-weekly 4"
+                "${restic} forget --prune --keep-daily 7 --keep-weekly 4 --group-by paths"
               ];
               ExecStartPost = "${script} record";
               ExecStopPost = "restic-backups-host-state-post-stop";
