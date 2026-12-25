@@ -13,6 +13,7 @@ interface ImpdSecretSpec {
 // the secrets the program created in impd; it adopted every other one from impd
 const createdSecrets: ReadonlySet<ImpdSecretName> = new Set([
   'boxxy-imp-door',
+  'nixie-preview-model',
   'gh-read',
   'gh-build',
 ]);
@@ -56,6 +57,9 @@ export function buildImpdSecretSpecs(
       'preview-model-counted',
       buildBearerBinding('api.anthropic.com', { upstream: relayURL('preview-model-route') }),
     ],
+
+    // no upstream, so the broker sends a stickybeak preview's model calls straight to the provider
+    ['nixie-preview-model', buildBearerBinding('api.anthropic.com', {})],
     ['github-imp-agents', { preset: 'github' }],
     ['linear-imp-agents', buildBearerBinding('mcp.linear.app', {})],
 

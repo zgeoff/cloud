@@ -10,6 +10,7 @@ test("it declares each secret with impd's name, its value, the binding impd hold
     'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
     'op-connect': output('connect-token-for-tests'),
     'preview-model-counted': output('sk-ant-model-credential-for-tests'),
+    'nixie-preview-model': output('sk-ant-model-credential-for-tests'),
     'github-imp-agents': output('ghp_agents0token0for0tests'),
     'linear-imp-agents': output('lin_api_agents_token_for_tests'),
     'gh-read': output(buildMockGithubAppKey()),
@@ -96,6 +97,18 @@ test("it declares each secret with impd's name, its value, the binding impd hold
         },
       },
       origin: 'adopted',
+    },
+    {
+      name: 'nixie-preview-model',
+      args: {
+        name: 'nixie-preview-model',
+        value: values['nixie-preview-model'],
+        binding: {
+          kind: 'static',
+          rules: [{ host: 'api.anthropic.com', header: 'authorization', scheme: 'bearer' }],
+        },
+      },
+      origin: 'created',
     },
     {
       name: 'github-imp-agents',
