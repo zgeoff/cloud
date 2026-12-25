@@ -132,7 +132,8 @@ revision before moving `deployed/prod`. See
 4. A policy change can cut off access, and destructive changes can be irreversible. Get the owner's
    review of any full Tailscale policy diff. Get approval for the exact effect of changes that cost
    money, delete data or cannot be undone. Replacing or deleting a Grafana Viewer service account
-   deletes its tokens, so mint the matching token again through
+   deletes its tokens, and its reader fails until you mint a new token. After the apply replaces the
+   account, mint the token through
    [Mint or rotate a Grafana Viewer token](./observe.md#mint-or-rotate-a-grafana-viewer-token).
    Confirm that you have approval and the credentials for the reviewed plan.
 5. The apply can change live resources before it fails. From the checkout you previewed, run

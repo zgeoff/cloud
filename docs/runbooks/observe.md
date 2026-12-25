@@ -103,16 +103,17 @@ posting a test alert, or revoking a Grafana Viewer token. See
 
 ## Mint or rotate a Grafana Viewer token
 
-Pulumi declares each Viewer service account, and you mint its token by hand. The token lives only in
-its 1Password item, so a rotation or a lost token always runs through these steps.
+Pulumi declares each Viewer service account, and you mint its token by hand and keep it only in its
+1Password item. To rotate a token or replace a lost one, follow these steps.
 
 | Account      | 1Password item                                      | Read by                                                              |
 | ------------ | --------------------------------------------------- | -------------------------------------------------------------------- |
 | `mcp-viewer` | `grafana-mcp` in `agents`, field `credential`       | the Grafana MCP client                                               |
 | `stu-watch`  | `grafana-stu-watch` in `agents`, field `credential` | the six `alerts-grafana` checks of the stu watcher on the owner's PC |
 
-Keep the key off every command line, log and message. Each command below reads it with `read -rs`
-and passes it to `op`, `jq` and `curl` on standard input or in the environment.
+Keep the key off every command line, log and message. The commands below take the key from your
+paste through `read -rs`, or from 1Password through `op read`, and pass it on standard input or in
+the environment.
 
 1. Sign in to Grafana over the tailnet as an admin, at `http://geoffcloud:<port>`, where `<port>` is
    `k3s.grafanaNodePort` in `packages/topology/constants.json`. Expect the account in the service
@@ -127,23 +128,26 @@ and passes it to `op`, `jq` and `curl` on standard input or in the environment.
 
      ```bash
      item() { jq -Rs --arg title "$1" '{title: $title, category: "API_CREDENTIAL", fields: [{id: "credential", label: "credential", type: "CONCEALED", value: rtrimstr("\n")}]}'; }
-     set +x; read -rs key && printf '%s' "$key" | item "$title" | op item create --vault "$vault" --format=json - | jq -r '"op://\(.vault.id)/\(.id)/credential"'
+     set +x -o pipefail; read -rs key && printf '%s' "$key" | item "$title" | op item create --vault "$vault" --format=json - | jq -er '"op://\(.vault.id)/\(.id)/credential"'
      ```
 
    - For a rotation, write the key into the `credential` field of the existing item. The item keeps
      its id and its other fields, so the reference its reader holds stays the same. Expect no
-     output.
+     output. When the item has no field with the id `credential`, or more than one, `jq` stops with
+     an error and the item stays as it was.
 
      ```bash
-     set +x; read -rs key && op item get "$title" --vault "$vault" --format=json | KEY="$key" jq '(.fields[] | select(.id == "credential") | .value) = env.KEY' | op item edit "$title" --vault "$vault" > /dev/null
+     set +x -o pipefail; read -rs key && op item get "$title" --vault "$vault" --format=json | KEY="$key" jq 'if ([.fields[] | select(.id == "credential")] | length) == 1 then (.fields[] | select(.id == "credential") | .value) = env.KEY else error("want one field with the id credential") end' | op item edit "$title" --vault "$vault" > /dev/null
      ```
 
-4. Check the stored token against both endpoints the stu watcher reads, with `ref` set to the item's
-   reference and `grafana` set to the URL of step 1. Expect `200` twice.
+4. In the same shell, set `ref` to the item's reference and `grafana` to the URL of step 1. Check
+   that the item holds the new key, then check the token against both endpoints the stu watcher
+   reads. Expect `stored`, then `200` twice.
 
    ```bash
+   [ "$(op read "$ref")" = "$key" ] && echo stored; unset key
    for path in /api/alertmanager/grafana/api/v2/alerts '/api/annotations?type=alert'; do
-     op read "$ref" | sed 's/^/Authorization: Bearer /' | curl -fsS -o /dev/null -w '%{http_code}\n' -H @- "$grafana$path"
+     op read "$ref" | sed 's/^/Authorization: Bearer /' | curl -q --noproxy '*' -fsS -o /dev/null -w '%{http_code}\n' -H @- "$grafana$path"
    done
    ```
 
@@ -151,5 +155,6 @@ and passes it to `op`, `jq` and `curl` on standard input or in the environment.
    from the `grafana-mcp` item, and expect a Grafana query to succeed. For `stu-watch`, ask Stu to
    run its checks, and expect Stu to report that each of the six `alerts-grafana` checks reads the
    token and none holds a cannot-run fault.
-6. After a rotation, delete the old token from the account. Do this only after step 5 passes,
-   because a reader that still holds the old token stops at once.
+6. A reader that still holds the old token stops at once when you delete it. After a rotation, when
+   step 4 printed `stored` and `200` twice and step 5 passed, delete the old token from the account.
+   Expect only the new token in the account's token list.
