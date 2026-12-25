@@ -71,6 +71,7 @@ let
       pkgs.coreutils
       pkgs.curl
       pkgs.git
+      pkgs.gnugrep
       pkgs.gnused
       pkgs.jq
       tokenMinter

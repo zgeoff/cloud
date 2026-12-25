@@ -157,6 +157,20 @@ while read -r id name <&3; do
   fi
 done 3< "$names"
 
+# a mirror that GitHub no longer lists may be the only copy, so it gets its weekly check too
+listed=$(cut -d' ' -f2- "$names")
+shopt -s nullglob dotglob
+for mirror in "$MIRROR_DIR/$OWNER"/*.git "$MIRROR_DIR"/.replaced/*/*.git; do
+  name=${mirror##*/}
+  if [ "${mirror%/*}" = "$MIRROR_DIR/$OWNER" ] && grep -qxF -- "${name%.git}" <<< "$listed"; then
+    continue
+  fi
+  if ! check_mirror "$mirror"; then
+    log "${mirror#"$MIRROR_DIR"/} failed"
+    failed=$((failed + 1))
+  fi
+done
+
 [ "$failed" -eq 0 ] || fail "$failed of the repos failed"
 
 success=$(mktemp "$MIRROR_DIR/.last-success.XXXXXX")

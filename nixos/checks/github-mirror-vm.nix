@@ -483,6 +483,26 @@ pkgs.testers.runNixOSTest {
         assert machine.succeed(f"cat {stamp}") != aged
 
 
+    with subtest("it checks the mirrors that GitHub no longer lists, and fails the run on a bad object"):
+        [aside] = machine.succeed(f"ls -d {directory}/.replaced/*/beta.git").split()
+
+        for mirror, shown in [
+            (f"{mirrors}/gamma.git", "octo-owner/gamma.git"),
+            (aside, aside.removeprefix(f"{directory}/")),
+        ]:
+            machine.succeed(
+                f"install -d -o github-mirror -g github-mirror {mirror}/objects/ab",
+                f"echo garbage > {mirror}/objects/ab/{'c' * 38} && chown github-mirror: {mirror}/objects/ab/*",
+                f"rm -f {mirror}/github-mirror-fsck",
+            )
+
+            status, log = run_mirror()
+
+            assert status != 0, log
+            assert f"github-mirror: {shown} failed" in log, log
+            machine.succeed(f"rm -rf {mirror}/objects/ab")
+
+
     with subtest("it writes only the mirror's directory and its runtime directory, with no capability"):
         machine.succeed("touch /srv/stub/hold && : > /srv/stub/pages")
         machine.succeed("systemctl start --no-block github-mirror.service")

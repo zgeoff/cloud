@@ -6,8 +6,10 @@ forks and archived repos. The copy is git data alone, with no issues, releases o
 the agent key at `~/.ssh/zgeoff-agent`, loaded in your SSH agent.
 
 The mirror never deletes a repo. A repo that you archive, rename or delete on GitHub keeps its last
-copy, which may then be the only one. The server also takes a snapshot of the mirrors each day and
-keeps 30, so you can get back what a force-push or a deleted branch removed.
+copy, which may then be the only one. When a new repo takes the name of a mirrored one, the earlier
+copy moves to `/var/lib/github-mirror/.replaced` on the server. The server also takes a snapshot of
+the mirrors each day and keeps 30, so you can get back what a force-push or a deleted branch
+removed.
 
 The mirrors sit on `bulk`, one hard drive with no mirror and no encryption. Whoever takes the drive
 can read the private repos.
@@ -65,8 +67,9 @@ chown -R github-mirror:github-mirror /var/lib/github-mirror
    key, so [stage it](#stage-the-apps-key). A failed dependency means `bulk` or its dataset is
    missing, so check `zpool status bulk`.
 
-When one mirror keeps failing `git fsck` and its repo is still on GitHub, move the mirror aside. The
-next run clones it again.
+When one mirror keeps failing `git fsck`, rename it from `<repo>.git` to `<repo>.git.bad`, so the
+runs leave it alone. When its repo is still on GitHub, the next run clones it again. When the repo
+is gone from GitHub, get the mirror back [from a snapshot](#undo-a-force-push-or-a-deleted-branch).
 
 ## Get a repo back
 
