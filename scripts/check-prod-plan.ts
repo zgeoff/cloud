@@ -107,7 +107,7 @@ function collectMessages(digest: unknown, severity: 'error' | 'warning'): string
 // A reason can quote what the API server answered, which the public log must not show, so only a
 // failed dial keeps its text: the server's origin and Go's network error hold no secret.
 const failedDial =
-  /^unable to load schema information from the API server: Get "(?<origin>https:\/\/[\w.:[\]-]+)\/[^"]*": (?<dial>dial tcp[\w .:[\]/-]*)$/u;
+  /^unable to load schema information from the API server: Get "(?<origin>https:\/\/[\w.:[\]-]+)\/[^"]*": (?<dial>dial tcp(?: [\w.:[\]-]+)?: (?:lookup [\w.-]+(?: on [\w.:[\]-]+)?: no such host|connect: (?:connection refused|no route to host|network is unreachable)|i\/o timeout))$/u;
 
 function toUnreachableReason(reason: string): string {
   const dial = failedDial.exec(reason)?.groups;

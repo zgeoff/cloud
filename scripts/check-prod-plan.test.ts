@@ -370,6 +370,16 @@ test.each([
     'the Kubernetes provider could not reach https://127.0.0.1:1: dial tcp 127.0.0.1:1: connect: connection refused',
   ],
   [
+    'a timed-out dial',
+    'unable to load schema information from the API server: Get "https://100.69.47.33:6443/openapi/v2?timeout=32s": dial tcp 100.69.47.33:6443: i/o timeout',
+    'the Kubernetes provider could not reach https://100.69.47.33:6443: dial tcp 100.69.47.33:6443: i/o timeout',
+  ],
+  [
+    "an API server's answer shaped like a dial error",
+    'unable to load schema information from the API server: Get "https://cluster.example/openapi/v2": dial tcp fixture-secret',
+    'the Kubernetes provider could not load the API server’s schema',
+  ],
+  [
     "the API server's answer, which can quote what it was sent",
     'unable to load schema information from the API server: the server has asked for the client to provide credentials token=fixture-secret',
     'the Kubernetes provider could not load the API server’s schema',
@@ -409,8 +419,13 @@ test.each([
       printErr: ctx.printErr,
     });
 
-    expect({ exitCode, printErr: ctx.printErr.mock.calls }).toStrictEqual({
+    expect({
+      exitCode,
+      printOut: ctx.printOut.mock.calls,
+      printErr: ctx.printErr.mock.calls,
+    }).toStrictEqual({
       exitCode: 1,
+      printOut: [],
       printErr: [[`preview warning: ${printed}\npreview error: error: preview failed\n`]],
     });
   },
