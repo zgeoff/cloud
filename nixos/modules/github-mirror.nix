@@ -146,6 +146,15 @@ in
       description = "Where git clones <owner>/<repo>.git from.";
     };
 
+    gitTimeLimit = lib.mkOption {
+      type = lib.types.str;
+      default = "10m";
+      description = ''
+        How long one clone, fetch or fsck may take, as `timeout` reads it, so a repo that stalls
+        leaves the run its time for the others.
+      '';
+    };
+
     quota = lib.mkOption {
       type = lib.types.str;
       default = "50G";
@@ -216,6 +225,7 @@ in
         API_URL = cfg.apiURL;
         GIT_URL = cfg.gitURL;
         TOKEN_DIR = runtimeDirectory;
+        GIT_TIME_LIMIT = cfg.gitTimeLimit;
         TMPDIR = runtimeDirectory;
         HOME = "/var/empty";
         GIT_CONFIG_GLOBAL = gitConfig;

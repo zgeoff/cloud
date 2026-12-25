@@ -60,12 +60,23 @@ write_repo_names() {
 # The functions below run as the condition of an `if`, where errexit is off, so each step returns
 # its own failure.
 
+# runs a command with a time limit, so one repo that stalls leaves the run its time for the others
+run_limited() {
+  local status=0
+
+  timeout --kill-after=30s "$GIT_TIME_LIMIT" "$@" || status=$?
+  if [ "$status" -eq 124 ]; then
+    log "git passed the time limit of $GIT_TIME_LIMIT"
+  fi
+  return "$status"
+}
+
 # brings every ref of the bare repo $1, and its HEAD, to those of $2
 write_refs() {
   local repo="$1" url="$2" head
 
-  git --git-dir="$repo" fetch --quiet --prune --no-write-fetch-head "$url" '+refs/*:refs/*' || return 1
-  head=$(git ls-remote --symref "$url" HEAD) || return 1
+  run_limited git --git-dir="$repo" fetch --quiet --prune --no-write-fetch-head "$url" '+refs/*:refs/*' || return 1
+  head=$(run_limited git ls-remote --symref "$url" HEAD) || return 1
   head=$(sed -n 's|^ref: \(refs/heads/.*\)\tHEAD$|\1|p' <<< "$head") || return 1
   if [ -n "$head" ]; then
     git --git-dir="$repo" symbolic-ref HEAD "$head" || return 1
@@ -83,7 +94,7 @@ check_mirror() {
   [[ "$last" =~ ^[0-9]+$ ]] || last=0
   [ $((now - last)) -ge 604800 ] || return 0
 
-  git --git-dir="$1" fsck --no-progress --no-dangling >&2 || return 1
+  run_limited git --git-dir="$1" fsck --no-progress --no-dangling >&2 || return 1
   echo "$now" > "$stamp" || return 1
 }
 
@@ -116,7 +127,7 @@ write_mirror() {
   if [ -e "$mirror" ] && [ -f "$mirror/github-mirror-id" ] && [ "$(< "$mirror/github-mirror-id")" = "$id" ]; then
     write_refs "$mirror" "$url" || return 1
   else
-    git clone --quiet --mirror "$url" "$incoming" || return 1
+    run_limited git clone --quiet --mirror "$url" "$incoming" || return 1
     echo "$id" > "$incoming/github-mirror-id" || return 1
     if [ -e "$mirror" ]; then
       write_replaced "$mirror" || return 1

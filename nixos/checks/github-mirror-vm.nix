@@ -117,6 +117,8 @@ let
             }).encode())
 
         def run_git(self, url):
+            while url.path.startswith(f"/octo-owner/{read('stall', '-').strip()}.git/"):
+                time.sleep(0.1)
             passwords = [f"x-access-token:{token}" for token in issued()]
             expected = ["Basic " + base64.b64encode(each.encode()).decode() for each in passwords]
             if self.headers.get("Authorization") not in expected:
@@ -160,6 +162,7 @@ pkgs.testers.runNixOSTest {
         apiURL = "https://api.github.test";
         gitURL = "https://github.test";
         quota = "200M";
+        gitTimeLimit = "20s";
       };
 
       # the module's mount, which the VM would otherwise drop
@@ -414,6 +417,19 @@ pkgs.testers.runNixOSTest {
         machine.fail(f"test -e {mirrors}/missing.git")
         machine.fail(f"test -e {directory}/escape.git")
         assert last_success() == "1", last_success()
+
+
+    with subtest("it stops a repo that stalls at the time limit, and mirrors the ones after it"):
+        newest = commit("beta", "main", "third")
+        machine.succeed("echo alpha > /srv/stub/stall")
+
+        status, log = run_mirror()
+
+        assert status != 0, log
+        assert "git passed the time limit of 20s" in log, log
+        assert "github-mirror: alpha failed" in log, log
+        assert f"refs/heads/main {newest}" in refs(f"{mirrors}/beta.git")
+        machine.succeed("rm /srv/stub/stall")
 
 
     with subtest("it moves a mirror aside when another repo takes its name"):
