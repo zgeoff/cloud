@@ -90,8 +90,9 @@ only.
   in place of `expect.any` or `expect.stringMatching`. Those two return `any`, which the lint rule
   `no-unsafe-assignment` refuses inside a literal.
 - Run `pulumi preview` in a test only as
-  [`create-cluster-provider.test.ts`](../../../infra/cluster/create-cluster-provider.test.ts) does:
-  a fixture program, a local state backend and a Kubernetes provider that renders to files.
+  [`create-cluster-provider.pulumi.test.ts`](../../../infra/cluster/create-cluster-provider.pulumi.test.ts)
+  does: a fixture program, a local state backend and a Kubernetes provider that renders to files, in
+  the `pulumi` lane, which `bun run test:pulumi` runs after `bun run ci:install-pulumi-cli`.
 
 ## The health-check worker
 

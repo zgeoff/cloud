@@ -122,10 +122,12 @@ the deployed revision before changing production. Check again at the applied rev
    other stack operations.
 2. Find the baseline revision with `git ls-remote origin refs/tags/deployed/prod`. If the tag is
    missing, use the last verified applied revision. For a verified empty stack, skip the baseline
-   check. Otherwise fetch the baseline revision and run `bun run drift` from it. Expect zero
-   changes. Record the baseline revision and result. If you find drift or partial changes, account
-   for each difference with the owner before proceeding. Resolve errors and unexplained differences
-   first. See [Resolve production drift](#resolve-production-drift).
+   check. Otherwise fetch the baseline revision, and from it build the SDK with `bun run sdk:build`.
+   Then run `bun run ops:preview -- --refresh --run-program --expect-no-changes`, because an older
+   revision's `drift` script refreshes through the providers recorded in state. Expect zero changes.
+   Record the baseline revision and result. If you find drift or partial changes, account for each
+   difference with the owner before proceeding. Resolve errors and unexplained differences first.
+   See [Resolve production drift](#resolve-production-drift).
 3. Preview the held or failed revision, or current `main` for other applies. Verify that it includes
    the baseline revision. Build the SDK with `bun run sdk:build`, then run
    `bun run ops:preview -- --refresh --run-program --diff`. Check the

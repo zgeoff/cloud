@@ -21,11 +21,15 @@ export async function runPulumiPreview(
       env: options.env,
       stdout: 'pipe',
       stderr: 'pipe',
+
+      // Bun starts a detached child with setsid, so the stop reaches the language host and the
+      // provider plugins that Pulumi starts, which outlive a kill of the CLI alone
+      detached: true,
     },
   );
 
   options.cleanup.defer(async () => {
-    preview.kill();
+    killGroup(preview.pid);
 
     await preview.exited;
   });
@@ -37,4 +41,12 @@ export async function runPulumiPreview(
   ]);
 
   return { exitCode, stdout, output: stdout + stderr };
+}
+
+function killGroup(group: number): void {
+  try {
+    process.kill(-group, 'SIGKILL');
+  } catch {
+    // ESRCH: every process of the group has exited
+  }
 }
