@@ -94,6 +94,17 @@ whole run, so a snapshot never leaves one out in silence. A warning fires when a
 no successful run. See [the runbook](../../runbooks/host-state-backup.md) to run a backup or restore
 from one.
 
+## The PC's backups
+
+The home server, `geoffcloud-home`, receives the owner's PC backups in one restic repository on its
+`bulk` pool. restic on the PC reaches rclone on the server through SSH, so the server runs no
+listener for backups. The key that the PC holds runs only that rclone, in append-only mode, so the
+PC adds snapshots and removes none. The server gives that key one SSH session at a time, because
+rclone's append-only check doesn't guard against a write by a second rclone. The server stores no
+password and holds ciphertext alone, so it can't prune by itself. To prune, the owner types the
+password into restic on the server. A lost drive costs the history of the files, and the PC keeps
+the files themselves. See [the runbook](../../runbooks/pc-backup.md) to restore or prune.
+
 ## Nixie records and keys
 
 Keep nixie's encrypted records, their wrapped record keys and the original `deployment_key` together

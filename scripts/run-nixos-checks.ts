@@ -335,6 +335,7 @@ const kvmChecks: ReadonlySet<string> = new Set([
   'disk-read-ahead-vm',
   'git-mirror-vm',
   'github-mirror-vm',
+  'pc-backup-vm',
   'host-state-backup-vm',
   'home-copy-vm',
 ]);

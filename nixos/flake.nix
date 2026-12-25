@@ -133,8 +133,9 @@
       # build while a switch recreates imp-host, and disk-read-ahead-vm, which sets a disk's read-ahead
       # through sysfs, and git-mirror-vm, which runs the git mirror service and its git daemon in a stand-in imp-host network, and
       # host-state-backup-vm, which backs up databases while a writer inserts and restores them,
-      # github-mirror-vm, which mirrors the repos of a stand-in GitHub onto a ZFS pool of its own, and
-      # home-copy-vm, which copies an encrypted pool's datasets from one VM to another. onidel-provider-vendor builds the provider's vendored Go modules, which CI's
+      # github-mirror-vm, which mirrors the repos of a stand-in GitHub onto a ZFS pool of its own,
+      # home-copy-vm, which copies an encrypted pool's datasets from one VM to another, and
+      # pc-backup-vm, which backs up from a second VM over SSH to a repository on a ZFS pool. onidel-provider-vendor builds the provider's vendored Go modules, which CI's
       # checks job also runs on a Go change
       checks.x86_64-linux.geoffcloud-onidel-eval = import ./checks/geoffcloud-onidel-eval.nix {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
@@ -194,6 +195,7 @@
       checks.x86_64-linux.git-mirror = import ./checks/git-mirror.nix { inherit nixpkgs imp; };
       checks.x86_64-linux.git-mirror-vm = import ./checks/git-mirror-vm.nix { inherit nixpkgs; };
       checks.x86_64-linux.github-mirror-vm = import ./checks/github-mirror-vm.nix { inherit nixpkgs; };
+      checks.x86_64-linux.pc-backup-vm = import ./checks/pc-backup-vm.nix { inherit nixpkgs; };
       checks.x86_64-linux.host-state-backup = import ./checks/host-state-backup.nix {
         inherit nixpkgs imp;
       };

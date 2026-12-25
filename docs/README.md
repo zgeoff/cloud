@@ -74,6 +74,7 @@
   imps.
 - [Get a repo back from the GitHub mirror](./runbooks/github-mirror.md), or check that the mirror is
   current.
+- [Check, restore or prune the PC's backups](./runbooks/pc-backup.md) on the home server.
 - [Back up or restore the host state](./runbooks/host-state-backup.md) that no other backup covers,
   or find why its backup is missing.
 - [Assess a leak and revoke exposed access](./runbooks/leak-response.md).
