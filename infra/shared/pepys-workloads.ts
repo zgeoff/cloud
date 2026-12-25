@@ -46,6 +46,9 @@ export const pepysWorkloads = {
 
     // the buckets a store writes today; the backup copies each one
     buckets: ['facts'],
+
+    // the R2 bucket the copies go to, made by hand; its lifecycle rules are declared by this name
+    r2Bucket: 'geoff-cloud-pepys',
   },
 } as const;
 

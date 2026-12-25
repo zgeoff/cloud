@@ -24,7 +24,7 @@ export function createPepysBackupJob(
         RCLONE_CONFIG_R2_ENDPOINT: backup.secrets.r2Endpoint,
         RCLONE_CONFIG_R2_ACCESS_KEY_ID: backup.secrets.r2AccessKeyID,
         RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: backup.secrets.r2SecretAccessKey,
-        PEPYS_BACKUP_BUCKET: backup.secrets.r2Bucket,
+        PEPYS_BACKUP_BUCKET: pepysWorkloads.backup.r2Bucket,
       },
     },
     { provider: cluster },

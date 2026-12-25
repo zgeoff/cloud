@@ -1,10 +1,17 @@
-import { DnsRecord, R2Bucket, ZoneSetting, getZoneOutput } from '@pulumi/cloudflare';
+import {
+  DnsRecord,
+  R2Bucket,
+  R2BucketLifecycle,
+  ZoneSetting,
+  getZoneOutput,
+} from '@pulumi/cloudflare';
 import type { Output } from '@pulumi/pulumi';
 import { exposure, topology } from '@zgeoff/cloud-topology';
 import { FirewallGroup, FirewallRule, Vm } from '@zgeoff/pulumi-onidel';
 import { buildEdgeRules } from './build-edge-rules.ts';
 import { buildFrontRouteRecords } from './build-front-route-records.ts';
 import { buildMailRecords } from './build-mail-records.ts';
+import { buildPepysBackupLifecycle } from './build-pepys-backup-lifecycle.ts';
 
 interface EdgeInputs {
   readonly accountID: string;
@@ -32,6 +39,8 @@ export function createEdge(inputs: EdgeInputs): EdgeOutputs {
     name: 'geoff-cloud-backups',
     location: 'oc',
   });
+
+  createPepysBackupLifecycle(inputs.accountID);
 
   const host = createHost(inputs.hostOnTailnet);
   const frontRouteRecords: DnsRecord[] = [];
@@ -68,6 +77,11 @@ export function createEdge(inputs: EdgeInputs): EdgeOutputs {
     geoffcloudIPv4: host.vm.mainIpv4,
     alwaysHTTPSValue: alwaysHTTPS.value,
   };
+}
+
+// the bucket is made by hand, so only its rules are declared
+function createPepysBackupLifecycle(accountID: string): R2BucketLifecycle {
+  return new R2BucketLifecycle('pepys-backup', buildPepysBackupLifecycle(accountID));
 }
 
 function createHost(hostOnTailnet: boolean): { readonly firewall: FirewallGroup; readonly vm: Vm } {

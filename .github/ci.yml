@@ -138,6 +138,10 @@ slow-tests:
     run-when-changed:
       - deploy/files/backup/**
       - deploy/nixie/backup/**
+      - deploy/pepys/backup/**
+      - deploy/pepys/garage.toml
+      - infra/shared/pepys-images.ts
+      - scripts/run-pepys-backup-fixture-tests.ts
       - scripts/login-ghcr.ts
       - infra/Pulumi.prod.yaml
       - scripts/src/test-utils/**

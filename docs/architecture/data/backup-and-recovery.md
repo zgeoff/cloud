@@ -126,9 +126,19 @@ and expires uploads.
 
 ## Pepys event objects
 
-The Pepys backup copies the Garage bucket that holds the event log to R2. It keeps destination
-objects when the source loses them, so an accidental deletion in Garage does not propagate. A later
-copy can replace an object with the same key. The job copies objects independently, so a recovery
-can get objects from different points in time. The job copies out of Garage only. If you write
-recovered objects back into the live bucket, keep those writes separate from live ingest. See
+The Pepys backup makes a live copy in R2 of the Garage bucket that holds the event log. An object
+that Garage removes or replaces moves to the `deleted/` prefix of the same R2 bucket. A
+[lifecycle rule](../../../infra/edge/build-pepys-backup-lifecycle.ts) deletes it a set time after it
+arrives there, so you can recover an accidental deletion in Garage until then. Each backup moves
+objects into a folder of its own under `deleted/`, so a later backup never overwrites what an
+earlier one moved. A backup of an empty bucket moves the whole live copy to `deleted/`, and a backup
+that can't list the bucket fails and moves nothing. When only part of the listing fails, the backup
+fails and moves nothing that Garage removed, but an object that Garage holds with other contents
+still moves to `deleted/`.
+
+The job copies objects independently, so a recovery can get objects from different points in time,
+and the live copy can lack a file that it names.
+[Restore the event log](../../runbooks/pepys.md#restore-the-event-log) adds such files back from
+`deleted/`. The job copies out of Garage only. If you write recovered objects back into the live
+bucket, keep those writes separate from live ingest. See
 [Event ingest and queries](event-ingest-and-queries.md) for how Pepys uses the log.

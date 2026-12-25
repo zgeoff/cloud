@@ -277,6 +277,9 @@ jobs:
       - name: Test nixie Backup Fixture
         run: bun run test:nixie-backup-fixture
 
+      - name: Test pepys Backup Fixture
+        run: bun run test:pepys-backup-fixture
+
   # the rendered nixie config through the validation of the nixie image the stack config pins
   test-nixie-config:
     needs: [pick-tests, checks, nix-lint]
