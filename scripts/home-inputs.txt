@@ -14,7 +14,45 @@ nixos
 :(exclude)nixos/hosts/geoffcloud/disko.nix
 :(exclude)nixos/hosts/geoffcloud/model-routes.json
 :(exclude)nixos/hosts/geoffcloud/onidel.nix
+# the files that only geoffcloud's systems read. A new one counts for the home server until it is
+# listed here, and host-inputs.test.ts fails until it is
+:(exclude)nixos/exposure.nix
+:(exclude)nixos/lib
+:(exclude)nixos/modules/bridge-relays.nix
+:(exclude)nixos/modules/cloud-host-firewall.nix
+:(exclude)nixos/modules/disk-read-ahead.nix
+:(exclude)nixos/modules/drift-check.nix
+:(exclude)nixos/modules/git-mirror.nix
+:(exclude)nixos/modules/host-build-lag.nix
+:(exclude)nixos/modules/host-build-lag.sh
+:(exclude)nixos/modules/host-cgroup-cpu.nix
+:(exclude)nixos/modules/host-cgroup-cpu.sh
+:(exclude)nixos/modules/host-state-backup.nix
+:(exclude)nixos/modules/host-state-backup.sh
+:(exclude)nixos/modules/imp-dataset-key.nix
+:(exclude)nixos/modules/impd-local-health.nix
+:(exclude)nixos/modules/impd-local-health.sh
+:(exclude)nixos/modules/impd-service-clients.nix
+:(exclude)nixos/modules/model-gateway.nix
+:(exclude)nixos/modules/nvme-health.nix
+:(exclude)nixos/modules/nvme-health.sh
+:(exclude)nixos/modules/preview-image-token-facts.sh
+:(exclude)nixos/modules/preview-image.sh
+:(exclude)nixos/modules/preview.nix
+:(exclude)nixos/modules/public-front.nix
+:(exclude)nixos/modules/switch-alert.nix
+:(exclude)nixos/modules/switch-alert.sh
+:(exclude)nixos/modules/switch-alert.test.ts
+:(exclude)nixos/modules/tank-cloud.nix
+:(exclude)nixos/packages/atc-interactive.nix
+:(exclude)nixos/packages/counting-proxy.nix
+:(exclude)nixos/packages/git-mirror.nix
+:(exclude)nixos/packages/impz-pulumi-plugin.nix
+:(exclude)nixos/packages/model-gateway.nix
+:(exclude)nixos/packages/onidel-provider.nix
+:(exclude)nixos/packages/preview.nix
+:(exclude)nixos/packages/pulumi.nix
 # the home server takes geoffcloud's imp-host image pin (nixos/flake.nix)
 nixos/hosts/geoffcloud/configuration.nix =~ ghcr\.io/zgeoff/imp-host:
 # the shared constants that nixos/topology.nix reads
-packages/topology
+packages/topology/constants.json

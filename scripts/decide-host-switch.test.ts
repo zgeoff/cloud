@@ -521,6 +521,9 @@ test.each([
   ["geoffcloud's own config", 'nixos/hosts/geoffcloud/configuration.nix'],
   ["geoffcloud's disk layout", 'nixos/hosts/geoffcloud-ovh/disko.nix'],
   ['the drift check', 'scripts/hold-prod-lock.ts'],
+  ['a module only geoffcloud imports', 'nixos/modules/preview.nix'],
+  ['a package only geoffcloud builds', 'nixos/packages/model-gateway.nix'],
+  ['the exposure registry', 'packages/topology/exposure.json'],
 ])('it decides no switch of the home server for a change to %s', async (_name, path) => {
   const ctx = await setupTest();
 
