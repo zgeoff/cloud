@@ -128,9 +128,12 @@ export interface ReleaseRecord {
   // when other packages' releases share the repository; 30 when unset
   readonly releaseLimit?: number;
 
-  // lets a minor bump of a 0.x release merge on its own, as it does from 1.0 on; majors still wait
-  // for review. Unset, a 0.x minor bump waits, because most 0.x minors break.
+  // lets a minor bump of a 0.x release merge on its own, as it does from 1.0 on. Unset, a 0.x
+  // minor bump waits for review, because most 0.x minors break.
   readonly mergeZeroMinors?: boolean;
+
+  // lets a major bump merge on its own. Unset, it waits for review.
+  readonly mergeMajors?: boolean;
 
   // takes every release, prereleases included, and lets each bump merge on its own, majors too: the
   // checks after the host switch and its rollback catch a release that breaks the host
@@ -344,7 +347,10 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
     repo: 'zgeoff/stickybeak',
     tagPrefix: 'v',
     source: { kind: 'image-digests', images: ['stickybeak', 'stickybeak-machine'] },
+
+    // a bad release breaks only previews, so no bump waits for review
     mergeZeroMinors: true,
+    mergeMajors: true,
     pins: [
       // one pin, so the server and the image its previews boot from stay on one release; each
       // digest has a group of its own, because a pin's lines must agree on a group they share
