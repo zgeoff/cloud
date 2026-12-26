@@ -36,7 +36,7 @@ elif [[ "${2:-}" == --v2 ]]; then
   if ! image="$(timeout 20 ssh -o BatchMode=yes "$host" "k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie sandbox-manifest" |
     jq -ers 'select(length == 1) | .[0].model | strings |
       capture("^oven/bun:[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}@sha256:(?<digest>[a-f0-9]{64})\\z") |
-      "nixie-model-guest-" + .digest[0:12]' 2>/dev/null)" ||
+      "nixie-model-guest-" + .digest[0:12]' 2> /dev/null)" ||
     [[ ! "$image" =~ ^nixie-model-guest-[0-9a-f]{12}$ ]]; then
     echo "cannot read the v2 model guest from nixie's sandbox manifest" >&2
     exit 1

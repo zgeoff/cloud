@@ -55,7 +55,7 @@ for try in $(seq 1 "$tries"); do
         ((has("parts") | not) or (.parts | type == "array" and length > 0 and
           all(.[]; (.part | type == "string" and length > 0) and
             (.isReady == true or (.isReady == false and (.reason | type == "string")))))))
-    ' <<< "$report" >/dev/null 2>&1; then
+    ' <<< "$report" > /dev/null 2>&1; then
       echo "== nixie v2 ready"
       exit 0
     fi
