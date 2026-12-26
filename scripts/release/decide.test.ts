@@ -60,13 +60,18 @@ test('it merges an imp bump that no nixos checks run covers', () => {
   ).toStrictEqual({ action: 'merge', number: 9, head: '2222222222222222222222222222222222222222' });
 });
 
-test('it holds a frozen nixie bump even with green CI and auto-merge', () => {
+test('it merges a nixie patch with green CI and auto-merge', () => {
   const pr = buildMockBumpPullRequest({
     number: 11,
     authorLogin: 'app/cloud-release-check',
     head: '3333333333333333333333333333333333333333',
     labels: ['update:patch', 'auto-merge'],
-    files: ['infra/Pulumi.prod.yaml', 'scripts/release/release-pins.json'],
+    files: [
+      'bun.lock',
+      'infra/package.json',
+      'infra/Pulumi.prod.yaml',
+      'scripts/release/release-pins.json',
+    ],
     commits: [
       {
         oid: '3333333333333333333333333333333333333333',
@@ -81,9 +86,9 @@ test('it holds a frozen nixie bump even with green CI and auto-merge', () => {
   expect(
     decide({ branch: 'release-check/nixie', appLogin: 'app/cloud-release-check', pr }),
   ).toStrictEqual({
-    action: 'hold',
+    action: 'merge',
     number: 11,
-    reason: 'Keep nixie v1 pinned for rollback during the v2 transition.',
+    head: pr.head,
   });
 });
 

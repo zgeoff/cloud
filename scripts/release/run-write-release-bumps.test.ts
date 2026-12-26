@@ -38,7 +38,7 @@ test('it writes each bump as the bumps output and lists them', async () => {
     'images/agent/noslop/package.json':
       '{\n  "dependencies": {\n    "@noslop/cli": "0.4.0"\n  }\n}\n',
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
-    'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
+    'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'4'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'4'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'4'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
     'infra/package.json':
       '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "@impz/pulumi": "1.0.0"\n  }\n}\n',
     'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.0";\n  sha256 = "${'a'.repeat(64)}";\n`,
@@ -106,7 +106,7 @@ test('it says every pin is current and writes no output', async () => {
     'images/agent/noslop/package.json':
       '{\n  "dependencies": {\n    "@noslop/cli": "0.4.0"\n  }\n}\n',
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'1'.repeat(64)}";\n`,
-    'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
+    'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'4'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'4'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'4'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
     'infra/package.json':
       '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "@impz/pulumi": "1.0.1"\n  }\n}\n',
     'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.1";\n  sha256 = "${'a'.repeat(64)}";\n`,
@@ -148,7 +148,10 @@ test('it says every pin is current and writes no output', async () => {
   expect(summary).toBe('No unfrozen pin needs an update.\n');
 });
 
-test('it fails with the search error and writes nothing', async () => {
+test.each([
+  { repo: 'zgeoff/atc', error: 'zgeoff/atc has no release tagged @zgeoff/atc@X.Y.Z' },
+  { repo: 'zgeoff/nixie', error: 'HTTP 503 from Nixie release list' },
+])('it reports a $repo search failure without publishing partial bumps', async (scenario) => {
   const ctx = await setupTest();
 
   const checkout = await createCloudCheckout({
@@ -162,13 +165,24 @@ test('it fails with the search error and writes nothing', async () => {
     'images/agent/noslop/package.json':
       '{\n  "dependencies": {\n    "@noslop/cli": "0.4.0"\n  }\n}\n',
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'1'.repeat(64)}";\n`,
-    'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
+    'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'4'.repeat(64)}\n    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'4'.repeat(64)}\n    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'4'.repeat(64)}\n    modelGuestImage: oven/bun:1-slim@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
     'infra/package.json':
       '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "@impz/pulumi": "1.0.1"\n  }\n}\n',
     'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.1";\n  sha256 = "${'a'.repeat(64)}";\n`,
   });
 
-  const stub = buildStubRunner(buildStubReleaseGH({ releases: {} }));
+  const stub = buildStubRunner(
+    (call) =>
+      call.argv[4] === 'zgeoff/nixie'
+        ? { exitCode: 1, stderr: 'HTTP 503 from Nixie release list\n' }
+        : undefined,
+    buildStubReleaseGH({
+      releases: {
+        'zgeoff/atc': scenario.repo === 'zgeoff/atc' ? [] : [{ tag: '@zgeoff/atc@4.3.1' }],
+        'zgeoff/impz': [{ tag: 'v1.0.2' }],
+      },
+    }),
+  );
 
   const status = await runWriteReleaseBumps({
     env: { GITHUB_OUTPUT: ctx.output, GITHUB_STEP_SUMMARY: ctx.summary },
@@ -185,11 +199,7 @@ test('it fails with the search error and writes nothing', async () => {
 
   expect(status).toBe(1);
   expect(ctx.printOut.mock.calls).toStrictEqual([]);
-
-  expect(ctx.printErr.mock.calls).toStrictEqual([
-    ['zgeoff/atc has no release tagged @zgeoff/atc@X.Y.Z\n'],
-  ]);
-
+  expect(ctx.printErr.mock.calls).toStrictEqual([[`${scenario.error}\n`]]);
   expect(output).toBe('');
   expect(summary).toBe('');
 });

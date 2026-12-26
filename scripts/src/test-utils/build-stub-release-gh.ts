@@ -6,6 +6,7 @@ import type { StubAnswer, StubCall, StubHandler } from './build-stub-runner.ts';
 interface StubRelease {
   readonly tag: string;
   readonly notes?: string;
+  readonly dockerfile?: string;
   readonly assets?: Readonly<Record<string, string>>;
 
   // each asset's `digest` as the release API lists it, with null for an asset it lists none for
@@ -34,6 +35,22 @@ type Command = (
 const notFound = { exitCode: 1, stderr: 'release not found\n' };
 
 const commands: readonly Command[] = [
+  (scenario, args) => {
+    const groups =
+      /^api repos\/(?<repo>[^/]+\/[^/]+)\/contents\/apps\/nixie\/Dockerfile\?ref=(?<commit>[a-f0-9]{40}) -H Accept: application\/vnd.github.raw\+json$/u.exec(
+        args.join(' '),
+      )?.groups;
+
+    if (!groups) {
+      return null;
+    }
+
+    const release = scenario.releases?.[groups['repo'] ?? '']?.find(
+      (entry) => entry.commit === groups['commit'],
+    );
+
+    return release?.dockerfile === undefined ? notFound : { stdout: release.dockerfile };
+  },
   (scenario, args) => {
     const groups =
       /^release list -R (?<repo>\S+) --exclude-drafts(?: --exclude-pre-releases)? --limit (?<limit>\d+) --json tagName$/u.exec(
