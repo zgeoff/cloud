@@ -29,7 +29,11 @@ async function setupTest() {
     // runs the command in the repo, unless the arguments name another directory after it
     run: async (
       args: readonly string[],
-      given: Readonly<{ retryAttempts?: string; retryDelay?: string }> = {},
+      given: Readonly<{
+        retryAttempts?: string;
+        retryDelay?: string;
+        env?: Readonly<Record<string, string>>;
+      }> = {},
     ) => {
       const printOut = mock<(text: string) => void>();
       const printErr = mock<(text: string) => void>();
@@ -218,6 +222,43 @@ test('it fails at once with the command s status on any other error', async () =
 
   expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
     { argv: ['bun', 'run', 'drift', '--', '--suppress-outputs'], options: { cwd: ctx.repo } },
+  ]);
+});
+
+test('it fails at once when the 1password cli crashes in its output masking', async () => {
+  const ctx = await setupTest();
+
+  // the start of op 2.40.0's crash in Main run 51990917729, its stack cut after the masking frames.
+  // The release scripts turn op's masking off, so a crash there is no error a later try can pass.
+  const crash =
+    'fatal error: concurrent map writes\n\ngoroutine 4284 [running]:\ninternal/runtime/maps.fatal({0x1484d6a?, 0x1bcd2d3d42e8?})\ngo.1password.io/op/op-cli/command/subprocess/masking.(*stream).flush(0x1bcd2d4d1730, 0x1bcd2d386748?)\n	/__w/op/op/op-cli/command/subprocess/masking/stream.go:87 +0x194\n';
+
+  ctx.answers.push({ exitCode: 2, stderr: crash });
+
+  const result = await ctx.run(['op', 'run', '--', 'pulumi', 'preview', '--stack', 'prod']);
+
+  expect(result).toStrictEqual({ exitCode: 2, stdout: crash, stderr: '' });
+  expect(ctx.sleep.mock.calls).toStrictEqual([]);
+  expect(ctx.calls).toHaveLength(1);
+});
+
+test('it runs each try in the environment it is given', async () => {
+  const ctx = await setupTest();
+
+  ctx.answers.push(
+    { exitCode: 255, stderr: 'acme: error: 503 :: POST :: https://acme-v02.api.letsencrypt.org\n' },
+    {},
+  );
+
+  const env = { PATH: '/usr/bin:/bin', ONIDEL_API_KEY: 'onidel-key-1234' };
+
+  const result = await ctx.run(['pulumi', 'preview', '--stack', 'prod'], { env });
+
+  expect(result.exitCode).toBe(0);
+
+  expect(ctx.calls.map((call) => call.options)).toStrictEqual([
+    { cwd: ctx.repo, env },
+    { cwd: ctx.repo, env },
   ]);
 });
 

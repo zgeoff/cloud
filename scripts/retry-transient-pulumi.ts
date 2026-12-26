@@ -14,6 +14,9 @@ export interface RetryTransientPulumiOptions {
   readonly run: StreamedRunner;
   readonly clock: Pick<ScriptClock, 'sleep'>;
 
+  // the command's whole environment; without it, the command inherits this process's
+  readonly env?: Readonly<Record<string, string>>;
+
   // RETRY_ATTEMPTS and RETRY_DELAY, each empty for its default
   readonly retryAttempts: string;
   readonly retryDelay: string;
@@ -98,10 +101,12 @@ async function runTry(
   parsed: Readonly<ParsedArgs>,
 ): Promise<{ exitCode: number; log: string }> {
   const cwd = parsed.directory;
+  const env = options.env === undefined ? {} : { env: options.env };
 
   if (parsed.out === '') {
     const merged = await options.run(parsed.command, {
       cwd,
+      ...env,
       mergeStderr: true,
       printOut: options.printOut,
     });
@@ -115,7 +120,7 @@ async function runTry(
   // emptied before the command starts, so a file that can't be written fails the try at once
   await writeFile(out, '');
 
-  const result = await options.run(parsed.command, { cwd, printErr: options.printErr });
+  const result = await options.run(parsed.command, { cwd, ...env, printErr: options.printErr });
 
   await writeFile(out, result.stdout);
 

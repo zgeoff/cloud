@@ -1,6 +1,7 @@
-import { access, appendFile, writeFile } from 'node:fs/promises';
+import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { maskDeploySecrets } from './mask-deploy-secrets.ts';
+import { probeDirectory } from './probe-directory.ts';
 import { retryTransientPulumi } from './retry-transient-pulumi.ts';
 import type { StreamedRunner } from './run-streamed-process.ts';
 import { runStreamedProcess } from './run-streamed-process.ts';
@@ -10,6 +11,8 @@ import { systemClock } from './system-clock.ts';
 export interface PreviewAndGuardProdOptions {
   readonly run: StreamedRunner;
   readonly clock: Pick<ScriptClock, 'sleep'>;
+  readonly readText: (path: string) => Promise<string>;
+  readonly probeDirectory: (path: string) => Promise<boolean>;
 
   // the checkout of the revision to apply
   readonly program: string;
@@ -51,8 +54,14 @@ export async function previewAndGuardProd(
     return 2;
   }
 
-  // a missing directory fails here: a spawn in it would report the program as not installed
-  await access(options.program);
+  const infra = join(options.program, 'infra');
+
+  // a spawn in a missing directory would report the program as not installed
+  if (!(await options.probeDirectory(infra))) {
+    options.printErr(`preview-and-guard-prod: no directory at ${infra}\n`);
+
+    return 2;
+  }
 
   const built = await options.run(['bun', 'run', 'sdk:build'], {
     cwd: options.program,
@@ -74,28 +83,24 @@ export async function previewAndGuardProd(
     return provider.exitCode;
   }
 
-  // the program's preview script follows, but with op's masking off, because it races and kills
-  // the run
-  const masked = await maskDeploySecrets({ ...options, envFile: join(options.program, '.env') });
+  // the program's preview script, in the environment of its env file that maskDeploySecrets
+  // resolves and masks
+  const env = await maskDeploySecrets({ ...options, envFile: join(options.program, '.env') });
 
-  if (masked !== 0) {
-    return masked;
+  if (typeof env === 'number') {
+    return env;
   }
 
   const plan = join(options.runnerTemp, 'plan.json');
 
   const preview = await retryTransientPulumi({
     ...options,
+    env,
     args: [
       '-C',
-      join(options.program, 'infra'),
+      infra,
       '--out',
       plan,
-      'op',
-      'run',
-      '--no-masking',
-      '--env-file=../.env',
-      '--',
       'pulumi',
       'preview',
       '--stack',
@@ -136,6 +141,8 @@ if (import.meta.main) {
   process.exitCode = await previewAndGuardProd({
     run: runStreamedProcess,
     clock: systemClock,
+    readText: (path) => readFile(path, 'utf8'),
+    probeDirectory,
     program: process.env['PROGRAM'] ?? '',
     runnerTemp: process.env['RUNNER_TEMP'] ?? '',
     githubActions: process.env['GITHUB_ACTIONS'] ?? '',

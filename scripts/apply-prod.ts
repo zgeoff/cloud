@@ -1,11 +1,14 @@
-import { access } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { maskDeploySecrets } from './mask-deploy-secrets.ts';
+import { probeDirectory } from './probe-directory.ts';
 import type { StreamedRunner } from './run-streamed-process.ts';
 import { runStreamedProcess } from './run-streamed-process.ts';
 
 export interface ApplyProdOptions {
   readonly run: StreamedRunner;
+  readonly readText: (path: string) => Promise<string>;
+  readonly probeDirectory: (path: string) => Promise<boolean>;
 
   // the checkout of the revision to apply
   readonly program: string;
@@ -16,8 +19,8 @@ export interface ApplyProdOptions {
   readonly printErr: (text: string) => void;
 }
 
-// The program's up script, with op's masking off, after the runner learns to mask each value. It
-// runs once: a second apply is not the same as the first, so no failure of it is tried again.
+// The program's up, in the environment of its env file that maskDeploySecrets resolves and masks.
+// It runs once: a second apply is not the same as the first, so no failure of it is tried again.
 export async function applyProd(options: Readonly<ApplyProdOptions>): Promise<number> {
   if (options.program === '') {
     options.printErr('apply-prod: set PROGRAM\n');
@@ -27,8 +30,12 @@ export async function applyProd(options: Readonly<ApplyProdOptions>): Promise<nu
 
   const infra = join(options.program, 'infra');
 
-  // a missing directory fails here: a spawn in it would report the program as not installed
-  await access(infra);
+  // a spawn in a missing directory would report the program as not installed
+  if (!(await options.probeDirectory(infra))) {
+    options.printErr(`apply-prod: no directory at ${infra}\n`);
+
+    return 2;
+  }
 
   const built = await options.run(['bun', 'run', 'provider:build'], {
     cwd: options.program,
@@ -40,28 +47,15 @@ export async function applyProd(options: Readonly<ApplyProdOptions>): Promise<nu
     return built.exitCode;
   }
 
-  const masked = await maskDeploySecrets({ ...options, envFile: join(options.program, '.env') });
+  const env = await maskDeploySecrets({ ...options, envFile: join(options.program, '.env') });
 
-  if (masked !== 0) {
-    return masked;
+  if (typeof env === 'number') {
+    return env;
   }
 
   const applied = await options.run(
-    [
-      'op',
-      'run',
-      '--no-masking',
-      '--env-file=../.env',
-      '--',
-      'pulumi',
-      'up',
-      '--stack',
-      'prod',
-      '--yes',
-      '--skip-preview',
-      '--suppress-outputs',
-    ],
-    { cwd: infra, printOut: options.printOut, printErr: options.printErr },
+    ['pulumi', 'up', '--stack', 'prod', '--yes', '--skip-preview', '--suppress-outputs'],
+    { cwd: infra, env, printOut: options.printOut, printErr: options.printErr },
   );
 
   return applied.exitCode;
@@ -70,6 +64,8 @@ export async function applyProd(options: Readonly<ApplyProdOptions>): Promise<nu
 if (import.meta.main) {
   process.exitCode = await applyProd({
     run: runStreamedProcess,
+    readText: (path) => readFile(path, 'utf8'),
+    probeDirectory,
     program: process.env['PROGRAM'] ?? '',
     githubActions: process.env['GITHUB_ACTIONS'] ?? '',
     printOut: (text) => {

@@ -10,7 +10,7 @@ function setupTest() {
   return { run: runner.run };
 }
 
-test('it answers the env call with each value and the path, each ending in a nul', async () => {
+test('it answers the resolve call with the values as the json of an environment', async () => {
   const ctx = setupTest();
 
   const result = await ctx.run([
@@ -19,13 +19,14 @@ test('it answers the env call with each value and the path, each ending in a nul
     '--no-masking',
     '--env-file=/work/program/.env',
     '--',
-    'env',
-    '-0',
+    'bun',
+    '--print',
+    'JSON.stringify(process.env)',
   ]);
 
   expect({ exitCode: result.exitCode, stdout: result.stdout.toString() }).toStrictEqual({
     exitCode: 0,
-    stdout: 'PATH=/usr/bin:/bin\0ONIDEL_API_KEY=onidel-key-1234\0',
+    stdout: '{"ONIDEL_API_KEY":"onidel-key-1234"}\n',
   });
 });
 
@@ -38,13 +39,14 @@ test('it leaves a call of another env file to the next stand-in', async () => {
     '--no-masking',
     '--env-file=/work/other/.env',
     '--',
-    'env',
-    '-0',
+    'bun',
+    '--print',
+    'JSON.stringify(process.env)',
   ]);
 
   expect({ exitCode: result.exitCode, stderr: result.stderr.toString() }).toStrictEqual({
     exitCode: 97,
     stderr:
-      'unexpected: ["op","run","--no-masking","--env-file=/work/other/.env","--","env","-0"]\n',
+      'unexpected: ["op","run","--no-masking","--env-file=/work/other/.env","--","bun","--print","JSON.stringify(process.env)"]\n',
   });
 });

@@ -1,13 +1,15 @@
-import { readFile } from 'node:fs/promises';
+import { z } from 'zod';
+import { buildDeployMasks } from './build-deploy-masks.ts';
 import { formatError } from './format-error.ts';
 import type { RunResult } from './run-process.ts';
 
 export interface MaskDeploySecretsOptions {
-  // the env file of op:// references that the next `op run --no-masking` resolves
+  // the env file of op:// references that the release's Pulumi commands read
   readonly envFile: string;
 
   // GITHUB_ACTIONS, which the runner sets to true
   readonly githubActions: string;
+  readonly readText: (path: string) => Promise<string>;
 
   // a Runner or a StreamedRunner, called with no print functions
   readonly run: (argv: readonly string[]) => Promise<RunResult>;
@@ -15,27 +17,26 @@ export interface MaskDeploySecretsOptions {
   readonly printErr: (text: string) => void;
 }
 
-// A value under 4 characters is left unmasked: no credential is that short, and the runner would
-// hide every copy of it in the log, such as each `-` for a tailnet named `-`.
-const minimumMaskLength = 4;
+// the whole environment that `op run --env-file` gives its child
+export type DeployEnv = Readonly<Record<string, string>>;
 
-// op 2.40.0's masking races with itself and kills a run, so the release job's scripts run `op run
-// --no-masking` and call this first, so the runner masks each value in op's place. A value leaves
-// this process only inside an add-mask command, which the runner consumes and never prints.
+// op 2.40.0's masking races and kills a run, so each release script resolves the env file here
+// once, with that masking off, runs Pulumi in the environment this returns, and has the runner
+// mask each value. A value leaves only inside an add-mask command, which the runner never prints.
 export async function maskDeploySecrets(
   options: Readonly<MaskDeploySecretsOptions>,
-): Promise<number> {
+): Promise<DeployEnv | number> {
   // outside a runner, nothing would consume the add-mask commands, and they would print the values
   if (options.githubActions !== 'true') {
     options.printErr(
-      'mask-deploy-secrets: GITHUB_ACTIONS is not true, so no runner would hide the values; run op run without --no-masking instead\n',
+      'mask-deploy-secrets: GITHUB_ACTIONS is not true, so no runner would hide the values\n',
     );
 
     return 2;
   }
 
   try {
-    const envText = await readFile(options.envFile, 'utf8');
+    const envText = await options.readText(options.envFile);
 
     const names = getNames(envText);
 
@@ -51,8 +52,9 @@ export async function maskDeploySecrets(
       '--no-masking',
       `--env-file=${options.envFile}`,
       '--',
-      'env',
-      '-0',
+      'bun',
+      '--print',
+      'JSON.stringify(process.env)',
     ]);
 
     if (resolved.exitCode !== 0) {
@@ -61,24 +63,32 @@ export async function maskDeploySecrets(
       return 1;
     }
 
-    const values = pickValues(resolved.stdout.toString(), names);
-    const missing = names.filter((name) => !values.has(name));
+    const env = parseDeployEnv(resolved.stdout.toString());
 
-    if (missing.length > 0) {
-      options.printErr(`mask-deploy-secrets: op run set no ${missing.join(', ')}\n`);
+    if (env instanceof Error) {
+      options.printErr(`mask-deploy-secrets: ${env.message}\n`);
 
       return 1;
     }
 
-    const masked = [...values.values()].filter((value) => value.trim().length >= minimumMaskLength);
+    const masks = buildDeployMasks(names, env);
 
-    options.printOut(masked.map((value) => `::add-mask::${escapeCommandData(value)}\n`).join(''));
+    if (masks instanceof Error) {
+      options.printErr(`mask-deploy-secrets: ${masks.message}\n`);
+
+      return 1;
+    }
+
+    // Each stream gets every mask ahead of what a later command prints on it, because the runner
+    // reads stdout and stderr apart and could read the other stream's lines first.
+    options.printOut(masks.join(''));
+    options.printErr(masks.join(''));
 
     options.printOut(
-      `mask-deploy-secrets: masked ${masked.length} of the ${names.length} values in ${options.envFile}\n`,
+      `mask-deploy-secrets: masked ${masks.length} of the ${names.length} values in ${options.envFile}\n`,
     );
 
-    return 0;
+    return env;
   } catch (error) {
     options.printErr(`mask-deploy-secrets: ${formatError(error)}\n`);
 
@@ -104,8 +114,8 @@ function getNames(text: string): string[] | Error {
   return names;
 }
 
-// Only op's own error lines pass, which name references and never values. `env -0` writes no
-// stderr, so any other line would be something unexpected, and is left out.
+// Only op's own error lines pass, which name references and never values. bun writes no stderr
+// for the print, so any other line would be something unexpected, and is left out.
 function printOpErrors(options: Readonly<MaskDeploySecretsOptions>, resolved: RunResult): void {
   const errors = resolved.stderr
     .toString()
@@ -116,25 +126,22 @@ function printOpErrors(options: Readonly<MaskDeploySecretsOptions>, resolved: Ru
   options.printErr(`mask-deploy-secrets: op run failed (exit ${resolved.exitCode})\n`);
 }
 
-// the named values in the NUL-separated output of `env -0`
-function pickValues(output: string, names: readonly string[]): Map<string, string> {
-  const wanted = new Set(names);
-  const values = new Map<string, string>();
+const deployEnvSchema = z.record(z.string(), z.string());
 
-  for (const entry of output.split('\0')) {
-    const equals = entry.indexOf('=');
-    const name = entry.slice(0, equals);
+// The environment that op's child printed. The error names no part of the text, which holds the
+// values before any mask.
+function parseDeployEnv(text: string): DeployEnv | Error {
+  const parsed = deployEnvSchema.safeParse(parseJSON(text));
 
-    if (equals > 0 && wanted.has(name)) {
-      values.set(name, entry.slice(equals + 1));
-    }
-  }
-
-  return values;
+  return parsed.success
+    ? parsed.data
+    : new Error("op run's child printed no environment of names and values");
 }
 
-// The escapes of a workflow command's data, which the runner undoes. The runner masks the whole
-// value, each of its lines, and their JSON, base64 and URL encodings.
-function escapeCommandData(value: string): string {
-  return value.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+function parseJSON(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
 }
