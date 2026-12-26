@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { selectNixieRelease } from './select-nixie-release.ts';
 
-test('it stages both packages with all five images and the upgrade details', () => {
+test('it stages the Pulumi kit with all five images and the upgrade details', () => {
   const identity = { tag: 'v0.7.2', commit: 'a'.repeat(40) };
 
   const expected = {
@@ -49,7 +49,7 @@ test('it stages both packages with all five images and the upgrade details', () 
       drawImage: images.draw,
       modelGuestImage: expected.modelGuestImage,
     },
-    packages: { '@heynixie/contract': '0.7.2', '@heynixie/pulumi-k8s': '0.7.2' },
+    packages: { '@heynixie/pulumi-k8s': '0.7.2' },
   });
 });
 

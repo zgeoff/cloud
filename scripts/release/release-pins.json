@@ -45,7 +45,7 @@
     "version": "0.183.1",
     "digest": "sha256:301a9df29f95c6ca427765bd3b23a13d30145458172796d68f6d9e98a21cfcbd"
   },
-  "nixie-contract": {
+  "nixie-pulumi-k8s": {
     "version": "0.183.1"
   },
   "pepys-host": {

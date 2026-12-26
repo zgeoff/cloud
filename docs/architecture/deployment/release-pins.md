@@ -47,12 +47,12 @@ version, the npm reader fails the current bump. A later poll can retry the bump.
 Keep inputs that must agree in the same bump. Update the imp host image with the NixOS module locked
 to the release commit. Update the imp Pulumi package with the plugin that runs the host's drift
 check. If the package and plugin disagree, the release check reports the older version so a bump can
-bring both to the same release. Update the Nixie contract, Pulumi kit and images together so callers
-can follow the deployed release. Leave those package updates to the release check so a separate
-Renovate bump cannot split the pairings. In the agent image, update the noslop package version and
-`NOSLOP_VERSION` together, the boxxy CLI package version and `BOXXY_CLI_VERSION` together, and the
-stickybeak CLI package version and `STICKYBEAK_CLI_VERSION` together, because the build checks that
-the version in each package manifest matches its argument.
+bring both to the same release. Update the Nixie Pulumi kit with the Nixie images. Leave those
+package updates to the release check so a separate Renovate bump cannot split the pairings. In the
+agent image, update the noslop package version and `NOSLOP_VERSION` together, the boxxy CLI package
+version and `BOXXY_CLI_VERSION` together, and the stickybeak CLI package version and
+`STICKYBEAK_CLI_VERSION` together, because the build checks that the version in each package
+manifest matches its argument.
 
 The bump writer refuses a missing or ambiguous pin line before it writes the plan. The writer
 derives the checked-in pin table from the build and deployment inputs. Use `check:release-pins`

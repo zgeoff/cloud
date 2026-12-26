@@ -30,20 +30,20 @@ export function selectPinRecords(
 }
 
 function v2Record(record: ReleaseRecord): ReleaseRecord {
-  const packages = record.pins.find((pin) => pin.id === 'nixie-contract');
+  const kit = record.pins.find((pin) => pin.id === 'nixie-pulumi-k8s');
 
-  if (packages === undefined) {
-    throw new Error('missing nixie package pins');
+  if (kit === undefined) {
+    throw new Error('missing nixie Pulumi kit pin');
   }
 
-  // One shared version group forces the five release images and both packages to agree.
+  // One shared version group forces the five release images and the Pulumi kit to agree.
   return {
     ...record,
     pins: [
       {
-        ...packages,
+        ...kit,
         id: 'nixie',
-        title: 'nixie v2 images and packages',
+        title: 'nixie v2 images and Pulumi kit',
         lines: [
           releaseImage('image', 'nixie', 'digest'),
           releaseImage('backupImage', 'nixie-backup', 'backupDigest'),
@@ -58,7 +58,7 @@ function v2Record(record: ReleaseRecord): ReleaseRecord {
               modelDigest: { kind: 'digest', image: 'oven/bun' },
             },
           },
-          ...packages.lines,
+          ...kit.lines,
         ],
       },
     ],
