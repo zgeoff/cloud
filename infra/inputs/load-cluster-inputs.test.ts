@@ -3,6 +3,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { Output, isSecret } from '@pulumi/pulumi';
 import invariant from 'tiny-invariant';
 import { buildMockATCGatewayConfig } from '../src/test-utils/build-mock-atc-gateway-config.ts';
+import { buildMockNixieInputs } from '../src/test-utils/build-mock-nixie-inputs.ts';
 import { buildStubConfig } from '../src/test-utils/build-stub-config.ts';
 import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { loadClusterInputs } from './load-cluster-inputs.ts';
@@ -123,16 +124,15 @@ test("it runs nixie's backup in nixie's own backup image, pulled with the gatewa
     defaultDaemon: 'geoffcloud',
   });
 
+  const nixie = buildMockNixieInputs();
+
   const inputs = loadClusterInputs(
     buildStubConfig({
       cluster: 'managed',
       atcGateway: JSON.stringify(config),
       atcGatewayOwnerEmail: 'owner@example.test',
       nixie: JSON.stringify({
-        image:
-          'ghcr.io/zgeoff/nixie:0.1.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
-        webImage:
-          'ghcr.io/zgeoff/nixie-web:0.1.0@sha256:318c0b6c6ff89e0b0bbd252df2d04b0120ef28c7266d698ffa9757ff4d2f5754',
+        ...nixie.config,
         backupImage:
           'ghcr.io/zgeoff/nixie-backup:0.1.0@sha256:5e0c1d5f3c7e2a9b8d4f6a1c3e5b7d9f0a2c4e6b8d0f1a3c5e7b9d1f3a5c7e9b',
         hostname: 'nixie.geoff.cloud',
@@ -144,11 +144,14 @@ test("it runs nixie's backup in nixie's own backup image, pulled with the gatewa
       ATC_GATEWAY_TOKEN_GEOFFCLOUD: 'g'.repeat(32),
       GHCR_PULL_USERNAME: 'octo-puller',
       GHCR_PULL_TOKEN: 'ghp_fake0token0for0tests0only0000000000',
-      NIXIE_AGE_HOST_KEY: 'AGE-SECRET-KEY-1QQQ',
-      NIXIE_DEFINITIONS_DEPLOY_KEY: 'deploy-key',
+      NIXIE_IMPORTED_CLAIM_UID: nixie.importedClaimUID,
+      NIXIE_V2_ROOT_KEY: Buffer.alloc(32).toString('base64'),
+      NIXIE_V2_OWNER_NAME: 'Fixture',
+      NIXIE_V2_CAPSOLVER_KEY: 'fixture',
+      NIXIE_IMPD_TOKEN: 'fixture',
       CLOUDFLARE_API_TOKEN: 'cf-token',
-      NIXIE_RESTIC_PASSWORD: 'p'.repeat(32),
-      NIXIE_KEY_RESTIC_PASSWORD: 'k'.repeat(32),
+      NIXIE_V2_RESTIC_PASSWORD: 'p'.repeat(32),
+      NIXIE_V2_KEY_RESTIC_PASSWORD: 'k'.repeat(32),
       NIXIE_R2_ACCESS_KEY_ID: 'a'.repeat(32),
       NIXIE_R2_SECRET_ACCESS_KEY: 's'.repeat(64),
       NIXIE_R2_ENDPOINT: 'https://0123456789abcdef.r2.cloudflarestorage.com',

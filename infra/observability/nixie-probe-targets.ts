@@ -1,1 +1,4 @@
-export const nixieProbeTargets = { turns: 'nixie-turns', status: 'nixie-status' } as const;
+export const nixieProbeTargets = {
+  availability: 'nixie-availability',
+  status: 'nixie-status',
+} as const;

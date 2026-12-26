@@ -7,6 +7,7 @@ test("it names the ConfigMap and the script key that the Job's script volume mou
   const inputs = {
     image:
       'ghcr.io/zgeoff/nixie:0.43.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
+    images: { model: 'model', code: 'code', computer: 'computer', draw: 'draw' },
     secret: 'nixie-secrets-test',
   };
 
@@ -22,6 +23,7 @@ test('it builds a payload that the parser on the runner accepts', () => {
   const payload = buildNixieSandboxImagesPayload({
     image:
       'ghcr.io/zgeoff/nixie:0.43.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
+    images: { model: 'model', code: 'code', computer: 'computer', draw: 'draw' },
     secret: 'nixie-secrets-test',
   });
 

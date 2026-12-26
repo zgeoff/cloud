@@ -2,12 +2,19 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { output, runtime } from '@pulumi/pulumi';
 import { z } from 'zod';
 import type { BoxxyInputs } from '../inputs/index.ts';
+import {
+  buildMockNixieInputs,
+  importedClaimUID,
+} from '../src/test-utils/build-mock-nixie-inputs.ts';
 import { buildStubResourceMocks } from '../src/test-utils/build-stub-resource-mocks.ts';
 import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { createCluster, createClusterProvider } from './index.ts';
 
 async function setupTest() {
   const stub = buildStubResourceMocks([], {
+    'kubernetes:core/v1:PersistentVolumeClaim::nixie-imported-data': {
+      metadata: { namespace: 'nixie', name: 'nixie-data', uid: importedClaimUID },
+    },
     'acme:index/certificate:Certificate::nixie': {
       certificatePem: 'leaf-pem',
       issuerPem: 'issuer-pem',
@@ -37,20 +44,8 @@ async function setupTest() {
   const deploy = (publicDoor: BoxxyInputs['config']['publicDoor']) =>
     createCluster(cluster, {
       onePasswordConnect: { credentials: output('{}') },
-      nixie: {
-        config: {
-          image:
-            'ghcr.io/zgeoff/nixie:0.43.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
-          webImage:
-            'ghcr.io/zgeoff/nixie-web:0.43.0@sha256:1111111111111111111111111111111111111111111111111111111111111111',
-          hostname: 'chat.example.test',
-        },
-        secrets: {
-          ageHostKey: output('AGE-SECRET-KEY-FAKE0FOR0TESTS'),
-          definitionsDeployKey: output('fake-deploy-key'),
-          dnsToken: output('fake-dns-token'),
-        },
-      },
+      nixie: buildMockNixieInputs(),
+      nixieModelGuest: cluster,
       boxxy: {
         config: {
           image:

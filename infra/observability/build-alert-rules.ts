@@ -1,7 +1,6 @@
 import { topology } from '@zgeoff/cloud-topology';
 import { cloudflaredNames } from '../ingress/index.ts';
 import type { ATCDaemonEndpoint } from '../inputs/index.ts';
-import { nixieGitSyncNames } from '../shared/nixie-git-sync-names.ts';
 import { buildATCSignInRules } from './build-atc-sign-in-rules.ts';
 import { buildDriveRules } from './build-drive-rules.ts';
 import { buildHomeCopyAlertRules } from './build-home-copy-alert-rules.ts';
@@ -213,9 +212,8 @@ export function buildAlertRules(inputs: AlertRuleInputs = {}): readonly AlertRul
     inputs.nixieReadinessURL === undefined || inputs.nixieStopped === true
       ? []
       : [
-          buildNixieTurnsRule(inputs.nixieReadinessURL),
+          buildNixieAvailabilityRule(inputs.nixieReadinessURL),
           buildNixieDegradedRule(inputs.nixieReadinessURL),
-          buildNixieDefinitionsStaleRule(),
         ];
 
   return [
@@ -261,55 +259,34 @@ function buildATCDaemonRule(daemon: ATCDaemonEndpoint): AlertRule {
   };
 }
 
-function buildNixieTurnsRule(readinessURL: string): AlertRule {
-  const series = `probe_success{target="${nixieProbeTargets.turns}"}`;
+function buildNixieAvailabilityRule(readinessURL: string): AlertRule {
+  const series = `probe_success{target="${nixieProbeTargets.availability}"}`;
 
   return {
-    // Failing turns leave nixie's readiness status and pod ready, so the chart's KubePodNotReady
-    // misses them.
-    alert: 'NixieTurnsFailing',
+    alert: 'NixieUnavailable',
     expr: `${series} == 0 or absent(${series})`,
     for: '5m',
     labels: { severity: 'critical' },
     annotations: {
-      summary: `nixie's turns keep failing, or ${readinessURL} does not report them passing.`,
+      summary: `nixie at ${readinessURL} is unready or unreachable.`,
     },
   };
 }
 
 function buildNixieDegradedRule(readinessURL: string): AlertRule {
   const series = `probe_success{target="${nixieProbeTargets.status}"}`;
+  const available = `probe_success{target="${nixieProbeTargets.availability}"}`;
 
   return {
     // A failing dependency leaves the pod ready, so the chart's KubePodNotReady misses it.
     alert: 'NixieDegraded',
-    expr: `${series} == 0 or absent(${series})`,
+    expr: `(${series} == 0 or absent(${series})) and on() (${available} == 1)`,
 
     // KubePodNotReady's hold, so a dependency slow for a few minutes on a busy host stays quiet
     for: '15m',
     labels: { severity: 'warning' },
     annotations: {
-      summary: `nixie at ${readinessURL} reports degraded or unready, or does not answer; its body names the part.`,
-    },
-  };
-}
-
-function buildNixieDefinitionsStaleRule(): AlertRule {
-  const fetches = `git_sync_count_total{namespace="${nixieGitSyncNames.namespace}", container="${nixieGitSyncNames.container}", status=~"success|noop"}`;
-
-  // the last minute in a day that ended within 2 minutes of a good fetch; a series holds no
-  // timestamp of its last increase
-  const lastFetch = `max(max_over_time(timestamp(increase(${fetches}[2m]) > 0)[1d:1m]))`;
-
-  return {
-    // git-sync retries a failed fetch and stays ready while nixie serves its last checkout, so the
-    // chart's KubePodNotReady misses it
-    alert: 'NixieDefinitionsStale',
-    expr: `sum(increase(${fetches}[10m])) == 0 or absent(${fetches})`,
-    for: '5m',
-    labels: { severity: 'warning' },
-    annotations: {
-      summary: `nixie's git-sync reports no good fetch of the definitions in the last 10 minutes, so nixie serves the checkout of its last good fetch: {{ with query \`${lastFetch}\` }}{{ . | first | value | humanizeTimestamp }}{{ else }}none in the last day{{ end }}.`,
+      summary: `nixie at ${readinessURL} reports degraded health or the status probe is missing.`,
     },
   };
 }

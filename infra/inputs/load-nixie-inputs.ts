@@ -5,27 +5,22 @@ import { parseStackObject } from './parse-stack-object.ts';
 import { requireGeoffCloudHostname } from './require-geoff-cloud-hostname.ts';
 import { requirePinnedImage } from './require-pinned-image.ts';
 import { requireVariable } from './require-variable.ts';
-import type {
-  Environment,
-  GHCRPullCredential,
-  NixieBackupInputs,
-  NixieInputs,
-  StackConfig,
-} from './types.ts';
+import type { Environment, GHCRPullCredential, NixieInputs, StackConfig } from './types.ts';
 
 const nixieNeed = 'nixie needs it while stack config "nixie" is set';
 
-// a missing field reaches its own check below, which names what the field must hold
-const nixieConfigSchema = z.object({
-  phase: z.enum(['offline', 'stopped']).optional(),
-  image: z.string().optional(),
-  webImage: z.string().optional(),
-  hostname: z.string().optional(),
-  backupImage: z.string().optional(),
+const nixieConfigSchema = z.strictObject({
+  phase: z.literal('v2'),
+  image: z.string(),
+  hostname: z.string(),
+  backupImage: z.string(),
+  ownerZone: z.string().trim().min(1),
+  modelGuestImage: z.string().regex(/^oven\/bun:\w[\w.-]{0,127}@sha256:[a-f0-9]{64}$/u),
+  codeImage: z.string(),
+  computerImage: z.string(),
+  drawImage: z.string(),
 });
 
-// setting stack config "nixie" approves the deploy; NIXIE_RESTIC_*, NIXIE_R2_* and
-// NIXIE_KEY_RESTIC_PASSWORD add the backup, which runs nixie.backupImage
 export function loadNixieInputs(
   stackConfig: Pick<StackConfig, 'getObject'>,
   env: Environment,
@@ -37,110 +32,90 @@ export function loadNixieInputs(
     return {};
   }
 
-  const config = parseStackObject('nixie', raw, nixieConfigSchema);
+  const { backupImage, ...config } = parseStackObject('nixie', raw, nixieConfigSchema);
 
   requirePinnedImage('nixie.image', config.image);
-  requirePinnedImage('nixie.webImage', config.webImage);
-
-  // the DNS record and the certificate live in the geoff.cloud zone
   requireGeoffCloudHostname('nixie.hostname', config.hostname);
 
-  const backup = findBackup(
-    env,
-    { image: config.image, backupImage: config.backupImage },
-    pullCredential,
+  const release = /^ghcr\.io\/zgeoff\/nixie:(?<release>\d+\.\d+\.\d+)@/u.exec(config.image)
+    ?.groups?.['release'];
+
+  if (release === undefined) {
+    throw new Error('nixie.image needs a pinned nixie release');
+  }
+
+  requireReleaseImage('backupImage', backupImage, 'nixie-backup', release);
+  requireReleaseImage('codeImage', config.codeImage, 'nixie-code', release);
+  requireReleaseImage('computerImage', config.computerImage, 'nixie-computer', release);
+  requireReleaseImage('drawImage', config.drawImage, 'nixie-render', release);
+
+  const importedClaimUID = requireVariable(env, 'NIXIE_IMPORTED_CLAIM_UID', nixieNeed).trim();
+
+  if (!z.uuid().safeParse(importedClaimUID).success) {
+    throw new Error('NIXIE_IMPORTED_CLAIM_UID must be the UID of the imported claim');
+  }
+
+  if (pullCredential === undefined) {
+    throw new Error("nixie's backup needs the gateway's GHCR login");
+  }
+
+  const backup = findResticBackup(
+    {
+      NIXIE_R2_ACCESS_KEY_ID: env['NIXIE_R2_ACCESS_KEY_ID'],
+      NIXIE_R2_SECRET_ACCESS_KEY: env['NIXIE_R2_SECRET_ACCESS_KEY'],
+      NIXIE_R2_ENDPOINT: env['NIXIE_R2_ENDPOINT'],
+      NIXIE_R2_BUCKET: env['NIXIE_R2_BUCKET'],
+      NIXIE_RESTIC_PASSWORD: requireVariable(env, 'NIXIE_V2_RESTIC_PASSWORD', nixieNeed),
+    },
+    { prefix: 'NIXIE', label: "nixie's backup", path: 'nixie-v2' },
   );
 
-  if (
-    backup === undefined &&
-    (config.phase === 'stopped' || (config.phase === 'offline' && config.backupImage !== undefined))
-  ) {
-    throw new Error('stack config "nixie.phase" needs the existing backup configured');
+  if (backup === undefined) {
+    throw new Error('nixie v2 needs a backup repository');
+  }
+
+  const rootKey = requireVariable(env, 'NIXIE_V2_ROOT_KEY', nixieNeed).trim();
+
+  if (!z.base64().safeParse(rootKey).success || Buffer.byteLength(rootKey, 'base64') !== 32) {
+    throw new Error('NIXIE_V2_ROOT_KEY must be 32 bytes in base64');
   }
 
   return {
     nixie: {
-      config: {
-        image: config.image,
-        webImage: config.webImage,
-        hostname: config.hostname,
-        ...(config.phase === undefined ? {} : { phase: config.phase }),
-      },
+      config,
+      importedClaimUID,
       secrets: {
-        ageHostKey: secret(requireVariable(env, 'NIXIE_AGE_HOST_KEY', nixieNeed)),
-        definitionsDeployKey: secret(
-          requireVariable(env, 'NIXIE_DEFINITIONS_DEPLOY_KEY', nixieNeed),
-        ),
+        rootKey: secret(rootKey),
+        ownerName: secret(requireVariable(env, 'NIXIE_V2_OWNER_NAME', nixieNeed)),
+        capsolverKey: secret(requireVariable(env, 'NIXIE_V2_CAPSOLVER_KEY', nixieNeed)),
+        impdToken: secret(requireVariable(env, 'NIXIE_IMPD_TOKEN', nixieNeed).trim()),
         dnsToken: secret(requireVariable(env, 'CLOUDFLARE_API_TOKEN', nixieNeed)),
       },
-      ...(backup === undefined ? {} : { backup }),
+      backup: {
+        image: backupImage,
+        pullCredential,
+        secrets: {
+          dataRepository: secret(backup.repository),
+          dataPassword: secret(backup.password),
+          keyRepository: secret(`${backup.repository}-keys`),
+          keyPassword: secret(requireVariable(env, 'NIXIE_V2_KEY_RESTIC_PASSWORD', nixieNeed)),
+          accessKeyID: secret(backup.accessKeyID),
+          secretAccessKey: secret(backup.secretAccessKey),
+        },
+      },
     },
   };
 }
 
-interface NixieImages {
-  readonly image: string;
-  readonly backupImage: string | undefined;
-}
+function requireReleaseImage(
+  key: string,
+  image: string,
+  repository: string,
+  release: string,
+): void {
+  requirePinnedImage(`nixie.${key}`, image);
 
-function findBackup(
-  env: Environment,
-  images: NixieImages,
-  pullCredential: GHCRPullCredential | undefined,
-): NixieBackupInputs | undefined {
-  const backup = findResticBackup(env, { prefix: 'NIXIE', label: "nixie's backup", path: 'nixie' });
-
-  if (backup === undefined) {
-    return undefined;
+  if (!image.startsWith(`ghcr.io/zgeoff/${repository}:${release}@`)) {
+    throw new Error(`nixie.${key} must name ${repository} from the release of nixie.image`);
   }
-
-  const image = requireReleaseBackupImage(images);
-
-  if (pullCredential === undefined) {
-    throw new Error(
-      'nixie\'s backup pulls its image with the GHCR login of stack config "atcGateway", which is unset: set atcGateway, or unset the NIXIE backup variables',
-    );
-  }
-
-  return {
-    image,
-    pullCredential,
-    secrets: {
-      dataRepository: secret(backup.repository),
-      dataPassword: secret(backup.password),
-
-      // the data repo's bucket and R2 key, beside it under a path and a password of its own
-      keyRepository: secret(`${backup.repository}-keys`),
-      keyPassword: secret(
-        requireVariable(env, 'NIXIE_KEY_RESTIC_PASSWORD', "nixie's backup needs it"),
-      ),
-      accessKeyID: secret(backup.accessKeyID),
-      secretAccessKey: secret(backup.secretAccessKey),
-    },
-  };
-}
-
-const backupRepository = 'ghcr.io/zgeoff/nixie-backup';
-
-// the job reads the staging folder that nixie's own release writes, so both come from one release
-function requireReleaseBackupImage(images: NixieImages): string {
-  const backupImage = images.backupImage;
-
-  requirePinnedImage('nixie.backupImage', backupImage);
-
-  const release = getImageTag(images.image);
-
-  if (backupImage.slice(0, backupImage.indexOf('@')) !== `${backupRepository}:${release}`) {
-    throw new Error(
-      `stack config "nixie.backupImage" must name ${backupRepository}:${release}, the release of nixie.image`,
-    );
-  }
-
-  return backupImage;
-}
-
-function getImageTag(image: string): string {
-  const name = image.slice(0, image.indexOf('@'));
-
-  return name.slice(name.lastIndexOf(':') + 1);
 }

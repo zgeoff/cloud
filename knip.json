@@ -6,7 +6,8 @@
         "cluster/write-restore-jobs.ts",
         "shared/write-network-policies.ts",
         "src/test-utils/cluster-provider-program/index.ts",
-        "src/test-utils/port-forward-guard-program/index.ts"
+        "src/test-utils/port-forward-guard-program/index.ts",
+        "src/test-utils/render-nixie-fixture.ts"
       ],
       "project": ["**/*.ts"]
     },

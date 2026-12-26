@@ -439,7 +439,7 @@ test('it alerts on each daemon in order, at its own severity, any but geoffcloud
   ]);
 });
 
-test("it alerts on nixie's failing turns and on a status other than ready from the nixie probes, and on git-sync's stale definitions, after the imp health rule", () => {
+test('it alerts on unavailable and degraded nixie after the imp health rule', () => {
   expect(
     buildAlertRules({
       nixieReadinessURL: 'http://nixie.nixie.svc.cluster.local:8080/health/ready',
@@ -529,33 +529,23 @@ test("it alerts on nixie's failing turns and on a status other than ready from t
           },
         },
         {
-          alert: 'NixieTurnsFailing',
-          expr: 'probe_success{target="nixie-turns"} == 0 or absent(probe_success{target="nixie-turns"})',
+          alert: 'NixieUnavailable',
+          expr: 'probe_success{target="nixie-availability"} == 0 or absent(probe_success{target="nixie-availability"})',
           for: '5m',
           labels: { severity: 'critical' },
           annotations: {
             summary:
-              "nixie's turns keep failing, or http://nixie.nixie.svc.cluster.local:8080/health/ready does not report them passing.",
+              'nixie at http://nixie.nixie.svc.cluster.local:8080/health/ready is unready or unreachable.',
           },
         },
         {
           alert: 'NixieDegraded',
-          expr: 'probe_success{target="nixie-status"} == 0 or absent(probe_success{target="nixie-status"})',
+          expr: '(probe_success{target="nixie-status"} == 0 or absent(probe_success{target="nixie-status"})) and on() (probe_success{target="nixie-availability"} == 1)',
           for: '15m',
           labels: { severity: 'warning' },
           annotations: {
             summary:
-              'nixie at http://nixie.nixie.svc.cluster.local:8080/health/ready reports degraded or unready, or does not answer; its body names the part.',
-          },
-        },
-        {
-          alert: 'NixieDefinitionsStale',
-          expr: 'sum(increase(git_sync_count_total{namespace="nixie", container="git-sync", status=~"success|noop"}[10m])) == 0 or absent(git_sync_count_total{namespace="nixie", container="git-sync", status=~"success|noop"})',
-          for: '5m',
-          labels: { severity: 'warning' },
-          annotations: {
-            summary:
-              'nixie\'s git-sync reports no good fetch of the definitions in the last 10 minutes, so nixie serves the checkout of its last good fetch: {{ with query `max(max_over_time(timestamp(increase(git_sync_count_total{namespace="nixie", container="git-sync", status=~"success|noop"}[2m]) > 0)[1d:1m]))` }}{{ . | first | value | humanizeTimestamp }}{{ else }}none in the last day{{ end }}.',
+              'nixie at http://nixie.nixie.svc.cluster.local:8080/health/ready reports degraded health or the status probe is missing.',
           },
         },
         {

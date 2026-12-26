@@ -712,3 +712,62 @@ test.each([
     ['usage: write-restore-jobs.ts [--check] [repo root]\n'],
   ]);
 });
+
+test('it checks the retained v1 restore image independently of the active v2 backup', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    join(ctx.root, 'infra', 'Pulumi.prod.yaml'),
+    `config:
+  geoff-cloud:atcGateway:
+    image: ghcr.io/zgeoff/atc-gateway:9.1.0@sha256:${'a'.repeat(64)}
+    backupImage: ghcr.io/zgeoff/atc-gateway-backup:9.0.0-r3@sha256:${'b'.repeat(64)}
+    publicURL: https://gateway.example.org
+    daemons:
+      lighthouse:
+        address: 100.64.0.7:8415
+        daemonID: 3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+    defaultDaemon: lighthouse
+  geoff-cloud:nixie:
+    phase: v2
+    backupImage: ghcr.io/zgeoff/nixie-backup:4.2.0@sha256:${'c'.repeat(64)}
+`,
+  );
+
+  await writeRestoreJobs({
+    args: [ctx.root],
+    printOut: mock<(text: string) => void>(),
+    printErr: mock<(text: string) => void>(),
+  });
+
+  const status = await writeRestoreJobs({
+    args: ['--check', ctx.root],
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  expect(status).toBe(0);
+  expect(ctx.printOut).not.toHaveBeenCalled();
+  expect(ctx.printErr).not.toHaveBeenCalled();
+
+  const manifest = join(ctx.root, 'deploy', 'nixie', 'restore-job.yaml');
+
+  const yaml = await readFile(manifest, 'utf8');
+
+  expect(yaml).toContain(
+    'nixie-backup:0.183.1@sha256:301a9df29f95c6ca427765bd3b23a13d30145458172796d68f6d9e98a21cfcbd',
+  );
+
+  expect(yaml).toContain('Reapply the stopped v1 revision first');
+  expect(yaml).not.toContain('nixie-backup:4.2.0');
+
+  await writeFile(manifest, yaml.replace('nixie-backup:0.183.1', 'nixie-backup:4.2.0'));
+
+  const changed = await writeRestoreJobs({
+    args: ['--check', ctx.root],
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  expect(changed).toBe(1);
+});

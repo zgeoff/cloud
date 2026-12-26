@@ -34,19 +34,15 @@
     "sum": "cefc91e68030ac434c45af34e5edad52770205cfb851be6c1377e3bc9a79a97e"
   },
   "nixie": {
-    "version": "0.183.1",
-    "digest": "sha256:dedaff5077d10fefca33a3790c26bd36bdb7baccc55851e069f0d33d67ef2093"
-  },
-  "nixie-web": {
-    "version": "0.183.1",
-    "digest": "sha256:bbf6e926a75ab7f0a9e45665d0dc83bd61613e788d8824e354e83a7e4fa2cc61"
-  },
-  "nixie-backup": {
-    "version": "0.183.1",
-    "digest": "sha256:301a9df29f95c6ca427765bd3b23a13d30145458172796d68f6d9e98a21cfcbd"
-  },
-  "nixie-pulumi-k8s": {
-    "version": "0.183.1"
+    "version": "0.185.0",
+    "digest": "sha256:cee3c9c6b20ed3c152ba8bc67bdfd2e992fd6887f5537942af1eff61733bea5f",
+    "backupDigest": "sha256:117c0b39333708e08ad694a9de36bd9bf52d493854a13e918f87f51309830fa0",
+    "codeDigest": "sha256:b9064919f977420b3221be2df44963d1a731a997741c25356562c5052efb94aa",
+    "computerDigest": "sha256:e34cab15430675b9f5ea145998ef401a80b8d0a1a3f4a33307244b850c62475a",
+    "drawDigest": "sha256:f62243c4fecc8c486ef8f45592ce91195d1233f0fab2d1451ebe9939aac4d853",
+    "modelTag": "1.5.0-slim",
+    "modelDigest": "sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d",
+    "commit": "4980b699838b017634abdf56879d488af81acaba"
   },
   "pepys-host": {
     "version": "0.6.4",

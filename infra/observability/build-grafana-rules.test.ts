@@ -48,8 +48,14 @@ test('it keeps every unrelated alert when nixie stops', () => {
 
 test('it leaves out the nixie rules when no readiness URL is set', () => {
   expect(buildGrafanaRules().map((rule) => rule.name)).not.toIncludeAnyMembers([
-    'NixieTurnsFailing',
+    'NixieUnavailable',
     'NixieDegraded',
-    'NixieDefinitionsStale',
   ]);
+});
+
+test('it watches availability and degraded health for the unified service', () => {
+  const rules = buildGrafanaRules({ nixieReadinessURL: 'http://example.test/ready' });
+  const names = rules.map((rule) => rule.name).filter((name) => name.startsWith('Nixie'));
+
+  expect(names).toStrictEqual(['NixieUnavailable', 'NixieDegraded']);
 });

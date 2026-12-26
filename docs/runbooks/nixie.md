@@ -1,5 +1,31 @@
 # Operate nixie
 
+Use the v1 commands and restore Job below only with the v1 revision. Both versions use the Secret
+name `nixie-backup` for different repositories.
+
+## Recover v2
+
+1. Get the owner's approval for the restore point and outage. Stop writes and scheduled backups and
+   wait for active Jobs to finish. Keep the retained v1 claim and repositories untouched.
+2. Follow the
+   [v2 backup and restore runbook](https://github.com/zgeoff/nixie/blob/v0.185.0/docs/runbooks/backup-and-restore.md)
+   with the matching v2 root key and the v2 data and key repositories. Rehearse on separate storage
+   before replacing the v2 store. Never run `deploy/nixie/restore-job.yaml` against v2.
+3. The restored store starts held. Check the restore point, files and pending work before resuming.
+
+## Roll back to v1
+
+1. Stop v2 writes and backups. Record any changes since import. Returning to the original v1 claim
+   leaves those changes on the v2 claim.
+2. Preview and reapply the stopped v1 revision. Confirm both workloads have zero replicas, backups
+   are suspended and no backup Job is running. Without printing credentials, check that the v1
+   restore ConfigMaps are back and the backup Secret points to the v1 repositories.
+3. Prefer the retained v1 claim. If it needs recovery, follow
+   [Restore from a backup](#restore-from-a-backup) from the stopped v1 checkout. Resume through the
+   pinned v1 revision only after verification.
+
+## Operate v1
+
 Stage broker grants before you deploy a model profile. Publish and verify a backup before you merge
 a release with database migrations or replace the StatefulSet. Rehearse the restore on a scratch
 claim before you replace live data. See
@@ -183,6 +209,9 @@ token expires.
    [check the deploy](#check-a-deploy).
 
 ## Restore from a backup
+
+Use this Job only after [rolling back to stopped v1](#roll-back-to-v1), even for a test restore.
+Never supply v2 repositories or the v2 root key to the v1 Job.
 
 1. When you restore a backup, you replace records and device sessions with an earlier state. If you
    need the current state, [publish and verify a backup](#back-up-now) before choosing the restore
