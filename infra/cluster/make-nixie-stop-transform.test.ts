@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
-import type { CustomResourceOptions } from '@pulumi/pulumi';
-import { output } from '@pulumi/pulumi';
+import type { CustomResourceOptions, Resource } from '@pulumi/pulumi';
+import { Output, isSecret, output, runtime } from '@pulumi/pulumi';
+import invariant from 'tiny-invariant';
+import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { makeNixieStopTransform } from './make-nixie-stop-transform.ts';
 
 test.each([
@@ -77,4 +79,83 @@ test('it releases the fixed backup Secret name before restoring v1 credentials',
   };
 
   expect(result).toStrictEqual(expected);
+});
+
+test.each([
+  ['kubernetes:apps/v1:StatefulSet', 'nixie', { replicas: 1 }, { replicas: 0 }],
+  ['kubernetes:apps/v1:Deployment', 'nixie-web', { replicas: 1 }, { replicas: 0 }],
+  ['kubernetes:batch/v1:CronJob', 'nixie-backup', { suspend: false }, { suspend: true }],
+] as const)(
+  'it stops a secret Output spec for %s %s and keeps its dependencies',
+  async (type, name, initial, stopped) => {
+    const urn = 'urn:pulumi:test::cloud::command:local:Command::images';
+
+    const spec: unknown = runtime.deserializeProperty({
+      [runtime.specialSigKey]: runtime.specialOutputValueSig,
+      value: { ...initial, template: { image: 'fixture' } },
+      dependencies: [urn],
+      secret: true,
+    });
+
+    const transform = makeNixieStopTransform();
+
+    const result = await transform({
+      custom: true,
+      type,
+      name,
+      props: { spec },
+      opts: { protect: true },
+    });
+
+    const changed: unknown = result?.props['spec'];
+
+    invariant(Output.isInstance(changed));
+
+    const dependencies = new Set<Resource>();
+
+    await runtime.serializeProperty('spec', changed, dependencies);
+
+    const urns = await Promise.all(
+      [...dependencies].map((resource) => resolveOutput(resource.urn)),
+    );
+
+    const expected =
+      type === 'kubernetes:apps/v1:StatefulSet'
+        ? {
+            protect: true,
+            deleteBeforeReplace: true,
+            replaceOnChanges: ['spec.volumeClaimTemplates'],
+          }
+        : { protect: true };
+
+    await expect(isSecret(changed)).resolves.toBeTrue();
+
+    await expect(resolveOutput(changed)).resolves.toStrictEqual({
+      ...stopped,
+      template: { image: 'fixture' },
+    });
+
+    expect(urns).toStrictEqual([urn]);
+    expect(result?.opts).toStrictEqual(expected);
+  },
+);
+
+test('it leaves an unknown preview spec unknown', async () => {
+  const spec: unknown = runtime.deserializeProperty({
+    [runtime.specialSigKey]: runtime.specialOutputValueSig,
+  });
+
+  const transform = makeNixieStopTransform();
+
+  const result = await transform({
+    custom: true,
+    type: 'kubernetes:apps/v1:StatefulSet',
+    name: 'nixie',
+    props: { spec },
+    opts: {},
+  });
+
+  await expect(runtime.serializeProperty('spec', result?.props['spec'])).resolves.toBe(
+    runtime.unknownValue,
+  );
 });
