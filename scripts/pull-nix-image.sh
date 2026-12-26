@@ -14,7 +14,7 @@ set -uo pipefail
 # shellcheck source-path=SCRIPTDIR
 source "$(dirname "${BASH_SOURCE[0]}")/nix-image.sh"
 
-if docker image inspect "$NIX_IMAGE" >/dev/null 2>&1; then
+if docker image inspect "$NIX_IMAGE" > /dev/null 2>&1; then
   exit 0
 fi
 
@@ -38,8 +38,8 @@ for ((try = 1; ; try++)); do
   diagnostic="$(printf '%s\n' "$output" | sed -e 's/"[^"]*"/""/g' -e "s/${NIX_IMAGE##*:}//g")"
 
   if [ "$try" -ge "$tries" ] ||
-    ! grep -Eiq -e "$transport_errors" <<<"$diagnostic" ||
-    grep -Eiq -e "$refusals" <<<"$diagnostic"; then
+    ! grep -Eiq -e "$transport_errors" <<< "$diagnostic" ||
+    grep -Eiq -e "$refusals" <<< "$diagnostic"; then
     echo "pull-nix-image: cannot pull $NIX_IMAGE: $output" >&2
     exit "$status"
   fi
