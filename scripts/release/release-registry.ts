@@ -370,9 +370,32 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
           },
         ],
       },
+
+      // stickybeak releases its CLI to npm at the server's version
+      {
+        id: 'stickybeak-cli',
+        title: "stickybeak's CLI in the agent image (`images/agent/stickybeak/`)",
+        lines: [
+          {
+            file: 'images/agent/Dockerfile',
+            pattern: String.raw`^ARG STICKYBEAK_CLI_VERSION=(?<version>\d+\.\d+\.\d+)$`,
+            parts: { version },
+          },
+          {
+            file: 'images/agent/stickybeak/package.json',
+            pattern: String.raw`^ {4}"@stickybeak\/cli": "(?<version>\d+\.\d+\.\d+)",?$`,
+            parts: { version },
+          },
+        ],
+        lock: {
+          kind: 'bun-lock',
+          packageNames: ['@stickybeak/cli'],
+          lockFile: 'images/agent/stickybeak/bun.lock',
+        },
+      },
     ],
     rollout:
-      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). impd imports the machine image, then the server restarts. Check the deploy (`docs/runbooks/stickybeak.md`).',
+      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). impd imports the machine image, then the server restarts. Check the deploy (`docs/runbooks/stickybeak.md`). Sessions run the new CLI once they start on a rebuilt agent image (`docs/runbooks/agent-image.md`).',
   },
   {
     name: 'boxxy-cli',

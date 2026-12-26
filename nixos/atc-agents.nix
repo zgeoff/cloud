@@ -90,6 +90,18 @@ in
         OP_CONNECT_TOKEN = "broker-placeholder";
       };
     };
+    # Calls to the stickybeak API, which runs on geoffcloud-ovh. The broker adds the token that the
+    # agents share.
+    stickybeak = {
+      secret = "stickybeak";
+      host = "stickybeak.imp.internal";
+      header = "authorization";
+      scheme = "bearer";
+      env = {
+        STICKYBEAK_URL = "https://stickybeak.imp.internal";
+        STICKYBEAK_TOKEN = "broker-placeholder";
+      };
+    };
     # The log records of a session's agents to pepys ingest. For the telemetry item, atc sets Claude
     # Code's four OpenTelemetry variables and writes the log exporter into each Codex config.toml of
     # the session, both with the profile's host: a made-up host that the broker serves pepys ingest

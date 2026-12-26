@@ -184,6 +184,7 @@ let
             "linear"
             "op-connect"
             "pepys-telemetry"
+            "stickybeak"
             "codex"
             "files-upload"
           ];
@@ -193,6 +194,7 @@ let
             "linear"
             "op-connect"
             "pepys-telemetry"
+            "stickybeak"
             "files-upload"
           ];
         };
@@ -207,15 +209,21 @@ let
           linear = "linear-imp-agents";
           op-connect = "op-connect";
           pepys-telemetry = "pepys-telemetry";
+          stickybeak = "stickybeak";
         };
       };
     };
-    testRelaysConnectAndTelemetryToGeoffcloudsRelays = {
+    testRelaysConnectTelemetryAndStickybeakToGeoffcloudsRelays = {
       expr = {
-        inherit (config.services.bridge-relays) onepassword-connect-relay pepys-ingest-relay;
+        inherit (config.services.bridge-relays)
+          onepassword-connect-relay
+          pepys-ingest-relay
+          stickybeak-relay
+          ;
         inherit (geoffcloud.config.services.bridge-relays)
           onepassword-connect-home-relay
           pepys-ingest-home-relay
+          stickybeak-home-relay
           ;
       };
       expected = {
@@ -251,6 +259,22 @@ let
           allowedSubnet = "100.77.108.100/32";
           target = "10.43.82.200:8080";
         };
+        stickybeak-relay = {
+          label = "the relay stickybeak-relay";
+          interface = "podman0";
+          address = "10.88.0.1";
+          port = 18087;
+          allowedSubnet = "10.88.0.0/16";
+          target = "100.69.47.33:18088";
+        };
+        stickybeak-home-relay = {
+          label = "the relay stickybeak-home-relay";
+          interface = "tailscale0";
+          address = "100.69.47.33";
+          port = 18088;
+          allowedSubnet = "100.77.108.100/32";
+          target = "10.43.0.81:8417";
+        };
       };
     };
     testSignsClaudeSessionsAndTheirCodexIn = {
@@ -265,6 +289,7 @@ let
           "linear"
           "op-connect"
           "pepys-telemetry"
+          "stickybeak"
           "codex"
           "files-upload"
         ];

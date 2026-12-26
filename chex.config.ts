@@ -24,6 +24,7 @@ export default defineChex({
       'images/agent/bin/bun.sh': agentImage,
       'images/agent/bin/chromium': agentImage,
       'images/agent/bin/noslop': agentImage,
+      'images/agent/bin/stickybeak': agentImage,
       'images/agent/sbin/download-with-resume.sh': agentImage,
       'images/agent/sbin/install-checkout-packages.sh': agentImage,
       'images/agent/sbin/install-ubuntu-packages': agentImage,

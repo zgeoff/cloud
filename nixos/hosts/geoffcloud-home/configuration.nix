@@ -103,10 +103,10 @@ in
     };
   };
 
-  # The sessions' reads from 1Password Connect and their telemetry to pepys ingest, both on
-  # geoffcloud. The broker inside imp-host can't use the host's tailnet address, so it dials these
-  # relays on Podman's bridge, on the ports that geoffcloud's own have, and each one dials
-  # geoffcloud's relay for this server.
+  # The sessions' reads from 1Password Connect, their telemetry to pepys ingest and their calls to
+  # the stickybeak API, all on geoffcloud. The broker inside imp-host can't use the host's tailnet
+  # address, so it dials these relays on Podman's bridge, on the ports that geoffcloud's own have,
+  # and each one dials geoffcloud's relay for this server.
   services.bridge-relays =
     let
       relay = name: remoteName: {
@@ -119,6 +119,7 @@ in
     {
       onepassword-connect-relay = relay "onepassword-connect-relay" "onepassword-connect-home-relay";
       pepys-ingest-relay = relay "pepys-ingest-relay" "pepys-ingest-home-relay";
+      stickybeak-relay = relay "stickybeak-relay" "stickybeak-home-relay";
     };
 
   boot.zfs.extraPools = [ "bulk" ];
@@ -192,6 +193,7 @@ in
           "linear"
           "op-connect"
           "pepys-telemetry"
+          "stickybeak"
           "codex"
           "files-upload"
         ];

@@ -91,10 +91,12 @@ export const topologySchema = z.strictObject({
     skillsRoot: z.string().startsWith('/'),
   }),
 
-  // stickybeak's API port and its ClusterIP, pinned so that a relay on a host can dial it
+  // stickybeak's pinned ClusterIP and API port, which the host's relay dials, and the made-up host
+  // name it has among the broker's .imp.internal hosts
   stickybeak: z.strictObject({
     clusterIP: z.ipv4(),
     apiPort: portSchema,
+    brokerHost: z.string().regex(/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/u),
   }),
 
   // the git mirror service (docs/architecture/compute/git-clone-sources.md): its oRPC socket, the /32 on

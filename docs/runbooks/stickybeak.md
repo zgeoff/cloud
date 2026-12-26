@@ -41,12 +41,12 @@ in that project.
 
 ## What holds what
 
-| Item in the `cloud-deploy` vault | Holds                                               | Read by                 |
-| -------------------------------- | --------------------------------------------------- | ----------------------- |
-| `stickybeak-github-app`          | the App's client ID, private key and webhook secret | Pulumi                  |
-| `stickybeak-impd-token`          | impd's token for the `previews` project             | Pulumi                  |
-| `stickybeak-owner-token`         | the owner's API token                               | Pulumi, the owner's CLI |
-| `stickybeak-agent-token`         | the agents' API token                               | Pulumi                  |
+| Item in the `cloud-deploy` vault | Holds                                                    | Read by                 |
+| -------------------------------- | -------------------------------------------------------- | ----------------------- |
+| `stickybeak-github-app`          | the App's client ID, private key and webhook secret      | Pulumi                  |
+| `stickybeak-impd-token`          | impd's token for the `previews` project                  | Pulumi                  |
+| `stickybeak-owner-token`         | the owner's API token                                    | Pulumi, the owner's CLI |
+| `stickybeak-agent-token`         | the agents' API token, which is also impd's secret value | Pulumi, impd            |
 
 Pulumi puts only the SHA-256 of each API token in the server's config. You can call every procedure
 with either API token.
@@ -143,18 +143,64 @@ export STICKYBEAK_TOKEN="$(op read op://cloud-deploy/stickybeak-owner-token/cred
 bunx @stickybeak/cli create zgeoff/stickybeak --ref main
 ```
 
+## Let an agent in an imp call the API
+
+An agent session on geoffcloud-ovh or the home server gets the `stickybeak` auth profile, which sets
+`STICKYBEAK_URL=https://stickybeak.imp.internal` and a placeholder `STICKYBEAK_TOKEN`. The session
+holds no real token, because impd's broker adds the agents' token. Run `stickybeak list` to check
+it. The agent can't open a preview's link, because an imp can't reach the tailnet.
+
+Each server's atc daemon checks the profile's secret before it starts a session, so impd must hold
+`stickybeak` and the daemon's token must list it as grantable. For the home server, follow
+[Set up its atc daemon](./home-server.md#set-up-its-atc-daemon). On geoffcloud-ovh, the
+[apply](./prod-apply.md) creates the secret and lists it on the `atc-cloud` token, so apply before
+you switch the host to a build that adds the profile. A held switch skips the `release` job, so then
+[apply by hand](./prod-apply.md#apply-by-hand) before you run the switch.
+
+To let another imp on geoffcloud-ovh call the API:
+
+1. Grant the secret to the imp by name:
+
+   ```bash
+   bun run ops:host -- 'podman exec imp-host impz grants add <imp> stickybeak'
+   ```
+
+   Expect `impz grants list <imp>` to list `stickybeak`.
+
+2. In a session that starts after the grant, set `STICKYBEAK_URL=https://stickybeak.imp.internal`
+   and leave `STICKYBEAK_TOKEN` unset. The CLI then sends no token, and impd's broker adds the
+   agents' token.
+
 ## Rotate a token
 
 An apply replaces the config Secret and restarts the pod, so the API is down for a moment.
 
 - For an API token, put a fresh value in its item, then
-  [apply by hand](./prod-apply.md#apply-by-hand). The apply changes the hash in the server's config.
-  Expect the old token to get HTTP `401`.
+  [apply by hand](./prod-apply.md#apply-by-hand). The apply changes the hash in the server's config,
+  and for the agents' token impd's secret too. Imps keep their grants. Expect the old token to get
+  HTTP `401`. For the agents' token, also replace the home server's copy, because Pulumi manages
+  only geoffcloud-ovh's impd. Run the `stickybeak` command in
+  [Set up its atc daemon](./home-server.md#set-up-its-atc-daemon) with `--replace`.
 - For the impd token, stickybeak can't reach its imps from the removal until the apply ends. Remove
   the old token with `impz tokens remove stickybeak` inside imp-host, mint a new one as in
   [Before the first deploy](#before-the-first-deploy) but into the existing item, and apply by hand.
   The new token can grant no secret, so
   [give it each secret again](#give-a-repos-previews-a-secret).
+
+## Restore impd's secret
+
+When you restore an impd database from before stickybeak, impd lacks the `stickybeak` secret, and
+`bun scripts/install-atc-gateway-credentials.ts` refuses to run without it. Add the secret with the
+binding that Pulumi declares, so the next refreshed apply keeps its grants:
+
+```bash
+op read --no-newline op://cloud-deploy/stickybeak-agent-token/credential |
+  bun run ops:host -- 'podman exec -i imp-host impz secrets add stickybeak \
+    --kind static --hosts stickybeak.imp.internal --header authorization \
+    --scheme bearer --upstream http://10.88.0.1:18087'
+```
+
+Expect `impz secrets list` inside imp-host to show `stickybeak` with that binding.
 
 ## After a lost volume
 
@@ -164,6 +210,10 @@ preview again.
 
 ## Take a release
 
-The release check opens one pull request that moves the server and the machine image to the same
-release. Every release merges on green checks, a major one included. The apply imports the machine
-image into impd, then restarts the server. A running preview keeps the image it booted from.
+The release check opens one pull request that moves the server, the machine image and the CLI in the
+agent image to the same release. You don't merge it: every release merges on green checks, a major
+one included. The apply imports the machine image into impd, then restarts the server. A running
+preview keeps the image it booted from. Each server rebuilds its agent image after the merge, apart
+from the apply, so a session runs the new CLI only when it starts on the rebuilt image. To check the
+build on geoffcloud-ovh, follow [The host's build](./agent-image.md#the-hosts-build). Once the
+`Main` run has applied the release, [check the deploy](#check-a-deploy).

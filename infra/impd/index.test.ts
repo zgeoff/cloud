@@ -65,7 +65,7 @@ async function setupTest() {
   return { registrations, inputs, createImpd, identityDocument };
 }
 
-test('it adopts each secret and token by its name in impd, and creates the imp door secret and both GitHub App role secrets, through the impd provider', async () => {
+test('it adopts each secret and token by its name in impd, and creates the imp door, stickybeak and both GitHub App role secrets, through the impd provider', async () => {
   const ctx = await setupTest();
 
   const impd = ctx.createImpd(
@@ -73,6 +73,7 @@ test('it adopts each secret and token by its name in impd, and creates the imp d
       token: output('imp_apply-token-for-tests'),
       secretValues: {
         'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
+        stickybeak: output('stickybeak-agent-token-for-tests'),
         'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
         'op-connect': output('connect-token-for-tests'),
         'nixie-preview-model': output('sk-ant-model-credential-for-tests'),
@@ -96,6 +97,7 @@ test('it adopts each secret and token by its name in impd, and creates the imp d
   expect(Object.fromEntries(ctx.registrations)).toStrictEqual({
     impd: { type: 'pulumi:providers:impz', id: '', provider: '' },
     'boxxy-imp-door': { type: 'impz:index:Secret', id: '', provider },
+    stickybeak: { type: 'impz:index:Secret', id: '', provider },
     'pepys-telemetry': { type: 'impz:index:Secret', id: 'pepys-telemetry', provider },
     'op-connect': { type: 'impz:index:Secret', id: 'op-connect', provider },
     'nixie-preview-model': { type: 'impz:index:Secret', id: '', provider },
@@ -117,6 +119,7 @@ test("it points each token's grantable entry at the ref of the secret it names",
       token: output('imp_apply-token-for-tests'),
       secretValues: {
         'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
+        stickybeak: output('stickybeak-agent-token-for-tests'),
         'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
         'op-connect': output('connect-token-for-tests'),
         'nixie-preview-model': output('sk-ant-model-credential-for-tests'),
@@ -147,6 +150,7 @@ test("it points each token's grantable entry at the ref of the secret it names",
       { name: 'gh-build', generation: 'generation-of-gh-build' },
       'codex-chatgpt',
       'files-upload',
+      { name: 'stickybeak', generation: 'generation-of-stickybeak' },
     ],
   });
 });
@@ -159,6 +163,7 @@ test("it returns impd's trust document as JSON in the shape that impz identity j
       token: output('imp_apply-token-for-tests'),
       secretValues: {
         'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
+        stickybeak: output('stickybeak-agent-token-for-tests'),
         'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
         'op-connect': output('connect-token-for-tests'),
         'nixie-preview-model': output('sk-ant-model-credential-for-tests'),
@@ -188,6 +193,7 @@ test("it imports stickybeak's machine image into impd by its ref, pinned, and re
       token: output('imp_apply-token-for-tests'),
       secretValues: {
         'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
+        stickybeak: output('stickybeak-agent-token-for-tests'),
         'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
         'op-connect': output('connect-token-for-tests'),
         'nixie-preview-model': output('sk-ant-model-credential-for-tests'),

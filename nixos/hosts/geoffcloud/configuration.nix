@@ -21,8 +21,6 @@ let
     );
   atcDaemonExposure = getHostPort "atc-daemon";
   atcDaemonHomePCExposure = getHostPort "atc-daemon-home-pc";
-  previewWebhookExposure = getHostPort "preview-webhook";
-  previewModelRouteExposure = getHostPort "preview-model-route";
   modelGatewayModelExposure = getHostPort "model-gateway-model";
   modelGatewayControlRelayExposure = getHostPort "model-gateway-control-relay";
   impdMCPListenerExposure = getHostPort "impd-mcp-listener";
@@ -112,8 +110,6 @@ in
     extraForwardRules = ''
       iifname { "cni0", "flannel.1" } accept
     '';
-    # nothing listens on this port: the next firewall change removes it with its admission
-    interfaces.${topology.podman.bridge}.allowedTCPPorts = [ previewModelRouteExposure.port ];
   };
 
   # atc's daemon port, k3s pods and home-pc only, in inet cloud_host
@@ -137,19 +133,6 @@ in
       inherit (atcDaemonHomePCExposure) port interface;
       sourceCIDR = "${topology.tailnet.nodes.homePC.address}/32";
       destinationAddress = atcDaemonAddress;
-    }
-    # nothing listens on this port: the next firewall change removes this admission
-    {
-      inherit (previewWebhookExposure) port interface;
-      sourceCIDR = k3sPodCIDR;
-      destinationAddress = topology.tailnet.nodes.geoffcloud.address;
-    }
-    # nothing listens on this port: the next firewall change removes this admission and its port
-    {
-      inherit (previewModelRouteExposure) port;
-      interface = topology.podman.bridge;
-      sourceCIDR = topology.podman.subnet;
-      destinationAddress = topology.podman.bridgeAddress;
     }
   ];
 
@@ -183,8 +166,9 @@ in
       ];
 
   # Services for imps, relayed from podman0 to each Service's pinned ClusterIP: 1Password Connect,
-  # pepys ingest for the sessions' telemetry, and the boxxy server's /rpc for hq's imp door. The
-  # module admits podman0's subnet to each relay in cloud_host and opens its port on podman0.
+  # pepys ingest for the sessions' telemetry, the boxxy server's /rpc for hq's imp door, and the
+  # stickybeak API. The module admits podman0's subnet to each relay in cloud_host and opens its
+  # port on podman0.
   # kube-router admits the node's own addresses before any network policy, so a relay needs no
   # policy of its own.
   services.bridge-relays =
@@ -210,10 +194,12 @@ in
           label = "the Connect relay";
         };
       pepys-ingest-relay = relay "pepys-ingest-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
-      # the home server's relays dial these two, for the sessions there
+      # the home server's relays dial these three, for the sessions there
       onepassword-connect-home-relay = homeRelay "onepassword-connect-home-relay" "${topology.onePasswordConnect.clusterIP}:${toString topology.onePasswordConnect.port}";
       pepys-ingest-home-relay = homeRelay "pepys-ingest-home-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
+      stickybeak-home-relay = homeRelay "stickybeak-home-relay" "${topology.stickybeak.clusterIP}:${toString topology.stickybeak.apiPort}";
       boxxy-imp-relay = relay "boxxy-imp-relay" "${topology.boxxy.impClusterIP}:${toString topology.boxxy.serverPort}";
+      stickybeak-relay = relay "stickybeak-relay" "${topology.stickybeak.clusterIP}:${toString topology.stickybeak.apiPort}";
     };
 
   # imp: impd and Firecracker in the imp-host container, outside k3s. The module
@@ -506,6 +492,7 @@ in
         "linear"
         "op-connect"
         "pepys-telemetry"
+        "stickybeak"
         "codex"
         "files-upload"
       ];
@@ -594,6 +581,7 @@ in
           linear
           op-connect
           pepys-telemetry
+          stickybeak
           ;
       };
       agents = {
@@ -624,6 +612,7 @@ in
             "codex"
             "github"
             "pepys-telemetry"
+            "stickybeak"
           ];
           skills = everySkill;
         };

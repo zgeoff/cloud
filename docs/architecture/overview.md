@@ -8,9 +8,9 @@ to their origins. A host network change can cut the cluster off from the daemon 
 A second machine, `geoffcloud-home`, runs imps and agent sessions at the owner's home, with an impd
 and an atc daemon of its own. It also keeps a
 [mirror of the owner's GitHub repos](../runbooks/github-mirror.md). It runs no cluster and takes no
-public request. `geoffcloud-ovh` keeps working when the home server is down. When `geoffcloud-ovh`
-is down, the home server still runs sessions, but they can't reach 1Password Connect or pepys
-ingest, which run on `geoffcloud-ovh`. The `Main` run
+public request. Each machine keeps running when the other is down. While `geoffcloud-ovh` is down, a
+session on `geoffcloud-home` can't use 1Password Connect, Pepys ingest or the stickybeak API, which
+run on `geoffcloud-ovh`. The `Main` run
 [switches both](./deployment/host-switches.md#the-home-server).
 
 The tailnet is the private Tailscale network. An imp is a Firecracker guest, and impd is the daemon
@@ -87,9 +87,9 @@ flowchart TB
 
 Keep the cluster and guest networks apart. The host drops forwarded traffic from pod interfaces to
 the Podman subnet and from the imp bridge to cluster ranges. The broker reaches 1Password Connect,
-Pepys ingest and Boxxy through host relays. When you change a listener or relay, update the shared
-topology and exposure registry so the firewall permits the caller's route to the origin. See
-[traffic](network/traffic.md) for the network boundaries and relay paths.
+Pepys ingest, Boxxy and stickybeak through host relays. When you change a listener or relay, update
+the shared topology and exposure registry so the firewall permits the caller's route to the origin.
+See [traffic](network/traffic.md) for the network boundaries and relay paths.
 
 Pepys verifies guest identity on its ingest route. Pulumi refuses to deploy it without the trust
 document that carries impd's verification keys.

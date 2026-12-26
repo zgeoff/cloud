@@ -18,6 +18,7 @@ test("it reads each secret's value from its variable, trimmed, with the App's ke
   const inputs = loadImpdInputs(buildStubConfig({ impd: 'true' }), {
     IMPD_TOKEN: 'imp_apply-token-for-tests\n',
     BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests ',
+    STICKYBEAK_AGENT_TOKEN: 'stickybeak-agent-token-for-tests\n',
     PEPYS_TELEMETRY_TOKEN: 'pepys-telemetry-token-for-tests',
     ONEPASSWORD_CONNECT_TOKEN: ' connect-token-for-tests ',
     NIXIE_MODEL_CREDENTIAL: 'sk-ant-model-credential-for-tests\n',
@@ -34,6 +35,7 @@ test("it reads each secret's value from its variable, trimmed, with the App's ke
   const resolved = await Promise.all([
     resolveOutput(inputs.impd.token),
     resolveOutput(values['boxxy-imp-door']),
+    resolveOutput(values.stickybeak),
     resolveOutput(values['pepys-telemetry']),
     resolveOutput(values['op-connect']),
     resolveOutput(values['nixie-preview-model']),
@@ -46,6 +48,7 @@ test("it reads each secret's value from its variable, trimmed, with the App's ke
   expect(resolved).toStrictEqual([
     'imp_apply-token-for-tests',
     'boxxy-imp-door-filler-for-tests',
+    'stickybeak-agent-token-for-tests',
     'pepys-telemetry-token-for-tests',
     'connect-token-for-tests',
     'sk-ant-model-credential-for-tests',
@@ -60,6 +63,7 @@ test("it reads the GitHub App's client ID, trimmed, as a plain string", () => {
   const inputs = loadImpdInputs(buildStubConfig({ impd: 'true' }), {
     IMPD_TOKEN: 'imp_apply-token-for-tests',
     BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests',
+    STICKYBEAK_AGENT_TOKEN: 'stickybeak-agent-token-for-tests\n',
     PEPYS_TELEMETRY_TOKEN: 'pepys-telemetry-token-for-tests',
     ONEPASSWORD_CONNECT_TOKEN: 'connect-token-for-tests',
     NIXIE_MODEL_CREDENTIAL: 'sk-ant-model-credential-for-tests',
@@ -78,6 +82,7 @@ test('it marks the token and each value secret', async () => {
   const inputs = loadImpdInputs(buildStubConfig({ impd: 'true' }), {
     IMPD_TOKEN: 'imp_apply-token-for-tests',
     BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests ',
+    STICKYBEAK_AGENT_TOKEN: 'stickybeak-agent-token-for-tests\n',
     PEPYS_TELEMETRY_TOKEN: 'pepys-telemetry-token-for-tests',
     ONEPASSWORD_CONNECT_TOKEN: 'connect-token-for-tests',
     NIXIE_MODEL_CREDENTIAL: 'sk-ant-model-credential-for-tests',
@@ -93,7 +98,7 @@ test('it marks the token and each value secret', async () => {
     [inputs.impd.token, ...Object.values(inputs.impd.secretValues)].map((value) => isSecret(value)),
   );
 
-  expect(secrecy).toStrictEqual([true, true, true, true, true, true, true, true, true]);
+  expect(secrecy).toStrictEqual([true, true, true, true, true, true, true, true, true, true]);
 });
 
 test('it throws a clear error when impd is on and IMPD_TOKEN is unset', () => {
@@ -111,6 +116,7 @@ test.each([
   const { [variable]: _, ...env } = {
     IMPD_TOKEN: 'imp_apply-token-for-tests',
     BOXXY_IMP_DOOR_TOKEN: 'boxxy-imp-door-filler-for-tests',
+    STICKYBEAK_AGENT_TOKEN: 'stickybeak-agent-token-for-tests\n',
     PEPYS_TELEMETRY_TOKEN: 'pepys-telemetry-token-for-tests',
     ONEPASSWORD_CONNECT_TOKEN: 'connect-token-for-tests',
     NIXIE_MODEL_CREDENTIAL: 'sk-ant-model-credential-for-tests',

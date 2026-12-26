@@ -58,6 +58,7 @@ test('it accepts a complete topology as given', () => {
     stickybeak: {
       clusterIP: '10.43.0.81',
       apiPort: 8417,
+      brokerHost: 'stickybeak.imp.internal',
     },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
@@ -129,6 +130,7 @@ test('it rejects a key that the schema does not name', () => {
     stickybeak: {
       clusterIP: '10.43.0.81',
       apiPort: 8417,
+      brokerHost: 'stickybeak.imp.internal',
     },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
@@ -200,6 +202,7 @@ test('it rejects a port outside 1 to 65535', () => {
     stickybeak: {
       clusterIP: '10.43.0.81',
       apiPort: 8417,
+      brokerHost: 'stickybeak.imp.internal',
     },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
@@ -271,6 +274,7 @@ test('it rejects a tag without the tag: prefix', () => {
     stickybeak: {
       clusterIP: '10.43.0.81',
       apiPort: 8417,
+      brokerHost: 'stickybeak.imp.internal',
     },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
@@ -342,6 +346,7 @@ test('it rejects a CIDR without its prefix length', () => {
     stickybeak: {
       clusterIP: '10.43.0.81',
       apiPort: 8417,
+      brokerHost: 'stickybeak.imp.internal',
     },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
@@ -413,6 +418,7 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
     stickybeak: {
       clusterIP: '10.43.0.81',
       apiPort: 8417,
+      brokerHost: 'stickybeak.imp.internal',
     },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',

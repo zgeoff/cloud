@@ -736,7 +736,7 @@ let
             "boxxy-build": {
               "auth": {
                 "mcpServers": { "linear": { "profile": "linear", "url": "https://mcp.linear.app/mcp" } },
-                "profiles": ["claude", "github-build", "linear", "op-connect", "pepys-telemetry", "codex", "files-upload"]
+                "profiles": ["claude", "github-build", "linear", "op-connect", "pepys-telemetry", "stickybeak", "codex", "files-upload"]
               },
               "env": {
                 "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
@@ -753,7 +753,7 @@ let
             "boxxy-read": {
               "auth": {
                 "mcpServers": { "linear": { "profile": "linear", "url": "https://mcp.linear.app/mcp" } },
-                "profiles": ["claude", "github-read", "linear", "op-connect", "pepys-telemetry", "files-upload"]
+                "profiles": ["claude", "github-read", "linear", "op-connect", "pepys-telemetry", "stickybeak", "files-upload"]
               },
               "env": {
                 "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
@@ -766,7 +766,7 @@ let
             "claude": {
               "auth": {
                 "mcpServers": { "linear": { "profile": "linear", "url": "https://mcp.linear.app/mcp" } },
-                "profiles": ["claude", "github", "linear", "op-connect", "pepys-telemetry", "codex", "files-upload"]
+                "profiles": ["claude", "github", "linear", "op-connect", "pepys-telemetry", "stickybeak", "codex", "files-upload"]
               },
               "env": {
                 "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
@@ -777,7 +777,7 @@ let
               "settings": { "attribution": { "commit": "", "pr": "", "sessionUrl": false }, "enableArtifact": false, "permissions": { "deny": ["Artifact", "AskUserQuestion"] } }
             },
             "codex": {
-              "auth": { "profiles": ["codex", "github", "pepys-telemetry"] },
+              "auth": { "profiles": ["codex", "github", "pepys-telemetry", "stickybeak"] },
               "skills": ["/var/lib/boxxy-skills/current/skills/*"]
             }
           },
@@ -827,6 +827,16 @@ let
               "scheme": "bearer",
               "secret": "pepys-telemetry",
               "telemetry": { "logs": true }
+            },
+            "stickybeak": {
+              "env": {
+                "STICKYBEAK_TOKEN": "broker-placeholder",
+                "STICKYBEAK_URL": "https://stickybeak.imp.internal"
+              },
+              "header": "authorization",
+              "host": "stickybeak.imp.internal",
+              "scheme": "bearer",
+              "secret": "stickybeak"
             }
           },
           "defaultTarget": "geoffcloud",

@@ -80,7 +80,8 @@
   },
   "stickybeak": {
     "clusterIP": "10.43.0.81",
-    "apiPort": 8417
+    "apiPort": 8417,
+    "brokerHost": "stickybeak.imp.internal"
   },
   "gitMirror": {
     "socket": "/run/git-mirror/rpc.sock",

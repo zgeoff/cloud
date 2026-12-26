@@ -35,12 +35,12 @@ dependency's tags. The release check stops if a version line it reads is missing
 no listed version tag matches. After the release check finds a version, the writer starts each bump
 from a clean tree so a failed update cannot leave edits in another dependency's PR.
 
-Look up the inputs to update for each dependency and the sources of their values in the release
-registry. Use the checksum for the exact asset the build downloads and the digest for the exact
-image it pulls. The writer rejects missing values and keeps a pin if its reported version is newer.
-For a versioned pin at the target, the writer rejects a different checksum or digest. If a GitHub
-release appears before npm serves that version, the npm reader fails the current bump. A later poll
-can retry the bump.
+Look up the inputs to update for each dependency and the sources of their values in the
+[release registry](../../../scripts/release/release-registry.ts). Use the checksum for the exact
+asset the build downloads and the digest for the exact image it pulls. The writer rejects missing
+values and keeps a pin if its reported version is newer. For a versioned pin at the target, the
+writer rejects a different checksum or digest. If a GitHub release appears before npm serves that
+version, the npm reader fails the current bump. A later poll can retry the bump.
 
 ## Pins and locks
 
@@ -50,8 +50,9 @@ check. If the package and plugin disagree, the release check reports the older v
 bring both to the same release. Update the Nixie contract, Pulumi kit and images together so callers
 can follow the deployed release. Leave those package updates to the release check so a separate
 Renovate bump cannot split the pairings. In the agent image, update the noslop package version and
-`NOSLOP_VERSION` together, and the boxxy CLI package version and `BOXXY_CLI_VERSION` together,
-because the build checks that the version in each package manifest matches its argument.
+`NOSLOP_VERSION` together, the boxxy CLI package version and `BOXXY_CLI_VERSION` together, and the
+stickybeak CLI package version and `STICKYBEAK_CLI_VERSION` together, because the build checks that
+the version in each package manifest matches its argument.
 
 The bump writer refuses a missing or ambiguous pin line before it writes the plan. The writer
 derives the checked-in pin table from the build and deployment inputs. Use `check:release-pins`
@@ -62,8 +63,9 @@ lets named packages update on release day. The writer regenerates the restore Jo
 image pin changes so they use the image selected by the stack. When a lock step returns an error,
 the writer restores the edited pins, the pin table and the registered lock files.
 
-Update the stickybeak server and the machine image its previews boot from together, because they
-ship from one release.
+Update the stickybeak server, the machine image its previews boot from and the CLI in the agent
+image together, because they ship from one release. When the release reaches GitHub before npm
+serves the CLI, the whole bump fails until a later poll.
 
 Update the Pepys host binary, the deployment's `@pepys/*` packages and its Bun lock together so the
 cloud image builds from one Pepys release.
