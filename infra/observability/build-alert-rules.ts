@@ -210,7 +210,7 @@ export function buildAlertRules(inputs: AlertRuleInputs = {}): readonly AlertRul
   const atcRules = (inputs.atcDaemons ?? []).map((daemon) => buildATCDaemonRule(daemon));
 
   const nixieRules =
-    inputs.nixieReadinessURL === undefined || inputs.nixieStopped
+    inputs.nixieReadinessURL === undefined || inputs.nixieStopped === true
       ? []
       : [
           buildNixieTurnsRule(inputs.nixieReadinessURL),

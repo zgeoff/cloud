@@ -16,7 +16,7 @@ interface ServicesRuleInputs {
 export function buildServicesRules(inputs: ServicesRuleInputs): readonly WatchedRule[] {
   return [
     ...(inputs.atcDaemons ?? []).map((daemon) => buildATCDaemonRule(daemon)),
-    ...(inputs.nixieReadinessURL === undefined || inputs.nixieStopped
+    ...(inputs.nixieReadinessURL === undefined || inputs.nixieStopped === true
       ? []
       : buildNixieRules(inputs.nixieReadinessURL)),
   ];

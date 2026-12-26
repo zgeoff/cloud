@@ -10,14 +10,16 @@ export function makeNixieStopTransform(): ResourceTransform {
       (args.type === 'kubernetes:apps/v1:Deployment' && args.name === 'nixie-web');
 
     const backup = args.type === 'kubernetes:batch/v1:CronJob' && args.name === 'nixie-backup';
-
-    if (!workload && !backup) {
-      return;
-    }
-
-    const spec = z.record(z.string(), z.unknown()).parse(args.props['spec']);
     const stopped = backup ? { suspend: true } : { replicas: 0 };
 
-    return { props: { ...args.props, spec: { ...spec, ...stopped } }, opts: args.opts };
+    return workload || backup
+      ? {
+          props: {
+            ...args.props,
+            spec: { ...z.record(z.string(), z.unknown()).parse(args.props['spec']), ...stopped },
+          },
+          opts: args.opts,
+        }
+      : undefined;
   };
 }
