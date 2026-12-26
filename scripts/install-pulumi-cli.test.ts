@@ -2,8 +2,10 @@ import { expect, mock, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { $ } from 'bun';
+import { z } from 'zod';
 import { installPulumiCLI, parseInstallArgs, pickPluginInstall } from './install-pulumi-cli.ts';
 import { buildRealProgramHandler } from './src/test-utils/build-real-program-handler.ts';
 import { buildStubReleaseCurl } from './src/test-utils/build-stub-release-curl.ts';
@@ -35,6 +37,7 @@ async function setupTest() {
   return {
     infra,
     release,
+    served,
     cli: join(release, 'pulumi', 'pulumi'),
     tarball: join(served, 'pulumi-v1.2.3-linux-x64.tar.gz'),
     checksums: join(served, 'pulumi-1.2.3-checksums.txt'),
@@ -64,8 +67,96 @@ async function setupTest() {
         printOut,
         printErr,
       }),
+
+    // the command as the release job runs it: the entry point, its argv and its environment, with a
+    // stand-in curl first on PATH that serves the case's release folder
+    runCommand: async (args: readonly string[]) => {
+      const stubs = join(temp.path, 'stubs');
+
+      createStubBin(stubs, 'curl', {
+        script: [
+          '#!/bin/bash',
+          'for url; do :; done',
+          'name="$(basename "$url")"',
+          '[ -f "$SERVED/$name" ] || { echo "curl: (22) The requested URL returned error: 404" >&2; exit 22; }',
+          'if [ "$1" = -fsSLO ]; then cp "$SERVED/$name" .; else cat "$SERVED/$name"; fi',
+          '',
+        ].join('\n'),
+      });
+
+      const child = Bun.spawn(
+        [process.execPath, join(import.meta.dir, 'install-pulumi-cli.ts'), ...args],
+        {
+          env: {
+            PATH: `${stubs}:${process.env['PATH'] ?? ''}`,
+            LC_ALL: 'C',
+            SERVED: served,
+            RUNNER_TEMP: runnerTemp,
+            GITHUB_PATH: githubPath,
+          },
+          stdout: 'pipe',
+          stderr: 'pipe',
+        },
+      );
+
+      const [exitCode, stdout, stderr] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ]);
+
+      return { exitCode, stdout, stderr };
+    },
   };
 }
+
+test.each([
+  { args: ['--cli-only'], cliCalls: '' },
+  { args: [], cliCalls: 'pulumi plugin install resource kubernetes <kubernetes pin>\n' },
+])(
+  'it installs the pinned CLI when its command runs with $args, and the plugin only without --cli-only',
+  async (row) => {
+    const ctx = await setupTest();
+    const infraText = await Bun.file(join(import.meta.dir, '..', 'infra', 'package.json')).text();
+
+    const pins = z
+      .object({
+        dependencies: z.object({ '@pulumi/pulumi': z.string(), '@pulumi/kubernetes': z.string() }),
+      })
+      .parse(JSON.parse(infraText)).dependencies;
+
+    const tarballName = `pulumi-v${pins['@pulumi/pulumi']}-linux-x64.tar.gz`;
+    const cliCallsPath = join(ctx.runnerTemp, 'cli-calls');
+
+    await writeFile(ctx.cli, `#!/bin/sh\necho "pulumi $*" >> '${cliCallsPath}'\n`);
+    await chmod(ctx.cli, 0o755);
+    await writeFile(cliCallsPath, '');
+    await $`tar -C ${ctx.release} -czf ${join(ctx.served, tarballName)} pulumi`;
+
+    const archive = await Bun.file(join(ctx.served, tarballName)).bytes();
+
+    const sum = new Bun.CryptoHasher('sha256').update(archive).digest('hex');
+
+    await writeFile(
+      join(ctx.served, `pulumi-${pins['@pulumi/pulumi']}-checksums.txt`),
+      `${sum}  ${tarballName}\n`,
+    );
+
+    const result = await ctx.runCommand(row.args);
+
+    expect({
+      ...result,
+      githubPathsText: await Bun.file(ctx.githubPath).text(),
+      cliCalls: await Bun.file(cliCallsPath).text(),
+    }).toStrictEqual({
+      exitCode: 0,
+      stdout: `${tarballName}: OK\n`,
+      stderr: '',
+      githubPathsText: `${ctx.runnerTemp}/pulumi\n`,
+      cliCalls: row.cliCalls.replace('<kubernetes pin>', pins['@pulumi/kubernetes']),
+    });
+  },
+);
 
 test('it installs only the pinned release for --cli-only, even with a kubernetes pin', async () => {
   const ctx = await setupTest();
