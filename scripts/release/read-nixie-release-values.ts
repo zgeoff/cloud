@@ -118,41 +118,95 @@ async function readHistory(read: ReleaseRead) {
 
   let previous = `v${from}`;
   let migrations = false;
-  let target;
 
-  for (const tag of [...between, `v${read.version}`]) {
-    const asset = await runChecked(read.run, [
-      'gh',
-      'release',
-      'download',
-      tag,
-      '-R',
-      read.record.repo,
-      '-p',
-      'release.json',
-      '-O',
-      '-',
-    ]);
+  for (const tag of between) {
+    const verified = await verifyMigrationHistory(read, tag, previous);
 
-    if (asset instanceof Error) {
-      return asset;
+    if (verified instanceof Error) {
+      return verified;
     }
 
-    const parsed = metadata.safeParse(asset);
-
-    if (!parsed.success || parsed.data.tag !== tag || `v${parsed.data.version}` !== tag) {
-      return new Error(`invalid nixie release.json for ${tag}`);
-    }
-
-    const changes = nixieRelease.shape.migrations.safeParse(parsed.data.migrations);
-    const since = nixieRelease.shape.since.safeParse(parsed.data.since);
-
-    migrations ||=
-      !since.success || since.data !== previous || !changes.success || changes.data.length > 0;
-
-    target = { ...parsed.data, migrations: changes.data ?? [], since: since.data ?? null };
+    migrations ||= !verified;
     previous = tag;
   }
 
+  const tag = `v${read.version}`;
+
+  const asset = await downloadManifest(read, tag);
+
+  if (asset instanceof Error) {
+    return asset;
+  }
+
+  const parsed = metadata.safeParse(asset);
+
+  if (!parsed.success || parsed.data.tag !== tag || `v${parsed.data.version}` !== tag) {
+    return new Error(`invalid nixie release.json for ${tag}`);
+  }
+
+  const changes = nixieRelease.shape.migrations.safeParse(parsed.data.migrations);
+  const since = nixieRelease.shape.since.safeParse(parsed.data.since);
+
+  migrations ||=
+    !since.success || since.data !== previous || !changes.success || changes.data.length > 0;
+
+  const target = { ...parsed.data, migrations: changes.data ?? [], since: since.data ?? null };
+
   return { target, flags: migrations ? ['migrations'] : [] };
+}
+
+async function verifyMigrationHistory(read: ReleaseRead, tag: string, previous: string) {
+  const asset = await downloadManifest(read, tag);
+
+  if (asset instanceof Error) {
+    return [
+      'no assets match the file pattern',
+      'no assets to download',
+      'release not found',
+    ].includes(asset.message)
+      ? false
+      : asset;
+  }
+
+  const parsed = metadata.safeParse(asset);
+
+  if (!parsed.success || parsed.data.tag !== tag || `v${parsed.data.version}` !== tag) {
+    return false;
+  }
+
+  const commit = await runChecked(read.run, [
+    'gh',
+    'api',
+    `repos/${read.record.repo}/commits/${tag}`,
+    '--jq',
+    '.sha',
+  ]);
+
+  if (commit instanceof Error) {
+    return commit;
+  }
+
+  const changes = nixieRelease.shape.migrations.safeParse(parsed.data.migrations);
+
+  return (
+    parsed.data.commit === commit.trim() &&
+    parsed.data.since === previous &&
+    changes.success &&
+    changes.data.length === 0
+  );
+}
+
+function downloadManifest(read: ReleaseRead, tag: string) {
+  return runChecked(read.run, [
+    'gh',
+    'release',
+    'download',
+    tag,
+    '-R',
+    read.record.repo,
+    '-p',
+    'release.json',
+    '-O',
+    '-',
+  ]);
 }

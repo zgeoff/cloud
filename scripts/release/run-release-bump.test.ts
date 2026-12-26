@@ -323,6 +323,22 @@ test.each([
     labels: 'update:patch,auto-merge',
   },
   {
+    scenario: 'stale intervening commit',
+    between: [],
+    intermediateCommit: 'b'.repeat(40),
+    target: [],
+    since: 'v0.185.1',
+    labels: 'update:patch,migrations,needs-review',
+  },
+  {
+    scenario: 'missing intervening asset',
+    between: [],
+    missingAsset: true,
+    target: [],
+    since: 'v0.185.1',
+    labels: 'update:patch,migrations,needs-review',
+  },
+  {
     scenario: 'intervening migration',
     between: [{ owner: 'store', name: 'index' }],
     target: [],
@@ -386,6 +402,9 @@ test.each([
     };
   };
 
+  const intermediate = buildRelease('0.185.1', 'v0.185.0', scenario.between);
+  const assets = scenario.missingAsset === true ? {} : intermediate.assets;
+
   const stack = `config:
   geoff-cloud:nixie:
     phase: v2
@@ -414,7 +433,7 @@ test.each([
       releases: {
         'zgeoff/nixie': [
           buildRelease('0.185.2', scenario.since, scenario.target),
-          buildRelease('0.185.1', 'v0.185.0', scenario.between),
+          { ...intermediate, assets, commit: scenario.intermediateCommit ?? intermediate.commit },
           { tag: 'v0.185.0' },
         ],
       },

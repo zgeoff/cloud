@@ -7,6 +7,33 @@ import { getReleaseRecord } from '../src/test-utils/get-release-record.ts';
 import { network } from '../src/test-utils/network.ts';
 import { readReleaseValues } from './read-release-values.ts';
 
+test.each([
+  { message: 'no assets match the file pattern', lastTag: 'v0.185.2', error: 'release not found' },
+  { message: 'HTTP 503', lastTag: 'v0.185.1', error: 'HTTP 503' },
+])('it reports the download failure at $lastTag after $message', async (scenario) => {
+  const stub = buildStubRunner(
+    (call) =>
+      call.argv[2] === 'download' && call.argv[3] === 'v0.185.1'
+        ? { exitCode: 1, stderr: scenario.message }
+        : undefined,
+    buildStubReleaseGH({
+      releases: {
+        'zgeoff/nixie': [{ tag: 'v0.185.2' }, { tag: 'v0.185.1' }, { tag: 'v0.185.0' }],
+      },
+    }),
+  );
+
+  const read = await readReleaseValues({
+    record: getReleaseRecord('nixie'),
+    version: '0.185.2',
+    pinned: ['0.185.0'],
+    run: stub.run,
+  });
+
+  expect(read).toStrictEqual(new Error(scenario.error));
+  expect(stub.calls.at(-1)?.argv).toContain(scenario.lastTag);
+});
+
 test('it reads an atc release SHA256SUMS for a sums source', async () => {
   const stub = buildStubRunner(
     buildStubReleaseGH({

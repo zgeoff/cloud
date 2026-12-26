@@ -148,7 +148,10 @@ test('it says every pin is current and writes no output', async () => {
   expect(summary).toBe('No unfrozen pin needs an update.\n');
 });
 
-test('it fails with the search error and writes nothing', async () => {
+test.each([
+  { repo: 'zgeoff/atc', error: 'zgeoff/atc has no release tagged @zgeoff/atc@X.Y.Z' },
+  { repo: 'zgeoff/nixie', error: 'HTTP 503 from Nixie release list' },
+])('it reports a $repo search failure without publishing partial bumps', async (scenario) => {
   const ctx = await setupTest();
 
   const checkout = await createCloudCheckout({
@@ -168,7 +171,18 @@ test('it fails with the search error and writes nothing', async () => {
     'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.1";\n  sha256 = "${'a'.repeat(64)}";\n`,
   });
 
-  const stub = buildStubRunner(buildStubReleaseGH({ releases: {} }));
+  const stub = buildStubRunner(
+    (call) =>
+      call.argv[4] === 'zgeoff/nixie'
+        ? { exitCode: 1, stderr: 'HTTP 503 from Nixie release list\n' }
+        : undefined,
+    buildStubReleaseGH({
+      releases: {
+        'zgeoff/atc': scenario.repo === 'zgeoff/atc' ? [] : [{ tag: '@zgeoff/atc@4.3.1' }],
+        'zgeoff/impz': [{ tag: 'v1.0.2' }],
+      },
+    }),
+  );
 
   const status = await runWriteReleaseBumps({
     env: { GITHUB_OUTPUT: ctx.output, GITHUB_STEP_SUMMARY: ctx.summary },
@@ -185,11 +199,7 @@ test('it fails with the search error and writes nothing', async () => {
 
   expect(status).toBe(1);
   expect(ctx.printOut.mock.calls).toStrictEqual([]);
-
-  expect(ctx.printErr.mock.calls).toStrictEqual([
-    ['zgeoff/atc has no release tagged @zgeoff/atc@X.Y.Z\n'],
-  ]);
-
+  expect(ctx.printErr.mock.calls).toStrictEqual([[`${scenario.error}\n`]]);
   expect(output).toBe('');
   expect(summary).toBe('');
 });
