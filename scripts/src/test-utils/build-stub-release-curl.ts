@@ -12,7 +12,7 @@ export function buildStubReleaseCurl(served: string): StubHandler {
 }
 
 const base = 'https://get.pulumi.com/releases/sdk/';
-const retryFlags = '--retry 4 --retry-connrefused';
+const retryFlags = '--retry 4 --retry-connrefused --max-time 90';
 
 async function readRelease(served: string, call: StubCall): Promise<StubAnswer> {
   const [, flag, ...rest] = call.argv;
@@ -20,7 +20,7 @@ async function readRelease(served: string, call: StubCall): Promise<StubAnswer> 
   const name = url.slice(base.length);
 
   const isKnownCall =
-    rest.length === 4 && rest.slice(0, 3).join(' ') === retryFlags && url.startsWith(base);
+    rest.length === 6 && rest.slice(0, 5).join(' ') === retryFlags && url.startsWith(base);
 
   if (!isKnownCall || (flag !== '-fsSL' && flag !== '-fsSLO')) {
     return { exitCode: 97, stderr: `unexpected: ${JSON.stringify(call.argv)}\n` };

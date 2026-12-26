@@ -20,13 +20,13 @@ async function setupTest() {
   const ci = ciSchema.parse(Bun.YAML.parse(ciText));
   const main = jobsSchema.parse(Bun.YAML.parse(mainText));
 
-  const listing = await $`git ls-files --cached --others --exclude-standard`.cwd(root).text();
+  const listing = await $`git ls-files -z --cached --others --exclude-standard`.cwd(root).text();
 
   return {
     ci,
     jobs: main.jobs,
     root,
-    files: listing.split('\n').filter(Boolean),
+    files: listing.split('\0').filter(Boolean),
   };
 }
 
@@ -64,7 +64,6 @@ test('it installs the Pulumi CLI in no workflow through pulumi/actions, which ne
       return steps.map((step) => `${file}: ${(step.uses ?? '').toLowerCase()}`);
     });
 
-  // a parse that finds no step would pass the first check without reading a workflow
   expect({
     pulumiActions: used.filter((entry) => entry.includes(': pulumi/actions@')),
     readsCheckout: used.some((entry) => entry.includes(': actions/checkout@')),

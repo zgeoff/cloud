@@ -4,7 +4,7 @@ import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { $ } from 'bun';
-import { installPulumiCLI, isCLIOnly } from './install-pulumi-cli.ts';
+import { installPulumiCLI, parseInstallArgs, pickPluginInstall } from './install-pulumi-cli.ts';
 import { buildRealProgramHandler } from './src/test-utils/build-real-program-handler.ts';
 import { buildStubReleaseCurl } from './src/test-utils/build-stub-release-curl.ts';
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
@@ -46,18 +46,21 @@ async function setupTest() {
     install: (paths: Readonly<{ runnerTemp: string; githubPath: string }>) =>
       installPulumiCLI({
         run: runner.run,
+        args: [],
         infraManifestPath: infra,
         ...paths,
-        installsPlugin: true,
         printOut,
         printErr,
       }),
-    installCLIOnly: (paths: Readonly<{ runnerTemp: string; githubPath: string }>) =>
+    installWithArgs: (
+      paths: Readonly<{ runnerTemp: string; githubPath: string }>,
+      args: readonly string[],
+    ) =>
       installPulumiCLI({
         run: runner.run,
+        args,
         infraManifestPath: infra,
         ...paths,
-        installsPlugin: false,
         printOut,
         printErr,
       }),
@@ -82,7 +85,7 @@ test('it installs only the pinned release for --cli-only, even with a kubernetes
 
   await writeFile(ctx.checksums, `${sum}  pulumi-v1.2.3-linux-x64.tar.gz\n`);
 
-  const exitCode = await ctx.installCLIOnly(ctx);
+  const exitCode = await ctx.installWithArgs(ctx, ['--cli-only']);
   const githubPathsText = await Bun.file(ctx.githubPath).text();
 
   expect({
@@ -102,6 +105,8 @@ test('it installs only the pinned release for --cli-only, even with a kubernetes
         '--retry',
         '4',
         '--retry-connrefused',
+        '--max-time',
+        '90',
         'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz',
       ],
       [
@@ -110,6 +115,8 @@ test('it installs only the pinned release for --cli-only, even with a kubernetes
         '--retry',
         '4',
         '--retry-connrefused',
+        '--max-time',
+        '90',
         'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt',
       ],
       ['sha256sum', '-c', '-'],
@@ -161,6 +168,8 @@ test('it installs the pinned release and adds it to the path', async () => {
       '--retry',
       '4',
       '--retry-connrefused',
+      '--max-time',
+      '90',
       'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz',
     ],
     [
@@ -169,6 +178,8 @@ test('it installs the pinned release and adds it to the path', async () => {
       '--retry',
       '4',
       '--retry-connrefused',
+      '--max-time',
+      '90',
       'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt',
     ],
     ['sha256sum', '-c', '-'],
@@ -226,6 +237,8 @@ test('it installs no plugin when infra pins no kubernetes provider', async () =>
       '--retry',
       '4',
       '--retry-connrefused',
+      '--max-time',
+      '90',
       'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz',
     ],
     [
@@ -234,6 +247,8 @@ test('it installs no plugin when infra pins no kubernetes provider', async () =>
       '--retry',
       '4',
       '--retry-connrefused',
+      '--max-time',
+      '90',
       'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt',
     ],
     ['sha256sum', '-c', '-'],
@@ -272,6 +287,8 @@ test('it refuses a tarball whose checksum does not match', async () => {
       '--retry',
       '4',
       '--retry-connrefused',
+      '--max-time',
+      '90',
       'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz',
     ],
     [
@@ -280,6 +297,8 @@ test('it refuses a tarball whose checksum does not match', async () => {
       '--retry',
       '4',
       '--retry-connrefused',
+      '--max-time',
+      '90',
       'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt',
     ],
     ['sha256sum', '-c', '-'],
@@ -320,6 +339,8 @@ test('it fails when the checksum file lacks the tarball', async () => {
       '--retry',
       '4',
       '--retry-connrefused',
+      '--max-time',
+      '90',
       'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz',
     ],
     [
@@ -328,6 +349,8 @@ test('it fails when the checksum file lacks the tarball', async () => {
       '--retry',
       '4',
       '--retry-connrefused',
+      '--max-time',
+      '90',
       'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt',
     ],
     ['sha256sum', '-c', '-'],
@@ -383,6 +406,8 @@ test('it fails with curls error when the release is missing', async () => {
       '--retry',
       '4',
       '--retry-connrefused',
+      '--max-time',
+      '90',
       'https://get.pulumi.com/releases/sdk/pulumi-v9.9.9-linux-x64.tar.gz',
     ],
   ]);
@@ -440,10 +465,41 @@ test('it requires the github path file', async () => {
   expect(ctx.runner.calls).toStrictEqual([]);
 });
 
+test('it refuses an argument it does not take, before any download', async () => {
+  const ctx = await setupTest();
+  const exitCode = await ctx.installWithArgs(ctx, ['--cli-onyl']);
+
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+    calls: ctx.runner.calls,
+  }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: 'usage: install-pulumi-cli.ts [--cli-only]\n',
+    calls: [],
+  });
+});
+
 test.each([
-  { args: [], expected: false },
-  { args: ['--cli-only'], expected: true },
-  { args: ['--other'], expected: false },
-])('#isCLIOnly answers $expected for $args', (row) => {
-  expect(isCLIOnly(row.args)).toBe(row.expected);
+  { args: [], expected: { cliOnly: false } },
+  { args: ['--cli-only'], expected: { cliOnly: true } },
+  { args: ['--cli-onyl'], expected: undefined },
+  { args: ['cli-only'], expected: undefined },
+])('#parseInstallArgs answers $expected for $args', (row) => {
+  expect(parseInstallArgs(row.args)).toStrictEqual(row.expected);
+});
+
+test.each([
+  { dependencies: { '@pulumi/kubernetes': '4.5.6' }, cliOnly: true, expected: { kind: 'skip' } },
+  {
+    dependencies: { '@pulumi/kubernetes': '4.5.6' },
+    cliOnly: false,
+    expected: { kind: 'kubernetes', version: '4.5.6' },
+  },
+  { dependencies: {}, cliOnly: false, expected: { kind: 'missing-pin' } },
+  { dependencies: {}, cliOnly: true, expected: { kind: 'skip' } },
+])('#pickPluginInstall picks $expected.kind for cliOnly $cliOnly', (row) => {
+  expect(pickPluginInstall(row.dependencies, row.cliOnly)).toStrictEqual(row.expected);
 });

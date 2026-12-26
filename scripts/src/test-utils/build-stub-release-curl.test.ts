@@ -27,6 +27,8 @@ test('it prints a served file for -fsSL', async () => {
     '--retry',
     '4',
     '--retry-connrefused',
+    '--max-time',
+    '90',
     'https://get.pulumi.com/releases/sdk/sums.txt',
   ]);
 
@@ -50,6 +52,8 @@ test('it writes a served file into the cwd for -fsSLO', async () => {
       '--retry',
       '4',
       '--retry-connrefused',
+      '--max-time',
+      '90',
       'https://get.pulumi.com/releases/sdk/release.tar.gz',
     ],
     {
@@ -78,6 +82,8 @@ test('it exits 22 for a file it does not serve', async () => {
     '--retry',
     '4',
     '--retry-connrefused',
+    '--max-time',
+    '90',
     'https://get.pulumi.com/releases/sdk/missing',
   ]);
 
@@ -98,6 +104,8 @@ test('it fails closed for another URL', async () => {
     '--retry',
     '4',
     '--retry-connrefused',
+    '--max-time',
+    '90',
     'https://example.test/file',
   ]);
 
@@ -105,7 +113,7 @@ test('it fails closed for another URL', async () => {
     exitCode: 97,
     stdout: Buffer.from(''),
     stderr: Buffer.from(
-      'unexpected: ["curl","-fsSL","--retry","4","--retry-connrefused","https://example.test/file"]\n',
+      'unexpected: ["curl","-fsSL","--retry","4","--retry-connrefused","--max-time","90","https://example.test/file"]\n',
     ),
     timedOut: false,
   });
