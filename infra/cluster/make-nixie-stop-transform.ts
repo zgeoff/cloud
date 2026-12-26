@@ -1,10 +1,14 @@
 import type { ResourceTransform } from '@pulumi/pulumi';
 import { z } from 'zod';
+import { replaceNixieResources } from './replace-nixie-resources.ts';
 
 // The kit declares one replica and an unsuspended schedule. Removing this transform
 // restores both without changing the pod template, claim or backup repositories.
 export function makeNixieStopTransform(): ResourceTransform {
   return (args) => {
+    // On rollback the pinned kit must restore the immutable v1 claim template at zero replicas.
+    const replacement = replaceNixieResources(args);
+
     const workload =
       (args.type === 'kubernetes:apps/v1:StatefulSet' && args.name === 'nixie') ||
       (args.type === 'kubernetes:apps/v1:Deployment' && args.name === 'nixie-web');
@@ -18,8 +22,8 @@ export function makeNixieStopTransform(): ResourceTransform {
             ...args.props,
             spec: { ...z.record(z.string(), z.unknown()).parse(args.props['spec']), ...stopped },
           },
-          opts: args.opts,
+          opts: replacement?.opts ?? args.opts,
         }
-      : undefined;
+      : replacement;
   };
 }
