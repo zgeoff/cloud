@@ -16,6 +16,7 @@ async function setupTest() {
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
 
   const stackConfigPath = join(directory, 'Pulumi.prod.yaml');
+  const pinTablePath = join(directory, 'pins.json');
   const workDir = join(directory, 'runner-temp', 'nixie-doctor');
   const adminKubeconfig = join(directory, 'runner-temp', 'k3s-kubeconfig');
   const printOut = mock<(text: string) => void>();
@@ -28,6 +29,7 @@ async function setupTest() {
 
   return {
     stackConfigPath,
+    pinTablePath,
     workDir,
     adminKubeconfig,
     printOut,
@@ -36,6 +38,7 @@ async function setupTest() {
       runNixieDoctorCheck({
         run,
         stackConfigPath,
+        pinTablePath,
         adminKubeconfig,
         workDir,
         imageContext: 'images/nixie-doctor',
@@ -48,6 +51,91 @@ async function setupTest() {
       }),
   };
 }
+
+test.each([
+  { exitCode: 0, moved: false },
+  { exitCode: 1, moved: false },
+  { exitCode: 0, moved: true },
+])('it checks the v2 checkout before running doctor %j', async (fixture) => {
+  const exitCode = fixture.exitCode;
+  const moved = fixture.moved;
+
+  const ctx = await setupTest();
+
+  const digest = `sha256:${'3'.repeat(64)}`;
+
+  await appendFile(
+    ctx.stackConfigPath,
+    [
+      '    phase: v2',
+      `    backupImage: ghcr.io/zgeoff/nixie-backup:0.74.0@${digest}`,
+      `    codeImage: ghcr.io/zgeoff/nixie-code:0.74.0@${digest}`,
+      `    computerImage: ghcr.io/zgeoff/nixie-computer:0.74.0@${digest}`,
+      `    drawImage: ghcr.io/zgeoff/nixie-render:0.74.0@${digest}`,
+      `    modelGuestImage: oven/bun:1.5.0-slim@${digest}`,
+    ].join('\n'),
+  );
+
+  await writeFile(
+    ctx.pinTablePath,
+    JSON.stringify({
+      nixie: {
+        version: '0.74.0',
+        commit: 'a'.repeat(40),
+        digest: 'sha256:456a48906e5ae0c444d84860057ad59e52a90ba485eceb64ea9437474372db6f',
+      },
+    }),
+  );
+
+  const kubectl = buildStubKubectlToken({
+    adminKubeconfig: ctx.adminKubeconfig,
+    server: 'https://cluster.example.test:6443',
+    certificateAuthorityData: 'Y2EtZm9yLXRlc3Rz',
+    token: 'fake-token-for-tests',
+    nowMs: Date.parse('2026-11-15T06:00:00Z'),
+  });
+
+  const docker = buildStubNixieContainer({ doctor: { exitCode } });
+
+  const runner = buildStubRunner(
+    (call) =>
+      call.argv[0] === 'git' && call.argv.slice(-2).join(' ') === 'rev-parse HEAD'
+        ? { stdout: `${(moved ? 'b' : 'a').repeat(40)}\n` }
+        : undefined,
+    kubectl.handler,
+    docker.handler,
+  );
+
+  const result = await ctx.check(runner.run);
+
+  if (moved) {
+    expect(result).toBe(1);
+    expect(runner.calls.map((call) => call.argv[0])).not.toContain('kubectl');
+
+    expect(ctx.printErr.mock.calls).toStrictEqual([
+      ['run-nixie-doctor-check: v2 checkout or image differs from the release pin\n'],
+    ]);
+
+    return;
+  }
+
+  expect(result).toBe(exitCode);
+
+  const args = runner.calls.flatMap((call) => call.argv);
+
+  expect(args.filter((arg) => arg.startsWith('NIXIE_PROD_'))).toStrictEqual([
+    'NIXIE_PROD_KUBECONFIG=/kube/config',
+    'NIXIE_PROD_VERSION=0.74.0',
+  ]);
+
+  expect(
+    runner.calls.filter((call) => call.argv.includes('verify')).map((call) => call.argv.slice(-3)),
+  ).toStrictEqual([
+    ['attach', '--target', 'prod'],
+    ['doctor', '--target', 'prod'],
+    ['detach', '--target', 'prod'],
+  ]);
+});
 
 test.each([0, 1])(
   'it returns the stopped check result %i without starting the doctor',

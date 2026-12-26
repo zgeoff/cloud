@@ -5,6 +5,7 @@ import { getReleaseRecord } from '../src/test-utils/get-release-record.ts';
 import { collectPinFiles } from './collect-pin-files.ts';
 import { findPinnedVersions } from './find-pinned-versions.ts';
 import { releaseRegistry } from './release-registry.ts';
+import { selectPinRecords } from './select-pin-records.ts';
 
 test('it finds the version of each pin in the record order', () => {
   expect(
@@ -71,13 +72,20 @@ test.each(
     ),
   );
 
-  const versions = findPinnedVersions(record, Object.fromEntries(entries));
+  const files = Object.fromEntries(entries);
+  const [selected] = selectPinRecords([record], files);
+
+  if (selected === undefined) {
+    throw new Error('missing pin record');
+  }
+
+  const versions = findPinnedVersions(selected, files);
 
   if (versions instanceof Error) {
     throw versions;
   }
 
-  expect(versions).toHaveLength(record.pins.length);
+  expect(versions).toHaveLength(selected.pins.length);
 
   expect(versions).toSatisfyAll((version: string) =>
     /^\d+\.\d+\.\d+(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?$/u.test(

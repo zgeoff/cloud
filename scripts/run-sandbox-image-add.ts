@@ -1,5 +1,6 @@
 import { createImpClient } from '@impz/client';
 import type { ImpClient, ImpClientOptions } from '@impz/client';
+import { toSettledResult } from '@zgeoff/std';
 import { buildImageAddPlan } from './build-image-add-plan.ts';
 import type { HeldImage } from './build-image-add-plan.ts';
 import { parseNixieSandboxManifest } from './parse-nixie-sandbox-manifest.ts';
@@ -20,6 +21,34 @@ export async function runSandboxImageAdd(
 ): Promise<number> {
   const impdURL = options.env['IMPD_URL'];
   const secretsFile = options.env['NIXIE_SECRETS_FILE'];
+  const tokenPath = options.env['NIXIE_IMPD_TOKEN_PATH'];
+  const expected = options.env['NIXIE_EXPECTED_SANDBOX_IMAGES'];
+
+  if (tokenPath !== undefined || expected !== undefined) {
+    if (
+      impdURL === undefined ||
+      impdURL === '' ||
+      tokenPath === undefined ||
+      tokenPath === '' ||
+      expected === undefined ||
+      expected === '' ||
+      secretsFile !== undefined
+    ) {
+      options.printErr('run-sandbox-image-add: invalid v2 sandbox Job environment\n');
+
+      return 2;
+    }
+
+    const token = await toSettledResult(Bun.file(tokenPath).text());
+
+    if (token.status === 'rejected' || token.value.trim() === '') {
+      options.printErr('run-sandbox-image-add: cannot read the mounted impd token\n');
+
+      return 1;
+    }
+
+    return registerImages(options, impdURL, token.value.trim(), expected);
+  }
 
   if (impdURL === undefined || secretsFile === undefined) {
     options.printErr('run-sandbox-image-add: IMPD_URL and NIXIE_SECRETS_FILE must be set\n');
@@ -29,9 +58,18 @@ export async function runSandboxImageAdd(
 
   const token = await readImpdToken(options, secretsFile);
 
-  const manifest = token === undefined ? undefined : await readManifest(options);
+  return token === undefined ? 1 : registerImages(options, impdURL, token);
+}
 
-  if (token === undefined || manifest === undefined) {
+async function registerImages(
+  options: Readonly<SandboxImageAddOptions>,
+  impdURL: string,
+  token: string,
+  expected?: string,
+): Promise<number> {
+  const manifest = await readManifest(options, expected);
+
+  if (manifest === undefined) {
     return 1;
   }
 
@@ -46,7 +84,12 @@ export async function runSandboxImageAdd(
   const plan = buildImageAddPlan(manifest, heldImages);
 
   if (plan.conflicts.length > 0) {
-    options.printErr(plan.conflicts.map((conflict) => `${conflict}\n`).join(''));
+    const message =
+      expected === undefined
+        ? plan.conflicts.map((conflict) => `${conflict}\n`).join('')
+        : 'run-sandbox-image-add: conflicting v2 image in impd\n';
+
+    options.printErr(message);
 
     return 1;
   }
@@ -55,42 +98,50 @@ export async function runSandboxImageAdd(
     options.printOut(`held ${name}\n`);
   }
 
-  return runAdds(options, plan.adds, (image) => client.images.add(image));
-}
+  if (
+    expected !== undefined &&
+    plan.adds.some((image) => image.name.startsWith('nixie-model-guest-'))
+  ) {
+    options.printErr('run-sandbox-image-add: pre-stage the pinned Bun model guest in impd first\n');
 
-async function readImpdToken(
-  options: Readonly<SandboxImageAddOptions>,
-  secretsFile: string,
-): Promise<string | undefined> {
-  const result = await options.run(['sops', 'decrypt', '--extract', '["impd_token"]', secretsFile]);
-
-  const token = result.stdout.toString().trim();
-
-  if (result.exitCode !== 0 || token === '') {
-    options.printErr(
-      `run-sandbox-image-add: sops could not read impd_token (exit ${result.exitCode}): ${result.stderr.toString()}`,
-    );
-
-    return undefined;
+    return 1;
   }
 
-  return token;
+  const status = await runAdds(options, plan.adds, (image) => client.images.add(image));
+
+  if (status !== 0 || expected === undefined || plan.adds.length === 0) {
+    return status;
+  }
+
+  const after = await readHeldImages(options, () => client.images.list());
+
+  if (after === undefined || buildImageAddPlan(manifest, after).held.length !== manifest.length) {
+    options.printErr('run-sandbox-image-add: impd did not retain all four v2 images\n');
+
+    return 1;
+  }
+
+  return 0;
 }
 
 async function readManifest(
   options: Readonly<SandboxImageAddOptions>,
+  expected?: string,
 ): Promise<readonly SandboxImage[] | undefined> {
   const result = await options.run(['nixie', 'sandbox-manifest']);
 
   if (result.exitCode !== 0) {
-    options.printErr(
-      `run-sandbox-image-add: nixie sandbox-manifest exited ${result.exitCode}: ${result.stderr.toString()}`,
-    );
+    const message =
+      expected === undefined
+        ? `run-sandbox-image-add: nixie sandbox-manifest exited ${result.exitCode}: ${result.stderr.toString()}`
+        : 'run-sandbox-image-add: cannot read v2 sandbox manifest\n';
+
+    options.printErr(message);
 
     return undefined;
   }
 
-  const manifest = parseNixieSandboxManifest(result.stdout.toString());
+  const manifest = parseNixieSandboxManifest(result.stdout.toString(), expected);
 
   if (!manifest.ok) {
     options.printErr(`run-sandbox-image-add: ${manifest.error}\n`);
@@ -109,14 +160,18 @@ async function readHeldImages(
     return await listImages();
   } catch (error) {
     options.printErr(
-      `run-sandbox-image-add: impd did not list its images: ${formatError(error)}\n`,
+      `run-sandbox-image-add: impd did not list its images: ${formatError(options, error)}\n`,
     );
 
     return undefined;
   }
 }
 
-function formatError(error: unknown): string {
+function formatError(options: Readonly<SandboxImageAddOptions>, error: unknown): string {
+  if (options.env['NIXIE_IMPD_TOKEN_PATH'] !== undefined) {
+    return 'v2 impd request failed';
+  }
+
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -138,7 +193,7 @@ async function runAdds(
       await addImage({ ref: image.ref, name: image.name });
     } catch (error) {
       options.printErr(
-        `run-sandbox-image-add: impd did not add the image ${image.name} from ${image.ref}: ${formatError(error)}\n`,
+        `run-sandbox-image-add: impd did not add the image ${image.name} from ${image.ref}: ${formatError(options, error)}\n`,
       );
 
       return 1;
@@ -148,6 +203,25 @@ async function runAdds(
   }
 
   return 0;
+}
+
+async function readImpdToken(
+  options: Readonly<SandboxImageAddOptions>,
+  secretsFile: string,
+): Promise<string | undefined> {
+  const result = await options.run(['sops', 'decrypt', '--extract', '["impd_token"]', secretsFile]);
+
+  const token = result.stdout.toString().trim();
+
+  if (result.exitCode !== 0 || token === '') {
+    options.printErr(
+      `run-sandbox-image-add: sops could not read impd_token (exit ${result.exitCode}): ${result.stderr.toString()}`,
+    );
+
+    return undefined;
+  }
+
+  return token;
 }
 
 if (import.meta.main) {

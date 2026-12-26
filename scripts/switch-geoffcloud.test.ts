@@ -207,6 +207,56 @@ test('it checks the deployed stop before and after a switch', async () => {
   expect(calls).not.toContainEqual(ctx.calls.manifest);
 });
 
+test('it checks the applied v2 health and starts the pinned model guest before and after a switch', async () => {
+  const ctx = await setupTest();
+  const commit = await ctx.commit({ 'nixos/marker': 'committed\n' });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.calls.built}\n` },
+    copy: {},
+  });
+
+  const digest = `0123456789ab${'0'.repeat(52)}`;
+
+  const start = ctx.calls.startImp.map((arg) =>
+    arg.replace(
+      'nixie-fetch-0123456789ab --memory 192',
+      'nixie-model-guest-0123456789ab --memory 512',
+    ),
+  );
+
+  createStubBin(ctx.stubDirectory, 'ssh', {
+    answers: [
+      { args: ctx.calls.phase.slice(1), stdout: 'nixie.phase=v2' },
+      {
+        args: ctx.calls.nixie.slice(1),
+        stdout: '{"status":"ready"}',
+      },
+      {
+        args: ctx.calls.manifest.slice(1),
+        stdout: JSON.stringify({ model: `oven/bun:1.5.0-slim@sha256:${digest}` }),
+      },
+      { args: ctx.calls.images.slice(1), stdout: '{"artifacts":{"bad":[],"badCount":0}}\n' },
+      { args: ctx.calls.pool.slice(1), stdout: '0\n' },
+      { args: start.slice(1) },
+      { args: ctx.calls.activation(commit).slice(1) },
+      { args: ctx.calls.readCurrent.slice(1), stdout: `${ctx.calls.built}\n` },
+      { args: ctx.calls.listFailedUnits.slice(1) },
+    ],
+  });
+
+  const result = await runBashScript(ctx);
+
+  expect(result.exitCode).toBe(0);
+
+  const calls = readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory);
+
+  expect(calls.filter((call) => call.includes(start.at(-1) ?? ''))).toStrictEqual([start, start]);
+});
+
 test('it activates the store path its build printed', async () => {
   const ctx = await setupTest();
 

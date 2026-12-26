@@ -70,11 +70,14 @@ test('it fails with each mismatch and the way to rewrite the table', async () =>
 test('it rewrites the table from the pins with --write, so the check then passes', async () => {
   const ctx = await setupTest();
 
-  const path = join(ctx.root, 'infra/Pulumi.prod.yaml');
+  const path = join(ctx.root, 'images/agent/Dockerfile');
 
-  const stack = await readFile(path, 'utf8');
+  const dockerfile = await readFile(path, 'utf8');
 
-  await writeFile(path, stack.replace(/nixie:[0-9.]+@/u, 'nixie:99.0.0@'));
+  await writeFile(
+    path,
+    dockerfile.replace(/^ARG AUTO_MODE_VERSION=.*$/mu, 'ARG AUTO_MODE_VERSION=99.0.0'),
+  );
 
   const written = await checkReleasePins({ ...ctx, args: ['--write'] });
   const checked = await checkReleasePins({ ...ctx, args: [] });
@@ -82,7 +85,7 @@ test('it rewrites the table from the pins with --write, so the check then passes
 
   expect(written).toBe(0);
   expect(checked).toBe(0);
-  expect(parsePinTable(text)).toMatchObject({ nixie: { version: '99.0.0' } });
+  expect(parsePinTable(text)).toMatchObject({ 'auto-mode': { version: '99.0.0' } });
 });
 
 test('it refuses to write a table when a pin line is missing', async () => {

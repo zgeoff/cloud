@@ -164,3 +164,20 @@ test("it starts the home server's imp on the agent image with 512 MiB and reads 
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory)).toStrictEqual([calls.startImp]);
 });
+
+test.each([
+  '{"fetch":{"name":"nixie-fetch-0123456789ab"}}',
+  '{"model":"oven/bun:latest"}',
+  `{"model":"oven/bun:.broken@sha256:${'a'.repeat(64)}"}`,
+  `{"model":"oven/bun:1@sha256:${'a'.repeat(64)}\\n"}`,
+  `{"model":"other/bun:1@sha256:${'a'.repeat(64)}"}`,
+])('it rejects an invalid v2 guest %s', async (stdout) => {
+  const ctx = setupTest();
+
+  createStubBin(ctx.stubDirectory, 'ssh', { answers: [{ args: [], stdout }] });
+
+  const result = await runBashScript({ ...ctx, args: [...ctx.args, '--v2'] });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toBe("cannot read the v2 model guest from nixie's sandbox manifest\n");
+});
