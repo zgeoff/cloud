@@ -150,7 +150,7 @@ let
       '';
     }
     {
-      title = "it findBunRelease names the digest of an oven/bun stage at another digest than its release";
+      title = "it findBunRelease names the digest of a mirrored oven/bun stage at another digest than its release";
       script = ''
         release=${
           lib.escapeShellArg (
@@ -163,7 +163,7 @@ let
                   };
                 }
                 ''
-                  FROM oven/bun:9.1.0@sha256:5555555555555555555555555555555555555555555555555555555555555555 AS bun
+                  FROM mirror.gcr.io/oven/bun:9.1.0@sha256:5555555555555555555555555555555555555555555555555555555555555555 AS bun
                 ''
             )
           )
@@ -197,7 +197,7 @@ let
       '';
     }
     {
-      title = "it findBunRelease counts no oven/bun stage in a Dockerfile without one, or with an unpinned one";
+      title = "it findBunRelease ignores an unpinned stage and a pinned stage from another registry";
       script = ''
         release=${
           lib.escapeShellArg (
@@ -211,6 +211,7 @@ let
                 }
                 ''
                   FROM oven/bun:9.1.0 AS bun
+                  FROM registry.example/oven/bun:9.1.0@sha256:1111111111111111111111111111111111111111111111111111111111111111 AS other
                   FROM debian:trixie-slim@sha256:3333333333333333333333333333333333333333333333333333333333333333 AS runtime
                 ''
             )
