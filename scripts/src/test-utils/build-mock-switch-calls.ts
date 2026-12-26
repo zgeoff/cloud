@@ -71,6 +71,9 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   return {
     built,
     hostAddress,
+
+    // the look for the image before the build, which finds it held and pulls nothing
+    pull: ['docker', 'image', 'inspect', '--format', '{{.Id}}', options.nixImage],
     build: [
       ...run,
       '-v',

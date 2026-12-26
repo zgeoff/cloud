@@ -3,7 +3,7 @@
 // every tool of the kind, then exits 1 when any of them failed.
 
 import { readFile, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { AttachedRunner } from './run-attached-process.ts';
 import { runAttachedProcess } from './run-attached-process.ts';
 import type { Runner } from './run-process.ts';
@@ -15,7 +15,7 @@ export interface LintOptions {
   // the checkout to lint
   readonly repo: string;
 
-  // the file that pins NIX_IMAGE
+  // the file that pins NIX_IMAGE, beside the pull-nix-image.sh that pulls it
   readonly nixImagePath: string;
 
   // LINT_STORE_VOLUME, the Docker volume that keeps the Nix store between runs, empty for the default
@@ -81,6 +81,12 @@ export async function lint(options: Readonly<LintOptions>): Promise<number> {
     return 1;
   }
 
+  const pulled = await pullNixImage(options);
+
+  if (pulled !== 0) {
+    return pulled;
+  }
+
   let failed = 0;
 
   for (const command of tools[kind]?.commands ?? []) {
@@ -139,6 +145,20 @@ async function probeFile(path: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+// Before the first tool's container, so a pull that Docker Hub fails is tried again, where a
+// `docker run` would fail with it.
+async function pullNixImage(options: Readonly<LintOptions>): Promise<number> {
+  const result = await options.runAttached([
+    'bash',
+    join(dirname(options.nixImagePath), 'pull-nix-image.sh'),
+  ]);
+
+  options.printOut(result.stdout.toString());
+  options.printErr(result.stderr.toString());
+
+  return result.exitCode;
 }
 
 async function runTool(

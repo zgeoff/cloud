@@ -46,7 +46,7 @@ slow-tests:
   # the drift check's plugin must match; the shell test helpers that
   # nixos/checks/test-utils/build-shell-lib-source.nix selects, and no other file beside them, with
   # the Discord webhook and kubectl stand-ins that the drift-check-vm check runs; the scripts that
-  # run the checks, pin their image and open KVM to them; the scripts that tank-cloud-host-secrets
+  # run the checks, pin and pull their image and open KVM to them; the scripts that tank-cloud-host-secrets
   # runs in its VM; the scripts that keep the store cache; and the root package.json, whose
   # test:nixos script runs the checks.
   nixos-checks:
@@ -84,6 +84,7 @@ slow-tests:
       - scripts/with-held-signals.ts
       - scripts/held-signal-error.ts
       - scripts/nix-image.sh
+      - scripts/pull-nix-image.sh
       - scripts/open-kvm.ts
       - scripts/run-attached-process.ts
       - scripts/run-process.ts

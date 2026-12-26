@@ -8,7 +8,7 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import type { RunNixOSChecksOptions } from './run-nixos-checks.ts';
 import { runNixOSChecks } from './run-nixos-checks.ts';
 import { buildRealProgramHandler } from './src/test-utils/build-real-program-handler.ts';
-import type { StubHandler } from './src/test-utils/build-stub-runner.ts';
+import type { StubAnswer, StubHandler } from './src/test-utils/build-stub-runner.ts';
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
 import { createStubChecksDocker } from './src/test-utils/create-stub-checks-docker.ts';
 import { writeFileModesScript } from './src/test-utils/write-file-modes-script.ts';
@@ -54,9 +54,12 @@ async function setupTest() {
     '-L',
   ];
 
+  const pull = ['bash', join(import.meta.dir, 'pull-nix-image.sh')];
+
   return {
     tempDirectory: temp.path,
     scratch,
+    pull,
     repo,
     kvm: join(temp.path, 'kvm'),
     noKvm: join(temp.path, 'no-kvm'),
@@ -82,11 +85,13 @@ async function setupTest() {
     build: [nix, buildOptions].flat(),
 
     // runs the checks on the files that git lists, with the private folder read as TMP in the calls,
-    // and the tar calls that write the snapshot apart from the others
+    // and the tar calls that write the snapshot apart from the others; the image's pull succeeds
+    // unless the test names its answer
     run: async (
       docker: StubHandler,
       given: Partial<RunNixOSChecksOptions>,
       files: readonly string[] = [],
+      pulled: StubAnswer = {},
     ) => {
       const printOut = mock<(text: string) => void>();
       const printErr = mock<(text: string) => void>();
@@ -100,6 +105,7 @@ async function setupTest() {
           Bun.deepEquals(call.argv, ['git', ...listFiles])
             ? { stdout: files.map((name) => `${name}\0`).join('') }
             : undefined,
+        (call) => (Bun.deepEquals(call.argv, pull) ? pulled : undefined),
         buildRealProgramHandler(['tar']),
         docker,
       );
@@ -166,6 +172,7 @@ test('it builds every check the flake declares from a snapshot of the tracked an
 
   expect(result.calls).toStrictEqual([
     ...ctx.git,
+    ctx.pull,
     [ctx.docker, ctx.source, ctx.eval].flat(),
     [
       ctx.docker,
@@ -230,6 +237,7 @@ test('it caps every nix container at the cpus and memory the environment names',
 
   expect(result.calls).toStrictEqual([
     ...ctx.git,
+    ctx.pull,
     [ctx.docker, ctx.limits, ctx.source, ctx.eval].flat(),
     [
       ctx.docker,
@@ -272,6 +280,7 @@ test('it builds only the checks named without listing the flake', async () => {
 
   expect(result.calls).toStrictEqual([
     ...ctx.git,
+    ctx.pull,
     [
       ctx.docker,
       ctx.source,
@@ -312,6 +321,7 @@ test('it builds the other checks then fails naming impd restore when the kvm dev
 
   expect(result.calls).toStrictEqual([
     ...ctx.git,
+    ctx.pull,
     [
       ctx.docker,
       ctx.source,
@@ -346,6 +356,8 @@ test('it builds the other checks then fails naming impd restore when the kvm dev
 
   const docker = createStubBin(stubDirectory, 'docker', {
     answers: [
+      // the image is held, so it pulls nothing
+      { args: ['image', 'inspect'], stdout: 'sha256:held\n' },
       {
         args: ['run'],
         stdout: '/nix/store/00000000000000000000000000000000-atc-daemon.drv\n',
@@ -369,7 +381,7 @@ test('it builds the other checks then fails naming impd restore when the kvm dev
     stubDirectory,
     script: wrapper,
     args: ['impd-restore', 'atc-daemon'],
-    commands: ['tar', ...modeCommands],
+    commands: ['tar', 'bash', 'dirname', ...modeCommands],
     env: { KVM_DEVICE: ctx.kvm },
   });
 
@@ -380,6 +392,7 @@ test('it builds the other checks then fails naming impd restore when the kvm dev
   });
 
   expect(docker.readCalls().map((call) => call.argv.at(-1))).toStrictEqual([
+    ctx.nix[0],
     'path:/src?dir=nixos#checks.x86_64-linux.atc-daemon',
     '/nix/store/00000000000000000000000000000000-atc-daemon.drv^*',
   ]);
@@ -403,6 +416,7 @@ test('it builds the other checks then fails naming every restore check when the 
 
   expect(result.calls).toStrictEqual([
     ...ctx.git,
+    ctx.pull,
     [
       ctx.docker,
       ctx.source,
@@ -435,6 +449,7 @@ test('it fails naming every restore check and leaves no temp file when it lists 
 
   expect(result.calls).toStrictEqual([
     ...ctx.git,
+    ctx.pull,
     [ctx.docker, ctx.source, ctx.eval].flat(),
     [
       ctx.docker,
@@ -521,7 +536,12 @@ test('it stops without building when the flake fails to evaluate', async () => {
     stderr: 'error: syntax error, unexpected end of file\n',
   });
 
-  expect(result.calls).toStrictEqual([...ctx.git, [ctx.docker, ctx.source, ctx.eval].flat()]);
+  expect(result.calls).toStrictEqual([
+    ...ctx.git,
+    ctx.pull,
+    [ctx.docker, ctx.source, ctx.eval].flat(),
+  ]);
+
   expect(readdirSync(ctx.scratch)).toStrictEqual([]);
 });
 
@@ -538,7 +558,11 @@ test('it fails when the flake declares no checks', async () => {
     stderr: 'run-nixos-checks: the flake declares no checks.x86_64-linux\n',
   });
 
-  expect(result.calls).toStrictEqual([...ctx.git, [ctx.docker, ctx.source, ctx.eval].flat()]);
+  expect(result.calls).toStrictEqual([
+    ...ctx.git,
+    ctx.pull,
+    [ctx.docker, ctx.source, ctx.eval].flat(),
+  ]);
 });
 
 test('it fails with the build when a check fails', async () => {
@@ -560,6 +584,7 @@ test('it fails with the build when a check fails', async () => {
 
   expect(result.calls).toStrictEqual([
     ...ctx.git,
+    ctx.pull,
     [
       ctx.docker,
       ctx.source,
@@ -594,6 +619,7 @@ test('it stops without building when a check fails to evaluate', async () => {
 
   expect(result.calls).toStrictEqual([
     ...ctx.git,
+    ctx.pull,
     [
       ctx.docker,
       ctx.source,
@@ -619,6 +645,7 @@ test('it writes every check s derivation sorted and builds nothing without kvm',
 
   expect(result.calls).toStrictEqual([
     ...ctx.git,
+    ctx.pull,
     [ctx.docker, ctx.source, ctx.eval].flat(),
     [
       ctx.docker,
@@ -683,6 +710,7 @@ test('it builds the listed derivations with kvm without evaluating the flake', a
   expect(result.output).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 
   expect(result.calls).toStrictEqual([
+    ctx.pull,
     [
       ctx.docker,
       ctx.limits,
@@ -695,6 +723,43 @@ test('it builds the listed derivations with kvm without evaluating the flake', a
     ].flat(),
   ]);
 
+  expect(readdirSync(ctx.scratch)).toStrictEqual([]);
+});
+
+test('it builds nothing from derivations when the image fails to pull', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(ctx.kvm, '');
+  await chmod(ctx.kvm, 0o600);
+
+  await writeFile(
+    join(ctx.tempDirectory, 'derivations'),
+    '/nix/store/00000000000000000000000000000000-atc-daemon.drv\n',
+  );
+
+  const result = await ctx.run(
+    createStubChecksDocker(),
+    { args: ['--from-derivations', join(ctx.tempDirectory, 'derivations')], kvmDevice: ctx.kvm },
+    [],
+    { exitCode: 1, stderr: 'pull failed\n' },
+  );
+
+  expect(result.output).toStrictEqual({ exitCode: 1, stdout: '', stderr: 'pull failed\n' });
+  expect(result.calls).toStrictEqual([ctx.pull]);
+});
+
+test('it evaluates nothing when the image fails to pull', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.run(
+    createStubChecksDocker({ checks: 'atc-daemon\n' }),
+    { args: [] },
+    [],
+    { exitCode: 1, stderr: 'pull failed\n' },
+  );
+
+  expect(result.output).toStrictEqual({ exitCode: 1, stdout: '', stderr: 'pull failed\n' });
+  expect(result.calls).toStrictEqual([...ctx.git, ctx.pull]);
   expect(readdirSync(ctx.scratch)).toStrictEqual([]);
 });
 
@@ -762,6 +827,7 @@ test('it substitutes from the cache the environment names when it holds a nix ca
 
   expect(result.calls).toStrictEqual([
     ...ctx.git,
+    ctx.pull,
     [
       ctx.docker,
       ctx.source,
@@ -801,6 +867,7 @@ test('it builds without a substituter when the cache holds no nix cache info', a
 
   expect(result.calls).toStrictEqual([
     ...ctx.git,
+    ctx.pull,
     [
       ctx.docker,
       ctx.source,
@@ -858,9 +925,10 @@ test.each([
     { mode: 0o755 },
   );
 
+  // it holds the image, so the signal comes during the evaluation's run
   await writeFile(
     join(bin, 'docker'),
-    `#!/bin/sh\necho started > ${toShellArg(started)}\nexec sleep 30\n`,
+    `#!/bin/sh\n[ "$1" = image ] && exit 0\necho started > ${toShellArg(started)}\nexec sleep 30\n`,
     { mode: 0o755 },
   );
 

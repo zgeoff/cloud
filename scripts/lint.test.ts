@@ -212,6 +212,39 @@ test('it runs every tool of the kind then exits 1 when one failed', async () => 
   );
 });
 
+test('it pulls the pinned image before the first tool', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.repo, 'nixos'));
+  await writeFile(join(ctx.repo, 'nixos', 'flake.nix'), '{ }\n');
+
+  const result = await ctx.run(['nix'], '', () => ({}));
+
+  expect(result.calls.map((call) => call.argv).filter((argv) => argv[0] !== 'git')).toStrictEqual([
+    ['bash', join(ctx.repo, 'scripts', 'pull-nix-image.sh')],
+    ...result.docker,
+  ]);
+});
+
+test('it runs no tool and fails with the pull when the image fails to pull', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.repo, 'nixos'));
+  await writeFile(join(ctx.repo, 'nixos', 'flake.nix'), '{ }\n');
+
+  const result = await ctx.run(['nix'], '', (call) =>
+    call.argv[0] === 'bash' ? { stderr: 'pull failed\n', exitCode: 1 } : {},
+  );
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({ exitCode: 1, stdout: '', stderr: 'pull failed\n' });
+
+  expect(result.docker).toStrictEqual([]);
+});
+
 test('it fails when there is no file of the kind', async () => {
   const ctx = await setupTest();
   const result = await ctx.run(['py'], '');

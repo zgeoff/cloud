@@ -53,6 +53,38 @@ test('it hands a socket in the named folder to the real docker', async () => {
   ]);
 });
 
+test('it hands an image inspect with a socket in the named folder to the real docker', async () => {
+  const ctx = setupTest();
+  const sockets = mkdtempSync('/tmp/sw-');
+
+  onTestFinished(() => {
+    rmSync(sockets, { recursive: true, force: true });
+  });
+
+  createStubLoopbackDocker(ctx.stubDirectory, sockets);
+
+  // a failed inspect also prints an empty list on stdout
+  await writeFile(ctx.script, 'docker image inspect example.invalid/none >/dev/null\n');
+
+  const socket = `${sockets}/docker.sock`;
+
+  const result = await runBashScript({ ...ctx, env: { DOCKER_HOST: `unix://${socket}` } });
+
+  // docker 28 words the error as its daemon client always has, and 29.8.2 as it did on 2026-12-26
+  expect(result).toBeOneOf([
+    {
+      exitCode: 1,
+      stdout: '',
+      stderr: `Cannot connect to the Docker daemon at unix://${socket}. Is the docker daemon running?\n`,
+    },
+    {
+      exitCode: 1,
+      stdout: '',
+      stderr: `failed to connect to the docker API at unix://${socket}; check if the path is correct and if the daemon is running: dial unix ${socket}: connect: no such file or directory\n`,
+    },
+  ]);
+});
+
 test.each([
   { name: 'no host', host: '' },
   { name: 'a socket elsewhere', host: 'unix:///nonexistent/docker.sock' },
