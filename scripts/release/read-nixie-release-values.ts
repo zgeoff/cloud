@@ -109,7 +109,7 @@ async function readHistory(read: ReleaseRead) {
 
       return (
         tag.startsWith('v') &&
-        version &&
+        version !== undefined &&
         isNewerVersion(version, low) &&
         isNewerVersion(high, version)
       );

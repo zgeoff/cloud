@@ -366,7 +366,7 @@ test.each([
 
   const buildManifests = (version: string) =>
     Object.fromEntries(
-      names.map((name, index) => [
+      names.map((name, index): [string, string] => [
         `ghcr.io/zgeoff/${name}:${version}`,
         `sha256:${String(index + 1).repeat(64)}`,
       ]),
@@ -377,8 +377,8 @@ test.each([
     const tag = `v${version}`;
 
     const images = Object.fromEntries(
-      Object.entries(buildManifests(version)).map(([ref, digest], index) => [
-        ['nixie', 'backup', 'code', 'computer', 'draw'][index],
+      Object.entries(buildManifests(version)).map(([ref, digest], index): [string, string] => [
+        ['nixie', 'backup', 'code', 'computer', 'draw'][index] ?? '',
         `${ref}@${digest}`,
       ]),
     );
