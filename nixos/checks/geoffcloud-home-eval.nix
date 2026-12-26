@@ -281,6 +281,18 @@ let
         };
       };
     };
+    testStartsCodexWithTheSubscriptionAndSharedSkills = {
+      expr = config.services.atc-daemon.agents.codex;
+      expected = {
+        auth.profiles = [
+          "codex"
+          "github"
+          "pepys-telemetry"
+          "stickybeak"
+        ];
+        skills = [ "/var/lib/boxxy-skills/current/skills/*" ];
+      };
+    };
     testSignsClaudeSessionsAndTheirCodexIn = {
       expr = {
         inherit (config.services.atc-daemon.agents.claude.auth) profiles;
