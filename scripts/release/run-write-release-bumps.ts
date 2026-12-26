@@ -70,7 +70,7 @@ async function writeBumps(
 
 function renderSummary(bumps: readonly string[]) {
   if (bumps.length === 0) {
-    return 'Every pin holds its newest release.\n';
+    return 'No unfrozen pin needs an update.\n';
   }
 
   const items = bumps.map((bump) => `- ${bump}\n`).join('');

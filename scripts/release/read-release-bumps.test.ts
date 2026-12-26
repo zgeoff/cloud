@@ -109,7 +109,6 @@ test('it finds nothing when every pin holds its newest release', async () => {
   expect(stub.calls.map((call) => call.argv.slice(0, 5))).toStrictEqual([
     ['gh', 'release', 'list', '-R', 'zgeoff/atc'],
     ['gh', 'release', 'list', '-R', 'zgeoff/impz'],
-    ['gh', 'release', 'list', '-R', 'zgeoff/nixie'],
     ['gh', 'release', 'list', '-R', 'zgeoff/pepys'],
     ['gh', 'release', 'list', '-R', 'zgeoff/stickybeak'],
     ['gh', 'release', 'list', '-R', 'zgeoff/boxxy'],
@@ -170,7 +169,7 @@ test('it finds the atc line with every pinned version when one pin is older', as
   expect(bumps).toStrictEqual(['atc 4.3.0 4.3.0 2.26.2 4.3.0']);
 });
 
-test('it finds the imp and nixie lines when their pins are older', async () => {
+test('it finds the imp update even when the frozen nixie pins are missing', async () => {
   const ctx = await setupTest();
 
   await writeFile(
@@ -202,7 +201,7 @@ test('it finds the imp and nixie lines when their pins are older', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.6.2@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.6.2@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.6.2@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   await writeFile(
@@ -228,10 +227,7 @@ test('it finds the imp and nixie lines when their pins are older', async () => {
 
   const bumps = await readReleaseBumps(ctx.root, stub.run);
 
-  expect(bumps).toStrictEqual([
-    'imp 1.0.1 1.0.0 0.33.0 1.0.0',
-    'nixie 0.7.0 0.6.2 0.6.2 0.6.2 0.6.2',
-  ]);
+  expect(bumps).toStrictEqual(['imp 1.0.1 1.0.0 0.33.0 1.0.0']);
 });
 
 test('it finds the auto-mode line when the agent image pin is older', async () => {
@@ -403,7 +399,6 @@ test('it finds the boxxy CLI line behind more than 30 newer releases of other bo
   ).toStrictEqual([
     ['zgeoff/atc', '30'],
     ['zgeoff/impz', '30'],
-    ['zgeoff/nixie', '30'],
     ['zgeoff/pepys', '30'],
     ['zgeoff/stickybeak', '30'],
     ['zgeoff/boxxy', '300'],
@@ -636,7 +631,7 @@ test('it fails on a doubled pin', async () => {
 
   await writeFile(
     join(ctx.root, 'infra/Pulumi.prod.yaml'),
-    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    image: ghcr.io/zgeoff/nixie:0.6.2@sha256:${'5'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
+    `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.6.2@sha256:${'5'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
   );
 
   const stub = buildStubRunner(
@@ -652,7 +647,7 @@ test('it fails on a doubled pin', async () => {
 
   expect(bumps).toStrictEqual(
     new Error(
-      String.raw`infra/Pulumi.prod.yaml has 2 lines that match '^ +image: ghcr\.io\/zgeoff\/nixie:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$', want 1`,
+      String.raw`infra/Pulumi.prod.yaml has 2 lines that match '^ +image: ghcr\.io\/zgeoff\/stickybeak:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$', want 1`,
     ),
   );
 
