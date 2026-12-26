@@ -3,8 +3,9 @@
 # it last, so a switch that leaves nixie unable to start fails, as a switch to an impd that nixie's
 # imp client refuses would, with every rollout check before it passed:
 #
-#   bash scripts/check-nixie-ready.sh <host>
+#   bash scripts/check-nixie-ready.sh <host> [--v2]
 #
+# In v2 mode require a successful command and a ready status. The part checks below describe v1.
 # It runs nixie's documented `nixie health` command in nixie-0 through kubectl exec over ssh, as
 # docs/runbooks/nixie.md does by hand. The command prints the server's readiness report either way
 # and exits 0 only on the status ready, so the check reads the report, not the exit code: the
@@ -18,11 +19,12 @@
 # it failing; the NixieTurnsFailing alert (infra/observability/build-alert-rules.ts) watches it.
 set -euo pipefail
 
-if [ "$#" -ne 1 ]; then
-  echo "usage: check-nixie-ready.sh <host>" >&2
+if [[ $# != 1 && ($# != 2 || "$2" != --v2) ]]; then
+  echo "usage: check-nixie-ready.sh <host> [--v2]" >&2
   exit 2
 fi
 host="$1"
+mode="${2:-}"
 tries=30
 err="$(mktemp)"
 trap 'rm -f "$err"' EXIT
@@ -40,11 +42,25 @@ read_report() {
     echo "the try took longer than 20 s" >> "$err"
     return 1
   fi
+  if [[ "$mode" == --v2 ]]; then return "$status"; fi
 }
 
 problem=""
 for try in $(seq 1 "$tries"); do
-  if report="$(read_report)" && jq -e '.parts | type == "object"' <<< "$report" > /dev/null 2>&1; then
+  if [[ "$mode" == --v2 ]]; then
+    # The endpoint may return status alone. Detailed CLI reports can include advisory
+    # failures. Require both a ready status and a successful CLI exit.
+    if report="$(read_report)" && jq -es '
+      length == 1 and (.[0] | .status == "ready" and
+        ((has("parts") | not) or (.parts | type == "array" and length > 0 and
+          all(.[]; (.part | type == "string" and length > 0) and
+            (.isReady == true or (.isReady == false and (.reason | type == "string")))))))
+    ' <<< "$report" >/dev/null 2>&1; then
+      echo "== nixie v2 ready"
+      exit 0
+    fi
+    problem="nixie v2 did not report ready"
+  elif report="$(read_report)" && jq -e '.parts | type == "object"' <<< "$report" > /dev/null 2>&1; then
     if jq -e '.status == "ready" and ([.parts[], (.dependencies // {})[] | .isReady == true] | all)' <<< "$report" > /dev/null; then
       echo "== nixie ready: $(jq -r '.parts + (.dependencies // {}) | keys_unsorted | join(", ")' <<< "$report")"
       jq -r '(.advisory // {}) | to_entries[] | select(.value.isReady != true)

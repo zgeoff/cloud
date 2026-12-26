@@ -358,7 +358,9 @@ run_health_checks() {
     done
   fi
   for check in "${switch_checks[@]}"; do
-    if [[ "$phase" == unknown && "$check" == check-nixie-ready ]]; then
+    if [[ "$phase" == nixie.phase=v2 && ("$check" == check-nixie-ready || "$check" == check-imp-start) ]]; then
+      bash "$(dirname "${BASH_SOURCE[0]}")/$check.sh" "$host" --v2 || status=1
+    elif [[ "$phase" == unknown && "$check" == check-nixie-ready ]]; then
       echo 'cannot read the applied nixie phase' >&2
       status=1
     elif [[ "$phase" == nixie.phase=stopped && "$check" == check-nixie-ready ]]; then

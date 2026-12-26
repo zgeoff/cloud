@@ -20,8 +20,8 @@ set -euo pipefail
 # shellcheck source-path=SCRIPTDIR
 source "$(dirname "${BASH_SOURCE[0]}")/switch-target.sh"
 
-if [[ -z "${1:-}" || ("$#" != 1 && ("$#" != 2 || "${2:-}" != --agent)) ]]; then
-  echo "usage: check-imp-start.sh <host> [--agent]" >&2
+if [[ -z "${1:-}" || ("$#" != 1 && ("$#" != 2 || "${2:-}" != --agent && "${2:-}" != --v2)) ]]; then
+  echo "usage: check-imp-start.sh <host> [--agent|--v2]" >&2
   exit 2
 fi
 host="$1"
@@ -30,6 +30,17 @@ host="$1"
 if [[ "$switch_target" == geoffcloud-home || "${2:-}" == --agent ]]; then
   image=agent
   memory=512
+elif [[ "${2:-}" == --v2 ]]; then
+  memory=512
+  # Match the name that v2 derives from modelGuestImage in its sandbox manifest.
+  if ! image="$(timeout 20 ssh -o BatchMode=yes "$host" "k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie sandbox-manifest" |
+    jq -ers 'select(length == 1) | .[0].model | strings |
+      capture("^oven/bun:[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}@sha256:(?<digest>[a-f0-9]{64})\\z") |
+      "nixie-model-guest-" + .digest[0:12]' 2>/dev/null)" ||
+    [[ ! "$image" =~ ^nixie-model-guest-[0-9a-f]{12}$ ]]; then
+    echo "cannot read the v2 model guest from nixie's sandbox manifest" >&2
+    exit 1
+  fi
 else
   memory=192
   if ! image="$(timeout 20 ssh -o BatchMode=yes "$host" "k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie sandbox-manifest" | jq -er .fetch.name)" ||

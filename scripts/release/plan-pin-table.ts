@@ -4,6 +4,7 @@ import { parsePinTable } from './parse-pin-table.ts';
 import { pinTableFile } from './pin-table-file.ts';
 import type { ReleaseRecord } from './release-registry.ts';
 import { releaseRegistry } from './release-registry.ts';
+import { selectPinRecords } from './select-pin-records.ts';
 
 export function planPinTable(
   records: readonly ReleaseRecord[],
@@ -17,9 +18,38 @@ export function planPinTable(
   }
 
   const takenRecords = text === undefined ? releaseRegistry : records;
-  const taken = collectTakenValues(takenRecords, files);
+  const selected = selectPinRecords(takenRecords, files);
+  const taken = collectTakenValues(selected, files);
 
-  return taken instanceof Error ? taken : renderTable({ ...table, ...taken });
+  if (taken instanceof Error) {
+    return taken;
+  }
+
+  if (selected === takenRecords) {
+    return renderTable({ ...table, ...taken });
+  }
+
+  const {
+    'nixie-web': _web,
+    'nixie-backup': _backup,
+    'nixie-contract': _contract,
+    ...rest
+  } = table;
+
+  const commit = table['nixie']?.['commit'];
+
+  if (commit === undefined || !/^[a-f0-9]{40}$/u.test(commit)) {
+    return new Error('set nixie.commit from the selected v2 release before writing the table');
+  }
+
+  const seed = table['nixie'];
+  const service = taken['nixie'];
+
+  if (seed?.['version'] !== service?.['version'] || seed?.['digest'] !== service?.['digest']) {
+    return new Error('seed nixie version, digest and commit together from the selected release');
+  }
+
+  return renderTable({ ...rest, ...taken, nixie: { ...taken['nixie'], commit } });
 }
 
 function collectTakenValues(

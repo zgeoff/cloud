@@ -1,10 +1,15 @@
 import { z } from 'zod';
+import { modelGuestImage } from '../model-guest-image.ts';
+import { nixieReleaseImages } from './nixie-release-images.ts';
 
 const imageKeys = ['nixie', 'backup', 'code', 'computer', 'draw'] as const;
 
 interface SelectedRelease {
   // From independent build evidence for this commit, never from the candidate release.json.
   readonly digests: Readonly<Record<(typeof imageKeys)[number], string>>;
+
+  // The base image comes from the pinned service build, outside release.json.
+  readonly modelGuestImage: string;
   readonly tag: string;
   readonly commit: string;
 }
@@ -22,13 +27,7 @@ const release = z.strictObject({
   version: z.string().regex(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u),
   tag: z.string(),
   commit: z.string().regex(/^[a-f0-9]{40}$/u),
-  images: z.strictObject({
-    nixie: image('nixie'),
-    backup: image('nixie-backup'),
-    code: image('nixie-code'),
-    computer: image('nixie-computer'),
-    draw: image('nixie-render'),
-  }),
+  images: nixieReleaseImages,
   since: z.string().nullable(),
   migrations: z.array(migration),
   settings,
@@ -36,6 +35,10 @@ const release = z.strictObject({
 
 // Stage a candidate from release.json without changing the active registry or the rollback pins.
 export function selectNixieRelease(value: unknown, expected: SelectedRelease) {
+  if (!modelGuestImage.safeParse(expected.modelGuestImage).success) {
+    return new Error('invalid pinned Bun model guest image');
+  }
+
   const parsed = release.safeParse(value);
 
   if (!parsed.success) {
@@ -61,13 +64,15 @@ export function selectNixieRelease(value: unknown, expected: SelectedRelease) {
 
   return {
     ...candidate,
+    seed: { version, digest: expected.digests.nixie, commit: candidate.commit },
+    pins: {
+      image: candidate.images.nixie,
+      backupImage: candidate.images.backup,
+      codeImage: candidate.images.code,
+      computerImage: candidate.images.computer,
+      drawImage: candidate.images.draw,
+      modelGuestImage: expected.modelGuestImage,
+    },
     packages: { '@heynixie/contract': version, '@heynixie/pulumi-k8s': version },
   };
-}
-
-function image(repository: string) {
-  return z
-    .string()
-    .startsWith(`ghcr.io/zgeoff/${repository}:`)
-    .regex(/^[^:]+:[^:@]+@sha256:[a-f0-9]{64}$/u);
 }

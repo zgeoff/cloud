@@ -6,6 +6,8 @@ import { findJSONField } from './find-json-field.ts';
 import { createNixieVerifyKubeconfig } from './nixie-verify/create-nixie-verify-kubeconfig.ts';
 import { findNixieVersion } from './nixie-verify/find-nixie-version.ts';
 import { readAdminCluster } from './nixie-verify/read-admin-cluster.ts';
+import { parsePinTable } from './release/parse-pin-table.ts';
+import { pinTableFile } from './release/pin-table-file.ts';
 import type { RunOptions, RunResult, Runner } from './run-process.ts';
 import { runProcess } from './run-process.ts';
 
@@ -14,6 +16,7 @@ export interface RunNixieDoctorCheckOptions {
 
   // the applied commit's stack config, whose nixie pin names the release to check
   readonly stackConfigPath: string;
+  readonly pinTablePath?: string;
 
   // the release job's admin kubeconfig, which only mints the doctor's token on the runner
   readonly adminKubeconfig: string;
@@ -138,6 +141,12 @@ export async function runNixieDoctorCheck(
     return 1;
   }
 
+  if (phase === 'v2' && !(await matchesRelease(options, checkout, version, stackConfigText))) {
+    options.printErr('run-nixie-doctor-check: v2 checkout or image differs from the release pin\n');
+
+    return 1;
+  }
+
   const apiHost = await readAPIHost(options);
 
   if (!apiHost.ok) {
@@ -216,6 +225,41 @@ async function runBounded(
   const ran = await run(argv, { ...options, forceStop });
 
   return ran.timedOut && ran.exitCode === 0 ? { ...ran, exitCode: 124 } : ran;
+}
+
+async function matchesRelease(
+  options: Readonly<RunNixieDoctorCheckOptions>,
+  checkout: string,
+  version: string,
+  stack: string,
+): Promise<boolean> {
+  const text = await toSettledResult(readFile(options.pinTablePath ?? pinTableFile, 'utf8'));
+
+  if (text.status === 'rejected') {
+    return false;
+  }
+
+  const table = parsePinTable(text.value);
+  const entry = table instanceof Error ? undefined : table['nixie'];
+  const commit = entry?.['commit'];
+  const config = findJSONField(Bun.YAML.parse(stack), 'config');
+  const ref = findJSONField(findJSONField(config, 'geoff-cloud:nixie'), 'image');
+
+  if (
+    !commit ||
+    !/^[a-f0-9]{40}$/u.test(commit) ||
+    entry?.['version'] !== version ||
+    ref !== `ghcr.io/zgeoff/nixie:${version}@${entry['digest'] ?? ''}`
+  ) {
+    return false;
+  }
+
+  const head = await runBounded(options.run, ['git', '-C', checkout, 'rev-parse', 'HEAD'], {
+    env: { PATH: options.path, HOME: options.home },
+    timeoutMs: 30_000,
+  });
+
+  return head.exitCode === 0 && head.stdout.toString().trim() === commit;
 }
 
 interface APIHost {

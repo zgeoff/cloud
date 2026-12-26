@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { getReleaseRecord } from '../src/test-utils/get-release-record.ts';
 import { collectPinFiles } from './collect-pin-files.ts';
+import { parsePinTable } from './parse-pin-table.ts';
 import { planPinTable } from './plan-pin-table.ts';
 import { releaseRegistry } from './release-registry.ts';
 
@@ -41,7 +42,7 @@ test('it keeps a __proto__ entry the registry lacks', () => {
   );
 });
 
-test('it builds every record without a table', async () => {
+test('it rebuilds the table from the checkout and any independently selected release commit', async () => {
   const root = join(import.meta.dir, '..', '..');
 
   const paths = [...new Set(releaseRegistry.flatMap((record) => collectPinFiles(record)))].filter(
@@ -52,8 +53,27 @@ test('it builds every record without a table', async () => {
   const committed = await readFile(join(root, 'scripts/release/release-pins.json'), 'utf8');
 
   const files = Object.fromEntries(paths.map((path, index) => [path, contents[index] ?? '']));
+  const pins = parsePinTable(committed);
 
-  expect(planPinTable([], files)).toBe(committed);
+  if (pins instanceof Error) {
+    throw pins;
+  }
+
+  const commit = pins['nixie']?.['commit'];
+
+  if (commit === undefined) {
+    expect(planPinTable([], files)).toBe(committed);
+
+    return;
+  }
+
+  const seed = JSON.stringify({
+    nixie: { version: pins['nixie']?.['version'], digest: pins['nixie']?.['digest'], commit },
+  });
+
+  expect(
+    planPinTable(releaseRegistry, { ...files, 'scripts/release/release-pins.json': seed }),
+  ).toBe(committed);
 });
 
 test('it refuses a table that holds no JSON object', () => {
