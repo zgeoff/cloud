@@ -22,7 +22,7 @@ const settings = z.strictObject({
   removed: z.array(z.string()),
 });
 
-const release = z.strictObject({
+export const nixieRelease = z.strictObject({
   format: z.literal(2),
   version: z.string().regex(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u),
   tag: z.string(),
@@ -33,13 +33,12 @@ const release = z.strictObject({
   settings,
 });
 
-// Stage a candidate from release.json without changing the active registry or the rollback pins.
 export function selectNixieRelease(value: unknown, expected: SelectedRelease) {
   if (!modelGuestImage.safeParse(expected.modelGuestImage).success) {
     return new Error('invalid pinned Bun model guest image');
   }
 
-  const parsed = release.safeParse(value);
+  const parsed = nixieRelease.safeParse(value);
 
   if (!parsed.success) {
     return new Error('invalid nixie format 2 release.json');

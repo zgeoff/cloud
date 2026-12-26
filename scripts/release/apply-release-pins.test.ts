@@ -6,7 +6,6 @@ import { buildRealProgramHandler } from '../src/test-utils/build-real-program-ha
 import { buildStubBunInstall } from '../src/test-utils/build-stub-bun-install.ts';
 import { buildStubReleaseDocker } from '../src/test-utils/build-stub-release-docker.ts';
 import { buildStubRunner } from '../src/test-utils/build-stub-runner.ts';
-import { createRestoreJobFiles } from '../src/test-utils/create-restore-job-files.ts';
 import { getReleaseRecord } from '../src/test-utils/get-release-record.ts';
 import { applyReleasePins } from './apply-release-pins.ts';
 
@@ -49,7 +48,6 @@ async function setupTest() {
 
     // the imp release's plugin asset, which the checkout already pins at 1.0.1
     pluginAssetSums: { 'pulumi-resource-impz-v1.0.1-linux-amd64.tar.gz': '5'.repeat(64) },
-    restoreJobsWriter: join(import.meta.dir, '../../infra/cluster/write-restore-jobs.ts'),
     nixImage: /^NIX_IMAGE='(?<image>[^']+)'$/mu.exec(nixImageFile)?.groups?.['image'] ?? '',
     checkout: join(import.meta.dir, '../..'),
     owner: `${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`,
@@ -733,7 +731,7 @@ test('it pins an atc release in the real pin files and keeps every other line', 
   );
 });
 
-test('it pins every nixie image and the Pulumi kit at the release, then writes the restore Job and locks the package', async () => {
+test('it pins every nixie image and the Pulumi kit at the release, locks the package and leaves the rollback Job alone', async () => {
   const ctx = await setupTest();
 
   const stack = `config:
@@ -748,13 +746,17 @@ test('it pins every nixie image and the Pulumi kit at the release, then writes t
     defaultDaemon: harbour
   geoff-cloud:nixie:
     image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'a'.repeat(64)}
-    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'b'.repeat(64)}
+    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'b'.repeat(64)}
+    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'b'.repeat(64)}
+    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'b'.repeat(64)}
+    modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
     backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
 `;
 
   const pinned = stack
     .replace(`nixie:0.7.0@sha256:${'a'.repeat(64)}`, `nixie:0.7.2@sha256:${'d'.repeat(64)}`)
-    .replace(`nixie-web:0.7.0@sha256:${'b'.repeat(64)}`, `nixie-web:0.7.2@sha256:${'e'.repeat(64)}`)
+    .replaceAll(`:0.7.0@sha256:${'b'.repeat(64)}`, `:0.7.2@sha256:${'e'.repeat(64)}`)
+    .replace(`1-slim@sha256:${'b'.repeat(64)}`, `2-slim@sha256:${'e'.repeat(64)}`)
     .replace(
       `nixie-backup:0.7.0@sha256:${'c'.repeat(64)}`,
       `nixie-backup:0.7.2@sha256:${'f'.repeat(64)}`,
@@ -762,7 +764,7 @@ test('it pins every nixie image and the Pulumi kit at the release, then writes t
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
-    ...(await createRestoreJobFiles(stack)),
+    'deploy/nixie/restore-job.yaml': 'retained',
     'infra/package.json':
       '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "zod": "4.6.7"\n  }\n}\n',
     'bun.lock':
@@ -776,8 +778,6 @@ test('it pins every nixie image and the Pulumi kit at the release, then writes t
     ),
   );
 
-  const expected = await createRestoreJobFiles(pinned);
-
   const stub = buildStubRunner(
     buildStubBunInstall({
       lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
@@ -789,9 +789,15 @@ test('it pins every nixie image and the Pulumi kit at the release, then writes t
     record: getReleaseRecord('nixie'),
     version: '0.7.2',
     values: {
+      commit: 'a'.repeat(40),
+      tags: { 'oven/bun': '2-slim' },
       digests: {
         nixie: `sha256:${'d'.repeat(64)}`,
-        'nixie-web': `sha256:${'e'.repeat(64)}`,
+        'nixie-code': `sha256:${'e'.repeat(64)}`,
+        'nixie-computer': `sha256:${'e'.repeat(64)}`,
+        'nixie-render': `sha256:${'e'.repeat(64)}`,
+        'oven/bun': `sha256:${'e'.repeat(64)}`,
+
         'nixie-backup': `sha256:${'f'.repeat(64)}`,
       },
     },
@@ -815,17 +821,12 @@ test('it pins every nixie image and the Pulumi kit at the release, then writes t
 
   expect(tree).toStrictEqual([
     pinned,
-    expected['deploy/nixie/restore-job.yaml'],
+    files['deploy/nixie/restore-job.yaml'],
     '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.2",\n    "zod": "4.6.7"\n  }\n}\n',
     '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
   ]);
 
   expect(stub.calls).toStrictEqual([
-    {
-      argv: ['bun', ctx.restoreJobsWriter, ctx.root],
-      stdin: '',
-      options: {},
-    },
     {
       argv: ['bun', 'install', '--lockfile-only'],
       stdin: '',
@@ -833,9 +834,7 @@ test('it pins every nixie image and the Pulumi kit at the release, then writes t
     },
   ]);
 
-  expect(ctx.printOut).toHaveBeenCalledExactlyOnceWith(
-    'pinned nixie 0.7.2\npinned nixie-web 0.7.2\npinned nixie-backup 0.7.2\npinned nixie-pulumi-k8s 0.7.2\n',
-  );
+  expect(ctx.printOut).toHaveBeenCalledExactlyOnceWith('pinned nixie 0.7.2\n');
 });
 
 test('it checks the bun lock through the given reader', async () => {
@@ -853,13 +852,16 @@ test('it checks the bun lock through the given reader', async () => {
     defaultDaemon: harbour
   geoff-cloud:nixie:
     image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'a'.repeat(64)}
-    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'b'.repeat(64)}
+    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'b'.repeat(64)}
+    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'b'.repeat(64)}
+    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'b'.repeat(64)}
+    modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
     backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
 `;
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
-    ...(await createRestoreJobFiles(stack)),
+    'deploy/nixie/restore-job.yaml': 'retained',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
       '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
@@ -883,9 +885,15 @@ test('it checks the bun lock through the given reader', async () => {
     record: getReleaseRecord('nixie'),
     version: '0.7.2',
     values: {
+      commit: 'a'.repeat(40),
+      tags: { 'oven/bun': '2-slim' },
       digests: {
         nixie: `sha256:${'d'.repeat(64)}`,
-        'nixie-web': `sha256:${'e'.repeat(64)}`,
+        'nixie-code': `sha256:${'e'.repeat(64)}`,
+        'nixie-computer': `sha256:${'e'.repeat(64)}`,
+        'nixie-render': `sha256:${'e'.repeat(64)}`,
+        'oven/bun': `sha256:${'e'.repeat(64)}`,
+
         'nixie-backup': `sha256:${'f'.repeat(64)}`,
       },
     },
@@ -915,13 +923,16 @@ test('it puts the pins, the lock and the pin table back when the package fails t
     defaultDaemon: harbour
   geoff-cloud:nixie:
     image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'a'.repeat(64)}
-    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'b'.repeat(64)}
+    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'b'.repeat(64)}
+    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'b'.repeat(64)}
+    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'b'.repeat(64)}
+    modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
     backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
 `;
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
-    ...(await createRestoreJobFiles(stack)),
+    'deploy/nixie/restore-job.yaml': 'retained',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
       '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
@@ -943,9 +954,15 @@ test('it puts the pins, the lock and the pin table back when the package fails t
     record: getReleaseRecord('nixie'),
     version: '0.7.2',
     values: {
+      commit: 'a'.repeat(40),
+      tags: { 'oven/bun': '2-slim' },
       digests: {
         nixie: `sha256:${'d'.repeat(64)}`,
-        'nixie-web': `sha256:${'e'.repeat(64)}`,
+        'nixie-code': `sha256:${'e'.repeat(64)}`,
+        'nixie-computer': `sha256:${'e'.repeat(64)}`,
+        'nixie-render': `sha256:${'e'.repeat(64)}`,
+        'oven/bun': `sha256:${'e'.repeat(64)}`,
+
         'nixie-backup': `sha256:${'f'.repeat(64)}`,
       },
     },
@@ -965,74 +982,6 @@ test('it puts the pins, the lock and the pin table back when the package fails t
   expect(ctx.printOut).not.toHaveBeenCalled();
 });
 
-test('it puts the pins, the restore Job and the pin table back when the restore Job fails to write', async () => {
-  const ctx = await setupTest();
-
-  const stack = `config:
-  geoff-cloud:atcGateway:
-    image: ghcr.io/zgeoff/atc-gateway:5.0.0@sha256:${'1'.repeat(64)}
-    backupImage: ghcr.io/zgeoff/atc-gateway-backup:5.0.0-r1@sha256:${'2'.repeat(64)}
-    publicURL: https://gateway.example.org
-    daemons:
-      harbour:
-        address: 100.64.0.9:8415
-        daemonID: 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
-    defaultDaemon: harbour
-  geoff-cloud:nixie:
-    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'a'.repeat(64)}
-    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'b'.repeat(64)}
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
-`;
-
-  // the writer refuses a stack config with no atcGateway block, as one a person broke by hand
-  const files = {
-    'infra/Pulumi.prod.yaml': stack.replace(/ {2}geoff-cloud:atcGateway:\n(?: {4}.*\n)+/u, ''),
-    ...(await createRestoreJobFiles(stack)),
-    'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
-    'bun.lock':
-      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
-    'scripts/release/release-pins.json': '{}\n',
-  };
-
-  await Promise.all(
-    Object.entries(files).map((entry: readonly [string, string]) =>
-      writeFile(join(ctx.root, entry[0]), entry[1]),
-    ),
-  );
-
-  const stub = buildStubRunner(buildRealProgramHandler(['bun']));
-
-  const applied = await applyReleasePins({
-    record: getReleaseRecord('nixie'),
-    version: '0.7.2',
-    values: {
-      digests: {
-        nixie: `sha256:${'d'.repeat(64)}`,
-        'nixie-web': `sha256:${'e'.repeat(64)}`,
-        'nixie-backup': `sha256:${'f'.repeat(64)}`,
-      },
-    },
-    root: ctx.root,
-    run: stub.run,
-    readText: ctx.readText,
-    env: {},
-    printOut: ctx.printOut,
-  });
-
-  const tree = await Promise.all(
-    Object.keys(files).map((path) => readFile(join(ctx.root, path), 'utf8')),
-  );
-
-  expect(applied).toStrictEqual(
-    new Error(
-      'write-restore-jobs: infra/Pulumi.prod.yaml sets no geoff-cloud:atcGateway or no geoff-cloud:nixie',
-    ),
-  );
-
-  expect(tree).toStrictEqual(Object.values(files));
-  expect(ctx.printOut).not.toHaveBeenCalled();
-});
-
 test('it refuses a lock that resolves the Pulumi kit at another version', async () => {
   const ctx = await setupTest();
 
@@ -1048,13 +997,16 @@ test('it refuses a lock that resolves the Pulumi kit at another version', async 
     defaultDaemon: harbour
   geoff-cloud:nixie:
     image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'a'.repeat(64)}
-    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'b'.repeat(64)}
+    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'b'.repeat(64)}
+    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'b'.repeat(64)}
+    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'b'.repeat(64)}
+    modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
     backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
 `;
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
-    ...(await createRestoreJobFiles(stack)),
+    'deploy/nixie/restore-job.yaml': 'retained',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
       '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
@@ -1078,9 +1030,15 @@ test('it refuses a lock that resolves the Pulumi kit at another version', async 
     record: getReleaseRecord('nixie'),
     version: '0.7.2',
     values: {
+      commit: 'a'.repeat(40),
+      tags: { 'oven/bun': '2-slim' },
       digests: {
         nixie: `sha256:${'d'.repeat(64)}`,
-        'nixie-web': `sha256:${'e'.repeat(64)}`,
+        'nixie-code': `sha256:${'e'.repeat(64)}`,
+        'nixie-computer': `sha256:${'e'.repeat(64)}`,
+        'nixie-render': `sha256:${'e'.repeat(64)}`,
+        'oven/bun': `sha256:${'e'.repeat(64)}`,
+
         'nixie-backup': `sha256:${'f'.repeat(64)}`,
       },
     },
@@ -1117,13 +1075,16 @@ test('it refuses a lock that holds no entry for the kit package at the release',
     defaultDaemon: harbour
   geoff-cloud:nixie:
     image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'a'.repeat(64)}
-    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'b'.repeat(64)}
+    codeImage: ghcr.io/zgeoff/nixie-code:0.7.0@sha256:${'b'.repeat(64)}
+    computerImage: ghcr.io/zgeoff/nixie-computer:0.7.0@sha256:${'b'.repeat(64)}
+    drawImage: ghcr.io/zgeoff/nixie-render:0.7.0@sha256:${'b'.repeat(64)}
+    modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
     backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'c'.repeat(64)}
 `;
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
-    ...(await createRestoreJobFiles(stack)),
+    'deploy/nixie/restore-job.yaml': 'retained',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
       '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
@@ -1147,9 +1108,15 @@ test('it refuses a lock that holds no entry for the kit package at the release',
     record: getReleaseRecord('nixie'),
     version: '0.7.2',
     values: {
+      commit: 'a'.repeat(40),
+      tags: { 'oven/bun': '2-slim' },
       digests: {
         nixie: `sha256:${'d'.repeat(64)}`,
-        'nixie-web': `sha256:${'e'.repeat(64)}`,
+        'nixie-code': `sha256:${'e'.repeat(64)}`,
+        'nixie-computer': `sha256:${'e'.repeat(64)}`,
+        'nixie-render': `sha256:${'e'.repeat(64)}`,
+        'oven/bun': `sha256:${'e'.repeat(64)}`,
+
         'nixie-backup': `sha256:${'f'.repeat(64)}`,
       },
     },

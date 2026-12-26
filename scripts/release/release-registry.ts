@@ -39,7 +39,7 @@ type ReleaseSource =
       readonly images: readonly string[];
       readonly assetDigests?: boolean;
     }
-  | { readonly kind: 'release-notes' }
+  | { readonly kind: 'nixie-release' }
   | { readonly kind: 'npm-tarball'; readonly packageName: string }
 
   // a package that a bun.lock installs, which pins its version and each package's sha512
@@ -111,7 +111,6 @@ export interface Pin {
 }
 
 export interface ReleaseRecord {
-  readonly freezeReason?: string;
   readonly name: string;
   readonly repo: string;
 
@@ -279,49 +278,27 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
   impRecord,
   {
     name: 'nixie',
-    freezeReason: 'Keep nixie v1 pinned for rollback during the v2 transition.',
     repo: 'zgeoff/nixie',
     tagPrefix: 'v',
-    source: { kind: 'release-notes' },
+    source: { kind: 'nixie-release' },
     pins: [
       {
         id: 'nixie',
-        title: 'nixie (`infra/Pulumi.prod.yaml`)',
+        title: 'nixie v2 images and Pulumi kit',
         lines: [
+          releaseImage('image', 'nixie', 'digest'),
+          releaseImage('backupImage', 'nixie-backup', 'backupDigest'),
+          releaseImage('codeImage', 'nixie-code', 'codeDigest'),
+          releaseImage('computerImage', 'nixie-computer', 'computerDigest'),
+          releaseImage('drawImage', 'nixie-render', 'drawDigest'),
           {
             file: 'infra/Pulumi.prod.yaml',
-            pattern: String.raw`^ +image: ghcr\.io\/zgeoff\/nixie:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$`,
-            parts: { version, digest: { kind: 'digest', image: 'nixie' } },
+            pattern: String.raw`^ +modelGuestImage: oven/bun:(?<modelTag>\w[\w.-]{0,127})@(?<modelDigest>sha256:[0-9a-f]{64})$`,
+            parts: {
+              modelTag: { kind: 'image-tag', image: 'oven/bun' },
+              modelDigest: { kind: 'digest', image: 'oven/bun' },
+            },
           },
-        ],
-      },
-      {
-        id: 'nixie-web',
-        title: 'nixie-web (`infra/Pulumi.prod.yaml`)',
-        lines: [
-          {
-            file: 'infra/Pulumi.prod.yaml',
-            pattern: String.raw`^ +webImage: ghcr\.io\/zgeoff\/nixie-web:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$`,
-            parts: { version, digest: { kind: 'digest', image: 'nixie-web' } },
-          },
-        ],
-      },
-      {
-        id: 'nixie-backup',
-        title: 'the nixie-backup image (`infra/Pulumi.prod.yaml`)',
-        lines: [
-          {
-            file: 'infra/Pulumi.prod.yaml',
-            pattern: String.raw`^ +backupImage: ghcr\.io\/zgeoff\/nixie-backup:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$`,
-            parts: { version, digest: { kind: 'digest', image: 'nixie-backup' } },
-          },
-        ],
-        lock: { kind: 'restore-jobs', lockFiles: ['deploy/nixie/restore-job.yaml'] },
-      },
-      {
-        id: 'nixie-pulumi-k8s',
-        title: 'the nixie Pulumi kit (`infra/package.json`)',
-        lines: [
           {
             file: 'infra/package.json',
             pattern: String.raw`^ {4}"@heynixie\/pulumi-k8s": "(?<version>\d+\.\d+\.\d+)",?$`,
@@ -519,3 +496,11 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
   },
   cloudImagesRecord,
 ];
+
+function releaseImage(field: string, image: string, digest: string): PinLine {
+  return {
+    file: 'infra/Pulumi.prod.yaml',
+    pattern: String.raw`^ +${field}: ghcr\.io/zgeoff/${image}:(?<version>\d+\.\d+\.\d+)@(?<${digest}>sha256:[0-9a-f]{64})$`,
+    parts: { version: { kind: 'version' }, [digest]: { kind: 'digest', image } },
+  };
+}

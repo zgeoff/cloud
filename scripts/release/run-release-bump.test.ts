@@ -8,8 +8,6 @@ import { buildStubReleaseGH } from '../src/test-utils/build-stub-release-gh.ts';
 import { buildStubRunner } from '../src/test-utils/build-stub-runner.ts';
 import { createCloudCheckout } from '../src/test-utils/create-cloud-checkout.ts';
 import { createNPMTarball } from '../src/test-utils/create-npm-tarball.ts';
-import { createRestoreJobFiles } from '../src/test-utils/create-restore-job-files.ts';
-import { getReleaseRecord } from '../src/test-utils/get-release-record.ts';
 import { network } from '../src/test-utils/network.ts';
 import { runReleaseBump } from './run-release-bump.ts';
 
@@ -316,140 +314,175 @@ test('it locks the imp commit with the github token by name, never in an argv', 
   expect(flake).toBe('imp = {\n      url = "github:zgeoff/impz/c5bea940";\n    };');
 });
 
-test.skipIf(getReleaseRecord('nixie').freezeReason !== undefined)(
-  'it flags a nixie bump with the migrations of a release between, with the restore Job written beside the pins',
-  async () => {
-    const ctx = await setupTest();
+test.each([
+  {
+    scenario: 'clean',
+    between: [],
+    target: [],
+    since: 'v0.185.1',
+    labels: 'update:patch,auto-merge',
+  },
+  {
+    scenario: 'intervening migration',
+    between: [{ owner: 'store', name: 'index' }],
+    target: [],
+    since: 'v0.185.1',
+    labels: 'update:patch,migrations,needs-review',
+  },
+  {
+    scenario: 'missing migration data',
+    between: [],
+    target: undefined,
+    since: 'v0.185.1',
+    labels: 'update:patch,migrations,needs-review',
+  },
+  {
+    scenario: 'unaccounted history',
+    between: [],
+    target: [],
+    since: null,
+    labels: 'update:patch,migrations,needs-review',
+  },
+])('it labels a $scenario nixie patch and leaves the rollback Job alone', async (scenario) => {
+  const ctx = await setupTest();
 
-    const stack = `config:
-  geoff-cloud:atcGateway:
-    image: ghcr.io/zgeoff/atc-gateway:5.0.0@sha256:${'1'.repeat(64)}
-    backupImage: ghcr.io/zgeoff/atc-gateway-backup:5.0.0-r1@sha256:${'2'.repeat(64)}
-    publicURL: https://gateway.example.org
-    daemons:
-      harbour:
-        address: 100.64.0.9:8415
-        daemonID: 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
-    defaultDaemon: harbour
+  const names = ['nixie', 'nixie-backup', 'nixie-code', 'nixie-computer', 'nixie-render'];
+
+  const buildManifests = (version: string) =>
+    Object.fromEntries(
+      names.map((name, index) => [
+        `ghcr.io/zgeoff/${name}:${version}`,
+        `sha256:${String(index + 1).repeat(64)}`,
+      ]),
+    );
+
+  const buildRelease = (version: string, previous: string | null, migrations: unknown) => {
+    const commit = 'a'.repeat(40);
+    const tag = `v${version}`;
+
+    const images = Object.fromEntries(
+      Object.entries(buildManifests(version)).map(([ref, digest], index) => [
+        ['nixie', 'backup', 'code', 'computer', 'draw'][index],
+        `${ref}@${digest}`,
+      ]),
+    );
+
+    return {
+      tag,
+      commit,
+      dockerfile: `ENV NIXIE_MODEL_IMAGE=oven/bun:2-slim@sha256:${'6'.repeat(64)}\n`,
+      assets: {
+        'release.json': JSON.stringify({
+          format: 2,
+          version,
+          tag,
+          commit,
+          images,
+          since: previous,
+          migrations,
+          settings: { asset: 'config.schema.json', added: [], removed: [] },
+        }),
+      },
+    };
+  };
+
+  const stack = `config:
   geoff-cloud:nixie:
-    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'a'.repeat(64)}
-    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'b'.repeat(64)}
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'0'.repeat(64)}
+    phase: v2
+    image: ghcr.io/zgeoff/nixie:0.185.0@sha256:${'a'.repeat(64)}
+    codeImage: ghcr.io/zgeoff/nixie-code:0.185.0@sha256:${'b'.repeat(64)}
+    computerImage: ghcr.io/zgeoff/nixie-computer:0.185.0@sha256:${'b'.repeat(64)}
+    drawImage: ghcr.io/zgeoff/nixie-render:0.185.0@sha256:${'b'.repeat(64)}
+    modelGuestImage: oven/bun:1-slim@sha256:${'b'.repeat(64)}
+    backupImage: ghcr.io/zgeoff/nixie-backup:0.185.0@sha256:${'0'.repeat(64)}
 `;
 
-    const checkout = await createCloudCheckout({
-      'scripts/release/release-pins.json': '{}\n',
-      'infra/Pulumi.prod.yaml': stack,
-      'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
-      'bun.lock':
-        '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
-      ...(await createRestoreJobFiles(stack)),
-    });
+  const checkout = await createCloudCheckout({
+    'scripts/release/release-pins.json': '{}\n',
+    'infra/Pulumi.prod.yaml': stack,
+    'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.185.0"\n  }\n}\n',
+    'bun.lock':
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.185.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
+    'deploy/nixie/restore-job.yaml': 'retained',
+  });
 
-    const stub = buildStubRunner(
-      buildStubBunInstall({
-        lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
-      }),
-      buildStubReleaseGH({
-        releases: {
-          'zgeoff/nixie': [
-            {
-              tag: 'v0.7.2',
-              notes: `## Migrations\n\nThis release adds no migration since v0.7.1.\n\n## Images\n\n- \`ghcr.io/zgeoff/nixie-fetch@sha256:${'c'.repeat(64)}\`\n- \`ghcr.io/zgeoff/nixie@sha256:${'d'.repeat(64)}\`\n- \`ghcr.io/zgeoff/nixie-web@sha256:${'e'.repeat(64)}\`\n- \`ghcr.io/zgeoff/nixie-backup@sha256:${'f'.repeat(64)}\`\n`,
-            },
-            {
-              tag: 'v0.7.1',
-              notes:
-                '## Migrations\n\nThe migrations this release adds since v0.7.0, and whether v0.7.0 can read the schema each leaves.\n\n| Version | Migration | Readable by v0.7.0 |\n| ------- | --------- | ------------------ |\n| 10 | create the reminders table | yes |\n',
-            },
-            {
-              tag: 'v0.7.0',
-              notes: `## Migrations\n\nThis release adds no migration since v0.6.2.\n\n## Images\n\n- \`ghcr.io/zgeoff/nixie-fetch@sha256:${'c'.repeat(64)}\`\n- \`ghcr.io/zgeoff/nixie@sha256:${'a'.repeat(64)}\`\n- \`ghcr.io/zgeoff/nixie-web@sha256:${'b'.repeat(64)}\`\n- \`ghcr.io/zgeoff/nixie-backup@sha256:${'0'.repeat(64)}\`\n`,
-            },
-            { tag: 'v0.6.2' },
-          ],
-        },
-      }),
-      buildRealProgramHandler(['git'], checkout.env),
-      buildRealProgramHandler(['bun']),
-    );
+  const stub = buildStubRunner(
+    buildStubBunInstall({
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.185.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
+    }),
+    buildStubReleaseGH({
+      releases: {
+        'zgeoff/nixie': [
+          buildRelease('0.185.2', scenario.since, scenario.target),
+          buildRelease('0.185.1', 'v0.185.0', scenario.between),
+          { tag: 'v0.185.0' },
+        ],
+      },
+    }),
+    buildRealProgramHandler(['git'], checkout.env),
+    buildStubReleaseDocker({ manifests: buildManifests('0.185.2') }).answer,
+  );
 
-    const status = await runReleaseBump(
-      { cwd: checkout.clone, env: checkout.env, run: stub.run, ...ctx },
-      ['nixie', '0.7.2', '0.7.0', '0.7.0', '0.7.0', '0.7.0'],
-    );
+  const status = await runReleaseBump(
+    { cwd: checkout.clone, env: checkout.env, run: stub.run, ...ctx },
+    ['nixie', '0.185.2', '0.185.0'],
+  );
 
-    const stat = await checkout.git([
-      `--git-dir=${checkout.origin}`,
-      'diff',
-      '--stat=200',
-      'main',
-      'release-check/nixie',
-    ]);
+  const stat = await checkout.git([
+    `--git-dir=${checkout.origin}`,
+    'diff',
+    '--name-only',
+    'main',
+    'release-check/nixie',
+  ]);
 
-    const manifest = await checkout.git([
-      `--git-dir=${checkout.origin}`,
-      'show',
-      'release-check/nixie:infra/package.json',
-    ]);
+  const manifest = await checkout.git([
+    `--git-dir=${checkout.origin}`,
+    'show',
+    'release-check/nixie:infra/package.json',
+  ]);
 
-    expect(status).toBe(0);
+  expect(status).toBe(0);
 
-    expect(ctx.printOut.mock.calls).toStrictEqual([
-      [
-        'pinned nixie 0.7.2\npinned nixie-web 0.7.2\npinned nixie-backup 0.7.2\npinned nixie-pulumi-k8s 0.7.2\n',
-      ],
-      ['https://github.com/zgeoff/cloud/pull/200\n'],
-    ]);
+  expect(ctx.printOut.mock.calls).toStrictEqual([
+    ['pinned nixie 0.185.2\n'],
+    ['https://github.com/zgeoff/cloud/pull/200\n'],
+  ]);
 
-    expect(ctx.printErr.mock.calls).toStrictEqual([]);
+  expect(ctx.printErr.mock.calls).toStrictEqual([]);
 
-    expect(stat).toBe(
-      'bun.lock                          |  2 +-\n deploy/nixie/restore-job.yaml     |  2 +-\n infra/Pulumi.prod.yaml            |  6 +++---\n infra/package.json                |  2 +-\n scripts/release/release-pins.json | 18 +++++++++++++++++-\n 5 files changed, 23 insertions(+), 7 deletions(-)',
-    );
+  expect(stat).toBe(
+    'bun.lock\ninfra/Pulumi.prod.yaml\ninfra/package.json\nscripts/release/release-pins.json',
+  );
 
-    expect(manifest).toBe('{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.2"\n  }\n}');
+  const pins = await checkout.git([
+    `--git-dir=${checkout.origin}`,
+    'show',
+    'release-check/nixie:scripts/release/release-pins.json',
+  ]);
 
-    expect(
-      stub.calls
-        .filter((call) => call.argv[0] !== 'git')
-        .map((call) => [call.argv.join(' '), call.stdin]),
-    ).toStrictEqual([
-      [
-        'gh release list -R zgeoff/nixie --exclude-drafts --exclude-pre-releases --limit 30 --json tagName',
-        '',
-      ],
-      ['gh release view v0.7.0 -R zgeoff/nixie --json body', ''],
-      ['gh release view v0.7.2 -R zgeoff/nixie --json body', ''],
-      ['gh release view v0.7.1 -R zgeoff/nixie --json body', ''],
-      [
-        `bun ${join(import.meta.dir, '../../infra/cluster/write-restore-jobs.ts')} ${checkout.clone}`,
-        '',
-      ],
-      ['bun install --lockfile-only', ''],
-      [
-        'gh pr list --repo zgeoff/cloud --head release-check/nixie --state open --json number,url,autoMergeRequest,labels,headRefOid,isCrossRepository',
-        '',
-      ],
-      [
-        'gh label create update:patch --repo zgeoff/cloud --force --color 0e8a16 --description a patch release',
-        '',
-      ],
-      [
-        'gh label create migrations --repo zgeoff/cloud --force --color d73a4a --description the release adds database migrations',
-        '',
-      ],
-      [
-        'gh label create needs-review --repo zgeoff/cloud --force --color d73a4a --description waits for a review before it merges',
-        '',
-      ],
-      [
-        'gh pr create --repo zgeoff/cloud --base main --head release-check/nixie --title chore(nixie): bump nixie to 0.7.2 --body-file - --label update:patch,migrations,needs-review',
-        'Bumps nixie to [0.7.2](https://github.com/zgeoff/nixie/releases/tag/v0.7.2). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| nixie (`infra/Pulumi.prod.yaml`) | 0.7.0 | 0.7.2 |\n| nixie-web (`infra/Pulumi.prod.yaml`) | 0.7.0 | 0.7.2 |\n| the nixie-backup image (`infra/Pulumi.prod.yaml`) | 0.7.0 | 0.7.2 |\n| the nixie Pulumi kit (`infra/package.json`) | 0.7.0 | 0.7.2 |\n\nIt waits for a review, because:\n\n- a release in the bump adds database migrations, which a revert does not undo.\n\nAfter the merge: The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). Check the deploy (`docs/runbooks/nixie.md`).\n',
-      ],
-    ]);
-  },
-);
+  expect(JSON.parse(pins)).toStrictEqual({
+    nixie: {
+      version: '0.185.2',
+      digest: `sha256:${'1'.repeat(64)}`,
+      backupDigest: `sha256:${'2'.repeat(64)}`,
+      codeDigest: `sha256:${'3'.repeat(64)}`,
+      computerDigest: `sha256:${'4'.repeat(64)}`,
+      drawDigest: `sha256:${'5'.repeat(64)}`,
+      modelTag: '2-slim',
+      modelDigest: `sha256:${'6'.repeat(64)}`,
+      commit: 'a'.repeat(40),
+    },
+  });
+
+  expect(manifest).toContain('"@heynixie/pulumi-k8s": "0.185.2"');
+
+  expect(
+    stub.calls
+      .filter((call) => call.argv[1] === 'pr' && call.argv[2] === 'create')
+      .map((call) => call.argv.at(-1)),
+  ).toStrictEqual([scenario.labels]);
+});
 
 test('it opens an auto mode patch bump that merges on its own', async () => {
   const ctx = await setupTest();
@@ -831,59 +864,32 @@ test('it refuses a bump line without a pinned version', async () => {
   expect(stub.calls).toStrictEqual([]);
 });
 
-test.skipIf(getReleaseRecord('nixie').freezeReason !== undefined)(
-  'it fails without a pull request when the release list misses the pinned release',
-  async () => {
-    const ctx = await setupTest();
-
-    const stub = buildStubRunner(
-      buildStubReleaseGH({
-        releases: {
-          'zgeoff/nixie': [
-            {
-              tag: 'v0.7.2',
-              notes: '## Migrations\n\nThis release adds no migration since v0.7.1.\n',
-            },
-            { tag: 'v0.7.1' },
-          ],
-        },
-      }),
-    );
-
-    const status = await runReleaseBump(
-      { cwd: '/nonexistent/clone', env: {}, run: stub.run, ...ctx },
-      ['nixie', '0.7.2', '0.5.0', '0.5.0', '0.5.0', '0.5.0'],
-    );
-
-    expect(status).toBe(1);
-    expect(ctx.printOut.mock.calls).toStrictEqual([]);
-
-    expect(ctx.printErr.mock.calls).toStrictEqual([
-      [
-        'the latest 30 nixie releases do not reach the pinned v0.5.0, so the releases between go unread\n',
-      ],
-    ]);
-
-    expect(stub.calls.map((call) => call.argv.join(' '))).toStrictEqual([
-      'gh release list -R zgeoff/nixie --exclude-drafts --exclude-pre-releases --limit 30 --json tagName',
-    ]);
-  },
-);
-
-test('it leaves the held nixie branch and labels untouched on a stale bump', async () => {
+test('it fails without a pull request when the release list misses the pinned release', async () => {
   const ctx = await setupTest();
 
-  const stub = buildStubRunner();
+  const stub = buildStubRunner(
+    buildStubReleaseGH({
+      releases: {
+        'zgeoff/nixie': [{ tag: 'v0.7.0' }],
+      },
+    }),
+  );
 
   const status = await runReleaseBump(
     { cwd: '/nonexistent/clone', env: {}, run: stub.run, ...ctx },
-    ['nixie', '0.7.2', '0.7.0', '0.7.0', '0.7.0', '0.7.0'],
+    ['nixie', '0.7.2', '0.5.0'],
   );
 
-  expect(status).toBe(0);
-  expect(stub.calls).toStrictEqual([]);
+  expect(status).toBe(1);
+  expect(ctx.printOut.mock.calls).toStrictEqual([]);
 
-  expect(ctx.printOut.mock.calls).toStrictEqual([
-    ['Keep nixie v1 pinned for rollback during the v2 transition.\n'],
+  expect(ctx.printErr.mock.calls).toStrictEqual([
+    [
+      'the latest 30 nixie releases do not reach the pinned v0.5.0, so the releases between go unread\n',
+    ],
+  ]);
+
+  expect(stub.calls.map((call) => call.argv.join(' '))).toStrictEqual([
+    'gh release list -R zgeoff/nixie --exclude-drafts --exclude-pre-releases --limit 30 --json tagName',
   ]);
 });

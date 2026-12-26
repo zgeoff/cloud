@@ -41,7 +41,10 @@ export async function applyReleasePins(
     files,
   });
 
-  const plan = edits instanceof Error ? edits : planTableWrite(options.record, files, edits);
+  const plan =
+    edits instanceof Error
+      ? edits
+      : planTableWrite(options.record, files, edits, options.values.commit);
 
   if (plan instanceof Error) {
     return plan;
@@ -84,13 +87,15 @@ function planTableWrite(
   record: ReleaseRecord,
   files: Readonly<Record<string, string>>,
   plan: PinPlan,
+  commit: string | undefined,
 ): PinPlan | Error {
   const current = files[pinTableFile];
+  const releaseCommit = plan.written.length > 0 ? commit : undefined;
 
   const table =
     current === undefined
       ? new Error(`${pinTableFile} is missing: run this from the root of a zgeoff/cloud checkout`)
-      : planPinTable([record], { ...files, ...plan.files });
+      : planPinTable([record], { ...files, ...plan.files }, releaseCommit);
 
   if (table instanceof Error || table === current) {
     return table instanceof Error ? table : plan;

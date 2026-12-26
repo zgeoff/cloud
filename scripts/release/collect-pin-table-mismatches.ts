@@ -4,7 +4,6 @@ import { parsePinTable } from './parse-pin-table.ts';
 import { pinTableFile } from './pin-table-file.ts';
 import type { ReleaseRecord } from './release-registry.ts';
 import { releaseRegistry } from './release-registry.ts';
-import { selectPinRecords } from './select-pin-records.ts';
 
 export function collectPinTableMismatches(
   files: Readonly<Record<string, string>>,
@@ -15,7 +14,7 @@ export function collectPinTableMismatches(
     return [table];
   }
 
-  const records = selectPinRecords(releaseRegistry, files);
+  const records = releaseRegistry;
 
   const ids = new Set(records.flatMap((record) => record.pins.map((pin) => pin.id)));
 
@@ -23,7 +22,7 @@ export function collectPinTableMismatches(
     .filter((id) => !ids.has(id))
     .map((id) => `${pinTableFile} holds ${id}, which no registry record pins`);
 
-  if (records !== releaseRegistry && !/^[a-f0-9]{40}$/u.test(table['nixie']?.['commit'] ?? '')) {
+  if (!/^[a-f0-9]{40}$/u.test(table['nixie']?.['commit'] ?? '')) {
     extra.push(`${pinTableFile} lacks the selected nixie v2 commit`);
   }
 

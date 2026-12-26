@@ -57,7 +57,7 @@ test('it runs each bump in its own group from a clean tree', async () => {
     cwd: checkout.clone,
     env: {
       ...checkout.env,
-      BUMPS: 'atc 4.3.0 4.3.0 4.2.0 4.3.0\nnixie 0.7.0 0.6.2 0.6.2 0.6.2 0.6.2\n',
+      BUMPS: 'atc 4.3.0 4.3.0 4.2.0 4.3.0\natc 4.3.0 4.3.0 4.2.0 4.3.0\n',
     },
     run: stub.run,
     ...ctx,
@@ -73,8 +73,10 @@ test('it runs each bump in its own group from a clean tree', async () => {
       'atc-agent already pins 4.3.0\natc-daemon already pins 4.3.0\natc-gateway already pins 4.3.0\n',
     ],
     ['::endgroup::\n'],
-    ['::group::nixie 0.7.0\n'],
-    ['Keep nixie v1 pinned for rollback during the v2 transition.\n'],
+    ['::group::atc 4.3.0\n'],
+    [
+      'atc-agent already pins 4.3.0\natc-daemon already pins 4.3.0\natc-gateway already pins 4.3.0\n',
+    ],
     ['::endgroup::\n'],
   ]);
 
@@ -102,7 +104,7 @@ test('it runs every bump after a failed one then fails naming it', async () => {
     cwd: checkout.clone,
     env: {
       ...checkout.env,
-      BUMPS: 'atc 4.3.0 4.3.0 4.2.0 4.3.0\nnixie 0.7.0 0.6.2 0.6.2 0.6.2 0.6.2\n',
+      BUMPS: 'atc 4.3.0 4.3.0 4.2.0 4.3.0\nnixie 0.7.0 0.6.2\n',
     },
     run: stub.run,
     ...ctx,
@@ -115,11 +117,16 @@ test('it runs every bump after a failed one then fails naming it', async () => {
     ['::error::the atc bump failed\n'],
     ['::endgroup::\n'],
     ['::group::nixie 0.7.0\n'],
-    ['Keep nixie v1 pinned for rollback during the v2 transition.\n'],
+    ['::error::the nixie bump failed\n'],
     ['::endgroup::\n'],
   ]);
 
-  expect(ctx.printErr.mock.calls).toStrictEqual([['release not found\n']]);
+  expect(ctx.printErr.mock.calls).toStrictEqual([
+    ['release not found\n'],
+    [
+      'the latest 30 nixie releases do not reach the pinned v0.6.2, so the releases between go unread\n',
+    ],
+  ]);
 });
 
 test('it fails without bumps', async () => {

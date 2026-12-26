@@ -127,40 +127,6 @@ test('it fails an imp release whose plugin asset lists no digest', async () => {
   );
 });
 
-test('it reads the nixie digests and flags from the notes for a release-notes source', async () => {
-  const stub = buildStubRunner(
-    buildStubReleaseGH({
-      releases: {
-        'zgeoff/nixie': [
-          {
-            tag: 'v0.32.0',
-            notes: `## Migrations\n\n- 0009 adds an index\n\n## Images\n\n- \`ghcr.io/zgeoff/nixie@sha256:${'5'.repeat(64)}\`\n- \`ghcr.io/zgeoff/nixie-web@sha256:${'6'.repeat(64)}\`\n- \`ghcr.io/zgeoff/nixie-backup@sha256:${'7'.repeat(64)}\`\n`,
-          },
-          { tag: 'v0.31.0', notes: '## Images\n' },
-        ],
-      },
-    }),
-  );
-
-  const read = await readReleaseValues({
-    record: getReleaseRecord('nixie'),
-    version: '0.32.0',
-    pinned: ['0.31.0', '0.31.0'],
-    run: stub.run,
-  });
-
-  expect(read).toStrictEqual({
-    values: {
-      digests: {
-        nixie: `sha256:${'5'.repeat(64)}`,
-        'nixie-web': `sha256:${'6'.repeat(64)}`,
-        'nixie-backup': `sha256:${'7'.repeat(64)}`,
-      },
-    },
-    flags: ['migrations'],
-  });
-});
-
 test('it reads the auto-mode package from the npm registry for an npm-tarball source', async () => {
   const stub = buildStubRunner();
 
