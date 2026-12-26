@@ -51,7 +51,7 @@ export function buildStickybeakConfig(inputs: StickybeakServerConfigInputs): str
       // impd's certificate is a public one, so the pod needs no CA file
       url: `https://${topology.imp.apiHost}`,
       tokenFile: `${stickybeakConfigFolder}/${stickybeakFiles.impdToken}`,
-      project: 'previews',
+      project: stickybeakNames.project,
       image: stickybeakNames.machineImage,
       memoryMiB: 1024,
       maxMemoryMiB: 2048,

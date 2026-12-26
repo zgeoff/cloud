@@ -16,4 +16,8 @@ export const stickybeakNames = {
 
   // the image in impd that each preview's machine boots from
   machineImage: 'stickybeak-machine',
+  project: 'previews',
+
+  // Pulumi retains the old token. Give it a new name whenever you change its grants.
+  token: 'stickybeak-previews',
 } as const;

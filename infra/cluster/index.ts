@@ -1,5 +1,5 @@
 import type { Provider } from '@pulumi/kubernetes';
-import type { Output, Resource } from '@pulumi/pulumi';
+import type { Output } from '@pulumi/pulumi';
 import type {
   ATCGatewayInputs,
   BoxxyInputs,
@@ -30,7 +30,8 @@ import { createPepys } from './create-pepys.ts';
 import { createStickybeak } from './create-stickybeak.ts';
 import { nixieReadinessURL } from './nixie-readiness-url.ts';
 import { requireImpdTrustDocument } from './require-impd-trust-document.ts';
-import { requireStickybeakMachineImage } from './require-stickybeak-machine-image.ts';
+import type { StickybeakImpd } from './require-stickybeak-impd.ts';
+import { requireStickybeakImpd } from './require-stickybeak-impd.ts';
 
 export { createClusterProvider } from './create-cluster-provider.ts';
 
@@ -52,8 +53,8 @@ interface ClusterInputs {
   readonly boxxy?: BoxxyInputs;
   readonly stickybeak?: StickybeakInputs;
 
-  // the image in impd that stickybeak's previews boot from: required while stickybeak deploys
-  readonly stickybeakMachineImage?: Resource;
+  // the image and token for previews: required while stickybeak deploys
+  readonly stickybeakImpd?: StickybeakImpd;
 
   // impd's identity trust document, which pepys and boxxy trust: required while either deploys
   readonly impdTrustDocument?: Output<string>;
@@ -108,10 +109,8 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
       ? undefined
       : requireImpdTrustDocument('boxxy', inputs.impdTrustDocument);
 
-  const stickybeakMachineImage =
-    inputs.stickybeak === undefined
-      ? undefined
-      : requireStickybeakMachineImage(inputs.stickybeakMachineImage);
+  const stickybeakImpd =
+    inputs.stickybeak === undefined ? undefined : requireStickybeakImpd(inputs.stickybeakImpd);
 
   createK3sNamespacePatches(cluster);
   createK3sNamespaceEgressDenies(cluster);
@@ -198,9 +197,9 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
         });
 
   const stickybeak =
-    inputs.stickybeak === undefined || nixie === undefined || stickybeakMachineImage === undefined
+    inputs.stickybeak === undefined || nixie === undefined || stickybeakImpd === undefined
       ? undefined
-      : createStickybeak(cluster, inputs.stickybeak, nixie.tailnetRoutes, stickybeakMachineImage);
+      : createStickybeak(cluster, inputs.stickybeak, nixie.tailnetRoutes, stickybeakImpd);
 
   return {
     onePasswordConnectServiceURL: connect.serviceURL,

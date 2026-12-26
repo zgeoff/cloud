@@ -77,8 +77,8 @@ the SHA-256 of each. Each token can call every procedure. An agent session on ge
 home server calls the API at `stickybeak.imp.internal` with no token of its own, and impd's broker
 adds the agents' token. Any device on the tailnet can open a preview link, and an imp can't reach
 the tailnet, so an agent can't open one. stickybeak reaches impd with a token that manages only the
-`previews` project. The owner mints that token by hand, because Pulumi can't declare a token for one
-project. See [Operate stickybeak](../../runbooks/stickybeak.md).
+`previews` project. Pulumi creates the token and mounts it in the pod. See
+[Operate stickybeak](../../runbooks/stickybeak.md).
 
 A preview's imp gets only the impd secrets that its repo's entry in `stickybeak.repos` names. With
 `nixie-preview-model`, the broker adds nixie's model credential to the preview's requests to

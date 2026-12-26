@@ -27,7 +27,6 @@ function setupTest() {
     STICKYBEAK_GITHUB_APP_CLIENT_ID: 'Iv23liOrchardApp\n',
     STICKYBEAK_GITHUB_APP_PRIVATE_KEY: appKey,
     STICKYBEAK_GITHUB_WEBHOOK_SECRET: 'webhook-secret-for-tests\n',
-    STICKYBEAK_IMPD_TOKEN: 'imp_previews-token-for-tests\n',
     STICKYBEAK_OWNER_TOKEN: 'owner-token-for-tests',
     STICKYBEAK_AGENT_TOKEN: 'agent-token-for-tests\n',
   };
@@ -60,7 +59,6 @@ test('it returns the config, and each secret trimmed, with the SHA-256 of each A
       secrets.githubApp.clientID,
       secrets.githubApp.privateKey,
       secrets.githubApp.webhookSecret,
-      secrets.impdToken,
     ].map(async (value) => ({
       value: await resolveOutput(value),
       isSecret: await isSecret(value),
@@ -78,7 +76,6 @@ test('it returns the config, and each secret trimmed, with the SHA-256 of each A
       { value: 'Iv23liOrchardApp', isSecret: true },
       { value: ctx.appKey, isSecret: true },
       { value: 'webhook-secret-for-tests', isSecret: true },
-      { value: 'imp_previews-token-for-tests', isSecret: true },
     ],
   });
 });
@@ -87,7 +84,6 @@ test.each([
   'STICKYBEAK_GITHUB_APP_CLIENT_ID',
   'STICKYBEAK_GITHUB_APP_PRIVATE_KEY',
   'STICKYBEAK_GITHUB_WEBHOOK_SECRET',
-  'STICKYBEAK_IMPD_TOKEN',
   'STICKYBEAK_OWNER_TOKEN',
   'STICKYBEAK_AGENT_TOKEN',
 ])('it refuses stickybeak without %s', (variable) => {
