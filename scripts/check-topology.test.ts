@@ -28,7 +28,7 @@ test('it passes when every copy agrees with the constants', async () => {
   geoff-cloud:atcGateway:
     image: ghcr.io/zgeoff/atc-gateway:2.27.0
     daemons:
-      geoffcloud: { address: 100.69.47.33:8415, daemonID: 087031fd-6df6-42fb-a2e9-76e1f0e363d9 }
+      geoffcloud-ovh: { address: 100.69.47.33:8415, daemonID: 087031fd-6df6-42fb-a2e9-76e1f0e363d9 }
       home-pc: { address: 100.67.122.120:8415 }
       geoffcloud-home: { address: 100.77.108.100:8415 }
 `,
@@ -65,7 +65,7 @@ test('it fails a stack config daemon address that differs from the constants', a
     `config:
   geoff-cloud:atcGateway:
     daemons:
-      geoffcloud: { address: 100.69.47.33:8415 }
+      geoffcloud-ovh: { address: 100.69.47.33:8415 }
       home-pc: { address: 100.67.122.121:8415 }
       geoffcloud-home: { address: 100.77.108.100:8415 }
 `,
@@ -101,7 +101,7 @@ test("it fails the deploy workflow's tailnet tag when it differs from the consta
     `config:
   geoff-cloud:atcGateway:
     daemons:
-      geoffcloud: { address: 100.69.47.33:8415 }
+      geoffcloud-ovh: { address: 100.69.47.33:8415 }
       home-pc: { address: 100.67.122.120:8415 }
       geoffcloud-home: { address: 100.77.108.100:8415 }
 `,
@@ -135,7 +135,7 @@ test("it passes the switch job's own tailnet tag, and no other job's", async () 
     `config:
   geoff-cloud:atcGateway:
     daemons:
-      geoffcloud: { address: 100.69.47.33:8415 }
+      geoffcloud-ovh: { address: 100.69.47.33:8415 }
       home-pc: { address: 100.67.122.120:8415 }
       geoffcloud-home: { address: 100.77.108.100:8415 }
 `,
@@ -167,7 +167,7 @@ test('it fails the switch job when it joins with the deploy tag, which may not s
     `config:
   geoff-cloud:atcGateway:
     daemons:
-      geoffcloud: { address: 100.69.47.33:8415 }
+      geoffcloud-ovh: { address: 100.69.47.33:8415 }
       home-pc: { address: 100.67.122.120:8415 }
       geoffcloud-home: { address: 100.77.108.100:8415 }
 `,
@@ -201,7 +201,7 @@ test('it fails a file it cannot read before it compares any copy', async () => {
     `config:
   geoff-cloud:atcGateway:
     daemons:
-      geoffcloud: { address: 100.69.47.33:8416 }
+      geoffcloud-ovh: { address: 100.69.47.33:8416 }
       home-pc: { address: 100.67.122.120:8415 }
       geoffcloud-home: { address: 100.77.108.100:8415 }
 `,
@@ -230,7 +230,7 @@ test('it fails a copy that its file lacks', async () => {
     `config:
   geoff-cloud:atcGateway:
     daemons:
-      geoffcloud: { address: 100.69.47.33:8415 }
+      geoffcloud-ovh: { address: 100.69.47.33:8415 }
       geoffcloud-home: { address: 100.77.108.100:8415 }
 `,
   );
@@ -271,7 +271,7 @@ test('it fails the home switch job when it joins with the deploy tag', async () 
     `config:
   geoff-cloud:atcGateway:
     daemons:
-      geoffcloud: { address: 100.69.47.33:8415 }
+      geoffcloud-ovh: { address: 100.69.47.33:8415 }
       home-pc: { address: 100.67.122.120:8415 }
       geoffcloud-home: { address: 100.77.108.100:8415 }
 `,
