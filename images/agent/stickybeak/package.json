@@ -2,6 +2,6 @@
   "name": "agent-image-stickybeak",
   "private": true,
   "dependencies": {
-    "@stickybeak/cli": "0.1.0"
+    "@stickybeak/cli": "0.1.1"
   }
 }
