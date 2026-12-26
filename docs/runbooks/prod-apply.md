@@ -17,7 +17,7 @@ the deployed revision before changing production. Check again at the applied rev
 
    ```sh
    bun run sdk:build
-   bun run ops:preview -- --refresh --diff
+   bun run ops:preview -- --refresh --run-program --diff
    ```
 
    Expect a refreshed plan for the branch against production.
@@ -122,14 +122,17 @@ the deployed revision before changing production. Check again at the applied rev
    other stack operations.
 2. Find the baseline revision with `git ls-remote origin refs/tags/deployed/prod`. If the tag is
    missing, use the last verified applied revision. For a verified empty stack, skip the baseline
-   check. Otherwise fetch the baseline revision and run `bun run drift` from it. Expect zero
-   changes. Record the baseline revision and result. If you find drift or partial changes, account
-   for each difference with the owner before proceeding. Resolve errors and unexplained differences
-   first. See [Resolve production drift](#resolve-production-drift).
+   check. Otherwise fetch the baseline revision, and from it build the SDK with `bun run sdk:build`.
+   Then run `bun run ops:preview -- --refresh --run-program --expect-no-changes`, because an older
+   revision's `drift` script refreshes through the providers recorded in state. Expect zero changes.
+   Record the baseline revision and result. If you find drift or partial changes, account for each
+   difference with the owner before proceeding. Resolve errors and unexplained differences first.
+   See [Resolve production drift](#resolve-production-drift).
 3. Preview the held or failed revision, or current `main` for other applies. Verify that it includes
    the baseline revision. Build the SDK with `bun run sdk:build`, then run
-   `bun run ops:preview -- --refresh --diff`. Check the [image pins](#the-images-an-apply-ships).
-   Expect only the reviewed changes that still need to apply.
+   `bun run ops:preview -- --refresh --run-program --diff`. Check the
+   [image pins](#the-images-an-apply-ships). Expect only the reviewed changes that still need to
+   apply.
 4. A policy change can cut off access, and destructive changes can be irreversible. Get the owner's
    review of any full Tailscale policy diff. Get approval for the exact effect of changes that cost
    money, delete data or cannot be undone. If it replaces Grafana's MCP token, arrange a new token
@@ -137,9 +140,9 @@ the deployed revision before changing production. Check again at the applied rev
    [Rotate or recover Grafana's MCP token](./observe.md#rotate-or-recover-grafanas-mcp-token).
    Confirm that you have approval and the credentials for the reviewed plan.
 5. The apply can change live resources before it fails. From the checkout you previewed, run
-   `bun run ops:up -- --yes --refresh` with the same resource selection or replacement flags as the
-   preview. Expect a successful apply. On failure, keep the tag in place. Inspect live changes and
-   repeat the baseline check and review before retrying.
+   `bun run ops:up -- --yes --refresh --run-program` with the same resource selection or replacement
+   flags as the preview. Expect a successful apply. On failure, keep the tag in place. Inspect live
+   changes and repeat the baseline check and review before retrying.
 6. Run `bun run drift` from the applied revision. Expect zero changes. Record the applied revision
    and both drift results on the PR or issue. Resolve any remaining drift before moving the tag.
 7. [Advance the tag](#advance-deployedprod) or [set the first tag](#set-the-first-deployedprod-tag).

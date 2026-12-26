@@ -58,7 +58,7 @@ async function setupTest() {
     // the calls the script makes
     build: { argv: ['bun', 'run', 'sdk:build'], options: { cwd: program } },
     preview: {
-      argv: ['bun', 'run', '--silent', 'preview', '--', '--refresh', '--json'],
+      argv: ['bun', 'run', '--silent', 'preview', '--', '--refresh', '--run-program', '--json'],
       options: { cwd: program },
     },
     guard: {

@@ -229,11 +229,11 @@ steps has been rehearsed on the server.
    apply. Expect the plan to recreate missing objects and include only approved infrastructure
    changes. If the apply fails, inspect live objects and rerun the preview before retrying.
 4. Check replacement claims with `k3s kubectl get pvc -A`. A bound claim can still hold an empty
-   store. With the recovery flag unset, run `bun run ops:preview -- --refresh --diff`. Review and
-   apply any remaining service-account token Secret change through the manual procedure. Run
-   `bun run ops:store-nixie-verify-kubeconfig` once the verification account exists. Expect the new
-   verification credential and a clean preview apart from recorded recovery holds. Restore workload
-   data before removing those holds.
+   store. With the recovery flag unset, run `bun run ops:preview -- --refresh --run-program --diff`.
+   Review and apply any remaining service-account token Secret change through the manual procedure.
+   Run `bun run ops:store-nixie-verify-kubeconfig` once the verification account exists. Expect the
+   new verification credential and a clean preview apart from recorded recovery holds. Restore
+   workload data before removing those holds.
 
 ## Restore the backed-up workload stores
 
@@ -261,7 +261,7 @@ steps has been rehearsed on the server.
    Reopen traffic only after the data, access and route checks pass.
 2. Verify the stores before restoring normal workload settings, backup schedules and imp retention.
    If you back up too soon, you can publish an empty or partial recovery. Check the next backups and
-   run `bun run ops:preview -- --refresh`. Expect successful backups and zero changes.
+   run `bun run ops:preview -- --refresh --run-program`. Expect successful backups and zero changes.
    [Account for drift](./prod-apply.md#resolve-production-drift) before resuming applies. Record the
    recovery points, evidence and any data you could not recover.
 
