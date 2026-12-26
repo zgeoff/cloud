@@ -20,13 +20,14 @@ set -euo pipefail
 # shellcheck source-path=SCRIPTDIR
 source "$(dirname "${BASH_SOURCE[0]}")/switch-target.sh"
 
-if [ "$#" -ne 1 ] || [ -z "$1" ]; then
-  echo "usage: check-imp-start.sh <host>" >&2
+if [[ -z "${1:-}" || ("$#" != 1 && ("$#" != 2 || "${2:-}" != --agent)) ]]; then
+  echo "usage: check-imp-start.sh <host> [--agent]" >&2
   exit 2
 fi
 host="$1"
 
-if [ "$switch_target" = geoffcloud-home ]; then
+# The stopped release has no pod to serve its sandbox manifest.
+if [[ "$switch_target" == geoffcloud-home || "${2:-}" == --agent ]]; then
   image=agent
   memory=512
 else

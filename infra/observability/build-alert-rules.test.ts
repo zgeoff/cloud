@@ -11,6 +11,7 @@ test.each([
   ['atcDaemons undefined', { atcDaemons: undefined }],
   ['an empty atcDaemons', { atcDaemons: [] }],
   ['nixieReadinessURL undefined', { nixieReadinessURL: undefined }],
+  ['nixie stopped', { nixieReadinessURL: 'http://example.test/ready', nixieStopped: true }],
 ])(
   'it builds the geoff-cloud group without its optional rules, then the atc sign-in and drive groups, given %s',
   (_kind, inputs) => {

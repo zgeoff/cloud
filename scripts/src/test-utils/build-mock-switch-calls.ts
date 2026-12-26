@@ -28,6 +28,11 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   const hostAddress = options.hostAddress ?? '100.64.0.2';
   const destination = options.host.replace(/^ssh:\/\//u, '');
   const hostName = destination.replace(/^.*@/u, '').replace(/:.*$/u, '');
+
+  const phase = ssh(
+    String.raw`k3s kubectl -n nixie get pvc nixie-data --ignore-not-found -o 'jsonpath={.metadata.annotations.kubernetes\.io/change-cause}'`,
+  );
+
   const nixie = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health');
 
   const images = ssh(
@@ -113,6 +118,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
       `ssh://${destination}`,
       built,
     ],
+    phase,
     nixie,
     images,
     pool,
@@ -127,7 +133,9 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
       ssh(`echo 1 > /proc/sys/vm/compact_memory && sysctl -q -w vm.nr_hugepages=${pages}`),
 
     // the health checks that run before and after the activation
-    checks: home ? [images, pool, startImp, atcDaemon] : [nixie, images, pool, manifest, startImp],
+    checks: home
+      ? [images, pool, startImp, atcDaemon]
+      : [phase, nixie, images, pool, manifest, startImp],
     access: ssh('true'),
     readCurrent: [...ssh('readlink'), '/run/current-system'],
     listFailedUnits: [...ssh('systemctl'), '--failed', '--no-legend', '--plain'],

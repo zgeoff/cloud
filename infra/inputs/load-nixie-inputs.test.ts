@@ -248,26 +248,34 @@ test('it throws when the hostname is not a string', () => {
   );
 });
 
-test("it returns the backup with nixie's backup image, the gateway's pull credential and both repos' secrets when every NIXIE backup variable is set", () => {
-  const pullCredential = {
-    username: 'octo-puller',
-    token: secret('ghp_fake0token0for0tests0only0000000000'),
-  };
+test('it refuses an unknown phase before reading deployment inputs', () => {
+  const config = buildStubConfig({ nixie: JSON.stringify({ phase: 'start' }) });
 
-  const stackConfig = buildStubConfig({
-    nixie: JSON.stringify({
-      image:
-        'ghcr.io/zgeoff/nixie:0.1.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
-      webImage:
-        'ghcr.io/zgeoff/nixie-web:0.1.0@sha256:318c0b6c6ff89e0b0bbd252df2d04b0120ef28c7266d698ffa9757ff4d2f5754',
-      backupImage:
-        'ghcr.io/zgeoff/nixie-backup:0.1.0@sha256:5e0c1d5f3c7e2a9b8d4f6a1c3e5b7d9f0a2c4e6b8d0f1a3c5e7b9d1f3a5c7e9b',
-      hostname: 'nixie.geoff.cloud',
-    }),
-  });
+  expect(() => loadNixieInputs(config, {}, undefined)).toThrow('nixie.phase');
+});
 
-  expect(
-    loadNixieInputs(
+test.each([undefined, 'offline', 'stopped'] as const)(
+  'it keeps the pinned backup with phase %s',
+  (phase) => {
+    const pullCredential = {
+      username: 'octo-puller',
+      token: secret('ghp_fake0token0for0tests0only0000000000'),
+    };
+
+    const stackConfig = buildStubConfig({
+      nixie: JSON.stringify({
+        phase,
+        image:
+          'ghcr.io/zgeoff/nixie:0.1.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
+        webImage:
+          'ghcr.io/zgeoff/nixie-web:0.1.0@sha256:318c0b6c6ff89e0b0bbd252df2d04b0120ef28c7266d698ffa9757ff4d2f5754',
+        backupImage:
+          'ghcr.io/zgeoff/nixie-backup:0.1.0@sha256:5e0c1d5f3c7e2a9b8d4f6a1c3e5b7d9f0a2c4e6b8d0f1a3c5e7b9d1f3a5c7e9b',
+        hostname: 'nixie.geoff.cloud',
+      }),
+    });
+
+    const inputs = loadNixieInputs(
       stackConfig,
       {
         NIXIE_AGE_HOST_KEY: 'AGE-SECRET-KEY-1QQQ',
@@ -281,21 +289,25 @@ test("it returns the backup with nixie's backup image, the gateway's pull creden
         NIXIE_R2_BUCKET: 'nixie-backups',
       },
       pullCredential,
-    ).nixie?.backup,
-  ).toStrictEqual({
-    image:
-      'ghcr.io/zgeoff/nixie-backup:0.1.0@sha256:5e0c1d5f3c7e2a9b8d4f6a1c3e5b7d9f0a2c4e6b8d0f1a3c5e7b9d1f3a5c7e9b',
-    pullCredential,
-    secrets: {
-      dataRepository: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
-      dataPassword: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
-      keyRepository: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
-      keyPassword: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
-      accessKeyID: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
-      secretAccessKey: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
-    },
-  });
-});
+    ).nixie;
+
+    expect(inputs?.config.phase).toBe(phase);
+
+    expect(inputs?.backup).toStrictEqual({
+      image:
+        'ghcr.io/zgeoff/nixie-backup:0.1.0@sha256:5e0c1d5f3c7e2a9b8d4f6a1c3e5b7d9f0a2c4e6b8d0f1a3c5e7b9d1f3a5c7e9b',
+      pullCredential,
+      secrets: {
+        dataRepository: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
+        dataPassword: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
+        keyRepository: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
+        keyPassword: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
+        accessKeyID: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
+        secretAccessKey: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
+      },
+    });
+  },
+);
 
 test.each([
   ['dataRepository', 's3:https://0123456789abcdef.r2.cloudflarestorage.com/nixie-backups/nixie'],

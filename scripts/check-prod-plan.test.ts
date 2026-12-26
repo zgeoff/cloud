@@ -15,6 +15,34 @@ async function setupTest() {
   return { directory, printOut, printErr };
 }
 
+test('it allows staging the import volume and stopping the current workloads in place', async () => {
+  const ctx = await setupTest();
+
+  const path = join(ctx.directory, 'plan.json');
+  const prefix = 'urn:pulumi:prod::geoff-cloud::';
+  const kit = `${prefix}heynixie:k8s:Nixie$kubernetes:`;
+
+  const steps = [
+    {
+      op: 'create',
+      urn: `${prefix}kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data`,
+    },
+    { op: 'update', urn: `${kit}apps/v1:StatefulSet::nixie` },
+    { op: 'update', urn: `${kit}apps/v1:Deployment::nixie-web` },
+    { op: 'update', urn: `${kit}batch/v1:CronJob::nixie-backup` },
+  ];
+
+  await writeFile(path, JSON.stringify({ steps }));
+
+  const result = await checkProdPlan({
+    args: [path],
+    printOut: ctx.printOut,
+    printErr: ctx.printErr,
+  });
+
+  expect(result).toBe(0);
+});
+
 test('it allows the apply of a plan that only updates a workload', async () => {
   const ctx = await setupTest();
 
