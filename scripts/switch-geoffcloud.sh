@@ -264,6 +264,10 @@ if [ -n "$unattended" ]; then
 fi
 echo "== build ${commit:0:7}"
 
+# docker run's own pull of a missing image tries once, so a passing registry error would fail the
+# switch; a failed pull exits non-zero here, and set -e stops the script
+bash "$(dirname "${BASH_SOURCE[0]}")/pull-nix-image.sh"
+
 # a failed build exits non-zero here, and set -e stops the script before the switch
 built="$(docker run --rm --network host -v "$switch_nix_store":/nix -v "$snapshot":/src:ro -w /src \
   "$NIX_IMAGE" nix --extra-experimental-features "nix-command flakes" build --no-link \

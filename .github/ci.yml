@@ -84,6 +84,7 @@ slow-tests:
       - scripts/with-held-signals.ts
       - scripts/held-signal-error.ts
       - scripts/nix-image.sh
+      - scripts/pull-nix-image.sh
       - scripts/open-kvm.ts
       - scripts/run-attached-process.ts
       - scripts/run-process.ts

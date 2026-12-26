@@ -71,6 +71,10 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   return {
     built,
     hostAddress,
+
+    // scripts/pull-nix-image.sh looks for the image before the build, and pulls it when it is missing
+    inspectImage: ['docker', 'image', 'inspect', options.nixImage],
+    pullImage: ['docker', 'pull', options.nixImage],
     build: [
       ...run,
       '-v',
