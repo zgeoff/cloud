@@ -78,7 +78,6 @@ export function loadStickybeakInputs(
             requireVariable(env, 'STICKYBEAK_GITHUB_WEBHOOK_SECRET', need).trim(),
           ),
         },
-        impdToken: secret(requireVariable(env, 'STICKYBEAK_IMPD_TOKEN', need).trim()),
       },
     },
   };

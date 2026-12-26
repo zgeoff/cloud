@@ -1,7 +1,9 @@
 import { Image, Provider, Secret, Token, getIdentityJwksOutput } from '@impz/pulumi';
 import type { Output } from '@pulumi/pulumi';
 import { exposure, topology } from '@zgeoff/cloud-topology';
+import invariant from 'tiny-invariant';
 import type { ImpdInputs, ImpdSecretName } from '../inputs/index.ts';
+import { stickybeakMachineSecrets } from '../shared/stickybeak-machine-secrets.ts';
 import { stickybeakNames } from '../shared/stickybeak-names.ts';
 import { buildImpdResourceOptions } from './build-impd-resource-options.ts';
 import { buildImpdSecretSpecs } from './build-impd-secret-specs.ts';
@@ -11,8 +13,7 @@ interface ImpdResources {
   readonly secrets: readonly Secret[];
   readonly tokens: readonly Token[];
 
-  // the image that stickybeak's previews boot from, set while stickybeak deploys
-  readonly stickybeakMachineImage?: Image;
+  readonly stickybeakImpd?: { readonly image: Image; readonly token: Output<string> };
 
   // impd's identity trust document as `impz identity jwks` prints it, read through impd's API: the
   // workloads that verify the tokens of impd's imps trust these keys
@@ -64,6 +65,21 @@ export function createImpd(
           buildImpdResourceOptions(provider, stickybeakNames.machineImage, 'created'),
         );
 
+  const stickybeakToken =
+    stickybeakMachineImage === undefined
+      ? undefined
+      : new Token(
+          stickybeakNames.token,
+          {
+            name: stickybeakNames.token,
+            grants: [{ scope: 'manage', on: { projects: [stickybeakNames.project] } }],
+            grantable: Object.values(stickybeakMachineSecrets).map((entry) =>
+              getRef(entry.impzSecret),
+            ),
+          },
+          buildImpdResourceOptions(provider, stickybeakNames.token, 'created'),
+        );
+
   const identityTrustDocument = getIdentityJwksOutput({ provider }).apply((result) =>
     JSON.stringify({
       issuer: result.document.issuer,
@@ -83,7 +99,21 @@ export function createImpd(
   return {
     secrets: [...secrets.values()],
     tokens,
-    ...(stickybeakMachineImage === undefined ? {} : { stickybeakMachineImage }),
+    ...(stickybeakMachineImage === undefined || stickybeakToken === undefined
+      ? {}
+      : {
+          stickybeakImpd: {
+            image: stickybeakMachineImage,
+            token: stickybeakToken.secret.apply((value) => {
+              invariant(
+                value !== undefined && value !== '',
+                'impd must return a secret for the new stickybeak token',
+              );
+
+              return value;
+            }),
+          },
+        }),
     identityTrustDocument,
   };
 }

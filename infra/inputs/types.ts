@@ -257,9 +257,6 @@ export interface StickybeakInputs {
       readonly privateKey: Output<string>;
       readonly webhookSecret: Output<string>;
     };
-
-    // impd's token for the previews project, made by hand: Pulumi's Token can't name a project
-    readonly impdToken: Output<string>;
   };
 }
 

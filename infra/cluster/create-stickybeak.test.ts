@@ -70,10 +70,16 @@ async function setupTest() {
             privateKey: output('app-key-for-tests'),
             webhookSecret: output('webhook-secret-for-tests'),
           },
-          impdToken: output('imp_previews-token-for-tests'),
         },
       },
-      ...(stickybeakMachineImage === undefined ? {} : { stickybeakMachineImage }),
+      ...(stickybeakMachineImage === undefined
+        ? {}
+        : {
+            stickybeakImpd: {
+              image: stickybeakMachineImage,
+              token: output('imp_previews-token-for-tests'),
+            },
+          }),
       zoneID: output('zone'),
       kubeconfig: output('kubeconfig-for-tests'),
     });

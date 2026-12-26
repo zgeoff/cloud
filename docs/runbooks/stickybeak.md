@@ -26,15 +26,7 @@ The apply fails while an item is missing, so do these steps before you merge the
    openssl rand -hex 32 | item stickybeak-agent-token | op item create --vault cloud-deploy -
    ```
 
-3. Make the impd token by hand, because it manages only the imps of the `previews` project, and the
-   Pulumi `Token` resource can't name a project. Use the `item` function from step 2:
-
-   ```bash
-   bun run ops:host -- "podman exec imp-host impz tokens create stickybeak --grant 'manage:project=previews' --human" |
-     item stickybeak-impd-token | op item create --vault cloud-deploy -
-   ```
-
-   Expect `impz tokens list` inside imp-host to show `stickybeak` with that one grant.
+Pulumi creates the `stickybeak-previews` token for the `previews` project and mounts it in the pod.
 
 stickybeak deletes each imp in the `previews` project that it doesn't know, so never put another imp
 in that project.
@@ -44,7 +36,6 @@ in that project.
 | Item in the `cloud-deploy` vault | Holds                                                    | Read by                 |
 | -------------------------------- | -------------------------------------------------------- | ----------------------- |
 | `stickybeak-github-app`          | the App's client ID, private key and webhook secret      | Pulumi                  |
-| `stickybeak-impd-token`          | impd's token for the `previews` project                  | Pulumi                  |
 | `stickybeak-owner-token`         | the owner's API token                                    | Pulumi, the owner's CLI |
 | `stickybeak-agent-token`         | the agents' API token, which is also impd's secret value | Pulumi, impd            |
 
@@ -63,42 +54,23 @@ with either API token.
 
 List the secret under `secrets` in the repo's `stickybeak.repos` entry, by a name from
 [`stickybeak-machine-secrets.ts`](../../infra/shared/stickybeak-machine-secrets.ts). The impd secret
-behind each name is in the same file. stickybeak can grant the secret only once its impd token lists
-it, and Pulumi can't set that list on a token for one project. Run these steps after the apply has
-made the secret. Run them again after a change to the secret's binding, which makes the token's
-entry for it stale and removes each preview's grant of it.
+behind each name is in the same file. Pulumi keeps the token's list of grantable secrets in sync
+with that file, including when you change a binding. Then open a preview of the repo to check the
+grant, because `/health` passes without the secret. Expect the preview to deploy.
 
-1. Read what the token can grant now:
+After a change to the binding, redeploy each live preview of the repo, because opening one that is
+awake doesn't grant the secret again. Set up the CLI as in [Call the API](#call-the-api), then list
+the previews and redeploy each one:
 
-   ```bash
-   bun run ops:host -- 'podman exec imp-host impz tokens list'
-   ```
+```bash
+bunx @stickybeak/cli list --repo <owner>/<repo>
+bunx @stickybeak/cli redeploy <preview_id>
+bunx @stickybeak/cli wait <preview_id>
+```
 
-2. Set the list. The command replaces the whole list, so keep every name that step 1 showed for
-   `stickybeak`, separated by commas:
-
-   ```bash
-   bun run ops:host -- 'podman exec imp-host impz tokens update stickybeak --grantable nixie-preview-model'
-   ```
-
-   Expect `impz tokens list` to show `nixie-preview-model` as grantable by `stickybeak`. Then open a
-   preview of the repo to check the grant, because `/health` passes without the secret. Expect the
-   preview to deploy.
-
-3. After a change to the binding, redeploy each live preview of the repo, because opening one that
-   is awake doesn't grant the secret again. Set up the CLI as in [Call the API](#call-the-api), then
-   list the previews and redeploy each one:
-
-   ```bash
-   bunx @stickybeak/cli list --repo <owner>/<repo>
-   bunx @stickybeak/cli redeploy <preview_id>
-   bunx @stickybeak/cli wait <preview_id>
-   ```
-
-   Expect `"status":"ready"`.
+Expect `"status":"ready"`.
 
 Until the token lists the secret, a deploy that needs it fails with `FORBIDDEN: … may not grant`.
-Open the preview link again after step 2.
 
 ## Check a deploy
 
@@ -181,11 +153,10 @@ An apply replaces the config Secret and restarts the pod, so the API is down for
   HTTP `401`. For the agents' token, also replace the home server's copy, because Pulumi manages
   only geoffcloud-ovh's impd. Run the `stickybeak` command in
   [Set up its atc daemon](./home-server.md#set-up-its-atc-daemon) with `--replace`.
-- For the impd token, stickybeak can't reach its imps from the removal until the apply ends. Remove
-  the old token with `impz tokens remove stickybeak` inside imp-host, mint a new one as in
-  [Before the first deploy](#before-the-first-deploy) but into the existing item, and apply by hand.
-  The new token can grant no secret, so
-  [give it each secret again](#give-a-repos-previews-a-secret).
+- To rotate the impd token, change `token` in
+  [stickybeak-names.ts](../../infra/shared/stickybeak-names.ts) to a new name. After the apply,
+  [check the deploy](#check-a-deploy) and open a preview. Pulumi retains the old token. Remove it
+  inside imp-host with `impz tokens remove <old-name>`.
 
 ## Restore impd's secret
 

@@ -47,6 +47,13 @@ async function setupTest() {
             ? { ref: { name: state['name'], generation: `generation-of-${args.name}` } }
             : {};
 
+        if (args.name === 'stickybeak-previews') {
+          return {
+            id: 'stickybeak-previews',
+            state: { ...state, secret: 'imp_orchard-test-value' },
+          };
+        }
+
         return { id: args.id ?? `${args.name}-id`, state: { ...state, ...ref } };
       },
       call: (args) =>
@@ -207,10 +214,20 @@ test("it imports stickybeak's machine image into impd by its ref, pinned, and re
     ref,
   );
 
-  invariant(impd.stickybeakMachineImage);
+  invariant(impd.stickybeakImpd);
+
+  const token = await resolveOutput(impd.stickybeakImpd.token);
+
+  expect(token).toBe('imp_orchard-test-value');
+
+  expect(ctx.inputs.get('stickybeak-previews')).toStrictEqual({
+    name: 'stickybeak-previews',
+    grants: [{ scope: 'manage', on: { projects: ['previews'] } }],
+    grantable: [{ name: 'nixie-preview-model', generation: 'generation-of-nixie-preview-model' }],
+  });
 
   // the mocks give a resource the program creates no ID, so the test waits on the URN
-  await resolveOutput(impd.stickybeakMachineImage.urn);
+  await resolveOutput(impd.stickybeakImpd.image.urn);
 
   expect({
     registration: ctx.registrations.get('stickybeak-machine'),

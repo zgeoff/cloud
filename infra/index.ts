@@ -71,9 +71,7 @@ const workloads =
         ...(k3s.inputs.boxxy === undefined ? {} : { boxxy: k3s.inputs.boxxy }),
         ...(k3s.inputs.stickybeak === undefined ? {} : { stickybeak: k3s.inputs.stickybeak }),
         ...(impd === undefined ? {} : { impdTrustDocument: impd.identityTrustDocument }),
-        ...(impd?.stickybeakMachineImage === undefined
-          ? {}
-          : { stickybeakMachineImage: impd.stickybeakMachineImage }),
+        ...(impd?.stickybeakImpd === undefined ? {} : { stickybeakImpd: impd.stickybeakImpd }),
         zoneID: edge.zoneID,
         kubeconfig: secret(k3s.inputs.kubeconfig),
       });

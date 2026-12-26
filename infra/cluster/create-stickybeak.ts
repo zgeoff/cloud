@@ -2,7 +2,7 @@ import type { Provider } from '@pulumi/kubernetes';
 import { StatefulSet } from '@pulumi/kubernetes/apps/v1';
 import { Secret, Service } from '@pulumi/kubernetes/core/v1';
 import { NetworkPolicy } from '@pulumi/kubernetes/networking/v1';
-import type { Output, Resource } from '@pulumi/pulumi';
+import type { Output } from '@pulumi/pulumi';
 import { all } from '@pulumi/pulumi';
 import type { StickybeakInputs } from '../inputs/index.ts';
 import { createEgressAllow } from '../shared/create-egress-allow.ts';
@@ -17,6 +17,7 @@ import { buildStickybeakSpec } from './build-stickybeak-spec.ts';
 import { buildStickybeakWebhookServiceSpec } from './build-stickybeak-webhook-service-spec.ts';
 import type { NixieTailnetRoutes } from './create-nixie-ingress.ts';
 import { createPepysTailnetRoute } from './create-pepys-tailnet-route.ts';
+import type { StickybeakImpd } from './require-stickybeak-impd.ts';
 
 const webhookServiceURL = `http://${stickybeakNames.webhookService}.${stickybeakNames.namespace}.svc.cluster.local:${stickybeakNames.webhookPort}`;
 
@@ -33,7 +34,7 @@ export function createStickybeak(
   cluster: Provider,
   inputs: StickybeakInputs,
   routes: NixieTailnetRoutes,
-  machineImage: Resource,
+  impd: StickybeakImpd,
 ): StickybeakOutputs {
   const ns = createNamespace(stickybeakNames.namespace, cluster);
   const namespace = ns.metadata.name;
@@ -64,7 +65,7 @@ export function createStickybeak(
         [stickybeakFiles.config]: config,
         [stickybeakFiles.appKey]: secrets.githubApp.privateKey,
         [stickybeakFiles.webhookSecret]: secrets.githubApp.webhookSecret,
-        [stickybeakFiles.impdToken]: secrets.impdToken,
+        [stickybeakFiles.impdToken]: impd.token,
       },
     },
     { provider: cluster },
@@ -119,7 +120,7 @@ export function createStickybeak(
         configSecret: configSecret.metadata.name,
       }),
     },
-    { provider: cluster, dependsOn: [egress, ingress, webhookService, machineImage] },
+    { provider: cluster, dependsOn: [egress, ingress, webhookService, impd.image] },
   );
 
   const tailnetURL = createPepysTailnetRoute(cluster, {
