@@ -1057,11 +1057,11 @@ jobs:
       - name: Apply
         id: apply
         if: steps.outcome.outputs.outcome == 'apply'
-        working-directory: program
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: bun run up -- --yes --skip-preview --suppress-outputs
+          PROGRAM: program
+        run: bun run --silent ci:apply-prod
 
       # the token is minted just before the move and used only there. It has workflows write,
       # which the move needs when the commits it crosses changed .github/workflows/ files

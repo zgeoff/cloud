@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { cancelDeployProdUpdate } from './cancel-deploy-prod-update.ts';
+import { buildStubOpRunEnv } from './src/test-utils/build-stub-op-run-env.ts';
 import type { StubAnswer } from './src/test-utils/build-stub-runner.ts';
 import { buildStubStreamedRunner } from './src/test-utils/build-stub-streamed-runner.ts';
 import { createStubLeaseHandler } from './src/test-utils/create-stub-lease-handler.ts';
@@ -18,9 +19,14 @@ async function setupTest() {
   const op = mock<() => StubAnswer | undefined>();
 
   await mkdir(join(storeDirectory, 'kube-system'), { recursive: true });
+
+  const envFile = join(program, '.env');
+
   await mkdir(infra, { recursive: true });
+  await writeFile(envFile, 'ONIDEL_API_KEY=op://cloud-deploy/onidel/credential\n');
 
   const runner = buildStubStreamedRunner(
+    buildStubOpRunEnv(envFile, { ONIDEL_API_KEY: 'onidel-key-1234' }),
     (call) => (call.argv[0] === 'op' ? op() : undefined),
     createStubLeaseHandler(join(temp.path, 'bin'), storeDirectory),
   );
@@ -43,6 +49,7 @@ async function setupTest() {
         runID: '18342',
         kubeconfig,
         program,
+        githubActions: 'true',
         refreshOutcome: '',
         applyOutcome: '',
         printOut,
@@ -58,6 +65,11 @@ async function setupTest() {
     },
 
     // the calls the script makes
+    mask: {
+      argv: ['op', 'run', '--no-masking', `--env-file=${envFile}`, '--', 'env', '-0'],
+      options: {},
+    },
+    masks: `::add-mask::onidel-key-1234\nmask-deploy-secrets: masked 1 of the 1 values in ${envFile}\n`,
     get: [
       'kubectl',
       '--request-timeout=30s',
@@ -73,6 +85,7 @@ async function setupTest() {
       argv: [
         'op',
         'run',
+        '--no-masking',
         '--env-file=../.env',
         '--',
         'pulumi',
@@ -114,13 +127,14 @@ test('it cancels the prod stack s update in infra while the run holds the prod l
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: "The currently running update for 'prod' has been canceled!\n",
+    stdout: `${ctx.masks}The currently running update for 'prod' has been canceled!\n`,
     stderr:
       'hold-prod-lock: deploy-prod 18342 holds the prod lock until 2099-01-01T01:40:00.000000Z\n',
   });
 
   expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
     { argv: ctx.get, options: {} },
+    ctx.mask,
     ctx.cancel,
   ]);
 });
@@ -155,13 +169,14 @@ test('it exits with pulumi cancel s status when the cancel fails', async () => {
 
   expect(result).toStrictEqual({
     exitCode: 255,
-    stdout: '',
+    stdout: ctx.masks,
     stderr:
       'hold-prod-lock: deploy-prod 18342 holds the prod lock until 2099-01-01T01:40:00.000000Z\nerror: failed to load checkpoint: blob (key ".pulumi/stacks/cloud/prod.json") (code=Unknown): RequestError: send request failed\n',
   });
 
   expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
     { argv: ctx.get, options: {} },
+    ctx.mask,
     ctx.cancel,
   ]);
 });
@@ -226,13 +241,14 @@ test('it cancels the update when the run s lease ran out and no one took the pro
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: "The currently running update for 'prod' has been canceled!\n",
+    stdout: `${ctx.masks}The currently running update for 'prod' has been canceled!\n`,
     stderr:
       'hold-prod-lock: deploy-prod 18342 holds the prod lock; its lease ran out at 2026-03-04T10:01:58.000000Z, and no one took it over\n',
   });
 
   expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
     { argv: ctx.get, options: {} },
+    ctx.mask,
     ctx.cancel,
   ]);
 });

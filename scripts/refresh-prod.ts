@@ -1,5 +1,6 @@
 import { access } from 'node:fs/promises';
 import { join } from 'node:path';
+import { maskDeploySecrets } from './mask-deploy-secrets.ts';
 import { retryTransientPulumi } from './retry-transient-pulumi.ts';
 import type { StreamedRunner } from './run-streamed-process.ts';
 import { runStreamedProcess } from './run-streamed-process.ts';
@@ -12,6 +13,9 @@ export interface RefreshProdOptions {
 
   // the checkout of the revision to apply
   readonly program: string;
+
+  // GITHUB_ACTIONS, which the runner sets to true
+  readonly githubActions: string;
 
   // RETRY_ATTEMPTS and RETRY_DELAY, each empty for its default
   readonly retryAttempts: string;
@@ -43,6 +47,13 @@ export async function refreshProd(options: Readonly<RefreshProdOptions>): Promis
     return built.exitCode;
   }
 
+  // op's masking stays off below, because it races and kills the run
+  const masked = await maskDeploySecrets({ ...options, envFile: join(options.program, '.env') });
+
+  if (masked !== 0) {
+    return masked;
+  }
+
   return retryTransientPulumi({
     ...options,
     args: [
@@ -50,6 +61,7 @@ export async function refreshProd(options: Readonly<RefreshProdOptions>): Promis
       join(options.program, 'infra'),
       'op',
       'run',
+      '--no-masking',
       '--env-file=../.env',
       '--',
       'pulumi',
@@ -68,6 +80,7 @@ if (import.meta.main) {
     run: runStreamedProcess,
     clock: systemClock,
     program: process.env['PROGRAM'] ?? '',
+    githubActions: process.env['GITHUB_ACTIONS'] ?? '',
     retryAttempts: process.env['RETRY_ATTEMPTS'] ?? '',
     retryDelay: process.env['RETRY_DELAY'] ?? '',
     printOut: (text) => {

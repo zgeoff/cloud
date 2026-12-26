@@ -1,5 +1,6 @@
 import { access, appendFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { maskDeploySecrets } from './mask-deploy-secrets.ts';
 import { retryTransientPulumi } from './retry-transient-pulumi.ts';
 import type { StreamedRunner } from './run-streamed-process.ts';
 import { runStreamedProcess } from './run-streamed-process.ts';
@@ -14,6 +15,9 @@ export interface PreviewAndGuardProdOptions {
   readonly program: string;
 
   readonly runnerTemp: string;
+
+  // GITHUB_ACTIONS, which the runner sets to true
+  readonly githubActions: string;
 
   // the runner's GITHUB_OUTPUT and GITHUB_STEP_SUMMARY files
   readonly githubOutput: string;
@@ -60,20 +64,42 @@ export async function previewAndGuardProd(
     return built.exitCode;
   }
 
+  const provider = await options.run(['bun', 'run', 'provider:build'], {
+    cwd: options.program,
+    printOut: options.printOut,
+    printErr: options.printErr,
+  });
+
+  if (provider.exitCode !== 0) {
+    return provider.exitCode;
+  }
+
+  // the program's preview script follows, but with op's masking off, because it races and kills
+  // the run
+  const masked = await maskDeploySecrets({ ...options, envFile: join(options.program, '.env') });
+
+  if (masked !== 0) {
+    return masked;
+  }
+
   const plan = join(options.runnerTemp, 'plan.json');
 
   const preview = await retryTransientPulumi({
     ...options,
     args: [
       '-C',
-      options.program,
+      join(options.program, 'infra'),
       '--out',
       plan,
-      'bun',
+      'op',
       'run',
-      '--silent',
-      'preview',
+      '--no-masking',
+      '--env-file=../.env',
       '--',
+      'pulumi',
+      'preview',
+      '--stack',
+      'prod',
       '--refresh',
       '--json',
     ],
@@ -112,6 +138,7 @@ if (import.meta.main) {
     clock: systemClock,
     program: process.env['PROGRAM'] ?? '',
     runnerTemp: process.env['RUNNER_TEMP'] ?? '',
+    githubActions: process.env['GITHUB_ACTIONS'] ?? '',
     githubOutput: process.env['GITHUB_OUTPUT'] ?? '',
     githubStepSummary: process.env['GITHUB_STEP_SUMMARY'] ?? '',
     retryAttempts: process.env['RETRY_ATTEMPTS'] ?? '',

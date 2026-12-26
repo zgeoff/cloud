@@ -1,8 +1,9 @@
 import { expect, mock, test } from 'bun:test';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { refreshProd } from './refresh-prod.ts';
+import { buildStubOpRunEnv } from './src/test-utils/build-stub-op-run-env.ts';
 import type { StubAnswer } from './src/test-utils/build-stub-runner.ts';
 import { buildStubStreamedRunner } from './src/test-utils/build-stub-streamed-runner.ts';
 
@@ -12,13 +13,18 @@ async function setupTest() {
   const infra = join(program, 'infra');
   const answers: StubAnswer[] = [];
   const sleep = mock<(durationMs: number) => Promise<void>>(() => Promise.resolve());
+  const envFile = join(program, '.env');
 
   await mkdir(infra, { recursive: true });
+  await writeFile(envFile, 'ONIDEL_API_KEY=op://cloud-deploy/onidel/credential\n');
 
-  const runner = buildStubStreamedRunner(() => answers.shift());
+  const runner = buildStubStreamedRunner(
+    buildStubOpRunEnv(envFile, { ONIDEL_API_KEY: 'onidel-key-1234' }),
+    () => answers.shift(),
+  );
 
   return {
-    // what the build answers, then each refresh
+    // what the build answers, then each refresh; the stand-in answers the mask's op run
     answers,
     sleep,
     calls: runner.calls,
@@ -30,6 +36,7 @@ async function setupTest() {
         run: runner.run,
         clock: { sleep },
         program: programDirectory,
+        githubActions: 'true',
         retryAttempts: '',
         retryDelay: '',
         printOut,
@@ -45,10 +52,16 @@ async function setupTest() {
 
     // the calls the script makes
     build: { argv: ['bun', 'run', 'provider:build'], options: { cwd: program } },
+    mask: {
+      argv: ['op', 'run', '--no-masking', `--env-file=${envFile}`, '--', 'env', '-0'],
+      options: {},
+    },
+    masks: `::add-mask::onidel-key-1234\nmask-deploy-secrets: masked 1 of the 1 values in ${envFile}\n`,
     refresh: {
       argv: [
         'op',
         'run',
+        '--no-masking',
         '--env-file=../.env',
         '--',
         'pulumi',
@@ -73,7 +86,7 @@ test('it builds the provider then refreshes the prod stack in infra', async () =
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: 'Resources:\n    80 unchanged\n',
+    stdout: `${ctx.masks}Resources:\n    80 unchanged\n`,
     stderr: '',
   });
 
@@ -81,6 +94,7 @@ test('it builds the provider then refreshes the prod stack in infra', async () =
 
   expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
     ctx.build,
+    ctx.mask,
     ctx.refresh,
   ]);
 });
@@ -102,8 +116,7 @@ test('it refreshes again after a cloudflare api 502 to a get', async () => {
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout:
-      '    error: failed to make http request: GET "https://api.cloudflare.com/client/v4/accounts/0a1b2c3d/access/apps/5f6e7d8c": 502 Bad Gateway\nResources:\n    80 unchanged\n',
+    stdout: `${ctx.masks}    error: failed to make http request: GET "https://api.cloudflare.com/client/v4/accounts/0a1b2c3d/access/apps/5f6e7d8c": 502 Bad Gateway\nResources:\n    80 unchanged\n`,
     stderr:
       'retry-transient-pulumi: try 1 of 3 failed (exit 255) on an error a later try can pass; trying again in 60s\n',
   });
@@ -112,6 +125,7 @@ test('it refreshes again after a cloudflare api 502 to a get', async () => {
 
   expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
     ctx.build,
+    ctx.mask,
     ctx.refresh,
     ctx.refresh,
   ]);
