@@ -24,6 +24,11 @@ test('it prints a served file for -fsSL', async () => {
   const result = await ctx.stub.run([
     'curl',
     '-fsSL',
+    '--retry',
+    '4',
+    '--retry-connrefused',
+    '--max-time',
+    '90',
     'https://get.pulumi.com/releases/sdk/sums.txt',
   ]);
 
@@ -41,7 +46,16 @@ test('it writes a served file into the cwd for -fsSLO', async () => {
   await writeFile(join(ctx.served, 'release.tar.gz'), 'archive');
 
   const result = await ctx.stub.run(
-    ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/release.tar.gz'],
+    [
+      'curl',
+      '-fsSLO',
+      '--retry',
+      '4',
+      '--retry-connrefused',
+      '--max-time',
+      '90',
+      'https://get.pulumi.com/releases/sdk/release.tar.gz',
+    ],
     {
       cwd: ctx.downloads,
     },
@@ -65,6 +79,11 @@ test('it exits 22 for a file it does not serve', async () => {
   const result = await ctx.stub.run([
     'curl',
     '-fsSL',
+    '--retry',
+    '4',
+    '--retry-connrefused',
+    '--max-time',
+    '90',
     'https://get.pulumi.com/releases/sdk/missing',
   ]);
 
@@ -78,12 +97,24 @@ test('it exits 22 for a file it does not serve', async () => {
 
 test('it fails closed for another URL', async () => {
   const ctx = await setupTest();
-  const result = await ctx.stub.run(['curl', '-fsSL', 'https://example.test/file']);
+
+  const result = await ctx.stub.run([
+    'curl',
+    '-fsSL',
+    '--retry',
+    '4',
+    '--retry-connrefused',
+    '--max-time',
+    '90',
+    'https://example.test/file',
+  ]);
 
   expect(result).toStrictEqual({
     exitCode: 97,
     stdout: Buffer.from(''),
-    stderr: Buffer.from('unexpected: ["curl","-fsSL","https://example.test/file"]\n'),
+    stderr: Buffer.from(
+      'unexpected: ["curl","-fsSL","--retry","4","--retry-connrefused","--max-time","90","https://example.test/file"]\n',
+    ),
     timedOut: false,
   });
 });
