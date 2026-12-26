@@ -3,7 +3,7 @@ import { output } from '@pulumi/pulumi';
 import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { buildBoxxySpec } from './build-boxxy-spec.ts';
 
-test('it runs the server as one nonroot replica on a read-only root, with every secret variable from its Secret and the imp door beside them, a retained 1 GiB volume at /data, a disk-backed /tmp and no seccomp profile, so it can create user namespaces', () => {
+test('it keeps the server paused with a nonroot container on a read-only root, with every secret variable from its Secret and the imp door beside them, a retained 1 GiB volume at /data, a disk-backed /tmp and no seccomp profile, so it can create user namespaces', () => {
   const serviceName = output('boxxy');
   const envSecret = output('boxxy-env-0a1b2c3d');
   const impIssuers = output('[{"issuer":"geoffcloud","keys":[],"retire":[]}]');
@@ -22,7 +22,7 @@ test('it runs the server as one nonroot replica on a read-only root, with every 
       impCallers,
     }),
   ).toStrictEqual({
-    replicas: 1,
+    replicas: 0,
     updateStrategy: { type: 'RollingUpdate' },
     podManagementPolicy: 'Parallel',
     serviceName,

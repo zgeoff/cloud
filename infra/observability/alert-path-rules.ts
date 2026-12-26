@@ -4,7 +4,7 @@ import { prometheusJob } from './prometheus-job.ts';
 import type { AlertPathRule } from './types.ts';
 
 const prometheus = `job="${prometheusJob}"`;
-const boxxyReady = `kube_statefulset_status_replicas_ready{namespace="${boxxyNames.namespace}", statefulset="${boxxyNames.statefulSet}"}`;
+const boxxy = `namespace="${boxxyNames.namespace}", statefulset="${boxxyNames.statefulSet}"`;
 
 // The rules whose fault stops an alert reaching boxxy, and the heartbeat. Only the stu watcher reads
 // them, so a fault in boxxy never needs boxxy to deliver it.
@@ -84,7 +84,7 @@ export const alertPathRules: readonly AlertPathRule[] = [
   defineRule({
     name: 'BoxxyDown',
     folder: 'alert-path',
-    query: `max(${boxxyReady}) or (vector(0) and on () max(up{job="kube-state-metrics"}) == 1)`,
+    query: `(max(kube_statefulset_status_replicas_ready{${boxxy}}) or (vector(0) and on () max(up{job="kube-state-metrics"}) == 1)) unless max(kube_statefulset_replicas{${boxxy}}) == 0`,
     threshold: { op: '<', value: 1 },
     for: '5m',
     noData: 'ok',
@@ -94,7 +94,7 @@ export const alertPathRules: readonly AlertPathRule[] = [
     firstStep: "Read boxxy's pod events and its logs.",
     dashboard: 'General / Kubernetes / Compute Resources / Workload / CPU Usage',
     logQuery: '{namespace="boxxy"}',
-    clears: 'boxxy has a ready replica.',
+    clears: 'boxxy has a ready replica or you scaled it to zero.',
     runbook: 'docs/runbooks/boxxy.md',
   }),
 ];
