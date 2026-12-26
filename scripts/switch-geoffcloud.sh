@@ -265,7 +265,7 @@ fi
 echo "== build ${commit:0:7}"
 
 # tries a pull that Docker Hub fails again, where the build's docker run would fail with it
-bash "$(dirname "${BASH_SOURCE[0]}")/pull-nix-image.sh"
+bash "$(dirname "${BASH_SOURCE[0]}")/pull-nix-image.sh" "$NIX_IMAGE"
 
 # a failed build exits non-zero here, and set -e stops the script before the switch
 built="$(docker run --rm --network host -v "$switch_nix_store":/nix -v "$snapshot":/src:ro -w /src \

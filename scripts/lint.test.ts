@@ -54,6 +54,8 @@ async function setupTest() {
   return {
     repo,
     gitEnv,
+    image,
+    pull: ['bash', join(import.meta.dir, 'pull-nix-image.sh'), image],
     shell,
     printOut,
     printErr,
@@ -218,10 +220,12 @@ test('it pulls the pinned image before the first tool', async () => {
   await mkdir(join(ctx.repo, 'nixos'));
   await writeFile(join(ctx.repo, 'nixos', 'flake.nix'), '{ }\n');
 
-  const result = await ctx.run(['nix'], '', () => ({}));
+  const result = await ctx.run(['nix'], '', (call) =>
+    Bun.deepEquals(call.argv, ctx.pull) || call.argv[0] === 'docker' ? {} : undefined,
+  );
 
   expect(result.calls.map((call) => call.argv).filter((argv) => argv[0] !== 'git')).toStrictEqual([
-    ['bash', join(ctx.repo, 'scripts', 'pull-nix-image.sh')],
+    ctx.pull,
     ...result.docker,
   ]);
 });
@@ -233,7 +237,7 @@ test('it runs no tool and fails with the pull when the image fails to pull', asy
   await writeFile(join(ctx.repo, 'nixos', 'flake.nix'), '{ }\n');
 
   const result = await ctx.run(['nix'], '', (call) =>
-    call.argv[0] === 'bash' ? { stderr: 'pull failed\n', exitCode: 1 } : {},
+    Bun.deepEquals(call.argv, ctx.pull) ? { stderr: 'pull failed\n', exitCode: 1 } : undefined,
   );
 
   expect({

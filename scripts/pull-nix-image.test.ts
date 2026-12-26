@@ -23,11 +23,15 @@ async function setupTest() {
   const image = pin.split("NIX_IMAGE='")[1]?.split("'")[0] ?? '';
   const repository = image.split(':')[0] ?? '';
 
-  // a failed pull exits 1 with the registry's error, as Main's nixos-checks printed it on 2026-12-26
+  // docker 29.8.2 printed the pinned digest as the held image's ID, checked 2026-12-26
+  const imageID = image.split('@')[1] ?? '';
+
+  // the registry's error from the pull that failed in Main run 51911535596 on 2026-12-26; any text
+  // will do, because the script passes docker's error through unchanged
   const pullError = `docker: unknown: failed to copy: httpReadSeeker: failed open: unexpected status from GET request to https://registry-1.docker.io/v2/${repository}/blobs/sha256:971d76ab5fcf5c2cb45d2a2c65b5d67d529ef62414495508a06afab19796a7c1: 502 Bad Gateway`;
 
   const inspectLines: Readonly<Record<Inspect, string>> = {
-    held: 'echo sha256:held; exit 0',
+    held: `echo ${toShellArg(imageID)}; exit 0`,
     missing: 'echo "Error response from daemon: No such image: $5" >&2; exit 1',
     unreachable: `echo ${toShellArg(unreachable)} >&2; exit 1`,
   };
@@ -36,8 +40,8 @@ async function setupTest() {
     tempDirectory: temp.path,
     stubDirectory,
     script: join(import.meta.dir, 'pull-nix-image.sh'),
-    args: [],
-    commands: ['dirname', 'grep'],
+    args: [image],
+    commands: ['grep'],
     env: {},
     image,
     pullError,
@@ -161,12 +165,19 @@ test('it pulls nothing and fails with docker s error when docker cannot answer',
   expect(ctx.readCalls()).toStrictEqual([`docker image inspect --format {{.Id}} ${ctx.image}`]);
 });
 
-test('it fails with its usage when given an argument', async () => {
-  const ctx = await setupTest();
+test.each([{ args: [] }, { args: [''] }, { args: ['one', 'two'] }])(
+  'it fails with its usage when given $args',
+  async (row) => {
+    const ctx = await setupTest();
 
-  ctx.writeStubs('held', 0);
+    ctx.writeStubs('held', 0);
 
-  const result = await runBashScript({ ...ctx, args: ['extra'] });
+    const result = await runBashScript({ ...ctx, args: row.args });
 
-  expect(result).toStrictEqual({ exitCode: 2, stdout: '', stderr: 'usage: pull-nix-image.sh\n' });
-});
+    expect(result).toStrictEqual({
+      exitCode: 2,
+      stdout: '',
+      stderr: 'usage: pull-nix-image.sh <image>\n',
+    });
+  },
+);

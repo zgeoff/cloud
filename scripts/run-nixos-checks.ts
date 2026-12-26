@@ -5,7 +5,7 @@
 import { constants } from 'node:fs';
 import { access, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { ExitError } from './exit-error.ts';
 import { probeFile } from './probe-file.ts';
 import { probeFilled } from './probe-filled.ts';
@@ -20,7 +20,7 @@ import { withHeldSignals } from './with-held-signals.ts';
 export interface RunNixOSChecksOptions extends AttachedIO {
   readonly args: readonly string[];
 
-  // the file that pins NIX_IMAGE, beside the pull-nix-image.sh that pulls it
+  // the file that pins NIX_IMAGE
   readonly nixImagePath: string;
 
   // NIX_STORE_VOLUME, the Docker volume that keeps the Nix store between runs, empty for the
@@ -259,7 +259,8 @@ async function runSnapshotChecks(
 async function pullNixImage(checksRun: ChecksRun): Promise<void> {
   await runAttachedOrExit(checksRun.options, [
     'bash',
-    join(dirname(checksRun.options.nixImagePath), 'pull-nix-image.sh'),
+    join(import.meta.dir, 'pull-nix-image.sh'),
+    checksRun.image,
   ]);
 }
 

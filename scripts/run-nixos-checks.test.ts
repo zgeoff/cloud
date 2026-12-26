@@ -54,7 +54,7 @@ async function setupTest() {
     '-L',
   ];
 
-  const pull = ['bash', join(import.meta.dir, 'pull-nix-image.sh')];
+  const pull = ['bash', join(import.meta.dir, 'pull-nix-image.sh'), image];
 
   return {
     tempDirectory: temp.path,
@@ -357,7 +357,7 @@ test('it builds the other checks then fails naming impd restore when the kvm dev
   const docker = createStubBin(stubDirectory, 'docker', {
     answers: [
       // the image is held, so it pulls nothing
-      { args: ['image', 'inspect'], stdout: 'sha256:held\n' },
+      { args: ['image', 'inspect'], stdout: `sha256:${'0'.repeat(64)}\n` },
       {
         args: ['run'],
         stdout: '/nix/store/00000000000000000000000000000000-atc-daemon.drv\n',
@@ -381,7 +381,7 @@ test('it builds the other checks then fails naming impd restore when the kvm dev
     stubDirectory,
     script: wrapper,
     args: ['impd-restore', 'atc-daemon'],
-    commands: ['tar', 'bash', 'dirname', ...modeCommands],
+    commands: ['tar', 'bash', ...modeCommands],
     env: { KVM_DEVICE: ctx.kvm },
   });
 

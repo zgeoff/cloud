@@ -44,8 +44,8 @@ export function createStubNixDocker(directory: string, options: StubNixDockerOpt
     ...toAnswerLines(options.copy),
     ';;',
 
-    // a held image's ID, as docker 29.8.2 printed it on 2026-12-26
-    '"image inspect --format {{.Id}} "*) echo sha256:held ;;',
+    // a held image's ID, in the form docker 29.8.2 printed it on 2026-12-26
+    `"image inspect --format {{.Id}} "*) echo sha256:${'0'.repeat(64)} ;;`,
     '*) echo "unexpected: docker $*" >&2; exit 97 ;;',
     'esac',
     '',
