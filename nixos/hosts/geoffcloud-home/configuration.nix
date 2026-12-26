@@ -60,6 +60,10 @@ in
     };
   };
 
+  # A tap on the case's power button does nothing, because a cat can reach it. Holding the button
+  # still cuts the power, which the motherboard does by itself.
+  services.logind.settings.Login.HandlePowerKey = "ignore";
+
   # imp-host's container inherits these resolvers. A public one keeps its lookups off the home
   # router, which the rules below close to it.
   networking.nameservers = [
