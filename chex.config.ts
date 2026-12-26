@@ -74,6 +74,7 @@ export default defineChex({
       'scripts/check-imp-start.sh': hostSwitch,
       'scripts/check-impd-artifacts.sh': hostSwitch,
       'scripts/check-nixie-ready.sh': hostSwitch,
+      'scripts/check-nixie-stopped.sh': overSSH,
       'scripts/check-switch-access.sh': hostSwitch,
       'scripts/check-switch-sources.sh': hostSwitch,
       'scripts/decide-host-switch.sh': hostSwitch,

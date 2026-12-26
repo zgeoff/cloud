@@ -105,6 +105,7 @@ function buildAnswers(
   const stopImps = given.stopImps ?? [];
 
   return [
+    ...buildCommandAnswers(calls.phase, [{}]),
     ...buildCommandAnswers(calls.nixie, given.nixie ?? []),
     ...buildCommandAnswers(calls.images, given.images ?? []),
     ...buildCommandAnswers(calls.pool, given.pool ?? []),

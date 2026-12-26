@@ -10,13 +10,13 @@ export interface RequireNixieCheckOptions {
 export function requireNixieCheck(options: Readonly<RequireNixieCheckOptions>): number {
   if (options.doctorOutcome !== 'success') {
     options.printOut(
-      `::error::nixie's prod doctor ended '${options.doctorOutcome}'; the apply job's step Check nixie with its doctor logs why\n`,
+      `::error::nixie's production check ended '${options.doctorOutcome}'; the apply job's step Check nixie with its doctor logs why\n`,
     );
 
     return 1;
   }
 
-  options.printOut("nixie's prod doctor passed\n");
+  options.printOut("nixie's production check passed\n");
 
   return 0;
 }

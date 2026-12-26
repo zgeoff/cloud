@@ -64,6 +64,9 @@ export interface ATCGatewayInputs {
 }
 
 interface NixieConfig {
+  // Both phases keep the import volume. Return to offline to resume the current release.
+  readonly phase?: 'offline' | 'stopped';
+
   // the nixie and nixie-web images of one release, each by tag and digest
   readonly image: string;
   readonly webImage: string;

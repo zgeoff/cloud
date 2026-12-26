@@ -13,6 +13,7 @@ interface GrafanaAlertingInputs {
 
   // the chart that runs Grafana and its Prometheus datasource
   readonly grafana: Resource;
+  readonly nixieStop?: Resource;
 }
 
 // The rule groups wait for the silent policy, so no rule evaluates while an older policy could
@@ -42,9 +43,14 @@ export function createGrafanaAlerting(inputs: GrafanaAlertingInputs): void {
   const securityDashboard = buildDashboard('security', 'prometheus', buildSecurityPanels());
 
   for (const group of buildGrafanaRuleGroups(inputs.rules, folderUIDs)) {
+    const options =
+      group.folder === 'services' && inputs.nixieStop !== undefined
+        ? { ...ruleGroupOpts, dependsOn: [...ruleGroupOpts.dependsOn, inputs.nixieStop] }
+        : ruleGroupOpts;
+
     // Pulumi registers a resource in its constructor, and nothing reads a rule group's handle
     // oxlint-disable-next-line no-new
-    new alerting.RuleGroup(`alert-rules-${group.folder}`, group.args, ruleGroupOpts);
+    new alerting.RuleGroup(`alert-rules-${group.folder}`, group.args, options);
   }
 
   // Pulumi registers a resource in its constructor, and nothing reads the dashboard's handle

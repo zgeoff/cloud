@@ -1,5 +1,5 @@
 import type { Provider } from '@pulumi/kubernetes';
-import type { Output } from '@pulumi/pulumi';
+import type { Output, Resource } from '@pulumi/pulumi';
 import type {
   ATCGatewayInputs,
   BoxxyInputs,
@@ -71,6 +71,7 @@ interface ClusterOutputs {
   readonly atcGatewayRoute?: ATCGatewayRoute;
   readonly onePasswordConnectServiceURL: Output<string>;
   readonly nixieURL?: Output<string>;
+  readonly nixieStop?: Resource;
 
   // the in-cluster URL of nixie's readiness report, for the probe of its advisory parts
   readonly nixieReadinessURL?: string;
@@ -216,6 +217,7 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
           stickybeakTailnetURL: stickybeak.tailnetURL,
           stickybeakWebhookServiceURL: stickybeak.webhookServiceURL,
         }),
+    ...(nixie?.stopped === undefined ? {} : { nixieStop: nixie.stopped }),
     ...(nixie === undefined ? {} : { nixieURL: nixie.url, nixieReadinessURL }),
     ...(gateway === undefined ? {} : buildATCGatewayRouteOutputs(gateway)),
   };

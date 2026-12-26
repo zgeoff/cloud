@@ -34,6 +34,7 @@ export interface AlertRuleInputs {
   readonly atcDaemons?: readonly ATCDaemonEndpoint[] | undefined;
 
   readonly nixieReadinessURL?: string | undefined;
+  readonly nixieStopped?: boolean;
 }
 
 // written every minute by a host timer to node-exporter's textfile collector
@@ -209,7 +210,7 @@ export function buildAlertRules(inputs: AlertRuleInputs = {}): readonly AlertRul
   const atcRules = (inputs.atcDaemons ?? []).map((daemon) => buildATCDaemonRule(daemon));
 
   const nixieRules =
-    inputs.nixieReadinessURL === undefined
+    inputs.nixieReadinessURL === undefined || inputs.nixieStopped === true
       ? []
       : [
           buildNixieTurnsRule(inputs.nixieReadinessURL),

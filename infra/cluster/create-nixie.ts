@@ -9,7 +9,7 @@ import type { Provider } from '@pulumi/kubernetes';
 import { Secret, ServiceAccount } from '@pulumi/kubernetes/core/v1';
 import type { NetworkPolicy } from '@pulumi/kubernetes/networking/v1';
 import { Role, RoleBinding } from '@pulumi/kubernetes/rbac/v1';
-import type { Output, ResourceTransform } from '@pulumi/pulumi';
+import type { Output, Resource, ResourceTransform } from '@pulumi/pulumi';
 import { secret } from '@pulumi/pulumi';
 import { exposure, topology } from '@zgeoff/cloud-topology';
 import type { NixieInputs } from '../inputs/index.ts';
@@ -29,6 +29,8 @@ import { createGHCRPullSecret } from './create-ghcr-pull-secret.ts';
 import type { NixieIngressOutputs } from './create-nixie-ingress.ts';
 import { createNixieIngress } from './create-nixie-ingress.ts';
 import { createNixieRestoreConfigMaps } from './create-nixie-restore-config-maps.ts';
+import { createNixieV2Target } from './create-nixie-v2-target.ts';
+import { makeNixieStopTransform } from './make-nixie-stop-transform.ts';
 
 const deployDir = new URL('../../deploy/nixie/', import.meta.url);
 
@@ -42,18 +44,19 @@ export function createNixie(
   cluster: Provider,
   inputs: NixieInputs,
   shape: NixieClusterShape,
-): NixieIngressOutputs {
+  readDeploymentFile = (name: string) => readFileSync(new URL(name, deployDir), 'utf8'),
+): NixieIngressOutputs & { readonly stopped?: Resource } {
   const ns = createNamespace('nixie', cluster);
   const namespace = ns.metadata.name;
 
   createEgressAllow(egressAllows.nixie, namespace, { provider: cluster });
 
-  const config = renderNixieConfig(readFileSync(new URL('config.yaml', deployDir), 'utf8'), {
+  const config = renderNixieConfig(readDeploymentFile('config.yaml'), {
     imp: buildNixieImpConfig(topology),
     spendStop: buildNixieSpendStopConfig(topology, exposure),
   });
 
-  const secretsFile = readFileSync(new URL('secrets.sops.yaml', deployDir), 'utf8');
+  const secretsFile = readDeploymentFile('secrets.sops.yaml');
 
   const sandboxImages = createSandboxImagesCommand({
     image: inputs.config.image,
@@ -117,7 +120,10 @@ export function createNixie(
     },
     {
       provider: cluster,
-      transforms: pull === undefined ? [] : [makeBackupPullWaitTransform(pull)],
+      transforms: [
+        ...(pull === undefined ? [] : [makeBackupPullWaitTransform(pull)]),
+        ...(inputs.config.phase === 'stopped' ? [makeNixieStopTransform()] : []),
+      ],
     },
   );
 
@@ -139,7 +145,13 @@ export function createNixie(
     });
   }
 
-  return ingress;
+  if (inputs.config.phase === undefined) {
+    return ingress;
+  }
+
+  const target = createNixieV2Target(cluster, namespace, inputs.config.phase, nixie.component);
+
+  return inputs.config.phase === 'stopped' ? { ...ingress, stopped: target.claim } : ingress;
 }
 
 interface SandboxImagesShape {

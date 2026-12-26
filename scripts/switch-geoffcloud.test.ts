@@ -51,6 +51,7 @@ async function setupTest() {
       'check-imp-start.sh',
       'check-impd-artifacts.sh',
       'check-nixie-ready.sh',
+      'check-nixie-stopped.sh',
       'check-switch-sources.sh',
       'copy-impd-db.sh',
       'host/activate-system.sh',
@@ -163,6 +164,48 @@ async function setupTest() {
     commit: (files: Readonly<Record<string, string>>) => createSwitchCommit(clone, gitEnv, files),
   };
 }
+
+test('it checks the deployed stop before and after a switch', async () => {
+  const ctx = await setupTest();
+  const commit = await ctx.commit({ 'nixos/marker': 'committed\n' });
+
+  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
+
+  createStubNixDocker(ctx.stubDirectory, {
+    buildSaw: ctx.buildSaw,
+    build: { stdout: `${ctx.calls.built}\n` },
+    copy: {},
+  });
+
+  const stopped = ['ssh', '-o', 'BatchMode=yes', 'root@100.64.0.7', 'bash -s -- k3s'];
+
+  const start = ctx.calls.startImp.map((arg) =>
+    arg.replace('nixie-fetch-0123456789ab --memory 192', 'agent --memory 512'),
+  );
+
+  createStubBin(ctx.stubDirectory, 'ssh', {
+    answers: [
+      { args: ctx.calls.phase.slice(1), stdout: 'nixie.phase=stopped' },
+      { args: stopped.slice(1) },
+      { args: ctx.calls.images.slice(1), stdout: '{"artifacts":{"bad":[],"badCount":0}}\n' },
+      { args: ctx.calls.pool.slice(1), stdout: '0\n' },
+      { args: start.slice(1) },
+      { args: ctx.calls.activation(commit).slice(1) },
+      { args: ctx.calls.readCurrent.slice(1), stdout: `${ctx.calls.built}\n` },
+      { args: ctx.calls.listFailedUnits.slice(1) },
+    ],
+  });
+
+  const result = await runBashScript(ctx);
+
+  expect(result.exitCode).toBe(0);
+
+  const calls = readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory);
+
+  expect(calls.filter((call) => call.includes('bash -s -- k3s'))).toStrictEqual([stopped, stopped]);
+  expect(calls).toContainEqual(start);
+  expect(calls).not.toContainEqual(ctx.calls.manifest);
+});
 
 test('it activates the store path its build printed', async () => {
   const ctx = await setupTest();
@@ -2736,11 +2779,14 @@ test('it fails, rolling nothing back, when the host is unreachable', async () =>
       '',
     ].join('\n'),
     stderr: [
-      'nixie is not ready after 30 tries: no report from nixie-0: ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
       'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
       'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
       'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
-      "cannot read an image to start an imp on from nixie's sandbox manifest",
+      'cannot read the applied nixie phase',
+      'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
+      'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
+      'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
+      "impd could not start an imp, run a command in it and remove it; look for a switch-check imp left behind in impz's list",
       'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
       `the activation of ${commit.slice(0, 7)} failed with exit 255; no rollback, the checks failed before the switch too`,
       '',
@@ -2752,10 +2798,14 @@ test('it fails, rolling nothing back, when the host is unreachable', async () =>
     calls.build,
     calls.resolve,
     calls.copy,
-    calls.nixie,
+    calls.phase,
+    calls.phase,
+    calls.phase,
     calls.images,
     calls.pool,
-    calls.manifest,
+    calls.startImp.map((arg) =>
+      arg.replace('nixie-fetch-0123456789ab --memory 192', 'agent --memory 512'),
+    ),
     calls.activation(commit),
   ]);
 

@@ -1,6 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { findJSONField } from './find-json-field.ts';
@@ -48,6 +48,25 @@ async function setupTest() {
       }),
   };
 }
+
+test.each([0, 1])(
+  'it returns the stopped check result %i without starting the doctor',
+  async (exitCode) => {
+    const ctx = await setupTest();
+
+    await appendFile(ctx.stackConfigPath, '    phase: stopped\n');
+
+    const runner = buildStubRunner(() => ({ exitCode }));
+
+    const result = await ctx.check(runner.run);
+
+    expect(result).toBe(exitCode);
+
+    expect(runner.calls.map((call) => call.argv)).toStrictEqual([
+      ['bash', 'scripts/check-nixie-stopped.sh'],
+    ]);
+  },
+);
 
 test("it runs the pinned release's prod doctor in a container, as nixie-verify with a 10-minute token", async () => {
   const ctx = await setupTest();

@@ -17,6 +17,7 @@ const nixieNeed = 'nixie needs it while stack config "nixie" is set';
 
 // a missing field reaches its own check below, which names what the field must hold
 const nixieConfigSchema = z.object({
+  phase: z.enum(['offline', 'stopped']).optional(),
   image: z.string().optional(),
   webImage: z.string().optional(),
   hostname: z.string().optional(),
@@ -50,9 +51,21 @@ export function loadNixieInputs(
     pullCredential,
   );
 
+  if (
+    backup === undefined &&
+    (config.phase === 'stopped' || (config.phase === 'offline' && config.backupImage !== undefined))
+  ) {
+    throw new Error('stack config "nixie.phase" needs the existing backup configured');
+  }
+
   return {
     nixie: {
-      config: { image: config.image, webImage: config.webImage, hostname: config.hostname },
+      config: {
+        image: config.image,
+        webImage: config.webImage,
+        hostname: config.hostname,
+        ...(config.phase === undefined ? {} : { phase: config.phase }),
+      },
       secrets: {
         ageHostKey: secret(requireVariable(env, 'NIXIE_AGE_HOST_KEY', nixieNeed)),
         definitionsDeployKey: secret(

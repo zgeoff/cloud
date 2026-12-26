@@ -32,6 +32,20 @@ test('it gives each daemon a rule, which reaches an agent only for a critical da
   ]);
 });
 
+test('it keeps every unrelated alert when nixie stops', () => {
+  const inputs = {
+    atcDaemons: [{ name: 'test', address: 'host.test:8080', alertSeverity: 'warning' }],
+  } as const;
+
+  const stopped = buildGrafanaRules({
+    ...inputs,
+    nixieReadinessURL: 'http://example.test/ready',
+    nixieStopped: true,
+  });
+
+  expect(stopped).toStrictEqual(buildGrafanaRules(inputs));
+});
+
 test('it leaves out the nixie rules when no readiness URL is set', () => {
   expect(buildGrafanaRules().map((rule) => rule.name)).not.toIncludeAnyMembers([
     'NixieTurnsFailing',

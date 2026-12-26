@@ -2,7 +2,7 @@ import type { Provider } from '@pulumi/kubernetes';
 import { ConfigMap } from '@pulumi/kubernetes/core/v1';
 import type { Namespace } from '@pulumi/kubernetes/core/v1';
 import { Chart } from '@pulumi/kubernetes/helm/v4';
-import type { Output } from '@pulumi/pulumi';
+import type { Output, Resource } from '@pulumi/pulumi';
 import { RandomPassword } from '@pulumi/random';
 import { Provider as GrafanaProvider } from '@pulumiverse/grafana';
 import { topology } from '@zgeoff/cloud-topology';
@@ -34,6 +34,7 @@ export function createClusterObservability(
   cluster: Provider,
   alertWebhook: AlertWebhook | undefined,
   monitors: AlertRuleInputs,
+  nixieStop?: Resource,
 ): ClusterObservabilityOutputs {
   const opts = { provider: cluster };
   const ns = createNamespace(observabilityNamespace, cluster);
@@ -58,7 +59,11 @@ export function createClusterObservability(
   );
 
   createLogShipper(ns, [logs, metrics], cluster);
-  createMonitors(ns, monitors, { provider: cluster, dependsOn: [metrics] });
+
+  // Keep the current alerts if the stop fails before Pulumi updates the claim.
+  const waits = nixieStop === undefined ? [metrics] : [metrics, nixieStop];
+
+  createMonitors(ns, monitors, { provider: cluster, dependsOn: [metrics] }, waits);
   createDashboards(ns, cluster);
 
   // the prod deploy's runner reaches the host by its tailnet address, with no MagicDNS name
@@ -76,6 +81,7 @@ export function createClusterObservability(
     provider: grafanaProvider,
     rules: buildGrafanaRules(monitors),
     grafana: metrics,
+    ...(nixieStop === undefined ? {} : { nixieStop }),
   });
 
   return {

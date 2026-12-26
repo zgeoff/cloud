@@ -9,13 +9,16 @@ import type { WatchedRule } from './types.ts';
 interface ServicesRuleInputs {
   readonly atcDaemons?: readonly ATCDaemonEndpoint[] | undefined;
   readonly nixieReadinessURL?: string | undefined;
+  readonly nixieStopped?: boolean;
 }
 
 // The services the cluster runs and probes: atc's daemons and nixie.
 export function buildServicesRules(inputs: ServicesRuleInputs): readonly WatchedRule[] {
   return [
     ...(inputs.atcDaemons ?? []).map((daemon) => buildATCDaemonRule(daemon)),
-    ...(inputs.nixieReadinessURL === undefined ? [] : buildNixieRules(inputs.nixieReadinessURL)),
+    ...(inputs.nixieReadinessURL === undefined || inputs.nixieStopped === true
+      ? []
+      : buildNixieRules(inputs.nixieReadinessURL)),
   ];
 }
 

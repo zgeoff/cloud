@@ -345,11 +345,30 @@ _SYSTEMD_UNIT=switch-geoffcloud.service >&2; exit \"\$status\"" \
     < "$(dirname "${BASH_SOURCE[0]}")/host/activate-system.sh"
 }
 
-# run_health_checks: what a working host passes; each check says on stderr what failed
+# The switch precedes the release. Read the applied phase, not the candidate's.
 run_health_checks() {
-  local check status=0
+  local check attempt status=0 phase=
+  if [[ "$switch_target" == geoffcloud ]]; then
+    for attempt in 1 2 3; do
+      if phase="$(timeout 20 ssh -o BatchMode=yes "$host" "k3s kubectl -n nixie get pvc nixie-data --ignore-not-found -o 'jsonpath={.metadata.annotations.kubernetes\.io/change-cause}'")"; then
+        break
+      fi
+      phase=unknown
+      if [[ "$attempt" != 3 ]]; then sleep 1; fi
+    done
+  fi
   for check in "${switch_checks[@]}"; do
-    bash "$(dirname "${BASH_SOURCE[0]}")/$check.sh" "$host" || status=1
+    if [[ "$phase" == unknown && "$check" == check-nixie-ready ]]; then
+      echo 'cannot read the applied nixie phase' >&2
+      status=1
+    elif [[ "$phase" == nixie.phase=stopped && "$check" == check-nixie-ready ]]; then
+      timeout 90 ssh -o BatchMode=yes "$host" 'bash -s -- k3s' \
+        < "$(dirname "${BASH_SOURCE[0]}")/check-nixie-stopped.sh" || status=1
+    elif [[ ("$phase" == nixie.phase=stopped || "$phase" == unknown) && "$check" == check-imp-start ]]; then
+      bash "$(dirname "${BASH_SOURCE[0]}")/$check.sh" "$host" --agent || status=1
+    else
+      bash "$(dirname "${BASH_SOURCE[0]}")/$check.sh" "$host" || status=1
+    fi
   done
   return "$status"
 }

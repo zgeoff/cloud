@@ -48,6 +48,19 @@ test('it fails with the reason when impd cannot start the imp', async () => {
   });
 });
 
+test('it still boots an imp on the agent image while nixie is stopped', async () => {
+  const ctx = setupTest();
+  const host = createStubImpHost(ctx.stubDirectory, { impz: 'new|rm|exec) exit 0 ;;' });
+
+  const result = await runBashScript({ ...ctx, args: [...ctx.args, '--agent'] });
+
+  expect(result.exitCode).toBe(0);
+
+  expect(host.readImpzCalls()).toContain(
+    'new switch-check-1700000000 --image agent --memory 512 --policy none --no-backup',
+  );
+});
+
 test('it fails when nixie names no fetch image', async () => {
   const ctx = setupTest();
 

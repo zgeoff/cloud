@@ -2,6 +2,7 @@ import { constants } from 'node:fs';
 import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { toSettledResult } from '@zgeoff/std';
+import { findJSONField } from './find-json-field.ts';
 import { createNixieVerifyKubeconfig } from './nixie-verify/create-nixie-verify-kubeconfig.ts';
 import { findNixieVersion } from './nixie-verify/find-nixie-version.ts';
 import { readAdminCluster } from './nixie-verify/read-admin-cluster.ts';
@@ -72,6 +73,30 @@ export async function runNixieDoctorCheck(
     );
 
     return 1;
+  }
+
+  const config = findJSONField(Bun.YAML.parse(stackConfigText), 'config');
+  const phase = findJSONField(findJSONField(config, 'geoff-cloud:nixie'), 'phase');
+
+  if (phase === 'stopped') {
+    const stopped = await runSteps(options, [
+      {
+        what: 'verify the stopped workloads, suspended backup and retained volume',
+        argv: ['bash', 'scripts/check-nixie-stopped.sh'],
+        options: {
+          env: { PATH: options.path, HOME: options.home, KUBECONFIG: options.adminKubeconfig },
+          timeoutMs: 90_000,
+        },
+      },
+    ]);
+
+    if (!stopped) {
+      return 1;
+    }
+
+    options.printOut('nixie stopped, backup suspended and claim retained\n');
+
+    return 0;
   }
 
   const checkout = join(options.workDir, 'nixie');
