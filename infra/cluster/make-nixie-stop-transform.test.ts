@@ -44,7 +44,7 @@ test('it stops a workload whose spec the engine hands over as a secret Output', 
     opts: {},
   });
 
-  const spec = result?.props['spec'];
+  const spec: unknown = result?.props['spec'];
 
   invariant(Output.isInstance(spec), 'the stopped spec stays an Output');
 
