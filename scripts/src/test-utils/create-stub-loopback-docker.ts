@@ -2,7 +2,7 @@ import { createStubBin } from '@zgeoff/testing/bin';
 import type { StubBin } from '@zgeoff/testing/bin';
 import { toShellArg } from '../../to-shell-arg.ts';
 
-// A docker stand-in that hands a run, image or pull call to the system's docker, only when
+// A docker stand-in that hands a run, image inspect or pull call to the system's docker, only when
 // DOCKER_HOST is a socket right inside the test's folder, so a pull asks a real missing daemon and
 // no registry. Every other call exits 97.
 export function createStubLoopbackDocker(directory: string, socketDirectory: string): StubBin {
@@ -17,7 +17,7 @@ export function createStubLoopbackDocker(directory: string, socketDirectory: str
     'refuse() { echo "unexpected: docker $* (DOCKER_HOST=$DOCKER_HOST)" >&2; exit 97; }',
 
     // a --host or --context before the subcommand would reach another daemon
-    '[[ "$1" == run || "$1" == image || "$1" == pull ]] || refuse "$@"',
+    '[[ "$1" == run || "$1" == pull || ( "$1" == image && "$2" == inspect ) ]] || refuse "$@"',
     `prefix=${toShellArg(`unix://${socketDirectory}/`)}`,
     '[[ "$DOCKER_HOST" == "$prefix"* ]] || refuse "$@"',
 

@@ -124,6 +124,24 @@ test('it refuses a path that climbs out of the named folder', async () => {
   });
 });
 
+test('it refuses an image call other than inspect, even with a socket in the named folder', async () => {
+  const ctx = setupTest();
+
+  createStubLoopbackDocker(ctx.stubDirectory, ctx.tempDirectory);
+
+  await writeFile(ctx.script, 'docker image push example.invalid/none:1\n');
+
+  const host = `unix://${ctx.tempDirectory}/docker.sock`;
+
+  const result = await runBashScript({ ...ctx, env: { DOCKER_HOST: host } });
+
+  expect(result).toStrictEqual({
+    exitCode: 97,
+    stdout: '',
+    stderr: `unexpected: docker image push example.invalid/none:1 (DOCKER_HOST=${host})\n`,
+  });
+});
+
 test('it refuses a --host before the subcommand, even with a socket in the named folder', async () => {
   const ctx = setupTest();
 

@@ -38,9 +38,7 @@ async function setupTest() {
   const pin = await Bun.file(join(import.meta.dir, 'nix-image.sh')).text();
 
   const image = pin.split("NIX_IMAGE='")[1]?.split("'")[0] ?? '';
-
-  // the call that pulls the image when the daemon lacks it
-  const pullImage = ['bash', join(import.meta.dir, 'pull-nix-image.sh')];
+  const pullImage = ['bash', join(import.meta.dir, 'pull-nix-image.sh'), image];
 
   // the parts of a nix container's argv
   const store = ['-v', 'cloud-nixos-checks-store:/nix'];
@@ -356,7 +354,6 @@ test('it builds the other checks then fails naming impd restore when the kvm dev
 
   const docker = createStubBin(stubDirectory, 'docker', {
     answers: [
-      // the image is in the daemon already
       { args: ['image', 'inspect'] },
       {
         args: ['run'],

@@ -40,12 +40,9 @@ test('it is the one source each nix script reads', async () => {
   const ctx = setupTest();
 
   const texts = await Promise.all(
-    [
-      'run-nixos-checks.ts',
-      'write-nixos-checks-cache.ts',
-      'switch-geoffcloud.sh',
-      'pull-nix-image.sh',
-    ].map((script) => Bun.file(join(ctx.scripts, script)).text()),
+    ['run-nixos-checks.ts', 'write-nixos-checks-cache.ts', 'switch-geoffcloud.sh'].map((script) =>
+      Bun.file(join(ctx.scripts, script)).text(),
+    ),
   );
 
   expect(texts).toSatisfyAll(

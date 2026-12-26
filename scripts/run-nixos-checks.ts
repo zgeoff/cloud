@@ -80,7 +80,7 @@ export function runNixOSChecks(options: Readonly<RunNixOSChecksOptions>): Promis
 
     // docker run's own pull of a missing image tries once, so a passing registry error would fail
     // the checks
-    await runAttachedOrExit(options, ['bash', options.pullImagePath]);
+    await runAttachedOrExit(options, ['bash', options.pullImagePath, checksRun.image]);
 
     return request.derivationsIn === undefined
       ? runChecks(checksRun, request)
