@@ -972,12 +972,12 @@ jobs:
           go-version-file: program/provider/go.mod
           cache: false
 
-      # the CLI release that matches the program's @pulumi/pulumi
+      # the CLI release at infra's @pulumi/pulumi pin, from get.pulumi.com with its checksum.
+      # pulumi/actions first fetches Pulumi's version list from raw.githubusercontent.com, whose
+      # 503s failed the job. The revision to apply is this commit, so the pin is the program's.
       - name: Setup Pulumi
         if: steps.decide.outputs.apply == 'true'
-        uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
-        with:
-          pulumi-version: 3.281.0
+        run: bun run ci:install-pulumi-cli
 
       - name: Setup 1Password CLI
         if: steps.decide.outputs.apply == 'true'

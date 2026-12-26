@@ -12,11 +12,15 @@ export function buildStubReleaseCurl(served: string): StubHandler {
 }
 
 const base = 'https://get.pulumi.com/releases/sdk/';
+const retryFlags = '--retry 4 --retry-connrefused';
 
 async function readRelease(served: string, call: StubCall): Promise<StubAnswer> {
-  const [, flag, url = ''] = call.argv;
+  const [, flag, ...rest] = call.argv;
+  const url = rest.at(-1) ?? '';
   const name = url.slice(base.length);
-  const isKnownCall = call.argv.length === 3 && url.startsWith(base);
+
+  const isKnownCall =
+    rest.length === 4 && rest.slice(0, 3).join(' ') === retryFlags && url.startsWith(base);
 
   if (!isKnownCall || (flag !== '-fsSL' && flag !== '-fsSLO')) {
     return { exitCode: 97, stderr: `unexpected: ${JSON.stringify(call.argv)}\n` };

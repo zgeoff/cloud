@@ -20,6 +20,10 @@ export interface InstallPulumiCLIOptions {
 
 const releases = 'https://get.pulumi.com/releases/sdk';
 
+// curl retries a timeout and an HTTP 408, 429, 500, 502, 503 or 504, which a CDN can answer for a
+// moment; without a retry, one such answer fails the release job
+const retry = ['--retry', '4', '--retry-connrefused'] as const;
+
 // Installs the Pulumi CLI at infra's @pulumi/pulumi pin, so the SDK check and the preview test of
 // the port-forward guard have no pin of their own, and then the Kubernetes provider plugin at
 // infra's pin, which that test runs. Nothing is extracted unless the tarball's checksum matches.
@@ -59,7 +63,7 @@ export async function installPulumiCLI(
 
   const downloaded = await runPrinted(
     options,
-    ['curl', '-fsSLO', `${releases}/${tarball}`],
+    ['curl', '-fsSLO', ...retry, `${releases}/${tarball}`],
     inTemp,
   );
 
@@ -124,7 +128,7 @@ async function runChecksum(
   tarball: string,
 ): Promise<number> {
   const listed = await options.run(
-    ['curl', '-fsSL', `${releases}/pulumi-${version}-checksums.txt`],
+    ['curl', '-fsSL', ...retry, `${releases}/pulumi-${version}-checksums.txt`],
     {
       cwd: options.runnerTemp,
     },

@@ -45,6 +45,18 @@ test('it gives each job that pick-tests gates an entry in ci.yml, and each entry
   expect(gated.toSorted()).toStrictEqual(Object.keys(ctx.ci['slow-tests']).toSorted());
 });
 
+test('it installs the Pulumi CLI in no workflow through pulumi/actions, which needs a version list from raw.githubusercontent.com', async () => {
+  const ctx = await setupTest();
+
+  const workflows = ctx.files.filter((file) => file.startsWith('.github/workflows/'));
+
+  const users = workflows.filter((file) =>
+    /uses:\s*pulumi\/actions@/u.test(readFileSync(join(ctx.root, file), 'utf8')),
+  );
+
+  expect(users).toStrictEqual([]);
+});
+
 test('it lists only paths that match a file of the checkout', async () => {
   const ctx = await setupTest();
 

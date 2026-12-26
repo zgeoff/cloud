@@ -90,8 +90,22 @@ test('it installs the pinned release and adds it to the path', async () => {
   });
 
   expect(ctx.runner.calls.map((call) => call.argv)).toStrictEqual([
-    ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz'],
-    ['curl', '-fsSL', 'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt'],
+    [
+      'curl',
+      '-fsSLO',
+      '--retry',
+      '4',
+      '--retry-connrefused',
+      'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz',
+    ],
+    [
+      'curl',
+      '-fsSL',
+      '--retry',
+      '4',
+      '--retry-connrefused',
+      'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt',
+    ],
     ['sha256sum', '-c', '-'],
     ['tar', '-xzf', 'pulumi-v1.2.3-linux-x64.tar.gz'],
     [
@@ -141,8 +155,22 @@ test('it installs no plugin when infra pins no kubernetes provider', async () =>
   });
 
   expect(ctx.runner.calls.map((call) => call.argv)).toStrictEqual([
-    ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz'],
-    ['curl', '-fsSL', 'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt'],
+    [
+      'curl',
+      '-fsSLO',
+      '--retry',
+      '4',
+      '--retry-connrefused',
+      'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz',
+    ],
+    [
+      'curl',
+      '-fsSL',
+      '--retry',
+      '4',
+      '--retry-connrefused',
+      'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt',
+    ],
     ['sha256sum', '-c', '-'],
     ['tar', '-xzf', 'pulumi-v1.2.3-linux-x64.tar.gz'],
   ]);
@@ -173,8 +201,22 @@ test('it refuses a tarball whose checksum does not match', async () => {
   });
 
   expect(ctx.runner.calls.map((call) => call.argv)).toStrictEqual([
-    ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz'],
-    ['curl', '-fsSL', 'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt'],
+    [
+      'curl',
+      '-fsSLO',
+      '--retry',
+      '4',
+      '--retry-connrefused',
+      'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz',
+    ],
+    [
+      'curl',
+      '-fsSL',
+      '--retry',
+      '4',
+      '--retry-connrefused',
+      'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt',
+    ],
     ['sha256sum', '-c', '-'],
   ]);
 
@@ -207,8 +249,22 @@ test('it fails when the checksum file lacks the tarball', async () => {
   });
 
   expect(ctx.runner.calls.map((call) => call.argv)).toStrictEqual([
-    ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz'],
-    ['curl', '-fsSL', 'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt'],
+    [
+      'curl',
+      '-fsSLO',
+      '--retry',
+      '4',
+      '--retry-connrefused',
+      'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz',
+    ],
+    [
+      'curl',
+      '-fsSL',
+      '--retry',
+      '4',
+      '--retry-connrefused',
+      'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt',
+    ],
     ['sha256sum', '-c', '-'],
   ]);
 
@@ -256,7 +312,14 @@ test('it fails with curls error when the release is missing', async () => {
   });
 
   expect(ctx.runner.calls.map((call) => call.argv)).toStrictEqual([
-    ['curl', '-fsSLO', 'https://get.pulumi.com/releases/sdk/pulumi-v9.9.9-linux-x64.tar.gz'],
+    [
+      'curl',
+      '-fsSLO',
+      '--retry',
+      '4',
+      '--retry-connrefused',
+      'https://get.pulumi.com/releases/sdk/pulumi-v9.9.9-linux-x64.tar.gz',
+    ],
   ]);
 
   expect(existsSync(ctx.githubPath)).toBeFalse();
