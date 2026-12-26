@@ -1,4 +1,5 @@
 import type { ResourceTransform } from '@pulumi/pulumi';
+import { Output } from '@pulumi/pulumi';
 import { z } from 'zod';
 import { replaceNixieResources } from './replace-nixie-resources.ts';
 
@@ -14,16 +15,23 @@ export function makeNixieStopTransform(): ResourceTransform {
       (args.type === 'kubernetes:apps/v1:Deployment' && args.name === 'nixie-web');
 
     const backup = args.type === 'kubernetes:batch/v1:CronJob' && args.name === 'nixie-backup';
+
+    if (!workload && !backup) {
+      return replacement;
+    }
+
+    const spec: unknown = args.props['spec'];
     const stopped = backup ? { suspend: true } : { replicas: 0 };
 
-    return workload || backup
-      ? {
-          props: {
-            ...args.props,
-            spec: { ...z.record(z.string(), z.unknown()).parse(args.props['spec']), ...stopped },
-          },
-          opts: replacement?.opts ?? args.opts,
-        }
-      : replacement;
+    const stop = (value: unknown) => ({
+      ...z.record(z.string(), z.unknown()).parse(value),
+      ...stopped,
+    });
+
+    // Registration can wrap the whole spec. Keep its dependencies, secrecy and preview unknowns.
+    return {
+      props: { ...args.props, spec: Output.isInstance(spec) ? spec.apply(stop) : stop(spec) },
+      opts: replacement?.opts ?? args.opts,
+    };
   };
 }
