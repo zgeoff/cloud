@@ -39,7 +39,6 @@ test('it writes each bump as the bumps output and lists them', async () => {
       '{\n  "dependencies": {\n    "@noslop/cli": "0.4.0"\n  }\n}\n',
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.0@sha256:${'1'.repeat(64)}";\n`,
     'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
-    'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json':
       '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "@impz/pulumi": "1.0.0"\n  }\n}\n',
     'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.0";\n  sha256 = "${'a'.repeat(64)}";\n`,
@@ -108,7 +107,6 @@ test('it says every pin is current and writes no output', async () => {
       '{\n  "dependencies": {\n    "@noslop/cli": "0.4.0"\n  }\n}\n',
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'1'.repeat(64)}";\n`,
     'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
-    'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json':
       '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "@impz/pulumi": "1.0.1"\n  }\n}\n',
     'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.1";\n  sha256 = "${'a'.repeat(64)}";\n`,
@@ -165,7 +163,6 @@ test('it fails with the search error and writes nothing', async () => {
       '{\n  "dependencies": {\n    "@noslop/cli": "0.4.0"\n  }\n}\n',
     'nixos/hosts/geoffcloud/configuration.nix': `    image = "ghcr.io/zgeoff/imp-host:1.0.1@sha256:${'1'.repeat(64)}";\n`,
     'infra/Pulumi.prod.yaml': `    image: ghcr.io/zgeoff/nixie:0.7.0@sha256:${'3'.repeat(64)}\n    webImage: ghcr.io/zgeoff/nixie-web:0.7.0@sha256:${'4'.repeat(64)}\n    backupImage: ghcr.io/zgeoff/nixie-backup:0.7.0@sha256:${'6'.repeat(64)}\n    image: ghcr.io/zgeoff/stickybeak:0.1.0@sha256:${'7'.repeat(64)}\n    machineImage: ghcr.io/zgeoff/stickybeak-machine:0.1.0@sha256:${'8'.repeat(64)}\n`,
-    'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json':
       '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "@impz/pulumi": "1.0.1"\n  }\n}\n',
     'nixos/packages/impz-pulumi-plugin.nix': `  version = "1.0.1";\n  sha256 = "${'a'.repeat(64)}";\n`,

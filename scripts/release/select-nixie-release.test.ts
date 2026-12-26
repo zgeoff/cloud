@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
 import { selectNixieRelease } from './select-nixie-release.ts';
 
-test('it stages both packages with all five images and the upgrade details', () => {
+test('it stages the Pulumi kit with all five images and the upgrade details', () => {
   const identity = { tag: 'v0.7.2', commit: 'a'.repeat(40) };
 
   const expected = {
     ...identity,
+    modelGuestImage: `oven/bun:1.5.0-slim@sha256:${'6'.repeat(64)}`,
     digests: {
       nixie: `sha256:${'1'.repeat(64)}`,
       backup: `sha256:${'2'.repeat(64)}`,
@@ -33,9 +34,22 @@ test('it stages both packages with all five images and the upgrade details', () 
     settings: { asset: 'config.schema.json' as const, added: ['new'], removed: [] },
   };
 
+  expect(
+    selectNixieRelease(release, { ...expected, modelGuestImage: 'oven/bun:latest' }),
+  ).toBeInstanceOf(Error);
+
   expect(selectNixieRelease(release, expected)).toStrictEqual({
     ...release,
-    packages: { '@heynixie/contract': '0.7.2', '@heynixie/pulumi-k8s': '0.7.2' },
+    seed: { version: '0.7.2', digest: `sha256:${'1'.repeat(64)}`, commit: identity.commit },
+    pins: {
+      image: images.nixie,
+      backupImage: images.backup,
+      codeImage: images.code,
+      computerImage: images.computer,
+      drawImage: images.draw,
+      modelGuestImage: expected.modelGuestImage,
+    },
+    packages: { '@heynixie/pulumi-k8s': '0.7.2' },
   });
 });
 
@@ -51,6 +65,7 @@ test.each([
 
   const expected = {
     ...identity,
+    modelGuestImage: `oven/bun:1.5.0-slim@sha256:${'6'.repeat(64)}`,
     digests: {
       nixie: `sha256:${'1'.repeat(64)}`,
       backup: `sha256:${'2'.repeat(64)}`,
@@ -94,6 +109,7 @@ test.each([
 
   const expected = {
     ...identity,
+    modelGuestImage: `oven/bun:1.5.0-slim@sha256:${'6'.repeat(64)}`,
     digests: {
       nixie: `sha256:${'1'.repeat(64)}`,
       backup: `sha256:${'2'.repeat(64)}`,

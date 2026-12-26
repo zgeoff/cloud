@@ -340,16 +340,15 @@ test.skipIf(getReleaseRecord('nixie').freezeReason !== undefined)(
     const checkout = await createCloudCheckout({
       'scripts/release/release-pins.json': '{}\n',
       'infra/Pulumi.prod.yaml': stack,
-      'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
       'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
       'bun.lock':
-        '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
+        '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
       ...(await createRestoreJobFiles(stack)),
     });
 
     const stub = buildStubRunner(
       buildStubBunInstall({
-        lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.2", "", {}, "sha512-new"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
+        lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
       }),
       buildStubReleaseGH({
         releases: {
@@ -391,14 +390,14 @@ test.skipIf(getReleaseRecord('nixie').freezeReason !== undefined)(
     const manifest = await checkout.git([
       `--git-dir=${checkout.origin}`,
       'show',
-      'release-check/nixie:package.json',
+      'release-check/nixie:infra/package.json',
     ]);
 
     expect(status).toBe(0);
 
     expect(ctx.printOut.mock.calls).toStrictEqual([
       [
-        'pinned nixie 0.7.2\npinned nixie-web 0.7.2\npinned nixie-backup 0.7.2\npinned nixie-contract 0.7.2\n',
+        'pinned nixie 0.7.2\npinned nixie-web 0.7.2\npinned nixie-backup 0.7.2\npinned nixie-pulumi-k8s 0.7.2\n',
       ],
       ['https://github.com/zgeoff/cloud/pull/200\n'],
     ]);
@@ -406,10 +405,10 @@ test.skipIf(getReleaseRecord('nixie').freezeReason !== undefined)(
     expect(ctx.printErr.mock.calls).toStrictEqual([]);
 
     expect(stat).toBe(
-      'bun.lock                          |  4 ++--\n deploy/nixie/restore-job.yaml     |  2 +-\n infra/Pulumi.prod.yaml            |  6 +++---\n infra/package.json                |  2 +-\n package.json                      |  2 +-\n scripts/release/release-pins.json | 18 +++++++++++++++++-\n 6 files changed, 25 insertions(+), 9 deletions(-)',
+      'bun.lock                          |  2 +-\n deploy/nixie/restore-job.yaml     |  2 +-\n infra/Pulumi.prod.yaml            |  6 +++---\n infra/package.json                |  2 +-\n scripts/release/release-pins.json | 18 +++++++++++++++++-\n 5 files changed, 23 insertions(+), 7 deletions(-)',
     );
 
-    expect(manifest).toBe('{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.2"\n  }\n}');
+    expect(manifest).toBe('{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.2"\n  }\n}');
 
     expect(
       stub.calls
@@ -446,7 +445,7 @@ test.skipIf(getReleaseRecord('nixie').freezeReason !== undefined)(
       ],
       [
         'gh pr create --repo zgeoff/cloud --base main --head release-check/nixie --title chore(nixie): bump nixie to 0.7.2 --body-file - --label update:patch,migrations,needs-review',
-        'Bumps nixie to [0.7.2](https://github.com/zgeoff/nixie/releases/tag/v0.7.2). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| nixie (`infra/Pulumi.prod.yaml`) | 0.7.0 | 0.7.2 |\n| nixie-web (`infra/Pulumi.prod.yaml`) | 0.7.0 | 0.7.2 |\n| the nixie-backup image (`infra/Pulumi.prod.yaml`) | 0.7.0 | 0.7.2 |\n| the nixie contract and Pulumi kit packages (`package.json`, `infra/package.json`) | 0.7.0 | 0.7.2 |\n\nIt waits for a review, because:\n\n- a release in the bump adds database migrations, which a revert does not undo.\n\nAfter the merge: The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). Check the deploy (`docs/runbooks/nixie.md`).\n',
+        'Bumps nixie to [0.7.2](https://github.com/zgeoff/nixie/releases/tag/v0.7.2). The release check opened this pull request.\n\n| Pin | From | To |\n| --- | --- | --- |\n| nixie (`infra/Pulumi.prod.yaml`) | 0.7.0 | 0.7.2 |\n| nixie-web (`infra/Pulumi.prod.yaml`) | 0.7.0 | 0.7.2 |\n| the nixie-backup image (`infra/Pulumi.prod.yaml`) | 0.7.0 | 0.7.2 |\n| the nixie Pulumi kit (`infra/package.json`) | 0.7.0 | 0.7.2 |\n\nIt waits for a review, because:\n\n- a release in the bump adds database migrations, which a revert does not undo.\n\nAfter the merge: The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). Check the deploy (`docs/runbooks/nixie.md`).\n',
       ],
     ]);
   },

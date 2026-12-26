@@ -733,7 +733,7 @@ test('it pins an atc release in the real pin files and keeps every other line', 
   );
 });
 
-test('it pins every nixie image and the contract and kit packages at the release, then writes the restore Job and locks the package', async () => {
+test('it pins every nixie image and the Pulumi kit at the release, then writes the restore Job and locks the package', async () => {
   const ctx = await setupTest();
 
   const stack = `config:
@@ -763,12 +763,10 @@ test('it pins every nixie image and the contract and kit packages at the release
   const files = {
     'infra/Pulumi.prod.yaml': stack,
     ...(await createRestoreJobFiles(stack)),
-    'package.json':
-      '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0",\n    "zod": "4.6.7"\n  }\n}\n',
     'infra/package.json':
       '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "zod": "4.6.7"\n  }\n}\n',
     'bun.lock':
-      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',
   };
 
@@ -782,7 +780,7 @@ test('it pins every nixie image and the contract and kit packages at the release
 
   const stub = buildStubRunner(
     buildStubBunInstall({
-      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.2", "", {}, "sha512-new"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
     }),
     buildRealProgramHandler(['bun']),
   );
@@ -808,7 +806,6 @@ test('it pins every nixie image and the contract and kit packages at the release
     [
       'infra/Pulumi.prod.yaml',
       'deploy/nixie/restore-job.yaml',
-      'package.json',
       'infra/package.json',
       'bun.lock',
     ].map((path) => readFile(join(ctx.root, path), 'utf8')),
@@ -819,9 +816,8 @@ test('it pins every nixie image and the contract and kit packages at the release
   expect(tree).toStrictEqual([
     pinned,
     expected['deploy/nixie/restore-job.yaml'],
-    '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.2",\n    "zod": "4.6.7"\n  }\n}\n',
     '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.2",\n    "zod": "4.6.7"\n  }\n}\n',
-    '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.2", "", {}, "sha512-new"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
+    '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
   ]);
 
   expect(stub.calls).toStrictEqual([
@@ -838,7 +834,7 @@ test('it pins every nixie image and the contract and kit packages at the release
   ]);
 
   expect(ctx.printOut).toHaveBeenCalledExactlyOnceWith(
-    'pinned nixie 0.7.2\npinned nixie-web 0.7.2\npinned nixie-backup 0.7.2\npinned nixie-contract 0.7.2\n',
+    'pinned nixie 0.7.2\npinned nixie-web 0.7.2\npinned nixie-backup 0.7.2\npinned nixie-pulumi-k8s 0.7.2\n',
   );
 });
 
@@ -864,10 +860,9 @@ test('it checks the bun lock through the given reader', async () => {
   const files = {
     'infra/Pulumi.prod.yaml': stack,
     ...(await createRestoreJobFiles(stack)),
-    'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
-      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',
   };
 
@@ -879,7 +874,7 @@ test('it checks the bun lock through the given reader', async () => {
 
   const stub = buildStubRunner(
     buildStubBunInstall({
-      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.2", "", {}, "sha512-new"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
     }),
     buildRealProgramHandler(['bun']),
   );
@@ -927,10 +922,9 @@ test('it puts the pins, the lock and the pin table back when the package fails t
   const files = {
     'infra/Pulumi.prod.yaml': stack,
     ...(await createRestoreJobFiles(stack)),
-    'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
-      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',
   };
 
@@ -941,7 +935,7 @@ test('it puts the pins, the lock and the pin table back when the package fails t
   );
 
   const stub = buildStubRunner(
-    buildStubBunInstall({ error: 'error: @heynixie/contract@0.7.2 failed to resolve' }),
+    buildStubBunInstall({ error: 'error: @heynixie/pulumi-k8s@0.7.2 failed to resolve' }),
     buildRealProgramHandler(['bun']),
   );
 
@@ -966,7 +960,7 @@ test('it puts the pins, the lock and the pin table back when the package fails t
     Object.keys(files).map((path) => readFile(join(ctx.root, path), 'utf8')),
   );
 
-  expect(applied).toStrictEqual(new Error('error: @heynixie/contract@0.7.2 failed to resolve'));
+  expect(applied).toStrictEqual(new Error('error: @heynixie/pulumi-k8s@0.7.2 failed to resolve'));
   expect(tree).toStrictEqual(Object.values(files));
   expect(ctx.printOut).not.toHaveBeenCalled();
 });
@@ -994,10 +988,9 @@ test('it puts the pins, the restore Job and the pin table back when the restore 
   const files = {
     'infra/Pulumi.prod.yaml': stack.replace(/ {2}geoff-cloud:atcGateway:\n(?: {4}.*\n)+/u, ''),
     ...(await createRestoreJobFiles(stack)),
-    'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
-      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',
   };
 
@@ -1040,7 +1033,7 @@ test('it puts the pins, the restore Job and the pin table back when the restore 
   expect(ctx.printOut).not.toHaveBeenCalled();
 });
 
-test('it refuses a lock that resolves the contract package at another version', async () => {
+test('it refuses a lock that resolves the Pulumi kit at another version', async () => {
   const ctx = await setupTest();
 
   const stack = `config:
@@ -1062,10 +1055,9 @@ test('it refuses a lock that resolves the contract package at another version', 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
     ...(await createRestoreJobFiles(stack)),
-    'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
-      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',
   };
 
@@ -1077,7 +1069,7 @@ test('it refuses a lock that resolves the contract package at another version', 
 
   const stub = buildStubRunner(
     buildStubBunInstall({
-      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.1", "", {}, "sha512-other"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.1", "", {}, "sha512-new-kit"],\n  },\n}\n',
     }),
     buildRealProgramHandler(['bun']),
   );
@@ -1104,7 +1096,7 @@ test('it refuses a lock that resolves the contract package at another version', 
   );
 
   expect(applied).toStrictEqual(
-    new Error('bun.lock locks @heynixie/contract at 0.7.1, want 0.7.2'),
+    new Error('bun.lock locks @heynixie/pulumi-k8s at 0.7.1, want 0.7.2'),
   );
 
   expect(tree).toStrictEqual(Object.values(files));
@@ -1132,10 +1124,9 @@ test('it refuses a lock that holds no entry for the kit package at the release',
   const files = {
     'infra/Pulumi.prod.yaml': stack,
     ...(await createRestoreJobFiles(stack)),
-    'package.json': '{\n  "devDependencies": {\n    "@heynixie/contract": "0.7.0"\n  }\n}\n',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
-      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.0", "", {}, "sha512-old"],\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
+      '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
     'scripts/release/release-pins.json': '{}\n',
   };
 
@@ -1147,7 +1138,7 @@ test('it refuses a lock that holds no entry for the kit package at the release',
 
   const stub = buildStubRunner(
     buildStubBunInstall({
-      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/contract": ["@heynixie/contract@0.7.2", "", {}, "sha512-new"],\n  },\n}\n',
+      lock: '{\n  "lockfileVersion": 1,\n  "packages": {\n  },\n}\n',
     }),
     buildRealProgramHandler(['bun']),
   );

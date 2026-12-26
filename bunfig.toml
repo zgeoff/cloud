@@ -20,13 +20,10 @@ minimumReleaseAge = 604800
 # @impz/pulumi, the provider of impd's secrets and tokens, releases with impd and pins its API; the
 # release check bumps it with the imp pins.
 # @impz/testing, the real impd that the tests start, releases with @impz/client and pins its version.
-# @heynixie/contract and @heynixie/pulumi-k8s release with nixie, and the release
-# check bumps them in the same PR as the nixie image pin, so the scripts' nixie
-# calls type-check against the release they deploy.
+# The release check bumps @heynixie/pulumi-k8s with the nixie images.
 # @atcx/contract is the contract the git mirror serves, and releases with atc.
 minimumReleaseAgeExcludes = [
   "@atcx/contract",
-  "@heynixie/contract",
   "@heynixie/pulumi-k8s",
   "@impz/client",
   "@impz/pulumi",

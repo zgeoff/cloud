@@ -319,14 +319,9 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         lock: { kind: 'restore-jobs', lockFiles: ['deploy/nixie/restore-job.yaml'] },
       },
       {
-        id: 'nixie-contract',
-        title: 'the nixie contract and Pulumi kit packages (`package.json`, `infra/package.json`)',
+        id: 'nixie-pulumi-k8s',
+        title: 'the nixie Pulumi kit (`infra/package.json`)',
         lines: [
-          {
-            file: 'package.json',
-            pattern: String.raw`^ {4}"@heynixie\/contract": "(?<version>\d+\.\d+\.\d+)",?$`,
-            parts: { version },
-          },
           {
             file: 'infra/package.json',
             pattern: String.raw`^ {4}"@heynixie\/pulumi-k8s": "(?<version>\d+\.\d+\.\d+)",?$`,
@@ -335,7 +330,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
         ],
         lock: {
           kind: 'bun-lock',
-          packageNames: ['@heynixie/contract', '@heynixie/pulumi-k8s'],
+          packageNames: ['@heynixie/pulumi-k8s'],
           lockFile: 'bun.lock',
         },
       },

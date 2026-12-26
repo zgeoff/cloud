@@ -3,10 +3,17 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { findPinMatch } from './find-pin-match.ts';
 import { releaseRegistry } from './release-registry.ts';
+import { selectPinRecords } from './select-pin-records.ts';
 
 test('it matches each pin line to exactly one line of the checkout', async () => {
   const root = join(import.meta.dir, '..', '..');
-  const pinLines = releaseRegistry.flatMap((record) => record.pins.flatMap((pin) => pin.lines));
+  const stack = 'infra/Pulumi.prod.yaml';
+
+  const records = selectPinRecords(releaseRegistry, {
+    [stack]: await readFile(join(root, stack), 'utf8'),
+  });
+
+  const pinLines = records.flatMap((record) => record.pins.flatMap((pin) => pin.lines));
 
   const assetLines = pinLines.flatMap((line) =>
     Object.values(line.parts).flatMap((part) =>

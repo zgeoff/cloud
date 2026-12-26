@@ -23,3 +23,26 @@ test.each([
 ])('it finds no release in a stack config with %s', (_title, line) => {
   expect(findNixieVersion(['config:', '  geoff-cloud:nixie:', line, ''].join('\n'))).toBeNull();
 });
+
+test.each([
+  { phase: 'unknown' },
+  { webImage: 'retired' },
+  { codeImage: `ghcr.io/zgeoff/nixie-code:0.75.0@sha256:${'1'.repeat(64)}` },
+  { drawImage: undefined },
+  { modelGuestImage: 'oven/bun:latest' },
+])('it refuses inconsistent v2 pins %j', (change) => {
+  const digest = `sha256:${'1'.repeat(64)}`;
+
+  const config = {
+    phase: 'v2',
+    image: `ghcr.io/zgeoff/nixie:0.74.0@${digest}`,
+    backupImage: `ghcr.io/zgeoff/nixie-backup:0.74.0@${digest}`,
+    codeImage: `ghcr.io/zgeoff/nixie-code:0.74.0@${digest}`,
+    computerImage: `ghcr.io/zgeoff/nixie-computer:0.74.0@${digest}`,
+    drawImage: `ghcr.io/zgeoff/nixie-render:0.74.0@${digest}`,
+    modelGuestImage: `oven/bun:1.5.0-slim@${digest}`,
+    ...change,
+  };
+
+  expect(findNixieVersion(JSON.stringify({ config: { 'geoff-cloud:nixie': config } }))).toBeNull();
+});
