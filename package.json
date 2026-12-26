@@ -15,8 +15,8 @@
       "workers/*"
     ],
     "catalog": {
-      "@impz/client": "9.0.0-rc.9",
-      "@impz/testing": "9.0.0-rc.9",
+      "@impz/client": "9.0.0-rc.12",
+      "@impz/testing": "9.0.0-rc.12",
       "graphql": "17.1.0"
     }
   },
@@ -144,12 +144,12 @@
     "@zgeoff/bun-test-extended": "0.2.5",
     "@zgeoff/chex": "0.10.19",
     "@zgeoff/cloud-topology": "workspace:*",
-    "@zgeoff/diet": "0.3.21",
+    "@zgeoff/diet": "0.3.23",
     "@zgeoff/format-codemod": "0.4.2",
-    "@zgeoff/oxlint-config": "0.16.24",
+    "@zgeoff/oxlint-config": "0.16.26",
     "@zgeoff/rig": "0.3.21",
     "@zgeoff/std": "0.8.5",
-    "@zgeoff/testing": "0.5.15",
+    "@zgeoff/testing": "0.5.17",
     "graphql": "catalog:",
     "knip": "6.56.2",
     "lefthook": "2.3.3",
