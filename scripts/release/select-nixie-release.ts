@@ -73,6 +73,6 @@ export function selectNixieRelease(value: unknown, expected: SelectedRelease) {
       drawImage: candidate.images.draw,
       modelGuestImage: expected.modelGuestImage,
     },
-    packages: { '@heynixie/contract': version, '@heynixie/pulumi-k8s': version },
+    packages: { '@heynixie/pulumi-k8s': version },
   };
 }

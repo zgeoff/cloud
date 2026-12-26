@@ -12,7 +12,8 @@ function setupTest() {
   const files = {
     [pinTableFile]: JSON.stringify({
       nixie: { version: '2.0.0', digest: `sha256:${'1'.repeat(64)}`, commit: 'a'.repeat(40) },
-      'nixie-contract': {},
+      'nixie-pulumi-k8s': {},
+      'nixie-contract': { version: '0.183.1' },
       'nixie-web': {},
       'nixie-backup': {},
       unrelated: { version: '1.2.3' },
@@ -26,7 +27,6 @@ function setupTest() {
     computerImage: ghcr.io/zgeoff/nixie-computer:2.0.0@sha256:${'4'.repeat(64)}
     drawImage: ghcr.io/zgeoff/nixie-render:2.0.0@sha256:${'5'.repeat(64)}
     modelGuestImage: oven/bun:1.5.0-slim@sha256:${'6'.repeat(64)}`,
-    'package.json': '    "@heynixie/contract": "2.0.0"',
     'infra/package.json': '    "@heynixie/pulumi-k8s": "2.0.0"',
   };
 
@@ -45,7 +45,6 @@ test('it freezes v2 as one release without the old web image or restore lock', (
     'bun.lock',
     'infra/Pulumi.prod.yaml',
     'infra/package.json',
-    'package.json',
     pinTableFile,
   ]);
 
@@ -90,7 +89,7 @@ test('it freezes v2 as one release without the old web image or restore lock', (
   ]);
 });
 
-test('it refuses v2 table generation without a selected commit or with mixed package versions', () => {
+test('it refuses v2 table generation without a selected commit or with a mismatched kit version', () => {
   const ctx = setupTest();
   const records = ctx.records;
   const files = ctx.files;
@@ -100,7 +99,10 @@ test('it refuses v2 table generation without a selected commit or with mixed pac
   );
 
   expect(
-    planPinTable(records, { ...files, 'package.json': '    "@heynixie/contract": "2.1.0"' }),
+    planPinTable(records, {
+      ...files,
+      'infra/package.json': '    "@heynixie/pulumi-k8s": "2.1.0"',
+    }),
   ).toStrictEqual(new Error('nixie holds 2.0.0 and 2.1.0 for version'));
 });
 

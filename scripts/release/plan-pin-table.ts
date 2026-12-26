@@ -29,10 +29,12 @@ export function planPinTable(
     return renderTable({ ...table, ...taken });
   }
 
+  // An activation branch cut before the CLI cleanup can still carry the old package row.
   const {
     'nixie-web': _web,
     'nixie-backup': _backup,
     'nixie-contract': _contract,
+    'nixie-pulumi-k8s': _kit,
     ...rest
   } = table;
 
