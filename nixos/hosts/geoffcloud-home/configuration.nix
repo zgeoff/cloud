@@ -202,6 +202,7 @@ in
           "files-upload"
         ];
         claudeEnv = atcAgents.noArtifactEnv // atcAgents.uploadEnv;
+        everySkill = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
       in
       atcAgents.buildBoxxyAgents {
         inherit (atcAgents) claudeAuth claudeSettings;
@@ -214,7 +215,16 @@ in
           };
           settings = atcAgents.claudeSettings;
           env = claudeEnv;
-          skills = [ "${topology.boxxy.skillsRoot}/current/skills/*" ];
+          skills = everySkill;
+        };
+        codex = {
+          auth.profiles = [
+            "codex"
+            "github"
+            "pepys-telemetry"
+            "stickybeak"
+          ];
+          skills = everySkill;
         };
       };
     # the clients that geoffcloud's daemon lets in, through the atc gateway or straight from the
