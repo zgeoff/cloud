@@ -98,6 +98,10 @@ let
         ];
       };
     };
+    testIgnoresATapOnThePowerButton = {
+      expr = config.services.logind.settings.Login.HandlePowerKey;
+      expected = "ignore";
+    };
     testKeepsImpsOffTheHomeNetwork = {
       expr = config.networking.nftables.tables.home-network.content;
       expected = ''
