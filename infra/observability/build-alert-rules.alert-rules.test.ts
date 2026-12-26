@@ -16,30 +16,35 @@ async function setupTest() {
   return { tempDirectory: temp.path, config };
 }
 
-// NixieTurnsFailing and NixieDegraded read the probe_success that build-nixie-probe-values.ts's
-// modules measure: a failing or missing turns part is 0 under nixie_turns, and a degraded body is 0
-// under nixie_status. Each series holds 20 minutes and is read at 16, past both rules' holds.
+// Both probes run against the same endpoint. Only the status probe fails on degraded.
 test.each([
   {
-    behaviour: 'fires NixieTurnsFailing when the turns probe measures a failing body',
-    target: 'nixie-turns',
-    alert: 'NixieTurnsFailing',
+    behaviour: 'fires NixieUnavailable when the availability probe fails',
+    target: 'nixie-availability',
+    alert: 'NixieUnavailable',
     probeSuccess: 0,
     alerts: [
       {
-        exp_labels: { severity: 'critical', target: 'nixie-turns' },
+        exp_labels: { severity: 'critical', target: 'nixie-availability' },
         exp_annotations: {
-          summary:
-            "nixie's turns keep failing, or http://nixie.example.invalid/health/ready does not report them passing.",
+          summary: 'nixie at http://nixie.example.invalid/health/ready is unready or unreachable.',
         },
       },
     ],
   },
   {
-    behaviour: 'keeps NixieTurnsFailing quiet when the turns probe measures a clear body',
-    target: 'nixie-turns',
-    alert: 'NixieTurnsFailing',
+    behaviour: 'keeps NixieUnavailable quiet when the service is available',
+    target: 'nixie-availability',
+    alert: 'NixieUnavailable',
     probeSuccess: 1,
+    alerts: [],
+  },
+  {
+    behaviour: 'keeps NixieDegraded quiet during an outage',
+    target: 'nixie-status',
+    availability: 0,
+    alert: 'NixieDegraded',
+    probeSuccess: 0,
     alerts: [],
   },
   {
@@ -52,7 +57,7 @@ test.each([
         exp_labels: { severity: 'warning', target: 'nixie-status' },
         exp_annotations: {
           summary:
-            'nixie at http://nixie.example.invalid/health/ready reports degraded or unready, or does not answer; its body names the part.',
+            'nixie at http://nixie.example.invalid/health/ready reports degraded health or the status probe is missing.',
         },
       },
     ],
@@ -85,119 +90,20 @@ test.each([
         {
           interval: '30s',
           input_series: [
+            ...(row.target === 'nixie-status'
+              ? [
+                  {
+                    series: 'probe_success{target="nixie-availability"}',
+                    values: `${row.availability ?? 1}x40`,
+                  },
+                ]
+              : []),
             { series: `probe_success{target="${row.target}"}`, values: `${row.probeSuccess}x40` },
           ],
           alert_rule_test: [{ eval_time: '16m', alertname: row.alert, exp_alerts: row.alerts }],
         },
       ],
     }),
-  );
-
-  const result = await runAlertTool({
-    tool: 'promtool',
-    args: ['test', 'rules', 'test.json'],
-    tempDirectory: ctx.tempDirectory,
-    cwd: ctx.config,
-  });
-
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '  SUCCESS\n\n', stderr: '' });
-});
-
-// NixieDefinitionsStale reads git-sync's sync counters, shaped as the PodMonitor scrapes them from
-// nixie-0's git-sync container.
-
-test('it fires within 15 minutes of the last good fetch and names its time', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(
-    join(ctx.config, 'rules.json'),
-    JSON.stringify({
-      groups: buildAlertRules({
-        nixieReadinessURL: 'http://nixie.nixie.svc.cluster.local:8080/health/ready',
-      }),
-    }),
-  );
-
-  // one first sync, a no-op sync each minute until 30m, then a failed sync each minute
-  await writeFile(
-    join(ctx.config, 'test.json'),
-    String.raw`{"rule_files":["rules.json"],"evaluation_interval":"30s","tests":[{"interval":"1m",
-"input_series":[
-{"series":"git_sync_count_total{namespace=\"nixie\",pod=\"nixie-0\",container=\"git-sync\",status=\"success\"}","values":"1x60"},
-{"series":"git_sync_count_total{namespace=\"nixie\",pod=\"nixie-0\",container=\"git-sync\",status=\"noop\"}","values":"0+1x30 30x30"},
-{"series":"git_sync_count_total{namespace=\"nixie\",pod=\"nixie-0\",container=\"git-sync\",status=\"error\"}","values":"0x30 1+1x30"}],
-"alert_rule_test":[
-{"eval_time":"43m","alertname":"NixieDefinitionsStale","exp_alerts":[]},
-{"eval_time":"45m","alertname":"NixieDefinitionsStale","exp_alerts":[
-{"exp_labels":{"severity":"warning"},
-"exp_annotations":{"summary":"nixie's git-sync reports no good fetch of the definitions in the last 10 minutes, so nixie serves the checkout of its last good fetch: 1970-01-01 00:30:00 +0000 UTC."}}]}]}]}`,
-  );
-
-  const result = await runAlertTool({
-    tool: 'promtool',
-    args: ['test', 'rules', 'test.json'],
-    tempDirectory: ctx.tempDirectory,
-    cwd: ctx.config,
-  });
-
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '  SUCCESS\n\n', stderr: '' });
-});
-
-test('it stays quiet while git sync fetches each minute between failed fetches', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(
-    join(ctx.config, 'rules.json'),
-    JSON.stringify({
-      groups: buildAlertRules({
-        nixieReadinessURL: 'http://nixie.nixie.svc.cluster.local:8080/health/ready',
-      }),
-    }),
-  );
-
-  await writeFile(
-    join(ctx.config, 'test.json'),
-    String.raw`{"rule_files":["rules.json"],"evaluation_interval":"30s","tests":[{"interval":"1m",
-"input_series":[
-{"series":"git_sync_count_total{namespace=\"nixie\",pod=\"nixie-0\",container=\"git-sync\",status=\"success\"}","values":"1x60"},
-{"series":"git_sync_count_total{namespace=\"nixie\",pod=\"nixie-0\",container=\"git-sync\",status=\"noop\"}","values":"0+1x60"},
-{"series":"git_sync_count_total{namespace=\"nixie\",pod=\"nixie-0\",container=\"git-sync\",status=\"error\"}","values":"0+1x60"}],
-"alert_rule_test":[
-{"eval_time":"50m","alertname":"NixieDefinitionsStale","exp_alerts":[]}]}]}`,
-  );
-
-  const result = await runAlertTool({
-    tool: 'promtool',
-    args: ['test', 'rules', 'test.json'],
-    tempDirectory: ctx.tempDirectory,
-    cwd: ctx.config,
-  });
-
-  expect(result).toStrictEqual({ exitCode: 0, stdout: '  SUCCESS\n\n', stderr: '' });
-});
-
-test('it fires with no last good fetch when git sync reports no fetch', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(
-    join(ctx.config, 'rules.json'),
-    JSON.stringify({
-      groups: buildAlertRules({
-        nixieReadinessURL: 'http://nixie.nixie.svc.cluster.local:8080/health/ready',
-      }),
-    }),
-  );
-
-  // git-sync has failed every sync since nixie-0 started, so its counter of good syncs never appears
-  await writeFile(
-    join(ctx.config, 'test.json'),
-    String.raw`{"rule_files":["rules.json"],"evaluation_interval":"30s","tests":[{"interval":"1m",
-"input_series":[
-{"series":"git_sync_count_total{namespace=\"nixie\",pod=\"nixie-0\",container=\"git-sync\",status=\"error\"}","values":"1+1x20"}],
-"alert_rule_test":[
-{"eval_time":"6m","alertname":"NixieDefinitionsStale","exp_alerts":[
-{"exp_labels":{"severity":"warning","namespace":"nixie","container":"git-sync"},
-"exp_annotations":{"summary":"nixie's git-sync reports no good fetch of the definitions in the last 10 minutes, so nixie serves the checkout of its last good fetch: none in the last day."}}]}]}]}`,
   );
 
   const result = await runAlertTool({

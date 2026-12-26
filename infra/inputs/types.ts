@@ -64,15 +64,14 @@ export interface ATCGatewayInputs {
 }
 
 interface NixieConfig {
-  // Both phases keep the import volume. Return to offline to resume the current release.
-  readonly phase?: 'offline' | 'stopped';
-
-  // the nixie and nixie-web images of one release, each by tag and digest
+  readonly phase: 'v2';
   readonly image: string;
-  readonly webImage: string;
-
-  // the one public DNS name, which points at the host's tailnet address
   readonly hostname: string;
+  readonly ownerZone: string;
+  readonly modelGuestImage: string;
+  readonly codeImage: string;
+  readonly computerImage: string;
+  readonly drawImage: string;
 }
 
 // a nightly job that ships the backup sets nixie stages: nixie.db to the data repo and keys.db to
@@ -92,20 +91,19 @@ export interface NixieBackupInputs {
 }
 
 export interface NixieInputs {
+  readonly importedClaimUID: string;
   readonly config: NixieConfig;
   readonly secrets: {
-    // the host's age identity, which decrypts deploy/nixie/secrets.sops.yaml
-    readonly ageHostKey: Output<string>;
-
-    // git-sync's read-only deploy key for zgeoff/nixie-definitions
-    readonly definitionsDeployKey: Output<string>;
+    readonly rootKey: Output<string>;
+    readonly ownerName: Output<string>;
+    readonly capsolverKey: Output<string>;
+    readonly impdToken: Output<string>;
 
     // Pulumi's own Cloudflare token, for the certificate's DNS-01 challenge
     readonly dnsToken: Output<string>;
   };
 
-  // without it there is no backup CronJob
-  readonly backup?: NixieBackupInputs;
+  readonly backup: NixieBackupInputs;
 }
 
 interface FilesConfig {

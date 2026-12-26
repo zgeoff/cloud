@@ -1,5 +1,4 @@
 import type { ATCDaemonEndpoint } from '../inputs/index.ts';
-import { nixieGitSyncNames } from '../shared/nixie-git-sync-names.ts';
 import { defineRule } from './define-rule.ts';
 import { nixieProbeTargets } from './nixie-probe-targets.ts';
 import { toATCDaemonProbeTarget } from './to-atc-daemon-probe-target.ts';
@@ -61,29 +60,27 @@ function toPascalCase(name: string): string {
 }
 
 function buildNixieRules(readinessURL: string): readonly WatchedRule[] {
-  const turns = `probe_success{target="${nixieProbeTargets.turns}"}`;
+  const availability = `probe_success{target="${nixieProbeTargets.availability}"}`;
   const status = `probe_success{target="${nixieProbeTargets.status}"}`;
-  const fetches = `git_sync_count_total{namespace="${nixieGitSyncNames.namespace}", container="${nixieGitSyncNames.container}", status=~"success|noop"}`;
-  const logQuery = `{namespace="${nixieGitSyncNames.namespace}"}`;
+  const logQuery = '{namespace="nixie",container="nixie"}';
 
   return [
-    // Failing turns leave nixie's readiness status and pod ready.
     defineRule({
-      name: 'NixieTurnsFailing',
+      name: 'NixieUnavailable',
       folder: 'services',
-      query: toMissingAsZero(turns),
+      query: toMissingAsZero(availability),
       threshold: { op: '<', value: 1 },
       for: '5m',
       noData: 'alerting',
       acts: 'agent',
       repo: 'zgeoff/nixie',
-      target: `${readinessURL} reports nixie's turns passing`,
-      summary: `nixie's turns keep failing, or ${readinessURL} does not report them passing`,
+      target: `${readinessURL} reports ready or degraded`,
+      summary: `nixie at ${readinessURL} is unready or unreachable`,
       impact: 'Agents that run through nixie get no answers.',
-      firstStep: `Read the turns part of ${readinessURL}, then nixie's logs for the failing turns.`,
+      firstStep: `Check ${readinessURL} and the nixie pod logs.`,
       dashboard: 'General / Kubernetes / Compute Resources / Workload / CPU Usage',
       logQuery,
-      clears: 'The turns probe passes for 5 minutes.',
+      clears: 'The availability probe passes.',
     }),
 
     // A failing dependency leaves the pod ready. The 15-minute hold keeps a dependency that is slow
@@ -91,38 +88,21 @@ function buildNixieRules(readinessURL: string): readonly WatchedRule[] {
     defineRule({
       name: 'NixieDegraded',
       folder: 'services',
-      query: toMissingAsZero(status),
+
+      // Keep a value during outages so noData cannot duplicate the critical alert.
+      query: `(${toMissingAsZero(status)} + (1 - scalar(max(${toMissingAsZero(availability)}))))`,
       threshold: { op: '<', value: 1 },
       for: '15m',
       noData: 'alerting',
       acts: 'agent',
       repo: 'zgeoff/nixie',
       target: `${readinessURL} reports nixie ready`,
-      summary: `nixie at ${readinessURL} reports degraded or unready, or does not answer`,
-      impact: 'A part of nixie, which its body names, fails, so some of its work fails.',
-      firstStep: `Read ${readinessURL}, which names the part, and that part's logs.`,
+      summary: `nixie at ${readinessURL} reports degraded health or the status probe is missing`,
+      impact: 'A dependency or the service itself is failing.',
+      firstStep: `Check ${readinessURL} and the nixie pod logs for the failing dependency.`,
       dashboard: 'General / Kubernetes / Compute Resources / Workload / CPU Usage',
       logQuery,
-      clears: 'nixie reports ready for 15 minutes.',
-    }),
-
-    // git-sync retries a failed fetch and stays ready while nixie serves its last checkout.
-    defineRule({
-      name: 'NixieDefinitionsStale',
-      folder: 'services',
-      query: `sum(increase(${fetches}[10m])) or 0 * absent(${fetches})`,
-      threshold: { op: '==', value: 0 },
-      for: '5m',
-      noData: 'alerting',
-      acts: 'agent',
-      repo: 'zgeoff/cloud',
-      target: "nixie's git-sync fetches the definitions every minute",
-      summary: "nixie's git-sync reports no good fetch of the definitions in the last 10 minutes",
-      impact: 'nixie serves the checkout of its last good fetch, so new definitions do not land.',
-      firstStep: "Read the git-sync container's logs for why its fetch fails.",
-      dashboard: 'General / Kubernetes / Compute Resources / Workload / CPU Usage',
-      logQuery: `{namespace="${nixieGitSyncNames.namespace}", container="${nixieGitSyncNames.container}"}`,
-      clears: 'git-sync fetches the definitions.',
+      clears: 'nixie reports ready or the availability probe stops passing.',
     }),
   ];
 }

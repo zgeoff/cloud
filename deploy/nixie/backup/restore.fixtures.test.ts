@@ -2,7 +2,7 @@
 // set's copies are opaque bytes: only nixie's commands open them, and their tests live in nixie.
 // Not covered: R2, k3s, and nixie's staging and commands (docs/runbooks/nixie.md).
 import { expect, test } from 'bun:test';
-import { chmod, mkdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
@@ -10,13 +10,11 @@ import { z } from 'zod';
 import { createRunID } from '../../../scripts/src/test-utils/create-run-id.ts';
 import { createStubRacingRestic } from '../../../scripts/src/test-utils/create-stub-racing-restic.ts';
 import { normalizeResticOutput } from '../../../scripts/src/test-utils/normalize-restic-output.ts';
-import { readStackImage } from '../../../scripts/src/test-utils/read-stack-image.ts';
 import { registerDockerCleanup } from '../../../scripts/src/test-utils/register-docker-cleanup.ts';
 import { runChecked } from '../../../scripts/src/test-utils/run-checked.ts';
 
 // The data volume, the two repos and the restore's copy directory, each owned by nixie's uid, as
-// fsGroup 10001 leaves the pod's volumes. The image is the one the stack config pins as
-// nixie.backupImage, pulled when the host lacks it.
+// fsGroup 10001 leaves the pod's volumes. The retained restore Job pins the v1 image.
 async function setupTest() {
   const name = `nixie-backup-${createRunID()}`;
   const tree = createTempDir('nixie-backup-').path;
@@ -32,11 +30,21 @@ async function setupTest() {
     volumes: [`${name}-state`, `${name}-data`, `${name}-keys`, `${name}-copy`],
   });
 
-  const image = await readStackImage(
-    join(import.meta.dir, '../../../infra/Pulumi.prod.yaml'),
-    'geoff-cloud:nixie',
-    'backupImage',
+  const manifest = await readFile(join(import.meta.dir, '../restore-job.yaml'), 'utf8');
+
+  const container = z.object({ name: z.string(), image: z.string() });
+  const pod = z.object({ initContainers: z.array(container) });
+  const job = z.object({ spec: z.object({ template: z.object({ spec: pod }) }) });
+  const restoreJob = job.parse(Bun.YAML.parse(manifest));
+
+  const fetch = restoreJob.spec.template.spec.initContainers.find(
+    (entry) => entry.name === 'fetch',
   );
+
+  const image = z
+    .string()
+    .regex(/^ghcr\.io\/zgeoff\/nixie-backup:0\.183\.1@sha256:[0-9a-f]{64}$/u)
+    .parse(fetch?.image);
 
   for (const volume of ['state', 'data', 'keys', 'copy']) {
     await runChecked(['docker', 'volume', 'create', `${name}-${volume}`]);

@@ -7,20 +7,23 @@ import {
   runtime,
 } from '@pulumi/pulumi';
 import { z } from 'zod';
+import {
+  buildMockNixieInputs,
+  importedClaimUID,
+} from '../src/test-utils/build-mock-nixie-inputs.ts';
 import { buildStubResourceMocks } from '../src/test-utils/build-stub-resource-mocks.ts';
 import { resolveOutput } from '../src/test-utils/resolve-output.ts';
 import { createClusterProvider } from './create-cluster-provider.ts';
 import { createNixie } from './create-nixie.ts';
 
 // a held registration stands in for a sandbox image add, a roll or a write that has not finished
-async function setupTest(alsoHeld: readonly string[] = []) {
+async function setupTest() {
   const stub = buildStubResourceMocks(
-    [
-      'command:local:Command::nixie-sandbox-images',
-      'kubernetes:apps/v1:StatefulSet::nixie',
-      ...alsoHeld,
-    ],
+    ['command:local:Command::nixie-sandbox-images', 'kubernetes:apps/v1:StatefulSet::nixie'],
     {
+      'kubernetes:core/v1:PersistentVolumeClaim::nixie-imported-data': {
+        metadata: { name: 'nixie-data', namespace: 'nixie', uid: importedClaimUID },
+      },
       'acme:index/certificate:Certificate::nixie': {
         certificatePem: 'leaf-pem',
         issuerPem: 'issuer-pem',
@@ -41,38 +44,20 @@ async function setupTest(alsoHeld: readonly string[] = []) {
     runtime.resetOptions('', '', -1, '', '', false, '');
   });
 
-  return {
-    stub,
-    cluster: createClusterProvider('k3s', { kubeconfig: output('kubeconfig-for-tests') }),
-  };
+  const cluster = createClusterProvider('k3s', { kubeconfig: output('kubeconfig-for-tests') });
+
+  createNixie(cluster, buildMockNixieInputs(), {
+    modelGuest: new DependencyResource('urn:pulumi:test::geoff-cloud::impz:index:Image::guest'),
+    zoneID: output('zone'),
+    kubeconfig: output('kubeconfig-for-tests'),
+    routesNamespaces: ['nixie'],
+  });
+
+  return { stub };
 }
 
-test("it registers none of nixie's component, config, definitions key and Secret while the sandbox image Command has not finished", async () => {
+test('it waits for the image check and gives the Job only its own token Secret', async () => {
   const ctx = await setupTest();
-
-  createNixie(
-    ctx.cluster,
-    {
-      config: {
-        image:
-          'ghcr.io/zgeoff/nixie:0.43.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
-        webImage:
-          'ghcr.io/zgeoff/nixie-web:0.43.0@sha256:1111111111111111111111111111111111111111111111111111111111111111',
-        hostname: 'chat.example.test',
-      },
-      secrets: {
-        ageHostKey: output('AGE-SECRET-KEY-FAKE0FOR0TESTS'),
-        definitionsDeployKey: output('fake-deploy-key'),
-        dnsToken: output('fake-dns-token'),
-      },
-    },
-    {
-      zoneID: output('zone'),
-      kubeconfig: output('kubeconfig-for-tests'),
-      routesNamespaces: ['nixie'],
-    },
-    () => 'fixture: true',
-  );
 
   await ctx.stub.whenRegistered('command:local:Command::nixie-sandbox-images');
 
@@ -86,36 +71,6 @@ test("it registers none of nixie's component, config, definitions key and Secret
     'kubernetes:core/v1:Secret::nixie-definitions-key',
     'kubernetes:core/v1:Secret::nixie-secrets',
   ]);
-});
-
-test("it mounts the sandbox image Job's own copy of nixie's Secret in the Job", async () => {
-  const ctx = await setupTest();
-
-  createNixie(
-    ctx.cluster,
-    {
-      config: {
-        image:
-          'ghcr.io/zgeoff/nixie:0.43.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
-        webImage:
-          'ghcr.io/zgeoff/nixie-web:0.43.0@sha256:1111111111111111111111111111111111111111111111111111111111111111',
-        hostname: 'chat.example.test',
-      },
-      secrets: {
-        ageHostKey: output('AGE-SECRET-KEY-FAKE0FOR0TESTS'),
-        definitionsDeployKey: output('fake-deploy-key'),
-        dnsToken: output('fake-dns-token'),
-      },
-    },
-    {
-      zoneID: output('zone'),
-      kubeconfig: output('kubeconfig-for-tests'),
-      routesNamespaces: ['nixie'],
-    },
-    () => 'fixture: true',
-  );
-
-  await ctx.stub.whenRegistered('command:local:Command::nixie-sandbox-images');
 
   const command = z
     .object({ environment: z.object({ NIXIE_SANDBOX_IMAGES: z.string() }) })
@@ -141,46 +96,9 @@ test("it mounts the sandbox image Job's own copy of nixie's Secret in the Job", 
     name: 'secrets',
     secret: { secretName: 'nixie-sandbox-images-secrets-1a2b3c4d' },
   });
-});
 
-test("it registers no copy of the config for the backup's restore while nixie's StatefulSet has not rolled", async () => {
-  const ctx = await setupTest();
-
-  createNixie(
-    ctx.cluster,
-    {
-      config: {
-        image:
-          'ghcr.io/zgeoff/nixie:0.43.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
-        webImage:
-          'ghcr.io/zgeoff/nixie-web:0.43.0@sha256:1111111111111111111111111111111111111111111111111111111111111111',
-        hostname: 'chat.example.test',
-      },
-      secrets: {
-        ageHostKey: output('AGE-SECRET-KEY-FAKE0FOR0TESTS'),
-        definitionsDeployKey: output('fake-deploy-key'),
-        dnsToken: output('fake-dns-token'),
-      },
-      backup: {
-        image:
-          'ghcr.io/zgeoff/nixie-backup:0.43.0@sha256:2222222222222222222222222222222222222222222222222222222222222222',
-        pullCredential: { username: 'octo-puller', token: output('fake-pull-token') },
-        secrets: {
-          dataRepository: output('s3:https://r2.example.test/data'),
-          dataPassword: output('fake-data-password'),
-          keyRepository: output('s3:https://r2.example.test/keys'),
-          keyPassword: output('fake-key-password'),
-          accessKeyID: output('fake-access-key-id'),
-          secretAccessKey: output('fake-secret-access-key'),
-        },
-      },
-    },
-    {
-      zoneID: output('zone'),
-      kubeconfig: output('kubeconfig-for-tests'),
-      routesNamespaces: ['nixie'],
-    },
-    () => 'fixture: true',
+  expect(ctx.stub.registered).not.toContain(
+    'kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data',
   );
 
   ctx.stub.releaseKey('command:local:Command::nixie-sandbox-images');
@@ -188,276 +106,101 @@ test("it registers no copy of the config for the backup's restore while nixie's 
   await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
   await ctx.stub.whenRegistered('kubernetes:networking.k8s.io/v1:Ingress::nixie');
 
-  expect(ctx.stub.registered).not.toContain('kubernetes:core/v1:ConfigMap::nixie-backup-config');
-});
-
-test.each([undefined, 'offline', 'stopped'] as const)(
-  'it retains the kit resources, provider, volume and schedule with phase %s',
-  async (phase) => {
-    const ctx = await setupTest();
-
-    const ingress = createNixie(
-      ctx.cluster,
-      {
-        config: {
-          ...(phase === undefined ? {} : { phase }),
-          image:
-            'ghcr.io/zgeoff/nixie:0.43.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
-          webImage:
-            'ghcr.io/zgeoff/nixie-web:0.43.0@sha256:1111111111111111111111111111111111111111111111111111111111111111',
-          hostname: 'chat.example.test',
-        },
-        secrets: {
-          ageHostKey: output('AGE-SECRET-KEY-FAKE0FOR0TESTS'),
-          definitionsDeployKey: output('fake-deploy-key'),
-          dnsToken: output('fake-dns-token'),
-        },
-        backup: {
-          image:
-            'ghcr.io/zgeoff/nixie-backup:0.43.0@sha256:2222222222222222222222222222222222222222222222222222222222222222',
-          pullCredential: { username: 'octo-puller', token: output('fake-pull-token') },
-          secrets: {
-            dataRepository: output('s3:https://r2.example.test/data'),
-            dataPassword: output('fake-data-password'),
-            keyRepository: output('s3:https://r2.example.test/keys'),
-            keyPassword: output('fake-key-password'),
-            accessKeyID: output('fake-access-key-id'),
-            secretAccessKey: output('fake-secret-access-key'),
-          },
-        },
-      },
-      {
-        zoneID: output('zone'),
-        kubeconfig: output('kubeconfig-for-tests'),
-        routesNamespaces: ['nixie'],
-      },
-      () => 'fixture: true',
-    );
-
-    const target = 'kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data';
-
-    ctx.stub.releaseKey('command:local:Command::nixie-sandbox-images');
-
-    await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
-    await ctx.stub.whenRegistered('kubernetes:networking.k8s.io/v1:Ingress::nixie');
-
-    // The switch reads this marker on rollback too. Wait for v1 before publishing either phase.
-    expect(ctx.stub.registered).not.toContain(target);
-
-    ctx.stub.release();
-
-    await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
-    await ctx.stub.whenRegistered('kubernetes:apps/v1:Deployment::nixie-web');
-
-    const claimSchema = z.object({ spec: z.object({ storageClassName: z.string() }) });
-
-    const statefulSet = z
-      .object({ spec: z.object({ volumeClaimTemplates: z.array(claimSchema) }) })
-      .parse(ctx.stub.inputs.get('kubernetes:apps/v1:StatefulSet::nixie'));
-
-    const cronJob = z
-      .object({ spec: z.object({ schedule: z.string(), timeZone: z.string() }) })
-      .parse(ctx.stub.inputs.get('kubernetes:batch/v1:CronJob::nixie-backup'));
-
-    const moved = [
-      'kubernetes:core/v1:Service::nixie',
-      'kubernetes:apps/v1:StatefulSet::nixie',
-      'kubernetes:core/v1:ConfigMap::nixie-config',
-      'kubernetes:core/v1:Secret::nixie-secrets',
-      'kubernetes:core/v1:Secret::nixie-definitions-key',
-      'kubernetes:core/v1:Service::nixie-web',
-      'kubernetes:apps/v1:Deployment::nixie-web',
-      'kubernetes:core/v1:Secret::nixie-backup',
-      'kubernetes:batch/v1:CronJob::nixie-backup',
-    ];
-
-    expect(
-      moved.map((key) => ctx.stub.registered.filter((registered) => registered === key).length),
-    ).toStrictEqual(moved.map(() => 1));
-
-    expect(ctx.stub.registered).toContain('heynixie:k8s:Nixie::nixie');
-
-    // the component passes the provider down, and the default provider would replace each child
-    expect(
-      moved.map((key) => ctx.stub.providers.get(key)?.includes('pulumi:providers:kubernetes::k3s')),
-    ).toStrictEqual(moved.map(() => true));
-
-    expect(
-      statefulSet.spec.volumeClaimTemplates.map((claim) => claim.spec.storageClassName),
-    ).toStrictEqual(['local-path-retain']);
-
-    expect(cronJob.spec).toStrictEqual({ schedule: '0 4 * * *', timeZone: 'Australia/Melbourne' });
-
-    if (phase !== undefined) {
-      await ctx.stub.whenRegistered(target);
-
-      expect(ctx.stub.inputs.get(target)).toMatchObject({
-        metadata: {
-          namespace: 'nixie',
-          name: 'nixie-data',
-          annotations: {
-            'kubernetes.io/change-cause': `nixie.phase=${phase}`,
-            'pulumi.com/skipAwait': 'true',
-          },
-        },
-        spec: {
-          accessModes: ['ReadWriteOnce'],
-          storageClassName: 'local-path-retain',
-          resources: { requests: { storage: '10Gi' } },
-        },
-      });
-    }
-
-    expect(ctx.stub.registered.includes(target)).toBe(phase !== undefined);
-
-    const transforms = ctx.stub.transforms.get('heynixie:k8s:Nixie::nixie') ?? [];
-    const stopped = phase === 'stopped';
-
-    expect(ingress.stopped !== undefined).toBe(stopped);
-
-    expect(
-      ctx.stub.registered
-        .filter((key) => key.startsWith('kubernetes:core/v1:Namespace::'))
-        .toSorted(),
-    ).toStrictEqual([
-      'kubernetes:core/v1:Namespace::nixie',
-      'kubernetes:core/v1:Namespace::nixie-ingress',
-    ]);
-
-    const count = stopped ? 2 : 1;
-
-    expect(transforms).toHaveLength(count);
-
-    for (const name of ['nixie', 'nixie-web']) {
-      expect(ctx.stub.inputs.get(`kubernetes:core/v1:Service::${name}`)).toMatchObject({
-        spec: { selector: { app: name } },
-      });
-    }
-
-    expect(ctx.stub.inputs.get('kubernetes:batch/v1:CronJob::nixie-backup')).toMatchObject({
-      spec: {
-        jobTemplate: {
-          spec: {
-            template: {
-              spec: {
-                volumes: expect.arrayContaining([
-                  { name: 'state', persistentVolumeClaim: { claimName: 'data-nixie-0' } },
-                ]),
-              },
-            },
-          },
-        },
-      },
-    });
-
-    const ingresses = ctx.stub.registered.filter((key) =>
-      key.startsWith('kubernetes:networking.k8s.io/v1:Ingress::'),
-    );
-
-    expect(ingresses).toStrictEqual(['kubernetes:networking.k8s.io/v1:Ingress::nixie']);
-  },
-);
-
-test("it registers nixie's StatefulSet and web Deployment while the backup's pull Secret has not finished", async () => {
-  const ctx = await setupTest(['kubernetes:core/v1:Secret::nixie-ghcr-pull']);
-
-  createNixie(
-    ctx.cluster,
-    {
-      config: {
-        image:
-          'ghcr.io/zgeoff/nixie:0.43.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
-        webImage:
-          'ghcr.io/zgeoff/nixie-web:0.43.0@sha256:1111111111111111111111111111111111111111111111111111111111111111',
-        hostname: 'chat.example.test',
-      },
-      secrets: {
-        ageHostKey: output('AGE-SECRET-KEY-FAKE0FOR0TESTS'),
-        definitionsDeployKey: output('fake-deploy-key'),
-        dnsToken: output('fake-dns-token'),
-      },
-      backup: {
-        image:
-          'ghcr.io/zgeoff/nixie-backup:0.43.0@sha256:2222222222222222222222222222222222222222222222222222222222222222',
-        pullCredential: { username: 'octo-puller', token: output('fake-pull-token') },
-        secrets: {
-          dataRepository: output('s3:https://r2.example.test/data'),
-          dataPassword: output('fake-data-password'),
-          keyRepository: output('s3:https://r2.example.test/keys'),
-          keyPassword: output('fake-key-password'),
-          accessKeyID: output('fake-access-key-id'),
-          secretAccessKey: output('fake-secret-access-key'),
-        },
-      },
-    },
-    {
-      zoneID: output('zone'),
-      kubeconfig: output('kubeconfig-for-tests'),
-      routesNamespaces: ['nixie'],
-    },
-    () => 'fixture: true',
-  );
-
-  await ctx.stub.whenRegistered('kubernetes:core/v1:Secret::nixie-ghcr-pull');
-
-  // the kit's web Deployment waits for the StatefulSet, so only the pull Secret stays held
-  ctx.stub.releaseKey('command:local:Command::nixie-sandbox-images');
-  ctx.stub.releaseKey('kubernetes:apps/v1:StatefulSet::nixie');
-
-  await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
-  await ctx.stub.whenRegistered('kubernetes:apps/v1:Deployment::nixie-web');
-
-  expect(ctx.stub.registered).toIncludeAllMembers([
-    'kubernetes:apps/v1:StatefulSet::nixie',
-    'kubernetes:apps/v1:Deployment::nixie-web',
-  ]);
-});
-
-test("it makes only the backup CronJob among the kit's resources wait for the backup's pull Secret", async () => {
-  const ctx = await setupTest();
-
-  createNixie(
-    ctx.cluster,
-    {
-      config: {
-        image:
-          'ghcr.io/zgeoff/nixie:0.43.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
-        webImage:
-          'ghcr.io/zgeoff/nixie-web:0.43.0@sha256:1111111111111111111111111111111111111111111111111111111111111111',
-        hostname: 'chat.example.test',
-      },
-      secrets: {
-        ageHostKey: output('AGE-SECRET-KEY-FAKE0FOR0TESTS'),
-        definitionsDeployKey: output('fake-deploy-key'),
-        dnsToken: output('fake-dns-token'),
-      },
-      backup: {
-        image:
-          'ghcr.io/zgeoff/nixie-backup:0.43.0@sha256:2222222222222222222222222222222222222222222222222222222222222222',
-        pullCredential: { username: 'octo-puller', token: output('fake-pull-token') },
-        secrets: {
-          dataRepository: output('s3:https://r2.example.test/data'),
-          dataPassword: output('fake-data-password'),
-          keyRepository: output('s3:https://r2.example.test/keys'),
-          keyPassword: output('fake-key-password'),
-          accessKeyID: output('fake-access-key-id'),
-          secretAccessKey: output('fake-secret-access-key'),
-        },
-      },
-    },
-    {
-      zoneID: output('zone'),
-      kubeconfig: output('kubeconfig-for-tests'),
-      routesNamespaces: ['nixie'],
-    },
-    () => 'fixture: true',
+  expect(ctx.stub.registered).not.toContain(
+    'kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data',
   );
 
   ctx.stub.release();
 
-  await ctx.stub.whenRegistered('heynixie:k8s:Nixie::nixie');
+  await ctx.stub.whenRegistered('kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data');
+});
 
-  const [transform, ...rest] = ctx.stub.transforms.get('heynixie:k8s:Nixie::nixie') ?? [];
+test('it uses the imported claim for both the unified service and its daily backup', async () => {
+  const ctx = await setupTest();
+
+  const stub = ctx.stub;
+
+  stub.release();
+
+  await stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
+  await stub.whenRegistered('kubernetes:networking.k8s.io/v1:Ingress::nixie');
+
+  expect(stub.registered).not.toIncludeAnyMembers([
+    'kubernetes:batch/v1:Job::nixie-install',
+    'kubernetes:core/v1:ConfigMap::nixie-backup-script',
+    'kubernetes:core/v1:ConfigMap::nixie-backup-config',
+    'kubernetes:core/v1:PersistentVolumeClaim::nixie-data',
+    'kubernetes:apps/v1:Deployment::nixie-web',
+    'kubernetes:core/v1:Service::nixie-web',
+    'kubernetes:core/v1:Secret::nixie-definitions-key',
+  ]);
+
+  const target = 'kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data';
+  const workload = 'kubernetes:apps/v1:StatefulSet::nixie';
+
+  await stub.whenRegistered(target);
+
+  expect(stub.inputs.get(target)).toMatchObject({
+    metadata: {
+      name: 'nixie-data',
+      namespace: 'nixie',
+      annotations: { 'kubernetes.io/change-cause': 'nixie.phase=v2' },
+    },
+  });
+
+  expect(stub.providers.get(target)).toBe(stub.providers.get(workload));
+
+  const template = {
+    spec: {
+      volumes: expect.arrayContaining([
+        { name: 'data', persistentVolumeClaim: { claimName: 'nixie-data' } },
+      ]),
+    },
+  };
+
+  expect(stub.inputs.get(workload)).toMatchObject({ spec: { template } });
+  expect(stub.inputs.get(workload)).not.toHaveProperty('spec.volumeClaimTemplates');
+
+  expect(stub.inputs.get('kubernetes:batch/v1:CronJob::nixie-backup')).toMatchObject({
+    spec: {
+      schedule: '0 4 * * *',
+      timeZone: 'Australia/Melbourne',
+      jobTemplate: { spec: { template } },
+    },
+  });
+
+  const backend = { service: { name: 'nixie', port: { number: 8080 } } };
+
+  expect(stub.inputs.get('kubernetes:networking.k8s.io/v1:Ingress::nixie')).toMatchObject({
+    spec: {
+      rules: [
+        {
+          host: 'chat.example.test',
+          http: {
+            paths: [
+              { path: '/rpc', backend },
+              { path: '/', backend },
+            ],
+          },
+        },
+      ],
+    },
+  });
+
+  expect(stub.inputs.get('kubernetes:core/v1:ConfigMap::nixie-config')).toMatchObject({
+    data: { 'config.yaml': expect.stringContaining('/run/secrets/impd-token') },
+  });
+});
+
+test('it scopes the pull wait and fixed-name replacements to the intended resources', async () => {
+  const ctx = await setupTest();
+
+  ctx.stub.release();
+
+  await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
+  await ctx.stub.whenRegistered('kubernetes:networking.k8s.io/v1:Ingress::nixie');
+
+  const [transform, replace] = ctx.stub.transforms.get('heynixie:k8s:Nixie::nixie') ?? [];
 
   const kitWait = new DependencyResource(
     'urn:pulumi:test::geoff-cloud::command:local:Command::nixie-sandbox-images',
@@ -487,7 +230,28 @@ test("it makes only the backup CronJob among the kit's resources wait for the ba
 
   const urns = await Promise.all(waits.map((wait) => resolveOutput(wait.urn)));
 
-  expect(rest).toStrictEqual([]);
+  const workload = await replace?.({
+    custom: true,
+    type: 'kubernetes:apps/v1:StatefulSet',
+    name: 'nixie',
+    props: {},
+    opts: { provider, dependsOn: [kitWait] },
+  });
+
+  expect(workload?.opts).toMatchObject({
+    replaceOnChanges: ['spec.volumeClaimTemplates'],
+    deleteBeforeReplace: true,
+  });
+
+  const backup = await replace?.({
+    custom: true,
+    type: 'kubernetes:core/v1:Secret',
+    name: 'nixie-backup',
+    props: {},
+    opts: { provider },
+  });
+
+  expect(backup?.opts).toMatchObject({ deleteBeforeReplace: true });
   expect(cronJob?.props).toStrictEqual({ metadata: { name: 'nixie-backup' } });
   expect(cronJob?.opts.provider).toBe(provider);
 
@@ -499,4 +263,50 @@ test("it makes only the backup CronJob among the kit's resources wait for the ba
   expect(statefulSet?.props).toStrictEqual({ metadata: { name: 'nixie' } });
   expect(statefulSet?.opts.provider).toBe(provider);
   expect(statefulSet?.opts.dependsOn).toStrictEqual([kitWait]);
+});
+
+test('it keeps the owner out of the ConfigMap and uses the runtime Secret in the pod', async () => {
+  const ctx = await setupTest();
+
+  const stub = ctx.stub;
+
+  stub.release();
+
+  await stub.whenRegistered('kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data');
+  await stub.whenRegistered('kubernetes:networking.k8s.io/v1:Ingress::nixie');
+
+  const config = stub.inputs.get('kubernetes:core/v1:ConfigMap::nixie-config');
+  const text = JSON.stringify(config);
+
+  expect(text).not.toContain('owner_name');
+  expect(text).not.toContain('Fixture');
+  expect(text).not.toContain('reader_tokens');
+  expect(text).toContain('/run/secrets/captcha-solver-key');
+
+  const workload = stub.inputs.get('kubernetes:apps/v1:StatefulSet::nixie');
+  const secrets = stub.inputs.get('kubernetes:core/v1:Secret::nixie-secrets');
+
+  const env = expect.arrayContaining([
+    {
+      name: 'NIXIE_OWNER_NAME',
+      valueFrom: { secretKeyRef: { name: 'nixie-secrets-5e6f7a8b', key: 'owner-name' } },
+    },
+  ]);
+
+  expect(JSON.stringify(workload)).not.toContain('Fixture');
+
+  expect(workload).toMatchObject({
+    spec: { template: { spec: { containers: [{ name: 'nixie', env }] } } },
+  });
+
+  expect(secrets).toMatchObject({
+    stringData: {
+      [runtime.specialSigKey]: runtime.specialSecretSig,
+      value: {
+        'owner-name': 'Fixture',
+        'impd-token': 'fake-token',
+        'captcha-solver-key': 'fake-solver',
+      },
+    },
+  });
 });

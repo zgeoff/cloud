@@ -44,6 +44,7 @@ interface ClusterInputs {
 
   // set only after the owner approves the deploy
   readonly nixie?: NixieInputs;
+  readonly nixieModelGuest?: Resource;
 
   // set only after the owner approves the deploy
   readonly files?: FilesInputs;
@@ -130,6 +131,7 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
     inputs.nixie === undefined
       ? undefined
       : createNixie(cluster, inputs.nixie, {
+          modelGuest: requireNixieModelGuest(inputs.nixieModelGuest),
           zoneID: inputs.zoneID,
           kubeconfig: inputs.kubeconfig,
           routesNamespaces: buildNixieRoutesNamespaces({
@@ -217,7 +219,6 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
           stickybeakTailnetURL: stickybeak.tailnetURL,
           stickybeakWebhookServiceURL: stickybeak.webhookServiceURL,
         }),
-    ...(nixie?.stopped === undefined ? {} : { nixieStop: nixie.stopped }),
     ...(nixie === undefined ? {} : { nixieURL: nixie.url, nixieReadinessURL }),
     ...(gateway === undefined ? {} : buildATCGatewayRouteOutputs(gateway)),
   };
@@ -252,4 +253,12 @@ function requireNixieRoutes(inputs: ClusterInputs): PepysTailnetHostnames {
   }
 
   return hostnames;
+}
+
+function requireNixieModelGuest(image: Resource | undefined): Resource {
+  if (image === undefined) {
+    throw new Error('nixie needs impd to stage its model guest');
+  }
+
+  return image;
 }

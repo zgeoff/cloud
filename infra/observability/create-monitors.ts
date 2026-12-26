@@ -2,7 +2,6 @@ import { CustomResource } from '@pulumi/kubernetes/apiextensions';
 import type { Namespace } from '@pulumi/kubernetes/core/v1';
 import type { CustomResourceOptions, Resource } from '@pulumi/pulumi';
 import { cloudflaredNames } from '../ingress/index.ts';
-import { nixieGitSyncNames } from '../shared/nixie-git-sync-names.ts';
 import type { AlertRuleInputs } from './build-alert-rules.ts';
 import { createAlertRules } from './create-alert-rules.ts';
 import { createATCDaemonProbe } from './create-atc-daemon-probe.ts';
@@ -25,7 +24,6 @@ export function createMonitors(
 
   if (inputs.nixieReadinessURL !== undefined) {
     createNixieProbe(ns, inputs.nixieReadinessURL, opts);
-    createNixieGitSyncMonitor(ns, opts);
   }
 }
 
@@ -40,23 +38,6 @@ function createCloudflaredMonitor(ns: Namespace, opts: CustomResourceOptions): C
         namespaceSelector: { matchNames: [cloudflaredNames.namespace] },
         selector: { matchLabels: cloudflaredNames.labels },
         podMetricsEndpoints: [{ port: cloudflaredNames.metricsPort }],
-      },
-    },
-    opts,
-  );
-}
-
-function createNixieGitSyncMonitor(ns: Namespace, opts: CustomResourceOptions): CustomResource {
-  return new CustomResource(
-    'nixie-git-sync',
-    {
-      apiVersion: 'monitoring.coreos.com/v1',
-      kind: 'PodMonitor',
-      metadata: { name: 'nixie-git-sync', namespace: ns.metadata.name },
-      spec: {
-        namespaceSelector: { matchNames: [nixieGitSyncNames.namespace] },
-        selector: { matchLabels: nixieGitSyncNames.labels },
-        podMetricsEndpoints: [{ port: nixieGitSyncNames.httpPort }],
       },
     },
     opts,

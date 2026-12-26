@@ -25,10 +25,14 @@ config:
       wringer-ro: 103b0b349a550d29ba54f9f0a4d16efc66c661f9f073198e0ff9675d3d45ef30
   geoff-cloud:discordAlerts: 'true'
   geoff-cloud:nixie:
-    phase: stopped
-    image: ghcr.io/zgeoff/nixie:0.183.1@sha256:dedaff5077d10fefca33a3790c26bd36bdb7baccc55851e069f0d33d67ef2093
-    webImage: ghcr.io/zgeoff/nixie-web:0.183.1@sha256:bbf6e926a75ab7f0a9e45665d0dc83bd61613e788d8824e354e83a7e4fa2cc61
-    backupImage: ghcr.io/zgeoff/nixie-backup:0.183.1@sha256:301a9df29f95c6ca427765bd3b23a13d30145458172796d68f6d9e98a21cfcbd
+    phase: v2
+    ownerZone: Australia/Sydney
+    image: ghcr.io/zgeoff/nixie:0.185.0@sha256:cee3c9c6b20ed3c152ba8bc67bdfd2e992fd6887f5537942af1eff61733bea5f
+    backupImage: ghcr.io/zgeoff/nixie-backup:0.185.0@sha256:117c0b39333708e08ad694a9de36bd9bf52d493854a13e918f87f51309830fa0
+    codeImage: ghcr.io/zgeoff/nixie-code:0.185.0@sha256:b9064919f977420b3221be2df44963d1a731a997741c25356562c5052efb94aa
+    computerImage: ghcr.io/zgeoff/nixie-computer:0.185.0@sha256:e34cab15430675b9f5ea145998ef401a80b8d0a1a3f4a33307244b850c62475a
+    drawImage: ghcr.io/zgeoff/nixie-render:0.185.0@sha256:f62243c4fecc8c486ef8f45592ce91195d1233f0fab2d1451ebe9939aac4d853
+    modelGuestImage: oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
     hostname: nixie.geoff.cloud
   geoff-cloud:files:
     image: ghcr.io/zgeoff/cloud-files:72acb5cf1f598b0fe771d66927e641dfc69d9390@sha256:f4652cdfb40bf49c6235a99a3bbc0398c59c6d7c74f33098616b3da13599ed4f

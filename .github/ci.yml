@@ -137,6 +137,7 @@ slow-tests:
     run-when-changed:
       - deploy/files/backup/**
       - deploy/nixie/backup/**
+      - deploy/nixie/restore-job.yaml
       - deploy/pepys/backup/**
       - deploy/pepys/garage.toml
       - infra/shared/pepys-images.ts
@@ -151,18 +152,25 @@ slow-tests:
       - .bun-version
       - package.json
 
-  # The nixie config check: deploy/nixie/config.yaml as infra renders it, through the validation of
-  # the nixie image the stack config pins.
+  # Load the kit's rendered ConfigMap in the pinned service image.
   test-nixie-config:
     run-when-changed:
-      - deploy/nixie/config.yaml
       - deploy/nixie/config.fixtures.test.ts
       - infra/shared/**
-      - infra/cluster/create-nixie.ts
+      - infra/cluster/build-ghcr-pull-secret-args.ts
+      - infra/cluster/build-nixie-v2-args.ts
+      - infra/cluster/build-nixie-backup-env.ts
+      - infra/cluster/create-cluster-provider.ts
+      - infra/cluster/register-port-forward-guard.ts
+      - infra/cluster/require-no-port-forward-grant.ts
+      - infra/src/test-utils/render-nixie-fixture.ts
+      - infra/src/test-utils/build-mock-nixie-inputs.ts
+      - infra/src/test-utils/build-stub-resource-mocks.ts
       - infra/package.json
       - packages/topology/**
       - infra/Pulumi.prod.yaml
       - scripts/parse-nixie-sandbox-manifest.ts
+      - scripts/model-guest-image.ts
       - scripts/src/test-utils/**
       - infra/src/test-utils/pin-faker-seed.ts
       - rig.config.ts

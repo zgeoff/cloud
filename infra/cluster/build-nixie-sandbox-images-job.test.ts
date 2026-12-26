@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
 import { buildNixieSandboxImagesJob } from './build-nixie-sandbox-images-job.ts';
 
-test("it runs the add once in the new nixie image, as nixie's user on a read-only root, with only the sops file and the age key of nixie's Secret", () => {
+test('it runs the image check with only the impd token and the four expected images', () => {
   expect(
     buildNixieSandboxImagesJob({
       image:
         'ghcr.io/zgeoff/nixie:0.43.0@sha256:06d8802f4aac382106d53be0915887e86e36c6960e2404e19af6611a4c01b309',
+      images: { model: 'model', code: 'code', computer: 'computer', draw: 'draw' },
       secret: 'nixie-secrets-test',
     }),
   ).toStrictEqual({
@@ -37,10 +38,7 @@ test("it runs the add once in the new nixie image, as nixie's user on a read-onl
               secret: {
                 secretName: 'nixie-secrets-test',
                 defaultMode: 0o440,
-                items: [
-                  { key: 'secrets.yaml', path: 'secrets.yaml' },
-                  { key: 'age-key.txt', path: 'age-key.txt' },
-                ],
+                items: [{ key: 'impd-token', path: 'impd-token' }],
               },
             },
             {
@@ -60,12 +58,15 @@ test("it runs the add once in the new nixie image, as nixie's user on a read-onl
               command: ['bun', '/opt/nixie-sandbox-images/add-sandbox-images.js'],
               env: [
                 { name: 'IMPD_URL', value: 'https://dash.impz.geoff.cloud' },
-                { name: 'NIXIE_SECRETS_FILE', value: '/etc/nixie/secrets/secrets.yaml' },
-                { name: 'SOPS_AGE_KEY_FILE', value: '/etc/nixie/secrets/age-key.txt' },
+                { name: 'NIXIE_IMPD_TOKEN_PATH', value: '/run/secrets/impd-token' },
+                {
+                  name: 'NIXIE_EXPECTED_SANDBOX_IMAGES',
+                  value: '{"model":"model","code":"code","computer":"computer","draw":"draw"}',
+                },
                 { name: 'HOME', value: '/tmp' },
               ],
               volumeMounts: [
-                { name: 'secrets', mountPath: '/etc/nixie/secrets', readOnly: true },
+                { name: 'secrets', mountPath: '/run/secrets', readOnly: true },
                 { name: 'script', mountPath: '/opt/nixie-sandbox-images', readOnly: true },
                 { name: 'tmp', mountPath: '/tmp' },
               ],

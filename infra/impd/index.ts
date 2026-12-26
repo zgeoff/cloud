@@ -3,6 +3,7 @@ import type { Output } from '@pulumi/pulumi';
 import { exposure, topology } from '@zgeoff/cloud-topology';
 import invariant from 'tiny-invariant';
 import type { ImpdInputs, ImpdSecretName } from '../inputs/index.ts';
+import { nixieModelGuestName } from '../shared/nixie-model-guest-name.ts';
 import { stickybeakMachineSecrets } from '../shared/stickybeak-machine-secrets.ts';
 import { stickybeakNames } from '../shared/stickybeak-names.ts';
 import { buildImpdResourceOptions } from './build-impd-resource-options.ts';
@@ -12,6 +13,7 @@ import { buildImpdTokenSpecs } from './build-impd-token-specs.ts';
 interface ImpdResources {
   readonly secrets: readonly Secret[];
   readonly tokens: readonly Token[];
+  readonly nixieModelGuest?: Image;
 
   readonly stickybeakImpd?: { readonly image: Image; readonly token: Output<string> };
 
@@ -24,6 +26,7 @@ interface ImpdResources {
 export function createImpd(
   inputs: ImpdInputs,
   stickybeakMachineImageRef: string | undefined,
+  modelGuestRef?: string,
 ): ImpdResources {
   const provider = new Provider('impd', {
     url: `https://${topology.imp.apiHost}`,
@@ -50,6 +53,9 @@ export function createImpd(
   const tokens = buildImpdTokenSpecs(getRef).map(
     (spec) => new Token(spec.name, spec, buildImpdResourceOptions(provider, spec.name, 'adopted')),
   );
+
+  const nixieModelGuest =
+    modelGuestRef === undefined ? undefined : createNixieModelGuest(provider, modelGuestRef);
 
   // pinned, so impd never evicts it while no preview uses it; a new ref moves the name in place
   const stickybeakMachineImage =
@@ -99,6 +105,7 @@ export function createImpd(
   return {
     secrets: [...secrets.values()],
     tokens,
+    ...(nixieModelGuest === undefined ? {} : { nixieModelGuest }),
     ...(stickybeakMachineImage === undefined || stickybeakToken === undefined
       ? {}
       : {
@@ -116,4 +123,15 @@ export function createImpd(
         }),
     identityTrustDocument,
   };
+}
+
+// Only the apply's provider can stage the upstream Bun image. The workload token stays scoped.
+function createNixieModelGuest(provider: Provider, ref: string): Image {
+  const name = nixieModelGuestName(ref);
+
+  return new Image(
+    name,
+    { name, pinned: true, source: { ref } },
+    buildImpdResourceOptions(provider, name, 'created'),
+  );
 }

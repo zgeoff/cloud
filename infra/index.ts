@@ -29,7 +29,11 @@ export const impHostAuthKey = tailnet.impHostAuthKey;
 const impd =
   inputs.impd === undefined
     ? undefined
-    : createImpd(inputs.impd, inputs.cluster?.stickybeak?.config.machineImage);
+    : createImpd(
+        inputs.impd,
+        inputs.cluster?.stickybeak?.config.machineImage,
+        inputs.cluster?.nixie?.config.modelGuestImage,
+      );
 
 // Pulumi reaches the k3s API over the tailnet with the kubeconfig from op://cloud-deploy/k3s-kubeconfig
 const k3s =
@@ -71,6 +75,7 @@ const workloads =
         ...(k3s.inputs.boxxy === undefined ? {} : { boxxy: k3s.inputs.boxxy }),
         ...(k3s.inputs.stickybeak === undefined ? {} : { stickybeak: k3s.inputs.stickybeak }),
         ...(impd === undefined ? {} : { impdTrustDocument: impd.identityTrustDocument }),
+        ...(impd?.nixieModelGuest === undefined ? {} : { nixieModelGuest: impd.nixieModelGuest }),
         ...(impd?.stickybeakImpd === undefined ? {} : { stickybeakImpd: impd.stickybeakImpd }),
         zoneID: edge.zoneID,
         kubeconfig: secret(k3s.inputs.kubeconfig),

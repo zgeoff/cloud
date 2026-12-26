@@ -212,7 +212,25 @@ test("it imports stickybeak's machine image into impd by its ref, pinned, and re
       githubApp: { clientID: 'Iv23liOrchardApp' },
     },
     ref,
+    `oven/bun:1.5.0-slim@sha256:${'a'.repeat(64)}`,
   );
+
+  invariant(impd.nixieModelGuest);
+
+  await resolveOutput(impd.nixieModelGuest.urn);
+
+  const guest = 'nixie-model-guest-aaaaaaaaaaaa';
+
+  expect(ctx.registrations.get(guest)).toMatchObject({
+    type: 'impz:index:Image',
+    provider: expect.toStartWith('urn:pulumi:test::geoff-cloud::pulumi:providers:impz::impd::'),
+  });
+
+  expect(ctx.inputs.get(guest)).toStrictEqual({
+    name: guest,
+    pinned: true,
+    source: { ref: `oven/bun:1.5.0-slim@sha256:${'a'.repeat(64)}` },
+  });
 
   invariant(impd.stickybeakImpd);
 
