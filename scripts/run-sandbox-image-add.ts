@@ -25,7 +25,15 @@ export async function runSandboxImageAdd(
   const expected = options.env['NIXIE_EXPECTED_SANDBOX_IMAGES'];
 
   if (tokenPath !== undefined || expected !== undefined) {
-    if (!impdURL || !tokenPath || !expected || secretsFile !== undefined) {
+    if (
+      impdURL === undefined ||
+      impdURL === '' ||
+      tokenPath === undefined ||
+      tokenPath === '' ||
+      expected === undefined ||
+      expected === '' ||
+      secretsFile !== undefined
+    ) {
       options.printErr('run-sandbox-image-add: invalid v2 sandbox Job environment\n');
 
       return 2;

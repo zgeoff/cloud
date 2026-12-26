@@ -246,7 +246,7 @@ async function matchesRelease(
   const ref = findJSONField(findJSONField(config, 'geoff-cloud:nixie'), 'image');
 
   if (
-    !commit ||
+    commit === undefined ||
     !/^[a-f0-9]{40}$/u.test(commit) ||
     entry?.['version'] !== version ||
     ref !== `ghcr.io/zgeoff/nixie:${version}@${entry['digest'] ?? ''}`
