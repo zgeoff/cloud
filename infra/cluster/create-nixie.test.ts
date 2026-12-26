@@ -234,11 +234,20 @@ test.each([undefined, 'offline', 'stopped'] as const)(
       () => 'fixture: true',
     );
 
+    const target = 'kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data';
+
+    ctx.stub.releaseKey('command:local:Command::nixie-sandbox-images');
+
+    await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
+    await ctx.stub.whenRegistered('kubernetes:networking.k8s.io/v1:Ingress::nixie');
+
+    // The switch reads this marker on rollback too. Wait for v1 before publishing either phase.
+    expect(ctx.stub.registered).not.toContain(target);
+
     ctx.stub.release();
 
     await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
     await ctx.stub.whenRegistered('kubernetes:apps/v1:Deployment::nixie-web');
-    await ctx.stub.whenRegistered('kubernetes:networking.k8s.io/v1:Ingress::nixie');
 
     const claimSchema = z.object({ spec: z.object({ storageClassName: z.string() }) });
 
@@ -279,8 +288,6 @@ test.each([undefined, 'offline', 'stopped'] as const)(
 
     expect(cronJob.spec).toStrictEqual({ schedule: '0 4 * * *', timeZone: 'Australia/Melbourne' });
 
-    const target = 'kubernetes:core/v1:PersistentVolumeClaim::nixie-v2-data';
-
     if (phase !== undefined) {
       await ctx.stub.whenRegistered(target);
 
@@ -288,7 +295,15 @@ test.each([undefined, 'offline', 'stopped'] as const)(
         metadata: {
           namespace: 'nixie',
           name: 'nixie-data',
-          annotations: { 'kubernetes.io/change-cause': `nixie.phase=${phase}` },
+          annotations: {
+            'kubernetes.io/change-cause': `nixie.phase=${phase}`,
+            'pulumi.com/skipAwait': 'true',
+          },
+        },
+        spec: {
+          accessModes: ['ReadWriteOnce'],
+          storageClassName: 'local-path-retain',
+          resources: { requests: { storage: '10Gi' } },
         },
       });
     }
