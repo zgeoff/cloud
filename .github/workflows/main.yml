@@ -975,9 +975,10 @@ jobs:
       # the CLI release at infra's @pulumi/pulumi pin, from get.pulumi.com with its checksum.
       # pulumi/actions first fetches Pulumi's version list from raw.githubusercontent.com, whose
       # 503s failed the job. The revision to apply is this commit, so the pin is the program's.
+      # The preview installs the plugins, behind its retry of a failed download.
       - name: Setup Pulumi
         if: steps.decide.outputs.apply == 'true'
-        run: bun run ci:install-pulumi-cli
+        run: bun run ci:install-pulumi-cli --cli-only
 
       - name: Setup 1Password CLI
         if: steps.decide.outputs.apply == 'true'

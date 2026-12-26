@@ -48,13 +48,27 @@ test('it gives each job that pick-tests gates an entry in ci.yml, and each entry
 test('it installs the Pulumi CLI in no workflow through pulumi/actions, which needs a version list from raw.githubusercontent.com', async () => {
   const ctx = await setupTest();
 
-  const workflows = ctx.files.filter((file) => file.startsWith('.github/workflows/'));
+  const usesSchema = z.object({ uses: z.string().optional() });
+  const stepsSchema = z.object({ steps: z.array(usesSchema).optional() });
+  const workflowSchema = z.object({ jobs: z.record(z.string(), usesSchema.and(stepsSchema)) });
 
-  const users = workflows.filter((file) =>
-    /uses:\s*pulumi\/actions@/u.test(readFileSync(join(ctx.root, file), 'utf8')),
-  );
+  const used = ctx.files
+    .filter((file) => /^\.github\/workflows\/[^/]+\.ya?ml$/u.test(file))
+    .flatMap((file) => {
+      const text = readFileSync(join(ctx.root, file), 'utf8');
+      const workflow = workflowSchema.parse(Bun.YAML.parse(text));
+      const jobs = Object.values(workflow.jobs);
+      const steps = [...jobs, ...jobs.flatMap((job) => job.steps ?? [])];
 
-  expect(users).toStrictEqual([]);
+      // GitHub resolves an action's owner and name in any case
+      return steps.map((step) => `${file}: ${(step.uses ?? '').toLowerCase()}`);
+    });
+
+  // a parse that finds no step would pass the first check without reading a workflow
+  expect({
+    pulumiActions: used.filter((entry) => entry.includes(': pulumi/actions@')),
+    readsCheckout: used.some((entry) => entry.includes(': actions/checkout@')),
+  }).toStrictEqual({ pulumiActions: [], readsCheckout: true });
 });
 
 test('it lists only paths that match a file of the checkout', async () => {

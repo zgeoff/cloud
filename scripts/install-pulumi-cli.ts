@@ -14,6 +14,10 @@ export interface InstallPulumiCLIOptions {
 
   // the runner's GITHUB_PATH file
   readonly githubPath: string;
+
+  // false for --cli-only: the release job's preview installs the plugin itself, behind the retry
+  // of a failed plugin download
+  readonly installsPlugin: boolean;
   readonly printOut: (text: string) => void;
   readonly printErr: (text: string) => void;
 }
@@ -85,6 +89,10 @@ export async function installPulumiCLI(
 
   await appendFile(options.githubPath, `${options.runnerTemp}/pulumi\n`);
 
+  if (!options.installsPlugin) {
+    return 0;
+  }
+
   const kubernetes = findJSONField(dependencies, '@pulumi/kubernetes');
 
   if (typeof kubernetes !== 'string') {
@@ -105,6 +113,10 @@ export async function installPulumiCLI(
   );
 
   return installed.exitCode;
+}
+
+export function isCLIOnly(args: readonly string[]): boolean {
+  return args.includes('--cli-only');
 }
 
 async function runPrinted(
@@ -157,6 +169,7 @@ if (import.meta.main) {
     infraManifestPath: join(import.meta.dir, '..', 'infra', 'package.json'),
     runnerTemp: process.env['RUNNER_TEMP'] ?? '',
     githubPath: process.env['GITHUB_PATH'] ?? '',
+    installsPlugin: !isCLIOnly(process.argv.slice(2)),
     printOut: (text) => {
       process.stdout.write(text);
     },

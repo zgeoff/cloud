@@ -4,7 +4,7 @@ import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { $ } from 'bun';
-import { installPulumiCLI } from './install-pulumi-cli.ts';
+import { installPulumiCLI, isCLIOnly } from './install-pulumi-cli.ts';
 import { buildRealProgramHandler } from './src/test-utils/build-real-program-handler.ts';
 import { buildStubReleaseCurl } from './src/test-utils/build-stub-release-curl.ts';
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
@@ -48,11 +48,76 @@ async function setupTest() {
         run: runner.run,
         infraManifestPath: infra,
         ...paths,
+        installsPlugin: true,
+        printOut,
+        printErr,
+      }),
+    installCLIOnly: (paths: Readonly<{ runnerTemp: string; githubPath: string }>) =>
+      installPulumiCLI({
+        run: runner.run,
+        infraManifestPath: infra,
+        ...paths,
+        installsPlugin: false,
         printOut,
         printErr,
       }),
   };
 }
+
+test('it installs only the pinned release for --cli-only, even with a kubernetes pin', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    ctx.infra,
+    '{"dependencies":{"@pulumi/pulumi":"1.2.3","@pulumi/kubernetes":"4.5.6"}}\n',
+  );
+
+  await writeFile(ctx.cli, '#!/bin/sh\necho "pulumi $*"\n');
+  await chmod(ctx.cli, 0o755);
+  await $`tar -C ${ctx.release} -czf ${ctx.tarball} pulumi`;
+
+  const archive = await Bun.file(ctx.tarball).bytes();
+
+  const sum = new Bun.CryptoHasher('sha256').update(archive).digest('hex');
+
+  await writeFile(ctx.checksums, `${sum}  pulumi-v1.2.3-linux-x64.tar.gz\n`);
+
+  const exitCode = await ctx.installCLIOnly(ctx);
+  const githubPathsText = await Bun.file(ctx.githubPath).text();
+
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+    argvs: ctx.runner.calls.map((call) => call.argv),
+    githubPathsText,
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'pulumi-v1.2.3-linux-x64.tar.gz: OK\n',
+    stderr: '',
+    argvs: [
+      [
+        'curl',
+        '-fsSLO',
+        '--retry',
+        '4',
+        '--retry-connrefused',
+        'https://get.pulumi.com/releases/sdk/pulumi-v1.2.3-linux-x64.tar.gz',
+      ],
+      [
+        'curl',
+        '-fsSL',
+        '--retry',
+        '4',
+        '--retry-connrefused',
+        'https://get.pulumi.com/releases/sdk/pulumi-1.2.3-checksums.txt',
+      ],
+      ['sha256sum', '-c', '-'],
+      ['tar', '-xzf', 'pulumi-v1.2.3-linux-x64.tar.gz'],
+    ],
+    githubPathsText: `${ctx.runnerTemp}/pulumi\n`,
+  });
+});
 
 test('it installs the pinned release and adds it to the path', async () => {
   const ctx = await setupTest();
@@ -373,4 +438,12 @@ test('it requires the github path file', async () => {
   });
 
   expect(ctx.runner.calls).toStrictEqual([]);
+});
+
+test.each([
+  { args: [], expected: false },
+  { args: ['--cli-only'], expected: true },
+  { args: ['--other'], expected: false },
+])('#isCLIOnly answers $expected for $args', (row) => {
+  expect(isCLIOnly(row.args)).toBe(row.expected);
 });

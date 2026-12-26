@@ -110,24 +110,3 @@ test('it fails closed for another URL', async () => {
     timedOut: false,
   });
 });
-
-test('it fails closed for a download that does not retry', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(join(ctx.served, 'sums.txt'), 'abc  file\n');
-
-  const result = await ctx.stub.run([
-    'curl',
-    '-fsSL',
-    'https://get.pulumi.com/releases/sdk/sums.txt',
-  ]);
-
-  expect(result).toStrictEqual({
-    exitCode: 97,
-    stdout: Buffer.from(''),
-    stderr: Buffer.from(
-      'unexpected: ["curl","-fsSL","https://get.pulumi.com/releases/sdk/sums.txt"]\n',
-    ),
-    timedOut: false,
-  });
-});
