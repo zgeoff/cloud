@@ -460,7 +460,7 @@ coding:
     targets:
       - { daemon: home-pc, target: local }
       - { daemon: home-pc, target: cloud }
-      - { daemon: geoffcloud, target: geoffcloud }
+      - { daemon: geoffcloud-ovh, target: geoffcloud }
       - { daemon: geoffcloud-home, target: geoffcloud-home }
     defaultTarget: geoffcloud-home/geoffcloud-home
     agent: claude

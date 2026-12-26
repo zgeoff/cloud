@@ -59,8 +59,8 @@ const sources: readonly Source[] = [
     file: 'infra/Pulumi.prod.yaml',
     collectCopies: (stack) => [
       {
-        field: 'geoff-cloud:atcGateway.daemons.geoffcloud.address',
-        actual: findPath(stack, [...gatewayDaemons, 'geoffcloud', 'address']),
+        field: 'geoff-cloud:atcGateway.daemons.geoffcloud-ovh.address',
+        actual: findPath(stack, [...gatewayDaemons, 'geoffcloud-ovh', 'address']),
         expected: `${topology.tailnet.nodes.geoffcloud.address}:${daemonPort}`,
       },
       {

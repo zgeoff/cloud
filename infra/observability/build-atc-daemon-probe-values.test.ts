@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test';
 import { buildMockATCDaemonEndpoint } from '../src/test-utils/build-mock-atc-daemon-endpoint.ts';
 import { buildATCDaemonProbeValues } from './build-atc-daemon-probe-values.ts';
 
-test("it probes each daemon's address with a TCP connect from the pod its egress allow selects, keeping geoffcloud's original target name", () => {
+test("it probes each daemon's address with a TCP connect from the pod its egress allow selects, keeping geoffcloud-ovh's original target name", () => {
   const daemons = [
-    buildMockATCDaemonEndpoint({ name: 'geoffcloud', address: '100.69.47.33:8415' }),
+    buildMockATCDaemonEndpoint({ name: 'geoffcloud-ovh', address: '100.69.47.33:8415' }),
     buildMockATCDaemonEndpoint({ name: 'home-pc', address: '100.67.122.120:8415' }),
   ];
 

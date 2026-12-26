@@ -7,9 +7,9 @@ const nixieRepo = { acts: 'agent', repo: 'zgeoff/nixie' };
 // rule cases build the rules with.
 export const servicesRuleCases: readonly GrafanaRuleCase[] = [
   {
-    rule: 'ATCDaemonUnreachableGeoffcloud',
+    rule: 'ATCDaemonUnreachableGeoffcloudOvh',
     outcome: 'fires',
-    behaviour: "fires for geoffcloud's daemon, for an agent, when no probe reports it",
+    behaviour: "fires for geoffcloud-ovh's daemon, for an agent, when no probe reports it",
     series: [{ series: 'probe_success{target="atc-daemon-home-pc"}', values: '1x20' }],
     evalTime: '6m',
     alerts: [
@@ -22,9 +22,9 @@ export const servicesRuleCases: readonly GrafanaRuleCase[] = [
     ],
   },
   {
-    rule: 'ATCDaemonUnreachableGeoffcloud',
+    rule: 'ATCDaemonUnreachableGeoffcloudOvh',
     outcome: 'clears',
-    behaviour: "stays quiet while geoffcloud's daemon answers",
+    behaviour: "stays quiet while geoffcloud-ovh's daemon answers",
     series: [{ series: 'probe_success{target="atc-daemon"}', values: '1x20' }],
     evalTime: '6m',
     alerts: [],

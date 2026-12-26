@@ -143,7 +143,7 @@ test("it alerts on geoffcloud-ovh's daemon under the plain atc-daemon target, af
     buildAlertRules({
       atcDaemons: [
         buildMockATCDaemonEndpoint({
-          name: 'geoffcloud',
+          name: 'geoffcloud-ovh',
           address: '100.69.47.33:8415',
           alertSeverity: 'critical',
         }),
@@ -281,12 +281,12 @@ test("it alerts on geoffcloud-ovh's daemon under the plain atc-daemon target, af
   ]);
 });
 
-test('it alerts on each daemon in order, at its own severity, any but geoffcloud under a target named for it', () => {
+test('it alerts on each daemon in order, at its own severity, any but geoffcloud-ovh under a target named for it', () => {
   expect(
     buildAlertRules({
       atcDaemons: [
         buildMockATCDaemonEndpoint({
-          name: 'geoffcloud',
+          name: 'geoffcloud-ovh',
           address: '100.69.47.33:8415',
           alertSeverity: 'critical',
         }),
