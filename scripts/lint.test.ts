@@ -55,7 +55,7 @@ async function setupTest() {
     repo,
     gitEnv,
     image,
-    pull: ['bash', join(import.meta.dir, 'pull-nix-image.sh'), image],
+    pull: ['bash', join(import.meta.dir, 'pull-nix-image.sh'), '-i', image],
     shell,
     printOut,
     printErr,
@@ -214,7 +214,7 @@ test('it runs every tool of the kind then exits 1 when one failed', async () => 
   );
 });
 
-test('it pulls the pinned image before the first tool', async () => {
+test('it pulls the pinned image in the checkout before the first tool', async () => {
   const ctx = await setupTest();
 
   await mkdir(join(ctx.repo, 'nixos'));
@@ -224,10 +224,26 @@ test('it pulls the pinned image before the first tool', async () => {
     Bun.deepEquals(call.argv, ctx.pull) || call.argv[0] === 'docker' ? {} : undefined,
   );
 
-  expect(result.calls.map((call) => call.argv).filter((argv) => argv[0] !== 'git')).toStrictEqual([
-    ctx.pull,
-    ...result.docker,
-  ]);
+  expect(
+    result.calls
+      .filter((call) => call.argv[0] !== 'git')
+      .map((call) => ({ argv: call.argv, cwd: call.options.cwd })),
+  ).toStrictEqual(
+    [
+      ctx.pull,
+      ...[
+        ['nixfmt', '--check'],
+        ['deadnix', '--fail'],
+      ].map((command) =>
+        [
+          ctx.shell('cloud-lint-store'),
+          [`nixpkgs#${command[0]}`, '-c'],
+          command,
+          ['nixos/flake.nix'],
+        ].flat(),
+      ),
+    ].map((argv) => ({ argv, cwd: ctx.repo })),
+  );
 });
 
 test('it runs no tool and fails with the pull when the image fails to pull', async () => {

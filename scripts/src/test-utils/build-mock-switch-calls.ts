@@ -72,8 +72,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     built,
     hostAddress,
 
-    // the stand-in docker holds the image, as a runner that pulled it before does, so no pull follows
-    pull: ['docker', 'image', 'inspect', '--format', '{{.Id}}', options.nixImage],
+    inspectImage: ['docker', 'image', 'inspect', '--format', '{{.Id}}', options.nixImage],
     build: [
       ...run,
       '-v',

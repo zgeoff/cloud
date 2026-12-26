@@ -1,54 +1,46 @@
-import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { createStubBin, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { createStubLoopbackDocker } from './src/test-utils/create-stub-loopback-docker.ts';
 import { toShellArg } from './to-shell-arg.ts';
 
 // what the stand-in docker's `image inspect` finds: docker 29.8.2 (checked 2026-12-26) prints the ID
-// of a held image, exits 1 with "No such image" for a missing one, and exits 1 with this error when
-// no daemon answers its socket
-type Inspect = 'held' | 'missing' | 'unreachable';
+// of a held image, and exits 1 with "No such image" for a missing one
+type Inspect = 'held' | 'missing';
 
-async function setupTest() {
-  const unreachable =
-    'failed to connect to the docker API at unix:///run/docker.sock; check if the path is correct and if the daemon is running: dial unix /run/docker.sock: connect: no such file or directory';
-
+function setupTest() {
   const temp = createTempDir('pull-nix-image-');
   const stubDirectory = join(temp.path, 'bin');
   const log = join(temp.path, 'calls');
 
-  const pin = await Bun.file(join(import.meta.dir, 'nix-image.sh')).text();
-
-  const image = pin.split("NIX_IMAGE='")[1]?.split("'")[0] ?? '';
-  const repository = image.split(':')[0] ?? '';
-
-  // docker 29.8.2 printed the pinned digest as the held image's ID, checked 2026-12-26
-  const imageID = image.split('@')[1] ?? '';
+  // an image other than the pin, so a helper that read the pin in place of its argument fails
+  const digest = `sha256:${'a'.repeat(64)}`;
+  const image = `example.invalid/nix:1.0@${digest}`;
 
   // the registry's error from the pull that failed in Main run 51911535596 on 2026-12-26; any text
   // will do, because the script passes docker's error through unchanged
-  const pullError = `docker: unknown: failed to copy: httpReadSeeker: failed open: unexpected status from GET request to https://registry-1.docker.io/v2/${repository}/blobs/sha256:971d76ab5fcf5c2cb45d2a2c65b5d67d529ef62414495508a06afab19796a7c1: 502 Bad Gateway`;
+  const pullError = `docker: unknown: failed to copy: httpReadSeeker: failed open: unexpected status from GET request to https://registry-1.docker.io/v2/example.invalid/nix/blobs/sha256:971d76ab5fcf5c2cb45d2a2c65b5d67d529ef62414495508a06afab19796a7c1: 502 Bad Gateway`;
 
+  // docker 29.8.2 printed the image's digest as its ID, checked 2026-12-26
   const inspectLines: Readonly<Record<Inspect, string>> = {
-    held: `echo ${toShellArg(imageID)}; exit 0`,
+    held: `echo ${toShellArg(digest)}; exit 0`,
     missing: 'echo "Error response from daemon: No such image: $5" >&2; exit 1',
-    unreachable: `echo ${toShellArg(unreachable)} >&2; exit 1`,
   };
 
   return {
     tempDirectory: temp.path,
     stubDirectory,
     script: join(import.meta.dir, 'pull-nix-image.sh'),
-    args: [image],
+    args: ['-i', image],
     commands: ['grep'],
     env: {},
     image,
     pullError,
-    unreachable,
 
-    // a docker whose look for the image finds what the test names, and that fails its first pulls,
-    // and a sleep that takes no time; both log each call
+    // each failed pull exits with its own number, so a test can tell which pull's status the
+    // script exits with
     writeStubs: (inspect: Inspect, failedPulls: number) => {
       createStubBin(stubDirectory, 'docker', {
         script: [
@@ -57,7 +49,7 @@ async function setupTest() {
           'case "$1 $2" in',
           `"image inspect") ${inspectLines[inspect]} ;;`,
           `"pull --quiet") pulls=$(grep -c '^docker pull' ${toShellArg(log)})`,
-          `  if [ "$pulls" -le ${failedPulls} ]; then echo ${toShellArg(pullError)} >&2; exit 1; fi`,
+          `  if [ "$pulls" -le ${failedPulls} ]; then echo ${toShellArg(pullError)} >&2; exit "$pulls"; fi`,
           '  echo "$3"; exit 0 ;;',
           '*) echo "unexpected: docker $*" >&2; exit 97 ;;',
           'esac',
@@ -75,7 +67,7 @@ async function setupTest() {
 }
 
 test('it pulls nothing when docker already holds the image', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   ctx.writeStubs('held', 0);
 
@@ -85,8 +77,8 @@ test('it pulls nothing when docker already holds the image', async () => {
   expect(ctx.readCalls()).toStrictEqual([`docker image inspect --format {{.Id}} ${ctx.image}`]);
 });
 
-test('it pulls the pinned image when docker does not hold it', async () => {
-  const ctx = await setupTest();
+test('it pulls the image it is given when docker does not hold it', async () => {
+  const ctx = setupTest();
 
   ctx.writeStubs('missing', 0);
 
@@ -101,7 +93,7 @@ test('it pulls the pinned image when docker does not hold it', async () => {
 });
 
 test('it pulls again after a pull the registry fails', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   ctx.writeStubs('missing', 2);
 
@@ -129,15 +121,15 @@ test('it pulls again after a pull the registry fails', async () => {
   ]);
 });
 
-test('it fails with the last pull once 4 pulls fail', async () => {
-  const ctx = await setupTest();
+test('it exits with the last pull s status once 4 pulls fail', async () => {
+  const ctx = setupTest();
 
   ctx.writeStubs('missing', 4);
 
   const result = await runBashScript(ctx);
 
   expect(result).toStrictEqual({
-    exitCode: 1,
+    exitCode: 4,
     stdout: '',
     stderr: [
       ctx.pullError,
@@ -151,33 +143,67 @@ test('it fails with the last pull once 4 pulls fail', async () => {
     ].join('\n'),
   });
 
-  expect(ctx.readCalls().filter((call) => call.startsWith('docker pull'))).toHaveLength(4);
+  expect(ctx.readCalls()).toStrictEqual([
+    `docker image inspect --format {{.Id}} ${ctx.image}`,
+    `docker pull --quiet ${ctx.image}`,
+    'sleep 10',
+    `docker pull --quiet ${ctx.image}`,
+    'sleep 30',
+    `docker pull --quiet ${ctx.image}`,
+    'sleep 60',
+    `docker pull --quiet ${ctx.image}`,
+  ]);
 });
 
-test('it pulls nothing and fails with docker s error when docker cannot answer', async () => {
-  const ctx = await setupTest();
+test('it pulls nothing and fails with docker s error when no daemon answers its socket', async () => {
+  const ctx = setupTest();
 
-  ctx.writeStubs('unreachable', 0);
+  // the socket sits in its own folder under /tmp, because a path past the 107 bytes of sun_path
+  // makes docker 29.7.2 panic or print another error, and a long TMPDIR would pass that
+  const sockets = mkdtempSync('/tmp/pull-docker-');
 
-  const result = await runBashScript(ctx);
+  onTestFinished(() => {
+    rmSync(sockets, { recursive: true, force: true });
+  });
 
-  expect(result).toStrictEqual({ exitCode: 1, stdout: '', stderr: `${ctx.unreachable}\n` });
-  expect(ctx.readCalls()).toStrictEqual([`docker image inspect --format {{.Id}} ${ctx.image}`]);
-});
+  // the real docker CLI, which refuses a pull, so a pull would show in the error
+  createStubLoopbackDocker(ctx.stubDirectory, sockets);
 
-test.each([{ args: [] }, { args: [''] }, { args: ['one', 'two'] }])(
-  'it fails with its usage when given $args',
-  async (row) => {
-    const ctx = await setupTest();
+  const socket = join(sockets, 'docker.sock');
 
-    ctx.writeStubs('held', 0);
+  const result = await runBashScript({ ...ctx, env: { DOCKER_HOST: `unix://${socket}` } });
 
-    const result = await runBashScript({ ...ctx, args: row.args });
-
-    expect(result).toStrictEqual({
-      exitCode: 2,
+  // docker 28 words the error as its daemon client always has, and 29.8.2 as it did on 2026-12-26
+  expect(result).toBeOneOf([
+    {
+      exitCode: 1,
       stdout: '',
-      stderr: 'usage: pull-nix-image.sh <image>\n',
-    });
-  },
-);
+      stderr: `Cannot connect to the Docker daemon at unix://${socket}. Is the docker daemon running?\n`,
+    },
+    {
+      exitCode: 1,
+      stdout: '',
+      stderr: `failed to connect to the docker API at unix://${socket}; check if the path is correct and if the daemon is running: dial unix ${socket}: connect: no such file or directory\n`,
+    },
+  ]);
+});
+
+test.each([
+  { args: [] },
+  { args: ['-i'] },
+  { args: ['-i', ''] },
+  { args: ['-x', 'example.invalid/nix:1.0'] },
+  { args: ['-i', 'example.invalid/nix:1.0', 'extra'] },
+])('it fails with its usage when given $args', async (row) => {
+  const ctx = setupTest();
+
+  ctx.writeStubs('held', 0);
+
+  const result = await runBashScript({ ...ctx, args: row.args });
+
+  expect(result).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: 'usage: pull-nix-image.sh -i <image>\n',
+  });
+});

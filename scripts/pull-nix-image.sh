@@ -4,18 +4,29 @@
 # a 5xx is tried again, where `docker run` would fail on it, as Main's nixos-checks did on
 # 2026-12-26 with a 502:
 #
-#   bash scripts/pull-nix-image.sh <image>
+#   bash scripts/pull-nix-image.sh -i <image>
 #
 # It tries the pull 4 times, waiting 10 s, 30 s and 60 s between them. It prints nothing and exits
 # 0 when Docker holds the image, and exits with the last pull's status when no pull succeeds. It
 # pulls nothing and exits 1 with docker's error when it cannot ask Docker for the image at all.
 set -euo pipefail
 
-if [ "$#" -ne 1 ] || [ -z "$1" ]; then
-  echo "usage: pull-nix-image.sh <image>" >&2
+usage() {
+  echo "usage: pull-nix-image.sh -i <image>" >&2
   exit 2
+}
+
+image=''
+while getopts ':i:' flag; do
+  case "$flag" in
+    i) image="$OPTARG" ;;
+    *) usage ;;
+  esac
+done
+shift $((OPTIND - 1))
+if [ "$#" -ne 0 ] || [ -z "$image" ]; then
+  usage
 fi
-image="$1"
 
 # its error alone: a failed inspect also prints an empty line on stdout
 if inspected="$(docker image inspect --format '{{.Id}}' "$image" 2>&1 > /dev/null)"; then

@@ -4,6 +4,7 @@
 
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { buildPullNixImageArgv } from './build-pull-nix-image-argv.ts';
 import type { AttachedRunner } from './run-attached-process.ts';
 import { runAttachedProcess } from './run-attached-process.ts';
 import type { Runner } from './run-process.ts';
@@ -150,11 +151,7 @@ async function probeFile(path: string): Promise<boolean> {
 // Before the first tool's container, so a pull that Docker Hub fails is tried again, where a
 // `docker run` would fail with it.
 async function pullNixImage(options: Readonly<LintOptions>, image: string): Promise<number> {
-  const result = await options.runAttached([
-    'bash',
-    join(import.meta.dir, 'pull-nix-image.sh'),
-    image,
-  ]);
+  const result = await options.runAttached(buildPullNixImageArgv(image), { cwd: options.repo });
 
   options.printOut(result.stdout.toString());
   options.printErr(result.stderr.toString());

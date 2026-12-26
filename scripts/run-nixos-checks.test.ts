@@ -54,7 +54,7 @@ async function setupTest() {
     '-L',
   ];
 
-  const pull = ['bash', join(import.meta.dir, 'pull-nix-image.sh'), image];
+  const pull = ['bash', join(import.meta.dir, 'pull-nix-image.sh'), '-i', image];
 
   return {
     tempDirectory: temp.path,
@@ -356,7 +356,6 @@ test('it builds the other checks then fails naming impd restore when the kvm dev
 
   const docker = createStubBin(stubDirectory, 'docker', {
     answers: [
-      // the image is held, so it pulls nothing
       { args: ['image', 'inspect'], stdout: `sha256:${'0'.repeat(64)}\n` },
       {
         args: ['run'],
