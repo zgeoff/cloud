@@ -220,7 +220,7 @@ in
     backupPasswordFile = "/var/lib/imp-host/secrets/backup-password";
     # pinned by digest: the module's default names only its release's tag, which a later push
     # could move
-    image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.13@sha256:a3ab1d3bb4941bd34a2e20452bb507df62ff75856f791fa7931e8017eb67a43e";
+    image = "ghcr.io/zgeoff/imp-host:9.0.0-rc.14@sha256:55d97b20fc44e0042f2f4e002e52cf5f68618e79b97c822b2b9808598693da85";
     # impd's database goes into impd's own backup, so a restore of the whole host brings back named
     # tokens, their SSH keys and the connector secret definitions
     settings.IMP_BACKUP_DATABASE = "true";
