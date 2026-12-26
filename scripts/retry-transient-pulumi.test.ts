@@ -29,7 +29,11 @@ async function setupTest() {
     // runs the command in the repo, unless the arguments name another directory after it
     run: async (
       args: readonly string[],
-      given: Readonly<{ retryAttempts?: string; retryDelay?: string }> = {},
+      given: Readonly<{
+        retryAttempts?: string;
+        retryDelay?: string;
+        env?: Readonly<Record<string, string>>;
+      }> = {},
     ) => {
       const printOut = mock<(text: string) => void>();
       const printErr = mock<(text: string) => void>();
@@ -198,144 +202,6 @@ test('it matches an error that a json preview writes only to the out file', asyn
   ]);
 });
 
-test('it runs a preview again after the 1password cli crashes in its output masking', async () => {
-  const ctx = await setupTest();
-
-  // the start of op 2.x's crash in a prod apply run, its stack cut after the masking frames
-  ctx.answers.push(
-    {
-      exitCode: 2,
-      stderr:
-        'fatal error: concurrent map read and map write\n\ngoroutine 4313 [running]:\ninternal/runtime/maps.fatal({0x149c323?, 0x2c8967914550?})\ngo.1password.io/op/op-cli/command/subprocess/masking.matches.add(...)\n	/__w/op/op/op-cli/command/subprocess/masking/matcher.go:14\n',
-    },
-    { stdout: 'Resources:\n    80 unchanged\n' },
-  );
-
-  const result = await ctx.run(['bun', 'run', '--silent', 'preview', '--', '--refresh']);
-
-  expect(result).toStrictEqual({
-    exitCode: 0,
-    stdout:
-      'fatal error: concurrent map read and map write\n\ngoroutine 4313 [running]:\ninternal/runtime/maps.fatal({0x149c323?, 0x2c8967914550?})\ngo.1password.io/op/op-cli/command/subprocess/masking.matches.add(...)\n	/__w/op/op/op-cli/command/subprocess/masking/matcher.go:14\nResources:\n    80 unchanged\n',
-    stderr:
-      'retry-transient-pulumi: try 1 of 3 failed (exit 2) on an error a later try can pass; trying again in 60s\n',
-  });
-
-  expect(ctx.sleep.mock.calls).toStrictEqual([[60_000]]);
-
-  expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
-    { argv: ['bun', 'run', '--silent', 'preview', '--', '--refresh'], options: { cwd: ctx.repo } },
-    { argv: ['bun', 'run', '--silent', 'preview', '--', '--refresh'], options: { cwd: ctx.repo } },
-  ]);
-});
-
-test('it runs a preview again after the 1password cli crashes on concurrent map writes in its masking', async () => {
-  const ctx = await setupTest();
-
-  // the start of op 2.40.0's crash in Main run 51615990644, its stack cut after the masking frames
-  ctx.answers.push(
-    {
-      exitCode: 2,
-      stderr:
-        'fatal error: concurrent map writes\n\ngoroutine 4284 [running]:\ninternal/runtime/maps.fatal({0x1484d6a?, 0x1bcd2d3d42e8?})\ngo.1password.io/op/op-cli/command/subprocess/masking.(*stream).flush(0x1bcd2d4d1730, 0x1bcd2d386748?)\n	/__w/op/op/op-cli/command/subprocess/masking/stream.go:87 +0x194\n',
-    },
-    { stdout: 'Resources:\n    80 unchanged\n' },
-  );
-
-  const result = await ctx.run(['bun', 'run', '--silent', 'preview', '--', '--refresh']);
-
-  expect(result).toStrictEqual({
-    exitCode: 0,
-    stdout:
-      'fatal error: concurrent map writes\n\ngoroutine 4284 [running]:\ninternal/runtime/maps.fatal({0x1484d6a?, 0x1bcd2d3d42e8?})\ngo.1password.io/op/op-cli/command/subprocess/masking.(*stream).flush(0x1bcd2d4d1730, 0x1bcd2d386748?)\n	/__w/op/op/op-cli/command/subprocess/masking/stream.go:87 +0x194\nResources:\n    80 unchanged\n',
-    stderr:
-      'retry-transient-pulumi: try 1 of 3 failed (exit 2) on an error a later try can pass; trying again in 60s\n',
-  });
-
-  expect(ctx.sleep.mock.calls).toStrictEqual([[60_000]]);
-
-  expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
-    { argv: ['bun', 'run', '--silent', 'preview', '--', '--refresh'], options: { cwd: ctx.repo } },
-    { argv: ['bun', 'run', '--silent', 'preview', '--', '--refresh'], options: { cwd: ctx.repo } },
-  ]);
-});
-
-test.each([['concurrent map iteration and map write'], ['concurrent map clone and map write']])(
-  'it runs a preview again after the 1password cli crashes on %s in its masking',
-  async (crash) => {
-    const ctx = await setupTest();
-
-    ctx.answers.push(
-      {
-        exitCode: 2,
-        stderr: `fatal error: ${crash}\n\ngoroutine 4284 [running]:\ngo.1password.io/op/op-cli/command/subprocess/masking.(*stream).flush(0x1bcd2d4d1730, 0x1bcd2d386748?)\n`,
-      },
-      { stdout: 'Resources:\n    80 unchanged\n' },
-    );
-
-    const result = await ctx.run(['bun', 'run', '--silent', 'preview', '--', '--refresh']);
-
-    expect(result).toStrictEqual({
-      exitCode: 0,
-      stdout: `fatal error: ${crash}\n\ngoroutine 4284 [running]:\ngo.1password.io/op/op-cli/command/subprocess/masking.(*stream).flush(0x1bcd2d4d1730, 0x1bcd2d386748?)\nResources:\n    80 unchanged\n`,
-      stderr:
-        'retry-transient-pulumi: try 1 of 3 failed (exit 2) on an error a later try can pass; trying again in 60s\n',
-    });
-
-    expect(ctx.calls).toHaveLength(2);
-  },
-);
-
-test('it runs a preview again after a masking crash that follows a partial line', async () => {
-  const ctx = await setupTest();
-
-  ctx.answers.push(
-    {
-      exitCode: 2,
-      stderr:
-        'Previewing update (prod)fatal error: concurrent map writes\n\ngoroutine 4284 [running]:\ngo.1password.io/op/op-cli/command/subprocess/masking.(*stream).flush(0x1bcd2d4d1730, 0x1bcd2d386748?)\n',
-    },
-    { stdout: 'Resources:\n    80 unchanged\n' },
-  );
-
-  const result = await ctx.run(['bun', 'run', '--silent', 'preview', '--', '--refresh']);
-
-  expect(result).toStrictEqual({
-    exitCode: 0,
-    stdout:
-      'Previewing update (prod)fatal error: concurrent map writes\n\ngoroutine 4284 [running]:\ngo.1password.io/op/op-cli/command/subprocess/masking.(*stream).flush(0x1bcd2d4d1730, 0x1bcd2d386748?)\nResources:\n    80 unchanged\n',
-    stderr:
-      'retry-transient-pulumi: try 1 of 3 failed (exit 2) on an error a later try can pass; trying again in 60s\n',
-  });
-
-  expect(ctx.calls).toHaveLength(2);
-});
-
-test('it fails at once on another crash of the 1password cli whose stack shows its masking', async () => {
-  const ctx = await setupTest();
-
-  ctx.answers.push({
-    exitCode: 2,
-    stderr:
-      'fatal error: out of memory\n\ngoroutine 31 [runnable]:\ngo.1password.io/op/op-cli/command/subprocess/masking.matches.add(...)\n',
-  });
-
-  const result = await ctx.run(['bun', 'run', '--silent', 'preview', '--', '--refresh']);
-
-  expect(result).toStrictEqual({
-    exitCode: 2,
-    stdout:
-      'fatal error: out of memory\n\ngoroutine 31 [runnable]:\ngo.1password.io/op/op-cli/command/subprocess/masking.matches.add(...)\n',
-    stderr: '',
-  });
-
-  expect(ctx.sleep.mock.calls).toStrictEqual([]);
-
-  expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
-    { argv: ['bun', 'run', '--silent', 'preview', '--', '--refresh'], options: { cwd: ctx.repo } },
-  ]);
-});
-
 test('it fails at once with the command s status on any other error', async () => {
   const ctx = await setupTest();
 
@@ -356,6 +222,43 @@ test('it fails at once with the command s status on any other error', async () =
 
   expect(ctx.calls.map((call) => ({ argv: call.argv, options: call.options }))).toStrictEqual([
     { argv: ['bun', 'run', 'drift', '--', '--suppress-outputs'], options: { cwd: ctx.repo } },
+  ]);
+});
+
+test('it fails at once when the 1password cli crashes in its output masking', async () => {
+  const ctx = await setupTest();
+
+  // the start of op 2.40.0's crash in Main run 51990917729, its stack cut after the masking frames.
+  // The release scripts turn op's masking off, so a crash there is no error a later try can pass.
+  const crash =
+    'fatal error: concurrent map writes\n\ngoroutine 4284 [running]:\ninternal/runtime/maps.fatal({0x1484d6a?, 0x1bcd2d3d42e8?})\ngo.1password.io/op/op-cli/command/subprocess/masking.(*stream).flush(0x1bcd2d4d1730, 0x1bcd2d386748?)\n	/__w/op/op/op-cli/command/subprocess/masking/stream.go:87 +0x194\n';
+
+  ctx.answers.push({ exitCode: 2, stderr: crash });
+
+  const result = await ctx.run(['op', 'run', '--', 'pulumi', 'preview', '--stack', 'prod']);
+
+  expect(result).toStrictEqual({ exitCode: 2, stdout: crash, stderr: '' });
+  expect(ctx.sleep.mock.calls).toStrictEqual([]);
+  expect(ctx.calls).toHaveLength(1);
+});
+
+test('it runs each try in the environment it is given', async () => {
+  const ctx = await setupTest();
+
+  ctx.answers.push(
+    { exitCode: 255, stderr: 'acme: error: 503 :: POST :: https://acme-v02.api.letsencrypt.org\n' },
+    {},
+  );
+
+  const env = { PATH: '/usr/bin:/bin', ONIDEL_API_KEY: 'onidel-key-1234' };
+
+  const result = await ctx.run(['pulumi', 'preview', '--stack', 'prod'], { env });
+
+  expect(result.exitCode).toBe(0);
+
+  expect(ctx.calls.map((call) => call.options)).toStrictEqual([
+    { cwd: ctx.repo, env },
+    { cwd: ctx.repo, env },
   ]);
 });
 
