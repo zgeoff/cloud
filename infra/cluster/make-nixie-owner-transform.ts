@@ -1,5 +1,5 @@
-import type { Output, ResourceTransformation, ResourceTransformationArgs } from '@pulumi/pulumi';
-import { output } from '@pulumi/pulumi';
+import type { ResourceTransformation } from '@pulumi/pulumi';
+import { Output, output } from '@pulumi/pulumi';
 import { z } from 'zod';
 
 const fields = z.record(z.string(), z.unknown());
@@ -22,14 +22,24 @@ export function makeNixieOwnerTransform(ownerName: Output<string>): ResourceTran
       };
     }
 
+    const spec: unknown = args.props['spec'];
+
     return args.type === 'kubernetes:apps/v1:StatefulSet' && args.name === 'nixie'
-      ? buildStatefulSetWithOwnerEnv(args)
+      ? {
+          props: {
+            ...args.props,
+            spec: Output.isInstance(spec)
+              ? spec.apply(buildSpecWithOwnerEnv)
+              : buildSpecWithOwnerEnv(spec),
+          },
+          opts: args.opts,
+        }
       : undefined;
   };
 }
 
-function buildStatefulSetWithOwnerEnv(args: ResourceTransformationArgs) {
-  const spec = fields.parse(args.props['spec']);
+function buildSpecWithOwnerEnv(value: unknown) {
+  const spec = fields.parse(value);
   const template = fields.parse(spec['template']);
   const pod = fields.parse(template['spec']);
   const containers = z.array(fields).parse(pod['containers']);
@@ -61,5 +71,5 @@ function buildStatefulSetWithOwnerEnv(args: ResourceTransformationArgs) {
     },
   };
 
-  return { props: { ...args.props, spec: { ...spec, template: next } }, opts: args.opts };
+  return { ...spec, template: next };
 }
