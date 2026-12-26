@@ -128,7 +128,7 @@ test('it reads its own pull request with GH_TOKEN and merges it at its head with
 
   await writeFile(
     ctx.eventPath,
-    '{"workflow_run":{"event":"pull_request","head_branch":"release-check/nixie","head_repository":{"full_name":"zgeoff/cloud"}}}',
+    '{"workflow_run":{"event":"pull_request","head_branch":"release-check/stickybeak","head_repository":{"full_name":"zgeoff/cloud"}}}',
   );
 
   const view = buildMockGHPRView({
@@ -168,7 +168,7 @@ test('it reads its own pull request with GH_TOKEN and merges it at its head with
   expect(
     stub.calls.map((call) => `GH_TOKEN=${call.options.env?.['GH_TOKEN']} ${call.argv.join(' ')}`),
   ).toStrictEqual([
-    'GH_TOKEN=read-token gh pr list --repo zgeoff/cloud --head release-check/nixie --state open --json number,isCrossRepository',
+    'GH_TOKEN=read-token gh pr list --repo zgeoff/cloud --head release-check/stickybeak --state open --json number,isCrossRepository',
     'GH_TOKEN=read-token gh pr view 41 --repo zgeoff/cloud --json author,isCrossRepository,headRefOid,labels,files,commits,statusCheckRollup',
     'GH_TOKEN=merge-token gh pr merge 41 --repo zgeoff/cloud --squash --match-head-commit 4444444444444444444444444444444444444444',
   ]);

@@ -12,7 +12,7 @@ import { releaseRegistry } from './release-registry.ts';
 
 // the workflow that publishes a published-images record's images opens its pull request
 const checkedRecords = releaseRegistry.filter(
-  (record) => record.source.kind !== 'published-images',
+  (record) => record.source.kind !== 'published-images' && record.freezeReason === undefined,
 );
 
 export async function readReleaseBumps(

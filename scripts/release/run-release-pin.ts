@@ -27,6 +27,12 @@ export async function runReleasePin(
     return 2;
   }
 
+  if (record.freezeReason !== undefined) {
+    context.printErr(`${record.freezeReason}\n`);
+
+    return 1;
+  }
+
   const applied = await applyReleasePin(context, record, version);
 
   return applied instanceof Error ? printError(context, applied) : 0;

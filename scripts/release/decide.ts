@@ -51,6 +51,7 @@ export function decide(input: DecideInput): Decision {
   }
 
   const reason =
+    record.freezeReason ??
     findAuthorHoldReason(input.pr, input.appLogin) ??
     findLabelHoldReason(input.pr) ??
     findFileHoldReason(input.pr, collectPinFiles(record)) ??

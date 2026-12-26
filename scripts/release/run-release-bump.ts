@@ -23,6 +23,12 @@ export async function runReleaseBump(
     return 2;
   }
 
+  if (record.freezeReason !== undefined) {
+    context.printOut(`${record.freezeReason}\n`);
+
+    return 0;
+  }
+
   const bump = await readBump({ record, version, pinned, run: context.run });
 
   if (bump instanceof Error) {

@@ -111,6 +111,7 @@ export interface Pin {
 }
 
 export interface ReleaseRecord {
+  readonly freezeReason?: string;
   readonly name: string;
   readonly repo: string;
 
@@ -278,6 +279,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
   impRecord,
   {
     name: 'nixie',
+    freezeReason: 'Keep nixie v1 pinned for rollback during the v2 transition.',
     repo: 'zgeoff/nixie',
     tagPrefix: 'v',
     source: { kind: 'release-notes' },

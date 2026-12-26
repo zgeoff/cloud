@@ -144,10 +144,10 @@ test('it says every pin is current and writes no output', async () => {
   ]);
 
   expect(status).toBe(0);
-  expect(ctx.printOut.mock.calls).toStrictEqual([['Every pin holds its newest release.\n']]);
+  expect(ctx.printOut.mock.calls).toStrictEqual([['No unfrozen pin needs an update.\n']]);
   expect(ctx.printErr.mock.calls).toStrictEqual([]);
   expect(output).toBe('');
-  expect(summary).toBe('Every pin holds its newest release.\n');
+  expect(summary).toBe('No unfrozen pin needs an update.\n');
 });
 
 test('it fails with the search error and writes nothing', async () => {

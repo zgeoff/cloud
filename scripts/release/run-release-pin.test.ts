@@ -116,3 +116,21 @@ test('it prints its usage for a dependency the registry lacks', async () => {
 
   expect(stub.calls).toStrictEqual([]);
 });
+
+test('it refuses a manual nixie rewrite before reading the checkout or a release', async () => {
+  const ctx = setupTest();
+  const stub = buildStubRunner();
+
+  const status = await runReleasePin(
+    { cwd: '/nonexistent/checkout', env: {}, run: stub.run, ...ctx },
+    ['nixie', '0.7.2'],
+  );
+
+  expect(status).toBe(1);
+
+  expect(ctx.printErr.mock.calls).toStrictEqual([
+    ['Keep nixie v1 pinned for rollback during the v2 transition.\n'],
+  ]);
+
+  expect(stub.calls).toStrictEqual([]);
+});
