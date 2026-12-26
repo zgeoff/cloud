@@ -1,4 +1,5 @@
 import type { ResourceTransform } from '@pulumi/pulumi';
+import { Output } from '@pulumi/pulumi';
 import { z } from 'zod';
 import { replaceNixieResources } from './replace-nixie-resources.ts';
 
@@ -18,12 +19,18 @@ export function makeNixieStopTransform(): ResourceTransform {
 
     return workload || backup
       ? {
-          props: {
-            ...args.props,
-            spec: { ...z.record(z.string(), z.unknown()).parse(args.props['spec']), ...stopped },
-          },
+          props: { ...args.props, spec: buildStoppedSpec(args.props['spec'], stopped) },
           opts: replacement?.opts ?? args.opts,
         }
       : replacement;
   };
+}
+
+const specSchema = z.record(z.string(), z.unknown());
+
+function buildStoppedSpec(spec: unknown, stopped: Record<string, unknown>): unknown {
+  const build = (value: unknown) => ({ ...specSchema.parse(value), ...stopped });
+
+  // the engine hands the transform a spec that depends on other resources as one Output
+  return Output.isInstance(spec) ? spec.apply(build) : build(spec);
 }
