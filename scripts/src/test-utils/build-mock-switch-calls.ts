@@ -71,6 +71,9 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   return {
     built,
     hostAddress,
+
+    inspectImage: ['docker', 'image', 'inspect', options.nixImage],
+    pullImage: ['docker', 'pull', options.nixImage],
     build: [
       ...run,
       '-v',

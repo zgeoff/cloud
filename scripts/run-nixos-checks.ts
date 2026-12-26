@@ -23,6 +23,9 @@ export interface RunNixOSChecksOptions extends AttachedIO {
   // the file that pins NIX_IMAGE
   readonly nixImagePath: string;
 
+  // the script that pulls that image when the Docker daemon lacks it, retrying a transport failure
+  readonly pullImagePath: string;
+
   // NIX_STORE_VOLUME, the Docker volume that keeps the Nix store between runs, empty for the
   // default. The host switch keeps its store in another, so a test build never shares the deploy
   // cache.
@@ -74,6 +77,10 @@ export function runNixOSChecks(options: Readonly<RunNixOSChecksOptions>): Promis
       volume: options.volume === '' ? defaultVolume : options.volume,
       kvmDevice: options.kvmDevice === '' ? defaultKVMDevice : options.kvmDevice,
     };
+
+    // docker run's own pull of a missing image tries once, so a passing registry error would fail
+    // the checks
+    await runAttachedOrExit(options, ['bash', options.pullImagePath, checksRun.image]);
 
     return request.derivationsIn === undefined
       ? runChecks(checksRun, request)
@@ -429,6 +436,7 @@ if (import.meta.main) {
     runNixOSChecks({
       args: process.argv.slice(2),
       nixImagePath: join(import.meta.dir, 'nix-image.sh'),
+      pullImagePath: join(import.meta.dir, 'pull-nix-image.sh'),
       volume: process.env['NIX_STORE_VOLUME'] ?? '',
       kvmDevice: process.env['KVM_DEVICE'] ?? '',
       cpus: process.env['NIXOS_CHECKS_CPUS'] ?? '',

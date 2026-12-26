@@ -8,7 +8,7 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import type { RunNixOSChecksOptions } from './run-nixos-checks.ts';
 import { runNixOSChecks } from './run-nixos-checks.ts';
 import { buildRealProgramHandler } from './src/test-utils/build-real-program-handler.ts';
-import type { StubHandler } from './src/test-utils/build-stub-runner.ts';
+import type { StubAnswer, StubHandler } from './src/test-utils/build-stub-runner.ts';
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
 import { createStubChecksDocker } from './src/test-utils/create-stub-checks-docker.ts';
 import { writeFileModesScript } from './src/test-utils/write-file-modes-script.ts';
@@ -38,6 +38,7 @@ async function setupTest() {
   const pin = await Bun.file(join(import.meta.dir, 'nix-image.sh')).text();
 
   const image = pin.split("NIX_IMAGE='")[1]?.split("'")[0] ?? '';
+  const pullImage = ['bash', join(import.meta.dir, 'pull-nix-image.sh'), image];
 
   // the parts of a nix container's argv
   const store = ['-v', 'cloud-nixos-checks-store:/nix'];
@@ -63,6 +64,8 @@ async function setupTest() {
     cache: join(temp.path, 'cache'),
     sourceCopy: join(temp.path, 'source-copy'),
 
+    image,
+    pullImage,
     git: [['git', 'rev-parse', '--show-toplevel'], ['git', listFiles].flat()],
     listFiles,
     docker: ['docker', 'run', '--rm', '--network', 'host'],
@@ -82,16 +85,19 @@ async function setupTest() {
     build: [nix, buildOptions].flat(),
 
     // runs the checks on the files that git lists, with the private folder read as TMP in the calls,
-    // and the tar calls that write the snapshot apart from the others
+    // and the tar calls that write the snapshot and the image's pull apart from the others. The
+    // pull passes, unless the test names its own answer.
     run: async (
       docker: StubHandler,
       given: Partial<RunNixOSChecksOptions>,
       files: readonly string[] = [],
+      pull: StubAnswer = {},
     ) => {
       const printOut = mock<(text: string) => void>();
       const printErr = mock<(text: string) => void>();
 
       const runner = buildStubRunner(
+        (call) => (Bun.deepEquals(call.argv, pullImage) ? pull : undefined),
         (call) =>
           call.argv.join(' ') === 'git rev-parse --show-toplevel'
             ? { stdout: `${repo}\n` }
@@ -107,6 +113,7 @@ async function setupTest() {
       const exitCode = await runNixOSChecks({
         args: [],
         nixImagePath: join(import.meta.dir, 'nix-image.sh'),
+        pullImagePath: pullImage[1] ?? '',
         volume: '',
         kvmDevice: join(temp.path, 'no-kvm'),
         cpus: '',
@@ -128,8 +135,9 @@ async function setupTest() {
           stderr: printErr.mock.calls.flat().join(''),
         },
         calls: runner.calls
-          .filter((call) => call.argv[0] !== 'tar')
+          .filter((call) => call.argv[0] !== 'tar' && call.argv[0] !== 'bash')
           .map((call) => call.argv.map((arg) => arg.replace(work, 'TMP'))),
+        firstCall: runner.calls[0]?.argv,
         tarCalls: runner.calls
           .filter((call) => call.argv[0] === 'tar')
           .map((call) => call.argv.map((arg) => arg.replace(work, 'TMP'))),
@@ -346,6 +354,7 @@ test('it builds the other checks then fails naming impd restore when the kvm dev
 
   const docker = createStubBin(stubDirectory, 'docker', {
     answers: [
+      { args: ['image', 'inspect'] },
       {
         args: ['run'],
         stdout: '/nix/store/00000000000000000000000000000000-atc-daemon.drv\n',
@@ -369,7 +378,7 @@ test('it builds the other checks then fails naming impd restore when the kvm dev
     stubDirectory,
     script: wrapper,
     args: ['impd-restore', 'atc-daemon'],
-    commands: ['tar', ...modeCommands],
+    commands: ['tar', 'bash', 'dirname', ...modeCommands],
     env: { KVM_DEVICE: ctx.kvm },
   });
 
@@ -380,6 +389,7 @@ test('it builds the other checks then fails naming impd restore when the kvm dev
   });
 
   expect(docker.readCalls().map((call) => call.argv.at(-1))).toStrictEqual([
+    ctx.image,
     'path:/src?dir=nixos#checks.x86_64-linux.atc-daemon',
     '/nix/store/00000000000000000000000000000000-atc-daemon.drv^*',
   ]);
@@ -523,6 +533,54 @@ test('it stops without building when the flake fails to evaluate', async () => {
 
   expect(result.calls).toStrictEqual([...ctx.git, [ctx.docker, ctx.source, ctx.eval].flat()]);
   expect(readdirSync(ctx.scratch)).toStrictEqual([]);
+});
+
+test('it pulls the image before its first container, and builds the checks', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.run(createStubChecksDocker({ checks: 'atc-daemon\n' }), {
+    args: [],
+    kvmDevice: ctx.noKvm,
+  });
+
+  expect(result.output).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+  expect(result.firstCall).toStrictEqual(ctx.pullImage);
+
+  expect(result.calls).toStrictEqual([
+    ...ctx.git,
+    [ctx.docker, ctx.source, ctx.eval].flat(),
+    [
+      ctx.docker,
+      ctx.source,
+      ctx.pathInfo,
+      'path:/src?dir=nixos#checks.x86_64-linux.atc-daemon',
+    ].flat(),
+    [
+      ctx.docker,
+      ctx.store,
+      ctx.build,
+      '/nix/store/00000000000000000000000000000000-atc-daemon.drv^*',
+    ].flat(),
+  ]);
+});
+
+test('it runs no container when the pull fails', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.run(
+    createStubChecksDocker({ checks: 'atc-daemon\n' }),
+    { args: [], kvmDevice: ctx.noKvm },
+    [],
+    { exitCode: 1, stderr: 'pull-nix-image: cannot pull the image\n' },
+  );
+
+  expect(result.output).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: 'pull-nix-image: cannot pull the image\n',
+  });
+
+  expect(result.calls).toStrictEqual([]);
 });
 
 test('it fails when the flake declares no checks', async () => {
@@ -860,7 +918,7 @@ test.each([
 
   await writeFile(
     join(bin, 'docker'),
-    `#!/bin/sh\necho started > ${toShellArg(started)}\nexec sleep 30\n`,
+    `#!/bin/sh\n[ "$1" = image ] && exit 0\necho started > ${toShellArg(started)}\nexec sleep 30\n`,
     { mode: 0o755 },
   );
 

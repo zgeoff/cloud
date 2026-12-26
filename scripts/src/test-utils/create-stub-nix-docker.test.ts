@@ -82,6 +82,18 @@ test('it gives the copy its answer', async () => {
   expect(result).toStrictEqual({ exitCode: 1, stdout: '', stderr: 'refused\n' });
 });
 
+test('it holds the pinned image, so a look for the image passes', async () => {
+  const ctx = setupTest();
+
+  createStubNixDocker(ctx.stubDirectory, { buildSaw: ctx.buildSaw });
+
+  await writeFile(ctx.script, 'docker image inspect nix:1\n');
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+});
+
 test('it refuses a call it has no answer for, and logs it', async () => {
   const ctx = setupTest();
   const docker = createStubNixDocker(ctx.stubDirectory, { buildSaw: ctx.buildSaw });

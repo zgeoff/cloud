@@ -53,6 +53,39 @@ test('it hands a socket in the named folder to the real docker', async () => {
   ]);
 });
 
+test('it hands a pull to the real docker, which asks only the missing daemon', async () => {
+  const ctx = setupTest();
+  const sockets = mkdtempSync('/tmp/sw-');
+
+  onTestFinished(() => {
+    rmSync(sockets, { recursive: true, force: true });
+  });
+
+  createStubLoopbackDocker(ctx.stubDirectory, sockets);
+
+  // a tagged image, so docker prints no default tag on stdout
+  await writeFile(ctx.script, 'docker pull example.invalid/none:1\n');
+
+  const socket = `${sockets}/docker.sock`;
+
+  const result = await runBashScript({ ...ctx, env: { DOCKER_HOST: `unix://${socket}` } });
+
+  // docker 28.0.4, on CI's ubuntu-24.04 runner image 20261004, and 29.8.2 (2026-12-26) word the
+  // error differently
+  expect(result).toBeOneOf([
+    {
+      exitCode: 1,
+      stdout: '',
+      stderr: `Cannot connect to the Docker daemon at unix://${socket}. Is the docker daemon running?\n`,
+    },
+    {
+      exitCode: 1,
+      stdout: '',
+      stderr: `failed to connect to the docker API at unix://${socket}; check if the path is correct and if the daemon is running: dial unix ${socket}: connect: no such file or directory\n`,
+    },
+  ]);
+});
+
 test.each([
   { name: 'no host', host: '' },
   { name: 'a socket elsewhere', host: 'unix:///nonexistent/docker.sock' },
@@ -88,6 +121,24 @@ test('it refuses a path that climbs out of the named folder', async () => {
     exitCode: 97,
     stdout: '',
     stderr: `unexpected: docker run --rm example.invalid/none (DOCKER_HOST=${host})\n`,
+  });
+});
+
+test('it refuses an image call other than inspect, even with a socket in the named folder', async () => {
+  const ctx = setupTest();
+
+  createStubLoopbackDocker(ctx.stubDirectory, ctx.tempDirectory);
+
+  await writeFile(ctx.script, 'docker image push example.invalid/none:1\n');
+
+  const host = `unix://${ctx.tempDirectory}/docker.sock`;
+
+  const result = await runBashScript({ ...ctx, env: { DOCKER_HOST: host } });
+
+  expect(result).toStrictEqual({
+    exitCode: 97,
+    stdout: '',
+    stderr: `unexpected: docker image push example.invalid/none:1 (DOCKER_HOST=${host})\n`,
   });
 });
 
