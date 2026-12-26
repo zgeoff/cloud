@@ -36,7 +36,10 @@ for ((try = 1; ; try++)); do
     exit 0
   fi
 
-  printable="$(printf '%s\n' "$output" | sed -E 's#(https?://[^?"[:space:]]*)\?[^"[:space:]]*#\1?<query>#g')"
+  # a URL's user info and query can hold a credential, in any case of its scheme
+  printable="$(printf '%s\n' "$output" | sed -E \
+    -e 's#([hH][tT][tT][pP][sS]?://)[^/@?"[:space:]]*@#\1<userinfo>@#g' \
+    -e 's#([hH][tT][tT][pP][sS]?://[^?"[:space:]]*)\?[^"[:space:]]*#\1?<query>#g')"
 
   # the quoted request URL can hold a word such as EOF that is no error
   diagnostic="$(printf '%s\n' "$output" | sed -e 's/"[^"]*"/""/g')"

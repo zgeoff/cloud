@@ -120,6 +120,24 @@ test.each([
   expect(ctx.sleep.readCalls().map((call) => call.argv)).toStrictEqual([['10']]);
 });
 
+test('it drops the user info and the query of a URL in any case from what it prints', async () => {
+  const ctx = await setupTest();
+
+  const stderr =
+    'Get "HTTPS://storage.example/blob?Signature=secret-value": EOF; Get "https://user:secret-value@storage.example/blob": EOF';
+
+  ctx.createDocker([{ exitCode: 1, stderr: `${stderr}\n` }, {}]);
+
+  const result = await ctx.run();
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: '',
+    stderr:
+      'pull-nix-image: docker pull failed on its transport, try 1 of 4; trying again in 10 s: Get "HTTPS://storage.example/blob?<query>": EOF; Get "https://<userinfo>@storage.example/blob": EOF\n',
+  });
+});
+
 test('it fails with docker s status after four transport failures', async () => {
   const ctx = await setupTest();
 
