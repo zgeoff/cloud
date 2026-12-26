@@ -1,4 +1,4 @@
-import type { Output, ResourceTransformation } from '@pulumi/pulumi';
+import type { Output, ResourceTransformation, ResourceTransformationArgs } from '@pulumi/pulumi';
 import { output } from '@pulumi/pulumi';
 import { z } from 'zod';
 
@@ -22,42 +22,44 @@ export function makeNixieOwnerTransform(ownerName: Output<string>): ResourceTran
       };
     }
 
-    if (args.type !== 'kubernetes:apps/v1:StatefulSet' || args.name !== 'nixie') {
-      return;
-    }
-
-    const spec = fields.parse(args.props['spec']);
-    const template = fields.parse(spec['template']);
-    const pod = fields.parse(template['spec']);
-    const containers = z.array(fields).parse(pod['containers']);
-    const volumes = z.array(fields).parse(pod['volumes']);
-    const volume = volumes.find((entry) => entry['name'] === 'secrets');
-    const secret = fields.parse(volume?.['secret']);
-    const name = secret['secretName'];
-    const runtime = containers.find((entry) => entry['name'] === 'nixie');
-
-    if (!name || runtime === undefined) {
-      throw new Error('the nixie kit needs its runtime container and mounted Secret');
-    }
-
-    const env = z.array(fields).parse(runtime['env']);
-
-    const updated = {
-      ...runtime,
-      env: [
-        ...env,
-        { name: 'NIXIE_OWNER_NAME', valueFrom: { secretKeyRef: { name, key: 'owner-name' } } },
-      ],
-    };
-
-    const next = {
-      ...template,
-      spec: {
-        ...pod,
-        containers: containers.map((entry) => (entry === runtime ? updated : entry)),
-      },
-    };
-
-    return { props: { ...args.props, spec: { ...spec, template: next } }, opts: args.opts };
+    return args.type === 'kubernetes:apps/v1:StatefulSet' && args.name === 'nixie'
+      ? buildStatefulSetWithOwnerEnv(args)
+      : undefined;
   };
+}
+
+function buildStatefulSetWithOwnerEnv(args: ResourceTransformationArgs) {
+  const spec = fields.parse(args.props['spec']);
+  const template = fields.parse(spec['template']);
+  const pod = fields.parse(template['spec']);
+  const containers = z.array(fields).parse(pod['containers']);
+  const volumes = z.array(fields).parse(pod['volumes']);
+  const volume = volumes.find((entry) => entry['name'] === 'secrets');
+  const secret = fields.parse(volume?.['secret']);
+  const name: unknown = secret['secretName'];
+  const runtime = containers.find((entry) => entry['name'] === 'nixie');
+
+  if (name === undefined || name === null || name === '' || runtime === undefined) {
+    throw new Error('the nixie kit needs its runtime container and mounted Secret');
+  }
+
+  const env = z.array(fields).parse(runtime['env']);
+
+  const updated = {
+    ...runtime,
+    env: [
+      ...env,
+      { name: 'NIXIE_OWNER_NAME', valueFrom: { secretKeyRef: { name, key: 'owner-name' } } },
+    ],
+  };
+
+  const next = {
+    ...template,
+    spec: {
+      ...pod,
+      containers: containers.map((entry) => (entry === runtime ? updated : entry)),
+    },
+  };
+
+  return { props: { ...args.props, spec: { ...spec, template: next } }, opts: args.opts };
 }

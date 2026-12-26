@@ -293,12 +293,15 @@ test('it keeps the owner out of the ConfigMap and uses the runtime Secret in the
     },
   ]);
 
+  expect(JSON.stringify(workload)).not.toContain('Fixture');
+
   expect(workload).toMatchObject({
     spec: { template: { spec: { containers: [{ name: 'nixie', env }] } } },
   });
 
   expect(secrets).toMatchObject({
     stringData: {
+      [runtime.specialSigKey]: runtime.specialSecretSig,
       value: {
         'owner-name': 'Fixture',
         'impd-token': 'fake-token',

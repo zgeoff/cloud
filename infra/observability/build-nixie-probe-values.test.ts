@@ -60,7 +60,7 @@ test.each([
   const [availability] = modules.nixie_availability.http.fail_if_body_not_matches_regexp;
   const [status] = modules.nixie_status.http.fail_if_body_not_matches_regexp;
 
-  invariant(availability && status);
+  invariant(availability !== undefined && status !== undefined);
 
   expect([
     new RegExp(availability, 'u').test(body),
