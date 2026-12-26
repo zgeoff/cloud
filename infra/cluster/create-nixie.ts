@@ -3,8 +3,9 @@ import { Command } from '@pulumi/command/local';
 import type { Provider } from '@pulumi/kubernetes';
 import { Secret, ServiceAccount } from '@pulumi/kubernetes/core/v1';
 import { Role, RoleBinding } from '@pulumi/kubernetes/rbac/v1';
-import type { Output, Resource, ResourceTransform } from '@pulumi/pulumi';
-import { all } from '@pulumi/pulumi';
+import type { Resource, ResourceTransform } from '@pulumi/pulumi';
+import { Output, all } from '@pulumi/pulumi';
+import { z } from 'zod';
 import type { NixieInputs } from '../inputs/index.ts';
 import { createEgressAllow } from '../shared/create-egress-allow.ts';
 import { createNamespace } from '../shared/create-namespace.ts';
@@ -83,7 +84,7 @@ export function createNixie(
     { ...args, dependsOn: [sandboxImages] },
     {
       provider: cluster,
-      transforms: [makeBackupPullWaitTransform(pull), replaceNixieResources],
+      transforms: [makeBackupTransform(pull), replaceNixieResources],
       transformations: [makeNixieOwnerTransform(inputs.secrets.ownerName)],
     },
   );
@@ -124,7 +125,7 @@ function createVerifyAccess(cluster: Provider, namespace: Output<string>): RoleB
 }
 
 // returned opts replace the child's whole, so the CronJob keeps its provider and the kit's waits
-function makeBackupPullWaitTransform(pull: Secret): ResourceTransform {
+function makeBackupTransform(pull: Secret): ResourceTransform {
   return (args) => {
     if (args.type !== 'kubernetes:batch/v1:CronJob' || args.name !== 'nixie-backup') {
       return { props: args.props, opts: args.opts };
@@ -137,6 +138,43 @@ function makeBackupPullWaitTransform(pull: Secret): ResourceTransform {
       throw new TypeError('the kit gave the nixie-backup CronJob a dependsOn that is not a list');
     }
 
-    return { props: args.props, opts: { ...args.opts, dependsOn: [...waits, pull] } };
+    const spec: unknown = args.props['spec'];
+
+    return {
+      props: {
+        ...args.props,
+        spec: Output.isInstance(spec) ? spec.apply(buildBackupSpec) : buildBackupSpec(spec),
+      },
+      opts: { ...args.opts, dependsOn: [...waits, pull] },
+    };
   };
+}
+
+// The kit's 512Mi limit kills the uploader. Copy only the path to the backup container's limit.
+function buildBackupSpec(value: unknown) {
+  const fields = z.record(z.string(), z.unknown());
+  const spec = fields.parse(value);
+  let pod = spec;
+
+  for (const key of ['jobTemplate', 'spec', 'template', 'spec']) {
+    const child = fields.parse(pod[key]);
+
+    pod[key] = child;
+    pod = child;
+  }
+
+  const containers = z.array(fields).parse(pod['containers']);
+
+  for (const container of containers) {
+    if (container['name'] === 'backup') {
+      const resources = fields.parse(container['resources']);
+      const limits = fields.parse(resources['limits']);
+
+      container['resources'] = { ...resources, limits: { ...limits, memory: '2Gi' } };
+    }
+  }
+
+  pod['containers'] = containers;
+
+  return spec;
 }
