@@ -4,6 +4,7 @@
 
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { buildPullNixImageArgv } from './build-pull-nix-image-argv.ts';
 import type { AttachedRunner } from './run-attached-process.ts';
 import { runAttachedProcess } from './run-attached-process.ts';
 import type { Runner } from './run-process.ts';
@@ -81,6 +82,12 @@ export async function lint(options: Readonly<LintOptions>): Promise<number> {
     return 1;
   }
 
+  const pulled = await pullNixImage(options, image);
+
+  if (pulled !== 0) {
+    return pulled;
+  }
+
   let failed = 0;
 
   for (const command of tools[kind]?.commands ?? []) {
@@ -139,6 +146,17 @@ async function probeFile(path: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+// Before the first tool's container, so a pull that Docker Hub fails is tried again, where a
+// `docker run` would fail with it.
+async function pullNixImage(options: Readonly<LintOptions>, image: string): Promise<number> {
+  const result = await options.runAttached(buildPullNixImageArgv(image), { cwd: options.repo });
+
+  options.printOut(result.stdout.toString());
+  options.printErr(result.stderr.toString());
+
+  return result.exitCode;
 }
 
 async function runTool(

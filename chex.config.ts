@@ -82,6 +82,7 @@ export default defineChex({
       'scripts/move-deployed-host.sh': hostSwitch,
       'scripts/nix-image.sh': hostSwitch,
       'scripts/print-geoffcloud-address.sh': hostSwitch,
+      'scripts/pull-nix-image.sh': hostSwitch,
       'scripts/run-switch-step.sh': hostSwitch,
       'scripts/stop-ordinary-page-imps.sh': hostSwitch,
       'scripts/switch-geoffcloud.sh': hostSwitch,

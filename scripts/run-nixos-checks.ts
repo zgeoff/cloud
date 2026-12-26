@@ -6,6 +6,7 @@ import { constants } from 'node:fs';
 import { access, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildPullNixImageArgv } from './build-pull-nix-image-argv.ts';
 import { ExitError } from './exit-error.ts';
 import { probeFile } from './probe-file.ts';
 import { probeFilled } from './probe-filled.ts';
@@ -200,9 +201,13 @@ async function runSnapshotChecks(
   request: Readonly<Request>,
   snapshot: string,
 ): Promise<number> {
-  const checks =
-    request.checks.length > 0 ? request.checks : await readCheckNames(checksRun, snapshot);
+  const isListing = request.checks.length === 0;
 
+  if (isListing) {
+    await pullNixImage(checksRun);
+  }
+
+  const checks = isListing ? await readCheckNames(checksRun, snapshot) : request.checks;
   const derivationsOut = request.derivationsOut;
 
   // an evaluation alone needs no KVM
@@ -211,6 +216,10 @@ async function runSnapshotChecks(
   const hasKVM = derivationsOut !== undefined || canOpenKVM;
   const missing = hasKVM ? [] : checks.filter((check) => isKVMCheck(check));
   const built = checks.filter((check) => !missing.includes(check));
+
+  if (!isListing && built.length > 0) {
+    await pullNixImage(checksRun);
+  }
 
   const evaluated = await runConcurrently(built, evaluationsAtOnce, (check) =>
     readDerivations(checksRun, snapshot, check),
@@ -244,6 +253,12 @@ async function runSnapshotChecks(
   );
 
   return 1;
+}
+
+// Before the first container, so a pull that Docker Hub fails is tried again, where a `docker run`
+// would fail with it. Several evaluations start at once, and each would pull the image on its own.
+async function pullNixImage(checksRun: ChecksRun): Promise<void> {
+  await runAttachedOrExit(checksRun.options, buildPullNixImageArgv(checksRun.image));
 }
 
 // Every check the flake declares, so a new one cannot be left out of the default run.
@@ -419,6 +434,7 @@ async function runListedBuild(checksRun: ChecksRun, listPath: string): Promise<n
 
   const list = await readFile(listPath, 'utf8');
 
+  await pullNixImage(checksRun);
   await runBuild(checksRun, splitLines(list), buildKVMArgs(checksRun));
 
   return 0;
