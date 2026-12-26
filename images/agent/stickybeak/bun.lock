@@ -5,11 +5,11 @@
     "": {
       "name": "agent-image-stickybeak",
       "dependencies": {
-        "@stickybeak/cli": "0.1.0",
+        "@stickybeak/cli": "0.1.1",
       },
     },
   },
   "packages": {
-    "@stickybeak/cli": ["@stickybeak/cli@0.1.0", "", { "bin": { "stickybeak": "dist/stickybeak.js" } }, "sha512-KMFtvDSbgWHJlX0v2379bRamv3swWtHmWoNURPNo3utmWKNjRdFcjyCqyzpvR4Kg//mrfOL8+qE6ccyZxwXx0Q=="],
+    "@stickybeak/cli": ["@stickybeak/cli@0.1.1", "", { "bin": { "stickybeak": "dist/stickybeak.js" } }, "sha512-G+CFDWFI0v2bn3PUQtziFiz969q5WQvPF44+6PICBlN0o2ioyiz7lzuoZq+Cn8FECxAxby+Rpgg0g/kGiEBeMw=="],
   }
 }

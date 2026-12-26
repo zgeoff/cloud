@@ -309,7 +309,7 @@ COPY bin/boxxy /usr/local/bin/boxxy
 #   cd images/agent/stickybeak && bun install --lockfile-only --no-cache
 # @stickybeak/cli needs Bun 1.5 in its engines, which is newer than the default, so bin/stickybeak
 # runs it on BUN_NEXT_VERSION, through the link that the build makes beside the install.
-ARG STICKYBEAK_CLI_VERSION=0.1.0
+ARG STICKYBEAK_CLI_VERSION=0.1.1
 COPY stickybeak/package.json stickybeak/bun.lock stickybeak/bunfig.toml /opt/stickybeak/
 RUN jq -e --arg version "$STICKYBEAK_CLI_VERSION" '.dependencies["@stickybeak/cli"] == $version' \
       /opt/stickybeak/package.json > /dev/null \
