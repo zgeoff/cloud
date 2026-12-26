@@ -2,10 +2,13 @@ import { expect, onTestFinished, test } from 'bun:test';
 import {
   DependencyProviderResource,
   DependencyResource,
+  Output,
   Resource,
+  isSecret,
   output,
   runtime,
 } from '@pulumi/pulumi';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import {
   buildMockNixieInputs,
@@ -210,11 +213,17 @@ test('it scopes the pull wait and fixed-name replacements to the intended resour
     'urn:pulumi:test::geoff-cloud::pulumi:providers:kubernetes::k3s::k3s-id',
   );
 
+  const props = ctx.stub.inputs.get('kubernetes:batch/v1:CronJob::nixie-backup');
+
+  invariant(props !== undefined);
+
+  const original = structuredClone(props);
+
   const cronJob = await transform?.({
     custom: true,
     type: 'kubernetes:batch/v1:CronJob',
     name: 'nixie-backup',
-    props: { metadata: { name: 'nixie-backup' } },
+    props,
     opts: { provider, dependsOn: [kitWait] },
   });
 
@@ -252,7 +261,24 @@ test('it scopes the pull wait and fixed-name replacements to the intended resour
   });
 
   expect(backup?.opts).toMatchObject({ deleteBeforeReplace: true });
-  expect(cronJob?.props).toStrictEqual({ metadata: { name: 'nixie-backup' } });
+  expect(props).toStrictEqual(original);
+
+  const limits = z.looseObject({ memory: z.string() });
+  const resources = z.looseObject({ limits });
+  const container = z.looseObject({ name: z.literal('backup'), resources });
+  const pod = z.looseObject({ containers: z.tuple([container]) });
+  const template = z.looseObject({ spec: pod });
+  const job = z.looseObject({ template });
+  const jobTemplate = z.looseObject({ spec: job });
+  const spec = z.looseObject({ jobTemplate });
+  const expected = z.looseObject({ spec }).parse(original);
+  const [backupContainer] = expected.spec.jobTemplate.spec.template.spec.containers;
+
+  expect(backupContainer.resources.limits.memory).toBe('512Mi');
+
+  backupContainer.resources.limits.memory = '2Gi';
+
+  expect(cronJob?.props).toStrictEqual(expected);
   expect(cronJob?.opts.provider).toBe(provider);
 
   expect(urns).toStrictEqual([
@@ -309,4 +335,70 @@ test('it keeps the owner out of the ConfigMap and uses the runtime Secret in the
       },
     },
   });
+});
+
+test('it changes only backup memory on a secret CronJob spec and keeps its dependencies', async () => {
+  const ctx = await setupTest();
+
+  ctx.stub.release();
+
+  await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
+
+  const [transform] = ctx.stub.transforms.get('heynixie:k8s:Nixie::nixie') ?? [];
+  const urn = 'urn:pulumi:test::cloud::kubernetes:core/v1:Secret::backup';
+  const sidecar = { name: 'other', resources: { limits: { memory: '512Mi' } } };
+
+  const buildSpec = (memory: string) => ({
+    schedule: '0 4 * * *',
+    jobTemplate: {
+      spec: {
+        template: {
+          spec: {
+            initContainers: [sidecar],
+            containers: [
+              sidecar,
+              {
+                name: 'backup',
+                resources: { requests: { memory: '128Mi' }, limits: { cpu: '1', memory } },
+              },
+            ],
+          },
+        },
+      },
+    },
+  });
+
+  const spec: unknown = runtime.deserializeProperty({
+    [runtime.specialSigKey]: runtime.specialOutputValueSig,
+    value: buildSpec('512Mi'),
+    secret: true,
+    dependencies: [urn],
+  });
+
+  const args = {
+    custom: true,
+    type: 'kubernetes:batch/v1:CronJob',
+    name: 'nixie-backup',
+    props: { spec },
+    opts: {},
+  };
+
+  const result = await transform?.(args);
+
+  const changed: unknown = result?.props['spec'];
+
+  invariant(Output.isInstance(changed));
+
+  const dependencies = new Set<Resource>();
+
+  await runtime.serializeProperty('spec', changed, dependencies);
+
+  const urns = await Promise.all([...dependencies].map((resource) => resolveOutput(resource.urn)));
+  const other = await transform?.({ ...args, name: 'other' });
+
+  expect(other?.props['spec']).toBe(spec);
+  expect(urns).toStrictEqual([urn]);
+
+  await expect(isSecret(changed)).resolves.toBeTrue();
+  await expect(resolveOutput(changed)).resolves.toStrictEqual(buildSpec('2Gi'));
 });
