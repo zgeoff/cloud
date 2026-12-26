@@ -28,8 +28,8 @@ export interface BoxxySpecInputs {
 
 export function buildBoxxySpec(inputs: BoxxySpecInputs): input.apps.v1.StatefulSetSpec {
   return {
-    // SQLite takes one writer
-    replicas: 1,
+    // To resume Boxxy, restore one replica. SQLite takes one writer.
+    replicas: 0,
 
     // a StatefulSet's rolling update stops boxxy-0 before it starts the new one, so two pods never
     // hold the store at once; Parallel lets an apply replace an unready boxxy-0

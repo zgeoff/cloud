@@ -177,6 +177,21 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
   {
     rule: 'BoxxyDown',
     outcome: 'clears',
+    behaviour: 'stays quiet while the operator requests zero replicas',
+    series: [
+      { series: kubeStateMetricsUp, values: '1x20' },
+      {
+        series: 'kube_statefulset_replicas{namespace="boxxy", statefulset="boxxy"}',
+        values: '0x20',
+      },
+      { series: boxxyReady, values: '0x20' },
+    ],
+    evalTime: '6m',
+    alerts: [],
+  },
+  {
+    rule: 'BoxxyDown',
+    outcome: 'clears',
     behaviour: 'stays quiet while kube-state-metrics is down, which TargetDown reports',
     series: [{ series: kubeStateMetricsUp, values: '0x20' }],
     evalTime: '6m',

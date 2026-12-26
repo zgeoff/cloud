@@ -314,9 +314,27 @@ server recorded after the snapshot is lost. Back up first if that state still ma
    ssh root@geoffcloud-ovh k3s kubectl -n boxxy wait --for=delete pod/boxxy-0 --timeout=120s
    ```
 
-   Expect `pod/boxxy-0 condition met`.
+   Expect `pod/boxxy-0 condition met` or no output if the pod was already gone.
 
-2. Restore. To list the snapshots first, set `args: ["ls"]` in a copy of
+2. On a fresh cluster, check for the `data-boxxy-0` claim.
+
+   ```bash
+   ssh root@geoffcloud-ovh k3s kubectl -n boxxy get pvc data-boxxy-0
+   ```
+
+   If you get `NotFound` while Boxxy is paused, create the claim from the StatefulSet template.
+   Kubernetes normally creates it when you start the first pod.
+
+   ```bash
+   ssh root@geoffcloud-ovh k3s kubectl -n boxxy get statefulset boxxy -o json |
+     jq '.spec.volumeClaimTemplates[] | select(.metadata.name == "data") |
+       {apiVersion: "v1", kind: "PersistentVolumeClaim", metadata: {name: "data-boxxy-0"}, spec}' |
+     ssh root@geoffcloud-ovh k3s kubectl -n boxxy create -f -
+   ```
+
+   Expect `persistentvolumeclaim/data-boxxy-0 created`.
+
+3. Restore. To list the snapshots first, set `args: ["ls"]` in a copy of
    `deploy/boxxy/restore-job.yaml`, and create that copy. To restore a snapshot other than the
    latest, set the Job's `SNAPSHOT` variable to its ID. Take `<job-name>` from the line that
    `create` prints:
@@ -328,7 +346,9 @@ server recorded after the snapshot is lost. Back up first if that state still ma
 
    Expect restic's `Summary: Restored` line and no error.
 
-3. Start the server, and check that it is up:
+4. Check the replica count in [the Boxxy StatefulSet](../../infra/cluster/build-boxxy-spec.ts). If
+   you declared zero replicas, stop here. To resume Boxxy later, restore one replica through a pull
+   request. If you declared one replica, restart the server and check that it is up.
 
    ```bash
    ssh root@geoffcloud-ovh k3s kubectl -n boxxy scale statefulset/boxxy --replicas=1
