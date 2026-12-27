@@ -74,8 +74,8 @@
     "sum": "2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2"
   },
   "files-image": {
-    "tag": "b5722e66b49e2808a8a276fbea67c5e3c76362bf",
-    "digest": "sha256:237f65f6ce928320f2182c9f82b411a6912644331f232c4aa4c22d5520624ded"
+    "tag": "0a7c87f83ae7ea7acd598eed233320d149c090bb",
+    "digest": "sha256:3387b795b10fcb3ee5b011f0ab392596e350077c552e4a5a3f9bbe10c98dadb3"
   },
   "pepys-image": {
     "tag": "0.6.4-b5722e66b49e",
