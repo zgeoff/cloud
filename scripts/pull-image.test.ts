@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
 import { createStubBin, runBashScript } from '@zgeoff/testing/bin';
@@ -187,6 +187,48 @@ test('it stops the pull in progress when it gets a SIGTERM', async () => {
   const result = await running;
 
   expect(result.exitCode).toBe(143);
+
+  await waitFor(
+    () => {
+      expect(() => process.kill(pull, 0)).toThrow();
+    },
+    { label: 'the pull to stop' },
+  );
+});
+
+// bash reads BASH_ENV before the script, and its DEBUG trap runs before each command, functions
+// included under set -T. The trap sends the script its SIGTERM before the first command after the
+// pull starts, which is the moment between the fork and the read of `$!`, and writes the pull's pid.
+test('it stops the pull when the SIGTERM lands as the pull starts', async () => {
+  const ctx = setupTest();
+  const pids = join(ctx.tempDirectory, 'pids');
+  const bashEnv = join(ctx.tempDirectory, 'bash-env.sh');
+
+  writeFileSync(
+    bashEnv,
+    [
+      'set -T',
+      `trap 'if [ -z "\${signalled:-}" ] && [ -n "$(jobs -p)" ]; then signalled=1; jobs -p > ${toShellArg(pids)}; kill -TERM $$; fi' DEBUG`,
+      '',
+    ].join('\n'),
+  );
+
+  createStubBin(ctx.stubDirectory, 'docker', {
+    script: [
+      '#!/bin/bash',
+      'case "$1 $2" in',
+      '"image inspect") echo "Error response from daemon: No such image: $5" >&2; exit 1 ;;',
+      '"pull --quiet") exec sleep 30 ;;',
+      'esac',
+      '',
+    ].join('\n'),
+  });
+
+  const result = await runBashScript({ ...ctx, commands: ['sleep'], env: { BASH_ENV: bashEnv } });
+
+  expect(result.exitCode).toBe(143);
+
+  const pull = Number(readFileSync(pids, 'utf8').trim());
 
   await waitFor(
     () => {

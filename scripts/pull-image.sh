@@ -43,12 +43,14 @@ esac
 
 # Each pull and wait runs as a child that a SIGTERM, SIGINT or SIGHUP to this script stops too, so a
 # cancelled caller leaves no pull running on the daemon. bash runs a trap only once its foreground
-# child exits, so the child runs in the background and the script waits on it.
-child=''
+# child exits, so the child runs in the background and the script waits on it. The trap stops every
+# job in bash's job table, which bash fills at the fork, so a signal that lands before `$!` is read
+# still finds the child.
 stop() {
-  if [ -n "$child" ]; then
-    kill -TERM "$child" 2> /dev/null || true
-  fi
+  local job
+  for job in $(jobs -p); do
+    kill -TERM "$job" 2> /dev/null || true
+  done
   exit "$1"
 }
 trap 'stop 143' TERM
@@ -57,10 +59,8 @@ trap 'stop 129' HUP
 
 run_child() {
   "$@" &
-  child=$!
   local status=0
-  wait "$child" || status=$?
-  child=''
+  wait "$!" || status=$?
   return "$status"
 }
 
