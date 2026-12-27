@@ -142,33 +142,32 @@ test('it prints the log of a failed docker build, tests nothing and removes the 
   expect(readdirSync(ctx.scratch)).toStrictEqual([]);
 });
 
-// the pull script tries a failed pull again itself, so a failure here ends with its last pull's
-// error, in docker 29.8.2's form (checked 2026-12-27) for a registry that refuses the connection
+// the pull script's output once all 4 pulls fail: docker 29.8.2's error (checked 2026-12-27) for a
+// registry that refuses the connection, after each pull, and a notice between them
 test('it prints the log of a failed pull of the base, builds nothing and removes the image', async () => {
   const ctx = await setupTest();
 
   const pullError =
     'Error response from daemon: failed to resolve reference "docker.io/example/base:1": failed to do ' +
     'request: Head "https://registry-1.docker.io/v2/example/base/manifests/1": dial tcp ' +
-    '127.0.0.1:443: connect: connection refused\n';
+    '127.0.0.1:443: connect: connection refused';
 
-  const result = await ctx.run(
-    {},
-    {
-      [ctx.pull]: {
-        exitCode: 1,
-        stderr: `pull-image.sh: pull 3 of 4 of example/base:1 failed; trying again in 60s\n${pullError}`,
-      },
-    },
-  );
+  const log = [
+    pullError,
+    'pull-image.sh: pull 1 of 4 of example/base:1 failed; trying again in 10s',
+    pullError,
+    'pull-image.sh: pull 2 of 4 of example/base:1 failed; trying again in 30s',
+    pullError,
+    'pull-image.sh: pull 3 of 4 of example/base:1 failed; trying again in 60s',
+    pullError,
+  ];
+
+  const result = await ctx.run({}, { [ctx.pull]: { exitCode: 1, stderr: `${log.join('\n')}\n` } });
 
   expect(result).toStrictEqual({
     output: {
       exitCode: 1,
-      stdout:
-        'FAIL the files image did not build\n' +
-        '    pull-image.sh: pull 3 of 4 of example/base:1 failed; trying again in 60s\n' +
-        `    ${pullError}`,
+      stdout: `FAIL the files image did not build\n${log.map((line) => `    ${line}\n`).join('')}`,
       stderr: '',
     },
     calls: [
