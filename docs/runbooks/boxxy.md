@@ -239,7 +239,9 @@ Connect nixie after you enroll a passkey, and again after the volume is lost.
    ```
 
    Expect a client ID. For `client_name_taken`, use `bunx @boxxy/cli@0.15.0 auth client list`. Reuse
-   the ID only if the registered return address matches the form.
+   the ID only if the registered return address matches the form. If it differs, leave the old
+   registration intact. Repeat `auth client add` with a fresh client name in place of `nixie` and
+   the exact return address from the form. Use the new client ID below.
 
 3. In the Nixie form, enter `boxxy` under **Name**, `https://boxxy.geoff.cloud/mcp` under
    **Address**, the registered ID under **Client ID** and `read write offline_access` under

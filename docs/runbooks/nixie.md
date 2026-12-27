@@ -45,10 +45,27 @@ differs, stop and find out which volume holds the imported store. Never substitu
    get the owner's review. If a guard rejects the plan, stop. Stop if the plan would delete or
    replace either claim, a backup store or recovery credentials. After the controlled merge, follow
    [Apply by hand](./prod-apply.md#apply-by-hand) from the merged revision. Confirm the revision
-   contains `deployed/prod`, record baseline drift and review the refreshed preview before running
+   contains `deployed/prod`, record baseline drift and review the refreshed diff. With automation
+   still paused, run the plan guard from the same checkout. Keep the preview digest private.
+
+   ```bash
+   (
+     umask 077
+     digest="$(mktemp)" || exit 1
+     trap 'rm -f "$digest"' EXIT
+     bun run ops:preview -- --refresh --json > "$digest" &&
+       bun run ci:check-prod-plan "$digest"
+   )
+   ```
+
+   Stop before applying unless the preview succeeds and the guard prints `apply:` and exits 0. A
+   hold (exit 3), an error or an unavailable check blocks the rollback. The guard covers only
+   [certain resources](../architecture/deployment/pulumi-applies.md#the-plan-guard). `ops:up` does
+   not run it. If the revision, inputs or state change, repeat the review and guard. Otherwise run
    `bun run ops:up -- --yes --refresh`. Record zero final drift, then
    [advance the tag](./prod-apply.md#advance-deployedprod) to that applied commit. If any step
    fails, leave the tag unchanged and keep automation paused.
+
 4. Verify both v1 workloads have zero replicas, backups are suspended and no backup Job is running.
    Prefer the retained `data-nixie-0` claim. Both versions use the Secret name `nixie-backup`.
    Verify the v1 restore ConfigMaps and repository destinations without printing credentials. If
