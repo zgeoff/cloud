@@ -55,7 +55,7 @@ async function setupTest() {
     repo,
     gitEnv,
     image,
-    pull: ['bash', join(import.meta.dir, 'pull-nix-image.sh'), '-i', image],
+    pull: ['bash', join(import.meta.dir, 'pull-image.sh'), '-i', image],
     shell,
     printOut,
     printErr,

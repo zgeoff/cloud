@@ -11,7 +11,7 @@ import { toShellArg } from './to-shell-arg.ts';
 type Inspect = 'held' | 'missing';
 
 function setupTest() {
-  const temp = createTempDir('pull-nix-image-');
+  const temp = createTempDir('pull-image-');
   const stubDirectory = join(temp.path, 'bin');
   const log = join(temp.path, 'calls');
 
@@ -32,7 +32,7 @@ function setupTest() {
   return {
     tempDirectory: temp.path,
     stubDirectory,
-    script: join(import.meta.dir, 'pull-nix-image.sh'),
+    script: join(import.meta.dir, 'pull-image.sh'),
     args: ['-i', image],
     commands: ['grep'],
     env: {},
@@ -104,9 +104,9 @@ test('it pulls again after a pull the registry fails', async () => {
     stdout: '',
     stderr: [
       ctx.pullError,
-      `pull-nix-image.sh: pull 1 of 4 of ${ctx.image} failed; trying again in 10s`,
+      `pull-image.sh: pull 1 of 4 of ${ctx.image} failed; trying again in 10s`,
       ctx.pullError,
-      `pull-nix-image.sh: pull 2 of 4 of ${ctx.image} failed; trying again in 30s`,
+      `pull-image.sh: pull 2 of 4 of ${ctx.image} failed; trying again in 30s`,
       '',
     ].join('\n'),
   });
@@ -133,11 +133,11 @@ test('it exits with the last pull s status once 4 pulls fail', async () => {
     stdout: '',
     stderr: [
       ctx.pullError,
-      `pull-nix-image.sh: pull 1 of 4 of ${ctx.image} failed; trying again in 10s`,
+      `pull-image.sh: pull 1 of 4 of ${ctx.image} failed; trying again in 10s`,
       ctx.pullError,
-      `pull-nix-image.sh: pull 2 of 4 of ${ctx.image} failed; trying again in 30s`,
+      `pull-image.sh: pull 2 of 4 of ${ctx.image} failed; trying again in 30s`,
       ctx.pullError,
-      `pull-nix-image.sh: pull 3 of 4 of ${ctx.image} failed; trying again in 60s`,
+      `pull-image.sh: pull 3 of 4 of ${ctx.image} failed; trying again in 60s`,
       ctx.pullError,
       '',
     ].join('\n'),
@@ -204,6 +204,6 @@ test.each([
   expect(result).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: 'usage: pull-nix-image.sh -i <image>\n',
+    stderr: 'usage: pull-image.sh -i <image>\n',
   });
 });

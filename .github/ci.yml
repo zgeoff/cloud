@@ -84,7 +84,7 @@ slow-tests:
       - scripts/with-held-signals.ts
       - scripts/held-signal-error.ts
       - scripts/nix-image.sh
-      - scripts/pull-nix-image.sh
+      - scripts/pull-image.sh
       - scripts/open-kvm.ts
       - scripts/run-attached-process.ts
       - scripts/run-process.ts
@@ -108,6 +108,7 @@ slow-tests:
       - images/atc-gateway/**
       - packages/topology/**
       - scripts/run-atc-gateway-fixture-tests.ts
+      - scripts/pull-image.sh
       - scripts/build-missing-program-result.ts
       - scripts/download-atc-release.ts
       - scripts/download-release.ts
@@ -140,6 +141,8 @@ slow-tests:
       - deploy/pepys/garage.toml
       - infra/shared/pepys-images.ts
       - scripts/run-pepys-backup-fixture-tests.ts
+      - scripts/build-pull-image-argv.ts
+      - scripts/pull-image.sh
       - scripts/login-ghcr.ts
       - infra/Pulumi.prod.yaml
       - scripts/src/test-utils/**

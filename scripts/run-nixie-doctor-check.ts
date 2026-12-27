@@ -2,6 +2,7 @@ import { constants } from 'node:fs';
 import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { toSettledResult } from '@zgeoff/std';
+import { buildPullImageArgv } from './build-pull-image-argv.ts';
 import { findJSONField } from './find-json-field.ts';
 import { createNixieVerifyKubeconfig } from './nixie-verify/create-nixie-verify-kubeconfig.ts';
 import { findNixieVersion } from './nixie-verify/find-nixie-version.ts';
@@ -82,6 +83,16 @@ export async function runNixieDoctorCheck(
   const kubeconfigDirectory = join(options.workDir, 'kube');
   const env = { PATH: options.path, HOME: options.home };
 
+  const base = await readDoctorBase(options.imageContext);
+
+  if (base === null) {
+    options.printErr(
+      `run-nixie-doctor-check: ${join(options.imageContext, 'Dockerfile')} names no base image in a FROM line\n`,
+    );
+
+    return 1;
+  }
+
   const prepared = await runSteps(options, [
     {
       what: `check out nixie v${version}`,
@@ -105,6 +116,13 @@ export async function runNixieDoctorCheck(
       what: 'create the branch main',
       argv: ['git', '-C', checkout, 'switch', '--quiet', '--create', 'main'],
       options: { env, timeoutMs: 30_000 },
+    },
+    {
+      // 4 pulls and the 100 s the pull script waits between them, so a pull that the registry
+      // fails is tried again, where the build would fail on it
+      what: "pull the doctor's base image",
+      argv: buildPullImageArgv(base),
+      options: { env, timeoutMs: 240_000 },
     },
     {
       what: "build the doctor's container image",
@@ -201,6 +219,13 @@ async function runBounded(
   const ran = await run(argv, { ...options, forceStop });
 
   return ran.timedOut && ran.exitCode === 0 ? { ...ran, exitCode: 124 } : ran;
+}
+
+// The image the doctor's Dockerfile builds on, from its first FROM line, or null for none.
+async function readDoctorBase(imageContext: string): Promise<string | null> {
+  const dockerfile = await readFile(join(imageContext, 'Dockerfile'), 'utf8');
+
+  return /^FROM\s+(?<image>\S+)/mu.exec(dockerfile)?.groups?.['image'] ?? null;
 }
 
 async function matchesRelease(

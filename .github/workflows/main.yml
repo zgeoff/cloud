@@ -1089,7 +1089,8 @@ jobs:
         id: nixie_doctor
         if: steps.outcome.outputs.outcome == 'apply'
         continue-on-error: true
-        timeout-minutes: 25
+        # the calls' timeouts, the 4-minute pull of the doctor's base among them, and their SIGKILLs
+        timeout-minutes: 30
         working-directory: program
         env:
           KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig

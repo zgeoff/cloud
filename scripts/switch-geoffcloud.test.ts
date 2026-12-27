@@ -57,7 +57,7 @@ async function setupTest() {
       'host/read-system-manifest.sh',
       'nix-image.sh',
       'print-geoffcloud-address.sh',
-      'pull-nix-image.sh',
+      'pull-image.sh',
       'stop-ordinary-page-imps.sh',
       'switch-geoffcloud.sh',
       'switch-target.sh',

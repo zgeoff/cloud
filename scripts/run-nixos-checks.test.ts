@@ -54,7 +54,7 @@ async function setupTest() {
     '-L',
   ];
 
-  const pull = ['bash', join(import.meta.dir, 'pull-nix-image.sh'), '-i', image];
+  const pull = ['bash', join(import.meta.dir, 'pull-image.sh'), '-i', image];
 
   return {
     tempDirectory: temp.path,

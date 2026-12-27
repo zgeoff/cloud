@@ -4,6 +4,7 @@
 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildPullImageArgv } from './build-pull-image-argv.ts';
 import { readVersionPin } from './read-version-pin.ts';
 import type { AttachedIO } from './run-attached-or-exit.ts';
 import { runAttachedOrExit } from './run-attached-or-exit.ts';
@@ -117,6 +118,13 @@ export function runImageTests(options: Readonly<RunImageTestsOptions>): Promise<
 
           if (written !== 0) {
             return written;
+          }
+
+          // a pull that the registry fails is tried again, where the build would fail on it
+          const pulled = await io.runAttached(buildPullImageArgv(base));
+
+          if (pulled.exitCode !== 0) {
+            return pulled.exitCode;
           }
 
           const built = await io.runAttached([

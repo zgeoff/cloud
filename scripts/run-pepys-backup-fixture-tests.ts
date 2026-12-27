@@ -4,6 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import invariant from 'tiny-invariant';
+import { buildPullImageArgv } from './build-pull-image-argv.ts';
 import type { AttachedIO } from './run-attached-or-exit.ts';
 import { runAttachedOrExit } from './run-attached-or-exit.ts';
 import { runAttachedProcess } from './run-attached-process.ts';
@@ -24,8 +25,9 @@ export function runPepysBackupFixtureTests(
 
     invariant(garageImage !== undefined && rcloneImage !== undefined);
 
-    await runAttachedOrExit(options, ['docker', 'pull', '-q', garageImage]);
-    await runAttachedOrExit(options, ['docker', 'pull', '-q', rcloneImage]);
+    // each pull that the registry fails is tried again, where one failed pull would fail the job
+    await runAttachedOrExit(options, buildPullImageArgv(garageImage));
+    await runAttachedOrExit(options, buildPullImageArgv(rcloneImage));
 
     await runAttachedOrExit(
       options,

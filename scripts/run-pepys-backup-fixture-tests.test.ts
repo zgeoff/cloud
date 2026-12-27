@@ -21,6 +21,9 @@ async function setupTest() {
 
   return {
     repo,
+
+    // the retrying pull script, which every pinned image goes through
+    pull: `bash ${join(import.meta.dir, 'pull-image.sh')} -i`,
     printOut: mock<(text: string) => void>(),
     printErr: mock<(text: string) => void>(),
   };
@@ -36,8 +39,8 @@ test('it pulls both pinned images, then runs the fixture with their names', asyn
   expect({ exitCode, calls: runner.calls.map((call) => call.argv.join(' ')) }).toStrictEqual({
     exitCode: 0,
     calls: [
-      'docker pull -q example/garage:1',
-      'docker pull -q example/rclone:1',
+      `${ctx.pull} example/garage:1`,
+      `${ctx.pull} example/rclone:1`,
       'env PEPYS_GARAGE_IMAGE=example/garage:1 PEPYS_RCLONE_IMAGE=example/rclone:1 bun run test:fixtures deploy/pepys/backup/backup.fixtures.test.ts',
     ],
   });
@@ -52,6 +55,6 @@ test('it runs no test when a pull fails', async () => {
 
   expect({ exitCode, calls: runner.calls.map((call) => call.argv.join(' ')) }).toStrictEqual({
     exitCode: 1,
-    calls: ['docker pull -q example/garage:1'],
+    calls: [`${ctx.pull} example/garage:1`],
   });
 });

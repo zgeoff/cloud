@@ -1,12 +1,13 @@
-// with-fixture-images.sh itself, so this runs outside it; the first two cases build the images.
+// with-fixture-images.sh itself, so this runs outside it; the first three cases build the images.
 import { expect, test } from 'bun:test';
-import { mkdir, readdir, symlink } from 'node:fs/promises';
+import { mkdir, readFile, readdir, symlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
 import { z } from 'zod';
 import { readVersionPin } from '../../../read-version-pin.ts';
+import { toShellArg } from '../../../to-shell-arg.ts';
 import { runChecked } from '../run-checked.ts';
 import { startStubGitHubEnterprise } from '../start-stub-github-enterprise.ts';
 
@@ -126,6 +127,62 @@ test('it saves both images under the names of the store job when asked to keep t
   ]);
 
   expect(left.stdout).toBe('');
+});
+
+// The docker on PATH reports both bases missing and fails the first pull of each, as Docker Hub's
+// i/o timeout failed Main run 52049451390's build, and passes every other call to the real docker.
+// sleep only records, so the pull script's waits cost nothing.
+test('it pulls each base again after a pull the registry fails, then builds on it', async () => {
+  const ctx = await setupTest();
+
+  const pins = join(import.meta.dir, '../../../../images/atc-gateway/versions.env');
+
+  const base = await readVersionPin(pins, 'BASE_IMAGE');
+  const restic = await readVersionPin(pins, 'RESTIC_IMAGE');
+
+  const bin = join(ctx.tree, 'bin');
+  const log = join(ctx.tree, 'calls');
+  const realDocker = Bun.which('docker') ?? 'docker';
+
+  createStubBin(bin, 'docker', {
+    script: [
+      '#!/bin/bash',
+      `echo "docker $*" >> ${toShellArg(log)}`,
+      'case "$1 $2" in',
+      `"image inspect") case "$5" in ${toShellArg(base)} | ${toShellArg(restic)}) echo "Error response from daemon: No such image: $5" >&2; exit 1 ;; esac ;;`,
+      `"pull --quiet") if [ "$(grep -cxF "docker $*" ${toShellArg(log)})" -le 1 ]; then echo "dial tcp: i/o timeout" >&2; exit 1; fi ;;`,
+      'esac',
+      `exec ${toShellArg(realDocker)} "$@"`,
+      '',
+    ].join('\n'),
+  });
+
+  createStubBin(bin, 'sleep', { script: `#!/bin/sh\necho "sleep $*" >> ${toShellArg(log)}\n` });
+
+  const result = await run(['bash', ctx.wrapper, 'true'], {
+    env: { PATH: `${bin}:${process.env['PATH'] ?? ''}`, KEEP_FIXTURE_IMAGES_TO: '' },
+  });
+
+  expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+
+  expect(result.stdout).toMatch(
+    /^built atc-gateway:fixture-[0-9a-f]{8} and atc-gateway-backup:fixture-[0-9a-f]{8}\n$/u,
+  );
+
+  const logged = await readFile(log, 'utf8');
+
+  const calls = logged
+    .split('\n')
+    .filter((line) => line.startsWith('docker pull') || line.startsWith('sleep'));
+
+  expect(calls).toStrictEqual([
+    `docker pull --quiet ${base}`,
+    'sleep 10',
+    `docker pull --quiet ${base}`,
+    `docker pull --quiet ${restic}`,
+    'sleep 10',
+    `docker pull --quiet ${restic}`,
+  ]);
 });
 
 // gh reaches only the loopback stand-in, whose repo has no release. gh sends its two lookups at

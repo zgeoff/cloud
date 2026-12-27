@@ -190,6 +190,15 @@ test("it runs the pinned release's prod doctor in a container, as nixie-verify w
     { argv: ['git', '-C', nixie, 'switch', '--quiet', '--create', 'main'], env },
     {
       argv: [
+        'bash',
+        join(import.meta.dir, 'pull-image.sh'),
+        '-i',
+        'oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8',
+      ],
+      env,
+    },
+    {
+      argv: [
         'docker',
         'build',
         '--quiet',
@@ -527,7 +536,7 @@ test('it fails when the doctor outlives its timeout, even when it then exits 0',
   });
 });
 
-test('it gives each call to git and docker a SIGKILL after its timeout', async () => {
+test('it gives each call to git, the pull and docker a SIGKILL after its timeout', async () => {
   const ctx = await setupTest();
 
   const kubectl = buildStubKubectlToken({
@@ -550,6 +559,7 @@ test('it gives each call to git and docker a SIGKILL after its timeout', async (
   expect(stops).toStrictEqual([
     'git SIGKILL',
     'git SIGKILL',
+    'bash SIGKILL',
     'docker SIGKILL',
     'git SIGKILL',
     'kubectl SIGKILL',
@@ -732,6 +742,43 @@ test('it fails before it mints a token when the pinned release has no tag', asyn
         'run-nixie-doctor-check: could not check out nixie v0.74.0 (exit 128): warning: Could not find remote branch v0.74.0 to clone.\nfatal: Remote branch v0.74.0 not found in upstream origin\n',
       ],
     ],
+    durations: [],
+  });
+});
+
+// the pull script tries a pull that the registry fails again itself, so this is its last pull's
+// failure: an i/o timeout like Main run 52049451390's, and any text will do, because the check
+// passes the error through unchanged
+test('it builds nothing and mints no token when the pull of the base fails', async () => {
+  const ctx = await setupTest();
+
+  const kubectl = buildStubKubectlToken({
+    adminKubeconfig: ctx.adminKubeconfig,
+    server: 'https://cluster.example.test:6443',
+    certificateAuthorityData: 'Y2EtZm9yLXRlc3Rz',
+    token: 'fake-token-for-tests',
+    nowMs: Date.parse('2026-11-15T06:00:00Z'),
+  });
+
+  const pullError =
+    'Error response from daemon: Head "https://registry-1.docker.io/v2/oven/bun/manifests/1.5.0": dial tcp 184.195.94.126:443: i/o timeout\n';
+
+  const docker = buildStubNixieContainer({ pull: { exitCode: 1, stderr: pullError } });
+  const runner = buildStubRunner(kubectl.handler, docker.handler);
+
+  const exitCode = await ctx.check(runner.run);
+
+  expect({
+    exitCode,
+    err: ctx.printErr.mock.calls,
+    tools: runner.calls.map((call) => call.argv[0]),
+    durations: kubectl.durations,
+  }).toStrictEqual({
+    exitCode: 1,
+    err: [
+      [`run-nixie-doctor-check: could not pull the doctor's base image (exit 1): ${pullError}`],
+    ],
+    tools: ['git', 'git', 'bash'],
     durations: [],
   });
 });
