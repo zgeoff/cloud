@@ -1,6 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { findJSONField } from './find-json-field.ts';
@@ -59,7 +59,9 @@ async function setupTest() {
     adminKubeconfig,
     printOut,
     printErr,
-    check: (run: Runner) =>
+
+    // reads the doctor's own Dockerfile unless a test passes a reader
+    check: (run: Runner, readTextFile = (path: string) => readFile(path, 'utf8')) =>
       runNixieDoctorCheck({
         run,
         stackConfigPath,
@@ -67,6 +69,7 @@ async function setupTest() {
         adminKubeconfig,
         workDir,
         imageContext: 'images/nixie-doctor',
+        readTextFile,
         kubectlPath: '/usr/local/bin/kubectl',
         user: '1001:118',
         path: '/usr/bin:/bin',
@@ -743,6 +746,28 @@ test('it fails before it mints a token when the pinned release has no tag', asyn
       ],
     ],
     durations: [],
+  });
+});
+
+test('it runs nothing for a doctor Dockerfile with no FROM line, and names the file', async () => {
+  const ctx = await setupTest();
+
+  const runner = buildStubRunner(buildStubNixieContainer({}).handler);
+
+  const exitCode = await ctx.check(runner.run, () => Promise.resolve('RUN true\n'));
+
+  expect({
+    exitCode,
+    err: ctx.printErr.mock.calls,
+    calls: runner.calls.map((call) => call.argv),
+  }).toStrictEqual({
+    exitCode: 1,
+    err: [
+      [
+        'run-nixie-doctor-check: images/nixie-doctor/Dockerfile names no base image in a FROM line\n',
+      ],
+    ],
+    calls: [],
   });
 });
 

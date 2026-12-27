@@ -21,8 +21,6 @@ async function setupTest() {
 
   return {
     repo,
-
-    // the retrying pull script, which every pinned image goes through
     pull: `bash ${join(import.meta.dir, 'pull-image.sh')} -i`,
     printOut: mock<(text: string) => void>(),
     printErr: mock<(text: string) => void>(),

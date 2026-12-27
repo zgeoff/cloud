@@ -42,9 +42,11 @@ interface TestedImage {
   // what the image's variables start with: <prefix>_IMAGE and <prefix>_RUN
   readonly prefix: string;
 
-  // the pin of the image's base
+  // the pin of the image's base, and of each image that the tests run, which the runner pulls
+  // before the tests, so their retries count against no case's time limit
   readonly pinsPath: string;
   readonly basePin: string;
+  readonly testImagePins: readonly string[];
 
   // a folder whose own install the tests need
   readonly install?: string;
@@ -57,6 +59,7 @@ const testedImages: Readonly<Record<string, TestedImage>> = {
     prefix: 'BOXXY',
     pinsPath: 'images/boxxy/versions.env',
     basePin: 'BOXXY_BASE_IMAGE',
+    testImagePins: [],
 
     // the test helpers there write the deployment that the tests put
     install: 'deploy/boxxy',
@@ -70,6 +73,9 @@ const testedImages: Readonly<Record<string, TestedImage>> = {
     prefix: 'FILES',
     pinsPath: 'images/atc-gateway/versions.env',
     basePin: 'BASE_IMAGE',
+
+    // the tests chown and list each volume in the restic image, which has a shell
+    testImagePins: ['RESTIC_IMAGE'],
     writeContext: writeFilesImageContext,
     tests: ['scripts/e2e/build-files-image.images.test.ts'],
   },
@@ -77,6 +83,7 @@ const testedImages: Readonly<Record<string, TestedImage>> = {
     prefix: 'PEPYS',
     pinsPath: 'images/atc-gateway/versions.env',
     basePin: 'BASE_IMAGE',
+    testImagePins: [],
     writeContext: writePepysImageContext,
     tests: ['scripts/e2e/build-pepys-image.images.test.ts'],
   },
@@ -99,7 +106,13 @@ export function runImageTests(options: Readonly<RunImageTestsOptions>): Promise<
       });
     }
 
-    const base = await readVersionPin(join(options.repo, tested.pinsPath), tested.basePin);
+    const pinsPath = join(options.repo, tested.pinsPath);
+
+    const base = await readVersionPin(pinsPath, tested.basePin);
+
+    const testImages = await Promise.all(
+      tested.testImagePins.map((pin) => readVersionPin(pinsPath, pin)),
+    );
 
     const image = `cloud-${name}:test-${options.runID}`;
 
@@ -141,7 +154,7 @@ export function runImageTests(options: Readonly<RunImageTestsOptions>): Promise<
           return built.exitCode;
         },
       },
-      () => runTests(options, tested, image),
+      () => runTests(options, tested, image, testImages),
     );
   });
 }
@@ -150,11 +163,16 @@ async function runTests(
   options: Readonly<RunImageTestsOptions>,
   tested: TestedImage,
   image: string,
+  testImages: readonly string[],
 ): Promise<number> {
   options.printOut(`built ${image}\n`);
 
   if (options.keepImageAs !== '') {
     await runAttachedOrExit(options, ['docker', 'tag', image, options.keepImageAs]);
+  }
+
+  for (const testImage of testImages) {
+    await runAttachedOrExit(options, buildPullImageArgv(testImage));
   }
 
   await runAttachedOrExit(

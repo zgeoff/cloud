@@ -1,13 +1,12 @@
 // with-fixture-images.sh itself, so this runs outside it; the first two cases build the images.
 import { expect, test } from 'bun:test';
-import { mkdir, readFile, readdir, symlink } from 'node:fs/promises';
+import { mkdir, readdir, symlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
 import { z } from 'zod';
 import { readVersionPin } from '../../../read-version-pin.ts';
-import { toShellArg } from '../../../to-shell-arg.ts';
 import { runChecked } from '../run-checked.ts';
 import { startStubGitHubEnterprise } from '../start-stub-github-enterprise.ts';
 
@@ -127,75 +126,6 @@ test('it saves both images under the names of the store job when asked to keep t
   ]);
 
   expect(left.stdout).toBe('');
-});
-
-// The docker on PATH fails the first pull of each base, as Main run 52049451390's build failed, and
-// builds nothing, so the case needs no daemon and fetches no package. sleep only records.
-test('it pulls each base again after a pull the registry fails, then builds on it', async () => {
-  const ctx = await setupTest();
-
-  const pins = join(import.meta.dir, '../../../../images/atc-gateway/versions.env');
-
-  const base = await readVersionPin(pins, 'BASE_IMAGE');
-  const restic = await readVersionPin(pins, 'RESTIC_IMAGE');
-
-  const bin = join(ctx.tree, 'bin');
-  const log = join(ctx.tree, 'calls');
-
-  // docker 29.8.2's messages, checked 2026-12-27, for an image the daemon lacks and a pull whose
-  // request fails, here with Main run 52049451390's timeout; containerd names Docker Hub in full
-  const timeout = 'dial tcp 184.195.94.126:443: i/o timeout';
-
-  const baseTimeout =
-    `Error response from daemon: failed to resolve reference "${base}": failed to do request: ` +
-    `Head "https://gcr.io/v2/distroless/cc-debian12/manifests/${base.split('@')[1]}": ${timeout}`;
-
-  const resticTimeout =
-    `Error response from daemon: failed to resolve reference "docker.io/${restic}": failed to do ` +
-    `request: Head "https://registry-1.docker.io/v2/restic/restic/manifests/${restic.split('@')[1]}": ${timeout}`;
-
-  createStubBin(bin, 'docker', {
-    script: [
-      '#!/bin/bash',
-      `echo "docker $*" >> ${toShellArg(log)}`,
-      'case "$1 $2" in',
-      '"image inspect") echo "Error response from daemon: No such image: $5" >&2; exit 1 ;;',
-      `"pull --quiet") if [ "$(grep -cxF "docker $*" ${toShellArg(log)})" -le 1 ]; then`,
-      `  case "$3" in ${toShellArg(base)}) echo ${toShellArg(baseTimeout)} ;; *) echo ${toShellArg(resticTimeout)} ;; esac >&2`,
-      '  exit 1',
-      'fi; echo "$3" ;;',
-      `"build -q") echo sha256:${'b'.repeat(64)} ;;`,
-      'esac',
-      '',
-    ].join('\n'),
-  });
-
-  createStubBin(bin, 'sleep', { script: `#!/bin/sh\necho "sleep $*" >> ${toShellArg(log)}\n` });
-
-  const result = await run(['bash', ctx.wrapper, 'true'], {
-    env: { PATH: `${bin}:${process.env['PATH'] ?? ''}`, KEEP_FIXTURE_IMAGES_TO: '' },
-  });
-
-  expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-
-  expect(result.stdout).toMatch(
-    /^built atc-gateway:fixture-[0-9a-f]{8} and atc-gateway-backup:fixture-[0-9a-f]{8}\n$/u,
-  );
-
-  const logged = await readFile(log, 'utf8');
-
-  const calls = logged
-    .split('\n')
-    .filter((line) => line.startsWith('docker pull') || line.startsWith('sleep'));
-
-  expect(calls).toStrictEqual([
-    `docker pull --quiet ${base}`,
-    'sleep 10',
-    `docker pull --quiet ${base}`,
-    `docker pull --quiet ${restic}`,
-    'sleep 10',
-    `docker pull --quiet ${restic}`,
-  ]);
 });
 
 // gh reaches only the loopback stand-in, whose repo has no release. gh sends its two lookups at

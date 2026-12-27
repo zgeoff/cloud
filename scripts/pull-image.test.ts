@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { waitFor } from '@zgeoff/testing';
 import { createStubBin, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubLoopbackDocker } from './src/test-utils/create-stub-loopback-docker.ts';
@@ -153,6 +154,46 @@ test('it exits with the last pull s status once 4 pulls fail', async () => {
     'sleep 60',
     `docker pull --quiet ${ctx.image}`,
   ]);
+});
+
+// The pull's script stand-in records its pid and its runtime's pid, whose parent is the pull
+// script, and blocks; the test then sends the pull script the SIGTERM that a cancelled caller sends
+test('it stops the pull in progress when it gets a SIGTERM', async () => {
+  const ctx = setupTest();
+  const pids = join(ctx.tempDirectory, 'pids');
+
+  createStubBin(ctx.stubDirectory, 'docker', {
+    script: [
+      '#!/bin/bash',
+      'case "$1 $2" in',
+      '"image inspect") echo "Error response from daemon: No such image: $5" >&2; exit 1 ;;',
+      `"pull --quiet") echo "$$ $PPID" > ${toShellArg(pids)}; exec sleep 30 ;;`,
+      'esac',
+      '',
+    ].join('\n'),
+  });
+
+  const running = runBashScript({ ...ctx, commands: ['sleep'] });
+
+  const [pull = 0, runtime = 0] = await waitFor(() =>
+    readFileSync(pids, 'utf8').trim().split(' ').map(Number),
+  );
+
+  // the fourth field of /proc/<pid>/stat is the parent's pid
+  const script = Number(readFileSync(`/proc/${runtime}/stat`, 'utf8').split(' ')[3]);
+
+  process.kill(script, 'SIGTERM');
+
+  const result = await running;
+
+  expect(result.exitCode).toBe(143);
+
+  await waitFor(
+    () => {
+      expect(() => process.kill(pull, 0)).toThrow();
+    },
+    { label: 'the pull to stop' },
+  );
 });
 
 test('it pulls nothing and fails with docker s error when no daemon answers its socket', async () => {

@@ -41,13 +41,36 @@ case "$inspected" in
     ;;
 esac
 
+# Each pull and wait runs as a child that a SIGTERM, SIGINT or SIGHUP to this script stops too, so a
+# cancelled caller leaves no pull running on the daemon. bash runs a trap only once its foreground
+# child exits, so the child runs in the background and the script waits on it.
+child=''
+stop() {
+  if [ -n "$child" ]; then
+    kill -TERM "$child" 2> /dev/null || true
+  fi
+  exit "$1"
+}
+trap 'stop 143' TERM
+trap 'stop 130' INT
+trap 'stop 129' HUP
+
+run_child() {
+  "$@" &
+  child=$!
+  local status=0
+  wait "$child" || status=$?
+  child=''
+  return "$status"
+}
+
 attempt=1
 for delay in 10 30 60; do
-  if docker pull --quiet "$image" > /dev/null; then
+  if run_child docker pull --quiet "$image" > /dev/null; then
     exit 0
   fi
   echo "pull-image.sh: pull $attempt of 4 of $image failed; trying again in ${delay}s" >&2
-  sleep "$delay"
+  run_child sleep "$delay"
   attempt=$((attempt + 1))
 done
-docker pull --quiet "$image" > /dev/null
+run_child docker pull --quiet "$image" > /dev/null

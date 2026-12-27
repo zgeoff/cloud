@@ -23,10 +23,14 @@ async function setupTest() {
   await mkdir(join(repo, 'images/boxxy'), { recursive: true });
   await mkdir(scratch);
   await writeFile(join(repo, 'images/files/Dockerfile'), 'FROM scratch\n');
-  await writeFile(join(repo, 'images/atc-gateway/versions.env'), 'BASE_IMAGE=example/base:1\n');
+
+  await writeFile(
+    join(repo, 'images/atc-gateway/versions.env'),
+    'BASE_IMAGE=example/base:1\nRESTIC_IMAGE=example/restic:1\n',
+  );
+
   await writeFile(join(repo, 'images/boxxy/versions.env'), 'BOXXY_BASE_IMAGE=example/bun:1\n');
 
-  // the retrying pull of the base, as a logged call reads
   const pull = `bash ${join(import.meta.dir, 'pull-image.sh')} -i`;
 
   return {
@@ -56,7 +60,11 @@ async function setupTest() {
 
       const answerCall: StubHandler = (call) => {
         const line = call.argv.join(' ');
-        const start = Object.keys(known).find((prefix) => line.startsWith(prefix)) ?? '';
+
+        // the longest start that matches, so a test can answer one pull apart from the others
+        const start = Object.keys(known)
+          .filter((prefix) => line.startsWith(prefix))
+          .reduce((longest, prefix) => (prefix.length > longest.length ? prefix : longest), '');
 
         return known[start];
       };
@@ -102,6 +110,7 @@ test('it builds, tests and removes the files image in order', async () => {
       'bun build --compile --minify --target=bun-linux-x64 packages/files/main.ts --outfile TMP/context/files',
       `${ctx.pull} example/base:1`,
       'docker build -q --build-arg BASE_IMAGE=example/base:1 -t cloud-files:test-0123abcd TMP/context',
+      `${ctx.pull} example/restic:1`,
       'env FILES_IMAGE=cloud-files:test-0123abcd FILES_RUN=0123abcd bun run test:images scripts/e2e/build-files-image.images.test.ts',
       'docker rmi -f cloud-files:test-0123abcd',
     ],
@@ -110,12 +119,42 @@ test('it builds, tests and removes the files image in order', async () => {
   expect(readdirSync(ctx.scratch)).toStrictEqual([]);
 });
 
+test('it runs no test when the pull of an image the tests run fails, and removes the image', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.run(
+    {},
+    {
+      [`${ctx.pull} example/restic:1`]: {
+        exitCode: 1,
+        stderr: 'pull-image.sh: pull 3 of 4 of example/restic:1 failed; trying again in 60s\n',
+      },
+    },
+  );
+
+  expect(result).toStrictEqual({
+    output: {
+      exitCode: 1,
+      stdout: 'built cloud-files:test-0123abcd\n',
+      stderr: 'pull-image.sh: pull 3 of 4 of example/restic:1 failed; trying again in 60s\n',
+    },
+    calls: [
+      'bun build --compile --minify --target=bun-linux-x64 packages/files/main.ts --outfile TMP/context/files',
+      `${ctx.pull} example/base:1`,
+      'docker build -q --build-arg BASE_IMAGE=example/base:1 -t cloud-files:test-0123abcd TMP/context',
+      `${ctx.pull} example/restic:1`,
+      'docker rmi -f cloud-files:test-0123abcd',
+    ],
+  });
+});
+
 test('it keeps the tested image under the name it is given before the tests run', async () => {
   const ctx = await setupTest();
   const result = await ctx.run({ keepImageAs: 'cloud/files-image' });
 
   expect(result.calls.slice(3)).toStrictEqual([
     'docker tag cloud-files:test-0123abcd cloud/files-image',
+    `${ctx.pull} example/restic:1`,
     'env FILES_IMAGE=cloud-files:test-0123abcd FILES_RUN=0123abcd bun run test:images scripts/e2e/build-files-image.images.test.ts',
     'docker rmi -f cloud-files:test-0123abcd',
   ]);
