@@ -2,27 +2,27 @@
 
 Use this checkout only for an installation that already runs v2. Pulumi checks the UID of
 `nixie-data` against `NIXIE_IMPORTED_CLAIM_UID` before rollout. If the claim is missing or the UID
-differs, stop and establish which volume holds the imported store. Never substitute an empty claim.
+differs, stop and find out which volume holds the imported store. Never substitute an empty claim.
 
 ## Test a backup on scratch storage
 
 1. With read-only access to both v2 repositories,
    [fetch the chosen data snapshot](https://github.com/zgeoff/nixie/blob/v0.185.1/docs/runbooks/backup-and-restore.md#fetch-a-backup-from-storage).
-   Use the latest published key snapshot even for older data. Stop if the fetch refuses the pair.
-2. Follow the
+   Use the latest published key snapshot even for older data. Stop if the fetch rejects the pair.
+2. Follow only steps 2 through 5 of the
    [trial restore](https://github.com/zgeoff/nixie/blob/v0.185.1/docs/runbooks/backup-and-restore.md#after-a-forget)
-   steps 2 through 5 only, with the fetched copy and original v2 root key. Give the trial its own
-   empty data and files paths, no backup directory and no access to production impd. Never mount the
-   live claim.
-3. Expect the isolated server to open the restored database. Stop it without resuming work. The test
-   requires no change to the live server or backup schedule.
+   with the fetched copy and the original v2 root key. Use separate, empty data and files paths for
+   the trial. Run it without a backup directory or access to production impd. Never mount the live
+   claim.
+3. Expect the isolated server to open the restored database. Stop it without resuming work. You
+   don't need to change the live server or backup schedule.
 
 ## Recover v2
 
 1. Get the owner's approval for the restore point and outage.
    [Test the backup](#test-a-backup-on-scratch-storage). Keep the retained v1 claim and repositories
    untouched.
-2. Stop writes and scheduled backups and wait for active Jobs to finish. Follow the
+2. Stop writes and scheduled backups. Wait for active Jobs to finish. Follow the
    [v2 restore procedure](https://github.com/zgeoff/nixie/blob/v0.185.1/docs/runbooks/backup-and-restore.md#restore)
    with the original v2 root key, the selected data snapshot and the latest published keys.
 3. The restored store starts held. Check the restore point, files and pending work before resuming.
@@ -30,7 +30,7 @@ differs, stop and establish which volume holds the imported store. Never substit
 ## Roll back to v1
 
 1. Get the owner's approval for the outage and the loss of access to changes since import.
-   Coordinate a pause on automatic releases, automatic merges and all OVH host switches. Wait for
+   Coordinate a pause in automatic releases, automatic merges and all OVH host switches. Wait for
    pending `Main` runs and the prod lease to clear. Allow only the reviewed recovery merges and
    manual applies until v2 is restored. If you cannot confirm that a merge will leave automation
    paused, stop before merging. A v1 health report fails the v2 switch checks. If checks fail before
@@ -42,13 +42,13 @@ differs, stop and establish which volume holds the imported store. Never substit
    Keep current production guards and unrelated resources. Never apply or tag the historical
    checkout.
 3. For each recovery commit, [preview the PR](./prod-apply.md#preview-a-change-before-merging) and
-   get the owner's review. Stop if a guard refuses the plan or it would delete or replace either
-   claim, a backup store or recovery credentials. After the controlled merge, follow
-   [Apply by hand](./prod-apply.md#apply-by-hand) from the merged revision. Confirm it contains
-   `deployed/prod`, record baseline drift and review the refreshed preview before running
+   get the owner's review. If a guard rejects the plan, stop. Stop if the plan would delete or
+   replace either claim, a backup store or recovery credentials. After the controlled merge, follow
+   [Apply by hand](./prod-apply.md#apply-by-hand) from the merged revision. Confirm the revision
+   contains `deployed/prod`, record baseline drift and review the refreshed preview before running
    `bun run ops:up -- --yes --refresh`. Record zero final drift, then
-   [advance the tag](./prod-apply.md#advance-deployedprod) to that applied commit. On failure, keep
-   the tag and automation pause in place.
+   [advance the tag](./prod-apply.md#advance-deployedprod) to that applied commit. If any step
+   fails, leave the tag unchanged and keep automation paused.
 4. Verify both v1 workloads have zero replicas, backups are suspended and no backup Job is running.
    Prefer the retained `data-nixie-0` claim. Both versions use the Secret name `nixie-backup`.
    Verify the v1 restore ConfigMaps and repository destinations without printing credentials. If
