@@ -110,14 +110,14 @@ let
       '';
     }
     {
-      title = "it keeps 3072 MiB of the impd budget for the imps whose names start with nixie-, none of it past the pool";
+      title = "it keeps 3072 MiB of the impd budget for the imps whose names start with nixie- or switch-check-, none of it past the pool";
       script = ''
         assert_equal ${toString (builtins.length envScripts)} 1
         settings=$(sed -n 's|^export IMP_SETTINGS=\(/nix/store/[a-z0-9]\{32\}-imp-host-settings\.env\)$|\1|p' ${lib.head envScripts})
         grep '^IMP_PRIORITY_' "$settings" | sort > actual
 
         diff -u - actual <<'EOF'
-        IMP_PRIORITY_IMPS=nixie-*
+        IMP_PRIORITY_IMPS=nixie-*,switch-check-*
         IMP_PRIORITY_ORDINARY_RAM_MIB=0
         IMP_PRIORITY_RAM_MIB=3072
         EOF

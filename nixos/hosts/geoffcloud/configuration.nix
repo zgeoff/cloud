@@ -274,9 +274,10 @@ in
     # the budget kept for nixie's sandboxes, which serve people waiting on a turn: the most nixie
     # has run at once is 6, a conversation (512 MiB) and five of at most 512 MiB each. impd keeps
     # it in the whole budget and in the pool, where every other imp shares the pool's other
-    # 11264 MiB
+    # 11264 MiB. The switch's check imp (scripts/check-imp-start.sh) shares it too: it lives for
+    # seconds, and the switch holds when awake imps fill the other 11264 MiB and impd refuses it
     settings.IMP_PRIORITY_RAM_MIB = 3072;
-    settings.IMP_PRIORITY_IMPS = "nixie-*";
+    settings.IMP_PRIORITY_IMPS = "nixie-*,switch-check-*";
     # none of it kept in the ordinary-page budget: nixie's sandboxes run on the pool, and a kept
     # 3072 MiB there would leave no room for an elastic imp that finds the pool full
     settings.IMP_PRIORITY_ORDINARY_RAM_MIB = 0;

@@ -10,6 +10,9 @@
 # removes the imp even when the start or the command fails or hangs: it ends each after 30 s, since
 # the 2 minutes here end only the ssh connection.
 #
+# On geoffcloud, impd keeps room for the switch-check-* name in the share it holds for nixie's
+# sandboxes (IMP_PRIORITY_IMPS), so the check boots while awake imps fill the rest of the pool.
+#
 # With SWITCH_TARGET=geoffcloud-home the host has no nixie, so the imp is on the `agent` image,
 # which the server builds itself, with 512 MiB.
 #
