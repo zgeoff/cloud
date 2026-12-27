@@ -28,11 +28,6 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   const hostAddress = options.hostAddress ?? '100.64.0.2';
   const destination = options.host.replace(/^ssh:\/\//u, '');
   const hostName = destination.replace(/^.*@/u, '').replace(/:.*$/u, '');
-
-  const phase = ssh(
-    String.raw`k3s kubectl -n nixie get pvc nixie-data --ignore-not-found -o 'jsonpath={.metadata.annotations.kubernetes\.io/change-cause}'`,
-  );
-
   const nixie = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie health');
 
   const images = ssh(
@@ -49,7 +44,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
 
   const startImp = home
     ? buildStartImp('agent', 512)
-    : buildStartImp('nixie-fetch-0123456789ab', 192);
+    : buildStartImp('nixie-model-guest-0123456789ab', 512);
 
   const atcDaemon = ssh(
     "tries=0; until [ -n \"$(ss -Hltn 'sport = :8415')\" ] || [ $tries -ge 20 ]; do tries=$((tries + 1)); sleep 3; done; systemctl is-active atc-daemon.service; ss -Hltn 'sport = :8415' | wc -l",
@@ -123,7 +118,6 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
       `ssh://${destination}`,
       built,
     ],
-    phase,
     nixie,
     images,
     pool,
@@ -142,9 +136,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     settle: home ? [impdAnswers, pool] : [impdAnswers],
 
     // the health checks that run before and after the activation
-    checks: home
-      ? [images, pool, startImp, atcDaemon]
-      : [phase, nixie, images, pool, manifest, startImp],
+    checks: home ? [images, pool, startImp, atcDaemon] : [nixie, images, pool, manifest, startImp],
     access: ssh('true'),
     readCurrent: [...ssh('readlink'), '/run/current-system'],
     listFailedUnits: [...ssh('systemctl'), '--failed', '--no-legend', '--plain'],

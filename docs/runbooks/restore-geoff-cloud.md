@@ -203,8 +203,8 @@ steps has been rehearsed on the server.
    restores the daemon's [GitHub token](./atc-gateway.md#check-the-daemons-github-token). On
    home-pc, update the existing cloud target credential source if its token changed. If the source
    uses a systemd credential, update the unit's source file and restart the daemon. Check
-   [nixie's impd token](./nixie.md#mint-nixies-impd-token) before applying workloads and retain its
-   original `deployment_key`. Restore the model gateway's
+   [nixie's impd token](./nixie.md#check-the-impd-token) before applying workloads and retain its
+   original v2 root key. Restore the model gateway's
    [control token](./model-gateway.md#set-up-the-control-token) and
    [plan route key](./model-gateway.md#add-the-chatgpt-plan-route) from the existing vault items.
    [Restore drift credentials](./prod-apply.md#set-up-host-drift-credentials). Expect
@@ -241,11 +241,11 @@ steps has been rehearsed on the server.
    writes or interfere with a running backup. Confirm each target claim against the replacement
    cluster. If the old volume files survived, keep them until you verify recovery. Follow the
    [atc gateway](./atc-gateway.md#restore-gateway-state), [Boxxy](./boxxy.md#restore-from-a-backup),
-   [files](./files.md#restore-the-live-claim) and [nixie](./nixie.md#restore-from-a-backup) restore
-   procedures. Use the original nixie deployment key. Reapply any access revocations made after the
-   selected backups. Expect gateway sign-in, a known Boxxy item, a known file download and verified
-   nixie records while nixie is paused. Get the owner's approval before resuming nixie, and resume
-   it only after step 2, where you restore the model gateway's files and reconcile its spend.
+   [files](./files.md#restore-the-live-claim) and [nixie](./nixie.md#recover-v2) restore procedures.
+   Use the original Nixie v2 root key. Reapply any access revocations made after the selected
+   backups. Expect gateway sign-in, a known Boxxy item, a known file download and verified nixie
+   records while nixie is paused. Get the owner's approval before resuming nixie, and resume it only
+   after step 2, where you restore the model gateway's files and reconcile its spend.
 2. [Restore the host state](./host-state-backup.md#restore-after-you-lose-the-host), such as the atc
    daemon's and Grafana's databases. Expect a session or a dashboard you know.
 3. Pause ingest and backups before you [restore the event log](./pepys.md#restore-the-event-log)

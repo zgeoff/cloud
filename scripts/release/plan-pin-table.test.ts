@@ -15,10 +15,6 @@ function setupTest() {
   const files = {
     [pinTableFile]: JSON.stringify({
       nixie: { version: '2.0.0', digest: `sha256:${'1'.repeat(64)}`, commit: 'a'.repeat(40) },
-      'nixie-pulumi-k8s': {},
-      'nixie-contract': { version: '0.183.1' },
-      'nixie-web': {},
-      'nixie-backup': {},
       unrelated: { version: '1.2.3' },
     }),
     'infra/Pulumi.prod.yaml': `config:
@@ -110,7 +106,7 @@ test('it refuses a table that is not JSON', () => {
   ).toStrictEqual(new Error('scripts/release/release-pins.json holds no JSON object'));
 });
 
-test('it pins v2 as one release without the old web image or restore lock', () => {
+test('it pins v2 as one release', () => {
   const ctx = setupTest();
   const records = ctx.records;
   const files = ctx.files;

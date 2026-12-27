@@ -1,6 +1,6 @@
 import { CustomResource } from '@pulumi/kubernetes/apiextensions';
 import type { Namespace } from '@pulumi/kubernetes/core/v1';
-import type { CustomResourceOptions, Resource } from '@pulumi/pulumi';
+import type { CustomResourceOptions } from '@pulumi/pulumi';
 import { cloudflaredNames } from '../ingress/index.ts';
 import type { AlertRuleInputs } from './build-alert-rules.ts';
 import { createAlertRules } from './create-alert-rules.ts';
@@ -12,10 +12,9 @@ export function createMonitors(
   ns: Namespace,
   inputs: AlertRuleInputs,
   opts: CustomResourceOptions,
-  alertDependencies: Resource[],
 ): void {
   createCloudflaredMonitor(ns, opts);
-  createAlertRules(ns, inputs, { ...opts, dependsOn: alertDependencies });
+  createAlertRules(ns, inputs, opts);
   createImpHealthProbe(ns, opts);
 
   if (inputs.atcDaemons !== undefined) {

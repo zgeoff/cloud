@@ -731,7 +731,7 @@ test('it pins an atc release in the real pin files and keeps every other line', 
   );
 });
 
-test('it pins every nixie image and the Pulumi kit at the release, locks the package and leaves the rollback Job alone', async () => {
+test('it pins every nixie image and the Pulumi kit at the release and locks the package', async () => {
   const ctx = await setupTest();
 
   const stack = `config:
@@ -764,7 +764,6 @@ test('it pins every nixie image and the Pulumi kit at the release, locks the pac
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
-    'deploy/nixie/restore-job.yaml': 'retained',
     'infra/package.json':
       '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0",\n    "zod": "4.6.7"\n  }\n}\n',
     'bun.lock':
@@ -809,19 +808,15 @@ test('it pins every nixie image and the Pulumi kit at the release, locks the pac
   });
 
   const tree = await Promise.all(
-    [
-      'infra/Pulumi.prod.yaml',
-      'deploy/nixie/restore-job.yaml',
-      'infra/package.json',
-      'bun.lock',
-    ].map((path) => readFile(join(ctx.root, path), 'utf8')),
+    ['infra/Pulumi.prod.yaml', 'infra/package.json', 'bun.lock'].map((path) =>
+      readFile(join(ctx.root, path), 'utf8'),
+    ),
   );
 
   expect(applied).toBeUndefined();
 
   expect(tree).toStrictEqual([
     pinned,
-    files['deploy/nixie/restore-job.yaml'],
     '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.2",\n    "zod": "4.6.7"\n  }\n}\n',
     '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.2", "", {}, "sha512-new-kit"],\n  },\n}\n',
   ]);
@@ -861,7 +856,6 @@ test('it checks the bun lock through the given reader', async () => {
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
-    'deploy/nixie/restore-job.yaml': 'retained',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
       '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
@@ -932,7 +926,6 @@ test('it puts the pins, the lock and the pin table back when the package fails t
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
-    'deploy/nixie/restore-job.yaml': 'retained',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
       '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
@@ -1006,7 +999,6 @@ test('it refuses a lock that resolves the Pulumi kit at another version', async 
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
-    'deploy/nixie/restore-job.yaml': 'retained',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
       '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
@@ -1084,7 +1076,6 @@ test('it refuses a lock that holds no entry for the kit package at the release',
 
   const files = {
     'infra/Pulumi.prod.yaml': stack,
-    'deploy/nixie/restore-job.yaml': 'retained',
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.7.0"\n  }\n}\n',
     'bun.lock':
       '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.7.0", "", {}, "sha512-old-kit"],\n  },\n}\n',

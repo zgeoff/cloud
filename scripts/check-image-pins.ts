@@ -25,7 +25,6 @@ const pinFiles = [
   'images/boxxy/versions.env',
   'images/agent/Dockerfile',
   'images/nixie-doctor/Dockerfile',
-  'deploy/nixie/restore-job.yaml',
   'nixos/hosts/geoffcloud/configuration.nix',
   'scripts/nix-image.sh',
   'infra/shared/pepys-images.ts',

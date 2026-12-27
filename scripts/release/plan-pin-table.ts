@@ -28,15 +28,6 @@ export function planPinTable(
     return renderTable({ ...table, ...taken });
   }
 
-  // An activation branch cut before the CLI cleanup can still carry the old package row.
-  const {
-    'nixie-web': _web,
-    'nixie-backup': _backup,
-    'nixie-contract': _contract,
-    'nixie-pulumi-k8s': _kit,
-    ...rest
-  } = table;
-
   const commit = releaseCommit ?? table['nixie']?.['commit'];
 
   if (commit === undefined || !/^[a-f0-9]{40}$/u.test(commit)) {
@@ -53,7 +44,7 @@ export function planPinTable(
     return new Error('seed nixie version, digest and commit together from the selected release');
   }
 
-  return renderTable({ ...rest, ...taken, nixie: { ...taken['nixie'], commit } });
+  return renderTable({ ...table, ...taken, nixie: { ...taken['nixie'], commit } });
 }
 
 function collectTakenValues(

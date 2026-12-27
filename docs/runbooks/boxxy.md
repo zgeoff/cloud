@@ -238,8 +238,7 @@ Connect nixie after you enroll a passkey, and again after the volume is lost.
    Expect a client ID. When the command refuses with `client_name_taken`, read the ID with
    `bunx @boxxy/cli@0.15.0 auth client list`.
 
-2. Put the client ID in the `boxxy` entry's `clientID` in `deploy/nixie/config.yaml`, and merge.
-   Expect the `release` job of the `Main` run to pass.
+2. Use the registered client ID for Nixie's Boxxy connection.
 3. Open **MCP servers** in nixie, select **Connect** on the `boxxy` card and sign in with the
    passkey. Expect **Signed in** on the card.
 

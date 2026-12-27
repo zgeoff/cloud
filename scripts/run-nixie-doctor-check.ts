@@ -78,30 +78,6 @@ export async function runNixieDoctorCheck(
     return 1;
   }
 
-  const config = findJSONField(Bun.YAML.parse(stackConfigText), 'config');
-  const phase = findJSONField(findJSONField(config, 'geoff-cloud:nixie'), 'phase');
-
-  if (phase === 'stopped') {
-    const stopped = await runSteps(options, [
-      {
-        what: 'verify the stopped workloads, suspended backup and retained volume',
-        argv: ['bash', 'scripts/check-nixie-stopped.sh'],
-        options: {
-          env: { PATH: options.path, HOME: options.home, KUBECONFIG: options.adminKubeconfig },
-          timeoutMs: 90_000,
-        },
-      },
-    ]);
-
-    if (!stopped) {
-      return 1;
-    }
-
-    options.printOut('nixie stopped, backup suspended and claim retained\n');
-
-    return 0;
-  }
-
   const checkout = join(options.workDir, 'nixie');
   const kubeconfigDirectory = join(options.workDir, 'kube');
   const env = { PATH: options.path, HOME: options.home };
@@ -141,7 +117,7 @@ export async function runNixieDoctorCheck(
     return 1;
   }
 
-  if (phase === 'v2' && !(await matchesRelease(options, checkout, version, stackConfigText))) {
+  if (!(await matchesRelease(options, checkout, version, stackConfigText))) {
     options.printErr('run-nixie-doctor-check: v2 checkout or image differs from the release pin\n');
 
     return 1;

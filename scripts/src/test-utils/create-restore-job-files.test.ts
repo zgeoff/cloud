@@ -50,7 +50,6 @@ test("it returns the four restore Jobs that the writer's check accepts beside th
     paths: [
       'deploy/boxxy/restore-job.yaml',
       'deploy/files/restore-job.yaml',
-      'deploy/nixie/restore-job.yaml',
       'images/atc-gateway/restore-job.yaml',
     ],
     exitCode: 0,
@@ -60,6 +59,6 @@ test("it returns the four restore Jobs that the writer's check accepts beside th
 test('it throws with the writer error for a stack config the writer refuses', async () => {
   await expect(createRestoreJobFiles('config: {}\n')).rejects.toThrowWithMessage(
     Error,
-    /write-restore-jobs exited 1: write-restore-jobs: infra\/Pulumi.prod.yaml sets no geoff-cloud:atcGateway or no geoff-cloud:nixie/u,
+    /write-restore-jobs exited 1: write-restore-jobs: infra\/Pulumi.prod.yaml sets no geoff-cloud:atcGateway/u,
   );
 });

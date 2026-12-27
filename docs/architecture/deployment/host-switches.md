@@ -74,10 +74,11 @@ the running path.
 
 Before the activation and again after it, the command runs the same health checks:
 
-- nixie's `/health/ready` reports every listed part and dependency ready;
+- the `nixie health` command succeeds and reports `ready`;
 - impd reports zero missing or unreadable boot and restore artifacts;
 - when the system configures a huge page pool, the kernel reserved at least that many pages;
-- impd starts a throwaway imp, runs a command in it and removes it.
+- impd starts a throwaway imp on the model guest image from Nixie’s manifest, runs a command in it
+  and removes it.
 
 A ready service can still have an unusable artifact, too few pages for a guest to boot or an impd
 that starts no guest, so all four must pass. The command also prints the failed systemd units,
@@ -115,8 +116,7 @@ configuration and skips unpinning if the initial fetch or read fails.
 ## The unattended switch
 
 The `switch-host` job of the `Main` push run switches the host to the commit the run tested, then
-the `release` job applies Pulumi. A change that adds a nixie model profile and its gateway route
-ships as one pull request this way, with no step from the owner.
+the `release` job applies Pulumi.
 
 ```mermaid
 flowchart TD

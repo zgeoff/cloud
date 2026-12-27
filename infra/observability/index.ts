@@ -1,5 +1,5 @@
 import type { Provider } from '@pulumi/kubernetes';
-import type { Output, Resource } from '@pulumi/pulumi';
+import type { Output } from '@pulumi/pulumi';
 import type { ATCDaemonEndpoint, AlertWebhook } from '../inputs/index.ts';
 import { createClusterObservability } from './create-cluster-observability.ts';
 import { createHealthCheck } from './create-health-check.ts';
@@ -14,7 +14,6 @@ interface ClusterObservabilityInputs {
   readonly atcDaemons: readonly ATCDaemonEndpoint[] | undefined;
 
   readonly nixieReadinessURL: string | undefined;
-  readonly nixieStop: Resource | undefined;
 }
 
 interface ObservabilityInputs {
@@ -40,16 +39,10 @@ export async function createObservability(
   const cluster =
     inputs.cluster === undefined
       ? undefined
-      : createClusterObservability(
-          inputs.cluster.provider,
-          inputs.cluster.alertWebhook,
-          {
-            atcDaemons: inputs.cluster.atcDaemons,
-            nixieReadinessURL: inputs.cluster.nixieReadinessURL,
-            nixieStopped: inputs.cluster.nixieStop !== undefined,
-          },
-          inputs.cluster.nixieStop,
-        );
+      : createClusterObservability(inputs.cluster.provider, inputs.cluster.alertWebhook, {
+          atcDaemons: inputs.cluster.atcDaemons,
+          nixieReadinessURL: inputs.cluster.nixieReadinessURL,
+        });
 
   const healthCheck = await createHealthCheck({
     accountID: inputs.accountID,

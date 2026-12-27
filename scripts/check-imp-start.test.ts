@@ -48,45 +48,19 @@ test('it fails with the reason when impd cannot start the imp', async () => {
   });
 });
 
-test('it still boots an imp on the agent image while nixie is stopped', async () => {
-  const ctx = setupTest();
-  const host = createStubImpHost(ctx.stubDirectory, { impz: 'new|rm|exec) exit 0 ;;' });
-
-  const result = await runBashScript({ ...ctx, args: [...ctx.args, '--agent'] });
-
-  expect(result.exitCode).toBe(0);
-
-  expect(host.readImpzCalls()).toContain(
-    'new switch-check-1700000000 --image agent --memory 512 --policy none --no-backup',
-  );
-});
-
-test('it fails when nixie names no fetch image', async () => {
-  const ctx = setupTest();
-
-  createStubBin(ctx.stubDirectory, 'ssh', { answers: [{ args: [], stdout: '{"fetch":{}}\n' }] });
-
-  const result = await runBashScript(ctx);
-
-  expect(result).toMatchObject({
-    exitCode: 1,
-    stderr: "cannot read an image to start an imp on from nixie's sandbox manifest\n",
-  });
-});
-
 test.each([
   {
     release: 'an impz with new and rm, as a fixed imp',
     names: 'new|rm',
     start: 'new',
-    memory: '--memory 192',
+    memory: '--memory 512',
     remove: 'rm',
   },
   {
     release: 'an impz with create and remove, as an elastic imp that can boot off a full pool',
     names: 'create|remove',
     start: 'create',
-    memory: '--memory 192 --max-memory 320',
+    memory: '--memory 512 --max-memory 640',
     remove: 'remove',
   },
 ])('it starts and removes the imp with $release', async (row) => {
@@ -99,7 +73,7 @@ test.each([
 
   expect(host.readImpzCalls()).toStrictEqual([
     'create --help',
-    `${row.start} switch-check-1700000000 --image nixie-fetch-0123456789ab ${row.memory} --policy none --no-backup`,
+    `${row.start} switch-check-1700000000 --image nixie-model-guest-0123456789ab ${row.memory} --policy none --no-backup`,
     'exec switch-check-1700000000 -- true',
     `${row.remove} switch-check-1700000000`,
   ]);
@@ -139,7 +113,7 @@ test('it fails and removes the imp when its command never ends', async () => {
 
   expect(host.readImpzCalls()).toStrictEqual([
     'create --help',
-    'new switch-check-1700000000 --image nixie-fetch-0123456789ab --memory 192 --policy none --no-backup',
+    'new switch-check-1700000000 --image nixie-model-guest-0123456789ab --memory 512 --policy none --no-backup',
     'exec switch-check-1700000000 -- true',
     'rm switch-check-1700000000',
   ]);
@@ -183,7 +157,7 @@ test.each([
 
   createStubBin(ctx.stubDirectory, 'ssh', { answers: [{ args: [], stdout }] });
 
-  const result = await runBashScript({ ...ctx, args: [...ctx.args, '--v2'] });
+  const result = await runBashScript(ctx);
 
   expect(result.exitCode).toBe(1);
   expect(result.stderr).toBe("cannot read the v2 model guest from nixie's sandbox manifest\n");
