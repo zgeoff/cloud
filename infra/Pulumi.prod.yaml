@@ -35,7 +35,7 @@ config:
     modelGuestImage: oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
     hostname: nixie.geoff.cloud
   geoff-cloud:files:
-    image: ghcr.io/zgeoff/cloud-files:0a7c87f83ae7ea7acd598eed233320d149c090bb@sha256:3387b795b10fcb3ee5b011f0ab392596e350077c552e4a5a3f9bbe10c98dadb3
+    image: ghcr.io/zgeoff/cloud-files:f465b84a4616b035f49bbe81eb2a906c9c4d7cb7@sha256:4097cea6c7cea93ed38fb1e3df33d162e68779bf4c9c2e4a6e117c14cfd8865c
     hostname: files.geoff.cloud
     agentTokenDigests:
       atc: e7029a3548b85f37a6f74abc94f0c64d37daa573fc2e85f2b39f447a17489784
