@@ -19,6 +19,9 @@ export interface StubNixieContainerAnswers {
   // /etc/hosts that Docker writes holds it
   readonly containerLookup?: StubAnswer;
   readonly clone?: StubAnswer;
+
+  // what scripts/pull-image.sh answers for the doctor's base; unset, it passes
+  readonly pull?: StubAnswer;
   readonly build?: StubAnswer;
   readonly start?: StubAnswer;
   readonly install?: StubAnswer;
@@ -40,9 +43,9 @@ export interface StubNixieContainer {
   readonly kubeconfigs: readonly KubeconfigRead[];
 }
 
-// Stands in for git, the runner's getent and docker. The clone writes a .bun-version, `docker
-// run`'s volume and `--add-host` give the doctor's kubeconfig folder and the container's hosts
-// entry, and every other call passes with no output unless the answers name it.
+// Stands in for git, the runner's getent, scripts/pull-image.sh and docker. The clone writes a
+// .bun-version, `docker run`'s volume and `--add-host` give the doctor's kubeconfig folder and the
+// container's hosts entry, and every other call passes with no output unless the answers name it.
 export function buildStubNixieContainer(
   answers: Readonly<StubNixieContainerAnswers>,
 ): StubNixieContainer {
@@ -98,6 +101,10 @@ export function buildStubNixieContainer(
           stdout: `100.64.0.10     STREAM ${args[0] ?? ''}\n100.64.0.10     DGRAM  \n100.64.0.10     RAW    \n`,
         }
       );
+    }
+
+    if (tool === 'bash' && command?.endsWith('/pull-image.sh') === true) {
+      return answers.pull ?? {};
     }
 
     if (tool !== 'docker') {

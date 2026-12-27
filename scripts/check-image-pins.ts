@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Clock } from '@zgeoff/std';
 import { systemClock } from '@zgeoff/std';
+import { parseFromLine } from './parse-from-line.ts';
 import { missingGitHubTokenText, readGitHubToken } from './read-github-token.ts';
 import type { Runner } from './run-process.ts';
 import { runProcess } from './run-process.ts';
@@ -104,8 +105,7 @@ async function loadPins(
 }
 
 // a key such as GATEWAY_IMAGE_TAG names a tag alone, so only a key that ends in image matches
-const referencePattern =
-  /^\s*(?:from\s+(?:--platform=\S+\s+)?|(?:-\s+)?[\w-]*image\s*[:=]\s*)["']?(?<reference>[^\s"']+)/iu;
+const imageKeyPattern = /^\s*(?:-\s+)?[\w-]*image\s*[:=]\s*["']?(?<reference>[^\s"']+)/iu;
 
 // an imp image lives in impd and no registry, so it has no digest to pin: an agent-<short sha>
 // image, or the agent alias that impd moves to each one that passes its check
@@ -138,7 +138,7 @@ function parseLine(prefix: string, file: string, line: string): Pin | string | u
     return undefined;
   }
 
-  const reference = referencePattern.exec(line)?.groups?.['reference'];
+  const reference = parseFromLine(line)?.image ?? imageKeyPattern.exec(line)?.groups?.['reference'];
 
   if (reference === undefined) {
     // a pin in another form fails rather than drop out of the check

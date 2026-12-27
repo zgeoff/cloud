@@ -23,13 +23,21 @@ async function setupTest() {
   await mkdir(join(repo, 'images/boxxy'), { recursive: true });
   await mkdir(scratch);
   await writeFile(join(repo, 'images/files/Dockerfile'), 'FROM scratch\n');
-  await writeFile(join(repo, 'images/atc-gateway/versions.env'), 'BASE_IMAGE=example/base:1\n');
+
+  await writeFile(
+    join(repo, 'images/atc-gateway/versions.env'),
+    'BASE_IMAGE=example/base:1\nRESTIC_IMAGE=example/restic:1\n',
+  );
+
   await writeFile(join(repo, 'images/boxxy/versions.env'), 'BOXXY_BASE_IMAGE=example/bun:1\n');
+
+  const pull = `bash ${join(import.meta.dir, 'pull-image.sh')} -i`;
 
   return {
     directory,
     repo,
     scratch,
+    pull,
 
     // runs the tests with stand-ins that pass, less the answers a test gives by the start of a
     // command, and reads the build's folder as TMP
@@ -42,6 +50,7 @@ async function setupTest() {
 
       const known: Readonly<Record<string, StubAnswer>> = {
         'bun build --compile': {},
+        [pull]: {},
         'docker build': {},
         'docker tag': {},
         'docker rmi': {},
@@ -51,7 +60,11 @@ async function setupTest() {
 
       const answerCall: StubHandler = (call) => {
         const line = call.argv.join(' ');
-        const start = Object.keys(known).find((prefix) => line.startsWith(prefix)) ?? '';
+
+        // the longest start that matches, so a test can answer one pull apart from the others
+        const start = Object.keys(known)
+          .filter((prefix) => line.startsWith(prefix))
+          .reduce((longest, prefix) => (prefix.length > longest.length ? prefix : longest), '');
 
         return known[start];
       };
@@ -95,7 +108,9 @@ test('it builds, tests and removes the files image in order', async () => {
     output: { exitCode: 0, stdout: 'built cloud-files:test-0123abcd\n1 pass\n', stderr: '' },
     calls: [
       'bun build --compile --minify --target=bun-linux-x64 packages/files/main.ts --outfile TMP/context/files',
+      `${ctx.pull} example/base:1`,
       'docker build -q --build-arg BASE_IMAGE=example/base:1 -t cloud-files:test-0123abcd TMP/context',
+      `${ctx.pull} example/restic:1`,
       'env FILES_IMAGE=cloud-files:test-0123abcd FILES_RUN=0123abcd bun run test:images scripts/e2e/build-files-image.images.test.ts',
       'docker rmi -f cloud-files:test-0123abcd',
     ],
@@ -104,12 +119,42 @@ test('it builds, tests and removes the files image in order', async () => {
   expect(readdirSync(ctx.scratch)).toStrictEqual([]);
 });
 
+test('it runs no test when the pull of an image the tests run fails, and removes the image', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.run(
+    {},
+    {
+      [`${ctx.pull} example/restic:1`]: {
+        exitCode: 1,
+        stderr: 'pull-image.sh: pull 3 of 4 of example/restic:1 failed; trying again in 60s\n',
+      },
+    },
+  );
+
+  expect(result).toStrictEqual({
+    output: {
+      exitCode: 1,
+      stdout: 'built cloud-files:test-0123abcd\n',
+      stderr: 'pull-image.sh: pull 3 of 4 of example/restic:1 failed; trying again in 60s\n',
+    },
+    calls: [
+      'bun build --compile --minify --target=bun-linux-x64 packages/files/main.ts --outfile TMP/context/files',
+      `${ctx.pull} example/base:1`,
+      'docker build -q --build-arg BASE_IMAGE=example/base:1 -t cloud-files:test-0123abcd TMP/context',
+      `${ctx.pull} example/restic:1`,
+      'docker rmi -f cloud-files:test-0123abcd',
+    ],
+  });
+});
+
 test('it keeps the tested image under the name it is given before the tests run', async () => {
   const ctx = await setupTest();
   const result = await ctx.run({ keepImageAs: 'cloud/files-image' });
 
-  expect(result.calls.slice(2)).toStrictEqual([
+  expect(result.calls.slice(3)).toStrictEqual([
     'docker tag cloud-files:test-0123abcd cloud/files-image',
+    `${ctx.pull} example/restic:1`,
     'env FILES_IMAGE=cloud-files:test-0123abcd FILES_RUN=0123abcd bun run test:images scripts/e2e/build-files-image.images.test.ts',
     'docker rmi -f cloud-files:test-0123abcd',
   ]);
@@ -132,8 +177,44 @@ test('it prints the log of a failed docker build, tests nothing and removes the 
     stderr: '',
   });
 
-  expect(result.calls.slice(2)).toStrictEqual(['docker rmi -f cloud-files:test-0123abcd']);
+  expect(result.calls.slice(3)).toStrictEqual(['docker rmi -f cloud-files:test-0123abcd']);
   expect(readdirSync(ctx.scratch)).toStrictEqual([]);
+});
+
+// the pull script's output once all 4 pulls fail: docker 29.8.2's error (checked 2026-12-27) for a
+// registry that refuses the connection, after each pull, and a notice between them
+test('it prints the log of a failed pull of the base, builds nothing and removes the image', async () => {
+  const ctx = await setupTest();
+
+  const pullError =
+    'Error response from daemon: failed to resolve reference "docker.io/example/base:1": failed to do ' +
+    'request: Head "https://registry-1.docker.io/v2/example/base/manifests/1": dial tcp ' +
+    '127.0.0.1:443: connect: connection refused';
+
+  const log = [
+    pullError,
+    'pull-image.sh: pull 1 of 4 of example/base:1 failed; trying again in 10s',
+    pullError,
+    'pull-image.sh: pull 2 of 4 of example/base:1 failed; trying again in 30s',
+    pullError,
+    'pull-image.sh: pull 3 of 4 of example/base:1 failed; trying again in 60s',
+    pullError,
+  ];
+
+  const result = await ctx.run({}, { [ctx.pull]: { exitCode: 1, stderr: `${log.join('\n')}\n` } });
+
+  expect(result).toStrictEqual({
+    output: {
+      exitCode: 1,
+      stdout: `FAIL the files image did not build\n${log.map((line) => `    ${line}\n`).join('')}`,
+      stderr: '',
+    },
+    calls: [
+      'bun build --compile --minify --target=bun-linux-x64 packages/files/main.ts --outfile TMP/context/files',
+      `${ctx.pull} example/base:1`,
+      'docker rmi -f cloud-files:test-0123abcd',
+    ],
+  });
 });
 
 test('it builds no image when the context fails, and prints why', async () => {

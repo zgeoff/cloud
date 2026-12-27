@@ -6,6 +6,7 @@ import { run } from '@zgeoff/testing/process';
 import { z } from 'zod';
 import { parseNixieSandboxManifest } from '../../scripts/parse-nixie-sandbox-manifest.ts';
 import { createRunID } from '../../scripts/src/test-utils/create-run-id.ts';
+import { pullPinnedImage } from '../../scripts/src/test-utils/pull-pinned-image.ts';
 import { registerDockerCleanup } from '../../scripts/src/test-utils/register-docker-cleanup.ts';
 import { runChecked } from '../../scripts/src/test-utils/run-checked.ts';
 
@@ -27,6 +28,8 @@ async function setupTest() {
 
   const schema = z.object({ image: z.string(), config: z.string(), expected: z.string() });
   const fixture = schema.parse(JSON.parse(rendered.stdout));
+
+  await pullPinnedImage(fixture.image);
 
   return {
     fixture,

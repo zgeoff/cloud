@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { waitFor } from '@zgeoff/testing';
 import { createStubBin, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubLoopbackDocker } from './src/test-utils/create-stub-loopback-docker.ts';
@@ -11,7 +12,7 @@ import { toShellArg } from './to-shell-arg.ts';
 type Inspect = 'held' | 'missing';
 
 function setupTest() {
-  const temp = createTempDir('pull-nix-image-');
+  const temp = createTempDir('pull-image-');
   const stubDirectory = join(temp.path, 'bin');
   const log = join(temp.path, 'calls');
 
@@ -32,7 +33,7 @@ function setupTest() {
   return {
     tempDirectory: temp.path,
     stubDirectory,
-    script: join(import.meta.dir, 'pull-nix-image.sh'),
+    script: join(import.meta.dir, 'pull-image.sh'),
     args: ['-i', image],
     commands: ['grep'],
     env: {},
@@ -104,9 +105,9 @@ test('it pulls again after a pull the registry fails', async () => {
     stdout: '',
     stderr: [
       ctx.pullError,
-      `pull-nix-image.sh: pull 1 of 4 of ${ctx.image} failed; trying again in 10s`,
+      `pull-image.sh: pull 1 of 4 of ${ctx.image} failed; trying again in 10s`,
       ctx.pullError,
-      `pull-nix-image.sh: pull 2 of 4 of ${ctx.image} failed; trying again in 30s`,
+      `pull-image.sh: pull 2 of 4 of ${ctx.image} failed; trying again in 30s`,
       '',
     ].join('\n'),
   });
@@ -133,11 +134,11 @@ test('it exits with the last pull s status once 4 pulls fail', async () => {
     stdout: '',
     stderr: [
       ctx.pullError,
-      `pull-nix-image.sh: pull 1 of 4 of ${ctx.image} failed; trying again in 10s`,
+      `pull-image.sh: pull 1 of 4 of ${ctx.image} failed; trying again in 10s`,
       ctx.pullError,
-      `pull-nix-image.sh: pull 2 of 4 of ${ctx.image} failed; trying again in 30s`,
+      `pull-image.sh: pull 2 of 4 of ${ctx.image} failed; trying again in 30s`,
       ctx.pullError,
-      `pull-nix-image.sh: pull 3 of 4 of ${ctx.image} failed; trying again in 60s`,
+      `pull-image.sh: pull 3 of 4 of ${ctx.image} failed; trying again in 60s`,
       ctx.pullError,
       '',
     ].join('\n'),
@@ -153,6 +154,88 @@ test('it exits with the last pull s status once 4 pulls fail', async () => {
     'sleep 60',
     `docker pull --quiet ${ctx.image}`,
   ]);
+});
+
+// The pull's script stand-in records its pid and its runtime's pid, whose parent is the pull
+// script, and blocks; the test then sends the pull script the SIGTERM that a cancelled caller sends
+test('it stops the pull in progress when it gets a SIGTERM', async () => {
+  const ctx = setupTest();
+  const pids = join(ctx.tempDirectory, 'pids');
+
+  createStubBin(ctx.stubDirectory, 'docker', {
+    script: [
+      '#!/bin/bash',
+      'case "$1 $2" in',
+      '"image inspect") echo "Error response from daemon: No such image: $5" >&2; exit 1 ;;',
+      `"pull --quiet") echo "$$ $PPID" > ${toShellArg(pids)}; exec sleep 30 ;;`,
+      'esac',
+      '',
+    ].join('\n'),
+  });
+
+  const running = runBashScript({ ...ctx, commands: ['sleep'] });
+
+  const [pull = 0, runtime = 0] = await waitFor(() =>
+    readFileSync(pids, 'utf8').trim().split(' ').map(Number),
+  );
+
+  // the fourth field of /proc/<pid>/stat is the parent's pid
+  const script = Number(readFileSync(`/proc/${runtime}/stat`, 'utf8').split(' ')[3]);
+
+  process.kill(script, 'SIGTERM');
+
+  const result = await running;
+
+  expect(result.exitCode).toBe(143);
+
+  await waitFor(
+    () => {
+      expect(() => process.kill(pull, 0)).toThrow();
+    },
+    { label: 'the pull to stop' },
+  );
+});
+
+// bash reads BASH_ENV before the script, and its DEBUG trap runs before each command, functions
+// included under set -T. The trap sends the script its SIGTERM before the first command after the
+// pull starts, which is the moment between the fork and the read of `$!`, and writes the pull's pid.
+test('it stops the pull when the SIGTERM lands as the pull starts', async () => {
+  const ctx = setupTest();
+  const pids = join(ctx.tempDirectory, 'pids');
+  const bashEnv = join(ctx.tempDirectory, 'bash-env.sh');
+
+  writeFileSync(
+    bashEnv,
+    [
+      'set -T',
+      `trap 'if [ -z "\${signalled:-}" ] && [ -n "$(jobs -p)" ]; then signalled=1; jobs -p > ${toShellArg(pids)}; kill -TERM $$; fi' DEBUG`,
+      '',
+    ].join('\n'),
+  );
+
+  createStubBin(ctx.stubDirectory, 'docker', {
+    script: [
+      '#!/bin/bash',
+      'case "$1 $2" in',
+      '"image inspect") echo "Error response from daemon: No such image: $5" >&2; exit 1 ;;',
+      '"pull --quiet") exec sleep 30 ;;',
+      'esac',
+      '',
+    ].join('\n'),
+  });
+
+  const result = await runBashScript({ ...ctx, commands: ['sleep'], env: { BASH_ENV: bashEnv } });
+
+  expect(result.exitCode).toBe(143);
+
+  const pull = Number(readFileSync(pids, 'utf8').trim());
+
+  await waitFor(
+    () => {
+      expect(() => process.kill(pull, 0)).toThrow();
+    },
+    { label: 'the pull to stop' },
+  );
 });
 
 test('it pulls nothing and fails with docker s error when no daemon answers its socket', async () => {
@@ -204,6 +287,6 @@ test.each([
   expect(result).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: 'usage: pull-nix-image.sh -i <image>\n',
+    stderr: 'usage: pull-image.sh -i <image>\n',
   });
 });

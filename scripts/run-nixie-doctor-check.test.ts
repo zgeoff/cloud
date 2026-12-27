@@ -1,6 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { findJSONField } from './find-json-field.ts';
@@ -59,7 +59,9 @@ async function setupTest() {
     adminKubeconfig,
     printOut,
     printErr,
-    check: (run: Runner) =>
+
+    // reads the doctor's own Dockerfile unless a test passes a reader
+    check: (run: Runner, readTextFile = (path: string) => readFile(path, 'utf8')) =>
       runNixieDoctorCheck({
         run,
         stackConfigPath,
@@ -67,6 +69,7 @@ async function setupTest() {
         adminKubeconfig,
         workDir,
         imageContext: 'images/nixie-doctor',
+        readTextFile,
         kubectlPath: '/usr/local/bin/kubectl',
         user: '1001:118',
         path: '/usr/bin:/bin',
@@ -188,6 +191,15 @@ test("it runs the pinned release's prod doctor in a container, as nixie-verify w
       env,
     },
     { argv: ['git', '-C', nixie, 'switch', '--quiet', '--create', 'main'], env },
+    {
+      argv: [
+        'bash',
+        join(import.meta.dir, 'pull-image.sh'),
+        '-i',
+        'oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8',
+      ],
+      env,
+    },
     {
       argv: [
         'docker',
@@ -527,7 +539,7 @@ test('it fails when the doctor outlives its timeout, even when it then exits 0',
   });
 });
 
-test('it gives each call to git and docker a SIGKILL after its timeout', async () => {
+test('it gives each call to git, the pull and docker a SIGKILL after its timeout', async () => {
   const ctx = await setupTest();
 
   const kubectl = buildStubKubectlToken({
@@ -550,6 +562,7 @@ test('it gives each call to git and docker a SIGKILL after its timeout', async (
   expect(stops).toStrictEqual([
     'git SIGKILL',
     'git SIGKILL',
+    'bash SIGKILL',
     'docker SIGKILL',
     'git SIGKILL',
     'kubectl SIGKILL',
@@ -732,6 +745,68 @@ test('it fails before it mints a token when the pinned release has no tag', asyn
         'run-nixie-doctor-check: could not check out nixie v0.74.0 (exit 128): warning: Could not find remote branch v0.74.0 to clone.\nfatal: Remote branch v0.74.0 not found in upstream origin\n',
       ],
     ],
+    durations: [],
+  });
+});
+
+test('it runs nothing for a doctor Dockerfile with no FROM line, and names the file', async () => {
+  const ctx = await setupTest();
+
+  const runner = buildStubRunner(buildStubNixieContainer({}).handler);
+
+  const exitCode = await ctx.check(runner.run, () => Promise.resolve('RUN true\n'));
+
+  expect({
+    exitCode,
+    err: ctx.printErr.mock.calls,
+    calls: runner.calls.map((call) => call.argv),
+  }).toStrictEqual({
+    exitCode: 1,
+    err: [
+      [
+        'run-nixie-doctor-check: images/nixie-doctor/Dockerfile names no base image in a FROM line\n',
+      ],
+    ],
+    calls: [],
+  });
+});
+
+// the pull script tries a pull that the registry fails again itself, so this is its last pull's
+// failure, in docker 29.8.2's form (checked 2026-12-27) with Main run 52049451390's i/o timeout
+test('it builds nothing and mints no token when the pull of the base fails', async () => {
+  const ctx = await setupTest();
+
+  const kubectl = buildStubKubectlToken({
+    adminKubeconfig: ctx.adminKubeconfig,
+    server: 'https://cluster.example.test:6443',
+    certificateAuthorityData: 'Y2EtZm9yLXRlc3Rz',
+    token: 'fake-token-for-tests',
+    nowMs: Date.parse('2026-11-15T06:00:00Z'),
+  });
+
+  const digest = 'sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8';
+
+  const pullError =
+    `Error response from daemon: failed to resolve reference "docker.io/oven/bun:1.5.0@${digest}": ` +
+    `failed to do request: Head "https://registry-1.docker.io/v2/oven/bun/manifests/${digest}": ` +
+    'dial tcp 184.195.94.126:443: i/o timeout\n';
+
+  const docker = buildStubNixieContainer({ pull: { exitCode: 1, stderr: pullError } });
+  const runner = buildStubRunner(kubectl.handler, docker.handler);
+
+  const exitCode = await ctx.check(runner.run);
+
+  expect({
+    exitCode,
+    err: ctx.printErr.mock.calls,
+    tools: runner.calls.map((call) => call.argv[0]),
+    durations: kubectl.durations,
+  }).toStrictEqual({
+    exitCode: 1,
+    err: [
+      [`run-nixie-doctor-check: could not pull the doctor's base image (exit 1): ${pullError}`],
+    ],
+    tools: ['git', 'git', 'bash'],
     durations: [],
   });
 });

@@ -2,6 +2,7 @@ import { constants } from 'node:fs';
 import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { toSettledResult } from '@zgeoff/std';
+import { buildPullImageArgv } from './build-pull-image-argv.ts';
 import { findJSONField } from './find-json-field.ts';
 import { createNixieVerifyKubeconfig } from './nixie-verify/create-nixie-verify-kubeconfig.ts';
 import { findNixieVersion } from './nixie-verify/find-nixie-version.ts';
@@ -10,6 +11,7 @@ import { parsePinTable } from './release/parse-pin-table.ts';
 import { pinTableFile } from './release/pin-table-file.ts';
 import type { RunOptions, RunResult, Runner } from './run-process.ts';
 import { runProcess } from './run-process.ts';
+import { toPulledBase } from './to-pulled-base.ts';
 
 export interface RunNixieDoctorCheckOptions {
   readonly run: Runner;
@@ -24,8 +26,9 @@ export interface RunNixieDoctorCheckOptions {
   // an empty folder for nixie's checkout and the doctor's kubeconfig
   readonly workDir: string;
 
-  // the folder that holds the doctor container's Dockerfile
+  // the folder that holds the doctor container's Dockerfile, which readTextFile reads
   readonly imageContext: string;
+  readonly readTextFile: (path: string) => Promise<string>;
 
   // the runner's kubectl, which the container gets read-only
   readonly kubectlPath: string;
@@ -81,6 +84,17 @@ export async function runNixieDoctorCheck(
   const checkout = join(options.workDir, 'nixie');
   const kubeconfigDirectory = join(options.workDir, 'kube');
   const env = { PATH: options.path, HOME: options.home };
+  const dockerfile = join(options.imageContext, 'Dockerfile');
+
+  const dockerfileText = await options.readTextFile(dockerfile);
+
+  const base = toPulledBase(dockerfile, dockerfileText);
+
+  if ('refusal' in base) {
+    options.printErr(`run-nixie-doctor-check: ${base.refusal}\n`);
+
+    return 1;
+  }
 
   const prepared = await runSteps(options, [
     {
@@ -105,6 +119,13 @@ export async function runNixieDoctorCheck(
       what: 'create the branch main',
       argv: ['git', '-C', checkout, 'switch', '--quiet', '--create', 'main'],
       options: { env, timeoutMs: 30_000 },
+    },
+    {
+      // 4 pulls and the 100 s the pull script waits between them, so a pull that the registry
+      // fails is tried again, where the build would fail on it
+      what: "pull the doctor's base image",
+      argv: buildPullImageArgv(base.image),
+      options: { env, timeoutMs: 240_000 },
     },
     {
       what: "build the doctor's container image",
@@ -506,6 +527,7 @@ if (import.meta.main) {
     adminKubeconfig: process.env['KUBECONFIG'] ?? '',
     workDir: join(process.env['RUNNER_TEMP'] ?? '', 'nixie-doctor'),
     imageContext: 'images/nixie-doctor',
+    readTextFile: (path) => readFile(path, 'utf8'),
     kubectlPath: Bun.which('kubectl') ?? '',
     user: `${String(process.getuid?.() ?? 0)}:${String(process.getgid?.() ?? 0)}`,
     path: process.env['PATH'] ?? '',
