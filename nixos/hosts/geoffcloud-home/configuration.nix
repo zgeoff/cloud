@@ -13,6 +13,11 @@ let
   # impd's API through the host's own tailnet address
   impdTailnetPort = 7071;
   inherit (topology.tailnet.nodes.geoffcloudHome) sshPort;
+  clearBandwidthLimits = ''
+    tc qdisc del dev lan0 ingress 2>/dev/null || true
+    tc qdisc del dev lan0 root 2>/dev/null || true
+    ip link del wan-in 2>/dev/null || true
+  '';
 in
 {
   imports = [
@@ -28,6 +33,47 @@ in
 
   networking.hostName = "geoffcloud-home";
   networking.hostId = "c7d4190e";
+
+  systemd.services.home-bandwidth = {
+    description = "Limit internet traffic on the home server";
+    wantedBy = [
+      "multi-user.target"
+      "sys-subsystem-net-devices-lan0.device"
+    ];
+    bindsTo = [ "sys-subsystem-net-devices-lan0.device" ];
+    after = [ "sys-subsystem-net-devices-lan0.device" ];
+    path = [ pkgs.iproute2 ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+
+    preStart = clearBandwidthLimits;
+    script = ''
+      ip link add wan-in type ifb
+      ip link set wan-in up
+      tc qdisc add dev wan-in root cake bandwidth 60mbit ingress
+      tc qdisc add dev lan0 root handle 1: prio bands 2 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+      tc qdisc add dev lan0 parent 1:2 cake bandwidth 5mbit
+      tc qdisc add dev lan0 ingress
+
+      # Keep local transfers in the first band and redirect only internet downloads.
+      shape() {
+        local protocol=$1 pref=$2 network
+        shift 2
+        for network in "$@"; do
+          tc filter add dev lan0 parent 1: protocol "$protocol" pref "$pref" flower dst_ip "$network" classid 1:1
+          tc filter add dev lan0 ingress protocol "$protocol" pref "$pref" flower src_ip "$network" action pass
+        done
+        tc filter add dev lan0 parent 1: protocol "$protocol" pref "$((pref + 1))" matchall classid 1:2
+        tc filter add dev lan0 ingress protocol "$protocol" pref "$((pref + 1))" matchall action mirred egress redirect dev wan-in
+      }
+      shape ip 10 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 224.0.0.0/4 255.255.255.255/32
+      shape ipv6 12 fe80::/10 fc00::/7 ff00::/8
+    '';
+
+    postStop = clearBandwidthLimits;
+  };
 
   # A tag of its own, since imps' impd nodes carry tag:imp and none of those may get an SSH rule.
   # Tailscale SSH answers on the tailnet, where the policy lets admins in, and the job of the Main
