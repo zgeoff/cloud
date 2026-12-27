@@ -196,7 +196,24 @@ test('it checks the deployed stop before and after a switch', async () => {
 
   const result = await runBashScript(ctx);
 
-  expect(result.exitCode).toBe(0);
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      `== build ${commit.slice(0, 7)}`,
+      `built ${ctx.calls.built}`,
+      '== copy to root@100.64.0.7',
+      '== check root@100.64.0.7 before the switch',
+      '== impd reports no bad artifact',
+      '== root@100.64.0.7 configures no hugetlb pool',
+      '== switch root@100.64.0.7',
+      `== root@100.64.0.7 runs ${ctx.calls.built}`,
+      '== impd reports no bad artifact',
+      '== root@100.64.0.7 configures no hugetlb pool',
+      `== deployed/host moved to ${commit}`,
+      '',
+    ].join('\n'),
+    stderr: '',
+  });
 
   const calls = readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory);
 
@@ -243,7 +260,26 @@ test('it checks the applied v2 health and starts the pinned model guest before a
 
   const result = await runBashScript(ctx);
 
-  expect(result.exitCode).toBe(0);
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      `== build ${commit.slice(0, 7)}`,
+      `built ${ctx.calls.built}`,
+      '== copy to root@100.64.0.7',
+      '== check root@100.64.0.7 before the switch',
+      '== nixie v2 ready',
+      '== impd reports no bad artifact',
+      '== root@100.64.0.7 configures no hugetlb pool',
+      '== switch root@100.64.0.7',
+      `== root@100.64.0.7 runs ${ctx.calls.built}`,
+      '== nixie v2 ready',
+      '== impd reports no bad artifact',
+      '== root@100.64.0.7 configures no hugetlb pool',
+      `== deployed/host moved to ${commit}`,
+      '',
+    ].join('\n'),
+    stderr: '',
+  });
 
   const calls = readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory);
 
@@ -4413,8 +4449,7 @@ test('it switches the home server with its own build, checks and tag', async () 
     ctx.homeCalls.activation(commit, earlier),
     ctx.homeCalls.readCurrent,
     ctx.homeCalls.listFailedUnits,
-    ctx.homeCalls.impdAnswers,
-    ctx.homeCalls.pool,
+    ...ctx.homeCalls.settle,
     ...ctx.homeCalls.checks,
   ]);
 
@@ -4573,8 +4608,7 @@ test('it rolls the home server back when its atc daemon is down after the switch
 
   expect(readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory).slice(-7)).toStrictEqual([
     ctx.homeCalls.rollback(commit),
-    ctx.homeCalls.impdAnswers,
-    ctx.homeCalls.pool,
+    ...ctx.homeCalls.settle,
     ...ctx.homeCalls.checks,
   ]);
 
