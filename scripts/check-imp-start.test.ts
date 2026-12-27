@@ -75,11 +75,18 @@ test('it fails when nixie names no fetch image', async () => {
 });
 
 test.each([
-  { release: 'an impz with new and rm', names: 'new|rm', start: 'new', remove: 'rm' },
   {
-    release: 'an impz with create and remove',
+    release: 'an impz with new and rm, as a fixed imp',
+    names: 'new|rm',
+    start: 'new',
+    memory: '--memory 192',
+    remove: 'rm',
+  },
+  {
+    release: 'an impz with create and remove, as an elastic imp that can boot off a full pool',
     names: 'create|remove',
     start: 'create',
+    memory: '--memory 192 --max-memory 320',
     remove: 'remove',
   },
 ])('it starts and removes the imp with $release', async (row) => {
@@ -92,7 +99,7 @@ test.each([
 
   expect(host.readImpzCalls()).toStrictEqual([
     'create --help',
-    `${row.start} switch-check-1700000000 --image nixie-fetch-0123456789ab --memory 192 --policy none --no-backup`,
+    `${row.start} switch-check-1700000000 --image nixie-fetch-0123456789ab ${row.memory} --policy none --no-backup`,
     'exec switch-check-1700000000 -- true',
     `${row.remove} switch-check-1700000000`,
   ]);

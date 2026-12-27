@@ -21,8 +21,10 @@ case "$switch_target" in
     switch_mounts=()
     # the health checks, each a script beside this file that takes the host
     switch_checks=(check-nixie-ready check-impd-artifacts check-hugetlb-pool check-imp-start)
-    # what runs between an activation and its checks (wait-for-impd.sh, top-up-hugetlb-pool.sh)
-    switch_settle=()
+    # what runs between an activation and its checks (wait-for-impd.sh, top-up-hugetlb-pool.sh).
+    # An activation that restarts imp-host leaves impd refusing connections for a few seconds after
+    # nixie reports ready, and the checks would fail on that alone
+    switch_settle=(wait-for-impd)
     # where impd-db-tools finds what it defaults to elsewhere; empty for the defaults
     switch_copy_environment=
     switch_impd_dataset=

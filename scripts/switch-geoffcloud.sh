@@ -48,8 +48,9 @@
 # With SWITCH_TARGET=geoffcloud-home every mode switches the home server instead, with what
 # switch-target.sh gives for it: its system, its deployed/home tag and its host inputs, and
 # GEOFFCLOUD_HOME_HOST for another destination. Its health checks have no nixie check and add the
-# atc daemon's unit. After each activation, before the checks, it waits for impd (wait-for-impd.sh)
-# and reserves the rest of a short hugetlb pool (top-up-hugetlb-pool.sh).
+# atc daemon's unit, and after each activation it also reserves the rest of a short hugetlb pool
+# (top-up-hugetlb-pool.sh). On both hosts it waits for impd after each activation, before the
+# checks (wait-for-impd.sh).
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR
 source "$(dirname "${BASH_SOURCE[0]}")/nix-image.sh"

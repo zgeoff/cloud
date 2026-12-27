@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Wait until impd on the host answers. switch-geoffcloud.sh runs it on the home server after an
-# activation and before the checks, because impd there takes about 30 s to answer after a restart:
+# Wait until impd on the host answers. switch-geoffcloud.sh runs it on both hosts after an
+# activation and before the checks, because impd takes a while to answer after imp-host restarts:
+# about 30 s on the home server, and a few seconds on geoffcloud, where nixie can report ready first:
 #
 #   bash scripts/wait-for-impd.sh <host>
 #

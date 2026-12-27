@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Check that impd reports no bad artifact. switch-geoffcloud.sh runs it after nixie reports ready,
-# so impd answers, and before it moves deployed/host:
+# Check that impd reports no bad artifact. switch-geoffcloud.sh runs it before an activation, and
+# after one once impd answers (wait-for-impd.sh), before it moves deployed/host:
 #
 #   bash scripts/check-impd-artifacts.sh <host>
 #

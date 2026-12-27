@@ -117,7 +117,7 @@ function buildAnswers(
     ...calls.mounts.flatMap((call, index) =>
       buildCommandAnswers(call, [given.mounts?.[index] ?? {}]),
     ),
-    ...buildCommandAnswers(calls.impdAnswers, given.impdAnswers ?? []),
+    ...buildCommandAnswers(calls.impdAnswers, given.impdAnswers ?? [{}]),
     ...[given.topUpPool].flatMap((answer) =>
       answer === undefined
         ? []

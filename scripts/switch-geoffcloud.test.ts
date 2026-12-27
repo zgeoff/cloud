@@ -178,10 +178,7 @@ test('it checks the deployed stop before and after a switch', async () => {
   });
 
   const stopped = ['ssh', '-o', 'BatchMode=yes', 'root@100.64.0.7', 'bash -s -- k3s'];
-
-  const start = ctx.calls.startImp.map((arg) =>
-    arg.replace('nixie-fetch-0123456789ab --memory 192', 'agent --memory 512'),
-  );
+  const start = ctx.calls.buildStartImp('agent', 512);
 
   createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
@@ -193,6 +190,7 @@ test('it checks the deployed stop before and after a switch', async () => {
       { args: ctx.calls.activation(commit).slice(1) },
       { args: ctx.calls.readCurrent.slice(1), stdout: `${ctx.calls.built}\n` },
       { args: ctx.calls.listFailedUnits.slice(1) },
+      { args: ctx.calls.impdAnswers.slice(1) },
     ],
   });
 
@@ -220,13 +218,7 @@ test('it checks the applied v2 health and starts the pinned model guest before a
   });
 
   const digest = `0123456789ab${'0'.repeat(52)}`;
-
-  const start = ctx.calls.startImp.map((arg) =>
-    arg.replace(
-      'nixie-fetch-0123456789ab --memory 192',
-      'nixie-model-guest-0123456789ab --memory 512',
-    ),
-  );
+  const start = ctx.calls.buildStartImp('nixie-model-guest-0123456789ab', 512);
 
   createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
@@ -245,6 +237,7 @@ test('it checks the applied v2 health and starts the pinned model guest before a
       { args: ctx.calls.activation(commit).slice(1) },
       { args: ctx.calls.readCurrent.slice(1), stdout: `${ctx.calls.built}\n` },
       { args: ctx.calls.listFailedUnits.slice(1) },
+      { args: ctx.calls.impdAnswers.slice(1) },
     ],
   });
 
@@ -321,6 +314,7 @@ test('it activates the store path its build printed', async () => {
     ctx.calls.activation(commit),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -413,6 +407,7 @@ test('it moves deployed host from an earlier commit to the switched one', async 
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -474,6 +469,7 @@ test("it copies impd's database before it changes the host when the commits move
     ctx.calls.activation(commit, earlier, '/root/imp-db-backups/pre'),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 });
@@ -626,6 +622,7 @@ test('it switches with no database copy when IMP_SKIP_DB_COPY is 1', async () =>
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 });
@@ -679,6 +676,7 @@ test("it copies impd's database when it cannot read an imp pin", async () => {
     ctx.calls.activation(commit, earlier, '/root/imp-db-backups/pre'),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 });
@@ -761,6 +759,7 @@ test('it fails naming the command that moves deployed host when origin refuses t
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -910,6 +909,7 @@ test("it hands the host's lock the commit deployed host named before the build",
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1076,6 +1076,7 @@ test('it leaves a tag that a newer switch moved during the activation, and fails
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1148,6 +1149,7 @@ test('it prints the failed units the host reports after the switch', async () =>
     ctx.calls.activation(commit),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 });
@@ -1217,6 +1219,7 @@ test('it builds the checked commit when the checkout is edited during the build'
     ctx.calls.activation(commit),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1295,6 +1298,7 @@ test('it never builds an untracked file', async () => {
     ctx.calls.activation(commit),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1379,6 +1383,7 @@ test('it builds the checked commit when a commit lands after the check', async (
     ctx.calls.activation(checked),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1520,6 +1525,7 @@ test('it fails the switch naming the missing artifact, with no rollback when imp
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1596,6 +1602,7 @@ test('it fails the switch naming both counts, with no rollback, when the hugetlb
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1685,6 +1692,7 @@ test('it stops each imp on 4 kib pages in its stop order before the activation i
     ctx.calls.activation(commit),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1847,6 +1855,7 @@ test('it stops each imp on 4 kib pages before the activation and fails with a re
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -1938,8 +1947,10 @@ test('it rolls back to the previous system and fails when nixie is not ready aft
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -2024,8 +2035,10 @@ test('it rolls back to the previous system and fails when impd starts no imp aft
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -2103,8 +2116,10 @@ test("it records the copy it took of impd's database with the activation, for th
     ctx.calls.activation(commit, earlier, copy),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 });
@@ -2182,6 +2197,7 @@ test('it switches the host that the environment names', async () => {
     calls.activation(commit),
     calls.readCurrent,
     calls.listFailedUnits,
+    ...calls.settle,
     ...calls.checks,
   ]);
 });
@@ -2853,9 +2869,7 @@ test('it fails, rolling nothing back, when the host is unreachable', async () =>
     calls.phase,
     calls.images,
     calls.pool,
-    calls.startImp.map((arg) =>
-      arg.replace('nixie-fetch-0123456789ab --memory 192', 'agent --memory 512'),
-    ),
+    calls.buildStartImp('agent', 512),
     calls.activation(commit),
   ]);
 
@@ -2939,6 +2953,7 @@ test('it rolls back to the previous system and fails when switch to configuratio
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -3104,6 +3119,7 @@ test('it rolls back, and fails naming a rollback that still fails the checks in 
     ...ctx.calls.checks,
     ctx.calls.activation(commit, earlier),
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -3264,6 +3280,7 @@ test('it rolls back and fails when the connection drops as it reads the system t
     ctx.calls.activation(commit),
     ctx.calls.readCurrent,
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -3342,6 +3359,7 @@ test('it rolls back to the previous system and fails when the host runs another 
     ctx.calls.activation(commit, earlier),
     ctx.calls.readCurrent,
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -3414,6 +3432,7 @@ test('it switches and moves the tag when listing the failed units fails', async 
     ctx.calls.activation(commit),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -3504,6 +3523,7 @@ test('it activates the revision under the lock with the held commit and leaves t
     ctx.calls.activation(commit, recorded),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -3897,6 +3917,7 @@ test("it copies impd's database after the holds when an unattended revision move
     ctx.calls.activation(commit, recorded, '/root/imp-db-backups/pre'),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 });
@@ -4139,8 +4160,10 @@ test('it rolls back to the running system and fails, leaving the tag, when nixie
     ctx.calls.activation(commit, recorded),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
     ctx.calls.rollback(commit),
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 
@@ -4298,6 +4321,7 @@ test('it builds the revision it is given while the checkout stays on another bra
     ctx.calls.activation(commit, recorded),
     ctx.calls.readCurrent,
     ctx.calls.listFailedUnits,
+    ...ctx.calls.settle,
     ...ctx.calls.checks,
   ]);
 

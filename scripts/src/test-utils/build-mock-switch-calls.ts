@@ -40,11 +40,16 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   );
 
   const manifest = ssh('k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie sandbox-manifest');
-  const image = home ? 'agent --memory 512' : 'nixie-fetch-0123456789ab --memory 192';
 
-  const startImp = ssh(
-    `podman exec imp-host sh -c 'n=switch-check-$(date +%s); new=new; rm=rm; if impz create --help > /dev/null 2>&1; then new=create; rm=remove; fi; timeout -k 5 30 impz $new $n --image ${image} --policy none --no-backup > /dev/null && timeout -k 5 30 impz exec $n -- true; s=$?; timeout -k 5 30 impz $rm $n > /dev/null || s=1; exit $s'`,
-  );
+  // the start of check-imp-start.sh's imp, elastic with one 128 MiB slot to grow into
+  const buildStartImp = (image: string, memoryMib: number) =>
+    ssh(
+      `podman exec imp-host sh -c 'n=switch-check-$(date +%s); new=new; rm=rm; grow=; if impz create --help > /dev/null 2>&1; then new=create; rm=remove; grow="--max-memory ${String(memoryMib + 128)}"; fi; timeout -k 5 30 impz $new $n --image ${image} --memory ${String(memoryMib)} $grow --policy none --no-backup > /dev/null && timeout -k 5 30 impz exec $n -- true; s=$?; timeout -k 5 30 impz $rm $n > /dev/null || s=1; exit $s'`,
+    );
+
+  const startImp = home
+    ? buildStartImp('agent', 512)
+    : buildStartImp('nixie-fetch-0123456789ab', 192);
 
   const atcDaemon = ssh(
     "tries=0; until [ -n \"$(ss -Hltn 'sport = :8415')\" ] || [ $tries -ge 20 ]; do tries=$((tries + 1)); sleep 3; done; systemctl is-active atc-daemon.service; ss -Hltn 'sport = :8415' | wc -l",
@@ -124,6 +129,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     pool,
     manifest,
     startImp,
+    buildStartImp,
     atcDaemon,
 
     // the home server's boot partitions, checked before the activation
@@ -131,6 +137,9 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
     impdAnswers,
     topUpPool: (pages: number) =>
       ssh(`echo 1 > /proc/sys/vm/compact_memory && sysctl -q -w vm.nr_hugepages=${pages}`),
+
+    // what runs after an activation and before its checks
+    settle: home ? [impdAnswers, pool] : [impdAnswers],
 
     // the health checks that run before and after the activation
     checks: home
