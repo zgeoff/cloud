@@ -106,10 +106,12 @@ a tailnet identity, test another way to get back in.
    live backup and restore settings before retrying. Check whether the apply resumed the schedule
    before starting a manual job. Expect writers and restore jobs to use the replacement settings.
 4. After you switch to the new repository, resume backups and read from a fresh snapshot using the
-   replacement credentials. For nixie, [test a restore](./nixie.md#recover-v2) with a matching data
-   and key set. Verify that you have a readable recovery point before asking the owner to approve
-   retiring the old repository. You could lose your last recovery point if you retire the old
-   repository too early. Revoke credentials found in backups whose contents were exposed.
+   replacement credentials. For Nixie,
+   [test only on scratch storage](./nixie.md#test-a-backup-on-scratch-storage) with the latest
+   published key snapshot even for older data. Leave the live claim untouched. Verify that you have
+   a readable recovery point before asking the owner to approve retiring the old repository. You
+   could lose your last recovery point if you retire the old repository too early. Revoke
+   credentials found in backups whose contents were exposed.
 
 ## Change the ZFS key
 

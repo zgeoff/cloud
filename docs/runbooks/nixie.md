@@ -4,35 +4,65 @@ Use this checkout only for an installation that already runs v2. Pulumi checks t
 `nixie-data` against `NIXIE_IMPORTED_CLAIM_UID` before rollout. If the claim is missing or the UID
 differs, stop and establish which volume holds the imported store. Never substitute an empty claim.
 
+## Test a backup on scratch storage
+
+1. With read-only access to both v2 repositories,
+   [fetch the chosen data snapshot](https://github.com/zgeoff/nixie/blob/v0.185.1/docs/runbooks/backup-and-restore.md#fetch-a-backup-from-storage).
+   Use the latest published key snapshot even for older data. Stop if the fetch refuses the pair.
+2. Follow the
+   [trial restore](https://github.com/zgeoff/nixie/blob/v0.185.1/docs/runbooks/backup-and-restore.md#after-a-forget)
+   steps 2 through 5 only, with the fetched copy and original v2 root key. Give the trial its own
+   empty data and files paths, no backup directory and no access to production impd. Never mount the
+   live claim.
+3. Expect the isolated server to open the restored database. Stop it without resuming work. The test
+   requires no change to the live server or backup schedule.
+
 ## Recover v2
 
-1. Get the owner's approval for the restore point and outage. Stop writes and scheduled backups and
-   wait for active Jobs to finish. Keep the retained v1 claim and repositories untouched.
-2. Follow the
-   [v2 backup and restore runbook](https://github.com/zgeoff/nixie/blob/v0.185.0/docs/runbooks/backup-and-restore.md)
-   with the matching v2 root key and the v2 data and key repositories. Rehearse on separate storage
-   before replacing the v2 store. Keep the rehearsal isolated from production impd.
+1. Get the owner's approval for the restore point and outage.
+   [Test the backup](#test-a-backup-on-scratch-storage). Keep the retained v1 claim and repositories
+   untouched.
+2. Stop writes and scheduled backups and wait for active Jobs to finish. Follow the
+   [v2 restore procedure](https://github.com/zgeoff/nixie/blob/v0.185.1/docs/runbooks/backup-and-restore.md#restore)
+   with the original v2 root key, the selected data snapshot and the latest published keys.
 3. The restored store starts held. Check the restore point, files and pending work before resuming.
 
 ## Roll back to v1
 
-1. Get the owner's approval for the outage and the loss of access to changes since import. Stop v2
-   writes and scheduled backups. Wait for active Jobs to finish. Keep `nixie-data`, the v2 root key
-   and both v2 repositories intact.
-2. Use the
-   [stopped v1 checkout](https://github.com/zgeoff/cloud/tree/cbeccf4ee8d9d20353c1d5ac4ba0b6f03e1eba98).
-   [Preview the change](./prod-apply.md#preview-a-change-before-merging) and review the plan with
-   the owner. Stop if it would delete or replace either claim, a backup store or recovery
-   credentials. After the approved rollback, verify that both v1 workloads have zero replicas,
-   backups are suspended and no backup Job is running.
-3. Prefer the retained `data-nixie-0` claim. Both versions use the Secret name `nixie-backup`.
-   Verify the v1 restore ConfigMaps and repository destinations without printing credentials. If the
-   claim needs recovery, use the
+1. Get the owner's approval for the outage and the loss of access to changes since import.
+   Coordinate a pause on automatic releases, automatic merges and all OVH host switches. Wait for
+   pending `Main` runs and the prod lease to clear. Allow only the reviewed recovery merges and
+   manual applies until v2 is restored. If you cannot confirm that a merge will leave automation
+   paused, stop before merging. A v1 health report fails the v2 switch checks. If checks fail before
+   and after activation, the host can keep the new generation without advancing `deployed/host`.
+2. Stop v2 writes and scheduled backups. Wait for active Jobs to finish. Keep `nixie-data`, the v2
+   root key and both v2 repositories intact. Prepare a forward commit on current `main` with the
+   Nixie deployment, configuration, pins and restore files from the
+   [stopped v1 revision](https://github.com/zgeoff/cloud/tree/cbeccf4ee8d9d20353c1d5ac4ba0b6f03e1eba98).
+   Keep current production guards and unrelated resources. Never apply or tag the historical
+   checkout.
+3. For each recovery commit, [preview the PR](./prod-apply.md#preview-a-change-before-merging) and
+   get the owner's review. Stop if a guard refuses the plan or it would delete or replace either
+   claim, a backup store or recovery credentials. After the controlled merge, follow
+   [Apply by hand](./prod-apply.md#apply-by-hand) from the merged revision. Confirm it contains
+   `deployed/prod`, record baseline drift and review the refreshed preview before running
+   `bun run ops:up -- --yes --refresh`. Record zero final drift, then
+   [advance the tag](./prod-apply.md#advance-deployedprod) to that applied commit. On failure, keep
+   the tag and automation pause in place.
+4. Verify both v1 workloads have zero replicas, backups are suspended and no backup Job is running.
+   Prefer the retained `data-nixie-0` claim. Both versions use the Secret name `nixie-backup`.
+   Verify the v1 restore ConfigMaps and repository destinations without printing credentials. If
+   needed, use the
    [pinned restore procedure](https://github.com/zgeoff/cloud/blob/cbeccf4ee8d9d20353c1d5ac4ba0b6f03e1eba98/docs/runbooks/nixie.md#restore-from-a-backup)
-   with that checkout's Job, original deployment key and v1 repositories only.
-4. Verify the recovered store before previewing the
-   [online v1 revision](https://github.com/zgeoff/cloud/tree/8fc49ed0b66872799af4441b481806cd990ea2ec).
-   Keep v2 stopped. Resume v1 only after the owner reviews the plan and approves resuming writes.
+   with the original deployment key and v1 repositories only. Keep both workloads stopped during
+   recovery.
+5. After verification and owner approval, repeat step 3 with a second forward commit using the
+   [online v1 revision](https://github.com/zgeoff/cloud/tree/8fc49ed0b66872799af4441b481806cd990ea2ec)
+   for Nixie. Keep v2 stopped.
+6. Before returning to v2, stop v1 writes and backups and reconcile intervening changes with the
+   owner. Repeat step 3 for the forward commit restoring v2. Resume automation and OVH switches only
+   after [checking the deploy](#check-a-deploy), verifying the v2 backup destinations and confirming
+   that `deployed/prod` points to the restored v2 revision.
 
 ## Set up the commands
 

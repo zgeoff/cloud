@@ -228,19 +228,23 @@ the server refuses a token the door issued with `door_token_refused`.
 
 Connect nixie after you enroll a passkey, and again after the volume is lost.
 
-1. With the owner token and the address set as in
-   [Sign in from Claude Code](#sign-in-from-claude-code), register nixie:
+1. Open
+   [Servers in Nixie](https://github.com/zgeoff/nixie/blob/v0.185.1/docs/guides/tool-servers.md#connect-it).
+   Select **Connect a server** if needed. Copy the return address from the form.
+2. With the owner token and address from [Sign in from Claude Code](#sign-in-from-claude-code),
+   register that exact return address.
 
    ```bash
-   bunx @boxxy/cli@0.15.0 auth client add nixie --redirect-uri https://nixie.geoff.cloud/connections/google/return
+   bunx @boxxy/cli@0.15.0 auth client add nixie --redirect-uri '<return_address>'
    ```
 
-   Expect a client ID. When the command refuses with `client_name_taken`, read the ID with
-   `bunx @boxxy/cli@0.15.0 auth client list`.
+   Expect a client ID. For `client_name_taken`, use `bunx @boxxy/cli@0.15.0 auth client list`. Reuse
+   the ID only if the registered return address matches the form.
 
-2. Use the registered client ID for Nixie's Boxxy connection.
-3. Open **MCP servers** in nixie, select **Connect** on the `boxxy` card and sign in with the
-   passkey. Expect **Signed in** on the card.
+3. In the Nixie form, enter `boxxy` under **Name**, `https://boxxy.geoff.cloud/mcp` under
+   **Address**, the registered ID under **Client ID** and `read write offline_access` under
+   **Scopes**. Select **Connect it** and use your passkey. Select **Sign in** and approve access on
+   Boxxy. Expect **Signed in** and the list of tools.
 
 ## Upgrade the server
 
