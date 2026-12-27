@@ -4,8 +4,8 @@
 #
 #   bash scripts/check-imp-start.sh <host>
 #
-# It creates an imp on nixie's fetch image, which impd already holds, runs `true` in it and removes
-# it. The imp boots with the memory of nixie's own fetch sandboxes, no network and no backup. It prints
+# It creates an imp on nixie's model guest image, which impd already holds, runs `true` in it and removes
+# it. The imp boots with 512 MiB, no network and no backup. It prints
 # nothing and exits 0 when all three work, and exits non-zero when one fails. The shell in imp-host
 # removes the imp even when the start or the command fails or hangs: it ends each after 30 s, since
 # the 2 minutes here end only the ssh connection.
@@ -21,18 +21,16 @@ set -euo pipefail
 # shellcheck source-path=SCRIPTDIR
 source "$(dirname "${BASH_SOURCE[0]}")/switch-target.sh"
 
-if [[ -z "${1:-}" || ("$#" != 1 && ("$#" != 2 || "${2:-}" != --agent && "${2:-}" != --v2)) ]]; then
-  echo "usage: check-imp-start.sh <host> [--agent|--v2]" >&2
+if [[ $# != 1 || -z "$1" ]]; then
+  echo "usage: check-imp-start.sh <host>" >&2
   exit 2
 fi
 host="$1"
 
-# The stopped release has no pod to serve its sandbox manifest.
-if [[ "$switch_target" == geoffcloud-home || "${2:-}" == --agent ]]; then
+memory=512
+if [[ "$switch_target" == geoffcloud-home ]]; then
   image=agent
-  memory=512
-elif [[ "${2:-}" == --v2 ]]; then
-  memory=512
+else
   # Match the name that v2 derives from modelGuestImage in its sandbox manifest.
   if ! image="$(timeout 20 ssh -o BatchMode=yes "$host" "k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie sandbox-manifest" |
     jq -ers 'select(length == 1) | .[0].model | strings |
@@ -40,13 +38,6 @@ elif [[ "${2:-}" == --v2 ]]; then
       "nixie-model-guest-" + .digest[0:12]' 2> /dev/null)" ||
     [[ ! "$image" =~ ^nixie-model-guest-[0-9a-f]{12}$ ]]; then
     echo "cannot read the v2 model guest from nixie's sandbox manifest" >&2
-    exit 1
-  fi
-else
-  memory=192
-  if ! image="$(timeout 20 ssh -o BatchMode=yes "$host" "k3s kubectl -n nixie exec nixie-0 -c nixie -- nixie sandbox-manifest" | jq -er .fetch.name)" ||
-    [[ ! "$image" =~ ^nixie-fetch-[0-9a-f]{12}$ ]]; then
-    echo "cannot read an image to start an imp on from nixie's sandbox manifest" >&2
     exit 1
   fi
 fi

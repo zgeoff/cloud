@@ -105,26 +105,13 @@ the files themselves. See [the runbook](../../runbooks/pc-backup.md) to restore 
 
 ## Nixie records and keys
 
-Keep nixie's encrypted records, their wrapped record keys and the original `deployment_key` together
-for recovery. Nixie uses the deployment key to unwrap the record keys. An age key opens the
-service's encrypted secrets, which hold the deployment key. Nixie's backup publisher keeps data and
-keys in separate restic repositories with separate passwords. It keeps a history of data snapshots
-and removes older key snapshots and their unused blobs. After pruning removes a forgotten record's
-key, you can still find the record in an older data snapshot, but you cannot recover it.
+Nixie keeps v2 data and keys in separate repositories with separate passwords. Recovery needs the
+matching v2 root key. Use the latest published key snapshot even for older data to preserve key
+deletions. The restored store starts held until the owner approves resuming work.
 
-By default, the restore Job picks the newest key backup set and looks for data with matching tags.
-Compare publication numbers when both snapshots have them because nixie can reuse a set number after
-a restore. A failed or unfinished publication can leave the matching data absent and cause the
-default fetch to fail. The job can fetch an explicitly chosen older data snapshot with the newest
-keys. If you choose a data snapshot whose tags place it after the key snapshot, the job refuses it
-because the data can depend on missing keys.
-
-The fetch container writes to scratch space, so it cannot alter the live volume. `nixie restore`
-takes the writer and backup locks before replacing the databases. It refuses to replace the
-databases while a server or local backup holds either lock, and the server refuses to open a pair
-left half-replaced. After a completed restore, nixie starts paused so the owner can decide when
-restored work can run again. Keep a rehearsal server away from the live impd even when it uses a
-scratch volume, because startup recovery can remove live sandboxes.
+The retained v1 claim, deployment key and repositories belong together. The two versions share a
+backup Secret name, so check the destinations before a
+[rollback](../../runbooks/nixie.md#roll-back-to-v1).
 
 ## Cluster databases and uploaded files
 

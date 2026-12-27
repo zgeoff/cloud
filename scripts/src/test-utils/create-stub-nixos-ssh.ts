@@ -105,12 +105,14 @@ function buildAnswers(
   const stopImps = given.stopImps ?? [];
 
   return [
-    ...buildCommandAnswers(calls.phase, [{}]),
     ...buildCommandAnswers(calls.nixie, given.nixie ?? []),
     ...buildCommandAnswers(calls.images, given.images ?? []),
     ...buildCommandAnswers(calls.pool, given.pool ?? []),
     ...buildCommandAnswers(calls.manifest, [
-      { stdout: '{"fetch":{"name":"nixie-fetch-0123456789ab"}}\n' },
+      {
+        stdout:
+          '{"model":"oven/bun:1.5.0-slim@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}\n',
+      },
     ]),
     ...buildCommandAnswers(calls.startImp, given.startImp ?? [{}]),
     ...buildCommandAnswers(calls.atcDaemon, given.atcDaemon ?? []),

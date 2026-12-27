@@ -22,7 +22,6 @@ async function setupTest() {
       'images/boxxy',
       'images/agent',
       'images/nixie-doctor',
-      'deploy/nixie',
       'nixos/hosts/geoffcloud',
       'scripts',
       'infra/observability',
@@ -38,7 +37,6 @@ async function setupTest() {
       'images/boxxy/versions.env',
       'images/agent/Dockerfile',
       'images/nixie-doctor/Dockerfile',
-      'deploy/nixie/restore-job.yaml',
       'nixos/hosts/geoffcloud/configuration.nix',
       'scripts/nix-image.sh',
       'infra/shared/pepys-images.ts',
@@ -566,8 +564,8 @@ test('it skips an image placeholder that a runbook fills in before it creates th
   const ctx = await setupTest();
 
   await writeFile(
-    join(ctx.root, 'deploy', 'nixie', 'restore-job.yaml'),
-    '        - name: restore\n          image: NIXIE_IMAGE\n',
+    join(ctx.root, 'images', 'atc-gateway', 'restore-job.yaml'),
+    '        - name: restore\n          image: SERVICE_IMAGE\n',
   );
 
   const exitCode = await checkImagePins({
@@ -590,8 +588,8 @@ test('it fails a lowercase image name without a digest, which a placeholder neve
   const ctx = await setupTest();
 
   await writeFile(
-    join(ctx.root, 'deploy', 'nixie', 'restore-job.yaml'),
-    '          image: nixie_image\n',
+    join(ctx.root, 'images', 'atc-gateway', 'restore-job.yaml'),
+    '          image: service_image\n',
   );
 
   const exitCode = await checkImagePins({
@@ -605,7 +603,7 @@ test('it fails a lowercase image name without a digest, which a placeholder neve
   expect(exitCode).toBe(1);
 
   expect(ctx.printErr).toHaveBeenCalledExactlyOnceWith(
-    'check-image-pins: deploy/nixie/restore-job.yaml:1: nixie_image pins no digest\n',
+    'check-image-pins: images/atc-gateway/restore-job.yaml:1: service_image pins no digest\n',
   );
 });
 

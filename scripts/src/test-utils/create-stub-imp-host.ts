@@ -27,7 +27,7 @@ export function createStubImpHost(directory: string, options: StubImpHostOptions
   createStubBin(directory, 'ssh', {
     script: `#!/bin/bash
 case "$4" in
-  *sandbox-manifest) echo '{"fetch":{"name":"nixie-fetch-0123456789ab"}}' ;;
+  *sandbox-manifest) echo '{"model":"oven/bun:1.5.0-slim@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}' ;;
   *) bash -c "$4" ;;
 esac
 `,

@@ -73,7 +73,7 @@ To test NixOS on a pushed branch before merging, run
    lock and refuses while another switch holds it. Then, from a clean checkout of `main` at
    `origin/main`, run `bun run ops:switch-host`. Pass `--stop-ordinary-page-imps` after `--` when
    step 5 needs it. Expect the live checks to pass and the `deployed/host` tag to move. Review any
-   failed units or nixie advisories even when the tag moves. After an imp upgrade,
+   failed units even when the tag moves. After an imp upgrade,
    [check the host's agent image build](./agent-image.md#the-hosts-build) for the intended imp-base
    version.
 

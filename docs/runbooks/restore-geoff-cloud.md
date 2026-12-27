@@ -203,8 +203,8 @@ steps has been rehearsed on the server.
    restores the daemon's [GitHub token](./atc-gateway.md#check-the-daemons-github-token). On
    home-pc, update the existing cloud target credential source if its token changed. If the source
    uses a systemd credential, update the unit's source file and restart the daemon. Check
-   [nixie's impd token](./nixie.md#mint-nixies-impd-token) before applying workloads and retain its
-   original `deployment_key`. Restore the model gateway's
+   [nixie's impd token](./nixie.md#check-the-impd-token) before applying workloads and retain its
+   original v2 root key. Restore the model gateway's
    [control token](./model-gateway.md#set-up-the-control-token) and
    [plan route key](./model-gateway.md#add-the-chatgpt-plan-route) from the existing vault items.
    [Restore drift credentials](./prod-apply.md#set-up-host-drift-credentials). Expect
@@ -221,14 +221,34 @@ steps has been rehearsed on the server.
    kubeconfig, you can apply changes to another cluster. Check that the resulting `k3s-kubeconfig`
    document in `cloud-deploy` reaches the fresh cluster, because applies use the kubeconfig. Keep
    the Pulumi cluster mode `managed`.
-3. Pulumi can discard state for Kubernetes objects it cannot reach. Confirm the old cluster is gone
-   and keep callers, writers and backups blocked through the rebuild. Use
-   [Apply by hand](./prod-apply.md#apply-by-hand) to pause other applies and record baseline drift.
-   Account for the cluster loss and any approved firewall reattachment. Set
-   `PULUMI_K8S_DELETE_UNREACHABLE=true` only for the recovery preview and its approved refresh
-   apply. Expect the plan to recreate missing objects and include only approved infrastructure
-   changes. If the apply fails, inspect live objects and rerun the preview before retrying.
-4. Check replacement claims with `k3s kubectl get pvc -A`. A bound claim can still hold an empty
+3. Before any Pulumi run, pause automation and other applies with the owner. Keep callers, writers
+   and backup jobs blocked. Pulumi reads `nixie/nixie-data` before it registers the managed claim. A
+   fresh cluster cannot pass that check with the lost claim's UID.
+4. With the owner's approval, manually provision isolated replacement storage on the verified
+   cluster. Check the `nixie` namespace and `local-path-retain` StorageClass, creating them if
+   missing with the repo's settings. Require the local-path provisioner, `Retain` and
+   `WaitForFirstConsumer`. Create `nixie-data` there with that class, `ReadWriteOnce` and 10 GiB. If
+   a claim already exists, stop and identify its contents before proceeding.
+5. Mount the claim at `/data` in an isolated recovery pod to trigger binding. Verify the bound
+   volume and empty destination. Keep the pod off production impd and out of service endpoints.
+   [Fetch and restore](https://github.com/zgeoff/nixie/blob/v0.185.1/docs/runbooks/backup-and-restore.md#fetch-a-backup-from-storage)
+   manually with the original v2 root key, approved data snapshot and latest published keys. Use
+   `/data/nixie.db` and `/data/files`. Verify the store opens held, check the restore point and
+   files, then stop the recovery process and unmount the claim. Never resume the trial server.
+6. Record the cluster, claim, bound volume, restore evidence and UID from
+   `k3s kubectl -n nixie get pvc nixie-data -o jsonpath='{.metadata.uid}'`. Have the owner review
+   that binding and approve the replacement UID. After approval, update the vault item referenced by
+   `NIXIE_IMPORTED_CLAIM_UID` with that UID. Verify it against the bound claim again before rollout.
+   Never bypass the guard or register an empty claim.
+7. Pulumi can discard state for Kubernetes objects it cannot reach. Confirm the old cluster is gone.
+   Use [Apply by hand](./prod-apply.md#apply-by-hand) to record baseline drift. Verify Pulumi tracks
+   the manually provisioned objects under their existing identities. If the preview would recreate
+   or replace them, stop for owner-reviewed state reconciliation and preview again. Account for the
+   cluster loss and any approved firewall reattachment. Set `PULUMI_K8S_DELETE_UNREACHABLE=true`
+   only for the recovery preview and its approved refresh apply. Expect the plan to recreate missing
+   objects and include only approved infrastructure changes. If the apply fails, inspect live
+   objects and rerun the preview before retrying.
+8. Check replacement claims with `k3s kubectl get pvc -A`. A bound claim can still hold an empty
    store. With the recovery flag unset, run `bun run ops:preview -- --refresh --diff`. Review and
    apply any remaining service-account token Secret change through the manual procedure. Run
    `bun run ops:store-nixie-verify-kubeconfig` once the verification account exists. Expect the new
@@ -241,11 +261,12 @@ steps has been rehearsed on the server.
    writes or interfere with a running backup. Confirm each target claim against the replacement
    cluster. If the old volume files survived, keep them until you verify recovery. Follow the
    [atc gateway](./atc-gateway.md#restore-gateway-state), [Boxxy](./boxxy.md#restore-from-a-backup),
-   [files](./files.md#restore-the-live-claim) and [nixie](./nixie.md#restore-from-a-backup) restore
-   procedures. Use the original nixie deployment key. Reapply any access revocations made after the
-   selected backups. Expect gateway sign-in, a known Boxxy item, a known file download and verified
-   nixie records while nixie is paused. Get the owner's approval before resuming nixie, and resume
-   it only after step 2, where you restore the model gateway's files and reconcile its spend.
+   and [files](./files.md#restore-the-live-claim) restore procedures. If you already restored Nixie
+   during the cluster rebuild, verify that store without restoring it again. Otherwise
+   [recover v2](./nixie.md#recover-v2). Reapply any access revocations made after the selected
+   backups. Expect gateway sign-in, a known Boxxy item, a known file download and verified nixie
+   records while nixie is paused. Get the owner's approval before resuming nixie, and resume it only
+   after step 2, where you restore the model gateway's files and reconcile its spend.
 2. [Restore the host state](./host-state-backup.md#restore-after-you-lose-the-host), such as the atc
    daemon's and Grafana's databases. Expect a session or a dashboard you know.
 3. Pause ingest and backups before you [restore the event log](./pepys.md#restore-the-event-log)

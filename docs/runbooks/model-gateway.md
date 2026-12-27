@@ -27,10 +27,8 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
    stdin with tracing off. Validate the complete key in a root-only temporary file beside the
    destination. Then replace the destination file atomically. Expect a root-owned file with mode
    `0400`.
-2. Use [Change a secret](./nixie.md#change-a-secret) to stage the same value at
-   `["settings"]["gateway-control"]` because Nixie can pause while the tokens differ. On a disk
-   restore, use the existing vault item that matches the encrypted setting. Expect the host and pod
-   copies to come from the same value.
+2. On a disk restore, use the existing vault item. Check that clients use the same token before
+   resuming requests.
 3. Start the listener before deploying the pod because Nixie cannot read spend if the pod starts
    first. If the intended unit is installed and stopped, run
    `bun run ops:host -- 'systemctl start model-gateway' < /dev/null`. For a host change, merge it
@@ -40,34 +38,28 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
 
 ## Rotate the control token
 
-1. Keep the previous vault value recoverable until both copies agree. Prepare a PR that changes only
-   the encrypted token, so the release replaces only that Secret. Expect the PR to be ready to merge
-   before restarting the gateway.
-2. You can interrupt replies if you restart the gateway during model work. In one idle window,
-   [stage the host copy](#set-up-the-control-token) using step 1 and run
-   `bun run ops:host -- 'systemctl restart model-gateway' < /dev/null`. Expect
-   [status](#check-gateway-status) to answer with the new token.
-3. Get the PR merged and [watch the apply](./prod-apply.md#read-a-run) in the same window because
-   Nixie can pause until the pod is replaced with one that uses the new token. Expect Nixie to read
-   status and clear the token-related pause. If the rollout fails, check which token the running pod
-   uses. Finish the rollout or match the host token to the live pod and restart the gateway. Keep
-   work paused until the host and pod use the same token.
+1. Keep the previous token recoverable. Check which clients use the control listener and arrange to
+   update them in the same idle window.
+2. [Stage the host copy](#set-up-the-control-token) and run
+   `bun run ops:host -- 'systemctl restart model-gateway' < /dev/null`.
+3. Check [status](#check-gateway-status) with the new token and verify each client before resuming
+   work. If a client fails, restore the matching token on both sides and restart the gateway.
 
 ## Add a model profile
 
 1. Follow [the impd secret and grant procedure](./nixie.md#add-nixies-model-secrets-to-impd) because
    a profile can fail at startup if its secret is missing or the token cannot grant the secret.
    Expect the gateway upstream in the secret listing and the new name under the Nixie token.
-2. In one PR, put the profile in `deploy/nixie/config.yaml`, add its route, and add the grant from
-   step 1. Put an OpenRouter route in `nixos/hosts/geoffcloud/model-routes.json`, and any other
-   route in `nixos/hosts/geoffcloud/configuration.nix` under `services.model-gateway.routes`. Give
-   the route the profile's ID, and give an OpenRouter route the profile's `provider_pin` as its
-   `providerPin`. The `check:model-routes` check fails the PR when a profile with a `provider_pin`
-   has no route in `model-routes.json`, or when a route's `providerPin` differs from its profile's
-   `provider_pin`. The `Main` run switches the host to the merge's commit and then applies the
-   profile, so the profile never reaches nixie before its route. A switch that restarts the gateway
-   interrupts replies in progress for up to 30 seconds, so merge in an idle window. If the switch
-   holds, follow
+2. In one PR, record the profile ID and provider pin in `deploy/nixie/config.yaml`, add its route,
+   and add the grant from step 1. Put an OpenRouter route in
+   `nixos/hosts/geoffcloud/model-routes.json`, and any other route in
+   `nixos/hosts/geoffcloud/configuration.nix` under `services.model-gateway.routes`. Give the route
+   the profile's ID, and give an OpenRouter route the profile's `provider_pin` as its `providerPin`.
+   The `check:model-routes` check fails the PR when a profile with a `provider_pin` has no route in
+   `model-routes.json`, or when a route's `providerPin` differs from its profile's `provider_pin`.
+   The `Main` run switches the host to the merge's commit before you enable the profile in Nixie. A
+   switch that restarts the gateway interrupts replies in progress for up to 30 seconds, so merge in
+   an idle window. If the switch holds, follow
    [Read a held, failed or skipped switch](./prod-apply.md#read-a-held-failed-or-skipped-switch).
    When the run ends, check the route's `provider` under `routes` in
    [status](#check-gateway-status), and verify any plan login.

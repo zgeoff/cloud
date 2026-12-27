@@ -2,9 +2,8 @@ import type { Provider } from '@pulumi/kubernetes';
 import { PersistentVolumeClaim } from '@pulumi/kubernetes/core/v1';
 import type { Output, Resource } from '@pulumi/pulumi';
 
-// The switch checks the applied phase on this claim before the next release runs.
 export function createNixieV2Target(cluster: Provider, namespace: Output<string>, kit: Resource) {
-  // local-path binds only when the offline importer mounts the claim.
+  // Keep the existing claim and its annotations across releases.
   const claim = new PersistentVolumeClaim(
     'nixie-v2-data',
     {

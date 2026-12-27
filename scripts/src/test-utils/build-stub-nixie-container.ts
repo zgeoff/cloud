@@ -89,7 +89,7 @@ export function buildStubNixieContainer(
     }
 
     if (tool === 'git') {
-      return {};
+      return call.argv.includes('rev-parse') ? { stdout: 'a'.repeat(40) } : {};
     }
 
     if (tool === 'getent' && command === 'ahostsv4') {

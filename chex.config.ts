@@ -16,7 +16,6 @@ export default defineChex({
   shellScripts: {
     allowed: {
       'deploy/files/backup/backup.sh': backup,
-      'deploy/nixie/backup/restore.sh': backup,
       'deploy/pepys/backup/backup.sh': backup,
       'images/atc-gateway/backup/backup.sh': backup,
 
@@ -74,7 +73,6 @@ export default defineChex({
       'scripts/check-imp-start.sh': hostSwitch,
       'scripts/check-impd-artifacts.sh': hostSwitch,
       'scripts/check-nixie-ready.sh': hostSwitch,
-      'scripts/check-nixie-stopped.sh': overSSH,
       'scripts/check-switch-access.sh': hostSwitch,
       'scripts/check-switch-sources.sh': hostSwitch,
       'scripts/decide-host-switch.sh': hostSwitch,

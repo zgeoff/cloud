@@ -359,7 +359,7 @@ test.each([
     since: null,
     labels: 'update:patch,migrations,needs-review',
   },
-])('it labels a $scenario nixie patch and leaves the rollback Job alone', async (scenario) => {
+])('it labels a $scenario nixie patch', async (scenario) => {
   const ctx = await setupTest();
 
   const names = ['nixie', 'nixie-backup', 'nixie-code', 'nixie-computer', 'nixie-render'];
@@ -422,7 +422,6 @@ test.each([
     'infra/package.json': '{\n  "dependencies": {\n    "@heynixie/pulumi-k8s": "0.185.0"\n  }\n}\n',
     'bun.lock':
       '{\n  "lockfileVersion": 1,\n  "packages": {\n    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.185.0", "", {}, "sha512-old-kit"],\n  },\n}\n',
-    'deploy/nixie/restore-job.yaml': 'retained',
   });
 
   const stub = buildStubRunner(

@@ -136,8 +136,6 @@ slow-tests:
   test-backup-fixtures:
     run-when-changed:
       - deploy/files/backup/**
-      - deploy/nixie/backup/**
-      - deploy/nixie/restore-job.yaml
       - deploy/pepys/backup/**
       - deploy/pepys/garage.toml
       - infra/shared/pepys-images.ts

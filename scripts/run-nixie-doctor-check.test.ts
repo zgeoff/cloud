@@ -27,6 +27,31 @@ async function setupTest() {
     'config:\n  geoff-cloud:nixie:\n    image: ghcr.io/zgeoff/nixie:0.74.0@sha256:456a48906e5ae0c444d84860057ad59e52a90ba485eceb64ea9437474372db6f\n',
   );
 
+  const digest = `sha256:${'3'.repeat(64)}`;
+
+  await appendFile(
+    stackConfigPath,
+    [
+      '    phase: v2',
+      `    backupImage: ghcr.io/zgeoff/nixie-backup:0.74.0@${digest}`,
+      `    codeImage: ghcr.io/zgeoff/nixie-code:0.74.0@${digest}`,
+      `    computerImage: ghcr.io/zgeoff/nixie-computer:0.74.0@${digest}`,
+      `    drawImage: ghcr.io/zgeoff/nixie-render:0.74.0@${digest}`,
+      `    modelGuestImage: oven/bun:1.5.0-slim@${digest}`,
+    ].join('\n'),
+  );
+
+  await writeFile(
+    pinTablePath,
+    JSON.stringify({
+      nixie: {
+        version: '0.74.0',
+        commit: 'a'.repeat(40),
+        digest: 'sha256:456a48906e5ae0c444d84860057ad59e52a90ba485eceb64ea9437474372db6f',
+      },
+    }),
+  );
+
   return {
     stackConfigPath,
     pinTablePath,
@@ -61,31 +86,6 @@ test.each([
   const moved = fixture.moved;
 
   const ctx = await setupTest();
-
-  const digest = `sha256:${'3'.repeat(64)}`;
-
-  await appendFile(
-    ctx.stackConfigPath,
-    [
-      '    phase: v2',
-      `    backupImage: ghcr.io/zgeoff/nixie-backup:0.74.0@${digest}`,
-      `    codeImage: ghcr.io/zgeoff/nixie-code:0.74.0@${digest}`,
-      `    computerImage: ghcr.io/zgeoff/nixie-computer:0.74.0@${digest}`,
-      `    drawImage: ghcr.io/zgeoff/nixie-render:0.74.0@${digest}`,
-      `    modelGuestImage: oven/bun:1.5.0-slim@${digest}`,
-    ].join('\n'),
-  );
-
-  await writeFile(
-    ctx.pinTablePath,
-    JSON.stringify({
-      nixie: {
-        version: '0.74.0',
-        commit: 'a'.repeat(40),
-        digest: 'sha256:456a48906e5ae0c444d84860057ad59e52a90ba485eceb64ea9437474372db6f',
-      },
-    }),
-  );
 
   const kubectl = buildStubKubectlToken({
     adminKubeconfig: ctx.adminKubeconfig,
@@ -136,25 +136,6 @@ test.each([
     ['detach', '--target', 'prod'],
   ]);
 });
-
-test.each([0, 1])(
-  'it returns the stopped check result %i without starting the doctor',
-  async (exitCode) => {
-    const ctx = await setupTest();
-
-    await appendFile(ctx.stackConfigPath, '    phase: stopped\n');
-
-    const runner = buildStubRunner(() => ({ exitCode }));
-
-    const result = await ctx.check(runner.run);
-
-    expect(result).toBe(exitCode);
-
-    expect(runner.calls.map((call) => call.argv)).toStrictEqual([
-      ['bash', 'scripts/check-nixie-stopped.sh'],
-    ]);
-  },
-);
 
 test("it runs the pinned release's prod doctor in a container, as nixie-verify with a 10-minute token", async () => {
   const ctx = await setupTest();
@@ -218,6 +199,7 @@ test("it runs the pinned release's prod doctor in a container, as nixie-verify w
       ],
       env,
     },
+    { argv: ['git', '-C', nixie, 'rev-parse', 'HEAD'], env },
     {
       argv: [
         'kubectl',
@@ -569,6 +551,7 @@ test('it gives each call to git and docker a SIGKILL after its timeout', async (
     'git SIGKILL',
     'git SIGKILL',
     'docker SIGKILL',
+    'git SIGKILL',
     'kubectl SIGKILL',
     'getent SIGKILL',
     'docker SIGKILL',

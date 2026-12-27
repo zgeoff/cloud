@@ -51,7 +51,6 @@ async function setupTest() {
       'check-imp-start.sh',
       'check-impd-artifacts.sh',
       'check-nixie-ready.sh',
-      'check-nixie-stopped.sh',
       'check-switch-sources.sh',
       'copy-impd-db.sh',
       'host/activate-system.sh',
@@ -165,63 +164,6 @@ async function setupTest() {
   };
 }
 
-test('it checks the deployed stop before and after a switch', async () => {
-  const ctx = await setupTest();
-  const commit = await ctx.commit({ 'nixos/marker': 'committed\n' });
-
-  await ctx.git(ctx.clone, ['push', '-q', 'origin', 'main']);
-
-  createStubNixDocker(ctx.stubDirectory, {
-    buildSaw: ctx.buildSaw,
-    build: { stdout: `${ctx.calls.built}\n` },
-    copy: {},
-  });
-
-  const stopped = ['ssh', '-o', 'BatchMode=yes', 'root@100.64.0.7', 'bash -s -- k3s'];
-  const start = ctx.calls.buildStartImp('agent', 512);
-
-  createStubBin(ctx.stubDirectory, 'ssh', {
-    answers: [
-      { args: ctx.calls.phase.slice(1), stdout: 'nixie.phase=stopped' },
-      { args: stopped.slice(1) },
-      { args: ctx.calls.images.slice(1), stdout: '{"artifacts":{"bad":[],"badCount":0}}\n' },
-      { args: ctx.calls.pool.slice(1), stdout: '0\n' },
-      { args: start.slice(1) },
-      { args: ctx.calls.activation(commit).slice(1) },
-      { args: ctx.calls.readCurrent.slice(1), stdout: `${ctx.calls.built}\n` },
-      { args: ctx.calls.listFailedUnits.slice(1) },
-      { args: ctx.calls.impdAnswers.slice(1) },
-    ],
-  });
-
-  const result = await runBashScript(ctx);
-
-  expect(result).toStrictEqual({
-    exitCode: 0,
-    stdout: [
-      `== build ${commit.slice(0, 7)}`,
-      `built ${ctx.calls.built}`,
-      '== copy to root@100.64.0.7',
-      '== check root@100.64.0.7 before the switch',
-      '== impd reports no bad artifact',
-      '== root@100.64.0.7 configures no hugetlb pool',
-      '== switch root@100.64.0.7',
-      `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== impd reports no bad artifact',
-      '== root@100.64.0.7 configures no hugetlb pool',
-      `== deployed/host moved to ${commit}`,
-      '',
-    ].join('\n'),
-    stderr: '',
-  });
-
-  const calls = readSwitchCalls(ctx.stubDirectory, ctx.tempDirectory);
-
-  expect(calls.filter((call) => call.includes('bash -s -- k3s'))).toStrictEqual([stopped, stopped]);
-  expect(calls).toContainEqual(start);
-  expect(calls).not.toContainEqual(ctx.calls.manifest);
-});
-
 test('it checks the applied v2 health and starts the pinned model guest before and after a switch', async () => {
   const ctx = await setupTest();
   const commit = await ctx.commit({ 'nixos/marker': 'committed\n' });
@@ -239,7 +181,6 @@ test('it checks the applied v2 health and starts the pinned model guest before a
 
   createStubBin(ctx.stubDirectory, 'ssh', {
     answers: [
-      { args: ctx.calls.phase.slice(1), stdout: 'nixie.phase=v2' },
       {
         args: ctx.calls.nixie.slice(1),
         stdout: '{"status":"ready"}',
@@ -306,8 +247,7 @@ test('it activates the store path its build printed', async () => {
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -327,12 +267,12 @@ test('it activates the store path its build printed', async () => {
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -399,8 +339,7 @@ test('it moves deployed host from an earlier commit to the switched one', async 
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -420,12 +359,12 @@ test('it moves deployed host from an earlier commit to the switched one', async 
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -475,8 +414,7 @@ test("it copies impd's database before it changes the host when the commits move
       copyDatabase: { commit, stdout: 'copy: /root/imp-db-backups/pre\n' },
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -532,8 +470,7 @@ test("it stops with nothing switched, saying how to go on, when impd's database 
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -582,8 +519,7 @@ test('it stops with nothing switched when the copy names no folder that a rollba
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -632,8 +568,7 @@ test('it switches with no database copy when IMP_SKIP_DB_COPY is 1', async () =>
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -686,8 +621,7 @@ test("it copies impd's database when it cannot read an imp pin", async () => {
       copyDatabase: { commit, stdout: 'copy: /root/imp-db-backups/pre\n' },
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -746,8 +680,7 @@ test('it fails naming the command that moves deployed host when origin refuses t
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -767,12 +700,12 @@ test('it fails naming the command that moves deployed host when origin refuses t
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
@@ -901,8 +834,7 @@ test("it hands the host's lock the commit deployed host named before the build",
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -922,12 +854,12 @@ test("it hands the host's lock the commit deployed host named before the build",
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -976,8 +908,7 @@ test("it fails with the host's refusal and how to get past it when the host reco
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1000,7 +931,7 @@ test("it fails with the host's refusal and how to get past it when the host reco
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
@@ -1063,8 +994,7 @@ test('it leaves a tag that a newer switch moved during the activation, and fails
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1084,12 +1014,12 @@ test('it leaves a tag that a newer switch moved during the activation, and fails
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
@@ -1140,8 +1070,7 @@ test('it prints the failed units the host reports after the switch', async () =>
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1161,13 +1090,13 @@ test('it prints the failed units the host reports after the switch', async () =>
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
       'alloy.service loaded failed failed Alloy',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -1211,8 +1140,7 @@ test('it builds the checked commit when the checkout is edited during the build'
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1232,12 +1160,12 @@ test('it builds the checked commit when the checkout is edited during the build'
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -1290,8 +1218,7 @@ test('it never builds an untracked file', async () => {
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1311,12 +1238,12 @@ test('it never builds an untracked file', async () => {
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -1374,8 +1301,7 @@ test('it builds the checked commit when a commit lands after the check', async (
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1395,12 +1321,12 @@ test('it builds the checked commit when a commit lands after the check', async (
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${checked}`,
@@ -1508,8 +1434,7 @@ test('it fails the switch naming the missing artifact, with no rollback when imp
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [
@@ -1534,11 +1459,11 @@ test('it fails the switch naming the missing artifact, with no rollback when imp
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
     ].join('\n'),
@@ -1592,8 +1517,7 @@ test('it fails the switch naming both counts, with no rollback, when the hugetlb
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1613,11 +1537,11 @@ test('it fails the switch naming both counts, with no rollback, when the hugetlb
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '',
     ].join('\n'),
@@ -1666,8 +1590,7 @@ test('it stops each imp on 4 kib pages in its stop order before the activation i
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1697,7 +1620,7 @@ test('it stops each imp on 4 kib pages in its stop order before the activation i
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 reserved its whole hugetlb pool: 10240 pages',
       '== stop order on root@100.64.0.7: teapot, anvil',
@@ -1706,7 +1629,7 @@ test('it stops each imp on 4 kib pages in its stop order before the activation i
       '== stopped 2 imps; each keeps its disk and needs a cold boot at its next use',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 reserved its whole hugetlb pool: 10240 pages',
       `== deployed/host moved to ${commit}`,
@@ -1759,8 +1682,7 @@ test('it never activates and stops no imp while an image builder runs on 4 kib p
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1782,7 +1704,7 @@ test('it never activates and stops no imp while an image builder runs on 4 kib p
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
@@ -1831,8 +1753,7 @@ test('it stops each imp on 4 kib pages before the activation and fails with a re
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1858,7 +1779,7 @@ test('it stops each imp on 4 kib pages before the activation and fails with a re
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== stop order on root@100.64.0.7: anvil, teapot',
       '== stop anvil: its running guest is on 4 KiB pages',
@@ -1866,7 +1787,7 @@ test('it stops each imp on 4 kib pages before the activation and fails with a re
       '== stopped 2 imps; each keeps its disk and needs a cold boot at its next use',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '',
     ].join('\n'),
@@ -1922,18 +1843,15 @@ test('it rolls back to the previous system and fails when nixie is not ready aft
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
         {
-          stdout:
-            '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}\n',
+          stdout: '{"status":"degraded"}\n',
           stderr: 'command terminated with exit code 1\n',
           exitCode: 1,
         },
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -1954,20 +1872,20 @@ test('it rolls back to the previous system and fails when nixie is not ready aft
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
     ].join('\n'),
     stderr: [
-      'nixie is not ready after 30 tries: imp_host: impd refused the client',
+      'nixie is not ready after 30 tries: nixie v2 did not report ready',
       `== roll back root@100.64.0.7 from ${commit.slice(0, 7)}`,
       `the checks after the switch to ${commit.slice(0, 7)} failed; rolled back to ${earlier.slice(0, 7)}, which passes the checks`,
       '',
@@ -2017,8 +1935,7 @@ test('it rolls back to the previous system and fails when impd starts no imp aft
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -2040,15 +1957,15 @@ test('it rolls back to the previous system and fails when impd starts no imp aft
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
@@ -2111,18 +2028,15 @@ test("it records the copy it took of impd's database with the activation, for th
       },
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
         {
-          stdout:
-            '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}\n',
+          stdout: '{"status":"degraded"}\n',
           stderr: 'command terminated with exit code 1\n',
           exitCode: 1,
         },
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -2180,8 +2094,7 @@ test('it switches the host that the environment names', async () => {
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -2210,12 +2123,12 @@ test('it switches the host that the environment names', async () => {
       `built ${ctx.calls.built}`,
       '== copy to root@other.test',
       '== check root@other.test before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@other.test configures no hugetlb pool',
       '== switch root@other.test',
       `== root@other.test runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@other.test configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -2881,14 +2794,11 @@ test('it fails, rolling nothing back, when the host is unreachable', async () =>
       '',
     ].join('\n'),
     stderr: [
+      'nixie is not ready after 30 tries: nixie v2 did not report ready',
       'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
       'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
       'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
-      'cannot read the applied nixie phase',
-      'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
-      'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
-      'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
-      "impd could not start an imp, run a command in it and remove it; look for a switch-check imp left behind in impz's list",
+      "cannot read the v2 model guest from nixie's sandbox manifest",
       'ssh: connect to host 127.0.0.1 port 1: Connection refused\r',
       `the activation of ${commit.slice(0, 7)} failed with exit 255; no rollback, the checks failed before the switch too`,
       '',
@@ -2900,12 +2810,10 @@ test('it fails, rolling nothing back, when the host is unreachable', async () =>
     calls.build,
     calls.resolve,
     calls.copy,
-    calls.phase,
-    calls.phase,
-    calls.phase,
+    calls.nixie,
     calls.images,
     calls.pool,
-    calls.buildStartImp('agent', 512),
+    calls.manifest,
     calls.activation(commit),
   ]);
 
@@ -2936,8 +2844,7 @@ test('it rolls back to the previous system and fails when switch to configuratio
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -2962,11 +2869,11 @@ test('it rolls back to the previous system and fails when switch to configuratio
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
@@ -3020,8 +2927,7 @@ test("it exits 75 with no hint and no rollback while another switch holds the ho
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -3044,7 +2950,7 @@ test("it exits 75 with no hint and no rollback while another switch holds the ho
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
@@ -3093,12 +2999,10 @@ test('it rolls back, and fails naming a rollback that still fails the checks in 
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
         {
-          stdout:
-            '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}\n',
+          stdout: '{"status":"degraded"}\n',
           stderr: 'command terminated with exit code 1\n',
           exitCode: 1,
         },
@@ -3124,7 +3028,7 @@ test('it rolls back, and fails naming a rollback that still fails the checks in 
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
@@ -3135,7 +3039,7 @@ test('it rolls back, and fails naming a rollback that still fails the checks in 
     stderr: [
       'warning: the following units failed: atc-daemon.service',
       `== roll back root@100.64.0.7 from ${commit.slice(0, 7)}`,
-      'nixie is not ready after 30 tries: imp_host: impd refused the client',
+      'nixie is not ready after 30 tries: nixie v2 did not report ready',
       `the activation of ${commit.slice(0, 7)} failed with exit 4; rolled back to ${earlier.slice(0, 7)}, which still fails the checks`,
       '',
     ].join('\n'),
@@ -3186,8 +3090,7 @@ test('it fails naming the exit of a rollback whose own activation fails', async 
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -3215,7 +3118,7 @@ test('it fails naming the exit of a rollback whose own activation fails', async 
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
@@ -3266,8 +3169,7 @@ test('it rolls back and fails when the connection drops as it reads the system t
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -3290,11 +3192,11 @@ test('it rolls back and fails when the connection drops as it reads the system t
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
@@ -3347,8 +3249,7 @@ test('it rolls back to the previous system and fails when the host runs another 
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -3370,11 +3271,11 @@ test('it rolls back to the previous system and fails when the host runs another 
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
@@ -3424,8 +3325,7 @@ test('it switches and moves the tag when listing the failed units fails', async 
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -3445,12 +3345,12 @@ test('it switches and moves the tag when listing the failed units fails', async 
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== deployed/host moved to ${commit}`,
@@ -3503,8 +3403,7 @@ test('it activates the revision under the lock with the held commit and leaves t
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -3526,12 +3425,12 @@ test('it activates the revision under the lock with the held commit and leaves t
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== root@100.64.0.7 runs ${commit.slice(0, 7)}`,
@@ -3902,8 +3801,7 @@ test("it copies impd's database after the holds when an unattended revision move
       copyDatabase: { commit, stdout: 'copy: /root/imp-db-backups/pre\n' },
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -3925,14 +3823,14 @@ test("it copies impd's database after the holds when an unattended revision move
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       "== copy impd's database on root@100.64.0.7",
       'copy: /root/imp-db-backups/pre',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== root@100.64.0.7 runs ${commit.slice(0, 7)}`,
@@ -3980,8 +3878,7 @@ test('it holds an unattended revision that moves the imp pin, copying nothing, w
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"unavailable","parts":{"backup":{"isReady":false,"reason":"the last backup is late"}}}\n',
+          stdout: '{"status":"degraded"}\n',
           exitCode: 1,
         },
       ],
@@ -3997,7 +3894,7 @@ test('it holds an unattended revision that moves the imp pin, copying nothing, w
   expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
     exitCode: 3,
     stderr: [
-      'nixie is not ready after 30 tries: backup: the last backup is late',
+      'nixie is not ready after 30 tries: nixie v2 did not report ready',
       'held: the switch moves imp, and the checks failed before it, so a failed switch would not roll back; the next push tries again',
       '',
     ].join('\n'),
@@ -4040,8 +3937,7 @@ test("it fails with the host's status, and rolls nothing back, when the host ref
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -4066,7 +3962,7 @@ test("it fails with the host's status, and rolls nothing back, when the host ref
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
@@ -4121,18 +4017,15 @@ test('it rolls back to the running system and fails, leaving the tag, when nixie
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
         {
-          stdout:
-            '{"status":"degraded","parts":{"store":{"isReady":true},"imp_host":{"isReady":false,"reason":"impd refused the client"}}}\n',
+          stdout: '{"status":"degraded"}\n',
           stderr: 'command terminated with exit code 1\n',
           exitCode: 1,
         },
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -4159,20 +4052,20 @@ test('it rolls back to the running system and fails, leaving the tag, when nixie
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '',
     ].join('\n'),
     stderr: [
-      'nixie is not ready after 30 tries: imp_host: impd refused the client',
+      'nixie is not ready after 30 tries: nixie v2 did not report ready',
       `== roll back root@100.64.0.7 from ${commit.slice(0, 7)}`,
       `the checks after the switch to ${commit.slice(0, 7)} failed; rolled back to ${recorded.slice(0, 7)}, which passes the checks`,
       '',
@@ -4309,8 +4202,7 @@ test('it builds the revision it is given while the checkout stays on another bra
     answers: {
       nixie: [
         {
-          stdout:
-            '{"status":"ready","parts":{"store":{"isReady":true},"imp_host":{"isReady":true}}}\n',
+          stdout: '{"status":"ready"}\n',
         },
       ],
       images: [{ stdout: '{"version":"8.21.0","artifacts":{"bad":[],"badCount":0}}\n' }],
@@ -4332,12 +4224,12 @@ test('it builds the revision it is given while the checkout stays on another bra
       `built ${ctx.calls.built}`,
       '== copy to root@100.64.0.7',
       '== check root@100.64.0.7 before the switch',
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       '== switch root@100.64.0.7',
       `== root@100.64.0.7 runs ${ctx.calls.built}`,
-      '== nixie ready: store, imp_host',
+      '== nixie v2 ready',
       '== impd reports no bad artifact',
       '== root@100.64.0.7 configures no hugetlb pool',
       `== root@100.64.0.7 runs ${commit.slice(0, 7)}`,

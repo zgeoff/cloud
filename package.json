@@ -37,7 +37,6 @@
     "test:related": "bun scripts/run-related-tests.ts",
     "test:related-root": "rig related",
     "test:atc-gateway-fixture": "bun scripts/run-atc-gateway-fixture-tests.ts",
-    "test:nixie-backup-fixture": "rig fixtures deploy/nixie/backup/restore.fixtures.test.ts",
     "test:files-backup-fixture": "rig fixtures deploy/files/backup/backup.fixtures.test.ts",
     "test:pepys-backup-fixture": "bun scripts/run-pepys-backup-fixture-tests.ts",
     "test:nixie-config": "rig fixtures deploy/nixie/config.fixtures.test.ts",
