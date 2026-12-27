@@ -747,8 +747,7 @@ test('it fails before it mints a token when the pinned release has no tag', asyn
 });
 
 // the pull script tries a pull that the registry fails again itself, so this is its last pull's
-// failure: an i/o timeout like Main run 52049451390's, and any text will do, because the check
-// passes the error through unchanged
+// failure, in docker 29.8.2's form (checked 2026-12-27) with Main run 52049451390's i/o timeout
 test('it builds nothing and mints no token when the pull of the base fails', async () => {
   const ctx = await setupTest();
 
@@ -760,8 +759,12 @@ test('it builds nothing and mints no token when the pull of the base fails', asy
     nowMs: Date.parse('2026-11-15T06:00:00Z'),
   });
 
+  const digest = 'sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8';
+
   const pullError =
-    'Error response from daemon: Head "https://registry-1.docker.io/v2/oven/bun/manifests/1.5.0": dial tcp 184.195.94.126:443: i/o timeout\n';
+    `Error response from daemon: failed to resolve reference "docker.io/oven/bun:1.5.0@${digest}": ` +
+    `failed to do request: Head "https://registry-1.docker.io/v2/oven/bun/manifests/${digest}": ` +
+    'dial tcp 184.195.94.126:443: i/o timeout\n';
 
   const docker = buildStubNixieContainer({ pull: { exitCode: 1, stderr: pullError } });
   const runner = buildStubRunner(kubectl.handler, docker.handler);

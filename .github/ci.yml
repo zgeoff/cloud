@@ -85,6 +85,7 @@ slow-tests:
       - scripts/held-signal-error.ts
       - scripts/nix-image.sh
       - scripts/pull-image.sh
+      - scripts/build-pull-image-argv.ts
       - scripts/open-kvm.ts
       - scripts/run-attached-process.ts
       - scripts/run-process.ts
@@ -109,6 +110,7 @@ slow-tests:
       - packages/topology/**
       - scripts/run-atc-gateway-fixture-tests.ts
       - scripts/pull-image.sh
+      - scripts/to-shell-arg.ts
       - scripts/build-missing-program-result.ts
       - scripts/download-atc-release.ts
       - scripts/download-release.ts
@@ -172,6 +174,8 @@ slow-tests:
       - infra/Pulumi.prod.yaml
       - scripts/parse-nixie-sandbox-manifest.ts
       - scripts/model-guest-image.ts
+      - scripts/pull-image.sh
+      - scripts/build-pull-image-argv.ts
       - scripts/src/test-utils/**
       - infra/src/test-utils/pin-faker-seed.ts
       - rig.config.ts

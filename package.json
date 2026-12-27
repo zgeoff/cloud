@@ -49,7 +49,7 @@
     "check:pepys-api-binary": "bun deploy/pepys/check-api-binary.ts",
     "test:boxxy-image": "bun scripts/run-image-tests.ts boxxy",
     "check:boxxy-install": "cd deploy/boxxy && bun install --frozen-lockfile && bun run typecheck && bun test",
-    "test:agent-image": "docker build -t cloud/agent-image images/agent && bun scripts/check-agent-image.ts --docker cloud/agent-image && AGENT_IMAGE=cloud/agent-image rig images scripts/e2e/build-install-ubuntu-packages.images.test.ts scripts/agent-image-gitleaks.images.test.ts",
+    "test:agent-image": "bun scripts/pull-dockerfile-base.ts images/agent/Dockerfile && docker build -t cloud/agent-image images/agent && bun scripts/check-agent-image.ts --docker cloud/agent-image && AGENT_IMAGE=cloud/agent-image rig images scripts/e2e/build-install-ubuntu-packages.images.test.ts scripts/agent-image-gitleaks.images.test.ts",
     "typecheck": "bun run sdk:build && tsrs --fast -p tsconfig.json --noEmit",
     "format": "oxfmt . && format-codemod --quiet .",
     "format:check": "oxfmt --check . && format-codemod --check --quiet .",

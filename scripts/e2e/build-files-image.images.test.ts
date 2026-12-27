@@ -9,6 +9,7 @@ import { run } from '@zgeoff/testing/process';
 import { z } from 'zod';
 import { readVersionPin } from '../read-version-pin.ts';
 import { createRunID } from '../src/test-utils/create-run-id.ts';
+import { pullPinnedImage } from '../src/test-utils/pull-pinned-image.ts';
 import { readRequiredEnv } from '../src/test-utils/read-required-env.ts';
 import { registerDockerCleanup } from '../src/test-utils/register-docker-cleanup.ts';
 import { runChecked } from '../src/test-utils/run-checked.ts';
@@ -27,6 +28,8 @@ async function setupTest() {
     join(import.meta.dir, '../../images/atc-gateway/versions.env'),
     'RESTIC_IMAGE',
   );
+
+  await pullPinnedImage(resticImage);
 
   registerDockerCleanup({ containers: [name, `${name}-setup`], volumes: [`${name}-data`] });
 

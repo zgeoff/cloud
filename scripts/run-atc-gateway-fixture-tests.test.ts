@@ -22,6 +22,7 @@ async function setupTest() {
   await mkdir(join(repo, 'images/atc-gateway'), { recursive: true });
   await mkdir(join(repo, 'packages/topology'), { recursive: true });
   await copyFile(join(import.meta.dir, '..', wrapper), join(repo, wrapper));
+  await copyFile(join(import.meta.dir, 'pull-image.sh'), join(repo, 'scripts/pull-image.sh'));
   await writeFile(join(repo, 'images/atc-gateway/Dockerfile'), 'FROM scratch\n');
   await writeFile(join(repo, 'packages/topology/constants.json'), '{"atc":{"gatewayPort":4321}}');
 
@@ -31,8 +32,11 @@ async function setupTest() {
   );
 
   createStubBin(stubDirectory, 'docker', {
+    // docker 29.8.2 prints a held image's ID for this inspect, checked 2026-12-26, so the pull
+    // script pulls nothing
     script: `#!/bin/sh
 case "$1" in
+  image) echo sha256:${'a'.repeat(64)} ;;
   build | rmi) ;;
   *) echo "unexpected: docker $*" >&2; exit 97 ;;
 esac
@@ -143,6 +147,8 @@ test('it tests the wrapper alone, then each test file on one build of the images
     ],
     wrapped: [
       `bun ${ctx.repo}/scripts/download-atc-release.ts TMP/context`,
+      'docker image inspect --format {{.Id}} example/base:1',
+      'docker image inspect --format {{.Id}} example/restic:1',
       'docker build -q --build-arg BASE_IMAGE=example/base:1 --build-arg GATEWAY_PORT=4321 -t atc-gateway:fixture-RUN TMP/context',
       `docker build -q --build-arg RESTIC_IMAGE=example/restic:1 -t atc-gateway-backup:fixture-RUN ${ctx.repo}/images/atc-gateway/backup`,
       'bun run test:images scripts/e2e/build-atc-gateway-image.images.test.ts',
@@ -193,6 +199,8 @@ test('it skips the later tests and removes the images when the image test fails'
     ],
     wrapped: [
       `bun ${ctx.repo}/scripts/download-atc-release.ts TMP/context`,
+      'docker image inspect --format {{.Id}} example/base:1',
+      'docker image inspect --format {{.Id}} example/restic:1',
       'docker build -q --build-arg BASE_IMAGE=example/base:1 --build-arg GATEWAY_PORT=4321 -t atc-gateway:fixture-RUN TMP/context',
       `docker build -q --build-arg RESTIC_IMAGE=example/restic:1 -t atc-gateway-backup:fixture-RUN ${ctx.repo}/images/atc-gateway/backup`,
       'bun run test:images scripts/e2e/build-atc-gateway-image.images.test.ts',

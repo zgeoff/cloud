@@ -1,4 +1,4 @@
-// with-fixture-images.sh itself, so this runs outside it; the first three cases build the images.
+// with-fixture-images.sh itself, so this runs outside it; the first two cases build the images.
 import { expect, test } from 'bun:test';
 import { mkdir, readFile, readdir, symlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
@@ -129,9 +129,8 @@ test('it saves both images under the names of the store job when asked to keep t
   expect(left.stdout).toBe('');
 });
 
-// The docker on PATH reports both bases missing and fails the first pull of each, as Docker Hub's
-// i/o timeout failed Main run 52049451390's build, and passes every other call to the real docker.
-// sleep only records, so the pull script's waits cost nothing.
+// The docker on PATH fails the first pull of each base, as Main run 52049451390's build failed, and
+// builds nothing, so the case needs no daemon and fetches no package. sleep only records.
 test('it pulls each base again after a pull the registry fails, then builds on it', async () => {
   const ctx = await setupTest();
 
@@ -142,17 +141,31 @@ test('it pulls each base again after a pull the registry fails, then builds on i
 
   const bin = join(ctx.tree, 'bin');
   const log = join(ctx.tree, 'calls');
-  const realDocker = Bun.which('docker') ?? 'docker';
+
+  // docker 29.8.2's messages, checked 2026-12-27, for an image the daemon lacks and a pull whose
+  // request fails, here with Main run 52049451390's timeout; containerd names Docker Hub in full
+  const timeout = 'dial tcp 184.195.94.126:443: i/o timeout';
+
+  const baseTimeout =
+    `Error response from daemon: failed to resolve reference "${base}": failed to do request: ` +
+    `Head "https://gcr.io/v2/distroless/cc-debian12/manifests/${base.split('@')[1]}": ${timeout}`;
+
+  const resticTimeout =
+    `Error response from daemon: failed to resolve reference "docker.io/${restic}": failed to do ` +
+    `request: Head "https://registry-1.docker.io/v2/restic/restic/manifests/${restic.split('@')[1]}": ${timeout}`;
 
   createStubBin(bin, 'docker', {
     script: [
       '#!/bin/bash',
       `echo "docker $*" >> ${toShellArg(log)}`,
       'case "$1 $2" in',
-      `"image inspect") case "$5" in ${toShellArg(base)} | ${toShellArg(restic)}) echo "Error response from daemon: No such image: $5" >&2; exit 1 ;; esac ;;`,
-      `"pull --quiet") if [ "$(grep -cxF "docker $*" ${toShellArg(log)})" -le 1 ]; then echo "dial tcp: i/o timeout" >&2; exit 1; fi ;;`,
+      '"image inspect") echo "Error response from daemon: No such image: $5" >&2; exit 1 ;;',
+      `"pull --quiet") if [ "$(grep -cxF "docker $*" ${toShellArg(log)})" -le 1 ]; then`,
+      `  case "$3" in ${toShellArg(base)}) echo ${toShellArg(baseTimeout)} ;; *) echo ${toShellArg(resticTimeout)} ;; esac >&2`,
+      '  exit 1',
+      'fi; echo "$3" ;;',
+      `"build -q") echo sha256:${'b'.repeat(64)} ;;`,
       'esac',
-      `exec ${toShellArg(realDocker)} "$@"`,
       '',
     ].join('\n'),
   });

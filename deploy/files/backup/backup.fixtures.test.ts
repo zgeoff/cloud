@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createRunID } from '../../../scripts/src/test-utils/create-run-id.ts';
 import { normalizeResticOutput } from '../../../scripts/src/test-utils/normalize-restic-output.ts';
+import { pullPinnedImage } from '../../../scripts/src/test-utils/pull-pinned-image.ts';
 import { readStackImage } from '../../../scripts/src/test-utils/read-stack-image.ts';
 import { registerDockerCleanup } from '../../../scripts/src/test-utils/register-docker-cleanup.ts';
 import { runBackupShell } from '../../../scripts/src/test-utils/run-backup-shell.ts';
@@ -32,6 +33,8 @@ async function setupTest() {
 
   const image = process.env['BACKUP_IMAGE'] ?? pinned;
 
+  // a local build is held already, so the pull script pulls only the pin
+  await pullPinnedImage(image);
   await mkdir(join(tree, 'seed'));
   await runChecked(['chmod', '-R', 'a+rwX', join(tree, 'seed')]);
   await runChecked(['chmod', '-R', 'a+rX', tree]);

@@ -7,6 +7,7 @@ import { findJSONField } from './find-json-field.ts';
 import { createNixieVerifyKubeconfig } from './nixie-verify/create-nixie-verify-kubeconfig.ts';
 import { findNixieVersion } from './nixie-verify/find-nixie-version.ts';
 import { readAdminCluster } from './nixie-verify/read-admin-cluster.ts';
+import { readDockerfileBase } from './pull-dockerfile-base.ts';
 import { parsePinTable } from './release/parse-pin-table.ts';
 import { pinTableFile } from './release/pin-table-file.ts';
 import type { RunOptions, RunResult, Runner } from './run-process.ts';
@@ -82,13 +83,14 @@ export async function runNixieDoctorCheck(
   const checkout = join(options.workDir, 'nixie');
   const kubeconfigDirectory = join(options.workDir, 'kube');
   const env = { PATH: options.path, HOME: options.home };
+  const dockerfile = join(options.imageContext, 'Dockerfile');
 
-  const base = await readDoctorBase(options.imageContext);
+  const dockerfileText = await readFile(dockerfile, 'utf8');
+
+  const base = readDockerfileBase(dockerfileText);
 
   if (base === null) {
-    options.printErr(
-      `run-nixie-doctor-check: ${join(options.imageContext, 'Dockerfile')} names no base image in a FROM line\n`,
-    );
+    options.printErr(`run-nixie-doctor-check: ${dockerfile} names no base image in a FROM line\n`);
 
     return 1;
   }
@@ -222,12 +224,6 @@ async function runBounded(
 }
 
 // The image the doctor's Dockerfile builds on, from its first FROM line, or null for none.
-async function readDoctorBase(imageContext: string): Promise<string | null> {
-  const dockerfile = await readFile(join(imageContext, 'Dockerfile'), 'utf8');
-
-  return /^FROM\s+(?<image>\S+)/mu.exec(dockerfile)?.groups?.['image'] ?? null;
-}
-
 async function matchesRelease(
   options: Readonly<RunNixieDoctorCheckOptions>,
   checkout: string,
