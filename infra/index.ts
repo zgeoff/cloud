@@ -126,6 +126,7 @@ const observability = await createObservability({
       : {
           provider: k3s.provider,
           alertWebhook: k3s.inputs.alertWebhook,
+          grafanaMCPToken: k3s.inputs.grafanaMCPToken,
           atcDaemons: buildATCDaemonEndpoints(k3s.inputs.atcGateway?.config),
           nixieReadinessURL: workloads?.nixieReadinessURL,
         },

@@ -165,10 +165,11 @@ in
         "flannel.1"
       ];
 
-  # Services for imps, relayed from podman0 to each Service's pinned ClusterIP: 1Password Connect,
-  # pepys ingest for the sessions' telemetry, the boxxy server's /rpc for hq's imp door, and the
-  # stickybeak API. The module admits podman0's subnet to each relay in cloud_host and opens its
-  # port on podman0.
+  # Relays to each Service's pinned ClusterIP. From podman0, for imps: 1Password Connect, pepys ingest
+  # for the sessions' telemetry, the boxxy server's /rpc for hq's imp door, and the stickybeak API.
+  # From tailscale0: three of those for the home server's sessions, and Grafana's MCP server for
+  # home-pc. The module admits each relay's allowedSubnet in cloud_host and opens its port on its
+  # interface.
   # kube-router admits the node's own addresses before any network policy, so a relay needs no
   # policy of its own.
   services.bridge-relays =
@@ -180,12 +181,14 @@ in
         allowedSubnet = topology.podman.subnet;
         inherit target;
       };
-      homeRelay = name: target: {
+      # a relay that one tailnet node may dial
+      tailnetRelay = node: name: target: {
         inherit (getHostPort name) port interface;
         inherit (topology.tailnet.nodes.geoffcloud) address;
-        allowedSubnet = "${topology.tailnet.nodes.geoffcloudHome.address}/32";
+        allowedSubnet = "${node.address}/32";
         inherit target;
       };
+      homeRelay = tailnetRelay topology.tailnet.nodes.geoffcloudHome;
     in
     {
       onepassword-connect-relay =
@@ -198,6 +201,11 @@ in
       onepassword-connect-home-relay = homeRelay "onepassword-connect-home-relay" "${topology.onePasswordConnect.clusterIP}:${toString topology.onePasswordConnect.port}";
       pepys-ingest-home-relay = homeRelay "pepys-ingest-home-relay" "${topology.pepysIngest.clusterIP}:${toString topology.pepysIngest.port}";
       stickybeak-home-relay = homeRelay "stickybeak-home-relay" "${topology.stickybeak.clusterIP}:${toString topology.stickybeak.apiPort}";
+      # the owner's agents on home-pc dial this one. Grafana's MCP server asks for no token, so the
+      # admission of home-pc's address is all that guards it
+      grafana-mcp-relay =
+        tailnetRelay topology.tailnet.nodes.homePC "grafana-mcp-relay"
+          "${topology.grafanaMCP.clusterIP}:${toString topology.grafanaMCP.port}";
       boxxy-imp-relay = relay "boxxy-imp-relay" "${topology.boxxy.impClusterIP}:${toString topology.boxxy.serverPort}";
       stickybeak-relay = relay "stickybeak-relay" "${topology.stickybeak.clusterIP}:${toString topology.stickybeak.apiPort}";
     };

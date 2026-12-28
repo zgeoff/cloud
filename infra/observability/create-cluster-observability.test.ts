@@ -25,7 +25,11 @@ test.each([['mcp-viewer'], ['stu-watch']])(
   async (name) => {
     const ctx = await setupTest();
 
-    createClusterObservability(ctx.cluster, undefined, grafanaRuleCases.inputs);
+    createClusterObservability(
+      ctx.cluster,
+      { alertWebhook: undefined, grafanaMCPToken: output('glsa_viewer-token-for-tests') },
+      grafanaRuleCases.inputs,
+    );
 
     const key = `grafana:oss/serviceAccount:ServiceAccount::${name}`;
 

@@ -29,6 +29,7 @@ const pinFiles = [
   'nixos/hosts/geoffcloud/configuration.nix',
   'scripts/nix-image.sh',
   'infra/shared/pepys-images.ts',
+  'infra/observability/grafana-mcp-images.ts',
 ];
 
 export async function checkImagePins(options: Readonly<CheckImagePinsOptions>): Promise<number> {

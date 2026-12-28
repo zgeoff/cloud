@@ -99,6 +99,9 @@ export const topologySchema = z.strictObject({
     brokerHost: z.string().regex(/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/u),
   }),
 
+  // the pinned ClusterIP and port of Grafana's MCP server, which the host's relay for home-pc dials
+  grafanaMCP: z.strictObject({ clusterIP: z.ipv4(), port: portSchema }),
+
   // the git mirror service (docs/architecture/compute/git-clone-sources.md): its oRPC socket, the /32 on
   // imp-host's loopback and the port where git daemon serves imps, and the mountpoint of the
   // dataset that holds the mirrors

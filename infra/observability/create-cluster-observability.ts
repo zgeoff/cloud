@@ -16,6 +16,7 @@ import { buildGrafanaProviderArgs } from './build-grafana-provider-args.ts';
 import { buildGrafanaRules } from './build-grafana-rules.ts';
 import { createDashboards } from './create-dashboards.ts';
 import { createGrafanaAlerting } from './create-grafana-alerting.ts';
+import { createGrafanaMCP } from './create-grafana-mcp.ts';
 import { createMetrics } from './create-metrics.ts';
 import { createMonitors } from './create-monitors.ts';
 import { createViewerServiceAccounts } from './create-viewer-service-accounts.ts';
@@ -25,6 +26,13 @@ import { observabilityNamespace } from './observability-namespace.ts';
 
 const grafanaNodePort = topology.k3s.grafanaNodePort;
 
+interface ClusterObservabilityInputs {
+  readonly alertWebhook: AlertWebhook | undefined;
+
+  // the Viewer token that Grafana's MCP server reads Grafana with
+  readonly grafanaMCPToken: Output<string>;
+}
+
 interface ClusterObservabilityOutputs {
   readonly grafanaURL: string;
   readonly grafanaAdminPassword: Output<string>;
@@ -32,7 +40,7 @@ interface ClusterObservabilityOutputs {
 
 export function createClusterObservability(
   cluster: Provider,
-  alertWebhook: AlertWebhook | undefined,
+  inputs: ClusterObservabilityInputs,
   monitors: AlertRuleInputs,
 ): ClusterObservabilityOutputs {
   const opts = { provider: cluster };
@@ -42,7 +50,7 @@ export function createClusterObservability(
 
   const metrics = createMetrics(
     ns,
-    { grafanaPassword: adminPassword.result, alertWebhook },
+    { grafanaPassword: adminPassword.result, alertWebhook: inputs.alertWebhook },
     cluster,
   );
 
@@ -60,6 +68,7 @@ export function createClusterObservability(
   createLogShipper(ns, [logs, metrics], cluster);
   createMonitors(ns, monitors, { provider: cluster, dependsOn: [metrics] });
   createDashboards(ns, cluster);
+  createGrafanaMCP(ns, inputs.grafanaMCPToken, cluster);
 
   // the prod deploy's runner reaches the host by its tailnet address, with no MagicDNS name
   const grafanaProvider = new GrafanaProvider(

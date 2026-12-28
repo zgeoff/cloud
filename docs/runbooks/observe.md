@@ -103,15 +103,47 @@ posting a test alert, or revoking a Grafana service account token. See
 
 ## Rotate or recover Grafana's MCP token
 
-1. Pulumi keeps the `mcp-viewer` service account, and the token in `op://agents/grafana-mcp` is
-   minted by hand. Sign in to Grafana over the tailnet as an admin. Expect the `mcp-viewer` service
-   account in the service accounts list.
-2. Add a token to the `mcp-viewer` service account, with no expiry or the expiry the owner approves.
+Grafana's MCP server runs in the cluster and reads Grafana with the token in
+`op://cloud-deploy/grafana-mcp/credential`. Pulumi keeps the `mcp-viewer` service account, with the
+Viewer role, and you mint its token by hand. An apply passes the token to the server. Mint a new
+token when you rotate it, when it is lost, and after an apply replaces the service account, because
+Grafana drops the old account's tokens.
+
+1. Reserve a window for the manual apply and record the clean baseline from steps 1 and 2 of
+   [Apply by hand](./prod-apply.md#apply-by-hand) before you change the vault, because the drift
+   check reads the token from the vault. Expect zero changes at the deployed revision. When the
+   vault item or its `credential` field is missing or empty, the drift check can't run, so do steps
+   2 to 4 before you record the baseline. Then expect the token's Secret and the server's Deployment
+   as the only changes.
+2. Sign in to Grafana over the tailnet as an admin. Expect the `mcp-viewer` service account in the
+   service accounts list.
+3. Add a token to the `mcp-viewer` service account, with no expiry or the expiry the owner approves.
    Copy the key when Grafana shows it, because Grafana shows it once.
-3. Store the key in the `credential` field of the `grafana-mcp` item in the `agents` vault, and keep
-   the item's other fields. Pipe the key on standard input so it never reaches a command line.
-4. Reconnect the Grafana MCP client using the `grafana-mcp` item in `agents`. Expect a Grafana query
-   to succeed with that credential. Delete the old token from the service account afterward.
+4. Store the key in the `credential` field of the `grafana-mcp` item in the `cloud-deploy` vault,
+   and keep the item's other fields. Pipe the key on standard input so it never reaches a command
+   line.
+5. Resume [Apply by hand](./prod-apply.md#apply-by-hand) at the preview step, because a new value in
+   1Password starts no release. Expect the preview to replace the `grafana-mcp-token` Secret and
+   update the `grafana-mcp` Deployment, which starts a new pod. Expect a clean final drift check and
+   a tag at the applied revision.
+6. On home-pc, run a Grafana query from an agent that
+   [connects to the server](#connect-an-agent-to-grafanas-mcp-server). Expect it to succeed. Then
+   delete the old token from the service account.
+
+## Connect an agent to Grafana's MCP server
+
+Connect Claude Code and Codex on home-pc by URL. They need no Grafana token and no 1Password access.
+The host admits home-pc alone to the server's port.
+
+1. Find where each client's `grafana` MCP server is configured. When a dotfiles manager writes the
+   client's config, make the next change in the manager's source and apply it, because the manager
+   overwrites an edit to the config itself.
+2. Replace the client's whole `grafana` entry, including any command that starts a local server. For
+   Claude Code, set `{ "type": "http", "url": "http://geoffcloud-ovh:18089/mcp" }` under
+   `mcpServers`. For Codex, set `url = "http://geoffcloud-ovh:18089/mcp"` under
+   `[mcp_servers.grafana]`.
+3. Start a new session in each client and run a Grafana query. Expect both to succeed, and
+   `claude mcp get grafana` and `codex mcp get grafana` to show the URL.
 
 ## Mint, rotate or recover the stu watcher's Grafana token
 

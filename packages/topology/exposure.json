@@ -118,6 +118,16 @@
       "reason": "the home server's relay sends its sessions' calls to the stickybeak API through this one, which inet cloud_host admits from the home server's tailnet address only. impd's broker adds the agents' API token, and stickybeak checks it on every API call"
     },
     {
+      "name": "grafana-mcp-relay",
+      "kind": "host-port",
+      "protocol": "tcp",
+      "port": 18089,
+      "scope": "host",
+      "interface": "tailscale0",
+      "admission": true,
+      "reason": "the owner's agents on home-pc reach Grafana's MCP server through this relay. The port asks for no token, and inet cloud_host admits home-pc's tailnet address alone"
+    },
+    {
       "name": "model-gateway-model",
       "kind": "host-port",
       "protocol": "tcp",

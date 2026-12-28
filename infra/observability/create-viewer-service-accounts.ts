@@ -10,9 +10,9 @@ interface ViewerServiceAccountInputs {
   readonly grafana: Resource;
 }
 
-// the tokens are minted by hand into 1Password, so none reaches the Pulumi state. The lint rules
-// refuse a `new` for its side effect alone and a callback's value where void is expected, so this
-// returns the accounts.
+// The tokens are minted by hand into 1Password. The Pulumi state holds mcp-viewer's alone, encrypted,
+// in the Secret of Grafana's MCP server. The lint rules refuse a `new` for its side effect alone and
+// a callback's value where void is expected, so this returns the accounts.
 export function createViewerServiceAccounts(
   inputs: ViewerServiceAccountInputs,
 ): oss.ServiceAccount[] {
