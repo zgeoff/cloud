@@ -31,7 +31,10 @@
 # AgentImageBuildFailed alert resolves on its own once a build passes. A run that got no list of
 # images from impd writes 1, since no image can be built until impd answers, and the next run that
 # gets the list writes the outcome. Any other run that exits before it knows the outcome leaves the
-# file as it was.
+# file as it was. Beside that sample, the file holds agent_image_newest_commit_timestamp_seconds,
+# the newest commit's commit time, and agent_image_good_commit_timestamp_seconds, the commit time
+# that $STATE_DIR/good-commit-time records each time the newest commit's image holds the agent
+# alias. The Grafana rule AgentImageStale fires when the newest commit has waited 2 hours past it.
 #
 # An image that impd holds pinned, which only a passed check does, but without the agent alias, as
 # when its build ran on an impd without image aliases, gets no build: the script runs
@@ -65,11 +68,23 @@ write_metric() {
     echo "agent-image-build: warning: cannot write the metric under $STATE_DIR" >&2
     return 0
   fi
+  local good=""
+  if [ -f "$good_file" ]; then good=$(cat "$good_file"); fi
   cat > "$tmp" << EOF
 # HELP agent_image_build_failed 1 while the build of the newest commit that changes images/agent has failed and the agent alias stays on an older image, 0 otherwise.
 # TYPE agent_image_build_failed gauge
 agent_image_build_failed{commit="$sha"} $1
+# HELP agent_image_newest_commit_timestamp_seconds The commit time of the newest commit on main that changes images/agent.
+# TYPE agent_image_newest_commit_timestamp_seconds gauge
+agent_image_newest_commit_timestamp_seconds{commit="$sha"} $sha_time
 EOF
+  if [ -n "$good" ]; then
+    cat >> "$tmp" << EOF
+# HELP agent_image_good_commit_timestamp_seconds The commit time of the newest commit whose agent image holds the agent alias.
+# TYPE agent_image_good_commit_timestamp_seconds gauge
+agent_image_good_commit_timestamp_seconds $good
+EOF
+  fi
   if ! { chmod 0644 "$tmp" && mv -T "$tmp" "$TEXTFILE_DIR/agent_image_build.prom" 2> /dev/null; }; then
     rm -f "$tmp"
     echo "agent-image-build: warning: cannot write the metric to $TEXTFILE_DIR" >&2
@@ -89,6 +104,14 @@ if [ -z "$sha" ]; then
   exit 0
 fi
 image="agent-$(git -C "$clone" rev-parse --short "$sha")"
+sha_time=$(git -C "$clone" log -1 --format=%ct "$sha")
+good_file="$STATE_DIR/good-commit-time"
+
+# record_good: the newest commit's image holds the agent alias, so AgentImageStale has nothing to
+# wait for
+record_good() {
+  echo "$sha_time" > "$good_file"
+}
 
 failed="$STATE_DIR/failed/$sha"
 timed_out="$STATE_DIR/timed-out/$sha"
@@ -134,6 +157,7 @@ state=$(jq -r --arg name "$image" --argjson switchOnly "$switch_only" '
 # failed after the alias moved leaves behind
 if [ "$state" = aliased ]; then
   rm -f "$timed_out"
+  record_good
   write_metric 0
   echo "agent-image-build: impd holds $image, built from $sha; nothing to build"
   exit 0
@@ -217,6 +241,7 @@ if [ "$status" -ne 0 ]; then
   # this image: no build is left to retry, so the run keeps no record and reports no failed build.
   if after=$("$PODMAN" exec -e HOME=/root imp-host impz images list 2> /dev/null) &&
     [ "$(jq -r --arg name "$image" '[.[] | select(.name == $name and ((.aliases // []) | index("agent")) != null)] | length' <<< "$after" 2> /dev/null)" = 1 ]; then
+    record_good
     write_metric 0
     echo "agent-image-build: $what failed with status $status after the agent alias moved to $image: $result" >&2
     exit 1
@@ -244,5 +269,6 @@ if [ "$status" -ne 0 ]; then
   exit 1
 fi
 rm -f "$timed_out"
+record_good
 write_metric 0
 echo "agent-image-build: $result"

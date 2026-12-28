@@ -43,6 +43,7 @@ let
     # assert_metric <commit> <0 or 1>: the one sample the build wrote for the commit
     assert_metric() {
       assert_equal "$(grep '^agent_image_build_failed' textfile/agent_image_build.prom)" "agent_image_build_failed{commit=\"$1\"} $2"
+      assert_equal "$(grep '^agent_image_newest_commit_timestamp_seconds' textfile/agent_image_build.prom)" "agent_image_newest_commit_timestamp_seconds{commit=\"$1\"} $(git -C origin log -1 --format=%ct "$1")"
       # the temporary file the write moves into place
       assert_equal "$(ls -A textfile)" agent_image_build.prom
     }
@@ -221,8 +222,9 @@ let
         # the failed builds
         assert [ ! -e state/failed ]
         assert [ ! -L state/failed ]
-        # the textfile metric
+        # the textfile metric, with the passed build's commit as the newest good one
         assert_metric "$pin" 0
+        assert_equal "$(grep '^agent_image_good_commit_timestamp_seconds' textfile/agent_image_build.prom)" "agent_image_good_commit_timestamp_seconds $(git -C origin log -1 --format=%ct "$pin")"
       '';
     }
     {
