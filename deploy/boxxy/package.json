@@ -24,7 +24,7 @@
     "@zgeoff/std": "0.8.5"
   },
   "devDependencies": {
-    "@impz/testing": "9.0.0-rc.15",
+    "@impz/testing": "9.0.0-rc.16",
     "@mswjs/interceptors": "0.45.15",
     "@types/bun": "1.5.0",
     "@zgeoff/testing": "0.5.17",
