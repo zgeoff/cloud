@@ -508,7 +508,7 @@ pkgs.testers.runNixOSTest {
             "host-daemon": {"atc/gateway", "observability/daemon-probe"},
             "home-pc-daemon": {"atc/gateway", "observability/daemon-probe"},
             "home-server-daemon": {"atc/gateway", "observability/daemon-probe"},
-            "impd": {"observability/imp-probe", "nixie/nixie", "nixie/sandbox-images", "stickybeak/server"},
+            "impd": {"observability/imp-probe", "nixie/nixie", "nixie/sandbox-images", "boxxy/server", "stickybeak/server"},
             "internet-https": outside_pepys | {"pepys/ingest", "pepys/backup"},
             "internet-http": outside_pepys,
             "private-https": outside_pepys,
