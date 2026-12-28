@@ -2,7 +2,7 @@ import type { ImpAuthConfig } from '@zgeoff/boxxy-imp-auth/server';
 
 // The server install's configuration, read once at start-up, each secret as its plain value.
 export interface InstallConfig {
-  // the volume that holds the store, the JSONL files, the workers' folders and each home folder
+  // the volume that holds the store, the JSONL files and noslop's home folder
   readonly dataFolder: string;
 
   // 0 takes a free port
@@ -52,9 +52,6 @@ export interface InstallConfig {
   // impd's API, where each review imp is made: its https origin, and a token that manages the
   // `reviews` project only
   readonly impd: { readonly url: string; readonly token: string };
-
-  // the Claude setup token of noslop's reviews on the Claude adapter
-  readonly claudeToken: string;
 
   // the noslop App's keys, which noslop posts its review with
   readonly noslopApp: {

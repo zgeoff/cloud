@@ -3,19 +3,15 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { buildRealProgramHandler } from './src/test-utils/build-real-program-handler.ts';
-import type { StubCall, StubHandler } from './src/test-utils/build-stub-runner.ts';
+import type { StubHandler } from './src/test-utils/build-stub-runner.ts';
 import { buildStubRunner } from './src/test-utils/build-stub-runner.ts';
 import { writeBoxxyImageContext } from './write-boxxy-image-context.ts';
 
-// A checkout with each file the context copies, and a Codex package that the curl stand-in
-// downloads.
+// A checkout with each file the context copies.
 async function setupTest() {
   const directory = createTempDir('write-boxxy-image-context-').path;
   const repo = join(directory, 'repo');
   const context = join(directory, 'context');
-  const packed = join(directory, 'packed');
-  const tarball = join(directory, 'package.tar.gz');
 
   const files = [
     'deploy/boxxy/server.ts',
@@ -37,68 +33,19 @@ async function setupTest() {
   }
 
   await writeFile(join(repo, 'images/boxxy/noslop.sh'), 'exec noslop\n', { mode: 0o755 });
-  await mkdir(join(packed, 'bin'), { recursive: true });
-  await writeFile(join(packed, 'bin/codex'), 'codex for tests\n');
-
-  await Bun.$`tar -czf ${tarball} -C ${packed} bin`.quiet();
-
-  const bytes = await Bun.file(tarball).bytes();
-
-  const musl = 'node_modules/.bun/@anthropic-ai+claude-agent-sdk-linux-x64-musl@1.0.0';
-
-  // an install writes both builds of the agent SDK
-  const runInstall = async (call: StubCall) => {
-    await mkdir(join(call.options.cwd ?? '', musl), { recursive: true });
-    await mkdir(join(call.options.cwd ?? '', musl.replace('-musl', '')), { recursive: true });
-
-    return { stdout: '3 packages installed\n' };
-  };
-
-  const install: StubHandler = (call) =>
-    call.argv.join(' ') === 'bun install --frozen-lockfile --production --ignore-scripts'
-      ? runInstall(call)
-      : undefined;
-
-  const runDownload = async (call: StubCall) => {
-    await Bun.write(call.argv[5] ?? '', bytes);
-
-    return {};
-  };
-
-  const download: StubHandler = (call) =>
-    call.argv.slice(0, 5).join(' ') === 'curl -fsSL --retry 3 -o' ? runDownload(call) : undefined;
 
   return {
     context,
 
-    // the calls of the two installs, and of the download and check of codex
+    // the calls of the two installs
     installs: ['server', 'noslop'].map((name) => ({
       argv: ['bun', 'install', '--frozen-lockfile', '--production', '--ignore-scripts'],
       cwd: join(context, name),
     })),
-    downloads: [
-      {
-        argv: [
-          'curl',
-          '-fsSL',
-          '--retry',
-          '3',
-          '-o',
-          join(context, 'codex.tar.gz'),
-          'https://github.com/openai/codex/releases/download/rust-v1.2.3/codex-package-x86_64-unknown-linux-musl.tar.gz',
-        ],
-        cwd: undefined,
-      },
-      { argv: ['sha256sum', '-c', '-'], cwd: undefined },
-    ],
-    install,
-    download,
-    real: buildRealProgramHandler(['sha256sum', 'tar']),
-    sha256: new Bun.CryptoHasher('sha256').update(bytes).digest('hex'),
-    writePins: async (text: string) => {
-      await mkdir(join(repo, 'images/agent'), { recursive: true });
-      await writeFile(join(repo, 'images/agent/Dockerfile'), text);
-    },
+    install: ((call) =>
+      call.argv.join(' ') === 'bun install --frozen-lockfile --production --ignore-scripts'
+        ? { stdout: '3 packages installed\n' }
+        : undefined) satisfies StubHandler,
     writeContext: async (...handlers: readonly StubHandler[]) => {
       const printOut = mock<(text: string) => void>();
       const printErr = mock<(text: string) => void>();
@@ -125,30 +72,13 @@ async function setupTest() {
   };
 }
 
-test('it writes the server, noslop and the checked codex package in order', async () => {
+test('it writes the server and noslop, and installs each', async () => {
   const ctx = await setupTest();
-
-  await ctx.writePins(`ARG CODEX_VERSION=1.2.3\nARG CODEX_SHA256=${ctx.sha256}\n`);
-
-  const result = await ctx.writeContext(ctx.install, ctx.download, ctx.real);
+  const result = await ctx.writeContext(ctx.install);
 
   expect(result).toStrictEqual({
     output: { exitCode: 0, stdout: '', stderr: '' },
-    calls: [
-      ...ctx.installs,
-      ...ctx.downloads,
-      {
-        argv: [
-          'tar',
-          '-xzf',
-          join(ctx.context, 'codex.tar.gz'),
-          '-C',
-          join(ctx.context, 'codex'),
-          '--no-same-owner',
-        ],
-        cwd: undefined,
-      },
-    ],
+    calls: ctx.installs,
   });
 
   const written = readdirSync(ctx.context, { recursive: true, withFileTypes: true })
@@ -157,7 +87,6 @@ test('it writes the server, noslop and the checked codex package in order', asyn
 
   expect(written.toSorted()).toStrictEqual([
     'Dockerfile',
-    'codex/bin/codex',
     'noslop.sh',
     'noslop/bun.lock',
     'noslop/bunfig.toml',
@@ -170,43 +99,6 @@ test('it writes the server, noslop and the checked codex package in order', asyn
   ]);
 
   expect(statSync(join(ctx.context, 'noslop.sh')).mode & 0o111).not.toBe(0);
-
-  expect(readdirSync(join(ctx.context, 'server/node_modules/.bun'))).toStrictEqual([
-    '@anthropic-ai+claude-agent-sdk-linux-x64@1.0.0',
-  ]);
-});
-
-test('it unpacks nothing when the codex package differs from its pin', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writePins(`ARG CODEX_VERSION=1.2.3\nARG CODEX_SHA256=${'2'.repeat(64)}\n`);
-
-  const result = await ctx.writeContext(ctx.install, ctx.download, ctx.real);
-
-  expect(result).toStrictEqual({
-    output: { exitCode: 1, stdout: '', stderr: expect.toInclude('did NOT match') },
-    calls: [...ctx.installs, ...ctx.downloads],
-  });
-
-  expect(readdirSync(join(ctx.context, 'codex'))).toStrictEqual([]);
-});
-
-test('it stops before the download when the agent image pins no codex', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writePins('ARG CODEX_VERSION=1.2.3\n');
-
-  const result = await ctx.writeContext(ctx.install, ctx.download, ctx.real);
-
-  expect(result).toStrictEqual({
-    output: {
-      exitCode: 1,
-      stdout: '',
-      stderr:
-        'write-boxxy-image-context: images/agent/Dockerfile pins no CODEX_VERSION or CODEX_SHA256\n',
-    },
-    calls: ctx.installs,
-  });
 });
 
 test('it stops at a failed install with its exit code and its error', async () => {

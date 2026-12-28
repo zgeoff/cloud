@@ -19,18 +19,8 @@ export interface InstallPaths {
   // restore never rolls back a revocation
   readonly doorDatabase: string;
 
-  // the process worker's mirrors and worktrees
-  readonly processRoot: string;
-
   // noslop's HOME
   readonly noslopHome: string;
-
-  // the read token that git's credential helper hands git, which the token keeper rewrites at each
-  // refresh
-  readonly gitToken: string;
-
-  // Codex's own folder, where `codex login --device-auth` writes auth.json and Codex renews it
-  readonly codexHome: string;
 }
 
 export function buildInstallPaths(dataFolder: string): InstallPaths {
@@ -42,9 +32,6 @@ export function buildInstallPaths(dataFolder: string): InstallPaths {
     record: at('jsonl', 'record.jsonl'),
     reports: at('jsonl', 'reports.jsonl'),
     doorDatabase: at('door', 'mcp-auth.db'),
-    processRoot: at('worker-process'),
     noslopHome: at('home', 'noslop'),
-    codexHome: at('codex'),
-    gitToken: at('git', 'read-token'),
   };
 }

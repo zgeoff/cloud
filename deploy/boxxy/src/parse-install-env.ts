@@ -21,7 +21,6 @@ const variables = [
   'BOXXY_PEPYS_API_URL',
   'PEPYS_BOXXY_TOKEN',
   'BOXXY_ATC_SKILLS_ROOT',
-  'CLAUDE_CODE_OAUTH_TOKEN',
   'NOSLOP_GITHUB_APP_ID',
   'NOSLOP_GITHUB_APP_PRIVATE_KEY',
   'NOSLOP_GITHUB_APP_INSTALLATION_ID',
@@ -137,7 +136,6 @@ export function parseInstallEnv(
         imps: impCallers.data,
       },
       impd: { url: valueOf('BOXXY_IMPD_URL'), token: valueOf('BOXXY_IMPD_TOKEN') },
-      claudeToken: valueOf('CLAUDE_CODE_OAUTH_TOKEN'),
       noslopApp: {
         id: valueOf('NOSLOP_GITHUB_APP_ID'),
         privateKey: valueOf('NOSLOP_GITHUB_APP_PRIVATE_KEY'),

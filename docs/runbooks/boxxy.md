@@ -12,16 +12,15 @@ Follow this runbook to deploy, sign in to, upgrade, back up or restore the serve
 ## How the server runs
 
 `deploy/boxxy/` is the install: a package with its own lockfile that runs `@boxxy/server` as a
-library, with the SQLite store at `/data/store.db`, the bundler, the built-in plug-ins
-`worker-process`, `github`, `reporter-jsonl` and `sink-jsonl`, and hq's plug-ins
-`@zgeoff/boxxy-atc`, `@zgeoff/boxxy-noslop`, `@zgeoff/boxxy-paths` and `@zgeoff/boxxy-pepys`, plus
-`@zgeoff/boxxy-pepys-feed` when the stack has pepys. It refuses to start, naming each variable, when
-one it needs is missing, before it writes anything to the volume. The server accepts drafts, as well
-as versions that arrive through `versions.put`. Each version's evaluator, including a draft's, runs
-in a bubblewrap sandbox that the install passes to the server. In the sandbox, the evaluator has no
-network and sees only a fresh `/proc`, `/dev`, an empty `/tmp`, and read-only `/usr`, the Bun
-runtime and `/opt/boxxy`. Keep secrets out of those folders, because a draft can read every file the
-sandbox binds.
+library, with the SQLite store at `/data/store.db`, the bundler, the built-in plug-ins `github`,
+`reporter-jsonl` and `sink-jsonl`, and hq's plug-ins `@zgeoff/boxxy-atc`, `@zgeoff/boxxy-noslop`,
+`@zgeoff/boxxy-paths` and `@zgeoff/boxxy-pepys`, plus `@zgeoff/boxxy-pepys-feed` when the stack has
+pepys. It refuses to start, naming each variable, when one it needs is missing, before it writes
+anything to the volume. The server accepts drafts, as well as versions that arrive through
+`versions.put`. Each version's evaluator, including a draft's, runs in a bubblewrap sandbox that the
+install passes to the server. In the sandbox, the evaluator has no network and sees only a fresh
+`/proc`, `/dev`, an empty `/tmp`, and read-only `/usr`, the Bun runtime and `/opt/boxxy`. Keep
+secrets out of those folders, because a draft can read every file the sandbox binds.
 
 While stack config `boxxy.publicDoor` is set, the install also serves the server's MCP tools on a
 public door at `https://boxxy.geoff.cloud/mcp`, for the owner's Claude Code and nixie. Every MCP
@@ -67,10 +66,9 @@ the server serves with no live version until hq's next put.
 
 The server refuses a version of hq's that names a repo the install lacks: the repos in stack config
 `boxxy.repos`. boxxy also merges its own pull requests in those repos. This repo is public, so never
-list a private repo there. The install runs no agent of hq's in the pod: every agent step of hq's
-runs through the atc plug-in, outside the pod, on the atc daemon's agents. Only noslop's review
-process runs a model in the pod, as [Reviews](#reviews) says. Ship a change to the repo list or a
-plug-in package in this repo first.
+list a private repo there. The install runs no agent and no model in the pod: every agent step of
+hq's runs through the atc plug-in, outside the pod, on the atc daemon's agents, and every review
+[runs in an imp](#reviews). Ship a change to the repo list or a plug-in package in this repo first.
 
 The `@zgeoff/boxxy-atc` plug-in runs hq's `atc-session` worker and its `atc-message` reporter. The
 worker refuses a session in a repo outside `boxxy.repos`, before it calls GitHub or atc. The server
@@ -86,13 +84,12 @@ Code in the pod can read the server's own variables, as
 [identity and credentials](../architecture/network/identity-and-credentials.md#owner-and-service-access)
 explains. noslop posts its review of each pull request as the noslop App. It reviews through the
 Codex CLI or Claude Code. To see which, run `noslop config` in a checkout of the repo it reviews and
-read the `adapter` line. In the `noslop-review` process, Claude Code signs in with a copy of a
-Claude slot's setup token, and Codex with [its own sign-in](#sign-codex-in). [Reviews](#reviews)
-covers a review in an imp.
+read the `adapter` line.
 
-The image builds on the Debian Bun base that `images/boxxy/versions.env` pins, with git, noslop, the
-Codex CLI, Claude Code and bubblewrap added, and runs `bun /opt/boxxy/server.ts` as uid 65532 on a
-read-only root. The pod writes to `/data` and to a disk-backed `/tmp`.
+The image builds on the Debian Bun base that `images/boxxy/versions.env` pins, with noslop and
+bubblewrap added, and runs `bun /opt/boxxy/server.ts` as uid 65532 on a read-only root. The pod
+writes to `/data` and to a disk-backed `/tmp`. The image holds no git, because the server's
+`noslop post` and `noslop check --read-only` run without it.
 
 The `boxxy` namespace enforces the `privileged` Pod Security level, and the pod runs with an
 `Unconfined` seccomp profile in its own user namespace (`hostUsers: false`), with the container's
@@ -114,14 +111,10 @@ unshare -rn true
 
 ## Reviews
 
-The server hosts two ways to run noslop's review of a pull request, and hq's flow picks one for each
-review step:
-
-- The `noslop-review` process runs noslop in the pod, with the model sign-ins that the pod holds.
-- The `noslop-imp` worker runs noslop in an imp of its own, in impd's `reviews` project on
-  geoffcloud-ovh. The imp boots the `agent` image with no egress, and impd's broker adds the
-  `gh-read`, `codex-chatgpt` and `claude-setup-token` secrets to the requests each grant allows. The
-  server then posts the result with the noslop App's keys.
+The `noslop-imp` worker runs noslop's review of a pull request in an imp of its own, in impd's
+`reviews` project on geoffcloud-ovh. The imp boots the `agent` image with no egress, and impd's
+broker adds the `gh-read`, `codex-chatgpt` and `claude-setup-token` secrets to the requests each
+grant allows. The server then posts the result with the noslop App's keys.
 
 The worker reaches impd at `BOXXY_IMPD_URL` with `BOXXY_IMPD_TOKEN`. Pulumi makes that token,
 `boxxy-reviews`, while the stack deploys boxxy, so no vault item holds it. The token manages the
@@ -167,7 +160,7 @@ When a review in an imp can't start, check these in order:
 
 5. Check that the repo is in stack config `boxxy.repos`. The worker refuses any other repo. It also
    refuses a repo that `zgeoff` doesn't own, because it grants `gh-read` for the reviewed repo and
-   the config repos together, and one grant covers one owner. `noslop-review` still takes that repo.
+   the config repos together, and one grant covers one owner.
 
 To replace the token, or to change its grants, change `token` in
 [boxxy-names.ts](../../infra/shared/boxxy-names.ts) to a new name, because impd returns a token's
@@ -198,10 +191,8 @@ because the name is taken.
 The server asks GitHub only for read permissions on its token, and mints a fresh one with 15 minutes
 of the old one left. When GitHub mints no token at start, the server exits and names the App and its
 installation. When a refresh fails, the server keeps the old token until it expires, and logs
-`boxxy server kept its read token after a failed refresh`. The server also saves each token to
-`git/read-token` in its data folder, readable only by the server's user. Its process worker, which
-runs `noslop-review`, fetches private repos through a git credential helper that reads that file.
-The `boxxy-read` agent's sessions get the `gh-read` secret instead, as
+`boxxy server kept its read token after a failed refresh`. The `boxxy-read` agent's sessions get the
+`gh-read` secret instead, as
 [Guest grants](../architecture/network/identity-and-credentials.md#guest-grants) says.
 
 The prod apply job and your `cloud` profile read these items from the `cloud-deploy` vault. A `.env`
@@ -209,7 +200,8 @@ line whose item is missing fails every preview and apply, so create the items be
 adds the lines merges.
 
 `boxxy-claude-token` is a copy, because the apply reads only the `cloud-deploy` vault. When slot 3's
-setup token changes, copy the new value into the item and [rotate](#rotate-a-token).
+setup token changes, copy the new value into the item and [rotate](#rotate-a-token). Pulumi passes
+the value to the pod as `CLAUDE_CODE_OAUTH_TOKEN`, which the server doesn't read.
 
 Mint each caller token as 32 random bytes in hex, and pipe it into its item, so the value never
 reaches a command line:
@@ -218,25 +210,6 @@ reaches a command line:
 item() { jq -Rs --arg title "$1" '{title: $title, category: "API_CREDENTIAL", fields: [{id: "credential", label: "credential", type: "CONCEALED", value: rtrimstr("\n")}]}'; }
 openssl rand -hex 32 | item boxxy-deploy-token | op item create --vault cloud-deploy -
 ```
-
-## Sign Codex in
-
-The `noslop-review` process's reviews through Codex fail until Codex holds a ChatGPT sign-in on the
-volume. Sign it in once after the first deploy, and again when the sign-in expires or a review fails
-with a Codex auth error.
-
-1. Start the device login in the server's pod:
-
-   ```bash
-   ssh -t root@geoffcloud-ovh k3s kubectl exec -it -n boxxy boxxy-0 -c boxxy -- env CODEX_HOME=/data/codex HOME=/data/home/noslop codex login --device-auth
-   ```
-
-   Expect a URL and a one-time code.
-
-2. Open the URL on your device, sign in to ChatGPT, and enter the code. Expect Codex to print that
-   it signed in.
-
-The sign-in lives in `/data/codex/auth.json`, so it survives a restart and a new image.
 
 ## Call the server
 
@@ -411,3 +384,13 @@ server recorded after the snapshot is lost. Back up first if that state still ma
 
    Expect the rollout to report complete, and a [call](#call-the-server) to `item list` to show the
    snapshot's items.
+
+4. Check that the server loaded the snapshot's version of hq's deployment. Without one, the server
+   lists items but refuses to file any:
+
+   ```bash
+   bunx @boxxy/cli item types
+   ```
+
+   Expect the live version's hash and its item types. On a `SERVICE_UNAVAILABLE` error, rerun the
+   `deploy` job of hq's latest `Main` run, then check again.

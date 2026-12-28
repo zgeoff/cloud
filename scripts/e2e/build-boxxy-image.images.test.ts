@@ -43,7 +43,6 @@ function setupTest() {
     'BOXXY_PEPYS_API_URL=http://127.0.0.1:9',
     'PEPYS_BOXXY_TOKEN=quay-ingest-token',
     'BOXXY_ATC_SKILLS_ROOT=/var/lib/boxxy-skills',
-    'CLAUDE_CODE_OAUTH_TOKEN=claude-token-image-test',
     'NOSLOP_GITHUB_APP_ID=737373',
     'NOSLOP_GITHUB_APP_PRIVATE_KEY=noslop-key-image-test',
     'NOSLOP_GITHUB_APP_INSTALLATION_ID=818181',
@@ -394,11 +393,11 @@ test('it exits 1 and names each missing variable', async () => {
     exitCode: 1,
     stdout: '',
     stderr:
-      "the boxxy server can't start without these variables, which are missing or empty: BOXXY_OWNER_TOKEN, BOXXY_LEAD_AGENT_TOKEN, BOXXY_DEPLOY_TOKEN, BOXXY_GITHUB_APP_ID, BOXXY_GITHUB_APP_PRIVATE_KEY, BOXXY_READ_APP_CLIENT_ID, BOXXY_READ_APP_INSTALLATION_ID, BOXXY_READ_APP_PRIVATE_KEY, BOXXY_ATC_URL, BOXXY_ATC_TOKEN, BOXXY_PEPYS_URL, BOXXY_PEPYS_API_URL, PEPYS_BOXXY_TOKEN, BOXXY_ATC_SKILLS_ROOT, CLAUDE_CODE_OAUTH_TOKEN, NOSLOP_GITHUB_APP_ID, NOSLOP_GITHUB_APP_PRIVATE_KEY, NOSLOP_GITHUB_APP_INSTALLATION_ID, BOXXY_IMPD_URL, BOXXY_IMPD_TOKEN, BOXXY_IMP_AUDIENCE, BOXXY_IMP_ISSUERS, BOXXY_IMP_CALLERS\n",
+      "the boxxy server can't start without these variables, which are missing or empty: BOXXY_OWNER_TOKEN, BOXXY_LEAD_AGENT_TOKEN, BOXXY_DEPLOY_TOKEN, BOXXY_GITHUB_APP_ID, BOXXY_GITHUB_APP_PRIVATE_KEY, BOXXY_READ_APP_CLIENT_ID, BOXXY_READ_APP_INSTALLATION_ID, BOXXY_READ_APP_PRIVATE_KEY, BOXXY_ATC_URL, BOXXY_ATC_TOKEN, BOXXY_PEPYS_URL, BOXXY_PEPYS_API_URL, PEPYS_BOXXY_TOKEN, BOXXY_ATC_SKILLS_ROOT, NOSLOP_GITHUB_APP_ID, NOSLOP_GITHUB_APP_PRIVATE_KEY, NOSLOP_GITHUB_APP_INSTALLATION_ID, BOXXY_IMPD_URL, BOXXY_IMPD_TOKEN, BOXXY_IMP_AUDIENCE, BOXXY_IMP_ISSUERS, BOXXY_IMP_CALLERS\n",
   });
 });
 
-test("it carries git, and noslop and Codex at the agent image's pins", async () => {
+test("it carries noslop at the agent image's pin", async () => {
   const ctx = setupTest();
 
   const packageFile: unknown = await Bun.file(
@@ -409,34 +408,24 @@ test("it carries git, and noslop and Codex at the agent image's pins", async () 
     .object({ dependencies: z.object({ '@noslop/cli': z.string() }) })
     .parse(packageFile);
 
-  const dockerfile = await readFile(join(ctx.repo, 'images/agent/Dockerfile'), 'utf8');
+  const result = await ctx.runInImage('noslop --version');
 
-  const codex = /^ARG CODEX_VERSION=(?<version>.*)$/mu.exec(dockerfile)?.groups?.['version'];
-
-  const result = await ctx.runInImage(
-    'git --version > /dev/null && noslop --version && codex --version',
-  );
-
-  // Codex warns on stderr that its home is under /tmp, so the case leaves stderr be
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: `${manifest.dependencies['@noslop/cli']}\ncodex-cli ${codex}\n`,
+    stdout: `${manifest.dependencies['@noslop/cli']}\n`,
     stderr: expect.toBeString(),
   });
 });
 
-test('it carries Claude Code on its PATH for noslop', async () => {
+test('it carries no Codex, Claude Code, agent SDK or git', async () => {
   const ctx = setupTest();
 
-  const result = await ctx.runInImage('claude --version');
+  // prints the path of each tool found, and each agent SDK package in the install
+  const result = await ctx.runInImage(
+    'for tool in codex claude git; do command -v "$tool"; done; find /opt/boxxy/node_modules -name "*claude-agent-sdk*"',
+  );
 
-  expect(result).toStrictEqual({
-    exitCode: 0,
-    stdout: expect.toSatisfy((text: string) =>
-      /^[0-9]+\.[0-9]+\.[0-9]+ \(Claude Code\)\n$/u.test(text),
-    ),
-    stderr: expect.toBeString(),
-  });
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
 });
 
 test('it runs bwrap as its user', async () => {
