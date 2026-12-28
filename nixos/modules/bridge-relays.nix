@@ -1,5 +1,5 @@
-# Relays from imp-host's bridge, Podman's podman0, to Services in k3s. Each instance of
-# services.bridge-relays is one relay: the imp broker in imp-host forwards granted requests for a
+# Relays from one of the host's interfaces to Services in k3s. Each instance of
+# services.bridge-relays is one relay. Most listen on imp-host's bridge, Podman's podman0: the imp broker in imp-host forwards granted requests for a
 # made-up host name (op-connect.imp.internal, pepys.imp.internal, boxxy.imp.internal,
 # stickybeak.imp.internal) to the relay's port on the host's address on the bridge, and the relay
 # dials the Service. imp-forward drops
@@ -12,7 +12,10 @@
 # there, and an admission in inet cloud_host (cloud-host-firewall.nix) narrows it to the bridge's
 # subnet and the relay's address. imp's module does not fix imp-host's address on the bridge, so
 # the admission names the whole subnet: every container on Podman's default network can reach each
-# relay. The Service's own token still gates every request. imp-host reaches a relay on podman0
+# relay. The Service's own token still gates every request that comes that way. A relay on tailscale0
+# listens on the host's tailnet address and admits one tailnet node. nixos-fw trusts that interface,
+# so the admission alone keeps the other nodes out, and nothing else guards a Service that asks for
+# no token, as Grafana's MCP server does. imp-host reaches a relay on podman0
 # only while imp's IPv6 mode is off: that mode moves imp-host to its own bridge, br-imphost, which
 # neither nixos-fw nor cloud_host opens for the relay, so the module asserts the mode is off.
 #

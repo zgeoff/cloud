@@ -60,6 +60,7 @@ test('it accepts a complete topology as given', () => {
       apiPort: 8417,
       brokerHost: 'stickybeak.imp.internal',
     },
+    grafanaMCP: { clusterIP: '10.43.0.82', port: 8000 },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
@@ -132,6 +133,7 @@ test('it rejects a key that the schema does not name', () => {
       apiPort: 8417,
       brokerHost: 'stickybeak.imp.internal',
     },
+    grafanaMCP: { clusterIP: '10.43.0.82', port: 8000 },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
@@ -204,6 +206,7 @@ test('it rejects a port outside 1 to 65535', () => {
       apiPort: 8417,
       brokerHost: 'stickybeak.imp.internal',
     },
+    grafanaMCP: { clusterIP: '10.43.0.82', port: 8000 },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
@@ -276,6 +279,7 @@ test('it rejects a tag without the tag: prefix', () => {
       apiPort: 8417,
       brokerHost: 'stickybeak.imp.internal',
     },
+    grafanaMCP: { clusterIP: '10.43.0.82', port: 8000 },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
@@ -348,6 +352,7 @@ test('it rejects a CIDR without its prefix length', () => {
       apiPort: 8417,
       brokerHost: 'stickybeak.imp.internal',
     },
+    grafanaMCP: { clusterIP: '10.43.0.82', port: 8000 },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',
@@ -420,6 +425,7 @@ test("it rejects an IPv4 range as the tailnet's IPv6 range", () => {
       apiPort: 8417,
       brokerHost: 'stickybeak.imp.internal',
     },
+    grafanaMCP: { clusterIP: '10.43.0.82', port: 8000 },
     gitMirror: {
       socket: '/run/git-mirror/rpc.sock',
       address: '169.254.77.1',

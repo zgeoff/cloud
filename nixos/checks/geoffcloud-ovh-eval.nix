@@ -1,7 +1,7 @@
 # Evaluates geoffcloud, the OVH server's system with every workload, so a change that breaks the host
 # config, or fails one of its module assertions, fails this check instead of the switch. It checks
-# the system's name, host ID and memory limits, and the name of its k3s node and those its API's
-# certificate holds. It checks what the hardware part sets, the addresses, the boot and the drives, on that system and on the staging system, so an
+# the system's name, host ID and memory limits, the relay to Grafana's MCP server, and the name of its
+# k3s node and those its API's certificate holds. It checks what the hardware part sets, the addresses, the boot and the drives, on that system and on the staging system, so an
 # override in either fails here. It builds nothing of either host.
 # Run: bun run test:nixos geoffcloud-ovh-eval
 {
@@ -220,6 +220,17 @@ let
         "--tls-san=geoffcloud-ovh"
         "--tls-san=${topology.tailnet.nodes.geoffcloud.address}"
       ];
+    };
+    testRelaysGrafanasMCPServerToHomePCAlone = {
+      expr = config.services.bridge-relays.grafana-mcp-relay;
+      expected = {
+        label = "the relay grafana-mcp-relay";
+        interface = "tailscale0";
+        address = "100.69.47.33";
+        port = 18089;
+        allowedSubnet = "100.67.122.120/32";
+        target = "10.43.0.82:8000";
+      };
     };
     testKeepsTheMemoryLimits = {
       expr = {
