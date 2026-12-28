@@ -203,7 +203,9 @@ in
       stickybeak-home-relay = homeRelay "stickybeak-home-relay" "${topology.stickybeak.clusterIP}:${toString topology.stickybeak.apiPort}";
       # the owner's agents on home-pc dial this one. Grafana's MCP server asks for no token, so the
       # admission of home-pc's address is all that guards it
-      grafana-mcp-relay = tailnetRelay topology.tailnet.nodes.homePC "grafana-mcp-relay" "${topology.grafanaMCP.clusterIP}:${toString topology.grafanaMCP.port}";
+      grafana-mcp-relay =
+        tailnetRelay topology.tailnet.nodes.homePC "grafana-mcp-relay"
+          "${topology.grafanaMCP.clusterIP}:${toString topology.grafanaMCP.port}";
       boxxy-imp-relay = relay "boxxy-imp-relay" "${topology.boxxy.impClusterIP}:${toString topology.boxxy.serverPort}";
       stickybeak-relay = relay "stickybeak-relay" "${topology.stickybeak.clusterIP}:${toString topology.stickybeak.apiPort}";
     };
