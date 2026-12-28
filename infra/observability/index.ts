@@ -11,6 +11,9 @@ interface ClusterObservabilityInputs {
   // then no Secret holds the webhook and Alertmanager sends nothing.
   readonly alertWebhook: AlertWebhook | undefined;
 
+  // the Viewer token that Grafana's MCP server reads Grafana with
+  readonly grafanaMCPToken: Output<string>;
+
   readonly atcDaemons: readonly ATCDaemonEndpoint[] | undefined;
 
   readonly nixieReadinessURL: string | undefined;
@@ -39,10 +42,17 @@ export async function createObservability(
   const cluster =
     inputs.cluster === undefined
       ? undefined
-      : createClusterObservability(inputs.cluster.provider, inputs.cluster.alertWebhook, {
-          atcDaemons: inputs.cluster.atcDaemons,
-          nixieReadinessURL: inputs.cluster.nixieReadinessURL,
-        });
+      : createClusterObservability(
+          inputs.cluster.provider,
+          {
+            alertWebhook: inputs.cluster.alertWebhook,
+            grafanaMCPToken: inputs.cluster.grafanaMCPToken,
+          },
+          {
+            atcDaemons: inputs.cluster.atcDaemons,
+            nixieReadinessURL: inputs.cluster.nixieReadinessURL,
+          },
+        );
 
   const healthCheck = await createHealthCheck({
     accountID: inputs.accountID,

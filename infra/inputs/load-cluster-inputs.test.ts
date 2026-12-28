@@ -13,6 +13,7 @@ test('it returns nothing when the stack config leaves the cluster out', () => {
     loadClusterInputs(buildStubConfig({ cluster: 'none' }), {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
     }),
   ).toBeUndefined();
 });
@@ -22,19 +23,22 @@ test("it throws when the stack config's cluster is unset", () => {
     loadClusterInputs(buildStubConfig({}), {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
     }),
   ).toThrowWithMessage(Error, 'stack config "cluster" is unset; set it to managed or none');
 });
 
-test('it returns the kubeconfig and the Connect credentials, and no gateway while atcGateway is unset, for a managed cluster', () => {
+test("it returns the kubeconfig, the Connect credentials and the token of Grafana's MCP server, and no gateway while atcGateway is unset, for a managed cluster", () => {
   expect(
     loadClusterInputs(buildStubConfig({ cluster: 'managed' }), {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
     }),
   ).toStrictEqual({
     kubeconfig: 'apiVersion: v1',
     onePasswordConnectCredentials: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
+    grafanaMCPToken: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
   });
 });
 
@@ -42,6 +46,7 @@ test('it marks the Connect credentials secret', async () => {
   const inputs = loadClusterInputs(buildStubConfig({ cluster: 'managed' }), {
     K3S_KUBECONFIG: 'apiVersion: v1',
     ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+    GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
   });
 
   invariant(inputs !== undefined, 'expected the cluster inputs');
@@ -53,12 +58,42 @@ test('it carries the Connect credentials file as given', async () => {
   const inputs = loadClusterInputs(buildStubConfig({ cluster: 'managed' }), {
     K3S_KUBECONFIG: 'apiVersion: v1',
     ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+    GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
   });
 
   invariant(inputs !== undefined, 'expected the cluster inputs');
 
   await expect(resolveOutput(inputs.onePasswordConnectCredentials)).resolves.toBe(
     '{"verifier":{}}',
+  );
+});
+
+test("it carries the token of Grafana's MCP server as given, as a secret", async () => {
+  const inputs = loadClusterInputs(buildStubConfig({ cluster: 'managed' }), {
+    K3S_KUBECONFIG: 'apiVersion: v1',
+    ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+    GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
+  });
+
+  invariant(inputs !== undefined, 'expected the cluster inputs');
+
+  await expect(isSecret(inputs.grafanaMCPToken)).resolves.toBeTrue();
+  await expect(resolveOutput(inputs.grafanaMCPToken)).resolves.toBe('glsa_viewer-token-for-tests');
+});
+
+test.each([
+  ['unset', {}],
+  ['blank', { GRAFANA_MCP_TOKEN: ' ' }],
+])("it throws when the token of Grafana's MCP server is %s", (state, env) => {
+  expect(() =>
+    loadClusterInputs(buildStubConfig({ cluster: 'managed' }), {
+      K3S_KUBECONFIG: 'apiVersion: v1',
+      ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      ...env,
+    }),
+  ).toThrowWithMessage(
+    Error,
+    `GRAFANA_MCP_TOKEN is ${state}; Grafana's MCP server reads Grafana with it; run through \`op run --env-file=../.env\``,
   );
 });
 
@@ -84,6 +119,7 @@ test('it loads the gateway from the same stack config and environment when atcGa
     loadClusterInputs(stackConfig, {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
       ATC_GATEWAY_TOKEN_GEOFFCLOUD: 'g'.repeat(32),
       GHCR_PULL_USERNAME: 'octo-puller',
       GHCR_PULL_TOKEN: 'ghp_fake0token0for0tests0only0000000000',
@@ -91,6 +127,7 @@ test('it loads the gateway from the same stack config and environment when atcGa
   ).toStrictEqual({
     kubeconfig: 'apiVersion: v1',
     onePasswordConnectCredentials: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
+    grafanaMCPToken: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
     atcGateway: {
       config,
       secrets: {
@@ -141,6 +178,7 @@ test("it runs nixie's backup in nixie's own backup image, pulled with the gatewa
     {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
       ATC_GATEWAY_TOKEN_GEOFFCLOUD: 'g'.repeat(32),
       GHCR_PULL_USERNAME: 'octo-puller',
       GHCR_PULL_TOKEN: 'ghp_fake0token0for0tests0only0000000000',
@@ -196,6 +234,7 @@ test("it runs the files service's backup in the gateway's backup image", () => {
     {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
       ATC_GATEWAY_TOKEN_GEOFFCLOUD: 'g'.repeat(32),
       GHCR_PULL_USERNAME: 'octo-puller',
       GHCR_PULL_TOKEN: 'ghp_fake0token0for0tests0only0000000000',
@@ -236,6 +275,7 @@ test("it runs the boxxy server's backup in the gateway's backup image", () => {
     {
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
       ATC_GATEWAY_TOKEN_GEOFFCLOUD: 'g'.repeat(32),
       GHCR_PULL_USERNAME: 'octo-puller',
       GHCR_PULL_TOKEN: 'ghp_fake0token0for0tests0only0000000000',

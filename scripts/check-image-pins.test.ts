@@ -40,6 +40,7 @@ async function setupTest() {
       'nixos/hosts/geoffcloud/configuration.nix',
       'scripts/nix-image.sh',
       'infra/shared/pepys-images.ts',
+      'infra/observability/grafana-mcp-images.ts',
     ].map((file) => writeFile(join(root, file), '')),
   );
 

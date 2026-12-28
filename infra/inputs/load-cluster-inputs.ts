@@ -9,6 +9,7 @@ import { loadPepysInputs } from './load-pepys-inputs.ts';
 import { loadStickybeakInputs } from './load-stickybeak-inputs.ts';
 import { requireKubeconfig } from './require-kubeconfig.ts';
 import { requireOnePasswordConnectCredentials } from './require-onepassword-connect-credentials.ts';
+import { requireVariable } from './require-variable.ts';
 import type {
   ATCGatewayInputs,
   BoxxyInputs,
@@ -31,6 +32,9 @@ interface ClusterConfigInputs {
 
   // the 1Password Connect server's credentials file
   readonly onePasswordConnectCredentials: Output<string>;
+
+  // the Viewer token that Grafana's MCP server reads Grafana with
+  readonly grafanaMCPToken: Output<string>;
 }
 
 // checked at the top of the program, so a missing value fails before any resource registers
@@ -47,6 +51,15 @@ export function loadClusterInputs(
 
   // the Connect credentials first, so a missing file fails before the gateway's config
   const onePasswordConnectCredentials = secret(requireOnePasswordConnectCredentials(env));
+
+  const grafanaMCPToken = secret(
+    requireVariable(
+      env,
+      'GRAFANA_MCP_TOKEN',
+      "Grafana's MCP server reads Grafana with it; run through `op run --env-file=../.env`",
+    ),
+  );
+
   const atcGateway = loadATCGatewayInputs(stackConfig, env);
 
   const backupImage =
@@ -60,6 +73,7 @@ export function loadClusterInputs(
   return {
     kubeconfig,
     onePasswordConnectCredentials,
+    grafanaMCPToken,
     ...atcGateway,
     ...loadNixieInputs(stackConfig, env, backupImage?.pullCredential),
     ...loadFilesInputs(stackConfig, env, backupImage),

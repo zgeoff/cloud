@@ -38,6 +38,7 @@ test('it gives the health check and Alertmanager the same trimmed webhook URL, a
     CLOUDFLARE_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
     K3S_KUBECONFIG: 'apiVersion: v1',
     ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+    GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
     ALERT_WEBHOOK_URL: ' https://discord.com/api/webhooks/1/abc\n',
     ALERT_MENTION_USER_ID: ' 100000000000000001\n',
   });
@@ -49,6 +50,7 @@ test('it gives the health check and Alertmanager the same trimmed webhook URL, a
     cluster: {
       kubeconfig: 'apiVersion: v1',
       onePasswordConnectCredentials: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
+      grafanaMCPToken: expect.toSatisfy((value: unknown) => Output.isInstance(value)),
       alertWebhook: {
         url: 'https://discord.com/api/webhooks/1/abc',
         mentionUserID: '100000000000000001',
@@ -62,6 +64,7 @@ test('it leaves Alertmanager without the webhook while discordAlerts is off', ()
     CLOUDFLARE_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
     K3S_KUBECONFIG: 'apiVersion: v1',
     ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+    GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
     ALERT_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/abc',
     ALERT_MENTION_USER_ID: '100000000000000001',
   });
@@ -77,6 +80,7 @@ test('it throws when discordAlerts is on for a managed cluster and the user to m
       CLOUDFLARE_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
       ALERT_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/abc',
       ALERT_MENTION_USER_ID: ' ',
     }),
@@ -92,6 +96,7 @@ test('it throws when discordAlerts is on for a managed cluster and the webhook i
       CLOUDFLARE_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
       K3S_KUBECONFIG: 'apiVersion: v1',
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
+      GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
       ALERT_WEBHOOK_URL: ' ',
     }),
   ).toThrowWithMessage(
