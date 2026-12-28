@@ -58,5 +58,5 @@ test('it throws when a managed cluster has no backup webhook URL', () => {
       ONEPASSWORD_CONNECT_CREDENTIALS: '{"verifier":{}}',
       GRAFANA_MCP_TOKEN: 'glsa_viewer-token-for-tests',
     }),
-  ).toThrowWithMessage(Error, /ALERT_BACKUP_WEBHOOK_URL/);
+  ).toThrowWithMessage(Error, /ALERT_BACKUP_WEBHOOK_URL/u);
 });

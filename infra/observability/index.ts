@@ -27,19 +27,22 @@ interface ObservabilityInputs {
 interface ObservabilityOutputs {
   readonly grafanaURL?: string;
   readonly grafanaAdminPassword?: Output<string>;
+
+  // the retired health-check Worker's bucket, which the owner names for deletion
+  readonly healthCheckStateBucket: Output<string>;
 }
 
 export function createObservability(inputs: ObservabilityInputs): ObservabilityOutputs {
   // The retired health-check Worker kept its state here. Removing the bucket from code would
   // delete its data, which waits for the owner to name the bucket for deletion.
-  new R2Bucket('health-check-state', {
+  const healthCheckState = new R2Bucket('health-check-state', {
     accountId: inputs.accountID,
     name: 'geoff-cloud-health-check-state',
     location: 'oc',
   });
 
   if (inputs.cluster === undefined) {
-    return {};
+    return { healthCheckStateBucket: healthCheckState.name };
   }
 
   const cluster = createClusterObservability(
@@ -54,5 +57,9 @@ export function createObservability(inputs: ObservabilityInputs): ObservabilityO
     },
   );
 
-  return { grafanaURL: cluster.grafanaURL, grafanaAdminPassword: cluster.grafanaAdminPassword };
+  return {
+    grafanaURL: cluster.grafanaURL,
+    grafanaAdminPassword: cluster.grafanaAdminPassword,
+    healthCheckStateBucket: healthCheckState.name,
+  };
 }

@@ -4,16 +4,13 @@ import type { WatchedRule } from './types.ts';
 
 // a daily run, and half a day of room, so one missed run fires
 const dailyStaleSeconds = 36 * 60 * 60;
-
 const driftLogQuery = '{job="journal", unit="drift-check.service"}';
 const driftRunbook = 'docs/runbooks/prod-apply.md';
 const buildLagLogQuery = '{job="journal", unit="host-build-lag.service"}';
 
-// The outcomes the host writes to node-exporter's textfile folder, in place of the posts it made to
-// Discord, and its own units: the scheduled drift check (nixos/modules/drift-check.nix), the
-// failure unit of a host switch (nixos/modules/switch-alert.nix), the prod apply's lag behind main
-// (nixos/modules/prod-behind-main.sh), the agent image build (nixos/modules/agent-image-build.sh),
-// the nightly host state backup (nixos/modules/host-state-backup.nix) and every systemd unit.
+// The outcomes the host writes to node-exporter's textfile folder in place of Discord posts: the
+// drift check, a failed switch, the prod apply's lag behind main, the agent image build and the
+// nightly state backup, plus every failed systemd unit.
 export const hostOutcomeRules: readonly WatchedRule[] = [
   defineRule({
     name: 'HostDriftCheckStale',

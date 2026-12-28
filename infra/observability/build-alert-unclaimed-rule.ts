@@ -9,12 +9,8 @@ import type { AlertPathRule } from './types.ts';
 // watcher. The window sits in the query because a rule's `for` may not pass 15 minutes.
 const pcUnreachableWindow = '30m';
 
-// The escalation to the owner's backup channel when Stu can't hear the alert path: one of the
-// alert-path rules' conditions holds while the probe of the atc daemon on the PC, where the stu
-// watcher runs, fails. Grafana keeps no alert state in Prometheus, so the rule reads each alert-path
-// condition itself, and the watcher's agent-backstop check carries an agent alert that nobody holds.
-// It leaves out Heartbeat, which always fires, and a rule that fires on its query's error, which
-// this rule can't evaluate either.
+// Grafana keeps no alert state in Prometheus, so the rule reads each alert-path condition itself,
+// leaving out Heartbeat, which always fires, and rules that fire on a query error it can't see.
 export function buildAlertUnclaimedRule(
   alertPath: readonly AlertPathRule[],
   daemons: readonly ATCDaemonEndpoint[],

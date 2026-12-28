@@ -17,11 +17,8 @@ const muteTimingName = 'always';
 // one post per alert instance, and again a day later while it fires
 const onePostPerAlert = { groupBies: ['...'], repeatInterval: '24h' };
 
-// The owner's backup channel, for when Stu is offline: it hears an owner alert that still fires
-// after 30 minutes, which the stu watcher has carried to Stu by then, and AlertUnclaimed at once,
-// because the rule already waited for an agent. Grafana refuses a mute timing on the default
-// policy, so a last child policy matches every other alert, stops there, and is muted all day. Its
-// webhook goes to a port nothing serves, should the mute ever lapse.
+// Grafana refuses a mute timing on the default policy, so a last child policy matches every other
+// alert, stops there, and is muted all day. Its webhook goes to a port nothing serves.
 export function buildNotificationArgs(backupWebhookURL: Input<string>): NotificationArgs {
   return {
     contactPoints: {

@@ -134,6 +134,8 @@ const observability = createObservability({
 
 export const grafanaURL = observability.grafanaURL;
 export const grafanaAdminPassword = observability.grafanaAdminPassword;
+export const healthCheckStateBucket = observability.healthCheckStateBucket;
+
 function readImpdMCPHostname(): string {
   const entry = exposure.entries.find((candidate) => candidate.name === 'impd-mcp');
 

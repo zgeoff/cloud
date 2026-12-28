@@ -112,22 +112,10 @@ test('it renders no alerting rule and no alertmanager, and keeps the recording r
     tempDirectory: ctx.tempDirectory,
   });
 
-  const resource = z.looseObject({
-    kind: z.string(),
-    spec: z
-      .looseObject({
-        groups: z
-          .array(
-            z.object({
-              rules: z.array(
-                z.looseObject({ alert: z.string().optional(), record: z.string().optional() }),
-              ),
-            }),
-          )
-          .optional(),
-      })
-      .optional(),
-  });
+  const ruleSchema = z.looseObject({ alert: z.string().optional(), record: z.string().optional() });
+  const groupSchema = z.object({ rules: z.array(ruleSchema) });
+  const spec = z.looseObject({ groups: z.array(groupSchema).optional() });
+  const resource = z.looseObject({ kind: z.string(), spec: spec.optional() });
 
   const resources = result.stdout
     .split(/^---$/mu)

@@ -6,14 +6,11 @@ import type { WatchedRule } from './types.ts';
 
 // a daily run at 03:30, and 12 hours for it to finish
 const staleAfterSeconds = 36 * 60 * 60;
-
 const logQuery = '{job="journal", unit="home-copy-sender.service"}';
 const runbook = 'docs/runbooks/home-copy.md';
 
-// The copy of geoffcloud-ovh's datasets to the home server (nixos/modules/home-copy-sender.sh),
-// which also reports the home server's pools. Each query joins one branch per dataset or pool with
-// or, because absent() answers only for the series it names: one that stops reporting would hide
-// behind the others.
+// Each query joins one branch per dataset or pool with or, because absent() answers only for the
+// series it names, so one that stops reporting would hide behind the others.
 export const homeCopyRules: readonly WatchedRule[] = [
   defineRule({
     name: 'HomeCopyStale',
