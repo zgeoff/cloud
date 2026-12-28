@@ -81,7 +81,7 @@ test('it registers the backup contact point with the webhook, and routes owner a
         contactPoint: 'owner-backup',
         groupWait: '30m',
         groupBies: ['...'],
-        repeatInterval: '24h',
+        repeatInterval: '1d',
         continue: false,
       },
       {
@@ -89,7 +89,7 @@ test('it registers the backup contact point with the webhook, and routes owner a
         contactPoint: 'owner-backup',
         groupWait: '0s',
         groupBies: ['...'],
-        repeatInterval: '24h',
+        repeatInterval: '1d',
         continue: false,
       },
       {

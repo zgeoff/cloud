@@ -26,7 +26,7 @@ test('it posts owner alerts after 30 minutes and AlertUnclaimed at once to the b
           contactPoint: 'owner-backup',
           groupWait: '30m',
           groupBies: ['...'],
-          repeatInterval: '24h',
+          repeatInterval: '1d',
           continue: false,
         },
         {
@@ -34,7 +34,7 @@ test('it posts owner alerts after 30 minutes and AlertUnclaimed at once to the b
           contactPoint: 'owner-backup',
           groupWait: '0s',
           groupBies: ['...'],
-          repeatInterval: '24h',
+          repeatInterval: '1d',
           continue: false,
         },
         {
