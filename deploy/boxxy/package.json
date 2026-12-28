@@ -16,7 +16,7 @@
     "@boxxy/worker-process": "0.16.0",
     "@zgeoff/boxxy-atc": "6.0.0",
     "@zgeoff/boxxy-imp-auth": "1.0.0",
-    "@zgeoff/boxxy-noslop": "2.1.2",
+    "@zgeoff/boxxy-noslop": "2.2.0",
     "@zgeoff/boxxy-passkey": "1.0.1",
     "@zgeoff/boxxy-paths": "2.0.0",
     "@zgeoff/boxxy-pepys": "2.0.0",
