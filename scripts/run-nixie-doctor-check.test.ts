@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { toSettledResult } from '@zgeoff/std';
+import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { findJSONField } from './find-json-field.ts';
 import { runNixieDoctorCheck } from './run-nixie-doctor-check.ts';
 import type { Runner } from './run-process.ts';
@@ -21,6 +23,7 @@ async function setupTest() {
   const adminKubeconfig = join(directory, 'runner-temp', 'k3s-kubeconfig');
   const printOut = mock<(text: string) => void>();
   const printErr = mock<(text: string) => void>();
+  const clock = createFakeClock();
 
   await writeFile(
     stackConfigPath,
@@ -52,6 +55,24 @@ async function setupTest() {
     }),
   );
 
+  const checkWith = (run: Runner, readTextFile: (path: string) => Promise<string>) =>
+    runNixieDoctorCheck({
+      run,
+      stackConfigPath,
+      pinTablePath,
+      adminKubeconfig,
+      workDir,
+      imageContext: 'images/nixie-doctor',
+      readTextFile,
+      kubectlPath: '/usr/local/bin/kubectl',
+      user: '1001:118',
+      path: '/usr/bin:/bin',
+      home: '/runner/home',
+      printOut,
+      printErr,
+      clock,
+    });
+
   return {
     stackConfigPath,
     pinTablePath,
@@ -59,35 +80,33 @@ async function setupTest() {
     adminKubeconfig,
     printOut,
     printErr,
+    clock,
 
-    // reads the doctor's own Dockerfile unless a test passes a reader
-    check: (run: Runner, readTextFile = (path: string) => readFile(path, 'utf8')) =>
-      runNixieDoctorCheck({
-        run,
-        stackConfigPath,
-        pinTablePath,
-        adminKubeconfig,
-        workDir,
-        imageContext: 'images/nixie-doctor',
-        readTextFile,
-        kubectlPath: '/usr/local/bin/kubectl',
-        user: '1001:118',
-        path: '/usr/bin:/bin',
-        home: '/runner/home',
-        printOut,
-        printErr,
-      }),
+    // reads the doctor's own Dockerfile unless a test passes a reader, and steps the clock through
+    // each wait between the doctor's tries until the check ends
+    check: async (run: Runner, readTextFile = (path: string) => readFile(path, 'utf8')) => {
+      let isSettled = false;
+      const checking = checkWith(run, readTextFile);
+
+      // settles without rejecting, so a check that throws while the clock steps is still awaited
+      const settling = (async () => {
+        await toSettledResult(checking);
+
+        isSettled = true;
+      })();
+
+      await runClockUntil(clock, () => isSettled, { maxMs: 600_000 });
+      await settling;
+
+      return checking;
+    },
   };
 }
 
 test.each([
-  { exitCode: 0, moved: false },
-  { exitCode: 1, moved: false },
-  { exitCode: 0, moved: true },
-])('it checks the v2 checkout before running doctor %j', async (fixture) => {
-  const exitCode = fixture.exitCode;
-  const moved = fixture.moved;
-
+  { exitCode: 0, doctorRuns: 1 },
+  { exitCode: 1, doctorRuns: 3 },
+])('it runs doctor from a checkout that matches the release pin %j', async (fixture) => {
   const ctx = await setupTest();
 
   const kubectl = buildStubKubectlToken({
@@ -98,12 +117,47 @@ test.each([
     nowMs: Date.parse('2026-11-15T06:00:00Z'),
   });
 
-  const docker = buildStubNixieContainer({ doctor: { exitCode } });
+  const docker = buildStubNixieContainer({ doctor: { exitCode: fixture.exitCode } });
+  const runner = buildStubRunner(kubectl.handler, docker.handler);
+
+  const result = await ctx.check(runner.run);
+
+  expect({
+    result,
+    environment: runner.calls
+      .flatMap((call) => call.argv)
+      .filter((arg) => arg.startsWith('NIXIE_PROD_')),
+    verify: runner.calls
+      .filter((call) => call.argv.includes('verify'))
+      .map((call) => call.argv.slice(-3)),
+  }).toStrictEqual({
+    result: fixture.exitCode,
+    environment: ['NIXIE_PROD_KUBECONFIG=/kube/config', 'NIXIE_PROD_VERSION=0.74.0'],
+    verify: [
+      ['attach', '--target', 'prod'],
+      ...Array.from({ length: fixture.doctorRuns }, () => ['doctor', '--target', 'prod']),
+      ['detach', '--target', 'prod'],
+    ],
+  });
+});
+
+test('it fails before it mints a token when the checkout is not the commit the release pins', async () => {
+  const ctx = await setupTest();
+
+  const kubectl = buildStubKubectlToken({
+    adminKubeconfig: ctx.adminKubeconfig,
+    server: 'https://cluster.example.test:6443',
+    certificateAuthorityData: 'Y2EtZm9yLXRlc3Rz',
+    token: 'fake-token-for-tests',
+    nowMs: Date.parse('2026-11-15T06:00:00Z'),
+  });
+
+  const docker = buildStubNixieContainer({});
 
   const runner = buildStubRunner(
     (call) =>
       call.argv[0] === 'git' && call.argv.slice(-2).join(' ') === 'rev-parse HEAD'
-        ? { stdout: `${(moved ? 'b' : 'a').repeat(40)}\n` }
+        ? { stdout: `${'b'.repeat(40)}\n` }
         : undefined,
     kubectl.handler,
     docker.handler,
@@ -111,36 +165,104 @@ test.each([
 
   const result = await ctx.check(runner.run);
 
-  if (moved) {
-    expect(result).toBe(1);
-    expect(runner.calls.map((call) => call.argv[0])).not.toContain('kubectl');
-
-    expect(ctx.printErr.mock.calls).toStrictEqual([
-      ['run-nixie-doctor-check: v2 checkout or image differs from the release pin\n'],
-    ]);
-
-    return;
-  }
-
-  expect(result).toBe(exitCode);
-
-  const args = runner.calls.flatMap((call) => call.argv);
-
-  expect(args.filter((arg) => arg.startsWith('NIXIE_PROD_'))).toStrictEqual([
-    'NIXIE_PROD_KUBECONFIG=/kube/config',
-    'NIXIE_PROD_VERSION=0.74.0',
-  ]);
-
-  expect(
-    runner.calls.filter((call) => call.argv.includes('verify')).map((call) => call.argv.slice(-3)),
-  ).toStrictEqual([
-    ['attach', '--target', 'prod'],
-    ['doctor', '--target', 'prod'],
-    ['detach', '--target', 'prod'],
-  ]);
+  expect({
+    result,
+    tools: runner.calls.map((call) => call.argv[0]),
+    err: ctx.printErr.mock.calls,
+  }).toStrictEqual({
+    result: 1,
+    tools: expect.toSatisfy((tools: readonly string[]) => !tools.includes('kubectl')),
+    err: [['run-nixie-doctor-check: v2 checkout or image differs from the release pin\n']],
+  });
 });
 
-test("it runs the pinned release's prod doctor in a container, as nixie-verify with a 10-minute token", async () => {
+test("it tries the doctor again after nixie's next health round, and passes when a later try passes", async () => {
+  const ctx = await setupTest();
+
+  const kubectl = buildStubKubectlToken({
+    adminKubeconfig: ctx.adminKubeconfig,
+    server: 'https://cluster.example.test:6443',
+    certificateAuthorityData: 'Y2EtZm9yLXRlc3Rz',
+    token: 'fake-token-for-tests',
+    nowMs: Date.parse('2026-11-15T06:00:00Z'),
+  });
+
+  const docker = buildStubNixieContainer({
+    doctorTries: [
+      { exitCode: 1, stdout: '{"ok":false,"try":1}\n', stderr: 'prod-health failed\n' },
+      { exitCode: 1, stdout: '{"ok":false,"try":2}\n' },
+      { stdout: '{"ok":true,"try":3}\n' },
+    ],
+  });
+
+  // the fake clock ends a wait only when it reaches the wait's end, so a try that starts at a later
+  // time started after its wait ended
+  const started: { isDoctor: boolean; atMs: number }[] = [];
+
+  const runner = buildStubRunner(
+    (call) => {
+      started.push({ isDoctor: call.argv.includes('doctor'), atMs: ctx.clock.now() });
+    },
+    kubectl.handler,
+    docker.handler,
+  );
+
+  const exitCode = await ctx.check(runner.run);
+
+  expect({
+    exitCode,
+    out: ctx.printOut.mock.calls.slice(2),
+    err: ctx.printErr.mock.calls,
+    delays: ctx.clock.delays,
+    doctorStartsAtMs: started.filter((call) => call.isDoctor).map((call) => call.atMs),
+  }).toStrictEqual({
+    exitCode: 0,
+    out: [
+      ['{"ok":false,"try":1}\n'],
+      ['{"ok":false,"try":2}\n'],
+      ['{"ok":true,"try":3}\n'],
+      ['nixie prod doctor passed\n'],
+    ],
+    err: [
+      [
+        "run-nixie-doctor-check: nixie's prod doctor exited 1 on try 1 of 3; trying again in 45 s, after nixie's next health round\nprod-health failed\n",
+      ],
+      [
+        "run-nixie-doctor-check: nixie's prod doctor exited 1 on try 2 of 3; trying again in 45 s, after nixie's next health round\n",
+      ],
+    ],
+    delays: [45_000, 45_000],
+    doctorStartsAtMs: [0, 45_000, 90_000],
+  });
+});
+
+test('it stops at the first try of the doctor that passes, and waits no more', async () => {
+  const ctx = await setupTest();
+
+  const kubectl = buildStubKubectlToken({
+    adminKubeconfig: ctx.adminKubeconfig,
+    server: 'https://cluster.example.test:6443',
+    certificateAuthorityData: 'Y2EtZm9yLXRlc3Rz',
+    token: 'fake-token-for-tests',
+    nowMs: Date.parse('2026-11-15T06:00:00Z'),
+  });
+
+  const docker = buildStubNixieContainer({
+    doctorTries: [{ exitCode: 1, stdout: '{"ok":false}\n' }, { stdout: '{"ok":true}\n' }],
+  });
+
+  const runner = buildStubRunner(kubectl.handler, docker.handler);
+
+  const exitCode = await ctx.check(runner.run);
+
+  expect({
+    exitCode,
+    delays: ctx.clock.delays,
+    doctorRuns: runner.calls.filter((call) => call.argv.includes('doctor')).length,
+  }).toStrictEqual({ exitCode: 0, delays: [45_000], doctorRuns: 2 });
+});
+
+test("it runs the pinned release's prod doctor in a container, as nixie-verify with a 15-minute token", async () => {
   const ctx = await setupTest();
 
   const kubectl = buildStubKubectlToken({
@@ -317,7 +439,7 @@ test("it runs the pinned release's prod doctor in a container, as nixie-verify w
         'create',
         'token',
         'nixie-verify',
-        '--duration=10m',
+        '--duration=15m',
         '--output',
         'json',
       ],
@@ -449,7 +571,7 @@ test('it keeps the token out of every argv and every environment, and gives it t
   });
 });
 
-test('it fails, prints the doctor, still detaches and removes the container when a check fails', async () => {
+test('it fails, prints every try of the doctor, still detaches and removes the container when a check fails on each try', async () => {
   const ctx = await setupTest();
 
   const kubectl = buildStubKubectlToken({
@@ -479,8 +601,18 @@ test('it fails, prints the doctor, still detaches and removes the container when
       ],
       ['::add-mask::fake-token-for-tests\n'],
       ['{"ok":false}\n'],
+      ['{"ok":false}\n'],
+      ['{"ok":false}\n'],
     ],
-    err: [["run-nixie-doctor-check: nixie's prod doctor exited 1; its results are above\n"]],
+    err: [
+      [
+        "run-nixie-doctor-check: nixie's prod doctor exited 1 on try 1 of 3; trying again in 45 s, after nixie's next health round\n",
+      ],
+      [
+        "run-nixie-doctor-check: nixie's prod doctor exited 1 on try 2 of 3; trying again in 45 s, after nixie's next health round\n",
+      ],
+      ["run-nixie-doctor-check: nixie's prod doctor exited 1; its results are above\n"],
+    ],
     lastTwo: [
       ['detach', '--target', 'prod'],
       ['rm', '--force', 'nixie-doctor-check'],
@@ -535,7 +667,15 @@ test('it fails when the doctor outlives its timeout, even when it then exits 0',
 
   expect({ exitCode, err: ctx.printErr.mock.calls }).toStrictEqual({
     exitCode: 1,
-    err: [["run-nixie-doctor-check: nixie's prod doctor exited 124; its results are above\n"]],
+    err: [
+      [
+        "run-nixie-doctor-check: nixie's prod doctor exited 124 on try 1 of 3; trying again in 45 s, after nixie's next health round\n",
+      ],
+      [
+        "run-nixie-doctor-check: nixie's prod doctor exited 124 on try 2 of 3; trying again in 45 s, after nixie's next health round\n",
+      ],
+      ["run-nixie-doctor-check: nixie's prod doctor exited 124; its results are above\n"],
+    ],
   });
 });
 

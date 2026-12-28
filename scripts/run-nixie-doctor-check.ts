@@ -1,12 +1,15 @@
 import { constants } from 'node:fs';
-import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { toSettledResult } from '@zgeoff/std';
+import type { Clock } from '@zgeoff/std';
+import { systemClock, toSettledResult } from '@zgeoff/std';
 import { buildPullImageArgv } from './build-pull-image-argv.ts';
 import { findJSONField } from './find-json-field.ts';
 import { createNixieVerifyKubeconfig } from './nixie-verify/create-nixie-verify-kubeconfig.ts';
 import { findNixieVersion } from './nixie-verify/find-nixie-version.ts';
 import { readAdminCluster } from './nixie-verify/read-admin-cluster.ts';
+import { shouldRetryDoctor } from './nixie-verify/should-retry-doctor.ts';
+import { writeNixieDoctorKubeconfig } from './nixie-verify/write-nixie-doctor-kubeconfig.ts';
 import { parsePinTable } from './release/parse-pin-table.ts';
 import { pinTableFile } from './release/pin-table-file.ts';
 import type { RunOptions, RunResult, Runner } from './run-process.ts';
@@ -41,6 +44,7 @@ export interface RunNixieDoctorCheckOptions {
   readonly home: string;
   readonly printOut: (text: string) => void;
   readonly printErr: (text: string) => void;
+  readonly clock: Pick<Clock, 'sleep'>;
 }
 
 const nixieRepoURL = 'https://github.com/zgeoff/nixie.git';
@@ -50,6 +54,16 @@ const container = 'nixie-doctor-check';
 // how long a call that its timeout's SIGTERM did not stop gets before SIGKILL; the step's
 // timeout covers every call's timeout and this
 const forceStopAfterMs = 10_000;
+
+// nixie re-checks each health part every 30 s and keeps the answer, so one slow round, such as under
+// the apply's load, reads as degraded until the next. Each later try reads a new round, and a fault
+// that outlasts every try still fails.
+const doctorTries = 3;
+const doctorRetryAfterMs = 45_000;
+const doctorTimeoutMs = 180_000;
+
+// the token outlives every try of the doctor, their SIGKILLs and the waits between them
+const tokenDuration = '15m';
 
 // Runs nixie's prod doctor, from the pinned release, as the read-only nixie-verify account. nixie's
 // code and dependencies run in a container that holds only the checkout, that account's
@@ -441,7 +455,7 @@ async function runInContainer(
 
   const minted = await createNixieVerifyKubeconfig(makeBoundedRunner(options.run), {
     adminKubeconfig: options.adminKubeconfig,
-    duration: '10m',
+    duration: tokenDuration,
   });
 
   if (!minted.ok) {
@@ -452,7 +466,7 @@ async function runInContainer(
 
   options.printOut(`::add-mask::${minted.token}\n`);
 
-  await writeFile(join(paths.kubeconfigDirectory, 'config'), minted.text, { mode: 0o600 });
+  await writeNixieDoctorKubeconfig(paths.kubeconfigDirectory, minted.text);
 
   return runDoctor(options, (args, timeoutMs) =>
     exec(['bun', 'run', '--silent', 'verify', ...args, '--target', 'prod'], timeoutMs),
@@ -493,10 +507,7 @@ async function runDoctor(
     return 1;
   }
 
-  const checked = await verify(['doctor'], 180_000);
-
-  options.printOut(checked.stdout.toString());
-
+  const checked = await runDoctorTries(options, verify);
   const detached = await verify(['detach'], 60_000);
 
   if (checked.exitCode !== 0) {
@@ -520,6 +531,27 @@ async function runDoctor(
   return 0;
 }
 
+async function runDoctorTries(
+  options: Readonly<RunNixieDoctorCheckOptions>,
+  verify: Verify,
+): Promise<RunResult> {
+  for (let attempt = 1; ; attempt += 1) {
+    const checked = await verify(['doctor'], doctorTimeoutMs);
+
+    options.printOut(checked.stdout.toString());
+
+    if (!shouldRetryDoctor({ exitCode: checked.exitCode, attempt, tries: doctorTries })) {
+      return checked;
+    }
+
+    options.printErr(
+      `run-nixie-doctor-check: nixie's prod doctor exited ${String(checked.exitCode)} on try ${String(attempt)} of ${String(doctorTries)}; trying again in ${String(doctorRetryAfterMs / 1000)} s, after nixie's next health round\n${checked.stderr.toString()}`,
+    );
+
+    await options.clock.sleep(doctorRetryAfterMs);
+  }
+}
+
 if (import.meta.main) {
   process.exitCode = await runNixieDoctorCheck({
     run: runProcess,
@@ -538,5 +570,6 @@ if (import.meta.main) {
     printErr: (text) => {
       process.stderr.write(text);
     },
+    clock: systemClock,
   });
 }

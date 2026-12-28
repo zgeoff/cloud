@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The release job's decision, its first step once the job holds the release concurrency group, so no
 # other apply moves the deployed/prod tag under it: whether the commit this run tested needs an
-# apply at all. It writes apply (true or false) and revision to $GITHUB_OUTPUT, for the job's
-# later steps.
+# apply at all. It writes apply (true or false), check (true when nixie's doctor runs) and revision
+# to $GITHUB_OUTPUT, for the job's later steps.
 #
 # The revision is REVISION, the commit the main run tested, and must be on origin/main. A commit
 # the tag already holds or descends from, as for a rerun of an old run or a run that waited behind
@@ -36,8 +36,15 @@ git merge-base --is-ancestor "$revision" origin/main || {
 deployed="$(git rev-parse --verify 'deployed/prod^{commit}')"
 # a revision the tag already holds needs nothing; a tag off the revision's history needs a person,
 # because only a person can say which revision is live
-if git merge-base --is-ancestor "$revision" "$deployed"; then
+if [ "$(git rev-parse --verify "$revision^{commit}")" = "$deployed" ]; then
+  # a rerun of the run that moved the tag here finds it at its own revision. The doctor checks the
+  # release again, because a cancel after the tag moved can have cut the doctor off
   apply=false
+  check=true
+  reason="deployed/prod is already at $revision, so nothing applied, and nixie's doctor checks it again."
+elif git merge-base --is-ancestor "$revision" "$deployed"; then
+  apply=false
+  check=false
   reason="deployed/prod at $deployed already holds every Pulumi input of $revision, so nothing applied."
 elif ! git merge-base --is-ancestor "$deployed" "$revision"; then
   echo "decide-prod-apply: deployed/prod at $deployed is not an ancestor of $revision; set the tag by hand at the live revision" >&2
@@ -53,10 +60,12 @@ else
   else
     apply=true
   fi
+  check="$apply"
   reason="No commit after deployed/prod at $deployed up to $revision changes a Pulumi input, so nothing applied."
 fi
 {
   echo "apply=$apply"
+  echo "check=$check"
   echo "revision=$revision"
 } >> "$GITHUB_OUTPUT"
 if [ "$apply" = false ]; then

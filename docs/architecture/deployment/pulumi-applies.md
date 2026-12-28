@@ -29,16 +29,19 @@ The release applies the inputs at the tested commit, including the images descri
 ## The deployed revision
 
 The release job fetches `deployed/prod` when its turn in the queue comes so it can skip any
-candidate covered by the tag. The job applies when any commit after the tag changes a Pulumi input,
-so a later release applies what a previous run held or failed to apply. A revert of a failed apply
-applies too, even when its inputs match the tag's, so it undoes what the failed apply left live. If
-no commit after the tag changes a Pulumi input, the job keeps the tag in place. The job stops if it
-cannot resolve the tag, the candidate is off `main`, or the tag and candidate have diverged.
+candidate that the tag already holds. The job applies when any commit after the tag changes a Pulumi
+input, so a later release applies what a previous run held or failed to apply. A revert of a failed
+apply applies too, even when its inputs match the tag's, so it undoes what the failed apply left
+live. If no commit after the tag changes a Pulumi input, the job keeps the tag in place. The job
+stops if it cannot resolve the tag, the candidate is off `main`, or the tag and candidate have
+diverged.
 
 Move the tag only forward in Git history during an automated release. A failed apply can leave some
 resources changed. If the apply succeeds and the tag move fails, the tag can still point to the
 previous revision. Verify the live revision before correcting the tag. The job moves the tag before
-running nixie's doctor, so the doctor can fail after the tag advances.
+running nixie's doctor, so the doctor can fail after the tag advances. A rerun of a run that moved
+the tag finds the tag at its own commit. It applies nothing and runs only the doctor, so a release
+cancelled before its doctor finished still gets checked.
 
 ## The plan guard
 
