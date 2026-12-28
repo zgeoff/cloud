@@ -551,13 +551,14 @@ let
       '';
     }
     {
-      title = "it run-stub-impd holds to the pinned imp: its /health handler and its empty warnings, the default 404 of Elysia, Elysia 2.0.0-rc.9 and a Bun at the hashes of this check";
+      title = "it run-stub-impd holds to the pinned imp: its /health handler, buildHealth and its empty warnings, the default 404 of Elysia, Elysia 2.0.0-rc.9 and a Bun at the hashes of this check";
       script = ''
-        handlers=$(grep -cxF "    .get('/health', () => ({" ${imp}/services/daemon/src/surface/create-app.ts || true)
-        grep -xF -A4 "    .get('/health', () => ({" ${imp}/services/daemon/src/surface/create-app.ts > handler || true
-        # with no reboot reason and no storage warnings, the warnings are the empty list the
-        # stand-in's bodies hold
-        grep -xF -A7 'function buildHealthWarnings(' ${imp}/services/daemon/src/surface/create-app.ts > warnings || true
+        handlers=$(grep -cxF "    .get('/health', () =>" ${imp}/services/daemon/src/surface/create-app.ts || true)
+        grep -xF -A10 "    .get('/health', () =>" ${imp}/services/daemon/src/surface/create-app.ts > handler || true
+        # with no reboot reason, no storage warnings, no parked operation and no API part that
+        # warns or is unready, the body is the ready one with the empty warnings the stand-in's
+        # bodies hold
+        grep -xF -A9 'function buildHealthWarnings(' ${imp}/services/daemon/src/surface/create-app.ts > warnings || true
         # an Elysia onError hook would replace the default 404; create-app.ts's onError is oRPC's
         error_hooks=$(grep -cF '.onError(' ${imp}/services/daemon/src/surface/create-app.ts || true)
         elysia=$(jq -r '.workspaces.catalog.elysia' ${imp}/package.json)
@@ -566,20 +567,46 @@ let
 
         assert_equal "$handlers" 1
         diff -u - handler <<'EOF'
-            .get('/health', () => ({
-              status: 'ok',
-              ready: deps.isReady(),
-              warnings: buildHealthWarnings(deps.imps.readRebootReason(), deps.storage.readWarnings()),
-            }))
+            .get('/health', () =>
+              buildHealth(
+                deps.apiParts.parts,
+                deps.isReady(),
+                buildHealthWarnings(
+                  deps.imps.readRebootReason(),
+                  deps.storage.readWarnings(),
+                  deps.operations.listParked().length,
+                ),
+              ),
+            )
         EOF
         diff -u - warnings <<'EOF'
         function buildHealthWarnings(
           rebootReason: string | null,
           storageWarnings: readonly string[],
+          parkedCount: number,
         ): string[] {
           const reboot = rebootReason === null ? [] : [`host needs a reboot: ''${rebootReason}`];
+          const parked = parkedCount === 0 ? [] : [`parked operations: ''${String(parkedCount)}`];
 
-          return [...reboot, ...storageWarnings];
+          return [...reboot, ...storageWarnings, ...parked];
+        }
+        EOF
+        diff -u - ${imp}/services/daemon/src/api/build-health.ts <<'EOF'
+        import type { ApiPart } from './types';
+
+        export function buildHealth(
+          parts: readonly ApiPart[],
+          ready: boolean,
+          warnings: readonly string[],
+        ) {
+          return {
+            status: 'ok',
+            ready: ready && parts.every((part) => part.isReady?.() ?? true),
+            warnings: [
+              ...warnings,
+              ...parts.flatMap((part) => part.listWarnings?.().map((warning) => warning.message) ?? []),
+            ],
+          };
         }
         EOF
         assert_equal "$error_hooks" 0
