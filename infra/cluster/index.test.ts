@@ -432,7 +432,6 @@ test("it refuses boxxy's tailnet hostname without nixie, whose Traefik carries t
             leadAgent: output('lead-agent-token'),
             deploy: output('deploy-token'),
           },
-          claudeToken: output('claude-token'),
           githubApp: { appID: output('424242'), privateKey: output('app-key') },
           readApp: {
             clientID: output('Iv23liOrchardApp'),
@@ -490,7 +489,6 @@ test('it refuses boxxy while impd is off, before any other boxxy check', async (
             leadAgent: output('lead-agent-token'),
             deploy: output('deploy-token'),
           },
-          claudeToken: output('claude-token'),
           githubApp: { appID: output('424242'), privateKey: output('app-key') },
           readApp: {
             clientID: output('Iv23liOrchardApp'),

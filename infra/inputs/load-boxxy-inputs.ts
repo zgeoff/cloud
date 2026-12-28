@@ -103,7 +103,6 @@ export function loadBoxxyInputs(
           leadAgent: secret(callerTokens.leadAgent),
           deploy: secret(callerTokens.deploy),
         },
-        claudeToken: secret(requireVariable(env, 'BOXXY_CLAUDE_TOKEN', need)),
         githubApp: requireGithubApp(env),
 
         // the zgeoff-agents App's IDs and key, trimmed as impd trims them; impd's role secrets take

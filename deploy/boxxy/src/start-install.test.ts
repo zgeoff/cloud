@@ -490,18 +490,6 @@ test('it files an item after a restart on the saved version, and puts no kept in
   });
 });
 
-test('it starts with a Claude token set, which it does not read', async () => {
-  const ctx = await setupTest();
-
-  seedReadApp(ctx.github);
-
-  const started = await ctx.start(
-    buildMockInstallEnv(ctx.dataFolder, { CLAUDE_CODE_OAUTH_TOKEN: 'claude-token-6666' }),
-  );
-
-  expect(started.replay).toStrictEqual({ kind: 'none' });
-});
-
 test('it starts with no live version when it has never kept a put', async () => {
   const ctx = await setupTest();
 
