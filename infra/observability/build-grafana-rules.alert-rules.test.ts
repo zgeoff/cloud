@@ -9,10 +9,10 @@ import { buildGrafanaRules } from './build-grafana-rules.ts';
 import { buildPrometheusRuleFile } from './build-prometheus-rule-file.ts';
 import { ruleEvaluationSeconds } from './rule-evaluation-seconds.ts';
 
-// promtool evaluates each rule's query, threshold and hold at Grafana's cadence. The rule
-// file keeps only the summary and scrapedAt annotations, which render the query's value; Grafana's
-// own rendering was checked against a local Grafana.
-async function setupTest() {
+// promtool evaluates the case's rule alone, at Grafana's cadence, because a case that spans days
+// evaluates it thousands of times. The rule file keeps only the summary and scrapedAt annotations,
+// which render the query's value; Grafana's own rendering was checked against a local Grafana.
+async function setupTest(name: string) {
   const temp = createTempDir('build-grafana-rules-');
   const file = buildPrometheusRuleFile(buildGrafanaRules(grafanaRuleCases.inputs));
 
@@ -21,13 +21,15 @@ async function setupTest() {
     JSON.stringify({
       groups: file.groups.map((group) => ({
         name: group.name,
-        rules: group.rules.map((rule) => ({
-          alert: rule.alert,
-          expr: rule.expr,
-          for: rule.for,
-          labels: rule.labels,
-          annotations: pick(rule.annotations, ['summary', 'scrapedAt']),
-        })),
+        rules: group.rules
+          .filter((rule) => rule.alert === name)
+          .map((rule) => ({
+            alert: rule.alert,
+            expr: rule.expr,
+            for: rule.for,
+            labels: rule.labels,
+            annotations: pick(rule.annotations, ['summary', 'scrapedAt']),
+          })),
       })),
     }),
   );
@@ -36,7 +38,7 @@ async function setupTest() {
 }
 
 test.each(grafanaRuleCases.cases)('it evaluates $rule so it $behaviour', async (row) => {
-  const ctx = await setupTest();
+  const ctx = await setupTest(row.rule);
 
   await writeFile(
     join(ctx.tempDirectory, 'test.json'),

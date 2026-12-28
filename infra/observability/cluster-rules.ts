@@ -2,6 +2,7 @@ import { cloudflaredNames } from '../ingress/index.ts';
 import { defineRule } from './define-rule.ts';
 import { prometheusJob } from './prometheus-job.ts';
 import type { WatchedRule } from './types.ts';
+import { volumeFillingQuery } from './volume-filling-query.ts';
 
 const cloudflaredTargets = `up{namespace="${cloudflaredNames.namespace}", pod=~"${cloudflaredNames.name}-.*"}`;
 
@@ -11,11 +12,6 @@ const requiredJobs = ['node-exporter', 'kube-state-metrics'];
 // a CronJob's interval, from its last scheduled run to its next
 const cronJobInterval =
   '(kube_cronjob_next_schedule_time - kube_cronjob_status_last_schedule_time)';
-
-const pvcFree = 'kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes';
-const nodeFilesystem = 'job="node-exporter", fstype!="", mountpoint!=""';
-const nodeFree = `node_filesystem_avail_bytes{${nodeFilesystem}} / node_filesystem_size_bytes{${nodeFilesystem}}`;
-const fourDaysSeconds = 4 * 86_400;
 
 // A restart and the reason it sets arrive in one kube-state-metrics scrape, 30s apart give or take
 // jitter. A step of 15s reads each scrape's reason as the newest at some step, before the next
@@ -99,30 +95,23 @@ export const clusterRules: readonly WatchedRule[] = [
   defineRule({
     name: 'VolumeFillingUp',
     folder: 'cluster',
-    query: [
-      `label_join(100 * (1 - ${pvcFree}) and (${pvcFree} < 0.1`,
-      `or predict_linear(kubelet_volume_stats_available_bytes[6h], ${fourDaysSeconds}) < 0),`,
-      '"volume", "/", "namespace", "persistentvolumeclaim")',
-      `or label_replace(100 * (1 - ${nodeFree}) and (${nodeFree} < 0.1`,
-      `or predict_linear(node_filesystem_avail_bytes{${nodeFilesystem}}[6h], ${fourDaysSeconds}) < 0)`,
-      `and node_filesystem_readonly{${nodeFilesystem}} == 0,`,
-      '"volume", "$1", "mountpoint", "(.+)")',
-    ].join(' '),
+    query: volumeFillingQuery,
     threshold: { op: '>', value: 0 },
     for: '15m',
     noData: 'ok',
     acts: 'agent',
     repo: 'zgeoff/cloud',
     target:
-      'each volume keeps 10% free, and would not fill within 4 days at the rate of the last 6 hours',
+      'each disk and ZFS pool keeps 10% free, and would not fill within 2 days at the rate of the last 2 days',
     summary:
-      '{{ $labels.volume }} is {{ $value | humanize }}% full, and under 10% free or full within 4 days',
-    impact: 'The service that writes to this volume fails its writes once it fills.',
+      '{{ $labels.volume }} on geoffcloud-ovh is {{ $value | humanizePercentage }} full, and has under 10% free or fills within 2 days',
+    impact: 'Every service that writes to this disk or pool fails its writes once it fills.',
     firstStep:
-      'Find what grew on the volume, such as logs, a database or backups, and stop the growth or raise the size in code.',
-    dashboard: 'General / Kubernetes / Persistent Volumes / Volume Space Usage',
-    clears: 'The volume has 10% free and its trend no longer fills it within 4 days.',
+      'Find what grew, with `du -xh --max-depth=3` on a disk or `zfs list -o space -r` on a pool, and stop the growth or raise the size in code.',
+    dashboard: 'General / Node Exporter / Nodes / Disk Space Usage',
+    clears: 'The disk or pool has 10% free and its trend no longer fills it within 2 days.',
     ownerIf: 'The fix needs a bigger disk that costs money.',
+    runbook: 'docs/runbooks/tank-cloud.md',
   }),
   defineRule({
     name: 'CertificateExpiresSoon',

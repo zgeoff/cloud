@@ -82,8 +82,8 @@ export const errorIssue = {
   sit on the DSN's host.
 - Bugsink caps each event at 1 MiB and keeps at most 10,000 events per project.
 - Cloudflare rate-limits the public hostname to 60 requests a minute per client address, and
-  Bugsink's per-project quota caps what one DSN can send. `VolumeFillingUp` watches Bugsink's volume
-  like every other.
+  Bugsink's per-project quota caps what one DSN can send. `VolumeFillingUp` watches Bugsink's
+  dataset once `quotaDatasets` in `infra/observability/volume-filling-query.ts` lists it.
 - Each project's DSN reaches its app as a secret, never in a public file. The browser DSN is the one
   exception, because the browser has to hold it.
 
