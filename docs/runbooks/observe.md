@@ -46,7 +46,7 @@ webhook or revoking a Grafana service account token. See
 
 ## Change the backup channel's webhook
 
-Grafana posts owner alerts that stay unclaimed for 30 minutes, and `AlertUnclaimed`, to one Discord
+Grafana posts owner alerts that still fire after 30 minutes, and `AlertUnclaimed`, to one Discord
 channel. See [Where alerts go](../architecture/operations/health-and-alerts.md#where-alerts-go).
 
 1. Get the owner's approval for the new webhook. Keep the old webhook active until step 3.

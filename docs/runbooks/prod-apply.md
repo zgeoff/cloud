@@ -90,18 +90,20 @@ deployed revision before changing production. Check again at the applied revisio
 1. Open the `switch-host` job of the `Main` push run, and read its summary. When the run touched no
    host input, or `deployed/host` already holds its commit, the summary says that nothing switched,
    and `release` goes on.
-2. A held switch fails the job with `held:` and its reason in the log, and red-main files the run as
-   an item. The `release` job still applies. Each later push checks every commit since
-   `deployed/host` again. When the reason is about the change, such as a new disk layout or a new
-   kernel, every later push holds until you switch the host by hand. When it is about the host, such
-   as SSH access, the hold clears on the next push after you fix it. Do what the reason names, then
+2. A held switch fails the job with `held:` and its reason in the log. Expect a red-main item for
+   the break that the run starts, or the open item of a break it joins. The `release` job still
+   applies. Each later push checks every commit since `deployed/host` again. When the reason is
+   about the change, such as a new disk layout or a new kernel, every later push holds until you
+   switch the host by hand. When it is about the host, such as SSH access, the hold clears on the
+   next push after you fix it. Do what the reason names, then
    [switch the host by hand](./host-switches.md#switch-a-held-change) when the change needs it.
    After a switch by hand, expect the next push run to switch nothing.
 3. A failed switch fails the job. The `release` job still applies. Read the first error in the
    job's log. When the activation or the checks after it failed, the job's summary also shows the
    switch's last line, which ends with the outcome, such as
    `rolled back to <commit>, which passes the checks`. If the activation unit failed, the host
-   recorded the failure, and `HostSwitchFailed` fires. Follow
+   recorded the failure, and `HostSwitchFailed` fires once that record stays newer than the last
+   passed switch for a minute, so a retry that passes within the minute leaves it quiet. Follow
    [Recover a failed switch](./host-switches.md#recover-a-failed-switch) before you rerun the job
    with `gh run rerun <run_id> --failed`.
 4. When the job held with "cannot ssh to" the host's address, it has no access to the host yet.

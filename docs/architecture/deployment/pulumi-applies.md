@@ -73,8 +73,10 @@ or its replacement fails on the taken name.
 The job fails without deciding whether to apply when it cannot read the preview, when the preview
 reports an error, or when the plan has no step list, or has a step without an operation or without a
 URN that names a resource type. If the guard holds a plan, the job reports the held step and the
-candidate revision without exposing resource state. It then releases the lock and fails at its last
-step, so red-main files the held run as an item.
+candidate revision without exposing resource state. It then tries to release the lock, and fails at
+its last step whether or not the release worked, so a lock it failed to release stays until its
+lease runs out. The failed run joins the red-main break of its repo, which red-main files as one
+item.
 
 ## The refresh and the apply
 

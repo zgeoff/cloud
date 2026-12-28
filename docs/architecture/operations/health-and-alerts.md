@@ -93,18 +93,28 @@ it:
 | the oldest commit that waits for an apply | `prod-behind-main.service`                                      | `ProdBehindMain`, `ProdBehindMainStale`                         |
 | the agent image's newest and good commit  | `agent-image-build.service`                                     | `AgentImageStale`                                               |
 
-The `Main` run posts nothing. A held apply or switch fails its job, so red-main files the run as an
-item. See [Pulumi applies](../deployment/pulumi-applies.md) for the guard behind a held apply.
+The `Main` run posts nothing. A held apply or switch fails its job, and the failed run joins the
+red-main break of its repo: red-main files one item when main starts failing and none while that
+item is open. See [Pulumi applies](../deployment/pulumi-applies.md) for the guard behind a held
+apply.
 
 ## Where alerts go
 
 Grafana's notification policy sends only these alerts to the owner's backup Discord channel:
 
-- an alert that an `owner` rule fires, once the stu watcher leaves it unclaimed past the policy's
-  wait;
+- an alert that an `owner` rule fires, once it has fired for the owner route's group wait. Grafana
+  checks no claim by the stu watcher: an owner alert that still fires after the wait posts, even
+  when the watcher already passed it on. Each owner rule counts events over a short window and keeps
+  firing for longer than the group wait, so one event still reaches the channel;
 - `AlertUnclaimed`, at once.
 
-Every other alert stops at the muted last policy, and the stu watcher reads it from Grafana.
-`AlertUnclaimed` fires when an alert-path condition holds while every probe of the PC's atc daemon,
-where the watcher runs, has failed for the rule's window. Grafana keeps no alert state in
-Prometheus, so the rule reads each alert-path condition itself.
+Every other alert stops at the muted last policy, which delivers nothing. The stu watcher reads only
+the alerts its [checks](../../design/observability-rework/alerting.md#the-stu-watcher) name, so an
+alert with `acts="none"` shows only in Grafana.
+
+`AlertUnclaimed` fires when an alert-path condition holds while the PC's atc daemon, where the
+watcher runs, has failed every probe across the rule's window. Grafana keeps no alert state in
+Prometheus, so the rule reads each alert-path condition itself, and counts a condition only once it
+has held for its own rule's `for`. It leaves out `Heartbeat`, which always fires, and the rules that
+fire on a failed query, such as `PrometheusUnreachable`, so a Prometheus outage never reaches the
+backup channel through it. Its own `for` adds a short wait after both hold.
