@@ -72,6 +72,14 @@ imp on unnamed, and the server refuses that call. The apply and the server both 
 to `owner`, which only the owner token and a passkey sign-in act as. See
 [Map an imp to a boxxy caller](../../runbooks/boxxy-imp-door.md) to add one.
 
+Grafana's MCP server reads Grafana with a token of the `mcp-viewer` service account, whose role is
+Viewer, and runs with its write tools off. The owner mints the token by hand, and Pulumi passes it
+to the pod in a Kubernetes Secret and keeps it encrypted in the stack's state. The server asks its
+own callers for no token, because the host admits only home-pc to it. Any process on home-pc can
+therefore read Grafana's dashboards, metrics and logs, and the owner accepts this. To replace the
+token, see
+[Rotate or recover Grafana's MCP token](../../runbooks/observe.md#rotate-or-recover-grafanas-mcp-token).
+
 stickybeak takes API calls with the owner's or the agents' bearer token, and its config holds only
 the SHA-256 of each. Each token can call every procedure. An agent session on geoffcloud-ovh or the
 home server calls the API at `stickybeak.imp.internal` with no token of its own, and impd's broker

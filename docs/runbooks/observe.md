@@ -103,15 +103,23 @@ posting a test alert, or revoking a Grafana service account token. See
 
 ## Rotate or recover Grafana's MCP token
 
-1. Pulumi keeps the `mcp-viewer` service account, and the token in `op://agents/grafana-mcp` is
-   minted by hand. Sign in to Grafana over the tailnet as an admin. Expect the `mcp-viewer` service
-   account in the service accounts list.
+Grafana's MCP server runs in the cluster and reads Grafana with the token in
+`op://cloud-deploy/grafana-mcp/credential`. Pulumi keeps the `mcp-viewer` service account, with the
+Viewer role, and you mint its token by hand. An apply passes the token to the server. The agents on
+home-pc connect to `http://geoffcloud-ovh:18089/mcp` and hold no token.
+
+1. Sign in to Grafana over the tailnet as an admin. Expect the `mcp-viewer` service account in the
+   service accounts list.
 2. Add a token to the `mcp-viewer` service account, with no expiry or the expiry the owner approves.
    Copy the key when Grafana shows it, because Grafana shows it once.
-3. Store the key in the `credential` field of the `grafana-mcp` item in the `agents` vault, and keep
-   the item's other fields. Pipe the key on standard input so it never reaches a command line.
-4. Reconnect the Grafana MCP client using the `grafana-mcp` item in `agents`. Expect a Grafana query
-   to succeed with that credential. Delete the old token from the service account afterward.
+3. Store the key in the `credential` field of the `grafana-mcp` item in the `cloud-deploy` vault,
+   and keep the item's other fields. Pipe the key on standard input so it never reaches a command
+   line.
+4. [Apply by hand](./prod-apply.md#apply-by-hand), because a new value in 1Password starts no
+   release. Expect the preview to replace the `grafana-mcp-token` Secret and update the
+   `grafana-mcp` Deployment, which starts a new pod.
+5. On home-pc, reconnect the Grafana MCP client and run a Grafana query. Expect it to succeed. Then
+   delete the old token from the service account.
 
 ## Mint, rotate or recover the stu watcher's Grafana token
 

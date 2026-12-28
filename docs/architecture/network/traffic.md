@@ -91,6 +91,15 @@ range to its port, because kube-router filters a NodePort's traffic before kube-
 it. The public door has a ClusterIP Service of its own, because a NodePort Service opens a node port
 for each of its ports. The policy admits only the shared tunnel's cloudflared to the door's port.
 
+The owner's agents on home-pc reach Grafana's MCP server at `http://geoffcloud-ovh:18089/mcp`,
+through a relay on the host's tailnet address that dials the server's fixed ClusterIP. The server
+asks for no token, so `inet cloud_host` admits home-pc's tailnet address alone to the relay's port,
+and the server's ingress policy refuses every pod on the pod network. Keep its Service off
+NodePorts: kube-proxy forwards a NodePort's traffic outside the host's input rules, so any tailnet
+member could use it. The server refuses a request whose Host header doesn't name the host and the
+relay's port, so a web page open on home-pc can't reach it by pointing a DNS name of its own at the
+host.
+
 stickybeak serves its API and its preview links at `stickybeak.geoff.cloud`. The API checks a bearer
 token, and a preview link checks no credential, so keep the hostname off the tunnels. Its ingress
 policy admits Traefik's pods to the API's port, and the shared tunnel's cloudflared to the webhook's

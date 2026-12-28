@@ -132,8 +132,8 @@ the deployed revision before changing production. Check again at the applied rev
    Expect only the reviewed changes that still need to apply.
 4. A policy change can cut off access, and destructive changes can be irreversible. Get the owner's
    review of any full Tailscale policy diff. Get approval for the exact effect of changes that cost
-   money, delete data or cannot be undone. If it replaces Grafana's MCP token, arrange a new token
-   through
+   money, delete data or cannot be undone. If it replaces Grafana's `mcp-viewer` service account,
+   the MCP server's token stops working, so arrange a new token through
    [Rotate or recover Grafana's MCP token](./observe.md#rotate-or-recover-grafanas-mcp-token).
    Confirm that you have approval and the credentials for the reviewed plan.
 5. The apply can change live resources before it fails. From the checkout you previewed, run
