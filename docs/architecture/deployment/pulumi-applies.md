@@ -4,8 +4,8 @@ The `release` job in `Main` applies eligible changes to the `prod` stack after t
 for a push to `main` pass. It applies the code's state over whatever the live state holds, so the
 next apply overwrites drift. The guard holds a plan only when the plan changes the tailnet policy,
 or deletes or replaces the Kubernetes provider or a namespace. The `switch-host` job switches the
-host first, as [Host switches](host-switches.md#the-unattended-switch) says, and GitHub skips
-`release` when that switch holds or fails. After the apply, the job advances `deployed/prod`.
+host first, as [Host switches](host-switches.md#the-unattended-switch) says, and `release` goes on
+when that switch holds or fails. After the apply, the job advances `deployed/prod`.
 
 ```mermaid
 flowchart TD
