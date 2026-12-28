@@ -96,28 +96,21 @@ export const homeCopyRuleCases: readonly GrafanaRuleCase[] = [
       {
         labels: { pool: 'rpool', ...cloud },
         annotations: {
-          summary: "the home server's pool rpool is unhealthy, missing or not reported",
+          summary: "the home server's pool rpool is unhealthy or missing",
         },
       },
     ],
   },
   {
     rule: 'HomePoolUnhealthy',
-    outcome: 'fires',
-    behaviour: 'fires for the one pool the home server stops reporting',
+    outcome: 'clears',
+    behaviour: 'stays quiet for a pool that no run has read',
     series: [
       { series: 'home_pool_healthy{pool="rpool"}', values: '1x10' },
       { series: 'home_pool_healthy{pool="fast"}', values: '1x10' },
     ],
     evalTime: '7m',
-    alerts: [
-      {
-        labels: { pool: 'bulk', ...cloud },
-        annotations: {
-          summary: "the home server's pool bulk is unhealthy, missing or not reported",
-        },
-      },
-    ],
+    alerts: [],
   },
   {
     rule: 'HomePoolUnhealthy',

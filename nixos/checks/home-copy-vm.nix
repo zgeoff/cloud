@@ -291,8 +291,8 @@ pkgs.testers.runNixOSTest {
     )
     source.succeed("zfs create -o mountpoint=/mnt/host-secrets tank/cloud/host-secrets")
     source.succeed("zfs create -o mountpoint=/root/imp-db-backups tank/cloud/imp-db-backups")
-    # fully reserved, as geoffcloud's is
-    source.succeed("zfs create -V 256M tank/cloud/rancher")
+    # fully reserved, with its snapshots counted, as grow-cluster-storage leaves geoffcloud's
+    source.succeed("zfs create -s -V 256M -o reservation=280M tank/cloud/rancher")
     source.succeed("udevadm settle && mkfs.ext4 -q /dev/zvol/tank/cloud/rancher")
     source.succeed("mkdir -p /mnt/rancher && mount /dev/zvol/tank/cloud/rancher /mnt/rancher")
     source.succeed(f"mkdir -p /mnt/rancher/k3s/server/db /mnt/rancher/k3s/agent {storage}/{state_volume}")
@@ -500,6 +500,49 @@ pkgs.testers.runNixOSTest {
         restore_unit()
 
 
+    def leave_free(size):
+        """reserve all of the pool's free space but about size bytes, until tank/filler is destroyed"""
+        available = int(source.succeed("zfs get -Hp -o value available tank"))
+        source.succeed(f"zfs create -o mountpoint=none -o reservation={available - size} tank/filler")
+
+
+    with subtest("it copies the volume while the pool has less free space than the volume holds"):
+        source.succeed("dd if=/dev/urandom of=/mnt/rancher/k3s/agent/layer bs=1M count=64 status=none && sync && zpool sync tank")
+        leave_free(48 * 1024 * 1024)
+        free, held = [
+            int(source.succeed(f"zfs get -Hp -o value {name}")) for name in ["available tank", "referenced tank/cloud/rancher"]
+        ]
+        assert free < held, f"{free} free, {held} held"
+
+        run_well()
+
+        assert_nothing_left()
+        source.succeed("zfs destroy tank/filler")
+
+
+    with subtest("it sends the other datasets and reads the pools when the volume can't be snapshotted"):
+        before = all_copies()
+        copied = copied_at("cluster-volumes")
+        # a full refreservation on a nearly full pool: ZFS refuses the snapshot, and so does the run
+        source.succeed("zfs set refreservation=auto tank/cloud/rancher")
+        leave_free(48 * 1024 * 1024)
+        status, output = source.execute("zfs snapshot tank/cloud/rancher@probe 2>&1")
+        assert (status, output) == (1, "cannot create snapshot 'tank/cloud/rancher@probe': out of space\n"), output
+
+        run_badly()
+
+        log = journal()
+        assert re.search("the reservation of tank/cloud/rancher has [0-9.]+[KMG]?i?B left for the cluster's writes", log), log
+        assert "home-copy: could not fill tank/cloud/cluster-volumes, so it is not sent\n" in log, log
+        after = all_copies()
+        assert [len(after[d]) - len(before[d]) for d in datasets] == [1, 1, 0], after
+        assert copied_at("cluster-volumes") == copied
+        assert pool_health() == {"bulk": 1, "fast": 0}
+        assert_nothing_left()
+        source.succeed("zfs destroy tank/filler && zfs set refreservation=none tank/cloud/rancher")
+        run_well()
+
+
     with subtest("it refuses a send over the size limit, and names the size"):
         assert "MAX_SEND_GIB=10" in source.succeed("systemctl show -p Environment --value home-copy-sender.service")
         before = all_copies()
@@ -545,7 +588,7 @@ pkgs.testers.runNixOSTest {
             assert result == "exit-code\n", f"{result}{journal()}"
             restore_unit()
             assert "home-copy: could not destroy tank/cloud/home-copy-clone" in journal(), journal()
-            # the run's own snapshot, taken while the clone was there, is gone from it
+            # the run's own snapshots land on the datasets it sends, never on the clone
             assert lines(source, "zfs list -H -o name -t snapshot -d 1 tank/cloud/home-copy-clone") == [manual]
         finally:
             source.succeed(f"zfs destroy {manual}")
@@ -658,9 +701,15 @@ pkgs.testers.runNixOSTest {
 
         assert leftover_snapshots() == []
         assert copied_at("cluster-volumes") == copied
-        assert pool_health() == {"bulk": 0, "fast": 0}
+        # the last readings, because this run could not ask
+        assert pool_health() == {"bulk": 1, "fast": 0}
         missed = bookmarks("cluster-volumes")[-1]
         assert missed not in before["cluster-volumes"]
+
+        # with no earlier reading either, it reports nothing about the pools
+        source.succeed(f"rm {metrics_file}")
+        run_badly()
+        assert [name for name in metrics() if name.startswith("home_pool_healthy")] == []
 
         home.succeed("systemctl start sshd.service")
         run_well()

@@ -29,8 +29,14 @@ function setupTest(used: number, available: number) {
   createStubBin(stubDirectory, 'zfs', {
     answers: [
       {
-        args: ['list', '-Hp', '-o', 'volsize,refreservation,volblocksize,copies', volume],
-        stdout: '107374182400\t109055836160\t16384\t1\n',
+        args: [
+          'list',
+          '-Hp',
+          '-o',
+          'volsize,reservation,refreservation,used,volblocksize,copies',
+          volume,
+        ],
+        stdout: '107374182400\t0\t109055836160\t109055836160\t16384\t1\n',
       },
       {
         args: [

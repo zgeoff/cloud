@@ -258,7 +258,8 @@ pkgs.testers.runNixOSTest {
         def check_size(gib):
             size = gib * 1024**3
             assert int(machine.succeed(f"blockdev --getsize64 {device}")) == size
-            assert int(machine.succeed(f"zfs get -Hp -o value refreservation {volume}")) >= size
+            reserved, refreserved = machine.succeed(f"zfs list -Hp -o reservation,refreservation {volume}").split()
+            assert int(reserved) >= size and refreserved == "0", f"{reserved} {refreserved}"
             info = machine.succeed(f"dumpe2fs -h {device} 2>/dev/null")
             fields = dict(row.split(":", 1) for row in info.splitlines() if ":" in row)
             assert int(fields["Block count"]) * int(fields["Block size"]) == size
@@ -268,6 +269,18 @@ pkgs.testers.runNixOSTest {
         machine.succeed("systemctl restart grow-cluster-storage.service")
         check_size(5)
         assert cluster() == first_cluster
+
+
+    with subtest("it leaves room for a snapshot of the grown volume when the pool has less free space than the volume holds"):
+        machine.succeed("sync && zpool sync tank")
+        held = int(machine.succeed(f"zfs get -Hp -o value referenced {volume}"))
+        available = int(machine.succeed("zfs get -Hp -o value available tank"))
+        machine.succeed(f"zfs create -o mountpoint=none -o reservation={available - held // 2} tank/filler")
+        assert int(machine.succeed("zfs get -Hp -o value available tank")) < held
+
+        machine.succeed(f"zfs snapshot {volume}@room")
+
+        machine.succeed(f"zfs destroy {volume}@room && zfs destroy tank/filler")
 
 
     with subtest("it starts k3s on the zvol after a reboot whose pool import waits longer than a device's default timeout"):

@@ -29,6 +29,8 @@ the sender's option `excludedVolumes`. When a pattern matches no folder, the run
 `cluster-volumes`, sends the other datasets and leaves the old copy. Then fix the pattern.
 `cluster-volumes` takes up to 30 GiB on `tank`, the option `clusterVolumesQuota`.
 
+When the run can't copy one dataset, it still sends the others, and the unit ends as failed.
+
 ## Replace the sender's key or a server
 
 Follow these steps when the sender's key leaks or is lost, or after you reinstall either server.
@@ -83,8 +85,10 @@ journalctl -u home-copy-sender --since yesterday
 cat /var/lib/node-exporter/textfile/home_copy.prom
 ```
 
-To run a copy now, run `systemctl start --no-block home-copy-sender.service`. A run that fails one
-dataset still copies the others, and the unit ends as failed.
+To run a copy now, run `systemctl start --no-block home-copy-sender.service`.
+
+Read `home_pool_healthy` as the state of each pool of the home server when a run last asked. A run
+that can't ask keeps the last answer and fails.
 
 On the home server, list the copies. Expect the newest snapshot of each dataset to be from the last
 run.
@@ -118,6 +122,26 @@ rm /run/systemd/system/home-copy-sender.service.d/one-run-send-limit.conf && sys
 ```
 
 Each dataset's send still stops after 3 hours.
+
+## Make room to copy the cluster volume
+
+A run fails for `cluster-volumes` when the reservation of `tank/cloud/rancher` has less than a tenth
+of the volume's size left. During the copy, a snapshot holds the volume's old data, and the cluster
+writes into the rest of the reservation.
+
+1. On `geoffcloud-ovh`, run
+   `zfs get volsize,reservation,refreservation,used,usedbysnapshots tank/cloud/rancher`.
+2. If `refreservation` isn't `none` or `reservation` is smaller than `volsize`, read
+   `journalctl -b -u grow-cluster-storage` and fix what stopped it. Then run
+   `systemctl restart grow-cluster-storage`. Expect `refreservation` to be `none`.
+3. If `usedbysnapshots` isn't zero, list the snapshots with
+   `zfs list -t snapshot tank/cloud/rancher`. The run removes its own `home-copy-*` snapshots. Get
+   the owner's approval before you destroy any other.
+4. If the volume's own data fills the reservation, run `fstrim -v /var/lib/rancher` to return the
+   blocks of deleted files. If that frees too little,
+   [grow the volume](./tank-cloud.md#grow-the-rancher-zvol).
+5. Run `systemctl start --no-block home-copy-sender.service`. Expect a new snapshot of
+   `cluster-volumes` on the home server.
 
 ## Set an incompatible copy aside
 
