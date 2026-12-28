@@ -248,13 +248,8 @@ in
     settings.IMP_API_HOST = topology.imp.apiHost;
     dnsApiTokenFile = "/var/lib/imp-host/secrets/dns-api-token";
     settings.IMP_DNS_PROVIDER = "cloudflare";
-    # image eviction, in percent of tank/imp (docs/architecture/deployment/guest-images.md#agent-image-retention). tank/imp sees the
-    # pool less ZFS's slop and the rancher zvol's reservation: its used and available space add up
-    # to about 131.5 GiB, and impd's disk reserve is 5 % of that, about 6.6 GiB. At 79 % the 16
-    # points above the reserve hold about 21 GiB, so a 20 GiB builder disk still fits (80 % would
-    # leave under 20 GiB), and eviction starts before impd's low-disk warning at twice the reserve.
-    # The 15-point gap is the most one eviction frees, about 20 GiB, and it frees less when too few
-    # images qualify for removal.
+    # Start eviction while a builder still fits above impd's reserve. Cluster storage growth
+    # checks the high threshold against the space left for guests after the new reservation.
     settings.IMP_IMAGE_EVICT_HIGH_PERCENT = 79;
     settings.IMP_IMAGE_EVICT_LOW_PERCENT = 64;
     # imps are agent sandboxes: they must not reach the k3s pod and service ranges

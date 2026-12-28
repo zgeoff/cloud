@@ -58,6 +58,7 @@
         ++ ovhHardwareModules
         ++ [
           ./hosts/geoffcloud-ovh/arc-limit.nix
+          ./hosts/geoffcloud-ovh/cluster-storage.nix
           ./hosts/geoffcloud-ovh/home-copy.nix
           ./modules/nvme-health.nix
           {

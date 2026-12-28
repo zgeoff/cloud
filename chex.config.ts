@@ -37,6 +37,7 @@ export default defineChex({
       'nixos/modules/atc-github-token.sh': hostUnit,
       'nixos/modules/boxxy-skills.sh': hostUnit,
       'nixos/modules/github-mirror.sh': hostUnit,
+      'nixos/modules/grow-cluster-storage.sh': hostUnit,
       'nixos/modules/host-build-lag.sh': hostUnit,
       'nixos/modules/home-copy-fill.sh': hostUnit,
       'nixos/modules/home-copy-receiver.sh': hostUnit,

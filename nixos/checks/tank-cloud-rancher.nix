@@ -23,7 +23,15 @@ pkgs.testers.runNixOSTest {
   nodes.machine =
     { config, lib, ... }:
     {
-      imports = [ ../modules/tank-cloud.nix ];
+      imports = [
+        ../modules/tank-cloud.nix
+        ../modules/cluster-storage.nix
+      ];
+
+      # Use the host's eviction policy without starting impd in this VM.
+      options.services.imp.settings.IMP_IMAGE_EVICT_HIGH_PERCENT = lib.mkOption {
+        default = geoffcloud.config.services.imp.settings.IMP_IMAGE_EVICT_HIGH_PERCENT;
+      };
 
       config = {
         networking.hostId = "5ca71846";
@@ -39,7 +47,9 @@ pkgs.testers.runNixOSTest {
         boot.zfs.extraPools = [ "tank" ];
         # as geoffcloud: a virtio disk has no serial, so no /dev/disk/by-id link
         boot.zfs.devNodes = "/dev/disk/by-partuuid";
-        virtualisation.emptyDiskImages = [ 6144 ];
+        # A sparse disk with space for the builder at impd's eviction threshold.
+        virtualisation.emptyDiskImages = [ 196608 ];
+        services.clusterStorage.minimumSizeGiB = 4;
         virtualisation.memorySize = 3072;
         virtualisation.cores = 2;
         # geoffcloud waits systemd's default 90 s for a device; a NixOS test VM waits 300 s
@@ -186,6 +196,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed("zfs create -o mountpoint=legacy tank/cloud/host-secrets")
         machine.succeed("zfs create -o mountpoint=legacy tank/cloud/imp-db-backups")
         # fully reserved, as the runbook makes it, and smaller, to fit the VM's pool
+        machine.succeed("zfs create -o mountpoint=none tank/imp")
         machine.succeed("zfs create -V 3G tank/cloud/rancher")
         machine.succeed("udevadm settle")
         machine.succeed("mkfs.ext4 -q -L rancher /dev/zvol/tank/cloud/rancher")
@@ -239,12 +250,34 @@ pkgs.testers.runNixOSTest {
         first_cluster = cluster()
 
 
+    with subtest("it grows the live volume and finishes an interrupted resize without shrinking it"):
+        machine.wait_for_unit("grow-cluster-storage.service")
+        device = "/dev/zvol/tank/cloud/rancher"
+        volume = "tank/cloud/rancher"
+
+        def check_size(gib):
+            size = gib * 1024**3
+            assert int(machine.succeed(f"blockdev --getsize64 {device}")) == size
+            assert int(machine.succeed(f"zfs get -Hp -o value refreservation {volume}")) >= size
+            info = machine.succeed(f"dumpe2fs -h {device} 2>/dev/null")
+            fields = dict(row.split(":", 1) for row in info.splitlines() if ":" in row)
+            assert int(fields["Block count"]) * int(fields["Block size"]) == size
+
+        check_size(4)
+        machine.succeed(f"zfs set volsize=5G {volume}")
+        machine.succeed("systemctl restart grow-cluster-storage.service")
+        check_size(5)
+        assert cluster() == first_cluster
+
+
     with subtest("it starts k3s on the zvol after a reboot whose pool import waits longer than a device's default timeout"):
         machine.succeed("touch /var/lib/slow-vdb")
         machine.shutdown()
         machine.start()
         machine.wait_for_unit("multi-user.target")
         assert_no_ordering_cycle()
+        machine.wait_for_unit("grow-cluster-storage.service")
+        check_size(5)
         wait_for_k3s()
 
         def entered(unit):

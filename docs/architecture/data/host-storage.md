@@ -44,6 +44,11 @@ directory from the same volume at `/etc/rancher`, so the admin kubeconfig and no
 the disk that holds the cluster state. Allow time for pool import and key loading when NixOS waits
 for the volume's device, because the device appears after unlock.
 
+On the OVH host, NixOS grows the mounted volume and ext4 to a minimum size. ZFS reserves space for
+the volume even when the filesystem is empty. Before growing the volume, the host checks that impd
+can still fit a builder above its reserve, both after growth and when image eviction starts. A
+rollback leaves the larger volume in place because shrinking it could truncate ext4.
+
 The k3s service requires both mounts. Systemd checks only whether the CA certificate and SQLite
 datastore paths exist. A bind mount can create its source directory, and even a client-only k3s
 command can unpack binaries in the data directory, so directory checks cannot protect the cluster's
