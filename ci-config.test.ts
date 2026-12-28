@@ -3,16 +3,21 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { $ } from 'bun';
 import { z } from 'zod';
+import { cloudImagesRecord } from './scripts/release/cloud-images-record.ts';
 
 async function setupTest() {
   const names = z.array(z.string());
 
   const slowTestSchema = z.union([
-    z.enum(['always', 'daily']),
+    z.enum(['always', 'always-except-image-pins', 'daily']),
     z.object({ 'run-when-changed': names }),
   ]);
 
-  const ciSchema = z.object({ 'slow-tests': z.record(z.string(), slowTestSchema) });
+  const ciSchema = z.object({
+    'image-pins': z.record(z.string(), names),
+    'slow-tests': z.record(z.string(), slowTestSchema),
+  });
+
   const jobsSchema = z.object({ jobs: z.record(z.string(), z.unknown()) });
   const root = import.meta.dir;
   const ciText = readFileSync(join(root, '.github/ci.yml'), 'utf8');
@@ -104,4 +109,35 @@ test('it runs the gateway fixture on a change to each repo file that its image b
 
   expect(read).toContain('packages/topology/constants.json');
   expect(uncovered).toStrictEqual([]);
+});
+
+test('it lists as image pins of the stack file only the images that this repo builds and pins', async () => {
+  const ctx = await setupTest();
+
+  const built = cloudImagesRecord.pins.flatMap((pin) => pin.lines.map((line) => line.pattern));
+
+  expect(ctx.ci['image-pins']['infra/Pulumi.prod.yaml']).toStrictEqual(built);
+});
+
+test('it matches each image pin once in its file', async () => {
+  const ctx = await setupTest();
+
+  const counts = Object.entries(ctx.ci['image-pins']).flatMap(([file, patterns]) => {
+    const text = readFileSync(join(ctx.root, file), 'utf8');
+
+    return patterns.map((pattern) => [...text.matchAll(new RegExp(pattern, 'gmu'))].length);
+  });
+
+  expect(counts).toStrictEqual([1, 1, 1, 1, 1, 1]);
+});
+
+test('it runs the jobs that build, store and pin the images under one rule', async () => {
+  const ctx = await setupTest();
+
+  const jobs = ['test-agent-image', 'images', 'store-images', 'pin-atc-gateway-images'];
+
+  // a store job that runs without the build jobs finds no image to push, and fails the run
+  expect(jobs.map((job) => ctx.ci['slow-tests'][job])).toStrictEqual(
+    jobs.map(() => 'always-except-image-pins'),
+  );
 });

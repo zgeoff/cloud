@@ -94,6 +94,11 @@ pinned commit, it keeps the pin if the run's commit does not descend from that c
 an older run leaves a newer pin in place. If the pinned commit cannot be resolved, the job treats
 the inputs as changed and requires a stored reference for that image.
 
+After a pin PR for the files, Pepys and boxxy images merges, the push run skips the slow tests and
+the image build, because the run that built the images tested them. It skips them only when the pins
+are the whole change since the last passed push run. The `release` job checks the pins against the
+registry before it applies them. A new pin of any other image runs the tests that its files select.
+
 ## Pull requests and merge checks
 
 The release check app owns one `release-check/` branch per dependency or image group. It builds the
