@@ -110,7 +110,6 @@ slow-tests:
       - scripts/format-error.ts
       - scripts/system-clock.ts
       - scripts/src/test-utils/shell/wait-for.sh
-      - scripts/src/test-utils/shell/start-stub-discord-webhook.sh
       - scripts/src/test-utils/shell/create-stub-kubectl.sh
       - scripts/run-nixos-checks.ts
       - scripts/read-nix-image.ts

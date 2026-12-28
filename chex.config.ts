@@ -68,7 +68,6 @@ export default defineChex({
       'nixos/hosts/geoffcloud-home/create-pools.sh':
         "an operator runs it on the home server, which keeps it in the system's store path",
 
-      'scripts/alert-prod-apply.sh': hostSwitch,
       'scripts/check-atc-daemon-unit.sh': hostSwitch,
       'scripts/check-hugetlb-pool.sh': hostSwitch,
       'scripts/check-imp-pin.sh': hostSwitch,
@@ -94,7 +93,6 @@ export default defineChex({
       'nixos/checks/test-utils/assert.sh': nixCheck,
       'nixos/checks/test-utils/start-stub-server.sh': nixCheck,
       'scripts/src/test-utils/shell/create-stub-kubectl.sh': nixCheck,
-      'scripts/src/test-utils/shell/start-stub-discord-webhook.sh': nixCheck,
       'scripts/src/test-utils/shell/wait-for.sh': nixCheck,
 
       'scripts/run-knip.sh': 'zgeoff/tools owns it, and repo-sync copies it to each repo',
