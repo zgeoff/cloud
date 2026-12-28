@@ -3,7 +3,10 @@
 # (docs/runbooks/home-copy.md), run as root by home-copy-sender.service (home-copy-sender.nix).
 # It fills the dataset cluster-volumes from a frozen view of k3s's volume, takes a snapshot of each
 # dataset it sends, sends each one raw, so the receiver never holds a key, and keeps a bookmark of
-# each copied snapshot as the base of the next incremental send. The volume itself is never sent. It touches no snapshot or bookmark outside its own home-copy- prefix.
+# each copied snapshot as the base of the next incremental send. The volume itself is never sent. It
+# touches no snapshot or bookmark outside its own home-copy- prefix.
+#
+# With the argument clear, it only removes the frozen view that an interrupted run left.
 #
 # Inputs: ENCRYPTION_ROOT, DATASETS and POOLS (space-separated), RECEIVER_ADDRESS, RECEIVER_PORT,
 # KNOWN_HOSTS (the pinned host key under the name home-copy), SSH_KEY, TEXTFILE_DIR,
@@ -315,6 +318,11 @@ remove_old_bookmarks() {
   done
   return "$status"
 }
+
+if [ "${1-}" = clear ]; then
+  clear_frozen_volume
+  exit
+fi
 
 read_previous_metrics
 trap finish EXIT

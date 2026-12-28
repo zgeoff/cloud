@@ -619,6 +619,16 @@ pkgs.testers.runNixOSTest {
         assert_nothing_left()
 
 
+    with subtest("it clears at boot what a copy left when the host stopped"):
+        assert lines(source, "systemctl show -p WantedBy --value home-copy-clear.service") == ["multi-user.target"]
+        source.succeed("zfs snapshot tank/cloud/rancher@home-copy-frozen")
+        source.succeed("zfs clone -o refreservation=none tank/cloud/rancher@home-copy-frozen tank/cloud/home-copy-clone")
+
+        source.succeed("systemctl restart home-copy-clear.service")
+
+        assert_nothing_left()
+
+
     with subtest("it keeps a snapshot that no run made on the clone, and clears the clone once it is gone"):
         manual = "tank/cloud/home-copy-clone@manual"
         hold_the_fill()
