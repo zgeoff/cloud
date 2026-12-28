@@ -73,9 +73,6 @@ export async function refreshProd(options: Readonly<RefreshProdOptions>): Promis
       '--stack',
       'prod',
       '--yes',
-
-      // through the program's providers, as the apply: a recorded kubeconfig can name a dead server
-      '--run-program',
       '--skip-preview',
       '--suppress-outputs',
     ],
