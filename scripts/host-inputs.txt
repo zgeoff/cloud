@@ -29,6 +29,8 @@ bun.lock =~ ^ +"([^@]|@[^h]|@h[^e]|@he[^y]|@hey[^n]|@heynixie/[^p])
 infra/Pulumi.prod.yaml =~ ^encryptionsalt:
 infra/Pulumi.yaml
 scripts/run-host-drift-check.ts
+scripts/drift-check-outcome.ts
+scripts/record-drift-check-outcome.ts
 scripts/check-scheduled-drift.ts
 scripts/retry-transient-pulumi.ts
 scripts/hold-prod-lock.ts

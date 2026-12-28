@@ -1,7 +1,8 @@
 # The scheduled drift check (docs/runbooks/prod-apply.md): a daily timer runs a preview-only
 # refresh of prod on the host, so the Pulumi passphrase and the state's read token never reach a
 # GitHub runner. scripts/run-host-drift-check.ts runs it, with the repo's check script beside it,
-# and root records the outcome as textfile metrics after each run (drift-check-record.sh). The
+# and root records the outcome as textfile metrics after each run
+# (scripts/record-drift-check-outcome.ts). The
 # service reads its credentials file through systemd's credentials and starts only once that file
 # exists, so a switch before scripts/install-drift-check-credentials.ts installs it skips the check
 # instead of failing it.
@@ -35,14 +36,11 @@ let
   stateDir = "/var/lib/drift-check";
   lockStatusFile = "/run/drift-check/lock-status";
   outcomeRecordFile = "/run/drift-check/outcome";
+  # where root writes the textfile record before it moves it in: only root can write it, so the
+  # textfile folder's owner can't reach root's write
+  stagingDir = "/var/lib/drift-check-record";
   topology = import ../topology.nix;
 
-  # root records each run's outcome as textfile metrics, which the dynamic user can't write
-  record = pkgs.writeShellApplication {
-    name = "drift-check-record";
-    runtimeInputs = [ pkgs.coreutils ];
-    text = builtins.readFile ./drift-check-record.sh;
-  };
   # --no-install: an import that is missing from the tree fails the start instead of reaching npm
   bun = "${pkgs.bun}/bin/bun --no-install";
   # root's HOME, so kubectl keeps its cache out of the dynamic user's state directory
@@ -60,6 +58,8 @@ let
   # nothing else but Bun's own modules
   scripts = [
     ../../scripts/run-host-drift-check.ts
+    ../../scripts/drift-check-outcome.ts
+    ../../scripts/record-drift-check-outcome.ts
     ../../scripts/check-scheduled-drift.ts
     ../../scripts/retry-transient-pulumi.ts
     ../../scripts/hold-prod-lock.ts
@@ -147,6 +147,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    systemd.tmpfiles.rules = [ "d ${stagingDir} 0700 root root -" ];
+
     systemd.services.drift-check = {
       description = "scheduled drift check of the prod stack";
       # k3s's unit reports ready only once its API server answers, so a run that the timer starts
@@ -181,7 +183,7 @@ in
         ExecStart = "${bun} ${tree}/scripts/run-host-drift-check.ts";
         ExecStopPost = [
           (holdLock "release")
-          "+${lib.getExe record}"
+          "+${pkgs.coreutils}/bin/env STAGING_DIR=${stagingDir} ${bun} ${tree}/scripts/record-drift-check-outcome.ts"
         ];
         LoadCredential = [ "drift-check:${cfg.credentialsFile}" ];
         # only the main process gets the stop signal and passes it on: a second SIGTERM would make

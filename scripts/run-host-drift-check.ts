@@ -2,9 +2,11 @@
 // node_modules.
 
 import { constants } from 'node:fs';
-import { access, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { DriftCheckOutcome } from './drift-check-outcome.ts';
+import { writeDriftCheckOutcome } from './drift-check-outcome.ts';
 import { ExitError } from './exit-error.ts';
 import { formatError } from './format-error.ts';
 import type { StreamedRunner } from './run-streamed-process.ts';
@@ -21,8 +23,12 @@ export interface RunHostDriftCheckOptions {
   readonly runHost: string;
   readonly lockStatusFile: string;
 
-  // where the run writes its outcome, none, drift or failed, which root records as textfile metrics
+  // where the run writes its outcome, which root records as textfile metrics
+  // (record-drift-check-outcome.ts)
   readonly outcomeRecordFile: string;
+
+  // writes the outcome to that file, so root never reads half a file
+  readonly writeOutcome: (outcome: DriftCheckOutcome) => Promise<void>;
 
   // CHECK_TIMEOUT, in seconds, empty for the default
   readonly checkTimeout: string;
@@ -237,9 +243,7 @@ async function runCheck(
   }
 }
 
-type RecordedOutcome = 'none' | 'drift' | 'failed';
-
-export function toRecordedOutcome(checked: CheckedRun): RecordedOutcome {
+export function toRecordedOutcome(checked: CheckedRun): DriftCheckOutcome {
   if (checked.exitCode === 0) {
     return 'none';
   }
@@ -247,17 +251,13 @@ export function toRecordedOutcome(checked: CheckedRun): RecordedOutcome {
   return checked.outcome === 'drift' ? 'drift' : 'failed';
 }
 
-// Writes the outcome through a rename, so root never reads half a file. A write that fails leaves
-// root to record the run as failed.
+// A write that fails leaves root to record the run as failed.
 async function writeOutcome(
   options: Readonly<RunHostDriftCheckOptions>,
-  outcome: RecordedOutcome,
+  outcome: DriftCheckOutcome,
 ): Promise<void> {
-  const partial = `${options.outcomeRecordFile}.partial`;
-
   try {
-    await writeFile(partial, `${outcome}\n`);
-    await rename(partial, options.outcomeRecordFile);
+    await options.writeOutcome(outcome);
   } catch (error) {
     options.printErr(`run-host-drift-check: writing the outcome failed: ${formatError(error)}\n`);
 
@@ -276,6 +276,8 @@ if (import.meta.main) {
     runHost: process.env['RUN_HOST'] ?? '',
     lockStatusFile: process.env['LOCK_STATUS_FILE'] ?? '',
     outcomeRecordFile: process.env['OUTCOME_RECORD_FILE'] ?? '',
+    writeOutcome: (outcome) =>
+      writeDriftCheckOutcome(process.env['OUTCOME_RECORD_FILE'] ?? '', outcome),
     checkTimeout: process.env['CHECK_TIMEOUT'] ?? '',
     tempDirectory: tmpdir(),
     bun: process.execPath,

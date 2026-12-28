@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createStubBin, linkCommands, readStubCalls } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { writeDriftCheckOutcome } from './drift-check-outcome.ts';
 import { runHostDriftCheck, toRecordedOutcome } from './run-host-drift-check.ts';
 import type { RunHostDriftCheckOptions } from './run-host-drift-check.ts';
 import { runProcess } from './run-process.ts';
@@ -47,6 +48,7 @@ async function setupTest() {
         runHost: 'geoffcloud',
         lockStatusFile,
         outcomeRecordFile,
+        writeOutcome: (outcome) => writeDriftCheckOutcome(outcomeRecordFile, outcome),
         checkTimeout: '',
         tempDirectory: temp.path,
         bun: '/run/example/bin/bun',
@@ -328,13 +330,17 @@ test('it keeps the check s status and says so when it cannot write the outcome',
   const ctx = await setupTest();
 
   const result = await ctx.run({
-    outcomeRecordFile: join(ctx.tempDirectory, 'missing', 'outcome'),
+    writeOutcome: () => Promise.reject(new Error('ENOSPC: no space left on device')),
   });
 
   expect(result).toStrictEqual({
     exitCode: 1,
     stdout: '',
-    stderr: expect.toInclude('run-host-drift-check: writing the outcome failed: '),
+    stderr: [
+      `run-host-drift-check: no credentials file at ${ctx.credentials}`,
+      'run-host-drift-check: writing the outcome failed: ENOSPC: no space left on device',
+      '',
+    ].join('\n'),
   });
 });
 

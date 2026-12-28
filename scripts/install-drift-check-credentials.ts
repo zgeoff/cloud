@@ -28,6 +28,11 @@ const fields = [
   ['TAILSCALE_OAUTH_CLIENT_ID', 'tailscale-read/client-id'],
   ['TAILSCALE_OAUTH_CLIENT_SECRET', 'tailscale-read/client-secret'],
   ['TAILSCALE_TAILNET', 'tailscale-read/tailnet'],
+
+  // read by no unit of this system, which records its outcomes as textfile metrics, but by the drift
+  // check and switch alert of an older generation, which a rollback can return to and which refuse
+  // a file without it
+  ['ALERT_WEBHOOK_URL', 'deploy:alert-webhook/credential'],
 ] as const;
 
 // runs on the host: writes stdin to $1 atomically, mode 0400 root, and refuses unless $2 is empty
