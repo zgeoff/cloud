@@ -3,6 +3,8 @@ import { alertPathRuleCases } from './alert-path-rule-cases.ts';
 import { clusterTargetRuleCases } from './cluster-target-rule-cases.ts';
 import { clusterWorkloadRuleCases } from './cluster-workload-rule-cases.ts';
 import { driveRuleCases } from './drive-rule-cases.ts';
+import { homeCopyRuleCases } from './home-copy-rule-cases.ts';
+import { hostOutcomeRuleCases } from './host-outcome-rule-cases.ts';
 import { hostRuleCases } from './host-rule-cases.ts';
 import { securityRuleCases } from './security-rule-cases.ts';
 import { servicesRuleCases } from './services-rule-cases.ts';
@@ -26,6 +28,8 @@ export const grafanaRuleCases: GrafanaRuleCases = {
     ...clusterWorkloadRuleCases,
     ...clusterTargetRuleCases,
     ...hostRuleCases,
+    ...hostOutcomeRuleCases,
+    ...homeCopyRuleCases,
     ...driveRuleCases,
     ...servicesRuleCases,
     ...securityRuleCases,

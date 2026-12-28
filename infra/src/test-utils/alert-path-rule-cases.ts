@@ -193,4 +193,48 @@ export const alertPathRuleCases: readonly GrafanaRuleCase[] = [
     evalTime: '6m',
     alerts: [],
   },
+
+  {
+    rule: 'AlertUnclaimed',
+    outcome: 'fires',
+    behaviour: "fires when an alert path condition holds while the PC's atc daemon is unreachable",
+    series: [
+      {
+        series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
+        values: '0+1x60',
+      },
+      {
+        series: `prometheus_tsdb_head_samples_appended_total{${prometheusSeries}}`,
+        values: '0+1000x60',
+      },
+    ],
+    evalTime: '40m',
+    alerts: [
+      {
+        labels: {},
+        annotations: {
+          summary:
+            "1 alert path conditions hold while the PC's atc daemon is unreachable, so Stu can't hear of them",
+        },
+      },
+    ],
+  },
+  {
+    rule: 'AlertUnclaimed',
+    outcome: 'clears',
+    behaviour: "stays quiet while the PC's atc daemon answers its probe",
+    series: [
+      {
+        series: `prometheus_rule_evaluation_failures_total{${prometheusSeries}, rule_group="a"}`,
+        values: '0+1x60',
+      },
+      {
+        series: `prometheus_tsdb_head_samples_appended_total{${prometheusSeries}}`,
+        values: '0+1000x60',
+      },
+      { series: 'probe_success{target="atc-daemon-home-pc"}', values: '1x60' },
+    ],
+    evalTime: '40m',
+    alerts: [],
+  },
 ];

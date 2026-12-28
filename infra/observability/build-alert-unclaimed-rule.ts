@@ -2,7 +2,6 @@ import { topology } from '@zgeoff/cloud-topology';
 import type { ATCDaemonEndpoint } from '../inputs/index.ts';
 import { defineRule } from './define-rule.ts';
 import { toATCDaemonProbeTarget } from './to-atc-daemon-probe-target.ts';
-import { toMissingAsZero } from './to-missing-as-zero.ts';
 import type { AlertPathRule } from './types.ts';
 
 // How long the PC's daemon must fail every probe before the backup channel takes over from the stu
@@ -29,7 +28,8 @@ export function buildAlertUnclaimedRule(
     .filter((rule) => rule.name !== 'Heartbeat' && rule.queryFailure !== 'alerting')
     .map((rule) => `((${rule.query}) ${rule.threshold.op} ${rule.threshold.value})`);
 
-  const pcProbe = toMissingAsZero(`probe_success{target="${toATCDaemonProbeTarget(pc.name)}"}`);
+  // one series with no labels, so a probe that comes and goes inside the window stays one series
+  const pcProbe = `(max(probe_success{target="${toATCDaemonProbeTarget(pc.name)}"}) or vector(0))`;
   const pcUnreachable = `max_over_time(${pcProbe}[${pcUnreachableWindow}:1m]) == 0`;
 
   return defineRule({

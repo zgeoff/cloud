@@ -6,7 +6,7 @@ import type { WatchedRule } from './types.ts';
 const dailyStaleSeconds = 36 * 60 * 60;
 const driftLogQuery = '{job="journal", unit="drift-check.service"}';
 const driftRunbook = 'docs/runbooks/prod-apply.md';
-const buildLagLogQuery = '{job="journal", unit="host-build-lag.service"}';
+const prodLagLogQuery = '{job="journal", unit="prod-behind-main.service"}';
 
 // The outcomes the host writes to node-exporter's textfile folder in place of Discord posts: the
 // drift check, a failed switch, the prod apply's lag behind main, the agent image build and the
@@ -113,7 +113,7 @@ export const hostOutcomeRules: readonly WatchedRule[] = [
     firstStep:
       'Read the release job of the Main runs since deployed/prod: when a run held, ask the owner through the item; when one failed or was cancelled, fix it and run it again.',
     dashboard: 'General / Node Exporter / Nodes / CPU',
-    logQuery: buildLagLogQuery,
+    logQuery: prodLagLogQuery,
     clears: 'deployed/prod reaches the commit.',
     runbook: 'docs/runbooks/prod-apply.md',
   }),
@@ -126,13 +126,13 @@ export const hostOutcomeRules: readonly WatchedRule[] = [
     noData: 'alerting',
     acts: 'agent',
     repo: 'zgeoff/cloud',
-    target: 'the prod lag check runs hourly, so 3 hours is three missed checks',
+    target: 'the prod lag check runs every 15 minutes, so 3 hours is twelve missed checks',
     summary:
       'the check of the prod apply against main last reported {{ humanizeDuration $value }} ago',
     impact: 'Nothing tells whether a merged change to prod waits for its apply.',
-    firstStep: "Read the host-build-lag unit's journal on geoffcloud-ovh and fix why it fails.",
+    firstStep: "Read the prod-behind-main unit's journal on geoffcloud-ovh and fix why it fails.",
     dashboard: 'General / Node Exporter / Nodes / CPU',
-    logQuery: buildLagLogQuery,
+    logQuery: prodLagLogQuery,
     clears: 'The check writes its metric again.',
   }),
 
@@ -149,7 +149,9 @@ export const hostOutcomeRules: readonly WatchedRule[] = [
     ].join(' '),
     threshold: { op: '>', value: 7200 },
     for: '5m',
-    noData: 'alerting',
+
+    // the query's absent() branch answers for a missing metric, and an empty result is a good build
+    noData: 'ok',
     acts: 'agent',
     repo: 'zgeoff/cloud',
     target: 'the newest commit on main that changes images/agent has a good build within 2 hours',
