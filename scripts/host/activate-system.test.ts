@@ -49,7 +49,11 @@ async function setupTest() {
       LOCK_FILE: join(temp.path, 'run', 'lock'),
       PROFILE: join(temp.path, 'profile'),
       CURRENT_SYSTEM: current,
+
+      // absent unless a case makes it, as on a host whose node-exporter reads no textfile folder
+      TEXTFILE_DIR: join(temp.path, 'textfile'),
     },
+    textfile: join(temp.path, 'textfile'),
     running,
     next,
     profile: join(temp.path, 'profile'),
@@ -607,6 +611,33 @@ test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
     });
 
     expect(readStubCalls(ctx.stubDirectory)).toStrictEqual([]);
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  'it records the switched commit and when it activated in the textfile folder',
+  async () => {
+    const ctx = await setupTest();
+
+    await mkdir(ctx.textfile);
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\n`);
+
+    const before = Math.floor(Date.now() / 1000);
+
+    await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock', 'mktemp', 'chmod', 'mv', 'date'],
+      args: [ctx.next, 'bbbb', 'aaaa'],
+    });
+
+    const record = await readFile(join(ctx.textfile, 'host_switch_success.prom'), 'utf8');
+
+    expect(record).toSatisfy(
+      (text: string) =>
+        text.startsWith(
+          '# HELP host_switch_last_success_timestamp_seconds When a host switch last activated.\n# TYPE host_switch_last_success_timestamp_seconds gauge\nhost_switch_last_success_timestamp_seconds{commit="bbbb"} ',
+        ) && Number(text.trim().split(' ').at(-1)) >= before,
+    );
   },
 );
 

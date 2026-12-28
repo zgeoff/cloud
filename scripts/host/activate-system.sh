@@ -34,13 +34,13 @@
 # partway, such as in the boot loader's install.
 #
 # It exits 75 without waiting when another switch holds the lock, and with the failure's status
-# when a step fails. A failed run alerts from the host (nixos/modules/switch-alert.nix). With no
+# when a step fails. A failed run is recorded on the host (nixos/modules/switch-alert.nix). With no
 # expected commit, as when origin has no deployed/host tag, step 1 is skipped. A wrong argument
 # count is a usage error (exit 2).
 #
 # Inputs, set by the unit's environment or the defaults: STATE_DIR (/var/lib/host-build-lag),
-# LOCK_FILE (/run/lock/switch-geoffcloud.lock), PROFILE (/nix/var/nix/profiles/system) and
-# CURRENT_SYSTEM (/run/current-system).
+# LOCK_FILE (/run/lock/switch-geoffcloud.lock), PROFILE (/nix/var/nix/profiles/system),
+# CURRENT_SYSTEM (/run/current-system) and TEXTFILE_DIR (/var/lib/node-exporter/textfile).
 set -euo pipefail
 
 usage="usage: activate-system.sh <system> <commit> [<expected commit> [<copy of impd's database>]] | --roll-back <failed system> <failed commit>"
@@ -63,6 +63,7 @@ state_dir="${STATE_DIR:-/var/lib/host-build-lag}"
 lock_file="${LOCK_FILE:-/run/lock/switch-geoffcloud.lock}"
 profile="${PROFILE:-/nix/var/nix/profiles/system}"
 current_system="${CURRENT_SYSTEM:-/run/current-system}"
+textfile_dir="${TEXTFILE_DIR:-/var/lib/node-exporter/textfile}"
 
 mkdir -p "$(dirname "$lock_file")" "$state_dir"
 exec 9> "$lock_file"
@@ -128,3 +129,15 @@ fi
 
 echo "${recorded:-unknown} $running" > "$state_dir/previous"
 switch_to "$system" "$commit" "${4:-}"
+
+# the success that the Grafana rule HostSwitchFailed weighs against nixos/modules/switch-alert.sh's
+# record of a failure, on a host whose node-exporter reads a textfile folder
+if [ -d "$textfile_dir" ]; then
+  tmp=$(mktemp -p "$textfile_dir" .host_switch_success.XXXXXX)
+  printf '%s\n' \
+    '# HELP host_switch_last_success_timestamp_seconds When a host switch last activated.' \
+    '# TYPE host_switch_last_success_timestamp_seconds gauge' \
+    "host_switch_last_success_timestamp_seconds{commit=\"$commit\"} $(date +%s)" > "$tmp"
+  chmod 0644 "$tmp"
+  mv "$tmp" "$textfile_dir/host_switch_success.prom"
+fi
