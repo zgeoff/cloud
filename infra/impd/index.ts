@@ -1,4 +1,5 @@
 import { Image, Provider, Secret, Token, getIdentityJwksOutput } from '@impz/pulumi';
+import { secret as markSecret } from '@pulumi/pulumi';
 import type { Output } from '@pulumi/pulumi';
 import { exposure, topology } from '@zgeoff/cloud-topology';
 import type { ImpdInputs, ImpdSecretName } from '../inputs/index.ts';
@@ -128,8 +129,10 @@ export function createImpd(
       : {
           stickybeakImpd: {
             image: stickybeakMachineImage,
-            token: stickybeakToken.secret.apply((value) =>
-              requireTokenSecret(value, stickybeakNames.token),
+            token: markSecret(
+              stickybeakToken.secret.apply((value) =>
+                requireTokenSecret(value, stickybeakNames.token),
+              ),
             ),
           },
         }),
@@ -137,7 +140,9 @@ export function createImpd(
       ? {}
       : {
           boxxyImpd: {
-            token: boxxyToken.secret.apply((value) => requireTokenSecret(value, boxxyNames.token)),
+            token: markSecret(
+              boxxyToken.secret.apply((value) => requireTokenSecret(value, boxxyNames.token)),
+            ),
           },
         }),
     identityTrustDocument,

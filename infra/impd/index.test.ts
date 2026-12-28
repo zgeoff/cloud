@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { output, runtime } from '@pulumi/pulumi';
+import { isSecret, output, runtime } from '@pulumi/pulumi';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildMockGithubAppKey } from '../src/test-utils/build-mock-github-app-key.ts';
@@ -240,6 +240,8 @@ test("it imports stickybeak's machine image into impd by its ref, pinned, and re
 
   const token = await resolveOutput(impd.stickybeakImpd.token);
 
+  await expect(isSecret(impd.stickybeakImpd.token)).resolves.toBeTrue();
+
   expect(token).toBe('imp_orchard-test-value');
 
   expect(ctx.inputs.get('stickybeak-previews')).toStrictEqual({
@@ -291,6 +293,8 @@ test("it creates boxxy's token while the stack declares boxxy, managing the revi
   invariant(impd.boxxyImpd);
 
   const token = await resolveOutput(impd.boxxyImpd.token);
+
+  await expect(isSecret(impd.boxxyImpd.token)).resolves.toBeTrue();
 
   expect({
     token,
