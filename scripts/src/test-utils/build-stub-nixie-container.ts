@@ -28,8 +28,8 @@ export interface StubNixieContainerAnswers {
   readonly attach?: StubAnswer;
   readonly doctor?: StubAnswer;
 
-  // one answer for each try of the doctor in turn, in place of doctor; a try past the list is
-  // left to the next handler
+  // one answer for each try of the doctor in turn, ahead of one answer for every try; a try past
+  // the list is left to the next handler
   readonly doctorTries?: readonly StubAnswer[];
   readonly detach?: StubAnswer;
   readonly remove?: StubAnswer;

@@ -1,8 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readFileSync, readlinkSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { writeNixieDoctorKubeconfig } from '../../nixie-verify/write-nixie-doctor-kubeconfig.ts';
 import { buildStubNixieContainer } from './build-stub-nixie-container.ts';
 import { buildStubRunner } from './build-stub-runner.ts';
 
@@ -43,7 +44,7 @@ test("it records the kubeconfig the container's doctor gets, and gives the docto
   const kube = join(ctx.directory, 'kube');
 
   await mkdir(kube);
-  await writeFile(join(kube, 'config'), 'apiVersion: v1\n', { mode: 0o600 });
+  await writeNixieDoctorKubeconfig(kube, 'apiVersion: v1\n');
 
   const stub = buildStubNixieContainer({ doctor: { exitCode: 1, stdout: 'failed\n' } });
   const runner = buildStubRunner(stub.handler);
@@ -74,38 +75,57 @@ test("it records the kubeconfig the container's doctor gets, and gives the docto
   });
 });
 
-test('it gives each try of the doctor its own answer, and leaves a try past the list to the next handler', async () => {
+test('it gives the next try of the doctor the next answer in its list', async () => {
   const ctx = await setupTest();
 
   const kube = join(ctx.directory, 'kube');
 
   await mkdir(kube);
-  await writeFile(join(kube, 'config'), 'apiVersion: v1\n', { mode: 0o600 });
+  await writeNixieDoctorKubeconfig(kube, 'apiVersion: v1\n');
 
   const stub = buildStubNixieContainer({
     doctorTries: [{ exitCode: 1, stdout: 'degraded\n' }, { stdout: 'passed\n' }],
   });
 
   const runner = buildStubRunner(stub.handler);
-
-  await runner.run(['docker', 'run', '--detach', '--volume', `${kube}:/kube:ro`, 'image']);
-
   const doctor = ['docker', 'exec', 'box', 'bun', 'run', '--silent', 'verify', 'doctor'];
 
-  const first = await runner.run(doctor);
-  const second = await runner.run(doctor);
-  const third = await runner.run(doctor);
+  await runner.run(['docker', 'run', '--detach', '--volume', `${kube}:/kube:ro`, 'image']);
+  await runner.run(doctor);
 
-  expect([first, second, third]).toStrictEqual([
-    { exitCode: 1, stdout: Buffer.from('degraded\n'), stderr: Buffer.from(''), timedOut: false },
-    { exitCode: 0, stdout: Buffer.from('passed\n'), stderr: Buffer.from(''), timedOut: false },
-    {
-      exitCode: 97,
-      stdout: Buffer.from(''),
-      stderr: Buffer.from(`unexpected: ${JSON.stringify(doctor)}\n`),
-      timedOut: false,
-    },
-  ]);
+  const result = await runner.run(doctor);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: Buffer.from('passed\n'),
+    stderr: Buffer.from(''),
+    timedOut: false,
+  });
+});
+
+test('it leaves a try of the doctor past its list to the next handler', async () => {
+  const ctx = await setupTest();
+
+  const kube = join(ctx.directory, 'kube');
+
+  await mkdir(kube);
+  await writeNixieDoctorKubeconfig(kube, 'apiVersion: v1\n');
+
+  const stub = buildStubNixieContainer({ doctorTries: [{ exitCode: 1, stdout: 'degraded\n' }] });
+  const runner = buildStubRunner(stub.handler);
+  const doctor = ['docker', 'exec', 'box', 'bun', 'run', '--silent', 'verify', 'doctor'];
+
+  await runner.run(['docker', 'run', '--detach', '--volume', `${kube}:/kube:ro`, 'image']);
+  await runner.run(doctor);
+
+  const result = await runner.run(doctor);
+
+  expect(result).toStrictEqual({
+    exitCode: 97,
+    stdout: Buffer.from(''),
+    stderr: Buffer.from(`unexpected: ${JSON.stringify(doctor)}\n`),
+    timedOut: false,
+  });
 });
 
 test("it prints the image's Bun version", async () => {

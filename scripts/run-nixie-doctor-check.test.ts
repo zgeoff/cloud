@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { toSettledResult } from '@zgeoff/std';
+import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { findJSONField } from './find-json-field.ts';
 import { runNixieDoctorCheck } from './run-nixie-doctor-check.ts';
 import type { Runner } from './run-process.ts';
@@ -21,7 +23,7 @@ async function setupTest() {
   const adminKubeconfig = join(directory, 'runner-temp', 'k3s-kubeconfig');
   const printOut = mock<(text: string) => void>();
   const printErr = mock<(text: string) => void>();
-  const sleep = mock<(delayMs: number) => Promise<void>>(() => Promise.resolve());
+  const clock = createFakeClock();
 
   await writeFile(
     stackConfigPath,
@@ -53,6 +55,24 @@ async function setupTest() {
     }),
   );
 
+  const checkWith = (run: Runner, readTextFile: (path: string) => Promise<string>) =>
+    runNixieDoctorCheck({
+      run,
+      stackConfigPath,
+      pinTablePath,
+      adminKubeconfig,
+      workDir,
+      imageContext: 'images/nixie-doctor',
+      readTextFile,
+      kubectlPath: '/usr/local/bin/kubectl',
+      user: '1001:118',
+      path: '/usr/bin:/bin',
+      home: '/runner/home',
+      printOut,
+      printErr,
+      clock,
+    });
+
   return {
     stackConfigPath,
     pinTablePath,
@@ -60,26 +80,26 @@ async function setupTest() {
     adminKubeconfig,
     printOut,
     printErr,
-    sleep,
+    clock,
 
-    // reads the doctor's own Dockerfile unless a test passes a reader
-    check: (run: Runner, readTextFile = (path: string) => readFile(path, 'utf8')) =>
-      runNixieDoctorCheck({
-        run,
-        stackConfigPath,
-        pinTablePath,
-        adminKubeconfig,
-        workDir,
-        imageContext: 'images/nixie-doctor',
-        readTextFile,
-        kubectlPath: '/usr/local/bin/kubectl',
-        user: '1001:118',
-        path: '/usr/bin:/bin',
-        home: '/runner/home',
-        printOut,
-        printErr,
-        sleep,
-      }),
+    // reads the doctor's own Dockerfile unless a test passes a reader, and steps the clock through
+    // each wait between the doctor's tries until the check ends
+    check: async (run: Runner, readTextFile = (path: string) => readFile(path, 'utf8')) => {
+      let isSettled = false;
+      const checking = checkWith(run, readTextFile);
+
+      // settles without rejecting, so a check that throws while the clock steps is still awaited
+      const settling = (async () => {
+        await toSettledResult(checking);
+
+        isSettled = true;
+      })();
+
+      await runClockUntil(clock, () => isSettled, { maxMs: 600_000 });
+      await settling;
+
+      return checking;
+    },
   };
 }
 
@@ -175,15 +195,17 @@ test("it tries the doctor again after nixie's next health round, and passes when
     ],
   });
 
-  const runner = buildStubRunner(kubectl.handler, docker.handler);
-  const countDoctorRuns = () => runner.calls.filter((call) => call.argv.includes('doctor')).length;
-  const doctorRunsBeforeEachSleep: number[] = [];
+  // the fake clock ends a wait only when it reaches the wait's end, so a try that starts at a later
+  // time started after its wait ended
+  const started: { isDoctor: boolean; atMs: number }[] = [];
 
-  ctx.sleep.mockImplementation(() => {
-    doctorRunsBeforeEachSleep.push(countDoctorRuns());
-
-    return Promise.resolve();
-  });
+  const runner = buildStubRunner(
+    (call) => {
+      started.push({ isDoctor: call.argv.includes('doctor'), atMs: ctx.clock.now() });
+    },
+    kubectl.handler,
+    docker.handler,
+  );
 
   const exitCode = await ctx.check(runner.run);
 
@@ -191,9 +213,8 @@ test("it tries the doctor again after nixie's next health round, and passes when
     exitCode,
     out: ctx.printOut.mock.calls.slice(2),
     err: ctx.printErr.mock.calls,
-    sleeps: ctx.sleep.mock.calls,
-    doctorRunsBeforeEachSleep,
-    doctorRuns: countDoctorRuns(),
+    delays: ctx.clock.delays,
+    doctorStartsAtMs: started.filter((call) => call.isDoctor).map((call) => call.atMs),
   }).toStrictEqual({
     exitCode: 0,
     out: [
@@ -210,10 +231,35 @@ test("it tries the doctor again after nixie's next health round, and passes when
         "run-nixie-doctor-check: nixie's prod doctor exited 1 on try 2 of 3; trying again in 45 s, after nixie's next health round\n",
       ],
     ],
-    sleeps: [[45_000], [45_000]],
-    doctorRunsBeforeEachSleep: [1, 2],
-    doctorRuns: 3,
+    delays: [45_000, 45_000],
+    doctorStartsAtMs: [0, 45_000, 90_000],
   });
+});
+
+test('it stops at the first try of the doctor that passes, and waits no more', async () => {
+  const ctx = await setupTest();
+
+  const kubectl = buildStubKubectlToken({
+    adminKubeconfig: ctx.adminKubeconfig,
+    server: 'https://cluster.example.test:6443',
+    certificateAuthorityData: 'Y2EtZm9yLXRlc3Rz',
+    token: 'fake-token-for-tests',
+    nowMs: Date.parse('2026-11-15T06:00:00Z'),
+  });
+
+  const docker = buildStubNixieContainer({
+    doctorTries: [{ exitCode: 1, stdout: '{"ok":false}\n' }, { stdout: '{"ok":true}\n' }],
+  });
+
+  const runner = buildStubRunner(kubectl.handler, docker.handler);
+
+  const exitCode = await ctx.check(runner.run);
+
+  expect({
+    exitCode,
+    delays: ctx.clock.delays,
+    doctorRuns: runner.calls.filter((call) => call.argv.includes('doctor')).length,
+  }).toStrictEqual({ exitCode: 0, delays: [45_000], doctorRuns: 2 });
 });
 
 test("it runs the pinned release's prod doctor in a container, as nixie-verify with a 15-minute token", async () => {

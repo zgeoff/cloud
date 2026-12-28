@@ -1,12 +1,15 @@
 import { constants } from 'node:fs';
-import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { toSettledResult } from '@zgeoff/std';
+import type { Clock } from '@zgeoff/std';
+import { systemClock, toSettledResult } from '@zgeoff/std';
 import { buildPullImageArgv } from './build-pull-image-argv.ts';
 import { findJSONField } from './find-json-field.ts';
 import { createNixieVerifyKubeconfig } from './nixie-verify/create-nixie-verify-kubeconfig.ts';
 import { findNixieVersion } from './nixie-verify/find-nixie-version.ts';
 import { readAdminCluster } from './nixie-verify/read-admin-cluster.ts';
+import { shouldRetryDoctor } from './nixie-verify/should-retry-doctor.ts';
+import { writeNixieDoctorKubeconfig } from './nixie-verify/write-nixie-doctor-kubeconfig.ts';
 import { parsePinTable } from './release/parse-pin-table.ts';
 import { pinTableFile } from './release/pin-table-file.ts';
 import type { RunOptions, RunResult, Runner } from './run-process.ts';
@@ -41,9 +44,7 @@ export interface RunNixieDoctorCheckOptions {
   readonly home: string;
   readonly printOut: (text: string) => void;
   readonly printErr: (text: string) => void;
-
-  // waits between the doctor's tries
-  readonly sleep: (delayMs: number) => Promise<void>;
+  readonly clock: Pick<Clock, 'sleep'>;
 }
 
 const nixieRepoURL = 'https://github.com/zgeoff/nixie.git';
@@ -465,7 +466,7 @@ async function runInContainer(
 
   options.printOut(`::add-mask::${minted.token}\n`);
 
-  await writeFile(join(paths.kubeconfigDirectory, 'config'), minted.text, { mode: 0o600 });
+  await writeNixieDoctorKubeconfig(paths.kubeconfigDirectory, minted.text);
 
   return runDoctor(options, (args, timeoutMs) =>
     exec(['bun', 'run', '--silent', 'verify', ...args, '--target', 'prod'], timeoutMs),
@@ -530,8 +531,6 @@ async function runDoctor(
   return 0;
 }
 
-// Runs the doctor until a try passes or the tries run out, prints each try's results, and gives the
-// last try's run.
 async function runDoctorTries(
   options: Readonly<RunNixieDoctorCheckOptions>,
   verify: Verify,
@@ -541,7 +540,7 @@ async function runDoctorTries(
 
     options.printOut(checked.stdout.toString());
 
-    if (checked.exitCode === 0 || attempt === doctorTries) {
+    if (!shouldRetryDoctor({ exitCode: checked.exitCode, attempt, tries: doctorTries })) {
       return checked;
     }
 
@@ -549,7 +548,7 @@ async function runDoctorTries(
       `run-nixie-doctor-check: nixie's prod doctor exited ${String(checked.exitCode)} on try ${String(attempt)} of ${String(doctorTries)}; trying again in ${String(doctorRetryAfterMs / 1000)} s, after nixie's next health round\n${checked.stderr.toString()}`,
     );
 
-    await options.sleep(doctorRetryAfterMs);
+    await options.clock.sleep(doctorRetryAfterMs);
   }
 }
 
@@ -571,6 +570,6 @@ if (import.meta.main) {
     printErr: (text) => {
       process.stderr.write(text);
     },
-    sleep: (delayMs) => Bun.sleep(delayMs),
+    clock: systemClock,
   });
 }
