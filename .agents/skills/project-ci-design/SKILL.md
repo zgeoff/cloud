@@ -19,7 +19,7 @@ metadata:
 
 ## Departures
 
-Two workflows run cloud's CI: [`pr.yml`](../../../.github/workflows/pr.yml) on a pull request and
+Two workflows test each change to cloud: [`pr.yml`](../../../.github/workflows/pr.yml) on a pull request and
 [`main.yml`](../../../.github/workflows/main.yml) on a push to main, each night and on a dispatch.
 [`ci.yml`](../../../.github/ci.yml) holds the package scripts that both run and the `slow-tests`
 that `main.yml` picks.
@@ -34,15 +34,17 @@ that `main.yml` picks.
   `pick-tests` output. `ci-config.test.ts` fails when the two lists differ or a glob matches no file.
 - Give a job that builds, stores or pins an image the entry `always-except-image-pins`, not the
   `always` that ci-design asks for. When a push changes nothing since the last passed run but pins
-  listed under `image-pins` in `ci.yml`, it skips the job, because the earlier run built and tested
-  those images. List a pin there only when this repo's `Main` run builds the image and no slow test
-  pulls it. Such a push skips `nix-lint` too, so keep the `check:image-pins` step of the `release`
-  job, which checks the pins on such a push.
+  listed under `image-pins` in `ci.yml`, it skips the job, because an earlier run built and tested
+  those images. List a pin there only when this repo's or nixie's `Main` run tested what it names,
+  and every slow test that reads it is `always`. Such a push skips `nix-lint` too, so keep the
+  `check:image-pins` step of the `release` job, which checks the pins on such a push.
 - Skip no job through a gate file, and add no `decide` job. `pick-tests` decides from `ci.yml`.
 - Run no slow test on a pull request. A change to a NixOS check's input gets its checks after the
   merge, in the push run of `main.yml`.
 - Keep each job that applies or publishes in `main.yml`, gated on `github.event_name == 'push'`.
-  The `release` job runs in the `release` environment and needs every test job.
+  Run the `release` job in the `release` environment, and have it need every test job but
+  `nixos-checks`. Have it wait for `switch-host` and go on when that job fails or holds, so a fault
+  on the host never holds back an app's deploy.
 - Switch the host in the `switch-host` job of `main.yml`, before `release`, in its own environment,
   `host-switch`, which admits `main` alone. Switch the home server after it in the `switch-home` job,
   in the same environment and with the same scripts, and keep `release` from needing that job. The
@@ -71,11 +73,11 @@ that `main.yml` picks.
   `.github/workflows/`, so the job keeps `contents: read`.
 - Run the offline alert checks as steps of `nix-lint.yml`, outside `checks`. They need pinned tool
   binaries from a cache, and `checks` can restore no cache.
-- Fail the `bun-pins` job of [`release-check.yml`](../../../.github/workflows/release-check.yml),
-  which runs every 6 hours, when another public zgeoff repository pins a Bun that the agent image
-  lacks. This departs from failing a job only over its own work: the other repository's change turns
-  the job red, and only a change in cloud adds that Bun. Follow
-  [Bun versions](../../../docs/runbooks/agent-image.md#bun-versions) to add it.
+- Fail the `bun-pins` job, which runs every 6 hours in
+  [`release-check.yml`](../../../.github/workflows/release-check.yml), when another public zgeoff
+  repository pins a Bun that the agent image lacks. This departs from failing a job only over its
+  own work: the other repository's change turns the job red, and only a change in cloud adds that
+  Bun. Follow [Bun versions](../../../docs/runbooks/agent-image.md#bun-versions) to add it.
 
 ## The required check
 

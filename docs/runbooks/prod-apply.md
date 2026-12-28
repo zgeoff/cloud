@@ -3,10 +3,10 @@
 Preview production changes before merging. The release applies every merged change to a Pulumi
 input, deletes and replacements included. It holds a change to the tailnet policy, and a delete or
 replacement of the Kubernetes provider or a namespace. The `switch-host` job switches the host
-first, and when that switch holds or fails, the run skips the release. The Onidel VM is protected,
-so a change that replaces it fails the apply. If the release holds the apply or the apply stops
-partway, recover from the exact revision you reviewed. When you apply by hand, check for drift at
-the deployed revision before changing production. Check again at the applied revision before moving
+first, and the release goes on when that switch holds or fails. The Onidel VM is protected, so a
+change that replaces it fails the apply. If the release holds the apply or the apply stops partway,
+recover from the exact revision you reviewed. When you apply by hand, check for drift at the
+deployed revision before changing production. Check again at the applied revision before moving
 `deployed/prod`. See [Production Pulumi applies](../architecture/deployment/pulumi-applies.md).
 
 ## Preview a change before merging
@@ -91,15 +91,14 @@ the deployed revision before changing production. Check again at the applied rev
    host input, or `deployed/host` already holds its commit, the summary says that nothing switched,
    and `release` goes on.
 2. A held switch fails the job with `held:` and its reason in the log, and posts "The host switch is
-   held for a manual switch" to Discord. GitHub skips the `release` job, so nothing applies. Each
-   later push checks every commit since `deployed/host` again. When the reason is about the change,
-   such as a new disk layout or a new kernel, every later push holds until you switch the host by
-   hand. When it is about the host, such as SSH access, the hold clears on the next push after you
-   fix it. Do what the reason names, then
-   [switch the host by hand](./host-switches.md#switch-a-held-change) when the change needs it.
-   Expect the next push run to apply.
-3. A failed switch fails the job and posts "The host switch failed" to Discord, and GitHub skips the
-   `release` job. Read the first error in the job's log. When the activation or the checks after it
+   held for a manual switch" to Discord. The `release` job still applies. Each later push checks
+   every commit since `deployed/host` again. When the reason is about the change, such as a new disk
+   layout or a new kernel, every later push holds until you switch the host by hand. When it is
+   about the host, such as SSH access, the hold clears on the next push after you fix it. Do what
+   the reason names, then [switch the host by hand](./host-switches.md#switch-a-held-change) when
+   the change needs it. After a switch by hand, expect the next push run to switch nothing.
+3. A failed switch fails the job and posts "The host switch failed" to Discord. The `release` job
+   still applies. Read the first error in the job's log. When the activation or the checks after it
    failed, the job's summary also shows the switch's last line, which ends with the outcome, such as
    `rolled back to <commit>, which passes the checks`. If the activation unit failed, the host
    posted its own alert too. Follow

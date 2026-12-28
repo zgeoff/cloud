@@ -74,9 +74,23 @@ test('it covers every path the flake reads beyond nixos with a host input', () =
 test('it counts a change to the encryption salt line that the drift check embeds', () => {
   const ctx = setupTest();
 
-  expect(ctx.hostInputs.lines).toStrictEqual([
-    { path: 'infra/Pulumi.prod.yaml', pattern: '^encryptionsalt:' },
-  ]);
+  expect(ctx.hostInputs.lines).toContainEqual({
+    path: 'infra/Pulumi.prod.yaml',
+    pattern: '^encryptionsalt:',
+  });
+});
+
+test.each([
+  ['    "zod": ["zod@4.6.7", "", {}, "sha512-a"],', true],
+  ['    "@orpc/server": ["@orpc/server@1.17.4", "", {}, "sha512-a"],', true],
+  ['    "@hexagon/base64": ["@hexagon/base64@1.1.28", "", {}, "sha512-a"],', true],
+  ['    "@heynixie/contract": ["@heynixie/contract@0.1.0", "", {}, "sha512-a"],', true],
+  ['    "@heynixie/pulumi-k8s": ["@heynixie/pulumi-k8s@0.1.0", "", {}, "sha512-a"],', false],
+])('it reads the bun.lock line %s as a host input: %p', (line, isInput) => {
+  const ctx = setupTest();
+  const lock = ctx.hostInputs.lines.find((input) => input.path === 'bun.lock');
+
+  expect(new RegExp(lock?.pattern ?? '', 'u').test(line)).toBe(isInput);
 });
 
 test('it leaves the checks and the home server out of the host inputs', () => {

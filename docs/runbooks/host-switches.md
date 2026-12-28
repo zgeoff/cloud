@@ -17,8 +17,8 @@ cluster catches up. See [how host switches work](../architecture/deployment/host
 2. Do the step in [Prepare and switch](#prepare-and-switch) that fits the reason. Get the owner's
    approval before a change to the disk layout, boot or access.
 3. Run `bun run ops:switch-host` from a clean `main`. Expect the switch to move `deployed/host`, and
-   the next push run to switch nothing and apply the held change. To apply a revision that the held
-   run skipped, run `gh run rerun <run_id> --failed` on its push run.
+   the next push run to switch nothing. The held run already applied its Pulumi changes, so check
+   any app that needed the new host.
 
 ## Prepare and switch
 

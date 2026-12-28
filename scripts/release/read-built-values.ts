@@ -119,8 +119,19 @@ async function readInputChange(
     return new Error(`cannot compare ${pinned} with ${sha}: ${ancestor.stderr.toString().trim()}`);
   }
 
+  // no image installs nixie's Pulumi kit, whose lines a nixie bump changes in bun.lock
   const diff = await context.run(
-    ['git', 'diff', '--quiet', pinned, sha, '--', ...image.inputs],
+    [
+      'git',
+      'diff',
+      '--quiet',
+      '-I',
+      '^ +"@heynixie/pulumi-k8s"',
+      pinned,
+      sha,
+      '--',
+      ...image.inputs,
+    ],
     options,
   );
 
