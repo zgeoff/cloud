@@ -14,6 +14,9 @@ export interface MockSwitchCallsOptions {
 
   // The SWITCH_TARGET of the switch; unset: geoffcloud.
   readonly target?: 'geoffcloud' | 'geoffcloud-home';
+
+  // The textfile folder that the built commit's topology names; unset: /var/lib/node-exporter/textfile.
+  readonly textfileDir?: string;
 }
 
 // The calls a host switch makes, each as its program and arguments. The snapshot folder that the
@@ -64,7 +67,7 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   // the systemd-run of host/activate-system.sh, its arguments quoted as printf %q quotes them
   const activationOf = (args: readonly string[]) => {
     const quoted = args.map((arg) => (arg === '' ? "''" : arg)).join(' ');
-    const environment = `TEXTFILE_DIR=/var/lib/node-exporter/textfile ${home ? 'IMPD_DATASET=fast/imp ' : ''}`;
+    const environment = `TEXTFILE_DIR=${options.textfileDir ?? '/var/lib/node-exporter/textfile'} ${home ? 'IMPD_DATASET=fast/imp ' : ''}`;
     const passed = `-E TEXTFILE_DIR ${home ? '-E IMPD_DATASET ' : ''}`;
     const onFailure = home ? '' : '-p OnFailure=switch-geoffcloud-alert.service ';
 

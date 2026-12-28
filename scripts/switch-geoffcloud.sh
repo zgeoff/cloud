@@ -93,11 +93,6 @@ fi
 held_status=3
 
 repo="$(git rev-parse --show-toplevel)"
-
-# where the activation records a success, which the host's node-exporter reads
-if [ "$mode" != --build-only ]; then
-  textfile_dir="$(jq -er .nodeExporter.textfileDir "$(dirname "${BASH_SOURCE[0]}")/../packages/topology/constants.json")"
-fi
 snapshot="$(mktemp -d)"
 
 # the archive and a check's captured stderr sit beside the snapshot, so neither reaches the build
@@ -263,6 +258,12 @@ commit="$verified_commit"
 git -C "$repo" archive -o "$snapshot.tar" "$commit"
 tar -x -f "$snapshot.tar" -C "$snapshot"
 rm -f "$snapshot.tar"
+
+# where the activation records a success: the folder that the built system's node-exporter reads,
+# from the commit that it builds, never the checkout's
+if [ "$mode" != --build-only ]; then
+  textfile_dir="$(jq -er .nodeExporter.textfileDir "$snapshot/packages/topology/constants.json")"
+fi
 
 # a change to the disk layout, which the owner approves before a switch, read from git
 if [ -n "$unattended" ]; then

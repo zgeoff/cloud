@@ -52,6 +52,9 @@ export interface StubNixosSshOptions {
   // The SWITCH_TARGET of the switch; unset: geoffcloud.
   readonly target?: 'geoffcloud' | 'geoffcloud-home';
 
+  // The textfile folder the activation is handed; unset: /var/lib/node-exporter/textfile.
+  readonly textfileDir?: string;
+
   readonly answers: NixosSshAnswers;
 
   // Points the repository's deployed/host tag at the commit as the activation arrives, as a switch
@@ -67,6 +70,7 @@ export function createStubNixosSsh(directory: string, options: StubNixosSshOptio
     home: '',
     nixImage: '',
     ...(options.target === undefined ? {} : { target: options.target }),
+    ...(options.textfileDir === undefined ? {} : { textfileDir: options.textfileDir }),
   });
 
   const answers = buildAnswers(options.answers, calls);

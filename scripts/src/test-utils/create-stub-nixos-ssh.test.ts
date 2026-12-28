@@ -177,3 +177,27 @@ test('it moves the tag as an answered activation arrives, and gives its answer',
 
   expect(tagged.trim()).toBe(head);
 });
+
+test('it answers an activation handed the textfile folder it was given', async () => {
+  const ctx = setupTest();
+
+  createStubNixosSsh(ctx.stubDirectory, {
+    textfileDir: '/var/lib/moved-textfile',
+    answers: { activate: { commit: 'abc', stdout: 'activated\n' } },
+  });
+
+  const calls = buildMockSwitchCalls({
+    host: 'root@100.64.0.7',
+    home: '',
+    nixImage: '',
+    textfileDir: '/var/lib/moved-textfile',
+  });
+
+  const activation = calls.activation('abc').map((arg) => toShellArg(arg));
+
+  await writeFile(ctx.script, `${activation.join(' ')}\n`);
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: 'activated\n', stderr: '' });
+});
