@@ -102,7 +102,7 @@ export const clusterRules: readonly WatchedRule[] = [
     acts: 'agent',
     repo: 'zgeoff/cloud',
     target:
-      'each disk and ZFS pool keeps 10% free, and would not fill within 2 days at the rate of the last 2 days',
+      'each disk and ZFS pool keeps 10% free, and would not fill within 2 days at the rate of the last 2 days and of the last 12 hours',
     summary:
       '{{ $labels.volume }} on geoffcloud-ovh is {{ $value | humanizePercentage }} full, and has under 10% free or fills within 2 days',
     impact: 'Every service that writes to this disk or pool fails its writes once it fills.',
