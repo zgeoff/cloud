@@ -14,12 +14,15 @@ Go back only on the owner's word, and only for a loss that nothing on the server
 covers, because you lose every write since that time. Two hosts must never run the services or hold
 the server's tailnet identity at once. These steps are untested.
 
-1. Stop every switch. Disable the `Main` workflow, wait until it has no unfinished run, and check
-   that no switch runs on the server. Never run `bun run ops:switch-host` from `main` while the VM
-   holds that identity, because that installs the OVH server's boot setup on it.
+1. Stop every switch. Disable the `Host` workflow, which switches the server, and the `Main`
+   workflow, which applies to it. Wait until neither has an unfinished run, and check that no switch
+   runs on the server. Never run `bun run ops:switch-host` from `main` while the VM holds that
+   identity, because that installs the OVH server's boot setup on it.
 
    ```bash
+   gh workflow disable host.yml -R zgeoff/cloud
    gh workflow disable main.yml -R zgeoff/cloud
+   gh run list -R zgeoff/cloud --workflow host.yml --limit 200 --json status,displayTitle --jq '.[] | select(.status != "completed")'
    gh run list -R zgeoff/cloud --workflow main.yml --limit 200 --json status,displayTitle --jq '.[] | select(.status != "completed")'
    bun run ops:host -- 'systemctl is-active switch-geoffcloud switch-by-hand'
    ```

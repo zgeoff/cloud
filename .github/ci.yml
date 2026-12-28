@@ -75,67 +75,6 @@ image-pins:
 # One entry per slow-test job in main.yml. Each path is one the test reads, from the groups of the
 # path gates that this file replaces.
 slow-tests:
-  # The flake's checks, several of which boot a VM. The inputs are the flake, which holds the impd
-  # database tools the restore rehearsals run; the shared constants it reads; the git mirror
-  # service's sources, which the host's package copies, and bun.lock, from which that package
-  # fetches the service's dependencies; the drift check's Onidel provider, project and stack files
-  # and scripts, which the host's drift check copies; infra's package.json, whose @impz/pulumi pin
-  # the drift check's plugin must match; the shell test helpers that
-  # nixos/checks/test-utils/build-shell-lib-source.nix selects, and no other file beside them, with
-  # the Discord webhook and kubectl stand-ins that the drift-check-vm check runs; the scripts that
-  # run the checks, pin and pull their image and open KVM to them; the scripts that tank-cloud-host-secrets
-  # runs in its VM; the scripts that keep the store cache; and the root package.json, whose
-  # test:nixos script runs the checks.
-  nixos-checks:
-    run-when-changed:
-      - nixos/**
-      - packages/topology/**
-      - packages/git-mirror/**
-      - bun.lock
-      - package.json
-      - provider/**
-      - infra/Pulumi.yaml
-      - infra/Pulumi.prod.yaml
-      - infra/package.json
-      - scripts/pulumi-inputs.txt
-      - scripts/run-host-drift-check.ts
-      - scripts/drift-check-outcome.ts
-      - scripts/record-drift-check-outcome.ts
-      - scripts/check-scheduled-drift.ts
-      - scripts/retry-transient-pulumi.ts
-      - scripts/hold-prod-lock.ts
-      - scripts/hold-host-prod-lock.ts
-      - scripts/run-streamed-process.ts
-      - scripts/exit-error.ts
-      - scripts/with-exit-code.ts
-      - scripts/find-json-field.ts
-      - scripts/format-error.ts
-      - scripts/system-clock.ts
-      - scripts/src/test-utils/shell/wait-for.sh
-      - scripts/src/test-utils/shell/create-stub-kubectl.sh
-      - scripts/run-nixos-checks.ts
-      - scripts/read-nix-image.ts
-      - scripts/probe-file.ts
-      - scripts/probe-filled.ts
-      - scripts/run-attached-or-exit.ts
-      - scripts/run-concurrently.ts
-      - scripts/with-held-signals.ts
-      - scripts/held-signal-error.ts
-      - scripts/nix-image.sh
-      - scripts/pull-image.sh
-      - scripts/build-pull-image-argv.ts
-      - scripts/open-kvm.ts
-      - scripts/run-attached-process.ts
-      - scripts/run-process.ts
-      - scripts/build-missing-program-result.ts
-      - scripts/get-exit-code.ts
-      - scripts/install-imp-dns-token.sh
-      - scripts/host/write-atc-gateway-token.sh
-      - scripts/host/activate-system.sh
-      - .bun-version
-      - scripts/write-nixos-checks-cache.ts
-      - scripts/remove-stale-nixos-checks-caches.ts
-
   # The agent image build and check, the programs' journeys, and the programs' tests that stub the
   # build. The job stores the agent image that ships, so it runs on every push but one that only
   # pins images.
@@ -232,18 +171,6 @@ slow-tests:
   # skips the job, the release job checks the image pins before it applies them.
   nix-lint: always-except-image-pins
 
-  # Removes main's older store caches once nixos-checks saved a newer one, in a job of its own,
-  # because deleting a cache takes actions: write.
-  remove-stale-store-caches: always
-
   # Opens the pull requests that pin the digests the store job pushed: the gateway's, when it
   # pushed them, and the files, pepys and boxxy images' whose own inputs changed.
   pin-atc-gateway-images: always-except-image-pins
-
-  # Switches the host before the release on a push. It runs in its own environment, host-switch, so
-  # the lint counts it as a slow test; its own step decides whether the commits touch a host input.
-  switch-host: always
-
-  # Switches the home server after geoffcloud, in the same environment. Its own step decides whether
-  # the commits touch one of that server's inputs.
-  switch-home: always

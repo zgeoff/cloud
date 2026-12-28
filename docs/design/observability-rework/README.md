@@ -77,7 +77,8 @@ target, because an auto-mode rule blocks the action until he does.
    red-main's break key, so two workflows that fail together file two items.
 7. **Bugsink in the cluster** (cloud, then hq). Create the `tank/ingest` dataset with its quota,
    deploy Bugsink, its public ingest route and its backups, and add its feed to the hq plugin. The
-   dataset is a host input, so the `Main` run switches the host first.
+   dataset is a host input, so merge it, and wait for the `Host` run to switch the host, before you
+   merge the rest.
 8. **Telemetry ingest** (cloud). Turn on Loki's tenants and check the cluster's own logs under
    `fake`, then deploy alloy-ingest with no receiver, Tempo and Prometheus's remote-write receiver,
    and add the [telemetry ingest](./telemetry-ingest.md): the Alloy receivers, the tunnel routes and

@@ -3,9 +3,10 @@
 The `release` job in `Main` applies eligible changes to the `prod` stack after the applicable checks
 for a push to `main` pass. It applies the code's state over whatever the live state holds, so the
 next apply overwrites drift. The guard holds a plan only when the plan changes the tailnet policy,
-or deletes or replaces the Kubernetes provider or a namespace. The `switch-host` job switches the
-host first, as [Host switches](host-switches.md#the-unattended-switch) says, and `release` goes on
-when that switch holds or fails. After the apply, the job advances `deployed/prod`.
+or deletes or replaces the Kubernetes provider or a namespace. The job never waits for the host's
+checks, and goes ahead whatever they find. It waits only while a
+[host switch](host-switches.md#the-unattended-switch) is running. After the apply, the job advances
+`deployed/prod`.
 
 ```mermaid
 flowchart TD
@@ -108,7 +109,7 @@ failed write, the job leaves the lock alone because another writer may own it. I
 disappears before cleanup, the owner can clear the abandoned update with
 `bun run ops:cancel-prod-lock`.
 
-Both `bun run ops:up` and `bun run ops:cancel-prod-lock` check GitHub for unfinished `Main` push
-runs. The manual commands take no Kubernetes lease. Keep the owner's drift checks and preview around
-a manual apply because the manual commands depend on the owner for those checks and leave the tag in
-place.
+Both `bun run ops:up` and `bun run ops:cancel-prod-lock` check GitHub for unfinished `Main` and
+`Host` push runs. The manual commands take no Kubernetes lease. Keep the owner's drift checks and
+preview around a manual apply because the manual commands depend on the owner for those checks and
+leave the tag in place.

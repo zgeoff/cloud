@@ -5,10 +5,10 @@
 #   bash scripts/switch-geoffcloud.sh               # build, then switch
 #   bash scripts/switch-geoffcloud.sh --build-only  # build and print the system path
 #   bash scripts/switch-geoffcloud.sh --stop-ordinary-page-imps  # the hugetlb pool's window
-#   bash scripts/switch-geoffcloud.sh --unattended <revision> <deployed/host commit>  # the Main run's
+#   bash scripts/switch-geoffcloud.sh --unattended <revision> <deployed/host commit>  # the Host run's
 #
 # The first three are the operator's switch, from a clean checkout of main. --unattended is the
-# switch-host job's, on a checkout of the commit the Main run tested. It holds only what no agent can
+# switch-host job's, on a checkout of the commit the Host run tested. It holds only what no agent can
 # undo: it prints "held: <why>" on stderr and exits 3, with the profile untouched, when the commits
 # since the host's change the disk layout (check-switch-sources.sh), when the new system changes how
 # the host boots or who can reach it (host/read-system-manifest.sh), or when the switch moves the imp
@@ -147,7 +147,7 @@ read_deployed_host() {
   recorded_commit="${recorded_commit:-$tag_value}"
 }
 
-# Sets verified_commit for the unattended switch: the commit the Main run tested, which must be on
+# Sets verified_commit for the unattended switch: the commit the Host run tested, which must be on
 # origin/main and a descendant of the commit that deployed/host held when the job started, so that
 # the switch only moves the host forward. A commit off main is a failure (exit 1). A tag that is no
 # ancestor of the commit holds, because the owner must say what the host runs.

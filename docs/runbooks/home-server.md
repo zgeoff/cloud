@@ -2,9 +2,9 @@
 
 Update `geoffcloud-home`, the server at the owner's home, or give a machine access to its imps or
 its agent sessions. To reinstall it, follow [Reinstall the home server](./home-server-reinstall.md).
-The `Main` run switches this server when a merged commit changes one of its inputs. To switch it by
+The `Host` run switches this server when a merged commit changes one of its inputs. To switch it by
 hand, you need Docker on your machine, which runs Nix, and
-[tailnet SSH as an admin](#let-the-main-run-switch-it). When the tailnet is down, sign in over the
+[tailnet SSH as an admin](#let-the-host-run-switch-it). When the tailnet is down, sign in over the
 home network with the agent key at `~/.ssh/zgeoff-agent`.
 
 The two NVMe drives mirror each other. Each holds an EFI partition, half of `rpool` for the system
@@ -17,17 +17,17 @@ longer has.
 ## Update the server
 
 Merge to `main`. When a commit after `deployed/home` changes a path in
-[`scripts/home-inputs.txt`](../../scripts/home-inputs.txt), the `switch-home` job of the `Main` run
+[`scripts/home-inputs.txt`](../../scripts/home-inputs.txt), the `switch-home` job of the `Host` run
 builds the system, activates it, checks the server and moves `deployed/home`. For any other commit,
-expect the job's summary to say that nothing switched. A switch that changes imp-host's unit
-restarts it, which stops every running imp, and the job doesn't wait for agents. While the server is
-off, the job fails on that push and on each later one, until a switch passes. The job is skipped
+expect the run to skip the job. A switch that changes imp-host's unit restarts it, which stops every
+running imp, and the job doesn't wait for agents. While the server is off, the job fails on that
+push and on each later one, until a switch passes. The job is skipped when `nixos-checks` fails, or
 when `switch-host` is held or fails. See
 [host switches](../architecture/deployment/host-switches.md).
 
 ## Read a held or failed switch
 
-1. Open the `switch-home` job of the `Main` push run, and read the log of the failed step.
+1. Open the `switch-home` job of the `Host` push run, and read the log of the failed step.
 2. When the job could not SSH to the server, check that the server is on and in the tailnet. Then
    rerun the job.
 3. When the log shows `held:` and a reason, the server still runs its last commit. When the reason
@@ -66,7 +66,7 @@ than its tailnet address, set `GEOFFCLOUD_HOME_HOST`. See
 [host switches](../architecture/deployment/host-switches.md#the-checks-and-the-rollback) for the
 checks.
 
-## Let the Main run switch it
+## Let the Host run switch it
 
 Do this once, in this order. Any other order can lock you out of SSH on the tailnet. The job
 switches nothing until step 6 makes the `deployed/home` tag.

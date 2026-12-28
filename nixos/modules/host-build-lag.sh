@@ -2,7 +2,8 @@
 # Compare what geoffcloud runs with the latest green main build, and write how long each part has
 # lagged behind it as node-exporter textfile metrics, atomically, to
 # $TEXTFILE_DIR/host_build_lag.prom. The latest green build is the commit of the newest green
-# push or scheduled Main run on main, the runs that gate a host switch.
+# push or scheduled Main run on main. The Host workflow switches the host on its own, so a check or a
+# switch that keeps failing there shows up here as a lag.
 #
 # - The system lags when the host's $CURRENT_SYSTEM resolves to a store path that no line of
 #   $STATE_DIR/switches names, or when that line's commit is older than the green one and a file

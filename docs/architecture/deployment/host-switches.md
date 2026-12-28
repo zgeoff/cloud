@@ -1,10 +1,10 @@
 # Host switches
 
-The `Main` workflow switches the NixOS host before it applies a change that touches a host input,
-and the owner switches it by hand with `bun run ops:switch-host` when the workflow's switch holds.
-Both build the commit and activate that exact build. The host and the cluster can ship changes
-separately, and a switch doesn't compare their releases. Either one moves `deployed/host` to the
-commit after it verifies the running build and its dependencies. See
+The `Host` workflow switches the NixOS host when a merged commit touches a host input, and the owner
+switches it by hand with `bun run ops:switch-host` when the workflow's switch holds. Both build the
+commit and activate that exact build. The host and the cluster can ship changes separately, and a
+switch doesn't compare their releases. Either one moves `deployed/host` to the commit after it
+verifies the running build and its dependencies. See
 [the unattended switch](#the-unattended-switch).
 
 After the host, the workflow switches [the home server](#the-home-server) the same way. That section
@@ -101,7 +101,7 @@ semicolon, and one of these outcomes:
 `<commit>` is the short commit that `deployed/host` held, or `the previous system` when the tag held
 none. When the checks failed before the switch too, the command rolls nothing back, because the
 switch may be the fix. The outcome is then `no rollback, the checks failed before the switch too`.
-In a `Main` run, the last line also goes to the job's summary. When the lock refuses a switch,
+In a `Host` run, the last line also goes to the job's summary. When the lock refuses a switch,
 nothing has changed, so the command rolls nothing back.
 
 ## The deployed host tag
@@ -115,49 +115,55 @@ configuration and skips unpinning if the initial fetch or read fails.
 
 ## The unattended switch
 
-The `switch-host` job of the `Main` push run switches the host to the commit the run tested, then
-the `release` job applies Pulumi. The apply also goes on after a held, failed or skipped switch, so
-a fault on the host never holds back an app's deploy.
+The `Host` workflow runs on each push to `main`, beside the `Main` workflow. When a commit touched a
+host input, it runs the NixOS checks, and its `switch-host` job switches the host to the commit they
+passed. The `Main` run deploys the apps and never waits for those checks, so a fault on the host
+never holds back an app's deploy.
+
+A switch and an apply share one queue, so an apply waits while a switch runs, and a switch waits
+while an apply runs. Otherwise a switch could read nixie as down halfway through its rollout, and
+roll the host back.
+
+Nothing puts the switch before the apply of the same merge. When an app needs a change to the host,
+merge the host's change first, and merge the app's once the host runs it.
 
 ```mermaid
 flowchart TD
-    Push["Checked push to main"] --> Decide{"Host input changed since deployed/host?"}
+    Push["Push to main"] --> Decide{"Host input changed since deployed/host?"}
     Decide -->|No| Skip["Skip the switch"]
-    Decide -->|Yes| Build["Build and copy"]
+    Decide -->|Yes| Test{"NixOS checks pass?"}
+    Test -->|No| Red["Fail the run, switch nothing"]
+    Test -->|Yes| Build["Build and copy"]
     Build --> Hold{"Boot, access or disk change, or impd upgrade on a failing host?"}
     Hold -->|Yes| Held["Hold and alert"]
     Hold -->|No| Lock["Activate under the host lock"]
     Lock --> Checks{"Checks pass?"}
     Checks -->|No| Back["Roll back and alert"]
     Checks -->|Yes| Tag["Move deployed/host"]
-    Tag --> Release["release job applies"]
-    Skip --> Release
-    Held --> Release
-    Back --> Release
 ```
 
 The job runs in its own GitHub environment, `host-switch`, so its OpenID Connect token has a subject
 that only the two switch jobs' tokens match. Each job joins the tailnet as `tag:cloud-host-switch`,
 the only tag the tailnet policy lets SSH to the host, and only as root. The job runs only the
 switch, from the pinned Nix image and the flake lock, and no code it fetches at run time. The nixie
-doctor and every other check stay in `release`, whose runner has no SSH access.
+doctor stays in `release`, whose runner has no SSH access.
 
 ### What decides a switch
 
 A commit that touches a host input needs a switch. The host inputs are the paths in
 `scripts/host-inputs.txt`: the flake, the files it reads outside `nixos/`, and the files the drift
-check copies. A test fails when the flake reads a path that the list lacks, and when a listed path
-is no input of the `nixos-checks` job in `.github/ci.yml`. The job compares the commit the run
-tested with the commit that `deployed/host` holds. It does nothing when the tag already holds the
-commit. It fails when the tag is no ancestor of the commit, because the owner must say what the host
-runs. A held or failed switch fails the job, and `release` still applies.
+check copies. A test fails when the flake reads a path that the list lacks. The job compares the
+commit the run tested with the commit that `deployed/host` holds. It does nothing when the tag
+already holds the commit. It fails when the tag is no ancestor of the commit, because the owner must
+say what the host runs. A held or failed switch fails the job, and each later push tries again,
+whatever it changed.
 
 ### What holds a switch
 
 The unattended switch holds only what no agent can put right: lost data, or a host that no agent can
 reach. Everything else goes ahead, and the rollback undoes a switch that breaks the host. A held
 switch exits with status 3 and prints why. It leaves the system profile untouched, so the host keeps
-running its current system. The job fails and alerts, and the `release` job still applies.
+running its current system. The job fails.
 
 `deployed/host` stays behind, so each later push runs the checks again over every commit from the
 tag to its own revision. When those commits cause the hold, such as with a new disk layout or a new
@@ -224,8 +230,8 @@ The server differs from geoffcloud in these ways:
   upgrade cases in [What holds a switch](#what-holds-a-switch).
 - It runs no k3s and no nixie. Its checks are impd's artifacts, the huge page pool, a throwaway imp
   on the `agent` image, and an `atc-daemon.service` that is active and listens on its port.
-- It has no host alert unit, so the job's own alert is the only one.
+- It has no host alert unit, so a failed switch shows only as a failed `Host` run.
 
-The `release` job doesn't wait for `switch-home`, because Pulumi applies nothing to the server, so a
-fault there holds no apply. The switch doesn't wait for running agent turns either. A change that
-restarts imp-host cuts them off, and the owner accepts that.
+An apply never waits for `switch-home`, because Pulumi applies nothing to the server. The switch
+doesn't wait for running agent turns either. A change that restarts imp-host cuts them off, and the
+owner accepts that.

@@ -14,12 +14,13 @@ taking the gateway offline. See [Coding sessions](../architecture/compute/coding
    `git show <image_commit>:images/agent/Dockerfile | grep '^ARG ATC_VERSION='`. Expect the intended
    daemon release.
 2. For a new atc major, agree on a cutover window with the owner before you merge the bump, because
-   a gateway and a daemon of different majors can't serve sessions. The bump's `Main` push run
-   switches the host to the new daemon first, and the new gateway goes live only when its pin PR
-   merges. In that run, check `switch-host`, `store-images` and `pin-atc-gateway-images`. Expect the
-   host to run the new daemon pin, and the pull request from `release-check/atc-gateway-images` to
-   pin the intended gateway and backup digests. After you fix a temporary failure, run
-   `gh run rerun <run_id> --failed` on the original push run. Merge the pin in the same window, then
+   a gateway and a daemon of different majors can't serve sessions. The bump's `Host` push run
+   switches the host to the new daemon, and the new gateway goes live only when its pin PR merges.
+   Check `switch-host` in the `Host` run, and `store-images` and `pin-atc-gateway-images` in the
+   `Main` run. Expect the host to run the new daemon pin, and the pull request from
+   `release-check/atc-gateway-images` to pin the intended gateway and backup digests. After you fix
+   a temporary failure, run `gh run rerun <run_id> --failed` on the push run that failed. Once the
+   host runs the new daemon, merge the pin in the same window, then
    [check the production apply](./prod-apply.md#the-images-an-apply-ships).
 3. Check the rollout and every gateway pod's image because old pods can still serve the previous
    protocol.

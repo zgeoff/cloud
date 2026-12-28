@@ -98,10 +98,11 @@ your agent's own install, because this repo keeps no copy of them.
 
 ## Host switches
 
-The `Main` run switches the host, and then the home server, when merged commits change that server's
-inputs. See [how host switches work](docs/architecture/deployment/host-switches.md). For the home
-server, follow [Run the home server](docs/runbooks/home-server.md). The rules below are for the
-host, geoffcloud.
+The `Host` run switches the host, and then the home server, when merged commits change that server's
+inputs. The `Main` run deploys the apps without waiting for the host's checks. When an app needs a
+change to the host, merge the host's change first, and merge the app's once the host runs it. See
+[how host switches work](docs/architecture/deployment/host-switches.md). For the home server, follow
+[Run the home server](docs/runbooks/home-server.md). The rules below are for the host, geoffcloud.
 
 - Switch by hand only to clear a held switch, recover a failed one or roll the host back. Follow
   [the host switch runbook](docs/runbooks/host-switches.md), and run `bun run ops:switch-host` from
@@ -130,7 +131,7 @@ Kubernetes provider or a namespace, for the owner. See
 - Read [the plan guard](docs/architecture/deployment/pulumi-applies.md#the-plan-guard) before you
   change a VM input, or a Secret or ConfigMap with a fixed name. Some of those changes fail the
   apply.
-- Never apply while a `Main` run of a push is unfinished. `bun run ops:up` refuses then.
+- Never apply while a `Main` or `Host` run of a push is unfinished. `bun run ops:up` refuses then.
 - When you apply by hand, follow [the runbook](docs/runbooks/prod-apply.md#apply-by-hand). It checks
   for drift before and after the apply. Record the results before you move the tag.
 

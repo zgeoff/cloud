@@ -1,33 +1,36 @@
 # Switch the geoff.cloud host
 
-The `Main` workflow switches the host to the revision it applies, then applies Pulumi, so a change
-that touches both, an imp upgrade included, ships as one pull request with no step from you. When
-the change alters the disk layout, how the host boots or who can reach it, the workflow holds, and
-you switch the host by hand. The workflow also holds an imp upgrade while the host fails a health
-check. Fix the host, and the workflow switches it on the next push. Switch by hand from a clean
-checkout of `main`. Neither switch warns when the cluster runs an atc gateway or a nixie that the
-new host can't talk to, or when the activation stops or restarts k3s. Expect downtime until the
-cluster catches up. See [how host switches work](../architecture/deployment/host-switches.md).
+The `Host` workflow switches the host when a merged change touches it, an imp upgrade included, with
+no step from you. The `Main` workflow deploys the apps on its own, in no set order with the switch.
+When an app needs a change to the host, merge the host's change first, and merge the app's once the
+host runs it. When the change alters the disk layout, how the host boots or who can reach it, the
+workflow holds, and you switch the host by hand. The workflow also holds an imp upgrade while the
+host fails a health check. Fix the host, and the workflow switches it on the next push. Switch by
+hand from a clean checkout of `main`. Neither switch warns when the cluster runs an atc gateway or a
+nixie that the new host can't talk to, or when the activation stops or restarts k3s. Expect downtime
+until the cluster catches up. See
+[how host switches work](../architecture/deployment/host-switches.md).
 
 ## Switch a held change
 
-1. Read the held switch's reason in the `switch-host` job of the `Main` push run, as
+1. Read the held switch's reason in the `switch-host` job of the `Host` push run, as
    [Read a held, failed or skipped switch](./prod-apply.md#read-a-held-failed-or-skipped-switch)
    says. A hold changes neither the host nor `deployed/host`.
 2. Do the step in [Prepare and switch](#prepare-and-switch) that fits the reason. Get the owner's
    approval before a change to the disk layout, boot or access.
 3. Run `bun run ops:switch-host` from a clean `main`. Expect the switch to move `deployed/host`, and
-   the next push run to switch nothing. The held run already applied its Pulumi changes, so check
-   any app that needed the new host.
+   the next push run to switch nothing. The `Main` run already deployed the apps, so check any app
+   that needed the new host.
 
 ## Prepare and switch
 
 To test NixOS on a pushed branch before merging, run
-`bun run ops:main-run -- --tests nixos-checks <branch>` with GitHub workflow access.
+`gh workflow run host.yml -R zgeoff/cloud --ref <branch>` with GitHub workflow access. A run on a
+branch runs the checks and switches nothing.
 
-1. Find the merge's `Main` run with `gh run list --workflow main.yml --branch main --event push`,
-   and read its `nixos-checks` job. The switch doesn't read that job, so it can switch a commit
-   whose NixOS checks failed.
+1. Find the merge's `Host` run with `gh run list --workflow host.yml --branch main --event push`,
+   and read its `nixos-checks` job. The switch by hand doesn't read that job, so it can switch a
+   commit whose NixOS checks failed.
 
 2. The gateway loses access to the daemon when the host runs another atc major, and nixie loses impd
    when the host runs an impd major it doesn't accept. To keep them up, roll the cluster out first.

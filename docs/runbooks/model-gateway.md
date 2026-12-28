@@ -32,7 +32,7 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
 3. Start the listener before deploying the pod because Nixie cannot read spend if the pod starts
    first. If the intended unit is installed and stopped, run
    `bun run ops:host -- 'systemctl start model-gateway' < /dev/null`. For a host change, merge it
-   while compatible pods run, and the `Main` run switches the host. If the data disk is lost,
+   while compatible pods run, and the `Host` run switches the host. If the data disk is lost,
    [recover it](./restore-geoff-cloud.md#recover-the-data-pool). Before deploying the pod,
    [check gateway status](#check-gateway-status) on the host. Then check that Nixie can read status.
 
@@ -57,9 +57,9 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
    the profile's ID, and give an OpenRouter route the profile's `provider_pin` as its `providerPin`.
    The `check:model-routes` check fails the PR when a profile with a `provider_pin` has no route in
    `model-routes.json`, or when a route's `providerPin` differs from its profile's `provider_pin`.
-   The `Main` run switches the host to the merge's commit before you enable the profile in Nixie. A
-   switch that restarts the gateway interrupts replies in progress for up to 30 seconds, so merge in
-   an idle window. If the switch holds, follow
+   Wait for the `Host` run to switch the host to the merge's commit before you enable the profile in
+   Nixie. A switch that restarts the gateway interrupts replies in progress for up to 30 seconds, so
+   merge in an idle window. If the switch holds, follow
    [Read a held, failed or skipped switch](./prod-apply.md#read-a-held-failed-or-skipped-switch).
    When the run ends, check the route's `provider` under `routes` in
    [status](#check-gateway-status), and verify any plan login.
@@ -87,10 +87,11 @@ missing spend. See [Model spend](../architecture/compute/model-spend.md).
    missing. Use that same key in impd for the profile. For a disk restore, stage the existing keys
    before switching. Expect the host files and impd secrets to be ready before the route switch.
 2. Have the owner sign in before you merge the route, because the gateway rejects plan requests on a
-   route without a login. The `Main` run deploys the client right after it switches the host. On the
-   host, copy the config named in `systemctl show -P ExecStart model-gateway` to a temporary file
-   that the `model-gateway` user can read. Put the complete new route in the copy, with its `login`
-   paths, because the command checks the whole file. Run
+   route without a login. The `Main` run can deploy the client before the `Host` run switches the
+   host, so merge the client's change after that switch. On the host, copy the config named in
+   `systemctl show -P ExecStart model-gateway` to a temporary file that the `model-gateway` user can
+   read. Put the complete new route in the copy, with its `login` paths, because the command checks
+   the whole file. Run
    `runuser -u model-gateway -- model-gateway chatgpt-login --config <temporary_config_file> --route <route_id>`.
    Have the owner
    [approve the device code](https://github.com/zgeoff/nixie/blob/v0.121.0/docs/runbooks/chatgpt-plan-login.md#sign-the-route-in).

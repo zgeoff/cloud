@@ -1,10 +1,8 @@
 # The git pathspecs of the files that decide the system that scripts/switch-geoffcloud.sh builds:
 # the flake and every file it reads from outside nixos/. A commit that touches one of them needs a
-# host switch before the apply that ships it (scripts/find-host-input-change.sh). A line of the form
-# "<path> =~ <regex>" names a file the flake reads only part of: a commit counts when it adds or
-# removes a line of that file that the extended regex matches.
-# host-inputs.test.ts fails when the flake reads a path that no line here covers, and when a
-# pathspec here is no input of the nixos-checks job in .github/ci.yml.
+# host switch (scripts/find-host-input-change.sh). A line of the form "<path> =~ <regex>" names a file
+# the flake reads only part of: a commit counts when it adds or removes a line of that file that the
+# extended regex matches. host-inputs.test.ts fails when the flake reads a path that no line here covers.
 #
 # The flake and its modules. The checks only test the host, and no system holds them.
 nixos

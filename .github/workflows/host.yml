@@ -1,0 +1,326 @@
+name: Host
+
+# Checks the hosts' NixOS systems and switches the hosts, apart from Main, so host work holds back no
+# app's deploy. A push that changes no input of either host only runs decide.
+#
+# decide compares the pushed commit with the deployed/host and deployed/home tags, so while a check
+# fails or a switch holds, each later push tries again. The daily run and a dispatch only run the
+# checks. A dispatch runs the branch's own copy of this file.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '47 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group:
+    ${{ github.event_name == 'push' && 'host-run-push' || format('host-run-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  decide:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      host: ${{ steps.host.outputs.switch }}
+      home: ${{ steps.home.outputs.switch }}
+    env:
+      REVISION: ${{ github.sha }}
+    steps:
+      # the full history and tags, which the decision reads
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: ''
+          persist-credentials: false
+
+      - name: Decide whether the host needs a switch
+        id: host
+        run: bash scripts/decide-host-switch.sh
+
+      - name: Decide whether the home server needs a switch
+        id: home
+        env:
+          SWITCH_TARGET: geoffcloud-home
+        run: bash scripts/decide-host-switch.sh
+
+  # the flake's checks, several of which boot a VM
+  nixos-checks:
+    needs: decide
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'push' || needs.decide.outputs.host == 'true' ||
+      needs.decide.outputs.home == 'true') }}
+    runs-on: ubuntu-latest
+    # twice the checks' 60-minute test budget plus the job's median 0.13 minutes outside them,
+    # rounded up; the budget holds every measured run, the slowest at 58.4 minutes
+    timeout-minutes: 121
+    permissions:
+      contents: read
+    outputs:
+      cache-saved: ${{ steps.cache.outputs.saved }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: List the checks' derivations
+        env:
+          DERIVATIONS: ${{ runner.temp }}/nixos-check-derivations
+        run: bun run --silent test:nixos --derivations "$DERIVATIONS"
+
+      # the newest cache main saved; a branch reads main's caches, and never saves one
+      - name: Restore the store cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/nixos-checks-cache
+          key: nixos-checks-store-main-${{ github.run_id }}
+          restore-keys: nixos-checks-store-main-
+
+      # the runner has /dev/kvm, but QEMU, which runs as a nixbld user in the nixos/nix container,
+      # got "Permission denied" on it and fell back to emulation; this rule opens it to every user
+      - name: Open /dev/kvm to QEMU
+        run: bun run --silent ci:open-kvm
+
+      # the derivations the listing step evaluated, so the flake is not evaluated twice
+      - name: NixOS checks
+        env:
+          NIXOS_CHECKS_CACHE: ${{ runner.temp }}/nixos-checks-cache
+          DERIVATIONS: ${{ runner.temp }}/nixos-check-derivations
+        run: bun run test:nixos --from-derivations "$DERIVATIONS"
+
+      - name: Write the store cache
+        id: cache
+        if: ${{ github.event_name == 'push' }}
+        env:
+          DERIVATIONS: ${{ runner.temp }}/nixos-check-derivations
+          RESTORED: ${{ runner.temp }}/nixos-checks-cache
+          CACHE: ${{ runner.temp }}/nixos-checks-cache-new
+        run: bun run --silent ci:write-nixos-checks-cache "$DERIVATIONS" "$RESTORED" "$CACHE"
+
+      - name: Save the store cache
+        if: ${{ steps.cache.outputs.saved == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/nixos-checks-cache
+          key: nixos-checks-store-main-${{ github.run_id }}
+
+  # removes main's older store caches once the checks saved a newer one. It is a job of its own
+  # because actions: write deletes caches, and a dispatched branch must not hold it.
+  remove-stale-store-caches:
+    needs: nixos-checks
+    if: >-
+      ${{ github.event_name == 'push' && needs.nixos-checks.outputs.cache-saved == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Remove main's older store caches
+        env:
+          KEPT: nixos-checks-store-main-${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+          GH_TELEMETRY: '0'
+          DO_NOT_TRACK: '1'
+          GH_NO_UPDATE_NOTIFIER: '1'
+        run: bun run --silent ci:remove-stale-nixos-checks-caches "$KEPT"
+
+  # Switches the host to the commit that nixos-checks passed, when a commit after deployed/host
+  # touches a host input (scripts/host-inputs.txt). This job and switch-home are the only jobs that
+  # can reach either server as root: their environment, host-switch, gives their OIDC tokens a
+  # subject no other job matches, and their tailnet tag alone may ssh to a server. It runs
+  # only bash, git, ssh and the pinned Nix image, with no Bun and no package install, so no code
+  # fetched at run time shares its reach. docs/runbooks/prod-apply.md covers a held, failed or
+  # skipped switch.
+  switch-host:
+    needs: [decide, nixos-checks]
+    if: >-
+      ${{ github.event_name == 'push' && needs.decide.outputs.host == 'true' }}
+    runs-on: ubuntu-latest
+    environment: host-switch
+    # an uncached build of the host's system, the copy and the activation's live checks
+    timeout-minutes: 90
+    # the group of Main's release job, so a switch never runs beside an apply; never
+    # cancelled, because a switch cut off halfway leaves the host half activated
+    concurrency:
+      group: release
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REVISION: ${{ github.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: ''
+          persist-credentials: false
+
+      - name: Decide whether the commit needs a host switch
+        id: decide
+        run: bash scripts/decide-host-switch.sh
+
+      - name: Join the tailnet
+        if: steps.decide.outputs.switch == 'true'
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ vars.TS_SWITCH_CLIENT_ID }}
+          audience: ${{ vars.TS_SWITCH_AUDIENCE }}
+          tags: tag:cloud-host-switch
+          # This job's tailnet identity reaches the host as root, so it runs only the reviewed
+          # tarball: no cached binaries, and a checksum pinned here, not fetched beside the tarball.
+          # The sum is of tailscale_1.104.4_amd64.tgz from pkgs.tailscale.com/stable, the action's
+          # default version on ubuntu-latest's x64, and matched the published .sha256 on 2026-12-16.
+          use-cache: false
+          version: 1.104.4
+          sha256sum: 624ea093d47d62cf56f17b8332d74b8decda4a1faa610ebc60a1de334b2b3dc9
+
+      - name: Check ssh access
+        id: access
+        if: steps.decide.outputs.switch == 'true'
+        run: bash scripts/run-switch-step.sh bash scripts/check-switch-access.sh
+
+      - name: Switch the host
+        id: switch
+        if: steps.decide.outputs.switch == 'true'
+        timeout-minutes: 75
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ steps.decide.outputs.revision }}
+          RECORDED: ${{ steps.decide.outputs.recorded }}
+        run:
+          bash scripts/run-switch-step.sh bash scripts/switch-geoffcloud.sh --unattended "$REVISION"
+          "$RECORDED"
+
+      - name: Mint the deploy tag app token
+        id: deploy-tag-token
+        if: steps.decide.outputs.switch == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.DEPLOY_TAG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DEPLOY_TAG_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+
+      - name: Move deployed/host
+        id: move
+        if: steps.decide.outputs.switch == 'true'
+        env:
+          GH_TOKEN: ${{ steps.deploy-tag-token.outputs.token }}
+          REVISION: ${{ steps.decide.outputs.revision }}
+          TAG: ${{ steps.decide.outputs.tag }}
+        run: bash scripts/run-switch-step.sh bash scripts/move-deployed-host.sh "$REVISION" "$TAG"
+
+  # Switches the home server to the tested commit, after geoffcloud took it, with the same scripts.
+  # It switches nothing until the deployed/home tag exists, which the owner makes once the
+  # server lets the job in (docs/runbooks/home-server.md).
+  switch-home:
+    needs: [decide, nixos-checks, switch-host]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && needs.decide.outputs.home == 'true' &&
+      needs.nixos-checks.result == 'success' && (needs.switch-host.result == 'success' ||
+      needs.switch-host.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    environment: host-switch
+    # an uncached build of the host's system, the copy and the activation's live checks
+    timeout-minutes: 90
+    # a group of its own, since no apply touches this server; never cancelled, because a switch cut
+    # off halfway leaves the host half activated
+    concurrency:
+      group: switch-home
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REVISION: ${{ github.sha }}
+      # the host that each switch script acts on
+      SWITCH_TARGET: geoffcloud-home
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: ''
+          persist-credentials: false
+
+      - name: Decide whether the commit needs a host switch
+        id: decide
+        run: bash scripts/decide-host-switch.sh
+
+      - name: Join the tailnet
+        if: steps.decide.outputs.switch == 'true'
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ vars.TS_SWITCH_CLIENT_ID }}
+          audience: ${{ vars.TS_SWITCH_AUDIENCE }}
+          tags: tag:cloud-host-switch
+          # This job's tailnet identity reaches the host as root, so it runs only the reviewed
+          # tarball: no cached binaries, and a checksum pinned here, not fetched beside the tarball.
+          # The sum is of tailscale_1.104.4_amd64.tgz from pkgs.tailscale.com/stable, the action's
+          # default version on ubuntu-latest's x64, and matched the published .sha256 on 2026-12-16.
+          use-cache: false
+          version: 1.104.4
+          sha256sum: 624ea093d47d62cf56f17b8332d74b8decda4a1faa610ebc60a1de334b2b3dc9
+
+      - name: Check ssh access
+        id: access
+        if: steps.decide.outputs.switch == 'true'
+        run: bash scripts/run-switch-step.sh bash scripts/check-switch-access.sh
+
+      - name: Switch the home server
+        id: switch
+        if: steps.decide.outputs.switch == 'true'
+        timeout-minutes: 75
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ steps.decide.outputs.revision }}
+          RECORDED: ${{ steps.decide.outputs.recorded }}
+        run:
+          bash scripts/run-switch-step.sh bash scripts/switch-geoffcloud.sh --unattended "$REVISION"
+          "$RECORDED"
+
+      - name: Mint the deploy tag app token
+        id: deploy-tag-token
+        if: steps.decide.outputs.switch == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.DEPLOY_TAG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DEPLOY_TAG_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+
+      - name: Move deployed/home
+        id: move
+        if: steps.decide.outputs.switch == 'true'
+        env:
+          GH_TOKEN: ${{ steps.deploy-tag-token.outputs.token }}
+          REVISION: ${{ steps.decide.outputs.revision }}
+          TAG: ${{ steps.decide.outputs.tag }}
+        run: bash scripts/run-switch-step.sh bash scripts/move-deployed-host.sh "$REVISION" "$TAG"

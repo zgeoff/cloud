@@ -2,12 +2,14 @@
 
 Preview production changes before merging. The release applies every merged change to a Pulumi
 input, deletes and replacements included. It holds a change to the tailnet policy, and a delete or
-replacement of the Kubernetes provider or a namespace. The `switch-host` job switches the host
-first, and the release goes on when that switch holds or fails. The Onidel VM is protected, so a
-change that replaces it fails the apply. If the release holds the apply or the apply stops partway,
-recover from the exact revision you reviewed. When you apply by hand, check for drift at the
-deployed revision before changing production. Check again at the applied revision before moving
-`deployed/prod`. See [Production Pulumi applies](../architecture/deployment/pulumi-applies.md).
+replacement of the Kubernetes provider or a namespace. The `Host` workflow switches the host in a
+run of its own, and the release never waits for its checks. When an app needs a change to the host,
+merge the host's change first, and merge the app's once the host runs it. The Onidel VM is
+protected, so a change that replaces it fails the apply. If the release holds the apply or the apply
+stops partway, recover from the exact revision you reviewed. When you apply by hand, check for drift
+at the deployed revision before changing production. Check again at the applied revision before
+moving `deployed/prod`. See
+[Production Pulumi applies](../architecture/deployment/pulumi-applies.md).
 
 ## Preview a change before merging
 
@@ -43,12 +45,12 @@ deployed revision before changing production. Check again at the applied revisio
 
 ## Read a run
 
-1. Read the `switch-host` and `release` jobs in the `Main` push run for the merge. The `switch-host`
-   job switches the host before `release` applies. Read why it skipped, held or failed in its
-   summary, as [Read a held, failed or skipped switch](#read-a-held-failed-or-skipped-switch) says.
-   Read the `release` summary. If a later push superseded the run, use the later run that includes
-   the change. Find the revision considered for release and the reason for any skip or hold in the
-   summary. For a completed apply, verify the tag moved.
+1. Read the summary of the `release` job in the `Main` push run for the merge. When the merge
+   changed the host too, read its `Host` run, as
+   [Read a held, failed or skipped switch](#read-a-held-failed-or-skipped-switch) says. If a later
+   push superseded the run, use the later run that includes the change. Find the revision considered
+   for release and the reason for any skip or hold in the summary. For a completed apply, verify the
+   tag moved.
 2. If the release held the apply, [answer the held run](#answer-a-held-run). If the release failed,
    read the first error. Check the [lease holder](#find-the-prod-lease-holder) for a lease error or
    [identify the writer](#clear-a-stale-pulumi-lock) for a Pulumi lock error. Identify the last
@@ -87,25 +89,23 @@ deployed revision before changing production. Check again at the applied revisio
 
 ## Read a held, failed or skipped switch
 
-1. Open the `switch-host` job of the `Main` push run, and read its summary. When the run touched no
-   host input, or `deployed/host` already holds its commit, the summary says that nothing switched,
-   and `release` goes on.
+1. Open the `switch-host` job of the merge's `Host` push run, and read its summary. When no commit
+   since `deployed/host` touched a host input, the run skips the job. When `nixos-checks` failed,
+   the run skips the job too, so fix the check.
 2. A held switch fails the job with `held:` and its reason in the log. Expect a red-main item for
-   the break that the run starts, or the open item of a break it joins. The `release` job still
-   applies. Each later push checks every commit since `deployed/host` again. When the reason is
-   about the change, such as a new disk layout or a new kernel, every later push holds until you
-   switch the host by hand. When it is about the host, such as SSH access, the hold clears on the
-   next push after you fix it. Do what the reason names, then
-   [switch the host by hand](./host-switches.md#switch-a-held-change) when the change needs it.
-   After a switch by hand, expect the next push run to switch nothing.
-3. A failed switch fails the job. The `release` job still applies. Read the first error in the job's
-   log. When the activation or the checks after it failed, the job's summary also shows the switch's
-   last line, which ends with the outcome, such as
-   `rolled back to <commit>, which passes the checks`. If the activation unit failed, the host
-   recorded the failure, and `HostSwitchFailed` fires once that record stays newer than the last
-   passed switch for a minute, so a retry that passes within the minute leaves it quiet. Follow
-   [Recover a failed switch](./host-switches.md#recover-a-failed-switch) before you rerun the job
-   with `gh run rerun <run_id> --failed`.
+   the break that the run starts, or the open item of a break it joins. Each later push checks every
+   commit since `deployed/host` again. When the reason is about the change, such as a new disk
+   layout or a new kernel, every later push holds until you switch the host by hand. When it is
+   about the host, such as SSH access, the hold clears on the next push after you fix it. Do what
+   the reason names, then [switch the host by hand](./host-switches.md#switch-a-held-change) when
+   the change needs it. After a switch by hand, expect the next push run to switch nothing.
+3. A failed switch fails the job. Read the first error in the job's log. When the activation or the
+   checks after it failed, the job's summary also shows the switch's last line, which ends with the
+   outcome, such as `rolled back to <commit>, which passes the checks`. If the activation unit
+   failed, the host recorded the failure, and `HostSwitchFailed` fires once that record stays newer
+   than the last passed switch for a minute, so a retry that passes within the minute leaves it
+   quiet. Follow [Recover a failed switch](./host-switches.md#recover-a-failed-switch) before you
+   rerun the job with `gh run rerun <run_id> --failed`.
 4. When the job held with "cannot ssh to" the host's address, it has no access to the host yet.
    Check each step of the [identity set-up](#set-up-the-host-switch-identity), and that the tailnet
    policy change is applied.
@@ -115,10 +115,10 @@ deployed revision before changing production. Check again at the applied revisio
 ## Apply by hand
 
 1. Agree with the owner to pause merges and other manual updates through the tag move because a
-   manual apply takes no Kubernetes lease. Wait for every unfinished `Main` push run to finish and
-   for any active [prod lease](#find-the-prod-lease-holder) to clear. Use `systemctl list-timers` to
-   check when the host next runs `drift-check.timer`. Choose a window that avoids that run. Use
-   clean checkouts and meet the
+   manual apply takes no Kubernetes lease. Wait for every unfinished `Main` and `Host` push run to
+   finish and for any active [prod lease](#find-the-prod-lease-holder) to clear. Use
+   `systemctl list-timers` to check when the host next runs `drift-check.timer`. Choose a window
+   that avoids that run. Use clean checkouts and meet the
    [access requirements for a preview](#preview-a-change-before-merging). Expect a window free of
    other stack operations.
 2. Find the baseline revision with `git ls-remote origin refs/tags/deployed/prod`. If the tag is
@@ -183,10 +183,10 @@ deployed revision before changing production. Check again at the applied revisio
 1. Identify the writer from the lock error, the `Main` logs and the operators who last wrote state.
    Verify that the writer's runner or process has stopped. Check even if the run failed or the
    Kubernetes lease expired.
-2. Cancelling a live update can leave production partly applied. Wait for unfinished `Main` push
-   runs and confirm with other operators that no manual update is running. After the owner approves
-   clearing the abandoned lock, run `bun run ops:cancel-prod-lock -- --yes`. Expect the lock to
-   clear.
+2. Cancelling a live update can leave production partly applied. Wait for unfinished `Main` and
+   `Host` push runs and confirm with other operators that no manual update is running. After the
+   owner approves clearing the abandoned lock, run `bun run ops:cancel-prod-lock -- --yes`. Expect
+   the lock to clear.
 3. Run `bun run drift` from `deployed/prod`. Expect Pulumi to read the stack. Account for every
    partial change before you retry. See
    [the lease and update lock](../architecture/deployment/pulumi-applies.md#the-prod-lease-and-the-pulumi-update-lock).
@@ -296,7 +296,7 @@ after you lose the environment or the Tailscale credential.
    the repo's subjects carry (check them with
    `gh api repos/zgeoff/cloud/actions/oidc/customization/sub`), and add the claims `ref` =
    `refs/heads/main`, `event_name` = `push` and `workflow_ref` =
-   `zgeoff/cloud/.github/workflows/main.yml@refs/heads/main`. Expect a token from any other branch,
+   `zgeoff/cloud/.github/workflows/host.yml@refs/heads/main`. Expect a token from any other branch,
    event or workflow to fail the exchange.
 4. [Switch the host by hand](./host-switches.md#prepare-and-switch) once from `main`, so the host
    runs the unit that records a failed activation. Then run
@@ -309,7 +309,7 @@ after you lose the environment or the Tailscale credential.
 6. In `host-switch`, set the `TS_SWITCH_CLIENT_ID` and `TS_SWITCH_AUDIENCE` variables. Expect the
    next `switch-host` job to join the tailnet.
 7. On the next push that touches a host input, [read the run](#read-a-run). Expect the `switch-host`
-   job to switch the host and move `deployed/host`, and `release` to apply after it.
+   job of the `Host` run to switch the host and move `deployed/host`.
 
 ## Rotate the GHCR pull token
 

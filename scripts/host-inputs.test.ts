@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Glob } from 'bun';
-import { z } from 'zod';
 import { collectFlakeOutsidePaths } from './collect-flake-outside-paths.ts';
 import { parseHostInputs } from './parse-host-inputs.ts';
 import { readHomeNixReads } from './src/test-utils/read-home-nix-reads.ts';
@@ -10,18 +9,13 @@ import { readHomeNixReads } from './src/test-utils/read-home-nix-reads.ts';
 function setupTest() {
   const root = join(import.meta.dir, '..');
   const hostInputs = parseHostInputs(readFileSync(join(root, 'scripts/host-inputs.txt'), 'utf8'));
-  const globsSchema = z.object({ 'run-when-changed': z.array(z.string()) });
-  const nixosChecksSchema = z.object({ 'nixos-checks': globsSchema });
-  const ciSchema = z.object({ 'slow-tests': nixosChecksSchema });
-  const ciText = readFileSync(join(root, '.github/ci.yml'), 'utf8');
-  const ci = ciSchema.parse(Bun.YAML.parse(ciText));
   const nixPaths = [...new Glob('nixos/**/*.nix').scanSync({ cwd: root })];
 
   const nixFiles = nixPaths
     .filter((path) => !path.startsWith('nixos/checks/'))
     .map((path) => ({ path, text: readFileSync(join(root, path), 'utf8') }));
 
-  return { hostInputs, checkGlobs: ci['slow-tests']['nixos-checks']['run-when-changed'], nixFiles };
+  return { hostInputs, nixFiles };
 }
 
 test('#parseHostInputs splits the lines into pathspecs, exclusions and line inputs and drops comments', () => {
@@ -117,18 +111,6 @@ test('it names an excluded module in no file but the home server’s and the mod
     'nixos/hosts/geoffcloud-home/configuration.nix',
     'nixos/modules/github-mirror.nix',
   ]);
-});
-
-test('it lists only host inputs that the nixos-checks job reruns on', () => {
-  const ctx = setupTest();
-
-  const watched = new Set(ctx.checkGlobs);
-
-  const unwatched = ctx.hostInputs.includes.filter(
-    (input) => !watched.has(input) && !watched.has(`${input}/**`),
-  );
-
-  expect(unwatched).toStrictEqual([]);
 });
 
 test('it covers every path the home server reads with a home input', () => {

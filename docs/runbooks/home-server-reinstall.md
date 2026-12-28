@@ -7,7 +7,7 @@ Reinstall the system of `geoffcloud-home`, the server at the owner's home. A rei
 1. Start the server from a NixOS installer that has ZFS and your SSH key. Check the drives' serial
    numbers against [the disk layout](../../nixos/hosts/geoffcloud-home/disko.nix).
 2. In the shell of step 3 of
-   [Let the Main run switch it](./home-server.md#let-the-main-run-switch-it), build the `toplevel`,
+   [Let the Host run switch it](./home-server.md#let-the-host-run-switch-it), build the `toplevel`,
    `formatScript` and `mountScript` attributes of `config.system.build`, and copy all three to the
    installer.
 3. Check that both NVMe drives still show a partition table, with partition 3 on each. **Stop if
