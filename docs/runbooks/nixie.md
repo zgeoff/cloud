@@ -53,7 +53,7 @@ differs, stop and find out which volume holds the imported store. Never substitu
      umask 077
      digest="$(mktemp)" || exit 1
      trap 'rm -f "$digest"' EXIT
-     bun run ops:preview -- --refresh --run-program --json > "$digest" &&
+     bun run ops:preview -- --refresh --json > "$digest" &&
        bun run ci:check-prod-plan "$digest"
    )
    ```
@@ -62,7 +62,7 @@ differs, stop and find out which volume holds the imported store. Never substitu
    hold (exit 3), an error or an unavailable check blocks the rollback. The guard covers only
    [certain resources](../architecture/deployment/pulumi-applies.md#the-plan-guard). `ops:up` does
    not run it. If the revision, inputs or state change, repeat the review and guard. Otherwise run
-   `bun run ops:up -- --yes --refresh --run-program`. Record zero final drift, then
+   `bun run ops:up -- --yes --refresh`. Record zero final drift, then
    [advance the tag](./prod-apply.md#advance-deployedprod) to that applied commit. If any step
    fails, leave the tag unchanged and keep automation paused.
 
