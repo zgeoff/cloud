@@ -196,7 +196,7 @@ test('it main run names the slow tests with tests', async () => {
   const ctx = setupTest();
 
   // gh workflow run prints the new run's URL on stdout; gh help workflow run
-  const result = await ctx.run(['main-run', '--tests', 'nixos-checks provider'], () => ({
+  const result = await ctx.run(['main-run', '--tests', 'test-agent-image provider'], () => ({
     stdout: 'https://github.com/zgeoff/cloud/actions/runs/46\n',
   }));
 
@@ -222,7 +222,7 @@ test('it main run names the slow tests with tests', async () => {
         '--ref',
         'main',
         '-f',
-        'tests=nixos-checks provider',
+        'tests=test-agent-image provider',
       ],
       options: { cwd: ctx.repo },
     },

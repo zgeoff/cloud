@@ -60,7 +60,7 @@ test('it marks a command that exits 3 as held and keeps its status', async () =>
   expect(result).toStrictEqual({
     exitCode: 3,
     stdout:
-      'step printed hold\n::error::The host switch is held, so the host stays on its last commit and the Pulumi apply is skipped. Switch it by hand: docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch.\n',
+      'step printed hold\n::error::The host switch is held, so the host stays on its last commit. Switch it by hand: docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch.\n',
     stderr: 'step said hold\n',
   });
 
@@ -75,7 +75,7 @@ test('it marks a command that exits 3 as held and keeps its status', async () =>
   const summaryText = await Bun.file(ctx.summary).text();
 
   expect(summaryText).toBe(
-    'The host switch is held, so the host stays on its last commit and the Pulumi apply is skipped. Switch it by hand: docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch.\n',
+    'The host switch is held, so the host stays on its last commit. Switch it by hand: docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch.\n',
   );
 });
 
@@ -86,7 +86,7 @@ test('it marks a command that exits with another status as failed and keeps its 
   expect(result).toStrictEqual({
     exitCode: 70,
     stdout:
-      "step printed fail\n::error::The host switch failed (exit 70), and the Pulumi apply is skipped. Read the step's log: docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch.\n",
+      "step printed fail\n::error::The host switch failed (exit 70). Read the step's log: docs/runbooks/prod-apply.md#read-a-held-failed-or-skipped-switch.\n",
     stderr: 'step said fail\n',
   });
 

@@ -10,7 +10,7 @@ and an atc daemon of its own. It also keeps a
 [mirror of the owner's GitHub repos](../runbooks/github-mirror.md). It runs no cluster and takes no
 public request. Each machine keeps running when the other is down. While `geoffcloud-ovh` is down, a
 session on `geoffcloud-home` can't use 1Password Connect, Pepys ingest or the stickybeak API, which
-run on `geoffcloud-ovh`. The `Main` run
+run on `geoffcloud-ovh`. The `Host` run
 [switches both](./deployment/host-switches.md#the-home-server).
 
 The tailnet is the private Tailscale network. An imp is a Firecracker guest, and impd is the daemon

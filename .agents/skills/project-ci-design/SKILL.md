@@ -19,10 +19,12 @@ metadata:
 
 ## Departures
 
-Two workflows test each change to cloud: [`pr.yml`](../../../.github/workflows/pr.yml) on a pull request and
-[`main.yml`](../../../.github/workflows/main.yml) on a push to main, each night and on a dispatch.
-[`ci.yml`](../../../.github/ci.yml) holds the package scripts that both run and the `slow-tests`
-that `main.yml` picks.
+Two workflows test each change to cloud: [`pr.yml`](../../../.github/workflows/pr.yml) on a pull
+request, and [`main.yml`](../../../.github/workflows/main.yml) on a push to main, each night and on
+a dispatch. [`ci.yml`](../../../.github/ci.yml) holds the package scripts that both run and the
+`slow-tests` that `main.yml` picks. A third workflow,
+[`host.yml`](../../../.github/workflows/host.yml), checks and switches the hosts on a push to main,
+and only checks them each night and on a dispatch.
 
 - Add a package script that every pull request must pass to `scripts` in `ci.yml`. The shared
   `checks.yml` runs them in one step, in the order listed, with a read-only token. A script that
@@ -38,20 +40,27 @@ that `main.yml` picks.
   those images. List a pin there only when this repo's or nixie's `Main` run tested what it names,
   and every slow test that reads it is `always`. Such a push skips `nix-lint` too, so keep the
   `check:image-pins` step of the `release` job, which checks the pins on such a push.
-- Skip no job through a gate file, and add no `decide` job. `pick-tests` decides from `ci.yml`.
-- Run no slow test on a pull request. A change to a NixOS check's input gets its checks after the
-  merge, in the push run of `main.yml`.
-- Keep each job that applies or publishes in `main.yml`, gated on `github.event_name == 'push'`.
-  Run the `release` job in the `release` environment, and have it need every test job but
-  `nixos-checks`. Have it wait for `switch-host` and go on when that job fails or holds, so a fault
-  on the host never holds back an app's deploy.
-- Switch the host in the `switch-host` job of `main.yml`, before `release`, in its own environment,
+- Skip no job of `main.yml` through a gate file, and add no `decide` job there. `pick-tests` decides
+  from `ci.yml`.
+- Run no slow test on a pull request. The NixOS checks run in `host.yml`, once a day and on each
+  push while a server needs a switch.
+- Keep each job that applies or publishes in `main.yml`, gated on `github.event_name == 'push'`. Run
+  the `release` job in the `release` environment, and have it need every test job.
+- Keep the NixOS checks and the host switches in [`host.yml`](../../../.github/workflows/host.yml),
+  away from `main.yml`, so a slow or failing check of the host never holds back an app's deploy. On
+  a push where neither server needs a switch, `host.yml` runs only
+  its `decide` job.
+- Keep `switch-host` and `release` in one concurrency group, `release`, so that no switch checks
+  nixie's health halfway through its rollout.
+- Switch the host in the `switch-host` job of `host.yml`, in its own environment,
   `host-switch`, which admits `main` alone. Switch the home server after it in the `switch-home` job,
-  in the same environment and with the same scripts, and keep `release` from needing that job. The
-  tailnet lets only those jobs' identity SSH to either server as root, so give no other job the OIDC
+  in the same environment and with the same scripts. The tailnet lets only those jobs' identity SSH
+  to either server as root, so give no other job the OIDC
   subject
-  `repo:zgeoff@3013783/cloud@1401220477:environment:host-switch`. The repo issues subjects with its
-  owner and repo IDs (`use_immutable_subject`), so a renamed repo never matches an old credential.
+  `repo:zgeoff@3013783/cloud@1401220477:environment:host-switch`. The Tailscale credential also pins
+  the workflow file, so change the credential's `workflow_ref` claim when you move the jobs to
+  another file. The repo issues subjects with its owner and repo IDs (`use_immutable_subject`), so a
+  renamed repo never matches an old credential.
 - Run each step script of `switch-host` and `switch-home` as `bash scripts/<name>.sh`, not as
   `bun run --silent ci:<name>`. Each job installs no Bun and no packages, and runs only bash,
   git, ssh and the pinned Nix image, so no code fetched at run time gets root access to its server.

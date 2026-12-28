@@ -76,25 +76,28 @@ const sources: readonly Source[] = [
     ],
   },
 
-  // the Main workflow, whose tailnet tag an action input takes as a literal: the release job joins
-  // as the deploy identity, and the switch-host and switch-home jobs as the switch identity, the
-  // only tag that may ssh to a host
+  // the workflows whose tailnet tag an action input takes as a literal: Main joins as the deploy
+  // identity, and Host as the switch identity, the only tag that may ssh to a host
   {
     file: '.github/workflows/main.yml',
-    collectCopies: (workflow) =>
-      collectTailscaleSteps(findJSONField(workflow, 'jobs')).map((step) => ({
-        field: `jobs.${step.job}: tailscale/github-action's tags`,
-        actual: step.tags,
-        expected:
-          step.job === 'switch-host' || step.job === 'switch-home'
-            ? topology.tailnet.tags.cloudHostSwitch
-            : topology.tailnet.tags.cloudDeploy,
-      })),
+    collectCopies: (workflow) => collectTagCopies(workflow, topology.tailnet.tags.cloudDeploy),
+  },
+  {
+    file: '.github/workflows/host.yml',
+    collectCopies: (workflow) => collectTagCopies(workflow, topology.tailnet.tags.cloudHostSwitch),
   },
 ];
 
 function findPath(value: unknown, keys: readonly string[]): unknown {
   return keys.reduce((field: unknown, key) => findJSONField(field, key), value);
+}
+
+function collectTagCopies(workflow: unknown, expected: string): readonly Omit<Copy, 'file'>[] {
+  return collectTailscaleSteps(findJSONField(workflow, 'jobs')).map((step) => ({
+    field: `jobs.${step.job}: tailscale/github-action's tags`,
+    actual: step.tags,
+    expected,
+  }));
 }
 
 interface TailscaleStep {

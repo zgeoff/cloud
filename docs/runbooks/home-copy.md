@@ -54,8 +54,8 @@ home server, because Tailscale SSH answers on port 22 and ignores the key.
    answers. Set `receiver.hostPublicKey` in
    [the sender's configuration](../../nixos/hosts/geoffcloud-ovh/home-copy.nix) to that key.
 5. Merge the change, and [switch the home server by hand](./home-server.md#switch-by-hand), because
-   the `Main` run holds a change to root's SSH keys. When you changed `receiver.hostPublicKey`, wait
-   for the `Main` run to switch `geoffcloud-ovh` too.
+   the `Host` run holds a change to root's SSH keys. When you changed `receiver.hostPublicKey`, wait
+   for the `Host` run to switch `geoffcloud-ovh` too.
 6. On `geoffcloud-ovh`, put the new key in place of the old one.
 
    ```bash

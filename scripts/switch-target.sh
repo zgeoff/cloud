@@ -2,7 +2,7 @@
 # What differs between the two hosts that the switch scripts act on. Each of them sources this file
 # first, so an unknown SWITCH_TARGET is a usage error (exit 2) before anything runs. SWITCH_TARGET is
 # geoffcloud when unset, or geoffcloud-home, the server at the owner's home, which the switch-home
-# job of the Main run sets.
+# job of the Host run sets.
 # shellcheck disable=SC2034 # the scripts that source this file read them
 
 switch_target="${SWITCH_TARGET-geoffcloud}"

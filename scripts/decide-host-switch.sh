@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# The switch-host job's decision, its first step once the job holds the release concurrency group,
-# so no other switch or apply moves a tag under it: whether the commit this run tested needs a host
-# switch. It writes switch (true or false), revision, recorded and tag to $GITHUB_OUTPUT, for the
-# job's later steps.
+# Whether the pushed commit needs a host switch. The Host workflow's decide job runs it, and each
+# switch job runs it again once it holds its concurrency group, so no other switch or apply moves a
+# tag under it. It writes switch (true or false), revision, recorded and tag to $GITHUB_OUTPUT, for
+# the job's later steps.
 #
-# The revision is REVISION, the commit the main run tested, and must be on origin/main. A commit the
+# The revision is REVISION, the pushed commit, and must be on origin/main. A commit the
 # deployed/host tag already holds or descends from needs no switch. Otherwise it needs one when a
 # commit after the tag touches a host input (scripts/host-inputs.txt). recorded is the commit the
 # tag holds, and tag the tag ref's own value: the switch refuses to run over a host that records
