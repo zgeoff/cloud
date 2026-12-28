@@ -118,16 +118,14 @@ export const pepysTailnetURL = workloads?.pepysTailnetURL;
 export const boxxyTailnetURL = workloads?.boxxyTailnetURL;
 export const stickybeakURL = workloads?.stickybeakTailnetURL;
 
-const observability = await createObservability({
+const observability = createObservability({
   accountID,
-  alertURL: inputs.alertURL,
-  atcHealthURL: workloads?.atcGatewayRoute?.healthURL,
   cluster:
     k3s === undefined
       ? undefined
       : {
           provider: k3s.provider,
-          alertWebhook: k3s.inputs.alertWebhook,
+          backupWebhookURL: k3s.inputs.backupWebhookURL,
           grafanaMCPToken: k3s.inputs.grafanaMCPToken,
           atcDaemons: buildATCDaemonEndpoints(k3s.inputs.atcGateway?.config),
           nixieReadinessURL: workloads?.nixieReadinessURL,
@@ -136,8 +134,6 @@ const observability = await createObservability({
 
 export const grafanaURL = observability.grafanaURL;
 export const grafanaAdminPassword = observability.grafanaAdminPassword;
-export const healthCheckCron = observability.healthCheckCron;
-
 function readImpdMCPHostname(): string {
   const entry = exposure.entries.find((candidate) => candidate.name === 'impd-mcp');
 

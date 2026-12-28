@@ -86,7 +86,7 @@ export const homeCopyRules: readonly WatchedRule[] = [
     noData: 'alerting',
     acts: 'agent',
     repo: 'zgeoff/cloud',
-    target: 'the copy makes a fresh copy of impd's database daily',
+    target: "the copy makes a fresh copy of impd's database daily",
     summary:
       "the home server's newest copy of impd's database is {{ humanizeDuration $value }} old",
     impact: 'A restore of impd from the home server loses the changes since that copy.',

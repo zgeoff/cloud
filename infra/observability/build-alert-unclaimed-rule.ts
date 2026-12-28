@@ -5,8 +5,8 @@ import { toATCDaemonProbeTarget } from './to-atc-daemon-probe-target.ts';
 import { toMissingAsZero } from './to-missing-as-zero.ts';
 import type { AlertPathRule } from './types.ts';
 
-// how long the PC's daemon has failed every probe before the backup channel takes over from the stu
-// watcher; the design's 30 minutes, which no rule's for may reach
+// How long the PC's daemon must fail every probe before the backup channel takes over from the stu
+// watcher. The window sits in the query because a rule's `for` may not pass 15 minutes.
 const pcUnreachableWindow = '30m';
 
 // The escalation to the owner's backup channel when Stu can't hear the alert path: one of the

@@ -1,15 +1,14 @@
+import { R2Bucket } from '@pulumi/cloudflare';
 import type { Provider } from '@pulumi/kubernetes';
 import type { Output } from '@pulumi/pulumi';
-import type { ATCDaemonEndpoint, AlertWebhook } from '../inputs/index.ts';
+import type { ATCDaemonEndpoint } from '../inputs/index.ts';
 import { createClusterObservability } from './create-cluster-observability.ts';
-import { createHealthCheck } from './create-health-check.ts';
 
 interface ClusterObservabilityInputs {
   readonly provider: Provider;
 
-  // In-cluster alerts reach Discord only after `pulumi config set discordAlerts true`; until
-  // then no Secret holds the webhook and Alertmanager sends nothing.
-  readonly alertWebhook: AlertWebhook | undefined;
+  // the owner's backup Discord channel, which Grafana posts owner alerts and AlertUnclaimed to
+  readonly backupWebhookURL: Output<string>;
 
   // the Viewer token that Grafana's MCP server reads Grafana with
   readonly grafanaMCPToken: Output<string>;
@@ -22,48 +21,38 @@ interface ClusterObservabilityInputs {
 interface ObservabilityInputs {
   readonly accountID: string;
 
-  // without it, state changes show only in the Worker's logs
-  readonly alertURL: string | undefined;
-
-  readonly atcHealthURL: string | undefined;
-
   readonly cluster: ClusterObservabilityInputs | undefined;
 }
 
 interface ObservabilityOutputs {
   readonly grafanaURL?: string;
   readonly grafanaAdminPassword?: Output<string>;
-  readonly healthCheckCron: Output<{ cron: string }[]>;
 }
 
-export async function createObservability(
-  inputs: ObservabilityInputs,
-): Promise<ObservabilityOutputs> {
-  const cluster =
-    inputs.cluster === undefined
-      ? undefined
-      : createClusterObservability(
-          inputs.cluster.provider,
-          {
-            alertWebhook: inputs.cluster.alertWebhook,
-            grafanaMCPToken: inputs.cluster.grafanaMCPToken,
-          },
-          {
-            atcDaemons: inputs.cluster.atcDaemons,
-            nixieReadinessURL: inputs.cluster.nixieReadinessURL,
-          },
-        );
-
-  const healthCheck = await createHealthCheck({
-    accountID: inputs.accountID,
-    targets: inputs.atcHealthURL === undefined ? [] : [{ name: 'atc', url: inputs.atcHealthURL }],
-    alertURL: inputs.alertURL,
+export function createObservability(inputs: ObservabilityInputs): ObservabilityOutputs {
+  // The retired health-check Worker kept its state here. Removing the bucket from code would
+  // delete its data, which waits for the owner to name the bucket for deletion.
+  new R2Bucket('health-check-state', {
+    accountId: inputs.accountID,
+    name: 'geoff-cloud-health-check-state',
+    location: 'oc',
   });
 
-  return {
-    ...(cluster === undefined
-      ? {}
-      : { grafanaURL: cluster.grafanaURL, grafanaAdminPassword: cluster.grafanaAdminPassword }),
-    healthCheckCron: healthCheck.schedules,
-  };
+  if (inputs.cluster === undefined) {
+    return {};
+  }
+
+  const cluster = createClusterObservability(
+    inputs.cluster.provider,
+    {
+      backupWebhookURL: inputs.cluster.backupWebhookURL,
+      grafanaMCPToken: inputs.cluster.grafanaMCPToken,
+    },
+    {
+      atcDaemons: inputs.cluster.atcDaemons,
+      nixieReadinessURL: inputs.cluster.nixieReadinessURL,
+    },
+  );
+
+  return { grafanaURL: cluster.grafanaURL, grafanaAdminPassword: cluster.grafanaAdminPassword };
 }

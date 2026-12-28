@@ -2,10 +2,10 @@ import { CustomResource } from '@pulumi/kubernetes/apiextensions';
 import type { Namespace } from '@pulumi/kubernetes/core/v1';
 import type { CustomResourceOptions } from '@pulumi/pulumi';
 import { cloudflaredNames } from '../ingress/index.ts';
-import type { AlertRuleInputs } from './types.ts';
 import { createATCDaemonProbe } from './create-atc-daemon-probe.ts';
 import { createImpHealthProbe } from './create-imp-health-probe.ts';
 import { createNixieProbe } from './create-nixie-probe.ts';
+import type { AlertRuleInputs } from './types.ts';
 
 export function createMonitors(
   ns: Namespace,

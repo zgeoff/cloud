@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { runtime } from '@pulumi/pulumi';
+import { output, runtime } from '@pulumi/pulumi';
 import { Provider, oss } from '@pulumiverse/grafana';
 import { buildStubResourceMocks } from '../src/test-utils/build-stub-resource-mocks.ts';
 import { grafanaRuleCases } from '../src/test-utils/grafana-rule-cases.ts';
@@ -31,6 +31,7 @@ async function setupTest() {
   createGrafanaAlerting({
     provider,
     rules: buildGrafanaRules(grafanaRuleCases.inputs),
+    backupWebhookURL: output('https://discord.example/api/webhooks/1/token'),
     grafana: new oss.Folder('grafana-chart', { title: 'chart' }, { provider }),
   });
 

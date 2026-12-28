@@ -6,7 +6,11 @@ import { buildMetricsValues } from './build-metrics-values.ts';
 import { makeDeleteBeforeReplaceTransform } from './make-delete-before-replace-transform.ts';
 import { metricsChart } from './metrics-chart.ts';
 
-export function createMetrics(ns: Namespace, grafanaPassword: Output<string>, cluster: Provider): Chart {
+export function createMetrics(
+  ns: Namespace,
+  grafanaPassword: Output<string>,
+  cluster: Provider,
+): Chart {
   return new Chart(
     'kube-prometheus-stack',
     {

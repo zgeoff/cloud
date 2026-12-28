@@ -23,7 +23,6 @@ config:
       - 127.0.0.1
     serviceClientDigests:
       wringer-ro: 103b0b349a550d29ba54f9f0a4d16efc66c661f9f073198e0ff9675d3d45ef30
-  geoff-cloud:discordAlerts: 'true'
   geoff-cloud:nixie:
     phase: v2
     ownerZone: Australia/Sydney
