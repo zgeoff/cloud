@@ -98,9 +98,9 @@ deployed revision before changing production. Check again at the applied revisio
    next push after you fix it. Do what the reason names, then
    [switch the host by hand](./host-switches.md#switch-a-held-change) when the change needs it.
    After a switch by hand, expect the next push run to switch nothing.
-3. A failed switch fails the job. The `release` job still applies. Read the first error in the
-   job's log. When the activation or the checks after it failed, the job's summary also shows the
-   switch's last line, which ends with the outcome, such as
+3. A failed switch fails the job. The `release` job still applies. Read the first error in the job's
+   log. When the activation or the checks after it failed, the job's summary also shows the switch's
+   last line, which ends with the outcome, such as
    `rolled back to <commit>, which passes the checks`. If the activation unit failed, the host
    recorded the failure, and `HostSwitchFailed` fires once that record stays newer than the last
    passed switch for a minute, so a retry that passes within the minute leaves it quiet. Follow
@@ -299,18 +299,13 @@ after you lose the environment or the Tailscale credential.
    `zgeoff/cloud/.github/workflows/main.yml@refs/heads/main`. Expect a token from any other branch,
    event or workflow to fail the exchange.
 4. [Switch the host by hand](./host-switches.md#prepare-and-switch) once from `main`, so the host
-   runs the unit that alerts on a failed activation. Then run
+   runs the unit that records a failed activation. Then run
    `bun run ops:host -- 'systemctl show -p LoadState switch-geoffcloud-alert.service' < /dev/null`.
-   Expect `LoadState=loaded`. Then check that the alert's credentials file exists, without reading
-   the file. Run
-   `bun run ops:host -- 'test -r /var/lib/tank-cloud/host-secrets/drift-check/credentials && echo present' < /dev/null`,
-   and expect `present`. When the command prints nothing, install the file with
-   `bun scripts/install-drift-check-credentials.ts`. Until both checks pass, a failed activation
-   sends no alert from the host, and the unattended switch still goes ahead.
-5. In `host-switch`, set the `DEPLOY_TAG_APP_CLIENT_ID`, `DEPLOY_TAG_APP_PRIVATE_KEY` and
-   `DISCORD_WEBHOOK_URL` secrets. The first two are those of `release`, which move `deployed/host`.
-   The third is the production alert webhook, which the drift check uses too. Set no
-   `OP_SERVICE_ACCOUNT_TOKEN` in `host-switch`, because the job reads no 1Password vault.
+   Expect `LoadState=loaded`. Until it is loaded, a failed activation leaves no record for
+   `HostSwitchFailed`, and the unattended switch still goes ahead.
+5. In `host-switch`, set the `DEPLOY_TAG_APP_CLIENT_ID` and `DEPLOY_TAG_APP_PRIVATE_KEY` secrets,
+   the same as those of `release`, which move `deployed/host`. Set no `OP_SERVICE_ACCOUNT_TOKEN` in
+   `host-switch`, because the job reads no 1Password vault.
 6. In `host-switch`, set the `TS_SWITCH_CLIENT_ID` and `TS_SWITCH_AUDIENCE` variables. Expect the
    next `switch-host` job to join the tailnet.
 7. On the next push that touches a host input, [read the run](#read-a-run). Expect the `switch-host`
