@@ -16,7 +16,6 @@
     "@pulumi/tls": "5.6.3",
     "@pulumiverse/acme": "0.24.0",
     "@pulumiverse/grafana": "2.47.1",
-    "@zgeoff/cloud-health-check": "workspace:*",
     "@zgeoff/cloud-topology": "workspace:*",
     "@zgeoff/pulumi-onidel": "workspace:*",
     "zod": "4.6.7"

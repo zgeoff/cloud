@@ -36,8 +36,10 @@ test.each([
   await writeFile(ctx.outcome, written);
 
   const before = Math.floor(Date.now() / 1000);
+
   const result = await runBashScript(ctx);
   const record = await ctx.readRecord();
+
   const lastRun = Number(/^drift_check_last_run_timestamp_seconds (\d+)$/mu.exec(record)?.[1]);
 
   expect({ result, record, lastRun, outcomeLeft: existsSync(ctx.outcome) }).toStrictEqual({

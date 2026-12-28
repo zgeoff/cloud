@@ -22,10 +22,6 @@
       "entry": ["main.ts"],
       "project": ["**/*.ts"]
     },
-    "workers/health-check": {
-      "entry": ["index.ts"],
-      "project": ["**/*.ts"]
-    },
     ".": {
       "entry": [
         "scripts/build-agent-image.ts",

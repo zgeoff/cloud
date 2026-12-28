@@ -25,7 +25,6 @@ scripts:
   # the unit tests, with the CLI that the script above installed on PATH, which the later steps of a
   # job see and the scripts of one step do not
   - test:ci
-  - test:health-check
   - test:files
   - test:git-mirror
   # the boxxy server install, which installs on its own from its own lockfile
