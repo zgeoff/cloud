@@ -384,3 +384,13 @@ server recorded after the snapshot is lost. Back up first if that state still ma
 
    Expect the rollout to report complete, and a [call](#call-the-server) to `item list` to show the
    snapshot's items.
+
+4. Check that the server loaded the snapshot's version of hq's deployment. Without one, the server
+   lists items but refuses to file any:
+
+   ```bash
+   bunx @boxxy/cli item types
+   ```
+
+   Expect the live version's hash and its item types. On a `SERVICE_UNAVAILABLE` error, rerun the
+   `deploy` job of hq's latest `Main` run, then check again.
