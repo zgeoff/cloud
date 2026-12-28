@@ -3,7 +3,6 @@ import { startTestImpd } from '@impz/testing';
 import { buildImpdListHandler } from './build-impd-list-handler.ts';
 import { network } from './network.ts';
 
-// starting a real impd takes several seconds on a small host, past bun's 5 s limit
 test("it answers impd's imp list as a real impd with no imp does, and hands on the authorization header", async () => {
   const impd = await startTestImpd();
 
@@ -40,4 +39,4 @@ test("it answers impd's imp list as a real impd with no imp does, and hands on t
     ],
     authorizations: [`Bearer ${minted.secret}`],
   });
-}, 60_000);
+});
