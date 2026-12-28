@@ -13,8 +13,8 @@ export interface PlanVerdict {
   readonly stderr: string;
 }
 
-// each message that `pulumi preview --json` printed
-const previewDiagnostic = z.object({ message: z.string(), severity: z.string() });
+// each message that `pulumi preview --json` printed, which leaves out the key of an empty message
+const previewDiagnostic = z.object({ message: z.string().default(''), severity: z.string() });
 const previewDiagnostics = z.object({ diagnostics: z.array(previewDiagnostic).optional() });
 
 export function buildPlanVerdict(digest: unknown): PlanVerdict {
@@ -24,7 +24,8 @@ export function buildPlanVerdict(digest: unknown): PlanVerdict {
     return {
       exitCode: 1,
       stdout: '',
-      stderr: 'check-prod-plan: the preview holds a diagnostic without a message or a severity\n',
+      stderr:
+        'check-prod-plan: the preview holds a diagnostic without a severity or with a message that is not text\n',
     };
   }
 

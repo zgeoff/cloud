@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { runPulumiPreview } from './run-pulumi-preview.ts';
 
 async function setupTest() {
@@ -69,6 +70,8 @@ test('it stops each process that the preview started when the cleanup runs', asy
   });
 
   const plugin = Number(result.stdout.trim());
+
+  invariant(plugin > 0, 'the preview printed no process ID of its plugin');
 
   await cleanup.disposeAsync();
 

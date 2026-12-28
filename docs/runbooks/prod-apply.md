@@ -168,7 +168,8 @@ the deployed revision before changing production. Check again at the applied rev
 ### Set the first `deployed/prod` tag
 
 1. An incorrect first tag can hide an incomplete deploy. Find the last applied revision in the
-   deployment record. Run `bun run drift` from its clean checkout. Expect zero changes before
+   deployment record. From its clean checkout, run `bun run sdk:build`, then
+   `bun run ops:preview -- --refresh --run-program --expect-no-changes`. Expect zero changes before
    tagging.
 2. Run `git push origin <applied_revision>:refs/tags/deployed/prod`. Expect
    `git ls-remote origin refs/tags/deployed/prod` to show the checked revision.
@@ -189,8 +190,9 @@ the deployed revision before changing production. Check again at the applied rev
    runs and confirm with other operators that no manual update is running. After the owner approves
    clearing the abandoned lock, run `bun run ops:cancel-prod-lock -- --yes`. Expect the lock to
    clear.
-3. Run `bun run drift` from `deployed/prod`. Expect Pulumi to read the stack. Account for every
-   partial change before you retry. See
+3. From `deployed/prod`, run `bun run sdk:build`, then
+   `bun run ops:preview -- --refresh --run-program --expect-no-changes`. Expect Pulumi to read the
+   stack. Account for every partial change before you retry. See
    [the lease and update lock](../architecture/deployment/pulumi-applies.md#the-prod-lease-and-the-pulumi-update-lock).
 
 ## Resolve production drift
@@ -199,9 +201,10 @@ the deployed revision before changing production. Check again at the applied rev
    `{job="journal", unit="drift-check.service"}`. Expect to find a refresh plan or an error. If the
    check could not take the lease, [check the holder](#find-the-prod-lease-holder). If Discord
    delivery failed, read the check result above the delivery error and restore delivery.
-2. Run `bun run drift` from a clean checkout of remote `deployed/prod` with dependencies installed
-   and access to `cloud`. Expect a full comparison with deployed code. Use the host plan to check
-   differences against recorded state.
+2. Get a clean checkout of remote `deployed/prod` with dependencies installed and access to `cloud`.
+   From it, run `bun run sdk:build`, then
+   `bun run ops:preview -- --refresh --run-program --expect-no-changes`. Expect a full comparison
+   with deployed code. Use the host plan to check differences against recorded state.
 3. Review each difference with the owner because a refresh can record an unwanted live change as
    state. The next release applies the code's state over the live state, so it undoes each live
    change that the code doesn't match. For an unwanted change, reverse it at its source or restore

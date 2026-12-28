@@ -213,8 +213,7 @@ test("it passes the preview of a Helm chart's Role and a raw Role that read pods
 });
 
 // nothing listens on port 1, so no case reaches a cluster; localhost stands for the host's name, and
-// 127.0.0.1 for its address. A case tells them apart by the URL the provider requests, because the
-// dial error after it names the address that localhost resolved to.
+// 127.0.0.1 for its address
 test('it replaces nothing when the recorded provider has no cluster identifier', async () => {
   const ctx = await setupTest('cluster-provider-program');
 
@@ -263,11 +262,12 @@ test('it replaces the provider and all under it when the server moves before the
   ]);
 });
 
+// 127.0.0.2 stands for the recorded server
 test("it refreshes through the recorded provider's server when the preview runs no program", async () => {
   const ctx = await setupTest('cluster-provider-program');
 
   const refresh = await ctx.runRefresh(
-    { clusterIdentifier: 'geoffcloud', kubeconfig: buildMockKubeconfig('https://localhost:1') },
+    { clusterIdentifier: 'geoffcloud', kubeconfig: buildMockKubeconfig('https://127.0.0.2:1') },
     'https://127.0.0.1:1',
     [],
   );
@@ -278,7 +278,7 @@ test("it refreshes through the recorded provider's server when the preview runs 
     output: expect.toSatisfy(
       (output: string) =>
         output.includes(
-          'configured Kubernetes cluster is unreachable: unable to load schema information from the API server: Get "https://localhost:1/openapi/v2?timeout=32s": dial tcp ',
+          'configured Kubernetes cluster is unreachable: unable to load schema information from the API server: Get "https://127.0.0.2:1/openapi/v2?timeout=32s": dial tcp 127.0.0.2:1: connect: connection refused',
         ) && !output.includes('Get "https://127.0.0.1:1/'),
     ),
   });
@@ -288,7 +288,7 @@ test("it refreshes through the program's server when the preview runs the progra
   const ctx = await setupTest('cluster-provider-program');
 
   const refresh = await ctx.runRefresh(
-    { clusterIdentifier: 'geoffcloud', kubeconfig: buildMockKubeconfig('https://localhost:1') },
+    { clusterIdentifier: 'geoffcloud', kubeconfig: buildMockKubeconfig('https://127.0.0.2:1') },
     'https://127.0.0.1:1',
     ['--run-program'],
   );
@@ -300,7 +300,7 @@ test("it refreshes through the program's server when the preview runs the progra
       (output: string) =>
         output.includes(
           'configured Kubernetes cluster is unreachable: unable to load schema information from the API server: Get "https://127.0.0.1:1/openapi/v2?timeout=32s": dial tcp 127.0.0.1:1: connect: connection refused',
-        ) && !output.includes('Get "https://localhost:1/'),
+        ) && !output.includes('Get "https://127.0.0.2:1/'),
     ),
   });
 });

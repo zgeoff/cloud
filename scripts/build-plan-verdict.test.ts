@@ -72,7 +72,7 @@ test.each([
 );
 
 test.each([
-  ['a diagnostic without a message', [{ severity: 'error' }]],
+  ['a diagnostic without a severity', [{ message: 'error: preview failed\n' }]],
   ['a diagnostic whose message is not text', [{ message: 3, severity: 'error' }]],
   ['diagnostics that are not a list', { message: 'error: preview failed\n', severity: 'error' }],
 ])('it fails on a preview with %s', (_label: string, diagnostics: unknown) => {
@@ -81,6 +81,22 @@ test.each([
   expect(verdict).toStrictEqual({
     exitCode: 1,
     stdout: '',
-    stderr: 'check-prod-plan: the preview holds a diagnostic without a message or a severity\n',
+    stderr:
+      'check-prod-plan: the preview holds a diagnostic without a severity or with a message that is not text\n',
+  });
+});
+
+test('it holds a plan beside a diagnostic whose empty message pulumi left out', () => {
+  const urn = 'urn:pulumi:prod::geoff-cloud::kubernetes:core/v1:Namespace::garden';
+
+  const verdict = buildPlanVerdict({
+    steps: [{ op: 'delete', urn }],
+    diagnostics: [{ severity: 'info' }],
+  });
+
+  expect(verdict).toStrictEqual({
+    exitCode: 3,
+    stdout: `hold: delete of the namespace ${urn}\n`,
+    stderr: '',
   });
 });
