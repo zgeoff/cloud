@@ -559,6 +559,8 @@ let
         # warns or is unready, the body is the ready one with the empty warnings the stand-in's
         # bodies hold
         grep -xF -A9 'function buildHealthWarnings(' ${imp}/services/daemon/src/surface/create-app.ts > warnings || true
+        # the handler's buildHealth is build-health.ts's, with no other import of it and no local one
+        health_names=$(grep -E '\bbuildHealth\b' ${imp}/services/daemon/src/surface/create-app.ts | grep -vxF '      buildHealth(' || true)
         # an Elysia onError hook would replace the default 404; create-app.ts's onError is oRPC's
         error_hooks=$(grep -cF '.onError(' ${imp}/services/daemon/src/surface/create-app.ts || true)
         elysia=$(jq -r '.workspaces.catalog.elysia' ${imp}/package.json)
@@ -591,6 +593,7 @@ let
           return [...reboot, ...storageWarnings, ...parked];
         }
         EOF
+        assert_equal "$health_names" "import { buildHealth } from '../api/build-health';"
         diff -u - ${imp}/services/daemon/src/api/build-health.ts <<'EOF'
         import type { ApiPart } from './types';
 
