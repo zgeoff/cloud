@@ -67,7 +67,7 @@ the server serves with no live version until hq's next put.
 The server refuses a version of hq's that names a repo the install lacks: the repos in stack config
 `boxxy.repos`. boxxy also merges its own pull requests in those repos. This repo is public, so never
 list a private repo there. The install runs no agent and no model in the pod: every agent step of
-hq's runs through the atc plug-in, on the atc daemon's agents, and every review
+hq's runs through the atc plug-in, outside the pod, on the atc daemon's agents, and every review
 [runs in an imp](#reviews). Ship a change to the repo list or a plug-in package in this repo first.
 
 The `@zgeoff/boxxy-atc` plug-in runs hq's `atc-session` worker and its `atc-message` reporter. The
@@ -191,8 +191,8 @@ because the name is taken.
 The server asks GitHub only for read permissions on its token, and mints a fresh one with 15 minutes
 of the old one left. When GitHub mints no token at start, the server exits and names the App and its
 installation. When a refresh fails, the server keeps the old token until it expires, and logs
-`boxxy server kept its read token after a failed refresh`. The `boxxy-read` agent's sessions use the
-`gh-read` secret, not this token, as
+`boxxy server kept its read token after a failed refresh`. The `boxxy-read` agent's sessions get the
+`gh-read` secret instead, as
 [Guest grants](../architecture/network/identity-and-credentials.md#guest-grants) says.
 
 The prod apply job and your `cloud` profile read these items from the `cloud-deploy` vault. A `.env`
