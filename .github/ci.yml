@@ -35,18 +35,39 @@ scripts:
   - check:pepys-deployment
 timeout-minutes: 15
 
-# The pins of the images that this repo's own Main run built, tested and pushed. A push that changes
-# nothing else since the last passed run skips every slow test but the `always` ones. A capture group
-# holds the text that a new pin changes. List no image from another repo, and none that a slow test
-# pulls, such as the gateway's backup image, which test-backup-fixtures runs. The stack file's patterns
-# are those of scripts/release/cloud-images-record.ts, which ci-config.test.ts checks.
+# The pins of the images that this repo's own Main run built, tested and pushed, and nixie's release,
+# which nixie's own Main run tested. A push that changes nothing else since the last passed run skips
+# every slow test but the `always` ones. A capture group holds the text that a new pin changes. List
+# no pin that a skipped slow test reads, such as the gateway's backup image, which
+# test-backup-fixtures runs. test-nixie-config reads nixie's, so it always runs. The stack file's
+# patterns are those of scripts/release/, which ci-config.test.ts checks.
 image-pins:
   infra/Pulumi.prod.yaml:
     - '^ +image: ghcr\.io\/zgeoff\/cloud-files:(?<tag>[0-9a-f]{40})@(?<digest>sha256:[0-9a-f]{64})$'
     - '^ +image:
       ghcr\.io\/zgeoff\/cloud-pepys:(?<tag>\d+\.\d+\.\d+-[0-9a-f]{12})@(?<digest>sha256:[0-9a-f]{64})$'
     - '^ +image: ghcr\.io\/zgeoff\/cloud-boxxy:(?<tag>[0-9a-f]{40})@(?<digest>sha256:[0-9a-f]{64})$'
+    - '^ +image: ghcr\.io/zgeoff/nixie:(?<version>\d+\.\d+\.\d+)@(?<digest>sha256:[0-9a-f]{64})$'
+    - '^ +backupImage:
+      ghcr\.io/zgeoff/nixie-backup:(?<version>\d+\.\d+\.\d+)@(?<backupDigest>sha256:[0-9a-f]{64})$'
+    - '^ +codeImage:
+      ghcr\.io/zgeoff/nixie-code:(?<version>\d+\.\d+\.\d+)@(?<codeDigest>sha256:[0-9a-f]{64})$'
+    - '^ +computerImage:
+      ghcr\.io/zgeoff/nixie-computer:(?<version>\d+\.\d+\.\d+)@(?<computerDigest>sha256:[0-9a-f]{64})$'
+    - '^ +drawImage:
+      ghcr\.io/zgeoff/nixie-render:(?<version>\d+\.\d+\.\d+)@(?<drawDigest>sha256:[0-9a-f]{64})$'
+  infra/package.json:
+    - '^ {4}"@heynixie\/pulumi-k8s": "(?<version>\d+\.\d+\.\d+)",?$'
+  bun.lock:
+    - '^ {8}"@heynixie\/pulumi-k8s": "(\d+\.\d+\.\d+)",$'
+    - '^ {4}"@heynixie\/pulumi-k8s": \["@heynixie\/pulumi-k8s@(\d+\.\d+\.\d+)", .*,
+      "(sha512-[\w+/=]+)"\],$'
   scripts/release/release-pins.json:
+    - '^  "nixie": \{\n    "version": "(\d+\.\d+\.\d+)",\n    "digest":
+      "(sha256:[0-9a-f]{64})",\n    "backupDigest": "(sha256:[0-9a-f]{64})",\n    "codeDigest":
+      "(sha256:[0-9a-f]{64})",\n    "computerDigest": "(sha256:[0-9a-f]{64})",\n    "drawDigest":
+      "(sha256:[0-9a-f]{64})",\n    "modelTag": "[^"]+",\n    "modelDigest": "[^"]+",\n    "commit":
+      "([0-9a-f]{40})"$'
     - '^  "files-image": \{\n    "tag": "([0-9a-f]{40})",\n    "digest": "(sha256:[0-9a-f]{64})"$'
     - '^  "pepys-image": \{\n    "tag": "(\d+\.\d+\.\d+-[0-9a-f]{12})",\n    "digest":
       "(sha256:[0-9a-f]{64})"$'
@@ -173,34 +194,9 @@ slow-tests:
       - .bun-version
       - package.json
 
-  # Load the kit's rendered ConfigMap in the pinned service image.
-  test-nixie-config:
-    run-when-changed:
-      - deploy/nixie/config.fixtures.test.ts
-      - infra/shared/**
-      - infra/cluster/build-ghcr-pull-secret-args.ts
-      - infra/cluster/build-nixie-v2-args.ts
-      - infra/cluster/build-nixie-backup-env.ts
-      - infra/cluster/create-cluster-provider.ts
-      - infra/cluster/register-port-forward-guard.ts
-      - infra/cluster/require-no-port-forward-grant.ts
-      - infra/src/test-utils/render-nixie-fixture.ts
-      - infra/src/test-utils/build-mock-nixie-inputs.ts
-      - infra/src/test-utils/build-stub-resource-mocks.ts
-      - infra/package.json
-      - packages/topology/**
-      - infra/Pulumi.prod.yaml
-      - scripts/parse-nixie-sandbox-manifest.ts
-      - scripts/model-guest-image.ts
-      - scripts/pull-image.sh
-      - scripts/build-pull-image-argv.ts
-      - scripts/src/test-utils/**
-      - infra/src/test-utils/pin-faker-seed.ts
-      - rig.config.ts
-      - bunfig.toml
-      - bun.lock
-      - .bun-version
-      - package.json
+  # Load the kit's rendered ConfigMap in the pinned service image, on every push, because a new nixie
+  # pin skips the other tests.
+  test-nixie-config: always
 
   # The provider's Go tests with -race, which take minutes from a cold cache, and the SDK check,
   # which builds the provider and regenerates sdk/onidel.

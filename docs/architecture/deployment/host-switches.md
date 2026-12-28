@@ -116,7 +116,8 @@ configuration and skips unpinning if the initial fetch or read fails.
 ## The unattended switch
 
 The `switch-host` job of the `Main` push run switches the host to the commit the run tested, then
-the `release` job applies Pulumi.
+the `release` job applies Pulumi. The apply also goes on after a held, failed or skipped switch, so
+a fault on the host never holds back an app's deploy.
 
 ```mermaid
 flowchart TD
@@ -124,12 +125,15 @@ flowchart TD
     Decide -->|No| Skip["Skip the switch"]
     Decide -->|Yes| Build["Build and copy"]
     Build --> Hold{"Boot, access or disk change, or impd upgrade on a failing host?"}
-    Hold -->|Yes| Held["Hold, alert, skip the apply"]
+    Hold -->|Yes| Held["Hold and alert"]
     Hold -->|No| Lock["Activate under the host lock"]
     Lock --> Checks{"Checks pass?"}
-    Checks -->|No| Back["Roll back, alert, skip the apply"]
+    Checks -->|No| Back["Roll back and alert"]
     Checks -->|Yes| Tag["Move deployed/host"]
     Tag --> Release["release job applies"]
+    Skip --> Release
+    Held --> Release
+    Back --> Release
 ```
 
 The job runs in its own GitHub environment, `host-switch`, so its OpenID Connect token has a subject
@@ -146,14 +150,14 @@ check copies. A test fails when the flake reads a path that the list lacks, and 
 is no input of the `nixos-checks` job in `.github/ci.yml`. The job compares the commit the run
 tested with the commit that `deployed/host` holds. It does nothing when the tag already holds the
 commit. It fails when the tag is no ancestor of the commit, because the owner must say what the host
-runs. A held or failed switch fails the job, and GitHub skips `release`.
+runs. A held or failed switch fails the job, and `release` still applies.
 
 ### What holds a switch
 
 The unattended switch holds only what no agent can put right: lost data, or a host that no agent can
 reach. Everything else goes ahead, and the rollback undoes a switch that breaks the host. A held
 switch exits with status 3 and prints why. It leaves the system profile untouched, so the host keeps
-running its current system. The job fails and alerts, and GitHub skips the `release` job.
+running its current system. The job fails and alerts, and the `release` job still applies.
 
 `deployed/host` stays behind, so each later push runs the checks again over every commit from the
 tag to its own revision. When those commits cause the hold, such as with a new disk layout or a new

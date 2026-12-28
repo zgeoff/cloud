@@ -17,8 +17,10 @@ name: release check
 # the app opens can merge on its own, so a branch's workflow must never read the key.
 on:
   schedule:
-    # every 6 hours, off the hour: GitHub's docs say scheduled runs queue at the start of each hour
-    - cron: '41 */6 * * *'
+    # every 10 minutes, so a release deploys soon after it publishes
+    - cron: '1-51/10 * * * *'
+    # every 6 hours, for bun-pins
+    - cron: '56 */6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -31,6 +33,7 @@ concurrency:
 
 jobs:
   bun-pins:
+    if: github.event_name != 'schedule' || github.event.schedule == '56 */6 * * *'
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:

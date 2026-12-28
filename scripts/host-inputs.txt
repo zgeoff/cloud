@@ -19,10 +19,11 @@ nixos
 packages/topology
 # the services whose packages the host builds from source
 packages/git-mirror
-# the Onidel provider that the drift check runs, and the lock file that the services' dependencies
-# come from
+# the Onidel provider that the drift check runs
 provider
-bun.lock
+# the lock file that the services' dependencies come from. No service on the host installs nixie's
+# Pulumi kit, so a nixie bump needs no switch.
+bun.lock =~ ^ +"([^@]|@[^h]|@h[^e]|@he[^y]|@hey[^n])
 # the drift check's tree (nixos/modules/drift-check.nix) copies these. It embeds only the encryption
 # salt line of infra/Pulumi.prod.yaml, so an image pin bump in that file needs no switch.
 infra/Pulumi.prod.yaml =~ ^encryptionsalt:

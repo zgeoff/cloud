@@ -126,8 +126,7 @@ Each server's atc daemon checks the profile's secret before it starts a session,
 `stickybeak` and the daemon's token must list it as grantable. For the home server, follow
 [Set up its atc daemon](./home-server.md#set-up-its-atc-daemon). On geoffcloud-ovh, the
 [apply](./prod-apply.md) creates the secret and lists it on the `atc-cloud` token, so apply before
-you switch the host to a build that adds the profile. A held switch skips the `release` job, so then
-[apply by hand](./prod-apply.md#apply-by-hand) before you run the switch.
+you switch the host to a build that adds the profile. The apply runs even when the switch holds.
 
 To let another imp on geoffcloud-ovh call the API:
 

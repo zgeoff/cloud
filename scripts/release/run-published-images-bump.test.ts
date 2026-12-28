@@ -598,3 +598,60 @@ test('it moves no built image back when main pins a newer commit than the run', 
 
   expect(stub.calls.filter((call) => call.argv[0] !== 'git')).toStrictEqual([]);
 });
+
+test.each([
+  ['@heynixie/pulumi-k8s', 'moves no pin', 'no image of'],
+  ['@orpc/server', 'moves the files pin', 'pinned files-image'],
+])('it reads a bun.lock change to only the %s line, and %s', async (name, _outcome, printed) => {
+  const ctx = setupTest();
+  const lock = (version: string) => `    "${name}": ["${name}@${version}", "", {}, "sha512-a"],\n`;
+
+  const checkout = await createCloudCheckout({
+    'scripts/release/release-pins.json': '{}\n',
+    'bun.lock': lock('1.0.0'),
+  });
+
+  const git = (args: readonly string[]) => checkout.git(['-C', checkout.seed, ...args]);
+
+  const pinned = await git(['rev-parse', 'HEAD']);
+
+  await Bun.write(
+    `${checkout.seed}/infra/Pulumi.prod.yaml`,
+    [
+      `    image: ghcr.io/zgeoff/cloud-files:${pinned}@sha256:${'1'.repeat(64)}`,
+      `    image: ghcr.io/zgeoff/cloud-pepys:0.4.6-${pinned.slice(0, 12)}@sha256:${'2'.repeat(64)}`,
+      `    image: ghcr.io/zgeoff/cloud-boxxy:${pinned}@sha256:${'3'.repeat(64)}`,
+      '',
+    ].join('\n'),
+  );
+
+  await Bun.write(`${checkout.seed}/bun.lock`, lock('1.0.1'));
+
+  await git(['add', '-A']);
+  await git(['commit', '-qm', 'bump a package']);
+  await git(['push', '-q', 'origin', 'main']);
+
+  await checkout.git(['-C', checkout.clone, 'pull', '-q', 'origin', 'main']);
+
+  const sha = await git(['rev-parse', 'HEAD']);
+
+  const stub = buildStubRunner(
+    buildStubReleaseGH({ releases: {} }),
+    buildRealProgramHandler(['git'], checkout.env),
+  );
+
+  const env = {
+    ...checkout.env,
+    GITHUB_SHA: sha,
+    FILES_IMAGE: `ghcr.io/zgeoff/cloud-files:${sha}@sha256:${'a'.repeat(64)}`,
+    PEPYS_IMAGE: `ghcr.io/zgeoff/cloud-pepys:0.4.6-${sha.slice(0, 12)}@sha256:${'b'.repeat(64)}`,
+    BOXXY_IMAGE: `ghcr.io/zgeoff/cloud-boxxy:${sha}@sha256:${'c'.repeat(64)}`,
+  };
+
+  const status = await runPublishedImagesBump({ cwd: checkout.clone, env, run: stub.run, ...ctx }, [
+    'cloud-images',
+  ]);
+
+  expect(status).toBe(0);
+  expect(ctx.printOut.mock.calls[0]?.[0]).toStartWith(printed);
+});

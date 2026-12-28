@@ -91,15 +91,14 @@ the deployed revision before changing production. Check again at the applied rev
    host input, or `deployed/host` already holds its commit, the summary says that nothing switched,
    and `release` goes on.
 2. A held switch fails the job with `held:` and its reason in the log, and posts "The host switch is
-   held for a manual switch" to Discord. GitHub skips the `release` job, so nothing applies. Each
-   later push checks every commit since `deployed/host` again. When the reason is about the change,
-   such as a new disk layout or a new kernel, every later push holds until you switch the host by
-   hand. When it is about the host, such as SSH access, the hold clears on the next push after you
-   fix it. Do what the reason names, then
-   [switch the host by hand](./host-switches.md#switch-a-held-change) when the change needs it.
-   Expect the next push run to apply.
-3. A failed switch fails the job and posts "The host switch failed" to Discord, and GitHub skips the
-   `release` job. Read the first error in the job's log. When the activation or the checks after it
+   held for a manual switch" to Discord. The `release` job still applies. Each later push checks
+   every commit since `deployed/host` again. When the reason is about the change, such as a new disk
+   layout or a new kernel, every later push holds until you switch the host by hand. When it is
+   about the host, such as SSH access, the hold clears on the next push after you fix it. Do what
+   the reason names, then [switch the host by hand](./host-switches.md#switch-a-held-change) when
+   the change needs it. After a switch by hand, expect the next push run to switch nothing.
+3. A failed switch fails the job and posts "The host switch failed" to Discord. The `release` job
+   still applies. Read the first error in the job's log. When the activation or the checks after it
    failed, the job's summary also shows the switch's last line, which ends with the outcome, such as
    `rolled back to <commit>, which passes the checks`. If the activation unit failed, the host
    posted its own alert too. Follow

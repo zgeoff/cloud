@@ -880,9 +880,10 @@ jobs:
 
   # Applies the tested commit to the prod stack with no person involved, over whatever the live
   # state holds. The guard holds a plan that changes the tailnet policy, or that deletes or replaces
-  # the Kubernetes provider or a namespace. It runs only on a push, after every test job passed or
-  # skipped for its files, and applies infra/Pulumi.prod.yaml as committed, with the images it pins;
-  # it builds nothing.
+  # the Kubernetes provider or a namespace. It runs only on a push, after every test job but
+  # nixos-checks passed or skipped for its files. It waits for the host switch, and goes on when that
+  # held or failed, because a fault on the host must not hold back an app. It applies
+  # infra/Pulumi.prod.yaml as committed, with the images it pins; it builds nothing.
   # docs/runbooks/prod-apply.md covers a held run.
   # chex-allow release-shape: switch-home applies nothing Pulumi holds, so a fault on the home server holds no apply
   release:
@@ -891,7 +892,6 @@ jobs:
         pick-tests,
         checks,
         nix-lint,
-        nixos-checks,
         test-agent-image,
         test-atc-gateway-fixture,
         test-backup-fixtures,
@@ -902,8 +902,14 @@ jobs:
         switch-host,
       ]
     if: >-
-      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled') }}
+      ${{ !cancelled() && github.event_name == 'push' && needs.pick-tests.result == 'success' &&
+      needs.checks.result == 'success' && contains('success skipped', needs.nix-lint.result) &&
+      contains('success skipped', needs.test-agent-image.result) && contains('success skipped',
+      needs.test-atc-gateway-fixture.result) && contains('success skipped',
+      needs.test-backup-fixtures.result) && contains('success skipped',
+      needs.test-nixie-config.result) && contains('success skipped', needs.provider.result) &&
+      contains('success skipped', needs.images.result) && contains('success skipped',
+      needs.store-images.result) }}
     runs-on: ubuntu-latest
     environment: release
     # 45 minutes for the work, and up to 55 for the drift check to release the prod lock

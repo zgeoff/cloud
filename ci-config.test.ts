@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { $ } from 'bun';
 import { z } from 'zod';
 import { cloudImagesRecord } from './scripts/release/cloud-images-record.ts';
+import { releaseRegistry } from './scripts/release/release-registry.ts';
 
 async function setupTest() {
   const names = z.array(z.string());
@@ -111,12 +112,16 @@ test('it runs the gateway fixture on a change to each repo file that its image b
   expect(uncovered).toStrictEqual([]);
 });
 
-test('it lists as image pins of the stack file only the images that this repo builds and pins', async () => {
+test('it lists as pins of the stack file only the images that this repo builds, and those of nixie', async () => {
   const ctx = await setupTest();
 
-  const built = cloudImagesRecord.pins.flatMap((pin) => pin.lines.map((line) => line.pattern));
+  const nixieRecord = releaseRegistry.find((record) => record.name === 'nixie');
 
-  expect(built).toIncludeAllMembers(ctx.ci['image-pins']['infra/Pulumi.prod.yaml'] ?? []);
+  const pinned = [...cloudImagesRecord.pins, ...(nixieRecord?.pins ?? [])].flatMap((pin) =>
+    pin.lines.map((line) => line.pattern),
+  );
+
+  expect(pinned).toIncludeAllMembers(ctx.ci['image-pins']['infra/Pulumi.prod.yaml'] ?? []);
 });
 
 test('it matches each image pin once in its file', async () => {
