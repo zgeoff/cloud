@@ -36,7 +36,9 @@ async function setupTest() {
 
   network.use(
     ...github.handlers,
-    buildImpdListHandler((authorization) => impdAuthorizations.push(authorization)),
+    buildImpdListHandler((authorization) => {
+      impdAuthorizations.push(authorization);
+    }),
   );
 
   // mints the read App's first token, so a test seeds that App before it

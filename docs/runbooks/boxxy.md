@@ -139,9 +139,10 @@ server is down stays until the server starts. The worker removes such imps when 
 
 When a review in an imp can't start, check these in order:
 
-1. Read the attempt's reason with `bunx @boxxy/cli item get <key>`, set up as
-   [Call the server](#call-the-server) says. While impd is out of reach or out of room, boxxy
-   returns the attempt and tries it again, so the item waits.
+1. Run `bunx @boxxy/cli item why <key>`, set up as [Call the server](#call-the-server) says. While
+   impd is out of reach or out of room, boxxy tries the run again later, and shows it with
+   `returned` as `not-now` and impd's reason in `returnedDetail`. Any other refusal fails the
+   attempt.
 2. Look for `noslop-imp:` lines in the pod's log, which name each imp the worker could not list or
    remove:
 
