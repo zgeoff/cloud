@@ -11,7 +11,7 @@ export const grafanaMCPLabels = { app: 'grafana-mcp' };
 // the image's mcp-grafana user
 const userID = 1000;
 const groupID = 999;
-const serverPort = 8000;
+const serverPort = topology.grafanaMCP.port;
 const healthPort = 8001;
 const relayPort = getExposurePort(exposure, 'grafana-mcp-relay');
 
