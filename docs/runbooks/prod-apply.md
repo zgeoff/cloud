@@ -132,10 +132,9 @@ the deployed revision before changing production. Check again at the applied rev
    Expect only the reviewed changes that still need to apply.
 4. A policy change can cut off access, and destructive changes can be irreversible. Get the owner's
    review of any full Tailscale policy diff. Get approval for the exact effect of changes that cost
-   money, delete data or cannot be undone. If it replaces Grafana's `mcp-viewer` service account,
-   the MCP server's token stops working, so arrange a new token through
-   [Rotate or recover Grafana's MCP token](./observe.md#rotate-or-recover-grafanas-mcp-token).
-   Confirm that you have approval and the credentials for the reviewed plan.
+   money, delete data or cannot be undone. If the plan replaces Grafana's `mcp-viewer` service
+   account, the MCP server's token stops working during the apply, and you mint its replacement in
+   step 8. Confirm that you have approval and the credentials for the reviewed plan.
 5. The apply can change live resources before it fails. From the checkout you previewed, run
    `bun run ops:up -- --yes --refresh` with the same resource selection or replacement flags as the
    preview. Expect a successful apply. On failure, keep the tag in place. Inspect live changes and
@@ -144,6 +143,10 @@ the deployed revision before changing production. Check again at the applied rev
    and both drift results on the PR or issue. Resolve any remaining drift before moving the tag.
 7. [Advance the tag](#advance-deployedprod) or [set the first tag](#set-the-first-deployedprod-tag).
    Expect the remote tag to resolve to the applied revision.
+8. If the apply replaced Grafana's `mcp-viewer` service account, mint a token on the replacement
+   account and apply again through
+   [Rotate or recover Grafana's MCP token](./observe.md#rotate-or-recover-grafanas-mcp-token).
+   Expect a Grafana query through the MCP server to succeed.
 
 ### Advance `deployed/prod`
 
