@@ -290,8 +290,9 @@ let
         # the copied CLI
         assert [ ! -e state/bin ]
         assert [ ! -L state/bin ]
-        # the textfile metric
+        # the textfile metric, with the aliased image's commit as the newest good one
         assert_metric "$pin" 0
+        assert_equal "$(grep '^agent_image_good_commit_timestamp_seconds' textfile/agent_image_build.prom)" "agent_image_good_commit_timestamp_seconds $(git -C origin log -1 --format=%ct "$pin")"
       '';
     }
     {
@@ -323,8 +324,9 @@ let
         # the failed builds
         assert [ ! -e state/failed ]
         assert [ ! -L state/failed ]
-        # the textfile metric
+        # the textfile metric, with the moved image's commit as the newest good one
         assert_metric "$pin" 0
+        assert_equal "$(grep '^agent_image_good_commit_timestamp_seconds' textfile/agent_image_build.prom)" "agent_image_good_commit_timestamp_seconds $(git -C origin log -1 --format=%ct "$pin")"
       '';
     }
     {
