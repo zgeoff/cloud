@@ -112,9 +112,9 @@ Grafana drops the old account's tokens.
 1. Reserve a window for the manual apply and record the clean baseline from steps 1 and 2 of
    [Apply by hand](./prod-apply.md#apply-by-hand) before you change the vault, because the drift
    check reads the token from the vault. Expect zero changes at the deployed revision. When the
-   vault item or its `credential` field is missing or empty, the drift check can't run. Do steps 2
-   to 4 first, then record the baseline, and expect the token's Secret and the server's Deployment
-   as its only changes.
+   vault item or its `credential` field is missing or empty, the drift check can't run, so do steps
+   2 to 4 before you record the baseline. Then expect the token's Secret and the server's Deployment
+   as the only changes.
 2. Sign in to Grafana over the tailnet as an admin. Expect the `mcp-viewer` service account in the
    service accounts list.
 3. Add a token to the `mcp-viewer` service account, with no expiry or the expiry the owner approves.

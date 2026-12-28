@@ -133,8 +133,8 @@ the deployed revision before changing production. Check again at the applied rev
 4. A policy change can cut off access, and destructive changes can be irreversible. Get the owner's
    review of any full Tailscale policy diff. Get approval for the exact effect of changes that cost
    money, delete data or cannot be undone. If the plan replaces Grafana's `mcp-viewer` service
-   account, the MCP server's token stops working during the apply, and you mint its replacement in
-   step 8. Confirm that you have approval and the credentials for the reviewed plan.
+   account, expect the MCP server's token to stop working during the apply, and mint its replacement
+   in step 8. Confirm that you have approval and the credentials for the reviewed plan.
 5. The apply can change live resources before it fails. From the checkout you previewed, run
    `bun run ops:up -- --yes --refresh` with the same resource selection or replacement flags as the
    preview. Expect a successful apply. On failure, keep the tag in place. Inspect live changes and
