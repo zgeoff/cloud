@@ -92,5 +92,6 @@ config:
       - name: zgeoff/nixie
         secrets:
           - nixie-model
+      - name: zgeoff/vers
   geoff-cloud:atcGatewayOwnerEmail:
     secure: v1:qtn2w/XR0+liFzQ/:W1+yrhJlqaefFrlRSnptVnSirINfeT8elzOilqkmF0VmHbE=
