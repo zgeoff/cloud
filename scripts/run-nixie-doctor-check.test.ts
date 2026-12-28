@@ -171,7 +171,7 @@ test('it fails before it mints a token when the checkout is not the commit the r
     err: ctx.printErr.mock.calls,
   }).toStrictEqual({
     result: 1,
-    tools: expect.not.arrayContaining(['kubectl']),
+    tools: expect.toSatisfy((tools: readonly string[]) => !tools.includes('kubectl')),
     err: [['run-nixie-doctor-check: v2 checkout or image differs from the release pin\n']],
   });
 });
