@@ -116,11 +116,16 @@ stickybeak do, and for major bumps, as stickybeak does because a bad release bre
 
 imp opts in to automatic merges for every release, majors and prereleases included, because the
 [host switch](./host-switches.md#the-checks-and-the-rollback) can roll back a release that fails the
-checks after the switch. For Nixie, the bot expects an explicit statement of no migrations in the
-target and listed intervening releases. The bot holds the PR if migration information is missing.
-The reader refuses the bump if it cannot find the oldest pinned release in its search window. The
-app keeps the version-based decision when only sandbox images change. The app adds `auto-merge` by
-default for the files, Pepys and boxxy image group because the group pins a tested build by commit.
+checks after the switch.
+
+The bot merges stable Nixie releases on green checks, including major releases and 0.x minor
+releases. Nixie copies its store before an upgrade. The bot labels migrations in the target or
+intervening releases for information. It holds the bump if it cannot verify the release history and
+refuses it if the search window excludes the pinned release. The app keeps the version-based
+decision when only sandbox images change.
+
+The app adds `auto-merge` by default for the files, Pepys and boxxy image group because the group
+pins a tested build by commit.
 
 The merge job requires a same-repository PR opened by the app and checks commit authors against its
 bot identity. It requires `auto-merge`, holds for `needs-review`, and accepts changes only to the

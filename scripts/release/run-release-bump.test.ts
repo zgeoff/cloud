@@ -328,7 +328,7 @@ test.each([
     intermediateCommit: 'b'.repeat(40),
     target: [],
     since: 'v0.185.1',
-    labels: 'update:patch,migrations,needs-review',
+    labels: 'update:patch,unverified-history,needs-review',
   },
   {
     scenario: 'missing intervening asset',
@@ -336,28 +336,35 @@ test.each([
     missingAsset: true,
     target: [],
     since: 'v0.185.1',
-    labels: 'update:patch,migrations,needs-review',
+    labels: 'update:patch,unverified-history,needs-review',
   },
   {
     scenario: 'intervening migration',
     between: [{ owner: 'store', name: 'index' }],
     target: [],
     since: 'v0.185.1',
-    labels: 'update:patch,migrations,needs-review',
+    labels: 'update:patch,migrations,auto-merge',
+  },
+  {
+    scenario: 'target migration',
+    between: [],
+    target: [{ owner: 'store', name: 'index' }],
+    since: 'v0.185.1',
+    labels: 'update:patch,migrations,auto-merge',
   },
   {
     scenario: 'missing migration data',
     between: [],
     target: undefined,
     since: 'v0.185.1',
-    labels: 'update:patch,migrations,needs-review',
+    labels: 'update:patch,unverified-history,needs-review',
   },
   {
     scenario: 'unaccounted history',
     between: [],
     target: [],
     since: null,
-    labels: 'update:patch,migrations,needs-review',
+    labels: 'update:patch,unverified-history,needs-review',
   },
 ])('it labels a $scenario nixie patch', async (scenario) => {
   const ctx = await setupTest();

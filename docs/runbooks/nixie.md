@@ -128,12 +128,13 @@ Check that the `nixie` token in impd can grant the secrets its sandboxes need. R
 
 ## Deploy or upgrade
 
-1. If a release might migrate data,
-   [hold the bump](../architecture/deployment/release-pins.md#pull-requests-and-merge-checks) and
-   verify a fresh backup using the [v2 procedure](#recover-v2). A Git revert cannot undo a
-   migration.
-2. Check the release images and Pulumi kit together. After merge, read the
-   [production apply run](prod-apply.md#read-a-run) and [check the deploy](#check-a-deploy).
+For a routine release, let the
+[release bot](../architecture/deployment/release-pins.md#pull-requests-and-merge-checks) update the
+images and Pulumi kit together. Nixie copies its store before migrating. Leave scheduled backups
+running. You can deploy without a manual backup or trial restore.
+
+If a rollout fails, read the [production apply run](prod-apply.md#read-a-run) and
+[check the deploy](#check-a-deploy). A Git revert cannot undo a migration.
 
 ## Check a deploy
 

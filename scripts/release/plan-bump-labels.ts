@@ -1,8 +1,8 @@
 import { isNewerVersion } from './is-newer-version.ts';
 import { parseReleaseVersion } from './parse-release-version.ts';
 
-// nixie adds its own sandbox images at start, and delivery pins them after the rollout
-const mergingFlags = new Set(['sandbox-images-changed']);
+// Nixie copies its store before migrating and loads the sandbox images at startup.
+const mergingFlags = new Set(['sandbox-images-changed', 'migrations']);
 
 export function planBumpLabels(
   version: string,

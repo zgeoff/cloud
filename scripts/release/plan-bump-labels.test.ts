@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { getReleaseRecord } from '../src/test-utils/get-release-record.ts';
 import { planBumpLabels } from './plan-bump-labels.ts';
 
 test('it lets a patch update merge on its own', () => {
@@ -31,10 +32,10 @@ test('it counts 0.9 to 1.0 as a major update', () => {
   expect(planBumpLabels('1.0.0', ['0.9.4'], [])).toStrictEqual(['update:major', 'needs-review']);
 });
 
-test('it prints each flag and holds its patch update for review', () => {
+test('it keeps both informational labels on an automatic patch', () => {
   expect(
     planBumpLabels('2.3.1', ['2.3.0'], ['migrations', 'sandbox-images-changed']),
-  ).toStrictEqual(['update:patch', 'migrations', 'sandbox-images-changed', 'needs-review']);
+  ).toStrictEqual(['update:patch', 'migrations', 'sandbox-images-changed', 'auto-merge']);
 });
 
 test('it prints the changed sandbox images flag and lets its patch update merge on its own', () => {
@@ -110,17 +111,24 @@ test('it holds a 0.x minor update for review when the record merges only majors'
 });
 
 test('it holds a flagged major update for review even when the record merges majors', () => {
-  expect(planBumpLabels('1.0.0', ['0.9.4'], ['migrations'], { mergeMajors: true })).toStrictEqual([
-    'update:major',
-    'migrations',
-    'needs-review',
-  ]);
+  expect(
+    planBumpLabels('1.0.0', ['0.9.4'], ['unverified-history'], { mergeMajors: true }),
+  ).toStrictEqual(['update:major', 'unverified-history', 'needs-review']);
 });
 
-test('it holds a flagged 0.x minor update for review even when the record lets 0.x minors merge', () => {
-  expect(
-    planBumpLabels('0.172.0', ['0.160.1'], ['migrations'], { mergeZeroMinors: true }),
-  ).toStrictEqual(['update:minor', 'migrations', 'needs-review']);
+test.each([
+  ['0.8.0', 'minor'],
+  ['1.0.0', 'major'],
+])('it merges stable nixie %s with migrations on green', (version, step) => {
+  const record = getReleaseRecord('nixie');
+
+  expect(record.mergeEveryRelease).toBeUndefined();
+
+  expect(planBumpLabels(version, ['0.7.0'], ['migrations'], record)).toStrictEqual([
+    `update:${step}`,
+    'migrations',
+    'auto-merge',
+  ]);
 });
 
 test.each([
