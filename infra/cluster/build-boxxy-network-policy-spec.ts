@@ -16,7 +16,7 @@ export function buildBoxxyNetworkPolicySpec(
     podSelector: { matchLabels: boxxyLabels },
 
     // this policy leaves egress alone: the namespace's deny of the tailnet holds, the server reaches
-    // GitHub, Anthropic and OpenAI on the internet, and a policy of its own opens impd's API
+    // GitHub, Anthropic and OpenAI on the internet, and a policy of its own opens impd's listener
     policyTypes: ['Ingress'],
 
     // nixie's Traefik carries the tailnet route, and k3s binds the NodePort to the tailnet range

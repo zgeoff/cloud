@@ -72,7 +72,8 @@ export const egressAllows = {
     destinations: [impd],
   },
 
-  // the server's review imps, which it creates and drives through impd's API
+  // the server's review imps, which it creates and drives through impd's API. impd serves every
+  // preview's own name on the same address and port, so this admits the previews too.
   boxxy: {
     name: 'boxxy-egress',
     namespace: 'boxxy',

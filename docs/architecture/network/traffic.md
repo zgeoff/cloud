@@ -136,10 +136,10 @@ pods cannot use the host's MagicDNS resolver. When you add an exception, match t
 destination address and port together. The gateway can reach the daemons on the host, home-pc and
 the home server. nixie can reach impd's HTTPS listener and the model gateway's control relay.
 stickybeak can reach impd's HTTPS listener, which also serves each of its previews. The boxxy server
-can reach impd's HTTPS listener, where it creates and drives its review imps. The control relay
-receives pod traffic on the host's tailnet address and dials the control listener on host loopback.
-The host independently drops pod forwarding to the Podman subnet, even if a Kubernetes rule would
-allow the flow.
+can reach impd's HTTPS listener, where it creates and drives its review imps. A policy matches an
+address and a port, so that rule admits the previews too. The control relay receives pod traffic on
+the host's tailnet address and dials the control listener on host loopback. The host independently
+drops pod forwarding to the Podman subnet, even if a Kubernetes rule would allow the flow.
 
 Deny egress by default in Pepys and allow each workload to reach only the peers and ports it needs.
 Select CoreDNS pods in DNS rules because the policy matches the destination after Service address
