@@ -8,7 +8,7 @@ import type { WorkerProcessDependencies } from '@boxxy/worker-process/server';
 import { workerProcess } from '@boxxy/worker-process/server';
 import { atc } from '@zgeoff/boxxy-atc/server';
 import { makeImpAuthMiddleware } from '@zgeoff/boxxy-imp-auth/server';
-import { buildNoslopReviewBody } from '@zgeoff/boxxy-noslop/server';
+import { buildNoslopReviewBody, noslop } from '@zgeoff/boxxy-noslop/server';
 import { makePasskeyMiddleware } from '@zgeoff/boxxy-passkey/server';
 import { paths } from '@zgeoff/boxxy-paths/server';
 import { pepysFeed } from '@zgeoff/boxxy-pepys-feed/server';
@@ -16,6 +16,7 @@ import { pepysSink } from '@zgeoff/boxxy-pepys/server';
 import type { Clock } from '@zgeoff/std';
 import type { InstallPaths } from './build-install-paths.ts';
 import { buildNoslopEnv } from './build-noslop-env.ts';
+import { buildNoslopImpConfig } from './build-noslop-imp-config.ts';
 import { makeLivePutKeeper } from './make-live-put-keeper.ts';
 import { refuseDeployBeyondPut } from './refuse-deploy-beyond-put.ts';
 import type { InstallConfig } from './types.ts';
@@ -45,12 +46,13 @@ export interface ServerPartsInputs {
   // the environment the worker plug-ins run git in, with the read token's credential helper
   readonly gitEnv: Readonly<Record<string, string | undefined>>;
 
-  // writes one log line, as the pepys feed reports a lost or regained connection
+  // writes one log line, as the pepys feed reports a lost or regained connection, and the
+  // `noslop-imp` worker an imp it could not list or remove
   readonly writeLog: (entry: Readonly<Record<string, string>>) => void;
 }
 
 // Every part the server starts with. It accepts drafts only with a sandbox to run each evaluator
-// under, which the image's entry passes. Noslop gets only the environment named here.
+// under, which the image's entry passes. Each noslop process gets only the environment named for it.
 export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
   const config = inputs.config;
 
@@ -85,6 +87,15 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
         { root: inputs.paths.processRoot, processes: [noslopReviewBody] },
         { clock: inputs.clock, spawn: inputs.spawn, gitEnv: inputs.gitEnv },
       ),
+      // hosts `noslop-imp` beside the review process above, and the deployment's flow picks one
+      noslop(buildNoslopImpConfig(config, inputs.paths), {
+        clock: inputs.clock,
+        fetch: inputs.fetch,
+        spawn: inputs.spawn,
+        log: (line) => {
+          inputs.writeLog({ level: 'error', message: line });
+        },
+      }),
       github(
         { app: config.githubApp, repos: config.repos, fetch: inputs.fetch },
         { clock: inputs.clock },

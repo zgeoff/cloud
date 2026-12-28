@@ -29,6 +29,8 @@ import type { PepysAPIRoute, PepysRoute } from './create-pepys.ts';
 import { createPepys } from './create-pepys.ts';
 import { createStickybeak } from './create-stickybeak.ts';
 import { nixieReadinessURL } from './nixie-readiness-url.ts';
+import type { BoxxyImpd } from './require-boxxy-impd.ts';
+import { requireBoxxyImpd } from './require-boxxy-impd.ts';
 import { requireImpdTrustDocument } from './require-impd-trust-document.ts';
 import type { StickybeakImpd } from './require-stickybeak-impd.ts';
 import { requireStickybeakImpd } from './require-stickybeak-impd.ts';
@@ -56,6 +58,7 @@ interface ClusterInputs {
 
   // the image and token for previews: required while stickybeak deploys
   readonly stickybeakImpd?: StickybeakImpd;
+  readonly boxxyImpd?: BoxxyImpd;
 
   // impd's identity trust document, which pepys and boxxy trust: required while either deploys
   readonly impdTrustDocument?: Output<string>;
@@ -109,6 +112,8 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
     inputs.boxxy === undefined
       ? undefined
       : requireImpdTrustDocument('boxxy', inputs.impdTrustDocument);
+
+  const boxxyImpd = inputs.boxxy === undefined ? undefined : requireBoxxyImpd(inputs.boxxyImpd);
 
   const stickybeakImpd =
     inputs.stickybeak === undefined ? undefined : requireStickybeakImpd(inputs.stickybeakImpd);
@@ -191,11 +196,15 @@ export function createCluster(cluster: Provider, inputs: ClusterInputs): Cluster
     release !== undefined && Bun.semver.satisfies(release, '>=0.5.0') ? pepys?.ingest : undefined;
 
   const boxxy =
-    inputs.boxxy === undefined || nixie === undefined || boxxyTrust === undefined
+    inputs.boxxy === undefined ||
+    nixie === undefined ||
+    boxxyTrust === undefined ||
+    boxxyImpd === undefined
       ? undefined
       : createBoxxy(cluster, inputs.boxxy, nixie.tailnetRoutes, {
           ingest: receiver,
           impdTrustDocument: boxxyTrust,
+          impdToken: boxxyImpd.token,
         });
 
   const stickybeak =

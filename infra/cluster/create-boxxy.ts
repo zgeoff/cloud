@@ -6,7 +6,9 @@ import { NetworkPolicy } from '@pulumi/kubernetes/networking/v1';
 import type { Output } from '@pulumi/pulumi';
 import type { BoxxyInputs } from '../inputs/index.ts';
 import { boxxyNames } from '../shared/boxxy-names.ts';
+import { createEgressAllow } from '../shared/create-egress-allow.ts';
 import { createNamespace } from '../shared/create-namespace.ts';
+import { egressAllows } from '../shared/egress-allows.ts';
 import { buildBoxxyDoorServiceSpec } from './build-boxxy-door-service-spec.ts';
 import { buildBoxxyEnv } from './build-boxxy-env.ts';
 import { buildBoxxyImpServiceSpec } from './build-boxxy-imp-service-spec.ts';
@@ -47,6 +49,9 @@ interface BoxxyPeers {
 
   // impd's identity trust document, which the imp door pins
   readonly impdTrustDocument: Output<string>;
+
+  // the impd token that the server runs its review imps with
+  readonly impdToken: Output<string>;
 }
 
 export function createBoxxy(
@@ -59,6 +64,7 @@ export function createBoxxy(
   const ns = createNamespace(boxxyNames.namespace, cluster);
   const namespace = ns.metadata.name;
   const publicDoor = inputs.config.publicDoor;
+  const egress = createEgressAllow(egressAllows.boxxy, namespace, { provider: cluster });
 
   const pull = createGHCRPullSecret(cluster, {
     resourceName: 'boxxy-ghcr-pull',
@@ -70,7 +76,10 @@ export function createBoxxy(
   // which reads each secret once at start
   const env = new Secret(
     'boxxy-env',
-    { metadata: { namespace }, stringData: buildBoxxyEnv(inputs, ingest !== undefined) },
+    {
+      metadata: { namespace },
+      stringData: buildBoxxyEnv(inputs, ingest !== undefined, peers.impdToken),
+    },
     { provider: cluster },
   );
 
@@ -142,6 +151,7 @@ export function createBoxxy(
       provider: cluster,
       dependsOn: [
         pull,
+        egress,
         ingress,
         impService,
         ...(ingest === undefined ? [] : [ingest]),

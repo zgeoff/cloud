@@ -25,6 +25,8 @@ const variables = [
   'NOSLOP_GITHUB_APP_ID',
   'NOSLOP_GITHUB_APP_PRIVATE_KEY',
   'NOSLOP_GITHUB_APP_INSTALLATION_ID',
+  'BOXXY_IMPD_URL',
+  'BOXXY_IMPD_TOKEN',
   'BOXXY_IMP_AUDIENCE',
   'BOXXY_IMP_ISSUERS',
   'BOXXY_IMP_CALLERS',
@@ -82,9 +84,10 @@ export function parseInstallEnv(
     ...(!doorEnabled || (Number.isInteger(doorPort) && doorPort >= 0 && doorPort <= 65_535)
       ? []
       : ['BOXXY_DOOR_PORT']),
-    ...(!doorEnabled || isDoorPublicURL(valueOf('BOXXY_DOOR_PUBLIC_URL'))
+    ...(!doorEnabled || isHTTPSOrigin(valueOf('BOXXY_DOOR_PUBLIC_URL'))
       ? []
       : ['BOXXY_DOOR_PUBLIC_URL']),
+    ...(isHTTPSOrigin(valueOf('BOXXY_IMPD_URL')) ? [] : ['BOXXY_IMPD_URL']),
     ...(impIssuers === undefined ? ['BOXXY_IMP_ISSUERS'] : []),
     ...(impCallers.success ? [] : ['BOXXY_IMP_CALLERS']),
   ];
@@ -93,7 +96,7 @@ export function parseInstallEnv(
   if (unreadable.length > 0 || impIssuers === undefined || !impCallers.success) {
     return {
       kind: 'refused',
-      message: `the boxxy server can't read these variables: ${unreadable.join(', ')}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
+      message: `the boxxy server can't read these variables: ${unreadable.join(', ')}. Set BOXXY_PORT to a port, BOXXY_GITHUB_APP_ID to the App's number, and BOXXY_REPOS to owner/name pairs joined by commas. Set BOXXY_DOOR_PORT to a port and BOXXY_DOOR_PUBLIC_URL to the door's https origin, with no path. Set BOXXY_IMPD_URL to impd's https origin, with no path. Set BOXXY_IMP_ISSUERS to a JSON list of one or more impd trust documents, and BOXXY_IMP_CALLERS to a JSON list of { issuer, id, caller } entries whose caller is never owner`,
     };
   }
 
@@ -133,6 +136,7 @@ export function parseInstallEnv(
         issuers: impIssuers,
         imps: impCallers.data,
       },
+      impd: { url: valueOf('BOXXY_IMPD_URL'), token: valueOf('BOXXY_IMPD_TOKEN') },
       claudeToken: valueOf('CLAUDE_CODE_OAUTH_TOKEN'),
       noslopApp: {
         id: valueOf('NOSLOP_GITHUB_APP_ID'),
@@ -168,9 +172,10 @@ function parseJSON(value: string): unknown {
   }
 }
 
-// The door's public address: an https origin alone, with no path, query, fragment or sign-in.
-// The listener binds 0.0.0.0, where the door refuses an http address, even a loopback one.
-function isDoorPublicURL(value: string): boolean {
+// An https origin alone, with no path, query, fragment or sign-in. The door's listener binds
+// 0.0.0.0, where it refuses an http address, even a loopback one, and impd's token travels only
+// over TLS.
+function isHTTPSOrigin(value: string): boolean {
   if (!URL.canParse(value)) {
     return false;
   }

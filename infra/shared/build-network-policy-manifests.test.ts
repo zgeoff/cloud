@@ -44,6 +44,7 @@ test('it places each allow in the namespace of the pods it selects', () => {
     ['observability', 'imp-health-probe-egress'],
     ['nixie', 'nixie-egress'],
     ['nixie', 'nixie-sandbox-images-egress'],
+    ['boxxy', 'boxxy-egress'],
     ['stickybeak', 'stickybeak-egress'],
     ['pepys', 'egress-deny-all'],
     ['pepys', 'pepys-garage-egress'],

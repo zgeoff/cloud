@@ -13,6 +13,7 @@ import { buildInstallPaths } from './build-install-paths.ts';
 import { buildServerParts } from './build-server-parts.ts';
 import { createReadTokenKeeper } from './create-read-token-keeper.ts';
 import { parseInstallEnv } from './parse-install-env.ts';
+import { buildImpdListHandler } from './test-utils/build-impd-list-handler.ts';
 import { buildMockInstallEnv } from './test-utils/build-mock-install-env.ts';
 import { network } from './test-utils/network.ts';
 import { seedReadApp } from './test-utils/seed-read-app.ts';
@@ -31,8 +32,12 @@ async function setupTest() {
 
   const clock = createFakeClock({ startMs: Date.parse('2026-12-16T10:00:00.000Z') });
   const github = createFakeGitHub({ clock });
+  const impdAuthorizations: (string | null)[] = [];
 
-  network.use(...github.handlers);
+  network.use(
+    ...github.handlers,
+    buildImpdListHandler((authorization) => impdAuthorizations.push(authorization)),
+  );
 
   // mints the read App's first token, so a test seeds that App before it
   const startParts = async (options: PartsOptions = {}) => {
@@ -77,6 +82,7 @@ async function setupTest() {
 
     return {
       parts,
+      impdAuthorizations,
 
       // moves the clock to 15 minutes before the first token expires, and waits for the refresh
       refreshReadToken: async () => {
@@ -300,4 +306,35 @@ test('it keeps the pepys sink while the feed is left out, and the feed while the
     feedOnly: ['boxxy-pepys-feed'],
     sinkOnly: ['boxxy-pepys'],
   });
+});
+
+test('it hosts the noslop-imp worker beside the noslop-review process', async () => {
+  const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
+  const started = await ctx.startParts();
+
+  const hosts = started.parts.plugins.flatMap((plugin) => Object.keys(plugin.hosts));
+
+  expect({
+    hosts: hosts.filter((name) => name === 'noslop-imp' || name === 'proc'),
+    processes: started.parts.plugins.flatMap((plugin) =>
+      'processes' in plugin ? Object.keys(plugin.processes ?? {}) : [],
+    ),
+  }).toStrictEqual({ hosts: ['proc', 'noslop-imp'], processes: ['noslop-review'] });
+});
+
+test("it lists impd's imps with the install's impd token as soon as it has the noslop-imp worker", async () => {
+  const ctx = await setupTest();
+
+  seedReadApp(ctx.github);
+
+  const started = await ctx.startParts();
+
+  await waitFor(() => {
+    invariant(started.impdAuthorizations.length > 0, 'waiting for the list');
+  });
+
+  expect(started.impdAuthorizations).toStrictEqual(['Bearer impd-token-8888']);
 });

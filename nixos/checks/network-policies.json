@@ -555,6 +555,39 @@
     "apiVersion": "networking.k8s.io/v1",
     "kind": "NetworkPolicy",
     "metadata": {
+      "name": "boxxy-egress",
+      "namespace": "boxxy"
+    },
+    "spec": {
+      "podSelector": {
+        "matchLabels": {
+          "app": "boxxy-server"
+        }
+      },
+      "policyTypes": ["Egress"],
+      "egress": [
+        {
+          "to": [
+            {
+              "ipBlock": {
+                "cidr": "100.75.9.119/32"
+              }
+            }
+          ],
+          "ports": [
+            {
+              "protocol": "TCP",
+              "port": 443
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "networking.k8s.io/v1",
+    "kind": "NetworkPolicy",
+    "metadata": {
       "name": "stickybeak-egress",
       "namespace": "stickybeak"
     },

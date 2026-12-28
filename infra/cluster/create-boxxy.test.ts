@@ -82,6 +82,7 @@ async function setupTest() {
         },
       },
       impdTrustDocument: output('{"issuer":"geoffcloud","keys":[],"retire":[]}'),
+      boxxyImpd: { token: output('imp_quarry-test-value') },
       zoneID: output('zone'),
       kubeconfig: output('kubeconfig-for-tests'),
     });
@@ -127,7 +128,22 @@ async function setupTest() {
   const readPolicy = () =>
     stub.inputs.get('kubernetes:networking.k8s.io/v1:NetworkPolicy::boxxy-server')?.['spec'];
 
-  return { stub, deploy, readDoorVariables, readContainerPorts, readImpDoorVariables, readPolicy };
+  const readImpdVariables = () => {
+    const secret = envSecretSchema.parse(stub.inputs.get('kubernetes:core/v1:Secret::boxxy-env'));
+    const entries = Object.entries(secret.stringData.value);
+
+    return Object.fromEntries(entries.filter(([name]) => name.startsWith('BOXXY_IMPD_')));
+  };
+
+  return {
+    stub,
+    deploy,
+    readImpdVariables,
+    readDoorVariables,
+    readContainerPorts,
+    readImpDoorVariables,
+    readPolicy,
+  };
 }
 
 test("it serves the server to the imp relay on its pinned ClusterIP, and hands the pod impd's trust document and the imp list", async () => {
@@ -268,5 +284,32 @@ test('it creates no door Service, route or variable when publicDoor is unset', a
     },
     variables: {},
     containers: [{ name: 'boxxy', ports: [{ containerPort: 8090, name: 'rpc' }] }],
+  });
+});
+
+test("it gives the pod impd's address and boxxy's token, and opens its egress to impd's API alone", async () => {
+  const ctx = await setupTest();
+
+  ctx.deploy(undefined);
+
+  await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::boxxy');
+
+  expect({
+    variables: ctx.readImpdVariables(),
+    egress: ctx.stub.inputs.get('kubernetes:networking.k8s.io/v1:NetworkPolicy::boxxy-egress')?.[
+      'spec'
+    ],
+  }).toStrictEqual({
+    variables: {
+      BOXXY_IMPD_URL: 'https://dash.impz.geoff.cloud',
+      BOXXY_IMPD_TOKEN: 'imp_quarry-test-value',
+    },
+    egress: {
+      podSelector: { matchLabels: { app: 'boxxy-server' } },
+      policyTypes: ['Egress'],
+      egress: [
+        { to: [{ ipBlock: { cidr: '100.75.9.119/32' } }], ports: [{ protocol: 'TCP', port: 443 }] },
+      ],
+    },
   });
 });

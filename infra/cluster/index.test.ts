@@ -449,6 +449,7 @@ test("it refuses boxxy's tailnet hostname without nixie, whose Traefik carries t
         },
       },
       impdTrustDocument: output('{"keys":[]}'),
+      boxxyImpd: { token: output('imp_quarry-test-value') },
       zoneID: output('zone'),
       kubeconfig: output('kubeconfig-for-tests'),
     }),

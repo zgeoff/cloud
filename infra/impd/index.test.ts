@@ -54,6 +54,10 @@ async function setupTest() {
           };
         }
 
+        if (args.name === 'boxxy-reviews') {
+          return { id: 'boxxy-reviews', state: { ...state, secret: 'imp_quarry-test-value' } };
+        }
+
         return { id: args.id ?? `${args.name}-id`, state: { ...state, ...ref } };
       },
       call: (args) =>
@@ -258,4 +262,85 @@ test("it imports stickybeak's machine image into impd by its ref, pinned, and re
     },
     inputs: { name: 'stickybeak-machine', pinned: true, source: { ref } },
   });
+});
+
+test("it creates boxxy's token while the stack declares boxxy, managing the reviews project and granting the two model secrets and gh-read alone", async () => {
+  const ctx = await setupTest();
+
+  const impd = ctx.createImpd(
+    {
+      token: output('imp_apply-token-for-tests'),
+      secretValues: {
+        'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
+        stickybeak: output('stickybeak-agent-token-for-tests'),
+        'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
+        'op-connect': output('connect-token-for-tests'),
+        'nixie-preview-model': output('sk-ant-model-credential-for-tests'),
+        'github-imp-agents': output('ghp_agents0token0for0tests'),
+        'linear-imp-agents': output('lin_api_agents_token_for_tests'),
+        'gh-read': output(buildMockGithubAppKey()),
+        'gh-build': output(buildMockGithubAppKey()),
+      },
+      githubApp: { clientID: 'Iv23liOrchardApp' },
+    },
+    undefined,
+    undefined,
+    true,
+  );
+
+  invariant(impd.boxxyImpd);
+
+  const token = await resolveOutput(impd.boxxyImpd.token);
+
+  expect({
+    token,
+    registration: ctx.registrations.get('boxxy-reviews'),
+    inputs: ctx.inputs.get('boxxy-reviews'),
+  }).toStrictEqual({
+    token: 'imp_quarry-test-value',
+    registration: {
+      type: 'impz:index:Token',
+      id: '',
+      provider: expect.toStartWith('urn:pulumi:test::geoff-cloud::pulumi:providers:impz::impd::'),
+    },
+    inputs: {
+      name: 'boxxy-reviews',
+      grants: [{ scope: 'manage', on: { projects: ['reviews'] } }],
+      grantable: [
+        'codex-chatgpt',
+        'claude-setup-token',
+        { name: 'gh-read', generation: 'generation-of-gh-read' },
+      ],
+    },
+  });
+});
+
+test('it creates no token for boxxy while the stack declares none', async () => {
+  const ctx = await setupTest();
+
+  const impd = ctx.createImpd(
+    {
+      token: output('imp_apply-token-for-tests'),
+      secretValues: {
+        'boxxy-imp-door': output('boxxy-imp-door-filler-for-tests'),
+        stickybeak: output('stickybeak-agent-token-for-tests'),
+        'pepys-telemetry': output('pepys-telemetry-token-for-tests'),
+        'op-connect': output('connect-token-for-tests'),
+        'nixie-preview-model': output('sk-ant-model-credential-for-tests'),
+        'github-imp-agents': output('ghp_agents0token0for0tests'),
+        'linear-imp-agents': output('lin_api_agents_token_for_tests'),
+        'gh-read': output(buildMockGithubAppKey()),
+        'gh-build': output(buildMockGithubAppKey()),
+      },
+      githubApp: { clientID: 'Iv23liOrchardApp' },
+    },
+    undefined,
+  );
+
+  await Promise.all(impd.tokens.map((token) => resolveOutput(token.id)));
+
+  expect({
+    boxxyImpd: impd.boxxyImpd,
+    registered: ctx.registrations.has('boxxy-reviews'),
+  }).toStrictEqual({ boxxyImpd: undefined, registered: false });
 });
