@@ -19,11 +19,12 @@ metadata:
 
 ## Departures
 
-Three workflows test cloud: [`pr.yml`](../../../.github/workflows/pr.yml) on a pull request, and
-[`main.yml`](../../../.github/workflows/main.yml) and
-[`host.yml`](../../../.github/workflows/host.yml) on a push to main, each night and on a dispatch.
-[`ci.yml`](../../../.github/ci.yml) holds the package scripts that both run and the `slow-tests`
-that `main.yml` picks.
+Two workflows test each change to cloud: [`pr.yml`](../../../.github/workflows/pr.yml) on a pull
+request, and [`main.yml`](../../../.github/workflows/main.yml) on a push to main, each night and on
+a dispatch. [`ci.yml`](../../../.github/ci.yml) holds the package scripts that both run and the
+`slow-tests` that `main.yml` picks. A third workflow,
+[`host.yml`](../../../.github/workflows/host.yml), checks and switches the hosts on a push to main,
+and only checks them each night and on a dispatch.
 
 - Add a package script that every pull request must pass to `scripts` in `ci.yml`. The shared
   `checks.yml` runs them in one step, in the order listed, with a read-only token. A script that
@@ -42,12 +43,13 @@ that `main.yml` picks.
 - Skip no job of `main.yml` through a gate file, and add no `decide` job there. `pick-tests` decides
   from `ci.yml`.
 - Run no slow test on a pull request. The NixOS checks run in `host.yml`, once a day and on each
-  push while a commit since the host's last switch touches a host input.
+  push while a server needs a switch.
 - Keep each job that applies or publishes in `main.yml`, gated on `github.event_name == 'push'`. Run
   the `release` job in the `release` environment, and have it need every test job.
 - Keep the NixOS checks and the host switches in [`host.yml`](../../../.github/workflows/host.yml),
-  away from `main.yml`, so a slow or failing check of the host never holds back an app's deploy. Its
-  `decide` job skips them all when no commit since the host's last switch touches a host input.
+  away from `main.yml`, so a slow or failing check of the host never holds back an app's deploy. On
+  a push where neither server needs a switch, `host.yml` runs only
+  its `decide` job.
 - Keep `switch-host` and `release` in one concurrency group, `release`, so that no switch checks
   nixie's health halfway through its rollout.
 - Switch the host in the `switch-host` job of `host.yml`, in its own environment,

@@ -131,7 +131,8 @@ Kubernetes provider or a namespace, for the owner. See
 - Read [the plan guard](docs/architecture/deployment/pulumi-applies.md#the-plan-guard) before you
   change a VM input, or a Secret or ConfigMap with a fixed name. Some of those changes fail the
   apply.
-- Never apply while a `Main` or `Host` run of a push is unfinished. `bun run ops:up` refuses then.
+- Never apply while a `Main` or `Host` run of a push is unfinished. `bun run ops:up` refuses only
+  for a `Main` run.
 - When you apply by hand, follow [the runbook](docs/runbooks/prod-apply.md#apply-by-hand). It checks
   for drift before and after the apply. Record the results before you move the tag.
 

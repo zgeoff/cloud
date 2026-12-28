@@ -162,8 +162,15 @@ test("it passes the switch job's own tailnet tag in the host workflow", async ()
     printErr: ctx.printErr,
   });
 
-  expect(exitCode).toBe(0);
-  expect(ctx.printErr).not.toHaveBeenCalled();
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'check-topology: 5 copies agree with packages/topology\n',
+    stderr: '',
+  });
 });
 
 test('it fails the switch job when it joins with the deploy tag, which may not ssh to the host', async () => {
@@ -195,11 +202,16 @@ test('it fails the switch job when it joins with the deploy tag, which may not s
     printErr: ctx.printErr,
   });
 
-  expect(exitCode).toBe(1);
-
-  expect(ctx.printErr).toHaveBeenCalledExactlyOnceWith(
-    'check-topology: .github/workflows/host.yml: jobs.switch-host: tailscale/github-action\'s tags is "tag:cloud-deploy", but packages/topology gives "tag:cloud-host-switch"\n',
-  );
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr:
+      'check-topology: .github/workflows/host.yml: jobs.switch-host: tailscale/github-action\'s tags is "tag:cloud-deploy", but packages/topology gives "tag:cloud-host-switch"\n',
+  });
 });
 
 test('it fails a file it cannot read before it compares any copy', async () => {
@@ -301,9 +313,14 @@ test('it fails the home switch job when it joins with the deploy tag', async () 
     printErr: ctx.printErr,
   });
 
-  expect(exitCode).toBe(1);
-
-  expect(ctx.printErr).toHaveBeenCalledExactlyOnceWith(
-    'check-topology: .github/workflows/host.yml: jobs.switch-home: tailscale/github-action\'s tags is "tag:cloud-deploy", but packages/topology gives "tag:cloud-host-switch"\n',
-  );
+  expect({
+    exitCode,
+    stdout: ctx.printOut.mock.calls.flat().join(''),
+    stderr: ctx.printErr.mock.calls.flat().join(''),
+  }).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr:
+      'check-topology: .github/workflows/host.yml: jobs.switch-home: tailscale/github-action\'s tags is "tag:cloud-deploy", but packages/topology gives "tag:cloud-host-switch"\n',
+  });
 });

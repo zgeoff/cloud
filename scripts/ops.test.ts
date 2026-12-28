@@ -56,15 +56,15 @@ function setupTest() {
         ...(options.stdin === undefined ? {} : { stdin: Buffer.from(options.stdin) }),
       }),
 
-    // the call that lists the runs of a push of one workflow in one status
-    listRuns: (workflow: string, status: string) => [
+    // the call that lists the Main runs of a push in one status
+    listRuns: (status: string) => [
       'gh',
       'run',
       'list',
       '-R',
       'zgeoff/cloud',
       '--workflow',
-      workflow,
+      'main.yml',
       '--event',
       'push',
       '--status',
@@ -298,7 +298,7 @@ test('it up refuses naming each deploy prod run that is in progress or waiting',
       waiting: '[{"status":"waiting","url":"https://github.com/zgeoff/cloud/actions/runs/46"}]\n',
     };
 
-    return { stdout: (call.argv[6] === 'main.yml' && listed[call.argv[10] ?? '']) || '[]\n' };
+    return { stdout: listed[call.argv[10] ?? ''] ?? '[]\n' };
   });
 
   expect({
@@ -309,16 +309,14 @@ test('it up refuses naming each deploy prod run that is in progress or waiting',
     exitCode: 1,
     stdout: '',
     stderr:
-      'ops: a Main or Host run of a push has not completed; wait for it, then run the verb again:\n  waiting https://github.com/zgeoff/cloud/actions/runs/46\n  in_progress https://github.com/zgeoff/cloud/actions/runs/42\n',
+      'ops: a Main run of a push has not completed; wait for it, then run the verb again:\n  waiting https://github.com/zgeoff/cloud/actions/runs/46\n  in_progress https://github.com/zgeoff/cloud/actions/runs/42\n',
   });
 
   expect(result.calls).toStrictEqual(
-    ['main.yml', 'host.yml'].flatMap((workflow) =>
-      ['requested', 'pending', 'waiting', 'queued', 'in_progress'].map((status) => ({
-        argv: ctx.listRuns(workflow, status),
-        options: {},
-      })),
-    ),
+    ['requested', 'pending', 'waiting', 'queued', 'in_progress'].map((status) => ({
+      argv: ctx.listRuns(status),
+      options: {},
+    })),
   );
 });
 
@@ -335,7 +333,7 @@ test.each([{ verb: 'up' }, { verb: 'cancel-prod-lock' }])(
 
       return {
         stdout:
-          call.argv[6] === 'main.yml' && call.argv[10] === state
+          call.argv[10] === state
             ? `[{"status":"${state}","url":"https://github.com/zgeoff/cloud/actions/runs/47"}]\n`
             : '[]\n',
       };
@@ -349,16 +347,14 @@ test.each([{ verb: 'up' }, { verb: 'cancel-prod-lock' }])(
       exitCode: 1,
       stdout: '',
       stderr:
-        'ops: a Main or Host run of a push has not completed; wait for it, then run the verb again:\n  in_progress https://github.com/zgeoff/cloud/actions/runs/47\n',
+        'ops: a Main run of a push has not completed; wait for it, then run the verb again:\n  in_progress https://github.com/zgeoff/cloud/actions/runs/47\n',
     });
 
     expect(result.calls).toStrictEqual(
-      ['main.yml', 'host.yml'].flatMap((workflow) =>
-        ['requested', 'pending', 'waiting', 'queued', 'in_progress'].map((status) => ({
-          argv: ctx.listRuns(workflow, status),
-          options: {},
-        })),
-      ),
+      ['requested', 'pending', 'waiting', 'queued', 'in_progress'].map((status) => ({
+        argv: ctx.listRuns(status),
+        options: {},
+      })),
     );
   },
 );
@@ -379,12 +375,10 @@ test('it up runs the up script from the repo root when no deploy prod run is unf
   }).toStrictEqual({ exitCode: 0, stdout: 'Update succeeded\n', stderr: '' });
 
   expect(result.calls).toStrictEqual([
-    ...['main.yml', 'host.yml'].flatMap((workflow) =>
-      ['requested', 'pending', 'waiting', 'queued', 'in_progress'].map((status) => ({
-        argv: ctx.listRuns(workflow, status),
-        options: {},
-      })),
-    ),
+    ...['requested', 'pending', 'waiting', 'queued', 'in_progress'].map((status) => ({
+      argv: ctx.listRuns(status),
+      options: {},
+    })),
     { argv: ['bun', 'run', 'up', '--', '--yes'], options: { cwd: ctx.repo } },
   ]);
 });
@@ -408,9 +402,7 @@ test('it up stops with gh s error and exit when gh cannot list the runs', async 
     stderr: 'To get started with GitHub CLI, please run:  gh auth login\n',
   });
 
-  expect(result.calls).toStrictEqual([
-    { argv: ctx.listRuns('main.yml', 'requested'), options: {} },
-  ]);
+  expect(result.calls).toStrictEqual([{ argv: ctx.listRuns('requested'), options: {} }]);
 });
 
 test('it up runs nothing when gh answers with no list of runs', async () => {
@@ -600,12 +592,10 @@ test('it cancel prod lock runs pulumi cancel on prod from infra when no deploy p
   });
 
   expect(result.calls).toStrictEqual([
-    ...['main.yml', 'host.yml'].flatMap((workflow) =>
-      ['requested', 'pending', 'waiting', 'queued', 'in_progress'].map((status) => ({
-        argv: ctx.listRuns(workflow, status),
-        options: {},
-      })),
-    ),
+    ...['requested', 'pending', 'waiting', 'queued', 'in_progress'].map((status) => ({
+      argv: ctx.listRuns(status),
+      options: {},
+    })),
     {
       argv: [
         'op',
@@ -623,14 +613,14 @@ test('it cancel prod lock runs pulumi cancel on prod from infra when no deploy p
   ]);
 });
 
-test('it cancel prod lock refuses while a host run is queued', async () => {
+test('it cancel prod lock refuses while a deploy prod run is queued', async () => {
   const ctx = setupTest();
 
   // gh run list --status --json prints an array of the named fields of the runs in that status,
   // an empty one when none is; gh help run list
   const result = await ctx.run(['cancel-prod-lock', '--yes'], (call) => ({
     stdout:
-      call.argv[6] === 'host.yml' && call.argv[10] === 'queued'
+      call.argv[10] === 'queued'
         ? '[{"status":"queued","url":"https://github.com/zgeoff/cloud/actions/runs/43"}]\n'
         : '[]\n',
   }));
@@ -643,16 +633,14 @@ test('it cancel prod lock refuses while a host run is queued', async () => {
     exitCode: 1,
     stdout: '',
     stderr:
-      'ops: a Main or Host run of a push has not completed; wait for it, then run the verb again:\n  queued https://github.com/zgeoff/cloud/actions/runs/43\n',
+      'ops: a Main run of a push has not completed; wait for it, then run the verb again:\n  queued https://github.com/zgeoff/cloud/actions/runs/43\n',
   });
 
   expect(result.calls).toStrictEqual(
-    ['main.yml', 'host.yml'].flatMap((workflow) =>
-      ['requested', 'pending', 'waiting', 'queued', 'in_progress'].map((status) => ({
-        argv: ctx.listRuns(workflow, status),
-        options: {},
-      })),
-    ),
+    ['requested', 'pending', 'waiting', 'queued', 'in_progress'].map((status) => ({
+      argv: ctx.listRuns(status),
+      options: {},
+    })),
   );
 });
 
@@ -667,7 +655,7 @@ test('it dry run prints the check and the command and runs neither', async () =>
     stderr: ctx.printErr.mock.calls.flat().join(''),
   }).toStrictEqual({
     exitCode: 0,
-    stdout: `check: no Main or Host run of a push of zgeoff/cloud is queued or in progress\nrun in ${ctx.infra}: op run --env-file=../.env -- pulumi cancel --stack prod --yes\n`,
+    stdout: `check: no Main run of a push of zgeoff/cloud is queued or in progress\nrun in ${ctx.infra}: op run --env-file=../.env -- pulumi cancel --stack prod --yes\n`,
     stderr: '',
   });
 

@@ -117,8 +117,8 @@ configuration and skips unpinning if the initial fetch or read fails.
 
 The `Host` workflow runs on each push to `main`, beside the `Main` workflow. When a commit touched a
 host input, it runs the NixOS checks, and its `switch-host` job switches the host to the commit they
-passed. The `Main` run deploys the apps and never waits for those checks, so a fault on the host
-never holds back an app's deploy.
+passed. The `Main` run deploys the apps and never waits for those checks, so a slow or failing check
+of the host never holds back an app's deploy.
 
 A switch and an apply share one queue, so an apply waits while a switch runs, and a switch waits
 while an apply runs. Otherwise a switch could read nixie as down halfway through its rollout, and
@@ -135,10 +135,10 @@ flowchart TD
     Test -->|No| Red["Fail the run, switch nothing"]
     Test -->|Yes| Build["Build and copy"]
     Build --> Hold{"Boot, access or disk change, or impd upgrade on a failing host?"}
-    Hold -->|Yes| Held["Hold and alert"]
+    Hold -->|Yes| Held["Hold and fail the run"]
     Hold -->|No| Lock["Activate under the host lock"]
     Lock --> Checks{"Checks pass?"}
-    Checks -->|No| Back["Roll back and alert"]
+    Checks -->|No| Back["Roll back and fail the run"]
     Checks -->|Yes| Tag["Move deployed/host"]
 ```
 
@@ -207,12 +207,12 @@ newer than the last success.
 
 Once the checks after the activation pass, the job moves `deployed/host` with the deploy tag app's
 token, as `release` moves `deployed/prod`. The push leases the tag on the value the job read at the
-start, so a manual switch that moved the tag meanwhile keeps its tag, and the job fails with an
-alert. The owner's switch leases the tag the same way, on the value it read before its build. When
-the tag names a commit that `main` does not hold, the owner's switch refuses before its build,
-because a newer `switch-host` run may have moved the tag. Pull `main` and switch again. A runner
-lost between the activation and the push leaves the tag behind the running system. The next run's
-lock check refuses and alerts, and the owner moves the tag by hand.
+start, so a manual switch that moved the tag meanwhile keeps its tag, and the job fails. The owner's
+switch leases the tag the same way, on the value it read before its build. When the tag names a
+commit that `main` does not hold, the owner's switch refuses before its build, because a newer
+`switch-host` run may have moved the tag. Pull `main` and switch again. A runner lost between the
+activation and the push leaves the tag behind the running system. The next run's lock check refuses
+and fails the run, and the owner moves the tag by hand.
 
 ## The home server
 

@@ -63,7 +63,7 @@ export async function ops(options: Readonly<OpsOptions>): Promise<number> {
   }
 
   if (command.guarded) {
-    const refused = await runPushRunCheck(options);
+    const refused = await runMainPushRunCheck(options);
 
     if (refused !== 0) {
       return refused;
@@ -82,7 +82,7 @@ interface Command {
   readonly argv: readonly string[];
   readonly directory: string;
 
-  // whether the verb refuses while a Main or Host run of a push has not completed
+  // whether the verb refuses while a Main run of a push has not completed
   readonly guarded: boolean;
 }
 
@@ -175,7 +175,7 @@ function pickMainRunArgv(args: readonly string[]): readonly string[] | Usage {
 
 function printDryRun(options: Readonly<OpsOptions>, command: Readonly<Command>) {
   if (command.guarded) {
-    options.printOut(`check: no Main or Host run of a push of ${slug} is queued or in progress\n`);
+    options.printOut(`check: no Main run of a push of ${slug} is queued or in progress\n`);
   }
 
   const words = command.argv.map((word) => ` ${toBashQuotedArg(word)}`).join('');
@@ -183,20 +183,14 @@ function printDryRun(options: Readonly<OpsOptions>, command: Readonly<Command>) 
   options.printOut(`run in ${command.directory}:${words}\n`);
 }
 
-// Main's release job holds the prod stack, and Host's switch can restart the cluster under an apply.
-// Each status is asked for on its own: a workflow keeps one waiting push run, so each list is short.
-// A gh failure returns gh's exit code.
-async function runPushRunCheck(options: Readonly<OpsOptions>): Promise<number> {
+// The run's release job holds the prod stack while it applies. It asks GitHub for each status a run
+// holds before it completes, rather than reading the newest runs: the main run group keeps one
+// waiting push run, so the list is short. A gh failure returns gh's exit code.
+async function runMainPushRunCheck(options: Readonly<OpsOptions>): Promise<number> {
   const active: string[] = [];
 
   // the order a run moves in, so one that moves on between two queries is still seen by a later one
-  const statuses = ['requested', 'pending', 'waiting', 'queued', 'in_progress'];
-
-  const queries = ['main.yml', 'host.yml'].flatMap((workflow) =>
-    statuses.map((status) => ({ workflow, status })),
-  );
-
-  for (const query of queries) {
+  for (const status of ['requested', 'pending', 'waiting', 'queued', 'in_progress']) {
     const listed = await options.run([
       'gh',
       'run',
@@ -204,11 +198,11 @@ async function runPushRunCheck(options: Readonly<OpsOptions>): Promise<number> {
       '-R',
       slug,
       '--workflow',
-      query.workflow,
+      'main.yml',
       '--event',
       'push',
       '--status',
-      query.status,
+      status,
       '-L',
       '100',
       '--json',
@@ -224,7 +218,7 @@ async function runPushRunCheck(options: Readonly<OpsOptions>): Promise<number> {
     const runs: unknown = JSON.parse(listed.stdout.toString());
 
     if (!Array.isArray(runs)) {
-      throw new TypeError(`ops: gh listed no array of runs for the status ${query.status}`);
+      throw new TypeError(`ops: gh listed no array of runs for the status ${status}`);
     }
 
     active.push(
@@ -240,7 +234,7 @@ async function runPushRunCheck(options: Readonly<OpsOptions>): Promise<number> {
   }
 
   options.printErr(
-    `ops: a Main or Host run of a push has not completed; wait for it, then run the verb again:\n${active.join('')}`,
+    `ops: a Main run of a push has not completed; wait for it, then run the verb again:\n${active.join('')}`,
   );
 
   return 1;

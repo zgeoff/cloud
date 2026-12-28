@@ -1,6 +1,6 @@
 # Operate the atc gateway
 
-Check the guest image and the running gateway after the `Main` run switches the atc daemon on
+Check the guest image and the running gateway after the `Host` run switches the atc daemon on
 `geoffcloud-ovh`. Rotate the gateway and daemon copies of the bearer token in one approved window.
 Run a brokered smoke turn after either change. To recover gateway state, choose a snapshot before
 taking the gateway offline. See [Coding sessions](../architecture/compute/coding-sessions.md) and

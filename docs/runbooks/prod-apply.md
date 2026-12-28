@@ -183,10 +183,10 @@ moving `deployed/prod`. See
 1. Identify the writer from the lock error, the `Main` logs and the operators who last wrote state.
    Verify that the writer's runner or process has stopped. Check even if the run failed or the
    Kubernetes lease expired.
-2. Cancelling a live update can leave production partly applied. Wait for unfinished `Main` and
-   `Host` push runs and confirm with other operators that no manual update is running. After the
-   owner approves clearing the abandoned lock, run `bun run ops:cancel-prod-lock -- --yes`. Expect
-   the lock to clear.
+2. Cancelling a live update can leave production partly applied. Wait for unfinished `Main` push
+   runs and confirm with other operators that no manual update is running. After the owner approves
+   clearing the abandoned lock, run `bun run ops:cancel-prod-lock -- --yes`. Expect the lock to
+   clear.
 3. Run `bun run drift` from `deployed/prod`. Expect Pulumi to read the stack. Account for every
    partial change before you retry. See
    [the lease and update lock](../architecture/deployment/pulumi-applies.md#the-prod-lease-and-the-pulumi-update-lock).

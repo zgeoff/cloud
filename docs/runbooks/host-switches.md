@@ -1,14 +1,14 @@
 # Switch the geoff.cloud host
 
-The `Host` workflow switches the host when a merged change touches it, an imp upgrade included, with
-no step from you. The `Main` workflow deploys the apps on its own, in no set order with the switch.
-When an app needs a change to the host, merge the host's change first, and merge the app's once the
-host runs it. When the change alters the disk layout, how the host boots or who can reach it, the
-workflow holds, and you switch the host by hand. The workflow also holds an imp upgrade while the
-host fails a health check. Fix the host, and the workflow switches it on the next push. Switch by
-hand from a clean checkout of `main`. Neither switch warns when the cluster runs an atc gateway or a
-nixie that the new host can't talk to, or when the activation stops or restarts k3s. Expect downtime
-until the cluster catches up. See
+The `Host` workflow switches the host when a merged change touches a host input, an imp upgrade
+included, with no step from you. The `Main` workflow deploys the apps on its own, in no set order
+with the switch. When an app needs a change to the host, merge the host's change first, and merge
+the app's once the host runs it. When the change alters the disk layout, how the host boots or who
+can reach it, the workflow holds, and you switch the host by hand. The workflow also holds an imp
+upgrade while the host fails a health check. Fix the host, and the workflow switches it on the next
+push. Switch by hand from a clean checkout of `main`. Neither switch warns when the cluster runs an
+atc gateway or a nixie that the new host can't talk to, or when the activation stops or restarts
+k3s. Expect downtime until the cluster catches up. See
 [how host switches work](../architecture/deployment/host-switches.md).
 
 ## Switch a held change

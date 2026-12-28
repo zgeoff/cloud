@@ -43,8 +43,8 @@ metadata:
   `main.yml` runs a slow test only when one of its paths changes.
 - Before you merge a change to a NixOS check, run the checks on your branch with
   `gh workflow run host.yml -R zgeoff/cloud --ref <branch>`. A push runs them only when a server
-  needs a switch, and no file under `nixos/checks/` counts for that. A failed check stops the
-  automatic switch, but neither the merge nor a
+  needs a switch, and no file under `nixos/checks/` counts for that. A failed check stops only the
+  automatic switch. You can still merge, and
   [switch by hand](../../../scripts/switch-geoffcloud.sh).
 - Run `git config maintenance.auto false` in each git repository that a test in any language
   creates, a bare origin included. Git's background repack can write into the repository while the cleanup removes it.

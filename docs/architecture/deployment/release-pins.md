@@ -132,5 +132,5 @@ bot identity. It requires `auto-merge`, holds for `needs-review`, and accepts ch
 dependency's registered pin targets and their associated files, including an updated pin table. The
 job waits for `pr / checks` to succeed and for the other reported check runs, apart from its own
 merge check, to finish with passing conclusions. It asks GitHub to squash only the head it checked,
-so a new push needs its own decision. For host pins, the `Main` workflow runs the NixOS checks
+so a new push needs its own decision. For host pins, the `Host` workflow runs the NixOS checks
 before it switches the host.
