@@ -6,10 +6,12 @@
 # written into the empty mount points on the root disk.
 #
 # The VM differs from the host in four ways that are not about the pool. It has no drive that reports
-# its health, so smartd and nvme-health, which then exit with an error, are off. It reaches no network, so
-# imp-host-image fails its pull and host-build-lag fails its query of GitHub; the check allows
-# those two failures by name. tailscaled-autoconnect is off: the VM's tailscaled has no node state,
-# so tailscale up would wait out its start timeout, where the host's node state on its root disk logs it in.
+# its health, so smartd and nvme-health, which then exit with an error, are off. It reaches no
+# network, so imp-host-image fails its pull, host-build-lag fails its query of GitHub,
+# prod-behind-main fails its fetch of the repo and boxxy-skills fails its own fetch; the check
+# allows those failures by name.
+# tailscaled-autoconnect is off: the VM's tailscaled has no node state, so tailscale up would wait
+# out its start timeout, where the host's node state on its root disk logs it in.
 # Its pool of 2 MiB hugetlb pages holds 64 pages, because the host's would take more than the VM's
 # memory; the check compares the host's own pool size, which the host sets apart from impd's RAM
 # budget, with its literal.
@@ -72,9 +74,9 @@ pkgs.testers.runNixOSTest {
   testScript = ''
     services = ${builtins.toJSON stoppedServices}
     mount_paths = ${builtins.toJSON (lib.attrNames poolMounts)}
-    # the units that fail because the VM reaches no network; host-build-lag and boxxy-skills run from
-    # timers, so they may not have run yet
-    offline_failures = {"imp-host-image.service", "host-build-lag.service", "boxxy-skills.service"}
+    # the units that fail because the VM reaches no network; host-build-lag, prod-behind-main and
+    # boxxy-skills run from timers, so they may not have run yet
+    offline_failures = {"imp-host-image.service", "host-build-lag.service", "prod-behind-main.service", "boxxy-skills.service"}
 
 
     machine.wait_for_unit("multi-user.target")
