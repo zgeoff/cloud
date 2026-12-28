@@ -98,8 +98,8 @@ The boxxy server reaches the atc gateway as the `boxxy` service client, with a t
 principal `service:boxxy` limits it to the one imp target of each cloud server's atc daemon. The
 owner sees every session it starts in atc.
 
-The boxxy server hosts two ways to run noslop's review, and hq's flow picks one: a process in the
-pod, or a worker that runs each review in an imp on geoffcloud-ovh. The worker reaches impd with the
+The boxxy server can run noslop's review as a process in the pod, or through a worker that runs each
+review in an imp on geoffcloud-ovh, and hq's flow picks which. The worker reaches impd with the
 `boxxy-reviews` token, which Pulumi makes and passes to the pod in its Secret. The token manages
 only the `reviews` project, and can grant only `gh-read`, `codex-chatgpt` and `claude-setup-token`.
 Each review's imp gets those three as broker grants, so it holds none of their values. Like every

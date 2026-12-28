@@ -128,7 +128,7 @@ The worker reaches impd at `BOXXY_IMPD_URL` with `BOXXY_IMPD_TOKEN`. Pulumi make
 `reviews` project alone and can grant only those three secrets. Never put another imp in that
 project, because the worker removes each imp there that belongs to no running review.
 
-To list the review imps, whose names start with `rv-`:
+The review imps' names start with `rv-`. To list them, run this:
 
 ```bash
 bun run ops:host -- 'podman exec imp-host impz list --human' | grep -E 'NAME|rv-'
@@ -150,8 +150,8 @@ When a review in an imp can't start, check these in order:
    bun run ops:host -- 'k3s kubectl -n boxxy logs boxxy-0 -c boxxy' | grep noslop-imp
    ```
 
-3. Check that the pod reaches impd. Expect an HTTP status. An error points at the `boxxy-egress`
-   network policy or at impd:
+3. Check that the pod reaches impd. Expect an HTTP status. On an error, check the `boxxy-egress`
+   network policy and impd:
 
    ```bash
    bun run ops:host -- "k3s kubectl -n boxxy exec boxxy-0 -c boxxy -- bun -e 'console.log((await fetch(process.env.BOXXY_IMPD_URL)).status)'"
