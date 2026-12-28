@@ -165,12 +165,19 @@ When a review in an imp can't start, check these in order:
    bun run ops:host -- 'podman exec imp-host impz secrets list --human'
    ```
 
-5. Check that the repo is in stack config `boxxy.repos`. The worker refuses any other repo.
+5. Check that the repo is in stack config `boxxy.repos`. The worker refuses any other repo. It also
+   refuses a repo that `zgeoff` doesn't own, because it grants `gh-read` for the reviewed repo and
+   the config repos together, and one grant covers one owner. `noslop-review` still takes that repo.
 
 To replace the token, or to change its grants, change `token` in
 [boxxy-names.ts](../../infra/shared/boxxy-names.ts) to a new name, because impd returns a token's
 secret only when it creates the token. After the apply, remove the old token, which Pulumi retains,
 with `bun run ops:host -- 'podman exec imp-host impz tokens remove <old-name>'`.
+
+Pulumi also retains the token when the stack drops it, after you revert the change that declares it
+or take boxxy out of the stack. Before you deploy boxxy again, remove it with
+`bun run ops:host -- 'podman exec imp-host impz tokens remove boxxy-reviews'`, or the apply fails
+because the name is taken.
 
 ## What holds what
 
