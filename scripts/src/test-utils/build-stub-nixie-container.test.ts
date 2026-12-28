@@ -74,6 +74,40 @@ test("it records the kubeconfig the container's doctor gets, and gives the docto
   });
 });
 
+test("it gives each try of the doctor its own answer, and every try after the list the list's last", async () => {
+  const ctx = await setupTest();
+
+  const kube = join(ctx.directory, 'kube');
+
+  await mkdir(kube);
+  await writeFile(join(kube, 'config'), 'apiVersion: v1\n', { mode: 0o600 });
+
+  const stub = buildStubNixieContainer({
+    doctorTries: [{ exitCode: 1, stdout: 'degraded\n' }, { stdout: 'passed\n' }],
+  });
+
+  const runner = buildStubRunner(stub.handler);
+
+  await runner.run(['docker', 'run', '--detach', '--volume', `${kube}:/kube:ro`, 'image']);
+
+  const doctor = ['docker', 'exec', 'box', 'bun', 'run', '--silent', 'verify', 'doctor'];
+
+  const first = await runner.run(doctor);
+  const second = await runner.run(doctor);
+  const third = await runner.run(doctor);
+
+  expect(
+    [first, second, third].map((result) => ({
+      exitCode: result.exitCode,
+      stdout: result.stdout.toString(),
+    })),
+  ).toStrictEqual([
+    { exitCode: 1, stdout: 'degraded\n' },
+    { exitCode: 0, stdout: 'passed\n' },
+    { exitCode: 0, stdout: 'passed\n' },
+  ]);
+});
+
 test("it prints the image's Bun version", async () => {
   const runner = buildStubRunner(buildStubNixieContainer({ imageBunVersion: '1.4.3' }).handler);
 

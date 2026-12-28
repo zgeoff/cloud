@@ -27,6 +27,9 @@ export interface StubNixieContainerAnswers {
   readonly install?: StubAnswer;
   readonly attach?: StubAnswer;
   readonly doctor?: StubAnswer;
+
+  // one answer for each try of the doctor in turn, the last for every later try; it replaces doctor
+  readonly doctorTries?: readonly StubAnswer[];
   readonly detach?: StubAnswer;
   readonly remove?: StubAnswer;
 }
@@ -78,7 +81,9 @@ export function buildStubNixieContainer(
         mode: statSync(kubeconfig).mode % 0o1000,
       });
 
-      return answers.doctor ?? {};
+      const tries = answers.doctorTries ?? [answers.doctor ?? {}];
+
+      return tries[Math.min(kubeconfigs.length, tries.length) - 1] ?? {};
     }
 
     return args[4] === 'attach' ? (answers.attach ?? {}) : (answers.detach ?? {});

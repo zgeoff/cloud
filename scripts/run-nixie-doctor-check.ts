@@ -41,6 +41,9 @@ export interface RunNixieDoctorCheckOptions {
   readonly home: string;
   readonly printOut: (text: string) => void;
   readonly printErr: (text: string) => void;
+
+  // waits between the doctor's tries
+  readonly sleep: (delayMs: number) => Promise<void>;
 }
 
 const nixieRepoURL = 'https://github.com/zgeoff/nixie.git';
@@ -50,6 +53,16 @@ const container = 'nixie-doctor-check';
 // how long a call that its timeout's SIGTERM did not stop gets before SIGKILL; the step's
 // timeout covers every call's timeout and this
 const forceStopAfterMs = 10_000;
+
+// nixie re-checks each health part every 30 s and keeps the answer, so one slow round, such as under
+// the apply's load, reads as degraded until the next. Each later try reads a new round, and a fault
+// that outlasts every try still fails.
+const doctorTries = 3;
+const doctorRetryAfterMs = 45_000;
+const doctorTimeoutMs = 180_000;
+
+// the token outlives every try of the doctor, their SIGKILLs and the waits between them
+const tokenDuration = '15m';
 
 // Runs nixie's prod doctor, from the pinned release, as the read-only nixie-verify account. nixie's
 // code and dependencies run in a container that holds only the checkout, that account's
@@ -441,7 +454,7 @@ async function runInContainer(
 
   const minted = await createNixieVerifyKubeconfig(makeBoundedRunner(options.run), {
     adminKubeconfig: options.adminKubeconfig,
-    duration: '10m',
+    duration: tokenDuration,
   });
 
   if (!minted.ok) {
@@ -493,10 +506,7 @@ async function runDoctor(
     return 1;
   }
 
-  const checked = await verify(['doctor'], 180_000);
-
-  options.printOut(checked.stdout.toString());
-
+  const checked = await runDoctorTries(options, verify);
   const detached = await verify(['detach'], 60_000);
 
   if (checked.exitCode !== 0) {
@@ -520,6 +530,29 @@ async function runDoctor(
   return 0;
 }
 
+// Runs the doctor until a try passes or the tries run out, prints each try's results, and gives the
+// last try's run.
+async function runDoctorTries(
+  options: Readonly<RunNixieDoctorCheckOptions>,
+  verify: Verify,
+): Promise<RunResult> {
+  for (let attempt = 1; ; attempt += 1) {
+    const checked = await verify(['doctor'], doctorTimeoutMs);
+
+    options.printOut(checked.stdout.toString());
+
+    if (checked.exitCode === 0 || attempt === doctorTries) {
+      return checked;
+    }
+
+    options.printErr(
+      `run-nixie-doctor-check: nixie's prod doctor exited ${String(checked.exitCode)} on try ${String(attempt)} of ${String(doctorTries)}; trying again in ${String(doctorRetryAfterMs / 1000)} s, after nixie's next health round\n${checked.stderr.toString()}`,
+    );
+
+    await options.sleep(doctorRetryAfterMs);
+  }
+}
+
 if (import.meta.main) {
   process.exitCode = await runNixieDoctorCheck({
     run: runProcess,
@@ -538,5 +571,6 @@ if (import.meta.main) {
     printErr: (text) => {
       process.stderr.write(text);
     },
+    sleep: (delayMs) => Bun.sleep(delayMs),
   });
 }

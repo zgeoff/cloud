@@ -1092,7 +1092,7 @@ jobs:
         run: bun run ci:move-deployed-prod "$REVISION"
 
       # nixie's own prod doctor, from the release the applied commit pins, as the nixie-verify
-      # account with a 10-minute token (run-nixie-doctor-check.ts). The install and doctor run in a
+      # account with a 15-minute token (run-nixie-doctor-check.ts). The install and doctor run in a
       # container (images/nixie-doctor) that mounts only the checkout, the token's kubeconfig and
       # kubectl. It runs inside the prod lock, so no later apply restarts nixie under it. A failure
       # fails the deploy-check job below, not this job, because the apply is done by now.
@@ -1100,8 +1100,9 @@ jobs:
         id: nixie_doctor
         if: steps.outcome.outputs.outcome == 'apply'
         continue-on-error: true
-        # the calls' timeouts, the 4-minute pull of the doctor's base among them, and their SIGKILLs
-        timeout-minutes: 30
+        # the calls' timeouts, the 4-minute pull of the doctor's base and the doctor's 3 tries among
+        # them, their SIGKILLs and the waits between the tries
+        timeout-minutes: 40
         working-directory: program
         env:
           KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig
