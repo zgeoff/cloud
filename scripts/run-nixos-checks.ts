@@ -342,6 +342,7 @@ const kvmChecks: ReadonlySet<string> = new Set([
   'host-cgroup-cpu-vm',
   'impd-local-health-vm',
   'drift-check-vm',
+  'textfile-records-vm',
   'public-front-vm',
   'atc-daemon-vm',
   'bridge-relays-vm',

@@ -19,10 +19,12 @@ async function setupTest() {
   const origin = join(temp.path, 'origin');
   const state = join(temp.path, 'state');
   const textfile = join(temp.path, 'textfile');
+  const staging = join(temp.path, 'staging');
 
   await mkdir(origin);
   await mkdir(state);
   await mkdir(textfile);
+  await mkdir(staging);
 
   const git = async (args: readonly string[], dateSeconds = 1_700_000_000) => {
     const date = `@${dateSeconds} +0000`;
@@ -62,10 +64,12 @@ async function setupTest() {
       ...gitEnv,
       REPO_URL: origin,
       STATE_DIR: state,
+      STAGING_DIR: staging,
       TEXTFILE_DIR: textfile,
       PULUMI_INPUTS_FILE: join(import.meta.dir, '..', '..', 'scripts', 'pulumi-inputs.txt'),
     },
     textfile,
+    staging,
     git,
     commit,
     tag: (revision: string) => git(['tag', '-f', 'deployed/prod', revision]),
@@ -219,5 +223,28 @@ test('it fails and writes no record when the origin has no deployed/prod tag', a
     exitCode: 128,
     stderr: "fatal: couldn't find remote ref refs/tags/deployed/prod\n",
     files: [],
+  });
+});
+
+test('it fails, says so and leaves no staged file when the record cannot be moved in', async () => {
+  const ctx = await setupTest();
+  const applied = await ctx.commit('infra/index.ts', 1_700_000_000);
+
+  await ctx.tag(applied);
+
+  const missing = join(ctx.tempDirectory, 'missing');
+
+  const result = await runBashScript({ ...ctx, env: { ...ctx.env, TEXTFILE_DIR: missing } });
+
+  expect({
+    exitCode: result.exitCode,
+    stderr: result.stderr,
+    staging: await readdir(ctx.staging),
+  }).toStrictEqual({
+    exitCode: 1,
+    stderr: expect.toSatisfy((text: string) =>
+      text.endsWith(`prod-behind-main: recording the lag in ${missing} failed\n`),
+    ),
+    staging: [],
   });
 });

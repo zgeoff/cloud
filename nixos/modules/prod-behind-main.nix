@@ -11,6 +11,10 @@ let
   cfg = config.services.prod-behind-main;
   topology = import ../topology.nix;
 
+  # beside the collector's folder, under the one path the unit may write besides its state, so the
+  # metric's rename stays on one mount: systemd mounts each writable path on its own
+  stagingDir = "${dirOf cfg.textfileDir}/prod-behind-main";
+
   check = pkgs.writeShellApplication {
     name = "prod-behind-main";
     runtimeInputs = [
@@ -45,6 +49,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    systemd.tmpfiles.rules = [ "d ${stagingDir} 0700 root root -" ];
+
     systemd.services.prod-behind-main = {
       description = "prod apply lag behind main textfile metric";
       after = [ "network-online.target" ];
@@ -54,6 +60,7 @@ in
         STATE_DIR = "/var/lib/prod-behind-main";
         HOME = "/var/lib/prod-behind-main";
         TEXTFILE_DIR = cfg.textfileDir;
+        STAGING_DIR = stagingDir;
         # the paths whose change needs an apply, which the release's decision reads too
         PULUMI_INPUTS_FILE = "${../../scripts/pulumi-inputs.txt}";
       };
@@ -69,7 +76,7 @@ in
         ProtectHome = true;
         PrivateTmp = true;
         PrivateDevices = true;
-        ReadWritePaths = [ cfg.textfileDir ];
+        ReadWritePaths = [ (dirOf cfg.textfileDir) ];
       };
     };
 

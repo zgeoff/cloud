@@ -259,6 +259,9 @@
       };
       checks.x86_64-linux.drift-check = import ./checks/drift-check.nix { inherit nixpkgs imp; };
       checks.x86_64-linux.drift-check-vm = import ./checks/drift-check-vm.nix { inherit nixpkgs; };
+      checks.x86_64-linux.textfile-records-vm = import ./checks/textfile-records-vm.nix {
+        inherit nixpkgs;
+      };
       checks.x86_64-linux.impd-restore = import ./checks/impd-restore.nix { inherit nixpkgs imp; };
       checks.x86_64-linux.impd-restore-boundaries = import ./checks/impd-restore-boundaries.nix {
         inherit nixpkgs imp;

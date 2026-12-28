@@ -14,9 +14,16 @@ let
   cfg = config.services.switch-alert;
   topology = import ../topology.nix;
 
+  # beside the collector's folder, under the one path the unit may write, so the record's rename
+  # stays on one mount: systemd mounts each path of ReadWritePaths on its own
+  stagingDir = "${dirOf cfg.textfileDir}/switch-alert";
+
   alert = pkgs.writeShellApplication {
     name = "switch-alert";
-    runtimeInputs = [ pkgs.coreutils ];
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gawk
+    ];
     text = builtins.readFile ./switch-alert.sh;
   };
 in
@@ -39,11 +46,14 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    systemd.tmpfiles.rules = [ "d ${stagingDir} 0700 root root -" ];
+
     systemd.services.switch-geoffcloud-alert = {
       description = "record that a host switch's activation failed";
       environment = {
         TEXTFILE_DIR = cfg.textfileDir;
-        # scripts/host/activate-system.sh appends each switch's commit to switches in this directory
+        STAGING_DIR = stagingDir;
+        # scripts/host/activate-system.sh records each attempt in this directory
         STATE_DIR = "/var/lib/host-build-lag";
       };
       serviceConfig = {
@@ -54,11 +64,9 @@ in
         ProtectHome = true;
         PrivateTmp = true;
         PrivateDevices = true;
-        # the record is written in the state folder, which only root can write, then moved in
-        ReadWritePaths = [
-          cfg.textfileDir
-          "/var/lib/host-build-lag"
-        ];
+        # the record is written in the staging folder, which only root can write, then moved in;
+        # the state folder stays read-only
+        ReadWritePaths = [ (dirOf cfg.textfileDir) ];
         RestrictAddressFamilies = [ "AF_UNIX" ];
       };
     };

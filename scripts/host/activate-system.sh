@@ -73,13 +73,19 @@ if ! flock -n 9; then
   exit 75
 fi
 
-# An activation writes its start and commit to $state_dir/attempt under the lock, so both outcomes of
-# one attempt carry its start, and a later attempt always records a later time: the success below,
-# and the failure that nixos/modules/switch-alert.sh records when the unit fails. A rollback keeps
-# the failed attempt's record.
+# An activation appends "<unit invocation> <start> <commit>" to $state_dir/attempts under the lock,
+# so both outcomes of one attempt carry its start, and a later attempt always records a later time:
+# the success below, and the failure that nixos/modules/switch-alert.sh records when the unit fails.
+# The failure finds its attempt by the invocation that systemd gives the failed unit, so a retry that
+# starts before the failure is recorded never lends it its own start. The file keeps the last 20
+# attempts. A rollback keeps the failed attempt's record.
 started="$(date +%s)"
-if [ -z "$roll_back" ]; then
-  echo "$started $commit" > "$state_dir/attempt"
+if [ -z "$roll_back" ] && [ -n "${INVOCATION_ID:-}" ]; then
+  {
+    if [ -f "$state_dir/attempts" ]; then tail -n 19 "$state_dir/attempts"; fi
+    echo "$INVOCATION_ID $started $commit"
+  } > "$state_dir/attempts.new"
+  mv -T "$state_dir/attempts.new" "$state_dir/attempts"
 fi
 
 # switch_to <system> <commit> [<copy of impd's database>]: steps 3 to 5
@@ -155,7 +161,7 @@ record_success() {
       rm -f "$tmp"
       return 1
     }
-  if ! chmod 0644 "$tmp" || ! mv -T "$tmp" "$textfile_dir/host_switch_success.prom"; then
+  if ! chmod 0644 "$tmp" || ! mv --no-copy -T "$tmp" "$textfile_dir/host_switch_success.prom"; then
     rm -f "$tmp"
     return 1
   fi

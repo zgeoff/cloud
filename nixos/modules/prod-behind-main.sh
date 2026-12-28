@@ -9,7 +9,10 @@
 # is when the run ended. A fetch that fails exits with git's status and leaves the file as it was,
 # so ProdBehindMainStale fires once the checks keep failing.
 #
-# Inputs, set by the module: REPO_URL, STATE_DIR, TEXTFILE_DIR and PULUMI_INPUTS_FILE.
+# The file is written in $STAGING_DIR, which only root can write, and moved into $TEXTFILE_DIR in
+# one rename. mv never falls back to a copy, so a staging folder on another mount fails the run.
+#
+# Inputs, set by the module: REPO_URL, STATE_DIR, STAGING_DIR, TEXTFILE_DIR and PULUMI_INPUTS_FILE.
 set -euo pipefail
 
 clone="$STATE_DIR/cloud"
@@ -27,7 +30,7 @@ mapfile -t pulumi_inputs < "$PULUMI_INPUTS_FILE"
 oldest=$(git -C "$clone" log --full-history --reverse --format=%ct 'deployed/prod..origin/main' -- \
   "${pulumi_inputs[@]}" | sed -n '1p')
 
-tmp=$(mktemp -p "$STATE_DIR" .prod_behind_main.XXXXXX)
+tmp=$(mktemp -p "$STAGING_DIR" .prod_behind_main.XXXXXX)
 {
   if [ -n "$oldest" ]; then
     echo '# HELP prod_unapplied_commit_timestamp_seconds The commit time of the oldest commit on main that changes a Pulumi input and deployed/prod lacks.'
@@ -39,4 +42,8 @@ tmp=$(mktemp -p "$STATE_DIR" .prod_behind_main.XXXXXX)
   echo "prod_behind_main_last_check_timestamp_seconds $(date +%s)"
 } > "$tmp"
 chmod 0644 "$tmp"
-mv -T "$tmp" "$TEXTFILE_DIR/prod_behind_main.prom"
+if ! mv --no-copy -T "$tmp" "$TEXTFILE_DIR/prod_behind_main.prom"; then
+  rm -f "$tmp"
+  echo "prod-behind-main: recording the lag in $TEXTFILE_DIR failed" >&2
+  exit 1
+fi

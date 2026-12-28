@@ -43,8 +43,10 @@ async function setupTest() {
     script: join(import.meta.dir, 'activate-system.sh'),
 
     // flock stays out: a case that reaches the lock adds it, and skips on a host without it
-    commands: ['bash', 'mkdir', 'dirname', 'tail', 'cat', 'readlink', 'rm', 'date'],
+    commands: ['bash', 'mkdir', 'dirname', 'tail', 'cat', 'readlink', 'rm', 'date', 'mv'],
     env: {
+      // the invocation that systemd gives the transient unit switch-geoffcloud
+      INVOCATION_ID: 'invocation-2',
       STATE_DIR: state,
       LOCK_FILE: join(temp.path, 'run', 'lock'),
       PROFILE: join(temp.path, 'profile'),
@@ -60,7 +62,7 @@ async function setupTest() {
     switches: join(state, 'switches'),
     previous: join(state, 'previous'),
     impdCopy: join(state, 'impd-copy'),
-    attempt: join(state, 'attempt'),
+    attempts: join(state, 'attempts'),
   };
 }
 
@@ -625,22 +627,22 @@ test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
 
     const result = await runBashScript({
       ...ctx,
-      commands: [...ctx.commands, 'flock', 'mktemp', 'chmod', 'mv'],
+      commands: [...ctx.commands, 'flock', 'mktemp', 'chmod'],
       args: [ctx.next, 'bbbb', 'aaaa'],
     });
 
-    const attempt = await readFile(ctx.attempt, 'utf8');
+    const attempts = await readFile(ctx.attempts, 'utf8');
 
-    const [startedAtSeconds] = attempt.split(' ');
+    const [, startedAtSeconds] = attempts.split(' ');
 
     expect({
       result,
-      attempt,
+      attempts,
       record: await readFile(join(ctx.textfile, 'host_switch_success.prom'), 'utf8'),
       files: await readdir(ctx.textfile),
     }).toStrictEqual({
       result: { exitCode: 0, stdout: '', stderr: '' },
-      attempt: `${startedAtSeconds} bbbb\n`,
+      attempts: `invocation-2 ${startedAtSeconds} bbbb\n`,
       record: [
         '# HELP host_switch_last_success_timestamp_seconds When the last host switch activation that passed started.',
         '# TYPE host_switch_last_success_timestamp_seconds gauge',
@@ -648,6 +650,36 @@ test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
         '',
       ].join('\n'),
       files: ['host_switch_success.prom'],
+    });
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  'it appends its attempt after the last 19 that the host recorded',
+  async () => {
+    const ctx = await setupTest();
+
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\n`);
+
+    await writeFile(
+      ctx.attempts,
+      Array.from({ length: 20 }, (_, index) => `old-${String(index)} 100 aaaa\n`).join(''),
+    );
+
+    await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock'],
+      args: [ctx.next, 'bbbb', 'aaaa'],
+    });
+
+    const text = await readFile(ctx.attempts, 'utf8');
+
+    const attempts = text.trimEnd().split('\n');
+
+    expect({ count: attempts.length, first: attempts[0], last: attempts.at(-1) }).toStrictEqual({
+      count: 20,
+      first: 'old-1 100 aaaa',
+      last: expect.toStartWith('invocation-2 '),
     });
   },
 );
@@ -674,7 +706,7 @@ test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
 
     const result = await runBashScript({
       ...ctx,
-      commands: [...ctx.commands, 'flock', 'chmod', 'mv'],
+      commands: [...ctx.commands, 'flock', 'chmod'],
       args: [ctx.next, 'bbbb', 'aaaa'],
     });
 
