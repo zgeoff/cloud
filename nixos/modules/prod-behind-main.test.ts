@@ -58,11 +58,40 @@ async function setupTest() {
     script: join(import.meta.dir, 'prod-behind-main.sh'),
     args: [],
     commands: ['chmod', 'date', 'git', 'mktemp', 'mv', 'rm', 'sed'],
-    env: { ...gitEnv, REPO_URL: origin, STATE_DIR: state, TEXTFILE_DIR: textfile },
+    env: {
+      ...gitEnv,
+      REPO_URL: origin,
+      STATE_DIR: state,
+      TEXTFILE_DIR: textfile,
+      PULUMI_INPUTS_FILE: join(import.meta.dir, '..', '..', 'scripts', 'pulumi-inputs.txt'),
+    },
     textfile,
+    git,
     commit,
     tag: (revision: string) => git(['tag', '-f', 'deployed/prod', revision]),
     readRecord: () => readFile(join(textfile, 'prod_behind_main.prom'), 'utf8'),
+
+    // the record of a check that ended at lastCheckAtSeconds, with the unapplied commit's time
+    toExpectedRecord: (unappliedAtSeconds: number | undefined, lastCheckAtSeconds: number) =>
+      [
+        ...(unappliedAtSeconds === undefined
+          ? []
+          : [
+              '# HELP prod_unapplied_commit_timestamp_seconds The commit time of the oldest commit on main that changes a Pulumi input and deployed/prod lacks.',
+              '# TYPE prod_unapplied_commit_timestamp_seconds gauge',
+              `prod_unapplied_commit_timestamp_seconds ${unappliedAtSeconds}`,
+            ]),
+        '# HELP prod_behind_main_last_check_timestamp_seconds When the check of the prod apply against main last ended.',
+        '# TYPE prod_behind_main_last_check_timestamp_seconds gauge',
+        `prod_behind_main_last_check_timestamp_seconds ${lastCheckAtSeconds}`,
+        '',
+      ].join('\n'),
+    readLastCheckAtSeconds: (record: string) =>
+      Number(
+        /^prod_behind_main_last_check_timestamp_seconds (?<seconds>\d+)$/mu.exec(record)?.groups?.[
+          'seconds'
+        ],
+      ),
   };
 }
 
@@ -75,29 +104,17 @@ test('it records the commit time of the oldest unapplied commit that changes a P
   await ctx.commit('deploy/boxxy/main.ts', 1_700_000_200);
   await ctx.commit('packages/topology/constants.json', 1_700_000_300);
 
-  const before = Math.floor(Date.now() / 1000);
+  const startedAtSeconds = Math.floor(Date.now() / 1000);
 
   const result = await runBashScript(ctx);
   const record = await ctx.readRecord();
 
-  const lastCheck = Number(
-    /^prod_behind_main_last_check_timestamp_seconds (?<seconds>\d+)$/mu.exec(record)?.groups?.[
-      'seconds'
-    ],
-  );
+  const lastCheckAtSeconds = ctx.readLastCheckAtSeconds(record);
 
-  expect({ result, record, lastCheck }).toStrictEqual({
+  expect({ result, record, lastCheckAtSeconds }).toStrictEqual({
     result: { exitCode: 0, stdout: '', stderr: '' },
-    record: [
-      '# HELP prod_unapplied_commit_timestamp_seconds The commit time of the oldest commit on main that changes a Pulumi input and deployed/prod lacks.',
-      '# TYPE prod_unapplied_commit_timestamp_seconds gauge',
-      'prod_unapplied_commit_timestamp_seconds 1700000200',
-      '# HELP prod_behind_main_last_check_timestamp_seconds When the check of the prod apply against main last ended.',
-      '# TYPE prod_behind_main_last_check_timestamp_seconds gauge',
-      `prod_behind_main_last_check_timestamp_seconds ${lastCheck}`,
-      '',
-    ].join('\n'),
-    lastCheck: expect.toSatisfy((value: number) => value >= before),
+    record: ctx.toExpectedRecord(1_700_000_200, lastCheckAtSeconds),
+    lastCheckAtSeconds: expect.toSatisfy((seconds: number) => seconds >= startedAtSeconds),
   });
 });
 
@@ -108,11 +125,13 @@ test('it records no unapplied commit when only other paths changed after the tag
   await ctx.tag(applied);
   await ctx.commit('docs/notes.md', 1_700_000_100);
 
-  await runBashScript(ctx);
-
+  const result = await runBashScript(ctx);
   const record = await ctx.readRecord();
 
-  expect(record).not.toInclude('prod_unapplied_commit_timestamp_seconds');
+  expect({ result, record }).toStrictEqual({
+    result: { exitCode: 0, stdout: '', stderr: '' },
+    record: ctx.toExpectedRecord(undefined, ctx.readLastCheckAtSeconds(record)),
+  });
 });
 
 test('it follows a tag that moved since its last run', async () => {
@@ -127,22 +146,78 @@ test('it follows a tag that moved since its last run', async () => {
 
   await ctx.tag(next);
 
-  await runBashScript(ctx);
-
+  const result = await runBashScript(ctx);
   const record = await ctx.readRecord();
 
-  expect(record).not.toInclude('prod_unapplied_commit_timestamp_seconds');
+  expect({ result, record }).toStrictEqual({
+    result: { exitCode: 0, stdout: '', stderr: '' },
+    record: ctx.toExpectedRecord(undefined, ctx.readLastCheckAtSeconds(record)),
+  });
 });
 
-test('it fails and leaves the record and no temporary file when the origin has no deployed/prod tag', async () => {
+// git's default history simplification drops a side branch whose merge kept main's tree, as the
+// release's decision with --full-history does not
+test('it counts a Pulumi input change on a branch whose merge kept the input as it was', async () => {
+  const ctx = await setupTest();
+  const applied = await ctx.commit('infra/index.ts', 1_700_000_000);
+
+  await ctx.tag(applied);
+  await ctx.git(['checkout', '-q', '-b', 'topic']);
+  await ctx.commit('infra/stack.ts', 1_700_000_100);
+  await ctx.git(['checkout', '-q', 'main']);
+  await ctx.git(['merge', '-q', '-s', 'ours', '--no-edit', 'topic'], 1_700_000_200);
+
+  const result = await runBashScript(ctx);
+  const record = await ctx.readRecord();
+
+  expect({ result, record }).toStrictEqual({
+    result: { exitCode: 0, stdout: '', stderr: '' },
+    record: ctx.toExpectedRecord(1_700_000_100, ctx.readLastCheckAtSeconds(record)),
+  });
+});
+
+test('it fails and keeps the last record when a later fetch fails', async () => {
+  const ctx = await setupTest();
+  const applied = await ctx.commit('infra/index.ts', 1_700_000_000);
+
+  await ctx.tag(applied);
+  await ctx.commit('infra/stack.ts', 1_700_000_100);
+
+  await runBashScript(ctx);
+
+  const before = await ctx.readRecord();
+
+  await ctx.git(['tag', '-d', 'deployed/prod']);
+
+  const result = await runBashScript(ctx);
+
+  expect({
+    exitCode: result.exitCode,
+    stderr: result.stderr,
+    record: await ctx.readRecord(),
+    files: await readdir(ctx.textfile),
+  }).toStrictEqual({
+    exitCode: 128,
+    stderr: "fatal: couldn't find remote ref refs/tags/deployed/prod\n",
+    record: before,
+    files: ['prod_behind_main.prom'],
+  });
+});
+
+test('it fails and writes no record when the origin has no deployed/prod tag', async () => {
   const ctx = await setupTest();
 
   await ctx.commit('infra/index.ts', 1_700_000_000);
 
   const result = await runBashScript(ctx);
 
-  expect({ exitCode: result.exitCode, files: await readdir(ctx.textfile) }).toStrictEqual({
-    exitCode: expect.toSatisfy((code: number) => code !== 0),
+  expect({
+    exitCode: result.exitCode,
+    stderr: result.stderr,
+    files: await readdir(ctx.textfile),
+  }).toStrictEqual({
+    exitCode: 128,
+    stderr: "fatal: couldn't find remote ref refs/tags/deployed/prod\n",
     files: [],
   });
 });

@@ -26,6 +26,8 @@ provider
 bun.lock =~ ^ +"([^@]|@[^h]|@h[^e]|@he[^y]|@hey[^n]|@heynixie/[^p])
 # the drift check's tree (nixos/modules/drift-check.nix) copies these. It embeds only the encryption
 # salt line of infra/Pulumi.prod.yaml, so an image pin bump in that file needs no switch.
+# the paths whose change needs an apply, which the prod lag check reads
+scripts/pulumi-inputs.txt
 infra/Pulumi.prod.yaml =~ ^encryptionsalt:
 infra/Pulumi.yaml
 scripts/run-host-drift-check.ts

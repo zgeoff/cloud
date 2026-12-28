@@ -97,6 +97,7 @@ slow-tests:
       - infra/Pulumi.yaml
       - infra/Pulumi.prod.yaml
       - infra/package.json
+      - scripts/pulumi-inputs.txt
       - scripts/run-host-drift-check.ts
       - scripts/drift-check-outcome.ts
       - scripts/record-drift-check-outcome.ts

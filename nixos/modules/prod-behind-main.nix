@@ -42,13 +42,6 @@ in
       default = "15min";
       description = "How often the timer checks.";
     };
-
-    package = lib.mkOption {
-      type = lib.types.package;
-      default = check;
-      readOnly = true;
-      description = "The check script, exposed for the flake check.";
-    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -61,10 +54,14 @@ in
         STATE_DIR = "/var/lib/prod-behind-main";
         HOME = "/var/lib/prod-behind-main";
         TEXTFILE_DIR = cfg.textfileDir;
+        # the paths whose change needs an apply, which the release's decision reads too
+        PULUMI_INPUTS_FILE = "${../../scripts/pulumi-inputs.txt}";
       };
       serviceConfig = {
         Type = "oneshot";
         ExecStart = lib.getExe check;
+        # a fetch that hangs ends before the next tick, so the timer starts a fresh check
+        TimeoutStartSec = "10min";
         StateDirectory = "prod-behind-main";
         StateDirectoryMode = "0700";
         NoNewPrivileges = true;
