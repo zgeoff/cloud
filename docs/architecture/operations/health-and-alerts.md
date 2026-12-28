@@ -104,8 +104,8 @@ Grafana's notification policy sends only these alerts to the owner's backup Disc
 
 - an alert that an `owner` rule fires, once it has fired for the owner route's group wait. Grafana
   checks no claim by the stu watcher: an owner alert that still fires after the wait posts, even
-  when the watcher already passed it on. Each owner rule counts events over a short window and keeps
-  firing for longer than the group wait, so one event still reaches the channel;
+  when the watcher already passed it on. Each owner rule counts events in one event window and keeps
+  firing for the group wait plus that window, so one event still reaches the channel;
 - `AlertUnclaimed`, at once.
 
 Every other alert stops at the muted last policy, which delivers nothing. The stu watcher reads only
@@ -115,6 +115,8 @@ alert with `acts="none"` shows only in Grafana.
 `AlertUnclaimed` fires when an alert-path condition holds while the PC's atc daemon, where the
 watcher runs, has failed every probe across the rule's window. Grafana keeps no alert state in
 Prometheus, so the rule reads each alert-path condition itself, and counts a condition only once it
-has held for its own rule's `for`. It leaves out `Heartbeat`, which always fires, and the rules that
-fire on a failed query, such as `PrometheusUnreachable`, so a Prometheus outage never reaches the
-backup channel through it. Its own `for` adds a short wait after both hold.
+has held at every minute of its own rule's `for`. A series that first appears already failing waits
+out that `for` too. The rule leaves out `Heartbeat`, which always fires, and the rules that fire on
+a failed query, such as `PrometheusUnreachable`, so a Prometheus outage never reaches the backup
+channel through it. Once a condition counts and the probe window has passed, the rule still waits
+out its own `for` before it fires.
