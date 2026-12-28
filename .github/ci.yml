@@ -20,11 +20,11 @@ scripts:
   - lint:shell-extensionless
   # a new shell script needs a reason in chex.config.ts
   - check:shell-scripts
-  # the Pulumi CLI, at infra's pin, that the preview test of the port-forward guard runs
+  - test
+  # the Pulumi CLI and its Kubernetes plugin, at infra's pins, then the preview tests that run them,
+  # with the CLI on PATH, which the later steps of a job see and the scripts of one step do not
   - ci:install-pulumi-cli
-  # the unit tests, with the CLI that the script above installed on PATH, which the later steps of a
-  # job see and the scripts of one step do not
-  - test:ci
+  - test:pulumi
   - test:health-check
   - test:files
   - test:git-mirror

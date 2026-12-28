@@ -93,6 +93,9 @@ export async function previewAndGuardProd(
 
   const plan = join(options.runnerTemp, 'plan.json');
 
+  // --run-program refreshes through the providers that the program configures, as the apply does.
+  // Without it, the refresh reads through the recorded providers, whose kubeconfig can name a server
+  // that no longer answers.
   const preview = await retryTransientPulumi({
     ...options,
     env,
@@ -106,6 +109,7 @@ export async function previewAndGuardProd(
       '--stack',
       'prod',
       '--refresh',
+      '--run-program',
       '--json',
     ],
   });

@@ -1,7 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { match } from 'ts-pattern';
-import { collectPlanHolds } from './collect-plan-holds.ts';
-import { findJSONField } from './find-json-field.ts';
+import { buildPlanVerdict } from './build-plan-verdict.ts';
 
 export interface CheckProdPlanOptions {
   readonly args: readonly string[];
@@ -28,7 +26,17 @@ export async function checkProdPlan(options: Readonly<CheckProdPlanOptions>): Pr
     return 1;
   }
 
-  return printVerdict(digest, options);
+  const verdict = buildPlanVerdict(digest);
+
+  if (verdict.stdout !== '') {
+    options.printOut(verdict.stdout);
+  }
+
+  if (verdict.stderr !== '') {
+    options.printErr(verdict.stderr);
+  }
+
+  return verdict.exitCode;
 }
 
 async function loadDigest(path: string): Promise<unknown> {
@@ -45,50 +53,6 @@ async function loadDigest(path: string): Promise<unknown> {
   } catch {
     return undefined;
   }
-}
-
-function printVerdict(digest: unknown, options: Readonly<CheckProdPlanOptions>): number {
-  const errors = collectErrorMessages(digest);
-
-  if (errors.length > 0) {
-    options.printErr(errors.map((message) => `preview error: ${message}\n`).join(''));
-
-    return 1;
-  }
-
-  return match(collectPlanHolds(digest))
-    .with({ kind: 'malformed' }, (plan) => {
-      options.printErr(`check-prod-plan: ${plan.reason}\n`);
-
-      return 1;
-    })
-    .with({ kind: 'holds' }, (plan) => {
-      if (plan.holds.length === 0) {
-        options.printOut(
-          'apply: the plan changes no tailnet policy, and deletes or replaces no namespace or Kubernetes provider\n',
-        );
-
-        return 0;
-      }
-
-      // never print a resource's state here: the job's log is public
-      options.printOut(plan.holds.map((hold) => `hold: ${hold}\n`).join(''));
-
-      return 3;
-    })
-    .exhaustive();
-}
-
-function collectErrorMessages(digest: unknown): string[] {
-  const diagnostics = findJSONField(digest, 'diagnostics');
-
-  if (!Array.isArray(diagnostics)) {
-    return [];
-  }
-
-  return diagnostics
-    .filter((diagnostic: unknown) => findJSONField(diagnostic, 'severity') === 'error')
-    .map((diagnostic: unknown) => String(findJSONField(diagnostic, 'message')).trim());
 }
 
 if (import.meta.main) {

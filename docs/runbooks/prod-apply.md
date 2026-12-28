@@ -17,7 +17,7 @@ the deployed revision before changing production. Check again at the applied rev
 
    ```sh
    bun run sdk:build
-   bun run ops:preview -- --refresh --diff
+   bun run ops:preview -- --refresh --run-program --diff
    ```
 
    Expect a refreshed plan for the branch against production.
@@ -122,23 +122,26 @@ the deployed revision before changing production. Check again at the applied rev
    other stack operations.
 2. Find the baseline revision with `git ls-remote origin refs/tags/deployed/prod`. If the tag is
    missing, use the last verified applied revision. For a verified empty stack, skip the baseline
-   check. Otherwise fetch the baseline revision and run `bun run drift` from it. Expect zero
-   changes. Record the baseline revision and result. If you find drift or partial changes, account
-   for each difference with the owner before proceeding. Resolve errors and unexplained differences
-   first. See [Resolve production drift](#resolve-production-drift).
+   check. Otherwise fetch the baseline revision, and from it build the SDK with `bun run sdk:build`.
+   Then run `bun run ops:preview -- --refresh --run-program --expect-no-changes`, because an older
+   revision's `drift` script refreshes through the providers recorded in state. Expect zero changes.
+   Record the baseline revision and result. If you find drift or partial changes, account for each
+   difference with the owner before proceeding. Resolve errors and unexplained differences first.
+   See [Resolve production drift](#resolve-production-drift).
 3. Preview the held or failed revision, or current `main` for other applies. Verify that it includes
    the baseline revision. Build the SDK with `bun run sdk:build`, then run
-   `bun run ops:preview -- --refresh --diff`. Check the [image pins](#the-images-an-apply-ships).
-   Expect only the reviewed changes that still need to apply.
+   `bun run ops:preview -- --refresh --run-program --diff`. Check the
+   [image pins](#the-images-an-apply-ships). Expect only the reviewed changes that still need to
+   apply.
 4. A policy change can cut off access, and destructive changes can be irreversible. Get the owner's
    review of any full Tailscale policy diff. Get approval for the exact effect of changes that cost
    money, delete data or cannot be undone. If the plan replaces Grafana's `mcp-viewer` service
    account, expect the MCP server's token to stop working during the apply, and mint its replacement
    in step 8. Confirm that you have approval and the credentials for the reviewed plan.
 5. The apply can change live resources before it fails. From the checkout you previewed, run
-   `bun run ops:up -- --yes --refresh` with the same resource selection or replacement flags as the
-   preview. Expect a successful apply. On failure, keep the tag in place. Inspect live changes and
-   repeat the baseline check and review before retrying.
+   `bun run ops:up -- --yes --refresh --run-program` with the same resource selection or replacement
+   flags as the preview. Expect a successful apply. On failure, keep the tag in place. Inspect live
+   changes and repeat the baseline check and review before retrying.
 6. Run `bun run drift` from the applied revision. Expect zero changes. Record the applied revision
    and both drift results on the PR or issue. Resolve any remaining drift before moving the tag.
 7. [Advance the tag](#advance-deployedprod) or [set the first tag](#set-the-first-deployedprod-tag).
@@ -165,7 +168,8 @@ the deployed revision before changing production. Check again at the applied rev
 ### Set the first `deployed/prod` tag
 
 1. An incorrect first tag can hide an incomplete deploy. Find the last applied revision in the
-   deployment record. Run `bun run drift` from its clean checkout. Expect zero changes before
+   deployment record. From its clean checkout, run `bun run sdk:build`, then
+   `bun run ops:preview -- --refresh --run-program --expect-no-changes`. Expect zero changes before
    tagging.
 2. Run `git push origin <applied_revision>:refs/tags/deployed/prod`. Expect
    `git ls-remote origin refs/tags/deployed/prod` to show the checked revision.
@@ -186,8 +190,9 @@ the deployed revision before changing production. Check again at the applied rev
    runs and confirm with other operators that no manual update is running. After the owner approves
    clearing the abandoned lock, run `bun run ops:cancel-prod-lock -- --yes`. Expect the lock to
    clear.
-3. Run `bun run drift` from `deployed/prod`. Expect Pulumi to read the stack. Account for every
-   partial change before you retry. See
+3. From `deployed/prod`, run `bun run sdk:build`, then
+   `bun run ops:preview -- --refresh --run-program --expect-no-changes`. Expect Pulumi to read the
+   stack. Account for every partial change before you retry. See
    [the lease and update lock](../architecture/deployment/pulumi-applies.md#the-prod-lease-and-the-pulumi-update-lock).
 
 ## Resolve production drift
@@ -196,9 +201,10 @@ the deployed revision before changing production. Check again at the applied rev
    `{job="journal", unit="drift-check.service"}`. Expect to find a refresh plan or an error. If the
    check could not take the lease, [check the holder](#find-the-prod-lease-holder). If Discord
    delivery failed, read the check result above the delivery error and restore delivery.
-2. Run `bun run drift` from a clean checkout of remote `deployed/prod` with dependencies installed
-   and access to `cloud`. Expect a full comparison with deployed code. Use the host plan to check
-   differences against recorded state.
+2. Get a clean checkout of remote `deployed/prod` with dependencies installed and access to `cloud`.
+   From it, run `bun run sdk:build`, then
+   `bun run ops:preview -- --refresh --run-program --expect-no-changes`. Expect a full comparison
+   with deployed code. Use the host plan to check differences against recorded state.
 3. Review each difference with the owner because a refresh can record an unwanted live change as
    state. The next release applies the code's state over the live state, so it undoes each live
    change that the code doesn't match. For an unwanted change, reverse it at its source or restore

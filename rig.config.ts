@@ -20,6 +20,9 @@ export default defineRig({
     nixos: { limit: '1200s' },
     'alert-rules': { limit: '90s' },
 
+    // each case runs the Pulumi CLI and its Kubernetes plugin, which ci:install-pulumi-cli installs
+    pulumi: { limit: '60s' },
+
     // each case starts containers, which a cold host can take minutes over
     images: { limit: '180s' },
 

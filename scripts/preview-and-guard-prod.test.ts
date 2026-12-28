@@ -99,7 +99,7 @@ async function setupTest() {
 
     // in the environment op resolved, with no op run of its own, whose masking races
     preview: {
-      argv: ['pulumi', 'preview', '--stack', 'prod', '--refresh', '--json'],
+      argv: ['pulumi', 'preview', '--stack', 'prod', '--refresh', '--run-program', '--json'],
       options: { cwd: join(program, 'infra'), env: resolved },
     },
     guard: {

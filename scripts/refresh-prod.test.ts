@@ -87,6 +87,7 @@ async function setupTest() {
         '--stack',
         'prod',
         '--yes',
+        '--run-program',
         '--skip-preview',
         '--suppress-outputs',
       ],
