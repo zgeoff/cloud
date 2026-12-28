@@ -134,19 +134,20 @@ Check that the `nixie` token in impd can grant the secrets its sandboxes need. R
    release.
 
    [Load the helpers](#set-up-the-commands) and run
-   `nixie_kube exec nixie-0 -c nixie -- nixie stage-backup`. Once the new backup folder contains
-   `complete`, run the backup job below. Check with
-   `nixie_kube exec nixie-0 -c nixie -- find /data/backup -name complete`. If you get `set-waits`,
-   run the job for the waiting backup first, then stage and send the fresh one.
+   `nixie_kube exec nixie-0 -c nixie -- nixie stage-backup`. Find the new folder with
+   `nixie_kube exec nixie-0 -c nixie -- find /data/backup -name complete`. Note the new folder
+   number and run the job below. If staging returns `set-waits`, run the job for the waiting backup
+   first, then stage and send the fresh one.
 
    ```bash
    job="nixie-backup-$(date +%s)"
    nixie_kube create job --from=cronjob/nixie-backup "$job"
    nixie_kube wait --for=condition=complete "job/$job" --timeout=15m
-   nixie_kube exec nixie-0 -c nixie -- nixie health
+   nixie_kube logs "job/$job" | grep backup.published
    ```
 
-   Before merging, check that the job succeeded and the last good backup time covers this run.
+   Merge only after you see `backup.published` with the new folder number in `set`. If the scheduled
+   job sent the backup first, check its logs for the same entry.
 
 2. Check the release images and Pulumi kit together. After merge, read the
    [production apply run](prod-apply.md#read-a-run) and [check the deploy](#check-a-deploy).
