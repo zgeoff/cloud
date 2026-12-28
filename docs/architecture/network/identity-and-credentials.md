@@ -98,11 +98,19 @@ The boxxy server reaches the atc gateway as the `boxxy` service client, with a t
 principal `service:boxxy` limits it to the one imp target of each cloud server's atc daemon. The
 owner sees every session it starts in atc.
 
+The boxxy server hosts two ways to run noslop's review, and hq's flow picks one: a process in the
+pod, or a worker that runs each review in an imp on geoffcloud-ovh. The worker reaches impd with the
+`boxxy-reviews` token, which Pulumi makes and passes to the pod in its Secret. The token manages
+only the `reviews` project, and can grant only `gh-read`, `codex-chatgpt` and `claude-setup-token`.
+Each review's imp gets those three as broker grants, so it holds none of their values. Any code in
+the pod can read the token, and so run imps in `reviews` that use all three secrets. The owner
+accepts this.
+
 Each process step, which runs a script and no agent, and each noslop review run as the server's own
 user in its pod, so any code there can read the server's variables through `/proc/1/environ`. A
 session that the atc plug-in starts runs on the atc daemon's host, outside the pod, and can't read
 them. Those variables hold the caller tokens, the keys of the boxxy, noslop and `zgeoff-agents`
-GitHub Apps, the atc service token and the Claude token.
+GitHub Apps, the atc service token, the `boxxy-reviews` impd token and the Claude token.
 
 The server mints its read-only GitHub token from the `zgeoff-agents` key, which can mint a token
 with every permission the App's installation holds, write included. So a process step or a review

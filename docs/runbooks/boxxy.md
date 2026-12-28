@@ -68,8 +68,9 @@ the server serves with no live version until hq's next put.
 The server refuses a version of hq's that names a repo the install lacks: the repos in stack config
 `boxxy.repos`. boxxy also merges its own pull requests in those repos. This repo is public, so never
 list a private repo there. The install runs no agent of hq's in the pod: every agent step of hq's
-runs through the atc plug-in, outside the pod, on the atc daemon's agents. Only noslop's review runs
-a model in the pod. Ship a change to the repo list or a plug-in package in this repo first.
+runs through the atc plug-in, outside the pod, on the atc daemon's agents. Only noslop's review
+process runs a model in the pod, as [Reviews](#reviews) says. Ship a change to the repo list or a
+plug-in package in this repo first.
 
 The `@zgeoff/boxxy-atc` plug-in runs hq's `atc-session` worker and its `atc-message` reporter. The
 worker refuses a session in a repo outside `boxxy.repos`, before it calls GitHub or atc. The server
@@ -109,6 +110,66 @@ from the install.
 bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib64 /lib64 --dev /dev --proc /proc /usr/local/bin/bun -e 'console.log(42)'
 unshare -rn true
 ```
+
+## Reviews
+
+The server hosts two ways to run noslop's review of a pull request, and hq's flow picks one for each
+review step:
+
+- The `noslop-review` process runs noslop in the pod, with the model sign-ins that the pod holds.
+- The `noslop-imp` worker runs noslop in an imp of its own, in impd's `reviews` project on
+  geoffcloud-ovh. The imp boots the `agent` image with no egress, and impd's broker adds the
+  `gh-read`, `codex-chatgpt` and `claude-setup-token` secrets to the requests each grant allows. The
+  server then posts the result with the noslop App's keys.
+
+The worker reaches impd at `BOXXY_IMPD_URL` with `BOXXY_IMPD_TOKEN`. Pulumi makes that token,
+`boxxy-reviews`, while the stack deploys boxxy, so no vault item holds it. The token manages the
+`reviews` project alone and can grant only those three secrets. Never put another imp in that
+project, because the worker removes each imp there that belongs to no running review.
+
+To list the review imps, whose names start with `rv-`:
+
+```bash
+bun run ops:host -- 'podman exec imp-host impz list --human' | grep -E 'NAME|rv-'
+```
+
+Expect one line for each review that is running. impd never expires an imp, so one left while the
+server is down stays until the server starts. The worker removes such imps when it starts, and every
+10 minutes after that.
+
+When a review in an imp can't start, check these in order:
+
+1. Read the attempt's reason with `bunx @boxxy/cli item get <key>`, set up as
+   [Call the server](#call-the-server) says. While impd is out of reach or out of room, boxxy
+   returns the attempt and tries it again, so the item waits.
+2. Look for `noslop-imp:` lines in the pod's log, which name each imp the worker could not list or
+   remove:
+
+   ```bash
+   bun run ops:host -- 'k3s kubectl -n boxxy logs boxxy-0 -c boxxy' | grep noslop-imp
+   ```
+
+3. Check that the pod reaches impd. Expect an HTTP status. An error points at the `boxxy-egress`
+   network policy or at impd:
+
+   ```bash
+   bun run ops:host -- "k3s kubectl -n boxxy exec boxxy-0 -c boxxy -- bun -e 'console.log((await fetch(process.env.BOXXY_IMPD_URL)).status)'"
+   ```
+
+4. Check that impd holds the image and the secrets. Expect `agent` in the first list, and `gh-read`,
+   `codex-chatgpt` and `claude-setup-token` in the second:
+
+   ```bash
+   bun run ops:host -- 'podman exec imp-host impz images list --human'
+   bun run ops:host -- 'podman exec imp-host impz secrets list --human'
+   ```
+
+5. Check that the repo is in stack config `boxxy.repos`. The worker refuses any other repo.
+
+To replace the token, or to change its grants, change `token` in
+[boxxy-names.ts](../../infra/shared/boxxy-names.ts) to a new name, because impd returns a token's
+secret only when it creates the token. After the apply, remove the old token, which Pulumi retains,
+with `bun run ops:host -- 'podman exec imp-host impz tokens remove <old-name>'`.
 
 ## What holds what
 
