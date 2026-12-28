@@ -73,6 +73,8 @@ in
   # the textfile record of a switch whose activation failed (scripts/host/activate-system.sh), which
   # lands when the runner that started the switch is gone
   services.switch-alert.enable = true;
+  # how far the prod apply lags behind main, which ProdBehindMain reads
+  services.prod-behind-main.enable = true;
   networking.hostName = "geoffcloud-ovh";
   # ZFS host ID: the one imp's pool was created under on Ubuntu (/etc/hostid),
   # so NixOS imports tank without -f

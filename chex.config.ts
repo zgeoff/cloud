@@ -40,6 +40,7 @@ export default defineChex({
       'nixos/modules/github-mirror.sh': hostUnit,
       'nixos/modules/grow-cluster-storage.sh': hostUnit,
       'nixos/modules/host-build-lag.sh': hostUnit,
+      'nixos/modules/prod-behind-main.sh': hostUnit,
       'nixos/modules/home-copy-fill.sh': hostUnit,
       'nixos/modules/home-copy-receiver.sh': hostUnit,
       'nixos/modules/home-copy-sender.sh': hostUnit,

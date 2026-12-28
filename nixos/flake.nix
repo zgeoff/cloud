@@ -31,6 +31,7 @@
         ./modules/impd-service-clients.nix
         ./modules/host-build-lag.nix
         ./modules/switch-alert.nix
+        ./modules/prod-behind-main.nix
         ./modules/boxxy-skills.nix
         ./modules/agent-image-build.nix
         ./modules/host-cgroup-cpu.nix
