@@ -14,6 +14,7 @@ import invariant from 'tiny-invariant';
 import { buildInstallPaths } from './build-install-paths.ts';
 import type { LivePutReplay } from './run-live-put-replay.ts';
 import { startInstall } from './start-install.ts';
+import { buildImpdListHandler } from './test-utils/build-impd-list-handler.ts';
 import { buildMockAtcDeploymentFiles } from './test-utils/build-mock-atc-deployment-files.ts';
 import { buildMockDeploymentFiles } from './test-utils/build-mock-deployment-files.ts';
 import { buildMockInstallEnv } from './test-utils/build-mock-install-env.ts';
@@ -36,10 +37,15 @@ async function setupTest() {
   const refreshes = new Set<() => void>();
 
   // the real sleep, under a now and a schedule the test moves
+  // the `noslop-imp` worker's next sweep, ten minutes on, is no refresh, and never fires here
   const clock = {
     ...systemClock,
     now: () => nowMs,
-    schedule: (fire: () => void) => {
+    schedule: (fire: () => void, delayMs: number) => {
+      if (delayMs === 10 * 60_000) {
+        return () => {};
+      }
+
       refreshes.add(fire);
 
       return () => {
@@ -51,7 +57,7 @@ async function setupTest() {
   // GitHub checks the App's JWT, and times each token, by the clock the install signs with
   const github = createFakeGitHub({ clock });
 
-  network.use(...github.handlers);
+  network.use(...github.handlers, buildImpdListHandler());
 
   const writeLog = () => {};
 

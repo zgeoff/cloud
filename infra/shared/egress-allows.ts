@@ -72,6 +72,15 @@ export const egressAllows = {
     destinations: [impd],
   },
 
+  // the server's review imps, which it creates and drives through impd's API. impd serves every
+  // preview's own name on the same address and port, so this admits the previews too.
+  boxxy: {
+    name: 'boxxy-egress',
+    namespace: 'boxxy',
+    podLabels: podLabels.boxxyServer,
+    destinations: [impd],
+  },
+
   // impd serves its API and every preview's own name on the one address and port, so this covers
   // stickybeak's health checks of a preview too
   stickybeak: {

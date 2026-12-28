@@ -26,6 +26,7 @@ test.each([
     const noslopID = output('737373');
     const noslopKey = output('noslop-key');
     const installationID = output('818181');
+    const impdToken = output('impd-token');
 
     const env = buildBoxxyEnv(
       {
@@ -50,6 +51,7 @@ test.each([
         },
       },
       row.active,
+      impdToken,
     );
 
     expect(env).toStrictEqual({
@@ -70,6 +72,8 @@ test.each([
       NOSLOP_GITHUB_APP_ID: noslopID,
       NOSLOP_GITHUB_APP_PRIVATE_KEY: noslopKey,
       NOSLOP_GITHUB_APP_INSTALLATION_ID: installationID,
+      BOXXY_IMPD_URL: 'https://dash.impz.geoff.cloud',
+      BOXXY_IMPD_TOKEN: impdToken,
     });
   },
 );
@@ -95,9 +99,10 @@ test('it sets the public door variables when stack config boxxy.publicDoor is se
   const open = buildBoxxyEnv(
     { config: { ...base, publicDoor: { hostname: 'boxxy.geoff.cloud' } }, secrets },
     false,
+    output('t'),
   );
 
-  const closed = buildBoxxyEnv({ config: base, secrets }, false);
+  const closed = buildBoxxyEnv({ config: base, secrets }, false, output('t'));
 
   expect({
     open: [open['BOXXY_DOOR_PUBLIC_URL'], open['BOXXY_DOOR_PORT']],

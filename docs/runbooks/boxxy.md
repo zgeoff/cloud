@@ -68,8 +68,9 @@ the server serves with no live version until hq's next put.
 The server refuses a version of hq's that names a repo the install lacks: the repos in stack config
 `boxxy.repos`. boxxy also merges its own pull requests in those repos. This repo is public, so never
 list a private repo there. The install runs no agent of hq's in the pod: every agent step of hq's
-runs through the atc plug-in, outside the pod, on the atc daemon's agents. Only noslop's review runs
-a model in the pod. Ship a change to the repo list or a plug-in package in this repo first.
+runs through the atc plug-in, outside the pod, on the atc daemon's agents. Only noslop's review
+process runs a model in the pod, as [Reviews](#reviews) says. Ship a change to the repo list or a
+plug-in package in this repo first.
 
 The `@zgeoff/boxxy-atc` plug-in runs hq's `atc-session` worker and its `atc-message` reporter. The
 worker refuses a session in a repo outside `boxxy.repos`, before it calls GitHub or atc. The server
@@ -85,8 +86,9 @@ Code in the pod can read the server's own variables, as
 [identity and credentials](../architecture/network/identity-and-credentials.md#owner-and-service-access)
 explains. noslop posts its review of each pull request as the noslop App. It reviews through the
 Codex CLI or Claude Code. To see which, run `noslop config` in a checkout of the repo it reviews and
-read the `adapter` line. Claude Code signs in with a copy of a Claude slot's setup token, and Codex
-with [its own sign-in](#sign-codex-in).
+read the `adapter` line. In the `noslop-review` process, Claude Code signs in with a copy of a
+Claude slot's setup token, and Codex with [its own sign-in](#sign-codex-in). [Reviews](#reviews)
+covers a review in an imp.
 
 The image builds on the Debian Bun base that `images/boxxy/versions.env` pins, with git, noslop, the
 Codex CLI, Claude Code and bubblewrap added, and runs `bun /opt/boxxy/server.ts` as uid 65532 on a
@@ -110,6 +112,73 @@ bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/lib /lib
 unshare -rn true
 ```
 
+## Reviews
+
+The server hosts two ways to run noslop's review of a pull request, and hq's flow picks one for each
+review step:
+
+- The `noslop-review` process runs noslop in the pod, with the model sign-ins that the pod holds.
+- The `noslop-imp` worker runs noslop in an imp of its own, in impd's `reviews` project on
+  geoffcloud-ovh. The imp boots the `agent` image with no egress, and impd's broker adds the
+  `gh-read`, `codex-chatgpt` and `claude-setup-token` secrets to the requests each grant allows. The
+  server then posts the result with the noslop App's keys.
+
+The worker reaches impd at `BOXXY_IMPD_URL` with `BOXXY_IMPD_TOKEN`. Pulumi makes that token,
+`boxxy-reviews`, while the stack deploys boxxy, so no vault item holds it. The token manages the
+`reviews` project alone and can grant only those three secrets. Never put another imp in that
+project, because the worker removes each imp there that belongs to no running review.
+
+The review imps' names start with `rv-`. To list them, run this:
+
+```bash
+bun run ops:host -- 'podman exec imp-host impz list --human' | grep -E 'NAME|rv-'
+```
+
+Expect one line for each review that is running. impd never expires an imp, so one left while the
+server is down stays until the server starts. The worker removes such imps when it starts, and every
+10 minutes after that.
+
+When a review in an imp can't start, check these in order:
+
+1. Run `bunx @boxxy/cli why <key>`, set up as [Call the server](#call-the-server) says. While impd
+   is out of reach or out of room, boxxy tries the run again later, and shows it with `returned` as
+   `not-now` and impd's reason in `returnedDetail`. Any other refusal fails the attempt.
+2. Look for `noslop-imp:` lines in the pod's log, which name each imp the worker could not list or
+   remove:
+
+   ```bash
+   bun run ops:host -- 'k3s kubectl -n boxxy logs boxxy-0 -c boxxy' | grep noslop-imp
+   ```
+
+3. Check that the pod reaches impd. Expect an HTTP status. On an error, check the `boxxy-egress`
+   network policy and impd:
+
+   ```bash
+   bun run ops:host -- "k3s kubectl -n boxxy exec boxxy-0 -c boxxy -- bun -e 'console.log((await fetch(process.env.BOXXY_IMPD_URL)).status)'"
+   ```
+
+4. Check that impd holds the image and the secrets. Expect `agent` in the first list, and `gh-read`,
+   `codex-chatgpt` and `claude-setup-token` in the second:
+
+   ```bash
+   bun run ops:host -- 'podman exec imp-host impz images list --human'
+   bun run ops:host -- 'podman exec imp-host impz secrets list --human'
+   ```
+
+5. Check that the repo is in stack config `boxxy.repos`. The worker refuses any other repo. It also
+   refuses a repo that `zgeoff` doesn't own, because it grants `gh-read` for the reviewed repo and
+   the config repos together, and one grant covers one owner. `noslop-review` still takes that repo.
+
+To replace the token, or to change its grants, change `token` in
+[boxxy-names.ts](../../infra/shared/boxxy-names.ts) to a new name, because impd returns a token's
+secret only when it creates the token. After the apply, remove the old token, which Pulumi retains,
+with `bun run ops:host -- 'podman exec imp-host impz tokens remove <old-name>'`.
+
+Pulumi also retains the token when the stack drops it, after you revert the change that declares it
+or take boxxy out of the stack. Before you deploy boxxy again, remove it with
+`bun run ops:host -- 'podman exec imp-host impz tokens remove boxxy-reviews'`, or the apply fails
+because the name is taken.
+
 ## What holds what
 
 | Item in the `cloud-deploy` vault | Holds                                                                                                                                                                                                                                                                                                                            | Read by                                 |
@@ -131,7 +200,7 @@ of the old one left. When GitHub mints no token at start, the server exits and n
 installation. When a refresh fails, the server keeps the old token until it expires, and logs
 `boxxy server kept its read token after a failed refresh`. The server also saves each token to
 `git/read-token` in its data folder, readable only by the server's user. Its process worker, which
-runs the noslop review, fetches private repos through a git credential helper that reads that file.
+runs `noslop-review`, fetches private repos through a git credential helper that reads that file.
 The `boxxy-read` agent's sessions get the `gh-read` secret instead, as
 [Guest grants](../architecture/network/identity-and-credentials.md#guest-grants) says.
 
@@ -152,9 +221,9 @@ openssl rand -hex 32 | item boxxy-deploy-token | op item create --vault cloud-de
 
 ## Sign Codex in
 
-noslop's reviews through Codex fail until Codex holds a ChatGPT sign-in on the volume. Sign it in
-once after the first deploy, and again when the sign-in expires or a review fails with a Codex auth
-error.
+The `noslop-review` process's reviews through Codex fail until Codex holds a ChatGPT sign-in on the
+volume. Sign it in once after the first deploy, and again when the sign-in expires or a review fails
+with a Codex auth error.
 
 1. Start the device login in the server's pod:
 

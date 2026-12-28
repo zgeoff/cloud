@@ -14,7 +14,7 @@
         "@boxxy/worker-process": "0.16.0",
         "@zgeoff/boxxy-atc": "6.0.0",
         "@zgeoff/boxxy-imp-auth": "1.0.0",
-        "@zgeoff/boxxy-noslop": "2.1.2",
+        "@zgeoff/boxxy-noslop": "2.2.0",
         "@zgeoff/boxxy-passkey": "1.0.1",
         "@zgeoff/boxxy-paths": "2.0.0",
         "@zgeoff/boxxy-pepys": "2.0.0",
@@ -320,7 +320,7 @@
 
     "@zgeoff/boxxy-imp-auth": ["@zgeoff/boxxy-imp-auth@1.0.0", "", { "dependencies": { "@impz/client": "8.25.0", "@zgeoff/std": "0.8.2", "zod": "4.6.7" } }, "sha512-I8tiJFIl7fVwB+fK0cud76PA/KaZg7BU2P8tas6KAl0aQXmUhTKTAERmYVQxiLKMUqV6dlXsKnYgC9S9Bd73AQ=="],
 
-    "@zgeoff/boxxy-noslop": ["@zgeoff/boxxy-noslop@2.1.2", "", { "dependencies": { "@boxxy/github": "0.13.2", "@boxxy/kit": "0.13.2", "@boxxy/worker-process": "0.13.2", "zod": "4.6.7" } }, "sha512-q56JTcrzCmSgn5phem6E/L9lYw/HM6oEDBBHqf3JicqVUnZ+8EVtH6hRZKaWd593fWGVpvZZV0fFzUtX9IHa+A=="],
+    "@zgeoff/boxxy-noslop": ["@zgeoff/boxxy-noslop@2.2.0", "", { "dependencies": { "@boxxy/github": "0.16.0", "@boxxy/kit": "0.16.0", "@boxxy/model": "0.16.0", "@boxxy/worker-process": "0.16.0", "@impz/client": "9.0.0-rc.15", "@zgeoff/std": "0.8.5", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-jBplxFKTmc5HsAibVUCvA3xt51de01xf/liHfFExtAvYfLvJU3e9739LHlOXCz2jG/0vKH84J9D55TwYw1O55Q=="],
 
     "@zgeoff/boxxy-passkey": ["@zgeoff/boxxy-passkey@1.0.1", "", { "peerDependencies": { "@boxxy/auth-oauth": ">=0.9.11" } }, "sha512-/lPbNB9vjH8EOUqpz62oydFZbuVey3GNYPMztAccZkK3HwcWEfZ1zGWC2imbZVzNrIo07kgD00/N9JofTlh2JA=="],
 
@@ -702,11 +702,7 @@
 
     "@zgeoff/boxxy-imp-auth/@zgeoff/std": ["@zgeoff/std@0.8.2", "", {}, "sha512-3GwQndxinmtbsNq8VWFFYSgtcYgBtg5PjPUNw9XyZXFqpyulndaxYaGrHr36VCN92l0NtbxDDzcnCTpflDYKFQ=="],
 
-    "@zgeoff/boxxy-noslop/@boxxy/github": ["@boxxy/github@0.13.2", "", { "dependencies": { "@boxxy/kit": "0.13.2", "@boxxy/model": "0.13.2", "@zgeoff/std": "0.8.2", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@mswjs/interceptors": "0.45.15", "@zgeoff/testing": "0.5.8", "msw": "3.0.10" }, "optionalPeers": ["@mswjs/interceptors", "@zgeoff/testing", "msw"] }, "sha512-LuAs7/etjidmr0okreASR5LzOGphaepUQWQ4htpRn83ItvMapfAeEAuroQiMdE4Z6YYaV58sJDgNo8fJBZZa9Q=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/kit": ["@boxxy/kit@0.13.2", "", { "dependencies": { "@boxxy/model": "0.13.2", "zod": "4.6.7" } }, "sha512-54cRGPZ41/lR7Nos+7uV5As4fYeB8c9JmxI6JQlUDVAo0IdfjiNbmCLgXfFg6iWDpBVeLQXNmKCWKJN/UOSnNw=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/worker-process": ["@boxxy/worker-process@0.13.2", "", { "dependencies": { "@boxxy/kit": "0.13.2", "@boxxy/model": "0.13.2", "@boxxy/worker-agent-sdk": "0.13.2", "@zgeoff/std": "0.8.2", "zod": "4.6.7" } }, "sha512-XaOj1fEYZuGWgG9O9eNHC6bDwXU1+NOOCUUKnc1kod6Q8BPA8bwbaW7uJFaxKtixM3rDZ+lm/YMC95HiRjzBlw=="],
+    "@zgeoff/boxxy-noslop/@impz/client": ["@impz/client@9.0.0-rc.15", "", { "dependencies": { "@orpc/client": "2.0.0-beta.55", "@orpc/contract": "2.0.0-beta.55", "p-retry": "9.0.0", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@opentelemetry/api": ">=1.9.0" }, "optionalPeers": ["@opentelemetry/api"] }, "sha512-kT5FkxbE0XXb4qW/5tlEiYWbllxGNXg+unzcl50rSWQ2GpojBixvaMKAEYHuSWe+6kd2h7gY7DNqhj0xBGR2Hg=="],
 
     "@zgeoff/boxxy-paths/@boxxy/github": ["@boxxy/github@0.13.2", "", { "dependencies": { "@boxxy/kit": "0.13.2", "@boxxy/model": "0.13.2", "@zgeoff/std": "0.8.2", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@mswjs/interceptors": "0.45.15", "@zgeoff/testing": "0.5.8", "msw": "3.0.10" }, "optionalPeers": ["@mswjs/interceptors", "@zgeoff/testing", "msw"] }, "sha512-LuAs7/etjidmr0okreASR5LzOGphaepUQWQ4htpRn83ItvMapfAeEAuroQiMdE4Z6YYaV58sJDgNo8fJBZZa9Q=="],
 
@@ -748,18 +744,6 @@
 
     "@zgeoff/boxxy-imp-auth/@impz/client/p-retry": ["p-retry@8.0.1", "", { "dependencies": { "is-network-error": "^1.3.0" } }, "sha512-NAigyu8hfvJe7MsS18mnc4is0MZtau3QMdBklaJKK23oBQb6occO3UPM3vHmTckW8KhfyjMZaUOqdTFEYliHgg=="],
 
-    "@zgeoff/boxxy-noslop/@boxxy/github/@boxxy/model": ["@boxxy/model@0.13.2", "", { "dependencies": { "zod": "4.6.7" } }, "sha512-weqI74spfbeDpZmHX4P5fNXtEdpRn1PygJ3aPW4Pr3XI8wygwaK3fImIvh2K+1y5uj+T8rZjLNWVMa2Nu2X72w=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/github/@zgeoff/std": ["@zgeoff/std@0.8.2", "", {}, "sha512-3GwQndxinmtbsNq8VWFFYSgtcYgBtg5PjPUNw9XyZXFqpyulndaxYaGrHr36VCN92l0NtbxDDzcnCTpflDYKFQ=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/kit/@boxxy/model": ["@boxxy/model@0.13.2", "", { "dependencies": { "zod": "4.6.7" } }, "sha512-weqI74spfbeDpZmHX4P5fNXtEdpRn1PygJ3aPW4Pr3XI8wygwaK3fImIvh2K+1y5uj+T8rZjLNWVMa2Nu2X72w=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/worker-process/@boxxy/model": ["@boxxy/model@0.13.2", "", { "dependencies": { "zod": "4.6.7" } }, "sha512-weqI74spfbeDpZmHX4P5fNXtEdpRn1PygJ3aPW4Pr3XI8wygwaK3fImIvh2K+1y5uj+T8rZjLNWVMa2Nu2X72w=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/worker-process/@boxxy/worker-agent-sdk": ["@boxxy/worker-agent-sdk@0.13.2", "", { "dependencies": { "@anthropic-ai/claude-agent-sdk": "0.3.339", "@boxxy/kit": "0.13.2", "@boxxy/model": "0.13.2", "@boxxy/prompt-template": "0.13.2", "@zgeoff/std": "0.8.2", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-H6YKUBZa0Uk5sNlapyb98HS3tkk319tL09rB1wgKYHZniopv870J4DjLF5qF0FdAhebJsTQvpK3mk064hahelg=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/worker-process/@zgeoff/std": ["@zgeoff/std@0.8.2", "", {}, "sha512-3GwQndxinmtbsNq8VWFFYSgtcYgBtg5PjPUNw9XyZXFqpyulndaxYaGrHr36VCN92l0NtbxDDzcnCTpflDYKFQ=="],
-
     "@zgeoff/boxxy-paths/@boxxy/github/@boxxy/model": ["@boxxy/model@0.13.2", "", { "dependencies": { "zod": "4.6.7" } }, "sha512-weqI74spfbeDpZmHX4P5fNXtEdpRn1PygJ3aPW4Pr3XI8wygwaK3fImIvh2K+1y5uj+T8rZjLNWVMa2Nu2X72w=="],
 
     "@zgeoff/boxxy-paths/@boxxy/github/@zgeoff/std": ["@zgeoff/std@0.8.2", "", {}, "sha512-3GwQndxinmtbsNq8VWFFYSgtcYgBtg5PjPUNw9XyZXFqpyulndaxYaGrHr36VCN92l0NtbxDDzcnCTpflDYKFQ=="],
@@ -771,25 +755,5 @@
     "@zgeoff/boxxy-imp-auth/@impz/client/@orpc/client/@orpc/shared": ["@orpc/shared@1.16.1", "", { "dependencies": { "radash": "^12.1.1", "type-fest": "^5.4.4" }, "peerDependencies": { "@opentelemetry/api": ">=1.9.0" }, "optionalPeers": ["@opentelemetry/api"] }, "sha512-O8WIhgMXuQXMLVbPEmfeyJgXfNGPGLFRp/2vHFmoYgXlxgTZtMmybi8OWn17tt2uT7xQt4z/vWHpn1yD7EQ65g=="],
 
     "@zgeoff/boxxy-imp-auth/@impz/client/@orpc/contract/@orpc/shared": ["@orpc/shared@1.16.1", "", { "dependencies": { "radash": "^12.1.1", "type-fest": "^5.4.4" }, "peerDependencies": { "@opentelemetry/api": ">=1.9.0" }, "optionalPeers": ["@opentelemetry/api"] }, "sha512-O8WIhgMXuQXMLVbPEmfeyJgXfNGPGLFRp/2vHFmoYgXlxgTZtMmybi8OWn17tt2uT7xQt4z/vWHpn1yD7EQ65g=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/worker-process/@boxxy/worker-agent-sdk/@anthropic-ai/claude-agent-sdk": ["@anthropic-ai/claude-agent-sdk@0.3.339", "", { "optionalDependencies": { "@anthropic-ai/claude-agent-sdk-darwin-arm64": "0.3.339", "@anthropic-ai/claude-agent-sdk-darwin-x64": "0.3.339", "@anthropic-ai/claude-agent-sdk-linux-arm64": "0.3.339", "@anthropic-ai/claude-agent-sdk-linux-arm64-musl": "0.3.339", "@anthropic-ai/claude-agent-sdk-linux-x64": "0.3.339", "@anthropic-ai/claude-agent-sdk-linux-x64-musl": "0.3.339", "@anthropic-ai/claude-agent-sdk-win32-arm64": "0.3.339", "@anthropic-ai/claude-agent-sdk-win32-x64": "0.3.339" }, "peerDependencies": { "@anthropic-ai/sdk": ">=0.93.0", "@modelcontextprotocol/sdk": "^1.29.0", "zod": "^4.0.0" } }, "sha512-Grlano2302wdhio70BRK/qewOllonRlMZ1xIn0ReRN9r2HaM/FjKb9GwYdbXA6zhLkonNSE5gFIO0qCwz4wbfg=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/worker-process/@boxxy/worker-agent-sdk/@boxxy/prompt-template": ["@boxxy/prompt-template@0.13.2", "", { "dependencies": { "liquidjs": "10.31.0", "tiny-invariant": "1.3.3" } }, "sha512-fVty1gt9/JvT6ZGGktT2i+EkghlVHFkI30D+SHz4aiQrXXVLvRanwrcRmaz1tuFrLtdNJrhb8Y+94XnetRGtAw=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/worker-process/@boxxy/worker-agent-sdk/@anthropic-ai/claude-agent-sdk/@anthropic-ai/claude-agent-sdk-darwin-arm64": ["@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.339", "", { "os": "darwin", "cpu": "arm64" }, "sha512-XGfrRo56N33EgsYIjnmf11rvWBt0K7I3ueJQQfH/0+upc7vEk1w8Kv/rwbTxADRwzLUvMSCLSYpaRwQGWar7nw=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/worker-process/@boxxy/worker-agent-sdk/@anthropic-ai/claude-agent-sdk/@anthropic-ai/claude-agent-sdk-darwin-x64": ["@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.339", "", { "os": "darwin", "cpu": "x64" }, "sha512-9zOkCfpXZkbYPTIo3ES5vH04zq8nL0Nahff3OEwD1AUDhILb7WmMqUOkEDnJ/44kZ3dHgA5bUzlH69FaGPjv3A=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/worker-process/@boxxy/worker-agent-sdk/@anthropic-ai/claude-agent-sdk/@anthropic-ai/claude-agent-sdk-linux-arm64": ["@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.339", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-pWuCx06XlQMZ8cOQbaEQ1BwzaCQ7uo7ogDBCAROnz5yNn67L9sFteFQKBqJosLhRpaX5cvwjB7fq2L0jIQFVeA=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/worker-process/@boxxy/worker-agent-sdk/@anthropic-ai/claude-agent-sdk/@anthropic-ai/claude-agent-sdk-linux-arm64-musl": ["@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.339", "", { "os": "linux", "cpu": "arm64", "libc": "musl" }, "sha512-Lv9wex9nbfLMKCw5DtaV2GXuw1HWaztPMH2pRGyMeWXh8u7bXpSCDPVHv2+rU3kgapS9YTwE3zcIfSEI8nTm4A=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/worker-process/@boxxy/worker-agent-sdk/@anthropic-ai/claude-agent-sdk/@anthropic-ai/claude-agent-sdk-linux-x64": ["@anthropic-ai/claude-agent-sdk-linux-x64@0.3.339", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-aWVU2H0gg4BRB6Ua8KFkSioi5+PEHxzR4dLW0ko8ZROhVgSlmw3Gf8/q6kKKyAzCVI07C9Q5DsV/y8mfZXlTIA=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/worker-process/@boxxy/worker-agent-sdk/@anthropic-ai/claude-agent-sdk/@anthropic-ai/claude-agent-sdk-linux-x64-musl": ["@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.339", "", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-URgRxYjLPhJs5tNbLnrmn2sqqY9FR3mQaOQsLPX2aTYc17XNWSocB+vLvWX8ysSf/j+67EFpDHemKHV5YAcylg=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/worker-process/@boxxy/worker-agent-sdk/@anthropic-ai/claude-agent-sdk/@anthropic-ai/claude-agent-sdk-win32-arm64": ["@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.339", "", { "os": "win32", "cpu": "arm64" }, "sha512-ZIpFaMNhhfkAHtaRpcMMnnd2xDC0CwTZG3b9TfjdJruhQDKovvshWgQWEVEY8K1xOnBVtDGx3ubSNbqwkntoeQ=="],
-
-    "@zgeoff/boxxy-noslop/@boxxy/worker-process/@boxxy/worker-agent-sdk/@anthropic-ai/claude-agent-sdk/@anthropic-ai/claude-agent-sdk-win32-x64": ["@anthropic-ai/claude-agent-sdk-win32-x64@0.3.339", "", { "os": "win32", "cpu": "x64" }, "sha512-r8BjqsHK0Y7BZur7w9ppeMNDA7ZeVBDlh89vDoiZiOkgvQpE7wdKa9ROFJPBM6tGOTimjHI8AFRO74f+qYunIQ=="],
   }
 }

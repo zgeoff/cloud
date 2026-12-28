@@ -33,6 +33,7 @@ const impd =
         inputs.impd,
         inputs.cluster?.stickybeak?.config.machineImage,
         inputs.cluster?.nixie?.config.modelGuestImage,
+        inputs.cluster?.boxxy !== undefined,
       );
 
 // Pulumi reaches the k3s API over the tailnet with the kubeconfig from op://cloud-deploy/k3s-kubeconfig
@@ -77,6 +78,7 @@ const workloads =
         ...(impd === undefined ? {} : { impdTrustDocument: impd.identityTrustDocument }),
         ...(impd?.nixieModelGuest === undefined ? {} : { nixieModelGuest: impd.nixieModelGuest }),
         ...(impd?.stickybeakImpd === undefined ? {} : { stickybeakImpd: impd.stickybeakImpd }),
+        ...(impd?.boxxyImpd === undefined ? {} : { boxxyImpd: impd.boxxyImpd }),
         zoneID: edge.zoneID,
         kubeconfig: secret(k3s.inputs.kubeconfig),
       });

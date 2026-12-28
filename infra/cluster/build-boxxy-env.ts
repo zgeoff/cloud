@@ -1,4 +1,5 @@
 import type { Output } from '@pulumi/pulumi';
+import { topology } from '@zgeoff/cloud-topology';
 import type { BoxxyInputs } from '../inputs/index.ts';
 import { pepysWorkloads } from '../shared/pepys-workloads.ts';
 import { boxxyDoorPort } from './build-boxxy-spec.ts';
@@ -8,6 +9,7 @@ import { boxxyDoorPort } from './build-boxxy-spec.ts';
 export function buildBoxxyEnv(
   inputs: Pick<BoxxyInputs, 'config' | 'secrets'>,
   hasReceiver: boolean,
+  impdToken: Output<string>,
 ): Record<string, string | Output<string>> {
   const publicDoor = inputs.config.publicDoor;
   const secrets = inputs.secrets;
@@ -32,6 +34,10 @@ export function buildBoxxyEnv(
     NOSLOP_GITHUB_APP_ID: secrets.noslopApp.appID,
     NOSLOP_GITHUB_APP_PRIVATE_KEY: secrets.noslopApp.privateKey,
     NOSLOP_GITHUB_APP_INSTALLATION_ID: secrets.noslopApp.installationID,
+
+    // impd's API, which the server creates each review imp through
+    BOXXY_IMPD_URL: `https://${topology.imp.apiHost}`,
+    BOXXY_IMPD_TOKEN: impdToken,
     ...(publicDoor === undefined
       ? {}
       : {

@@ -49,6 +49,10 @@ export interface InstallConfig {
   // identity token's audience; impd's trust documents; and the caller each listed imp gets
   readonly impDoor: ImpAuthConfig;
 
+  // impd's API, where each review imp is made: its https origin, and a token that manages the
+  // `reviews` project only
+  readonly impd: { readonly url: string; readonly token: string };
+
   // the Claude setup token of noslop's reviews on the Claude adapter
   readonly claudeToken: string;
 

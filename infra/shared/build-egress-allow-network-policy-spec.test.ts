@@ -67,3 +67,13 @@ test("it lets stickybeak's pod reach impd's tailnet address on 443 only", () => 
     ],
   });
 });
+
+test("it lets the boxxy server's pod reach impd's tailnet address on 443 only", () => {
+  expect(buildEgressAllowNetworkPolicySpec(egressAllows.boxxy)).toStrictEqual({
+    podSelector: { matchLabels: { app: 'boxxy-server' } },
+    policyTypes: ['Egress'],
+    egress: [
+      { to: [{ ipBlock: { cidr: '100.75.9.119/32' } }], ports: [{ protocol: 'TCP', port: 443 }] },
+    ],
+  });
+});
