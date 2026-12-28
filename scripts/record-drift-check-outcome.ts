@@ -58,7 +58,7 @@ async function readOutcomeText(path: string): Promise<string | undefined> {
   }
 }
 
-export function toDriftCheckMetrics(outcome: DriftCheckOutcome, nowSeconds: number): string {
+function toDriftCheckMetrics(outcome: DriftCheckOutcome, nowSeconds: number): string {
   return [
     '# HELP drift_check_last_run_timestamp_seconds When the scheduled drift check last ended.',
     '# TYPE drift_check_last_run_timestamp_seconds gauge',
