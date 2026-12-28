@@ -85,10 +85,10 @@ that holds each pinned skills commit, as
 Code in the pod can read the server's own variables, as
 [identity and credentials](../architecture/network/identity-and-credentials.md#owner-and-service-access)
 explains. noslop posts its review of each pull request as the noslop App. It reviews through the
-Codex CLI or Claude Code. The sign-ins in this paragraph are the `noslop-review` process's, and
-[Reviews](#reviews) covers a review in an imp. To see which, run `noslop config` in a checkout of
-the repo it reviews and read the `adapter` line. Claude Code signs in with a copy of a Claude slot's
-setup token, and Codex with [its own sign-in](#sign-codex-in).
+Codex CLI or Claude Code. To see which, run `noslop config` in a checkout of the repo it reviews and
+read the `adapter` line. In the `noslop-review` process, Claude Code signs in with a copy of a
+Claude slot's setup token, and Codex with [its own sign-in](#sign-codex-in). [Reviews](#reviews)
+covers a review in an imp.
 
 The image builds on the Debian Bun base that `images/boxxy/versions.env` pins, with git, noslop, the
 Codex CLI, Claude Code and bubblewrap added, and runs `bun /opt/boxxy/server.ts` as uid 65532 on a

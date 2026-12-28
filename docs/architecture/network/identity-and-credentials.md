@@ -102,11 +102,10 @@ The boxxy server hosts two ways to run noslop's review, and hq's flow picks one:
 pod, or a worker that runs each review in an imp on geoffcloud-ovh. The worker reaches impd with the
 `boxxy-reviews` token, which Pulumi makes and passes to the pod in its Secret. The token manages
 only the `reviews` project, and can grant only `gh-read`, `codex-chatgpt` and `claude-setup-token`.
-Like every impd token, it also reads impd's list of secrets, which holds each secret's name and
-hosts and an OAuth secret's sign-in claims, and impd records no audit entry for that read. Each
-review's imp gets those three as broker grants, so it holds none of their values. Any code in the
-pod can read the token, and so run imps in `reviews` that use all three secrets. The owner accepts
-this.
+Each review's imp gets those three as broker grants, so it holds none of their values. Like every
+impd token, this one also reads impd's list of secrets, which holds each secret's name and hosts and
+an OAuth secret's sign-in claims, and impd records no audit entry for that read. Any code in the pod
+can read the token, and so run imps in `reviews` that use all three secrets. The owner accepts this.
 
 Each process step, which runs a script and no agent, and each `noslop-review` process run as the
 server's own user in its pod, so any code there can read the server's variables through
