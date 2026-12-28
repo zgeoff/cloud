@@ -66,7 +66,10 @@ fi
 [[ $(zpool list -Ho health tank) == ONLINE ]] || refuse "tank is not online"
 # The volume's used space includes what a refreservation holds.
 held=$((used > reserved ? used : reserved))
-if ((required > held)); then check_capacity "$((required - held))"; fi
+extra=$((required > held ? required - held : 0))
+# A change of the reservation's kind alone takes no space from guests, so it needs no check.
+growing=$((extra > 0 || filesystem < target))
+if ((growing)); then check_capacity "$extra"; fi
 
 # A reservation counts the volume's snapshots, so the nightly copy can take one however little space
 # the pool has free. A refreservation leaves them out, and ZFS then refuses a snapshot unless the
@@ -83,7 +86,7 @@ fi
 
 read -r size reserved refreserved < <(zfs list -Hp -o volsize,reservation,refreservation "$volume")
 ((size == target && reserved >= required && refreserved == 0)) || refuse "unexpected volume size or reservation"
-if ((required > held)); then check_capacity 0; fi
+if ((growing)); then check_capacity 0; fi
 check_device "$target"
 if ((filesystem < target)); then
   resize2fs "$device"

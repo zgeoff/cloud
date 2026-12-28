@@ -543,6 +543,49 @@ pkgs.testers.runNixOSTest {
         run_well()
 
 
+    with subtest("it sends the other datasets when ZFS fails the volume's snapshot"):
+        before = all_copies()
+        frozen = "tank/cloud/rancher@home-copy-frozen"
+        source.succeed(f"zfs snapshot {frozen} && zfs hold keep {frozen}")
+
+        try:
+            run_badly()
+
+            log = journal()
+            assert f"cannot create snapshot '{frozen}': dataset already exists" in log, log
+            after = all_copies()
+            assert [len(after[d]) - len(before[d]) for d in datasets] == [1, 1, 0], after
+            assert pool_health() == {"bulk": 1, "fast": 0}
+        finally:
+            source.succeed(f"zfs release keep {frozen}")
+
+        run_well()
+        assert_nothing_left()
+
+
+    with subtest("it copies the other datasets when one takes no snapshot"):
+        before = all_copies()
+        override("DATASETS=gone " + " ".join(datasets))
+
+        run_badly()
+
+        after = all_copies()
+        assert [len(after[d]) - len(before[d]) for d in datasets] == [1, 1, 1], after
+        assert_nothing_left()
+        restore_unit()
+
+
+    with subtest("it keeps a pool's last reading, and fails, when the receiver's answer leaves the pool out"):
+        override("POOLS=bulk fast unlisted")
+
+        run_badly()
+
+        assert "home-copy: the receiver's answer leaves out its pool unlisted\n" in journal(), journal()
+        assert pool_health() == {"bulk": 1, "fast": 0}
+        assert 'home_pool_healthy{pool="unlisted"}' not in metrics()
+        restore_unit()
+
+
     with subtest("it refuses a send over the size limit, and names the size"):
         assert "MAX_SEND_GIB=10" in source.succeed("systemctl show -p Environment --value home-copy-sender.service")
         before = all_copies()

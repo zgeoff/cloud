@@ -146,15 +146,16 @@ clear_frozen_volume() {
 
 # While the frozen snapshot is there, every block the cluster overwrites takes new space. Only the
 # rest of the volume's reservation is sure to be there for it, because guests can fill the pool, and
-# ext4 loses data on a pool with no space. So no snapshot is taken with under a tenth of the volume's
-# size left. The volume wrote about 0.5 GB in 20 minutes, the fill's limit, in December 2026.
+# ext4 loses data on a pool with no space. So no snapshot is taken with under a third of the volume's
+# size left. That is 47 GB of a 140 GiB volume, and the most the volume wrote in any 20 minutes, the
+# fill's limit, was 37 GB in the two weeks to 28 December 2026.
 check_volume_room() {
   local volume=$ENCRYPTION_ROOT/$source_volume listed size reserved used room
   listed=$(zfs list -Hp -o volsize,reservation,used "$volume") || return 1
   read -r size reserved used <<< "$listed"
   room=$((reserved > used ? reserved - used : 0))
-  if ((room < size / 10)); then
-    echo "home-copy: the reservation of $volume has $(numfmt --to=iec-i --suffix=B "$room") left for the cluster's writes during a copy, under a tenth of the volume, so no snapshot of it is taken; see docs/runbooks/home-copy.md#make-room-to-copy-the-cluster-volume" >&2
+  if ((room < size / 3)); then
+    echo "home-copy: the reservation of $volume has $(numfmt --to=iec-i --suffix=B "$room") left for the cluster's writes during a copy, under a third of the volume, so no snapshot of it is taken; see docs/runbooks/home-copy.md#make-room-to-copy-the-cluster-volume" >&2
     return 1
   fi
 }
@@ -286,17 +287,22 @@ copy_dataset() {
 }
 
 query_pools() {
-  local answer pool
+  local answer pool status=0
   answer=$(timeout -s KILL "$QUERY_TIMEOUT" "${ssh_command[@]}" pools) || {
     echo "home-copy: could not ask the receiver about its pools" >&2
     return 1
   }
   for pool in "${pools[@]}"; do
-    pool_healthy[$pool]=0
     if grep -qxF "$pool healthy" <<< "$answer"; then
       pool_healthy[$pool]=1
+    elif grep -qxF "$pool unhealthy" <<< "$answer"; then
+      pool_healthy[$pool]=0
+    else
+      echo "home-copy: the receiver's answer leaves out its pool $pool" >&2
+      status=1
     fi
   done
+  return "$status"
 }
 
 remove_old_bookmarks() {

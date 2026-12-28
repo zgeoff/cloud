@@ -56,3 +56,9 @@ test('it watches availability and degraded health for the unified service', () =
 
   expect(names).toStrictEqual(['NixieUnavailable', 'NixieDegraded']);
 });
+
+test("it stays quiet on the home server's pools when no run has read any", () => {
+  const rule = buildGrafanaRules().find((entry) => entry.name === 'HomePoolUnhealthy');
+
+  expect(rule?.noData).toBe('ok');
+});

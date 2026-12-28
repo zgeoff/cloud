@@ -29,8 +29,6 @@ the sender's option `excludedVolumes`. When a pattern matches no folder, the run
 `cluster-volumes`, sends the other datasets and leaves the old copy. Then fix the pattern.
 `cluster-volumes` takes up to 30 GiB on `tank`, the option `clusterVolumesQuota`.
 
-When the run can't copy one dataset, it still sends the others, and the unit ends as failed.
-
 ## Replace the sender's key or a server
 
 Follow these steps when the sender's key leaks or is lost, or after you reinstall either server.
@@ -85,10 +83,8 @@ journalctl -u home-copy-sender --since yesterday
 cat /var/lib/node-exporter/textfile/home_copy.prom
 ```
 
-To run a copy now, run `systemctl start --no-block home-copy-sender.service`.
-
-Read `home_pool_healthy` as the state of each pool of the home server when a run last asked. A run
-that can't ask keeps the last answer and fails.
+To run a copy now, run `systemctl start --no-block home-copy-sender.service`. A run that fails one
+dataset still copies the others, and the unit ends as failed.
 
 On the home server, list the copies. Expect the newest snapshot of each dataset to be from the last
 run.
@@ -125,9 +121,9 @@ Each dataset's send still stops after 3 hours.
 
 ## Make room to copy the cluster volume
 
-A run fails for `cluster-volumes` when the reservation of `tank/cloud/rancher` has less than a tenth
-of the volume's size left. During the copy, a snapshot holds the volume's old data, and the cluster
-writes into the rest of the reservation.
+Do this when a run fails for `cluster-volumes` because the reservation of `tank/cloud/rancher` has
+less than a third of the volume's size left. During the copy, a snapshot holds the volume's old
+data, and the cluster writes into the rest of the reservation.
 
 1. On `geoffcloud-ovh`, run
    `zfs get volsize,reservation,refreservation,used,usedbysnapshots tank/cloud/rancher`.

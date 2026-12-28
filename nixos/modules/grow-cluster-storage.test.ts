@@ -4,7 +4,17 @@ import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin
 import { createTempDir } from '@zgeoff/testing/fs';
 
 // OpenZFS 2.4.4, zfs list -Hp and zfs create -nP on a mirrored pool, 2026-12-28.
-function setupTest(used: number, available: number) {
+function setupTest(
+  state: Readonly<{
+    size: number;
+    reservation: number;
+    refreservation: number;
+    used: number;
+    filesystem: number;
+    guestsUsed: number;
+    guestsFree: number;
+  }>,
+) {
   const volume = 'tank/cloud/rancher';
   const device = `/dev/zvol/${volume}`;
   const temp = createTempDir('grow-cluster-storage-');
@@ -15,11 +25,16 @@ function setupTest(used: number, available: number) {
   });
 
   createStubBin(stubDirectory, 'blockdev', {
-    answers: [{ args: ['--getsize64', device], stdout: '107374182400\n' }],
+    answers: [{ args: ['--getsize64', device], stdout: `${state.size}\n` }],
   });
 
   createStubBin(stubDirectory, 'dumpe2fs', {
-    answers: [{ args: ['-h', device], stdout: 'Block count: 26214400\nBlock size: 4096\n' }],
+    answers: [
+      {
+        args: ['-h', device],
+        stdout: `Block count: ${state.filesystem / 4096}\nBlock size: 4096\n`,
+      },
+    ],
   });
 
   createStubBin(stubDirectory, 'zpool', {
@@ -36,7 +51,7 @@ function setupTest(used: number, available: number) {
           'volsize,reservation,refreservation,used,volblocksize,copies',
           volume,
         ],
-        stdout: '107374182400\t0\t109055836160\t109055836160\t16384\t1\n',
+        stdout: `${state.size}\t${state.reservation}\t${state.refreservation}\t${state.used}\t16384\t1\n`,
       },
       {
         args: [
@@ -52,7 +67,16 @@ function setupTest(used: number, available: number) {
         ],
         stdout: 'property\trefreservation\t152677122048\n',
       },
-      { args: ['list', '-Hp', '-o', 'used,avail', 'tank/imp'], stdout: `${used}\t${available}\n` },
+      {
+        args: ['list', '-Hp', '-o', 'used,avail', 'tank/imp'],
+        stdout: `${state.guestsUsed}\t${state.guestsFree}\n`,
+      },
+      { args: ['set', 'reservation=152677122048', volume], stdout: '' },
+      { args: ['set', 'refreservation=none', volume], stdout: '' },
+      {
+        args: ['list', '-Hp', '-o', 'volsize,reservation,refreservation', volume],
+        stdout: '150323855360\t152677122048\t0\n',
+      },
     ],
   });
 
@@ -92,7 +116,15 @@ test.each([
     reason: 'image eviction starts too late for a builder',
   },
 ])('it refuses growth before writing when $reason', async (row) => {
-  const ctx = setupTest(row.used * 1024 ** 3, row.available * 1024 ** 3);
+  const ctx = setupTest({
+    size: 107_374_182_400,
+    reservation: 0,
+    refreservation: 109_055_836_160,
+    used: 109_055_836_160,
+    filesystem: 107_374_182_400,
+    guestsUsed: row.used * 1024 ** 3,
+    guestsFree: row.available * 1024 ** 3,
+  });
 
   createStubBin(ctx.stubDirectory, 'findmnt', {
     answers: [
@@ -116,4 +148,71 @@ test.each([
       (call) => call.name === 'zfs' && call.argv[0] === 'set',
     ),
   ).toStrictEqual([]);
+});
+
+test('it holds the space with a reservation before it drops the refreservation, however full the pool is', async () => {
+  const ctx = setupTest({
+    size: 150_323_855_360,
+    reservation: 0,
+    refreservation: 152_677_122_048,
+    used: 152_677_122_048,
+    filesystem: 150_323_855_360,
+    guestsUsed: 161_061_273_600,
+    guestsFree: 5_368_709_120,
+  });
+
+  createStubBin(ctx.stubDirectory, 'findmnt', {
+    answers: [
+      {
+        args: ['-rn', '-o', 'SOURCE,FSTYPE,VFS-OPTIONS', '--mountpoint', '/var/lib/rancher'],
+        stdout: '/dev/zd8 ext4 rw,relatime\n',
+      },
+    ],
+  });
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: 'tank/cloud/rancher and its filesystem now hold 150323855360 bytes\n',
+    stderr: '',
+  });
+
+  expect(
+    readStubCalls(ctx.stubDirectory)
+      .filter((call) => call.name === 'zfs' && call.argv[0] === 'set')
+      .map((call) => call.argv),
+  ).toStrictEqual([
+    ['set', 'reservation=152677122048', 'tank/cloud/rancher'],
+    ['set', 'refreservation=none', 'tank/cloud/rancher'],
+  ]);
+});
+
+test('it refuses to finish an interrupted growth once guests lack the space for a builder', async () => {
+  const ctx = setupTest({
+    size: 150_323_855_360,
+    reservation: 152_677_122_048,
+    refreservation: 0,
+    used: 66_602_172_416,
+    filesystem: 107_374_182_400,
+    guestsUsed: 161_061_273_600,
+    guestsFree: 5_368_709_120,
+  });
+
+  createStubBin(ctx.stubDirectory, 'findmnt', {
+    answers: [
+      {
+        args: ['-rn', '-o', 'SOURCE,FSTYPE,VFS-OPTIONS', '--mountpoint', '/var/lib/rancher'],
+        stdout: '/dev/zd8 ext4 rw,relatime\n',
+      },
+    ],
+  });
+
+  const result = await runBashScript(ctx);
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: 'Cannot grow tank/cloud/rancher: too little guest space for a builder\n',
+  });
 });

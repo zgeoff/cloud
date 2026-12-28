@@ -47,10 +47,10 @@ for the volume's device, because the device appears after unlock.
 On the OVH host, NixOS grows the mounted volume and ext4 to a minimum size. ZFS reserves space for
 the volume even when the filesystem is empty. The reservation counts the volume's snapshots, so the
 nightly copy to the home server can snapshot the volume when guests have filled the rest of the
-pool. While that snapshot exists, the cluster's writes are sure of only the part of the reservation
-that the volume doesn't use, so the copy leaves the volume out when that part is small. Before
-growing the volume, the host checks that impd can still fit a builder above its reserve, both after
-growth and when image eviction starts. A rollback leaves the larger volume in place because
+pool. While that snapshot exists, ZFS guarantees the cluster's writes only the part of the
+reservation that the volume doesn't use, so the copy leaves the volume out when that part is small.
+Before growing the volume, the host checks that impd can still fit a builder above its reserve, both
+after growth and when image eviction starts. A rollback leaves the larger volume in place because
 shrinking it could truncate ext4.
 
 The k3s service requires both mounts. Systemd checks only whether the CA certificate and SQLite
