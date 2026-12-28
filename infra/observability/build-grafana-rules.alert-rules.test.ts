@@ -44,7 +44,7 @@ test.each(grafanaRuleCases.cases)('it evaluates $rule so it $behaviour', async (
     join(ctx.tempDirectory, 'test.json'),
     JSON.stringify({
       rule_files: ['rules.json'],
-      evaluation_interval: `${ruleEvaluationSeconds}s`,
+      evaluation_interval: row.evaluationInterval ?? `${ruleEvaluationSeconds}s`,
       tests: [
         {
           interval: row.interval ?? '1m',

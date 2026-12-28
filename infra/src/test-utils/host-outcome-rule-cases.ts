@@ -191,6 +191,14 @@ export const hostOutcomeRuleCases: readonly GrafanaRuleCase[] = [
     evalTime: '10m',
     alerts: [],
   },
+  {
+    rule: 'AgentImageStale',
+    outcome: 'clears',
+    behaviour: 'stays quiet on a host that writes neither build metric',
+    series: [{ series: 'agent_image_build_failed', values: '0x150' }],
+    evalTime: '2h10m',
+    alerts: [],
+  },
 
   {
     rule: 'HostStateBackupStale',

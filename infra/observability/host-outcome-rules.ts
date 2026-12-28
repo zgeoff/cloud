@@ -136,21 +136,21 @@ export const hostOutcomeRules: readonly WatchedRule[] = [
     clears: 'The check writes its metric again.',
   }),
 
-  // A commit's time is its committer time, which a squash merge sets to the merge. The second
-  // branch fires when the build has never written its metric.
+  // A commit's time is its committer time, which a squash merge sets to the merge. A host that
+  // builds no agent image writes neither metric and stays quiet; a build unit that fails before its
+  // first record fires NodeSystemdServiceFailed.
   defineRule({
     name: 'AgentImageStale',
     folder: 'host',
     query: [
-      '(time() - max(agent_image_newest_commit_timestamp_seconds)',
+      'time() - max(agent_image_newest_commit_timestamp_seconds)',
       'and on () (max(agent_image_newest_commit_timestamp_seconds)',
-      '> (max(agent_image_good_commit_timestamp_seconds) or vector(0))))',
-      'or (vector(time()) and on () absent(agent_image_newest_commit_timestamp_seconds))',
+      '> (max(agent_image_good_commit_timestamp_seconds) or vector(0)))',
     ].join(' '),
     threshold: { op: '>', value: 7200 },
     for: '5m',
 
-    // the query's absent() branch answers for a missing metric, and an empty result is a good build
+    // an empty result is a good build, or a host that builds no agent image
     noData: 'ok',
     acts: 'agent',
     repo: 'zgeoff/cloud',

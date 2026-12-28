@@ -1,5 +1,6 @@
 import type { Input } from '@pulumi/pulumi';
 import type { alerting } from '@pulumiverse/grafana';
+import { alertUnclaimedName } from './build-alert-unclaimed-rule.ts';
 
 interface NotificationArgs {
   readonly contactPoints: {
@@ -10,6 +11,8 @@ interface NotificationArgs {
   readonly policy: alerting.NotificationPolicyArgs;
 }
 
+// how long an owner alert waits for the stu watcher's agent before the backup channel posts it
+export const ownerBackupWaitMinutes = 30;
 const nowhere = 'nowhere';
 const ownerBackup = 'owner-backup';
 const muteTimingName = 'always';
@@ -42,12 +45,12 @@ export function buildNotificationArgs(backupWebhookURL: Input<string>): Notifica
         {
           matchers: [{ label: 'acts', match: '=', value: 'owner' }],
           contactPoint: ownerBackup,
-          groupWait: '30m',
+          groupWait: `${ownerBackupWaitMinutes}m`,
           ...onePostPerAlert,
           continue: false,
         },
         {
-          matchers: [{ label: 'alertname', match: '=', value: 'AlertUnclaimed' }],
+          matchers: [{ label: 'alertname', match: '=', value: alertUnclaimedName }],
           contactPoint: ownerBackup,
           groupWait: '0s',
           ...onePostPerAlert,

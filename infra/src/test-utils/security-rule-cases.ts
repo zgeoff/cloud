@@ -5,7 +5,16 @@ const cloud = { acts: 'agent', repo: 'zgeoff/cloud' };
 const ownerFailed =
   'loki_process_custom_atc_security_events_total{kind="owner_auth", outcome="failed", method="passkey", reason="assertion_failed", route="/login", instance="alloy-0"}';
 
-const alloyStart = { series: 'process_start_time_seconds{instance="alloy-0"}', values: '0x25' };
+const rateLimited =
+  'loki_process_custom_atc_security_events_total{kind="authorize_started", outcome="rejected", reason="rate_limited", instance="alloy-0"}';
+
+const alloyStart = { series: 'process_start_time_seconds{instance="alloy-0"}', values: '0x60' };
+
+const ownerFailedSummary =
+  '1 owner sign-in(s) to the atc gateway by passkey failed with assertion_failed in one 5m window of the last 35m';
+
+const rateLimitedSummary =
+  'The atc gateway refused 1 sign-in start(s) at its rate limit in one 5m window of the last 35m; the limit counts every client together, so no source is named';
 
 const events = [
   {
@@ -42,13 +51,6 @@ const events = [
       'The atc gateway rejected 1 invalid request(s), invalid_client on /oauth2/authorize, in the last 5m',
   },
   {
-    rule: 'ATCGatewaySignInRateLimited',
-    selector: 'kind="authorize_started", outcome="rejected", reason="rate_limited"',
-    labels: { reason: 'rate_limited', acts: 'owner' },
-    summary:
-      'The atc gateway refused 1 sign-in start(s) at its rate limit in the last 5m; the limit counts every client together, so no source is named',
-  },
-  {
     rule: 'ATCGatewayUnrecognizedSecurityEvents',
     selector: 'kind="other"',
     labels: cloud,
@@ -63,24 +65,55 @@ export const securityRuleCases: readonly GrafanaRuleCase[] = [
     rule: 'ATCGatewayOwnerAuthFailed',
     outcome: 'fires',
     behaviour: 'fires for the owner on a failed owner sign-in',
-    series: [{ series: ownerFailed, values: '0x5 1x20' }, alloyStart],
+    series: [{ series: ownerFailed, values: '0x5 1x55' }, alloyStart],
     evalTime: '7m',
     alerts: [
       {
         labels: { method: 'passkey', reason: 'assertion_failed', route: '/login', acts: 'owner' },
-        annotations: {
-          summary:
-            '1 owner sign-in(s) to the atc gateway by passkey failed with assertion_failed in the last 5m',
-        },
+        annotations: { summary: ownerFailedSummary },
+      },
+    ],
+  },
+  {
+    rule: 'ATCGatewayOwnerAuthFailed',
+    outcome: 'fires',
+    behaviour: "keeps firing through the backup route's 30 minute wait after one failed sign-in",
+    series: [{ series: ownerFailed, values: '0x5 1x55' }, alloyStart],
+    evalTime: '38m',
+    alerts: [
+      {
+        labels: { method: 'passkey', reason: 'assertion_failed', route: '/login', acts: 'owner' },
+        annotations: { summary: ownerFailedSummary },
       },
     ],
   },
   {
     rule: 'ATCGatewayOwnerAuthFailed',
     outcome: 'clears',
-    behaviour: 'clears 5 minutes after the last failed owner sign-in',
-    series: [{ series: ownerFailed, values: '0x5 1x20' }, alloyStart],
-    evalTime: '15m',
+    behaviour: 'clears 35 minutes after the last failed owner sign-in',
+    series: [{ series: ownerFailed, values: '0x5 1x55' }, alloyStart],
+    evalTime: '50m',
+    alerts: [],
+  },
+  {
+    rule: 'ATCGatewaySignInRateLimited',
+    outcome: 'fires',
+    behaviour: "keeps firing through the backup route's 30 minute wait after one refused start",
+    series: [{ series: rateLimited, values: '0x5 1x55' }, alloyStart],
+    evalTime: '38m',
+    alerts: [
+      {
+        labels: { reason: 'rate_limited', acts: 'owner' },
+        annotations: { summary: rateLimitedSummary },
+      },
+    ],
+  },
+  {
+    rule: 'ATCGatewaySignInRateLimited',
+    outcome: 'clears',
+    behaviour: 'clears 35 minutes after the last refused start',
+    series: [{ series: rateLimited, values: '0x5 1x55' }, alloyStart],
+    evalTime: '50m',
     alerts: [],
   },
   ...events.flatMap((event): GrafanaRuleCase[] => {

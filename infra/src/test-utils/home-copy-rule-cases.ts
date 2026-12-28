@@ -56,6 +56,33 @@ export const homeCopyRuleCases: readonly GrafanaRuleCase[] = [
   },
 
   {
+    rule: 'HomeCopyStale',
+    outcome: 'fires',
+    behaviour: 'fires for the one dataset the home server stops reporting',
+    series: [
+      {
+        series: 'home_copy_last_success_timestamp_seconds{dataset="host-secrets"}',
+        values: '0+3600x40',
+      },
+      {
+        series: 'home_copy_last_success_timestamp_seconds{dataset="cluster-volumes"}',
+        values: '0+3600x40',
+      },
+    ],
+    interval: '1h',
+    evaluationInterval: '1h',
+    evalTime: '38h',
+    alerts: [
+      {
+        labels: { dataset: 'imp-db-backups', ...cloud },
+        annotations: {
+          summary: 'the home server last got a new copy of imp-db-backups 1d 14h 0m 0s ago',
+        },
+      },
+    ],
+  },
+
+  {
     rule: 'HomePoolUnhealthy',
     outcome: 'fires',
     behaviour: 'fires for the one pool the home server reports unhealthy',
@@ -70,6 +97,24 @@ export const homeCopyRuleCases: readonly GrafanaRuleCase[] = [
         labels: { pool: 'rpool', ...cloud },
         annotations: {
           summary: "the home server's pool rpool is unhealthy, missing or not reported",
+        },
+      },
+    ],
+  },
+  {
+    rule: 'HomePoolUnhealthy',
+    outcome: 'fires',
+    behaviour: 'fires for the one pool the home server stops reporting',
+    series: [
+      { series: 'home_pool_healthy{pool="rpool"}', values: '1x10' },
+      { series: 'home_pool_healthy{pool="fast"}', values: '1x10' },
+    ],
+    evalTime: '7m',
+    alerts: [
+      {
+        labels: { pool: 'bulk', ...cloud },
+        annotations: {
+          summary: "the home server's pool bulk is unhealthy, missing or not reported",
         },
       },
     ],

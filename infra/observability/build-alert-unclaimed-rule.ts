@@ -4,6 +4,9 @@ import { defineRule } from './define-rule.ts';
 import { toATCDaemonProbeTarget } from './to-atc-daemon-probe-target.ts';
 import type { AlertPathRule } from './types.ts';
 
+// the notification policy routes on this name, so the rule and its route share one copy
+export const alertUnclaimedName = 'AlertUnclaimed';
+
 // How long the PC's daemon must fail every probe before the backup channel takes over from the stu
 // watcher. The window sits in the query because a rule's `for` may not pass 15 minutes.
 const pcUnreachableWindow = '30m';
@@ -26,18 +29,21 @@ export function buildAlertUnclaimedRule(
 
   const conditions = alertPath
     .filter((rule) => rule.name !== 'Heartbeat' && rule.queryFailure !== 'alerting')
-    .map((rule) => `((${rule.query}) ${rule.threshold.op} ${rule.threshold.value})`);
+    .map((rule) => toFiringCondition(rule));
 
-  // one series with no labels, so a probe that comes and goes inside the window stays one series
-  const pcProbe = `(max(probe_success{target="${toATCDaemonProbeTarget(pc.name)}"}) or vector(0))`;
-  const pcUnreachable = `max_over_time(${pcProbe}[${pcUnreachableWindow}:1m]) == 0`;
+  // every raw probe sample in the window, then one series with no labels, so a probe that comes and
+  // goes inside the window stays one series and a missing probe counts as a failed one
+  const pcProbe = `probe_success{target="${toATCDaemonProbeTarget(pc.name)}"}`;
+  const pcUnreachable = `(max(max_over_time(${pcProbe}[${pcUnreachableWindow}])) or vector(0)) == 0`;
 
   return defineRule({
-    name: 'AlertUnclaimed',
+    name: alertUnclaimedName,
     folder: 'alert-path',
     query: `count(${conditions.join(' or ')}) and on () (${pcUnreachable})`,
     threshold: { op: '>', value: 0 },
-    for: '5m',
+
+    // each condition already waits out its own rule's `for`
+    for: '1m',
     noData: 'ok',
     target: 'an alert path fault reaches Stu through the stu watcher on the PC',
     summary:
@@ -48,4 +54,15 @@ export function buildAlertUnclaimedRule(
     dashboard: 'General / Path / Up',
     clears: "The alert path conditions end, or the PC's atc daemon answers.",
   });
+}
+
+// the rule's condition once it has held for the rule's `for`, as Grafana would fire it
+function toFiringCondition(rule: AlertPathRule): string {
+  const condition = `(${rule.query}) ${rule.threshold.op}`;
+
+  if (rule.for === '0m') {
+    return `(${condition} ${rule.threshold.value})`;
+  }
+
+  return `(min_over_time((${condition} bool ${rule.threshold.value})[${rule.for}:1m]) == 1)`;
 }
