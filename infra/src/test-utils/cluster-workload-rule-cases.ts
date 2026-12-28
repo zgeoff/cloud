@@ -1,4 +1,5 @@
 import type { GrafanaRuleCase } from './types.ts';
+import { volumeRuleCases } from './volume-rule-cases.ts';
 
 const cloud = { acts: 'agent', repo: 'zgeoff/cloud' };
 
@@ -195,118 +196,7 @@ export const clusterWorkloadRuleCases: readonly GrafanaRuleCase[] = [
     evalTime: '20m',
     alerts: [],
   },
-
-  {
-    rule: 'VolumeFillingUp',
-    outcome: 'fires',
-    behaviour: 'fires when a claim has under 10% free',
-    series: [
-      {
-        series:
-          'kubelet_volume_stats_available_bytes{namespace="pepys", persistentvolumeclaim="data"}',
-        values: '500000000x30',
-      },
-      {
-        series:
-          'kubelet_volume_stats_capacity_bytes{namespace="pepys", persistentvolumeclaim="data"}',
-        values: '10000000000x30',
-      },
-    ],
-    evalTime: '20m',
-    alerts: [
-      {
-        labels: {
-          namespace: 'pepys',
-          persistentvolumeclaim: 'data',
-          volume: 'pepys/data',
-          ...cloud,
-        },
-        annotations: {
-          summary: 'pepys/data is 95% full, and under 10% free or full within 4 days',
-        },
-      },
-    ],
-  },
-  {
-    rule: 'VolumeFillingUp',
-    outcome: 'fires',
-    behaviour: "fires when a host filesystem would fill within 4 days at the last 6 hours' rate",
-    interval: '5m',
-    series: [
-      {
-        series:
-          'node_filesystem_avail_bytes{job="node-exporter", device="/dev/sda1", fstype="ext4", mountpoint="/"}',
-        values: '50000000000-100000000x100',
-      },
-      {
-        series:
-          'node_filesystem_size_bytes{job="node-exporter", device="/dev/sda1", fstype="ext4", mountpoint="/"}',
-        values: '100000000000x100',
-      },
-      {
-        series:
-          'node_filesystem_readonly{job="node-exporter", device="/dev/sda1", fstype="ext4", mountpoint="/"}',
-        values: '0x100',
-      },
-    ],
-    evalTime: '8h',
-    alerts: [
-      {
-        labels: {
-          job: 'node-exporter',
-          device: '/dev/sda1',
-          fstype: 'ext4',
-          mountpoint: '/',
-          volume: '/',
-          ...cloud,
-        },
-        annotations: { summary: '/ is 59.6% full, and under 10% free or full within 4 days' },
-      },
-    ],
-  },
-  {
-    rule: 'VolumeFillingUp',
-    outcome: 'clears',
-    behaviour: 'stays quiet for a claim half free that is not growing',
-    series: [
-      {
-        series:
-          'kubelet_volume_stats_available_bytes{namespace="pepys", persistentvolumeclaim="data"}',
-        values: '5000000000x30',
-      },
-      {
-        series:
-          'kubelet_volume_stats_capacity_bytes{namespace="pepys", persistentvolumeclaim="data"}',
-        values: '10000000000x30',
-      },
-    ],
-    evalTime: '20m',
-    alerts: [],
-  },
-  {
-    rule: 'VolumeFillingUp',
-    outcome: 'clears',
-    behaviour: 'stays quiet for a read-only host filesystem with 5% free',
-    series: [
-      {
-        series:
-          'node_filesystem_avail_bytes{job="node-exporter", device="/dev/sdb1", fstype="ext4", mountpoint="/mnt/archive"}',
-        values: '5000000000x30',
-      },
-      {
-        series:
-          'node_filesystem_size_bytes{job="node-exporter", device="/dev/sdb1", fstype="ext4", mountpoint="/mnt/archive"}',
-        values: '100000000000x30',
-      },
-      {
-        series:
-          'node_filesystem_readonly{job="node-exporter", device="/dev/sdb1", fstype="ext4", mountpoint="/mnt/archive"}',
-        values: '1x30',
-      },
-    ],
-    evalTime: '20m',
-    alerts: [],
-  },
+  ...volumeRuleCases,
 
   {
     rule: 'CertificateExpiresSoon',
