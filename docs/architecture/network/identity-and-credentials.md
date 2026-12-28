@@ -114,11 +114,11 @@ hold the caller tokens, the keys of the boxxy, noslop and `zgeoff-agents` GitHub
 service token, the `boxxy-reviews` impd token and the Claude token, which the server doesn't read.
 
 The server mints its read-only GitHub token from the `zgeoff-agents` key, which can mint a token
-with every permission the App's installation holds, write included. So code in a `noslop` command
-can reach a GitHub credential through that key, though its own environment sets none. The owner
-accepts this. An evaluator can't read the variables, because it runs in a bubblewrap sandbox with a
-`/proc` of its own. See [Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that
-hold each credential.
+with every permission the App's installation holds, write included. The environment of each `noslop`
+command holds the noslop App's keys. Code in a `noslop` command can also read the `zgeoff-agents`
+key from `/proc/1/environ`, and so reach GitHub write access. The owner accepts this. An evaluator
+can't read the variables, because it runs in a bubblewrap sandbox with a `/proc` of its own. See
+[Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that hold each credential.
 
 The boxxy pod runs with an `Unconfined` seccomp profile and an unmasked `/proc`, in its own user
 namespace, in a namespace that enforces the `privileged` Pod Security level. Code in the pod can
