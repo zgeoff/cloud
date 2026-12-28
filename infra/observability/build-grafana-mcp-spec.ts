@@ -12,7 +12,9 @@ export const grafanaMCPLabels = { app: 'grafana-mcp' };
 const userID = 1000;
 const groupID = 999;
 const serverPort = topology.grafanaMCP.port;
-const healthPort = 8001;
+
+// the next port up, so the two listeners differ whatever port the topology gives
+const healthPort = serverPort + 1;
 const relayPort = getExposurePort(exposure, 'grafana-mcp-relay');
 
 // a client on home-pc dials the host's relay, so its Host header names the host and the relay's port
