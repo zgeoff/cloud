@@ -106,18 +106,19 @@ Each review's imp gets those three as broker grants, so it holds none of their v
 the pod can read the token, and so run imps in `reviews` that use all three secrets. The owner
 accepts this.
 
-Each process step, which runs a script and no agent, and each noslop review run as the server's own
-user in its pod, so any code there can read the server's variables through `/proc/1/environ`. A
-session that the atc plug-in starts runs on the atc daemon's host, outside the pod, and can't read
-them. Those variables hold the caller tokens, the keys of the boxxy, noslop and `zgeoff-agents`
-GitHub Apps, the atc service token, the `boxxy-reviews` impd token and the Claude token.
+Each process step, which runs a script and no agent, and each `noslop-review` process run as the
+server's own user in its pod, so any code there can read the server's variables through
+`/proc/1/environ`. A session that the atc plug-in starts runs on the atc daemon's host, outside the
+pod, and can't read them. Those variables hold the caller tokens, the keys of the boxxy, noslop and
+`zgeoff-agents` GitHub Apps, the atc service token, the `boxxy-reviews` impd token and the Claude
+token.
 
 The server mints its read-only GitHub token from the `zgeoff-agents` key, which can mint a token
-with every permission the App's installation holds, write included. So a process step or a review
-can reach a GitHub credential through that key, though its own environment sets none. The owner
-accepts this. An evaluator can't read the variables, because it runs in a bubblewrap sandbox with a
-`/proc` of its own. See [Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that
-hold each credential.
+with every permission the App's installation holds, write included. So a process step or a
+`noslop-review` process can reach a GitHub credential through that key, though its own environment
+sets none. The owner accepts this. An evaluator can't read the variables, because it runs in a
+bubblewrap sandbox with a `/proc` of its own. See
+[Operate Boxxy](../../runbooks/boxxy.md#what-holds-what) for the items that hold each credential.
 
 The boxxy pod runs with an `Unconfined` seccomp profile and an unmasked `/proc`, in its own user
 namespace, in a namespace that enforces the `privileged` Pod Security level. Code in the pod can

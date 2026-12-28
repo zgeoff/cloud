@@ -85,9 +85,10 @@ that holds each pinned skills commit, as
 Code in the pod can read the server's own variables, as
 [identity and credentials](../architecture/network/identity-and-credentials.md#owner-and-service-access)
 explains. noslop posts its review of each pull request as the noslop App. It reviews through the
-Codex CLI or Claude Code. To see which, run `noslop config` in a checkout of the repo it reviews and
-read the `adapter` line. Claude Code signs in with a copy of a Claude slot's setup token, and Codex
-with [its own sign-in](#sign-codex-in).
+Codex CLI or Claude Code. The sign-ins in this paragraph are the `noslop-review` process's, and
+[Reviews](#reviews) covers a review in an imp. To see which, run `noslop config` in a checkout of
+the repo it reviews and read the `adapter` line. Claude Code signs in with a copy of a Claude slot's
+setup token, and Codex with [its own sign-in](#sign-codex-in).
 
 The image builds on the Debian Bun base that `images/boxxy/versions.env` pins, with git, noslop, the
 Codex CLI, Claude Code and bubblewrap added, and runs `bun /opt/boxxy/server.ts` as uid 65532 on a
@@ -192,7 +193,7 @@ of the old one left. When GitHub mints no token at start, the server exits and n
 installation. When a refresh fails, the server keeps the old token until it expires, and logs
 `boxxy server kept its read token after a failed refresh`. The server also saves each token to
 `git/read-token` in its data folder, readable only by the server's user. Its process worker, which
-runs the noslop review, fetches private repos through a git credential helper that reads that file.
+runs `noslop-review`, fetches private repos through a git credential helper that reads that file.
 The `boxxy-read` agent's sessions get the `gh-read` secret instead, as
 [Guest grants](../architecture/network/identity-and-credentials.md#guest-grants) says.
 
@@ -213,9 +214,9 @@ openssl rand -hex 32 | item boxxy-deploy-token | op item create --vault cloud-de
 
 ## Sign Codex in
 
-noslop's reviews through Codex fail until Codex holds a ChatGPT sign-in on the volume. Sign it in
-once after the first deploy, and again when the sign-in expires or a review fails with a Codex auth
-error.
+The `noslop-review` process's reviews through Codex fail until Codex holds a ChatGPT sign-in on the
+volume. Sign it in once after the first deploy, and again when the sign-in expires or a review fails
+with a Codex auth error.
 
 1. Start the device login in the server's pod:
 
