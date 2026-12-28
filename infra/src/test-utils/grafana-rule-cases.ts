@@ -1,4 +1,4 @@
-import type { AlertRuleInputs } from '../../observability/build-alert-rules.ts';
+import type { AlertRuleInputs } from '../../observability/types.ts';
 import { alertPathRuleCases } from './alert-path-rule-cases.ts';
 import { clusterTargetRuleCases } from './cluster-target-rule-cases.ts';
 import { clusterWorkloadRuleCases } from './cluster-workload-rule-cases.ts';
@@ -17,8 +17,8 @@ interface GrafanaRuleCases {
 export const grafanaRuleCases: GrafanaRuleCases = {
   inputs: {
     atcDaemons: [
-      { name: 'geoffcloud-ovh', address: '100.69.47.33:8415', alertSeverity: 'critical' },
-      { name: 'home-pc', address: '100.67.122.120:8415', alertSeverity: 'warning' },
+      { name: 'geoffcloud-ovh', address: '100.69.47.33:8415', acts: 'agent' },
+      { name: 'home-pc', address: '100.67.122.120:8415', acts: 'none' },
     ],
     nixieReadinessURL: 'http://nixie.example.invalid/health/ready',
   },

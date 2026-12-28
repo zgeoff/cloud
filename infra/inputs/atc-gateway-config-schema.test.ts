@@ -13,12 +13,12 @@ test('it passes a config through as given', () => {
       geoffcloud: {
         address: '100.69.47.33:8415',
         daemonID: '0f8e2c1a-4b6d-4e3f-9a7b-1c2d3e4f5a6b',
-        alertSeverity: 'critical',
+        acts: 'agent',
       },
       'home-pc': {
         address: '100.67.122.120:8415',
         daemonID: '1a2b2c1a-4b6d-4e3f-9a7b-1c2d3e4f5a6b',
-        alertSeverity: 'warning',
+        acts: 'none',
       },
     },
     defaultDaemon: 'geoffcloud',
@@ -29,7 +29,7 @@ test('it passes a config through as given', () => {
   expect(atcGatewayConfigSchema.safeParse(payload).data).toStrictEqual(payload);
 });
 
-test('it gives a daemon with no alertSeverity the severity critical', () => {
+test('it gives a daemon with no acts the acts agent', () => {
   const payload: ATCGatewayRawConfig = {
     image: `ghcr.io/zgeoff/atc-gateway:3.0.0@sha256:${'0'.repeat(64)}`,
     backupImage: `ghcr.io/zgeoff/atc-gateway-backup:3.0.0@sha256:${'1'.repeat(64)}`,
@@ -51,7 +51,7 @@ test('it gives a daemon with no alertSeverity the severity critical', () => {
       geoffcloud: {
         address: '100.69.47.33:8415',
         daemonID: '0f8e2c1a-4b6d-4e3f-9a7b-1c2d3e4f5a6b',
-        alertSeverity: 'critical',
+        acts: 'agent',
       },
     },
     defaultDaemon: 'geoffcloud',
@@ -345,9 +345,9 @@ test.each(['100.69.47.33:1', '100.69.47.33:65535', '[fd7a::1]:8415', 'geoffcloud
 );
 
 test.each([
-  ['Critical', 'must be critical or warning, got Critical'],
-  ['', 'must be critical or warning, got '],
-])('it rejects the alertSeverity %p', (alertSeverity, message) => {
+  ['critical', 'must be agent or none, got critical'],
+  ['', 'must be agent or none, got '],
+])('it rejects the acts %p', (acts, message) => {
   const result = atcGatewayConfigSchema.safeParse({
     image: `ghcr.io/zgeoff/atc-gateway:3.0.0@sha256:${'0'.repeat(64)}`,
     backupImage: `ghcr.io/zgeoff/atc-gateway-backup:3.0.0@sha256:${'1'.repeat(64)}`,
@@ -356,14 +356,14 @@ test.each([
       geoffcloud: {
         address: '100.69.47.33:8415',
         daemonID: '0f8e2c1a-4b6d-4e3f-9a7b-1c2d3e4f5a6b',
-        alertSeverity,
+        acts,
       },
     },
     defaultDaemon: 'geoffcloud',
   });
 
   expect(result.error?.issues).toPartiallyContain({
-    path: ['daemons', 'geoffcloud', 'alertSeverity'],
+    path: ['daemons', 'geoffcloud', 'acts'],
     message,
   });
 });
@@ -451,7 +451,7 @@ test('it takes an empty trustForwardedFrom, which trusts no proxy', () => {
       geoffcloud: {
         address: '100.69.47.33:8415',
         daemonID: '0f8e2c1a-4b6d-4e3f-9a7b-1c2d3e4f5a6b',
-        alertSeverity: 'critical',
+        acts: 'agent',
       },
     },
     defaultDaemon: 'geoffcloud',
@@ -481,7 +481,7 @@ test('it takes the serviceClientDigests of an image of atc 7.16.0', () => {
       geoffcloud: {
         address: '100.69.47.33:8415',
         daemonID: '0f8e2c1a-4b6d-4e3f-9a7b-1c2d3e4f5a6b',
-        alertSeverity: 'critical',
+        acts: 'agent',
       },
     },
     defaultDaemon: 'geoffcloud',

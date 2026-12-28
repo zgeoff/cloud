@@ -10,6 +10,6 @@ export function buildATCDaemonEndpoints(
   return Object.entries(config.daemons).map(([name, daemon]) => ({
     name,
     address: daemon.address,
-    alertSeverity: daemon.alertSeverity,
+    acts: daemon.acts,
   }));
 }

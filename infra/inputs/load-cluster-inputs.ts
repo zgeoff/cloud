@@ -35,6 +35,9 @@ interface ClusterConfigInputs {
 
   // the Viewer token that Grafana's MCP server reads Grafana with
   readonly grafanaMCPToken: Output<string>;
+
+  // the Discord webhook of the owner's backup channel, the one place Grafana posts alerts
+  readonly backupWebhookURL: Output<string>;
 }
 
 // checked at the top of the program, so a missing value fails before any resource registers
@@ -60,6 +63,14 @@ export function loadClusterInputs(
     ),
   );
 
+  const backupWebhookURL = secret(
+    requireVariable(
+      env,
+      'ALERT_BACKUP_WEBHOOK_URL',
+      "Grafana posts owner alerts to the owner's backup channel with it; run through `op run --env-file=../.env`",
+    ),
+  );
+
   const atcGateway = loadATCGatewayInputs(stackConfig, env);
 
   const backupImage =
@@ -74,6 +85,7 @@ export function loadClusterInputs(
     kubeconfig,
     onePasswordConnectCredentials,
     grafanaMCPToken,
+    backupWebhookURL,
     ...atcGateway,
     ...loadNixieInputs(stackConfig, env, backupImage?.pullCredential),
     ...loadFilesInputs(stackConfig, env, backupImage),

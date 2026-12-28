@@ -22,7 +22,7 @@ export type ATCGatewayDaemon = ATCGatewayConfig['daemons'][string];
 
 export type ATCDaemonEndpoint = { readonly name: string } & Pick<
   ATCGatewayDaemon,
-  'address' | 'alertSeverity'
+  'address' | 'acts'
 >;
 
 export interface ATCGatewayBackupSecrets {
@@ -259,13 +259,6 @@ export interface StickybeakInputs {
       readonly webhookSecret: Output<string>;
     };
   };
-}
-
-export interface AlertWebhook {
-  readonly url: string;
-
-  // the Discord user a critical alert mentions, so the message pushes a notification
-  readonly mentionUserID: string;
 }
 
 interface PepysConfig {

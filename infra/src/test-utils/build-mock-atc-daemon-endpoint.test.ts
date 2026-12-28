@@ -7,16 +7,16 @@ test('it builds a default atc daemon endpoint', () => {
     address: expect.toSatisfy((address: string) =>
       /^\d{1,3}(?:\.\d{1,3}){3}:\d{1,5}$/u.test(address),
     ),
-    alertSeverity: 'critical',
+    acts: 'agent',
   });
 });
 
 test('it applies overrides on top of the defaults', () => {
-  expect(buildMockATCDaemonEndpoint({ name: 'home-pc', alertSeverity: 'warning' })).toStrictEqual({
+  expect(buildMockATCDaemonEndpoint({ name: 'home-pc', acts: 'none' })).toStrictEqual({
     name: 'home-pc',
     address: expect.toSatisfy((address: string) =>
       /^\d{1,3}(?:\.\d{1,3}){3}:\d{1,5}$/u.test(address),
     ),
-    alertSeverity: 'warning',
+    acts: 'none',
   });
 });

@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import type { Output } from '@pulumi/pulumi';
 import { topology } from '@zgeoff/cloud-topology';
 import { grafanaTailnetURL } from './grafana-tailnet-url.ts';
@@ -9,6 +10,37 @@ const nodeExporterArgs = [
   '--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|var/lib/containers/storage/.+|var/lib/kubelet/.+)($|/)',
   '--collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|erofs)$',
   `--collector.textfile.directory=/host/root${topology.nodeExporter.textfileDir}`,
+
+  // each service's state, from systemd over the host's system bus, for the failed-unit alert
+  '--collector.systemd',
+  String.raw`--collector.systemd.unit-include=.+\.service`,
+];
+
+// the host's system bus socket, through the host root mount
+const nodeExporterEnv = {
+  DBUS_SYSTEM_BUS_ADDRESS: `unix:path=${join('/host/root', 'run/dbus/system_bus_socket')}`,
+};
+
+// the chart's rule groups that hold only alerting rules, by their defaultRules.rules key in
+// kube-prometheus-stack 91.8.2
+const alertingRuleGroups = [
+  'alertmanager',
+  'configReloaders',
+  'etcd',
+  'general',
+  'kubeApiserverSlos',
+  'kubeControllerManager',
+  'kubeProxy',
+  'kubeSchedulerAlerting',
+  'kubeStateMetrics',
+  'kubernetesApps',
+  'kubernetesResources',
+  'kubernetesStorage',
+  'kubernetesSystem',
+  'network',
+  'nodeExporterAlerting',
+  'prometheus',
+  'prometheusOperator',
 ];
 
 // Grafana idles near 240Mi, and each query and each plugin backend it installs at start adds
@@ -47,16 +79,11 @@ interface GrafanaInputs {
 
 export function buildMetricsValues(grafana: GrafanaInputs): Record<string, unknown> {
   return {
-    // build-alert-rules.ts replaces each of these: TargetDown with a per-target rule,
-    // NodeMemoryMajorPagesFaults with one that needs a memory or IO stall beside the faults, and
-    // NodeMemoryHighUtilization with one that leaves the huge page pool out
-    defaultRules: {
-      disabled: {
-        TargetDown: true,
-        NodeMemoryMajorPagesFaults: true,
-        NodeMemoryHighUtilization: true,
-      },
-    },
+    // Grafana evaluates every alert rule, so the chart keeps only its recording rules, which its
+    // dashboards read, and runs no Alertmanager. Each group switched off here holds alerting rules
+    // alone.
+    defaultRules: { rules: Object.fromEntries(alertingRuleGroups.map((group) => [group, false])) },
+    alertmanager: { enabled: false },
 
     // k3s runs these inside the k3s binary, whose metrics the apiserver and kubelet jobs scrape
     kubeEtcd: { enabled: false },
@@ -87,7 +114,7 @@ export function buildMetricsValues(grafana: GrafanaInputs): Record<string, unkno
       },
     },
 
-    'prometheus-node-exporter': { extraArgs: nodeExporterArgs },
+    'prometheus-node-exporter': { extraArgs: nodeExporterArgs, env: nodeExporterEnv },
     grafana: {
       adminPassword: grafana.password,
       service: { type: 'NodePort', nodePort: topology.k3s.grafanaNodePort },

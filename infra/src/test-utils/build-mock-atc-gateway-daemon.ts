@@ -7,7 +7,7 @@ export function buildMockATCGatewayDaemon(
   return {
     address: `${faker.internet.ipv4()}:${faker.number.int({ min: 1, max: 65_535 })}`,
     daemonID: faker.string.uuid(),
-    alertSeverity: 'critical',
+    acts: 'agent',
     ...overrides,
   };
 }

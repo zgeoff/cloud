@@ -8,5 +8,5 @@ export function buildMockATCDaemonEndpoint(
   const { name = faker.internet.domainWord(), ...daemonOverrides } = overrides;
   const daemon = buildMockATCGatewayDaemon(daemonOverrides);
 
-  return { name, address: daemon.address, alertSeverity: daemon.alertSeverity };
+  return { name, address: daemon.address, acts: daemon.acts };
 }

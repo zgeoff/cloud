@@ -101,50 +101,56 @@ test('it renders the grafana claim on the retaining class with no volume name', 
   });
 });
 
-test('it renders the node exporter alerts with no major page faults or memory utilization rule', async () => {
+// Grafana evaluates every alert rule, so the chart renders recording rules alone and no
+// Alertmanager
+test('it renders no alerting rule and no alertmanager, and keeps the recording rules', async () => {
   const ctx = await setupTest();
 
   const result = await runAlertTool({
     tool: 'helm',
-    args: [
-      'template',
-      ctx.release,
-      ctx.chart,
-      '--namespace',
-      'observability',
-      '-f',
-      ctx.values,
-      '--show-only',
-      'templates/prometheus/rules-1.14/node-exporter.yaml',
-    ],
+    args: ['template', ctx.release, ctx.chart, '--namespace', 'observability', '-f', ctx.values],
     tempDirectory: ctx.tempDirectory,
   });
 
-  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
-    exitCode: 0,
-    stderr: '',
+  const resource = z.looseObject({
+    kind: z.string(),
+    spec: z
+      .looseObject({
+        groups: z
+          .array(
+            z.object({
+              rules: z.array(
+                z.looseObject({ alert: z.string().optional(), record: z.string().optional() }),
+              ),
+            }),
+          )
+          .optional(),
+      })
+      .optional(),
   });
 
-  const entry = z.object({ alert: z.string().optional() });
-  const group = z.object({ rules: z.array(entry) });
-  const spec = z.object({ groups: z.array(group) });
-  const rule = z.object({ spec }).parse(Bun.YAML.parse(result.stdout));
+  const resources = result.stdout
+    .split(/^---$/mu)
+    .map((document) => Bun.YAML.parse(document))
+    .filter((document) => document !== null)
+    .map((document) => resource.parse(document));
 
-  const names = rule.spec.groups.flatMap((ruleGroup) =>
-    ruleGroup.rules.flatMap((alertRule) => alertRule.alert ?? []),
-  );
+  const rules = resources
+    .filter((document) => document.kind === 'PrometheusRule')
+    .flatMap((document) => document.spec?.groups ?? [])
+    .flatMap((group) => group.rules);
 
-  const alerts = new Set(names);
-
-  // build-alert-rules.ts builds the two that replace the chart's, and the chart's other node alerts
-  // stay
   expect({
-    NodeMemoryMajorPagesFaults: alerts.has('NodeMemoryMajorPagesFaults'),
-    NodeMemoryHighUtilization: alerts.has('NodeMemoryHighUtilization'),
-    NodeSystemSaturation: alerts.has('NodeSystemSaturation'),
+    exitCode: result.exitCode,
+    stderr: result.stderr,
+    alerts: rules.flatMap((rule) => rule.alert ?? []),
+    hasRecordingRules: rules.some((rule) => rule.record !== undefined),
+    alertmanagers: resources.filter((document) => document.kind === 'Alertmanager').length,
   }).toStrictEqual({
-    NodeMemoryMajorPagesFaults: false,
-    NodeMemoryHighUtilization: false,
-    NodeSystemSaturation: true,
+    exitCode: 0,
+    stderr: '',
+    alerts: [],
+    hasRecordingRules: true,
+    alertmanagers: 0,
   });
 });

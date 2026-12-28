@@ -9,7 +9,7 @@ import { topology } from '@zgeoff/cloud-topology';
 import type { AlertWebhook } from '../inputs/index.ts';
 import { createNamespace } from '../shared/create-namespace.ts';
 import { alloyChart } from './alloy-chart.ts';
-import type { AlertRuleInputs } from './build-alert-rules.ts';
+import type { AlertRuleInputs } from './types.ts';
 import { buildAlloyConfigMapArgs } from './build-alloy-config-map-args.ts';
 import { buildAlloyValues } from './build-alloy-values.ts';
 import { buildGrafanaProviderArgs } from './build-grafana-provider-args.ts';
