@@ -67,6 +67,7 @@ async function setupTest() {
         script: join(import.meta.dir, '..', '..', 'scripts', 'host', 'activate-system.sh'),
         args: [next, commit],
         commands: [
+          'awk',
           'bash',
           'cat',
           'date',
@@ -150,8 +151,9 @@ test('it records the failure now, with no commit, when no activation recorded it
   const record = await ctx.readRecord();
 
   const recordedAtSeconds = Number(
-    /^host_switch_last_failure_timestamp_seconds\{commit="none"\} (?<seconds>\d+)$/mu.exec(record)
-      ?.groups?.['seconds'],
+    /^host_switch_last_failure_timestamp_seconds\{commit="none"\} (?<seconds>\d+\.\d{6})$/mu.exec(
+      record,
+    )?.groups?.['seconds'],
   );
 
   expect({ result, recordedAtSeconds }).toStrictEqual({

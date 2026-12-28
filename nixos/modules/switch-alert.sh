@@ -28,7 +28,7 @@ tmp=$(mktemp -p "$STAGING_DIR" .host_switch_failure.XXXXXX)
 printf '%s\n' \
   '# HELP host_switch_last_failure_timestamp_seconds When the last host switch activation that failed started.' \
   '# TYPE host_switch_last_failure_timestamp_seconds gauge' \
-  "host_switch_last_failure_timestamp_seconds{commit=\"${commit:-none}\"} ${started:-$(date +%s)}" > "$tmp"
+  "host_switch_last_failure_timestamp_seconds{commit=\"${commit:-none}\"} ${started:-$(date +%s.%6N)}" > "$tmp"
 chmod 0644 "$tmp"
 if ! mv --no-copy -T "$tmp" "$TEXTFILE_DIR/host_switch_failure.prom"; then
   rm -f "$tmp"

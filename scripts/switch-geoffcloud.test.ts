@@ -4636,7 +4636,7 @@ test("it gives the home server's rollback restore impd's dataset on the pool fas
     stubDirectory: ctx.stubDirectory,
     script: command,
     args: [],
-    commands: ['bash', 'cat', 'date', 'dirname', 'flock', 'mkdir', 'rm', 'tail'],
+    commands: ['awk', 'bash', 'cat', 'date', 'dirname', 'flock', 'mkdir', 'rm', 'tail'],
     env: {},
     stdin: activate,
   });

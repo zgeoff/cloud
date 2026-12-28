@@ -43,7 +43,7 @@ async function setupTest() {
     script: join(import.meta.dir, 'activate-system.sh'),
 
     // flock stays out: a case that reaches the lock adds it, and skips on a host without it
-    commands: ['bash', 'mkdir', 'dirname', 'tail', 'cat', 'readlink', 'rm', 'date', 'mv'],
+    commands: ['awk', 'bash', 'mkdir', 'dirname', 'tail', 'cat', 'readlink', 'rm', 'date', 'mv'],
     env: {
       // the invocation that systemd gives the transient unit switch-geoffcloud
       INVOCATION_ID: 'invocation-2',
@@ -650,6 +650,48 @@ test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
         '',
       ].join('\n'),
       files: ['host_switch_success.prom'],
+    });
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined).each([
+  ['in the same microsecond as', '1700000000.000000'],
+  ['before', '1699999999.500000'],
+])(
+  'it starts an attempt a microsecond after the last one when the clock reads %s that start',
+  async (_spoken, clock) => {
+    const ctx = await setupTest();
+
+    await mkdir(ctx.textfile);
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\n`);
+    await writeFile(ctx.attempts, 'invocation-1 1700000000.000000 aaaa\n');
+
+    // the clock of the attempt, as GNU date prints +%s.%6N
+    createStubBin(ctx.stubDirectory, 'date', {
+      answers: [{ args: ['+%s.%6N'], stdout: `${clock}\n` }],
+    });
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [
+        ...ctx.commands.filter((command) => command !== 'date'),
+        'flock',
+        'mktemp',
+        'chmod',
+      ],
+      args: [ctx.next, 'bbbb', 'aaaa'],
+    });
+
+    expect({
+      result,
+      attempts: await readFile(ctx.attempts, 'utf8'),
+      record: await readFile(join(ctx.textfile, 'host_switch_success.prom'), 'utf8'),
+    }).toStrictEqual({
+      result: { exitCode: 0, stdout: '', stderr: '' },
+      attempts: 'invocation-1 1700000000.000000 aaaa\ninvocation-2 1700000000.000001 bbbb\n',
+      record: expect.toEndWith(
+        'host_switch_last_success_timestamp_seconds{commit="bbbb"} 1700000000.000001\n',
+      ),
     });
   },
 );

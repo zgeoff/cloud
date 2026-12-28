@@ -79,7 +79,17 @@ fi
 # The failure finds its attempt by the invocation that systemd gives the failed unit, so a retry that
 # starts before the failure is recorded never lends it its own start. The file keeps the last 20
 # attempts. A rollback keeps the failed attempt's record.
-started="$(date +%s)"
+#
+# The start is in seconds to the microsecond, and always after the last recorded attempt's, by a
+# microsecond when the clock reads no later: HostSwitchFailed orders a failure and a success by
+# their starts, so two attempts in one second, or across a clock step, never tie.
+now="$(date +%s.%6N)"
+last_started=""
+if [ -f "$state_dir/attempts" ]; then
+  last_started="$(awk 'END { print $2 }' "$state_dir/attempts")"
+fi
+started="$(awk -v now="$now" -v last="${last_started:-0}" \
+  'BEGIN { if (now + 0 > last + 0) printf "%.6f", now; else printf "%.6f", last + 0.000001 }')"
 if [ -z "$roll_back" ] && [ -n "${INVOCATION_ID:-}" ]; then
   {
     if [ -f "$state_dir/attempts" ]; then tail -n 19 "$state_dir/attempts"; fi
