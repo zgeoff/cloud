@@ -176,6 +176,14 @@ test("it tries the doctor again after nixie's next health round, and passes when
   });
 
   const runner = buildStubRunner(kubectl.handler, docker.handler);
+  const countDoctorRuns = () => runner.calls.filter((call) => call.argv.includes('doctor')).length;
+  const doctorRunsBeforeEachSleep: number[] = [];
+
+  ctx.sleep.mockImplementation(() => {
+    doctorRunsBeforeEachSleep.push(countDoctorRuns());
+
+    return Promise.resolve();
+  });
 
   const exitCode = await ctx.check(runner.run);
 
@@ -184,7 +192,8 @@ test("it tries the doctor again after nixie's next health round, and passes when
     out: ctx.printOut.mock.calls.slice(2),
     err: ctx.printErr.mock.calls,
     sleeps: ctx.sleep.mock.calls,
-    doctorRuns: runner.calls.filter((call) => call.argv.includes('doctor')).length,
+    doctorRunsBeforeEachSleep,
+    doctorRuns: countDoctorRuns(),
   }).toStrictEqual({
     exitCode: 0,
     out: [
@@ -202,6 +211,7 @@ test("it tries the doctor again after nixie's next health round, and passes when
       ],
     ],
     sleeps: [[45_000], [45_000]],
+    doctorRunsBeforeEachSleep: [1, 2],
     doctorRuns: 3,
   });
 });

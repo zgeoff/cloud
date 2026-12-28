@@ -74,7 +74,7 @@ test("it records the kubeconfig the container's doctor gets, and gives the docto
   });
 });
 
-test("it gives each try of the doctor its own answer, and every try after the list the list's last", async () => {
+test('it gives each try of the doctor its own answer, and leaves a try past the list to the next handler', async () => {
   const ctx = await setupTest();
 
   const kube = join(ctx.directory, 'kube');
@@ -96,15 +96,15 @@ test("it gives each try of the doctor its own answer, and every try after the li
   const second = await runner.run(doctor);
   const third = await runner.run(doctor);
 
-  expect(
-    [first, second, third].map((result) => ({
-      exitCode: result.exitCode,
-      stdout: result.stdout.toString(),
-    })),
-  ).toStrictEqual([
-    { exitCode: 1, stdout: 'degraded\n' },
-    { exitCode: 0, stdout: 'passed\n' },
-    { exitCode: 0, stdout: 'passed\n' },
+  expect([first, second, third]).toStrictEqual([
+    { exitCode: 1, stdout: Buffer.from('degraded\n'), stderr: Buffer.from(''), timedOut: false },
+    { exitCode: 0, stdout: Buffer.from('passed\n'), stderr: Buffer.from(''), timedOut: false },
+    {
+      exitCode: 97,
+      stdout: Buffer.from(''),
+      stderr: Buffer.from(`unexpected: ${JSON.stringify(doctor)}\n`),
+      timedOut: false,
+    },
   ]);
 });
 
