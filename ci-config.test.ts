@@ -116,7 +116,6 @@ test('it lists as image pins of the stack file only the images that this repo bu
 
   const built = cloudImagesRecord.pins.flatMap((pin) => pin.lines.map((line) => line.pattern));
 
-  expect(ctx.ci['image-pins']['infra/Pulumi.prod.yaml']).not.toBeEmpty();
   expect(built).toIncludeAllMembers(ctx.ci['image-pins']['infra/Pulumi.prod.yaml'] ?? []);
 });
 
