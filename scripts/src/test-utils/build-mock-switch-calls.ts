@@ -64,8 +64,8 @@ export function buildMockSwitchCalls(options: MockSwitchCallsOptions) {
   // the systemd-run of host/activate-system.sh, its arguments quoted as printf %q quotes them
   const activationOf = (args: readonly string[]) => {
     const quoted = args.map((arg) => (arg === '' ? "''" : arg)).join(' ');
-    const environment = home ? 'IMPD_DATASET=fast/imp ' : '';
-    const passed = home ? '-E IMPD_DATASET ' : '';
+    const environment = `TEXTFILE_DIR=/var/lib/node-exporter/textfile ${home ? 'IMPD_DATASET=fast/imp ' : ''}`;
+    const passed = `-E TEXTFILE_DIR ${home ? '-E IMPD_DATASET ' : ''}`;
     const onFailure = home ? '' : '-p OnFailure=switch-geoffcloud-alert.service ';
 
     return ssh(

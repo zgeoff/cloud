@@ -93,6 +93,11 @@ fi
 held_status=3
 
 repo="$(git rev-parse --show-toplevel)"
+
+# where the activation records a success, which the host's node-exporter reads
+if [ "$mode" != --build-only ]; then
+  textfile_dir="$(jq -er .nodeExporter.textfileDir "$(dirname "${BASH_SOURCE[0]}")/../packages/topology/constants.json")"
+fi
 snapshot="$(mktemp -d)"
 
 # the archive and a check's captured stderr sit beside the snapshot, so neither reaches the build
@@ -328,10 +333,11 @@ fi
 # has none. systemd-run passes the unit only the variables it names, so the home server's impd
 # dataset, which the rollback's restore reads, is set and named there.
 activate() {
-  local args environment="" passed="" on_failure=""
+  local args environment passed="-E TEXTFILE_DIR " on_failure=""
+  environment="TEXTFILE_DIR=$(printf '%q' "$textfile_dir") "
   if [ -n "$switch_impd_dataset" ]; then
-    environment="IMPD_DATASET=$switch_impd_dataset "
-    passed="-E IMPD_DATASET "
+    environment="${environment}IMPD_DATASET=$switch_impd_dataset "
+    passed="${passed}-E IMPD_DATASET "
   fi
   if [ -n "$switch_alert_unit" ]; then
     on_failure="-p OnFailure=$switch_alert_unit "

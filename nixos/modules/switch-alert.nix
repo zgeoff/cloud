@@ -54,7 +54,11 @@ in
         ProtectHome = true;
         PrivateTmp = true;
         PrivateDevices = true;
-        ReadWritePaths = [ cfg.textfileDir ];
+        # the record is written in the state folder, which only root can write, then moved in
+        ReadWritePaths = [
+          cfg.textfileDir
+          "/var/lib/host-build-lag"
+        ];
         RestrictAddressFamilies = [ "AF_UNIX" ];
       };
     };

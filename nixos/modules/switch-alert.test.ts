@@ -1,78 +1,141 @@
 import { expect, test } from 'bun:test';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { runBashScript } from '@zgeoff/testing/bin';
+import { createStubBin, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 
-// the textfile folder node-exporter reads, and the state folder of the host's switch records
+// The textfile folder node-exporter reads, the state folder of the host's switch records, and a
+// running and a next system for the activation that writes those records. The next system's
+// switch-to-configuration fails, as a failed activation's does.
 async function setupTest() {
   const temp = createTempDir('switch-alert-');
   const textfile = join(temp.path, 'textfile');
   const state = join(temp.path, 'state');
+  const running = join(temp.path, 'store', 'running');
+  const next = join(temp.path, 'store', 'next');
 
   await mkdir(textfile);
   await mkdir(state);
+  await mkdir(join(temp.path, 'run'));
+
+  for (const [system, exitCode] of [
+    [running, 0],
+    [next, 1],
+  ] as const) {
+    await mkdir(join(system, 'bin'), { recursive: true });
+
+    await writeFile(
+      join(system, 'bin', 'switch-to-configuration'),
+      `#!/bin/sh\nexit ${exitCode}\n`,
+    );
+
+    await chmod(join(system, 'bin', 'switch-to-configuration'), 0o755);
+  }
+
+  await symlink(running, join(temp.path, 'current'));
+
+  // nix-env only points the profile here, which the recorder never reads
+  createStubBin(join(temp.path, 'activation-bin'), 'nix-env', { answers: [{ args: [] }] });
 
   return {
     tempDirectory: temp.path,
     stubDirectory: join(temp.path, 'bin'),
     script: join(import.meta.dir, 'switch-alert.sh'),
     args: [],
-    commands: ['chmod', 'cut', 'date', 'mktemp', 'mv', 'tail'],
+    commands: ['chmod', 'date', 'mktemp', 'mv', 'rm'],
     env: { TEXTFILE_DIR: textfile, STATE_DIR: state },
     textfile,
-    switches: join(state, 'switches'),
+    state,
+    readRecord: () => readFile(join(textfile, 'host_switch_failure.prom'), 'utf8'),
+
+    // the host's activation of the next system, which fails, as scripts/switch-geoffcloud.sh starts it
+    activate: (commit: string) =>
+      runBashScript({
+        tempDirectory: temp.path,
+        stubDirectory: join(temp.path, 'activation-bin'),
+        script: join(import.meta.dir, '..', '..', 'scripts', 'host', 'activate-system.sh'),
+        args: [next, commit],
+        commands: ['bash', 'cat', 'date', 'dirname', 'flock', 'mkdir', 'readlink', 'rm', 'tail'],
+        env: {
+          STATE_DIR: state,
+          LOCK_FILE: join(temp.path, 'run', 'lock'),
+          PROFILE: join(temp.path, 'profile'),
+          CURRENT_SYSTEM: join(temp.path, 'current'),
+        },
+      }),
   };
 }
 
-test('it records the failure with the last commit the host recorded', async () => {
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  "it records the failure with the failed activation's commit and start",
+  async () => {
+    const ctx = await setupTest();
+    const activation = await ctx.activate('bbbb');
+    const attempt = await readFile(join(ctx.state, 'attempt'), 'utf8');
+
+    const [startedAtSeconds] = attempt.split(' ');
+
+    const result = await runBashScript(ctx);
+    const record = await ctx.readRecord();
+
+    expect({ activation: activation.exitCode, result, record }).toStrictEqual({
+      activation: 1,
+      result: { exitCode: 0, stdout: '', stderr: '' },
+      record: [
+        '# HELP host_switch_last_failure_timestamp_seconds When the last host switch activation that failed started.',
+        '# TYPE host_switch_last_failure_timestamp_seconds gauge',
+        `host_switch_last_failure_timestamp_seconds{commit="bbbb"} ${startedAtSeconds}`,
+        '',
+      ].join('\n'),
+    });
+  },
+);
+
+test('it records the failure now, with no commit, when no activation recorded an attempt', async () => {
   const ctx = await setupTest();
 
-  await writeFile(ctx.switches, 'aaaa /nix/store/old\nbbbb /nix/store/new\n');
-
-  const before = Math.floor(Date.now() / 1000);
+  const startedAtSeconds = Math.floor(Date.now() / 1000);
 
   const result = await runBashScript(ctx);
-  const record = await readFile(join(ctx.textfile, 'host_switch_failure.prom'), 'utf8');
+  const record = await ctx.readRecord();
 
-  expect({ result, record }).toStrictEqual({
+  const recordedAtSeconds = Number(
+    /^host_switch_last_failure_timestamp_seconds\{commit="none"\} (?<seconds>\d+)$/mu.exec(record)
+      ?.groups?.['seconds'],
+  );
+
+  expect({ result, recordedAtSeconds }).toStrictEqual({
     result: { exitCode: 0, stdout: '', stderr: '' },
-    record: expect.toSatisfy(
-      (text: string) =>
-        text.startsWith(
-          '# HELP host_switch_last_failure_timestamp_seconds When a host switch last failed to activate.\n# TYPE host_switch_last_failure_timestamp_seconds gauge\nhost_switch_last_failure_timestamp_seconds{commit="bbbb"} ',
-        ) && Number(text.trim().split(' ').at(-1)) >= before,
-    ),
+    recordedAtSeconds: expect.toSatisfy((seconds: number) => seconds >= startedAtSeconds),
   });
 });
 
-test('it records the failure with no commit when the host recorded none', async () => {
+test('it leaves no temporary file in the textfile or state folder', async () => {
   const ctx = await setupTest();
 
   await runBashScript(ctx);
 
-  const record = await readFile(join(ctx.textfile, 'host_switch_failure.prom'), 'utf8');
+  const files = { textfile: await readdir(ctx.textfile), state: await readdir(ctx.state) };
 
-  expect(record).toInclude('host_switch_last_failure_timestamp_seconds{commit="none"} ');
+  expect(files).toStrictEqual({ textfile: ['host_switch_failure.prom'], state: [] });
 });
 
-test('it leaves no temporary file in the textfile folder', async () => {
+test('it fails and says so when the textfile folder is missing', async () => {
   const ctx = await setupTest();
 
-  await runBashScript(ctx);
+  const missing = join(ctx.tempDirectory, 'missing');
 
-  const files = await readdir(ctx.textfile);
+  const result = await runBashScript({ ...ctx, env: { ...ctx.env, TEXTFILE_DIR: missing } });
+  const state = await readdir(ctx.state);
 
-  expect(files).toStrictEqual(['host_switch_failure.prom']);
-});
-
-test('it fails when the textfile folder is missing', async () => {
-  const ctx = await setupTest();
-
-  const result = await runBashScript({
-    ...ctx,
-    env: { ...ctx.env, TEXTFILE_DIR: join(ctx.tempDirectory, 'missing') },
+  expect({ result, state }).toStrictEqual({
+    result: {
+      exitCode: 1,
+      stdout: '',
+      stderr: expect.toSatisfy((text: string) =>
+        text.endsWith(`switch-alert: recording the failure in ${missing} failed\n`),
+      ),
+    },
+    state: [],
   });
-
-  expect(result.exitCode).not.toBe(0);
 });

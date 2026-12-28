@@ -40,7 +40,8 @@
 #
 # Inputs, set by the unit's environment or the defaults: STATE_DIR (/var/lib/host-build-lag),
 # LOCK_FILE (/run/lock/switch-geoffcloud.lock), PROFILE (/nix/var/nix/profiles/system),
-# CURRENT_SYSTEM (/run/current-system) and TEXTFILE_DIR (/var/lib/node-exporter/textfile).
+# CURRENT_SYSTEM (/run/current-system), and TEXTFILE_DIR, node-exporter's textfile folder, which the
+# switch reads from packages/topology; with none, or none on the host, no success is recorded.
 set -euo pipefail
 
 usage="usage: activate-system.sh <system> <commit> [<expected commit> [<copy of impd's database>]] | --roll-back <failed system> <failed commit>"
@@ -63,13 +64,22 @@ state_dir="${STATE_DIR:-/var/lib/host-build-lag}"
 lock_file="${LOCK_FILE:-/run/lock/switch-geoffcloud.lock}"
 profile="${PROFILE:-/nix/var/nix/profiles/system}"
 current_system="${CURRENT_SYSTEM:-/run/current-system}"
-textfile_dir="${TEXTFILE_DIR:-/var/lib/node-exporter/textfile}"
+textfile_dir="${TEXTFILE_DIR:-}"
 
 mkdir -p "$(dirname "$lock_file")" "$state_dir"
 exec 9> "$lock_file"
 if ! flock -n 9; then
   echo "refused: another switch holds $lock_file" >&2
   exit 75
+fi
+
+# An activation writes its start and commit to $state_dir/attempt under the lock, so both outcomes of
+# one attempt carry its start, and a later attempt always records a later time: the success below,
+# and the failure that nixos/modules/switch-alert.sh records when the unit fails. A rollback keeps
+# the failed attempt's record.
+started="$(date +%s)"
+if [ -z "$roll_back" ]; then
+  echo "$started $commit" > "$state_dir/attempt"
 fi
 
 # switch_to <system> <commit> [<copy of impd's database>]: steps 3 to 5
@@ -131,20 +141,21 @@ echo "${recorded:-unknown} $running" > "$state_dir/previous"
 switch_to "$system" "$commit" "${4:-}"
 
 # the success that the Grafana rule HostSwitchFailed weighs against nixos/modules/switch-alert.sh's
-# record of a failure, on a host whose node-exporter reads a textfile folder. A failed write only
-# logs: the system activated, and failing here would roll a healthy switch back.
+# record of a failure, on a host whose node-exporter reads a textfile folder. The record is written
+# in $state_dir, which only root can write, and moved into the folder in one rename. A failed write
+# only logs: the system activated, and failing here would roll a healthy switch back.
 record_success() {
   local tmp
-  tmp=$(mktemp -p "$textfile_dir" .host_switch_success.XXXXXX) || return 1
+  tmp=$(mktemp -p "$state_dir" .host_switch_success.XXXXXX) || return 1
   printf '%s\n' \
-    '# HELP host_switch_last_success_timestamp_seconds When a host switch last activated.' \
+    '# HELP host_switch_last_success_timestamp_seconds When the last host switch activation that passed started.' \
     '# TYPE host_switch_last_success_timestamp_seconds gauge' \
-    "host_switch_last_success_timestamp_seconds{commit=\"$commit\"} $(date +%s)" > "$tmp" ||
+    "host_switch_last_success_timestamp_seconds{commit=\"$commit\"} $started" > "$tmp" ||
     {
       rm -f "$tmp"
       return 1
     }
-  if ! chmod 0644 "$tmp" || ! mv "$tmp" "$textfile_dir/host_switch_success.prom"; then
+  if ! chmod 0644 "$tmp" || ! mv -T "$tmp" "$textfile_dir/host_switch_success.prom"; then
     rm -f "$tmp"
     return 1
   fi

@@ -70,7 +70,7 @@ async function setupTest() {
 
   await writeFile(
     join(clone, 'packages', 'topology', 'constants.json'),
-    '{"tailnet":{"nodes":{"geoffcloud":{"address":"100.64.0.7"},"geoffcloudHome":{"address":"100.64.0.8"}}},"atc":{"daemonPort":8415}}\n',
+    '{"tailnet":{"nodes":{"geoffcloud":{"address":"100.64.0.7"},"geoffcloudHome":{"address":"100.64.0.8"}}},"atc":{"daemonPort":8415},"nodeExporter":{"textfileDir":"/var/lib/node-exporter/textfile"}}\n',
   );
 
   // a docker and an ssh that answer nothing, until a test names its answers
@@ -783,6 +783,8 @@ test("it sends a remote activation that prints the unit's journal and exits with
       'NIXOS_INSTALL_BOOTLOADER',
       '-E',
       'NIXOS_NO_CHECK',
+      '-E',
+      'TEXTFILE_DIR',
       '--collect',
       '--no-ask-password',
       '--wait',

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, readdir, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createStubBin, readStubCalls, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -43,7 +43,7 @@ async function setupTest() {
     script: join(import.meta.dir, 'activate-system.sh'),
 
     // flock stays out: a case that reaches the lock adds it, and skips on a host without it
-    commands: ['bash', 'mkdir', 'dirname', 'tail', 'cat', 'readlink', 'rm'],
+    commands: ['bash', 'mkdir', 'dirname', 'tail', 'cat', 'readlink', 'rm', 'date'],
     env: {
       STATE_DIR: state,
       LOCK_FILE: join(temp.path, 'run', 'lock'),
@@ -60,6 +60,7 @@ async function setupTest() {
     switches: join(state, 'switches'),
     previous: join(state, 'previous'),
     impdCopy: join(state, 'impd-copy'),
+    attempt: join(state, 'attempt'),
   };
 }
 
@@ -615,29 +616,80 @@ test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
 );
 
 test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
-  'it records the switched commit and when it activated in the textfile folder',
+  'it records the switched commit and when its attempt started in the textfile folder',
   async () => {
     const ctx = await setupTest();
 
     await mkdir(ctx.textfile);
     await writeFile(ctx.switches, `aaaa ${ctx.running}\n`);
 
-    const before = Math.floor(Date.now() / 1000);
-
-    await runBashScript({
+    const result = await runBashScript({
       ...ctx,
-      commands: [...ctx.commands, 'flock', 'mktemp', 'chmod', 'mv', 'date'],
+      commands: [...ctx.commands, 'flock', 'mktemp', 'chmod', 'mv'],
       args: [ctx.next, 'bbbb', 'aaaa'],
     });
 
-    const record = await readFile(join(ctx.textfile, 'host_switch_success.prom'), 'utf8');
+    const attempt = await readFile(ctx.attempt, 'utf8');
 
-    expect(record).toSatisfy(
-      (text: string) =>
-        text.startsWith(
-          '# HELP host_switch_last_success_timestamp_seconds When a host switch last activated.\n# TYPE host_switch_last_success_timestamp_seconds gauge\nhost_switch_last_success_timestamp_seconds{commit="bbbb"} ',
-        ) && Number(text.trim().split(' ').at(-1)) >= before,
-    );
+    const [startedAtSeconds] = attempt.split(' ');
+
+    expect({
+      result,
+      attempt,
+      record: await readFile(join(ctx.textfile, 'host_switch_success.prom'), 'utf8'),
+      files: await readdir(ctx.textfile),
+    }).toStrictEqual({
+      result: { exitCode: 0, stdout: '', stderr: '' },
+      attempt: `${startedAtSeconds} bbbb\n`,
+      record: [
+        '# HELP host_switch_last_success_timestamp_seconds When the last host switch activation that passed started.',
+        '# TYPE host_switch_last_success_timestamp_seconds gauge',
+        `host_switch_last_success_timestamp_seconds{commit="bbbb"} ${startedAtSeconds}`,
+        '',
+      ].join('\n'),
+      files: ['host_switch_success.prom'],
+    });
+  },
+);
+
+test.skipIf(Bun.which('flock') === null && process.env['CI'] === undefined)(
+  'it passes a switch whose success record cannot be written, and logs the failed write',
+  async () => {
+    const ctx = await setupTest();
+
+    await mkdir(ctx.textfile);
+    await writeFile(ctx.switches, `aaaa ${ctx.running}\n`);
+
+    // a mktemp that fails as GNU coreutils' does on a folder it cannot write
+    createStubBin(ctx.stubDirectory, 'mktemp', {
+      answers: [
+        {
+          args: [],
+          exitCode: 1,
+          stderr:
+            "mktemp: failed to create file via template '.host_switch_success.XXXXXX': Permission denied\n",
+        },
+      ],
+    });
+
+    const result = await runBashScript({
+      ...ctx,
+      commands: [...ctx.commands, 'flock', 'chmod', 'mv'],
+      args: [ctx.next, 'bbbb', 'aaaa'],
+    });
+
+    expect({ result, files: await readdir(ctx.textfile) }).toStrictEqual({
+      result: {
+        exitCode: 0,
+        stdout: '',
+        stderr: [
+          "mktemp: failed to create file via template '.host_switch_success.XXXXXX': Permission denied",
+          `activate-system: recording the switch's success in ${ctx.textfile} failed`,
+          '',
+        ].join('\n'),
+      },
+      files: [],
+    });
   },
 );
 
