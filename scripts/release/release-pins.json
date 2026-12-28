@@ -34,15 +34,15 @@
     "sum": "0e129ad986f1097d23b2c9ee75b815136338c4ea84a83316003947bdd11fc3da"
   },
   "nixie": {
-    "version": "0.187.1",
-    "digest": "sha256:394cd92ab794955bf4179e51d1953185eb4ea94a92404facda62eb1ffdaa86de",
+    "version": "0.189.0",
+    "digest": "sha256:7b2acf6b4bbb3ae47cfa4f45cbfbb7ea3c14eb073db6729de70f5841d3b424d8",
     "backupDigest": "sha256:117c0b39333708e08ad694a9de36bd9bf52d493854a13e918f87f51309830fa0",
-    "codeDigest": "sha256:b9064919f977420b3221be2df44963d1a731a997741c25356562c5052efb94aa",
-    "computerDigest": "sha256:4df8a89f743eb7857b214279ce56d29ed2b98bbd469e023aebd8198ece29cc9b",
-    "drawDigest": "sha256:f62243c4fecc8c486ef8f45592ce91195d1233f0fab2d1451ebe9939aac4d853",
+    "codeDigest": "sha256:975fdf9ee0002880b6aac7a9aa4ce6faa0dc4b631c6a3c5f0bacc0b0f565b04c",
+    "computerDigest": "sha256:02e0fe805eb673700a336fda2a66870ada6247188926de3b26ada9655ff3121c",
+    "drawDigest": "sha256:7e414cb3ef6bd5cb209220244b0a0c9dcf768bc4d75b8a6ce6694b49a74d6c43",
     "modelTag": "1.5.0-slim",
     "modelDigest": "sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d",
-    "commit": "ff882c290ab6f0e7ac9943231f825b84b257b697"
+    "commit": "b698f8bf621925a33ce6b6e49ad4eeb3f2292720"
   },
   "pepys-host": {
     "version": "0.6.5",
