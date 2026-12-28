@@ -17,9 +17,8 @@ const nowhere = 'nowhere';
 const ownerBackup = 'owner-backup';
 const muteTimingName = 'always';
 
-// One post per alert instance, and again a day later while it fires. Grafana rewrites a duration in
-// the largest units that fit, such as 24h as 1d and 90m as 1h30m. Write each duration here in the
-// form Grafana returns, or every drift check reports a change nobody made.
+// Grafana rewrites some durations: it returns 24h as 1d, and 90m as 1h30m. Write each duration here
+// in the form Grafana returns, or every drift check reports a change nobody made.
 const onePostPerAlert = { groupBies: ['...'], repeatInterval: '1d' };
 
 // Grafana refuses a mute timing on the default policy, so a last child policy matches every other
