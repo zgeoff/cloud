@@ -46,7 +46,6 @@ let
                 cfg.impzPlugin
                 pkgs.bash
                 pkgs.coreutils
-                pkgs.curl
                 pkgs.kubectl
                 # the path NixOS appends to every service's
                 pkgs.coreutils
@@ -61,6 +60,8 @@ let
                 PULUMI_SKIP_UPDATE_CHECK = "true";
                 RUN_HOST = "drift-host";
                 LOCK_STATUS_FILE = "/run/drift-check/lock-status";
+                OUTCOME_RECORD_FILE = "/run/drift-check/outcome";
+                TEXTFILE_DIR = "/var/lib/node-exporter/textfile";
                 BUN_RUNTIME_TRANSPILER_CACHE_PATH = "0";
               };
               # NixOS renders the description, after and wants into unitConfig too
@@ -74,7 +75,18 @@ let
                 Type = "oneshot";
                 ExecStartPre = "-+${pkgs.coreutils}/bin/env HOME=/root KUBECONFIG=/etc/rancher/k3s/k3s.yaml ${pkgs.bun}/bin/bun --no-install ${cfg.tree}/scripts/hold-host-prod-lock.ts take";
                 ExecStart = "${pkgs.bun}/bin/bun --no-install ${cfg.tree}/scripts/run-host-drift-check.ts";
-                ExecStopPost = "-+${pkgs.coreutils}/bin/env HOME=/root KUBECONFIG=/etc/rancher/k3s/k3s.yaml ${pkgs.bun}/bin/bun --no-install ${cfg.tree}/scripts/hold-host-prod-lock.ts release";
+                ExecStopPost = [
+                  "-+${pkgs.coreutils}/bin/env HOME=/root KUBECONFIG=/etc/rancher/k3s/k3s.yaml ${pkgs.bun}/bin/bun --no-install ${cfg.tree}/scripts/hold-host-prod-lock.ts release"
+                  "+${
+                    lib.getExe (
+                      pkgs.writeShellApplication {
+                        name = "drift-check-record";
+                        runtimeInputs = [ pkgs.coreutils ];
+                        text = builtins.readFile ../modules/drift-check-record.sh;
+                      }
+                    )
+                  }"
+                ];
                 LoadCredential = [ "drift-check:/var/lib/secrets/drift-check/credentials" ];
                 KillMode = "mixed";
                 TimeoutStartSec = "3h";

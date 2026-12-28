@@ -20,8 +20,10 @@ if [ ! -d "$clone/.git" ]; then
 fi
 git -C "$clone" fetch -q --force origin main 'refs/tags/deployed/prod:refs/tags/deployed/prod'
 
-oldest=$(git -C "$clone" log --reverse --format=%ct 'deployed/prod..origin/main' -- \
-  infra deploy provider sdk packages/topology | head -n 1)
+# --full-history, as the release's apply decision reads it. sed reads the whole list, so a long
+# backlog never closes git's pipe early under pipefail.
+oldest=$(git -C "$clone" log --full-history --reverse --format=%ct 'deployed/prod..origin/main' -- \
+  infra deploy provider sdk packages/topology | sed -n '1p')
 
 tmp=$(mktemp -p "$STATE_DIR" .prod_behind_main.XXXXXX)
 {

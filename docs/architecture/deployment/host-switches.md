@@ -194,7 +194,8 @@ the lock. The activation runs as a transient unit, so it finishes even when the 
 runner is lost, and it writes to the host's journal. The session waits for the unit, then prints the
 unit's journal and exits with its status. When the unit fails, systemd starts
 `switch-geoffcloud-alert.service`, which records the failure as a textfile metric on the host. A
-switch that activates records its success, and `HostSwitchFailed` fires while the failure is newer.
+switch that activates records its success, and `HostSwitchFailed` fires while the last failure is
+newer than the last success.
 
 ### The tag
 

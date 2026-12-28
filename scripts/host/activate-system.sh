@@ -131,13 +131,24 @@ echo "${recorded:-unknown} $running" > "$state_dir/previous"
 switch_to "$system" "$commit" "${4:-}"
 
 # the success that the Grafana rule HostSwitchFailed weighs against nixos/modules/switch-alert.sh's
-# record of a failure, on a host whose node-exporter reads a textfile folder
-if [ -d "$textfile_dir" ]; then
-  tmp=$(mktemp -p "$textfile_dir" .host_switch_success.XXXXXX)
+# record of a failure, on a host whose node-exporter reads a textfile folder. A failed write only
+# logs: the system activated, and failing here would roll a healthy switch back.
+record_success() {
+  local tmp
+  tmp=$(mktemp -p "$textfile_dir" .host_switch_success.XXXXXX) || return 1
   printf '%s\n' \
     '# HELP host_switch_last_success_timestamp_seconds When a host switch last activated.' \
     '# TYPE host_switch_last_success_timestamp_seconds gauge' \
-    "host_switch_last_success_timestamp_seconds{commit=\"$commit\"} $(date +%s)" > "$tmp"
-  chmod 0644 "$tmp"
-  mv "$tmp" "$textfile_dir/host_switch_success.prom"
+    "host_switch_last_success_timestamp_seconds{commit=\"$commit\"} $(date +%s)" > "$tmp" ||
+    {
+      rm -f "$tmp"
+      return 1
+    }
+  if ! chmod 0644 "$tmp" || ! mv "$tmp" "$textfile_dir/host_switch_success.prom"; then
+    rm -f "$tmp"
+    return 1
+  fi
+}
+if [ -d "$textfile_dir" ] && ! record_success; then
+  echo "activate-system: recording the switch's success in $textfile_dir failed" >&2
 fi

@@ -2,9 +2,9 @@
 name: project-testing
 description:
   'The test facts of the cloud repo, the testing rules it replaces, and its harnesses: the stand-ins
-  that keep tests off the real hosts, the tests of shell scripts and Docker images, the infra test utils,
-  and the stub runner of the TypeScript operator scripts. Load it beside
-  testing before you write or review a test in cloud.'
+  that keep tests off the real hosts, the tests of shell scripts and Docker images, the infra test
+  utils, and the stub runner of the TypeScript operator scripts. Load it beside testing before you
+  write or review a test in cloud.'
 metadata:
   kind: rule-set
 ---

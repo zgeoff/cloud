@@ -204,8 +204,8 @@ pkgs.testers.runNixOSTest {
         assert status == 0, f"the check exited {status}"
         assert script_lines(journal) == [
             f"hold-prod-lock: took the prod lock as drift-check {invocation}",
-            "run-host-drift-check: no drift",
             "run-host-drift-check: recorded the outcome none",
+            "run-host-drift-check: no drift",
             f"hold-prod-lock: released the prod lock as drift-check {invocation}",
         ], script_lines(journal)
         assert "holderIdentity" not in lease()["spec"], lease()
@@ -247,8 +247,8 @@ pkgs.testers.runNixOSTest {
         assert lines[1:] == [
             "hold-prod-lock: deploy-prod 4321 let the prod lock run out at " + lines[0].split(" until ")[1].split(";")[0] + "; taking it over",
             f"hold-prod-lock: took the prod lock as drift-check {invocation}",
-            "run-host-drift-check: no drift",
             "run-host-drift-check: recorded the outcome none",
+            "run-host-drift-check: no drift",
             f"hold-prod-lock: released the prod lock as drift-check {invocation}",
         ], lines
         assert record_values() == ("0", "0"), record_values()

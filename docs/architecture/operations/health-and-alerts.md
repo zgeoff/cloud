@@ -83,8 +83,8 @@ when nobody signed in.
 
 ## Host outcomes
 
-The host writes each outcome that once went to Discord as a node-exporter textfile metric, and a
-Grafana rule fires on it:
+The host writes each outcome below as a node-exporter textfile metric, and a Grafana rule fires on
+it:
 
 | Outcome                                   | Writer                                                          | Rules                                                           |
 | ----------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -98,8 +98,7 @@ item. See [Pulumi applies](../deployment/pulumi-applies.md) for the guard behind
 
 ## Where alerts go
 
-Grafana's notification policy sends an alert to the owner's backup Discord channel only in two
-cases:
+Grafana's notification policy sends only these alerts to the owner's backup Discord channel:
 
 - an alert that an `owner` rule fires, once the stu watcher leaves it unclaimed past the policy's
   wait;

@@ -16,6 +16,7 @@ let
     runtimeInputs = [
       pkgs.coreutils
       pkgs.git
+      pkgs.gnused
     ];
     text = builtins.readFile ./prod-behind-main.sh;
   };

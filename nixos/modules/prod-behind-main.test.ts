@@ -57,7 +57,7 @@ async function setupTest() {
     stubDirectory: join(temp.path, 'bin'),
     script: join(import.meta.dir, 'prod-behind-main.sh'),
     args: [],
-    commands: ['chmod', 'date', 'git', 'head', 'mktemp', 'mv', 'rm'],
+    commands: ['chmod', 'date', 'git', 'mktemp', 'mv', 'rm', 'sed'],
     env: { ...gitEnv, REPO_URL: origin, STATE_DIR: state, TEXTFILE_DIR: textfile },
     textfile,
     commit,
