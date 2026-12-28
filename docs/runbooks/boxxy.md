@@ -179,7 +179,6 @@ because the name is taken.
 | `boxxy-owner-token`              | the owner's bearer token                                                                                                                                                                                                                                                                                                         | Pulumi, the owner's CLI                 |
 | `boxxy-lead-agent-token`         | the lead agent's bearer token                                                                                                                                                                                                                                                                                                    | Pulumi, the lead agent                  |
 | `boxxy-deploy-token`             | the deploy job's bearer token                                                                                                                                                                                                                                                                                                    | Pulumi, hq's `release` secret           |
-| `boxxy-claude-token`             | a copy of the Claude setup token in `fleet/claude-setup-token-3`                                                                                                                                                                                                                                                                 | Pulumi                                  |
 | `boxxy-github-app`               | the boxxy App's `app-id` and `private-key`                                                                                                                                                                                                                                                                                       | Pulumi                                  |
 | `boxxy-atc-token`                | the token of the `boxxy` service client at the atc gateway                                                                                                                                                                                                                                                                       | Pulumi                                  |
 | `boxxy-imp-door-token`           | the filler bearer of impd's `boxxy-imp-door` secret, which names no caller                                                                                                                                                                                                                                                       | Pulumi, impd                            |
@@ -198,10 +197,6 @@ installation. When a refresh fails, the server keeps the old token until it expi
 The prod apply job and your `cloud` profile read these items from the `cloud-deploy` vault. A `.env`
 line whose item is missing fails every preview and apply, so create the items before the PR that
 adds the lines merges.
-
-`boxxy-claude-token` is a copy, because the apply reads only the `cloud-deploy` vault. When slot 3's
-setup token changes, copy the new value into the item and [rotate](#rotate-a-token). Pulumi passes
-the value to the pod as `CLAUDE_CODE_OAUTH_TOKEN`, which the server doesn't read.
 
 Mint each caller token as 32 random bytes in hex, and pipe it into its item, so the value never
 reaches a command line:

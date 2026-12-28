@@ -294,7 +294,6 @@ test("it runs the boxxy server's backup in the gateway's backup image", () => {
       BOXXY_OWNER_TOKEN: 'owner-token-for-tests',
       BOXXY_LEAD_AGENT_TOKEN: 'lead-agent-token-for-tests',
       BOXXY_DEPLOY_TOKEN: 'deploy-token-for-tests',
-      BOXXY_CLAUDE_TOKEN: 'claude-token-for-tests',
       BOXXY_GITHUB_APP_ID: '424242',
 
       // made here, so the repo holds no private key

@@ -111,7 +111,7 @@ The server's `noslop post` and `noslop check` commands run as the server's own u
 any code there can read the server's variables through `/proc/1/environ`. A session that the atc
 plug-in starts runs on the atc daemon's host, outside the pod, and can't read them. Those variables
 hold the caller tokens, the keys of the boxxy, noslop and `zgeoff-agents` GitHub Apps, the atc
-service token, the `boxxy-reviews` impd token and the Claude token, which the server doesn't read.
+service token and the `boxxy-reviews` impd token.
 
 The server mints its read-only GitHub token from the `zgeoff-agents` key, which can mint a token
 with every permission the App's installation holds, write included. The environment of each `noslop`

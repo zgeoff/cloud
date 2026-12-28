@@ -193,9 +193,6 @@ export interface BoxxyInputs {
       readonly deploy: Output<string>;
     };
 
-    // the Claude setup token the agent's sessions run on
-    readonly claudeToken: Output<string>;
-
     // the zgeoff-boxxy App's ID and key, which the merge job mints its installation token from
     readonly githubApp: { readonly appID: Output<string>; readonly privateKey: Output<string> };
 

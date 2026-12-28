@@ -65,7 +65,6 @@ async function setupTest() {
             leadAgent: output('lead-agent-token'),
             deploy: output('deploy-token'),
           },
-          claudeToken: output('claude-token'),
           githubApp: { appID: output('424242'), privateKey: output('app-key') },
           readApp: {
             clientID: output('Iv23liOrchardApp'),

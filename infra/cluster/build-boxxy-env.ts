@@ -30,7 +30,6 @@ export function buildBoxxyEnv(
     BOXXY_PEPYS_API_URL: hasReceiver ? pepysWorkloads.host.url : 'disabled',
     PEPYS_BOXXY_TOKEN: secrets.pepysToken,
     BOXXY_ATC_TOKEN: secrets.atcToken,
-    CLAUDE_CODE_OAUTH_TOKEN: secrets.claudeToken,
     NOSLOP_GITHUB_APP_ID: secrets.noslopApp.appID,
     NOSLOP_GITHUB_APP_PRIVATE_KEY: secrets.noslopApp.privateKey,
     NOSLOP_GITHUB_APP_INSTALLATION_ID: secrets.noslopApp.installationID,

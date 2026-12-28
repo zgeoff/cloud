@@ -15,7 +15,6 @@ test.each([
     const owner = output('owner-token');
     const leadAgent = output('lead-agent-token');
     const deploy = output('deploy-token');
-    const claudeToken = output('claude-token');
     const appID = output('424242');
     const privateKey = output('app-key');
     const readClientID = output('Iv23liOrchardApp');
@@ -38,7 +37,6 @@ test.each([
         },
         secrets: {
           callerTokens: { owner, leadAgent, deploy },
-          claudeToken,
           githubApp: { appID, privateKey },
           readApp: {
             clientID: readClientID,
@@ -68,7 +66,6 @@ test.each([
       BOXXY_PEPYS_API_URL: row.apiURL,
       PEPYS_BOXXY_TOKEN: pepysToken,
       BOXXY_ATC_TOKEN: atcToken,
-      CLAUDE_CODE_OAUTH_TOKEN: claudeToken,
       NOSLOP_GITHUB_APP_ID: noslopID,
       NOSLOP_GITHUB_APP_PRIVATE_KEY: noslopKey,
       NOSLOP_GITHUB_APP_INSTALLATION_ID: installationID,
@@ -81,7 +78,6 @@ test.each([
 test('it sets the public door variables when stack config boxxy.publicDoor is set, and none when it is unset', () => {
   const secrets = {
     callerTokens: { owner: output('o'), leadAgent: output('l'), deploy: output('d') },
-    claudeToken: output('c'),
     githubApp: { appID: output('1'), privateKey: output('k') },
     readApp: { clientID: output('r'), installationID: output('4'), privateKey: output('rk') },
     atcToken: output('a'),
