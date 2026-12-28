@@ -110,7 +110,13 @@ export function buildServerParts(inputs: ServerPartsInputs): ServerParts {
       sinkJsonl({ path: inputs.paths.record }),
       ...(config.pepys.url === 'disabled'
         ? []
-        : [pepysSink({ url: config.pepys.url, token: config.pepys.token })]),
+        : [
+            pepysSink({
+              url: config.pepys.url,
+              token: config.pepys.token,
+              fetch: inputs.fetch,
+            }),
+          ]),
       ...(config.pepys.apiURL === 'disabled'
         ? []
         : [

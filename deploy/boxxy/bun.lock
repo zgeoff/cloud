@@ -5,19 +5,19 @@
     "": {
       "name": "@zgeoff/cloud-boxxy-server",
       "dependencies": {
-        "@boxxy/auth-oauth": "0.15.1",
-        "@boxxy/github": "0.15.1",
-        "@boxxy/reporter-jsonl": "0.15.1",
-        "@boxxy/server": "0.15.1",
-        "@boxxy/sink-jsonl": "0.15.1",
-        "@boxxy/spawn-subprocess": "0.15.1",
-        "@boxxy/worker-process": "0.15.1",
-        "@zgeoff/boxxy-atc": "5.2.0",
+        "@boxxy/auth-oauth": "0.16.0",
+        "@boxxy/github": "0.16.0",
+        "@boxxy/reporter-jsonl": "0.16.0",
+        "@boxxy/server": "0.16.0",
+        "@boxxy/sink-jsonl": "0.16.0",
+        "@boxxy/spawn-subprocess": "0.16.0",
+        "@boxxy/worker-process": "0.16.0",
+        "@zgeoff/boxxy-atc": "6.0.0",
         "@zgeoff/boxxy-imp-auth": "1.0.0",
         "@zgeoff/boxxy-noslop": "2.1.2",
         "@zgeoff/boxxy-passkey": "1.0.1",
         "@zgeoff/boxxy-paths": "2.0.0",
-        "@zgeoff/boxxy-pepys": "1.1.0",
+        "@zgeoff/boxxy-pepys": "2.0.0",
         "@zgeoff/boxxy-pepys-feed": "0.1.0",
         "@zgeoff/std": "0.8.5",
       },
@@ -86,45 +86,45 @@
 
     "@better-fetch/fetch": ["@better-fetch/fetch@1.3.3", "", {}, "sha512-U6SlDt/GUWtK2JAxS/NhdoYTEim+EL1G5byz2TUj83KjLZBUpYzb5SmX0aXaCnbGkAjFKnV/o/0+cyXMbEcqqg=="],
 
-    "@boxxy/auth-oauth": ["@boxxy/auth-oauth@0.15.1", "", { "dependencies": { "@zgeoff/kysely-bun-sqlite": "0.5.7", "@zgeoff/mcp-auth": "0.5.10", "@zgeoff/std": "0.8.5", "elysia": "2.0.0-rc.9", "exact-mirror": "1.2.8", "kysely": "0.29.9", "openapi-types": "12.1.3", "typebox": "1.4.9", "zod": "4.6.7" } }, "sha512-hMf87wklag/K9anlSE+JG7lBImjpfS9a+/eKw0BfJbKUxHk+OKurUA5yV8KxWlEQWBhPITLdyIvCTiBq/v3dIA=="],
+    "@boxxy/auth-oauth": ["@boxxy/auth-oauth@0.16.0", "", { "dependencies": { "@zgeoff/kysely-bun-sqlite": "0.5.9", "@zgeoff/mcp-auth": "0.5.12", "@zgeoff/std": "0.8.5", "elysia": "2.0.0-rc.9", "exact-mirror": "1.2.8", "kysely": "0.29.9", "openapi-types": "12.1.3", "typebox": "1.4.9", "zod": "4.6.7" } }, "sha512-ECDNoXJVW1FF5Ug0n20LRAzquhflnRygbESAlomrW5JRK/LK7fwbxFhcHCrLtHtPCJjDvV7btDJfjhfNUTI10Q=="],
 
-    "@boxxy/auth-token": ["@boxxy/auth-token@0.15.1", "", {}, "sha512-GJuiOh1rlr2TLdsfAzq10bnDdMh+//xNz27y7br9XfbdPpLNPLTSHVxjURoX0t+NjiqUg9Toyc4zcuQ8rTZb+A=="],
+    "@boxxy/auth-token": ["@boxxy/auth-token@0.16.0", "", {}, "sha512-IYT1WAvUgpL3qOuB4A81k6MeIw+Xlg266gx2LnThgu+CAlbjeqIFCA5xcNtvnfB1SCjONeIRHK4L9dhC+sMaoA=="],
 
-    "@boxxy/bundler-bun": ["@boxxy/bundler-bun@0.15.1", "", { "dependencies": { "@boxxy/model": "0.15.1" } }, "sha512-r/FJ+IybvlgEuxV7nwsi9zexh6+L78Ia22IkEI9usUMHGrkYftxS9zL5S4tgJrHbS+BaS8L3AtPN/dVpNr8abw=="],
+    "@boxxy/bundler-bun": ["@boxxy/bundler-bun@0.16.0", "", { "dependencies": { "@boxxy/model": "0.16.0" } }, "sha512-AErnvTJAL0y3pTVQ2VVDJCnybxWjwXtIcpGY1uQug3qs6aTrG971LdflL6lwrh7p/dokpdpjVCP/HT/wNW6exA=="],
 
-    "@boxxy/content-hash": ["@boxxy/content-hash@0.15.1", "", { "dependencies": { "zod": "4.6.7" } }, "sha512-4IaZJ482e2zerMlb2ExWmBjura8lppAGXQv3H6zuvZpEgSrm72htHFWd0kthsP6FZrH6MyfxJPyP3yBwHXTGUA=="],
+    "@boxxy/content-hash": ["@boxxy/content-hash@0.16.0", "", { "dependencies": { "zod": "4.6.7" } }, "sha512-BI4dv5yDwMHDRObYxX/i+pRlBFyCMLV8iAdAQFH/7dwG0sEaTflcNw95xST2yMTSPXHhPLLdsoUMdpHOFWMhWg=="],
 
-    "@boxxy/contract": ["@boxxy/contract@0.15.1", "", { "dependencies": { "@boxxy/model": "0.15.1", "@orpc/contract": "2.0.0-beta.55", "zod": "4.6.7" } }, "sha512-h8mKkyApkLY84e/bm21kluQ1oRxtYfJ9n7DyVEvkQDHj0Ze1PL56OH0dlCLXi0dNcKmFlKmddklBYxuApcFDnA=="],
+    "@boxxy/contract": ["@boxxy/contract@0.16.0", "", { "dependencies": { "@boxxy/model": "0.16.0", "@orpc/contract": "2.0.0-beta.55", "zod": "4.6.7" } }, "sha512-KFUogkGks2bAJwKenAR6bhAPfIoBUpVkyf/isr10K7vbjxDfPPVabFp0fG2dFf9poicbgfZWQpOgNOOVLZ9Gyw=="],
 
-    "@boxxy/dispatch": ["@boxxy/dispatch@0.15.1", "", { "dependencies": { "@boxxy/content-hash": "0.15.1", "@boxxy/engine": "0.15.1", "@boxxy/kit": "0.15.1", "@boxxy/model": "0.15.1", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-GK9PDC9S7d9kQqVcLyUVIQQcBS6wR9+cgXrB9gOE88Yyc4AAGjEhXFmwp0IAjHFxwvT0mhvxZUlYYG4/ebjn6g=="],
+    "@boxxy/dispatch": ["@boxxy/dispatch@0.16.0", "", { "dependencies": { "@boxxy/content-hash": "0.16.0", "@boxxy/engine": "0.16.0", "@boxxy/kit": "0.16.0", "@boxxy/model": "0.16.0", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-HifUbifYMbIHusuF7bBeS4F3eL6YM2XZWovxTYEizqCcWNhgY24hug7UblP6QnuUbTMjkE/cuGokLgBk/tddwg=="],
 
-    "@boxxy/engine": ["@boxxy/engine@0.15.1", "", { "dependencies": { "@boxxy/content-hash": "0.15.1", "@boxxy/kit": "0.15.1", "@boxxy/model": "0.15.1", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-r8InkdYCo1CCwqNy9WBsbk0G7fnVmxSw1dVXJtLRnY1tY/r5/nHOZkUnnAC+jxlRXe4Zh7SS4OQWbh+u4OYL3w=="],
+    "@boxxy/engine": ["@boxxy/engine@0.16.0", "", { "dependencies": { "@boxxy/content-hash": "0.16.0", "@boxxy/kit": "0.16.0", "@boxxy/model": "0.16.0", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-8z5EaXGg4au7U0TkcAxbNIto2JNGaxXcvIDSQhQUHocGd7ZIwR8bT8AnUbkJwvyXkJzI+FQAh20ofNicIcMv5g=="],
 
-    "@boxxy/evaluator-subprocess": ["@boxxy/evaluator-subprocess@0.15.1", "", { "dependencies": { "@boxxy/engine": "0.15.1", "@boxxy/versions": "0.15.1", "@zgeoff/std": "0.8.5", "zod": "4.6.7" } }, "sha512-ZY1sfgrwL4GgY4cEzal0GVPmXkx7zjF3RCrSCPo4xqY5D9BlMSUUhTTDaQOnU8krVT2UDJhIZIfL6oyBu7mT9Q=="],
+    "@boxxy/evaluator-subprocess": ["@boxxy/evaluator-subprocess@0.16.0", "", { "dependencies": { "@boxxy/engine": "0.16.0", "@boxxy/versions": "0.16.0", "@zgeoff/std": "0.8.5", "zod": "4.6.7" } }, "sha512-/GFeYVg+snYPLUtDsb1m1I0VXsJWDeTohn6T8mGZkdgwttcsLDJBqZ00HBd8JWlYe9ntZ078ja8ZBR8ZXKwlGQ=="],
 
-    "@boxxy/github": ["@boxxy/github@0.15.1", "", { "dependencies": { "@boxxy/kit": "0.15.1", "@boxxy/model": "0.15.1", "@zgeoff/std": "0.8.5", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@mswjs/interceptors": "0.45.15", "@zgeoff/testing": "0.5.17", "msw": "3.0.11" }, "optionalPeers": ["@mswjs/interceptors", "@zgeoff/testing", "msw"] }, "sha512-VTNogILtEoF83hxrQJU0CW+1nE4jQsqyxfSdsdDv3R1Ef2FML1IwjRf/21GH7KLOYJVOLC03HxMb89n5sA6sow=="],
+    "@boxxy/github": ["@boxxy/github@0.16.0", "", { "dependencies": { "@boxxy/kit": "0.16.0", "@boxxy/model": "0.16.0", "@zgeoff/std": "0.8.5", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@mswjs/interceptors": "0.45.15", "@zgeoff/testing": "0.5.17", "msw": "3.0.11" }, "optionalPeers": ["@mswjs/interceptors", "@zgeoff/testing", "msw"] }, "sha512-f7vvtNOJro39Xt1jdRQ+Q/if8bvlygA7NjYZyYH3CEeL3+MSfUMdBpU5+aS0vvpKxckSNgwdRnQCcOHjEntQag=="],
 
-    "@boxxy/kit": ["@boxxy/kit@0.15.1", "", { "dependencies": { "@boxxy/model": "0.15.1", "zod": "4.6.7" } }, "sha512-opazmBpYQrci32n7YqyQ95nrppePzqLvmon8FDirH0d7uPG9dr+AUW3/aF4BJ3MLWzT1S5+HOvOsva7zIbhLPg=="],
+    "@boxxy/kit": ["@boxxy/kit@0.16.0", "", { "dependencies": { "@boxxy/model": "0.16.0", "zod": "4.6.7" } }, "sha512-F7K2RG8nieo9FDYMtzg+NzgslF19sHIKXhouC/H/cS/9qYJwdh1YHjmvhkWCkeiL5R0k52eiMfIMUFH/bxVAzA=="],
 
-    "@boxxy/model": ["@boxxy/model@0.15.1", "", { "dependencies": { "zod": "4.6.7" } }, "sha512-yAidvdt6DaRhBf0KGyUtpfQwN7CtVZ9ECFuqO/R5tbrx7PzHevUiTNX+fZQvhZWHk2NwcMICbskoUdP7Ovz9uQ=="],
+    "@boxxy/model": ["@boxxy/model@0.16.0", "", { "dependencies": { "zod": "4.6.7" } }, "sha512-yztcpTvP1vzfb9ZQ1B/86ksK3Urw+TvAUL2F9eVaedoMP/7GaUwwEiixlt0uePM7CXUaU5zx9P4QJCDrLS5nGA=="],
 
-    "@boxxy/prompt-template": ["@boxxy/prompt-template@0.15.1", "", { "dependencies": { "liquidjs": "10.31.0", "tiny-invariant": "1.3.3" } }, "sha512-UcrlHhBbO1PECgoe6FhUhlSTYv/83lVW9b288Ou7iJ/PZ8ZgJIZF+dfRMxUEPVHviUJOrTXs8m20r1HOguuJSA=="],
+    "@boxxy/prompt-template": ["@boxxy/prompt-template@0.16.0", "", { "dependencies": { "liquidjs": "10.31.0", "tiny-invariant": "1.3.3" } }, "sha512-qWq1G64oUnBxbbGMJGi/8whhE55VzFhka04UL+KiKySyFq0HBMuFdHjFrKq3iNQGtRv3isZWl2urL8gWZo4BuQ=="],
 
-    "@boxxy/reporter-jsonl": ["@boxxy/reporter-jsonl@0.15.1", "", { "dependencies": { "@boxxy/kit": "0.15.1", "@boxxy/model": "0.15.1", "zod": "4.6.7" } }, "sha512-QPvREbGYMCtQ9n7nwSWmjzj+lp2aKaAdR/pAT/pTYAbocTtyBmTDYPNrMQ+KPMT9Ks/qCp1zJuoo4ZyBjGqEeA=="],
+    "@boxxy/reporter-jsonl": ["@boxxy/reporter-jsonl@0.16.0", "", { "dependencies": { "@boxxy/kit": "0.16.0", "@boxxy/model": "0.16.0", "zod": "4.6.7" } }, "sha512-PsBsyT52eKZbRMWBGoAJpT3RXJCx+9Mu5iLEZRexEK7pN2YQr3tHIU2FhXoLJKpRun2HLgZi7wTqE1SVg1lVHQ=="],
 
-    "@boxxy/server": ["@boxxy/server@0.15.1", "", { "dependencies": { "@boxxy/auth-oauth": "0.15.1", "@boxxy/auth-token": "0.15.1", "@boxxy/bundler-bun": "0.15.1", "@boxxy/contract": "0.15.1", "@boxxy/dispatch": "0.15.1", "@boxxy/engine": "0.15.1", "@boxxy/evaluator-subprocess": "0.15.1", "@boxxy/kit": "0.15.1", "@boxxy/model": "0.15.1", "@boxxy/store-sqlite": "0.15.1", "@boxxy/versions": "0.15.1", "@modelcontextprotocol/server": "2.5.0", "@orpc/mcp": "2.0.0-beta.55", "@orpc/server": "2.0.0-beta.55", "@zgeoff/std": "0.8.5", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-mImZONn6iH0crYzUtkTHv+GY3sLOQA6Z5zOSSBLu86zp6vJBcvmbznS1wjSVx7MNaXwAcFTqojZxzA9sNKRl+g=="],
+    "@boxxy/server": ["@boxxy/server@0.16.0", "", { "dependencies": { "@boxxy/auth-oauth": "0.16.0", "@boxxy/auth-token": "0.16.0", "@boxxy/bundler-bun": "0.16.0", "@boxxy/contract": "0.16.0", "@boxxy/dispatch": "0.16.0", "@boxxy/engine": "0.16.0", "@boxxy/evaluator-subprocess": "0.16.0", "@boxxy/kit": "0.16.0", "@boxxy/model": "0.16.0", "@boxxy/store-sqlite": "0.16.0", "@boxxy/versions": "0.16.0", "@modelcontextprotocol/server": "2.5.0", "@orpc/mcp": "2.0.0-beta.55", "@orpc/server": "2.0.0-beta.55", "@zgeoff/std": "0.8.5", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-NFksP57CIpzfGjVE++MaSoYiYph6zQ6ZHkCFq/WDRtPeAVlOXqZKrpSbcqeEVnaxYf+lylgilZAcdtLI0wfiUw=="],
 
-    "@boxxy/sink-jsonl": ["@boxxy/sink-jsonl@0.15.1", "", { "dependencies": { "@boxxy/kit": "0.15.1", "@boxxy/model": "0.15.1" } }, "sha512-eh+E16YyNhQQRWl4zh70DTZlRVqEV8GbEzRJV1+j0MZYvwHyCkFk9PWoXrEi+PC47BvDfEKK9i1S1aXLsashug=="],
+    "@boxxy/sink-jsonl": ["@boxxy/sink-jsonl@0.16.0", "", { "dependencies": { "@boxxy/kit": "0.16.0", "@boxxy/model": "0.16.0" } }, "sha512-/uIuLTvcwK05xjSpX7Xq3il0Z5quv5Ux1SgkTAUpjZuL2SOVfLrJZ72dRHxq0leotfqr649jKgOiNS/UrMAXgQ=="],
 
-    "@boxxy/spawn-subprocess": ["@boxxy/spawn-subprocess@0.15.1", "", {}, "sha512-orz+qhJUEURkkLqJ3EP313I1/XUfEdfYYdhshD6mU2asWXV9J1AibKImsmEjt7gW+C3hCHAph337cK3dBmbeDA=="],
+    "@boxxy/spawn-subprocess": ["@boxxy/spawn-subprocess@0.16.0", "", {}, "sha512-OHupd0WCxMzQBA8U8fh3xnYwmySg+nuS1ok0MlxLBipPno8j4/+32bnrkrL8WwD+sxF1xkDCtSHWwOFc6HgbQw=="],
 
-    "@boxxy/store-sqlite": ["@boxxy/store-sqlite@0.15.1", "", { "dependencies": { "@boxxy/dispatch": "0.15.1", "@boxxy/engine": "0.15.1", "@boxxy/kit": "0.15.1", "@boxxy/model": "0.15.1", "@zgeoff/kysely-bun-sqlite": "0.5.7", "@zgeoff/std": "0.8.5", "kysely": "0.29.9", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@zgeoff/testing": "0.5.17" }, "optionalPeers": ["@zgeoff/testing"] }, "sha512-Mx1D7+jYT+BX+4N+hWVRVnwb3k3+/ROoMmmSLnVv4a8Ar4mwQdwme5syss13SZKsBndhSzRpsI4iiGB3XUHs7Q=="],
+    "@boxxy/store-sqlite": ["@boxxy/store-sqlite@0.16.0", "", { "dependencies": { "@boxxy/dispatch": "0.16.0", "@boxxy/engine": "0.16.0", "@boxxy/kit": "0.16.0", "@boxxy/model": "0.16.0", "@zgeoff/kysely-bun-sqlite": "0.5.9", "@zgeoff/std": "0.8.5", "kysely": "0.29.9", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@zgeoff/testing": "0.5.17" }, "optionalPeers": ["@zgeoff/testing"] }, "sha512-/ee5Qp3Jj8wPMO6gHuaXYzZHyZgfTmiuSLCZhvieayrYZH49CtMyO50dInn2vigqwWlTy5ew7rR0dhnXUWO1iw=="],
 
-    "@boxxy/versions": ["@boxxy/versions@0.15.1", "", { "dependencies": { "@boxxy/content-hash": "0.15.1", "@boxxy/engine": "0.15.1", "@boxxy/kit": "0.15.1", "@boxxy/model": "0.15.1", "@zgeoff/std": "0.8.5", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-IS683M5bSPZIMcBhM6nUSWu91nwUYQ/KIVs15NpDIIHAjFXdwscuGyqUsjFsExwqbMW9d0YBowlMT/SWifIfqw=="],
+    "@boxxy/versions": ["@boxxy/versions@0.16.0", "", { "dependencies": { "@boxxy/content-hash": "0.16.0", "@boxxy/engine": "0.16.0", "@boxxy/kit": "0.16.0", "@boxxy/model": "0.16.0", "@zgeoff/std": "0.8.5", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-dKI/h3j4763770eLFGTKYeNHwqVFwjl+YaW65aMCY+miOSHcY6rr0FkKlBhFatT21k50qtCD7UBi2Rz7hveCRA=="],
 
-    "@boxxy/worker-agent-sdk": ["@boxxy/worker-agent-sdk@0.15.1", "", { "dependencies": { "@anthropic-ai/claude-agent-sdk": "0.3.348", "@boxxy/kit": "0.15.1", "@boxxy/model": "0.15.1", "@boxxy/prompt-template": "0.15.1", "@zgeoff/std": "0.8.5", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-AhD7u0+KRfKgtZyYN0VGoGNCyGwnoBbyzU76o28SKGjo/KsRx0INZLToIbkSytUPvvv6ddayaMydWdXnyQOscg=="],
+    "@boxxy/worker-agent-sdk": ["@boxxy/worker-agent-sdk@0.16.0", "", { "dependencies": { "@anthropic-ai/claude-agent-sdk": "0.3.348", "@boxxy/kit": "0.16.0", "@boxxy/model": "0.16.0", "@boxxy/prompt-template": "0.16.0", "@zgeoff/std": "0.8.5", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" } }, "sha512-zPYn94RBb0I+U0t0ef6/2vbexMvTg9zmWvCPd0bvWNAfzGKm09+DLZnF3o4HtDWckiWzF9dOY05CZqBbgdiEXw=="],
 
-    "@boxxy/worker-process": ["@boxxy/worker-process@0.15.1", "", { "dependencies": { "@boxxy/kit": "0.15.1", "@boxxy/model": "0.15.1", "@boxxy/worker-agent-sdk": "0.15.1", "@zgeoff/std": "0.8.5", "zod": "4.6.7" } }, "sha512-6LSfxspO7U35pYg7m/dyCV6JRtHmOLbDjDZwKyIv1z36xXN342Fk5eg4lcFFDD6Vay0FTMkuuFRX0UnsWIxPew=="],
+    "@boxxy/worker-process": ["@boxxy/worker-process@0.16.0", "", { "dependencies": { "@boxxy/kit": "0.16.0", "@boxxy/model": "0.16.0", "@boxxy/worker-agent-sdk": "0.16.0", "@zgeoff/std": "0.8.5", "zod": "4.6.7" } }, "sha512-pauuU44Y1nTppcujR4eCHd5g7lqOYSxHmcb2ba+lJE2xe9+Cvc7Zr5u/yXogt7/6ATPP9el0O1h3Wz6Vdp0dHA=="],
 
     "@bufbuild/protobuf": ["@bufbuild/protobuf@2.17.0", "", {}, "sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw=="],
 
@@ -226,7 +226,7 @@
 
     "@peculiar/x509": ["@peculiar/x509@2.2.0", "", { "dependencies": { "@peculiar/asn1-cms": "^2.11.0", "@peculiar/asn1-csr": "^2.11.0", "@peculiar/asn1-ecc": "^2.11.0", "@peculiar/asn1-pkcs9": "^2.11.0", "@peculiar/asn1-rsa": "^2.11.0", "@peculiar/asn1-schema": "^2.11.0", "@peculiar/asn1-x509": "^2.11.0", "@peculiar/asn1-x509-post-quantum": "^2.11.0", "pvtsutils": "^1.3.6", "tslib": "^2.8.1", "tsyringe": "^4.10.0" } }, "sha512-adpW58ySPQMOUPv8pTKT3RIyCFqfUFt8X05ukPdtkQToXDVr8dMtxuenik1yx8tNFTbpApWsM/Hi5SzlIx48+Q=="],
 
-    "@pepys/kit": ["@pepys/kit@0.5.0", "", { "dependencies": { "@zgeoff/std": "0.8.2", "kysely": "0.29.9", "ts-pattern": "5.9.2", "type-fest": "5.10.0", "zod": "4.6.7" } }, "sha512-0zdtJKvr+lVvMj7ThR3Rs2KD3X/qz1l11EUsCCsPOGleW/TnvppE0tTBLqQFWurv7er5ClxSIMLl7iOR8Ula4Q=="],
+    "@pepys/kit": ["@pepys/kit@0.6.4", "", { "dependencies": { "@zgeoff/std": "0.8.5", "kysely": "0.29.9", "ts-pattern": "5.9.2", "type-fest": "6.0.3", "zod": "4.6.7" } }, "sha512-zCXJtENVq+eiJhMBn/lxCCC+u92QAWkLHDVvuRP2hKwlx4KJv2fTRs1/j4oXWrl9XClIJhOD8ADd4VyGJciRag=="],
 
     "@simplewebauthn/server": ["@simplewebauthn/server@14.2.0", "", { "dependencies": { "@hexagon/base64": "^1.1.27", "@levischuck/tiny-cbor": "^0.2.2", "@peculiar/asn1-android": "^2.6.0", "@peculiar/asn1-ecc": "^2.6.1", "@peculiar/asn1-rsa": "^2.6.1", "@peculiar/asn1-schema": "^2.6.0", "@peculiar/asn1-x509": "^2.6.1", "@peculiar/asn1-x509-post-quantum": "^2.9.4", "@peculiar/x509": "^2.1.0", "reflect-metadata": "^0.2.2" } }, "sha512-PxdSgEtVECr8UVuPMuH5h8dfbywrd8uw+daU/q8mx/Aoxr2dLmd/PIIuXmf9t4gKBKlDn6hX4DfsBTsVF03AjQ=="],
 
@@ -316,7 +316,7 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.2", "", { "os": "win32", "cpu": "x64" }, "sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ=="],
 
-    "@zgeoff/boxxy-atc": ["@zgeoff/boxxy-atc@5.2.0", "", { "dependencies": { "@atcx/client": "10.0.0-rc.9", "@boxxy/kit": "0.15.1", "@boxxy/model": "0.15.1", "@boxxy/prompt-template": "0.15.1", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@atcx/contract": "10.0.0-rc.9", "@orpc/server": "2.0.0-beta.52", "msw": "3.0.7" }, "optionalPeers": ["@atcx/contract", "@orpc/server", "msw"] }, "sha512-0mM+eEghkAGpe+hJscGSJ/EP0qbzLblUDVlyAfucv/ZNOd7aOsRNYQIUiyBKSsidJJOMUh6maNJrn3Zn83LPKA=="],
+    "@zgeoff/boxxy-atc": ["@zgeoff/boxxy-atc@6.0.0", "", { "dependencies": { "@atcx/client": "10.0.0-rc.9", "@boxxy/kit": "0.16.0", "@boxxy/model": "0.16.0", "@boxxy/prompt-template": "0.16.0", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@atcx/contract": "10.0.0-rc.9", "@orpc/server": "2.0.0-beta.52", "msw": "3.0.7" }, "optionalPeers": ["@atcx/contract", "@orpc/server", "msw"] }, "sha512-rNR1UIQMyi49AXP1h1fnUCvP+m6SSgxFzcKidaRpgyFjW3Oad1Unsikq7QRjUqNi9WTHtEptMNmjCR6GmUvp4Q=="],
 
     "@zgeoff/boxxy-imp-auth": ["@zgeoff/boxxy-imp-auth@1.0.0", "", { "dependencies": { "@impz/client": "8.25.0", "@zgeoff/std": "0.8.2", "zod": "4.6.7" } }, "sha512-I8tiJFIl7fVwB+fK0cud76PA/KaZg7BU2P8tas6KAl0aQXmUhTKTAERmYVQxiLKMUqV6dlXsKnYgC9S9Bd73AQ=="],
 
@@ -326,7 +326,7 @@
 
     "@zgeoff/boxxy-paths": ["@zgeoff/boxxy-paths@2.0.0", "", { "dependencies": { "@boxxy/github": "0.13.2", "@boxxy/kit": "0.13.2", "zod": "4.6.7" } }, "sha512-kgzSLlAKGpAj/vNkJ1cDwgGYjRcWrn2gMlFVLC29oUCdbiwi1YZLjgIQQ3M91zm0fWNHmXatM5OIAbN9JEGSIw=="],
 
-    "@zgeoff/boxxy-pepys": ["@zgeoff/boxxy-pepys@1.1.0", "", { "dependencies": { "@boxxy/kit": "0.9.11", "@boxxy/model": "0.9.11", "@pepys/kit": "0.5.0", "kysely": "0.29.9", "zod": "4.6.7" } }, "sha512-5QYCdOCP8KbVHBUoGxIygBRLqqkMqeQJqSt+CQMwhqIfDRO1ZuNuZ9bBR7j0Z5cUGVb5TAlgzn7O6aM2fk6N2Q=="],
+    "@zgeoff/boxxy-pepys": ["@zgeoff/boxxy-pepys@2.0.0", "", { "dependencies": { "@boxxy/kit": "0.16.0", "@boxxy/model": "0.16.0", "@pepys/kit": "0.6.4", "kysely": "0.29.9", "zod": "4.6.7" } }, "sha512-ZGn+fdk8ZO0SbcBTlvYDcd9XbSojbe8jA+m9Ulb7B2/JVZN9uUlCkKX7HF/fAGbF26nNBC1OM/4mQmcNFDJC1w=="],
 
     "@zgeoff/boxxy-pepys-feed": ["@zgeoff/boxxy-pepys-feed@0.1.0", "", { "dependencies": { "@boxxy/kit": "0.12.0", "@zgeoff/std": "0.8.2", "zod": "4.6.7" } }, "sha512-UbgCmB7RJi8lB6TXnZYz3Bd/LJe7U6dKU1XSyiDjVNlaH/g1I0ayVg0O5Er6IYfMr7gyBfs9VkqE0L1Syhvtng=="],
 
@@ -680,15 +680,9 @@
 
     "zod-to-json-schema": ["zod-to-json-schema@3.25.2", "", { "peerDependencies": { "zod": "^3.25.28 || ^4" } }, "sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA=="],
 
-    "@boxxy/auth-oauth/@zgeoff/kysely-bun-sqlite": ["@zgeoff/kysely-bun-sqlite@0.5.7", "", { "dependencies": { "@zgeoff/std": "0.8.5" }, "peerDependencies": { "kysely": ">=0.29.5 <0.30.0" } }, "sha512-sdr97rvhOxE/+1hwibltn25KiAQ6AaM0V/F6QsiGfsPdKzUva+2WPSW2Fb10IqHQe72ReqEU16510uuvtBp6jA=="],
-
-    "@boxxy/auth-oauth/@zgeoff/mcp-auth": ["@zgeoff/mcp-auth@0.5.10", "", { "dependencies": { "@better-auth/mcp": "1.7.30", "@better-auth/oauth-provider": "1.7.30", "@simplewebauthn/server": "14.2.0", "@zgeoff/kysely-bun-sqlite": "0.5.7", "@zgeoff/std": "0.8.5", "better-auth": "1.7.30", "reflect-metadata": "0.2.2", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "type-fest": "6.0.3", "zod": "4.6.7" }, "peerDependencies": { "elysia": ">=2.0.0-rc.3 <3.0.0", "kysely": ">=0.29.5 <0.30.0" }, "optionalPeers": ["elysia"] }, "sha512-CdEHZRRbhmkbZY/zRtUIpb0bL2MNf4CnLBhlgGMQ3pY26pae/DPQXr5ixYgsFTWSN4aVpIS4dwuBOAY96J9FmQ=="],
-
     "@boxxy/auth-oauth/kysely": ["kysely@0.29.9", "", {}, "sha512-K48ErswC3MlIcBqR0pYIIEl+n9rIgwxgzaM1FxKHMXn7egxr1NHj7bCeF98mXl9A3/QoL5I7mo5S/mLXgeDgGA=="],
 
     "@boxxy/server/@modelcontextprotocol/server": ["@modelcontextprotocol/server@2.5.0", "", { "dependencies": { "@modelcontextprotocol/core": "2.5.0", "@opentelemetry/api": "~1.9.0", "zod": "^4.2.0" } }, "sha512-+dFfxiExDbgLF9rvHgEHbgXUwtl2aGjHNcnPZpnlakm8CSqGj6a47tOJhHAvyk2dwiwZurvtszEtmfrfn3iI5g=="],
-
-    "@boxxy/store-sqlite/@zgeoff/kysely-bun-sqlite": ["@zgeoff/kysely-bun-sqlite@0.5.7", "", { "dependencies": { "@zgeoff/std": "0.8.5" }, "peerDependencies": { "kysely": ">=0.29.5 <0.30.0" } }, "sha512-sdr97rvhOxE/+1hwibltn25KiAQ6AaM0V/F6QsiGfsPdKzUva+2WPSW2Fb10IqHQe72ReqEU16510uuvtBp6jA=="],
 
     "@boxxy/store-sqlite/kysely": ["kysely@0.29.9", "", {}, "sha512-K48ErswC3MlIcBqR0pYIIEl+n9rIgwxgzaM1FxKHMXn7egxr1NHj7bCeF98mXl9A3/QoL5I7mo5S/mLXgeDgGA=="],
 
@@ -700,9 +694,9 @@
 
     "@orpc/standard-server-peer/@orpc/shared": ["@orpc/shared@1.16.1", "", { "dependencies": { "radash": "^12.1.1", "type-fest": "^5.4.4" }, "peerDependencies": { "@opentelemetry/api": ">=1.9.0" }, "optionalPeers": ["@opentelemetry/api"] }, "sha512-O8WIhgMXuQXMLVbPEmfeyJgXfNGPGLFRp/2vHFmoYgXlxgTZtMmybi8OWn17tt2uT7xQt4z/vWHpn1yD7EQ65g=="],
 
-    "@pepys/kit/@zgeoff/std": ["@zgeoff/std@0.8.2", "", {}, "sha512-3GwQndxinmtbsNq8VWFFYSgtcYgBtg5PjPUNw9XyZXFqpyulndaxYaGrHr36VCN92l0NtbxDDzcnCTpflDYKFQ=="],
-
     "@pepys/kit/kysely": ["kysely@0.29.9", "", {}, "sha512-K48ErswC3MlIcBqR0pYIIEl+n9rIgwxgzaM1FxKHMXn7egxr1NHj7bCeF98mXl9A3/QoL5I7mo5S/mLXgeDgGA=="],
+
+    "@pepys/kit/type-fest": ["type-fest@6.0.3", "", { "dependencies": { "tagged-tag": "^1.0.0" } }, "sha512-MOJXegkac3h+sWdVb6VY/ACclsa71z3BprNpedGV8ljIzYCo+LRWgyIkWhidKNoiNJOb6kUds1pNCyzQ2p6hJQ=="],
 
     "@zgeoff/boxxy-imp-auth/@impz/client": ["@impz/client@8.25.0", "", { "dependencies": { "@orpc/client": "1.16.1", "@orpc/contract": "1.16.1", "p-retry": "8.0.1", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@opentelemetry/api": ">=1.9.0" }, "optionalPeers": ["@opentelemetry/api"] }, "sha512-pxSA3ZKFqvVm32eVMfC+JUMguOvTAeLr3K4dK0C2Kj4/L/BEVIEBR4ABSiie124qNSlsOf/ZLQr6abNb/Rqc8A=="],
 
@@ -717,10 +711,6 @@
     "@zgeoff/boxxy-paths/@boxxy/github": ["@boxxy/github@0.13.2", "", { "dependencies": { "@boxxy/kit": "0.13.2", "@boxxy/model": "0.13.2", "@zgeoff/std": "0.8.2", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@mswjs/interceptors": "0.45.15", "@zgeoff/testing": "0.5.8", "msw": "3.0.10" }, "optionalPeers": ["@mswjs/interceptors", "@zgeoff/testing", "msw"] }, "sha512-LuAs7/etjidmr0okreASR5LzOGphaepUQWQ4htpRn83ItvMapfAeEAuroQiMdE4Z6YYaV58sJDgNo8fJBZZa9Q=="],
 
     "@zgeoff/boxxy-paths/@boxxy/kit": ["@boxxy/kit@0.13.2", "", { "dependencies": { "@boxxy/model": "0.13.2", "zod": "4.6.7" } }, "sha512-54cRGPZ41/lR7Nos+7uV5As4fYeB8c9JmxI6JQlUDVAo0IdfjiNbmCLgXfFg6iWDpBVeLQXNmKCWKJN/UOSnNw=="],
-
-    "@zgeoff/boxxy-pepys/@boxxy/kit": ["@boxxy/kit@0.9.11", "", { "dependencies": { "@boxxy/model": "0.9.11", "zod": "4.6.7" } }, "sha512-IunU/ajAi9RiHH7aV6ksqReTeMdEjrJ7k9XeE/03fKQ7ZuuzElWU7kRsbpUBt3WTGTtxbrOVvdmBjOfr6WgkGA=="],
-
-    "@zgeoff/boxxy-pepys/@boxxy/model": ["@boxxy/model@0.9.11", "", { "dependencies": { "zod": "4.6.7" } }, "sha512-Pa2vIlD/iE+F9q/aE4rOLNhQG34e4u0RLTK2p1cnE4nexT1lCfgcjp3ILoVVp10eBTJPSUDXD3HM268IRm89OA=="],
 
     "@zgeoff/boxxy-pepys/kysely": ["kysely@0.29.9", "", {}, "sha512-K48ErswC3MlIcBqR0pYIIEl+n9rIgwxgzaM1FxKHMXn7egxr1NHj7bCeF98mXl9A3/QoL5I7mo5S/mLXgeDgGA=="],
 
@@ -747,8 +737,6 @@
     "type-is/content-type": ["content-type@2.1.0", "", {}, "sha512-mj7UPXE0jaqaOsukNZRUEfEi2AcL7C/vwmwcHV0O97eO1E1pxBZuyjlZrx5seTaNBg1U6+o35wpa35Qfcc+7ag=="],
 
     "wrap-ansi/string-width": ["string-width@7.2.0", "", { "dependencies": { "emoji-regex": "^10.3.0", "get-east-asian-width": "^1.0.0", "strip-ansi": "^7.1.0" } }, "sha512-tsaTIkKW9b4N+AEj+SVA+WhJzV7/zMhcSu78mLKWSk7cXMOSHsBKFWUs0fWwq8QyK3MgJBQRX6Gbi4kYbdvGkQ=="],
-
-    "@boxxy/auth-oauth/@zgeoff/mcp-auth/type-fest": ["type-fest@6.0.3", "", { "dependencies": { "tagged-tag": "^1.0.0" } }, "sha512-MOJXegkac3h+sWdVb6VY/ACclsa71z3BprNpedGV8ljIzYCo+LRWgyIkWhidKNoiNJOb6kUds1pNCyzQ2p6hJQ=="],
 
     "@boxxy/server/@modelcontextprotocol/server/@modelcontextprotocol/core": ["@modelcontextprotocol/core@2.5.0", "", { "dependencies": { "zod": "^4.2.0" } }, "sha512-rnEcZtyZm/TLb0jmeeHpq4vRGFqUWjwx/6Jrlp3Bd41xAIDD6V27h8E+551bI6NjRIBybN74dUA5rWdKlKeD4A=="],
 
