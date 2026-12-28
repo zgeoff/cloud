@@ -33,7 +33,7 @@ export function renderBumpBody(input: BumpBodyInput): string {
     ...(input.labels.includes('sandbox-images-changed')
       ? [
           '',
-          "The release changes nixie's sandbox images. nixie adds them to impd itself; pin them once it reports ready (`docs/runbooks/nixie.md`).",
+          "The release changes nixie's sandbox images. Pulumi waits for the image job to prepare them before rollout.",
         ]
       : []),
     '',
@@ -54,6 +54,10 @@ function renderMergeLines(input: BumpBodyInput) {
     ];
   }
 
+  if (input.labels.includes('unverified-history')) {
+    return ['It waits for review because the release history is incomplete or inconsistent.'];
+  }
+
   const reasons = input.labels.flatMap((label) => renderReason(label, input.version));
 
   return ['It waits for a review, because:', '', ...reasons];
@@ -67,10 +71,6 @@ const reasonRenderers = new Map<string, (version: string) => string[]>([
       version.startsWith('0.')
         ? ['- it is a minor release of a 0.x dependency, which may break.']
         : [],
-  ],
-  [
-    'migrations',
-    () => ['- a release in the bump adds database migrations, which a revert does not undo.'],
   ],
 ]);
 

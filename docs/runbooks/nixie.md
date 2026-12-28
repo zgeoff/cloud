@@ -128,29 +128,13 @@ Check that the `nixie` token in impd can grant the secrets its sandboxes need. R
 
 ## Deploy or upgrade
 
-1. If a release might migrate data,
-   [hold the bump](../architecture/deployment/release-pins.md#pull-requests-and-merge-checks) until
-   you have a fresh backup. A Git revert cannot undo a migration. Skip the trial restore for a
-   release.
+For a routine release, let the
+[release bot](../architecture/deployment/release-pins.md#pull-requests-and-merge-checks) update the
+images and Pulumi kit together. Nixie copies its store before migrating. Leave scheduled backups
+running. You can deploy without a manual backup or trial restore.
 
-   [Load the helpers](#set-up-the-commands) and run
-   `nixie_kube exec nixie-0 -c nixie -- nixie stage-backup`. Find the new folder with
-   `nixie_kube exec nixie-0 -c nixie -- find /data/backup -name complete`. Note the new folder
-   number and run the job below. If staging returns `set-waits`, run the job for the waiting backup
-   first, then stage and send the fresh one.
-
-   ```bash
-   job="nixie-backup-$(date +%s)"
-   nixie_kube create job --from=cronjob/nixie-backup "$job"
-   nixie_kube wait --for=condition=complete "job/$job" --timeout=15m
-   nixie_kube logs "job/$job" | grep backup.published
-   ```
-
-   Merge only after you see `backup.published` with the new folder number in `set`. If the scheduled
-   job sent the backup first, check its logs for the same entry.
-
-2. Check the release images and Pulumi kit together. After merge, read the
-   [production apply run](prod-apply.md#read-a-run) and [check the deploy](#check-a-deploy).
+If a rollout fails, read the [production apply run](prod-apply.md#read-a-run) and
+[check the deploy](#check-a-deploy). A Git revert cannot undo a migration.
 
 ## Check a deploy
 

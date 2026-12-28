@@ -118,15 +118,17 @@ async function readHistory(read: ReleaseRead) {
 
   let previous = `v${from}`;
   let migrations = false;
+  let verified = true;
 
   for (const tag of between) {
-    const verified = await verifyMigrationHistory(read, tag, previous);
+    const history = await readMigrationHistory(read, tag, previous);
 
-    if (verified instanceof Error) {
-      return verified;
+    if (history instanceof Error) {
+      return history;
     }
 
-    migrations ||= !verified;
+    verified &&= history !== 'unknown';
+    migrations ||= history === 'migrations';
     previous = tag;
   }
 
@@ -147,15 +149,20 @@ async function readHistory(read: ReleaseRead) {
   const changes = nixieRelease.shape.migrations.safeParse(parsed.data.migrations);
   const since = nixieRelease.shape.since.safeParse(parsed.data.since);
 
-  migrations ||=
-    !since.success || since.data !== previous || !changes.success || changes.data.length > 0;
+  verified &&= since.success && since.data === previous && changes.success;
+  migrations ||= changes.success && changes.data.length > 0;
 
   const target = { ...parsed.data, migrations: changes.data ?? [], since: since.data ?? null };
+  const flags = migrations ? ['migrations'] : [];
 
-  return { target, flags: migrations ? ['migrations'] : [] };
+  if (!verified) {
+    flags.push('unverified-history');
+  }
+
+  return { target, flags };
 }
 
-async function verifyMigrationHistory(read: ReleaseRead, tag: string, previous: string) {
+async function readMigrationHistory(read: ReleaseRead, tag: string, previous: string) {
   const asset = await downloadManifest(read, tag);
 
   if (asset instanceof Error) {
@@ -164,14 +171,14 @@ async function verifyMigrationHistory(read: ReleaseRead, tag: string, previous: 
       'no assets to download',
       'release not found',
     ].includes(asset.message)
-      ? false
+      ? 'unknown'
       : asset;
   }
 
   const parsed = metadata.safeParse(asset);
 
   if (!parsed.success || parsed.data.tag !== tag || `v${parsed.data.version}` !== tag) {
-    return false;
+    return 'unknown';
   }
 
   const commit = await runChecked(read.run, [
@@ -188,12 +195,11 @@ async function verifyMigrationHistory(read: ReleaseRead, tag: string, previous: 
 
   const changes = nixieRelease.shape.migrations.safeParse(parsed.data.migrations);
 
-  return (
-    parsed.data.commit === commit.trim() &&
-    parsed.data.since === previous &&
-    changes.success &&
-    changes.data.length === 0
-  );
+  if (parsed.data.commit !== commit.trim() || parsed.data.since !== previous || !changes.success) {
+    return 'unknown';
+  }
+
+  return changes.data.length > 0 ? 'migrations' : 'clean';
 }
 
 function downloadManifest(read: ReleaseRead, tag: string) {

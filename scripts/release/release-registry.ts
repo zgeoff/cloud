@@ -281,6 +281,8 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
     repo: 'zgeoff/nixie',
     tagPrefix: 'v',
     source: { kind: 'nixie-release' },
+    mergeZeroMinors: true,
+    mergeMajors: true,
     pins: [
       {
         id: 'nixie',
@@ -313,7 +315,7 @@ export const releaseRegistry: readonly ReleaseRecord[] = [
       },
     ],
     rollout:
-      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). Check the deploy (`docs/runbooks/nixie.md`).',
+      'The `release` job of the `Main` workflow applies the stack config once its tests pass on main, unless its guard holds the plan (`docs/runbooks/prod-apply.md`). The deployment checks nixie with its doctor.',
   },
   pepysRecord,
   {
