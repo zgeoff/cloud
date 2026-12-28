@@ -1,16 +1,17 @@
 # The scheduled drift check (docs/runbooks/prod-apply.md): a daily timer runs a preview-only
 # refresh of prod on the host, so the Pulumi passphrase and the state's read token never reach a
-# GitHub runner. scripts/run-host-drift-check.ts runs it, with the repo's check and alert scripts
-# beside it. The service reads its credentials file through systemd's credentials and starts only
-# once that file exists, so a switch before scripts/install-drift-check-credentials.ts installs
-# it skips the check instead of failing it.
+# GitHub runner. scripts/run-host-drift-check.ts runs it, with the repo's check script beside it,
+# and root records the outcome as textfile metrics after each run (drift-check-record.sh). The
+# service reads its credentials file through systemd's credentials and starts only once that file
+# exists, so a switch before scripts/install-drift-check-credentials.ts installs it skips the check
+# instead of failing it.
 #
 # The check holds the prod lock, which the `release` job also takes, so neither uses the state while the
 # other does (scripts/hold-prod-lock.ts). The dynamic user cannot read k3s's admin kubeconfig, so
 # root takes the lock before the check and releases it after, with scripts/hold-host-prod-lock.ts
 # in ExecStartPre and ExecStopPost. The take writes its status to the service's runtime directory,
 # where scripts/run-host-drift-check.ts reads it. Both run with `-`, so a take that fails still
-# leaves the check to post the failed alert, and a release that fails leaves the run's status as
+# leaves the check to record the failure, and a release that fails leaves the run's status as
 # it is: the lease runs out on its own.
 #
 # The check runs from a tree in the store with the layout the scripts expect: scripts/, infra/
@@ -33,6 +34,15 @@ let
   cfg = config.services.drift-check;
   stateDir = "/var/lib/drift-check";
   lockStatusFile = "/run/drift-check/lock-status";
+  outcomeRecordFile = "/run/drift-check/outcome";
+  topology = import ../topology.nix;
+
+  # root records each run's outcome as textfile metrics, which the dynamic user can't write
+  record = pkgs.writeShellApplication {
+    name = "drift-check-record";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = builtins.readFile ./drift-check-record.sh;
+  };
   # --no-install: an import that is missing from the tree fails the start instead of reaching npm
   bun = "${pkgs.bun}/bin/bun --no-install";
   # root's HOME, so kubectl keeps its cache out of the dynamic user's state directory
@@ -52,7 +62,6 @@ let
     ../../scripts/run-host-drift-check.ts
     ../../scripts/check-scheduled-drift.ts
     ../../scripts/retry-transient-pulumi.ts
-    ../../scripts/alert-scheduled-drift.ts
     ../../scripts/hold-prod-lock.ts
     ../../scripts/hold-host-prod-lock.ts
     ../../scripts/run-streamed-process.ts
@@ -85,6 +94,12 @@ in
         The root-only file of KEY=VALUE lines that scripts/install-drift-check-credentials.ts
         writes. systemd copies it into the service's credentials at each start.
       '';
+    };
+
+    textfileDir = lib.mkOption {
+      type = lib.types.str;
+      default = topology.nodeExporter.textfileDir;
+      description = "The directory node-exporter's textfile collector reads.";
     };
 
     kubeconfig = lib.mkOption {
@@ -146,7 +161,6 @@ in
         cfg.impzPlugin
         pkgs.bash
         pkgs.coreutils
-        pkgs.curl
         cfg.kubectl
       ];
       environment = {
@@ -155,6 +169,8 @@ in
         PULUMI_SKIP_UPDATE_CHECK = "true";
         RUN_HOST = config.networking.hostName;
         LOCK_STATUS_FILE = lockStatusFile;
+        OUTCOME_RECORD_FILE = outcomeRecordFile;
+        TEXTFILE_DIR = cfg.textfileDir;
         # Bun's transpiler cache would write under HOME on every start; the scripts are few
         BUN_RUNTIME_TRANSPILER_CACHE_PATH = "0";
       };
@@ -163,13 +179,15 @@ in
         Type = "oneshot";
         ExecStartPre = holdLock "take";
         ExecStart = "${bun} ${tree}/scripts/run-host-drift-check.ts";
-        ExecStopPost = holdLock "release";
+        ExecStopPost = [
+          (holdLock "release")
+          "+${lib.getExe record}"
+        ];
         LoadCredential = [ "drift-check:${cfg.credentialsFile}" ];
         # only the main process gets the stop signal and passes it on: a second SIGTERM would make
         # pulumi quit at once
         KillMode = "mixed";
-        # the wait for the prod lock, up to 6300 s, and the check, up to 2700 s, with room for the
-        # alert
+        # the wait for the prod lock, up to 6300 s, and the check, up to 2700 s, with room to spare
         TimeoutStartSec = "3h";
         DynamicUser = true;
         StateDirectory = "drift-check";

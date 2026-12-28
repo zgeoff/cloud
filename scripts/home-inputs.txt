@@ -20,6 +20,8 @@ nixos
 :(exclude)nixos/lib
 :(exclude)nixos/modules/cluster-storage.nix
 :(exclude)nixos/modules/disk-read-ahead.nix
+:(exclude)nixos/modules/drift-check-record.sh
+:(exclude)nixos/modules/drift-check-record.test.ts
 :(exclude)nixos/modules/drift-check.nix
 :(exclude)nixos/modules/git-mirror.nix
 :(exclude)nixos/modules/grow-cluster-storage.sh

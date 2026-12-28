@@ -143,10 +143,6 @@ test('it installs the credentials over ssh stdin in a directory it creates', asy
         args: ['read', '--no-newline', 'op://cloud/tailscale-read/tailnet'],
         stdout: 'example.test',
       },
-      {
-        args: ['read', '--no-newline', 'op://cloud-deploy/alert-webhook/credential'],
-        stdout: 'https://discord.example/api/webhooks/1/example-token',
-      },
     ],
   });
 
@@ -154,7 +150,7 @@ test('it installs the credentials over ssh stdin in a directory it creates', asy
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: `installed: ${ctx.file} (9 lines, mode 400)\n`,
+    stdout: `installed: ${ctx.file} (8 lines, mode 400)\n`,
     stderr: '',
   });
 
@@ -173,7 +169,6 @@ test('it installs the credentials over ssh stdin in a directory it creates', asy
     { name: 'op', argv: ['read', '--no-newline', 'op://cloud/tailscale-read/client-id'] },
     { name: 'op', argv: ['read', '--no-newline', 'op://cloud/tailscale-read/client-secret'] },
     { name: 'op', argv: ['read', '--no-newline', 'op://cloud/tailscale-read/tailnet'] },
-    { name: 'op', argv: ['read', '--no-newline', 'op://cloud-deploy/alert-webhook/credential'] },
     {
       name: 'ssh',
       argv: [
@@ -188,7 +183,7 @@ test('it installs the credentials over ssh stdin in a directory it creates', asy
   const written = await Bun.file(ctx.file).text();
 
   expect(written).toBe(
-    'PULUMI_BACKEND_URL=s3://example-state?endpoint=state.example.test\nAWS_ACCESS_KEY_ID=example-key-id\nAWS_SECRET_ACCESS_KEY=example-secret=with-equals\nPULUMI_CONFIG_PASSPHRASE=example passphrase\nCLOUDFLARE_API_TOKEN=example-cloudflare-token\nTAILSCALE_OAUTH_CLIENT_ID=example-client-id\nTAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret\nTAILSCALE_TAILNET=example.test\nALERT_WEBHOOK_URL=https://discord.example/api/webhooks/1/example-token\n',
+    'PULUMI_BACKEND_URL=s3://example-state?endpoint=state.example.test\nAWS_ACCESS_KEY_ID=example-key-id\nAWS_SECRET_ACCESS_KEY=example-secret=with-equals\nPULUMI_CONFIG_PASSPHRASE=example passphrase\nCLOUDFLARE_API_TOKEN=example-cloudflare-token\nTAILSCALE_OAUTH_CLIENT_ID=example-client-id\nTAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret\nTAILSCALE_TAILNET=example.test\n',
   );
 
   // no value is in any argv, and each reaches the host on ssh's stdin
@@ -243,10 +238,6 @@ test('it replaces a credentials file it installed before from the named vault', 
         args: ['read', '--no-newline', 'op://staging/tailscale-read/tailnet'],
         stdout: 'example.test',
       },
-      {
-        args: ['read', '--no-newline', 'op://staging-deploy/alert-webhook/credential'],
-        stdout: 'https://discord.example/api/webhooks/2/new-token',
-      },
     ],
   });
 
@@ -262,14 +253,14 @@ test('it replaces a credentials file it installed before from the named vault', 
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: `installed: ${ctx.file} (9 lines, mode 400)\n`,
+    stdout: `installed: ${ctx.file} (8 lines, mode 400)\n`,
     stderr: '',
   });
 
   const written = await Bun.file(ctx.file).text();
 
   expect(written).toBe(
-    'PULUMI_BACKEND_URL=s3://example-state?endpoint=state.example.test\nAWS_ACCESS_KEY_ID=new-key-id\nAWS_SECRET_ACCESS_KEY=new-secret\nPULUMI_CONFIG_PASSPHRASE=new-passphrase\nCLOUDFLARE_API_TOKEN=new-cloudflare-token\nTAILSCALE_OAUTH_CLIENT_ID=new-client-id\nTAILSCALE_OAUTH_CLIENT_SECRET=new-client-secret\nTAILSCALE_TAILNET=example.test\nALERT_WEBHOOK_URL=https://discord.example/api/webhooks/2/new-token\n',
+    'PULUMI_BACKEND_URL=s3://example-state?endpoint=state.example.test\nAWS_ACCESS_KEY_ID=new-key-id\nAWS_SECRET_ACCESS_KEY=new-secret\nPULUMI_CONFIG_PASSPHRASE=new-passphrase\nCLOUDFLARE_API_TOKEN=new-cloudflare-token\nTAILSCALE_OAUTH_CLIENT_ID=new-client-id\nTAILSCALE_OAUTH_CLIENT_SECRET=new-client-secret\nTAILSCALE_TAILNET=example.test\n',
   );
 
   expect(readdirSync(ctx.directory)).toStrictEqual(['credentials']);
@@ -449,10 +440,6 @@ test('it refuses and writes nothing when the secrets directory is not a mount po
         args: ['read', '--no-newline', 'op://cloud/tailscale-read/tailnet'],
         stdout: 'example.test',
       },
-      {
-        args: ['read', '--no-newline', 'op://cloud-deploy/alert-webhook/credential'],
-        stdout: 'https://discord.example/api/webhooks/1/example-token',
-      },
     ],
   });
 
@@ -506,10 +493,6 @@ test('it fails with ssh exit 255 and changes nothing when the host refuses the c
         args: ['read', '--no-newline', 'op://cloud/tailscale-read/tailnet'],
         stdout: 'example.test',
       },
-      {
-        args: ['read', '--no-newline', 'op://cloud-deploy/alert-webhook/credential'],
-        stdout: 'https://discord.example/api/webhooks/1/example-token',
-      },
     ],
   });
 
@@ -530,7 +513,6 @@ test('it fails with ssh exit 255 and changes nothing when the host refuses the c
     'op op://cloud/tailscale-read/client-id',
     'op op://cloud/tailscale-read/client-secret',
     'op op://cloud/tailscale-read/tailnet',
-    'op op://cloud-deploy/alert-webhook/credential',
     'ssh ssh://root@127.0.0.1:1',
   ]);
 

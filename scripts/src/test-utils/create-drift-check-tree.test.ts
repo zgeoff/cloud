@@ -11,7 +11,6 @@ test('it holds the scripts of the host s tree beside an empty infra', async () =
   const names = await readdir(scripts);
 
   expect(names.toSorted()).toStrictEqual([
-    'alert-scheduled-drift.ts',
     'build-missing-program-result.ts',
     'check-scheduled-drift.ts',
     'exit-error.ts',

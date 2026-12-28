@@ -56,7 +56,7 @@ else
         if .status == "behind" or .status == "identical" then 0
         elif (.files | length) >= 300 then 1
         elif any(.files[] | .filename, (.previous_filename // empty);
-          test("^(nixos/|packages/topology/|provider/|infra/Pulumi\\.yaml$|scripts/(run-host-drift-check|check-scheduled-drift|retry-transient-pulumi|alert-scheduled-drift|hold-prod-lock|hold-host-prod-lock|run-streamed-process|run-process|build-missing-program-result|get-exit-code|exit-error|with-exit-code|find-json-field|format-error|system-clock)\\.ts$)")
+          test("^(nixos/|packages/topology/|provider/|infra/Pulumi\\.yaml$|scripts/(run-host-drift-check|check-scheduled-drift|retry-transient-pulumi|hold-prod-lock|hold-host-prod-lock|run-streamed-process|run-process|build-missing-program-result|get-exit-code|exit-error|with-exit-code|find-json-field|format-error|system-clock)\\.ts$)")
           and (test("^nixos/checks/") | not)) then 1
         else 0 end' "$comparison")
       ;;

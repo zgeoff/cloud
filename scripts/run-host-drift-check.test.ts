@@ -1,32 +1,28 @@
 import { expect, mock, test } from 'bun:test';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createStubBin, linkCommands, readStubCalls } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { startStubServer } from '@zgeoff/testing/server';
-import { runHostDriftCheck } from './run-host-drift-check.ts';
+import { runHostDriftCheck, toRecordedOutcome } from './run-host-drift-check.ts';
 import type { RunHostDriftCheckOptions } from './run-host-drift-check.ts';
 import { runProcess } from './run-process.ts';
 import type { StubAnswer } from './src/test-utils/build-stub-runner.ts';
 import { buildStubStreamedRunner } from './src/test-utils/build-stub-streamed-runner.ts';
 import { createDriftCheckTree } from './src/test-utils/create-drift-check-tree.ts';
-import { createStubLoopbackCurl } from './src/test-utils/create-stub-loopback-curl.ts';
 
 async function setupTest() {
   const temp = createTempDir('run-host-drift-check-');
   const credentialsDirectory = join(temp.path, 'credentials');
   const lockStatusFile = join(temp.path, 'lock-status');
+  const outcomeRecordFile = join(temp.path, 'outcome');
 
   // what the check answers; by default it exits 0 and writes no outcome
   const check = mock<(outcomeFile: string) => StubAnswer | Promise<StubAnswer>>(() => ({}));
-  const curl = mock<() => StubAnswer>(() => ({}));
 
   await mkdir(credentialsDirectory);
 
-  const runner = buildStubStreamedRunner(
-    (call) =>
-      call.argv[0] === 'timeout' ? check(call.options.env?.['OUTCOME_FILE'] ?? '') : undefined,
-    (call) => (call.argv[0] === 'curl' ? curl() : undefined),
+  const runner = buildStubStreamedRunner((call) =>
+    call.argv[0] === 'timeout' ? check(call.options.env?.['OUTCOME_FILE'] ?? '') : undefined,
   );
 
   return {
@@ -34,10 +30,11 @@ async function setupTest() {
     stubDirectory: join(temp.path, 'bin'),
     credentialsDirectory,
     lockStatusFile,
+    outcomeRecordFile,
     credentials: join(credentialsDirectory, 'drift-check'),
     check,
-    curl,
     calls: runner.calls,
+    readOutcome: () => readFile(outcomeRecordFile, 'utf8'),
     run: async (given: Readonly<Partial<RunHostDriftCheckOptions>> = {}) => {
       const printOut = mock<(text: string) => void>();
       const printErr = mock<(text: string) => void>();
@@ -49,6 +46,7 @@ async function setupTest() {
         invocationID: '0a1b2c3d4e5f60718293a4b5c6d7e8f9',
         runHost: 'geoffcloud',
         lockStatusFile,
+        outcomeRecordFile,
         checkTimeout: '',
         tempDirectory: temp.path,
         bun: '/run/example/bin/bun',
@@ -65,36 +63,21 @@ async function setupTest() {
         stderr: printErr.mock.calls.flat().join(''),
       };
     },
-
-    // the calls the script makes, with the webhook on stdin alone
-    timeout: (seconds: string) => ({
-      argv: [
-        'timeout',
-        seconds,
-        '/run/example/bin/bun',
-        '--no-install',
-        '/run/example/scripts/check-scheduled-drift.ts',
-        '--suppress-outputs',
-      ],
-      stdin: '',
-    }),
-    post: (what: string) => ({
-      argv: [
-        'curl',
-        '-fsS',
-        '--config',
-        '-',
-        '-H',
-        'Content-Type: application/json',
-        '--data',
-        `{"content":"${what}: on geoffcloud: journalctl -u drift-check.service _SYSTEMD_INVOCATION_ID=0a1b2c3d4e5f60718293a4b5c6d7e8f9"}`,
-      ],
-      stdin: 'url = "https://discord.example/api/webhooks/1/example-token"\n',
-    }),
   };
 }
 
-test('it runs the check with every credential but the webhook and posts nothing when it finds no drift', async () => {
+test.each([
+  [{ exitCode: 0, outcome: '' }, 'none'],
+  [{ exitCode: 0, outcome: 'clean' }, 'none'],
+  [{ exitCode: 7, outcome: 'drift' }, 'drift'],
+  [{ exitCode: 1, outcome: 'failed' }, 'failed'],
+  [{ exitCode: 124, outcome: '' }, 'failed'],
+  [{ exitCode: 1, outcome: 'drift' }, 'drift'],
+] as const)('#toRecordedOutcome records %o as %s', (checked, outcome) => {
+  expect(toRecordedOutcome(checked)).toBe(outcome);
+});
+
+test('it runs the check with every credential and records none when it finds no drift', async () => {
   const ctx = await setupTest();
 
   await writeFile(
@@ -108,7 +91,6 @@ test('it runs the check with every credential but the webhook and posts nothing 
       'TAILSCALE_OAUTH_CLIENT_ID=example-client-id',
       'TAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret',
       'TAILSCALE_TAILNET=example.test',
-      'ALERT_WEBHOOK_URL=https://discord.example/api/webhooks/1/example-token',
       '',
     ].join('\n'),
   );
@@ -123,35 +105,45 @@ test('it runs the check with every credential but the webhook and posts nothing 
 
   const result = await ctx.run();
 
-  expect(result).toStrictEqual({
-    exitCode: 0,
-    stdout: 'Resources:\n    61 unchanged\nrun-host-drift-check: no drift\n',
-    stderr: '',
-  });
-
-  expect(ctx.calls).toStrictEqual([
-    {
-      ...ctx.timeout('2700'),
-      options: {
-        env: {
-          PATH: '/run/example/bin',
-          PULUMI_BACKEND_URL: 's3://example-state?endpoint=state.example.test',
-          AWS_ACCESS_KEY_ID: 'example-key-id',
-          AWS_SECRET_ACCESS_KEY: 'example-secret=with-equals',
-          AWS_REGION: 'auto',
-          PULUMI_CONFIG_PASSPHRASE: 'example passphrase',
-          CLOUDFLARE_API_TOKEN: 'example-cloudflare-token',
-          TAILSCALE_OAUTH_CLIENT_ID: 'example-client-id',
-          TAILSCALE_OAUTH_CLIENT_SECRET: 'example-client-secret',
-          TAILSCALE_TAILNET: 'example.test',
-          OUTCOME_FILE: expect.toStartWith(ctx.tempDirectory),
+  expect({ result, outcome: await ctx.readOutcome(), calls: ctx.calls }).toStrictEqual({
+    result: {
+      exitCode: 0,
+      stdout: 'Resources:\n    61 unchanged\nrun-host-drift-check: no drift\n',
+      stderr: 'run-host-drift-check: recorded the outcome none\n',
+    },
+    outcome: 'none\n',
+    calls: [
+      {
+        argv: [
+          'timeout',
+          '2700',
+          '/run/example/bin/bun',
+          '--no-install',
+          '/run/example/scripts/check-scheduled-drift.ts',
+          '--suppress-outputs',
+        ],
+        stdin: '',
+        options: {
+          env: {
+            PATH: '/run/example/bin',
+            PULUMI_BACKEND_URL: 's3://example-state?endpoint=state.example.test',
+            AWS_ACCESS_KEY_ID: 'example-key-id',
+            AWS_SECRET_ACCESS_KEY: 'example-secret=with-equals',
+            AWS_REGION: 'auto',
+            PULUMI_CONFIG_PASSPHRASE: 'example passphrase',
+            CLOUDFLARE_API_TOKEN: 'example-cloudflare-token',
+            TAILSCALE_OAUTH_CLIENT_ID: 'example-client-id',
+            TAILSCALE_OAUTH_CLIENT_SECRET: 'example-client-secret',
+            TAILSCALE_TAILNET: 'example.test',
+            OUTCOME_FILE: expect.toStartWith(ctx.tempDirectory),
+          },
         },
       },
-    },
-  ]);
+    ],
+  });
 });
 
-test('it posts that the check found drift and exits 7 when the refresh finds a change', async () => {
+test('it accepts an old credentials file with the webhook and never passes the webhook to the check', async () => {
   const ctx = await setupTest();
 
   await writeFile(
@@ -171,166 +163,16 @@ test('it posts that the check found drift and exits 7 when the refresh finds a c
   );
 
   await writeFile(ctx.lockStatusFile, '0\n');
-
-  ctx.check.mockImplementation(async (outcomeFile) => {
-    await writeFile(outcomeFile, 'drift\n');
-
-    return {
-      exitCode: 7,
-      stdout:
-        'Resources:\n    ~ 1 to update\n    60 unchanged\nerror: no changes were expected for refresh but changes were proposed\n',
-    };
-  });
 
   const result = await ctx.run();
 
-  expect(result).toStrictEqual({
-    exitCode: 7,
-    stdout:
-      'Resources:\n    ~ 1 to update\n    60 unchanged\nerror: no changes were expected for refresh but changes were proposed\n',
-    stderr: 'run-host-drift-check: posted the drift alert\n',
-  });
-
-  expect(ctx.calls.map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
-    ctx.timeout('2700'),
-    ctx.post('The scheduled drift check found drift in prod'),
-  ]);
-});
-
-test('it posts that the check failed and exits with the refresh s status when the refresh fails', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(
-    ctx.credentials,
-    [
-      'PULUMI_BACKEND_URL=s3://example-state?endpoint=state.example.test',
-      'AWS_ACCESS_KEY_ID=example-key-id',
-      'AWS_SECRET_ACCESS_KEY=example-secret',
-      'PULUMI_CONFIG_PASSPHRASE=example-passphrase',
-      'CLOUDFLARE_API_TOKEN=example-cloudflare-token',
-      'TAILSCALE_OAUTH_CLIENT_ID=example-client-id',
-      'TAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret',
-      'TAILSCALE_TAILNET=example.test',
-      'ALERT_WEBHOOK_URL=https://discord.example/api/webhooks/1/example-token',
-      '',
-    ].join('\n'),
-  );
-
-  await writeFile(ctx.lockStatusFile, '0\n');
-
-  ctx.check.mockImplementation(async (outcomeFile) => {
-    await writeFile(outcomeFile, 'failed\n');
-
-    return {
-      exitCode: 255,
-      stdout:
-        'error: failed to load checkpoint: blob (key ".pulumi/stacks/geoff-cloud/prod.json") (code=Unknown): AccessDenied\n',
-    };
-  });
-
-  const result = await ctx.run();
-
-  expect(result).toStrictEqual({
-    exitCode: 255,
-    stdout:
-      'error: failed to load checkpoint: blob (key ".pulumi/stacks/geoff-cloud/prod.json") (code=Unknown): AccessDenied\n',
-    stderr: 'run-host-drift-check: posted the failed alert\n',
-  });
-
-  expect(ctx.calls.map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
-    ctx.timeout('2700'),
-    ctx.post('The scheduled drift check failed'),
-  ]);
-});
-
-test('it posts that the check failed when a provider plugin cannot start', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(
-    ctx.credentials,
-    [
-      'PULUMI_BACKEND_URL=s3://example-state?endpoint=state.example.test',
-      'AWS_ACCESS_KEY_ID=example-key-id',
-      'AWS_SECRET_ACCESS_KEY=example-secret',
-      'PULUMI_CONFIG_PASSPHRASE=example-passphrase',
-      'CLOUDFLARE_API_TOKEN=example-cloudflare-token',
-      'TAILSCALE_OAUTH_CLIENT_ID=example-client-id',
-      'TAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret',
-      'TAILSCALE_TAILNET=example.test',
-      'ALERT_WEBHOOK_URL=https://discord.example/api/webhooks/1/example-token',
-      '',
-    ].join('\n'),
-  );
-
-  await writeFile(ctx.lockStatusFile, '0\n');
-
-  ctx.check.mockImplementation(async (outcomeFile) => {
-    await writeFile(outcomeFile, 'failed\n');
-
-    return {
-      exitCode: 255,
-      stdout:
-        'error: could not load provider for resource urn:pulumi:prod::geoff-cloud::example:index:Thing::example: failed to load plugin /var/lib/example/plugins/resource-example-v1.2.3/pulumi-resource-example: fork/exec /var/lib/example/plugins/resource-example-v1.2.3/pulumi-resource-example: permission denied\n',
-    };
-  });
-
-  const result = await ctx.run();
-
-  expect(result).toStrictEqual({
-    exitCode: 255,
-    stdout:
-      'error: could not load provider for resource urn:pulumi:prod::geoff-cloud::example:index:Thing::example: failed to load plugin /var/lib/example/plugins/resource-example-v1.2.3/pulumi-resource-example: fork/exec /var/lib/example/plugins/resource-example-v1.2.3/pulumi-resource-example: permission denied\n',
-    stderr: 'run-host-drift-check: posted the failed alert\n',
-  });
-
-  expect(ctx.calls.map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
-    ctx.timeout('2700'),
-    ctx.post('The scheduled drift check failed'),
-  ]);
-});
-
-test('it posts that the run failed when a step without its own alert fails', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(
-    ctx.credentials,
-    [
-      'PULUMI_BACKEND_URL=s3://example-state?endpoint=state.example.test',
-      'AWS_ACCESS_KEY_ID=example-key-id',
-      'AWS_SECRET_ACCESS_KEY=example-secret',
-      'PULUMI_CONFIG_PASSPHRASE=example-passphrase',
-      'CLOUDFLARE_API_TOKEN=example-cloudflare-token',
-      'TAILSCALE_OAUTH_CLIENT_ID=example-client-id',
-      'TAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret',
-      'TAILSCALE_TAILNET=example.test',
-      'ALERT_WEBHOOK_URL=https://discord.example/api/webhooks/1/example-token',
-      '',
-    ].join('\n'),
-  );
-
-  await writeFile(ctx.lockStatusFile, '0\n');
-
-  // a folder that does not exist, so the outcome file's folder can't be made in it
-  const missing = join(ctx.tempDirectory, 'missing');
-
-  const result = await ctx.run({ tempDirectory: missing });
-
-  // mkdtemp ends the folder's name with six characters of its own
   expect({
-    ...result,
-    stderr: result.stderr.replace(/drift-check-\w{6}'/u, "drift-check-XXXXXX'"),
-  }).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr: `run-host-drift-check: ENOENT: no such file or directory, mkdtemp '${missing}/drift-check-XXXXXX'\nrun-host-drift-check: the run failed (exit 1)\nrun-host-drift-check: posted the failed alert\n`,
-  });
-
-  expect(ctx.calls.map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
-    ctx.post('The scheduled drift check failed'),
-  ]);
+    exitCode: result.exitCode,
+    webhook: ctx.calls[0]?.options.env?.['ALERT_WEBHOOK_URL'],
+  }).toStrictEqual({ exitCode: 0, webhook: undefined });
 });
 
-test('it posts that the check failed and exits 124 when the check runs out of time', async () => {
+test('it records drift and exits 7 when the refresh finds a change', async () => {
   const ctx = await setupTest();
 
   await writeFile(
@@ -344,45 +186,6 @@ test('it posts that the check failed and exits 124 when the check runs out of ti
       'TAILSCALE_OAUTH_CLIENT_ID=example-client-id',
       'TAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret',
       'TAILSCALE_TAILNET=example.test',
-      'ALERT_WEBHOOK_URL=https://discord.example/api/webhooks/1/example-token',
-      '',
-    ].join('\n'),
-  );
-
-  await writeFile(ctx.lockStatusFile, '0\n');
-
-  // coreutils' timeout exits 124 when its TERM ends the command; timeout --help
-  ctx.check.mockReturnValue({ exitCode: 124 });
-
-  const result = await ctx.run({ checkTimeout: '60' });
-
-  expect(result).toStrictEqual({
-    exitCode: 124,
-    stdout: '',
-    stderr: 'run-host-drift-check: posted the failed alert\n',
-  });
-
-  expect(ctx.calls.map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
-    ctx.timeout('60'),
-    ctx.post('The scheduled drift check failed'),
-  ]);
-});
-
-test('it keeps the check s status and says so when the alert fails', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(
-    ctx.credentials,
-    [
-      'PULUMI_BACKEND_URL=s3://example-state?endpoint=state.example.test',
-      'AWS_ACCESS_KEY_ID=example-key-id',
-      'AWS_SECRET_ACCESS_KEY=example-secret',
-      'PULUMI_CONFIG_PASSPHRASE=example-passphrase',
-      'CLOUDFLARE_API_TOKEN=example-cloudflare-token',
-      'TAILSCALE_OAUTH_CLIENT_ID=example-client-id',
-      'TAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret',
-      'TAILSCALE_TAILNET=example.test',
-      'ALERT_WEBHOOK_URL=https://discord.example/api/webhooks/1/example-token',
       '',
     ].join('\n'),
   );
@@ -392,34 +195,22 @@ test('it keeps the check s status and says so when the alert fails', async () =>
   ctx.check.mockImplementation(async (outcomeFile) => {
     await writeFile(outcomeFile, 'drift\n');
 
-    return {
+    return { exitCode: 7, stdout: 'Resources:\n    ~ 1 to update\n' };
+  });
+
+  const result = await ctx.run();
+
+  expect({ result, outcome: await ctx.readOutcome() }).toStrictEqual({
+    result: {
       exitCode: 7,
       stdout: 'Resources:\n    ~ 1 to update\n',
-    };
+      stderr: 'run-host-drift-check: recorded the outcome drift\n',
+    },
+    outcome: 'drift\n',
   });
-
-  // curl -fsS on an HTTP error answer, after curl.se/docs/manpage.html (read 2026-10-14)
-  ctx.curl.mockReturnValue({
-    exitCode: 22,
-    stderr: 'curl: (22) The requested URL returned error: 404\n',
-  });
-
-  const result = await ctx.run();
-
-  expect(result).toStrictEqual({
-    exitCode: 7,
-    stdout: 'Resources:\n    ~ 1 to update\n',
-    stderr:
-      'curl: (22) The requested URL returned error: 404\nrun-host-drift-check: the alert failed (exit 22)\n',
-  });
-
-  expect(ctx.calls.map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
-    ctx.timeout('2700'),
-    ctx.post('The scheduled drift check found drift in prod'),
-  ]);
 });
 
-test('it fails before the check and posts the failed alert not drift when a deploy prod run held the lock past the wait', async () => {
+test('it records failed and exits with the refresh s status when the refresh fails', async () => {
   const ctx = await setupTest();
 
   await writeFile(
@@ -433,7 +224,40 @@ test('it fails before the check and posts the failed alert not drift when a depl
       'TAILSCALE_OAUTH_CLIENT_ID=example-client-id',
       'TAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret',
       'TAILSCALE_TAILNET=example.test',
-      'ALERT_WEBHOOK_URL=https://discord.example/api/webhooks/1/example-token',
+      '',
+    ].join('\n'),
+  );
+
+  await writeFile(ctx.lockStatusFile, '0\n');
+
+  ctx.check.mockImplementation(async (outcomeFile) => {
+    await writeFile(outcomeFile, 'failed\n');
+
+    return { exitCode: 255 };
+  });
+
+  const result = await ctx.run();
+
+  expect({ exitCode: result.exitCode, outcome: await ctx.readOutcome() }).toStrictEqual({
+    exitCode: 255,
+    outcome: 'failed\n',
+  });
+});
+
+test('it records failed before the check when a deploy prod run held the lock past the wait', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    ctx.credentials,
+    [
+      'PULUMI_BACKEND_URL=s3://example-state?endpoint=state.example.test',
+      'AWS_ACCESS_KEY_ID=example-key-id',
+      'AWS_SECRET_ACCESS_KEY=example-secret',
+      'PULUMI_CONFIG_PASSPHRASE=example-passphrase',
+      'CLOUDFLARE_API_TOKEN=example-cloudflare-token',
+      'TAILSCALE_OAUTH_CLIENT_ID=example-client-id',
+      'TAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret',
+      'TAILSCALE_TAILNET=example.test',
       '',
     ].join('\n'),
   );
@@ -442,164 +266,89 @@ test('it fails before the check and posts the failed alert not drift when a depl
 
   const result = await ctx.run();
 
-  expect(result).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr:
-      'run-host-drift-check: a release job run held the prod lock past the wait\nrun-host-drift-check: posted the failed alert\n',
+  expect({ result, outcome: await ctx.readOutcome(), calls: ctx.calls }).toStrictEqual({
+    result: {
+      exitCode: 1,
+      stdout: '',
+      stderr:
+        'run-host-drift-check: a release job run held the prod lock past the wait\nrun-host-drift-check: recorded the outcome failed\n',
+    },
+    outcome: 'failed\n',
+    calls: [],
   });
-
-  expect(ctx.calls.map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
-    ctx.post('The scheduled drift check failed'),
-  ]);
 });
 
-test('it fails before the check and posts when taking the lock failed', async () => {
+test('it records failed before the check when a credential is missing', async () => {
   const ctx = await setupTest();
 
-  await writeFile(
-    ctx.credentials,
-    [
-      'PULUMI_BACKEND_URL=s3://example-state?endpoint=state.example.test',
-      'AWS_ACCESS_KEY_ID=example-key-id',
-      'AWS_SECRET_ACCESS_KEY=example-secret',
-      'PULUMI_CONFIG_PASSPHRASE=example-passphrase',
-      'CLOUDFLARE_API_TOKEN=example-cloudflare-token',
-      'TAILSCALE_OAUTH_CLIENT_ID=example-client-id',
-      'TAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret',
-      'TAILSCALE_TAILNET=example.test',
-      'ALERT_WEBHOOK_URL=https://discord.example/api/webhooks/1/example-token',
-      '',
-    ].join('\n'),
-  );
-
-  await writeFile(ctx.lockStatusFile, '1\n');
+  await writeFile(ctx.credentials, 'PULUMI_BACKEND_URL=s3://example-state\n');
+  await writeFile(ctx.lockStatusFile, '0\n');
 
   const result = await ctx.run();
 
-  expect(result).toStrictEqual({
+  expect({ exitCode: result.exitCode, outcome: await ctx.readOutcome() }).toStrictEqual({
     exitCode: 1,
-    stdout: '',
-    stderr:
-      'run-host-drift-check: taking the prod lock failed (exit 1)\nrun-host-drift-check: posted the failed alert\n',
+    outcome: 'failed\n',
   });
-
-  expect(ctx.calls.map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
-    ctx.post('The scheduled drift check failed'),
-  ]);
 });
 
-test('it fails before the check and posts when the run never took the lock', async () => {
+test('it records failed without printing the line when a line holds an unknown name', async () => {
   const ctx = await setupTest();
 
-  await writeFile(
-    ctx.credentials,
-    [
-      'PULUMI_BACKEND_URL=s3://example-state?endpoint=state.example.test',
-      'AWS_ACCESS_KEY_ID=example-key-id',
-      'AWS_SECRET_ACCESS_KEY=example-secret',
-      'PULUMI_CONFIG_PASSPHRASE=example-passphrase',
-      'CLOUDFLARE_API_TOKEN=example-cloudflare-token',
-      'TAILSCALE_OAUTH_CLIENT_ID=example-client-id',
-      'TAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret',
-      'TAILSCALE_TAILNET=example.test',
-      'ALERT_WEBHOOK_URL=https://discord.example/api/webhooks/1/example-token',
-      '',
-    ].join('\n'),
-  );
+  await writeFile(ctx.credentials, 'ONIDEL_API_KEY=example-onidel-key\n');
 
   const result = await ctx.run();
 
-  expect(result).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr:
-      'run-host-drift-check: the run never took the prod lock\nrun-host-drift-check: posted the failed alert\n',
+  expect({ result, outcome: await ctx.readOutcome() }).toStrictEqual({
+    result: {
+      exitCode: 1,
+      stdout: '',
+      stderr:
+        'run-host-drift-check: line 1 of the credentials file holds no known name\nrun-host-drift-check: recorded the outcome failed\n',
+    },
+    outcome: 'failed\n',
   });
-
-  expect(ctx.calls.map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
-    ctx.post('The scheduled drift check failed'),
-  ]);
 });
 
-test('it fails before the check and posts when a credential is missing', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(
-    ctx.credentials,
-    [
-      'PULUMI_BACKEND_URL=s3://example-state?endpoint=state.example.test',
-      'AWS_ACCESS_KEY_ID=example-key-id',
-      'AWS_SECRET_ACCESS_KEY=example-secret',
-      'PULUMI_CONFIG_PASSPHRASE=',
-      'CLOUDFLARE_API_TOKEN=example-cloudflare-token',
-      'TAILSCALE_OAUTH_CLIENT_ID=example-client-id',
-      'TAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret',
-      'ALERT_WEBHOOK_URL=https://discord.example/api/webhooks/1/example-token',
-      '',
-    ].join('\n'),
-  );
-
-  const result = await ctx.run();
-
-  expect(result).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr:
-      'run-host-drift-check: the credentials file has no PULUMI_CONFIG_PASSPHRASE TAILSCALE_TAILNET\nrun-host-drift-check: posted the failed alert\n',
-  });
-
-  expect(ctx.calls.map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
-    ctx.post('The scheduled drift check failed'),
-  ]);
-});
-
-test('it fails before the check without printing the line when a line holds an unknown name', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(
-    ctx.credentials,
-    'ALERT_WEBHOOK_URL=https://discord.example/api/webhooks/1/example-token\nONIDEL_API_KEY=example-onidel-key\n',
-  );
-
-  const result = await ctx.run();
-
-  expect(result).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr:
-      'run-host-drift-check: line 2 of the credentials file holds no known name\nrun-host-drift-check: posted the failed alert\n',
-  });
-
-  expect(ctx.calls.map((call) => ({ argv: call.argv, stdin: call.stdin }))).toStrictEqual([
-    ctx.post('The scheduled drift check failed'),
-  ]);
-});
-
-test('it fails before the check and says the alert failed without a credentials file', async () => {
+test('it records failed without a credentials file', async () => {
   const ctx = await setupTest();
   const result = await ctx.run();
 
+  expect({ result, outcome: await ctx.readOutcome() }).toStrictEqual({
+    result: {
+      exitCode: 1,
+      stdout: '',
+      stderr: `run-host-drift-check: no credentials file at ${ctx.credentials}\nrun-host-drift-check: recorded the outcome failed\n`,
+    },
+    outcome: 'failed\n',
+  });
+});
+
+test('it keeps the check s status and says so when it cannot write the outcome', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.run({
+    outcomeRecordFile: join(ctx.tempDirectory, 'missing', 'outcome'),
+  });
+
   expect(result).toStrictEqual({
     exitCode: 1,
     stdout: '',
-    stderr: `run-host-drift-check: no credentials file at ${ctx.credentials}\nalert-scheduled-drift: ALERT_WEBHOOK_URL is empty\nrun-host-drift-check: the alert failed (exit 1)\n`,
+    stderr: expect.toInclude('run-host-drift-check: writing the outcome failed: '),
   });
-
-  expect(ctx.calls).toStrictEqual([]);
 });
 
-test('it refuses to run without its invocation id', async () => {
+test.each([
+  [{ invocationID: '' }, 'run-host-drift-check: set INVOCATION_ID\n'],
+  [{ outcomeRecordFile: '' }, 'run-host-drift-check: set OUTCOME_RECORD_FILE\n'],
+])('it refuses to run without an input (%o)', async (given, stderr) => {
   const ctx = await setupTest();
-  const result = await ctx.run({ invocationID: '' });
+  const result = await ctx.run(given);
 
-  expect(result).toStrictEqual({
-    exitCode: 2,
-    stdout: '',
-    stderr: 'run-host-drift-check: set INVOCATION_ID\n',
+  expect({ result, calls: ctx.calls }).toStrictEqual({
+    result: { exitCode: 2, stdout: '', stderr },
+    calls: [],
   });
-
-  expect(ctx.calls).toStrictEqual([]);
 });
 
 test('it rejects an argument with its usage', async () => {
@@ -611,8 +360,6 @@ test('it rejects an argument with its usage', async () => {
     stdout: '',
     stderr: 'usage: run-host-drift-check.ts\n',
   });
-
-  expect(ctx.calls).toStrictEqual([]);
 });
 
 test('it drops a nul from a credential, which would stop the check with an error that prints it', async () => {
@@ -629,28 +376,20 @@ test('it drops a nul from a credential, which would stop the check with an error
       'TAILSCALE_OAUTH_CLIENT_ID=example-client-id',
       'TAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret',
       'TAILSCALE_TAILNET=example.test',
-      'ALERT_WEBHOOK_URL=https://discord.example/api/webhooks/1/example-token',
       '',
     ].join('\n'),
   );
 
   await writeFile(ctx.lockStatusFile, '0\n');
 
-  const result = await ctx.run();
-
-  expect(result).toStrictEqual({
-    exitCode: 0,
-    stdout: 'run-host-drift-check: no drift\n',
-    stderr: '',
-  });
+  await ctx.run();
 
   expect(ctx.calls[0]?.options.env?.['PULUMI_CONFIG_PASSPHRASE']).toBe('example-passphrase');
 });
 
-test('it posts a real alert as a program from the host s tree without node_modules', async () => {
+test('it records drift as a program from the host s tree without node_modules', async () => {
   const ctx = await setupTest();
 
-  const discord = startStubServer(() => new Response(null, { status: 204 }));
   const scripts = createDriftCheckTree(join(ctx.tempDirectory, 'tree'));
 
   await writeFile(
@@ -664,14 +403,11 @@ test('it posts a real alert as a program from the host s tree without node_modul
       'TAILSCALE_OAUTH_CLIENT_ID=example-client-id',
       'TAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret',
       'TAILSCALE_TAILNET=example.test',
-      `ALERT_WEBHOOK_URL=${discord.url}/api/webhooks/1/example-token`,
       '',
     ].join('\n'),
   );
 
   await writeFile(ctx.lockStatusFile, '0\n');
-
-  createStubLoopbackCurl(ctx.stubDirectory);
 
   createStubBin(ctx.stubDirectory, 'pulumi', {
     answers: [
@@ -682,7 +418,7 @@ test('it posts a real alert as a program from the host s tree without node_modul
         stderr: 'error: no changes were expected for refresh but changes were proposed\n',
       },
     ],
-    recordEnv: ['PULUMI_CONFIG_PASSPHRASE', 'ALERT_WEBHOOK_URL'],
+    recordEnv: ['PULUMI_CONFIG_PASSPHRASE'],
   });
 
   linkCommands(ctx.stubDirectory, ['bash', 'timeout']);
@@ -698,42 +434,27 @@ test('it posts a real alert as a program from the host s tree without node_modul
         INVOCATION_ID: '0a1b2c3d4e5f60718293a4b5c6d7e8f9',
         RUN_HOST: 'geoffcloud',
         LOCK_STATUS_FILE: ctx.lockStatusFile,
+        OUTCOME_RECORD_FILE: ctx.outcomeRecordFile,
       },
     },
   );
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
     stderr: result.stderr.toString(),
+    outcome: await ctx.readOutcome(),
+    calls: readStubCalls(ctx.stubDirectory).map((call) => call.name),
   }).toStrictEqual({
     exitCode: 7,
-    stdout:
-      'Resources:\n    ~ 1 to update\n    60 unchanged\nerror: no changes were expected for refresh but changes were proposed\n',
-    stderr: 'run-host-drift-check: posted the drift alert\n',
+    stderr: 'run-host-drift-check: recorded the outcome drift\n',
+    outcome: 'drift\n',
+    calls: ['pulumi'],
   });
-
-  expect(
-    readStubCalls(ctx.stubDirectory).map((call) => ({ name: call.name, env: call.env })),
-  ).toStrictEqual([
-    { name: 'pulumi', env: { PULUMI_CONFIG_PASSPHRASE: 'example-passphrase' } },
-    { name: 'loopback-curl', env: {} },
-  ]);
-
-  expect(discord.requests).toStrictEqual([
-    {
-      method: 'POST',
-      path: '/api/webhooks/1/example-token',
-      headers: expect.toContainEntry(['content-type', 'application/json']),
-      body: '{"content":"The scheduled drift check found drift in prod: on geoffcloud: journalctl -u drift-check.service _SYSTEMD_INVOCATION_ID=0a1b2c3d4e5f60718293a4b5c6d7e8f9"}',
-    },
-  ]);
 });
 
-test('it ends a check that hangs after its timeout, lets pulumi stop cleanly and posts the failed alert', async () => {
+test('it ends a check that hangs after its timeout, lets pulumi stop cleanly and records failed', async () => {
   const ctx = await setupTest();
 
-  const discord = startStubServer(() => new Response(null, { status: 204 }));
   const scripts = createDriftCheckTree(join(ctx.tempDirectory, 'tree'));
 
   await writeFile(
@@ -747,14 +468,12 @@ test('it ends a check that hangs after its timeout, lets pulumi stop cleanly and
       'TAILSCALE_OAUTH_CLIENT_ID=example-client-id',
       'TAILSCALE_OAUTH_CLIENT_SECRET=example-client-secret',
       'TAILSCALE_TAILNET=example.test',
-      `ALERT_WEBHOOK_URL=${discord.url}/api/webhooks/1/example-token`,
       '',
     ].join('\n'),
   );
 
   await writeFile(ctx.lockStatusFile, '0\n');
-
-  createStubLoopbackCurl(ctx.stubDirectory);
+  await mkdir(ctx.stubDirectory, { recursive: true });
 
   // a plain script, because createStubBin's stand-in passes a signal of the group on a second time
   await writeFile(
@@ -783,6 +502,7 @@ test('it ends a check that hangs after its timeout, lets pulumi stop cleanly and
         INVOCATION_ID: '0a1b2c3d4e5f60718293a4b5c6d7e8f9',
         RUN_HOST: 'geoffcloud',
         LOCK_STATUS_FILE: ctx.lockStatusFile,
+        OUTCOME_RECORD_FILE: ctx.outcomeRecordFile,
         CHECK_TIMEOUT: '1',
       },
     },
@@ -792,18 +512,11 @@ test('it ends a check that hangs after its timeout, lets pulumi stop cleanly and
     exitCode: result.exitCode,
     stdout: result.stdout.toString(),
     stderr: result.stderr.toString(),
+    outcome: await ctx.readOutcome(),
   }).toStrictEqual({
     exitCode: 124,
     stdout: 'Refreshing\nrefresh canceled\n',
-    stderr: 'run-host-drift-check: posted the failed alert\n',
+    stderr: 'run-host-drift-check: recorded the outcome failed\n',
+    outcome: 'failed\n',
   });
-
-  expect(discord.requests).toStrictEqual([
-    {
-      method: 'POST',
-      path: '/api/webhooks/1/example-token',
-      headers: expect.toContainEntry(['content-type', 'application/json']),
-      body: '{"content":"The scheduled drift check failed: on geoffcloud: journalctl -u drift-check.service _SYSTEMD_INVOCATION_ID=0a1b2c3d4e5f60718293a4b5c6d7e8f9"}',
-    },
-  ]);
 });

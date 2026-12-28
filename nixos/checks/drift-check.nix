@@ -162,7 +162,6 @@ let
           ./provider/bin
           ./provider/bin/pulumi-resource-onidel
           ./scripts
-          ./scripts/alert-scheduled-drift.ts
           ./scripts/build-missing-program-result.ts
           ./scripts/check-scheduled-drift.ts
           ./scripts/exit-error.ts
@@ -178,7 +177,6 @@ let
           ./scripts/system-clock.ts
           ./scripts/with-exit-code.ts
         ''} listing
-        diff -u ${../../scripts/alert-scheduled-drift.ts} ${cfg.tree}/scripts/alert-scheduled-drift.ts
         diff -u ${../../scripts/build-missing-program-result.ts} ${cfg.tree}/scripts/build-missing-program-result.ts
         diff -u ${../../scripts/check-scheduled-drift.ts} ${cfg.tree}/scripts/check-scheduled-drift.ts
         diff -u ${../../scripts/exit-error.ts} ${cfg.tree}/scripts/exit-error.ts

@@ -28,7 +28,6 @@ const fields = [
   ['TAILSCALE_OAUTH_CLIENT_ID', 'tailscale-read/client-id'],
   ['TAILSCALE_OAUTH_CLIENT_SECRET', 'tailscale-read/client-secret'],
   ['TAILSCALE_TAILNET', 'tailscale-read/tailnet'],
-  ['ALERT_WEBHOOK_URL', 'deploy:alert-webhook/credential'],
 ] as const;
 
 // runs on the host: writes stdin to $1 atomically, mode 0400 root, and refuses unless $2 is empty

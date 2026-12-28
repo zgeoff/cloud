@@ -31,7 +31,6 @@ infra/Pulumi.yaml
 scripts/run-host-drift-check.ts
 scripts/check-scheduled-drift.ts
 scripts/retry-transient-pulumi.ts
-scripts/alert-scheduled-drift.ts
 scripts/hold-prod-lock.ts
 scripts/hold-host-prod-lock.ts
 scripts/run-streamed-process.ts
