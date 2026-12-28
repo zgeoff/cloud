@@ -963,9 +963,10 @@ jobs:
         run: bun run check:image-pins
 
       # the commit to apply, in program/: the Pulumi program, its provider and its SDK come from
-      # here, and nothing else does
+      # here, and nothing else does. nixie's doctor runs from here too, also on a rerun that only
+      # checks the release
       - name: Check out the revision to apply
-        if: steps.decide.outputs.apply == 'true'
+        if: steps.decide.outputs.check == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.decide.outputs.revision }}
@@ -989,14 +990,14 @@ jobs:
         run: bun run ci:install-pulumi-cli --cli-only
 
       - name: Setup 1Password CLI
-        if: steps.decide.outputs.apply == 'true'
+        if: steps.decide.outputs.check == 'true'
         uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50 # v4.1.0
         with:
           version: 2.40.0
 
       # an ephemeral node that the deploy identity owns, which reaches only what the apply calls
       - name: Join the tailnet
-        if: steps.decide.outputs.apply == 'true'
+        if: steps.decide.outputs.check == 'true'
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           oauth-client-id: ${{ vars.TS_DEPLOY_CLIENT_ID }}
@@ -1008,11 +1009,11 @@ jobs:
       # a new node reaches its peers only once the tailnet has spread its key; any HTTP answer, a
       # 401 included, shows the route is open
       - name: Wait for the k3s API
-        if: steps.decide.outputs.apply == 'true'
+        if: steps.decide.outputs.check == 'true'
         run: bun run ci:wait-for-k3s-api
 
       - name: Install
-        if: steps.decide.outputs.apply == 'true'
+        if: steps.decide.outputs.check == 'true'
         working-directory: program
         run: bun install --frozen-lockfile
 
@@ -1021,7 +1022,7 @@ jobs:
       # holds it for the job's 100 minutes at most, so a lock that a lost runner left runs out. The
       # kubeconfig is the deploy vault's admin one, which kubectl on the runner reads.
       - name: Take the prod lock
-        if: steps.decide.outputs.apply == 'true'
+        if: steps.decide.outputs.check == 'true'
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           RUN_ID: ${{ github.run_id }}
@@ -1095,10 +1096,14 @@ jobs:
       # account with a 15-minute token (run-nixie-doctor-check.ts). The install and doctor run in a
       # container (images/nixie-doctor) that mounts only the checkout, the token's kubeconfig and
       # kubectl. It runs inside the prod lock, so no later apply restarts nixie under it. A failure
-      # fails the deploy-check job below, not this job, because the apply is done by now.
+      # fails the deploy-check job below, not this job, because the apply is done by now. A rerun
+      # that finds deployed/prod at its own commit runs only this check, because a cancel after the
+      # tag moved can have cut it off.
       - name: Check nixie with its doctor
         id: nixie_doctor
-        if: steps.outcome.outputs.outcome == 'apply'
+        if: >-
+          steps.outcome.outputs.outcome == 'apply' || (steps.decide.outputs.apply == 'false' &&
+          steps.decide.outputs.check == 'true')
         continue-on-error: true
         # the calls' timeouts, the 4-minute pull of the doctor's base and the doctor's 3 tries among
         # them, their SIGKILLs and the waits between the tries
@@ -1128,7 +1133,7 @@ jobs:
       # whatever the run's outcome, a held, failed or cancelled run included; it releases only this
       # run's hold, and does nothing when the job never took the lock
       - name: Release the prod lock
-        if: always() && steps.decide.outputs.apply == 'true'
+        if: always() && steps.decide.outputs.check == 'true'
         env:
           RUN_ID: ${{ github.run_id }}
           KUBECONFIG: ${{ runner.temp }}/k3s-kubeconfig
@@ -1152,13 +1157,14 @@ jobs:
           OUTCOME: ${{ steps.outcome.outputs.outcome }}
         run: bun run --silent ci:fail-held-prod-apply
 
-  # the release's check stage, after a release that applied: it fails when nixie's prod
+  # the release's check stage, after a release whose step ran nixie's doctor: it fails when the
   # doctor failed, so the run shows the check failing and the apply passing
   deploy-check:
     needs: [release]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled') && needs.release.outputs.outcome == 'apply' }}
+      !contains(needs.*.result, 'cancelled') && (needs.release.outputs.nixie-doctor == 'success' ||
+      needs.release.outputs.nixie-doctor == 'failure') }}
     runs-on: ubuntu-latest
     environment: release
     timeout-minutes: 5

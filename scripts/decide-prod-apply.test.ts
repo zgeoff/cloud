@@ -61,7 +61,7 @@ test('it decides an apply of the commit when it changes a pulumi input', async (
 
   const outputText = await Bun.file(ctx.output).text();
 
-  expect(outputText).toBe(`apply=true\nrevision=${head}\n`);
+  expect(outputText).toBe(`apply=true\ncheck=true\nrevision=${head}\n`);
 
   const summaryText = await Bun.file(ctx.summary).text();
 
@@ -86,11 +86,50 @@ test('it decides no apply and says so when no pulumi input changed', async () =>
 
   const outputText = await Bun.file(ctx.output).text();
 
-  expect(outputText).toBe(`apply=false\nrevision=${head}\n`);
+  expect(outputText).toBe(`apply=false\ncheck=false\nrevision=${head}\n`);
 
   const summaryText = await Bun.file(ctx.summary).text();
 
   expect(summaryText).toBe(line);
+});
+
+test('it decides no apply and a check of nixie when deployed prod is at the revision', async () => {
+  const ctx = await setupTest();
+  const head = await createGitCommit(ctx.repo, ctx.gitEnv, { 'infra/index.ts': 'export {};\n' });
+
+  await ctx.git(['tag', 'deployed/prod']);
+  await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+  const result = await runBashScript({ ...ctx, env: { ...ctx.env, REVISION: head } });
+
+  const line = `deployed/prod is already at ${head}, so nothing applied, and nixie's doctor checks it again.\n`;
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: line, stderr: '' });
+
+  const outputText = await Bun.file(ctx.output).text();
+
+  expect(outputText).toBe(`apply=false\ncheck=true\nrevision=${head}\n`);
+});
+
+test('it decides no apply and no check when deployed prod is past the revision', async () => {
+  const ctx = await setupTest();
+  const old = await createGitCommit(ctx.repo, ctx.gitEnv, { 'infra/index.ts': 'export {};\n' });
+
+  await createGitCommit(ctx.repo, ctx.gitEnv, { 'infra/index.ts': 'export const x = 1;\n' });
+
+  await ctx.git(['tag', 'deployed/prod']);
+  await ctx.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+  const deployed = await ctx.git(['rev-parse', 'HEAD']);
+  const result = await runBashScript({ ...ctx, env: { ...ctx.env, REVISION: old } });
+
+  const line = `deployed/prod at ${deployed} already holds every Pulumi input of ${old}, so nothing applied.\n`;
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: line, stderr: '' });
+
+  const outputText = await Bun.file(ctx.output).text();
+
+  expect(outputText).toBe(`apply=false\ncheck=false\nrevision=${old}\n`);
 });
 
 test('it decides an apply of a revert that restores the deployed pulumi inputs', async () => {
@@ -114,7 +153,7 @@ test('it decides an apply of a revert that restores the deployed pulumi inputs',
 
   const outputText = await Bun.file(ctx.output).text();
 
-  expect(outputText).toBe(`apply=true\nrevision=${revert}\n`);
+  expect(outputText).toBe(`apply=true\ncheck=true\nrevision=${revert}\n`);
 });
 
 test('it decides an apply of a pin bump that merges after a merge with no pulumi input', async () => {
@@ -141,7 +180,7 @@ test('it decides an apply of a pin bump that merges after a merge with no pulumi
 
   const outputText = await Bun.file(ctx.output).text();
 
-  expect(outputText).toBe(`apply=true\nrevision=${bump}\n`);
+  expect(outputText).toBe(`apply=true\ncheck=true\nrevision=${bump}\n`);
 });
 
 test('it fails rather than skipping the apply when git cannot read the commits since the tag', async () => {
