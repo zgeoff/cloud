@@ -953,11 +953,11 @@ jobs:
         id: decide
         run: bun run --silent ci:decide-prod-apply
 
-      # a push that only pins images skips nix-lint, whose pin check the pull request ran. This one
-      # holds for a commit that reached main without it: each pinned digest is the one that
-      # store-images pushed under its tag, after the image's test passed
+      # a push that only pins images skips nix-lint, so its pin check runs here: each pinned digest is
+      # the one that store-images pushed under its tag, after the image's test passed. The pull
+      # request ran the check too, but a commit can reach main without one.
       - name: Check the image pins
-        if: steps.decide.outputs.apply == 'true'
+        if: steps.decide.outputs.apply == 'true' && needs.nix-lint.result == 'skipped'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun run check:image-pins

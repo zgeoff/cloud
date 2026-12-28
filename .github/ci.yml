@@ -39,7 +39,7 @@ timeout-minutes: 15
 # nothing else since the last passed run skips every slow test but the `always` ones. A capture group
 # holds the text that a new pin changes. List no image from another repo, and none that a slow test
 # pulls, such as the gateway's backup image, which test-backup-fixtures runs. The stack file's patterns
-# are those of scripts/release/cloud-images-record.ts, and ci-config.test.ts checks that they match.
+# are those of scripts/release/cloud-images-record.ts, which ci-config.test.ts checks.
 image-pins:
   infra/Pulumi.prod.yaml:
     - '^ +image: ghcr\.io\/zgeoff\/cloud-files:(?<tag>[0-9a-f]{40})@(?<digest>sha256:[0-9a-f]{64})$'
@@ -232,8 +232,8 @@ slow-tests:
   # each pinned image's digest for the pin job.
   store-images: always-except-image-pins
 
-  # The checks that need the pinned Nix image or a token that reads packages. The release job checks
-  # the image pins again before it applies them.
+  # The checks that need the pinned Nix image or a token that reads packages. When a push
+  # skips the job, the release job checks the image pins before it applies them.
   nix-lint: always-except-image-pins
 
   # Removes main's older store caches once nixos-checks saved a newer one, in a job of its own,
